@@ -36,8 +36,8 @@
   overflow: hidden;
 }
 
-/* The rail: one mark per runtime, the starred entry first when there is one.
- * A one-of-N filter, so a radiogroup, not tabs. */
+/* The rail: one mark per runtime, after the recent entry and the starred one
+ * when there are any. A one-of-N filter, so a radiogroup, not tabs. */
 .ds-cli-model-rail {
   display: flex;
   flex: none;
@@ -208,7 +208,7 @@
 }
 
 /* The second line: the provider while the list spans providers, and the model
- * id when the label does not already spell it. */
+ * id when two rows on screen would otherwise have the same name. */
 .ds-cli-model-row-id {
   display: block;
   overflow: hidden;
@@ -216,6 +216,16 @@
   font-family: var(--sem-font-family-mono);
   font-size: var(--sem-font-size-micro);
   letter-spacing: var(--sem-font-tracking-wide);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A recent row's settings in words, in place of the id line. */
+.ds-cli-model-row-setup {
+  display: block;
+  overflow: hidden;
+  color: var(--sem-color-text-muted);
+  font-size: var(--sem-font-size-meta);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -228,8 +238,10 @@
 }
 
 /* The key hint: the quick-select chord a row answers to (⌘1 to ⌘9). A label,
- * never a target, so it sits below the hit-target floor. */
+ * never a target, so it sits below the hit-target floor. It is seen only while
+ * the key is held, and it keeps its place, so the row does not change width. */
 .ds-cli-model-key {
+  visibility: hidden;
   flex: none;
   padding: 0 var(--sem-space-2xs);
   border-radius: var(--sem-radius-chip);
@@ -238,6 +250,10 @@
   font-family: var(--sem-font-family-mono);
   font-size: var(--sem-font-size-micro);
   letter-spacing: var(--sem-font-tracking-wide);
+}
+
+.ds-cli-model-picker[data-keys='held'] .ds-cli-model-key {
+  visibility: visible;
 }
 
 /* The star: the row's own control. Hidden at rest, shown on the row's hover,

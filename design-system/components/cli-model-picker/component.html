@@ -53,6 +53,32 @@
     <button type="button" class="ds-trigger ds-cli-model-trigger" aria-haspopup="dialog" aria-expanded="false" aria-label="Agent: Claude Code · Opus 5.5 · High"><img class="ds-cli-model-trigger-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-trigger-value">Opus 5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
     <button type="button" class="ds-trigger ds-cli-model-trigger" data-open="true" aria-haspopup="dialog" aria-expanded="true" aria-label="Agent: Codex · GPT-5.5"><img class="ds-cli-model-trigger-mark" src="../../glyphs/cli-codex.svg" alt="" /><span class="ds-trigger-value">GPT-5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
   </div>
+  <p class="demo-label">Opened on the recent setups in New chat, while ⌘ is held</p>
+  <div class="demo-popover" role="dialog" aria-label="Agent">
+    <div class="ds-cli-model-picker" data-keys="held">
+      <div class="ds-cli-model-rail" role="radiogroup" aria-label="Provider" aria-orientation="vertical">
+        <button type="button" class="ds-cli-model-rail-button" role="radio" aria-checked="true" aria-label="Recent"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg></button>
+        <button type="button" class="ds-cli-model-rail-button" role="radio" aria-checked="false" aria-label="Starred" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="currentColor"/></svg></button>
+        <button type="button" class="ds-cli-model-rail-button" role="radio" aria-checked="false" tabindex="-1" aria-label="Claude Code"><img class="" src="../../glyphs/cli-claude-code.svg" alt="" /></button>
+        <button type="button" class="ds-cli-model-rail-button" role="radio" aria-checked="false" aria-label="Codex" tabindex="-1"><img class="" src="../../glyphs/cli-codex.svg" alt="" /></button>
+      </div>
+      <div class="ds-cli-model-main">
+        <div class="ds-cli-model-search">
+          <svg class="ds-cli-model-search-glyph" width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><circle cx="4.5" cy="4.5" r="3" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M7 7l2.5 2.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+          <input class="ds-cli-model-search-input" type="search" role="combobox" aria-expanded="true" aria-controls="recents-light" aria-activedescendant="recents-light-1" aria-label="Search Agent" placeholder="Search models" />
+        </div>
+        <div class="ds-cli-model-list" id="recents-light" role="listbox" aria-label="Agent options">
+          <div class="ds-cli-model-row" id="recents-light-0" role="option" aria-selected="true"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">Opus 5.5</span><span class="ds-cli-model-row-setup">High · Ask first</span></span><kbd class="ds-cli-model-key">⌘1</kbd></div>
+          <div class="ds-cli-model-row" id="recents-light-1" role="option" aria-selected="false" data-active="true"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-codex.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">GPT-5.5</span><span class="ds-cli-model-row-setup">Medium · Fast · Full access</span></span><kbd class="ds-cli-model-key">⌘2</kbd></div>
+          <div class="ds-cli-model-row" id="recents-light-2" role="option" aria-selected="false"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">Sonnet 5</span><span class="ds-cli-model-row-setup">1M · High · Plan only</span></span><kbd class="ds-cli-model-key">⌘3</kbd></div>
+        </div>
+        <div class="ds-cli-model-foot">
+          <button type="button" class="ds-trigger ds-trigger--xs ds-trigger--ghost demo-axis" aria-haspopup="menu" aria-expanded="false" aria-label="Context window: 200K"><span class="ds-trigger-value">200K</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+          <button type="button" class="ds-trigger ds-trigger--xs ds-trigger--ghost demo-axis" aria-haspopup="menu" aria-expanded="false" aria-label="Effort: High"><span class="ds-trigger-value">High</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
   <p class="demo-label">The surface, inside its popover: the starred entry, two runtimes, a highlighted row and the selected one</p>
   <div class="demo-popover" role="dialog" aria-label="Agent">
     <div class="ds-cli-model-picker">
@@ -68,7 +94,7 @@
         </div>
         <div class="ds-cli-model-list" id="models-light" role="listbox" aria-label="Agent options">
           <div class="ds-cli-model-row" id="models-light-0" role="option" aria-selected="false"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">Claude Code</span></span><kbd class="ds-cli-model-key">⌘1</kbd><button type="button" class="ds-cli-model-star" aria-pressed="false" aria-label="Star Claude Code" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button></div>
-          <div class="ds-cli-model-row" id="models-light-1" role="option" aria-selected="true"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">Opus 5.5</span><span class="ds-cli-model-row-id">opus</span></span><kbd class="ds-cli-model-key">⌘2</kbd><button type="button" class="ds-cli-model-star" aria-pressed="true" aria-label="Unstar Opus 5.5" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="currentColor"/></svg></button></div>
+          <div class="ds-cli-model-row" id="models-light-1" role="option" aria-selected="true"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">Opus 5.5</span></span><kbd class="ds-cli-model-key">⌘2</kbd><button type="button" class="ds-cli-model-star" aria-pressed="true" aria-label="Unstar Opus 5.5" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="currentColor"/></svg></button></div>
           <div class="ds-cli-model-row" id="models-light-2" role="option" aria-selected="false" data-active="true"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">Sonnet 5</span></span><kbd class="ds-cli-model-key">⌘3</kbd><button type="button" class="ds-cli-model-star" aria-pressed="false" aria-label="Star Sonnet 5" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button></div>
           <div class="ds-cli-model-row" id="models-light-3" role="option" aria-selected="false"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name ds-cli-model-row-name--mono">claude-haiku-5-20261101</span></span><span class="ds-cli-model-row-note">Not listed</span><kbd class="ds-cli-model-key">⌘4</kbd><button type="button" class="ds-cli-model-star" aria-pressed="false" aria-label="Star claude-haiku-5-20261101" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button></div>
         </div>
@@ -86,6 +112,32 @@
     <button type="button" class="ds-trigger ds-cli-model-trigger" aria-haspopup="dialog" aria-expanded="false" aria-label="Agent: Claude Code · Opus 5.5 · High"><img class="ds-cli-model-trigger-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-trigger-value">Opus 5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
     <button type="button" class="ds-trigger ds-cli-model-trigger" data-open="true" aria-haspopup="dialog" aria-expanded="true" aria-label="Agent: Codex · GPT-5.5"><img class="ds-cli-model-trigger-mark" src="../../glyphs/cli-codex.svg" alt="" /><span class="ds-trigger-value">GPT-5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
   </div>
+  <p class="demo-label">Opened on the recent setups in New chat, while ⌘ is held</p>
+  <div class="demo-popover" role="dialog" aria-label="Agent">
+    <div class="ds-cli-model-picker" data-keys="held">
+      <div class="ds-cli-model-rail" role="radiogroup" aria-label="Provider" aria-orientation="vertical">
+        <button type="button" class="ds-cli-model-rail-button" role="radio" aria-checked="true" aria-label="Recent"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg></button>
+        <button type="button" class="ds-cli-model-rail-button" role="radio" aria-checked="false" aria-label="Starred" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="currentColor"/></svg></button>
+        <button type="button" class="ds-cli-model-rail-button" role="radio" aria-checked="false" tabindex="-1" aria-label="Claude Code"><img class="" src="../../glyphs/cli-claude-code.svg" alt="" /></button>
+        <button type="button" class="ds-cli-model-rail-button" role="radio" aria-checked="false" aria-label="Codex" tabindex="-1"><img class="" src="../../glyphs/cli-codex.svg" alt="" /></button>
+      </div>
+      <div class="ds-cli-model-main">
+        <div class="ds-cli-model-search">
+          <svg class="ds-cli-model-search-glyph" width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><circle cx="4.5" cy="4.5" r="3" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M7 7l2.5 2.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+          <input class="ds-cli-model-search-input" type="search" role="combobox" aria-expanded="true" aria-controls="recents-dark" aria-activedescendant="recents-dark-1" aria-label="Search Agent" placeholder="Search models" />
+        </div>
+        <div class="ds-cli-model-list" id="recents-dark" role="listbox" aria-label="Agent options">
+          <div class="ds-cli-model-row" id="recents-dark-0" role="option" aria-selected="true"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">Opus 5.5</span><span class="ds-cli-model-row-setup">High · Ask first</span></span><kbd class="ds-cli-model-key">⌘1</kbd></div>
+          <div class="ds-cli-model-row" id="recents-dark-1" role="option" aria-selected="false" data-active="true"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-codex.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">GPT-5.5</span><span class="ds-cli-model-row-setup">Medium · Fast · Full access</span></span><kbd class="ds-cli-model-key">⌘2</kbd></div>
+          <div class="ds-cli-model-row" id="recents-dark-2" role="option" aria-selected="false"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">Sonnet 5</span><span class="ds-cli-model-row-setup">1M · High · Plan only</span></span><kbd class="ds-cli-model-key">⌘3</kbd></div>
+        </div>
+        <div class="ds-cli-model-foot">
+          <button type="button" class="ds-trigger ds-trigger--xs ds-trigger--ghost demo-axis" aria-haspopup="menu" aria-expanded="false" aria-label="Context window: 200K"><span class="ds-trigger-value">200K</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+          <button type="button" class="ds-trigger ds-trigger--xs ds-trigger--ghost demo-axis" aria-haspopup="menu" aria-expanded="false" aria-label="Effort: High"><span class="ds-trigger-value">High</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
   <p class="demo-label">The surface, inside its popover: the starred entry, two runtimes, a highlighted row and the selected one</p>
   <div class="demo-popover" role="dialog" aria-label="Agent">
     <div class="ds-cli-model-picker">
@@ -101,7 +153,7 @@
         </div>
         <div class="ds-cli-model-list" id="models-dark" role="listbox" aria-label="Agent options">
           <div class="ds-cli-model-row" id="models-dark-0" role="option" aria-selected="false"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">Claude Code</span></span><kbd class="ds-cli-model-key">⌘1</kbd><button type="button" class="ds-cli-model-star" aria-pressed="false" aria-label="Star Claude Code" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button></div>
-          <div class="ds-cli-model-row" id="models-dark-1" role="option" aria-selected="true"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">Opus 5.5</span><span class="ds-cli-model-row-id">opus</span></span><kbd class="ds-cli-model-key">⌘2</kbd><button type="button" class="ds-cli-model-star" aria-pressed="true" aria-label="Unstar Opus 5.5" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="currentColor"/></svg></button></div>
+          <div class="ds-cli-model-row" id="models-dark-1" role="option" aria-selected="true"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">Opus 5.5</span></span><kbd class="ds-cli-model-key">⌘2</kbd><button type="button" class="ds-cli-model-star" aria-pressed="true" aria-label="Unstar Opus 5.5" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="currentColor"/></svg></button></div>
           <div class="ds-cli-model-row" id="models-dark-2" role="option" aria-selected="false" data-active="true"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">Sonnet 5</span></span><kbd class="ds-cli-model-key">⌘3</kbd><button type="button" class="ds-cli-model-star" aria-pressed="false" aria-label="Star Sonnet 5" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button></div>
           <div class="ds-cli-model-row" id="models-dark-3" role="option" aria-selected="false"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name ds-cli-model-row-name--mono">claude-haiku-5-20261101</span></span><span class="ds-cli-model-row-note">Not listed</span><kbd class="ds-cli-model-key">⌘4</kbd><button type="button" class="ds-cli-model-star" aria-pressed="false" aria-label="Star claude-haiku-5-20261101" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button></div>
         </div>

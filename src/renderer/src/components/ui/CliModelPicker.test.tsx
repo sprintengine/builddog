@@ -332,7 +332,7 @@ test('CliModelPicker', async () => {
       const opus = () => view.rows()[1]!.textContent ?? ''
       assert.equal(
         opus(),
-        'Opus 5claude-opus-5Ctrl+2',
+        'Opus 5Ctrl+2',
         'under a rail filter the rail already said the provider, so the row does not repeat it',
       )
       assert.equal(
@@ -343,8 +343,117 @@ test('CliModelPicker', async () => {
       await view.type('opus')
       assert.match(
         view.rows()[0]!.textContent ?? '',
-        /Claude Code · /,
+        /Opus 5Claude CodeCtrl/,
         'a search spanning providers earns the provider line back',
+      )
+      view.unmount()
+    })
+
+    await run('the raw id shows only while two rows in the list have the same name', async () => {
+      const claude = OPTIONS[0]!
+      const twins = [
+        { id: 'claude-opus-5', label: 'Opus' },
+        { id: 'opus-preview', label: 'Opus' },
+        { id: 'claude-fable-5', label: 'Fable 5' },
+        { id: 'house-model' },
+      ]
+      const view = mountSurface({
+        options: [{ ...claude, modelSelection: { options: twins, allowCustomId: true } }],
+      })
+      assert.deepEqual(
+        view.rows().map((row) => row.textContent),
+        [
+          'Claude CodeCtrl+1',
+          'Opusclaude-opus-5Ctrl+2',
+          'Opusopus-previewCtrl+3',
+          'Fable 5Ctrl+4',
+          'house-modelCtrl+5',
+        ],
+      )
+      view.unmount()
+    })
+
+    await run('the key hints show only while Cmd or Ctrl is held, and keep their room', async () => {
+      const view = mountSurface({})
+      const shown = () => view.rows().map((row) => !row.querySelector('kbd')!.classList.contains('invisible'))
+      const none = [false, false, false, false]
+      const all = [true, true, true, true]
+      const send = (type: string, init: KeyboardEventInit) =>
+        act(async () => {
+          view.search().dispatchEvent(new dom.window.KeyboardEvent(type, { bubbles: true, ...init }))
+        })
+      assert.deepEqual(shown(), none, 'the hint is in the row, and is not drawn')
+      for (const [key, held] of [
+        ['Meta', { metaKey: true }],
+        ['Control', { ctrlKey: true }],
+      ] as const) {
+        await send('keydown', { key, ...held })
+        assert.deepEqual(shown(), all)
+        await send('keyup', { key })
+        assert.deepEqual(shown(), none)
+      }
+      await send('keydown', { key: 'Meta', metaKey: true })
+      await act(async () => {
+        dom.window.dispatchEvent(new dom.window.Event('blur'))
+      })
+      assert.deepEqual(shown(), none, 'a window that lost focus never hears the key come up')
+      view.unmount()
+    })
+
+    const RECENT_ROWS = [
+      { key: 'a', cli: 'codex', name: 'GPT-5.5', detail: 'High · Manual', selected: false },
+      { key: 'b', cli: 'claude-code', name: 'Opus 5', detail: '1M · Low · Fast · Auto access', selected: true },
+    ] as unknown as NonNullable<SurfaceProps['recents']>['rows']
+
+    await run('with recent setups the picker opens on them, under a clock above the star', async () => {
+      const picked: string[] = []
+      dom.window.localStorage.setItem('builddog.model-favourites', JSON.stringify(['codex:gpt-5.5']))
+      const view = mountSurface({
+        recents: { rows: RECENT_ROWS, onSelect: (key) => picked.push(key) },
+        permissions: (cli, model) =>
+          React.createElement('span', { 'data-permission-target': true }, `${cli}:${model ?? 'default'}`),
+      })
+      assert.deepEqual(
+        view.tabs().map((tab) => [tab.getAttribute('aria-label'), tab.getAttribute('aria-checked')]),
+        [
+          ['Recent', 'true'],
+          ['Starred', 'false'],
+          ['Claude Code', 'false'],
+          ['Codex', 'false'],
+        ],
+      )
+      assert.deepEqual(
+        view.rows().map((row) => [row.textContent, row.getAttribute('aria-selected')]),
+        [
+          ['GPT-5.5High · ManualCtrl+1', 'false'],
+          ['Opus 51M · Low · Fast · Auto accessCtrl+2', 'true'],
+        ],
+      )
+      assert.equal(view.container.querySelector('[data-model-star]'), null, 'a setup has no star')
+      const target = () => view.container.querySelector('[data-permission-target]')?.textContent
+      assert.equal(target(), 'claude-code:claude-opus-5')
+      await view.key(view.search(), 'ArrowUp')
+      assert.equal(target(), 'claude-code:claude-opus-5', 'the foot stays on the setup in use')
+
+      await view.key(view.search(), 'Enter')
+      await view.key(view.search(), '2', { metaKey: true })
+      await view.click(view.rows()[0])
+      assert.deepEqual(picked, ['a', 'b', 'a'], 'Enter, the chord and a click each pick a setup')
+
+      await view.type('opus')
+      assert.equal(view.rows().length, 2, 'a search is over every model, and never over the setups')
+      view.unmount()
+      dom.window.localStorage.clear()
+    })
+
+    await run('with no recent setups there is no clock, and the picker opens on the current CLI', () => {
+      const view = mountSurface({ recents: { rows: [], onSelect: () => {} } })
+      assert.deepEqual(
+        view.tabs().map((tab) => [tab.getAttribute('aria-label'), tab.getAttribute('aria-checked')]),
+        [
+          ['Claude Code', 'true'],
+          ['Codex', 'false'],
+        ],
       )
       view.unmount()
     })

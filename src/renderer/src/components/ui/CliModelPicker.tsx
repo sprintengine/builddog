@@ -1,5 +1,6 @@
 import React, { type JSX } from 'react'
 
+import { ScheduleGlyph } from '../AppIcons'
 import CliIcon from '../CliIcon'
 import { ChipButton } from './ChipButton'
 import { NewChip } from './NewChip'
@@ -57,8 +58,29 @@ const QUICK_SELECT_LIMIT = 9
 
 // The starred rail entry. Sentinel-shaped so it cannot collide with a plugin id.
 const FAVOURITES_FILTER = '__starred__'
+// The entry for the setups used last, shaped the same way.
+const RECENT_FILTER = '__recent__'
 
-type RailFilter = AgentCli | typeof FAVOURITES_FILTER
+type RailFilter = AgentCli | typeof FAVOURITES_FILTER | typeof RECENT_FILTER
+
+/**
+ * One setup used last, as a host that starts chats hands it over: the model's
+ * name, and the settings in words. The words are all that the row applies.
+ */
+export type RecentSetupRow = {
+  key: string
+  cli: AgentCli
+  name: string
+  /** Render the name in the mono face, for an id that nothing labelled. */
+  mono?: boolean
+  /** "High · Ask first": the settings that the row applies, its access always among them. */
+  detail: string
+  /** The setup in use now. */
+  selected: boolean
+}
+
+/** The setups used last, newest first, and what picking one does: it applies the whole setup and closes. */
+export type RecentSetups = { rows: ReadonlyArray<RecentSetupRow>; onSelect: (key: string) => void }
 
 // One rendered list entry: a model row under the key its star is stored as.
 type VisibleEntry = { row: ModelRow; key: string }
@@ -81,6 +103,8 @@ type ModelRow = {
   family?: CliModelFamily
   /** A probe on this machine first listed this model within NEW_FOR_DAYS. */
   isNew?: boolean
+  /** A setup used last, rather than a model: its settings are its second line, and it has no star. */
+  recent?: RecentSetupRow
 }
 
 // Hosted models (manifest-derived `hostedVia`, e.g. Kimi K3 and Z.AI GLM riding
@@ -144,6 +168,12 @@ export function buildModelRows(
   return rows
 }
 
+function recentEntry(recent: RecentSetupRow): VisibleEntry {
+  const key = `${RECENT_FILTER}:${recent.key}`
+  const { cli, name, mono = false } = recent
+  return { key, row: { key, cli, name, mono, provider: '', model: null, recent } }
+}
+
 function rowMatchesQuery(row: ModelRow, query: string): boolean {
   const needle = query.trim().toLowerCase()
   if (!needle) return true
@@ -170,6 +200,7 @@ export function CliModelPopoverSurface({
   groupNote,
   permissions,
   chosen = true,
+  recents,
 }: {
   ariaLabel: string
   options: ReadonlyArray<CliRuntimeOption>
@@ -226,13 +257,22 @@ export function CliModelPopoverSurface({
    * and model so browsing another agent cannot edit the previous row's preset.
    */
   permissions?: (cli: AgentCli, model: string | null) => React.ReactNode
+  /**
+   * The setups used last, for a host that starts chats. The picker opens on
+   * them when there are any. A host that does not carry the reasoning and the
+   * access passes none, because a row applies them together.
+   */
+  recents?: RecentSetups
 }): JSX.Element {
   const favourites = useModelFavourites()
   const favouriteSet = React.useMemo(() => new Set(favourites), [favourites])
   const [query, setQuery] = React.useState('')
-  const [filter, setFilter] = React.useState<RailFilter>(() =>
-    options.some((option) => option.value === currentCli) ? currentCli : (options[0]?.value ?? currentCli),
-  )
+  const hasRecents = (recents?.rows.length ?? 0) > 0
+  const [filter, setFilter] = React.useState<RailFilter>(() => {
+    if (hasRecents) return RECENT_FILTER
+    return options.some((option) => option.value === currentCli) ? currentCli : (options[0]?.value ?? currentCli)
+  })
+  const chordsShown = usePrimaryHeld()
   const railRef = React.useRef<HTMLDivElement | null>(null)
   const searchRef = React.useRef<HTMLInputElement | null>(null)
   const listId = React.useId()
@@ -273,7 +313,9 @@ export function CliModelPopoverSurface({
   // stops that leaving an empty list beside a rail where nothing is selected —
   // and, because the rail's tab stop follows the active entry, a rail Tab
   // cannot reach either.
-  const filterIsLive = filter === FAVOURITES_FILTER ? hasFavourites : true
+  // The entry for recent setups goes the same way when the machine stops
+  // offering the last of them.
+  const filterIsLive = filter === FAVOURITES_FILTER ? hasFavourites : filter === RECENT_FILTER ? hasRecents : true
   const activeFilter: RailFilter = filterIsLive ? filter : currentCli
   // Searching reaches across every provider — a name you can spell is faster
   // than a rail you have to pick first — so a live query suspends the filter
@@ -287,10 +329,19 @@ export function CliModelPopoverSurface({
     ? rows.filter((row) => rowMatchesQuery(row, query)).map(composeEntry)
     : activeFilter === FAVOURITES_FILTER
       ? starredEntries
-      : rows.filter((row) => row.cli === activeFilter).map(composeEntry)
+      : activeFilter === RECENT_FILTER
+        ? (recents?.rows ?? []).map(recentEntry)
+        : rows.filter((row) => row.cli === activeFilter).map(composeEntry)
+
+  // The id tells apart two rows that would otherwise read the same. Beside a
+  // name that is already the only one of its kind it is noise.
+  const repeatedNames = new Set(
+    visible.map(({ row }) => row.name).filter((name, index, names) => names.indexOf(name) !== index),
+  )
 
   const effectiveModel = effectiveModelFor(currentCli)
   const isSelected = (row: ModelRow): boolean => {
+    if (row.recent) return row.recent.selected
     if (!chosen || row.cli !== currentCli) return false
     if (row.model === null) return !effectiveModel
     if (row.family) return row.family.variants.some((variant) => variant.id === effectiveModel)
@@ -324,9 +375,13 @@ export function CliModelPopoverSurface({
   })()
   const optionId = (index: number): string => `${listId}-option-${index}`
   const permissionRow = visible[activeIndex]?.row
-  const permissionControl = permissionRow
-    ? permissions?.(permissionRow.cli, isSelected(permissionRow) ? (effectiveModel ?? null) : permissionRow.model)
-    : null
+  // A recent setup says its own access, so over those rows the control stays
+  // on the setup in use, as the rest of the foot does.
+  const permissionControl = permissionRow?.recent
+    ? permissions?.(currentCli, effectiveModel ?? null)
+    : permissionRow
+      ? permissions?.(permissionRow.cli, isSelected(permissionRow) ? (effectiveModel ?? null) : permissionRow.model)
+      : null
 
   // `scrollIntoView` is optional-called: jsdom does not implement it, and the
   // node tests drive this surface for real rather than through a shim.
@@ -335,6 +390,10 @@ export function CliModelPopoverSurface({
   }, [activeIndex])
 
   const choose = ({ row }: VisibleEntry): void => {
+    if (row.recent) {
+      recents?.onSelect(row.recent.key)
+      return
+    }
     if (row.model === null) {
       const option = options.find((entry) => entry.value === row.cli)
       if (option?.modelSelection) onSelectModel(row.cli, null)
@@ -474,6 +533,15 @@ export function CliModelPopoverSurface({
     label: string
     glyph: React.ReactNode
   }> = [
+    ...(hasRecents
+      ? [
+          {
+            key: RECENT_FILTER as RailFilter,
+            label: copy.ui.cliModelPicker.recent,
+            glyph: <ScheduleGlyph className="size-icon-sm" />,
+          },
+        ]
+      : []),
     ...(hasFavourites
       ? [
           {
@@ -584,6 +652,8 @@ export function CliModelPopoverSurface({
                 active={activeIndex === index}
                 chord={index < QUICK_SELECT_LIMIT ? index + 1 : undefined}
                 chordModifier={chordModifier}
+                chordShown={chordsShown}
+                showId={repeatedNames.has(entry.row.name)}
                 showProvider={searching || activeFilter === FAVOURITES_FILTER}
                 starred={favouriteSet.has(entry.key)}
                 onHighlight={() => setActiveKey(entry.key)}
@@ -728,6 +798,8 @@ function ModelRowView({
   active,
   chord,
   chordModifier,
+  chordShown,
+  showId,
   showProvider,
   starred,
   onHighlight,
@@ -744,6 +816,10 @@ function ModelRowView({
   active: boolean
   chord?: number
   chordModifier: string
+  /** Whether the key hint is drawn. Its room is kept either way, so the row does not move. */
+  chordShown: boolean
+  /** True while another row in the list has the same name, so the id tells them apart. */
+  showId: boolean
   /** True while the list spans more than one provider (searching, or the starred filter). */
   showProvider: boolean
   starred: boolean
@@ -753,7 +829,9 @@ function ModelRowView({
   onLeaveStar: () => void
   onSelect: () => void
 }): JSX.Element {
-  const detail = [showProvider && row.model !== null ? row.provider : null, row.monoId].filter(Boolean).join(' · ')
+  const detail = [showProvider && row.model !== null ? row.provider : null, showId ? row.monoId : null]
+    .filter(Boolean)
+    .join(' · ')
   return (
     <div
       id={id}
@@ -789,9 +867,12 @@ function ModelRowView({
         {/* The second line qualifies the name; it never restates it. The
             provider appears only while the list spans more than one — under a
             rail filter the rail already said it, and on the CLI's own row the
-            name IS the provider. The raw id appears only when the label does
-            not already spell it (meaningfulModelId). */}
-        {detail ? (
+            name IS the provider. The raw id appears only when another row in
+            the list has the same name, and the label does not already spell it
+            (meaningfulModelId). A recent setup says its settings here. */}
+        {row.recent ? (
+          <span className="block truncate text-meta text-[color:var(--text-muted)]">{row.recent.detail}</span>
+        ) : detail ? (
           <span className="block truncate font-mono text-micro tracking-wide text-[color:var(--text-subtle)]">
             {detail}
           </span>
@@ -801,56 +882,60 @@ function ModelRowView({
         <span className="shrink-0 whitespace-nowrap text-micro text-[color:var(--text-muted)]">{row.note}</span>
       ) : null}
       {chord ? (
-        <kbd className="shrink-0 rounded-xs bg-[color:var(--bg-active)] px-1 font-mono text-micro tracking-wide text-[color:var(--text-subtle)]">
+        <kbd
+          className={`shrink-0 rounded-xs bg-[color:var(--bg-active)] px-1 font-mono text-micro tracking-wide text-[color:var(--text-subtle)] ${chordShown ? '' : 'invisible'}`}
+        >
           {chordModifier}
           {chord}
         </kbd>
       ) : null}
-      <button
-        type="button"
-        data-model-star="true"
-        aria-pressed={starred}
-        aria-label={`${starred ? copy.ui.cliModelPicker.unstar : copy.ui.cliModelPicker.star} ${row.name}`}
-        tabIndex={-1}
-        onClick={(event) => {
-          event.stopPropagation()
-          onToggleStar()
-        }}
-        onKeyDown={(event) => {
-          event.stopPropagation()
-          // The way back to the field. Escape is deliberately NOT bound here:
-          // Escape closes the surface from anywhere inside it, and a key that
-          // means two things depending on where focus sits is worse than a
-          // second one that always means the same thing.
-          if (event.key !== 'ArrowLeft') return
-          event.preventDefault()
-          onLeaveStar()
-        }}
-        className={[
-          'interactive grid size-5 shrink-0 place-items-center rounded-xs',
-          'text-[color:var(--text-disabled)] hover:text-[color:var(--text-default)]',
-          // Revealed on hover, on the keyboard HIGHLIGHT, and on its own focus —
-          // hover-only is a bug. The highlight earns a reveal because ArrowRight
-          // from the field is the star's only keyboard path, and an affordance
-          // that appears solely under a pointer cannot advertise it. A starred
-          // row keeps its mark at rest, which is the whole point of it.
-          //
-          // The highlight is branched in JS rather than written as a
-          // `group-data-[active=true]/row:` variant: that variant appears
-          // nowhere else in the app, and tokens.ts documents at length what a
-          // variant Tailwind never emits costs — an affordance that silently
-          // renders inert. `opacity-100` is a utility the stylesheet certainly
-          // has.
-          starred
-            ? 'text-[color:var(--text-muted)]'
-            : active
-              ? 'opacity-100'
-              : 'opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100',
-          FOCUS_RING_CLASS,
-        ].join(' ')}
-      >
-        <StarGlyph filled={starred} stroked={!starred} className="size-icon-xs" />
-      </button>
+      {row.recent ? null : (
+        <button
+          type="button"
+          data-model-star="true"
+          aria-pressed={starred}
+          aria-label={`${starred ? copy.ui.cliModelPicker.unstar : copy.ui.cliModelPicker.star} ${row.name}`}
+          tabIndex={-1}
+          onClick={(event) => {
+            event.stopPropagation()
+            onToggleStar()
+          }}
+          onKeyDown={(event) => {
+            event.stopPropagation()
+            // The way back to the field. Escape is deliberately NOT bound here:
+            // Escape closes the surface from anywhere inside it, and a key that
+            // means two things depending on where focus sits is worse than a
+            // second one that always means the same thing.
+            if (event.key !== 'ArrowLeft') return
+            event.preventDefault()
+            onLeaveStar()
+          }}
+          className={[
+            'interactive grid size-5 shrink-0 place-items-center rounded-xs',
+            'text-[color:var(--text-disabled)] hover:text-[color:var(--text-default)]',
+            // Revealed on hover, on the keyboard HIGHLIGHT, and on its own focus —
+            // hover-only is a bug. The highlight earns a reveal because ArrowRight
+            // from the field is the star's only keyboard path, and an affordance
+            // that appears solely under a pointer cannot advertise it. A starred
+            // row keeps its mark at rest, which is the whole point of it.
+            //
+            // The highlight is branched in JS rather than written as a
+            // `group-data-[active=true]/row:` variant: that variant appears
+            // nowhere else in the app, and tokens.ts documents at length what a
+            // variant Tailwind never emits costs — an affordance that silently
+            // renders inert. `opacity-100` is a utility the stylesheet certainly
+            // has.
+            starred
+              ? 'text-[color:var(--text-muted)]'
+              : active
+                ? 'opacity-100'
+                : 'opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100',
+            FOCUS_RING_CLASS,
+          ].join(' ')}
+        >
+          <StarGlyph filled={starred} stroked={!starred} className="size-icon-xs" />
+        </button>
+      )}
     </div>
   )
 }
@@ -862,6 +947,27 @@ function ModelRowView({
 // wrong platform for the life of the session.
 function quickSelectModifier(): string {
   return typeof window !== 'undefined' && window.api?.platform === 'darwin' ? '⌘' : copy.ui.cliModelPicker.ctrl
+}
+
+// Whether Cmd or Ctrl is down, which is when the rows show their key hints.
+// Heard on the window as the event goes down, because the search field stops
+// the keys that it takes. A window that loses focus never hears the key come
+// up, so that ends it too.
+function usePrimaryHeld(): boolean {
+  const [held, setHeld] = React.useState(false)
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => setHeld(event.metaKey || event.ctrlKey)
+    const onBlur = (): void => setHeld(false)
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('keyup', onKey, true)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('keyup', onKey, true)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [])
+  return held
 }
 
 function SearchGlyph(): JSX.Element {

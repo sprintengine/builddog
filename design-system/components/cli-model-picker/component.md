@@ -31,7 +31,7 @@ surface's foot, not on a second control beside the trigger.
 | Trigger chevron | `.ds-trigger-chevron` | yes — `text.disabled`, `aria-hidden` |
 | Surface | `.ds-cli-model-picker` | yes — inside a [popover](../popover/component.md) with `role="dialog"` |
 | Rail | `.ds-cli-model-rail` | yes — `role="radiogroup"`, vertical, a `border.subtle` hairline on its right |
-| Rail button | `.ds-cli-model-rail-button` | yes — one per runtime, `role="radio"`; a starred entry leads when anything is starred |
+| Rail button | `.ds-cli-model-rail-button` | yes — one per runtime, `role="radio"`; the recent entry leads when the host passes recent setups, then the starred entry when anything is starred |
 | Search row | `.ds-cli-model-search` | yes — a glyph and the search field |
 | Search field | `.ds-cli-model-search-input` | yes — `role="combobox"`, the surface's one focus home |
 | Group note | `.ds-cli-model-note` | no — a host's quiet line over one runtime's rows |
@@ -40,9 +40,10 @@ surface's foot, not on a second control beside the trigger.
 | Row mark | `.ds-cli-model-row-mark` | yes — the row's runtime mark |
 | Row name | `.ds-cli-model-row-name` | yes — `--mono` for a model nothing labelled |
 | Row id | `.ds-cli-model-row-id` | no — the mono second line |
+| Row setup | `.ds-cli-model-row-setup` | on a recent row — its settings in words |
 | Row note | `.ds-cli-model-row-note` | no — "Not listed" for a remembered model the catalogue dropped |
-| Key hint | `.ds-cli-model-key` | no — on the first nine rows |
-| Star button | `.ds-cli-model-star` | yes — the row's one control |
+| Key hint | `.ds-cli-model-key` | on the first nine rows — seen only while the key is held |
+| Star button | `.ds-cli-model-star` | on every row but a recent one — the row's one control |
 | Foot | `.ds-cli-model-foot` | when the model has an axis — the context window, the effort, a host's permission control |
 
 ### Trigger
@@ -65,8 +66,14 @@ A 28px square on `radius.control`, holding the runtime's mark at
 `icon.size.sm`. At rest it is `text.muted` on no ground. Under the pointer it
 takes `bg.hover` and `text.default`. The selected one takes `bg.selected` and
 `text.primary`, and keeps it under the pointer. Its tooltip names the runtime.
-The starred entry is the filled star, and it is there only while the person has
-starred a model that this machine still offers.
+The recent entry is the clock, at the very top. It is there only when the host
+passes recent setups that this machine can still run, and then the surface opens
+on it. The starred entry is the filled star, and it is there only while the
+person has starred a model that this machine still offers.
+
+The runtimes keep the order that the host gives them. New chat gives them with
+the ones used last first, and that order does not change while the surface is
+open.
 
 ### Search row
 
@@ -90,18 +97,36 @@ leads its models, with the runtime's name as its name.
   put it, so a pick made from memory still lands.
 - **Id line** — mono `font.size.micro` at `font.tracking.wide`, `text.subtle`.
   It carries the provider while the list spans more than one (a search, the
-  starred entry), and the model's id when the label does not already spell it:
-  `opus[1m]` beside "Opus" stays, `gpt-5.5` beside "GPT-5.5" goes. It never
-  restates the name.
+  starred entry). It carries the model's id only when two rows of the list on
+  screen would otherwise have the same name, so that a person can tell them
+  apart. Most rows have no second line.
 - **Note** — `font.size.micro`, `text.muted`. "Not listed" marks a remembered
   model the catalogue dropped; it still launches with that id.
 - **Key hint** — the quick-select chord, `⌘1` to `⌘9` (`Ctrl+1` off macOS), on
   the first nine rows of what is shown. Mono `font.size.micro` in `text.subtle`
-  on `bg.active`, `radius.chip`. A label, never a target.
+  on `bg.active`, `radius.chip`. A label, never a target. It is seen only while
+  ⌘ (`Ctrl` off macOS) is held, and it keeps its place while it is hidden, so
+  the row does not change width. It clears when the window loses focus.
 - **Star** — a 20px button on `radius.chip` with the star at `icon.size.xs`.
 
 The row is inset `space.xs` with `space.sm` before the mark, on
 `radius.control`, with `space.sm` between its parts.
+
+### Recent row
+
+A whole setup that a chat was started with: the runtime, the model and every
+setting. There are at most five, newest first. It is a model row with two
+differences.
+
+- **Setup line** — the settings in words, under the name, in `font.size.meta`
+  and `text.muted`: "High · Ask first". It names the context window only when it
+  is not the model's usual one, then the effort, then "Fast" when it is on, then
+  the access. The access is always there. The line says exactly what the row
+  applies.
+- **No star** — a star keeps a model, and this row is more than a model.
+
+A setup whose runtime, model or access this machine does not offer is not
+shown. The selected row is the one that equals the setup in force.
 
 ### Foot
 
@@ -110,14 +135,16 @@ selector, then the effort selector, then a host's permission control, at the
 end of the row and in that order. Each appears only when the runtime offers
 that axis. The context window sits before the effort because it is a property
 of the model, and the effort is the one changed more often. The row wraps
-rather than truncates. It is separated from the list by space alone.
+rather than truncates. It is separated from the list by space alone. Over the
+recent rows the foot is still about the setup in force.
 
 ## Variants
 
 None. Every host opens the same surface with the same axes in the same place:
 the composer's engine chip, a settings row, a scheduled agent's form, an extension's
-panel. A host may pass a group note and a permission control; it may not
-rearrange the parts.
+panel. A host may pass a group note, a permission control and recent setups; it
+may not rearrange the parts. Only New chat passes recent setups, because it is
+where a chat is started.
 
 ## States
 
@@ -131,6 +158,8 @@ rearrange the parts.
 | Model row | hover | `bg.hover`, `text.primary` |
 | Model row | highlighted | the same as hover: `data-active="true"`, the field's `aria-activedescendant` |
 | Model row | selected | `bg.selected`, `text.primary`, held under the pointer and the highlight |
+| Key hint | rest | hidden, its place kept (`visibility: hidden`) |
+| Key hint | ⌘ or `Ctrl` held | shown |
 | Star | rest | hidden (`opacity: 0`) |
 | Star | revealed | on the row's hover, on the highlight, on its own focus: `text.disabled`, `text.default` under the pointer |
 | Star | starred | always shown, `text.muted`, the star filled |
@@ -149,6 +178,9 @@ advertise it.
 - **Selecting a row picks the runtime and the model together**, in one action,
   and closes the surface. Choosing a runtime's own row picks its default model.
   Choosing the selected family again keeps the context window picked on it.
+- **Selecting a recent row applies the whole setup**: the runtime, the model,
+  the context window, the effort, Fast and the access together, and closes the
+  surface.
 - **Stars are the person's own.** They are stored by the app, across every host
   of the picker, and a host never reads them. A star on a model this machine
   does not offer is kept and not shown.

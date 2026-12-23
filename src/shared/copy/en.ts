@@ -17375,6 +17375,7 @@ export const en = {
       fast: 'Fast',
       fastCosts: 'Replies come faster. It uses more of your plan, and it can cost extra.',
       starred: 'Starred',
+      recent: 'Recent',
       provider: 'Provider',
       search: (ariaLabel: unknown) => `Search ${ariaLabel}`,
       searchModels: 'Search models…',
@@ -18387,6 +18388,10 @@ export const en = {
         skipEveryPromptTrustedRepos: 'Never asks. Use only in repos you trust.',
         theCLIsDefaultNoPermission: 'Uses the CLI’s own permission settings.',
         bypass: 'Bypass',
+      },
+      // src/renderer/src/components/workspace/agentComposer/recentSetups.ts
+      recentSetups: {
+        autoAccess: 'Auto access',
       },
       // src/renderer/src/components/workspace/agentComposer/ComposerOptionsMenu.tsx
       composerOptionsMenu: {
