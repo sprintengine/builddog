@@ -13,6 +13,9 @@
   are kept so, and `McpServerConfig.argsLine` is the arguments as they were
   typed. A client that does not know them can write a server back without them:
   the names stay while the server runs the same thing.
+- `PluginRegistryListEntry.terminalMcpSecrets` says how a terminal of a CLI
+  takes a secret value of an MCP server, so that a client can say which
+  terminals start a server without it.
 
 ### Added (video and sound in a chat)
 

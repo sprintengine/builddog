@@ -199,6 +199,7 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
     mcpServerValues: async (settings, { cli, ...launch }) => {
       const manifest = getPluginById(cli)?.manifest
       const { incomplete, ...ready } = await terminalServerValues(settings, deps.mcpServerValues, {
+        client: cli,
         manifest,
         ...launch,
       })

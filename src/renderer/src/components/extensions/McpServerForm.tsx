@@ -4,6 +4,10 @@ import type { McpServerInput, McpServerValue } from '../../../../../packages/stu
 import { copy } from '../../../../shared/copy'
 import type { McpServerConfig } from '../../../../shared/electron-api'
 import { shownArgumentLine } from '../../../../shared/mcp/argument-line'
+import { isWslHostId } from '../../../../shared/execution-host'
+import { NEW_SERVER_CLIENTS, terminalsWithoutSecrets } from '../../../../shared/mcp/terminal-secrets'
+import { useExecutionHosts } from '../../hooks/useExecutionHosts'
+import { useWorkspaceStore } from '../../store/workspaceStore'
 import { agentSettingsApi } from '../../studio/agentSettings'
 import { Checkbox, CloseIconButton, Field, GhostButton, InlineNotice, Input, OutlineButton, PrimaryButton } from '../ui'
 
@@ -65,6 +69,11 @@ export function McpServerForm({
   const [problem, setProblem] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const reached = isAddress(target)
+  // A plugin's server keeps every value that the person types as a secret.
+  const plain = (reached ? server?.headers : server?.env) ?? {}
+  const secrets = (reached ? headers : variables).filter(
+    (row) => row.saved || (row.value && (row.secret || (fromPlugin && plain[row.name] !== row.value))),
+  )
 
   const submit = async (): Promise<void> => {
     const input: McpServerInput = {
@@ -153,6 +162,12 @@ export function McpServerForm({
         </Field>
       ) : null}
       <p className="text-meta text-[color:var(--text-muted)]">{words.whenItTakesEffect}</p>
+      {secrets.length > 0 ? (
+        <TerminalsWithoutSecrets
+          clients={server?.clients ?? NEW_SERVER_CLIENTS}
+          variables={reached ? [] : secrets.map((row) => row.name.trim())}
+        />
+      ) : null}
       {problem ? <InlineNotice tone="error">{problem}</InlineNotice> : null}
       <div className="flex items-center gap-2">
         <PrimaryButton size="sm" type="submit" disabled={saving || !name.trim() || !target.trim()}>
@@ -163,6 +178,25 @@ export function McpServerForm({
         </GhostButton>
       </div>
     </form>
+  )
+}
+
+/** Says which terminals on this computer start the server without its secrets; nothing when all get them. */
+function TerminalsWithoutSecrets({
+  clients,
+  variables,
+}: {
+  clients: readonly string[]
+  variables: readonly string[]
+}): React.JSX.Element | null {
+  const clis = useWorkspaceStore((state) => state.pluginCatalogEntries)
+  const wsl = useExecutionHosts({ all: true }).listing?.hosts.some((host) => isWslHostId(host.id)) ?? false
+  const { always, withConnectors } = terminalsWithoutSecrets(clis, clients, variables)
+  if (always.length + withConnectors.length === 0 && !wsl) return null
+  return (
+    <p className="text-meta text-[color:var(--text-muted)]">
+      {words.terminalsWithoutSecrets(always, withConnectors, wsl)}
+    </p>
   )
 }
 

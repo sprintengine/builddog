@@ -17,11 +17,13 @@ vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
 // main area. It renders against the real module registry and the real store;
 // only the window's Studio is a double.
 
+let machines = ['local']
 ;(window as unknown as { api: unknown }).api = new Proxy(
   {},
   {
     get(_target, key) {
       if (key === 'platform') return 'darwin'
+      if (key === 'hostsList') return async () => ({ hosts: machines.map((id) => ({ id })), wsl: null })
       if (typeof key !== 'string') return undefined
       // Only the subscriptions: a Studio call answered here would be taken
       // ahead of the double's.
@@ -83,6 +85,7 @@ const server = (id: string, name: string, enabled = true) => ({
 })
 
 beforeEach(() => {
+  machines = ['local']
   resetAgentSkillsDouble()
   resetAgentSettingsDouble()
   agentSkillsDouble.workspaceSkillsList = async () => ({
@@ -394,4 +397,41 @@ test('a web address takes headers and the variable that holds its token, in plac
   await act(async () => button('Add server').click())
   await settle()
   expect(saved).toEqual([{ name: 'Web', url: 'https://example.com/mcp', env: [{ name: 'TOKEN' }], headers: [] }])
+})
+
+test('a server with a secret says which terminals here start it without the secret', async () => {
+  const cli = (id: string, displayName: string, terminalMcpSecrets: 'reference' | 'named-variables' | 'none') =>
+    ({ id, displayName, terminalMcpSecrets }) as never
+  const appSettings = useWorkspaceStore.getState().appSettings
+  const open = async (over: object, clients = ['alpha', 'beta', 'gamma']) => {
+    const servers = { notes: { ...server('notes', 'Notes'), clients, ...over } }
+    useWorkspaceStore.setState({
+      pluginCatalogEntries: [
+        cli('alpha', 'Alpha', 'reference'),
+        cli('beta', 'Beta', 'named-variables'),
+        cli('gamma', 'Gamma', 'none'),
+      ],
+      appSettings: { ...appSettings, mcp: { syncEnabled: true, servers } },
+    })
+    await render()
+    await act(async () => button('Show details for Notes').click())
+    await settle()
+    const said = /Chats get the secret values[^.]*\./u.exec(host.textContent ?? '')?.[0]
+    await act(async () => button('Cancel').click())
+    return said
+  }
+  const start = 'Chats get the secret values, but'
+  expect(await open({ env: { KEY: 'plain' } })).toBeUndefined()
+  expect(await open({ savedEnvNames: ['KEY'] }, ['alpha'])).toBeUndefined()
+  expect(await open({ savedEnvNames: ['KEY'] })).toBe(
+    `${start} Gamma terminals and Beta terminals that start with connectors start this server without them.`,
+  )
+  // Every terminal of a CLI that reads the variable itself goes without.
+  expect(await open({ savedEnvNames: ['OPENAI_API_KEY'] }, ['beta'])).toBe(
+    `${start} Beta terminals start this server without them.`,
+  )
+  machines = ['local', 'wsl:Ubuntu']
+  expect(await open({ savedEnvNames: ['KEY'] }, ['alpha'])).toBe(
+    `${start} terminals in WSL start this server without them.`,
+  )
 })

@@ -14,6 +14,7 @@
 // its table (`inlineEnv`).
 
 import type { ConversationMcpServer } from '../shared/conversation-runtime'
+import { STEERING_ENV } from '../shared/mcp/terminal-secrets'
 import { STUDIO_MCP_SERVER_ID } from '../shared/product-identity'
 import { MCP_SECRET_ENV_PREFIX, TOOL_TIMEOUT_MS_ENV } from '../shared/studio-env'
 
@@ -48,18 +49,15 @@ export function codexMcpEnv(base: Readonly<Record<string, string | undefined>>):
 
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u
 
-// Variables that steer how a process runs, or that Studio or Codex set
-// themselves. A server value under one of these names stays in its table: in
-// the CLI's own environment it would change the CLI, not just the server.
-const STEERING_ENV =
-  /^(?:PATH|HOME|USER|LOGNAME|SHELL|PWD|TERM|COLORTERM|FORCE_HYPERLINK|TMPDIR|TMP|TEMP|LANG|WSLENV|COMSPEC|PATHEXT|SYSTEMROOT|WINDIR|USERPROFILE|APPDATA|LOCALAPPDATA)$|^(?:LC_|NODE_|NPM_|LD_|DYLD_|ELECTRON_|BUILDDOG_|CODEX_|OPENAI_|RUST_|GIT_|SSL_|XDG_)|_PROXY$/iu
-
 /** A value the environment can carry: one line (a WSL child reads each from stdin) with no NUL. */
 function carriable(value: string): boolean {
   return !/[\r\n\0]/u.test(value)
 }
 
-/** Puts `value` in the environment under `key`, unless that would change a variable already set. */
+/**
+ * Puts `value` in the environment under `key`, unless that would change the CLI
+ * itself or a variable already set. One that cannot go there stays in its table.
+ */
 function carryServerEnv(carrier: CodexMcpEnv, key: string, value: string): boolean {
   if (!ENV_NAME.test(key) || STEERING_ENV.test(key) || !carriable(value)) return false
   const already = carrier.base[key]

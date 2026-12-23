@@ -15,6 +15,7 @@
 
 import type { McpServerConfig, McpSettings } from '../../shared/electron-api'
 import type { PluginManifest } from '../../shared/plugin-manifest'
+import { terminalMcpSecrets } from '../../shared/mcp/terminal-secrets'
 import { MCP_SECRET_ENV_PREFIX } from '../../shared/studio-env'
 import { codexMcpEnv, codexMcpServerFields } from '../../main/codex-mcp-overrides'
 import { hasSavedValues, withValues, type McpServerValueStore } from './mcp-server-values'
@@ -28,6 +29,8 @@ export type TerminalServerValues = {
 }
 
 type Launch = {
+  /** The CLI, as a server's `clients` name it. */
+  client: string
   manifest: Pick<PluginManifest, 'mcpConfig' | 'launchIntegration'> | undefined
   wsl: boolean
   /** A launch that writes its one server into its worktree's own settings. */
@@ -41,17 +44,19 @@ export async function terminalServerValues(
 ): Promise<TerminalServerValues> {
   const env: Record<string, string> = {}
   const incomplete: string[] = []
-  if (!Object.values(settings.servers).some(hasSavedValues)) return { settings, env, incomplete }
+  // Another server's values have no business in this terminal's environment.
+  const starts = (server: McpServerConfig) =>
+    settings.syncEnabled && server.enabled && server.clients.includes(launch.client) && hasSavedValues(server)
+  if (!Object.values(settings.servers).some(starts)) return { settings, env, incomplete }
   await store.open()
-  const format = launch.manifest?.mcpConfig?.format
-  const reference = launch.wsl
-    ? null
-    : format === 'claude-code'
-      ? (name: string) => `\${${name}}`
-      : format === 'opencode'
+  const way = launch.wsl ? 'none' : terminalMcpSecrets(launch.manifest)
+  const reference =
+    way !== 'reference'
+      ? null
+      : launch.manifest?.mcpConfig?.format === 'opencode'
         ? (name: string) => `{env:${name}}`
-        : null
-  const onCodexCommandLine = !launch.wsl && !launch.connector && launch.manifest?.launchIntegration?.route === 'codex'
+        : (name: string) => `\${${name}}`
+  const onCodexCommandLine = way === 'named-variables' && !launch.connector
 
   const byReference = (values: Record<string, string>) =>
     Object.fromEntries(
@@ -63,7 +68,7 @@ export async function terminalServerValues(
     )
 
   const ready = (server: McpServerConfig): McpServerConfig => {
-    if (!hasSavedValues(server)) return server
+    if (!starts(server)) return server
     const values = store.get(server.id)
     if (values && reference)
       return withValues(server, { env: byReference(values.env), headers: byReference(values.headers) })

@@ -186,7 +186,7 @@ test('a terminal gets a value by reference, or not at all where only a plain fil
   await f.form.save(input({ env: [{ name: 'KEY', value: KEY, secret: true }] }))
   const at = async (mcpConfig: object, route?: string, over = {}) => {
     const manifest = { mcpConfig, ...(route ? { launchIntegration: { route } } : {}) } as never
-    const launch = { manifest, wsl: false, connector: false, ...over }
+    const launch = { client: 'codex', manifest, wsl: false, connector: false, ...over }
     const ready = await terminalServerValues(f.settings.get().mcp, f.values, launch)
     return { value: ready.settings.servers['my-notes']!.env?.KEY, env: ready.env, incomplete: ready.incomplete }
   }
@@ -199,6 +199,12 @@ test('a terminal gets a value by reference, or not at all where only a plain fil
   expect(await at({ format: 'codex' })).toEqual(left)
   expect(await at({ format: 'codex' }, 'codex', { connector: true })).toEqual(left)
   expect(await at({ format: 'claude-code' }, 'claude', { wsl: true })).toEqual(left)
+  // A terminal that does not start the server is handed nothing of it.
+  const none = { value: undefined, env: {}, incomplete: [] }
+  expect(await at({ format: 'claude-code' }, 'claude', { client: 'other' })).toEqual(none)
+  f.settings.update({ mcp: { servers: { 'my-notes': { ...f.server('my-notes'), enabled: false } } } }, 'ui')
+  expect(await at({ format: 'claude-code' }, 'claude')).toEqual(none)
+  f.settings.update({ mcp: { servers: { 'my-notes': { ...f.server('my-notes'), enabled: true } } } }, 'ui')
   // A name that Codex reads itself would stay on its command line.
   await f.form.save(input({ id: 'my-notes', env: [{ name: 'OPENAI_API_KEY', value: KEY, secret: true }] }))
   expect((await at({ format: 'codex' }, 'codex')).incomplete).toEqual(['My notes'])

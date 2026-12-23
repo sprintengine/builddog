@@ -9,6 +9,7 @@ import { copy } from '../../shared/copy'
 import type { McpServerConfig } from '../../shared/electron-api'
 import { argumentsOfLine } from '../../shared/mcp/argument-line'
 import { normalizeServer } from '../../shared/mcp/normalize-server'
+import { NEW_SERVER_CLIENTS } from '../../shared/mcp/terminal-secrets'
 import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import type { McpServerValueStore } from './mcp-server-values'
 
@@ -112,7 +113,7 @@ export function createMcpServerForm(deps: {
       ...(before ?? {
         enabled: true,
         required: false,
-        clients: ['codex', 'claude-code'],
+        clients: NEW_SERVER_CLIENTS,
         scope: 'workspace',
         source: 'custom',
       }),

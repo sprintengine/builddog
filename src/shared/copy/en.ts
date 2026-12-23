@@ -799,6 +799,14 @@ export const en = {
       addHeader: 'Add a header',
       whenItTakesEffect:
         'A running chat gets the change with its next message, or in its next session if its agent can’t add a server while it runs. Restart a terminal for it to get the change.',
+      terminalsWithoutSecrets: (always: string[], withConnectors: string[], wsl: boolean) => {
+        const terminals = [
+          ...always.map((cli) => `${cli} terminals`),
+          ...(wsl ? ['terminals in WSL'] : []),
+          ...withConnectors.map((cli) => `${cli} terminals that start with connectors`),
+        ]
+        return `Chats get the secret values, but ${new Intl.ListFormat('en').format(terminals)} start this server without them.`
+      },
       add: 'Add server',
       save: 'Save',
       cancel: 'Cancel',
