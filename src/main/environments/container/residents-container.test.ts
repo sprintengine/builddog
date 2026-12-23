@@ -39,7 +39,7 @@ test('it has its own home and logins, the agent cache read-only, and neither the
 
 test('the server in it is told that it is the agents’ computer, and whether it may have a browser', () => {
   expect(runContainerScript(input())).toContain(
-    ' -e BUILDDOG_RESIDENTS=1 -e BUILDDOG_RESIDENTS_BROWSER=1 -e BUILDDOG_RESIDENTS_CHROME=/opt/chrome/chrome ',
+    ' -e BUILDDOG_RESIDENTS=1 -e BUILDDOG_RESIDENTS_BROWSER=1 ',
   )
   expect(runContainerScript(input(false))).toContain(' -e BUILDDOG_RESIDENTS_BROWSER=0 ')
   expect(() => runContainerScript({ ...input(), env: { BUILDDOG_X: '1; id' } })).toThrow()

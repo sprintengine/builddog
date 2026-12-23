@@ -38,4 +38,5 @@ test('Chrome and agent-browser are pinned, and each download is checked before i
   for (const step of added.split('\n\n').filter((each) => each.includes('curl ')))
     assert.ok(step.indexOf('sha256sum -c -') < step.search(/unzip -q|tar /u))
   assert.ok(added.includes(`${RESIDENTS_CHROME} --version`))
+  assert.ok(added.includes(`ENV BUILDDOG_RESIDENTS_CHROME=${RESIDENTS_CHROME}\n`))
 })

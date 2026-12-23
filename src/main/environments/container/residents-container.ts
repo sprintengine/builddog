@@ -1,7 +1,6 @@
 import { AGENTS_VOLUME } from './container-agents'
 import { LOGINS_LABEL, LOGINS_VOLUME } from './container-logins'
 import { dockerCommand, type RunContainerInput } from './container-scripts'
-import { RESIDENTS_CHROME } from './residents-image'
 
 // How the container that the long-lived agents share is started
 // (docs/design/long-lived-agents.md, "The container"), and the one thing that
@@ -38,7 +37,6 @@ export function residentsRunInput(input: {
     env: {
       BUILDDOG_RESIDENTS: '1',
       BUILDDOG_RESIDENTS_BROWSER: input.browser ? '1' : '0',
-      BUILDDOG_RESIDENTS_CHROME: RESIDENTS_CHROME,
     },
   }
 }
