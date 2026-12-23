@@ -578,6 +578,15 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     const host = createConversationHost()
     const key = host.resolveKey(chat.workspaceId, chat.agentId)
     if (!key) return false
+    // Some agent CLIs name their own models, and a server that has just started
+    // has not heard them yet, so the switch would be refused. Asked for first,
+    // but not for long: a chat that is being opened waits for this.
+    const agent = workspaceRegistry.getRecord(chat.workspaceId)?.agents?.[chat.agentId]
+    const providerId = agent?.conversation?.providerId
+    if (providerId) {
+      const asked = conversations.listAgentModels({ providerId, cwd: key.workspaceRoot, probe: true }).catch(() => null)
+      await Promise.race([asked, new Promise((resolve) => setTimeout(resolve, 10_000).unref())])
+    }
     const switched = await host.command(key, DOG_CLIENT_ID, randomUUID(), { kind: 'setModel', modelId })
     if (!switched.ok)
       void writeDiagnosticLog({
