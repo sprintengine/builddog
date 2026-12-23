@@ -112,7 +112,9 @@ message (Claude Code) or takes its policy per turn (Codex) shows the failure.
 The failed attempt is dropped, the chip reads No flag, and a warning over the
 chat box names the mode that failed and the runtime's error. The agent record
 keeps the person's choice, so the next start tries it again. A runtime that
-fails with no flag as well keeps its mode and reports its first failure.
+fails with no flag as well keeps its mode and reports its first failure. A
+start whose second attempt fails for another reason, such as a sign-in that is
+missing, reports that reason instead.
 
 Every surface that starts an agent takes all four modes (owner ruling
 2026-09-27, extended 2026-09-30): the launcher, a launch on a paired machine,

@@ -8,9 +8,11 @@ import { afterEach, beforeEach, test } from 'vitest'
 import { __resetPluginRegistryForTest, listPluginRegistryEntries } from '../../main/plugin-registry-instance'
 import { ConversationRuntime } from '../../main/conversation-runtime'
 import { resolveConversationSignIn } from '../../main/conversation-sign-in'
+import { createConversationLaunchService } from '../../main/conversation-launch-service'
 import { createConversationService } from '../../main/conversation-service'
 import type { ConversationEvent } from '../../shared/conversation-runtime'
 import type { CustomAgentInput } from '../../shared/custom-agents'
+import { emptyAgentLaunchSettings } from '../../shared/launch-settings'
 import { setMachinePolicyForTests } from '../policy/machine-policy'
 import { createNodeStudioPlatform, installStudioPlatform, resetStudioPlatform } from '../platform/platform'
 import type { SecretCipher } from '../platform/secret-cipher'
@@ -247,6 +249,42 @@ test('what an agent says as it fails reaches the chat and its transcript without
 
   const transcript = await runtime.readTranscript({ workspaceId: 'w1', agentId: 'a1', workspaceRoot: root })
   assert.doesNotMatch(JSON.stringify([transcript, events, again, cut]), /sesame|1234/)
+})
+
+test('a sub-agent on a signed-out agent, started from a chat on Auto, is kept with how to sign in', async () => {
+  const written: unknown[] = []
+  const launches = createConversationLaunchService({
+    getWorkspace: (id) => ({ id, folderPath: root, agents: {} }) as never,
+    getLaunchSettings: () => emptyAgentLaunchSettings(),
+    writeAgent: (_workspaceId, _agentId, agent) => (written.push(agent), { ok: true }),
+    listWorkspaces: () => [],
+    createWorkspace: () => ({ ok: false, message: 'unused' }),
+    removeWorkspace: () => undefined,
+    startSession: (input) => runtime.startSession(input),
+    send: (input) => runtime.sendTurn(input),
+  })
+  const start = () =>
+    launches.launch({
+      workspaceId: 'w1',
+      cli: 'acp-tiny',
+      prompt: 'Review it',
+      permissionPreset: 'auto',
+      subagentOf: { agentId: 'parent', startedAt: 1, task: 'Review it' },
+    })
+  // One that names its sign-in in words, and one that BuildDog can open in a terminal.
+  for (const [saved, words, terminal] of [
+    [tiny(['--signed-out']), /Put your key in/, undefined],
+    [{ ...tiny(['--terminal-login'], { env: [] }), id: 'acp-tiny' }, /Log in to Tiny/, true],
+  ] as const) {
+    assert.ok((await service.save(saved)).ok)
+    const started = await start()
+    assert.ok(!started.ok)
+    assert.match(started.message, words)
+    assert.equal(started.signedOut?.failure.kind, 'auth_expired')
+    assert.equal(started.signedOut?.failure.terminalSignIn, terminal)
+  }
+  assert.equal(written.length, 2)
+  assert.ok(!written.includes(null), 'neither record was taken back')
 })
 
 test('an agent that signs in in a terminal is opened there with its own arguments, each quoted', async () => {

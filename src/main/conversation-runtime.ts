@@ -1337,7 +1337,9 @@ export class ConversationRuntime {
       // `isPermissionSettingRefusal`) is started again with no
       // permission setting rather than leaving the person with no chat, and
       // the chat says so. Only when that start works: a runtime that fails
-      // either way reports its first failure, and keeps the mode it was given.
+      // either way keeps the mode it was given. It reports the refusal when
+      // both starts were refused so, and else what stopped the second one: a
+      // sign-in that is missing, say, which choosing another mode cannot help.
       let fellBack: string | null = null
       try {
         await start()
@@ -1359,10 +1361,10 @@ export class ConversationRuntime {
         delete session.permissionMode
         try {
           await start()
-        } catch {
+        } catch (second) {
           session.permissionPreset = preset
           if (mode) session.permissionMode = mode
-          throw error
+          throw isPermissionSettingRefusal(second) ? error : second
         }
         fellBack = permissionFallbackNotice(
           session.displayName ?? session.providerId,
