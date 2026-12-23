@@ -15,6 +15,7 @@ type Machine = SavedSshEnvironment & { state: string; container: SavedContainer 
 function setup() {
   const calls: string[] = []
   let saved: Machine | null = null
+  let held = false
   const heard = { changed: () => {}, connected: (_: { id: string }) => {}, used: (_: string) => {} }
   const world = {
     calls,
@@ -61,12 +62,14 @@ function setup() {
     list: () => (saved ? [saved] : []),
     addContainer: (entry) => {
       saved = { ...entry, state: 'idle' }
+      held = false
       heard.changed()
     },
     updateContainer: (_id, patch) => set(patch),
     docker: () => docker,
     startResidentsContainer: async (id) => {
       if (!world.inDocker) return { ok: false, message: 'no such container' }
+      if (held) return { ok: false, message: 'not connected' }
       calls.push('start')
       set({ stopped: false }, 'connected')
       heard.connected({ id })
@@ -77,7 +80,12 @@ function setup() {
       set({ stopped: true }, 'idle')
       return { ok: true }
     },
-    disconnect: () => set({}, 'idle'),
+    // As the person's own Disconnect: nothing connects it again in the background.
+    disconnect: () => {
+      held = true
+      set({}, 'idle')
+    },
+    rest: () => set({}, 'idle'),
     forget: async () => {
       saved = null
       heard.changed()

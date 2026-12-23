@@ -48,6 +48,8 @@ export type ResidentsMachines = {
   startResidentsContainer(id: string): Promise<Result>
   stopResidentsContainer(id: string): Promise<Result>
   disconnect(id: string): unknown
+  /** As `disconnect`, for one that is connected again in the background afterwards. */
+  rest(id: string): void
   forget(id: string, options: { recordOnly: true; residents: true }): Promise<Result>
   connection(id: string): { environmentId: string | null; owner: Pick<StudioClient, 'request' | 'supports'> } | null
   onChanged(listener: () => void): unknown
@@ -269,7 +271,7 @@ export class ResidentsComputer {
       this.step(lost ? said.starting : said.updating)
       await this.closeBrowser(id)
       this.deps.machines.updateContainer(id, { provisioning: true })
-      this.deps.machines.disconnect(id)
+      this.deps.machines.rest(id)
       const removed = removalOutcome(
         await docker.remove(name, context, { timeoutMs: this.timing.runMs, keepHome: true }),
         name,
