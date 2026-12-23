@@ -39,7 +39,11 @@ let hound = ''
 const ready = fetch('brand/hound-mono-on-light.svg').then((r) => r.text()).then((s) => { hound = s.replace(/#[0-9a-f]{6}\b/gi, (m) => (parseInt(m.slice(1, 3), 16) < 90 ? '#f9f1df' : m)) }).catch(() => {})
 // Where only one phone fits, the row moves on with the story, until somebody swipes it.
 const phs = $('.phs'); let swiped = false
-for (const e of ['touchstart', 'wheel', 'pointerdown']) phs.addEventListener(e, () => { swiped = true }, { passive: true })
+// Only a sideways movement counts, because a finger that scrolls the page lands here too.
+let from = null
+phs.addEventListener('touchstart', (e) => { from = e.touches[0] }, { passive: true })
+phs.addEventListener('touchmove', (e) => { const p = e.touches[0], x = Math.abs(p.clientX - from.clientX); if (x > 8 && x > Math.abs(p.clientY - from.clientY)) swiped = true }, { passive: true })
+phs.addEventListener('wheel', (e) => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) swiped = true }, { passive: true })
 const show = (id) => { if (swiped || phs.scrollWidth <= phs.clientWidth + 2) return; const f = $(id); phs.scrollTo({ left: f.offsetLeft - (phs.clientWidth - f.offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' }) }
 player(phs).play(async (t) => { await ready
   for (;;) {
