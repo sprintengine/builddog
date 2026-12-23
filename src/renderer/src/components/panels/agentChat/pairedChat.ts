@@ -266,6 +266,10 @@ export function createPairedChatTransport(input: {
     // A surface that the chat's agent drew, followed and pressed on that machine (`agentSurfaces.*`).
     followAgentSurface: (input, follower) => parts.followAgentSurface(input, follower),
     actOnAgentSurface: (input) => parts.actOnAgentSurface(input),
+    // What the chat's agent asks for in secret, seen and answered on that machine (`agentSecrets.*`).
+    followSecretAsks: (input, follower) => parts.followSecretAsks(input, follower),
+    saveSecret: (input) => parts.saveSecret(input),
+    dismissSecret: (input) => parts.dismissSecret(input),
     attachment: (stored) => parts.attachment(stored),
     rewind: (turn) => parts.rewind(turn),
     handoff: (handed) => parts.handoff(handed),

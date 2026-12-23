@@ -16,7 +16,9 @@ import {
 const up = { surface: 'tasks', edit: 1, revision: 0, message: { version: 'v1.0', action: { name: 'task.add' } } }
 
 test('the surface panels are read with extensions:read, behind their own capability, and an action is a mutation', () => {
-  for (const [method, spec] of Object.entries(STUDIO_SURFACES_METHODS)) {
+  // A SecretField's value has a scope and a capability of its own (agent-secrets.test.ts).
+  const { 'surfaces.saveSecret': _saveSecret, ...panel } = STUDIO_SURFACES_METHODS
+  for (const [method, spec] of Object.entries(panel)) {
     assert.equal(spec.capability, STUDIO_SURFACE_PANELS_CAPABILITY, method)
     assert.equal(spec.scope, 'extensions:read', method)
     // An action may change the extension's data; a reopen starts one viewer's own view again.

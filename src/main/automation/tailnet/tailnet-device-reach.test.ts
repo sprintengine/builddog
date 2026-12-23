@@ -256,7 +256,12 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'extension.content': CHAT_READ,
   'surfaces.act': CHAT_READ,
   'surfaces.reopen': CHAT_READ,
+  // What a person types in an extension's box for a key, kept there. Nothing reads one back.
+  'surfaces.saveSecret': CHAT_OPERATE,
   'agentSurfaces.act': CHAT_OPERATE,
+  // A person's answer to an agent that asks for a secret, as a message to it is.
+  'agentSecrets.save': CHAT_OPERATE,
+  'agentSecrets.dismiss': CHAT_OPERATE,
 }
 
 const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
@@ -288,6 +293,7 @@ const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'extension.commandRuns': CHAT_READ,
   'surfaces.panel': CHAT_READ,
   'agentSurfaces.surface': CHAT_READ,
+  'agentSecrets.asks': CHAT_READ,
   'speech.changed': CHAT_READ,
   'agentSync.setupChanged': WORKSPACE,
 }
@@ -308,6 +314,11 @@ const REFUSED_TO_DEVICES: Readonly<Record<string, string>> = {
   'tools.grant': 'changes which apps’ tools an agent may call: settings:write, which no device holds',
   'tools.grants': 'client tools, for an app that offers them (tools:offer)',
   'tools.catalog': 'client tools, for an app that offers them (tools:offer); the topic too',
+  'customAgents.list': 'names the programs that the person added, for Settings on this machine',
+  'customAgents.save': 'names a program that this machine then runs',
+  'customAgents.remove': 'takes away a program that this machine runs',
+  'customAgents.registry': 'lists what the owner can install, for Settings on this machine',
+  'customAgents.install': 'installs a program that this machine then runs',
   'textGeneration.chatTitle': 'runs an agent CLI here outside any chat, for the window’s own boxes',
   'commitMessage.draft': 'the same, over a checkout on this disk',
   'commitMessage.cancel': 'the same',

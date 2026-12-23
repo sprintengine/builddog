@@ -19,6 +19,11 @@
   that the chat left. A desktop built before it drops `cli` and reads the command
   as a change of model, so a client sends it only where it is advertised. A reader
   built before it draws the move as a handoff.
+
+- **`terminalSignIn` on an `AgentFailure`.** It is `true` on a failed sign-in of
+  an agent that the person added, when a terminal on its machine can be opened
+  to sign in to it. A reader built before it ignores the member.
+
 - **`sign-in` among the MCP server actions, and `callbackUrl`.** A desktop that
   can sign in to a chat's MCP server from a device lists `sign-in` in
   `capabilities.mcpServerActions`. The command answers `authUrl`, and

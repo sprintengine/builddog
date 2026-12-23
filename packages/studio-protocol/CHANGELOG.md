@@ -2,6 +2,45 @@
 
 ## Unreleased
 
+### Added (agents of the public ACP registry)
+
+- `customAgents.registry` (`{}` → `{ agents, message? }`) and
+  `customAgents.install` (`{ commandId, agentId, version }` → the answer of
+  `customAgents.save`), the owner's, under the new capability `agent-registry`,
+  list the agents of the public registry and install one, or bring an installed
+  one to the version that the list has. `agents` is null where there is no list.
+- `CustomAgent.source` can be `{ kind: 'registry', agentId, version, env? }`,
+  and `CustomAgentListing.update` is the registry's version where it is another
+  one than is installed.
+
+### Added (a secret that an agent or an extension asks for)
+
+- The push topic `agentSecrets.asks` (`{ key }`) sends every password, key or
+  other secret that a chat's agent asked for (`StudioSecretAsk`), at once and
+  on each change. `agentSecrets.save` (`{ key, name, values, commandId }`)
+  answers one, and `agentSecrets.dismiss` (`{ key, name, commandId }`) declines
+  it or forgets what was saved. They are offered as `agent-secrets`. No push or
+  answer carries a value.
+- `surfaces.saveSecret` (`{ viewer, secret: { name, sites, value },
+  commandId }`) saves what a person typed in the SecretField of an extension's
+  panel into that extension's own secrets, under `surface-secrets` with
+  `extensions:operate`.
+
+### Added (agents that the person adds)
+
+- `customAgents.list` (`{}` → `{ agents }`), `customAgents.save`
+  (`{ commandId, agent }`) and `customAgents.remove` (`{ commandId, id }` →
+  `{ removed }`), the owner's, under the new capability `custom-agents`, hold the
+  programs that the person added to run as agents over the Agent Client
+  Protocol. A save starts the program first and is answered `ok: false`, with
+  `message` and maybe `output`, when it does not answer. The values of an
+  agent's variables are taken and never sent: `CustomAgent.envNames` has their
+  names.
+- `isCustomAgentCli`, `customAgentProviderId`, `customAgentCli` and
+  `customAgentNameFromId` tell such an agent from its id alone: `acp-<name>`,
+  whose chat provider is `acp-<name>-agent`.
+- `PluginSource` and a provider's `source` can be `custom`.
+
 ### Added (an MCP server's sign-in, finished from another device)
 
 - `session.mcpServerAction` and `conversation.mcpServerAction` take

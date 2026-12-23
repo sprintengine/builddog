@@ -28,6 +28,7 @@ import {
   resolveGatewayLaunchToken,
   type GatewayLaunchIdentity,
 } from '../../server/core/gateway-launch-tokens'
+import { hasShortToolList, listedTools, searchTools, TOOL_SEARCH, giveShortToolList } from './short-tool-list'
 import type { ClientToolServedBy } from '../../server/tools/client-tool-registry'
 
 // The gateway's MCP method semantics, independent of how bytes arrive.
@@ -160,6 +161,11 @@ export function createMcpDispatcher(options: {
   clientTools?: McpClientToolHooks
   onToolCall?: (event: McpToolCallEvent) => void
 }): McpDispatcher {
+  // What this caller may see: the only tools that are listed to it or found by a search.
+  const visibleTools = (context: McpConnectionContext, gate: McpDispatchGate | undefined) => {
+    const resolved = options.resolveTools(context)
+    return gate?.filterTools ? gate.filterTools(resolved) : resolved
+  }
   return {
     async dispatch(method, params, context, gate, io): Promise<McpDispatchOutcome> {
       // A connection a launch token proved ends with the launch: its transport
@@ -184,6 +190,7 @@ export function createMcpDispatcher(options: {
                 verified: true,
               }
             : declared.metadata
+          if (params.shortToolList === true) giveShortToolList(context)
           if (proven.identity) bindGatewayConversation(context, proven.identity, proven.launchDigest)
           return { kind: 'no_response' }
         }
@@ -224,8 +231,7 @@ export function createMcpDispatcher(options: {
           return { kind: 'result', value: {} }
         case 'tools/list': {
           await options.clientTools?.ready()
-          const resolved = options.resolveTools(context)
-          const tools = gate?.filterTools ? gate.filterTools(resolved) : resolved
+          const tools = listedTools(context, visibleTools(context, gate))
           return {
             kind: 'result',
             value: {
@@ -237,6 +243,18 @@ export function createMcpDispatcher(options: {
         case 'tools/call': {
           const name = typeof params.name === 'string' ? params.name : ''
           await options.clientTools?.ready()
+          if (name === TOOL_SEARCH && hasShortToolList(context)) {
+            // It waits for the agent's next `tools/list`, which must not queue behind it.
+            io?.onWaiting?.()
+            const query = isRecord(params.arguments) ? params.arguments.query : undefined
+            const result = await searchTools(
+              context,
+              visibleTools(context, gate),
+              typeof query === 'string' ? query : '',
+              () => io?.notify?.({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' }),
+            )
+            return { kind: 'result', value: result as unknown as Record<string, unknown> }
+          }
           const tool =
             options.resolveTools(context).find((candidate) => candidate.name === name) ??
             options.clientTools?.fallback(context, name) ??

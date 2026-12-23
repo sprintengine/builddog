@@ -106,6 +106,8 @@ export {
   type RelativeTimeProps,
   Row,
   type RowProps,
+  SecretField,
+  type SecretFieldProps,
   Select,
   type SelectProps,
   Separator,

@@ -874,6 +874,17 @@ export const en = {
       fileNotHere: 'Couldn’t open that file in this window.',
       tryAgain: 'Try again',
     },
+    // src/renderer/src/components/extensions/components/componentsSecret.tsx, and the phone's own: a panel's box for a password or an API key.
+    secretField: {
+      save: 'Save',
+      /** In the empty box, once a value is kept. */
+      saved: 'Saved',
+      /** Where a value goes, in BuildDog's own words, by the sites that it may be sent to. */
+      onlySentTo: (sites: readonly string[]) =>
+        `BuildDog sends this only to ${sites.length < 2 ? (sites[0] ?? '') : `${sites.slice(0, -1).join(', ')} and ${sites.at(-1)!}`}.`,
+      notSaved: 'Couldn’t save it. Try again.',
+      needsUpdate: 'To save this here, update BuildDog on the machine that this extension runs on.',
+    },
     // src/renderer/src/components/extensions/surfaces/SurfaceDoorPane.tsx: a door that BuildDog draws from what its worker sends.
     surfaceDoor: {
       actionTooLarge: 'That’s too much to send at once.',
@@ -3760,6 +3771,14 @@ export const en = {
         },
       },
       // src/main/automation/mcp-dispatch.ts
+      shortToolList: {
+        searchTool:
+          'Find more of BuildDog’s tools. What a search finds is added to your list of tools, and you then call it by its own name. Search before you tell the person that BuildDog cannot do something. These are the tools, by family (“schedule: create” is the tool schedule.create):',
+        query: 'The full names of tools, separated by spaces, or words for what you want to do.',
+        found: 'These tools are in your list now:',
+        nothingFound: (query: string) =>
+          `No tool matches “${query}”. Search for a full name from this tool’s description.`,
+      },
       mcpDispatch: {
         cancelledBeforeItStarted: (name: string) => `${name} was cancelled before it started, so nothing was done.`,
         wasNotRunItDoesNotTake: (tool: string, count: number, undeclared: string, declared: string) =>
@@ -4697,6 +4716,10 @@ export const en = {
     agentPolicy: {
       notAllowed: (organization: string, cli: string) =>
         `${organization} manages BuildDog on this computer and doesn’t allow ${cli}.`,
+      customNotAllowed: (organization: string) =>
+        `${organization} manages BuildDog on this computer and doesn’t allow agents that people add themselves.`,
+      customCannotBeHeldToTheCap: (organization: string) =>
+        `${organization} manages BuildDog on this computer and wants agents to ask before they act. BuildDog can’t make an agent that you added do that, so it doesn’t run here.`,
     },
     // src/main/mcp-sign-in-return.ts: an MCP server's sign-in, finished from the address a browser ended on.
     mcpSignInReturn: {
@@ -4705,6 +4728,8 @@ export const en = {
       refused: 'The agent didn’t accept that address. Start the sign-in again.',
     },
     conversationRuntime: {
+      addedAgentIsNotHere: (name: string) =>
+        `${name} was removed from this computer, or was never added here. To go on with this chat, add it again under the same name in Settings, under Agents.`,
       thatCommandIdWasAlready:
         'That command id was already used for a different command. Send this one under a new id.',
       // The phone reads a lost chat from this exact sentence (sendRules.ts), so it stays as it is.
@@ -7335,6 +7360,23 @@ export const en = {
         unreadable: 'Part of this couldn’t be read, so it can’t be shown.',
         chatNotHere: 'You can’t open another chat from here.',
         tryAgain: 'Try again',
+      },
+      // src/renderer/src/components/panels/agentChat/secretAsk/SecretAskCard.tsx: a password or a key that the agent asks for.
+      secretAsk: {
+        /** Where the value goes, in BuildDog's own words: the sites of a web API, or a file for the agent's commands. */
+        forSites: (sites: readonly string[]) =>
+          `BuildDog sends this only to ${sites.length < 2 ? (sites[0] ?? '') : `${sites.slice(0, -1).join(', ')} and ${sites.at(-1)!}`}. The agent never sees it.`,
+        asFile: 'The agent and its commands can read this. BuildDog deletes it after 24 hours.',
+        optional: (label: string) => `${label} (optional)`,
+        save: 'Save',
+        decline: 'Don’t give it',
+        forget: 'Forget it',
+        waiting: 'Nobody has answered this yet.',
+        saved: (title: string) => `You saved “${title}”.`,
+        savedOn: (name: string, title: string) => `${name} saved “${title}”.`,
+        declined: (title: string) => `You didn’t give “${title}”.`,
+        declinedOn: (name: string, title: string) => `${name} didn’t give “${title}”.`,
+        gone: (title: string) => `“${title}” was deleted.`,
       },
       // src/renderer/src/components/panels/agentChat/fileView/FileViewCard.tsx
       fileView: {
@@ -11109,6 +11151,52 @@ export const en = {
       never: 'Never',
     },
     // src/renderer/src/components/settings/AgentClisSection.tsx
+    customAgentsSection: {
+      title: 'Agents you add',
+      add: 'Add an agent',
+      none: 'You can add any agent that speaks the Agent Client Protocol (ACP). BuildDog starts it on this computer, with your account’s access.',
+      couldNotBeRead: 'Couldn’t read the agents that you added.',
+      retry: 'Retry',
+      name: 'Name',
+      command: 'Command',
+      commandHelp: 'The program alone, by its name or its full path.',
+      arguments: 'Arguments',
+      argumentsHelp: 'Put each argument on a line of its own.',
+      variables: 'Environment variables',
+      variableName: 'Variable name',
+      variableValue: (name: string) => (name ? `Value of ${name}` : 'Value'),
+      savedValue: 'Saved',
+      addVariable: 'Add a variable',
+      removeVariable: (name: string) => (name ? `Remove ${name}` : 'Remove this variable'),
+      save: 'Save',
+      cancel: 'Cancel',
+      remove: 'Remove',
+      trying: 'Starting the agent to check it…',
+      needsSignIn: (name: string, hint: string | undefined) =>
+        `${name} was added, and it says that nobody is signed in to it. ${hint ?? 'Sign in to it with its own command.'}`,
+      removeIt: (name: string) => `Remove ${name}?`,
+      removeStops: (running: number) =>
+        `${running === 0 ? '' : running === 1 ? 'One chat is running on it and will stop. ' : `${running} chats are running on it and will stop. `}You can still read its chats. The values of its variables are deleted.`,
+      notAllowed: (organization: string) => `${organization} doesn’t allow agents that you add yourself.`,
+      registry: {
+        agents: 'Agents that you can install',
+        search: 'Search for an agent',
+        couldNotBeRead: 'Couldn’t read the public list of agents.',
+        noneFound: 'No agent matches your search.',
+        byHand: (description: string) =>
+          `${description.replace(/[.\s]+$/u, '')}. Install it yourself, then add its command.`,
+        ownCommand: 'Add an agent by its command',
+        fromTheRegistry: 'From the public list of agents',
+        installIt: (name: string) => `Install ${name}?`,
+        runsCodeFrom: (publisher: string) =>
+          `This runs code from ${publisher} on this computer, with access to your files and the network.`,
+        install: 'Install',
+        installing: (name: string) => `Installing ${name}…`,
+        couldNotInstall: (name: string) => `Couldn’t install ${name}.`,
+        updateAvailable: (version: string) => `Update available · ${version}`,
+        update: 'Update now',
+      },
+    },
     agentClisSection: {
       machine: 'Machine',
       loadingAgentCLIs: 'Loading agent CLIs…',
@@ -13142,6 +13230,8 @@ export const en = {
         feedMarketplace: 'The marketplace of agent plugins.',
         feedExtensionCatalogue:
           'The extension catalogue, with the list of extensions that have been withdrawn and the updates of installed extensions.',
+        feedAgentRegistry:
+          'The public registry of agents that speak the Agent Client Protocol, which people can install agents from. Turning it off leaves adding an agent by its command, which agents.allowCustom turns off.',
         extensions: 'Which extensions may be installed and run.',
         extensionsEnabled: 'Whether extensions may be installed and run at all.',
         extensionsAllow: 'The only extensions that may run, by id, or by publisher as publisher/*.',
@@ -13170,6 +13260,8 @@ export const en = {
           'An https address of an internal copy of the spelling dictionaries to download them from instead.',
         agents: 'Which agent CLIs may run, and how.',
         agentsAllow: 'The only agent CLIs that may run, by id, such as claude-code or codex.',
+        agentsAllowCustom:
+          'Whether people may add agents of their own, which are programs that BuildDog runs in chats. An allow list still applies to them.',
         agentsEnv: 'Environment variables to set for each agent CLI, by the id of the CLI.',
         agentsEnvVariables: 'The variables and their values.',
         agentsMaxPermissionMode: 'The most that an agent may do without asking: manual, auto or bypass.',
@@ -14024,6 +14116,7 @@ export const en = {
     },
     // src/shared/conversation-harness.ts
     conversationHarness: {
+      customAgentFollowsItsOwnSettings: 'BuildDog can’t make this agent ask first. It follows its own settings.',
       cursorEditsFilesWithoutAsking: 'Cursor edits files without asking, so it can’t ask before every change.',
       kimiCodeEditsFilesIn:
         'Kimi Code edits files in a git project without asking, so it can’t ask before every change.',
@@ -14135,6 +14228,7 @@ export const en = {
     // src/renderer/src/studio/agentSettings.double.ts
     agentSettingsDouble: {
       noVersionChecksHere: 'No version checks here.',
+      noCustomAgentsHere: 'No agents can be added here.',
       noTitlesHere: 'No titles here.',
       noDraftsHere: 'No drafts here.',
     },
@@ -14468,6 +14562,58 @@ export const en = {
       folderNotRoots: (folder: string) =>
         `The folder ${folder} must belong to the administrator (root), and no other account may be able to change it.`,
     },
+    // src/server/agent-secrets: the secrets that a chat's agent asks the person for. Its tools answer the agent; the
+    // rest is what a person reads: the refusals of an answer, and the message that an answer sends into the chat.
+    agentSecrets: {
+      notAnAgent: 'The secret tools ask in the calling agent’s own chat, and this call came from no agent of this app.',
+      notAChat:
+        'You run in a terminal, which has no card for the person to type a secret in. Ask the person to run the command that needs it themselves, and never ask them to tell you the value.',
+      tooManyWaiting:
+        'This chat already has as many requests as can wait at once. Wait for the person to answer one before you ask for another.',
+      tooManyAsks: 'BuildDog holds as many requests as it can now. Ask again once one of them is answered or removed.',
+      badName:
+        '"name" is your own name for the secret: a letter or a digit, then letters, digits, dots, dashes or underscores, 64 at most.',
+      titleAndReason: (title: number, reason: number) =>
+        `Give a "title" of at most ${title} characters, which says what you need, and a "reason" of at most ${reason}, which says what for.`,
+      badUrl: '"url" is the https page where the person can make or find the secret.',
+      sitesOrFile:
+        'Say how the secret is used: "sites" for a web API that BuildDog calls for you with secret.fetch, or "file": true for a command that reads it. Give one of them, not both.',
+      fieldsForFile: '"fields" goes with "file". For "sites", ask for one secret at a time.',
+      badSites: (limit: number) =>
+        `"sites" lists 1 to ${limit} https origins with no path, such as "https://api.example.com".`,
+      badFields: (limit: number) =>
+        `"fields" lists 1 to ${limit} fields, each { name, label }, with a different name for each and at least one that is not optional.`,
+      nameTaken: (name: string) =>
+        `This chat already asked for "${name}". Call secret.ask with only that name to see where it stands, or ask again under another name.`,
+      noSuchAsk: (name: string) => `This chat has not asked for "${name}". Ask for it first with secret.ask.`,
+      notForSites: (name: string) =>
+        `The person saved "${name}" as a file for your commands, not for web requests. Ask under another name with "sites".`,
+      notSaved: (name: string, state: string) =>
+        `There is no saved value for "${name}" now (${state}). Call secret.ask with only that name to see what happened.`,
+      asked:
+        'The person sees a private card in this chat. Their answer reaches you as your next message, so do other work or end your turn, and say what you are waiting for. Do not ask for the value in the chat.',
+      stillWaiting:
+        'The person has not answered yet. Their answer reaches you as your next message, so do not wait or ask again.',
+      declined:
+        'The person chose not to give it. Do not ask for it in the chat. Go on without it, or say what you cannot do.',
+      gone: 'It was forgotten: the person removed it, its time ran out, or BuildDog started again. If you still need it, ask under another name.',
+      savedForSites: 'It is saved. Use it with secret.fetch. You are not given the value.',
+      savedAsFile:
+        'It is saved in the files that "files" names. Read a file only inside the command that needs it, and never print it.',
+      fetchNeedsUrl: '"url" is the https address that the request goes to.',
+      fetchFailed: 'The request could not be made.',
+      localOnly: (toolName: string) =>
+        `"${toolName}" asks in the calling agent's own chat, and a paired device is not an agent. A person answers from a paired device on the card in the chat instead.`,
+      toldSavedSite: (title: string) => `I saved “${title}”. Use it with secret.fetch.`,
+      toldSavedFile: (title: string) => `I saved “${title}” for your commands.`,
+      toldDeclined: (title: string) => `I don’t want to give you “${title}”.`,
+      askGone: 'This request is no longer in the chat.',
+      alreadyAnswered: 'This has already been answered.',
+      empty: 'Type something first.',
+      emptyField: (label: string) => `Fill in “${label}” first.`,
+      unsendable: 'This has a line break or a hidden character in it, so it can’t be sent to a website.',
+      couldNotKeep: 'Couldn’t save it. Try again.',
+    },
     // src/main/providers/mcp-elicitation.ts
     mcpElicitation: {
       yes: 'Yes',
@@ -14485,6 +14631,8 @@ export const en = {
         '"surfaceId" is your own name for the surface: a letter or a digit, then letters, digits, dots, dashes or underscores, 64 at most.',
       idTaken: (id: string) =>
         `This chat already has a surface "${id}". Change it with surface.update, or give a new surface another id.`,
+      noSecrets: (id: string) =>
+        `Component "${id}" would take a password. What is typed in a surface is kept in the conversation in plain text, so ask for it with secret.ask, which gives the person a private card.`,
       noSuchSurface: (id: string) =>
         `This chat has no surface "${id}". Show it first with surface.show or surface.ask.`,
       componentsList:
@@ -14780,6 +14928,55 @@ export const en = {
       needsAtMost: (count: number) => `Choose at most ${count}.`,
     },
     // src/main/providers/acp-conversation-provider.ts
+    // src/server/custom-agents/: the agents that a person adds themselves.
+    customAgents: {
+      itsOwnSettings: 'Its settings',
+      itsOwnSettingsDecide: 'The agent’s own settings decide what it asks.',
+      bypass: 'Bypass',
+      approvesWhatItAsks: 'Approves everything that the agent asks.',
+      cliDefault: 'Agent default',
+      variablesCannotBeOpened: (name: string) =>
+        `BuildDog can’t open the variables saved for ${name} on this computer. Open Settings, then Agents, and enter them again.`,
+      nothingToSealWith:
+        'This computer has no secure storage that BuildDog can use, so it can’t keep variables for an agent.',
+      nameIsNeeded: 'Give the agent a name.',
+      nameIsTooLong: (most: number) => `The name can be at most ${most} characters long.`,
+      nameIsTaken: (name: string) => `There is already an agent called ${name}. Choose another name.`,
+      commandIsNeeded: 'Enter the command that starts the agent.',
+      commandIsTooLong: 'The command is too long.',
+      commandIsNotAFullPath: 'Enter the program’s full path, or its name alone when it is on your PATH.',
+      hasACharacterThatCannotBeUsed: 'The command, an argument or a variable has a character that can’t be used.',
+      variableIsNotAllowed: (name: string) =>
+        `${name} can’t be set for an agent. Use letters, digits and underscores, and none of the names that decide which programs run.`,
+      variableIsThereTwice: (name: string) => `${name} is there twice. Keep one of them.`,
+      variableNeedsAValue: (name: string) => `Enter a value for ${name}.`,
+      programNotFound: (command: string) =>
+        command.includes(' ')
+          ? `Couldn’t find a program called “${command}”. Put its arguments in the Arguments field.`
+          : `Couldn’t find a program called “${command}” on this computer.`,
+      couldNotBeSaved: (reason: string) => `The agent works, but it couldn’t be saved: ${reason}`,
+      agentIsGone: 'This agent was removed. Add it again.',
+      install: {
+        notListed: 'The registry has no such agent now. Open the list again.',
+        anotherVersion: (name: string, version: string) =>
+          `The registry has a newer ${name} now, ${version}. Try again to install that one.`,
+        byHand: (name: string) => `Install ${name} yourself, then add its command.`,
+        downloadStalled: 'The download stopped. Check your connection, then try again.',
+        downloadAnswered: (status: number) => `The download failed: the server answered with status ${status}.`,
+        downloadIsTooLarge: 'The download is larger than BuildDog accepts for an agent.',
+        hashIsDifferent:
+          'The download isn’t the file that the registry describes, because its SHA-256 is different. Nothing was installed.',
+        archiveIsUnsafe: 'The download has a path or a link that leads out of its own folder. Nothing was installed.',
+        stepFailed: (said: string) =>
+          said ? `The agent couldn’t be installed: ${said}` : 'The agent couldn’t be installed.',
+        packageHasNoProgram: (name: string) => `The npm package ${name} doesn’t say which program starts it.`,
+        programIsMissing: (program: string) => `The download has no program at ${program}. Nothing was installed.`,
+      },
+      signInWithCommand: (description: string, command: string) =>
+        `${description.replace(/[.\s]+$/u, '')}. To sign in, run ${command} in a terminal.`,
+      signInInItsWords: (methods: readonly string[]) =>
+        methods.map((method) => method.replace(/[.\s]+$/u, '')).join('. Or: ') + '.',
+    },
     acpConversationProvider: {
       noConversationOpen: 'No conversation is open.',
       // Shown as the question when an agent offers several answers and no words with them.
@@ -14817,8 +15014,10 @@ export const en = {
       thisACPAgentDoesNot: "This agent can't read images.",
       didNotAcceptTheModel: (agent: unknown, modelId: unknown) =>
         `${agent} did not accept the model "${modelId}". Choose another model, then send your message again.`,
-      doesNotConnectToMCP: (agentName: unknown, transport: unknown, server: unknown) =>
-        `${agentName} can't connect to ${transport} MCP servers, so it can't run with "${server}". Choose a CLI that can, such as Claude Code or Codex.`,
+      cannotConnectToMcpServer: (agent: string, transport: string) =>
+        `${agent} can't connect to ${transport} servers, so this chat runs without this one.`,
+      didNotOpenWithMcpServers: (agent: string) =>
+        `${agent} couldn't open this chat with the MCP servers that you added, so it runs without them. Check that each one works, or switch off the one that doesn't.`,
       chooseAnotherPermissionPreset: (reason: string | undefined, displayName: string) =>
         `${reason ?? `${displayName} can't follow this permission preset.`} Choose another permission preset.`,
       wouldChangeSPermissionsFrom: (command: unknown, displayName: unknown) =>
@@ -15052,6 +15251,8 @@ export const en = {
         restartingTooOften: 'The panel stopped because it kept restarting.',
         catchingUp: 'The panel is waiting for this window to catch up.',
         noWorkspace: (workspaceId: string) => `There is no workspace "${workspaceId}" on this machine.`,
+        secretNotAllowed: 'This extension isn’t allowed to keep secrets on this machine.',
+        secretNotKept: 'Couldn’t save it. Try again.',
       },
       // src/server/extensions/extension-open-bridge.ts
       extensionOpenBridge: {

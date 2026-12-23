@@ -3,6 +3,7 @@ import type { StudioTerminalAgents } from '../../server/terminals/terminal-agent
 import type { StudioDog } from '../../server/core/studio-dog'
 import type { FileViews } from '../../server/file-views/file-views'
 import type { EditorStates } from '../../server/editor-state/editor-state'
+import type { AgentSecrets } from '../../server/agent-secrets/agent-secrets'
 import type { AgentSurfaces } from '../../server/agent-surfaces/agent-surfaces'
 import type { AgentSyncService } from '../../server/agent-sync/agent-sync-service'
 import type { MachineMarkSync } from '../../server/machine/machine-mark-sync'
@@ -288,6 +289,8 @@ export type StudioRpcServiceOptions = {
   dog?: Pick<StudioDog, 'ensure'>
   /** The surfaces that chats' agents drew, for every client. */
   agentSurfaces?: Pick<AgentSurfaces, 'open' | 'act' | 'chatOfViewer'>
+  /** The secrets that chats' agents ask for (`agent-secrets`). */
+  agentSecrets?: Pick<AgentSecrets, 'follow' | 'answer' | 'dismiss'>
   /** Sync of the agents' instructions with the paired machines (`agent-sync`): a desktop's. */
   agentSync?: AgentSyncService
   /** Which setup the agents here read (`agent-sync-setup`): a desktop's. */
@@ -612,6 +615,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       ...(options.editorStates ? { editorStates: options.editorStates } : {}),
       ...(options.dog ? { dog: options.dog } : {}),
       ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
+      ...(options.agentSecrets ? { agentSecrets: options.agentSecrets } : {}),
       ...(options.agentSync ? { agentSync: options.agentSync } : {}),
       ...(options.agentSetupMode ? { agentSetupMode: options.agentSetupMode } : {}),
       ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),

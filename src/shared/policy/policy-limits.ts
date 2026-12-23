@@ -6,6 +6,7 @@
 // function then answers as the app behaves without one: everything is
 // allowed, and every feed is the app's own.
 
+import { isCustomAgentCli } from '../custom-agents'
 import type { ManagedPolicy, PolicyFeedId, PolicyPermissionCap, PolicySettingKey } from './policy-schema'
 import { POLICY_PERMISSION_CAPS } from './policy-schema'
 
@@ -107,8 +108,27 @@ export function policyAllowsExtensionAutoUpdate(policy: ManagedPolicy | null): b
   return policy?.limits?.extensions?.autoUpdate !== false
 }
 
-/** Whether an agent CLI may be started. With no allow list every CLI may be. */
+/** Whether a person may add agents of their own at all. */
+export function policyAllowsCustomAgents(policy: ManagedPolicy | null): boolean {
+  return policy?.limits?.agents?.allowCustom !== false && !policyCapStopsCustomAgents(policy)
+}
+
+/**
+ * Whether the permission cap is one that no agent a person added can be held
+ * to. BuildDog cannot make such an agent ask first, so under a cap below
+ * Bypass it does not run, rather than running at a level that the cap forbids.
+ */
+export function policyCapStopsCustomAgents(policy: ManagedPolicy | null): boolean {
+  const cap = policyPermissionCap(policy)
+  return cap !== null && cap !== 'bypass'
+}
+
+/**
+ * Whether an agent CLI may be started. With no allow list every CLI may be. An
+ * agent that the person added also has to pass the two rules above.
+ */
 export function policyAllowsAgent(policy: ManagedPolicy | null, cliId: string): boolean {
+  if (isCustomAgentCli(cliId) && !policyAllowsCustomAgents(policy)) return false
   const allow = policy?.limits?.agents?.allow
   if (!allow) return true
   return allow.some((entry) => entry.trim().toLowerCase() === cliId.toLowerCase())

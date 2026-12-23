@@ -119,6 +119,31 @@ test('an install’s output is followed per CLI and machine; the rest of the str
     assert.deepEqual(ok(parseStudioTopicParams(topic as never, undefined)), {}, topic)
 })
 
+test('an agent that a person adds is read by shape: its texts, its arguments one by one, and variables with or without a value', () => {
+  const agent = { name: 'Tiny', command: 'tiny', args: ['acp', '--label=two words'], env: [{ name: 'TOKEN' }] }
+  const save = (changed: object) =>
+    parseStudioMethodParams('customAgents.save', { commandId: 'c', agent: { ...agent, ...changed, extra: 1 } })
+  assert.deepEqual(ok(save({})), { commandId: 'c', agent })
+  assert.deepEqual(ok(save({ id: 'acp-tiny', env: [{ name: 'TOKEN', value: 's' }] })), {
+    commandId: 'c',
+    agent: { ...agent, id: 'acp-tiny', env: [{ name: 'TOKEN', value: 's' }] },
+  })
+  for (const bad of [{ id: 'codex' }, { args: 'acp' }, { args: [1] }, { env: { TOKEN: 's' } }, { command: undefined }])
+    assert.ok(refused(save(bad)), JSON.stringify(bad))
+  assert.ok(refused(parseStudioMethodParams('customAgents.remove', { commandId: 'c', id: 'codex' })))
+  // Both name a folder where the agent is installed.
+  const install = (agentId: string, version: string) =>
+    refused(parseStudioMethodParams('customAgents.install', { commandId: 'c', agentId, version }))
+  assert.ok(!install('goose', '1.64.0'))
+  for (const [agentId, version] of [
+    ['../goose', '1.64.0'],
+    ['goose', '..'],
+    ['goose', '1/../../x'],
+    ['', '1'],
+  ] as const)
+    assert.ok(install(agentId, version), `${agentId} ${version}`)
+})
+
 test('installing keeps the machine, reading what can run is providers:read, and the launch settings, titles and commit messages are an owner’s', () => {
   assert.deepEqual(STUDIO_METHOD_ACCESS['cliRuntimes.install'], { permissions: ['environment:maintain'] })
   assert.deepEqual(STUDIO_METHOD_ACCESS['cliRuntimes.detect'], { permissions: ['providers:read'] })
@@ -137,6 +162,11 @@ test('installing keeps the machine, reading what can run is providers:read, and 
   assert.deepEqual(owners.sort(), [
     'commitMessage.cancel',
     'commitMessage.draft',
+    'customAgents.install',
+    'customAgents.list',
+    'customAgents.registry',
+    'customAgents.remove',
+    'customAgents.save',
     'launchSettings.get',
     'launchSettings.update',
     'layoutTemplates.list',

@@ -8,6 +8,12 @@
   the chat moved to, or an empty string where the event names none. The context
   reading and the prompt cache of the agent before it are dropped there.
 
+### Added (a secret that the agent asks for)
+
+- `secretAskCall`: the name that a call of Studio's `secret.ask` asks the
+  person for a secret under, or null for any other call. Such a call is a card
+  for the person, so it is never folded with a run (`stepShownToUser`).
+
 ### Added (the pictures that a step returned)
 
 - `RowTool` carries `images`, the pictures that a step returned beside its

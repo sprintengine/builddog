@@ -27,9 +27,22 @@ it.
       and they go home by themselves.
   - `how.html` is "How it works": one painted field that stays put while four
     short passages scroll by (`how.js` and `how.css`).
+  - `bark.html` is the page for Bark, the dictation app from the same makers,
+    which lives in `sprintengine/bark`. `bark.css` styles it.
+    - The hero (`bark-hero.js`). The Bark dog says a sentence, and each word
+      flies from his mouth into a text box. `bark-dog.js` builds him from the
+      parts in `dogkit.js`, as another breed of the same dog.
+    - Bark's window (`bark-window.js` and `bark-window.css`), in its four
+      themes. The microphone types a sentence, and a dictation opens from the
+      list. On a phone the list slides in over the window. When Bark's own
+      window changes, change this copy too.
+    - `bark.js` runs the rest: the theme buttons, and the tabs that show a
+      dictation before and after Bark tidies it.
+    - `bark-mark.js` draws Bark's mark and wordmark, with a jaw that opens.
+      `brand/bark-color.svg` is the same mark as a file.
   - `404.html` is the page for anything that isn't found.
   - `paint.js` draws a three.js scene as brush strokes over a painting, on
-    every frame. The hero, the agents and "How it works" use it. It compiles
+    every frame. Both heroes, the agents and "How it works" use it. It compiles
     its shaders in the background, so that the page stays quick to respond.
     It paints about 30 times a second, whatever the screen's own rate, so that
     scrolling stays smooth.
@@ -38,6 +51,7 @@ it.
     the paintings stand alone, the agents are flat tiles, and every word is
     still there. With reduced motion, each scene is a finished still.
   - `art/` holds the paintings, each in two sizes. A phone loads the small one.
+    The `-quiet` ones are faded copies for the sidebar of Bark's window.
   - `vendor/` holds three.js r180 with its licence, copied from the npm
     package. The import map in each page says where `three` is.
   - The `app-clone*` files draw the clone of the app, in the BuildDog Dark
@@ -49,7 +63,8 @@ it.
     outside `public/`. When those tokens change, copy them here again.
   - `fonts/` holds Inter, and JetBrains Mono for code, served from the site
     itself, with their licences.
-  - `brand/` holds the marks from the brand kit in `resources/brand/kit`.
+  - `brand/` holds the marks from the brand kit in `resources/brand/kit`,
+    and Bark's mark.
 - `worker.js` answers the download routes, and sends `/tour` to the homepage,
   which took that page's place. Every other request is served from the
   assets.
