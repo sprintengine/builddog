@@ -7,7 +7,7 @@ const path = require("node:path");
 const { test } = require("node:test");
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build");
-const { atEnd, timelineCountsFrom, timelineSpoken, timelineTook } = require(
+const { atEnd, staysAtEnd, timelineCountsFrom, timelineSpoken, timelineTook } = require(
   path.join(buildRoot, "mobile/src/features/panels/timelineLogic.js"),
 );
 const { timelineEntries, timelineList, timelineModel } = require(path.join(buildRoot, "src/shared/timeline-layout.js"));
@@ -32,6 +32,13 @@ test("new items come into view only for someone who is at the end", () => {
   assert.equal(atEnd({ offset: 200, height: 500, content: 1000 }), false);
   assert.equal(atEnd({ offset: 0, height: 500, content: 300 }), true, "it all fits");
   assert.equal(atEnd({ offset: 0, height: 500, content: 0 }), false, "nothing is laid out yet, so a long list starts at its top");
+});
+
+test("rows that grow as they are drawn do not count as leaving the end, and a move up does", () => {
+  assert.equal(staysAtEnd(true, 400, { offset: 500, height: 500, content: 1600 }), true, "the end moved, not the person");
+  assert.equal(staysAtEnd(true, 500, { offset: 400, height: 500, content: 1600 }), false);
+  assert.equal(staysAtEnd(false, 300, { offset: 400, height: 500, content: 1600 }), false);
+  assert.equal(staysAtEnd(false, 300, { offset: 490, height: 500, content: 1000 }), true, "back at the end");
 });
 
 test("two thousand items become the list's rows, with bad data on the main line", () => {

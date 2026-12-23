@@ -68,7 +68,10 @@ known before the work starts.
   and the time take a line of their own.
 - **The branch ink names a side line** and says nothing about how it is doing.
 - **New items arrive at the end.** Someone who is at the end stays at the end,
-  and someone who has scrolled up is not moved.
+  and someone who has scrolled up is not moved. A timeline of work that is still
+  going on can open at its end (`follow`); any other opens at its first item.
+- **Clearing the selection moves nothing.** Selecting an item brings it into
+  view.
 
 ## Accessibility
 

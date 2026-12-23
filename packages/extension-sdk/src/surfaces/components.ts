@@ -695,6 +695,7 @@ export type TimelineProps = SurfaceCommonProps & {
   selected?: Dynamic<string>
   defaultSelected?: Dynamic<string>
   layout?: Dynamic<'auto' | 'list' | 'graph'>
+  follow?: Dynamic<boolean>
   maxHeight?: Dynamic<'sm' | 'md' | 'lg' | 'none'>
   onSelect?: SurfaceActionInput
 }

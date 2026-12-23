@@ -55,7 +55,8 @@ so an extension that is built with this SDK and draws a surface asks for
   branches of work that leave the main line and come back. It is drawn as a
   list or, where there is room, as a graph with its branches in columns, and as
   a list on a phone. It holds up to 2000 items, and reports the selected item
-  as `{ key }`.
+  as `{ key }`. With `follow` it opens at its newest item and stays there as
+  items arrive, until the viewer scrolls away.
 - The type of its items is `TimelineItem`, exported beside `TreeItem`.
 
 ### The layout that a scheduled agent's runs open with

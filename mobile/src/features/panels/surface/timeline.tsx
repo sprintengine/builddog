@@ -21,7 +21,7 @@ import { useTheme } from "../../../theme/ThemeProvider";
 import { controlSize, fontWeight, iconSize, radius, space, typography } from "../../../theme/tokens";
 import { formatElapsed } from "../../conversations/subagentLogic";
 import { MAX_HEIGHT_POINTS, callbackOf } from "../panelLogic";
-import { atEnd, timelineCountsFrom, timelineSpoken, timelineTook } from "../timelineLogic";
+import { atEnd, staysAtEnd, timelineCountsFrom, timelineSpoken, timelineTook } from "../timelineLogic";
 import { editAckOf, useHostValue, usePanelView } from "./context";
 import { PanelIcon } from "./icons";
 
@@ -46,7 +46,7 @@ const BEND = 8;
 const SCREEN_SHARE = 0.75;
 /** How many rows show above one that the list was started beside. */
 const LEAD = 2;
-/** How many earlier rows such a list gains each time the person nears its top. */
+/** How many earlier rows such a list gains each time the person nears its top, and how many it opens with at its end. */
 const EARLIER = 50;
 
 export function TimelineView({ node }: { node: ComponentNode; path: string }) {
@@ -75,9 +75,10 @@ export function TimelineView({ node }: { node: ComponentNode; path: string }) {
 
   const list = useRef<FlatList<TimelineListRow>>(null);
   const scroll = useRef({ offset: 0, height: 0, content: 0 });
-  const following = useRef(false);
+  const follow = node.props.follow === true;
+  const following = useRef(follow);
   /** The first row that the list holds, and how often it has been started afresh. */
-  const [start, setStart] = useState({ at: 0, times: 0 });
+  const [start, setStart] = useState(() => ({ at: follow ? Math.max(0, rows.length - EARLIER) : 0, times: 0 }));
   // Rows that the list has not measured can only be reached by drawing every row before them. So for one that is
   // far away the list starts again beside it, and gains the rows above it as the person scrolls up.
   const startBeside = (row: number) => {
@@ -136,13 +137,15 @@ export function TimelineView({ node }: { node: ComponentNode; path: string }) {
       onScrollBeginDrag={addEarlier}
       onScroll={({ nativeEvent }) => {
         const { y } = nativeEvent.contentOffset;
-        if (y < scroll.current.offset && y < scroll.current.height) addEarlier();
+        const before = scroll.current.offset;
+        if (y < before && y < scroll.current.height) addEarlier();
         scroll.current.offset = y;
-        following.current = atEnd(scroll.current);
+        following.current = staysAtEnd(following.current, before, scroll.current);
       }}
       onLayout={({ nativeEvent }) => {
         scroll.current.height = nativeEvent.layout.height;
-        following.current = atEnd(scroll.current);
+        if (following.current) list.current?.scrollToEnd({ animated: false });
+        else following.current = atEnd(scroll.current);
       }}
       onContentSizeChange={(_, content) => {
         scroll.current.content = content;

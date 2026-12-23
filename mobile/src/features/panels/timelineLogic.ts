@@ -36,7 +36,19 @@ export function timelineSpoken(item: TimelineItemData): string {
 /** Within this many points of the end, the person is reading the end. */
 const END_REACH = 24;
 
+/** How much of the timeline scrolls, and where it stands. */
+export type TimelineScroll = { offset: number; height: number; content: number };
+
+/**
+ * Whether the person is still at the end after a scroll. Only a move up leaves
+ * it: rows that are drawn for the first time put the end out of reach for a
+ * moment without the person having gone anywhere.
+ */
+export function staysAtEnd(was: boolean, before: number, scroll: TimelineScroll): boolean {
+  return atEnd(scroll) || (was && scroll.offset >= before);
+}
+
 /** Whether a scroll stands at its end, so that what arrives next should come into view. */
-export function atEnd(scroll: { offset: number; height: number; content: number }): boolean {
+export function atEnd(scroll: TimelineScroll): boolean {
   return scroll.height > 0 && scroll.content > 0 && scroll.content - scroll.offset - scroll.height <= END_REACH;
 }

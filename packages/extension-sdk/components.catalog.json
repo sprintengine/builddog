@@ -5352,6 +5352,9 @@
                 }
               ]
             },
+            "follow": {
+              "$ref": "common_types.json#/$defs/DynamicBoolean"
+            },
             "maxHeight": {
               "oneOf": [
                 {

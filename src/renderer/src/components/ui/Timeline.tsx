@@ -85,6 +85,7 @@ export function Timeline({
   selected,
   onSelect,
   layout = 'auto',
+  follow = false,
   maxHeight,
   renderIcon,
 }: {
@@ -94,6 +95,8 @@ export function Timeline({
   selected: string
   onSelect: (key: string) => void
   layout?: TimelineLayout
+  /** Opens at its newest item, where it stays as items arrive until the person scrolls away. */
+  follow?: boolean
   /** Its own scroll, in pixels. Without one it is as tall as its items, in the scroll around it. */
   maxHeight?: number
   /** The glyph for an item's `icon`. */
@@ -148,7 +151,7 @@ export function Timeline({
     setFolded(timelineFoldedAround(model, folded, selected))
   }
 
-  const letEndGo = useKeepEnd(container, maxHeight !== undefined, items)
+  const letEndGo = useKeepEnd(container, maxHeight !== undefined, items, follow)
   useReveal(container, at < 0 ? undefined : cursor?.index, selected, cursorKey ?? selected)
 
   const fold = (key: string, open: boolean) => {
@@ -255,18 +258,31 @@ function belowView(element: HTMLElement, scroller: HTMLElement): number {
 /**
  * Keeps the end in view as items arrive, for as long as the person is at the
  * end. Someone who has scrolled up stays where they are: items arrive below,
- * and the browser holds the view still when a branch grows above it. Returns
+ * and the browser holds the view still when a branch grows above it. With
+ * `follow` the timeline opens as if the person had gone to the end. Returns
  * what lets go of the end, for a change that the person made.
  */
-function useKeepEnd(container: RefObject<HTMLElement | null>, own: boolean, items: unknown): () => void {
+function useKeepEnd(
+  container: RefObject<HTMLElement | null>,
+  own: boolean,
+  items: unknown,
+  follow: boolean,
+): () => void {
   const atEnd = useRef(false)
   const keep = useRef<() => void>(() => {})
   useLayoutEffect(() => {
     const element = container.current
     const scroller = element && scrollerOf(element, own)
     if (!element || !scroller) return undefined
+    let top = scroller.scrollTop
     const read = () => {
-      atEnd.current = scroller.clientHeight > 0 && belowView(element, scroller) <= END_REACH
+      const was = top
+      top = scroller.scrollTop
+      if (scroller.clientHeight === 0) return
+      if (belowView(element, scroller) <= END_REACH) atEnd.current = true
+      // Only a move up leaves the end. The rows there may still grow as they are first drawn, which puts the end
+      // out of reach for a moment without the person having gone anywhere.
+      else if (top < was) atEnd.current = false
     }
     keep.current = () => {
       const below = belowView(element, scroller)
@@ -275,6 +291,7 @@ function useKeepEnd(container: RefObject<HTMLElement | null>, own: boolean, item
       const to = scroller.scrollTop + below
       // The padding under the last item comes into view with it.
       scroller.scrollTop = last - to <= END_REACH ? last : to
+      top = scroller.scrollTop
     }
     read()
     scroller.addEventListener('scroll', read, { passive: true })
@@ -288,7 +305,10 @@ function useKeepEnd(container: RefObject<HTMLElement | null>, own: boolean, item
       keep.current = () => {}
     }
   }, [container, own])
-  useLayoutEffect(() => keep.current(), [items])
+  useLayoutEffect(() => {
+    if (follow) atEnd.current = true
+  }, [follow])
+  useLayoutEffect(() => keep.current(), [items, follow])
   return useCallback(() => {
     atEnd.current = false
   }, [])

@@ -33,7 +33,15 @@ let root: Root
 const onSelect = vi.fn<(key: string) => void>()
 const renderIcon = (name: string) => <i data-icon={name} />
 
-function render(props: { items?: TimelineItemData[]; selected?: string; layout?: TimelineLayout } = {}) {
+function render(
+  props: {
+    items?: TimelineItemData[]
+    selected?: string
+    layout?: TimelineLayout
+    follow?: boolean
+    maxHeight?: number
+  } = {},
+) {
   act(() =>
     root.render(
       <Timeline
@@ -42,6 +50,8 @@ function render(props: { items?: TimelineItemData[]; selected?: string; layout?:
         selected={props.selected ?? ''}
         onSelect={onSelect}
         layout={props.layout ?? 'auto'}
+        follow={props.follow}
+        maxHeight={props.maxHeight}
         renderIcon={renderIcon}
       />,
     ),
@@ -242,4 +252,37 @@ test('clearing the selection moves neither the view nor the keyboard', () => {
   render({ selected: 'build' })
   expect(reveal).toHaveBeenCalledTimes(2)
   Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
+})
+
+test('with follow it opens at its newest item, and stays there until the person scrolls up', () => {
+  // jsdom lays nothing out: a view of 200 onto rows of 100 each.
+  const size = (name: 'clientHeight' | 'scrollHeight', get: () => number) =>
+    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get })
+  size('clientHeight', () => 200)
+  size('scrollHeight', () => rows().length * 100)
+  try {
+    const scrollTo = (top: number) => {
+      tree().scrollTop = top
+      tree().dispatchEvent(new Event('scroll'))
+    }
+    render({ maxHeight: 200 })
+    expect(tree().scrollTop, 'without follow it opens at its first item').toBe(0)
+    act(() => root.unmount())
+    root = createRoot(host)
+
+    render({ maxHeight: 200, follow: true })
+    expect(tree().scrollTop).toBe(500)
+    const more = [...items, { key: 'x', title: 'X' }]
+    render({ maxHeight: 200, follow: true, items: more })
+    expect(tree().scrollTop).toBe(600)
+    scrollTo(300)
+    render({ maxHeight: 200, follow: true, items: [...more, { key: 'y', title: 'Y' }] })
+    expect(tree().scrollTop).toBe(300)
+    scrollTo(700)
+    render({ maxHeight: 200, follow: true, items: [...more, { key: 'y', title: 'Y' }, { key: 'z', title: 'Z' }] })
+    expect(tree().scrollTop).toBe(800)
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight')
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollHeight')
+  }
 })
