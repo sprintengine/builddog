@@ -57,6 +57,29 @@ export async function foldersWalkedThere(leg: string, client: StudioClient, proj
     throw new Error(`${leg}: the folders beside the project do not list it`)
 }
 
+// One picture, as main hands the window a capture of the browser pane.
+const CAPTURE = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+
+/**
+ * What the tabs beside a chat ask of the chat's own machine: its folder
+ * listed, and a picture of a page kept with its project's captures there, at a
+ * path that the machine reads back. `folder` is spelled as `client` takes it.
+ */
+export async function panesServedThere(leg: string, client: StudioClient, folder: string): Promise<void> {
+  await client.request('files.listDirectory', { path: folder })
+  const saved = await client.request('files.saveDroppedImage', {
+    commandId: `gate-capture-${leg}-${Date.now()}`,
+    mediaType: 'image/png',
+    dataBase64: CAPTURE,
+    folderPath: folder,
+    name: 'screenshot-localhost-5173',
+  })
+  if (!/[\\/]workspaces[\\/][^\\/]+[\\/]browser[\\/]screenshot-localhost-5173-[^\\/]+\.png$/u.test(saved.path))
+    throw new Error(`${leg}: the picture was kept at ${saved.path}, not with the project's captures`)
+  const read = await client.request('files.readImage', { path: saved.path })
+  if (!read.dataUrl.endsWith(CAPTURE)) throw new Error(`${leg}: the picture did not read back as it was sent`)
+}
+
 /**
  * The window's New chat on that machine: the chat's record made in the
  * machine's own registry (as this desktop's copy forwards it), on the fake
