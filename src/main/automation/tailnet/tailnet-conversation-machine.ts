@@ -48,7 +48,7 @@ import {
 /**
  * This desktop as the identity endpoint names it to a paired device: its kind
  * and colour, and the name that the owner gave it, which the owner's desktops
- * keep the same (machine-mark-sync.ts).
+ * keep the same (home-machine-service.ts).
  */
 export type TailnetSelfMachine = { kind: string; color: string; name?: string }
 

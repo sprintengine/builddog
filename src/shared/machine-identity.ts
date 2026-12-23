@@ -10,7 +10,7 @@
 //
 // A person can also give a machine a name of their own, kept beside the kind
 // and the colour. The owner's desktops keep the names, kinds and colours the
-// same (server/machine/machine-mark-sync.ts), and a desktop tells its paired
+// same (server/home-machine/home-machine-service.ts), and a desktop tells its paired
 // phones its own name. `machineNameOf` is the one place that decides what a
 // machine is called, so a chosen name shows in every surface that names the
 // machine.

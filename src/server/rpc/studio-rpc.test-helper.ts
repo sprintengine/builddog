@@ -66,9 +66,6 @@ import type {
   StudioEnvironmentAccess,
 } from './studio-rpc-types'
 import type { HomeMachineService } from '../home-machine/home-machine-service'
-import type { MachineMarkSync } from '../machine/machine-mark-sync'
-import type { LayoutTemplateSync } from '../settings-sync/layout-template-sync'
-import type { AgentSyncService } from '../agent-sync/agent-sync-service'
 import type { SharedPlacesService } from '../places/shared-places-service'
 
 // Test doubles for the Studio RPC: an in-memory conversation backend with the
@@ -431,10 +428,7 @@ export async function startTestServer(
     agentSkills?: StudioAgentSkills
     schedules?: StudioSchedulesDomain
     chatLifecycle?: StudioChatLifecycleDomain
-    agentSync?: AgentSyncService
     homeMachine?: HomeMachineService
-    machineMarkSync?: Pick<MachineMarkSync, 'list' | 'take'>
-    layoutTemplateSync?: Pick<LayoutTemplateSync, 'list' | 'take'>
     sharedPlaces?: SharedPlacesService
     updates?: StudioUpdates
     protocol?: StudioProtocolWindow
@@ -501,10 +495,7 @@ export async function startTestServer(
     ...(input.agentSkills ? { agentSkills: input.agentSkills } : {}),
     ...(input.schedules ? { schedules: input.schedules } : {}),
     ...(input.chatLifecycle ? { chatLifecycle: input.chatLifecycle } : {}),
-    ...(input.agentSync ? { agentSync: input.agentSync } : {}),
     ...(input.homeMachine ? { homeMachine: input.homeMachine } : {}),
-    ...(input.machineMarkSync ? { machineMarkSync: input.machineMarkSync } : {}),
-    ...(input.layoutTemplateSync ? { layoutTemplateSync: input.layoutTemplateSync } : {}),
     ...(input.sharedPlaces ? { sharedPlaces: input.sharedPlaces } : {}),
     ...(input.updates ? { updates: input.updates } : {}),
     ...(input.protocol ? { protocol: input.protocol } : {}),

@@ -297,7 +297,7 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'conversation-plans',
   'database-copies',
   'environment-migration',
-  // The files that this machine lost to another machine's agent setup (agent-sync/replaced-files.ts).
+  // What an older BuildDog's sync of agent setups replaced here. Nothing writes it now.
   'agent-sync-replaced',
   'extension-agent-contributions',
   // Where an extension sent over the connection is unpacked while it is installed (module-lifecycle.ts).
@@ -402,7 +402,11 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'settled-chats.json',
   // The places that the owner's machines share, as this machine last heard them.
   'shared-places.json',
-  // When each machine mark last changed, for keeping them the same on the owner's desktops (machine-mark-sync.ts).
+  // Which machine is the home machine, and what each setting was when this one last matched it (home-machine/home-store.ts).
+  'home-machine.json',
+  // What this machine held before the home machine's settings replaced it (home-machine/replaced-items.ts).
+  'home-machine-replaced',
+  // When each machine mark last changed, from an older BuildDog. Nothing writes it now.
   'machine-mark-sync.json',
   // The machines that the person removed on this device, which no introduction brings back (removed-places.ts).
   'removed-places.json',

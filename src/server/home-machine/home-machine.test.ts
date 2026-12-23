@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
-import { chmodSync, readFileSync, symlinkSync } from 'node:fs'
+import { chmodSync, existsSync, readdirSync, readFileSync, statSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { test } from 'vitest'
 
 import { stableJson } from '../../shared/person-preferences'
+import { AGENT_STATE_HOOK_TAG } from '../../main/agent-state'
+import { MANAGED_END, MANAGED_START } from '../../main/mcp-config-service'
 import { MANAGED_SKILL_MANIFEST_FILE } from '../../main/builtin-skills'
 import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import { HOME_MACHINE_FILE } from './home-store'
@@ -456,6 +458,79 @@ test('deleting a shaped file takes out what is synced and leaves this machine’
   await synced(b)
   assert.doesNotMatch(b.read('codex/config.toml')!, /model/u)
   assert.match(b.read('codex/config.toml')!, /trust_level/u)
+})
+
+test('BuildDog’s own hooks, status line, MCP server and plugin records stay on each desktop', async () => {
+  const { a, b } = desktops('a', 'b')
+  const pretty = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
+  const mine = { type: 'command', command: 'mine' }
+  a.write('claude/settings.json', pretty({ model: 'opus', statusLine: mine, enabledPlugins: { 'review@tools': true } }))
+  a.write('claude/plugins/installed_plugins.json', '{"plugins":{}}')
+  a.write(
+    'codex/config.toml',
+    ['model = "one"', '', MANAGED_START, `[mcp_servers.${STUDIO_MCP_SERVER_ID}]`, MANAGED_END, ''].join('\n'),
+  )
+  await makeHome(a, b)
+  assert.equal(b.read('claude/plugins/installed_plugins.json'), null)
+  assert.equal(b.read('codex/config.toml')!.includes(MANAGED_START), false)
+  // b's BuildDog installs its hooks and wraps the status line, as it does once in each run.
+  const hook = { type: 'command', command: 'b-reporter', _builddog: AGENT_STATE_HOOK_TAG }
+  const forwarder = { type: 'command', command: 'b-forwarder', _builddog: true, _builddogWrapped: mine }
+  b.write(
+    'claude/settings.json',
+    JSON.stringify({
+      model: 'opus',
+      enabledPlugins: { 'review@tools': true },
+      statusLine: forwarder,
+      hooks: { Stop: [{ hooks: [hook] }] },
+    }),
+  )
+  a.write(
+    'claude/settings.json',
+    pretty({ model: 'sonnet', statusLine: mine, enabledPlugins: { 'review@tools': true } }),
+  )
+  await synced(b)
+  const settings = JSON.parse(b.read('claude/settings.json')!) as Record<string, unknown>
+  assert.equal(settings.model, 'sonnet')
+  assert.deepEqual(settings.hooks, { Stop: [{ hooks: [hook] }] })
+  assert.deepEqual(settings.statusLine, forwarder)
+  assert.doesNotMatch(a.read('claude/settings.json')!, /b-reporter|b-forwarder/u)
+})
+
+test.skipIf(process.platform === 'win32')(
+  'the executable bit travels, is never cleared, and is no change of its own',
+  async () => {
+    const { a, b } = desktops('a', 'b')
+    a.write('claude/hooks/check.sh', 'one\n')
+    await makeHome(a, b)
+    const mode = () => statSync(b.file('claude/hooks/check.sh')).mode & 0o111
+    assert.equal(mode(), 0)
+    chmodSync(b.file('claude/hooks/check.sh'), 0o755)
+    b.asked.length = 0
+    await synced(b)
+    assert.equal(b.asked.includes('homeMachine.send'), false)
+    a.write('claude/hooks/check.sh', 'two\n')
+    await synced(b)
+    assert.equal(b.read('claude/hooks/check.sh'), 'two\n')
+    assert.equal(mode(), 0o111)
+  },
+)
+
+test('Claude’s download of the account’s skills does not count towards the limit', async () => {
+  const { a, b } = desktops('a', 'b')
+  a.write(CLAUDE, 'from home\n')
+  a.write('claude/skills/synced/account/big.bin', Buffer.alloc(9 * 1024 * 1024, 1))
+  await makeHome(a, b)
+  assert.equal(b.read(CLAUDE), 'from home\n')
+  assert.equal(b.read('claude/skills/synced/account/big.bin'), null)
+})
+
+test('the global folders are never written', async () => {
+  const { a, b } = desktops('a', 'b')
+  a.write(CLAUDE, 'from home\n')
+  await makeHome(a, b)
+  assert.equal(existsSync(join(b.home, '.claude')), false)
+  assert.deepEqual(readdirSync(b.home), ['.builddog'])
 })
 
 // ── What a desktop does not cover ───────────────────────────────────────────

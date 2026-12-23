@@ -755,29 +755,6 @@ export const STUDIO_LOCAL_SERVER_SHARE_CAPABILITY = 'local-server-share' as cons
 export const STUDIO_SHARED_PLACES_CAPABILITY = 'shared-places' as const
 
 /**
- * The name, kind and colour that the owner gave each machine, kept the same
- * on all of the owner's desktops (`machineMarks.list`, `machineMarks.offer`,
- * 2026-12-14). Each desktop keeps the time of the last change to each
- * machine's mark, and the later change wins. A desktop names itself by its
- * short host name on the wire (`tailnet:<name>`), and reads that id as
- * itself. Only the owner's own connections are answered. Offered by a
- * desktop's BuildDog. A BuildDog before it does not list it, and a desktop
- * that does skips it when it asks its paired machines.
- */
-export const STUDIO_MACHINE_MARKS_SYNC_CAPABILITY = 'machine-marks-sync' as const
-
-/**
- * The chat layouts that the owner saved as templates, kept the same on all of
- * the owner's desktops (`layoutTemplates.list`, `layoutTemplates.offer`,
- * 2026-12-21). Each desktop keeps the time of the last change to each
- * template, a delete included, and the later change wins. Only the owner's
- * own connections are answered. Offered by a desktop's BuildDog. A BuildDog
- * before it does not list it, and a desktop that does skips it when it asks
- * its paired machines.
- */
-export const STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY = 'layout-templates-sync' as const
-
-/**
  * This Studio turns a recording into text with a speech provider that one of
  * its extensions contributes (`speech.ts`): `speech.status`, the
  * `speech.changed` push and `speech.transcribe`, and `uploads.begin` takes
@@ -884,11 +861,9 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_AGENT_SETUP_IMPORT_CAPABILITY,
   STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
   STUDIO_CONVERSATION_IMPORT_EVERY_AGENT_CAPABILITY,
-  STUDIO_MACHINE_MARKS_SYNC_CAPABILITY,
   STUDIO_AGENT_SYNC_TAKEN_CAPABILITY,
   STUDIO_SPEECH_CAPABILITY,
   STUDIO_AGENT_SYNC_SETTLE_CAPABILITY,
-  STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY,
   STUDIO_HOME_MACHINE_CAPABILITY,
   STUDIO_HELD_SETTINGS_CAPABILITY,
   STUDIO_RESIDENTS_CAPABILITY,

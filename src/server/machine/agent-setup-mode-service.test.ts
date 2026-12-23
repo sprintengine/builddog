@@ -16,8 +16,8 @@ import { createAgentSetupModeService } from './agent-setup-mode-service'
 
 // The machine's choice between BuildDog's own setup and the person's global
 // one: kept in the data folder, and told to the shell and to each window. That
-// sync offers and takes nothing while it is global is tested with sync
-// (agent-sync-service.test.ts).
+// the home machine shares no setup files while it is global is tested with it
+// (home-machine.test.ts).
 
 afterEach(() => {
   setAgentSetupFolder(null)
