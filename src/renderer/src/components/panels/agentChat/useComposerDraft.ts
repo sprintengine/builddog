@@ -35,7 +35,7 @@ export type DraftSendInput = {
 const sendsOut = new Set<string>()
 
 // The pictures that fit beside the drafts in storage, and how many did not.
-function keptPictures(pictures: readonly ConversationImageAttachment[]) {
+export function keptPictures(pictures: readonly ConversationImageAttachment[]) {
   const attachments: ConversationImageAttachment[] = []
   let chars = 0
   for (const picture of pictures) {

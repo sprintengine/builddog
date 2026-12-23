@@ -909,7 +909,12 @@ strip has a "+" beside its tabs (`PaneStripAddMenu` in `PaneLayoutTabs.tsx`, dra
 `renderTabSet` in `src/renderer/src/components/workspace/WorkspaceLayout.tsx`). It lists the tools that a chat can
 open, and the one picked opens in that strip (`openPaneTabInStrip` in `usePaneTabDocking.ts`). A tool that is
 only ever open once, such as Files, moves into that strip. On a strip of chats or terminals the menu starts with
-New agent. The shortcut for a new tab (`pane.add`) opens the "+" of the strip that the chat is in.
+New agent. Beside a chat on another machine it lists that machine's panels, and New agent offers that machine's agents and
+models (`inChat` in `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.tsx`). The agent is made in that chat
+by that machine's own server (`src/renderer/src/components/workspace/manager/environmentNewAgent.ts`), with no record of it
+here, and takes the place of the New agent tab. New agent is left out where this computer may only follow that machine's
+chats, and a CLI in a terminal is offered only beside this computer's own chats.
+The shortcut for a new tab (`pane.add`) opens the "+" of the strip that the chat is in.
 Every tool tab paints the surface colour (`--bg-surface`), so a browser or the Library matches Files beside it rather
 than the window's ground. Open files are placed
 the same way, through `setEditorGroupPlacer` in `src/renderer/src/utils/modelRegistry.ts`. Tests:

@@ -64,6 +64,7 @@ import {
 import { TAB_DRAG_MIME, serializeTabDragPayload } from '../../utils/tabDragPayload'
 import { logPerfEvent } from '../../utils/perfDiagnostics'
 import { rememberClosedLayoutTab } from '../../utils/recentlyClosedTabs'
+import { dropClosedTabLaunches } from './agentComposer/newAgentTabLaunch'
 import { getHighlightSwatch } from '../../utils/highlight'
 import { resolveWorkspaceWorktree } from '../../utils/workspaceWorktree'
 import { ChatGlyph, GitBranchGlyph } from '../AppIcons'
@@ -93,7 +94,12 @@ import { mountedChatViewFor } from '../panels/agentChat/mountedChatViews'
 import type { ChatExportAction } from '../../../../shared/chat-export'
 import { ModuleContributionBoundary } from '../../modules/ModuleContributionBoundary'
 import { remotePaneTabLabel } from './otherMachines/remoteSessionsModel'
-import { listedAgentsOfChat, useListedAgentsOfChat, useListedChatTitle } from './otherMachines/listedChatAgents'
+import {
+  listedAgentsOfChat,
+  useListedAgentsOfChat,
+  useListedAgentTitles,
+  useListedChatTitle,
+} from './otherMachines/listedChatAgents'
 import { shortMachineName } from '../remote/machineRowModel'
 import {
   ContextMenu,
@@ -142,11 +148,16 @@ const EMPTY_LAYOUT_MODEL: IJsonModel = { global: {}, borders: [], layout: { type
 interface Props {
   workspaceId: string
   conversationSessions?: readonly ConversationSessionSummary[]
-  // The tab strip's "+": opens the tab an agent will run in, holding
-  // the launch surface until something spawns. The strip's own tabset id is
-  // passed so the tab lands in that panel rather than tiling a new one.
-  // Absent → no plus: background layers and hosts that are not agent
-  // workspaces (the Automations host) do not open one.
+  /**
+   * The layer in front: its strips have a "+", which lists the tools of the
+   * chat's machine. A background layer has none, and neither has a workspace
+   * type that a module owns (the Automations host).
+   */
+  offersTools?: boolean
+  // New agent, the first row of that "+": opens the tab an agent will run in,
+  // holding the launch surface until something spawns. The strip's own tabset
+  // id is passed so the tab lands in that panel rather than tiling a new one.
+  // Absent → the "+" has the tools alone.
   onNewAgentTab?: (hostTabsetId?: string) => void
   /**
    * New chat, from the floor of another machine's chat no record here keeps
@@ -587,6 +598,7 @@ function WorkspaceLayout(props: Props) {
 
 function WorkspaceLayoutBody({
   workspaceId,
+  offersTools = false,
   onNewAgentTab,
   onNewChat,
   renderNewAgentPanel,
@@ -636,6 +648,10 @@ function WorkspaceLayoutBody({
   )
   const ownChatTitle = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.name ?? null)
   const chatTitle = listedChatTitle ?? ownChatTitle
+  // What tells a chat's agents apart: its conversations here, or for another
+  // machine's chat the agents as that machine lists them.
+  const listedAgentTitles = useListedAgentTitles(paneChat.environment?.route ?? null, paneChat.chatId)
+  const namedConversations = paneChat.environment ? listedAgentTitles : conversationSessions
   // A chat can hold several agents, and each tab says what its own is called
   // (`chatAgentTitle`). Only the first agent's tab goes by the chat's title,
   // so only it renames the chat; a later agent's tab has nothing to rename.
@@ -643,11 +659,11 @@ function WorkspaceLayoutBody({
     (node: TabNode) => {
       const agentId = (node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId()
       return (
-        terminalAgentTabName(workspaceAgents, agentId, conversationSessions) ??
-        chatAgentTitle(workspaceAgents[agentId], agentId, chatTitle, conversationSessions)
+        terminalAgentTabName(workspaceAgents, agentId, namedConversations) ??
+        chatAgentTitle(workspaceAgents[agentId], agentId, chatTitle, namedConversations)
       )
     },
-    [chatTitle, conversationSessions, workspaceAgents],
+    [chatTitle, namedConversations, workspaceAgents],
   )
   // A terminal agent that is not its chat's first goes by its own name, which
   // its tab renames (`terminalAgentTabName`).
@@ -657,10 +673,10 @@ function WorkspaceLayoutBody({
         ? terminalAgentTabName(
             workspaceAgents,
             (node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId(),
-            conversationSessions,
+            namedConversations,
           )
         : null,
-    [conversationSessions, workspaceAgents],
+    [namedConversations, workspaceAgents],
   )
   const renameable = useCallback(
     (node: TabNode) =>
@@ -668,10 +684,10 @@ function WorkspaceLayoutBody({
         ? terminalTabName(node) !== null ||
           isFirstChatAgent(
             (node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId(),
-            conversationSessions,
+            namedConversations,
           )
         : node.getComponent() !== 'file-editor' && node.getComponent() !== PANE_TAB_COMPONENT,
-    [conversationSessions, terminalTabName],
+    [namedConversations, terminalTabName],
   )
   const editorOpenFiles = useWorkspaceStore(
     (s) => selectChatViewOfWorkspace(s, workspaceId)?.editorState?.openFiles ?? EMPTY_OPEN_FILES,
@@ -2378,7 +2394,7 @@ function WorkspaceLayoutBody({
       const toolStrip = isToolStrip(tabSetNode)
       if (marks || toolStrip)
         values.leading = <span hidden {...marks} {...(toolStrip ? { 'data-tool-strip': '' } : {})} />
-      if (!onNewAgentTab) return
+      if (!offersTools || workspaceMode !== 'standard') return
       if (tabSetNode.getChildren().length === 0) return
       const hostsAgents = tabSetNode.getChildren().some((child) => {
         if (!(child instanceof TabNode)) return false
@@ -2393,11 +2409,11 @@ function WorkspaceLayoutBody({
           workspaceId={workspaceId}
           tabsetId={tabsetId}
           inPill={hostsAgents && marks !== null}
-          {...(hostsAgents ? { onNewAgent: () => onNewAgentTab(tabsetId) } : {})}
+          {...(hostsAgents && onNewAgentTab ? { onNewAgent: () => onNewAgentTab(tabsetId) } : {})}
         />,
       )
     },
-    [onNewAgentTab, workspaceId],
+    [offersTools, onNewAgentTab, workspaceId, workspaceMode],
   )
 
   const isEmpty = countOpenTabs(modelRef.current) === 0
@@ -2522,6 +2538,7 @@ function WorkspaceLayoutBody({
             updateLayout(workspaceId, model.toJson())
             followSelectedAgentTab(model)
             onPaneLayoutChange(model, action)
+            dropClosedTabLaunches(workspaceId)
           }}
         />
       </div>

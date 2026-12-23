@@ -1,6 +1,6 @@
 import { NotOnMachineYet } from '../environments/NotOnMachineYet'
 import { terminalsOfReach, usePaneReach } from './agentChat/paneChat'
-import { useChatFolderThere } from './agentChat/paneFolder'
+import { shellWaitsForFolder, useChatFolderThere, usePaneFolder } from './agentChat/paneFolder'
 import React, { useEffect, useRef, useState } from 'react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useWorkspaceFolderStatus } from '../../hooks/useWorkspaceFolderStatus'
@@ -98,12 +98,14 @@ function PlainTerminalPanelOnItsMachine({
   // (their folder's distribution, else this machine). A paired desktop's chat
   // has its shell on that desktop, opened through its own server in the
   // chat's folder as that desktop spells it, under the chat's id there.
-  const terminalReach = usePaneReach(workspaceId).terminal
+  const paneReach = usePaneReach(workspaceId)
+  const terminalReach = paneReach.terminal
   const terminalHostId = terminalReach?.hostId
   const server = terminalReach?.server
   const serverChatId = server?.chatId ?? null
   const terminals = terminalsOfReach(terminalReach)
   const folderThere = useChatFolderThere(server)
+  const waitsForFolder = shellWaitsForFolder(paneReach, usePaneFolder(workspaceId), folderThere, cwdOverride)
   // Derived string, not the workspace object: a workspace record churns object
   // identity on every store write, but the gitRoot string is stable, so the
   // spawn effect below re-runs at most once (null -> path).
@@ -126,7 +128,7 @@ function PlainTerminalPanelOnItsMachine({
     if (!cwdOverride && savedFolderPath && !folderReadyPath) return
     // A shell on another machine waits for that machine's list to say where
     // the chat's folder is, rather than starting in its home folder.
-    if (serverChatId !== null && !folderThere.known) return
+    if (waitsForFolder) return
 
     const sessionId = sessionIdRef.current
     // A shell pane carries its workspace root and no launch-time execution root:
@@ -626,6 +628,7 @@ function PlainTerminalPanelOnItsMachine({
     terminalHostId,
     terminalId,
     terminals,
+    waitsForFolder,
     workspaceId,
     workspaceWorktreeGitRoot,
   ])

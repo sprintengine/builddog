@@ -1,6 +1,8 @@
 import { cliForConversationProvider, CONVERSATION_DEFAULT_MODEL_ID } from '../../../../../shared/conversation-harness'
 import type { AgentState } from '../../../../../shared/agent-state'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
+import { chatViewOfWorkspace } from '../../../store/windowChatViews'
+import { listedAgentEngine } from '../otherMachines/listedChatAgents'
 import type { AgentCli } from '../../../../../shared/workspace'
 
 /**
@@ -26,6 +28,10 @@ export function focusedChatEngine(workspaceId: string | null): ReturnType<typeof
   if (!workspaceId) return null
   const state = useWorkspaceStore.getState()
   const agentId = state.focusedAgentByWorkspaceId[workspaceId]
-  if (!agentId) return null
-  return chatEngine(state.workspaces.find((workspace) => workspace.id === workspaceId)?.agents?.[agentId])
+  const record = state.workspaces.find((workspace) => workspace.id === workspaceId)
+  if (record) return agentId ? chatEngine(record.agents?.[agentId]) : null
+  // A chat that another machine holds: the engine is as that machine lists it.
+  const view = chatViewOfWorkspace(state, workspaceId)
+  const listed = view?.route ? listedAgentEngine(view.route, view.chatId, agentId ?? null) : null
+  return listed ? chatEngine(listed) : null
 }
