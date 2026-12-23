@@ -2,6 +2,12 @@
 
 ## 0.15.0
 
+### How long an agent waits for a tool
+
+- `McpConnectionMetadata` has an optional `toolTimeoutMs`: how long the calling
+  agent holds a tool call open, where BuildDog set that limit. A tool that
+  waits can answer inside it.
+
 ### The layout that a scheduled agent's runs open with
 
 - `ScheduledAgent` and `ScheduledAgentDraft` have an optional
