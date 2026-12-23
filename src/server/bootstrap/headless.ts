@@ -245,7 +245,10 @@ export const startHeadlessServer: ServerStart = async ({ envelope, log, requestE
     detached && detached.idleMs !== null
       ? createIdleRule({
           idleMs: detached.idleMs,
-          working: () => chatsAreWorking(server.core.conversations) || hasBackgroundWork(backgroundWorkOf(server.core)),
+          working: () =>
+            chatsAreWorking(server.core.conversations) ||
+            hasBackgroundWork(backgroundWorkOf(server.core)) ||
+            server.core.residentsComputer?.busy() === true,
           stop: (reason) => requestExit(SERVER_EXIT.ok, reason),
         })
       : null

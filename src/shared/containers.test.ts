@@ -52,3 +52,14 @@ test('a container made by hand is told to the server apart from the chat contain
     false,
   ])
 })
+
+test('the long-lived agents’ container is told apart from every other, and is never offered for deletion', () => {
+  const residents = {
+    id: 'agents',
+    environmentId: 'env-agents',
+    container: { host: { kind: 'local' }, residents: true, stopped: true },
+  } as unknown as SavedSshEnvironment
+  expect(unownedChatContainers([residents])).toEqual([])
+  const [entry] = parseChatContainerEntries(JSON.parse(JSON.stringify(chatContainerEntriesOf([residents], () => null))))
+  expect(entry).toMatchObject({ machine: 'agents', chat: false, residents: true, stopped: true })
+})

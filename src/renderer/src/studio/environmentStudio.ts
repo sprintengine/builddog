@@ -188,6 +188,20 @@ function listsRoute(entries: readonly EnvironmentEntry[], route: string): boolea
   )
 }
 
+// Routes that the window reaches and the list leaves out on purpose, each with
+// the listed route that leads to it: the computer of a paired desktop's agents.
+const unlisted = new Map<string, string>()
+
+/**
+ * Keep the connection of a route that the environment list leaves out, for as
+ * long as the list holds `through`, the route of the desktop that carries it.
+ * Returns what ends that.
+ */
+export function keepUnlistedRoute(route: string, through: string): () => void {
+  unlisted.set(route, through)
+  return () => unlisted.delete(route)
+}
+
 /** Close the connections of routes the environment list no longer holds. */
 function watchRoutes(api: EnvironmentApi, registry: Registry): void {
   if (registry.unwatch || !api.onEnvironmentsChanged || !api.environmentsList) return
@@ -197,7 +211,7 @@ function watchRoutes(api: EnvironmentApi, registry: Registry): void {
     void list().then(
       (entries) => {
         for (const route of [...registry.held.keys()]) {
-          if (listsRoute(entries, route)) continue
+          if (listsRoute(entries, route) || listsRoute(entries, unlisted.get(route) ?? '')) continue
           close(api, route)
         }
       },

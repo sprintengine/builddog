@@ -64,6 +64,8 @@ const REVOKED = { owner: false, scopes: [] as string[] }
  * The one-time import of the existing setup (`agent-sync.ts`): it reads the
  * person's own agent folders and copies them into BuildDog's setup.
  * Dog's chat (`dog.ts`): he sees and runs the owner's agents.
+ * The long-lived agents and their computer (`residents.ts`,
+ * `resident-computer.ts`): they are signed in to the person's own accounts.
  * The person's settings that a desktop hands each server that it owns
  * (`personSettings.apply`): they name the commands that run there.
  * A method joins this list with its reason, in the change that makes it an
@@ -97,6 +99,30 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'commitMessage.draft',
   // Dog sees and runs the owner's agents.
   'dog.chat',
+  // The long-lived agents are signed in to the person's own accounts.
+  'residents.changed',
+  'residents.list',
+  'residents.create',
+  'residents.update',
+  'residents.delete',
+  'residents.open',
+  'residents.seen',
+  'residents.routine.save',
+  'residents.routine.pause',
+  'residents.routine.run',
+  'residents.routine.delete',
+  'residents.computer.delete',
+  'resident.chat',
+  'resident.forget',
+  'computer.state',
+  'computer.take',
+  'computer.handBack',
+  'computer.input',
+  'computer.navigate',
+  'computer.frameSeen',
+  'computer.close',
+  'computer.changed',
+  'computer.frames',
   'environment.cliPathsChanged',
   'environment.detectClis',
   'environment.deviceTicket',

@@ -74,8 +74,8 @@ export type EnvironmentSource = {
   displayName: string
   machine: MachineRef
   environmentId: EnvironmentId | null
-  /** A container that one chat owns, and whether it is stopped while that chat rests. */
-  chatContainer?: { stopped: boolean }
+  /** A container that one chat owns, or that the long-lived agents share, and whether it is stopped while they rest. */
+  chatContainer?: { stopped: boolean; residents?: true }
   /** A paired desktop's WSL distribution or SSH machine, reached through that desktop (`relay:`). */
   carriedMachine?: 'wsl' | 'ssh'
   /** A paired desktop that has not made this one the owner's own there (`machine:operate`). */
@@ -122,7 +122,14 @@ export function sshEnvironmentSource(
     Partial<Pick<SavedSshEnvironment, 'container'>>,
 ): EnvironmentSource {
   return {
-    ...(saved.container?.chat ? { chatContainer: { stopped: saved.container.stopped === true } } : {}),
+    ...(saved.container?.chat || saved.container?.residents
+      ? {
+          chatContainer: {
+            stopped: saved.container.stopped === true,
+            ...(saved.container.residents ? { residents: true as const } : {}),
+          },
+        }
+      : {}),
     route: { kind: 'ssh', machine: saved.id },
     displayName: saved.label,
     // The host and port every device keys its mark by: what its SSH config

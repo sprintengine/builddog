@@ -50,6 +50,7 @@ async function upgrade(
   to: string,
   outcome: (tree: ServerTree) => LaunchOutcome,
   replace = true,
+  boot: string | null = null,
 ) {
   const lines: string[] = []
   const launched: string[] = []
@@ -66,6 +67,7 @@ async function upgrade(
     version: to,
     print: (line) => lines.push(line),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, Math.min(ms, 20))),
+    boot: () => boot,
     launch: async (tree) => {
       launched.push(`${tree.version}:${tree.appDir.slice(at.base.length)}`)
       return outcome(tree)
@@ -122,4 +124,18 @@ test('a start that succeeds removes the record; a first start that fails has not
   assert.equal(started.code, 0)
   assert.ok(started.lines.at(-1)?.startsWith('@@BUILDDOG_READY '))
   assert.ok(!existsSync(join(at.runDir, FAILED_UPDATE_FILENAME)))
+})
+
+test('a lock from before the container last started is nobody, though another process has its id now', async () => {
+  const at = machine(['1.5.0'], '1.5.0')
+  const lock = JSON.parse(readFileSync(join(at.runDir, 'studio.lock'), 'utf8')) as Record<string, unknown>
+  writeFileSync(join(at.runDir, 'studio.lock'), JSON.stringify({ ...lock, boot: '100' }))
+  // The same start: the server that holds the lock is attached to.
+  assert.deepEqual((await upgrade(at, '1.5.0', () => ({ ok: true }), false, '100')).launched, [])
+  // Another start: a server is started, and the process that has the id is not signalled, even by an upgrade.
+  for (const replace of [false, true]) {
+    const result = await upgrade(at, '1.5.0', () => ({ ok: true }), replace, '200')
+    assert.deepEqual([result.code, result.launched], [0, ['1.5.0:/server-1.5.0']])
+  }
+  assert.deepEqual([children[0]!.exitCode, children[0]!.signalCode], [null, null])
 })

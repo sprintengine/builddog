@@ -77,6 +77,8 @@ export type MeshWorkspace = {
    * (`dog-mark`), and it is in no list of chats or projects here.
    */
   dog?: 'marked'
+  /** The chat is a long-lived agent's own (shared/residents.ts), which is in no list of chats or projects either. */
+  resident?: true
 }
 
 /** A workspace's row facts on the machine that holds it (`StudioWorkspace`'s chat-row members); each absent when it has none. */

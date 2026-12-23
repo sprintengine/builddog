@@ -1033,6 +1033,48 @@ Built-in browser tabs in the same list (`browserTabs.*`): listed and closed by `
 by `src/main/browser/browser-tab-auto-close.ts`. Tests: `src/main/browser/browser-tab-auto-close.test.ts`,
 `src/main/browser/browser-manager-tab-list.test.ts`.
 
+**Long-lived agents** (the person's own agents, each with a face, a painting, one chat and routines, on a container
+that they share; design in `docs/design/long-lived-agents.md`; `residents` in code): the contract in
+`packages/studio-protocol/src/residents.ts` (who they are, on the desktop's server) and `resident-computer.ts` (their
+chats and browser, on the server in the container), answered in `src/server/rpc/studio-residents.ts` and
+`studio-resident-computer.ts`. The switch, the policy and their instructions: `src/shared/residents.ts`. Their faces:
+`src/shared/resident-drawing.ts` on `resources/brand/mascot/dog-parts.json`. The server in their container (`BUILDDOG_RESIDENTS=1`): `src/server/residents/computer/residents-computer.ts` puts together their chats
+(`resident-chats.ts`), the one Chrome (`chrome.ts`, `shared-browser.ts`), each one's tab with its pictures, control and
+input (`resident-screens.ts`, `input.ts`), the `agent-browser` that they run (`agent-browser-command.ts`) and
+`computer.ask_for_help` (`computer-tools.ts`). The container itself, in `src/main/environments/container/`: its image with
+Chrome (`residents-image.ts`), how it is run and its volumes (`residents-container.ts`), and its life
+(`residents-computer.ts`), wired in `src/main/environments/ssh/desktop-ssh.ts` and asked by the desktop's server through
+`src/server/residents/shell-computer-port.ts`; `src/server/desktop/container-relay.ts` carries the owner's phone to it.
+Tests: `src/shared/residents.test.ts`,
+`packages/studio-protocol/test/residents.test.ts`, `src/server/studio-server.residents.test.ts`, the ones beside those
+files, and with Docker `src/server/residents/computer/residents-computer.docker.test.ts` and
+`src/main/environments/container/residents-computer.docker.test.ts`.
+What the desktop's server does is in `src/server/residents/`:
+`residents-service.ts` (the commands, the switch, and running a routine), `residents-store.ts` (`residents.json`),
+`residents-follow.ts` (how each one is doing, read from the container's server), `routine-schedule.ts` (which schedules
+are taken, and the timer) and `routine-tools.ts` (the agents' `routine.*` tools). It uses the container through
+`computer-port.ts`, and `src/server/desktop/desktop-server.ts` wires it up. Tests:
+`src/server/residents/residents-service.test.ts`.
+The window's client of them is `src/renderer/src/studio/residents.ts` (every desktop's agents, their commands, and the
+browser's page and pictures) and `computerInput.ts` (the person's mouse, keys and paste). The screens are in
+`src/renderer/src/components/residents/`: `ResidentsRailButton.tsx`, `ResidentsPage.tsx` with `ResidentsList.tsx`,
+`ResidentMaker.tsx`, `ResidentView.tsx` (the chat on its painting), `ResidentPicture.tsx` and `ResidentBrowser.tsx`,
+`ResidentRoutines.tsx`, and `ResidentFigure.tsx` (the face, moved by Dog's clips through
+`src/renderer/src/components/dog/useDogClip.ts`). Their
+styles are `src/renderer/src/assets/residents.css`, and Settings' page is `src/renderer/src/components/settings/ResidentsSettingsTab.tsx`. Tests:
+`src/renderer/src/components/residents/residents.test.tsx`,
+`src/renderer/src/components/settings/ResidentsSettingsTab.test.tsx` and `src/renderer/src/studio/computerInput.test.ts`.
+On the phone:
+`mobile/src/api/residents.ts` (its client, and the shared feed of each desktop's agents) and
+`mobile/src/features/residents/`: `AgentsButton.tsx` (in Dog's place), `ResidentsScreen.tsx` (the list),
+`ResidentMakerScreen.tsx`, `ResidentChatScreen.tsx` (around `mobile/src/features/conversations/ConversationScreen.tsx`),
+`ResidentRoutinesScreen.tsx`, `ResidentRoutineScreen.tsx` and `ResidentBrowserScreen.tsx`, with `touch.ts` for what
+fingers on the page's picture mean and `ResidentFigure.tsx` for the face, which moves through
+`mobile/src/features/dog/clipMotion.tsx`. An agent that needs the person is on the bell through
+`mobile/src/features/notices/noticesLogic.ts`. Tests: `mobile/src/api/residents.regression.test.js`,
+`mobile/src/features/residents/touch.regression.test.js`, and beside it `residentLines.regression.test.js` and
+`control.regression.test.js`.
+
 **Scheduled agents**: `src/main/scheduled-agents/` (`scheduler.ts`, `service.ts`), `src/server/schedules/schedules-domain.ts`,
 run by every server (`src/server/core/studio-scheduled-agents.ts`). One for another machine, a WSL distribution on this
 computer included, is made on that machine's server from New chat (`src/renderer/src/studio/pairedSchedules.ts`).

@@ -1,26 +1,21 @@
 // Dog, drawn from the brand mark's own blocks, which move with what he is
 // doing. Each block is a layer of its own, so the compositor moves it and the
 // page is not painted again while he works.
-//
-// A clip that loops holds still for its rest between plays. A one-shot clip
-// calls `onClipEnd` after its length, and the caller puts back whatever Dog
-// should be doing by then. When the person asks for less motion, he holds the
-// clip's first pose, and a one-shot clip still ends after its own length.
+// `useDogClip` plays the clip.
 
-import { useEffect, useRef, type JSX, type ReactNode } from 'react'
-import { prefersReducedMotion } from '../panels/agentChat/reducedMotion'
+import { useRef, type JSX, type ReactNode } from 'react'
 import {
   DOG_ASPECT,
   DOG_BLOCKS,
   DOG_EYE_LINE_WIDTH,
   DOG_VIEW_BOX,
-  dogClipTiming,
   dogEyes,
   dogKeyframes,
   dogPivot,
   type DogClip,
   type DogPart,
 } from './dogDrawing'
+import { useDogClip } from './useDogClip'
 
 export function DogFigure({
   clip,
@@ -32,37 +27,8 @@ export function DogFigure({
   size: number
   onClipEnd?: () => void
 }): JSX.Element {
-  const reduced = prefersReducedMotion()
   const figure = useRef<HTMLSpanElement>(null)
-  const onClipEndRef = useRef(onClipEnd)
-  onClipEndRef.current = onClipEnd
-
-  useEffect(() => {
-    const { durationMs, restMs, loop } = dogClipTiming(clip)
-    const layers = [...(figure.current?.querySelectorAll<HTMLElement>('[data-dog-part]') ?? [])]
-    const unbroken = loop && restMs === 0
-    let playing: Animation[] = []
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const play = (): void => {
-      if (!reduced) {
-        playing = layers.flatMap((layer) => {
-          const frames = dogKeyframes(clip, layer.dataset.dogPart as DogPart)
-          if (!frames || typeof layer.animate !== 'function') return []
-          return layer.animate(
-            frames.map((frame) => ({ ...frame, easing: 'ease-in-out' })),
-            { duration: durationMs, iterations: unbroken ? Infinity : 1 },
-          )
-        })
-      }
-      if (!loop) timer = setTimeout(() => onClipEndRef.current?.(), durationMs)
-      else if (!unbroken && !reduced) timer = setTimeout(play, durationMs + restMs)
-    }
-    play()
-    return () => {
-      clearTimeout(timer)
-      for (const animation of playing) animation.cancel()
-    }
-  }, [clip, reduced])
+  useDogClip(figure, clip, onClipEnd)
 
   const eyes = dogEyes(clip)
   const part = (name: DogPart, children: ReactNode): JSX.Element => (

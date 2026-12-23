@@ -40,10 +40,11 @@ export type EnvironmentEntry = {
   connection: EnvironmentConnection
   compatibility: EnvironmentCompatibility
   /**
-   * A container that one chat owns (`SavedContainer.chat`): never listed as
-   * a machine, and `stopped` while its chat rests. Absent on every other.
+   * A container that one chat owns (`SavedContainer.chat`), or the one that
+   * the long-lived agents share (`residents`): never listed as a machine, and
+   * `stopped` while its chats rest. Absent on every other.
    */
-  chatContainer?: { stopped: boolean }
+  chatContainer?: { stopped: boolean; residents?: true }
   /**
    * A paired desktop's WSL distribution or SSH machine, which that desktop
    * carries this one to (`relay:`, which names no kind). Absent on every

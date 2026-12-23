@@ -137,6 +137,9 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   // Dog
   { tab: 'dog', label: words.settingsPanel.dog, terms: 'pet mascot puppy show' },
   { tab: 'dog', label: words.dogSettingsTab.model, terms: 'orchestrator' },
+  { tab: 'residents', label: words.residentsSettingsTab.yourAgents, terms: 'long-lived agents stay routine face' },
+  { tab: 'residents', label: words.residentsSettingsTab.model, terms: 'agents' },
+  { tab: 'residents', label: words.residentsSettingsTab.deleteComputer, terms: 'container docker browser logins' },
   { tab: 'dog', label: words.dogSettingsTab.compactHisChatAbove, terms: 'compaction cache tokens' },
 
   // Browser

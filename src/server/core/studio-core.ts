@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { hostname } from 'node:os'
+import { homedir, hostname } from 'node:os'
 import { readRouteEnvironmentIds } from '../environment/route-environment-ids'
 import { readKeptStudioEnvironmentId } from '../environment/environment-id'
 import { existsSync } from 'node:fs'
@@ -167,6 +167,10 @@ import { studioStoreHome, workspaceStorePath } from '../../main/workspace-store'
 import { dogFolderIn, effectiveDogSettings, isDogFolder } from '../../shared/dog'
 import { STUDIO_HOME_DIR } from '../../shared/data-folder-names'
 import { createStudioDog } from './studio-dog'
+import { createResidentsComputer, RESIDENTS_ENV } from '../residents/computer/residents-computer'
+import { capPermissionPreset } from '../../shared/policy/policy-limits'
+import { residentsBrowserAllowed } from '../../shared/residents'
+import { policyInForce } from '../policy/machine-policy'
 import { keepExtensionApprovalsIn } from '../../main/modules/extension-approvals'
 import { createStudioUsageLimitResumes, studioConversationUsageLimits } from './studio-usage-limit-resumes'
 import { studioPullRequestWakes } from './studio-pull-request-wakes'
@@ -564,6 +568,35 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // Extensions' agent hooks: bound to the workers once the module kernel holds
   // them (server-modules.ts, app-main.ts), and run as each action's invoker.
   const extensionHooks = createExtensionHooks()
+  const installedClis = async () => {
+    const found = await detectAgentCliAvailability({ cliRuntimes: agentLaunchSettings.get().cliRuntimes })
+    return Object.fromEntries(Object.entries(found).map(([cli, entry]) => [cli, entry?.installed]))
+  }
+  // As a chat's own model picker switches it (`conversation.setModel`). Read
+  // when a setting changes, long after the host below exists.
+  const setChatModel = async (chat: { workspaceId: string; agentId: string }, modelId: string): Promise<boolean> => {
+    const host = createConversationHost()
+    const key = host.resolveKey(chat.workspaceId, chat.agentId)
+    if (!key) return false
+    // Some agent CLIs name their own models, and a server that has just started
+    // has not heard them yet, so the switch would be refused. Asked for first,
+    // but not for long: a chat that is being opened waits for this.
+    const agent = workspaceRegistry.getRecord(chat.workspaceId)?.agents?.[chat.agentId]
+    const providerId = agent?.conversation?.providerId
+    if (providerId) {
+      const asked = conversations.listAgentModels({ providerId, cwd: key.workspaceRoot, probe: true }).catch(() => null)
+      await Promise.race([asked, new Promise((resolve) => setTimeout(resolve, 10_000).unref())])
+    }
+    const switched = await host.command(key, DOG_CLIENT_ID, randomUUID(), { kind: 'setModel', modelId })
+    if (!switched.ok)
+      void writeDiagnosticLog({
+        level: 'warning',
+        source: 'workspace',
+        title: 'Chat model',
+        message: switched.message ?? modelId,
+      })
+    return switched.ok
+  }
   // Dog, the app's orchestrator: his chat on this Studio, found by its
   // record's mark and made the first time a window or an agent asks.
   const dog = createStudioDog({
@@ -574,25 +607,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     settings: () => effectiveDogSettings(agentLaunchSettings.get().dog),
     // The CLIs installed here, as the pickers detect them: one looked at
     // lately is answered from the cache, and any other is looked for now.
-    installedClis: async () => {
-      const found = await detectAgentCliAvailability({ cliRuntimes: agentLaunchSettings.get().cliRuntimes })
-      return Object.fromEntries(Object.entries(found).map(([cli, entry]) => [cli, entry?.installed]))
-    },
-    // As a chat's own model picker switches it (`conversation.setModel`).
-    // Read when his setting changes, long after the host below exists.
-    setModel: async (chat, modelId) => {
-      const host = createConversationHost()
-      const key = host.resolveKey(chat.workspaceId, chat.agentId)
-      if (!key) return
-      const switched = await host.command(key, DOG_CLIENT_ID, randomUUID(), { kind: 'setModel', modelId })
-      if (!switched.ok)
-        void writeDiagnosticLog({
-          level: 'warning',
-          source: 'workspace',
-          title: "Dog's model",
-          message: switched.message ?? modelId,
-        })
-    },
+    installedClis,
+    setModel: async (chat, modelId) => void (await setChatModel(chat, modelId)),
     release: (chat) => {
       workspaceSyncService.updateWorkspaceAgent(chat.workspaceId, chat.agentId, { dog: undefined }, 'system')
       // Without his mark the old chat is no longer hidden, and the sidebar would
@@ -620,6 +636,39 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       return dogFolderIn(home, STUDIO_HOME_DIR)
     },
   })
+  // The long-lived agents' chats and browser, on the server in their container alone.
+  const residentsComputer =
+    process.env[RESIDENTS_ENV] === '1'
+      ? createResidentsComputer({
+          env: process.env,
+          home: homedir(),
+          browserAllowed: residentsBrowserAllowed(policyInForce()?.document ?? null),
+          records: () => workspaceRegistry.getRecords(),
+          // Read when a chat is first made, long after what makes it exists.
+          launch: (request) => conversationLaunchService.launch(request),
+          permissionPreset: () => capPermissionPreset(policyInForce()?.document ?? null, 'bypass'),
+          installedClis,
+          setModel: (chat, modelId) => setChatModel(chat, modelId),
+          setAutoCompact: (workspaceId) => {
+            conversationLifecycle.setAutoCompact(workspaceId, true, 'system')
+          },
+          unsettle: (workspaceId) => {
+            conversationLifecycle.settle(workspaceId, false, 'system')
+          },
+          deleteChat: async (workspaceId) => {
+            const listed = conversations.listSessions({ workspaceId })
+            for (const session of listed.ok ? listed.sessions : [])
+              if (session.status !== 'stopped') await conversations.stopSession({ sessionId: session.sessionId })
+            // Only a settled chat is deleted, and this one is in no list to be settled from.
+            conversationLifecycle.settle(workspaceId, true, 'system')
+            const [deleted] = await worktrees.settledChatDeletion('ui').delete([workspaceId])
+            return deleted?.ok ? { ok: true } : { ok: false, message: deleted?.message ?? '' }
+          },
+          log: (message) => {
+            void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: "The agents' computer", message })
+          },
+        })
+      : null
   // When the owner picks another model for Dog, his chat takes it from its
   // next turn where it can (`followModel`); another CLI waits for his button.
   let dogModel = JSON.stringify(agentLaunchSettings.get().dog?.model ?? null)
@@ -785,7 +834,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // its knowledge base, which every chat runtime takes as standing
     // instructions. His folder is in no project, so it has none of its own.
     knowledgeBaseFor: async (chat) => {
-      const instruction = await dog.instructionFor(chat)
+      // A long-lived agent's chat is given its own in the same way.
+      const instruction = (await dog.instructionFor(chat)) ?? (await residentsComputer?.instructionFor(chat))
       return instruction ? { instruction } : knowledgeBases.forChat(chat)
     },
   })
@@ -2259,6 +2309,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       // What the command lists learned is written before the process goes.
       () => commandLists?.dispose(),
       () => conversationOwner.shutdown(),
+      // After the agents, which use it: Chrome writes its cookies as it closes.
+      () => residentsComputer?.dispose(),
       // A lease or return in flight finishes its write, and each pool's
       // container lock is given up so another Studio can take it over.
       () => {
@@ -2314,6 +2366,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     agentStarterOf,
     /** Dog, the app's orchestrator: his chat on this Studio, and his settings. */
     dog,
+    /** The long-lived agents' chats and browser; null anywhere but in their container. */
+    residentsComputer,
     /** Other environments' Studios, as this desktop's callers reach a chat one holds; null where it reaches none. */
     environmentClients,
     /**

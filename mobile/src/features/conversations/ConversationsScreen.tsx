@@ -35,7 +35,7 @@ import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, hitTargetMin, radius, raisedControl, space, typography, type Theme, withAlpha } from "../../theme/tokens";
 import { projectHueColor } from "../../theme/projectHue";
 import { AppUpdateButton } from "../updates/AppUpdateButton";
-import { DogButton } from "../dog/DogButton";
+import { AgentsButton } from "../residents/AgentsButton";
 import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useChats } from "./ChatsContext";
 import { markUnreadOffered } from "./chatLifecycleLogic";
@@ -123,6 +123,7 @@ const LIST_POLL_MS = 120_000;
 export function ConversationsScreen({
   onOpen,
   onNew,
+  onOpenAgents,
   onOpenNotices,
   onOpenScheduled,
   onOpenSettings,
@@ -133,6 +134,8 @@ export function ConversationsScreen({
   onOpen: (target: ConversationTarget) => void;
   /** Step one of New; the button is drawn only where some desktop may start a chat. */
   onNew: () => void;
+  /** The list of the person's long-lived agents. */
+  onOpenAgents: () => void;
   onOpenNotices: () => void;
   /** The scheduled agents on every paired desktop; absent, no button. */
   onOpenScheduled?: () => void;
@@ -171,7 +174,7 @@ export function ConversationsScreen({
     chatRowStyle,
     chatLineDetail,
   } = useChats();
-  const { session } = useSessionData();
+  const { session, sessions } = useSessionData();
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
   const content = useListContentStyle(space["2xs"]);
@@ -496,8 +499,8 @@ export function ConversationsScreen({
           pointerEvents={search.open ? "none" : "auto"}
           style={[styles.trailing, { opacity: search.buttonsOpacity }]}
         >
-          {/* Dog, of the desktop that the phone is looking at, while he is on there. */}
-          <DogButton session={session} onOpen={onOpen} />
+          {/* The person's agents, once they are on. Until then Dog, of the desktop that the phone is looking at. */}
+          <AgentsButton onOpenAgents={onOpenAgents} onOpenDog={onOpen} session={session} sessions={sessions} />
           <CircleButton
             active={search.open}
             icon={<SearchIcon size={iconSize.md} tone="textPrimary" />}
