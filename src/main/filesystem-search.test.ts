@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -6,13 +7,14 @@ import { afterAll, beforeAll, test, vi } from 'vitest'
 
 import type { RipgrepBinary } from './ripgrep-binary'
 
-const binary = vi.hoisted(() => ({ current: null as RipgrepBinary | null }))
+const binary = vi.hoisted(() => ({ current: null as RipgrepBinary | null, git: true }))
 
 vi.mock('./ripgrep-binary', async (importActual) => {
   const actual = await importActual<typeof import('./ripgrep-binary')>()
   return {
     ...actual,
     ripgrepBinary: async () => binary.current ?? actual.ripgrepBinary(),
+    programOnPath: async (name: string) => (binary.git ? actual.programOnPath(name) : null),
     markRipgrepUnusable: (message: string) => {
       binary.current = { ok: false, message }
     },
@@ -186,8 +188,9 @@ test('the bundled ripgrep lists and greps a folder', async () => {
   ])
 })
 
-test('without a ripgrep, file-name search walks the folder and text search says why it cannot run', async () => {
+test('without a ripgrep or git, file-name search walks the folder and text search says why it cannot run', async () => {
   binary.current = { ok: false, message: "Search can't run: ripgrep is missing from this install (/x/rg)." }
+  binary.git = false
   const root = await project('walker')
 
   const files = await searchFiles(++sender, { rootPath: root, query: 'APP' })
@@ -212,9 +215,64 @@ test('without a ripgrep, file-name search walks the folder and text search says 
     message: "Search can't run: ripgrep is missing from this install (/x/rg).",
     engine: 'ripgrep',
   })
+  binary.git = true
 })
 
-test('a ripgrep that cannot be started is given up on: file names are walked, text search says why', async () => {
+test('without a ripgrep, git finds the same text at the same places, in a repository or not', async () => {
+  const root = await project('git-grep')
+  const write = async (path: string, text: string) => {
+    await mkdir(join(root, path, '..'), { recursive: true })
+    await writeFile(join(root, path), text)
+  }
+  await write('src/odd: name é.ts', 'one\r\n  a needle, é needle\r\n')
+  await write('.hidden', 'needle\n')
+  await write('picture.bin', 'needle\0\0')
+  await write('src/case.ts', 'NEEDLE\n')
+  await write('ignored/file.ts', 'needle\n')
+  await write('tracked-but-ignored.log', 'needle\n')
+  await write('.gitignore', 'ignored/\n*.log\n')
+  await write('inner/file.ts', 'needle in a repository of its own\n')
+  const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' })
+  const both = async (rootPath: string, query: string) => {
+    const search = async () => {
+      const found = await searchContent(++sender, { rootPath, query })
+      assert.ok(found.ok, found.ok ? '' : found.message)
+      return { engine: found.engine, results: found.results.sort((a, b) => a.path.localeCompare(b.path)) }
+    }
+    binary.current = null
+    const ripgrep = await search()
+    binary.current = { ok: false, message: 'none here' }
+    const fallback = await search()
+    assert.deepEqual([ripgrep.engine, fallback.engine], ['ripgrep', 'git'])
+    assert.deepEqual(fallback.results, ripgrep.results)
+    return relativeNames(
+      rootPath,
+      fallback.results.map((entry) => entry.path),
+    )
+  }
+
+  git(join(root, 'inner'), 'init')
+  git(root, 'init')
+  git(root, 'add', '-f', 'tracked-but-ignored.log', 'src/app.ts')
+  // A person's own git settings do not change what is printed.
+  git(root, 'config', 'grep.fullName', 'true')
+  git(root, 'config', 'grep.patternType', 'perl')
+  git(root, 'config', 'color.ui', 'always')
+  const everywhere = ['inner/file.ts', 'src/app.ts', 'src/deep/app.test.ts', 'src/odd: name é.ts']
+  assert.deepEqual(await both(root, 'needle'), everywhere)
+  assert.deepEqual(await both(join(root, 'src'), 'needle'), ['app.ts', 'deep/app.test.ts', 'odd: name é.ts'])
+  assert.deepEqual(await both(root, '--needle'), [], 'a query that looks like an option is text')
+  assert.deepEqual(await both(root, 'n..dle'), [], 'and one that looks like a pattern is too')
+
+  await rm(join(root, '.git'), { recursive: true })
+  await rm(join(root, '.gitignore'))
+  await rm(join(root, 'ignored'), { recursive: true })
+  await rm(join(root, 'tracked-but-ignored.log'))
+  assert.deepEqual(await both(root, 'needle'), everywhere)
+  binary.current = null
+})
+
+test('a ripgrep that cannot be started is given up on: file names are walked, text is searched with git', async () => {
   const root = await project('unspawnable')
   // A path through a regular file, as a binary inside app.asar is to the OS.
   const archive = join(scratch, 'app.asar')
@@ -230,9 +288,5 @@ test('a ripgrep that cannot be started is given up on: file names are walked, te
   ])
 
   const content = await searchContent(++sender, { rootPath: root, query: 'needle' })
-  assert.equal(content.ok, false)
-  assert.match(
-    !content.ok ? content.message : '',
-    /^Search can't run: ripgrep at .*app\.asar.rg could not be started \(E\w+\)\.$/,
-  )
+  assert.equal(content.ok && content.engine, 'git')
 })

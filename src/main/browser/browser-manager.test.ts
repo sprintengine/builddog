@@ -12,11 +12,10 @@ import {
   type BrowserManagerDeps,
   cropRect,
   descendantPids,
-  fileStamp,
   parseListeningSockets,
   stripUserAgent,
-  writeCaptureFile,
 } from './browser-manager'
+import { fileStamp, writeCaptureFile } from './capture-file'
 import { applyGuestWebPreferences } from './guest-policy'
 import { BROWSER_PARTITION } from '../../shared/browser'
 import { parsePsTree } from '../terminal-subtree-probe'

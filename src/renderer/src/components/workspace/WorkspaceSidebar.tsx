@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { visitEnvironmentChat } from '../../studio/environmentChatRecords'
 import { askChatChange, askChatRest, pendingChatKey } from '../../studio/pendingChatChanges'
+import { changeLocalChat } from '../../store/localChatRecord'
 import { recordUndoable } from './sidebar/chatUndo'
 import {
   environmentRouteAvailable,
@@ -101,6 +102,7 @@ import {
 } from '../../../../shared/workspace'
 import type { MeshConversationChange } from '../../../../shared/tailnet-mesh'
 import { environmentRouteOf } from '../../../../shared/environments'
+import type { ExecutionHostId } from '../../../../shared/execution-host'
 import { usePendingEditorReveal } from '../../utils/agentEditorReveal'
 import { hasHighlightOverride, isStarred } from '../../utils/highlight'
 import { projectColorKey, projectHue, resolveProjectColor, type ProjectColor } from '../../utils/projectColor'
@@ -167,7 +169,6 @@ import {
 import { workspaceRowEmphasis } from '../../utils/workspaceRowEmphasis'
 import { useScheduledAgents, useScheduledAgentsPause } from '../../store/scheduledAgentsStore'
 import { showToast } from '../../store/toastStore'
-import { regenerateStoreWorkspaceTitle } from '../../store/generatedWorkspaceTitle'
 import { inWorkingSection } from './sidebar/workingSection'
 import { CHAT_DATE_SECTION_LABEL, sectionChatsByDate, type ChatDateSection } from './sidebar/dateSections'
 import { BULK_SELECTED_ROW_CLASS, useSidebarBulkSelection } from './sidebar/sidebarBulkSelection'
@@ -228,6 +229,8 @@ import {
 } from './sidebar/rowTerminals'
 import { useVisitStamp, type VisitTarget } from './sidebar/useVisitStamp'
 import { useChatJumpHints } from './sidebar/useChatJumpHints'
+import { chatsWantingYou, drawnChatKeyOf, railChats, type ChatsWanting } from './sidebar/railChats'
+import { numberedChats } from './manager/numberedChats'
 import { platformKeybindingsFromApiPlatform } from '../../commands/effectiveKeybindings'
 import { noteChatLeft, noteChatOpened } from '../panels/agentChat/unreadDivider'
 import {
@@ -259,6 +262,7 @@ import {
   FolderContextMenu,
   EnvironmentChatContextMenu,
   autoCompactSwitchOf,
+  canRegenerateRemoteTitle,
   canRegenerateTitleOf,
   localChatMoveUnavailable,
   workspaceTypeRowActions,
@@ -343,6 +347,14 @@ type WorkspaceSidebarProps = {
    * reading because it owns the clock the wake is derived from.
    */
   onSnoozedWorkspacesChange?: (ids: ReadonlySet<WorkspaceId>) => void
+  /**
+   * Every other machine's chats as this rail draws them, as they change, for
+   * the commands that go from chat to chat (`sidebar/railChats.ts`): no record
+   * here stands for one, so the window's own list of chats leaves them out.
+   */
+  onEnvironmentChatsChange?: (chats: readonly RemoteConversation[]) => void
+  /** How many of them want the person, as it changes, for the rail's Home badge. */
+  onEnvironmentChatsWantingChange?: (wanting: ChatsWanting) => void
   onSelectWorkspace: (id: WorkspaceId) => void
   // Open a session that lives on a paired machine (the Remote band): focus
   // the workspace here that already is it, or attach a new one. Absent in a
@@ -375,7 +387,8 @@ type WorkspaceSidebarProps = {
   newChatOpen?: boolean
   // Scope a new chat to a specific project folder (workspace-row context menu).
   // The panel owns the agent/engine choice — the sidebar only opens it.
-  onNewChatInFolder: (folderPath: string) => void
+  /** `hostId`: the WSL distribution it starts on, for a folder that does not name one. */
+  onNewChatInFolder: (folderPath: string, hostId?: ExecutionHostId) => void
   /**
    * Open New chat on a paired machine's project: the project the chat
    * `workspaceId` there stands in. Absent, a paired machine's chats and
@@ -488,6 +501,8 @@ function WorkspaceSidebar({
   conversationSessions = NO_CONVERSATIONS,
   onUnseenDoneChange,
   onSnoozedWorkspacesChange,
+  onEnvironmentChatsChange,
+  onEnvironmentChatsWantingChange,
   onSelectWorkspace,
   onOpenRemoteSession,
   onMoveWorkspaceToNewWindow,
@@ -1063,58 +1078,70 @@ function WorkspaceSidebar({
     return Array.from(root.querySelectorAll<HTMLElement>('[role="treeitem"]'))
   }, [])
 
-  // The chat to open when the one you are in is settled: the next chat row
-  // down the rail as drawn, else the one above it. Rows on a Settled or
-  // Snoozed shelf are skipped — settling one chat should land you in another
-  // that is still going, not open a resting one.
-  const successorRowOf = useCallback(
-    (id: WorkspaceId): WorkspaceId | null => {
-      const byId = new Map(openAgentSourcesRef.current.workspaces.map((workspace) => [workspace.id, workspace]))
-      const now = Date.now()
-      const ids = getTreeRows()
-        .map((row) => row.dataset.workspaceId as WorkspaceId | undefined)
-        .filter((candidate): candidate is WorkspaceId => {
-          if (!candidate) return false
-          if (candidate === id) return true
-          const workspace = byId.get(candidate)
-          return !!workspace && !isSettledWorkspace(workspace) && !isSnoozedWorkspace(workspace, now)
-        })
-      const index = ids.indexOf(id)
-      if (index < 0) return null
-      return (
-        ids.slice(index + 1).find((candidate) => candidate !== id) ??
-        ids
-          .slice(0, index)
-          .reverse()
-          .find((candidate) => candidate !== id) ??
-        null
-      )
+  // Every other machine's chats as the rail draws them, read when a gesture
+  // needs them; set where they are worked out, below.
+  const drawnRemoteRef = useRef<readonly RemoteConversation[]>([])
+  // The rail's chats on every machine now (`sidebar/railChats.ts`).
+  const railChatsNow = useCallback(
+    () => railChats(openAgentSourcesRef.current.workspaces, drawnRemoteRef.current, Date.now()),
+    [],
+  )
+
+  // The chats to open when the one you are in is settled, best first: the
+  // rows below it in the rail as drawn, then the ones above it, nearest first,
+  // whichever machine each is on. Rows on a Settled or Snoozed shelf are
+  // skipped, because settling one chat should land you in another that is
+  // still going, not open a resting one.
+  const successorsOf = useCallback(
+    (layerId: string): string[] => {
+      const drawn = getTreeRows().flatMap((row) => drawnChatKeyOf(row) ?? [])
+      const chats = numberedChats(drawn, railChatsNow(), layerId)
+      const index = chats.findIndex((chat) => chat.layerId === layerId)
+      if (index < 0) return []
+      return [...chats.slice(index + 1), ...chats.slice(0, index).reverse()].map((chat) => chat.key)
     },
-    [getTreeRows],
+    [getTreeRows, railChatsNow],
   )
 
   // Settling the chat you are in moves you on to the next one. The row you are
   // in is never shelved (`isShelved`), so without the hand-off it sat there,
   // checked off and still open, until you clicked somewhere else.
   //
-  // The successor is read off the rail as drawn, so it is chosen BEFORE the
-  // record moves, and the returned step is run after.
+  // The successors are read off the rail as drawn, so they are chosen BEFORE
+  // the record moves, and the returned step is run after. The step takes the
+  // first one that is still going by then: the machine it is on may have gone
+  // away meanwhile, or it may have been settled in the same gesture.
   const handOffFrom = useCallback(
-    (id: WorkspaceId): (() => void) => {
+    (layerId: string): (() => void) => {
       // Only the chat on screen: with New chat or a full-page surface over it
       // the person has already left it, and settling it from its row must not
       // pull them out of where they are into another chat.
-      if (id !== activeWorkspaceId || newChatOpen || globalSurfaceActive) return () => {}
-      const successor = successorRowOf(id)
+      if (layerId !== activeWorkspaceId || newChatOpen || globalSurfaceActive) return () => {}
+      const successors = successorsOf(layerId)
       return () => {
-        if (successor) onSelectWorkspace(successor)
+        const chats = new Map(railChatsNow().map((chat) => [chat.key, chat]))
+        const successor = successors
+          .flatMap((key) => chats.get(key) ?? [])
+          // Nobody asked for the next chat by name, so it never starts a machine that is not running.
+          .find((chat) => !chat.passedOver && !chat.conversation?.lastKnown)
+        if (successor?.conversation) onOpenRemoteSession?.(openSpecOfConversation(successor.conversation))
+        else if (successor) onSelectWorkspace(successor.key)
         // The last chat still going: there is nothing to move on to, so New
         // chat opens and the settled row leaves the rail (owner, 2026-10-03).
         // Before, it stayed open and checked off.
         else onNewChat()
       }
     },
-    [activeWorkspaceId, newChatOpen, globalSurfaceActive, successorRowOf, onSelectWorkspace, onNewChat],
+    [
+      activeWorkspaceId,
+      newChatOpen,
+      globalSurfaceActive,
+      successorsOf,
+      railChatsNow,
+      onSelectWorkspace,
+      onOpenRemoteSession,
+      onNewChat,
+    ],
   )
 
   // Settle by hand: the record first, then the ptys — the row must move even
@@ -1134,7 +1161,7 @@ function WorkspaceSidebar({
   // The yes can come late (main a beat behind, a retry): by then the person
   // may have moved on, or put the row back, and is handed on only from a chat
   // they are still in and that is still put away (`stillLeaving`).
-  const stillLeaving = useStableCallback((id: WorkspaceId, putAway: (workspace: Workspace) => boolean) => {
+  const stillLeaving = useStableCallback((id: string, putAway: (workspace: Workspace) => boolean = () => true) => {
     if (id !== activeWorkspaceId) return false
     // A row the store does not hold (one gone meanwhile) has nothing to check.
     const workspace = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === id)
@@ -1534,7 +1561,7 @@ function WorkspaceSidebar({
   const keybindingSettings = useWorkspaceStore((s) => s.appSettings.keybindings)
   useChatJumpHints({
     enabled: !sidebarCollapsed && !homeHidden,
-    workspaces: localRailWorkspaces,
+    chats: () => railChats(localRailWorkspaces, drawnRemote, Date.now()),
     keybindings: keybindingSettings,
     platform: platformKeybindingsFromApiPlatform(window.api?.platform ?? ''),
   })
@@ -1654,6 +1681,19 @@ function WorkspaceSidebar({
     () => drawnEnvironmentRows(environmentRows, settledRows, newChatOpen ? null : windowActiveChat, activeWorkspaceId),
     [environmentRows, settledRows, newChatOpen, windowActiveChat, activeWorkspaceId],
   )
+  drawnRemoteRef.current = drawnRemote
+  useEffect(() => {
+    onEnvironmentChatsChange?.(drawnRemote)
+  }, [drawnRemote, onEnvironmentChatsChange])
+  // Reported by its numbers, so a list that moved without changing them re-renders nothing above.
+  const wanting = useMemo(
+    () => chatsWantingYou(railChats([], drawnRemote, now), onScreenWorkspaceId, now),
+    [drawnRemote, onScreenWorkspaceId, now],
+  )
+  const { needsInput, failed, finished } = wanting
+  useEffect(() => {
+    onEnvironmentChatsWantingChange?.({ needsInput, failed, finished })
+  }, [needsInput, failed, finished, onEnvironmentChatsWantingChange])
   // When each of this window's own chats was last written to.
   const chatRecency = workspaceLastUserMessageAt
   const rowRecencyByWorkspaceId = terminalRecencyByWorkspaceId
@@ -1711,7 +1751,7 @@ function WorkspaceSidebar({
             restore(answer.message)
             return
           }
-          handOff()
+          if (held && stillLeaving(held)) handOff()
           // Undone by Un-settle, asked of its own machine.
           recordUndoable('settle', {
             chat: pendingChatKey(conversation.route, conversation.workspaceId),
@@ -1720,7 +1760,7 @@ function WorkspaceSidebar({
         })
         .catch((error: unknown) => restore(error instanceof Error ? error.message : String(error)))
     },
-    [settleWorkspaceById, handOffFrom],
+    [handOffFrom, stillLeaving],
   )
 
   // The row menu on another environment's chat: its star, colour, sleep and
@@ -1736,12 +1776,19 @@ function WorkspaceSidebar({
       const refused = (message: string) => {
         showToast({ tone: 'error', title: remoteChangeRefusedTitle(change, target.title), description: message })
       }
+      // Snoozing the chat you are in moves you on once its machine agrees, as a local Snooze does.
+      const front =
+        change.kind === 'snooze' && change.until !== null
+          ? (drawnRemoteRef.current.find((conversation) => conversation.key === target.key)?.layerId ?? null)
+          : null
+      const handOff = front ? handOffFrom(front) : null
       void askChatChange(targetOfConversation(target), target.workspaceId, change, marks)
         .then((answer) => {
           if (!answer.ok) {
             refused(answer.message)
             return
           }
+          if (front && stillLeaving(front)) handOff?.()
           onTaken?.()
           // Read again: a change that draws nothing ahead (Mark unread) is said by the next list.
           if (!marks) refreshRemote(target.route)
@@ -1749,7 +1796,7 @@ function WorkspaceSidebar({
         .catch((error: unknown) => refused(error instanceof Error ? error.message : String(error)))
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- targetOfConversation reads only its argument
-    [refreshRemote],
+    [refreshRemote, handOffFrom, stillLeaving],
   )
   // The same, from either menu's action: what each asks of the machine, and
   // what the row wears meanwhile. Snooze presets are resolved against the
@@ -1920,7 +1967,7 @@ function WorkspaceSidebar({
     )
   const startRemoteNewChat = (target: RemoteNewChat) => {
     if ('machine' in target) onNewChatOnMachine?.(target.machine)
-    else onNewChatInFolder(target.folder)
+    else onNewChatInFolder(target.folder, target.hostId)
   }
   // A header founded by another environment's chats: the first of them names the project there.
   const remoteNewChatOfGroup = (group: FolderGroup | undefined) =>
@@ -2511,28 +2558,55 @@ function WorkspaceSidebar({
     const row = drawnRemote.find((conversation) => conversation.layerId === id)
     if (row?.rowMenu) changeRemoteChatMarks(row, row, 'toggle-star')
   })
+  // Regenerate title, on one chat or several, from the row menu, the command
+  // or a selection: each is named again by a model on the machine it lives on,
+  // and the ones that were not are said together.
+  const regenerateTitles = (chats: readonly Workspace[], remote: readonly RemoteConversation[]) => {
+    const asks = [
+      ...chats.map(async (workspace) => ({
+        name: workspace.name,
+        answer: await changeLocalChat(workspace, { kind: 'regenerate-title' }),
+      })),
+      ...remote.map(async (conversation) => {
+        const answer = await askChatChange(targetOfConversation(conversation), conversation.workspaceId, {
+          kind: 'regenerate-title',
+        }).catch((error: unknown) => ({
+          ok: false as const,
+          message: error instanceof Error ? error.message : String(error),
+        }))
+        if (answer.ok) refreshRemote(conversation.route)
+        return { name: conversation.title, answer }
+      }),
+    ]
+    void Promise.all(asks).then((outcomes) => {
+      const failed = outcomes.flatMap(({ name, answer }) => (answer.ok ? [] : [{ name, message: answer.message }]))
+      if (failed.length === 0) return
+      showToast({
+        tone: 'error',
+        title:
+          failed.length === 1
+            ? appCopy.workspace.workspaceSidebar.wasNotRenamed(failed[0]!.name)
+            : appCopy.workspace.workspaceSidebar.chatsWereNotRenamed(failed.length),
+        description: failed[0]!.message,
+      })
+    })
+  }
   // `chat.regenerateTitle`, the row menu's Regenerate title for the chat on
   // screen. A chat the menu would not offer it for says why instead.
   const regenerateTitleFromCommand = useStableCallback((id: WorkspaceId) => {
+    if (id !== activeWorkspaceId) return
     const workspace = workspaceById.get(id)
-    if (!workspace || id !== activeWorkspaceId) return
-    if (!canRegenerateTitleOf(workspace)) {
+    const row = workspace ? undefined : drawnRemote.find((conversation) => conversation.layerId === id)
+    if (workspace && canRegenerateTitleOf(workspace)) regenerateTitles([workspace], [])
+    else if (row && canRegenerateRemoteTitle(row)) regenerateTitles([], [row])
+    else if (workspace || row)
       showToast({
         tone: 'neutral',
-        title: appCopy.workspace.workspaceSidebar.wasNotRenamed(workspace.name),
-        description: appCopy.workspace.workspaceSidebar.thereSNothingInIt,
+        title: appCopy.workspace.workspaceSidebar.wasNotRenamed(workspace?.name ?? row!.title),
+        description: workspace
+          ? appCopy.workspace.workspaceSidebar.thereSNothingInIt
+          : appCopy.workspace.workspaceSidebar.itsMachineCannotNameIt(row!.machineName),
       })
-      return
-    }
-    const before = workspace.name
-    void regenerateStoreWorkspaceTitle(id).then((result) => {
-      if (!result.ok)
-        showToast({
-          tone: 'error',
-          title: appCopy.workspace.workspaceSidebar.wasNotRenamed2(before),
-          description: result.message,
-        })
-    })
   })
   useEffect(() => {
     const onPanelCommand = (event: Event) => {
@@ -2579,7 +2653,7 @@ function WorkspaceSidebar({
     setRenameValue(workspace.name)
   }, [])
 
-  // F2 on the active workspace begins inline rename.
+  // F2 renames the open chat in its row, on whichever machine it lives.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'F2') return
@@ -2587,13 +2661,17 @@ function WorkspaceSidebar({
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
       if (renamingId || !activeWorkspaceId) return
       const workspace = workspaceById.get(activeWorkspaceId)
-      if (!workspace) return
+      const conversation = workspace ? undefined : drawnRemote.find((each) => each.layerId === activeWorkspaceId)
+      if (workspace) startRename(workspace)
+      // A machine that cannot be reached would refuse the name once it was typed.
+      else if (conversation?.manage.rename && !conversation.lastKnown)
+        setRenamingRemote({ key: conversation.key, value: conversation.title })
+      else return
       event.preventDefault()
-      startRename(workspace)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [activeWorkspaceId, renamingId, workspaceById, startRename])
+  }, [activeWorkspaceId, renamingId, workspaceById, drawnRemote, startRename])
 
   const commitRename = useCallback(() => {
     if (renamingId) renameWorkspace(renamingId, renameValue)
@@ -2914,18 +2992,23 @@ function WorkspaceSidebar({
   // runs the latest closure, so a row that skipped a render still acts on the
   // sidebar's current state (the drag in flight, the rename being typed).
   // Several chats selected at once (Shift- and Cmd-click), for the menu that
-  // acts on all of them (sidebar/sidebarBulkSelection.ts). Only a chat here
-  // is selected: another machine's keeps its marks there.
+  // acts on all of them (sidebar/sidebarBulkSelection.ts), whichever machine
+  // each is on. Each is asked of its own machine, as its own row's menu asks it.
+  const remoteByKey = useMemo(
+    () => new Map(drawnRemote.map((conversation) => [conversation.key, conversation])),
+    [drawnRemote],
+  )
+  const frontRemote = drawnRemote.find((each) => each.layerId !== null && each.layerId === frontWorkspaceId)
   const bulk = useSidebarBulkSelection({
     treeRef,
-    cursorId: frontWorkspaceId,
-    canSelect: (id) => workspaceById.has(id),
+    cursorKey: frontRemote?.key ?? frontWorkspaceId,
+    canSelect: (key) => workspaceById.has(key as WorkspaceId) || remoteByKey.has(key),
   })
   const [bulkMenu, setBulkMenu] = useState<{ x: number; y: number } | null>(null)
   const pruneBulk = bulk.prune
   useEffect(() => {
-    pruneBulk(new Set(localRailWorkspaces.map((workspace) => workspace.id)))
-  }, [pruneBulk, localRailWorkspaces])
+    pruneBulk(new Set([...localRailWorkspaces.map((workspace) => workspace.id), ...remoteByKey.keys()]))
+  }, [pruneBulk, localRailWorkspaces, remoteByKey])
   const stableBulkClick = useStableCallback(bulk.click)
   // A right-click on a row in the selection acts on the selection; on any
   // other row it ends the selection and opens that row's own menu.
@@ -2937,15 +3020,37 @@ function WorkspaceSidebar({
     bulk.clear()
     setContextMenu({ workspaceId, x, y })
   })
+  // What each item of that menu reaches among the other machines' chats: what
+  // the chat's own machine takes from here, and nothing while the machine
+  // cannot be reached. The chat in front is not marked unread, since looking
+  // at it is what reads it.
+  const remoteTakes = {
+    star: (each: RemoteConversation) => each.rowMenu && !each.lastKnown,
+    settle: (each: RemoteConversation) =>
+      each.lifecycle && !each.lastKnown && each.activity !== 'working' && typeof each.settledAt !== 'number',
+    snooze: (each: RemoteConversation) =>
+      each.rowMenu && !each.lastKnown && each.activity !== 'working' && !remoteConversationAsleep(each, now),
+    markUnread: (each: RemoteConversation) =>
+      each !== frontRemote && !each.lastKnown && canMarkRemoteConversationUnread(each, now),
+  }
   const bulkReach = (ids: ReadonlySet<string>): BulkChatReach => {
     const chats = [...ids].flatMap((id) => workspaceById.get(id) ?? [])
+    const remote = [...ids].flatMap((key) => remoteByKey.get(key) ?? [])
+    const starrable = remote.filter(remoteTakes.star)
     return {
-      selected: chats.length,
-      settle: chats.filter((workspace) => !isSettledWorkspace(workspace) && !rowIsWorking(workspace.id)).length,
-      snooze: chats.filter((workspace) => canSnoozeWorkspace(workspace) && !rowIsWorking(workspace.id)).length,
-      regenerateTitle: chats.filter(canRegenerateTitleOf).length,
-      markUnread: chats.filter(canMarkWorkspaceUnread).length,
-      starred: chats.filter((workspace) => isStarred(workspace.highlight)).length,
+      selected: chats.length + remote.length,
+      settle:
+        chats.filter((workspace) => !isSettledWorkspace(workspace) && !rowIsWorking(workspace.id)).length +
+        remote.filter(remoteTakes.settle).length,
+      snooze:
+        chats.filter((workspace) => canSnoozeWorkspace(workspace) && !rowIsWorking(workspace.id)).length +
+        remote.filter(remoteTakes.snooze).length,
+      regenerateTitle: chats.filter(canRegenerateTitleOf).length + remote.filter(canRegenerateRemoteTitle).length,
+      markUnread: chats.filter(canMarkWorkspaceUnread).length + remote.filter(remoteTakes.markUnread).length,
+      star: chats.length + starrable.length,
+      starred:
+        chats.filter((workspace) => isStarred(workspace.highlight)).length +
+        starrable.filter((each) => each.highlight?.starred === true).length,
     }
   }
   const runBulkAction = (action: BulkChatAction) => {
@@ -2953,8 +3058,11 @@ function WorkspaceSidebar({
     setBulkMenu(null)
     if (!ids) return
     const chats = [...ids].flatMap((id) => workspaceById.get(id) ?? [])
+    const remote = [...ids].flatMap((key) => remoteByKey.get(key) ?? [])
     if (action === 'star' || action === 'unstar') {
       for (const workspace of chats) setWorkspaceHighlight(workspace.id, { starred: action === 'star' })
+      for (const each of remote.filter(remoteTakes.star))
+        if ((each.highlight?.starred === true) !== (action === 'star')) changeRemoteChatMarks(each, each, 'toggle-star')
       return
     }
     if (action === 'mark-unread') {
@@ -2963,35 +3071,22 @@ function WorkspaceSidebar({
         if (workspace.id === frontWorkspaceId) unreadOnLeaveRef.current.add(workspace.id)
         else markWorkspaceUnread(workspace.id)
       }
+      for (const each of remote.filter(remoteTakes.markUnread)) changeRemoteChat(each, { kind: 'mark-unread' })
       return
     }
     if (action === 'regenerate-titles') {
-      void Promise.all(
-        chats.filter(canRegenerateTitleOf).map(async (workspace) => ({
-          name: workspace.name,
-          result: await regenerateStoreWorkspaceTitle(workspace.id),
-        })),
-      ).then((outcomes) => {
-        const failed = outcomes.filter((outcome) => !outcome.result.ok)
-        if (failed.length === 0) return
-        showToast({
-          tone: 'error',
-          title:
-            failed.length === 1
-              ? appCopy.workspace.workspaceSidebar.wasNotRenamed(failed[0]!.name)
-              : appCopy.workspace.workspaceSidebar.chatsWereNotRenamed(failed.length),
-          description: failed[0]!.result.ok ? undefined : failed[0]!.result.message,
-        })
-      })
+      regenerateTitles(chats.filter(canRegenerateTitleOf), remote.filter(canRegenerateRemoteTitle))
       return
     }
     // Settle and Snooze leave a chat still working as it is, as each row's
     // own does; the rest go, and the selection with them.
     if (action === 'settle') {
       for (const workspace of chats) if (!isSettledWorkspace(workspace)) settleWorkspaceById(workspace.id)
+      for (const each of remote.filter(remoteTakes.settle)) settleRemoteConversation(each)
     } else {
       const wakeAt = snoozeWakeAt(action, Date.now())
       if (wakeAt === null) return
+      for (const each of remote.filter(remoteTakes.snooze)) changeRemoteChatMarks(each, each, action)
       for (const workspace of chats) if (canSnoozeWorkspace(workspace)) snoozeWorkspaceById(workspace.id, wakeAt)
     }
     bulk.clear()
@@ -3173,7 +3268,9 @@ function WorkspaceSidebar({
         ? doneRowClass(active)
         : active
           ? activeRowClass(conversation)
-          : `${highlighted ? inactiveHighlightClass(conversation) : ''} text-[color:var(--text-default)] hover:bg-[color:var(--bg-surface-raised)] hover:text-[color:var(--text-strong)]`
+          : bulk.isSelected(conversation.key)
+            ? BULK_SELECTED_ROW_CLASS
+            : `${highlighted ? inactiveHighlightClass(conversation) : ''} text-[color:var(--text-default)] hover:bg-[color:var(--bg-surface-raised)] hover:text-[color:var(--text-strong)]`
     // Its agents, then the shells that its machine runs for it.
     const lines = [
       ...conversation.agents.map(lineOfRemoteRow),
@@ -3311,18 +3408,28 @@ function WorkspaceSidebar({
           data-remote-session={conversation.agents[0]?.sessionId}
           data-chat-address={conversation.key}
           aria-current={active ? 'true' : undefined}
+          aria-selected={bulk.selected ? bulk.selected.has(conversation.key) : undefined}
           data-remote-conversation={conversation.key}
           data-marquee=""
           data-remote-activity={conversation.activity}
           tabIndex={rovingKey === rowKey ? 0 : -1}
           onFocus={() => setRovingKey(rowKey)}
           onKeyDown={(event) => handleTreeRowKeyDown(event, null, open)}
-          onClick={open}
+          onClick={(event) => {
+            // Shift and Cmd select instead of opening, as on a local row.
+            if (!renamingRemote && bulk.click(event, conversation.key)) return
+            open()
+          }}
           // The local rows' menu gesture: a right-click, or the context-menu
           // key and Shift+F10 on the focused row, which `handleTreeRowKeyDown`
-          // turns into this same event.
+          // turns into this same event. On a selected row it is the selection's.
           onContextMenu={(event) => {
             event.preventDefault()
+            if (bulk.isSelected(conversation.key)) {
+              setBulkMenu({ x: event.clientX, y: event.clientY })
+              return
+            }
+            bulk.clear()
             setRemoteMenu({ key: conversation.key, x: event.clientX, y: event.clientY })
           }}
           // design-tokens-allow: alignment — the same 26px inset as the workspace rows, so a remote title sits on the content column; the flat stream's rows start at the project line instead
@@ -3446,6 +3553,8 @@ function WorkspaceSidebar({
               </React.Fragment>
             )
           })}
+          {/* The number key that opens it, as on a local row. */}
+          <ChatJumpHint rowKey={rowKey} />
         </div>
       </TooltipsSuppressed.Provider>
     )
@@ -4544,15 +4653,7 @@ function WorkspaceSidebar({
             }
             if (action === 'regenerate-title') {
               setContextMenu(null)
-              const before = workspace.name
-              void regenerateStoreWorkspaceTitle(workspace.id).then((result) => {
-                if (!result.ok)
-                  showToast({
-                    tone: 'error',
-                    title: appCopy.workspace.workspaceSidebar.wasNotRenamed2(before),
-                    description: result.message,
-                  })
-              })
+              regenerateTitles([workspace], [])
               return
             }
             if (action === 'stop-watching') {
@@ -4669,6 +4770,7 @@ function WorkspaceSidebar({
                 canSettle={conversation.lifecycle}
                 marks={conversation.rowMenu}
                 manage={conversation.manage}
+                canRegenerateTitle={canRegenerateRemoteTitle(conversation)}
                 autoCompact={conversation.autoCompact}
                 watchedPullRequestNumber={remoteWatchedPullRequest(conversation)?.number ?? null}
                 canNewChat={remoteNewChatTargetOf(conversation) !== null}
@@ -4700,6 +4802,7 @@ function WorkspaceSidebar({
                   }
                   setRemoteMenu(null)
                   if (action === 'rename') setRenamingRemote({ key: conversation.key, value: conversation.title })
+                  else if (action === 'regenerate-title') regenerateTitles([], [conversation])
                   else if (action === 'new-chat') {
                     const project = remoteNewChatTargetOf(conversation)
                     if (project) startRemoteNewChat(project)
@@ -6075,6 +6178,7 @@ function remoteChangeRefusedTitle(change: MeshConversationChange, title: string)
     case 'mark-unread':
       return appCopy.workspace.workspaceSidebar.notMarkedUnread
     case 'rename':
+    case 'regenerate-title':
       return appCopy.workspace.workspaceSidebar.wasNotRenamed(title)
     case 'auto-compact':
       return appCopy.workspace.workspaceSidebar.autoCompactWasNotChangedFor(title)

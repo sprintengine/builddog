@@ -75,19 +75,22 @@ export type ContentSearchEntry = {
   matchText: string
 }
 
+/** What searched the text: ripgrep, or `git grep` on a machine that has no ripgrep. */
+export type StudioContentSearchEngine = 'ripgrep' | 'git'
+
 export type ContentSearchResult =
   | {
       ok: true
       results: ContentSearchEntry[]
       truncated: boolean
-      engine: 'ripgrep'
+      engine: StudioContentSearchEngine
       elapsedMs: number
       resultCount: number
     }
   | {
       ok: false
       message: string
-      engine: 'ripgrep' | null
+      engine: StudioContentSearchEngine | null
     }
 
 /** One burst of changes under a watched folder. */
@@ -183,10 +186,17 @@ export type StudioFileSystemMethodMap = {
     result: { text?: string }
     errors: Unknown | 'refused_by_extension' | 'conflict'
   }
-  /** Keep a dropped or pasted picture in Studio's own picture folder; answers where. */
+  /**
+   * Keep a dropped or pasted picture in Studio's own picture folder; answers
+   * where. With `folderPath`, a picture taken in the browser pane is kept with
+   * that project's other captures instead, named by `name` and the time; one
+   * too large for a frame is sent up first and named by `uploadId` in place of
+   * `dataBase64` (`capture-uploads`).
+   */
   'files.saveDroppedImage': {
-    params: Commanded<{ mediaType: string; dataBase64: string }>
+    params: Commanded<{ mediaType: string; dataBase64?: string; uploadId?: string; folderPath?: string; name?: string }>
     result: { path: string }
+    errors: Unknown | 'invalid_params'
   }
   /** A new empty file named `name` in a folder; fails if the name is taken. */
   'files.createFile': {
@@ -355,16 +365,30 @@ export const STUDIO_FILE_SYSTEM_METHODS: StudioMethodTable<StudioFileSystemMetho
   },
   'files.saveDroppedImage': {
     ...writing,
-    params: commanded((value) => {
+    params: commanded<Omit<StudioFileSystemMethodMap['files.saveDroppedImage']['params'], 'commandId'>>((value) => {
       if (typeof value.mediaType !== 'string' || !/^image\/[a-z0-9.+-]{1,60}$/iu.test(value.mediaType))
         return refuse('"mediaType" is the picture’s image type.')
+      if (value.folderPath !== undefined && !isStudioPath(value.folderPath))
+        return refuse('"folderPath" is a folder of the project that the picture is kept for.')
+      if (value.name !== undefined && (!shortText(value.name, 200) || !entryName(value.name)))
+        return refuse('"name" is the start of the picture’s file name, with no separators.')
+      const picture = { mediaType: value.mediaType, ...(value.name === undefined ? {} : { name: value.name }) }
+      if (value.uploadId !== undefined) {
+        if (!id(value.uploadId) || value.dataBase64 !== undefined || value.folderPath === undefined)
+          return refuse('"uploadId" names an uploaded capture, sent with its "folderPath" and no "dataBase64".')
+        return studioParams({ ...picture, uploadId: value.uploadId, folderPath: value.folderPath })
+      }
       if (
         typeof value.dataBase64 !== 'string' ||
         value.dataBase64.length === 0 ||
         value.dataBase64.length > STUDIO_MAX_DROPPED_IMAGE_CHARS
       )
         return refuse('"dataBase64" is the picture, at most 32 MB.')
-      return studioParams({ mediaType: value.mediaType, dataBase64: value.dataBase64 })
+      return studioParams({
+        ...picture,
+        dataBase64: value.dataBase64,
+        ...(value.folderPath === undefined ? {} : { folderPath: value.folderPath }),
+      })
     }),
   },
   'files.createFile': { ...writing, params: commanded(named) },

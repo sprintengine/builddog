@@ -206,6 +206,14 @@ export function comparablePath(path: string): string {
 }
 
 /**
+ * The key that a project list keeps a folder under, so that one folder is one
+ * project however it was spelled: `comparablePath`, in lower case.
+ */
+export function projectFolderKey(path: string): string {
+  return comparablePath(path).toLowerCase()
+}
+
+/**
  * Whether `path` is `parent` itself or somewhere beneath it, with both sides
  * compared as {@link comparablePath} spells them: one separator, no trailing
  * one, a drive letter's case ignored, and a WSL share or `/mnt/<drive>` mount

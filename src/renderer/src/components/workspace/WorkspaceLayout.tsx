@@ -64,6 +64,7 @@ import {
 import { TAB_DRAG_MIME, serializeTabDragPayload } from '../../utils/tabDragPayload'
 import { logPerfEvent } from '../../utils/perfDiagnostics'
 import { rememberClosedLayoutTab } from '../../utils/recentlyClosedTabs'
+import { dropClosedTabLaunches } from './agentComposer/newAgentTabLaunch'
 import { getHighlightSwatch } from '../../utils/highlight'
 import { resolveWorkspaceWorktree } from '../../utils/workspaceWorktree'
 import { ChatGlyph, GitBranchGlyph } from '../AppIcons'
@@ -93,7 +94,12 @@ import { mountedChatViewFor } from '../panels/agentChat/mountedChatViews'
 import type { ChatExportAction } from '../../../../shared/chat-export'
 import { ModuleContributionBoundary } from '../../modules/ModuleContributionBoundary'
 import { remotePaneTabLabel } from './otherMachines/remoteSessionsModel'
-import { listedAgentsOfChat, useListedAgentsOfChat, useListedChatTitle } from './otherMachines/listedChatAgents'
+import {
+  listedAgentsOfChat,
+  useListedAgentsOfChat,
+  useListedAgentTitles,
+  useListedChatTitle,
+} from './otherMachines/listedChatAgents'
 import { shortMachineName } from '../remote/machineRowModel'
 import {
   ContextMenu,
@@ -642,6 +648,10 @@ function WorkspaceLayoutBody({
   )
   const ownChatTitle = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.name ?? null)
   const chatTitle = listedChatTitle ?? ownChatTitle
+  // What tells a chat's agents apart: its conversations here, or for another
+  // machine's chat the agents as that machine lists them.
+  const listedAgentTitles = useListedAgentTitles(paneChat.environment?.route ?? null, paneChat.chatId)
+  const namedConversations = paneChat.environment ? listedAgentTitles : conversationSessions
   // A chat can hold several agents, and each tab says what its own is called
   // (`chatAgentTitle`). Only the first agent's tab goes by the chat's title,
   // so only it renames the chat; a later agent's tab has nothing to rename.
@@ -649,11 +659,11 @@ function WorkspaceLayoutBody({
     (node: TabNode) => {
       const agentId = (node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId()
       return (
-        terminalAgentTabName(workspaceAgents, agentId, conversationSessions) ??
-        chatAgentTitle(workspaceAgents[agentId], agentId, chatTitle, conversationSessions)
+        terminalAgentTabName(workspaceAgents, agentId, namedConversations) ??
+        chatAgentTitle(workspaceAgents[agentId], agentId, chatTitle, namedConversations)
       )
     },
-    [chatTitle, conversationSessions, workspaceAgents],
+    [chatTitle, namedConversations, workspaceAgents],
   )
   // A terminal agent that is not its chat's first goes by its own name, which
   // its tab renames (`terminalAgentTabName`).
@@ -663,10 +673,10 @@ function WorkspaceLayoutBody({
         ? terminalAgentTabName(
             workspaceAgents,
             (node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId(),
-            conversationSessions,
+            namedConversations,
           )
         : null,
-    [conversationSessions, workspaceAgents],
+    [namedConversations, workspaceAgents],
   )
   const renameable = useCallback(
     (node: TabNode) =>
@@ -674,10 +684,10 @@ function WorkspaceLayoutBody({
         ? terminalTabName(node) !== null ||
           isFirstChatAgent(
             (node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId(),
-            conversationSessions,
+            namedConversations,
           )
         : node.getComponent() !== 'file-editor' && node.getComponent() !== PANE_TAB_COMPONENT,
-    [conversationSessions, terminalTabName],
+    [namedConversations, terminalTabName],
   )
   const editorOpenFiles = useWorkspaceStore(
     (s) => selectChatViewOfWorkspace(s, workspaceId)?.editorState?.openFiles ?? EMPTY_OPEN_FILES,
@@ -2528,6 +2538,7 @@ function WorkspaceLayoutBody({
             updateLayout(workspaceId, model.toJson())
             followSelectedAgentTab(model)
             onPaneLayoutChange(model, action)
+            dropClosedTabLaunches(workspaceId)
           }}
         />
       </div>

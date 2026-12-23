@@ -15,9 +15,14 @@ const chat = { workspaceId: 'ws-1' }
 test('every change names its chat by its workspace and carries a command id; the plan and the search are reads', () => {
   assert.ok(STUDIO_CAPABILITIES.includes('chat-lifecycle'))
   assert.ok(STUDIO_CAPABILITIES.includes('chat-move'))
+  assert.ok(STUDIO_CAPABILITIES.includes('chat-regenerate-title'))
+  const own: Record<string, string> = {
+    'conversation.move': 'chat-move',
+    'conversation.regenerateTitle': 'chat-regenerate-title',
+  }
   for (const [method, spec] of Object.entries(STUDIO_CHAT_LIFECYCLE_METHODS)) {
-    // A move is its own capability: a Studio may keep its chats' records before it can move them.
-    assert.equal(spec.capability, method === 'conversation.move' ? 'chat-move' : 'chat-lifecycle', method)
+    // A move and a new title are their own capabilities: a Studio may keep its chats' records and do neither.
+    assert.equal(spec.capability, own[method] ?? 'chat-lifecycle', method)
     if (!spec.mutation) continue
     assert.equal(spec.scope, 'conversation:operate', method)
     assert.ok(refused(parseStudioMethodParams(method as never, chat)), `${method} refuses no commandId`)

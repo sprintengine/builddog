@@ -42,6 +42,14 @@ test('the machine chosen in the door wins over the folder, on either side (owner
   assert.equal(defaultNewChatHostId('C:\\Users\\dev\\repo', 'wsl:Ubuntu'), 'wsl:Ubuntu')
   assert.equal(defaultNewChatHostId('C:\\Users\\dev\\repo', null, 'wsl:Ubuntu'), 'wsl:Ubuntu')
   assert.equal(defaultNewChatHostId('C:\\Users\\dev\\repo', null), 'local')
+  // Last opened on Ubuntu: it goes there again, over the machine picked for another folder.
+  assert.equal(defaultNewChatHostId('C:\\Users\\dev\\repo', null, null, 'wsl:Ubuntu'), 'wsl:Ubuntu')
+  assert.equal(defaultNewChatHostId('C:\\Users\\dev\\repo', 'wsl:Debian', null, 'wsl:Ubuntu'), 'wsl:Ubuntu')
+  assert.equal(
+    defaultNewChatHostId('C:\\Users\\dev\\repo', null, 'local', 'wsl:Ubuntu'),
+    'local',
+    'a choice still wins',
+  )
 })
 
 test('only another distribution is refused a folder inside one', () => {

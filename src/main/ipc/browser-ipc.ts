@@ -128,19 +128,31 @@ export function registerBrowserIpc(
   ipcMain.handle('browser:clear-cookies', () => manager.clearCookies())
   ipcMain.handle('browser:clear-cache', () => manager.clearCache())
 
-  ipcMain.handle('browser:capture', (_event, input: BrowserCaptureInput) => {
-    if (!tabIdOf(input)) return { ok: false, message: copy.main.ipc.browserIpc.theCaptureRequestWasIncomplete }
+  /** What a capture asks for, re-typed: the window is not trusted to have sent it whole. */
+  const captureOf = (input: BrowserCaptureInput): BrowserCaptureInput | null => {
+    if (!tabIdOf(input)) return null
     const rect =
       input.rect &&
       typeof input.rect === 'object' &&
       ['x', 'y', 'width', 'height'].every((key) => Number.isFinite((input.rect as Record<string, unknown>)[key]))
         ? input.rect
         : undefined
-    return manager.captureScreenshot({
+    return {
       tabId: input.tabId,
       kind: input.kind === 'element' ? 'element' : 'screenshot',
       ...(rect ? { rect } : {}),
-    })
+    }
+  }
+  const incompleteCapture = { ok: false, message: copy.main.ipc.browserIpc.theCaptureRequestWasIncomplete }
+
+  ipcMain.handle('browser:capture', (_event, input: BrowserCaptureInput) => {
+    const capture = captureOf(input)
+    return capture ? manager.captureScreenshot(capture) : incompleteCapture
+  })
+
+  ipcMain.handle('browser:capture-image', (_event, input: BrowserCaptureInput) => {
+    const capture = captureOf(input)
+    return capture ? manager.captureImage(capture) : incompleteCapture
   })
 
   ipcMain.handle('browser:copy-screenshot', (_event, input: { tabId: string }) => {

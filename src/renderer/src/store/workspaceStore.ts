@@ -333,7 +333,10 @@ export interface WorkspaceStore
   ) => void
   setTerminalIdleSuspendMinutes: (minutes: number) => void
   setTerminalKeepRecentAlive: (count: number) => void
-  rememberProjectFolder: (folderPath: string) => void
+  rememberProjectFolder: (
+    folderPath: string,
+    hostId?: import('../../../shared/execution-host').ExecutionHostId | null,
+  ) => void
   setSettleOnPullRequestMerge: (enabled: boolean) => void
   /** Keep a chat with an open pull request out of the idle rule (Settings ▸ Settled chats). */
   setKeepChatsWithOpenPullRequest: (enabled: boolean) => void

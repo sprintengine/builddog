@@ -16,6 +16,7 @@ import {
   type BrowserRecordingStarted,
   type BrowserRegisterInput,
   type BrowserRegisterResult,
+  type BrowserCapturedImage,
   type BrowserScreenshotResult,
   type BrowserTabState,
   type LocalServer,
@@ -54,6 +55,8 @@ export const browserApi = {
   browserClearCache: (): Promise<BrowserClearResult> => ipcRenderer.invoke('browser:clear-cache'),
   browserCapture: (input: BrowserCaptureInput): Promise<BrowserScreenshotResult> =>
     ipcRenderer.invoke('browser:capture', input),
+  browserCaptureImage: (input: BrowserCaptureInput): Promise<BrowserCapturedImage> =>
+    ipcRenderer.invoke('browser:capture-image', input),
   browserCopyScreenshot: (tabId: string): Promise<BrowserClearResult> =>
     ipcRenderer.invoke('browser:copy-screenshot', { tabId }),
   browserLocalServers: (workspaceId: string): Promise<LocalServer[]> =>
@@ -102,6 +105,7 @@ export const browserApi = {
   | 'browserClearCookies'
   | 'browserClearCache'
   | 'browserCapture'
+  | 'browserCaptureImage'
   | 'browserCopyScreenshot'
   | 'browserLocalServers'
   | 'browserNoteActive'

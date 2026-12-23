@@ -5,7 +5,7 @@ import type { WorkspaceWorktree } from '../../../../../shared/workspace'
 import { environmentChatSourceFor, type EnvironmentChatsSnapshot } from '../../../studio/environmentChats'
 import type { EnvironmentTarget } from '../../../studio/environmentStudio'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
-import { usePaneChat } from './paneChat'
+import { usePaneChat, type PaneReach } from './paneChat'
 
 // The folder the panes beside a chat work in (Files, Git, the editor, a
 // terminal): the one its record here names, or, for a chat this window keeps
@@ -105,6 +105,22 @@ export function usePaneFolder(workspaceId: string): PaneFolder {
  * pairing read its list at all, so it never will.
  */
 export type ChatFolderThere = { known: boolean; folderPath: string | null; unreadable: boolean }
+
+/**
+ * Whether a shell beside a chat must wait to be told the chat's folder. The
+ * shell of another machine's chat waits for that machine's list to name the
+ * chat, whether that machine's server runs it (`there`) or this computer does
+ * (a WSL distribution's), rather than starting in a home folder.
+ */
+export function shellWaitsForFolder(
+  reach: Pick<PaneReach, 'machine' | 'terminal'>,
+  folder: Pick<PaneFolder, 'found'>,
+  there: Pick<ChatFolderThere, 'known'>,
+  cwdOverride: string | null,
+): boolean {
+  if (reach.terminal?.server) return !there.known
+  return reach.machine !== null && !cwdOverride && !folder.found
+}
 
 const UNKNOWN_THERE = JSON.stringify([false, null, false])
 

@@ -309,6 +309,7 @@ const refused = (code: string, message: string) => {
 
 async function mountRemote({
   access,
+  route,
   permissionPreset,
   models,
   modelSwitch = false,
@@ -358,6 +359,8 @@ async function mountRemote({
   refused,
   worktreeExtensions,
 }: {
+  /** The route that the machine is reached over, when it is not a paired desktop's. */
+  route?: string
   /** What the pairing's grant there reaches: driving the chat, or following it only. */
   access: 'read' | 'operate'
   permissionPreset?: MeshConversation['permissionPreset']
@@ -622,6 +625,7 @@ async function mountRemote({
     remoteWorkspaceId: key.workspaceId,
     remoteAgentId: key.agentId,
   })!
+  if (route) opened.chat = { ...opened.chat, environment: { route, name: 'mac-mini' } }
   // A chat's `/` list is kept for the window under the chat; each test's chat asks afresh.
   const { resetConversationCommandsCache } = await import('./useConversationCommands')
   resetConversationCommandsCache()
@@ -3390,6 +3394,34 @@ test('a paired machine that opens pull requests offers Create PR, and every step
     await chat.unmount()
   }
 })
+
+test.each(['wsl:Ubuntu', 'ssh:box1', 'relay:connection.env-1'])(
+  'a chat on %s offers Create PR, and says which machine to sign in to when gh there is signed out',
+  async (route) => {
+    const chat = await mountRemote({
+      access: 'operate',
+      route,
+      createPullRequest: true,
+      listed: { branch: 'agent/remote-pr' },
+    })
+    try {
+      expect(chat.far['pullRequests.createState']).toHaveBeenCalledWith({ conversation: ref })
+      chat.far['pullRequests.create'].mockImplementation(() => ({
+        ok: false,
+        message: 'To get started with GitHub CLI, please run:  gh auth login',
+      }))
+      const button = (words: string) =>
+        Array.from(chat.document.querySelectorAll('button')).find((item) => item.textContent?.trim() === words)
+      await chat.act(async () => button('Create PR')!.click())
+      await chat.act(async () => button('Create')!.click())
+      expect(chat.host.querySelector('[data-create-pull-request-error]')?.textContent).toContain(
+        'On mac-mini: To get started with GitHub CLI, please run:  gh auth login',
+      )
+    } finally {
+      await chat.unmount()
+    }
+  },
+)
 
 test('no Create PR for a machine that does not open pull requests, or a pairing that may only follow', async () => {
   for (const options of [

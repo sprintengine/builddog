@@ -3,12 +3,17 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import type { Workspace } from '../../../../../shared/workspace'
 import { CHAT_JUMP_HINT_DELAY_MS } from './chatJumpHints'
+import type { RailChat } from './railChats'
 import { ChatJumpHint } from './rowParts'
 import { useChatJumpHints } from './useChatJumpHints'
 
-const workspaces = ['ws-a', 'ws-b', 'ws-c'].map((id) => ({ id, name: id }) as Workspace)
+const chats = ['ws-a', 'ws-b', 'ws-c'].map((key): RailChat => ({
+  key,
+  layerId: key,
+  conversation: null,
+  passedOver: false,
+}))
 const renders = new Map<string, number>()
 
 // A row the way the sidebar draws one: memoized, with its hint read inside it.
@@ -25,7 +30,7 @@ const Row = React.memo(function Row({ rowKey, id }: { rowKey: string; id: string
 })
 
 function Sidebar({ keybindings }: { keybindings?: { overrides?: Record<string, string[]> } }) {
-  useChatJumpHints({ enabled: true, workspaces, keybindings, platform: 'linux' })
+  useChatJumpHints({ enabled: true, chats: () => chats, keybindings, platform: 'linux' })
   return (
     <nav role="tree" data-workspace-tree>
       <Row rowKey="starred-ws-c" id="ws-c" />

@@ -47,11 +47,17 @@ type PullRequestStudio = Pick<StudioClient, 'request'>
  * (`pull-request-create`), in the chat's own checkout there, with its own
  * text generation settings. It records a pull request it creates as the
  * chat's itself, so `link` here only says how that went.
+ *
+ * A chat on another machine names it (`machine`): what went wrong is put right
+ * there ("run gh auth login"), so its failures say where they happened.
  */
 export function studioPullRequestHost(
   conversation: { workspaceId: string; agentId: string },
   client: () => Promise<PullRequestStudio> = windowStudioClient,
+  machine: string | null = null,
 ): PullRequestHost {
+  const said = (message: string) =>
+    machine ? copy.panels.agentChat.pullRequestHost.onMachine(machine, message) : message
   const recorded = new Map<string, { ok: true } | { ok: false; message: string }>()
   const failed = (error: unknown) => (error instanceof Error ? error.message : String(error))
   return {
@@ -85,7 +91,8 @@ export function studioPullRequestHost(
         .then((connected) =>
           connected.request('pullRequests.push', { conversation, commandId: randomId(), ...(pin ? { pin } : {}) }),
         )
-        .catch((error: unknown) => ({ ok: false as const, message: failed(error) })),
+        .catch((error: unknown) => ({ ok: false as const, message: failed(error) }))
+        .then((pushed) => (pushed.ok ? pushed : { ...pushed, message: said(pushed.message) })),
     create: async (text, pin) => {
       const created = await client()
         .then((connected) =>
@@ -97,7 +104,9 @@ export function studioPullRequestHost(
           }),
         )
         .catch((error: unknown) => ({ ok: false as const, message: failed(error) }))
-      if (!created.ok || created.kind !== 'created') return created
+      if (!created.ok) return { ...created, message: said(created.message) }
+      if (created.kind !== 'created')
+        return 'reason' in created && created.reason ? { ...created, reason: said(created.reason) } : created
       recorded.set(
         created.url,
         created.recorded

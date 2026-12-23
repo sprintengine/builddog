@@ -363,6 +363,13 @@ export const STUDIO_SCHEDULE_ATTACHMENTS_CAPABILITY = 'schedule-attachments' as 
 export const STUDIO_FILE_SYSTEM_CAPABILITY = 'file-system' as const
 
 /**
+ * `files.saveDroppedImage` takes `uploadId`: a capture too large for one frame,
+ * sent up first (`uploads.*`, `purpose: 'attachment'`). A Studio without it
+ * refuses such a call, so a client sends one only where this is advertised.
+ */
+export const STUDIO_CAPTURE_UPLOADS_CAPABILITY = 'capture-uploads' as const
+
+/**
  * Git on the Studio's machine (`git.ts`): `git.*`, `github.*` and
  * `versionControl.*`, with the checkout, changelist and clone streams. Every
  * Studio's core serves it.
@@ -610,6 +617,15 @@ export const STUDIO_CALLER_LIMIT_CAPABILITY = 'caller-limit' as const
  * chats; a client does not offer the row to a Studio that does not say it.
  */
 export const STUDIO_CHAT_MOVE_CAPABILITY = 'chat-move' as const
+
+/**
+ * `conversation.regenerateTitle` (`chat-lifecycle.ts`): a model on the
+ * Studio's machine names the chat again from its first message. The row
+ * menu's Regenerate title. Offered beside `chat-lifecycle` where the Studio
+ * can write titles; a client does not offer the row to one that does not say
+ * it.
+ */
+export const STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY = 'chat-regenerate-title' as const
 
 /**
  * A project's knowledge base on this Studio's machine (`knowledgeBase.*`):
@@ -894,6 +910,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_CHAT_REST_SEEN_CAPABILITY,
   STUDIO_CALLER_LIMIT_CAPABILITY,
   STUDIO_CHAT_MOVE_CAPABILITY,
+  STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY,
   STUDIO_KNOWLEDGE_BASE_CAPABILITY,
   STUDIO_NEW_CHAT_MEMORY_CAPABILITY,
   STUDIO_AGENT_SYNC_CAPABILITY,
@@ -922,6 +939,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_MCP_SERVER_FORM_CAPABILITY,
   STUDIO_RESIDENTS_CAPABILITY,
   STUDIO_RESIDENT_COMPUTER_CAPABILITY,
+  STUDIO_CAPTURE_UPLOADS_CAPABILITY,
 ] as const
 
 /**

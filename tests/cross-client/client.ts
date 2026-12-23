@@ -40,10 +40,12 @@ export type DeviceReach = {
    * Open a server that the desktop carries this device to (a WSL distribution
    * or an SSH machine of its own) as this device's own code opens one, and say
    * which server answered and whether it took the device for the owner's own;
-   * or the refusal's code and words.
+   * or the refusal's code and words. A desktop's window lends its client there
+   * to `visit`, with the route that reaches it.
    */
   carried?(
     environmentId: string,
+    visit?: (client: StudioClient, route: string) => Promise<void>,
   ): Promise<{ environmentId: string | null; owner: boolean } | { code: string; message: string }>
   /**
    * Hold the desktop's extension frames as a pane of this device's window

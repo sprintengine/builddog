@@ -1,6 +1,11 @@
 import type { StudioClient, StudioWebSocketConstructor } from '../../packages/client-runtime/src/public'
+import {
+  STUDIO_CAPTURE_UPLOADS_CAPABILITY,
+  STUDIO_MAX_CLIENT_FRAME_BYTES,
+} from '../../packages/studio-protocol/src/public'
 import type { createStudioConversationParts } from '../../src/renderer/src/components/panels/agentChat/studioChat'
 import { conversationNewChatSeed } from '../../src/renderer/src/components/workspace/conversationSpawnOptions'
+import { uploadInPieces } from '../../src/renderer/src/studio/uploadInPieces'
 import { defaultAgent } from '../../src/shared/agent-state'
 import type { ConversationSessionFrame } from '../../src/shared/conversation-runtime'
 import { GATE_WINDOW_ORIGIN, MOCK_PROVIDER } from './client'
@@ -55,6 +60,70 @@ export async function foldersWalkedThere(leg: string, client: StudioClient, proj
   const inside = await client.request('files.listFolders', { path: at.slice(0, cut + 1) })
   if (!inside.folders.some((folder) => folder.name === at.slice(cut + 1)))
     throw new Error(`${leg}: the folders beside the project do not list it`)
+}
+
+// One picture, as main hands the window a capture of the browser pane.
+const CAPTURE = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+
+/**
+ * What the tabs beside a chat ask of the chat's own machine: its folder
+ * listed, and a picture of a page kept with its project's captures there, at a
+ * path that the machine reads back. Text in the folder is found too, by git on
+ * a machine that has no ripgrep, and one without either says what to install.
+ * `folder` is spelled as `client` takes it.
+ */
+export async function panesServedThere(
+  leg: string,
+  client: StudioClient,
+  folder: string,
+  { git = true }: { git?: boolean } = {},
+): Promise<void> {
+  await client.request('files.listDirectory', { path: folder })
+  const saved = await client.request('files.saveDroppedImage', {
+    commandId: `gate-capture-${leg}-${Date.now()}`,
+    mediaType: 'image/png',
+    dataBase64: CAPTURE,
+    folderPath: folder,
+    name: 'screenshot-localhost-5173',
+  })
+  if (!/[\\/]workspaces[\\/][^\\/]+[\\/]browser[\\/]screenshot-localhost-5173-[^\\/]+\.png$/u.test(saved.path))
+    throw new Error(`${leg}: the picture was kept at ${saved.path}, not with the project's captures`)
+  const read = await client.request('files.readImage', { path: saved.path })
+  if (!client.supports(STUDIO_CAPTURE_UPLOADS_CAPABILITY)) throw new Error(`${leg}: a large picture is not taken`)
+  // One over the size of a frame goes up in pieces first, as the window sends it.
+  const large = Buffer.concat([Buffer.from(CAPTURE, 'base64'), Buffer.alloc(STUDIO_MAX_CLIENT_FRAME_BYTES)])
+  const uploadId = await uploadInPieces(
+    (method, params) => client.request(method, params),
+    { mediaType: 'image/png', name: 'screenshot-large', dataBase64: large.toString('base64') },
+    'attachment',
+  )
+  const kept = await client.request('files.saveDroppedImage', {
+    commandId: `gate-large-capture-${leg}-${Date.now()}`,
+    mediaType: 'image/png',
+    uploadId,
+    folderPath: folder,
+    name: 'screenshot-large',
+  })
+  const whole = await client.request('files.readImage', { path: kept.path })
+  if (!whole.dataUrl.endsWith(large.toString('base64')))
+    throw new Error(`${leg}: the large picture did not read back as it was sent`)
+  if (!read.dataUrl.endsWith(CAPTURE)) throw new Error(`${leg}: the picture did not read back as it was sent`)
+
+  const path = `${folder.replace(/[\\/]+$/u, '')}/gate-search.txt`
+  await client.request('files.writeText', {
+    commandId: `gate-search-${leg}-${Date.now()}`,
+    path,
+    text: 'one\nthe gate looks for this\n',
+  })
+  const found = await client.request('files.searchContent', { rootPath: folder, query: 'gate looks' })
+  if (!git) {
+    if (found.ok || !/Install ripgrep or Git/u.test(found.message))
+      throw new Error(`${leg}: a machine with neither ripgrep nor Git did not say so: ${JSON.stringify(found)}`)
+    return
+  }
+  if (!found.ok) throw new Error(`${leg}: the folder's text could not be searched: ${found.message}`)
+  const at = found.results.map((entry) => `${entry.name}:${entry.lineNumber}:${entry.column}`)
+  if (at.join() !== 'gate-search.txt:2:5') throw new Error(`${leg}: text search found ${at.join() || 'nothing'}`)
 }
 
 /**

@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef } from 'react'
 
 import { getEffectiveKeybindings, type KeybindingSettingsLike } from '../../../commands/effectiveKeybindings'
 import type { KeybindingPlatform } from '../../../commands/keybindings'
-import type { Workspace } from '../../../../../shared/workspace'
 import { onWindowVisibilityChange } from '../../../utils/windowActivity'
 import { numberedChatRows } from '../manager/numberedChats'
+import type { RailChat } from './railChats'
 import {
   CHAT_JUMP_COMMAND_IDS,
   chatJumpHintStore,
@@ -27,13 +27,13 @@ import {
  */
 export function useChatJumpHints({
   enabled,
-  workspaces,
+  chats,
   keybindings,
   platform,
 }: {
   enabled: boolean
-  /** The rail's chats, as the switch commands count them. */
-  workspaces: readonly Workspace[]
+  /** The rail's chats now, on every machine, as the switch commands count them. */
+  chats: () => readonly RailChat[]
   keybindings: KeybindingSettingsLike | null | undefined
   platform: KeybindingPlatform
 }): void {
@@ -44,10 +44,10 @@ export function useChatJumpHints({
   const triggers = useMemo(() => chatJumpTriggerModifiers(chords, platform), [chords, platform])
   // Read at the moment they are needed, so the listener is installed once and
   // not again each time a chat moves or a binding changes.
-  const latest = useRef({ workspaces, chords, triggers })
+  const latest = useRef({ chats, chords, triggers })
   useEffect(() => {
-    latest.current = { workspaces, chords, triggers }
-  }, [workspaces, chords, triggers])
+    latest.current = { chats, chords, triggers }
+  }, [chats, chords, triggers])
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return
@@ -58,7 +58,7 @@ export function useChatJumpHints({
           chatJumpHintStore.publish(null)
           return
         }
-        const rows = numberedChatRows(document, latest.current.workspaces, Date.now())
+        const rows = numberedChatRows(document, latest.current.chats())
         chatJumpHintStore.publish(chatJumpHintsByRow(rows, latest.current.chords))
       },
     })

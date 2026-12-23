@@ -52,7 +52,7 @@ test("a view at a paired desktop's address is that machine's chat, read off its 
   })
 })
 
-test('what opens beside a chat is read off its address, for all four kinds', () => {
+test('what opens beside a chat is read off its address, for every kind', () => {
   expect(paneReachOf({ environment: null, chatId: 'chat-1' })).toEqual({ machine: null, files: true, terminal: {} })
   // An SSH machine's Files, Git and terminals are asked there, its terminals of its own server.
   const ssh = { route: 'ssh:build-box', name: 'dev@build-box' }
@@ -74,6 +74,13 @@ test('what opens beside a chat is read off its address, for all four kinds', () 
     files: true,
     terminal: { server: { target: paired, chatId: 'chat-1' } },
   })
+  // So are those of a server that a paired desktop carries this window to.
+  const carried = { route: 'relay:connection.env-1', name: 'Ubuntu on mac-mini' }
+  expect(paneReachOf({ environment: carried, chatId: 'chat-1' })).toEqual({
+    machine: 'Ubuntu on mac-mini',
+    files: true,
+    terminal: { server: { target: carried, chatId: 'chat-1' } },
+  })
 })
 
 test("a chat's CLI host is read off its address: a distribution's for a WSL chat, its folder's for this computer's", async () => {
@@ -85,12 +92,4 @@ test("a chat's CLI host is read off its address: a distribution's for a WSL chat
   // A chat on another machine runs that machine's own.
   expect(chatHostIdOf('ssh:m1', '/srv/app')).toBeUndefined()
   expect(chatHostIdOf('tailnet:c1', null)).toBeUndefined()
-})
-
-test("Create PR is asked of this computer's and a paired desktop's server, by the chat's address", async () => {
-  const { chatServerOpensPullRequests } = await import('./paneChat')
-  expect(chatServerOpensPullRequests(null)).toBe(true)
-  expect(chatServerOpensPullRequests('tailnet:c1')).toBe(true)
-  expect(chatServerOpensPullRequests('ssh:m1')).toBe(false)
-  expect(chatServerOpensPullRequests('wsl:Ubuntu')).toBe(false)
 })

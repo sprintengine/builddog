@@ -108,10 +108,13 @@ function wslSpelling(distro: string, driveMountRoot: WslDriveMount): MachineSpel
   }
 }
 
-/** A paired desktop's spelling, for the panes beside its chats. */
-function pairedSpelling(pairing: string): MachineSpelling {
+/**
+ * A paired desktop's spelling, for the panes beside its chats, or that of a
+ * server it carries this window to, whose `pairing` names both.
+ */
+function pairedSpelling(route: string, pairing: string): MachineSpelling {
   return {
-    route: formatEnvironmentRoute({ kind: 'tailnet', connection: pairing }),
+    route,
     toMachine: (value) => {
       const parsed = parsePairedPath(value)
       return parsed && parsed.pairing === pairing ? parsed.path : null
@@ -142,7 +145,8 @@ export function machineSpellingOf(
  */
 export function paneSpellingOf(route: string, driveMountRoot: WslDriveMount = () => undefined): MachineSpelling | null {
   const parsed = parseEnvironmentRoute(route)
-  if (parsed?.kind === 'tailnet') return pairedSpelling(parsed.connection)
+  if (parsed?.kind === 'tailnet') return pairedSpelling(route, parsed.connection)
+  if (parsed?.kind === 'relay') return pairedSpelling(route, `${parsed.via}.${parsed.environment}`)
   return machineSpellingOf(route, driveMountRoot)
 }
 
@@ -157,7 +161,10 @@ export function paneSpellingOf(route: string, driveMountRoot: WslDriveMount = ()
 export function machineRouteOfPath(path: string): string | null | undefined {
   if (isPairedPath(path)) {
     const parsed = parsePairedPath(path)
-    return parsed ? formatEnvironmentRoute({ kind: 'tailnet', connection: parsed.pairing }) : undefined
+    if (!parsed) return undefined
+    // `<pairing>.<environment id>` is a server that the paired desktop carries this window to.
+    const route = parseEnvironmentRoute(`${parsed.pairing.includes('.') ? 'relay' : 'tailnet'}:${parsed.pairing}`)
+    return route ? formatEnvironmentRoute(route) : undefined
   }
   if (isMachinePath(path)) {
     const parsed = parseMachinePath(path)

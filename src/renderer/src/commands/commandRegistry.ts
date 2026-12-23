@@ -260,7 +260,7 @@ export const COMMAND_REGISTRY = [
     handlerPath: {
       kind: 'context-bound',
       owner: 'WorkspaceManager',
-      action: 'nextWaitingChatId(...) -> sidebarSelectWorkspace(nextWorkspaceId) | toast',
+      action: 'nextWaitingChat(...) -> openRailChat(nextChat) | toast',
     },
   }),
   // Settle the chat on screen, or bring it back if it is settled: the row's
@@ -327,11 +327,12 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: [],
     allowInEditableTarget: true,
-    availability: ['activeWorkspace', 'activeRecord'],
+    availability: ['activeWorkspace'],
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
       kind: 'context-bound',
       owner: 'WorkspaceSidebar',
-      action: 'canRegenerateTitleOf(activeWorkspace) -> regenerateStoreWorkspaceTitle(id) | toast',
+      action: 'canRegenerateTitleOf | canRegenerateRemoteTitle -> regenerateTitles(chats, remote) | toast',
     },
   }),
   command({
@@ -651,8 +652,7 @@ export const COMMAND_REGISTRY = [
     handlerPath: {
       kind: 'context-bound',
       owner: 'WorkspaceManager',
-      action:
-        'getNextWorkspaceId(numberedChatIds(drawn, ...), 1) -> setActiveWorkspaceForWindow(workspaceWindowId, nextWorkspaceId)',
+      action: 'getNextChat(numberedChats(drawn, ...), 1) -> openRailChat(nextChat)',
     },
   }),
   command({
@@ -667,8 +667,7 @@ export const COMMAND_REGISTRY = [
     handlerPath: {
       kind: 'context-bound',
       owner: 'WorkspaceManager',
-      action:
-        'getNextWorkspaceId(numberedChatIds(drawn, ...), -1) -> setActiveWorkspaceForWindow(workspaceWindowId, previousWorkspaceId)',
+      action: 'getNextChat(numberedChats(drawn, ...), -1) -> openRailChat(previousChat)',
     },
   }),
   // Back and forward through the places this window has shown. ⌘[ and ⌘] are
@@ -720,7 +719,7 @@ export const COMMAND_REGISTRY = [
       handlerPath: {
         kind: 'context-bound',
         owner: 'WorkspaceManager',
-        action: `setActiveWorkspaceForWindow(workspaceWindowId, numberedChatIds(drawnSidebarChatIds(document), ...)[${index}])`,
+        action: `openRailChat(numberedChats(drawnSidebarChatKeys(document), ...)[${index}])`,
       },
     })
   }),
@@ -1111,7 +1110,7 @@ export const COMMAND_REGISTRY = [
     category: 'terminal',
     scopes: ['terminal'],
     defaultKeybindings: ['Primary+F'],
-    availability: ['activeWorkspace', 'activeRecord'],
+    availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     handlerPath: { kind: 'panel-event', eventId: 'terminal.find' },
   }),
@@ -1131,7 +1130,7 @@ export const COMMAND_REGISTRY = [
     category: 'terminal',
     scopes: ['terminal'],
     defaultKeybindings: ['Primary+Shift+ArrowUp'],
-    availability: ['activeWorkspace', 'activeRecord'],
+    availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     handlerPath: { kind: 'panel-event', eventId: 'terminal.promptPrevious' },
   }),
@@ -1141,7 +1140,7 @@ export const COMMAND_REGISTRY = [
     category: 'terminal',
     scopes: ['terminal'],
     defaultKeybindings: ['Primary+Shift+ArrowDown'],
-    availability: ['activeWorkspace', 'activeRecord'],
+    availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     handlerPath: { kind: 'panel-event', eventId: 'terminal.promptNext' },
   }),

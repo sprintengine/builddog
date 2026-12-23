@@ -5,12 +5,15 @@ import {
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_CHAT_MOVE_ANSWER_MS,
   STUDIO_CHAT_MOVE_CAPABILITY,
+  STUDIO_CHAT_REGENERATE_TITLE_ANSWER_MS,
+  STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY,
   STUDIO_CHAT_REST_SEEN_CAPABILITY,
   STUDIO_CONVERSATIONS_CAPABILITY,
   studioGrantAllows,
   STUDIO_CHAT_SEARCH_MAX_CHARS,
   STUDIO_CHAT_SEARCH_MIN_CHARS,
   STUDIO_PULL_REQUEST_WATCH_CAPABILITY,
+  type StudioCapability,
   type StudioChatSeen,
 } from '../../../../packages/studio-protocol/src/public'
 import { environmentRouteOf, type EnvironmentEntry } from '../../../shared/environments'
@@ -149,7 +152,7 @@ export async function visitEnvironmentChat(
 
 /**
  * A row menu or management change to a chat there: Star, Highlight color,
- * Snooze, Auto-settle, Mark unread, Rename, Auto compact, Delete, Move to project, each its own
+ * Snooze, Auto-settle, Mark unread, Rename, Regenerate title, Auto compact, Delete, Move to project, each its own
  * method under a command id; Stop watching is the pull request's
  * (`pullRequests.unwatch`).
  */
@@ -176,15 +179,13 @@ export async function changeEnvironmentChat(
   if (!call) return { ok: false, code: 'invalid_arguments', message: copy.studio.pairedChats.thatIsNotAChange }
   const answer = await askEnvironment(
     target,
-    // A move is its own capability: a Studio that keeps its chats' records may
-    // still be one from before it could move them.
-    change.kind === 'move' ? STUDIO_CHAT_MOVE_CAPABILITY : STUDIO_CHAT_LIFECYCLE_CAPABILITY,
+    call.capability ?? STUDIO_CHAT_LIFECYCLE_CAPABILITY,
     (machineName) => ({
       code: 'row_menu_unsupported',
       message: call.ask(machineName),
     }),
     (client) => call.send(client, { workspaceId, commandId: environmentCommandId() }),
-    change.kind === 'move' ? { timeoutMs: STUDIO_CHAT_MOVE_ANSWER_MS } : {},
+    call.timeoutMs === undefined ? {} : { timeoutMs: call.timeoutMs },
   )
   return answer.ok ? { ok: true, workspaceId } : answer
 }
@@ -308,6 +309,13 @@ type ChatChange = {
   send(client: StudioClient, chat: { workspaceId: string; commandId: string }): Promise<unknown>
   /** What a machine that cannot do it says: "That machine can’t snooze its chats from here yet." */
   ask: (machineName: string) => string
+  /**
+   * The capability it needs, where it has one of its own: a Studio that keeps
+   * its chats' records may still be one that cannot do this with them.
+   */
+  capability?: StudioCapability
+  /** How long to wait for the answer, where it takes longer than a mark. */
+  timeoutMs?: number
 }
 
 /**
@@ -370,6 +378,13 @@ function chatChangeOf(change: unknown): ChatChange | null {
         ask: copy.studio.pairedChats.canTRenameItsChats,
       }
     }
+    case 'regenerate-title':
+      return {
+        send: (client, chat) => client.rpc['conversation.regenerateTitle'](chat),
+        ask: copy.studio.pairedChats.canTRegenerateItsTitles,
+        capability: STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY,
+        timeoutMs: STUDIO_CHAT_REGENERATE_TITLE_ANSWER_MS,
+      }
     case 'auto-compact': {
       const enabled = value.enabled
       if (typeof enabled !== 'boolean') return null
@@ -389,6 +404,8 @@ function chatChangeOf(change: unknown): ChatChange | null {
       return {
         send: (client, chat) => client.rpc['conversation.move']({ ...chat, folder }),
         ask: copy.studio.pairedChats.canTMoveItsChats,
+        capability: STUDIO_CHAT_MOVE_CAPABILITY,
+        timeoutMs: STUDIO_CHAT_MOVE_ANSWER_MS,
       }
     }
     default:

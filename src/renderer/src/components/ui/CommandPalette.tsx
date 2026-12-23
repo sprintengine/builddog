@@ -11,6 +11,8 @@ import type {
   WorkspaceMode,
   WorkspaceWindowId,
 } from '../../../../shared/workspace'
+import { workspaceProjectRootOf } from '../../../../shared/worktree-paths'
+import { usePaneFolder } from '../panels/agentChat/paneFolder'
 import type { BuiltinSkill, WorkspaceSkill } from '../../../../shared/electron-api'
 import { openFileSurface } from '../../utils/openFileSurface'
 import { getEffectiveKeybindingLabel, platformKeybindingsFromApiPlatform } from '../../commands/effectiveKeybindings'
@@ -325,12 +327,21 @@ export default function CommandPalette({
   const keybindingPlatform = platformKeybindingsFromApiPlatform(window.api.platform)
   const shortcutFor = (commandId: string): string | undefined =>
     getEffectiveKeybindingLabel(commandId, keybindingSettings, keybindingPlatform) ?? undefined
-  const activeWorkspace = workspaces.find((workspace) => workspace.id === activeWorkspaceId)
+  // The chat in front, by its view: another machine's has no record here.
+  const chatInFront = useWorkspaceStore((state) => selectChatViewOfWorkspace(state, activeWorkspaceId) !== undefined)
+  const activeRecord = workspaces.find((workspace) => workspace.id === activeWorkspaceId)
+  const chatOpenId = chatInFront || activeRecord ? activeWorkspaceId : null
+  // Its folder, spelled as this computer names it on the chat's own machine,
+  // which is how a file search is asked of that machine (`studio/paneStudio.ts`).
+  const { folderPath: chatFolderPath, worktree: chatWorktree } = usePaneFolder(activeWorkspaceId ?? '')
+  const chatProjectPath = workspaceProjectRootOf({ folderPath: chatFolderPath, worktree: chatWorktree })
   // Open files are the chat's view's (`windowChatViews.ts`).
   const openFiles =
     useWorkspaceStore((state) => selectChatViewOfWorkspace(state, activeWorkspaceId)?.editorState?.openFiles) ??
     EMPTY_OPEN_FILES
-  const activeFolderPath = activeWorkspace?.folderPath ?? null
+  // Skills are written into a folder on this computer and handed to an agent
+  // that runs from it, so they read this computer's own chat alone.
+  const activeFolderPath = activeRecord?.folderPath ?? null
 
   // The workspace's own skills. Built-in skills are global and always listed;
   // installed skill packs are workspace-scoped, so they load only when a
@@ -557,7 +568,7 @@ export default function CommandPalette({
         run: runGitPanel('git.changes.moveToChangelist'),
       },
     ].filter((command) => panelCommandEnabled(command.id))
-    const panelToggleCommands: UngroupedCommand[] = activeWorkspace
+    const panelToggleCommands: UngroupedCommand[] = chatOpenId
       ? [
           {
             id: 'panel.files.toggle',
@@ -770,8 +781,8 @@ export default function CommandPalette({
       // never a workspace on the spot.
       {
         id: 'chat.new',
-        label: activeFolderPath
-          ? appCopy.ui.commandPalette.newChatIn(folderDisplayName(activeFolderPath))
+        label: chatProjectPath
+          ? appCopy.ui.commandPalette.newChatIn(folderDisplayName(chatProjectPath))
           : appCopy.ui.commandPalette.newChat,
         searchLabel: appCopy.ui.commandPalette.newChat,
         shortcut: shortcutFor('chat.new'),
@@ -782,7 +793,7 @@ export default function CommandPalette({
           onClose()
         },
       },
-      ...(activeWorkspace
+      ...(chatOpenId
         ? [
             // The two rows that do not close the palette: each IS a tab, so
             // choosing it narrows in place and leaves the caret where the
@@ -826,16 +837,16 @@ export default function CommandPalette({
           onClose()
         },
       },
-      ...(activeWorkspace
+      ...(chatOpenId
         ? [
             {
               id: 'git.worktrees.open',
               label: appCopy.ui.commandPalette.gitManageWorktrees,
-              description: activeWorkspace.folderPath ?? appCopy.ui.commandPalette.openTheGitPanel,
+              description: chatFolderPath ?? appCopy.ui.commandPalette.openTheGitPanel,
               shortcut: shortcutFor('git.worktrees.open'),
               group: 'commands' as const,
               run: () => {
-                useWorkspaceStore.getState().openPaneTab(activeWorkspace.id, { kind: 'git' })
+                useWorkspaceStore.getState().openPaneTab(chatOpenId, { kind: 'git' })
                 onClose()
               },
             },
@@ -860,9 +871,10 @@ export default function CommandPalette({
   }, [
     chatRows,
     onOpenEnvironmentChat,
-    activeWorkspace,
+    chatOpenId,
     activeWorkspaceId,
-    activeFolderPath,
+    chatFolderPath,
+    chatProjectPath,
     openFiles,
     setActiveWorkspaceForWindow,
     setActiveFile,
@@ -1103,7 +1115,7 @@ export default function CommandPalette({
         void filesApi.cancelContentSearch().catch(() => {})
       },
       load: async (searchQuery, context): Promise<Command[]> => {
-        if (!activeWorkspaceId || !activeFolderPath) return []
+        if (!activeWorkspaceId || !chatFolderPath) return []
         const openOnDisk = (path: string, name: string, lineNumber?: number, column?: number) => {
           void filesApi
             .readfile(path)
@@ -1132,12 +1144,12 @@ export default function CommandPalette({
         const [fileResult, contentResult] = await Promise.all([
           wantsFiles
             ? filesApi
-                .searchFiles(activeFolderPath, searchQuery, { limit: PALETTE_FILE_SEARCH_LIMIT })
+                .searchFiles(chatFolderPath, searchQuery, { limit: PALETTE_FILE_SEARCH_LIMIT })
                 .catch((error: unknown) => ({ ok: false as const, message: String(error), engine: null }))
             : Promise.resolve(null),
           wantsContent
             ? filesApi
-                .searchContent(activeFolderPath, searchQuery, { limit: PALETTE_CONTENT_SEARCH_LIMIT })
+                .searchContent(chatFolderPath, searchQuery, { limit: PALETTE_CONTENT_SEARCH_LIMIT })
                 .catch((error: unknown) => ({ ok: false as const, message: String(error), engine: null }))
             : Promise.resolve(null),
         ])
@@ -1162,7 +1174,7 @@ export default function CommandPalette({
             .map((entry): Command => ({
               id: `disk-file-${entry.path}`,
               label: entry.name,
-              description: workspaceRelativePath(activeFolderPath, entry.path),
+              description: workspaceRelativePath(chatFolderPath, entry.path),
               file: entry.name,
               group: 'files',
               run: () => openOnDisk(entry.path, entry.name),
@@ -1175,9 +1187,9 @@ export default function CommandPalette({
             // The matched line is the row's identity here — the file path is
             // the supporting detail, which is the inverse of the Files group.
             label: entry.lineText.trim() || entry.matchText,
-            description: `${workspaceRelativePath(activeFolderPath, entry.path)}:${entry.lineNumber}`,
+            description: `${workspaceRelativePath(chatFolderPath, entry.path)}:${entry.lineNumber}`,
             file: entry.name,
-            path: workspaceRelativePath(activeFolderPath, entry.path),
+            path: workspaceRelativePath(chatFolderPath, entry.path),
             line: entry.lineNumber,
             group: 'content',
             run: () => openOnDisk(entry.path, entry.name, entry.lineNumber, entry.column),
@@ -1185,7 +1197,7 @@ export default function CommandPalette({
         ]
       },
     }
-  }, [activeFolderPath, activeWorkspaceId, openFiles])
+  }, [chatFolderPath, activeWorkspaceId, openFiles])
 
   // The skills the workspace already has: the bundled ones and the packs it
   // installed. Selecting one hands it to a running agent — the same round trip

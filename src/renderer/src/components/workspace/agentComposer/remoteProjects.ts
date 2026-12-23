@@ -180,6 +180,24 @@ export function remoteProjectsOf(workspaces: readonly MeshWorkspace[]): RemotePr
   return [...byFolder.values()].sort((a, b) => a.name.localeCompare(b.name) || a.folderPath.localeCompare(b.folderPath))
 }
 
+/**
+ * Where an agent that joins a chat there runs: the chat's own folder, under
+ * its project's name. It names the chat alone until its machine lists it.
+ */
+export function remoteProjectOfChat(chatId: string, workspace: MeshWorkspace | undefined): RemoteProject {
+  const folderPath = workspace?.folderPath?.trim() ?? ''
+  const project = projectFolderOf(workspace)
+  return {
+    key: `chat:${chatId}`,
+    name: project ? folderName(project) : '',
+    folderPath,
+    repository: workspace?.repository ?? null,
+    workspaceId: chatId,
+    seatInFolder: true,
+    conversationCount: 1,
+  }
+}
+
 /** The project a picked workspace id belongs to, or null when the read no longer holds it. */
 export function remoteProjectOfWorkspace(
   projects: readonly RemoteProject[],
