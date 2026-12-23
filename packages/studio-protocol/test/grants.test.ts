@@ -73,19 +73,12 @@ const REVOKED = { owner: false, scopes: [] as string[] }
  */
 const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'agentConfig.adopt',
-  // Sync of the agents' setups is settled by the person at the machine, and a whole setup holds keys and hooks.
-  'agentSync.changed',
-  'agentSync.taken',
-  'agentSync.readSetup',
   // A container's setup is written by the desktop that owns it.
   'agentSync.receiveSetups',
-  'agentSync.setSettings',
-  'agentSync.settle',
-  'agentSync.compare',
+  // Which setup the agents read, and the import of the person's existing one, are the person's own.
   'agentSync.setSetup',
   'agentSync.import',
   'agentSync.importOffer',
-  'agentSync.state',
   // The home machine's items hold the person's settings and their agents' setups, keys and hooks included.
   'homeMachine.changed',
   'homeMachine.choose',

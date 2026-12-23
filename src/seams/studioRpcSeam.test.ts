@@ -648,7 +648,7 @@ test('every method the server serves has its call in the SDK, under the same sco
     'computer.navigate': 'request',
     'computer.frameSeen': 'request',
     'computer.close': 'request',
-    // And the agents' setups kept the same across paired machines, which Settings and the paired machines use, by name.
+    // And the home machine, which Settings and the owner's other desktops use, by name.
     'homeMachine.state': 'request',
     'homeMachine.choose': 'request',
     'homeMachine.setTakesPart': 'request',
@@ -657,13 +657,6 @@ test('every method the server serves has its call in the SDK, under the same sco
     'homeMachine.list': 'request',
     'homeMachine.read': 'request',
     'homeMachine.send': 'request',
-    'agentSync.versions': 'request',
-    'agentSync.read': 'request',
-    'agentSync.readSetup': 'request',
-    'agentSync.state': 'request',
-    'agentSync.setSettings': 'request',
-    'agentSync.settle': 'request',
-    'agentSync.compare': 'request',
     'agentSync.setup': 'request',
     'agentSync.setSetup': 'request',
     // And the one-time import of the existing setup, which the first-run setup uses, by name.

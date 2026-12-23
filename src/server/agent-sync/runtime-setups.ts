@@ -1,6 +1,6 @@
 import { posix, win32 } from 'node:path'
 
-import { agentInstructionsItem, agentSetupItem } from '../../../packages/studio-protocol/src/agent-sync'
+import { agentSetupItem } from '../../../packages/studio-protocol/src/agent-sync'
 import {
   agentConfigDir,
   builddogAgentConfigDir,
@@ -10,10 +10,9 @@ import {
 
 // What each agent runtime's setup is, for sync: the files in the runtime's
 // folder in BuildDog's own setup (`~/.builddog/agents/<runtime>/`) that make
-// it up. A version of a runtime's setup is taken over exactly these, so an
-// edit, a new file or a deleted file each makes a new version. Nothing that
-// holds a login, a history, a session or a cache is listed: those stay on the
-// machine that made them.
+// it up. The home machine shares exactly these, and a chat's container is sent
+// exactly these. Nothing that holds a login, a history, a session or a cache is
+// listed: those stay on the machine that made them.
 //
 // Sync reads and writes only these folders. A runtime whose agents do not use
 // their BuildDog folder on this machine is not synced here, because its
@@ -79,8 +78,8 @@ export type SyncRuntime = {
   folder: AgentConfigRuntime
   /** The item its whole setup is. */
   item: string
-  /** Its instructions file, which an older machine syncs as an item of its own. */
-  instructions: { item: string; fileName: string }
+  /** The name of its instructions file. */
+  instructions: string
   parts: readonly SetupPart[]
 }
 
@@ -99,7 +98,7 @@ function runtime(
     runtime: name,
     folder: configFolder,
     item: agentSetupItem(name),
-    instructions: { item: agentInstructionsItem(name), fileName: instructions },
+    instructions,
     parts: [file(instructions), ...parts],
   }
 }
@@ -123,11 +122,6 @@ export const SYNC_RUNTIMES: readonly SyncRuntime[] = [
 /** The runtime whose whole setup an item is, or null. */
 export function setupRuntimeOf(item: string): SyncRuntime | null {
   return SYNC_RUNTIMES.find((entry) => entry.item === item) ?? null
-}
-
-/** The runtime whose instructions file an item is, or null. */
-export function instructionsRuntimeOf(item: string): SyncRuntime | null {
-  return SYNC_RUNTIMES.find((entry) => entry.instructions.item === item) ?? null
 }
 
 /**

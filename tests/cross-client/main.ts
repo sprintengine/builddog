@@ -19,7 +19,7 @@ import { foldersWalkedThere } from './machine-chat'
 import { runExtensionsLeg } from './extensions'
 import { linkTo, openedByLink } from './open'
 import { Matrix } from './matrix'
-import { runAgentSyncLeg } from './agent-sync'
+import { runHomeMachineLeg } from './home-machine'
 import { runSshLeg } from './ssh'
 import { runWslLeg } from './wsl'
 
@@ -34,8 +34,8 @@ import { runWslLeg } from './wsl'
 // phone and the paired desktop must not reach, and an SSH machine. Each of the
 // three servers also hosts the gate's test extension (extensions.ts), whose
 // panel the clients of the first one draw and press together. Before the SSH
-// leg, two more desktops of their own pair with each other and sync their
-// agents' setups (agent-sync.ts).
+// leg, two more desktops of their own pair with each other, and one of them is
+// chosen as the home machine of both (home-machine.ts).
 
 type Options = { root: string; serverBundle: string; hostBundle: string; phoneBundle: string; requireSsh: boolean }
 
@@ -676,8 +676,8 @@ async function main(): Promise<number> {
     clients.length = 0
     await host.stop()
 
-    // Two more desktops of their own, paired with each other, which sync their agents' setups.
-    await runAgentSyncLeg({
+    // Two more desktops of their own, paired with each other, which share a home machine.
+    await runHomeMachineLeg({
       matrix,
       scratch,
       serverBundle: options.serverBundle,

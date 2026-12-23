@@ -14876,27 +14876,12 @@ export const en = {
     usageLimits: {
       buildDogReadingYourUsageLimits: 'BuildDog, reading your usage limits',
     },
-    // src/server/agent-sync/agent-sync-service.ts: why sync of an agent's setup did not go ahead.
+    // src/server/agent-sync/ and src/server/rpc/studio-agent-sync.ts: why an agent's setup was not written.
     agentSync: {
-      syncOff: 'Agent sync is off on this machine. Turn it on in Settings, under Agents.',
-      notAvailable: "Agents on this machine use your own folders, so their setup doesn't sync.",
       unknownItem: 'BuildDog can’t sync that.',
-      unknownMachine: (machine: string) => `This machine isn’t syncing with ${machine} now.`,
-      changedSinceCompared: (machine: string) =>
-        `The setup on ${machine} changed after you compared them, so nothing was copied.`,
-      takeStoppedPartWay:
-        "Only part of the other machine's setup was copied here. Fix what stopped it, then copy that setup again.",
-      noFile: 'That file isn’t on this machine.',
-      tooLarge: 'That file is over 1 MB, so BuildDog can’t sync it.',
-      notText: 'That file isn’t plain text, so BuildDog can’t sync it.',
-      setupTooLarge: 'That setup is too large to sync.',
       leadsOutside: (path: string) =>
         `${path} is really outside the agent's folder, because of a link, so BuildDog didn't sync it.`,
-      machineChanged: (machine: string) => `The setup on ${machine} changed while it was being read.`,
-      cannotRead: (machine: string, why: string) => `BuildDog couldn’t read the setup from ${machine}. ${why}`,
-      cannotWrite: (why: string) => `BuildDog couldn’t save the setup. ${why}`,
       notServed: (method: string) => `This BuildDog does not serve ${method}.`,
-      globalSetup: "This machine uses its existing setup, so it doesn't sync.",
       notSetups: 'That upload does not hold the agents’ setups.',
     },
     // src/server/home-machine/: why the home machine, or a desktop that syncs with it, could not do something.

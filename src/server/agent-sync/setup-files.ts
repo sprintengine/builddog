@@ -30,7 +30,7 @@ import { writeFileAtomic } from '../platform/atomic-file'
 import { onDisk, partOf, type SetupFileShape, type SetupPart, type SyncRuntime } from './runtime-setups'
 
 // A runtime's setup as files: read from its folder in BuildDog's setup,
-// offered to another machine, checked by its checksum, and written back.
+// offered to another machine or to a chat's container, and written back.
 //
 // Offering takes BuildDog's own entries out, because each machine writes its
 // own: the hooks and status line that report an agent's state, the MCP server
@@ -690,7 +690,7 @@ function holdsOf(entry: SyncRuntime, files: readonly SetupFile[]): AgentSyncHold
       .filter((file) => file.path.startsWith('skills/') && file.path.split('/').length > 2)
       .map((file) => file.path.split('/')[1]),
   )
-  const instructions = has(entry.instructions.fileName) ? entry.instructions.fileName : null
+  const instructions = has(entry.instructions) ? entry.instructions : null
   // The plugins that `settings.json` turns on, BuildDog's own already left out.
   const enabled = parseObject(textOf(has('settings.json')?.bytes ?? Buffer.alloc(0)))?.enabledPlugins
   const plugins = isRecord(enabled) ? Object.values(enabled).filter((on) => on === true).length : 0

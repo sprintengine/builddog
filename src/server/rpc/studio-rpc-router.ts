@@ -2739,8 +2739,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
     }),
 
-    // ── The agents' instructions, kept the same across paired machines ─────
-    // A paired machine reads; only an owner turns it on and applies, once per command id.
+    // ── The setup that the agents here read ────────────────────────────────
+    // Anyone who reads the workspaces reads which one it is; only an owner changes it, once per command id.
 
     ...createStudioAgentSyncHandlers({
       ...(options.agentSetupMode ? { setup: options.agentSetupMode } : {}),

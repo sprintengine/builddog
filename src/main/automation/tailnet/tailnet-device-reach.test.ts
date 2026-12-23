@@ -225,12 +225,6 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'browserTabs.list': WORKSPACE,
   'browserTabs.close': WORKSPACE_OPERATE,
 
-  // Another desktop's sync of the agents' setups: what this machine has of
-  // each one, and an older machine's instructions file, on a workspace read, the read that
-  // already lists this machine's CLIs and a project's skills. Nothing a device
-  // holds writes them here.
-  'agentSync.versions': WORKSPACE,
-  'agentSync.read': WORKSPACE,
   // Which setup the agents there read, which a paired machine's row and the phone show.
   'agentSync.setup': WORKSPACE,
 
@@ -308,14 +302,6 @@ const REFUSED_TO_DEVICES: Readonly<Record<string, string>> = {
   'textGeneration.chatTitle': 'runs an agent CLI here outside any chat, for the window’s own boxes',
   'commitMessage.draft': 'the same, over a checkout on this disk',
   'commitMessage.cancel': 'the same',
-  'agentSync.state': 'sync on this machine, with what each agent’s setup holds here: the person’s own Settings',
-  'agentSync.setSettings': 'turns sync on or off here: only the person at this machine decides that',
-  'agentSync.settle': 'keeps one machine’s setup over another’s: only the person at this machine decides that',
-  'agentSync.compare': 'both machines’ text of a setup, with the keys of MCP servers: the owner’s own machines only',
-  'agentSync.readSetup':
-    'a whole setup, with the keys of MCP servers and hooks that run commands: the owner’s own machines only',
-  'agentSync.changed': 'the push of the same state, for this machine’s own Settings',
-  'agentSync.taken': 'the files that sync wrote here, for this machine’s own window to open',
   'agentSync.receiveSetups':
     'writes the setup that every agent in a container reads: the desktop that owns the container sends it',
   'homeMachine.state': 'which machine is home and how sync stands here: the person’s own Settings and phone',
@@ -928,7 +914,7 @@ test('a device paired the standard way is the owner’s own: it reaches everythi
       'terminal.open',
       'terminal.write',
       'files.listDirectory',
-      'agentSync.readSetup',
+      'homeMachine.read',
       'processes.list',
       'worktrees.create',
     ])
