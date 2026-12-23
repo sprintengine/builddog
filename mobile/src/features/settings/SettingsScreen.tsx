@@ -13,7 +13,7 @@ import {
   RemoteMachineGlyph,
 } from "../../components/glyphs";
 import { ScreenFrame, useListContentStyle, useRefreshControl } from "../../components/Screen";
-import { SettingsGroupLabel, SettingsNote, SettingsRow } from "../../components/SettingsRow";
+import { SettingsCard, SettingsGroupLabel, SettingsNote, SettingsRow } from "../../components/SettingsRow";
 import { Toggle } from "../../components/Toggle";
 import { themePreferenceLabel, useThemePreference, useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
@@ -63,7 +63,7 @@ interface SettingsScreenProps {
  * signs in to nothing, so there is no identity to show and nothing to sign out
  * of.
  *
- * Grey group labels, a glyph in a disc, a title, and a value or a toggle. One
+ * Grey group labels over raised cards; in them a glyph on a tile, a title, and a value or a toggle. One
  * explainer, under the one row that needs one.
  */
 export function SettingsScreen({
@@ -85,7 +85,7 @@ export function SettingsScreen({
   onSteerFollowUpsChange,
 }: SettingsScreenProps) {
   const styles = useThemedStyles(createStyles);
-  const contentStyle = useListContentStyle(space["3xs"]);
+  const contentStyle = useListContentStyle(space.sm);
   const refreshControl = useRefreshControl(onRefreshFleet, isFleetRefreshing);
   const { preference, resolvedTheme } = useThemePreference();
   const chatList =
@@ -97,73 +97,77 @@ export function SettingsScreen({
     <ScreenFrame backLabel={appCopy.phone.settings.settingsScreen.back} onBack={onBack} title={appCopy.phone.settings.settingsScreen.settings}>
       <ScrollView contentContainerStyle={contentStyle} refreshControl={refreshControl}>
         <SettingsGroupLabel>{appCopy.phone.settings.settingsScreen.desktops}</SettingsGroupLabel>
-        <SettingsRow
-          accessibilityHint={appCopy.phone.settings.settingsScreen.endpointsThisPhoneSId}
-          chevron
-          icon={<RemoteMachineGlyph size={iconSize.md} />}
-          onPress={onOpenDesktops}
-          title={appCopy.phone.settings.settingsScreen.pairedDesktops}
-          value={String(sessions.length)}
-        />
-        {onOpenWeb ? (
+        <SettingsCard>
           <SettingsRow
-            accessibilityHint={appCopy.phone.settings.settingsScreen.devServersADesktopPublishes}
+            accessibilityHint={appCopy.phone.settings.settingsScreen.endpointsThisPhoneSId}
             chevron
             icon={<RemoteMachineGlyph size={iconSize.md} />}
-            onPress={onOpenWeb}
-            title={appCopy.phone.settings.settingsScreen.web}
-            value={String(webTargetCount ?? 0)}
+            onPress={onOpenDesktops}
+            title={appCopy.phone.settings.settingsScreen.pairedDesktops}
+            value={String(sessions.length)}
           />
-        ) : null}
-        {onOpenScheduled ? (
-          <SettingsRow
-            accessibilityHint={appCopy.phone.settings.settingsScreen.agentsDesktopsRunOnA}
-            chevron
-            icon={<RemoteMachineGlyph size={iconSize.md} />}
-            onPress={onOpenScheduled}
-            title={appCopy.phone.settings.settingsScreen.scheduledAgents}
-          />
-        ) : null}
-        {onOpenDoor
-          ? doors.map((entry) => (
-              <SettingsRow
-                chevron
-                // The glyph is read from the first origin that has the door.
-                icon={entry.origins[0] ? <DoorIcon door={entry.door} origin={entry.origins[0]} size={iconSize.md} /> : undefined}
-                key={entry.key}
-                onPress={() => onOpenDoor(entry)}
-                // A merged door has its own title. A frame door of one of the desktop's machines is named for it: "Tasks on Ubuntu".
-                title={doorEntryTitle(entry)}
-                // With more than one desktop, a door that is not merged says whose it is.
-                value={!entry.merged && sessions.length > 1 ? entry.origins[0]?.session.desktopName : undefined}
-              />
-            ))
-          : null}
+          {onOpenWeb ? (
+            <SettingsRow
+              accessibilityHint={appCopy.phone.settings.settingsScreen.devServersADesktopPublishes}
+              chevron
+              icon={<RemoteMachineGlyph size={iconSize.md} />}
+              onPress={onOpenWeb}
+              title={appCopy.phone.settings.settingsScreen.web}
+              value={String(webTargetCount ?? 0)}
+            />
+          ) : null}
+          {onOpenScheduled ? (
+            <SettingsRow
+              accessibilityHint={appCopy.phone.settings.settingsScreen.agentsDesktopsRunOnA}
+              chevron
+              icon={<RemoteMachineGlyph size={iconSize.md} />}
+              onPress={onOpenScheduled}
+              title={appCopy.phone.settings.settingsScreen.scheduledAgents}
+            />
+          ) : null}
+          {onOpenDoor
+            ? doors.map((entry) => (
+                <SettingsRow
+                  chevron
+                  // The glyph is read from the first origin that has the door.
+                  icon={entry.origins[0] ? <DoorIcon door={entry.door} origin={entry.origins[0]} size={iconSize.md} /> : undefined}
+                  key={entry.key}
+                  onPress={() => onOpenDoor(entry)}
+                  // A merged door has its own title. A frame door of one of the desktop's machines is named for it: "Tasks on Ubuntu".
+                  title={doorEntryTitle(entry)}
+                  // With more than one desktop, a door that is not merged says whose it is.
+                  value={!entry.merged && sessions.length > 1 ? entry.origins[0]?.session.desktopName : undefined}
+                />
+              ))
+            : null}
+        </SettingsCard>
 
         <SettingsGroupLabel>{appCopy.phone.settings.settingsScreen.general}</SettingsGroupLabel>
-        <SettingsRow
-          chevron
-          icon={<AppearanceIcon size={iconSize.md} />}
-          onPress={onOpenAppearance}
-          title={appCopy.phone.settings.settingsScreen.appearance}
-          value={preference === "system" ? themePreferenceLabel.system : themePreferenceLabel[resolvedTheme.name]}
-        />
-        <SettingsRow
-          accessibilityHint={appCopy.phone.settings.settingsScreen.newestFirstByProjectOr}
-          accessibilityLabel={appCopy.phone.settings.settingsScreen.chatList(chatList)}
-          chevron
-          icon={<FolderGlyph size={iconSize.md} />}
-          onPress={onOpenChatGrouping}
-          title={appCopy.phone.settings.settingsScreen.chatList2}
-          value={chatList}
-        />
-        <SettingsRow
-          control={
-            <Toggle label={appCopy.phone.settings.settingsScreen.steerWhileAnAgentWorks} onValueChange={onSteerFollowUpsChange} value={steerFollowUps} />
-          }
-          icon={<BoltIcon size={iconSize.md} />}
-          title={appCopy.phone.settings.settingsScreen.steerWhileAnAgentWorks}
-        />
+        <SettingsCard>
+          <SettingsRow
+            chevron
+            icon={<AppearanceIcon size={iconSize.md} />}
+            onPress={onOpenAppearance}
+            title={appCopy.phone.settings.settingsScreen.appearance}
+            value={preference === "system" ? themePreferenceLabel.system : themePreferenceLabel[resolvedTheme.name]}
+          />
+          <SettingsRow
+            accessibilityHint={appCopy.phone.settings.settingsScreen.newestFirstByProjectOr}
+            accessibilityLabel={appCopy.phone.settings.settingsScreen.chatList(chatList)}
+            chevron
+            icon={<FolderGlyph size={iconSize.md} />}
+            onPress={onOpenChatGrouping}
+            title={appCopy.phone.settings.settingsScreen.chatList2}
+            value={chatList}
+          />
+          <SettingsRow
+            control={
+              <Toggle label={appCopy.phone.settings.settingsScreen.steerWhileAnAgentWorks} onValueChange={onSteerFollowUpsChange} value={steerFollowUps} />
+            }
+            icon={<BoltIcon size={iconSize.md} />}
+            title={appCopy.phone.settings.settingsScreen.steerWhileAnAgentWorks}
+          />
+        </SettingsCard>
         <SettingsNote>
           {steerFollowUps
             ? appCopy.phone.settings.settingsScreen.steerOn

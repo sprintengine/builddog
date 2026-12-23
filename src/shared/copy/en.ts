@@ -9144,8 +9144,8 @@ export const en = {
       buildDogMonogram: {
         buildDog: 'BuildDog',
       },
-      // mobile/src/components/BuildDogWordmark.tsx
-      buildDogWordmark: {
+      // mobile/src/components/BuildDogLogo.tsx
+      buildDogLogo: {
         buildDog: 'BuildDog',
       },
       // mobile/src/components/StaleSnapshotBanner.tsx
@@ -9925,8 +9925,7 @@ export const en = {
         branchWorktree: (branch: unknown, worktree: unknown) => `Branch ${branch} · worktree ${worktree}`,
         branch: (branch: unknown) => `Branch ${branch}`,
         branchInWorktree: (branch: unknown, worktree: unknown) => `Branch ${branch}, in worktree ${worktree}`,
-        backToProjects: 'Back to projects',
-        new: 'New',
+        goBack: 'Go back',
         startWithoutAWorktree: 'Start without a worktree',
         finishingDictation: 'Finishing dictation',
         scheduling: 'Scheduling',
@@ -10426,7 +10425,6 @@ export const en = {
       },
       // mobile/src/features/pairing/WelcomeScreen.tsx
       welcomeScreen: {
-        buildDog: 'BuildDog',
         pairWithStudioOnA: 'Pair with BuildDog on a desktop on your Tailscale network.',
         pairWithADesktop: 'Pair with a desktop',
       },
@@ -10880,6 +10878,8 @@ export const en = {
       // mobile/src/theme/ThemeProvider.tsx
       themeProvider: {
         system: 'System',
+        buildDogLight: 'BuildDog Light',
+        buildDogDark: 'BuildDog Dark',
         light: 'Light',
         dark: 'Dark',
       },

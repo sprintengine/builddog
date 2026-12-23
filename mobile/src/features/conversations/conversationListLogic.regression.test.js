@@ -43,6 +43,10 @@ const {
   formatChatSettledAt,
   matchesChatSearch,
   moveTargets,
+  startedProjectKey,
+  projectFolderKey,
+  recordProjectPick,
+  latestProjectPick,
   pickableProjects,
   projectNewChatStart,
   resolveChatLink,
@@ -578,6 +582,40 @@ test("an old link opens the one desktop that lists its workspace, offers several
   // The same workspace on two paired desktops: the person picks, in the list's order.
   const twin = row({ workspaceId: "ws-docs", agentId: "agent-c" }, { deviceId: "dev-b" });
   assert.deepEqual(resolveChatLink(link(null, "ws-docs"), [mine, other, twin]), { kind: "several", rows: [mine, twin] });
+});
+
+test("the + opens on the project chosen last, on a desktop that may start a chat", () => {
+  const picks = { studio: { "/a": 10, "/b": 30 }, laptop: { "/c": 40 } };
+  assert.deepEqual(latestProjectPick(picks, ["studio", "laptop"]), { deviceId: "laptop", projectKey: "/c" });
+  assert.deepEqual(latestProjectPick(picks, ["studio"]), { deviceId: "studio", projectKey: "/b" });
+  assert.equal(latestProjectPick(picks, ["other"]), null);
+  assert.equal(latestProjectPick({}, ["studio"]), null);
+});
+
+test("a chat started outside New's project list makes its project the one the + opens on", () => {
+  const workspace = (workspaceId, projectName, folderPath, extra = {}) => ({ workspaceId, projectName, folderPath, ...extra });
+  const opensOn = (picks, workspaces) => {
+    const pick = latestProjectPick(picks, ["studio"]);
+    return pickableProjects(workspaces, picks.studio).find((project) => project.key === pick.projectKey)?.projectName;
+  };
+  const picked = recordProjectPick({}, "studio", projectFolderKey("/code/bar"), 10);
+  const started = (start, movedTo) => recordProjectPick(picked, "studio", startedProjectKey(start, movedTo), 20);
+  const bar = workspace("ws-bar", "bar", "/code/bar");
+  // Its first chat runs in a worktree, which the list files under the project.
+  const foo = workspace("ws-foo", "foo", "/code/.builddog-worktrees/foo/pool-01", { projectFolder: "/code/Foo", worktree: "pool-01" });
+
+  // New project, Import from Git and Open a folder all start in a folder.
+  assert.equal(opensOn(started({ kind: "folder", folder: "/code/Foo/", repository: true }), [bar, foo]), "foo");
+  assert.equal(
+    opensOn(started({ kind: "folder", folder: "/code/.builddog-worktrees/Foo/pool-01", repository: true }), [bar, foo]),
+    "foo",
+    "a worktree opened as a folder is its project's",
+  );
+  // "Run on" found the project on this machine.
+  assert.equal(opensOn(started({ kind: "project", workspaceId: "ws-foo" }, "/code/Foo"), [bar, foo]), "foo");
+  // A project picked from the list was remembered then, and no project is none.
+  assert.equal(startedProjectKey({ kind: "project", workspaceId: "ws-bar" }), null);
+  assert.equal(startedProjectKey({ kind: "none" }), null);
 });
 
 test("a chat link's agent picks its chat in the workspace, else the chat last written in", () => {

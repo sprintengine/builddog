@@ -1,18 +1,15 @@
-import { type ReactNode } from "react";
+import { Children, isValidElement, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { FocusRing, useFocusRing } from "./FocusRing";
 import { CheckIcon, ChevronIcon, iconSize } from "./glyphs";
 import { useThemedStyles } from "../theme/ThemeProvider";
-import { radius, space, typography, type Theme, fontWeight } from "../theme/tokens";
+import { radius, raisedCard, raisedControl, space, typography, type Theme, fontWeight } from "../theme/tokens";
 
 /**
- * The settings row: an
- * outlined glyph in a disc, a title, and a value or a control on the right,
- * the shape a phone's own settings screens have taught people to scan.
- *
- * Unlike `CardRow`, these rows do not sit in a card — the group label and the
- * spacing do the grouping, which is what stops five rows reading as five boxes.
+ * The settings row: a glyph on a raised tile, a title, and a value or a
+ * control on the right, the shape a phone's own settings screens have taught
+ * people to scan. Rows sit together in one `SettingsCard`.
  *
  * A row's own long text goes in `meta`, under the title, the way the mockup's
  * Account row carries a name over an address. `value` is for the SHORT
@@ -101,6 +98,20 @@ export function SettingsRow({
   );
 }
 
+/** A run of settings rows on one raised card, with a hairline between each two. */
+export function SettingsCard({ children }: { children: ReactNode }) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View style={styles.card}>
+      {Children.toArray(children).map((child, index) => (
+        <View key={isValidElement(child) && child.key !== null ? child.key : index} style={index ? styles.cardDivider : null}>
+          {child}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /**
  * One of a few choices on a screen of its own (Appearance, Group chats): a
  * row with a check, filled while chosen. Rows rather than a segmented tray,
@@ -134,13 +145,13 @@ export function SettingsChoice({
     >
       {sub ? (
         <View style={styles.choiceText}>
-          <Text style={[styles.choiceLabel, selected ? styles.choiceLabelOn : null]}>{label}</Text>
-          <Text style={[styles.choiceSub, selected ? styles.choiceLabelOn : null]}>{sub}</Text>
+          <Text style={styles.choiceLabel}>{label}</Text>
+          <Text style={styles.choiceSub}>{sub}</Text>
         </View>
       ) : (
-        <Text style={[styles.choiceLabel, selected ? styles.choiceLabelOn : null]}>{label}</Text>
+        <Text style={styles.choiceLabel}>{label}</Text>
       )}
-      {selected ? <CheckIcon size={iconSize.sm} tone="buttonInk" /> : null}
+      {selected ? <CheckIcon size={iconSize.sm} tone="textPrimary" /> : null}
     </Pressable>
   );
 }
@@ -161,27 +172,30 @@ export function SettingsNote({ children, centered = false }: { children: string;
   return <Text style={[styles.note, centered ? styles.noteCentered : null]}>{children}</Text>;
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors } = theme;
+  return StyleSheet.create({
+    card: { ...raisedCard(theme), overflow: "hidden" },
+    cardDivider: { borderTopWidth: 1, borderTopColor: colors.borderSubtle },
     row: {
       position: "relative",
       flexDirection: "row",
       alignItems: "center",
       gap: space.lg,
       minHeight: 56,
-      paddingHorizontal: space["2xs"],
+      paddingHorizontal: space.lg,
       paddingVertical: space.md,
     },
     pressed: {
       backgroundColor: colors.bgHover,
     },
     icon: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
+      width: 36,
+      height: 36,
+      borderRadius: radius.control,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: colors.bgSurfaceRaised,
+      ...raisedControl(theme),
     },
     text: {
       flex: 1,
@@ -212,20 +226,16 @@ const createStyles = ({ colors }: Theme) =>
       alignItems: "center",
       justifyContent: "space-between",
       minHeight: 56,
-      borderRadius: radius.overlay,
       paddingHorizontal: space.lg,
       paddingVertical: space.lg,
     },
     choiceOn: {
-      backgroundColor: colors.buttonBg,
+      backgroundColor: colors.bgSelected,
     },
     choiceLabel: {
       ...typography.body,
       fontSize: 17,
       color: colors.textPrimary,
-    },
-    choiceLabelOn: {
-      color: colors.buttonInk,
     },
     choiceText: {
       flex: 1,
@@ -252,3 +262,4 @@ const createStyles = ({ colors }: Theme) =>
       textAlign: "center",
     },
   });
+};

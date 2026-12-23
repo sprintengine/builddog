@@ -2,7 +2,7 @@ import { Pressable, StyleSheet } from "react-native";
 
 import { ChevronIcon, iconSize } from "./glyphs";
 import { useThemedStyles } from "../theme/ThemeProvider";
-import { radius, space, type Theme } from "../theme/tokens";
+import { radius, raisedControl, space, type Theme } from "../theme/tokens";
 
 /** The button's size: the height of a chat pill, so it sits level with them. */
 export const MINIMISE_BUTTON_SIZE = 32;
@@ -40,18 +40,18 @@ export function MinimiseButton({
   );
 }
 
-function createStyles({ colors }: Theme) {
+function createStyles(theme: Theme) {
+  const { colors } = theme;
   return StyleSheet.create({
     button: {
       width: MINIMISE_BUTTON_SIZE,
       height: MINIMISE_BUTTON_SIZE,
+      ...raisedControl(theme),
       borderRadius: radius.chip,
-      borderWidth: StyleSheet.hairlineWidth * 2,
-      borderColor: colors.borderDefault,
       alignItems: "center",
       justifyContent: "center",
     },
-    filled: { backgroundColor: colors.agentSurface },
-    pressed: { backgroundColor: colors.bgHover },
+    filled: { backgroundColor: colors.controlFill },
+    pressed: { backgroundColor: colors.controlFillPressed },
   });
 }

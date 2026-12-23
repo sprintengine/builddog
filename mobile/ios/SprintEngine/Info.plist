@@ -56,10 +56,6 @@
 	<string>BuildDog reads a photo only when you pick one to attach, so the agent on your paired desktop can look at it.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
-	<key>UIAppFonts</key>
-	<array>
-		<string>YoungSerif-Regular.ttf</string>
-	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>SplashScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>

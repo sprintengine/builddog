@@ -4,8 +4,7 @@ import { AppState, StyleSheet, Text, View } from "react-native";
 import { readDesktopAgentSync, setDesktopAgentSync } from "../../api/desktopReads";
 import { studioTargetOf } from "../../api/desktopStudio";
 import type { MobileSession } from "../../api/types";
-import { Card } from "../../components/Card";
-import { SettingsRow } from "../../components/SettingsRow";
+import { SettingsCard, SettingsRow } from "../../components/SettingsRow";
 import { Toggle } from "../../components/Toggle";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
@@ -52,7 +51,7 @@ export function DesktopAgentSync({ session }: { session: MobileSession }) {
   };
   return (
     <View style={styles.section}>
-      <Card variant="list">
+      <SettingsCard>
         <SettingsRow
           title={words.syncSetup}
           control={<Toggle label={words.syncSetup} onValueChange={setEnabled} value={state.enabled} />}
@@ -60,7 +59,7 @@ export function DesktopAgentSync({ session }: { session: MobileSession }) {
         {state.items.map((item) => (
           <SettingsRow key={item.item} title={agentSyncRuntimeName(item.runtime)} meta={agentSyncRowLine(item, state.enabled, session.desktopName, true)} />
         ))}
-      </Card>
+      </SettingsCard>
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
     </View>
   );

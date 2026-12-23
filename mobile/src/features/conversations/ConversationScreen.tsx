@@ -48,14 +48,17 @@ import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import {
-  cardShadow,
   controlSize,
+  floatingControl,
   fontWeight,
   radius,
+  raisedCard,
+  raisedControl,
   space,
   touchSlop,
   typography,
   type Theme,
+  withAlpha,
 } from "../../theme/tokens";
 import type { WorkspaceCheckout } from "../../api/tailnetWorkspaces";
 import { useChats } from "./ChatsContext";
@@ -428,6 +431,7 @@ export function ConversationScreen({
   );
   const styles = useThemedStyles(createStyles);
   const inset = useScreenBottomInset();
+  const { agentSurface: ground } = useTheme().colors;
   // The chat's title as last drawn, for a subagent opened from it to name.
   const chatTitleRef = useRef("");
   // The seconds that count ("Working · 42s") tick in their own text through
@@ -1797,6 +1801,7 @@ export function ConversationScreen({
           <CircleButton
             icon={<ChevronIcon direction="left" size={iconSize.md} tone="textPrimary" />}
             label={appCopy.phone.conversations.conversationScreen.goBack}
+            variant="floating"
             onPress={onBack}
           />
           <View pointerEvents="box-none" style={styles.floatTitle}>
@@ -1856,8 +1861,15 @@ export function ConversationScreen({
           windowSize={7}
           maintainVisibleContentPosition={away ? { minIndexForVisible: 0 } : undefined}
           onLayout={(event) => {
-            viewportHeight.current = event.nativeEvent.layout.height;
+            const { height } = event.nativeEvent.layout;
+            const changed = height !== viewportHeight.current;
+            viewportHeight.current = height;
             measureScrollable();
+            // The keyboard opened or closed under a reader who is at the end:
+            // they stay there. A frame later, as below.
+            if (changed && landed && following.current) {
+              requestAnimationFrame(() => list.current?.scrollToOffset({ offset: contentHeight.current, animated: false }));
+            }
           }}
           onScrollBeginDrag={() => {
             clearRelease();
@@ -2038,6 +2050,27 @@ export function ConversationScreen({
             ]}
           />
         ) : null}
+        {/* Words that scroll under the title, the pills and the composer fade
+            into the ground, so nothing collides with them or is cut off hard. */}
+        <View
+          pointerEvents="none"
+          style={[
+            styles.edgeFade,
+            styles.edgeFadeTop,
+            { experimental_backgroundImage: `linear-gradient(${ground}, ${withAlpha(ground, 0.92)} 50%, ${withAlpha(ground, 0)})` },
+          ]}
+        />
+        <View
+          pointerEvents="none"
+          style={[
+            styles.edgeFade,
+            {
+              bottom: 0,
+              height: floatHeight + space.xl,
+              experimental_backgroundImage: `linear-gradient(${withAlpha(ground, 0)}, ${withAlpha(ground, 0.92)} 60%, ${ground})`,
+            },
+          ]}
+        />
         {/* The foot that floats over the end of the conversation, as on the
             desktop: the messages that wait to go, then what the chat has going
             on, one pill each (in a read-only chat and beside a pending request
@@ -2191,29 +2224,6 @@ export function ConversationScreen({
           </>
         ) : pending ? (
           <>
-            {chat.pending.length > 1 ? (
-              <View style={styles.actions}>
-                <PrimaryButton
-                  variant="ghost"
-                  label={appCopy.phone.conversations.conversationScreen.previousRequest}
-                  disabled={requestIndex === 0}
-                  onPress={() =>
-                    setRequestId(chat.pending[Math.max(0, requestIndex - 1)].id)
-                  }
-                />
-                <Text style={styles.meta}>
-                  {requestIndex + 1} / {chat.pending.length}
-                </Text>
-                <PrimaryButton
-                  variant="ghost"
-                  label={appCopy.phone.conversations.conversationScreen.nextRequest}
-                  disabled={requestIndex >= chat.pending.length - 1}
-                  onPress={() =>
-                    setRequestId(chat.pending[requestIndex + 1].id)
-                  }
-                />
-              </View>
-            ) : null}
             {chat.pending.map((item) => (
               <View
                 key={item.id}
@@ -2227,6 +2237,15 @@ export function ConversationScreen({
                   agentName={agentName}
                   error={chat.actionErrors[item.id]}
                   onOpenPlan={onOpenPlan ? () => onOpenPlan(item.id) : undefined}
+                  pager={
+                    chat.pending.length > 1
+                      ? {
+                          index: requestIndex,
+                          count: chat.pending.length,
+                          onGo: (index) => setRequestId(chat.pending[index].id),
+                        }
+                      : undefined
+                  }
                   plans={chat.offers.plans}
                   onBypass={
                     preset && preset !== "bypass" && !changing && presetChoices.some((choice) => choice.id === "bypass")
@@ -2678,12 +2697,13 @@ export function StartingChatScreen({
   const styles = useThemedStyles(createStyles);
   const title = text.trim().split(/\r?\n/u)[0]?.trim() || appCopy.phone.conversations.conversationScreen.conversation;
   return (
-    <ScreenFrame ground="agent">
+    <ScreenFrame ground="scene">
       <View style={styles.stage}>
         <View pointerEvents="box-none" style={styles.float}>
           <CircleButton
             icon={<ChevronIcon direction="left" size={iconSize.md} tone="textPrimary" />}
             label={appCopy.phone.conversations.conversationScreen.goBack}
+            variant="floating"
             onPress={onBack}
           />
           <View pointerEvents="box-none" style={styles.floatTitle}>
@@ -2696,7 +2716,9 @@ export function StartingChatScreen({
         </View>
         <ScrollView contentContainerStyle={[styles.transcript, styles.underFloat]}>
           <UserBubble copyText={text} words={text} images={[]} sent={null} />
-          <WorkingMark label={appCopy.phone.conversations.conversationScreen.startingOn(desktopName)} />
+          <View style={styles.starting}>
+            <WorkingMark label={appCopy.phone.conversations.conversationScreen.startingOn(desktopName)} />
+          </View>
         </ScrollView>
       </View>
     </ScreenFrame>
@@ -3196,7 +3218,7 @@ function PlanCard({
           {/* The fade: the opening lines, then the page for the rest. */}
           <View pointerEvents="none" style={styles.fade}>
             {[0.35, 0.7, 0.95].map((opacity) => (
-              <View key={opacity} style={[styles.fadeBand, { backgroundColor: colors.bgSurface, opacity }]} />
+              <View key={opacity} style={[styles.fadeBand, { backgroundColor: colors.bgSurfaceRaised, opacity }]} />
             ))}
           </View>
         </View>
@@ -3205,6 +3227,41 @@ function PlanCard({
         {onOpen ? <PrimaryButton label={appCopy.phone.conversations.conversationScreen.openPlan} variant="secondary" onPress={onOpen} /> : null}
         {row.status !== "pending" ? <Text style={styles.meta}>{PLAN_STATUS[row.status]}</Text> : null}
       </View>
+    </View>
+  );
+}
+
+type RequestPager = { index: number; count: number; onGo: (index: number) => void };
+
+/** A request card's head: what is asked for, and the steps between several requests. */
+function RequestHead({ title, pager }: { title: string; pager?: RequestPager }) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View style={styles.requestHead}>
+      <Text accessibilityRole="header" style={styles.requestTitle}>
+        {title}
+      </Text>
+      {pager ? (
+        <>
+          <CircleButton
+            disabled={pager.index === 0}
+            icon={<ChevronIcon direction="left" size={iconSize.sm} tone="textPrimary" />}
+            label={appCopy.phone.conversations.conversationScreen.previousRequest}
+            onPress={() => pager.onGo(pager.index - 1)}
+            size={32}
+          />
+          <Text style={styles.requestCount}>
+            {pager.index + 1} / {pager.count}
+          </Text>
+          <CircleButton
+            disabled={pager.index >= pager.count - 1}
+            icon={<ChevronIcon direction="right" size={iconSize.sm} tone="textPrimary" />}
+            label={appCopy.phone.conversations.conversationScreen.nextRequest}
+            onPress={() => pager.onGo(pager.index + 1)}
+            size={32}
+          />
+        </>
+      ) : null}
     </View>
   );
 }
@@ -3219,6 +3276,7 @@ function PendingCard({
   plans,
   onOpenPlan,
   onBypass,
+  pager,
 }: {
   pending: PendingRequest;
   command: (input: ConversationCommand) => boolean;
@@ -3233,6 +3291,8 @@ function PendingCard({
   onOpenPlan?: () => void;
   /** Allows this request and switches the chat to bypass; absent where that is not on offer. */
   onBypass?: () => void;
+  /** Where this request stands among several that wait, and the way to the others. */
+  pager?: RequestPager;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -3269,9 +3329,9 @@ function PendingCard({
   // A plan is read on its own page; the dock only asks for the decision.
   if (p.requestKind === "plan")
     return (
-      <View style={styles.planDock}>
-        <Text accessibilityRole="header" style={styles.planDockTitle}>{appCopy.phone.conversations.conversationScreen.reviewThePlan}</Text>
-        <Text style={styles.noticeText}>
+      <View style={styles.requestCard}>
+        <RequestHead pager={pager} title={appCopy.phone.conversations.conversationScreen.reviewThePlan} />
+        <Text style={styles.requestText}>
           {appCopy.phone.conversations.conversationScreen.willStartOnItOnce(agentName)}
         </Text>
         {p.originAgentId ? (
@@ -3284,26 +3344,37 @@ function PendingCard({
             </ScrollView>
           </View>
         )}
-        <View style={styles.actions}>
-          <View style={styles.grow}>
-            <PrimaryButton label={appCopy.phone.conversations.conversationScreen.approvePlan} disabled={!enabled} onPress={() => answerPlan(true)} />
+        <View style={styles.requestAnswers}>
+          <PrimaryButton label={appCopy.phone.conversations.conversationScreen.approvePlan} disabled={!enabled} onPress={() => answerPlan(true)} />
+          <View style={styles.requestPair}>
+            {onOpenPlan ? (
+              <View style={styles.grow}>
+                <PrimaryButton label={appCopy.phone.conversations.conversationScreen.openPlan} variant="secondary" onPress={onOpenPlan} />
+              </View>
+            ) : null}
+            <View style={styles.grow}>
+              <PrimaryButton label={appCopy.phone.conversations.conversationScreen.deny} variant="danger" disabled={!enabled} onPress={() => answerPlan(false)} />
+            </View>
           </View>
-          {onOpenPlan ? (
-            <PrimaryButton label={appCopy.phone.conversations.conversationScreen.openPlan} variant="secondary" onPress={onOpenPlan} />
-          ) : null}
-          <PrimaryButton label={appCopy.phone.conversations.conversationScreen.deny} variant="secondary" disabled={!enabled} onPress={() => answerPlan(false)} />
         </View>
       </View>
     );
   return (
-    <ScrollView ref={scroll} style={styles.pending} keyboardShouldPersistTaps="handled">
-      <Text accessibilityRole="header" style={styles.text}>
-        {p.requestKind === "question" ? appCopy.phone.conversations.conversationScreen.yourInputIsNeeded : appCopy.phone.conversations.conversationScreen.permissionNeeded}
-      </Text>
+    <View style={styles.requestCard}>
+      <RequestHead
+        pager={pager}
+        title={
+          p.requestKind === "question"
+            ? appCopy.phone.conversations.conversationScreen.yourInputIsNeeded
+            : appCopy.phone.conversations.conversationScreen.permissionNeeded
+        }
+      />
+      {/* What is asked scrolls; the answers under it are always in sight. */}
+      <ScrollView ref={scroll} style={styles.requestBody} contentContainerStyle={styles.requestBodyContent} keyboardShouldPersistTaps="handled">
       {/* A question's summary is one of its questions, which the part below
           already says; above a later part it named the first part instead. */}
       {p.requestKind === "question" ? null : (
-        <Text style={styles.meta}>
+        <Text style={styles.requestText}>
           {stringValue(p.summary) || stringValue(p.action)}
         </Text>
       )}
@@ -3396,7 +3467,11 @@ function PendingCard({
               </View>
             );
           })}
-          <View style={styles.actions}>
+        </>
+      ) : null}
+      </ScrollView>
+      {p.requestKind === "question" ? (
+          <View style={styles.requestPair}>
             {step.back ? (
               <PrimaryButton
                 label={appCopy.phone.conversations.conversationScreen.back}
@@ -3429,9 +3504,8 @@ function PendingCard({
               />
             </View>
           </View>
-        </>
       ) : (
-        <View style={styles.actions}>
+        <View style={styles.requestAnswers}>
           <PrimaryButton
             label={appCopy.phone.conversations.conversationScreen.allowOnce}
             disabled={!enabled}
@@ -3471,11 +3545,12 @@ function PendingCard({
           {error}
         </Text>
       ) : null}
-    </ScrollView>
+    </View>
   );
 }
-const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors, depth } = theme;
+  return StyleSheet.create({
     warnInk: { color: colors.toneWarn },
     stage: { flex: 1 },
     // The back button and the title, over the transcript's top.
@@ -3490,6 +3565,16 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
       alignItems: "flex-start",
       gap: space.sm,
     },
+    // The working mark on a disc of its own, since the painting is busy behind it.
+    starting: {
+      alignSelf: "flex-start",
+      alignItems: "center",
+      justifyContent: "center",
+      width: 44,
+      height: 44,
+      ...raisedControl(theme),
+      borderRadius: radius.chip,
+    },
     floatTitle: { flexShrink: 1, alignItems: "flex-start", gap: space["3xs"] },
     titlePill: {
       flexDirection: "row",
@@ -3500,16 +3585,9 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
       paddingLeft: space.xl,
       paddingRight: space.md,
       borderRadius: radius.chip,
-      // The composer's ground, one step above the conversation it floats on,
-      // with the strong hairline: on the raised paper it was the conversation's
-      // own colour (`agentSurface` is that paper) and its edge was all there
-      // was of it, as on the desktop's pill over a chat.
-      backgroundColor: colors.composerSurface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.borderStrong,
+      ...floatingControl(theme),
     },
-    // Its ground is already the hover step, so pressing goes one further.
-    titlePillPressed: { backgroundColor: colors.bgActive },
+    titlePillPressed: { backgroundColor: colors.controlFillPressed },
     titlePillText: { ...typography.heading, color: colors.textPrimary, flexShrink: 1 },
     floatStatus: { ...typography.micro, color: colors.textMuted, paddingLeft: space.xl },
     blockedBar: {
@@ -3526,14 +3604,17 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
     // A subagent's link to its parent stands under its title, so its first row starts lower.
     underParentLink: { paddingTop: 40 + space.xs + space.lg + space.xl },
     landing: { opacity: 0 },
+    edgeFade: { position: "absolute", left: 0, right: 0 },
+    // Down to just under the title's pill.
+    edgeFadeTop: { top: 0, height: 40 + space.xs + space.xl },
     skeletonOver: { ...StyleSheet.absoluteFillObject },
     // The transcript's own spacing: each bubble and each reply as far apart
     // as its rows are.
     skeleton: { gap: space.lg },
-    // One line of the person's words in their bubble, with its padding.
+    // One line of the person's words in their bubble, with its padding and hairlines.
     skeletonBubble: {
       alignSelf: "flex-end",
-      height: 22 + space.md * 2,
+      height: 22 + space.md * 2 + 2,
       borderRadius: radius.shell,
       borderBottomRightRadius: radius.control,
     },
@@ -3542,16 +3623,15 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
     skeletonLine: { height: 22 - space.md, borderRadius: radius.control },
     transcript: { paddingHorizontal: space["2xl"], paddingVertical: space.lg, gap: space.lg },
     message: { gap: space.sm },
-    // The person's words, on the conversation's inset tone so the bubble
-    // still reads on the raised paper.
+    // The person's words, raised off the conversation as a control is.
     user: {
       alignSelf: "flex-end",
       maxWidth: "84%",
       paddingVertical: space.md,
       paddingHorizontal: space.lg,
+      ...raisedControl(theme),
       borderRadius: radius.shell,
       borderBottomRightRadius: radius.control,
-      backgroundColor: colors.agentInset,
       gap: space.xs,
     },
     userText: { ...typography.body, lineHeight: 22, color: colors.textPrimary },
@@ -3577,10 +3657,8 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
     // The divider and the row it stands above, a transcript's gap apart.
     unreadCell: { gap: space.lg },
     commandBox: {
-      borderRadius: radius.control,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.borderDefault,
-      backgroundColor: colors.agentInset,
+      ...raisedControl(theme),
+      borderRadius: radius.overlay,
       overflow: "hidden",
     },
     commandHead: {
@@ -3595,7 +3673,7 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
     commandBody: { paddingHorizontal: space.lg, paddingVertical: space.sm },
     commandText: { fontFamily: monoFontFamily, fontSize: 12.5, lineHeight: 19, color: colors.textDefault },
     working: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.xs },
-    workingText: { ...typography.body, fontSize: 14, color: colors.accentPrimary },
+    workingText: { ...typography.body, fontSize: 14, color: colors.toneGood },
     workingTime: { ...typography.body, fontSize: 14, color: colors.textSubtle, fontVariant: ["tabular-nums"] },
     workingLink: { marginLeft: "auto" },
     // Dog's row keeps his height whether or not a turn is running, so
@@ -3609,11 +3687,10 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
       gap: space.xs,
       minHeight: controlSize.xs,
       paddingHorizontal: space.lg,
+      ...raisedControl(theme),
       borderRadius: radius.control,
-      borderWidth: 1,
-      borderColor: colors.buttonOutline,
     },
-    changesPressed: { backgroundColor: colors.bgHover },
+    changesPressed: { backgroundColor: colors.controlFillPressed },
     changesDisabled: { opacity: 0.5 },
     changesText: { ...typography.body, fontSize: 14, fontWeight: fontWeight.medium, color: colors.textPrimary },
     link: {
@@ -3632,8 +3709,6 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
     },
     floatingScroll: { maxHeight: 280, flexGrow: 0 },
     jumpRow: { position: "absolute", left: 0, right: 0, alignItems: "center" },
-    // The composer's paper and a card's ring and lift, so it reads as a
-    // control resting on the transcript rather than a line in it.
     jump: {
       flexDirection: "row",
       alignItems: "center",
@@ -3641,16 +3716,9 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
       height: JUMP_HEIGHT,
       paddingHorizontal: space.lg,
       borderRadius: radius.chip,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
-      backgroundColor: colors.composerSurface,
-      shadowColor: colors.cardShadowColor,
-      shadowOpacity: cardShadowOpacity,
-      shadowRadius: cardShadow.radius,
-      shadowOffset: cardShadow.offset,
-      elevation: 3,
+      ...floatingControl(theme),
     },
-    jumpPressed: { backgroundColor: colors.bgActive },
+    jumpPressed: { backgroundColor: colors.controlFillPressed },
     jumpText: { ...typography.meta, fontWeight: fontWeight.medium, color: colors.textPrimary },
     queuedItem: { alignItems: "flex-end", gap: space["2xs"] },
     queuedBubble: {
@@ -3663,11 +3731,7 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
       borderStyle: "dashed",
       borderColor: colors.buttonOutline,
       backgroundColor: colors.agentSurface,
-      shadowColor: colors.cardShadowColor,
-      shadowOpacity: 0.25,
-      shadowRadius: 14,
-      shadowOffset: { width: 0, height: 8 },
-      elevation: 4,
+      boxShadow: depth.float,
     },
     queuedText: { ...typography.body, fontSize: 14.5, color: colors.textMuted },
     queuedMeta: { flexShrink: 1 },
@@ -3696,8 +3760,9 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
       padding: space.lg,
       borderRadius: radius.overlay,
       borderWidth: 1,
-      borderColor: colors.toneWarnSoft,
+      borderColor: withAlpha(colors.toneWarn, 0.45),
       backgroundColor: colors.toneWarnSoft,
+      boxShadow: depth.lift,
     },
     noticeTitle: { flexDirection: "row", alignItems: "center", gap: space.sm },
     noticeTitleText: {
@@ -3715,28 +3780,36 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
       gap: space.sm,
     },
     grow: { flex: 1 },
-    pending: { maxHeight: 340 },
     cardError: { ...typography.meta, color: colors.toneError, paddingTop: space.sm },
-    planDock: {
-      gap: space.md,
-      padding: space.lg,
-      borderRadius: radius.overlay,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
-      backgroundColor: colors.bgSurface,
+    // A request is what a chat waits on, so it is the brightest and highest
+    // thing on the screen, with its answers stacked at the card's full width.
+    requestCard: {
+      gap: space.lg,
+      padding: space.xl,
+      ...raisedCard(theme),
+      borderRadius: radius.composer,
+      boxShadow: depth.float,
     },
-    planDockTitle: {
-      ...typography.body,
-      fontWeight: fontWeight.emphasis,
-      color: colors.toneWarn,
+    requestHead: { flexDirection: "row", alignItems: "center", gap: space.xs, minHeight: 32 },
+    requestTitle: {
+      flex: 1,
+      ...typography.heading,
+      fontSize: 17,
+      lineHeight: 22,
+      color: colors.textPrimary,
     },
+    requestCount: { ...typography.meta, color: colors.textMuted, fontVariant: ["tabular-nums"] },
+    requestText: { ...typography.body, color: colors.textDefault },
+    requestBody: { flexGrow: 0, maxHeight: 220 },
+    requestBodyContent: { gap: space.md },
+    requestAnswers: { gap: space.sm },
+    requestPair: { flexDirection: "row", gap: space.sm },
     planInline: { maxHeight: 240 },
     hidden: { display: "none" },
     option: {
       padding: space.md,
+      ...raisedControl(theme),
       borderRadius: radius.control,
-      borderWidth: 1,
-      borderColor: colors.borderDefault,
     },
     // The fill alone was a shade off the card's own, too close to read as a
     // pick at a glance; the focus ring's green says it.
@@ -3747,18 +3820,13 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
     answer: {
       ...typography.body,
       color: colors.textPrimary,
-      backgroundColor: colors.bgSurface,
-      borderColor: colors.borderDefault,
-      borderWidth: 1,
+      ...raisedControl(theme),
       borderRadius: radius.control,
       padding: space.md,
       minHeight: 44,
     },
     plan: {
-      borderRadius: radius.shell,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
-      backgroundColor: colors.bgSurface,
+      ...raisedCard(theme),
       overflow: "hidden",
     },
     planHead: {
@@ -3798,6 +3866,7 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
       paddingBottom: space.lg,
     },
   });
+};
 
 /** "· 4m 12s" beside the working line, ticking on its own. */
 function WorkingElapsed({ since, style }: { since: number; style: object }) {

@@ -8,7 +8,7 @@ import { SkeletonBlock } from "../../Skeleton";
 import { CloseIcon, iconSize } from "../../glyphs";
 import { useReducedMotion } from "../../motion";
 import { useTheme, useThemedStyles } from "../../../theme/ThemeProvider";
-import { radius, space, type Theme } from "../../../theme/tokens";
+import { radius, raisedControl, space, type Theme } from "../../../theme/tokens";
 import { DRAWING_PLACEHOLDER_HEIGHT, SourceBlock, WellHeader, WellPlaceholder } from "../SourceBlock";
 import { drawnFenceView } from "./diagramSource";
 import {
@@ -289,14 +289,13 @@ function VisualPage({ source, onFail, fullScreen = false }: { source: string; on
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors } = theme;
+  return StyleSheet.create({
     // The diagram's well (`ReplyBlocks.tsx`), so a visual and its source are the same block.
     well: {
-      backgroundColor: colors.bgHover,
-      borderColor: colors.borderSubtle,
+      ...raisedControl(theme),
       borderRadius: radius.overlay,
-      borderWidth: StyleSheet.hairlineWidth,
       marginTop: space["2xs"],
       marginBottom: space.sm,
       overflow: "hidden",
@@ -314,3 +313,4 @@ const createStyles = ({ colors }: Theme) =>
     viewerPage: { flex: 1, paddingHorizontal: space.lg, paddingBottom: space.lg },
     fullPage: { flex: 1, backgroundColor: "transparent" },
   });
+};

@@ -4,7 +4,7 @@ import { AppState, StyleSheet, Text, TextInput, View } from "react-native";
 import { ChevronIcon, KnowledgeGlyph, iconSize } from "../../components/glyphs";
 import { SheetOption } from "../../components/SheetOption";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { radius, space, typography, type Theme } from "../../theme/tokens";
+import { radius, raisedControl, space, typography, type Theme } from "../../theme/tokens";
 import type { WorkspacesApi } from "../../api/tailnetWorkspaces";
 import type { KnowledgeBaseChoice, KnowledgeBaseRepository } from "../../../../packages/studio-protocol/src/public";
 import {
@@ -225,16 +225,16 @@ export function KnowledgeBasePageView({
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors } = theme;
+  return StyleSheet.create({
     field: {
       marginHorizontal: space.xs,
       marginVertical: space.xs,
       paddingHorizontal: space.md,
       paddingVertical: space.sm,
+      ...raisedControl(theme),
       borderRadius: radius.control,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.borderDefault,
     },
     input: {
       ...typography.body,
@@ -255,3 +255,4 @@ const createStyles = ({ colors }: Theme) =>
       paddingVertical: space.sm,
     },
   });
+};

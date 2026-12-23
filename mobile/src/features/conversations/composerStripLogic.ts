@@ -1,4 +1,4 @@
-// The strip tucked under New's composer: where the chat will run, on one
+// The strip of pills over New's composer: where the chat will run, on one
 // line. Pure, so the regression suite reads the same rules the strip draws by.
 // An open chat has no strip; what the chat changed is added up here too, for
 // its page.
@@ -9,8 +9,8 @@
 // output" → "…cli-update-output") because the end of a branch's name is the
 // part that tells two branches apart. When even that is not enough, items
 // leave the line in a fixed order for the "⋮" at its end, which lists them,
-// each still actionable: the branch, then the project, then the machine,
-// which is a glyph alone and costs the line least, then Worktree.
+// each still actionable: the branch, then the machine, then Worktree, and
+// the project last, since it is the one that says what the chat is about.
 //
 // Widths are measured on screen (onLayout); this file only decides.
 
@@ -113,11 +113,10 @@ export function layoutComposerStrip(input: {
 }
 
 /**
- * The order items leave the line in: lowest first. `diff` is the slot New's
- * project takes. Worktree is a choice rather than a fact, and leaves last;
- * the "⋮" still toggles it.
+ * The order items leave the line in: lowest first. The project leaves last;
+ * the "⋮" still toggles Worktree and still opens the machines.
  */
-export const STRIP_DROP_ORDER = { branch: 1, diff: 2, machine: 3, worktree: 4 } as const;
+export const STRIP_DROP_ORDER = { branch: 1, machine: 2, worktree: 3, project: 4 } as const;
 
 /** What the chat's turns changed, added up for its page. */
 export type ConversationChanges = {
