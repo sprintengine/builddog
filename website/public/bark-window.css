@@ -1,0 +1,143 @@
+/* A working copy of the Bark app's window (bark-window.js), in its four themes. */
+.bw-fit { container-type: inline-size; max-width: 1180px; margin: 0 auto; }
+/* The height that the scaled window takes, so that the page doesn't move when the script runs. */
+.bw-hold { height: calc(100cqw * 800 / 1180); }
+.bw { --side-w: 276px; position: relative; display: flex; width: 1180px; height: 800px; transform-origin: 0 0; border-radius: 26px; overflow: hidden; background: var(--side) center / cover; color: var(--ink); font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Clone Inter', system-ui, sans-serif; box-shadow: 0 0 0 1px var(--edge), 0 40px 90px -30px rgba(8, 14, 40, .55), 0 12px 30px -12px rgba(8, 14, 40, .3); }
+.bw button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; text-align: inherit; }
+.bw p { margin: 0; max-width: none; font-size: inherit; line-height: inherit; }
+.bw button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.bw[data-theme=bark-light] { --side: url(art/call-quiet.webp); --paint: url(art/call.webp); --shade: linear-gradient(rgba(255,250,240,.16), rgba(255,250,240,.04)); --canvas: #f9f1df; --card: #fffaf0; --ink: #190d08; --ink2: #55463b; --ink3: #665648; --line: rgba(25,13,8,.13); --sel: rgba(25,13,8,.1); --hov: rgba(25,13,8,.055); --accent: #2350d8; --on: #fff; --live: #d82d1c; --edge: rgba(25,13,8,.16); --gone: #a3341f; --gone-bg: rgba(216,45,28,.13); }
+.bw[data-theme=bark-dark] { --side: url(art/howl-quiet.webp); --paint: url(art/howl.webp); --shade: linear-gradient(rgba(6,10,30,.2), rgba(6,10,30,.08)); --canvas: #090d1b; --card: #111729; --ink: #f9f1df; --ink2: #bdbbc0; --ink3: #a09fab; --line: rgba(249,241,223,.12); --sel: rgba(249,241,223,.14); --hov: rgba(249,241,223,.07); --accent: #7ba4ff; --on: #081030; --live: #ff6b4a; --edge: rgba(249,241,223,.14); --gone: #ff9b80; --gone-bg: rgba(255,107,74,.16); }
+.bw[data-theme=light] { --side: none; --paint: none; --shade: none; --canvas: #fff; --card: #fff; --ink: #18181b; --ink2: #52525b; --ink3: #63636b; --line: rgba(0,0,0,.1); --sel: #e6e6e9; --hov: rgba(0,0,0,.04); --accent: #2350d8; --on: #fff; --live: #dc2626; --edge: rgba(0,0,0,.14); --gone: #b23a1c; --gone-bg: rgba(220,38,38,.09); background-color: #f4f4f6; }
+.bw[data-theme=dark] { --side: none; --paint: none; --shade: none; --canvas: #0b0b0b; --card: #141414; --ink: #f5f5f5; --ink2: #a3a3a3; --ink3: #8f8f8f; --line: rgba(255,255,255,.09); --sel: #1f2023; --hov: rgba(255,255,255,.05); --accent: #5b8cff; --on: #04102e; --live: #fb5a4a; --edge: rgba(255,255,255,.14); --gone: #ff9a72; --gone-bg: rgba(251,65,74,.14); background-color: #000; }
+.bw svg.i { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* The sidebar, on the quiet copy of the painting */
+.bw-side { width: var(--side-w); flex: none; display: flex; flex-direction: column; padding: 0 8px 8px; }
+.bw-top { height: 52px; flex: none; display: flex; align-items: center; gap: 9px; padding: 0 10px; color: var(--ink2); }
+.bw-top i { width: 14px; height: 14px; border-radius: 50%; background: #ff5f57; }
+.bw-top i + i { background: #febc2e; }
+.bw-top i + i + i { background: #28c840; }
+.bw-top svg.i { margin-left: 8px; }
+.bw-brand { margin-left: 5px; display: flex; align-items: center; gap: 7px; color: var(--ink); }
+.bw-brand .bark-mark { width: 25px; color: var(--accent); --bark-eye: var(--canvas); }
+.bw-brand .bark-word { height: 13px; width: auto; }
+.bw-search { height: 32px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 10px; color: var(--ink2); }
+.bw kbd { font: 500 11.5px/1 inherit; font-family: inherit; padding: 4px 6px; border-radius: 5px; background: var(--hov); color: var(--ink2); box-shadow: inset 0 0 0 1px var(--line); }
+.bw-search kbd { margin-left: auto; }
+.bw-list { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; align-content: start; padding-top: 4px; }
+.bw-day { font-size: 12px; font-weight: 500; color: var(--ink3); padding: 11px 10px 4px; }
+.bw .bw-row { display: block; width: 100%; padding: 7px 10px 8px; border-radius: 10px; }
+.bw-row:hover { background: var(--hov); }
+.bw-row.on { background: var(--sel); }
+.bw-row span { display: flex; align-items: center; gap: 7px; color: var(--ink2); }
+.bw-row time { margin-left: auto; font-size: 13px; }
+.bw-row small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink3); }
+.bw-row b { display: block; margin-top: 2px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bw :is(.bw-row.code b, .bw-out.code) { font-family: 'Clone JetBrains Mono', ui-monospace, monospace; font-weight: 400; font-size: 13px; }
+.bw-app { width: 16px; height: 16px; flex: none; display: inline-grid; place-items: center; border-radius: 4px; font: 700 7.5px/1 ui-monospace, monospace; text-transform: uppercase; color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); --c: var(--accent); }
+.bw-app:is([data-app=Slack], [data-app=Notes]) { --c: var(--gone); }
+.bw-app[data-app=Messages] { --c: var(--ink2); }
+.bw-ready { display: flex; justify-content: space-between; align-items: center; padding: 10px 10px 6px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink2); }
+.bw-ready b { font-weight: 500; color: var(--ink); }
+.bw-ready b::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 10px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+.bw-ready.live b::before { background: var(--live); }
+.bw-foot { display: flex; gap: 4px; padding-top: 8px; }
+.bw .bw-ic { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; color: var(--ink2); }
+.bw button.bw-ic:hover { background: var(--hov); }
+.bw .bw-ic.on { background: var(--sel); color: var(--ink); }
+.bw-foot .bw-ic:last-child { margin-left: auto; }
+.bw .bw-menu { display: none; }
+
+/* The main pane. Home shows the rest of the painting, lined up with the sidebar. */
+.bw-main { flex: 1; min-width: 0; position: relative; margin: 8px 8px 8px 0; border-radius: 18px; overflow: hidden; background: var(--canvas); box-shadow: 0 0 0 1px var(--line); }
+.bw-main.paint::before { content: ''; position: absolute; top: -8px; bottom: -8px; right: -8px; left: calc(-1 * var(--side-w)); background: var(--shade), var(--paint) center / cover; }
+.bw-page { position: relative; height: 100%; overflow: hidden; padding: 56px 20px 20px 32px; }
+.bw-home { display: flex; flex-direction: column; align-items: center; padding: 98px 20px 20px; }
+.bw .bw-title { font-size: 42px; line-height: 1.1; font-weight: 700; letter-spacing: -.035em; }
+.bw[data-theme=bark-dark] .bw-home .bw-title { text-shadow: 0 1px 18px rgba(6,10,30,.7); }
+.bw-comp { width: 100%; max-width: 640px; margin-top: 26px; background: var(--card); border-radius: 18px; box-shadow: 0 0 0 1px var(--line), 0 18px 40px -18px rgba(8,14,40,.45); padding: 12px 10px 10px 18px; }
+.bw .bw-say { min-height: 46px; font-size: 15px; line-height: 1.5; color: var(--ink2); padding-right: 10px; }
+.bw-say.has { color: var(--ink); }
+.bw-say span { animation: bw-in .25s both; }
+@keyframes bw-in { from { opacity: 0; } }
+.bw-tools { display: flex; align-items: center; margin-top: 8px; font-weight: 500; }
+.bw em { font-style: normal; font-weight: 400; color: var(--ink2); }
+.bw-take { display: flex; align-items: center; gap: 7px; }
+.bw-take .bark-mark { width: 26px; color: var(--accent); --bark-eye: var(--card); }
+.bw-take .bark-chin { transition: transform .09s; }
+.bw-take time { font-size: 13px; font-weight: 400; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.bw-level { display: flex; align-items: center; gap: 3px; height: 18px; }
+.bw-level i { width: 2.5px; height: 3px; border-radius: 2px; background: var(--live); transition: height .09s; }
+.bw-model { margin-left: auto; white-space: nowrap; }
+.bw-input { position: absolute; top: 4px; right: 12px; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 9px; font-size: 13.5px; font-weight: 500; background: var(--card); box-shadow: 0 0 0 1px var(--line); }
+.bw .bw-mic { margin-left: 12px; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--on); display: grid; place-items: center; transition: transform .15s; }
+.bw-mic:hover { transform: scale(1.06); }
+.bw .bw-mic:focus-visible { border-radius: 50%; }
+.bw-mic svg.i { width: 20px; height: 20px; }
+.bw .bw-mic.live { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--live); }
+.bw-week { display: flex; gap: 32px; margin-top: 26px; padding: 14px 20px; border-radius: 18px; background: var(--card); box-shadow: 0 0 0 1px var(--line); }
+.bw .bw-week p { font-size: 13.5px; line-height: 1.35; color: var(--ink2); }
+.bw-week b { display: block; font-size: 22px; letter-spacing: -.035em; font-weight: 700; color: var(--ink); }
+.bw:is([data-theme=bark-light], [data-theme=bark-dark]) .bw-week { margin-top: auto; align-self: flex-start; }
+.bw:is([data-theme=light], [data-theme=dark]) .bw-home { padding-top: 172px; }
+
+/* One dictation */
+.bw-path { position: absolute; left: 24px; right: 24px; top: 0; height: 36px; display: flex; align-items: center; gap: 8px; color: var(--ink2); }
+.bw-path b { font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bw-path i { font-style: normal; }
+.bw-one { display: grid; grid-template-columns: minmax(0, 1fr) 244px; gap: 20px; align-items: start; }
+.bw .bw-raw { width: fit-content; margin-left: auto; padding: 10px 16px; border-radius: 16px; background: var(--sel); font-size: 15px; line-height: 1.6; }
+.bw-raw s { text-decoration: none; color: var(--ink3); }
+.bw .bw-when { margin-top: 6px; text-align: right; font-size: 12.5px; color: var(--ink3); }
+.bw-out { margin-top: 26px; font-size: 15px; line-height: 1.6; }
+.bw-out p + p { margin-top: 6px; }
+.bw-acts { display: grid; padding: 6px; border-radius: 16px; background: var(--card); box-shadow: 0 0 0 1px var(--line); font-weight: 500; }
+.bw-acts > * { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 9px; border-radius: 9px; }
+.bw .bw-copy { padding: 0 9px; }
+.bw-copy:hover { background: var(--hov); }
+.bw-acts svg.i { color: var(--ink2); }
+
+/* Settings */
+.bw-in { max-width: 768px; margin: 0 auto; }
+.bw .bw-in .bw-title { font-size: 23px; margin-left: 16px; }
+.bw .bw-head { margin: 28px 16px 14px; font-size: 16px; font-weight: 600; }
+.bw-card { border-radius: 14px; background: var(--card); box-shadow: 0 0 0 1px var(--line); }
+.bw-card > p { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 16px; font-weight: 500; }
+.bw-card > p + p { border-top: 1px solid var(--line); }
+.bw-themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; padding: 16px; font-weight: 500; }
+.bw-themes i { display: block; height: 92px; border-radius: 12px; margin-bottom: 9px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); background: center / cover; position: relative; }
+.bw-themes i::before { content: ''; position: absolute; inset: 0 73% 0 0; background: var(--c); opacity: .72; }
+.bw-themes i::after { content: ''; position: absolute; left: 36%; right: 12%; top: 36%; height: 24%; border-radius: 5px; background: var(--c); box-shadow: 0 0 0 1px rgba(128,128,128,.25); }
+.bw-themes button[aria-pressed=true] i { box-shadow: 0 0 0 2px var(--canvas), 0 0 0 4.5px var(--accent); }
+
+/* On a phone the window is as wide as the page, at its own size: the main pane
+   alone, with a button that slides the list of dictations over it. */
+@container (max-width: 759px) {
+  .bw-hold { height: 600px; }
+  .bw { --side-w: 0px; width: 100%; height: 600px; border-radius: 18px; }
+  .bw-side { position: absolute; z-index: 5; inset: 0 24% 0 0; width: auto; background: var(--side) left / cover var(--canvas); transform: translateX(-102%); visibility: hidden; transition: transform .3s cubic-bezier(.3,.8,.3,1), visibility .3s; box-shadow: 20px 0 50px rgba(4,8,26,.4); }
+  .bw.list .bw-side { transform: none; visibility: visible; }
+  .bw-main { margin: 0; border-radius: 18px; }
+  .bw-main.paint::before { inset: 0; background-position: center, 86% 50%; }
+  .bw .bw-menu { display: grid; place-items: center; position: absolute; z-index: 4; left: 12px; top: 12px; width: 44px; height: 44px; border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1px var(--line); }
+  .bw-page { padding: 74px 16px 16px; }
+  .bw-path { left: 68px; top: 12px; height: 44px; }
+  .bw-input { top: 20px; }
+  .bw .bw-home, .bw:is([data-theme=light], [data-theme=dark]) .bw-home { padding: 84px 14px 14px; }
+  .bw .bw-title { font-size: 30px; }
+  .bw-week { gap: 20px; padding: 13px 16px; }
+  .bw .bw-week p { font-size: 12.5px; white-space: nowrap; }
+  .bw-week b { font-size: 19px; }
+  .bw .bw-mic { width: 44px; height: 44px; }
+  .bw-model em { display: none; }
+  .bw-list { overflow-y: auto; }
+  .bw-one { grid-template-columns: minmax(0, 1fr); }
+  .bw-acts > span { display: none; }
+  .bw .bw-copy { height: 44px; }
+  .bw .bw-head { margin-top: 18px; }
+  .bw-themes { grid-template-columns: repeat(2, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bw * { animation: none !important; transition: none !important; }
+}

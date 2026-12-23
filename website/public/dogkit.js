@@ -60,22 +60,27 @@ class Part {
   }
 }
 
+// What a dog of another breed changes: its own parts for the slots, its own
+// legs, the mark on its chest and its muzzle (bark-dog.js is one).
 class Dog {
-  constructor(v = {}) {
+  constructor(v = {}, breed = {}) {
+    this.breed = breed
     this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); scene.add(this.root)
     this.parts = {}; this.v = v; this.phase = rr(0, 6); this.speed = 0; this.heading = 0; this.lift = 0
     const chest = this.add('chest', this.body, V(0.62, 1.52, 0), 'BuildDog'); box(chest.g, 'coal', 1.12, 1.12, 1.08, 0, 0, 0, 0.16)
-    for (const s of [1, -1]) { const m = new THREE.Mesh(geos.pl ||= new THREE.PlaneGeometry(0.9, 0.9), mark); m.position.z = s * 0.546; if (s < 0) { m.rotation.y = Math.PI } chest.g.add(m) }
+    for (const s of [1, -1]) { const m = new THREE.Mesh(geos.pl ||= new THREE.PlaneGeometry(0.9, 0.9), breed.mark || mark); m.position.z = s * 0.546; if (s < 0) { m.rotation.y = Math.PI } chest.g.add(m) }
     this.kit('hip', this.body, V(-1.12, 1.48, 0)); this.kit('mid', this.body, V(-0.33, 1.48, 0)); this.kit('back', this.body, V(-0.36, 1.94, 0)); this.kit('tail', this.body, V(-1.5, 1.82, 0))
-    const L = LEGS[v.legs ?? 0]; this.legs = [[0.8, 1], [0.8, -1], [-1.18, 1], [-1.18, -1]].map(([x, s], i) => { const p = this.add('leg' + i, this.body, V(x, 1.08, s * 0.33), L[0]); L[1](p.g); return p })
+    const L = breed.legs || LEGS[v.legs ?? 0]; this.legs = [[0.8, 1], [0.8, -1], [-1.18, 1], [-1.18, -1]].map(([x, s], i) => { const p = this.add('leg' + i, this.body, V(x, 1.08, s * 0.33), L[0]); L[1](p.g); return p })
     const H = this.add('head', this.body, V(1.22, 2.2, 0), 'Your agents'); this.head = new THREE.Group(); H.g.add(this.head)
     const hc = v.head || 'cream'; box(this.head, 'coal', 0.42, 0.5, 0.46, -0.08, -0.1, 0, 0.12).rotation.z = -0.4
-    box(this.head, hc, 0.98, 0.88, 0.98, 0.2, 0.46, 0, 0.18); box(this.head, hc, 0.6, 0.44, 0.58, 0.88, 0.28, 0, 0.14); box(this.head, 'coal', 0.2, 0.2, 0.3, 1.16, 0.44, 0, 0.08)
+    box(this.head, hc, 0.98, 0.88, 0.98, 0.2, 0.46, 0, 0.18)
+    if (breed.muzzle) breed.muzzle(this)
+    else { box(this.head, hc, 0.6, 0.44, 0.58, 0.88, 0.28, 0, 0.14); box(this.head, 'coal', 0.2, 0.2, 0.3, 1.16, 0.44, 0, 0.08) }
     this.eyes = [1, -1].map((s) => { const e = new THREE.Group(); e.position.set(0.68, 0.62, s * 0.26); box(e, '#ffffff', 0.09, 0.28, 0.24, 0, 0, 0, 0.04); const p = box(e, '#1a1210', 0.09, 0.16, 0.14, 0.03, 0, 0, 0.04); this.head.add(e); return { e, p } })
     this.kit('ears', this.head, V(0.16, 0.88, 0)); this.home = { x: 0, z: 0 }
   }
   add(slot, parent, home, name) { return this.parts[slot] = new Part(parent, home, name, slot) }
-  kit(slot, parent, home) { const i = this.v[slot] ?? 0, k = KIT[slot][i], p = this.add(slot, parent, home, k[0]); p.i = i; k[1](p.g); return p }
+  kit(slot, parent, home) { const i = this.v[slot] ?? 0, k = (this.breed.kit || KIT)[slot][i], p = this.add(slot, parent, home, k[0]); p.i = i; k[1](p.g); return p }
   gait(dt, t) {
     this.phase += dt * this.speed * 5.2; const w = clamp(this.speed / 0.9, 0, 1), a = Math.sin(this.phase)
     this.legs.forEach((l, i) => { if (l.p === 1) l.g.rotation.z = (i === 0 || i === 3 ? a : -a) * 0.55 * w; l.g.traverse((m) => { if (m.userData.wheel) m.rotation.y -= dt * this.speed * 3 }) })
