@@ -320,7 +320,7 @@ test('a row follows the chat while the container runs, and is kept while it slee
   await settle(350)
   assert.equal(it.service.snapshot().residents[0]!.state, 'working')
 
-  Object.assign(thread, { phase: 'idle', lastAssistantText: 'The price\n fell.', lastTurnEndedAt: NINE + 5 })
+  Object.assign(thread, { phase: 'idle', lastAssistantText: 'The **price**\n fell.', lastTurnEndedAt: NINE + 5 })
   it.container.push('conversations.changed', { what: 'conversations' })
   await settle(350)
   const rested = it.service.snapshot().residents[0]!

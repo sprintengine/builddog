@@ -172,6 +172,7 @@ import {
 import { clampSuspendIdleAfterMs, DEFAULT_SUSPEND_IDLE_AFTER_MS } from './terminal-reap-policy'
 import type { TerminalRootInfo } from './workspace-memory'
 import type { PowerActivity } from './power-activity'
+import { KNOWLEDGE_BASE_REMOVED_INSTRUCTION } from '../shared/knowledge-base'
 import type { ChatKnowledgeBase } from '../server/agent-setup/knowledge-bases'
 import {
   type ConversationKnowledgeBaseInput,
@@ -307,6 +308,16 @@ type RuntimeSession = ConversationSessionSummary & {
   // against it: each read inside its folder, or call to its MCP server, is
   // marked as the knowledge base's as it starts (`knowledge` on `tool_started`).
   knowledge?: KnowledgeStepMatch
+  // Which knowledge base that was (`knowledgeBaseKeyFor`), compared at each
+  // message so that one set while the chat is open reaches it.
+  knowledgeKey?: string | null
+  // A line about the knowledge base that the agent is still owed, sent ahead
+  // of the next message that is not a command.
+  knowledgeOwed?: string
+  // The line as a message told it, kept because `/clear` and a compaction can
+  // take that message out of what the agent remembers: it is owed again then.
+  // Absent when the standing instructions hold it.
+  knowledgeTold?: string
   workspaceRoot: string
   fileScope: string
   activeTurnId: string | null
@@ -536,6 +547,10 @@ export type ConversationRuntimeOptions = {
     agentId: string
     workspaceRoot: string
   }) => Promise<ChatKnowledgeBase | null>
+  // Which knowledge base that is, to compare: asked at each message, so it
+  // reads the setting and nothing else. Left out, a chat keeps the one it
+  // started with.
+  knowledgeBaseKeyFor?: (chat: { workspaceId: string; agentId: string; workspaceRoot: string }) => string | null
   // The sections that installed extensions add to the standing instructions
   // of a chat in a folder (`contributes.agentContext`). They go out on the
   // knowledge base's channel, after its line. This machine's projection unless
@@ -743,6 +758,7 @@ export class ConversationRuntime {
   private readonly prepareChatFolder: NonNullable<ConversationRuntimeOptions['prepareChatFolder']>
   private readonly beforeSessionStart: ConversationRuntimeOptions['beforeSessionStart']
   private readonly knowledgeBaseFor: ConversationRuntimeOptions['knowledgeBaseFor']
+  private readonly knowledgeBaseKeyFor: ConversationRuntimeOptions['knowledgeBaseKeyFor']
   private readonly agentContextFor: (workspaceRoot: string) => Promise<readonly string[]>
   // The knowledge-base notices each chat has been told, by its transcript.
   private readonly knowledgeNoticesSaid = new Set<string>()
@@ -914,6 +930,7 @@ export class ConversationRuntime {
     this.prepareChatFolder = options.prepareChatFolder ?? (() => Promise.resolve({ ok: true }))
     this.beforeSessionStart = options.beforeSessionStart
     this.knowledgeBaseFor = options.knowledgeBaseFor
+    this.knowledgeBaseKeyFor = options.knowledgeBaseKeyFor
     this.agentContextFor = options.agentContextFor ?? defaultAgentContextFor
     this.worktreeLeases = options.worktreeLeases ?? worktreeLeases
     this.approvalRules = options.approvalRules ?? new ConversationApprovalRuleStore()
@@ -1181,6 +1198,8 @@ export class ConversationRuntime {
   ): Promise<{
     input?: ConversationKnowledgeBaseInput
     mcpServer?: ConversationMcpServer
+    /** The knowledge base's own line, without what extensions add after it. */
+    line?: string
     match?: KnowledgeStepMatch
     notice?: string
   }> {
@@ -1198,6 +1217,8 @@ export class ConversationRuntime {
   ): Promise<{
     input?: ConversationKnowledgeBaseInput
     mcpServer?: ConversationMcpServer
+    /** The knowledge base's own line, without what extensions add after it. */
+    line?: string
     match?: KnowledgeStepMatch
     notice?: string
   }> {
@@ -1222,6 +1243,7 @@ export class ConversationRuntime {
         : undefined
     const server = knowledge.mcpServer
     return {
+      ...(knowledge.folder || server ? { line: knowledge.instruction } : {}),
       input: { instruction: knowledge.instruction, ...(knowledge.folder ? { folder: knowledge.folder } : {}) },
       ...(mcpServer ? { mcpServer } : {}),
       match: {
@@ -1230,6 +1252,45 @@ export class ConversationRuntime {
       },
       ...(knowledge.notice ? { notice: knowledge.notice } : {}),
     }
+  }
+
+  /**
+   * Bring a resting session up to its project's knowledge base when it was
+   * set, changed or removed since the session was told: a person sets it from
+   * inside the chat, and expects the chat they set it in to use it. The adapter
+   * takes the folder and the MCP server, and the line is owed to the agent's
+   * next message (`knowledgeOwed`).
+   */
+  private async followKnowledgeBase(session: RuntimeSession, adapter: ConversationProviderAdapter): Promise<void> {
+    if (!this.knowledgeBaseKeyFor || !adapter.setKnowledgeBase) return
+    const key = this.knowledgeBaseKeyFor(session)
+    if (key === (session.knowledgeKey ?? null)) return
+    const knowledge = await this.chatKnowledge(session, adapter)
+    // Another send took the session, or it ended, meanwhile: the next message asks again.
+    if (isSessionBusy(session) || this.sessions.get(session.sessionId) !== session) return
+    const told = session.knowledge !== undefined
+    adapter.setKnowledgeBase(session.sessionId, {
+      ...(knowledge.input ? { knowledgeBase: knowledge.input } : {}),
+      mcpServers: [...(session.mcpServers ?? []), ...(knowledge.mcpServer ? [knowledge.mcpServer] : [])],
+    })
+    session.knowledgeKey = key
+    if (knowledge.match) session.knowledge = knowledge.match
+    else delete session.knowledge
+    session.knowledgeTold = knowledge.line
+    session.knowledgeOwed = knowledge.line ?? (told ? KNOWLEDGE_BASE_REMOVED_INSTRUCTION : undefined)
+    await this.sayKnowledgeNotice(session, knowledge.notice)
+  }
+
+  /**
+   * Said once a run of the app per chat: a chat that wakes from idle again
+   * and again, on a laptop that is offline, is not told it each time.
+   */
+  private async sayKnowledgeNotice(session: RuntimeSession, notice: string | undefined): Promise<void> {
+    if (!notice) return
+    const key = `${this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)}\0${notice}`
+    if (this.knowledgeNoticesSaid.has(key)) return
+    this.knowledgeNoticesSaid.add(key)
+    await this.emit(session, this.eventForSession(session, 'session_updated', { notice }), {})
   }
 
   /** The newest session of a transcript that is not stopped. */
@@ -1355,11 +1416,13 @@ export class ConversationRuntime {
     // chat. Made ready (a repository pulled) before the session is listed, so
     // nothing adopts a session still waiting on it. One that is not there, or
     // not reachable, never fails the start; the chat says so instead.
+    // Read first, so one set while this is made ready is seen as a change.
+    session.knowledgeKey = this.knowledgeBaseKeyFor?.(session) ?? null
     const knowledge = await this.chatKnowledge(session, validation.adapter)
     if (this.revertingScopes.has(fileScope))
       return { ok: false, message: copy.main.conversationRuntime.workspaceFilesAreBeingReverted }
-    // What the session was told is what its steps are matched against: a
-    // knowledge base set since is the next session's.
+    // What the session was told is what its steps are matched against. One
+    // set since is taken up at the next message (`followKnowledgeBase`).
     if (knowledge.match) session.knowledge = knowledge.match
     else delete session.knowledge
     this.sessions.set(sessionId, session)
@@ -1369,6 +1432,9 @@ export class ConversationRuntime {
     const resume = stateful
       ? await this.readResumeCursor(session.workspaceRoot, session.workspaceId, session.agentId, session.providerId)
       : undefined
+    // The knowledge base may have been set since this conversation last ran.
+    if (resume?.sessionId && knowledge.line && !validation.adapter.resumeTakesInstructions)
+      session.knowledgeOwed = session.knowledgeTold = knowledge.line
     await this.beforeSessionStart?.({
       workspaceId: session.workspaceId,
       agentId: session.agentId,
@@ -1462,15 +1528,7 @@ export class ConversationRuntime {
           this.eventForSession(session, 'session_updated', { permissionPreset: 'none', notice: fellBack }),
           {},
         )
-      // Said once a run of the app per chat: a chat that wakes from idle again
-      // and again, on a laptop that is offline, is not told it each time.
-      const noticeKey = knowledge.notice
-        ? `${this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)}\0${knowledge.notice}`
-        : null
-      if (knowledge.notice && noticeKey && !this.knowledgeNoticesSaid.has(noticeKey)) {
-        this.knowledgeNoticesSaid.add(noticeKey)
-        await this.emit(session, this.eventForSession(session, 'session_updated', { notice: knowledge.notice }), {})
-      }
+      await this.sayKnowledgeNotice(session, knowledge.notice)
       // Shells and monitors the transcript left running belonged to a process
       // that is gone, and so did its agents.
       for (const task of session.backgroundTasks ?? [])
@@ -1744,6 +1802,8 @@ export class ConversationRuntime {
 
     const adapter = this.getAdapterForProviderId(session.providerId)
     if (!adapter) return { ok: false, message: copy.main.conversationRuntime.conversationProviderIsUnavailable }
+    if (!isSessionBusy(session) && session.stateful) await this.followKnowledgeBase(session, adapter)
+
     // A chat held to a mode runs every turn in it, so no sender (a queued
     // message, a paired device, a window that sends `default`) can take the
     // turn out of it.
@@ -1859,9 +1919,11 @@ export class ConversationRuntime {
     // a model that the person picked with `@` is a link, and what it asks is
     // said after the words (shared/chat-reference.ts).
     const agentMessage = expandQuotesForAgent(message)
+    const knowledgeLine = opensWithCommand ? undefined : session.knowledgeOwed
     const providerMessage = [
       session.stateful && !opensWithCommand ? skills.invocation : undefined,
       session.stateful && !opensWithCommand ? skills.context : undefined,
+      knowledgeLine,
       opensWithCommand ? undefined : session.revertedNote,
       agentMessage,
       typed ? referencesForAgent(message) : undefined,
@@ -2018,6 +2080,8 @@ export class ConversationRuntime {
         // adapters read them. The model's history stays text-only: a later turn
         // does not re-send earlier images, and the transcript keeps references
         // for the bubbles, not the bytes.
+        // Taken off before the turn, so a compaction within it owes the line again.
+        if (knowledgeLine) session.knowledgeOwed = undefined
         const emitted = await this.emitAll(
           session,
           this.turnWithoutFlagOnFailure(
@@ -2040,6 +2104,9 @@ export class ConversationRuntime {
           ),
           { turnId, collectText: !session.stateful },
         )
+        // Owed until a turn that carried it ends well: one that failed may
+        // never have reached the agent.
+        if (knowledgeLine && (!emitted.completed || emitted.failed)) session.knowledgeOwed ??= knowledgeLine
         // A steer may have moved the stream on to a later turn; the stream's
         // end is that turn's.
         const ownTurnId = providerTurn.turnId
@@ -2089,6 +2156,7 @@ export class ConversationRuntime {
         }
         return held?.refused ?? { ok: true, session: this.toSummary(currentSession ?? session) }
       } catch (error) {
+        if (knowledgeLine) session.knowledgeOwed ??= knowledgeLine
         return this.failTurn(session, error)
       }
     })()
@@ -3934,6 +4002,7 @@ export class ConversationRuntime {
       createdAt: this.now(),
     }
     this.sequences.set(path, stamped.seq!)
+    if (stamped.type === 'context_compacted' && session.knowledgeTold) session.knowledgeOwed = session.knowledgeTold
     if (stamped.type === 'tool_started' && session.knowledge) this.markKnowledgeStep(session, stamped)
     if (stamped.type === 'user_message' || (stamped.type === 'turn_started' && session.checkpointTurnSeq === null))
       session.checkpointTurnSeq = stamped.seq!

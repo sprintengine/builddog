@@ -855,6 +855,21 @@ test("ACP tells a new session's agent where the knowledge base is, at the top of
     await f.cleanup()
   }
 })
+test("a knowledge base's MCP server set while an ACP chat is open is there from the next turn", async () => {
+  const f = await fixture()
+  try {
+    await turn(f, 'inspect history')
+    f.provider.setKnowledgeBase!('session', {
+      knowledgeBase: { instruction: 'A knowledge base is available through the docs-search MCP server.' },
+      mcpServers: [{ id: 'docs-search', name: 'docs-search', transport: 'stdio', command: 'docs-mcp' }],
+    })
+    const events = await turn(f, 'inspect history')
+    expect(events.at(-1)?.type).toBe('turn_completed')
+    expect(await readFile(join(f.root, 'mcp-servers.json'), 'utf8')).toContain('docs-mcp')
+  } finally {
+    await f.cleanup()
+  }
+})
 test('ACP shutdown during executable discovery never spawns a late child', async () => {
   let finish!: (path: string) => void
   const detection = new Promise<string>((resolve) => {

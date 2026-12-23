@@ -288,7 +288,8 @@ type Session = {
   failedServers: Set<string>
   // The preset moved to `none` from an override the thread keeps; the
   // app-server is restarted before the next turn so the thread resumes
-  // without it. Set while a turn was running, when it could not be then.
+  // without it. Set while a turn was running, when it could not be then. Set
+  // too when the session's own MCP servers changed (setKnowledgeBase).
   resetPolicy?: boolean
   // The installed extensions' MCP servers the app-server was started with
   // (extension-mcp-servers.ts): one withdrawn since restarts it before the
@@ -2500,6 +2501,16 @@ export function createCodexConversationProvider(
       }
       await refreshMcpServers(state)
       return { ok: true }
+    },
+    // The folder needs no grant (Codex reads outside the workspace), and the
+    // message says where it is. MCP servers ride the app-server's command
+    // line, so a change of those restarts it before the next turn.
+    setKnowledgeBase(sessionId, next) {
+      const state = sessions.get(sessionId)
+      if (!state) return
+      const serversChanged = JSON.stringify(state.input.mcpServers ?? []) !== JSON.stringify(next.mcpServers ?? [])
+      state.input = { ...state.input, knowledgeBase: next.knowledgeBase, mcpServers: next.mcpServers }
+      if (serversChanged) state.resetPolicy = true
     },
     async setModel(input) {
       const state = sessions.get(input.sessionId)

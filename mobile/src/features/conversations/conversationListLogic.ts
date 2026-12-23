@@ -1,5 +1,6 @@
 import type { ConversationListedThread as ConversationThread } from "../../../../packages/conversation-protocol/src/public";
 import type { PhoneChatOffers } from "../../api/chatOffers";
+import { pairingMay } from "../../api/pairingGrant";
 import type { MobileSession } from "../../api/types";
 import type { DesktopWorkspace } from "../../api/tailnetWorkspaces";
 import type { NewChatStart } from "./folderPickLogic";
@@ -857,12 +858,11 @@ export function chatOpenedKey(deviceId: string, agentId: string): string {
 
 /**
  * Whether this pairing may read the desktop's projects (`workspace.list`,
- * `cli.runtime.list`). The gateway's rule is that operate implies read within
- * a family, so either grant will do.
+ * `cli.runtime.list`).
  */
 export function canReadWorkspaces(session: Pick<MobileSession, "status" | "tailnetScopes">): boolean {
   if (session.status === "revoked") return false;
-  return session.tailnetScopes.includes("workspace:read") || session.tailnetScopes.includes("workspace:operate");
+  return pairingMay(session, "workspace:read");
 }
 
 /**

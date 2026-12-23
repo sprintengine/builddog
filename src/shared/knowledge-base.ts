@@ -165,6 +165,10 @@ export function knowledgeBaseInstruction(knowledge: KnowledgeBaseSetting): strin
   return `A knowledge base is configured at ${knowledge.path}.`
 }
 
+/** What a chat that was told of a knowledge base is told once its project has none. */
+// not-copy: the line is part of the prompt that a chat's agent is given, and no window shows it
+export const KNOWLEDGE_BASE_REMOVED_INSTRUCTION = 'This project no longer has a knowledge base.'
+
 /**
  * The folder a value names, as a path relative to the project: what a
  * terminal launch's host-context document names. A folder on another drive

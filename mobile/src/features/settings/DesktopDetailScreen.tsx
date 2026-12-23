@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
+import { describePairingGrant } from "../../api/pairingGrant";
 import { describeTransport } from "../../api/tailnetTransport";
 import type { MobileSession } from "../../api/types";
 import { Card, StatusDot } from "../../components/Card";
@@ -69,7 +70,6 @@ export function DesktopDetailScreen({
 
   const status = desktopStatus(session);
   const isRevoked = sessionDisplayStatus(session) === "revoked";
-  const scopes = session.tailnetScopes;
 
   // The desktop takes no revoke from a phone: forgetting removes the pairing
   // here, and the desktop's own Settings ends it there.
@@ -117,7 +117,7 @@ export function DesktopDetailScreen({
           <Field label={copy.phone.settings.desktopDetailScreen.endpoint} mono value={session.baseUrl} />
           <Field label={copy.phone.settings.desktopDetailScreen.thisPhone} mono value={session.deviceId} />
           <Field label={copy.phone.settings.desktopDetailScreen.lastSeen} value={formatTimestamp(session.lastSeenAt ?? session.pairedAt)} />
-          <Field label={copy.phone.settings.desktopDetailScreen.protocol} value={copy.phone.settings.desktopDetailScreen.protocolVersionAndScopes(STUDIO_PROTOCOL_VERSION, describeScopes(scopes))} />
+          <Field label={copy.phone.settings.desktopDetailScreen.protocol} value={copy.phone.settings.desktopDetailScreen.protocolVersionAndScopes(STUDIO_PROTOCOL_VERSION, describePairingGrant(session))} />
           <Field label={copy.phone.settings.desktopDetailScreen.transport} value={describeTransport(session)} />
           <Field label={copy.phone.settings.desktopDetailScreen.storage} value={copy.phone.settings.desktopDetailScreen.encryptedOnThisDevice} />
         </Card>
@@ -149,20 +149,6 @@ function Field({ label, value, mono = false, first = false }: { label: string; v
       </Text>
     </View>
   );
-}
-
-/**
- * The scopes as the words that matter, not the raw grant list: a person
- * reading this wants to know what the phone may do, not the gateway's
- * vocabulary for it.
- */
-function describeScopes(scopes: readonly string[]): string {
-  const words: string[] = [];
-  // Operate implies read within a family, as the gateway rules it.
-  if (scopes.includes("conversation:operate")) words.push(copy.phone.settings.desktopDetailScreen.chats);
-  else if (scopes.includes("conversation:read")) words.push(copy.phone.settings.desktopDetailScreen.chatsReading);
-  if (scopes.includes("workspace:read") || scopes.includes("workspace:operate")) words.push(copy.phone.settings.desktopDetailScreen.desktopState);
-  return words.length > 0 ? words.join(", ") : copy.phone.settings.desktopDetailScreen.noScopes;
 }
 
 const createStyles = ({ colors }: Theme) =>

@@ -384,6 +384,14 @@ test('each picture is said to be seen only once it is drawn', async () => {
   expect(asked('computer.frameSeen')).toHaveLength(1)
 })
 
+test('the browser says that the agent is browsing only while it works', async () => {
+  await watch()
+  const status = () => host.querySelector('.resident-plate [role="status"]')!.textContent
+  expect(status()).toBe('')
+  await push('residents.changed', snapshotOf({ residents: [residentOf({ state: 'working' })] }))
+  expect(status()).toBe('Biscuit is browsing')
+})
+
 test('the mouse, keys and a paste reach the page only while the person has control, and leaving hands back', async () => {
   await watch()
   await push('computer.frames', frame(1))

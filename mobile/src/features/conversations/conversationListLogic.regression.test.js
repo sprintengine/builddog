@@ -443,6 +443,10 @@ test("New needs chat control and the projects; the workspace grant is read or op
   assert.equal(canReadWorkspaces({ ...session, tailnetScopes: ["workspace:operate"] }), true);
   assert.equal(canReadWorkspaces({ ...session, tailnetScopes: ["conversation:operate", "terminal:control"] }), false);
   assert.equal(canReadWorkspaces({ ...session, status: "revoked" }), false);
+  // A machine that another machine introduced to the phone gives it the owner's grant and names no family.
+  const introduced = { ...session, tailnetScopes: ["machine:operate"] };
+  assert.equal(canReadWorkspaces(introduced), true);
+  assert.equal(canStartChats(introduced, { operate: true }), true, "the chat list offers a new chat there");
 
   assert.equal(canStartChats(session, { operate: true }), true);
   assert.equal(canStartChats(session, { operate: false }), false, "the Studio's grant does not drive its chats");

@@ -557,7 +557,10 @@ one line a chat's agent is told and how a folder kept before the kinds is read a
 set, the repository's copy and pull in `src/main/knowledge-repositories.ts`, and what each starting
 chat is given), asked by `src/main/conversation-runtime.ts` (`knowledgeBaseFor`) and handed to the
 providers as `knowledgeBase`: Claude's system-prompt append and an extra directory, Codex's developer
-instructions, an ACP agent's first message and reads. The pages are
+instructions, an ACP agent's first message and reads. One set, changed or removed while a chat is open
+reaches that chat with its next message: the runtime compares `knowledgeBaseKeyFor` at each message
+(`followKnowledgeBase`), puts the line ahead of the message, and hands the folder and MCP server to the
+provider's `setKnowledgeBase`. The pages are
 `src/renderer/src/components/workspace/agentComposer/KnowledgeBaseMenu.tsx` and `KnowledgeBaseChip.tsx`
 over `src/renderer/src/studio/knowledgeBases.ts`. A folder on this computer is chosen in the window's own
 folder dialog, and a folder on another machine (WSL, a paired machine) in
@@ -1997,7 +2000,10 @@ The files are `mobile/src/assets/paintings/`, cropped from the desktop's. The we
 `mobile/src/components/BuildDogLogo.tsx`, drawn from the brand kit's paths, which
 `mobile/src/components/logoPaths.regression.test.js` holds to `resources/brand/kit/`. The app draws behind the system bars, so
 `mobile/src/components/KeyboardRoom.tsx` makes the room for the keyboard on both platforms, and gives the inset at a
-window's foot. Tests: `mobile/src/theme/tokens.regression.test.js`,
+window's foot. It hears the keyboard's height from `mobile/src/components/keyboardHeight.ts`, which on Android 11 and
+later is the app's own native module, `mobile/modules/keyboard-inset/`, because React Native does not report a height
+that changes while the keyboard is open. Tests: `mobile/src/components/keyboardHeight.regression.test.js`,
+`mobile/src/theme/tokens.regression.test.js`,
 `mobile/src/theme/sharedTokens.regression.test.js`.
 
 **Log and failure toasts** (Settings ▸ Advanced, its last part: the errors and warnings this window keeps, newest

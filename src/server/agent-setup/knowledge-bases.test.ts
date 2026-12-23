@@ -254,3 +254,14 @@ describe('a chat starting', () => {
     })
   })
 })
+
+test('the key a chat compares follows the setting, and reads nothing else', async () => {
+  const { bases, deps } = harness({ folders: ['/Users/dev/notes'] })
+  const chat = { workspaceId: 'ws-studio', workspaceRoot: '/Users/dev/.worktrees/studio-ab12' }
+  expect(bases.keyForChat(chat)).toBeNull()
+  await bases.set('/Users/dev/studio', { kind: 'folder', path: '/Users/dev/notes' })
+  expect(bases.keyForChat(chat)).toBe('["folder","/Users/dev/notes"]')
+  await bases.set('/Users/dev/studio', null)
+  expect(bases.keyForChat(chat)).toBeNull()
+  expect(deps.gitPull).not.toHaveBeenCalled()
+})

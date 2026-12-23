@@ -2982,6 +2982,15 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           }
         : { ok: true }
     },
+    // The agent reads the folder itself, and the runtime's message says where it
+    // is. A change of the MCP servers is taken up as the next turn starts
+    // (`followAddedServers`).
+    setKnowledgeBase(sessionId, next) {
+      const state = sessions.get(sessionId)
+      if (!state) return
+      state.input.knowledgeBase = next.knowledgeBase
+      state.input.mcpServers = next.mcpServers
+    },
     // A preset that is a launch flag (or a launch environment) replaces the
     // child: the next turn starts a new one under the new flags and reloads
     // this session. A turn already running finishes in the child it started
