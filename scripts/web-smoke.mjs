@@ -30,7 +30,7 @@ import { spawn, execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const require = createRequire(import.meta.url)
@@ -118,6 +118,12 @@ const ASK_STUDIO = `async (method, params) => {
 
 // A server run with no inherited Studio settings: nothing of this machine's own Studio is read.
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('BUILDDOG_')))
+// An agent CLI that is only ever looked for. A machine with none is offered to
+// install one, and its New chat has no composer.
+const agentBin = join(work, 'bin')
+mkdirSync(agentBin, { recursive: true })
+writeFileSync(join(agentBin, 'claude'), '#!/bin/sh\necho "2.1.354 (Claude Code)"\n', { mode: 0o755 })
+env.PATH = `${agentBin}${delimiter}${env.PATH ?? ''}`
 
 function startServer() {
   const child = spawn(
