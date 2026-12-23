@@ -71,6 +71,10 @@ export type ConversationProviderAdapter = {
   // the runtime refuses a start that names any: a connector's agent run
   // without its connector would be a different agent.
   acceptsMcpServers?: boolean
+  // A provider session that is resumed takes the standing instructions it is
+  // started with now, not only those it began with. Absent, the runtime says
+  // where the knowledge base is in a resumed chat's first message.
+  resumeTakesInstructions?: boolean
   startSession(input: MockAdapterSessionInput): ConversationProviderEventStream
   sendTurn(input: MockAdapterTurnInput): ConversationProviderEventStream
   resolveApproval(input: MockAdapterApprovalInput): ConversationProviderEventStream
@@ -92,6 +96,15 @@ export type ConversationProviderAdapter = {
   // to. An adapter that implements this declares `capabilities.liveModelSwitch`
   // so the renderer offers the switch; absent, the runtime refuses it.
   setModel?(input: MockAdapterModelInput): Promise<ConversationProviderPermissionResult>
+  // The project's knowledge base was set, changed or removed since the session
+  // started: what the session is given from its next turn on, and every child
+  // it starts after. Called between turns. The runtime tells the agent, in that
+  // turn's message; the adapter sees to the folder and the MCP servers
+  // (`mcpServers` is the session's whole set).
+  setKnowledgeBase?(
+    sessionId: string,
+    next: { knowledgeBase?: ConversationKnowledgeBaseInput; mcpServers?: ConversationMcpServer[] },
+  ): void
   /** Reconnect, switch or sign in to one of the live session's MCP servers (`capabilities.mcpServerActions`). */
   mcpServerAction?(
     input: MockAdapterSessionInput & { serverId: string; action: ConversationMcpServerAction },

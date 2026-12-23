@@ -147,6 +147,8 @@ export type SettingsOverlayOptions = {
  */
 export const SETTINGS_SURFACE_ID = 'settings'
 export const USAGE_SURFACE_ID = 'usage'
+/** The page of the person's long-lived agents (components/residents). */
+export const RESIDENTS_SURFACE_ID = 'residents'
 
 // A monotonic request id: two opens in the same millisecond are still two.
 let lastAgentsMachineRequestId = 0

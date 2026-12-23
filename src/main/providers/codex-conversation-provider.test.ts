@@ -2091,6 +2091,12 @@ test("a chat's own MCP servers reach Codex as config overrides for its app-serve
     ],
     env: { BUILDDOG_MCP_SECRET_1: 'acme' },
   })
+  // A server with a tool that waits for a person says how long, as Codex gives up after 5 minutes otherwise.
+  const waits = { id: 'builddog', name: 'BuildDog', transport: 'stdio' as const, command: 'x' }
+  expect(codexMcpServerArgs([{ ...waits, toolTimeoutMs: 1_860_000 }], {}).args.join(' ')).toContain(
+    '"tool_timeout_sec" = 1860',
+  )
+  expect(codexMcpServerArgs([waits], {}).args.join(' ')).not.toContain('tool_timeout_sec')
   // A dotted id would be read as a deeper config path: refused, never mis-set.
   expect(() => codexMcpServerArgs([{ id: 'acme.tools', name: 'Acme', transport: 'stdio', command: 'x' }], {})).toThrow(
     /its id "acme\.tools" is empty or has a dot in it/,
@@ -2301,6 +2307,34 @@ test("a Codex chat's developer instructions carry the knowledge base's one line,
   expect(f.calls.find((call) => call.method === 'thread/start')?.params).toMatchObject({
     developerInstructions: `${VISUALS_INSTRUCTION}\n\nA knowledge base is configured at /Users/dev/notes.`,
   })
+})
+
+test("a knowledge base's MCP server set while a Codex chat is open restarts its app-server with it, and a folder does not", async () => {
+  const f = fixture()
+  await runTurn(f, [])
+  const starts = () => f.calls.filter((call) => call.method === 'initialize').length
+  const next = async () => {
+    const before = f.calls.filter((call) => call.method === 'turn/start').length
+    const done = f.send()
+    await vi.waitFor(() =>
+      expect(f.calls.filter((call) => call.method === 'turn/start').length).toBeGreaterThan(before),
+    )
+    await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
+    await done
+  }
+  f.adapter.setKnowledgeBase!(f.input.sessionId, {
+    knowledgeBase: { instruction: 'A knowledge base is configured at /Users/dev/notes.', folder: '/Users/dev/notes' },
+    mcpServers: [],
+  })
+  await next()
+  expect(starts()).toBe(1)
+  f.adapter.setKnowledgeBase!(f.input.sessionId, {
+    knowledgeBase: { instruction: 'A knowledge base is available through the docs-search MCP server.' },
+    mcpServers: [{ id: 'docs-search', name: 'docs-search', transport: 'stdio', command: 'docs-mcp' }],
+  })
+  await next()
+  expect(starts()).toBe(2)
+  expect(f.connection.args?.join(' ')).toContain('docs-mcp')
 })
 
 test('each Codex app-server holds its own gateway token for its chat, off its command line, until it ends', async () => {

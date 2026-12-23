@@ -120,6 +120,7 @@ export const MANAGED_POLICY_SCHEMA: Extract<PolicyField, { kind: 'object' }> = {
         },
         remoteControl: switchOnly(words.remoteControl, words.remoteControlEnabled),
         containers: switchOnly(words.containers, words.containersEnabled),
+        longLivedAgents: switchOnly(words.longLivedAgents, words.longLivedAgentsEnabled),
         browser: switchOnly(words.browser, words.browserEnabled),
         catalogueImages: switchOnly(words.catalogueImages, words.catalogueImagesEnabled),
         spellcheck: {
@@ -174,6 +175,7 @@ export type ManagedPolicy = {
     }
     remoteControl?: { enabled?: boolean }
     containers?: { enabled?: boolean }
+    longLivedAgents?: { enabled?: boolean }
     browser?: { enabled?: boolean }
     catalogueImages?: { enabled?: boolean }
     spellcheck?: { enabled?: boolean; dictionaryUrl?: string }

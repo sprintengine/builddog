@@ -49,6 +49,7 @@ import {
   DEFAULT_AGENT_SPAWN_PERMISSION_PRESET,
   normalizeSelectedCli,
   SETTINGS_SURFACE_ID,
+  RESIDENTS_SURFACE_ID,
   USAGE_SURFACE_ID,
 } from '../../store/slices/settingsSlice'
 import {
@@ -143,7 +144,8 @@ import {
 } from './agentComposer/useAgentComposer'
 import WorkspaceLayout from './WorkspaceLayout'
 import WorkspaceSidebar from './WorkspaceSidebar'
-import { DogSidebarButton } from '../dog/DogSidebarButton'
+import { goToResidentOfLink } from '../residents/residentsPlace'
+import { ResidentsRailButton } from '../residents/ResidentsRailButton'
 import { AppRail, railDoorsOf, railSurfacesOf, type RailSection, type RailSurface } from './AppRail'
 import { useRailBadges } from './useRailBadges'
 import {
@@ -474,6 +476,21 @@ const CORE_USAGE_SURFACE = {
   label: appCopy.workspace.workspaceManager.usage,
   railPlacement: 'inline',
   Component: UsageDashboard,
+} as const
+// The person's long-lived agents, from the rail's Agents glyph. Their list takes
+// the sidebar's column. In a narrow window that column and the page show in
+// turns, so a pick from the list has to be told to the window.
+const ResidentsPage = React.lazy(() => import('../residents/ResidentsPage'))
+const ResidentPickedContext = React.createContext<() => void>(() => undefined)
+function ResidentsSurface() {
+  return <ResidentsPage onPick={React.useContext(ResidentPickedContext)} />
+}
+const CORE_RESIDENTS_SURFACE = {
+  id: RESIDENTS_SURFACE_ID,
+  moduleId: 'core',
+  label: appCopy.residents.agents,
+  railPlacement: 'sidebar',
+  Component: ResidentsSurface,
 } as const
 // The Diff popout — the pane's Diff tab floated in a workbench modal — was a
 // third host for one viewer and is gone. A
@@ -1164,6 +1181,7 @@ export default function WorkspaceManager() {
     if (activeGlobalSurface === EXTENSIONS_PAGE_SURFACE_ID) return CORE_EXTENSIONS_PAGE_SURFACE
     if (activeGlobalSurface === SETTINGS_SURFACE_ID) return CORE_SETTINGS_SURFACE
     if (activeGlobalSurface === USAGE_SURFACE_ID) return CORE_USAGE_SURFACE
+    if (activeGlobalSurface === RESIDENTS_SURFACE_ID) return CORE_RESIDENTS_SURFACE
     return resolveActiveDoorSurface(
       activeGlobalSurface,
       (id) => getRendererHost().getGlobalSurface(id),
@@ -5030,6 +5048,12 @@ export default function WorkspaceManager() {
       })
     })
     const openLink = (link: ChatLink) => {
+      // An agent's chat is on the Agents page and in no list of chats.
+      if (goToResidentOfLink(link)) {
+        setNarrowSidebarShown(false)
+        openGlobalSurface(RESIDENTS_SURFACE_ID)
+        return
+      }
       // The machines as this window last read them (the sidebar keeps the
       // list), for which environment is this one and which machine a
       // paired row is on. Before the first read lands, the link is matched
@@ -5089,7 +5113,14 @@ export default function WorkspaceManager() {
       disposed = true
       unsubscribe?.()
     }
-  }, [workspaceWindowId, moveWorkspaceToWindow, openWorkspaceInWindow, sidebarSelectWorkspace, openEnvironmentChatAt])
+  }, [
+    workspaceWindowId,
+    moveWorkspaceToWindow,
+    openWorkspaceInWindow,
+    sidebarSelectWorkspace,
+    openEnvironmentChatAt,
+    openGlobalSurface,
+  ])
   const sidebarMoveToNewWindow = useStableCallback(
     (id: WorkspaceId, placement: Parameters<typeof moveWorkspaceToNewWindow>[1]) =>
       void moveWorkspaceToNewWindow(id, placement),
@@ -5182,6 +5213,7 @@ export default function WorkspaceManager() {
   const railHoldsAccount = !narrowViewport || narrowSidebarShown
   // The account menu's Usage row opens the Usage page; it is a row in a menu
   // that closes behind it, so it opens rather than toggles.
+  const showNarrowPage = useStableCallback(() => setNarrowSidebarShown(false))
   const openUsageDashboard = useStableCallback(() => openGlobalSurface(USAGE_SURFACE_ID))
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[color:var(--bg-canvas)] text-[color:var(--text-strong)]">
@@ -5230,7 +5262,13 @@ export default function WorkspaceManager() {
             // And a door's glyph brings that door's list out the same way
             // (owner ruling 2026-12-18).
             doorPeek={sidebarReveal.doorPeek}
-            dogSlot={<DogSidebarButton onSelect={sidebarSelectWorkspace} />}
+            dogSlot={
+              <ResidentsRailButton
+                active={activeGlobalSurface === RESIDENTS_SURFACE_ID}
+                onOpen={() => openGlobalSurface(RESIDENTS_SURFACE_ID)}
+                onSelectDog={sidebarSelectWorkspace}
+              />
+            }
             accountSlot={
               <SidebarAccountBar
                 collapsed
@@ -5607,7 +5645,9 @@ export default function WorkspaceManager() {
                                     <SuspenseFallback label={appCopy.workspace.workspaceManager.loadingSurface} />
                                   }
                                 >
-                                  <activeGlobalSurfaceEntry.Component />
+                                  <ResidentPickedContext.Provider value={showNarrowPage}>
+                                    <activeGlobalSurfaceEntry.Component />
+                                  </ResidentPickedContext.Provider>
                                 </React.Suspense>
                               </GlobalSurfaceErrorBoundary>
                             </SurfaceExitContext.Provider>

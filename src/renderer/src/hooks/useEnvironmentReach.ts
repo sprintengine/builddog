@@ -5,6 +5,7 @@ import { environmentOfRoute, type EnvironmentEntry } from '../../../shared/envir
 import { copy } from '../../../shared/copy'
 import { environmentChatSourceFor } from '../studio/environmentChats'
 import { environmentStudioAvailable } from '../studio/environmentStudio'
+import { useOpenResident } from '../studio/residents'
 import { useEnvironments } from './useEnvironments'
 
 // How this desktop reaches the environment a chat runs in (an SSH machine, a
@@ -95,7 +96,11 @@ export function environmentReachWords(reach: EnvironmentReach | null, away: bool
 /** The reach of the environment a chat runs in; null for the window's own Studio, or before the list is read. */
 export function useEnvironmentReach(route: string | null, name: string | null): EnvironmentReach | null {
   const environments = useEnvironments()
-  return useMemo(() => environmentReachOf(environments, route, name ?? ''), [environments, route, name])
+  // The list leaves out the computer of a paired desktop's agents, so its
+  // reach is that of the desktop that carries this window to it.
+  const resident = useOpenResident()
+  const listed = resident?.through && resident.route === route ? resident.through : route
+  return useMemo(() => environmentReachOf(environments, listed, name ?? ''), [environments, listed, name])
 }
 
 const noWatch = () => () => undefined

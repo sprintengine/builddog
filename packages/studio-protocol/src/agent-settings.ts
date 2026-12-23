@@ -25,6 +25,7 @@ import {
 import type { AgentFailure } from './conversation.js'
 import type { ProjectKnowledgeValue } from './agent-setup.js'
 import type { DogSettings } from './dog.js'
+import type { ResidentsSettings } from './residents.js'
 import type { SpeechSettings } from './speech.js'
 import type { AgentSetupMode } from './agent-sync.js'
 import type { StudioChatLayoutRow } from './chat-layout.js'
@@ -538,6 +539,8 @@ export type AgentLaunchSettings = {
    * no window open (`dog.ts`).
    */
   dog?: DogSettings
+  /** The person's long-lived agents (`residents.ts`); absent until something was chosen. */
+  residents?: ResidentsSettings
   /**
    * The person's dictation settings (`speech.ts`): the speech provider to
    * use, whether its polish runs, the language spoken and the dictionary.
@@ -594,6 +597,8 @@ export type AgentLaunchSettingsRecord = {
  *   chat leaves the Worktree switch and `null` removes the entry.
  * - `dog`: each member named replaces Dog's setting; `null` returns it to its
  *   default. Members it does not name are untouched.
+ * - `residents`: each member named replaces that setting of the long-lived
+ *   agents, as Dog's do.
  * - `speech`: each member named replaces that dictation setting (`dictionary`
  *   whole); `null` returns it to its default. Members it does not name are
  *   untouched.
@@ -620,6 +625,7 @@ export type AgentLaunchSettingsPatch = {
   autoCompactChats?: boolean | null
   projectNewChatWorktree?: Record<string, boolean | null>
   dog?: Partial<DogSettings>
+  residents?: Partial<ResidentsSettings>
   speech?: Partial<SpeechSettings>
 }
 

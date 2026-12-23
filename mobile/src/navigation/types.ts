@@ -13,6 +13,9 @@ export type GateStackParamList = {
   Pairing: undefined;
 };
 
+/** One of a paired desktop's long-lived agents. */
+export type ResidentParams = { deviceId: string; residentId: string };
+
 // The app's one stack. `HomeOverview` rather than `Home` is a leftover of the
 // tab era's rule that a route may not repeat its tab's name, kept because the
 // route name is what a stored back stack is keyed by.
@@ -124,6 +127,20 @@ export type HomeStackParamList = {
   PullRequest: { deviceId: string; url: string };
   /** One of its changed files as a diff, read a page at a time. */
   PullRequestFile: { deviceId: string; url: string; path: string };
+  /** The person's long-lived agents on every paired desktop (features/residents). */
+  Residents: undefined;
+  /** One agent's chat, by its desktop and its id there. */
+  Resident: ResidentParams;
+  /** The maker: for a new agent on a desktop, or to change the one that is named. */
+  ResidentMaker: { deviceId: string; residentId?: string };
+  ResidentRoutines: ResidentParams;
+  /** A routine's form: for a new one, or for the one that is named. */
+  ResidentRoutine: ResidentParams & { routineId?: string };
+  /**
+   * An agent's browser, full screen. `chatDeviceId` is the id that its
+   * container's server is reached under, and `take` takes control as it opens.
+   */
+  ResidentBrowser: ResidentParams & { chatDeviceId: string; take: boolean };
   Notices: undefined;
   SettingsHome: undefined;
   /** One paired desktop: its endpoint, this phone's id, and the revoke controls. */

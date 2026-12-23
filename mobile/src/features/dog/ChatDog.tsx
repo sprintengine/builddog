@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Pressable } from "react-native";
 
 import { DOG_SLEEP_AFTER_MS, dogMoodOf, type TranscriptEntry } from "../../../../packages/conversation-timeline/src/public";
+import type { ResidentLook } from "../../../../packages/studio-protocol/src/public";
 import { copy } from "../../../../src/shared/copy";
+import { ResidentFigure } from "../residents/ResidentFigure";
 import { DogFigure, type DogClip } from "./DogFigure";
 
 // Dog at the foot of his own chat, as the desktop draws him there
@@ -20,6 +22,7 @@ export function ChatDog({
   entries,
   backgroundAgents,
   size = SIZE,
+  resident,
 }: {
   activeTurn: boolean;
   awaitingApproval: boolean;
@@ -28,6 +31,8 @@ export function ChatDog({
   backgroundAgents?: number;
   /** How wide he is, in points; New chat draws him larger. */
   size?: number;
+  /** One of the person's agents, who sits in its own chat as Dog does in his. */
+  resident?: { name: string; look: ResidentLook };
 }) {
   const mood = dogMoodOf({ activeTurn, awaitingApproval, entries, backgroundAgents });
   const [asleep, setAsleep] = useState(false);
@@ -48,14 +53,18 @@ export function ChatDog({
   const clip: DogClip = petting ? "pet-reaction" : asleep ? "sleep" : mood;
   return (
     <Pressable
-      accessibilityLabel={copy.dog.chatDog.petDog}
+      accessibilityLabel={resident ? copy.phone.residents.chat.pet(resident.name) : copy.dog.chatDog.petDog}
       accessibilityRole="button"
       onPress={() => {
         setPets((count) => count + 1);
         setPetting(true);
       }}
     >
-      <DogFigure key={petting ? `pet-${pets}` : "mood"} clip={clip} size={size} onClipEnd={petted} />
+      {resident ? (
+        <ResidentFigure key={petting ? `pet-${pets}` : "mood"} clip={clip} look={resident.look} size={size} onClipEnd={petted} />
+      ) : (
+        <DogFigure key={petting ? `pet-${pets}` : "mood"} clip={clip} size={size} onClipEnd={petted} />
+      )}
     </Pressable>
   );
 }

@@ -27,6 +27,11 @@ interface ScreenChromeProps {
    * themes, header included, and on the page in Dark and Light.
    */
   ground?: ScreenGround;
+  /**
+   * A picture of the screen's own, in the place of the theme's painting and in
+   * every theme: an agent's, behind its chat. Words on it go on something raised.
+   */
+  backdrop?: ReactNode;
   /** Over the top bar's row: a search grown from a trailing button. */
   overlay?: ReactNode;
 }
@@ -80,14 +85,16 @@ export function Screen({ onRefresh, refreshing = false, scroller, onScrolled, ch
 export function ScreenFrame({
   children,
   staleMessage,
+  backdrop,
   ...chrome
 }: ScreenChromeProps & { staleMessage?: string | null; children: ReactNode }) {
   const styles = useThemedStyles(createStyles);
 
   return (
     <PopoutHost style={[styles.root, chrome.ground === "agent" ? styles.agentGround : null]}>
-      {chrome.ground && chrome.ground !== "app" && chrome.ground !== "agent" ? <Painting kind={chrome.ground} /> : null}
-      <ScreenHeader {...chrome} />
+      {backdrop ??
+        (chrome.ground && chrome.ground !== "app" && chrome.ground !== "agent" ? <Painting kind={chrome.ground} /> : null)}
+      <ScreenHeader {...chrome} ground={backdrop ? "scene" : chrome.ground} />
       {staleMessage ? <StaleSnapshotBanner message={staleMessage} /> : null}
       <KeyboardRoom style={styles.body}>
         {children}

@@ -178,6 +178,8 @@ export type GlobalSurfaceShellProps = {
    */
   onBack?: () => void
   canGoBack?: boolean
+  /** `clear` paints no ground, for a page that brings a picture of its own to the card's edges. */
+  ground?: 'surface' | 'clear'
   /** The full-width canvas. */
   children: React.ReactNode
 }
@@ -189,6 +191,7 @@ export function GlobalSurfaceShell({
   rail,
   onBack,
   canGoBack,
+  ground = 'surface',
   children,
 }: GlobalSurfaceShellProps): JSX.Element {
   // When a lift target is provided the bar rides the app's top strip instead of a
@@ -246,7 +249,9 @@ export function GlobalSurfaceShell({
       ref={regionRef}
       tabIndex={-1}
       aria-label={ariaLabel}
-      className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-[color:var(--bg-surface)] outline-none"
+      className={`flex h-full min-h-0 w-full flex-col outline-none ${
+        ground === 'clear' ? '' : 'overflow-hidden bg-[color:var(--bg-surface)]'
+      }`}
     >
       {bar && modalChrome ? (
         // Titled by the host's label (the surface's name), never bar.title:
@@ -316,7 +321,7 @@ export function GlobalSurfaceShell({
             {rail}
           </aside>
         ) : null}
-        <div className="min-h-0 min-w-0 flex-1 overflow-hidden">{children}</div>
+        <div className={`min-h-0 min-w-0 flex-1 ${ground === 'clear' ? '' : 'overflow-hidden'}`}>{children}</div>
       </div>
     </section>
   )

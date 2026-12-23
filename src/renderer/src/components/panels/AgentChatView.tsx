@@ -177,6 +177,7 @@ import { chatMemoryKey } from './agentChat/chatMemoryKeys'
 import { useComposerRecall } from './agentChat/composerRecall'
 import { ComposerField, type ComposerFieldHandle, type ComposerKeyEvent } from './agentChat/ComposerField'
 import { ChatDog } from '../dog/ChatDog'
+import { useResidentChat } from '../residents/residentChat'
 import { ComposerContextChips, SkillContextChip, useComposerContextPicker } from './agentChat/composerContextPicker'
 import { useRemoteExtensions } from '../workspace/agentComposer/SkillsAndMcpsPicker'
 import { CATALOGUE_VIEWS } from '../workspace/globalSurface/extensions/extensionsSurfaceTarget'
@@ -758,7 +759,10 @@ function ConversationChatBodyAt({
   // Dog's chat reads as a text-message thread (dogThread.ts). It is known by
   // his mark, which his Studio's record and every machine's listing carry, so
   // his chat reads the same wherever it is opened. A sub-agent of his is not him.
-  const dogThread = binding.dog === true && binding.subagent === undefined
+  // A long-lived agent's chat reads the same way, on its own page (residents/).
+  const residentChat = useResidentChat()
+  const resident = binding.subagent === undefined ? residentChat : null
+  const dogThread = (binding.dog === true && binding.subagent === undefined) || resident !== null
   // His working directory is plumbing, never a project that his chat names.
   const chatProject = environment.route && !dogThread ? remoteProjectName(chatFolder, environment.label ?? '') : null
 
@@ -4612,9 +4616,18 @@ function ConversationChatBodyAt({
           entries={projection.entries}
           backgroundAgents={dogBackgroundAgents}
           size={TRANSCRIPT_DOG_SIZE}
+          {...(resident?.face ? { face: resident.face } : {})}
         />
       ) : null,
-    [dogShown, viewActive, projection.activeTurn, projection.awaitingApproval, projection.entries, dogBackgroundAgents],
+    [
+      resident?.face,
+      dogShown,
+      viewActive,
+      projection.activeTurn,
+      projection.awaitingApproval,
+      projection.entries,
+      dogBackgroundAgents,
+    ],
   )
   // The list's foot: with Dog shown, his row with the turn's status line to
   // his right, drawn as the list would have drawn that row (Dog's own chat
@@ -4631,11 +4644,12 @@ function ConversationChatBodyAt({
               <TimelineRow row={statusBesideDog} chrome={chrome} />
             )}
           </TranscriptDogRow>
+          {resident?.foot}
         </TranscriptDogFoot>
       ) : (
         TRANSCRIPT_FOOT
       ),
-    [dogShown, chatDog, statusBesideDog, dogThread, chrome],
+    [dogShown, chatDog, statusBesideDog, dogThread, chrome, resident?.foot],
   )
 
   const latestCompletedTurnId = shape.latestCompletedTurnId ?? null
@@ -5714,6 +5728,7 @@ function ConversationChatBodyAt({
                   // A new chat starts from the New chat panel, which sends its
                   // first message; a chat with none yet only says so.
                   <div
+                    data-chat-empty=""
                     className={`flex h-full items-center justify-center ${CARD_CLEAR_CLASS} ${FLOAT_CLEAR_BOTTOM_CLASS}`}
                   >
                     <p className="max-w-[280px] text-center text-meta leading-5 text-[color:var(--text-muted)]">
