@@ -949,9 +949,12 @@ Nobody uses extensions yet, so there is no transition.
   would refuse of an overlay: an `open` that is not bound under `/view`, an
   `onClose` or `onOpenChange` that is a client function rather than an event
   or nothing, and an overlay with a bound `open` inside a template's item.
-- **The panel.** `definePanel({ id, layout, load, view, actions })` answers
+- **The panel.** `definePanel({ id, layout, load, view, leave, actions })` answers
   `{ id, server, model(workspaceId), setLayout(layout), view(viewerId),
 views(workspaceId), viewers(), settled(), forget(workspaceId) }`.
+  `leave(viewer)` is called once for each viewer that went, after it left
+  `viewers()`. A subscribe that was cancelled or whose snapshot failed was
+  never a viewer, so it is not told of.
   `forget` drops the model of a workspace that nobody views, and the panel
   never drops one by itself. A model has `read`,
   `write(path, value)`, `remove(path)`, `replace(value)`, `update(recipe)`

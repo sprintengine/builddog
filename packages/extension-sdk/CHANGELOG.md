@@ -59,6 +59,13 @@ so an extension that is built with this SDK and draws a surface asks for
   items arrive, until the viewer scrolls away.
 - The type of its items is `TimelineItem`, exported beside `TreeItem`.
 
+### A panel hears of a viewer that leaves
+
+- `definePanel` takes `leave(viewer)`, called once when a viewer closes the
+  panel or its connection ends, after `panel.viewers()` stopped listing it. A
+  worker that polled `viewers()` to learn this can stop.
+- `SurfacePanelViewer` is the type of a viewer that `viewers()` lists.
+
 ### The layout that a scheduled agent's runs open with
 
 - `ScheduledAgent` and `ScheduledAgentDraft` have an optional

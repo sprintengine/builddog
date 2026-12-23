@@ -162,6 +162,14 @@ export type SurfaceOpening = {
   invoker: SurfaceInvoker
 }
 
+/** A viewer of a panel, as `viewers()` lists it and `leave` is handed it. */
+export type SurfacePanelViewer = {
+  /** The host's id for it, which `panel.view(id)` takes. */
+  id: string
+  workspaceId: string | null
+  invoker: SurfaceInvoker
+}
+
 /** A panel's shared model in one workspace: what every viewer of it sees. */
 export type SurfaceModel<M extends JsonObject = JsonObject> = {
   readonly workspaceId: string | null
@@ -274,6 +282,13 @@ export type SurfacePanelDefinition<M extends JsonObject = JsonObject, V extends 
   load?(workspaceId: string | null): M | Promise<M>
   /** A viewer's own data, made when it subscribes: what it was opened with arrives here. Without it, `{}`. */
   view?(opening: SurfaceOpening): V
+  /**
+   * A viewer went: it closed the panel, or its connection ended. Called once
+   * for each viewer that `viewers()` listed, after it left that list, so that
+   * the worker can stop what it did for them alone. A viewer whose connection
+   * comes back is a new one, with a new id. What it throws goes to the log.
+   */
+  leave?(viewer: SurfacePanelViewer): void | Promise<void>
   /** The handlers of the actions that the layout names, by name. */
   actions?: Readonly<Record<string, SurfaceActionHandler<M>>>
   /**
@@ -302,9 +317,7 @@ export type SurfacePanel<M extends JsonObject = JsonObject> = {
   /** The own data of every viewer of the panel in a workspace (null for none), each written alike. */
   views(workspaceId: string | null): SurfaceViewWriter
   /** The viewers subscribed now, in a workspace or in all of them. */
-  viewers(
-    workspaceId?: string | null,
-  ): ReadonlyArray<{ id: string; workspaceId: string | null; invoker: SurfaceInvoker }>
+  viewers(workspaceId?: string | null): readonly SurfacePanelViewer[]
   /** Resolves once every change made so far has gone out and every action received has been handled. */
   settled(): Promise<void>
   /**
@@ -732,7 +745,21 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     viewer.outbox = []
     if (viewers.get(viewer.info.id) === viewer) viewers.delete(viewer.info.id)
     if (viewer.room.viewers.get(viewer.info.id) === viewer) viewer.room.viewers.delete(viewer.info.id)
+    // After what is running now, which may be a flush to the other viewers or an action of theirs.
+    const { leave } = definition
+    if (!leave) return
+    void track(
+      Promise.resolve()
+        .then(() => leave.call(definition, listed(viewer)))
+        .catch((error: unknown) => console.error(`[panel ${panelId}] leave failed:`, error)),
+    )
   }
+
+  const listed = ({ info, room }: Viewer): SurfacePanelViewer => ({
+    id: info.id,
+    workspaceId: room.workspaceId,
+    invoker: info.invoker,
+  })
 
   function viewOf(opening: SurfaceOpening): JsonObject {
     const made = definition.view ? definition.view(opening) : {}
@@ -1070,7 +1097,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     viewers: (workspaceId) =>
       [...viewers.values()]
         .filter((viewer) => workspaceId === undefined || viewer.room.workspaceId === workspaceId)
-        .map((viewer) => ({ id: viewer.info.id, workspaceId: viewer.room.workspaceId, invoker: viewer.info.invoker })),
+        .map(listed),
     async settled() {
       for (let round = 0; round < 100 && busy.size > 0; round++) await Promise.allSettled([...busy])
     },
