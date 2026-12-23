@@ -294,8 +294,9 @@ export type StudioRpcServerOptions = {
   containerSetups?: ContainerSetupReceiver
   /** The shared list of places. Advertised as `shared-places` only when given. */
   sharedPlaces?: SharedPlacesService
-  /** The machine marks kept the same on the owner's desktops. Advertised as `machine-marks-sync` only when given. */
+  /** The home machine of the person's settings. Advertised as `home-machine` only when given. */
   homeMachine?: HomeMachineService
+  /** The machine marks kept the same on the owner's desktops. Advertised as `machine-marks-sync` only when given. */
   machineMarkSync?: Pick<MachineMarkSync, 'list' | 'take'>
   /** The saved layout templates kept the same on the owner's desktops. Advertised as `layout-templates-sync` only when given. */
   layoutTemplateSync?: Pick<LayoutTemplateSync, 'list' | 'take'>

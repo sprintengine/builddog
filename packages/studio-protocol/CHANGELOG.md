@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Added (the home machine of the person's settings)
+
+- One of the owner's desktops is the home machine, whose copy of the person's
+  settings counts. Every synced thing is an item with an id and a checksum. The
+  methods are the owner's own, under the new capability `home-machine`.
+- Between two desktops: `homeMachine.list`, `homeMachine.read` and
+  `homeMachine.send` ask the home machine for what it has, for the content of
+  the items named, and to take items that each name the checksum last known
+  there. `homeMachine.trade` gives and answers the later choice of home
+  machine. `homeMachine.poke` says that something changed, with no content.
+- For Settings and the phone: `homeMachine.state`, `homeMachine.choose` and
+  `homeMachine.setTakesPart`, with the topics `homeMachine.changed` (the state,
+  whole) and `homeMachine.replaced` (what a sync wrote over, and the folder that
+  holds the backup).
+
 ### Added (saved layout templates kept the same on the owner's desktops)
 
 - `AgentLaunchSettings.layoutTemplates` (optional) holds the chat layouts that

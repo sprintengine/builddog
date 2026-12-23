@@ -309,7 +309,12 @@ const writing = {
   capability: STUDIO_HOME_MACHINE_CAPABILITY,
   owner: OWNERS,
 } as const
-const following = { scope: 'files:read', capability: STUDIO_HOME_MACHINE_CAPABILITY, owner: OWNERS, push: true } as const
+const following = {
+  scope: 'files:read',
+  capability: STUDIO_HOME_MACHINE_CAPABILITY,
+  owner: OWNERS,
+  push: true,
+} as const
 
 const id = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 200
 const COMMAND = '"commandId" must be a string of 1 to 200 characters.'

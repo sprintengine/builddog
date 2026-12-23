@@ -1765,8 +1765,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     'agentSync.setupChanged': (id) =>
       subscribeFeed(id, 'agentSync.setupChanged', options.agentSetupMode?.onChanged ?? null),
     'homeMachine.changed': (id) => subscribeFeed(id, 'homeMachine.changed', options.homeMachine?.onChanged ?? null),
-    'homeMachine.replaced': (id) =>
-      subscribeFeed(id, 'homeMachine.replaced', options.homeMachine?.onReplaced ?? null),
+    'homeMachine.replaced': (id) => subscribeFeed(id, 'homeMachine.replaced', options.homeMachine?.onReplaced ?? null),
     'places.changed': (id) => subscribeFeed(id, 'places.changed', options.sharedPlaces?.onChanged ?? null),
     'launchSettings.changed': (id) =>
       subscribeFeed(id, 'launchSettings.changed', options.agentSettings?.onLaunchSettingsChanged ?? null),

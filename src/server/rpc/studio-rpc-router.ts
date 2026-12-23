@@ -102,7 +102,7 @@ import { createStudioDogHandlers } from './studio-dog'
 import type { StudioDog } from '../core/studio-dog'
 import { createStudioResidentsHandlers, type StudioResidents } from './studio-residents'
 import { createStudioResidentComputerHandlers, type StudioResidentComputer } from './studio-resident-computer'
-import { createStudioAgentSyncHandlers } from './studio-agent-sync'
+import { createStudioAgentSyncHandlers, type TakeStudioUpload } from './studio-agent-sync'
 import { createStudioSpeechHandlers } from './studio-speech'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
 import type { HomeMachineService } from '../home-machine/home-machine-service'
@@ -1138,6 +1138,21 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     runtimeId,
   })
   const keptId = (method: StudioMethod, grant: StudioGrant, id: string) => `${method}:${runtimeId(grant, id)}`
+  /** The bytes of an upload that the asking connection staged as a file, spent once by the command. */
+  const takeUpload: TakeStudioUpload<Asking> = ({ grant }, uploadId, commandId) => {
+    const id = runtimeId(grant, commandId)
+    const spent = uploads.spend(grant.clientId, [uploadId], id, 'file')
+    if (!spent.ok)
+      return {
+        ok: false,
+        error: { code: spent.code === 'not_found' ? 'not_found' : 'invalid_params', message: spent.message },
+      }
+    return {
+      ok: true,
+      bytes: spent.pictures[0]!.bytes,
+      settle: () => uploads.settle(grant.clientId, id, true),
+    }
+  }
   /** A step of a sign-in, answered once per command id: a retried start is the same login, not a second. */
   const signInOnce = <R>(
     method: 'providers.signInStart' | 'providers.signInPaste' | 'providers.signInWait' | 'providers.signInCancel',
@@ -2726,14 +2741,18 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
     }),
 
-    // ── The agents' instructions, kept the same across paired machines ─────
-    // A paired machine reads; only an owner turns it on and applies, once per command id.
+    // ── The home machine of the person's settings ──────────────────────────
+    // The owner's own connections', each command once per command id.
 
     ...createStudioHomeMachineHandlers({
       ...(options.homeMachine ? { home: options.homeMachine } : {}),
       takeUpload,
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
     }),
+
+    // ── The agents' instructions, kept the same across paired machines ─────
+    // A paired machine reads; only an owner turns it on and applies, once per command id.
+
     ...createStudioAgentSyncHandlers({
       ...(options.agentSync ? { sync: options.agentSync } : {}),
       ...(options.agentSetupMode ? { setup: options.agentSetupMode } : {}),

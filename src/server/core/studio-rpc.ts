@@ -58,6 +58,8 @@ import { createAgentSyncService } from '../agent-sync/agent-sync-service'
 import { createContainerSetupReceiver } from '../agent-sync/container-setups'
 import { createAgentSetupModeService } from '../machine/agent-setup-mode-service'
 import { withAgentSetup } from './person-settings-receiver'
+import { createHomeMachineService } from '../home-machine/home-machine-service'
+import { shortHostName } from '../../shared/machine-identity'
 import { createMachineMarkSync } from '../machine/machine-mark-sync'
 import { createLayoutTemplateSync } from '../settings-sync/layout-template-sync'
 import { readSelfDnsName } from '../../main/automation/tailnet/tailscale-serve'
@@ -182,6 +184,30 @@ export function createStudioRpc(
     if (changed) agentSync.onChanged(() => changed())
     agentSync.start()
   }
+  // The home machine of the person's settings (home-machine-service.ts): a
+  // desktop's, since only a desktop pairs with other desktops. A server that a
+  // desktop owns is sent the person's settings by that desktop.
+  const homeMachine =
+    options.hostKind !== 'wsl' && options.hostKind !== 'ssh'
+      ? createHomeMachineService({
+          dataDir: () => core.platform.paths.dataDir(),
+          self: async () => ({
+            environmentId: readStudioEnvironmentId(core.platform.paths.dataDir()),
+            name: shortHostName((await readSelfDnsName().catch(() => null)) ?? hostname()),
+          }),
+          peers: () => {
+            const mesh = gateway.mesh()
+            return {
+              list: () => mesh.listConnections(),
+              ask: (connectionId, work, timeoutMs) => mesh.askStudio(connectionId, work, timeoutMs),
+              onReached: (listener) => mesh.onMachineReached(listener),
+            }
+          },
+          log: (message) =>
+            void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Home machine', message }),
+        })
+      : undefined
+  homeMachine?.start()
   // The names, kinds and colours that the owner gave their machines, kept the
   // same on the owner's desktops (machine-mark-sync.ts): a desktop's, since
   // only a desktop pairs with other desktops.
@@ -337,6 +363,7 @@ export function createStudioRpc(
     })
   const service = createStudioRpcService({
     ...(agentSync ? { agentSync } : {}),
+    ...(homeMachine ? { homeMachine } : {}),
     ...(machineMarkSync ? { machineMarkSync } : {}),
     ...(layoutTemplateSync ? { layoutTemplateSync } : {}),
     agentSetupMode,
