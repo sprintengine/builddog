@@ -136,6 +136,18 @@ not once for each time missed. The agent makes and changes its own routines
 with `routine.*` tools, which the desktop offers to the server in the container
 over its owner connection. A person can pause, run now and delete one.
 
+The mark is the message's first line, `[Routine: <title>]`, because a client of
+another server cannot set a message's origin. `residentRoutineMessage` writes it
+and `readResidentRoutineMessage` reads it (`src/shared/residents.ts`). Times are
+at least 5 minutes apart. Times that pass while a routine is paused, or while
+the agents are turned off, are not made up. "Run now" is answered at once, and
+how it went is the routine's last run, because the container may take minutes
+to start.
+
+The desktop tells its shell when an agent works, needs the person or rests, as
+it does for a chat on an SSH machine. So one that needs the person raises the
+same notification, and one that finishes raises none.
+
 ## Protocol
 
 Every client uses the BuildDog protocol, so a desktop window, a paired desktop,
