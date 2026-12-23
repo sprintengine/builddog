@@ -9,6 +9,7 @@ import { conversationProviderForCli } from '../../shared/conversation-harness'
 import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import type { LaunchedAgentLink } from '../agent-launch-notices'
 import type { ConversationLaunchRequest, ConversationLaunchResult } from '../conversation-launch-service'
+import { runGatewayCall } from '../../server/tools/client-tool-gateway'
 import { createSubagentTools, distinctSubagentTitle, type SubagentToolsDeps } from './subagent-tools'
 import { localOnlyGatewayToolReason } from './tailnet/tailnet-scopes'
 
@@ -47,6 +48,8 @@ function harness(
     sent?: (agentId: string, message: string) => Promise<{ ok: true } | { ok: false; message: string }>
     /** Whether a provider's chats resume, for one with no session listed. */
     resumes?: (providerId: string) => boolean
+    /** Whether the person is offered a sub-agent's sign-in. */
+    signInOffered?: boolean
   } = {},
 ) {
   const agents: Record<string, AgentState> = { [PARENT]: chatRecord() }
@@ -63,7 +66,7 @@ function harness(
       requests.push(request)
       const agentId = `agent-child-${requests.length}`
       const answer = options.launched?.(request, agentId)
-      if (answer && !answer.ok) return answer
+      if (answer && !answer.ok && !answer.signedOut) return answer
       agents[agentId] = chatRecord({
         name: request.name ?? '',
         conversation: {
@@ -74,6 +77,9 @@ function harness(
         ...(request.mode ? { conversationMode: request.mode } : {}),
         ...(request.subagentOf ? { subagentOf: request.subagentOf } : {}),
         ...(request.subagentReadOnly ? { subagentReadOnly: true as const } : {}),
+        ...(request.newWorktree
+          ? { execution: { mode: 'worktree' as const, worktreeId: null, cwd: '/wt/child', branch: 'agent/child' } }
+          : {}),
       })
       return (
         answer ?? {
@@ -100,8 +106,9 @@ function harness(
       stop: async ({ agentId }) => {
         stops.push(agentId)
       },
-      fail: ({ agentId }, error) => {
-        agents[agentId] = { ...agents[agentId]!, subagentEnd: { at: clock, status: 'failed', error } }
+      fail: ({ agentId }, error, refused) => {
+        const failure = refused?.failure ? { failure: refused.failure, unsentTask: refused.task } : {}
+        agents[agentId] = { ...agents[agentId]!, subagentEnd: { at: clock, status: 'failed', error, ...failure } }
       },
       result: async () => options.result ?? null,
       // As the lifecycle does: only an ended sub-agent takes a round.
@@ -118,6 +125,7 @@ function harness(
       tasks.push({ agentId, message, starter })
       return options.sent ? options.sent(agentId, message) : { ok: true }
     },
+    signInOffered: () => options.signInOffered ?? false,
     providerResumes: (providerId) => options.resumes?.(providerId) ?? true,
     chats: {
       agentsOf: (workspaceId) => (workspaceId === WORKSPACE ? agents : null),
@@ -147,6 +155,7 @@ function harness(
     dismissedChats,
     tasks,
     call,
+    now: () => clock,
     tick: (ms: number) => {
       clock += ms
     },
@@ -618,4 +627,92 @@ test('a resumed sub-agent counts toward the limit while its round runs, and not 
   const other = await endedSubagent(h2, { task: 'Review', cli: 'codex' }, ended)
   for (let run = 0; run < 4; run += 1) await h2.call('subagent.start', { task: `Run ${run}` })
   assert.equal(code(await h2.call('subagent.resume', { subagentId: other, task: 'Round 2' })), 'too_many_subagents')
+})
+
+const notSignedIn = (_request: ConversationLaunchRequest, agentId: string): ConversationLaunchResult => ({
+  ok: false,
+  code: 'conversation_start_failed',
+  message: 'Authentication required.',
+  signedOut: { agentId, name: 'Grok', task: 'Review it', failure: { kind: 'auth_expired', retryable: false } },
+})
+
+test('a sub-agent whose CLI is not signed in answers so, and says whether the person was asked', async () => {
+  for (const signInOffered of [true, false]) {
+    const h = harness({ launched: notSignedIn, signInOffered, sessions: () => undefined })
+    const started = await h.call('subagent.start', { task: 'Review it', cli: 'grok', wait: true })
+    assert.equal(started.isError, undefined, JSON.stringify(started.structuredContent))
+    assert.equal(body(started).subagentId, 'agent-child-1')
+    assert.equal(body(started).status, 'failed')
+    assert.match(String(body(started).next), /is not signed in/)
+    assert.match(
+      String(body(started).next),
+      signInOffered ? /do not start this sub-agent again/ : /ask the person to sign in/,
+    )
+    assert.equal(h.agents['agent-child-1']?.subagentEnd?.unsentTask, 'Review it', 'kept for the sign-in')
+    assert.equal(h.links[0]?.child.agentId, 'agent-child-1', 'its result reaches the parent when it comes')
+  }
+})
+
+test('a wait that its agent gave up on leaves the notice to say how it ended', async () => {
+  const cancelled = new AbortController()
+  const h = harness({
+    result: { text: 'All good.', truncated: false },
+    // The CLI gives up while the sub-agent works, and the sub-agent ends right after.
+    sessions: (agentId, reads) => {
+      if (reads === 3) cancelled.abort()
+      return reads > 3 ? finished(agentId) : undefined
+    },
+  })
+  await runGatewayCall({ signal: cancelled.signal }, () => h.call('subagent.start', { task: 'Review', wait: true }))
+  assert.equal(h.links.length, 1)
+  assert.deepEqual(h.dismissed, [], 'the notice is the only way left for the parent to hear')
+})
+
+test('a wait answers with the id before a CLI that says nothing of its limit gives up', async () => {
+  const h = harness()
+  const answered = await runGatewayCall({ receivedAt: Date.now() - 10_000 }, () =>
+    h.call('subagent.start', { task: 'Slow', wait: true, timeoutMs: 600_000 }),
+  )
+  assert.equal(body(answered).waitTimedOut, true)
+  assert.equal(body(answered).subagentId, 'agent-child-1')
+  const waited = h.now() - 1_000
+  assert.ok(waited > 30_000 && waited <= 35_000, `waited ${waited} ms of the 45 seconds, 10 of them already spent`)
+})
+
+test('a wait runs its whole length for a CLI that holds the call open', async () => {
+  const h = harness()
+  await runGatewayCall({ heldForMs: 660_000 }, () =>
+    h.call('subagent.start', { task: 'Slow', wait: true, timeoutMs: 600_000 }),
+  )
+  assert.ok(h.now() - 1_000 >= 600_000)
+})
+
+test('worktree: true gives the sub-agent a worktree of its own, and the parent its path and branch', async () => {
+  const h = harness()
+  const own = await h.call('subagent.start', { task: 'fix it', name: 'Fix the login', worktree: true })
+  assert.equal(h.requests[0]?.newWorktree, true)
+  assert.equal(h.requests[0]?.worktreeName, 'fix-the-login')
+  assert.deepEqual(body(own).worktree, { path: '/wt/child', branch: 'agent/child' })
+  const status = await h.call('subagent.status', { subagentId: String(body(own).subagentId) })
+  assert.deepEqual(body(status).worktree, { path: '/wt/child', branch: 'agent/child' })
+
+  const shared = await h.call('subagent.start', { task: 'read it' })
+  assert.equal(h.requests[1]?.newWorktree, undefined)
+  assert.equal('worktree' in body(shared), false)
+  assert.equal(code(await h.call('subagent.start', { task: 'x', worktree: 'yes' })), 'invalid_arguments')
+
+  const refused = harness({
+    launched: () => ({ ok: false, code: 'worktree_unavailable', message: 'not a repository' }),
+  })
+  assert.equal(code(await refused.call('subagent.start', { task: 'x', worktree: true })), 'worktree_unavailable')
+})
+
+test("worktree: true wins over the parent's own worktree, which a sub-agent shares by default", async () => {
+  const h = harness()
+  h.agents[PARENT] = chatRecord({ execution: { mode: 'worktree', worktreeId: null, cwd: '/wt/parent' } })
+  await h.call('subagent.start', { task: 'a' })
+  await h.call('subagent.start', { task: 'b', worktree: true })
+  assert.equal(h.requests[0]?.worktreePath, '/wt/parent')
+  assert.equal(h.requests[1]?.worktreePath, undefined)
+  assert.equal(h.requests[1]?.newWorktree, true)
 })

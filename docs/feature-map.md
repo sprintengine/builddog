@@ -43,17 +43,52 @@ for the wire carries the counts that it made from the whole input (`toolStartedF
 `src/server/conversation-stream-shaping.test.ts`,
 `mobile/src/features/conversations/conversationLogic.regression.test.js`.
 
+**Files, pictures and Markdown in a reply**: a file link and its menu in
+`src/renderer/src/components/panels/agentChat/conversationLinks.tsx`, with the spelling of another machine's file in
+`shellReach.ts`; a picture in `ConversationImage.tsx` and `useLocalImage.ts`, opened
+larger by `pictureViewer.tsx`; a video or a sound in `ConversationMedia.tsx`; a step's screenshots and a running
+command's output, which follows its newest line, in
+`src/renderer/src/components/panels/agentChat/toolRows/ToolRow.tsx`. A web link is `WebLink.tsx` there and
+`mobile/src/components/document/SiteMark.tsx` on the phone. What a link or a picture names is read by
+`src/shared/links/` on both screens. The phone's side is `mobile/src/features/conversations/replyFileLogic.ts` and
+`ReplyFiles.tsx`, with `ReplyMedia.tsx` for a video or a sound; a file opens in `ConversationEditorFilesScreen.tsx`. Markdown is drawn by
+`src/renderer/src/utils/markdown.tsx` and `mobile/src/components/document/MarkdownDocument.tsx`. They share the marker of
+an alert (`src/shared/conversation/markdownAlerts.ts`) and the few HTML tags that a reply may use
+(`src/shared/conversation/replyTags.ts`, read into each parser by `src/renderer/src/utils/markdownReplyTags.ts` and
+`mobile/src/components/document/rich/replyFolds.ts`).
+Wire: `conversation.picture`, `files.stat`, `files.readText`, `files.readImage`. Doc: `docs/conversations.md`. Tests:
+`src/renderer/src/components/panels/agentChat/conversationLinksElsewhere.test.tsx`,
+`src/renderer/src/components/panels/agentChat/toolRows/ToolRow.test.tsx`,
+`src/main/automation/tailnet/tailnet-studio-chat-host.test.ts`, `src/renderer/src/utils/markdownReplyTags.test.tsx`,
+`mobile/src/features/conversations/replyFileLogic.regression.test.js`,
+`mobile/src/components/document/markdownMarks.regression.test.js` and
+`mobile/src/components/document/rich/replyFolds.regression.test.js`.
+
 **Composer** (the box a message is typed in): `src/renderer/src/components/panels/agentChat/ComposerField.tsx`,
-`composerControls.tsx`, `composerContextPicker.tsx`; the slash commands in `src/main/conversation-commands/`.
+`composerControls.tsx`, `composerContextPicker.tsx` (what `@` and `#` find beside files: `composerReferences.ts` there,
+`src/shared/chat-reference.ts`, and the phone's `mobile/src/features/conversations/referenceLogic.ts`); the slash commands in `src/main/conversation-commands/`.
 The slash list offers every command that the agent reports, with none held back by name. Where the agent
 lists its own model, effort or clear command, and always in a Claude chat, the message is sent to the agent as typed, the model and
 effort controls follow what it set (`followAgentModelCommand` in `src/main/conversation-runtime.ts`,
 `agentEffortCommand` in `composerAppCommands.ts`), and a cleared context draws a line in the chat.
+The Fast switch in the model picker shows only for a model whose CLI says that it has a faster speed
+(`src/shared/chat-model-traits.ts`). It is off until a person turns it on, since it can cost more. The chat's
+record holds it (`conversationFast`), each turn reads it (`turnSpeed` in `src/main/conversation-runtime.ts`), and
+a turn on a model without it clears it. A chat on Codex's own default model shows no switch.
+The effort levels are the picked model's own as well (`modelEfforts`, `fitEffort` in the same file, `modelReasoning` in
+`src/renderer/src/components/ui/cliRuntimeCatalog.ts`), and the phone's open chat changes them too.
 Its draft, and how each conversation was left, are kept on this device by the chat's address
 (`src/renderer/src/components/panels/agentChat/draftStore.ts`, `conversationViewState.ts`, keyed in
 `chatMemoryKeys.ts`; what was filed before addresses is moved by `chatMemory.ts`).
 Tests: `src/renderer/src/components/panels/agentChat/ComposerField.test.tsx`, `draftStore.test.ts`,
 `chatMemoryKeys.test.ts`.
+**Queued messages** (what is sent while a chat works, each a turn of its own; send now, edit, remove, reorder): kept by the chat's
+server in `src/main/scheduled-messages/scheduled-messages.ts`, acted on through `src/server/core/conversation-host.ts`
+(`sendQueuedNow`, `moveQueued`, and `resumeQueued` after a person's Stop held the queue) and `studio-scheduled-messages.ts`; the desktop's rows are
+`src/renderer/src/components/panels/agentChat/queuedTurnBubble.tsx`, with the queue of a window whose server cannot
+hold one in `composerQueue.ts`; the phone's are `mobile/src/features/conversations/queuedSends.ts`, and its side question is
+`mobile/src/features/conversations/sideQuestion.ts`. Tests: `src/server/core/conversation-host.queue.test.ts`,
+`src/main/scheduled-messages/scheduled-messages.test.ts`, `mobile/src/features/conversations/queuedSends.regression.test.js`.
 **Copying a sent picture** (a right-click on a picture in a message copies it; Copy message carries the message's
 first picture with its words; a paste of pictures with words attaches the pictures and types the words):
 `src/renderer/src/utils/clipboardImage.ts` and `copyToClipboardWithToast.ts`, written by main's
@@ -73,7 +108,8 @@ messages, one card each; the tray's minimise): `src/renderer/src/components/pane
 `src/renderer/src/components/ui/ChatPill.tsx` (spec `design-system/components/chat-pill/component.md`), the tray in
 `src/renderer/src/components/panels/agentChat/composerTray.tsx`; which pill shows is
 `packages/conversation-timeline/src/chatPills.ts`, which the phone reads too
-(`mobile/src/features/conversations/chatPillsLogic.ts`, `ChatPills.tsx`). Turned on and off in Settings ▸ Chats
+(`mobile/src/features/conversations/chatPillsLogic.ts`, `ChatPills.tsx`). The running work of an ACP agent is what its
+profile says runs on after a reply (`keepsRunning`, `src/main/providers/acp-conversation-provider.ts`). Turned on and off in Settings ▸ Chats
 (`appearance.chatPills`, `appearance.composerTrayMinimised`). Tests:
 `src/renderer/src/components/panels/agentChat/chatPills.test.tsx`, `composerTray.test.tsx`,
 `packages/conversation-timeline/test/chatPills.test.ts`, `mobile/src/features/conversations/chatPills.regression.test.js`.
@@ -112,6 +148,32 @@ untrusted words are `packages/conversation-timeline/src/chatMcp.ts`, which the p
 `src/main/mcp-server-status/registry.test.ts`, `packages/conversation-timeline/test/chatMcp.test.ts`,
 `mobile/src/features/conversations/chatMcp.regression.test.js`.
 
+**The person's own MCP servers in every chat** (each one that is switched on and added for every project reaches a chat of
+any agent that takes MCP servers; one that the agent cannot connect to is left out, and the card says why): which servers
+is `userWideChatMcpServers` in `src/main/conversation-launch-service.ts`, handed out by `src/main/conversation-runtime.ts`.
+Claude and Codex chats take them with the extensions' servers. An ACP agent takes them as its session opens
+(`addedServers` and `acpMcpServers` in `src/main/providers/acp-conversation-provider.ts`), is started once more without them
+when it does not open a session with them, and reopens its session when they change. An agent that the person added takes
+them too. Tests:
+`src/main/providers/acp-added-mcp-servers.test.ts`, `src/main/user-wide-mcp-servers.test.ts`.
+
+**Signing in to an MCP server of a chat on another machine** (the page opens in this device's browser, which ends on an
+address that does not load here, and the person pastes that address back): the check and the request on the machine that
+runs the chat are `src/main/mcp-sign-in-return.ts`, called from `mcpServerAction` in `src/main/conversation-runtime.ts`. The
+box is `src/renderer/src/components/panels/agentChat/mcpSignIn.tsx` on the desktop and `ChatMcpSheet.tsx` on the phone.
+Tests: `src/main/mcp-sign-in-return.test.ts`, `src/main/mcp-server-status/mcp-server-actions.test.ts`,
+`src/server/core/conversation-host.mcp-server-actions.test.ts`.
+
+**An MCP server's own question** (a form that it asks the person to fill in, a yes or no, or a page to open, in the middle
+of a tool call) on the chat's question card, in Claude Code and Codex chats: `src/main/providers/mcp-elicitation.ts`, which
+reads a form as the ACP agents' forms are read (`src/main/providers/acp-questions.ts`) and cancels what the card cannot
+show. Tests: `src/main/providers/mcp-elicitation.test.ts`.
+
+**A project's instructions in a Claude chat** (its `CLAUDE.md` files, their `@path` imports and its rules, with the
+project's settings left off, and a line in the chat when one was too large to include):
+`src/main/providers/claude-project-instructions.ts`, called where `claude-agent-provider.ts` starts the child. Tests:
+`src/main/providers/claude-agent-provider-project-instructions.test.ts`.
+
 **Workflows** (a Claude Code workflow the chat's agent ran: a sand Workflow pill while it runs, and its board in
 place of the chat, a stop on the window's history, with its phases, counts, time, tokens and Stop, then its agents
 queued, running and done; a card opens a pop-out whose agents open as chats; the Agents pill lists every live
@@ -127,6 +189,18 @@ reads too. The desktop's board is `src/renderer/src/components/panels/agentChat/
 `src/renderer/src/components/workspace/windowNavigationBoard.test.ts`,
 `mobile/src/features/conversations/chatPills.regression.test.js`.
 
+**Codex chats** (its thinking, a message into a running turn, a question that it does not wait for, commands and
+sub-agents that outlast their turn, stopping one of them, and Edit from here):
+`src/main/providers/codex-conversation-provider.ts` over `codex-json-rpc.ts`, with each step's row read by
+`codex-items.ts`. What the runtime does for every provider with a member of the same kind is in
+`src/main/conversation-runtime.ts`: `answerOpenQuestion` sends the answer to a question marked `blocking: false`, and a
+session that starts closes the commands that the one before it left open. `src/server/core/conversation-host.ts` starts
+a chat's session again for an answer from a paired machine or the phone. How each part works is in
+`docs/conversations.md` and `docs/design/conversation-stateful-provider-contract.md`. Tests:
+`src/main/providers/codex-conversation-provider.test.ts`, `src/main/conversation-runtime-codex.test.ts` (the adapter
+and the runtime together, on message shapes recorded from Codex), `src/server/core/conversation-host.test.ts`,
+`packages/conversation-timeline/test/conversationProjection.test.ts`.
+
 **Actions for a chat** (the "+" menu's This chat group: Compact, Hand off, Fork from…, Rewind to…, and the
 Actions card behind "All actions for this chat…"): `src/renderer/src/components/panels/agentChat/chatActions.tsx`,
 on the pills' card (`ChatPillCard`) and the "+" menu's `thisChat` section; each runs its older door's code
@@ -137,6 +211,32 @@ when picked. Which actions and which commands a chat has is
 (`mobile/src/features/conversations/chatActionsLogic.ts`, `ChatActionsSheet.tsx`, pages of its "+"). Tests:
 `src/renderer/src/components/panels/agentChat/chatActions.test.tsx`, `AgentChatView.paired.test.tsx`,
 `packages/conversation-timeline/test/chatActions.test.ts`, `mobile/src/features/conversations/chatActions.regression.test.js`.
+
+**A chat whose saved session is gone** (a Claude chat whose session file was cleaned up goes on in a new session
+that is pointed at the chat's messages, with one line where that happened): found by `ensureResumableTranscript`
+(`src/main/providers/claude-transcript-integrity.ts`) as `claude-agent-provider.ts` starts the child, and handed off by
+`handOffLostSession` in `src/main/conversation-runtime.ts`, as a `context_handed_off` marked `sessionLost`. Tests:
+`src/main/conversation-runtime-handoff.test.ts`, `src/main/providers/claude-agent-provider-handoff.test.ts`,
+`packages/conversation-timeline/test/handoff.test.ts`.
+
+**Moving a chat to another agent** (the chat's model picker lists the other agents, and one line shows where the chat
+moved): `switchAgent` in `src/main/conversation-runtime.ts`, with what the new agent is told in
+`src/main/conversation-handoff-recap.ts`; the checks and the permission in `src/server/core/conversation-host.ts` and
+`conversation-agent-switch.ts`; the pickers in `AgentChatView.tsx` and, on the phone, `ConversationScreen.tsx`. Tests:
+`src/main/conversation-runtime-switch.test.ts`, `src/server/core/conversation-host.agent-switch.test.ts`,
+`AgentChatView.paired.test.tsx`.
+
+**What Claude scheduled in a chat** (a wakeup, a loop or a cron task, listed in the Running pill with when it runs;
+the chat's process is kept for it and the chat reads as resting): read from Claude Code's Stop hook, with the limits
+on how long a process is kept, in `src/main/providers/claude-schedules.ts`, followed in `claude-agent-provider.ts`
+(`followSchedules`) and carried as a `scheduled` entry of `backgroundTasks`. Tests:
+`src/main/providers/claude-agent-provider-schedules.test.ts`, `packages/conversation-timeline/test/backgroundTasks.test.ts`,
+`src/main/conversation-runtime-lifecycle.test.ts`, `mobile/src/features/conversations/chatPills.regression.test.js`.
+
+**A message steered in during a long command** (the shell command that a Claude chat's turn waits on goes to the
+background, so that the message is read at once): `moveWaitedOnCommandsToBackground` in
+`src/main/providers/claude-agent-provider.ts`, beside the same for a sub-agent. Tests:
+`src/main/providers/claude-agent-provider-steer-command.test.ts`, `claude-agent-provider-spare-agents.test.ts`.
 
 **The Knowledge pill** (shows while the chat's project has a knowledge base; its card names where it is):
 `ChatPillsRow` in `src/renderer/src/components/panels/agentChat/chatPills.tsx`, read in `AgentChatView.tsx` through
@@ -258,6 +358,10 @@ its chats the desktop's windows have in front from `src/server/core/shown-chats-
 `src/main/automation/conversation-lifecycle.test.ts`, `src/server/core/studio-settlement.test.ts`,
 `src/server/core/shown-chats-push.test.ts`.
 
+**When a snoozed chat comes back**: the wake times are in `src/renderer/src/utils/workspaceSnooze.ts` and the menu's
+pages, with Custom's day and time, in `src/renderer/src/components/workspace/sidebar/snoozePages.tsx`. The phone's are
+`mobile/src/features/conversations/snoozeLogic.ts` and `SnoozeTimePicker` in `mobile/src/features/scheduled/ScheduleSheet.tsx`.
+
 **Undo a Settle or a Snooze** (the toast's Undo, and ⌘Z outside a text field): the groups, the toast and the conflict
 rule are in `src/renderer/src/components/workspace/sidebar/chatUndo.ts`, which the sidebar's Settle and Snooze feed for
 every chat (`WorkspaceSidebar.tsx`), and the command is `chat.undo` (`src/renderer/src/commands/commandRegistry.ts`). An
@@ -318,14 +422,39 @@ of each surface and the check in `src/server/agent-surfaces/`; the card in
 (section 16). Tests: `src/server/agent-surfaces/agent-surfaces.test.ts`,
 `src/renderer/src/components/panels/agentChat/agentSurface/AgentSurfaceCard.test.tsx`.
 
+**Secrets that a chat's agent asks for** (`secret.ask`, `secret.fetch`): the asks, where a value is kept and
+for how long, and the tools in `src/server/agent-secrets/`; the request that carries a value in
+`src/main/module-host/secret-request.ts`, shared with the extensions' secrets (`src/main/module-host/module-secrets.ts`);
+the masking of a saved value in what a chat records in `src/server/agent-secrets/secret-mask.ts` and
+`src/main/conversation-secret-stream.ts`. The card is
+`src/renderer/src/components/panels/agentChat/secretAsk/SecretAskCard.tsx`, and the phone's is
+`mobile/src/features/conversations/SecretAskCard.tsx`. Wire: `agentSecrets.*` (capability `agent-secrets`,
+`packages/studio-protocol/src/agent-secrets.ts`). An extension's own box is the catalogue's SecretField
+(`src/renderer/src/components/extensions/components/componentsSecret.tsx`), saved with `surfaces.saveSecret`.
+While an ask waits, the chat's phase is `waiting_for_input`, as with an open question: `waitingSince` in
+`agent-secrets.ts`, read by `src/main/conversation-runtime.ts` (`personAwaitedSince`) and wired in
+`src/server/core/studio-core.ts`, which also gives such a chat its session again after a restart.
+Tests: `src/server/agent-secrets/agent-secrets.test.ts`, `src/main/conversation-secret-stream.test.ts`,
+`src/main/conversation-runtime-person-awaited.test.ts`, `src/server/core/studio-secret-waits.test.ts`,
+`src/renderer/src/components/panels/agentChat/secretAsk/SecretAskCard.test.tsx`,
+`src/renderer/src/components/extensions/components/componentsSecret.test.tsx`, and end to end in
+`src/seams/studioRpcSeam.test.ts`.
+
 **Sub-agents** (a chat's agents as chats of their own): `src/main/subagent-lifecycle.ts`,
 `src/main/automation/subagent-tools.ts`; in the view `src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx`
-and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. A finished one is given another
+and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. With `worktree: true` it works in a worktree of
+its own, cut by `src/main/conversation-launch-service.ts` and brought back by
+`src/main/worktree-pool/chat-folder-guard.ts`. A finished one is given another
 task in its same CLI session with `subagent.resume`, and its row counts the rounds. One that a usage limit stopped is
 resumed as a new round when the limit resets (`src/main/usage-limits/resume.ts`, wired in `src/server/core/studio-core.ts`),
-and its row says until when it waits. Doc: `docs/conversations.md`
+and its row says until when it waits. One whose CLI is not signed in has that CLI's sign-in in the chat that started
+it, under the row that says it failed (placed by `src/shared/subagent-sign-in-place.ts`, drawn by
+`src/renderer/src/components/panels/agentChat/SubagentSignIn.tsx`; the phone's in
+`mobile/src/features/conversations/ConversationScreen.tsx`), and the server that ran the sign-in gives it its task again
+as a new round (`src/main/subagent-sign-in.ts`). Doc: `docs/conversations.md`
 ("Subagents as full chats"). Tests: `src/main/automation/subagent-tools.test.ts`,
-`src/server/core/subagent-resume.test.ts` (a resume end to end, through the host and the runtime).
+`src/server/core/subagent-resume.test.ts` (a resume end to end, through the host and the runtime),
+`src/main/subagent-sign-in.test.ts`, `src/renderer/src/components/panels/agentChat/SubagentSignIn.test.tsx`.
 
 **Plugin offers in a chat** (`plugin.offer`): `src/main/automation/plugin-tools.ts`,
 `src/renderer/src/components/panels/agentChat/pluginOffer/PluginOfferCard.tsx`; the phone's card, which
@@ -341,7 +470,9 @@ Tests: `src/main/automation/cli-tool-offer.test.ts`.
 
 **Scheduled messages and usage-limit resumes**: `src/main/scheduled-messages/scheduled-messages.ts`,
 `src/server/core/studio-scheduled-messages.ts`, `src/main/usage-limits/`; what extensions read of them in
-`src/main/module-host/module-usage-limits.ts`. A resume covers the chat, a sub-agent that the app runs, and the
+`src/main/module-host/module-usage-limits.ts`. A reading older than five minutes is read again when a window's list of
+limits opens or a paired device opens a chat (`src/main/usage-limits/refresh.ts`): the CLI is asked, and no message is
+sent. A resume covers the chat, a sub-agent that the app runs, and the
 sub-agents of an agent CLI that the limit stopped, which its parent's resume names. The same ledger sends on the
 chats and sub-agents that a restart, an update or a crash cut short: written down as the server stops
 (`recordRestart`, a leg of `src/server/desktop/desktop-server.ts` and of `studio-core.ts`'s own shutdown), and after
@@ -464,6 +595,15 @@ mutation classes in
 `src/main/automation/tailnet/tailnet-scopes.ts`. The listed tools are recorded in
 `src/main/automation/__fixtures__/gateway-tools-list.json`. Doc:
 `docs/connecting-an-mcp-client.md`. Tests: `src/main/automation/tailnet/tailnet-device-mcp-reach.test.ts`.
+A tool that waits (`subagent.*` and `conversation.wait` with a wait, `surface.ask`) starts with `beginGatewayWait` in
+`src/server/tools/client-tool-gateway.ts`, which cuts the wait to what the agent's CLI holds a call open for and says when
+the agent gave up. Codex's limit is set in `src/main/codex-mcp-overrides.ts`. Tests: `src/main/automation/mcp-dispatch.test.ts`.
+
+**The short list of tools** (an agent that sends its model every tool it is given is listed a few of ours and
+`tool_search`, which adds the tools it finds to that connection's own list, so each is then called, asked about, shown and
+audited by its own name; OpenCode 1.x): `src/main/automation/short-tool-list.ts`, used by `mcp-dispatch.ts`. The profile's
+`shortToolList` in `src/main/providers/acp-conversation-provider.ts` switches it on, and the stdio bridge declares it on
+connect. Tests: `src/main/automation/short-tool-list.test.ts`.
 
 **Agent-to-chat tools** (`conversation.send`, `.read`, `.wait`, `.interrupt`): `src/main/automation/conversation-chat-tools.ts`;
 `conversation.create`, `.settle` and the rest in `src/main/automation/conversation-tools.ts`.
@@ -1372,6 +1512,12 @@ that it shares with the conversation service (`src/main/module-host/chat-follows
 activity"). Tests: `src/main/module-host/module-activity-steps.test.ts`,
 `src/main/module-host/module-activity-follow.test.ts`, `packages/extension-sdk/test/testing.test.ts`.
 
+**A chat goes on when its own agents are done**: `src/server/core/background-agent-wakes.ts`. Claude Code does this by
+itself. For Codex, whose adapter marks the result (`agentNotTold`), the chat is sent one message with what its agents
+said, drawn as any agent notice is. It happens once for each message from a person, never after Stop, and never while
+the chat waits for the person or holds queued messages. A command that finishes wakes nobody. Tests:
+`src/server/core/background-agent-wakes.test.ts`.
+
 **Usage limits for extensions** (`getUsageLimitsService`, `limits:read`, a chat summary's `usageLimit`):
 `src/main/module-host/module-usage-limits.ts`, provided in `src/main/modules/host-data-services.ts` from
 `src/main/usage-limits/store.ts`; the summary's notice in `src/main/module-host/module-conversation-service.ts`; the
@@ -1624,12 +1770,21 @@ paths of `src/renderer/src/components/workspace/WorkspaceManager.tsx`; shown in
 **Skills and plugins**: `src/main/skills/`, `src/server/agent-setup/`, `src/main/marketplace/` (Claude Code
 plugins from the marketplace). Doc: `resources/marketplace/README.md`.
 A plugin's MCP server is installed for every project, unless it runs out of the plugin's own files in one project
-(`src/shared/mcp/server-from-scanned.ts`). A plugin's panel has Connect, which installs its servers without its skills
+(`src/shared/mcp/server-from-scanned.ts`). A server that a person describes by hand is for every project too. A plugin's
+panel has Connect, which installs its servers without its skills
 (`src/renderer/src/components/workspace/globalSurface/extensions/plugins/PluginDetailPane.tsx`). Claude Code and Codex
 chats get the servers for every project with the extensions' servers (`userWideChatMcpServers` in
 `src/main/conversation-launch-service.ts`, `withUserMcpServers` in `src/main/conversation-runtime.ts`), so a Claude chat
 that is already open adds one at its next turn and a Codex chat at its next start. Tests:
 `src/main/user-wide-mcp-servers.test.ts`.
+
+**Adding and changing an MCP server** (Extensions ▸ MCP servers: one form for a new server and for one that is there, with
+variables and headers that can be secrets): `src/renderer/src/components/extensions/McpServerForm.tsx`, saved by
+`mcpServers.save` in `src/server/mcp-servers/mcp-server-form.ts`. The settings keep the names of the secrets. Their values
+are sealed in `mcp-server-values.json` (`mcp-server-values.ts` beside it), filled in for each chat as its agent starts, and
+reach a terminal through its environment (`terminal-server-values.ts`). Codex chats get every server's values with the
+thread (`codexMcpServerArgs`). Arguments are read and shown by `src/shared/mcp/argument-line.ts`. Tests:
+`src/server/mcp-servers/mcp-server-form.test.ts`, `src/shared/mcp/argument-line.test.ts`, `ExtensionsPage.test.tsx`.
 
 **Skill marks** (the mark beside every skill: its plugin's logo, else a glyph a word in its name picks, else
 a shape its name hashes to): the picking and the drawings in `packages/conversation-timeline/src/skillGlyphs.ts`,
@@ -1915,6 +2070,21 @@ and started from its package manager's launcher in `src/main/providers/cli-child
 `src/main/cli-update-settle.test.ts`, `src/main/command-on-path.test.ts`,
 `src/main/providers/cli-child-process.windows.test.ts`, `src/renderer/src/components/settings/CliUpdatePanel.test.tsx`.
 
+**Agents that the person adds** (Settings ▸ Agents ▸ Agents you add: any program that speaks the Agent Client
+Protocol): what such an agent is, and the rule that tells one from its id alone (`acp-<name>`, with the chat provider
+`acp-<name>-agent`), in `packages/studio-protocol/src/custom-agents.ts`. The server keeps them in
+`src/server/custom-agents/custom-agent-store.ts`, with their variables sealed, and `custom-agent-service.ts` starts one
+before it saves it. `agent-registry.ts` reads and checks the public registry's list, and `agent-installer.ts` installs a
+version of an agent from it. A chat on one runs on the shared provider with the profile in
+`src/main/providers/custom-agent-profile.ts`. The list and its form are
+`src/renderer/src/components/settings/CustomAgentsSection.tsx`, and the registry's search is `AgentRegistryList.tsx`
+beside it. An agent wears its first letter, on the desktop
+(`CliIcon.tsx`) and the phone (`mobile/src/components/glyphs/CliLogo.tsx`). Wire: `customAgents.*`, an owner's alone
+(`packages/studio-protocol/src/agent-settings.ts`). A managed policy turns them off with `limits.agents.allowCustom`.
+Tests: `src/server/custom-agents/custom-agent-service.test.ts`, `agent-registry.test.ts` and `agent-installer.test.ts`
+beside it, `packages/studio-protocol/test/custom-agents.test.ts`,
+`src/renderer/src/components/settings/CustomAgentsSection.test.tsx`.
+
 **Model lists** (each CLI's models in every picker and in Settings ▸ Agents): the merge of what the CLI
 reports, the model manifest and the person's own ids in `src/shared/cli-model-catalog.ts`; the manifest in
 `src/shared/cli-model-manifest.json` (refreshed from the repository by
@@ -1933,15 +2103,29 @@ auth status, that it is signed out fails its chat's start with the same sign-in 
 `packages/conversation-timeline/test/agentFailure.test.ts`, `src/main/providers/agent-failure-kinds.test.ts`,
 `src/main/providers/acp-conversation-provider.test.ts`.
 
+**Chats over the Agent Client Protocol** (Cursor, OpenCode, Grok Build, Kimi Code, Antigravity and the agents that the
+person adds): one provider,
+`src/main/providers/acp-conversation-provider.ts`, with a row for each agent in its `ACP_PROFILES`, which holds
+everything that differs between them. How an agent's own tool calls are read is
+`src/main/providers/acp-tool-calls.ts`, its errors `acp-failures.ts`, and the model list kept for an agent that
+cannot be asked for one `acp-model-memory.ts`. What OpenCode 1.x says beside the protocol (its subagents' permission
+requests, its questions, its waits) comes through `opencode-side-channel.ts`. Its questions, and any agent's forms,
+are read in `acp-questions.ts`, and what Grok Build says in shapes of its own (its tool calls and token counts) in
+`grok-messages.ts`. The behaviour is written up in `docs/conversations.md`. Tests:
+`src/main/providers/acp-conversation-provider.test.ts`, `acp-conversation-provider-gateway.test.ts`,
+`opencode-side-channel.test.ts`, `grok-messages.test.ts`, `acp-questions.test.ts`.
+
 **Signing in from the chat** (a chat whose agent is not signed in shows one button, "Sign in to Claude Code", in place
 of the failure, on every client): the failure is the agent's own (Claude Code's `authentication_failed`, Codex's
-`unauthorized`, an ACP agent's `auth_required` through `acpSignInRequired`). The button runs the agent's own sign-in
+account read that names no account, its `unauthorized` or a connection refused with 401, an ACP agent's
+`auth_required` through `acpSignInRequired`, or Cursor's own sentence for it sent as a reply, read in
+`src/main/providers/acp-failures.ts`). The button runs the agent's own sign-in
 with no terminal on the server that runs the chat (`providers.signInStart` and the calls after it, in
 `src/server/machine/machine-sign-in.ts`), in the config folder of the setup that the chat started in, and sends the
 failed message again once it has finished. Which CLIs have such a sign-in, and what each is called:
 `agentSignInName` in `packages/client-runtime/src/capabilities/chatCapabilities.ts`. The desktop's card is
-`src/renderer/src/components/panels/agentChat/ChatSignIn.tsx`, wired in `AgentChatView.tsx` through the chat's
-services (`studioChat.ts`). The phone's is `ChatSignIn` in `mobile/src/features/conversations/conversationParts.tsx`,
+`src/renderer/src/components/panels/agentChat/ChatSignIn.tsx`, wired through the chat's services (`studioChat.ts`) by
+`src/renderer/src/components/panels/agentChat/useChatSignIn.ts`, for the chat and for each of its sub-agents. The phone's is `ChatSignIn` in `mobile/src/features/conversations/conversationParts.tsx`,
 with `mobile/src/features/conversations/chatSignInLogic.ts`. A CLI with no such sign-in keeps the terminal or the
 command in words (`cliSignIn.ts`). Tests: `src/server/machine/machine-sign-in.test.ts`,
 `src/renderer/src/components/panels/agentChat/turnErrorBlock.test.tsx`,

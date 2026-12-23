@@ -45,6 +45,7 @@
 // words are the extension's, and the agent is told so.
 
 import { CHAT_QUOTE_MAX_CHARS } from '../../packages/extension-sdk/src/chat-quote'
+import { draftWithReferenceNames } from './chat-reference'
 import { copy } from './copy'
 
 /** The scheme a quote's address is written in. */
@@ -465,12 +466,13 @@ export function quotesToPlainText(text: string): string {
 
 /**
  * The message on one line's worth of words: each quote as its passage in
- * quotation marks, cut short, with the comment after it in brackets. What a
+ * quotation marks, cut short, with the comment after it in brackets, and each
+ * chat, pull request or model it names as its name. What a
  * title, a preview or an excerpt reads, where a block would not fit.
  */
 export function quotesToInlineText(text: string): string {
   const quotes = collectQuotes(text)
-  if (!quotes.length) return text
+  if (!quotes.length) return draftWithReferenceNames(text)
   let out = ''
   let at = 0
   for (const quote of quotes) {
@@ -479,7 +481,7 @@ export function quotesToInlineText(text: string): string {
     out += `${text.slice(at, quote.from)}“${passage}”${comment ? ` (${comment})` : ''}`
     at = quote.to
   }
-  return `${out}${text.slice(at)}`
+  return draftWithReferenceNames(`${out}${text.slice(at)}`)
 }
 
 /**

@@ -106,6 +106,7 @@ export const PHONE_DRAWN_COMPONENTS = [
   "Dialog",
   "Drawer",
   "DateTimeInput",
+  "SecretField",
   "Timeline",
 ] as const;
 

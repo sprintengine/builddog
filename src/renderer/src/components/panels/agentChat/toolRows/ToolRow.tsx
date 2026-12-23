@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useMemo, useRef, useState } from 'react'
+import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ConversationToolDetail, ConversationJsonValue } from '../../../../../../shared/conversation-runtime'
 import { presentToolItem, type ToolPresentation } from '../../../../../../shared/conversation/presentation'
 import { labelCommand } from '../../../../../../shared/conversation/commandLabel'
@@ -9,7 +9,6 @@ import {
   CopyGlyphButton,
   GhostButton,
   InlineNotice,
-  MediaButton,
   RowButton,
   Spinner,
   Tooltip,
@@ -26,6 +25,7 @@ import { ConversationFileLink, conversationText, useConversationLinkContext } fr
 import { useConversationDisclosure } from '../conversationViewState'
 import type { TranscriptToolEntry } from '../conversationProjection'
 import { AnsiOutput } from '../AnsiOutput'
+import { isNearConversationEnd } from '../useStickToBottom'
 import { deriveEditHunks } from '../../../../../../shared/conversation/editHunks'
 import {
   lineCountedStep,
@@ -41,10 +41,13 @@ import { useConversationTransport } from '../conversationTransport'
 import { useShellReach } from '../shellReach'
 import { useRemoteChat } from '../remoteChatRegistry'
 import { pairedRoute } from '../../../../studio/environmentStudio'
-import { isPreviewableImagePath, useToolImage } from '../useLocalImage'
+import { WebLink } from '../WebLink'
+import { webSearchLinks } from '../../../../../../shared/conversation/webSearchLinks'
+import { useToolImage } from '../useLocalImage'
+import { systemViewer, ViewablePicture } from '../pictureViewer'
+import { isPreviewableImagePath } from '../../../../../../shared/links/imageSource'
 import { treeRelativePath } from '../../../../utils/fileTreeEntries'
 import { revealLabel } from '../../../../utils/revealLabel'
-import { showToast } from '../../../../store/toastStore'
 import { ChevronRightGlyph, ToolKindGlyph } from './ToolKindGlyph'
 import { InlineMarkdown } from './InlineMarkdown'
 import { useClientToolOrigin } from '../../../../studio/clientTools'
@@ -166,18 +169,26 @@ export function HighlightedCommand({ command }: { command: string }) {
 // scrolls the command out of sight; each has its own copy, because the one
 // wanted again is usually the command and the one pasted into a bug is the
 // output. The exit status sits on the header line in words the eye can skip —
-// quiet at 0, the error tone otherwise.
+// quiet at 0, the error tone otherwise. While the command runs, the output
+// follows its newest line, unless the reader has scrolled up from it.
 function CommandPanel({
   command,
   output,
   lines,
   exitCode,
+  running,
 }: {
   command: string
   output: string
   lines: AnsiLine[]
   exitCode?: number
+  running: boolean
 }) {
+  const scroller = useRef<HTMLDivElement>(null)
+  const following = useRef(running)
+  useLayoutEffect(() => {
+    if (following.current && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
+  }, [output])
   return (
     <div className="group/tool-panel rounded-sm border border-[color:var(--border-subtle)] bg-[color:var(--terminal-bg)] font-mono text-meta leading-relaxed text-[color:var(--terminal-fg)]">
       <div className="flex items-start gap-2 py-1 pl-3 pr-1">
@@ -215,7 +226,14 @@ function CommandPanel({
           <div className="absolute right-1 top-1 opacity-0 group-hover/tool-output:opacity-100 focus-within:opacity-100">
             <CopyGlyphButton text={output} label={appCopy.panels.agentChat.toolRows.toolRow.copyOutput} size="xs" />
           </div>
-          <div className="max-h-72 overflow-auto px-3 py-2">
+          <div
+            ref={scroller}
+            data-command-output=""
+            className="max-h-72 overflow-auto px-3 py-2"
+            onScroll={({ currentTarget: { scrollTop, scrollHeight, clientHeight } }) => {
+              following.current = running && isNearConversationEnd(scrollTop, scrollHeight, clientHeight)
+            }}
+          >
             <AnsiOutput lines={lines} />
           </div>
         </div>
@@ -223,8 +241,6 @@ function CommandPanel({
     </div>
   )
 }
-
-export { isPreviewableImagePath }
 
 // A read is shown as a picture only when what the agent read was pixels. An SVG
 // is markup the agent read as text, and that text is what it went on.
@@ -234,12 +250,16 @@ export function previewsAsImage(path: string): boolean {
 
 export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?: ConversationToolDetail }) {
   const input = object(detail?.input ?? tool.input)
-  const output = pretty(detail?.output ?? tool.output)
+  const running = tool.status === 'running'
+  // A running step's output is the one still arriving: a copy fetched while it
+  // ran is already behind it.
+  const output = pretty((running ? undefined : detail?.output) ?? tool.output)
   const presentation = presentToolItem(toolPresentationInput(tool))
   const kind = presentation.icon
   // Parsing megabytes of fetched output on every render (each streamed token
   // re-renders the turn) stalls the chat; it only changes with the output.
   const ansi = useMemo(() => (kind === 'command' ? parseAnsi(output) : null), [kind, output])
+  const found = useMemo(() => (kind === 'web' ? webSearchLinks(output) : null), [kind, output])
   const path = String(input.path ?? input.file_path ?? '')
   const status = detail?.status ?? tool.outputStatus
   if (status === 'declined' || status === 'stopped')
@@ -253,7 +273,7 @@ export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?:
   if (kind === 'command') {
     const command = String(input.command ?? input.cmd ?? tool.summary ?? '')
     const exitCode = detail?.exitCode ?? tool.exitCode
-    return <CommandPanel command={command} output={output} lines={ansi ?? []} exitCode={exitCode} />
+    return <CommandPanel command={command} output={output} lines={ansi ?? []} exitCode={exitCode} running={running} />
   }
   if (tool.name === 'GenerateImage' && status !== 'error') {
     const prompt = String(input.prompt ?? '')
@@ -337,12 +357,18 @@ export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?:
     // the label had to shorten it.
     const query = String(input.query ?? input.pattern ?? input.url ?? input.path ?? '')
     return (
-      <ToolPanel copyText={output || undefined}>
+      <ToolPanel copyText={output || undefined} mono={!found}>
         {query && !presentation.title.includes(query) ? (
           <div className="mb-1.5 text-[color:var(--text-strong)]">{conversationText(query)}</div>
         ) : null}
         <div className="text-[color:var(--text-muted)]">
-          {output ? <LinkedOutput output={output} /> : appCopy.panels.agentChat.toolRows.toolRow.noResults}
+          {found ? (
+            <WebSearchResults {...found} />
+          ) : output ? (
+            <LinkedOutput output={output} />
+          ) : (
+            appCopy.panels.agentChat.toolRows.toolRow.noResults
+          )}
         </div>
         <ToolImages images={tool.images} toolUseId={tool.id} />
       </ToolPanel>
@@ -363,24 +389,16 @@ export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?:
   )
 }
 
-// The pictures a step returned (a browser screenshot), kept on this desktop
-// when the step ran (`images` on its output): shown, since a screenshot's
-// size says nothing about what was on it. A chat followed from another
-// device names files over there, which nothing serves by name, so it says
-// how many there are instead.
+// The pictures a step returned (a browser screenshot), kept on the chat's
+// machine when the step ran (`images` on its output): shown, since a
+// screenshot's size says nothing about what was on it. A chat followed from
+// another machine asks for each by the step and its place among them.
 function ToolImages({ images, toolUseId }: { images: readonly string[] | undefined; toolUseId: string }) {
-  const { openDocument } = useShellReach()
   if (!images?.length) return null
-  if (!openDocument)
-    return (
-      <p className="mt-2 text-[color:var(--text-muted)]">
-        {appCopy.panels.agentChat.toolRows.toolRow.stepReturnedPictures(images.length)}
-      </p>
-    )
   return (
     <div data-tool-images="" className="mt-2 flex flex-col items-start gap-2">
-      {images.map((path) => (
-        <ImagePreview key={path} path={path} toolUseId={toolUseId} />
+      {images.map((path, index) => (
+        <ImagePreview key={path} path={path} toolUseId={toolUseId} image={index} />
       ))}
     </div>
   )
@@ -390,8 +408,8 @@ function ToolImages({ images, toolUseId }: { images: readonly string[] | undefin
 // read, and a path to a screenshot says nothing about what was on it. A remote
 // conversation's path names a file over there, so its picture is asked of that
 // machine by the step, where the machine serves pictures at all.
-function ImagePreview({ path, toolUseId }: { path: string; toolUseId: string }) {
-  const current = useToolImage(toolUseId, path)
+function ImagePreview({ path, toolUseId, image }: { path: string; toolUseId: string; image?: number }) {
+  const current = useToolImage(toolUseId, path, image)
   if (!current.resolved)
     return (
       <p className="text-[color:var(--text-muted)]">{appCopy.panels.agentChat.toolRows.toolRow.thisImageIsOnAnother}</p>
@@ -403,18 +421,22 @@ function ImagePreview({ path, toolUseId }: { path: string; toolUseId: string }) 
       <p className="text-[color:var(--text-muted)]">{appCopy.panels.agentChat.toolRows.toolRow.thisImageIsNoLonger}</p>
     )
   if (!current.src) return <Spinner label={appCopy.panels.agentChat.toolRows.toolRow.loadingImage} />
+  const name = path.split(/[\\/]/).at(-1) ?? path
   return (
-    <img
+    <ViewablePicture
       src={current.src}
-      alt={path.split(/[\\/]/).at(-1) ?? path}
-      className="block max-h-64 max-w-full rounded-sm border border-[color:var(--border-subtle)] object-contain"
+      name={name}
+      label={appCopy.panels.agentChat.toolRows.toolRow.open(name)}
+      elsewhere={systemViewer(current.src, name)}
+      className="w-fit max-w-full"
+      imageClassName="block max-h-64 max-w-full object-contain"
     />
   )
 }
 
 // A picture the agent made is what the step was for, so it shows under its row
-// without the row being opened, at a size that says what it is. A click hands
-// it to the system's viewer, as an attached image is; where it was saved is a
+// without the row being opened, at a size that says what it is. A click
+// opens it larger; where it was saved is a
 // click away for keeping it. A picture that cannot be shown here draws nothing:
 // the row, opened, says why. A picture made on a paired machine has no folder
 // here to reveal.
@@ -422,30 +444,17 @@ function GeneratedImage({ path, prompt, toolUseId }: { path: string; prompt?: st
   const current = useToolImage(toolUseId, path)
   if (!current.resolved || current.failed) return null
   if (!current.src) return <Spinner label={appCopy.panels.agentChat.toolRows.toolRow.loadingImage} />
-  const src = current.src
-  const [, mediaType = 'image/png', dataBase64 = ''] = /^data:([^;]+);base64,(.*)$/s.exec(src) ?? []
   const label = prompt || appCopy.panels.agentChat.toolRows.toolRow.generatedImage
   return (
     <figure data-generated-image="" className="mb-1.5 ml-6 mt-1 flex flex-col items-start gap-1">
-      <MediaButton
-        aria-label={appCopy.panels.agentChat.toolRows.toolRow.open(label)}
+      <ViewablePicture
+        src={current.src}
+        name={label}
+        label={appCopy.panels.agentChat.toolRows.toolRow.open(label)}
+        elsewhere={systemViewer(current.src)}
         className="max-w-full"
-        onClick={() =>
-          void window.api.openImageAttachment({ mediaType, dataBase64 }).catch((error: unknown) =>
-            showToast({
-              tone: 'error',
-              title: appCopy.panels.agentChat.toolRows.toolRow.couldNotOpenThatImage,
-              description: error instanceof Error ? error.message : String(error),
-            }),
-          )
-        }
-      >
-        <img
-          src={src}
-          alt={label}
-          className="block max-h-96 max-w-full rounded-sm border border-[color:var(--border-subtle)] object-contain"
-        />
-      </MediaButton>
+        imageClassName="block max-h-96 max-w-full object-contain"
+      />
       {prompt || !current.remote ? (
         <figcaption className="flex min-w-0 max-w-full items-center gap-2 text-meta text-[color:var(--text-subtle)]">
           {prompt ? (
@@ -553,6 +562,26 @@ function ReadOutput({ output, path }: { output: string; path: string }) {
 const LINKED_OUTPUT_LINES = 200
 const LINKABLE =
   /^[([{"'<]*(?:[a-z][a-z0-9+.-]*:\/\/|~?\.{0,2}\/|[A-Za-z]:[\\/]|[\w@.-]+[\\/]|[\w@-][\w@.-]*\.[A-Za-z][\w]{0,9}(?::\d+){0,2}[:.,;)\]}'">]*$)/u
+
+/** The pages that a web search found, each by its title, then what the search said about them. */
+function WebSearchResults({ links, text }: NonNullable<ReturnType<typeof webSearchLinks>>) {
+  return (
+    <div className="space-y-2">
+      <ul className="space-y-1">
+        {links.map((page) => (
+          <li key={page.url} className="truncate">
+            <WebLink href={page.url}>{page.title}</WebLink>
+          </li>
+        ))}
+      </ul>
+      {text ? (
+        <div className="whitespace-pre-wrap break-words">
+          <LinkedOutput output={text} />
+        </div>
+      ) : null}
+    </div>
+  )
+}
 
 // Where the linked lines end: just past the last one's newline.
 function linkedHeadLength(output: string): number {
@@ -769,9 +798,9 @@ export const ToolRow = memo(function ToolRow({
   const detailKey = `${environment.id ?? environment.route ?? ''}:${key}:${tool.id}`
   // Open or closed is the view's, as every other row's is: filed by its key.
   const [open, setOpen] = useConversationDisclosure(context?.viewKey ?? '', `tool:${tool.id}`, false)
-  const [detail, setDetail] = useState<ConversationToolDetail | undefined>(() => cachedDetail(detailKey))
-  // Output fetched while the tool was still running is a snapshot of a moving
-  // target: it is shown but never cached, and can be fetched again.
+  const [fetched, setFetched] = useState<ConversationToolDetail | undefined>(() => cachedDetail(detailKey))
+  // What was fetched while the tool was still running is a snapshot of a moving
+  // target: it is never cached, and it is dropped once the tool has finished.
   const [partial, setPartial] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string>()
@@ -779,6 +808,7 @@ export const ToolRow = memo(function ToolRow({
   // A tool an app gave agents says whose it is.
   const origin = useClientToolOrigin(tool.name)
   const running = tool.status === 'running'
+  const detail = partial && !running ? undefined : fetched
   const expandable = toolHasBody(tool, presentation.icon)
   const tone = running ? 'running' : presentation.tone
   const settledAt = running ? undefined : (tool.completedAt ?? tool.startedAt)
@@ -823,7 +853,7 @@ export const ToolRow = memo(function ToolRow({
         if (stillRunning) forgetDetail(detailKey)
         else cacheDetail(detailKey, result.detail)
         setPartial(stillRunning)
-        setDetail(result.detail)
+        setFetched(result.detail)
       } else setError(result.message)
     } catch (failure) {
       setError(
@@ -955,7 +985,9 @@ export const ToolRow = memo(function ToolRow({
           data-tool-step-body=""
           className="mb-1.5 ml-6 mt-1 flex flex-col items-start gap-1.5 text-meta [&>*]:w-full"
         >
-          {heading?.body?.(detail?.output ?? tool.output) ?? <ToolBody tool={tool} detail={detail} />}
+          {heading?.body?.((running ? undefined : detail?.output) ?? tool.output) ?? (
+            <ToolBody tool={tool} detail={detail} />
+          )}
           {detail?.clipped ? (
             <InlineNotice tone="warn">{appCopy.panels.agentChat.toolRows.toolRow.outputTooLongShowingThe}</InlineNotice>
           ) : null}
@@ -972,16 +1004,11 @@ export const ToolRow = memo(function ToolRow({
               {error}
             </InlineNotice>
           ) : null}
-          {!detail && !loading && (tool.truncated || tool.inputTruncated) ? (
+          {/* A running step shows its newest output as it arrives, so the
+              whole of it is offered once there is a whole. */}
+          {!detail && !loading && ((tool.truncated && !running) || tool.inputTruncated) ? (
             <GhostButton size="inline" onClick={() => void fetchDetail()}>
               {appCopy.panels.agentChat.toolRows.toolRow.showFullOutput}
-            </GhostButton>
-          ) : null}
-          {detail && partial && !loading ? (
-            <GhostButton size="inline" onClick={() => void fetchDetail()}>
-              {running
-                ? appCopy.panels.agentChat.toolRows.toolRow.refreshOutput
-                : appCopy.panels.agentChat.toolRows.toolRow.showFinalOutput}
             </GhostButton>
           ) : null}
         </div>

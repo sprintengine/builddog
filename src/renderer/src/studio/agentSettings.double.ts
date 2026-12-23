@@ -45,6 +45,12 @@ function blank(): Api {
     onCliVersionAdvisoriesChanged: () => () => undefined,
     cliModelsDiscover: async () => ({ entries: [], startedAt: '', finishedAt: '' }),
     onCliModelsChanged: () => () => undefined,
+    customAgentsList: async () => null,
+    customAgentsSave: async () => ({ ok: false, message: copy.studio.agentSettingsDouble.noCustomAgentsHere }),
+    customAgentsRemove: async () => undefined,
+    mcpServersSave: async (server) => ({ ok: true, id: server.id ?? 'server' }),
+    customAgentsRegistry: async () => ({ agents: null }),
+    customAgentsInstall: async () => ({ ok: false, message: copy.studio.agentSettingsDouble.noCustomAgentsHere }),
     launchSettingsGet: async () => {
       throw new Error('No launch settings here.')
     },

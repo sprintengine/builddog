@@ -76,10 +76,14 @@ export function conversationTurnInProgress(summary: ConversationSessionSummary):
  * not count the background agents and monitors a finished turn left running:
  * the runtime takes a new message while only those work, so a message waiting
  * for the turn to end (a queued or scheduled one) goes then, rather than
- * waiting out a monitor that may watch CI for an hour.
+ * waiting out a monitor that may watch CI for an hour. Nor does it count a
+ * question that the agent did not wait for. That one keeps the chat's phase at
+ * `waiting_for_input` after its turn, until the person answers or dismisses it.
  */
 export function conversationTurnOpen(summary: ConversationSessionSummary): boolean {
   const phase = summary.phase ?? statusPhase(summary)
+  // A question that holds a turn up has the status `awaiting_approval`.
+  if (phase === 'waiting_for_input' && summary.status === 'ready') return false
   return (
     phase === 'starting' || phase === 'running' || phase === 'waiting_for_approval' || phase === 'waiting_for_input'
   )

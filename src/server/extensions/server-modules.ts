@@ -4,12 +4,14 @@ import { fetchCatalogueBytes, fetchCatalogueJson, type PublicFileReader } from '
 import { GitHubTokenStore } from '../../main/github-token-store'
 import { readModuleOverridesSync } from '../../main/module-host/enablement-store'
 import { loadMainModules, type LoadMainModulesResult } from '../../main/module-host/load-modules'
+import { gateExtensionHostCall } from '../../main/module-host/extension-host-gate'
 import type { McpToolContribution } from '../../main/module-host/main-host'
-import { ScheduledAgentsServiceToken } from '../../main/module-host/service-tokens'
+import { ModuleSecretsServiceToken, ScheduledAgentsServiceToken } from '../../main/module-host/service-tokens'
 import { AGENT_RUNTIME_MANIFEST, createAgentRuntimeModule } from '../../main/modules/agent-runtime-module'
 import { modulePermissionsNow } from './module-permissions-now'
 import { createModuleLifecycle, liveModuleIds } from '../../main/modules/module-lifecycle'
 import { openExtensionPanel } from '../../main/modules/extension-panel-open'
+import { extensionHostService } from '../../../packages/extension-sdk/src/services'
 import type { PanelOpenBudgets } from '../../../packages/extension-sdk/src/panels'
 import type { ExtensionOpener } from '../../shared/extension-open'
 import type { ExtensionRunView } from '../../main/modules/third-party-module-view'
@@ -204,6 +206,23 @@ export function createServerModules(deps: {
             installed.key === extensionId &&
             installed.extension.contributes.panels.some((panel) => panel.id === panelId && panel.ui !== 'surface'),
         ),
+    // As the extension's own `set` is judged: its approval, and who the person's connection is.
+    keepSecret: async (extensionId, secret, invoker) => {
+      const said = copy.server.extensions.surfaces
+      const decision = gateExtensionHostCall({
+        extensionId,
+        method: 'getSecretsService().set',
+        requirement: extensionHostService(ModuleSecretsServiceToken.key)?.methods.set,
+        grant: workers.grantOf(extensionId),
+        invoker,
+      })
+      if (!decision.ok) return { ok: false, message: said.secretNotAllowed }
+      const secrets = load?.kernel.hostFor('@host').getService(ModuleSecretsServiceToken)
+      if (!secrets) return { ok: false, message: said.secretNotKept }
+      const kept = await secrets.set(extensionId, secret.name, secret.value, { allowedOrigins: secret.sites })
+      if (kept.ok) return kept
+      return { ok: false, message: kept.code === 'storage_unavailable' ? kept.message : said.secretNotKept }
+    },
     log: (message) => deps.log(`[extensions] ${message}`),
   })
   hub.serveSurfacesFrom(surfaces)

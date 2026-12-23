@@ -30,7 +30,7 @@ function harness(
 ) {
   const workspaces: Record<string, Workspace> = options.workspaces ?? { 'ws-1': { name: 'Chat 3' } }
   const listeners = new Set<(event: ConversationEvent) => void>()
-  const requests: ChatTitleRequest[] = []
+  const requests: Array<ChatTitleRequest & { signal: AbortSignal }> = []
   const renames: Array<[string, string]> = []
   const logged: string[] = []
   const pending: Array<() => void> = []
@@ -103,7 +103,8 @@ test("the model's title replaces exactly the heuristic name it was asked to repl
   send(PROMPT)
   assert.equal(requests.length, 1)
   // The engine the window would pick: the first supported CLI, at its cheap default.
-  assert.deepEqual(requests[0], {
+  const { signal: _signal, ...asked } = requests[0]!
+  assert.deepEqual(asked, {
     prompt: PROMPT,
     engine: { cli: 'claude-code', model: 'claude-haiku-5-5', reasoning: 'low' },
     cliRuntimes: { 'claude-code': { command: 'claude' } },
@@ -247,8 +248,22 @@ test('a failure about the transport is tried once more, and a failed title is wr
 test('after dispose it hears nothing, and a title still being written does not land', async () => {
   const { titler, workspaces, listeners, send, answerAll } = harness()
   send(PROMPT)
-  titler.dispose()
+  void titler.dispose()
   await answerAll()
   assert.equal(workspaces['ws-1']!.name, HEURISTIC)
   assert.equal(listeners.size, 0)
+})
+
+test('dispose stops the CLI that is writing a title, and settles only once it has ended', async () => {
+  const { titler, requests, send, answerAll } = harness()
+  send(PROMPT)
+  assert.equal(requests[0]!.signal.aborted, false)
+  let settled = false
+  const closed = titler.dispose().then(() => (settled = true))
+  assert.equal(requests[0]!.signal.aborted, true)
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(settled, false)
+  await answerAll()
+  await closed
+  assert.equal(requests.length, 1)
 })

@@ -44,7 +44,7 @@ const AGENT_LABELS: Readonly<Record<string, string>> = {
   codex: 'Codex',
   opencode: 'OpenCode',
   cursor: 'Cursor',
-  grok: 'Grok',
+  grok: 'Grok Build',
   gemini: 'Gemini',
   other: copy.shared.usageReport.other,
 }

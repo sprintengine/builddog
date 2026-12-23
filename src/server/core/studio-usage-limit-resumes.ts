@@ -137,6 +137,8 @@ export function createStudioUsageLimitResumes(deps: StudioUsageLimitResumesDeps)
 export function studioConversationUsageLimits(
   resumes: () => UsageLimitResumer,
   usage: Pick<ReturnType<typeof usageLimitsStore>, 'state' | 'onChanged'> = usageLimitsStore(),
+  /** Reads the limits again where the last reading is old. */
+  refresh: () => void = () => {},
 ): ConversationUsageLimits {
   return {
     list(chat) {
@@ -167,7 +169,9 @@ export function studioConversationUsageLimits(
       resumes().update({ kind: action, ...chatKey })
       return { ok: true }
     },
+    // Listened to only while a device has the chat open, which is when an old reading matters.
     onChanged(listener) {
+      refresh()
       const stops = [resumes().onChanged(() => listener()), usage.onChanged(() => listener())]
       return () => {
         for (const stop of stops) stop()

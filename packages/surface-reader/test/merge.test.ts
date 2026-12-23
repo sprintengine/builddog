@@ -169,7 +169,7 @@ function fakeServer(options: {
         version: '1.0',
         createSurface: {
           surfaceId: SURFACE,
-          catalogId: 'builddog/catalog/8',
+          catalogId: 'builddog/catalog/9',
           components: structuredClone(options.layout ?? LAYOUT),
           dataModel: structuredClone(data),
         },
@@ -754,4 +754,57 @@ test('a server whose subscription starts again on its own remembered row is brou
   assert.equal(merged.state().nav!.selected, '*')
   assert.deepEqual(b.heard.at(-1), { name: 'nav.select', context: { id: '*' } })
   assert.deepEqual(lanes(merged).todo.cards, ['A one', 'B one'])
+})
+
+test('a secret saved in a door goes apart from every action, to each server that a press there goes to', async () => {
+  const field = (id: string) => ({
+    id,
+    component: 'SecretField',
+    label: 'Key',
+    name: 'api',
+    sites: ['https://api.example.com'],
+    onSaved: { event: { name: 'key.saved' } },
+  })
+  const layout = [
+    { id: 'root', component: 'Stack', children: ['wide', 'rows'] },
+    field('wide'),
+    { id: 'rows', component: 'Stack', children: { componentId: 'row', path: '/projects', key: 'value' } },
+    field('row'),
+  ]
+  const saved: Record<string, string[]> = { a: [], b: [] }
+  let refuses = false
+  const server = (name: 'a' | 'b') => {
+    const made = fakeServer({ data: boardData({ todo: [] }, [`p${name}`]), layout })
+    made.channel.secrets = {
+      supported: () => true,
+      save: async (_viewer, secret) => {
+        if (refuses && name === 'b') throw Object.assign(new Error('Not here.'), { code: 'conflict' })
+        saved[name]!.push(secret.value)
+      },
+    }
+    return made
+  }
+  const [a, b] = [server('a'), server('b')]
+  const door = createMergedDoorSession({ merge: MERGE, words }, [
+    { key: 'a', name: 'studio', session: a.session(), own: true },
+    { key: 'b', name: 'mini', session: b.session() },
+  ])
+  const secret = { name: 'api', sites: ['https://api.example.com'], value: 'made-up-value-93471' }
+  assert.equal(door.savesSecrets(), true)
+  assert.deepEqual(await door.saveSecret(callback(find(tree(door), byId('wide')), 'onSaved'), secret), { ok: true })
+  assert.deepEqual(saved, { a: [secret.value], b: [secret.value] })
+  assert.deepEqual([a.heard, b.heard], [[{ name: 'key.saved', context: {} }], [{ name: 'key.saved', context: {} }]])
+
+  const rows = find(tree(door), byId('rows'))!.children as ComponentNode[]
+  await door.saveSecret(callback(rows[1]!, 'onSaved'), secret)
+  assert.deepEqual([saved.a!.length, saved.b!.length], [1, 2], 'an item’s field is its own server’s alone')
+
+  refuses = true
+  assert.deepEqual(await door.saveSecret(callback(find(tree(door), byId('wide')), 'onSaved'), secret), {
+    ok: false,
+    message: 'Not here.',
+  })
+  assert.equal(b.heard.length, 2, 'a panel is not told that a refused value was saved')
+  assert.equal(JSON.stringify([a.heard, b.heard]).includes('93471'), false)
+  door.close()
 })

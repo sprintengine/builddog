@@ -19,6 +19,7 @@ import type {
   ConversationKnowledgeStep,
 } from './protocol.js'
 import {
+  movesToAnotherAgent,
   readKnowledgeStep,
   readAgentFailure,
   type AgentFailure,
@@ -243,6 +244,8 @@ export type TranscriptEntry =
       // plain permission row.
       requestKind?: ConversationApprovalKind
       questions?: ConversationQuestion[]
+      // False on a question that the agent works on without waiting for.
+      blocking?: false
       plan?: string
       // Where the agent keeps that plan, when it keeps one (Claude Code's plan
       // file). Only ever a path on the machine the agent ran on.
@@ -307,6 +310,11 @@ export type HandoffEntry = {
   path: string
   // The context the old session held, left behind.
   preTokens?: number
+  // Nobody asked for it: the old session was gone from the machine.
+  sessionLost?: true
+  // The chat moved to another agent here: what that agent is called, or empty
+  // where the event does not say.
+  movedTo?: string
   createdAt: number
 }
 
@@ -671,10 +679,11 @@ export function openReasoningRun(previous: string, delta: string): string {
 /** A `turn_retrying` notice, as the transcript keeps it. */
 export type TurnRetry = {
   attempt: number
-  maxAttempts: number
+  maxAttempts?: number
   retryInMs: number
   error?: string
   status?: number
+  reason?: string
   at: number
 }
 
@@ -910,6 +919,13 @@ export function projectConversation(
   // "Edit from here": each rewind takes the turns from its message up to the
   // rewind itself out of view. The log keeps them; the provider dropped them.
   const rewinds: Array<{ fromSeq: number; beforeSeq: number }> = []
+  const inRewound = (seq: number | undefined): boolean =>
+    seq !== undefined && rewinds.some((range) => seq >= range.fromSeq && seq < range.beforeSeq)
+  // Where each handoff stands in the log: one that a rewind covers has no line.
+  const handoffSeq = new Map<string, number>()
+  // What the agent before each move had reported, by the move's place in the
+  // log: a move taken back before anything was sent brings it back.
+  const beforeMove = new Map<number, () => void>()
   // Where each turn begins in the log, which is what a rewind's range covers.
   const turnStartSeq = new Map<string, number>()
   // Every call these events start. A lane none of them starts began before
@@ -1000,7 +1016,16 @@ export function projectConversation(
       tool.completedAt = at
       tool.outputStatus ??= 'stopped'
     }
-    for (const approval of approvals.values()) if (approval.status === 'pending') approval.status = 'cancelled'
+    // A question that no turn waits on is answered with a message, which
+    // starts the session again.
+    cancelOpenRequests()
+  }
+
+  // A turn that ended takes every request with it, one from an earlier turn that
+  // a steer moved on included: nobody can answer it once the agent has stopped.
+  const cancelOpenRequests = (): void => {
+    for (const approval of approvals.values())
+      if (approval.status === 'pending' && approval.blocking !== false) approval.status = 'cancelled'
   }
 
   // A reasoning run closes at the next non-reasoning signal of the turn; the
@@ -1018,6 +1043,7 @@ export function projectConversation(
     if (event.seq !== undefined && event.seq > highestSeq) highestSeq = event.seq
     const turnId = eventTurnId(event, latestActiveTurnId)
     if (turnId && event.seq !== undefined && !turnStartSeq.has(turnId)) turnStartSeq.set(turnId, event.seq)
+    const cacheBefore = promptCache
     promptCache = applyPromptCacheEvent(promptCache, event)
     // A retry notice says why the turn has nothing to show yet. Anything else
     // the turn reports means the call went through, or the turn ended.
@@ -1038,14 +1064,16 @@ export function projectConversation(
       case 'turn_retrying': {
         const attempt = readNumber(event.payload, 'attempt')
         const maxAttempts = readNumber(event.payload, 'maxAttempts')
-        if (!turnId || attempt === undefined || maxAttempts === undefined) break
+        if (!turnId || attempt === undefined) break
         const status = readNumber(event.payload, 'status')
         const error = readString(event.payload, 'error')
+        const reason = readString(event.payload, 'reason')
         ensureTurn(turnId).retry = {
           attempt,
-          maxAttempts,
+          ...(maxAttempts !== undefined ? { maxAttempts } : {}),
           retryInMs: readNumber(event.payload, 'retryInMs') ?? 0,
           ...(error ? { error } : {}),
+          ...(reason ? { reason } : {}),
           ...(status !== undefined ? { status } : {}),
           at: event.createdAt,
         }
@@ -1084,6 +1112,7 @@ export function projectConversation(
         const rewoundFrom = readNumber(event.payload, 'rewoundFromSeq')
         if (rewoundFrom !== undefined) {
           rewinds.push({ fromSeq: rewoundFrom, beforeSeq: event.seq ?? highestSeq + 1 })
+          beforeMove.get(rewoundFrom)?.()
           // A failure is only ever the latest turn's, and that turn is gone.
           lastError = null
           lastErrorId = null
@@ -1363,6 +1392,7 @@ export function projectConversation(
           status: 'pending',
           requestKind,
           questions: requestKind === 'question' ? readQuestions(event.payload) : undefined,
+          ...(readBoolean(event.payload, 'blocking') === false ? { blocking: false as const } : {}),
           plan: requestKind === 'plan' ? (readString(event.payload, 'plan') ?? '') : undefined,
           planFilePath: requestKind === 'plan' ? readPlanFilePath(event.payload) : undefined,
           ...(readBoolean(event.payload, 'rememberable') !== undefined
@@ -1381,7 +1411,7 @@ export function projectConversation(
         const approval = requestId ? approvals.get(requestId) : undefined
         if (approval) {
           const approved = event.payload?.approved === true
-          approval.status = approved ? 'approved' : 'denied'
+          approval.status = approved ? 'approved' : event.payload?.cancelled === true ? 'cancelled' : 'denied'
           approval.answers = readAnswers(event.payload)
           approval.autoApproved = readBoolean(event.payload, 'autoApproved')
           approval.ruleLabel = readString(event.payload, 'ruleLabel')
@@ -1451,12 +1481,35 @@ export function projectConversation(
         const path = readString(event.payload, 'path')
         if (!path) break
         const preTokens = readNumber(event.payload, 'preTokens')
+        const moved = movesToAnotherAgent(event)
         const handoff: HandoffEntry = {
           kind: 'handoff',
           id: event.id,
           path,
           ...(preTokens !== undefined ? { preTokens } : {}),
+          ...(event.payload?.sessionLost === true ? { sessionLost: true as const } : {}),
+          ...(moved ? { movedTo: readString(event.payload, 'agentName') ?? '' } : {}),
           createdAt: event.createdAt,
+        }
+        // Another agent has a window of its own, and none of what the one
+        // before it said of itself.
+        if (event.seq !== undefined) handoffSeq.set(event.id, event.seq)
+        if (moved) {
+          if (event.seq !== undefined) {
+            const reported = { usage, goal, apiKeySource, agentTypes: { ...agentTypes }, promptCache: cacheBefore }
+            beforeMove.set(event.seq, () => {
+              usage = reported.usage
+              goal = reported.goal
+              apiKeySource = reported.apiKeySource
+              promptCache = reported.promptCache
+              for (const name of Object.keys(agentTypes)) delete agentTypes[name]
+              Object.assign(agentTypes, reported.agentTypes)
+            })
+          }
+          usage = null
+          goal = null
+          apiKeySource = null
+          for (const name of Object.keys(agentTypes)) delete agentTypes[name]
         }
         // The new session holds nothing yet, so the window keeps its size
         // and reads empty until the next request says what fills it. Left
@@ -1471,7 +1524,11 @@ export function projectConversation(
             contextUsed: 0,
           }
         }
-        const after = turnOrder.at(-1) ?? ''
+        // One made for a message's turn stands before that message, which the
+        // new session is the one to answer.
+        const madeFor = readString(event.payload, 'turnId')
+        const own = madeFor ? turnOrder.indexOf(madeFor) : -1
+        const after = (own >= 0 ? turnOrder[own - 1] : turnOrder.at(-1)) ?? ''
         compactionsAfterTurn.set(after, [...(compactionsAfterTurn.get(after) ?? []), handoff])
         break
       }
@@ -1514,6 +1571,7 @@ export function projectConversation(
         break
       }
       case 'turn_completed': {
+        if (event.payload?.steered !== true) cancelOpenRequests()
         if (turnId) {
           const turn = ensureTurn(turnId)
           closeReasoning(turn, event.createdAt)
@@ -1568,6 +1626,7 @@ export function projectConversation(
             if (approval?.status === 'pending') approval.status = 'cancelled'
           }
         }
+        cancelOpenRequests()
         if (!interrupted) {
           lastError = reason ?? 'The turn failed.'
           lastErrorDetail = readString(event.payload, 'message') ?? null
@@ -1586,7 +1645,10 @@ export function projectConversation(
 
   // A message still waiting for its turn is work begun.
   const activeTurn = awaitingTurn.length > 0 || turnOrder.some((id) => turns.get(id)?.status === 'streaming')
-  const awaitingApproval = approvalOrder.some((id) => approvals.get(id)?.status === 'pending')
+  const awaitingApproval = approvalOrder.some((id) => {
+    const approval = approvals.get(id)
+    return approval?.status === 'pending' && approval.blocking !== false
+  })
 
   // Interleave: each user turn precedes the assistant turn it triggered. When
   // the event stream carries `user_message` events (persisted transcripts),
@@ -1601,11 +1663,12 @@ export function projectConversation(
   )
   const useEventUserTurns = eventUserTurns.size > 0 || awaitingTurn.length > 0
   const blockCount = useEventUserTurns ? turnOrder.length : Math.max(turnOrder.length, userTurns.length)
-  entries.push(...(compactionsAfterTurn.get('') ?? []))
-  const rewound = (turnId: string | undefined): boolean => {
-    const start = turnId === undefined ? undefined : turnStartSeq.get(turnId)
-    return start !== undefined && rewinds.some((range) => start >= range.fromSeq && start < range.beforeSeq)
-  }
+  const betweenTurns = (after: string) =>
+    (compactionsAfterTurn.get(after) ?? []).filter(
+      (entry) => entry.kind !== 'handoff' || !inRewound(handoffSeq.get(entry.id)),
+    )
+  entries.push(...betweenTurns(''))
+  const rewound = (turnId: string | undefined): boolean => turnId !== undefined && inRewound(turnStartSeq.get(turnId))
   for (let i = 0; i < blockCount; i += 1) {
     const turnId = turnOrder[i]
     if (rewound(turnId)) continue
@@ -1657,7 +1720,7 @@ export function projectConversation(
       const approval = approvals.get(requestId)
       if (approval) entries.push({ kind: 'approval', ...approval })
     }
-    entries.push(...(compactionsAfterTurn.get(turnId) ?? []))
+    entries.push(...betweenTurns(turnId))
   }
   entries.push(...(commandOutputsInTurn.get('') ?? []))
   // Messages no turn has answered yet, newest last.

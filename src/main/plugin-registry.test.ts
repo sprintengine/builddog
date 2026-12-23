@@ -102,8 +102,8 @@ test('plugin-registry', async () => {
     assert.equal(claudeEntry?.hostedVia, undefined)
 
     // Codex's reasoningSelection projects levels + default to the renderer
-    // (arg templates stay main-process-only, mirroring modelSelection). `max` and
-    // `ultra` are the live catalogue's top levels (`codex debug models`).
+    // (arg templates stay main-process-only, mirroring modelSelection). The levels
+    // above `xhigh` are on some models only (`codex debug models`).
     const codexReasoning = registry.list().find((entry) => entry.id === 'codex')?.reasoningSelection
     assert.deepEqual(codexReasoning, {
       levels: [
@@ -113,6 +113,7 @@ test('plugin-registry', async () => {
         { id: 'xhigh', label: 'Extra high' },
         { id: 'max', label: 'Max' },
         { id: 'ultra', label: 'Ultra' },
+        { id: 'persistent', label: 'Persistent' },
       ],
       default: 'medium',
     })
@@ -392,11 +393,16 @@ test('plugin-registry', async () => {
     ] as const) {
       const launched = renderPluginLaunch(plugin!.manifest, { permissionPreset, prompt: 'do the thing' })
       assert.deepEqual(launched.argv, ['opencode', 'run', 'do the thing'])
-      const rules = JSON.parse(launched.env.OPENCODE_PERMISSION ?? '{}') as Record<string, string>
+      const rules = JSON.parse(launched.env.OPENCODE_PERMISSION ?? '{}') as Record<string, unknown>
       assert.equal(Object.keys(rules)[0], '*')
       assert.deepEqual(
         { '*': rules['*'], read: rules.read, edit: rules.edit, bash: rules.bash },
-        { '*': 'ask', read: 'allow', edit, bash: 'ask' },
+        {
+          '*': 'ask',
+          read: { '*': 'allow', '*.env': 'ask', '*.env.*': 'ask', '*.env.example': 'allow' },
+          edit,
+          bash: 'ask',
+        },
         permissionPreset,
       )
     }

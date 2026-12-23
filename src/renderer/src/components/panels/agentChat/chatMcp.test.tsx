@@ -389,3 +389,39 @@ test('a chat on a paired machine names itself, so that machine reads its servers
   )
   expect(extensions).toHaveBeenCalledWith({ route: 'tailnet:build-box', name: 'build-box' }, 'ws-9', 'codex', 'agent-3')
 })
+
+test('for a chat on another machine the address the browser ended on is pasted, and sent to finish the sign-in', async () => {
+  const openExternal = vi.fn()
+  ;(window as unknown as { api: unknown }).api = { openExternal }
+  const finish = vi
+    .fn<(address: string) => Promise<{ ok: true } | { ok: false; message: string }>>()
+    .mockResolvedValueOnce({ ok: false, message: 'That address doesn’t belong to this sign-in.' })
+    .mockResolvedValueOnce({ ok: true })
+  const onChanged = vi.fn()
+  const run = vi.fn(async () => ({ ok: true as const, authUrl: 'https://example.com/authorize', finish }))
+  card({ actions: { available: ['sign-in'], run }, onChanged })
+  act(() => host.querySelector<HTMLElement>('[data-chat-mcp-server="figma"]')!.click())
+  expect(host.querySelector('[data-mcp-sign-in-finish]')).toBeNull()
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-chat-mcp-action="sign-in"]')!.click())
+  expect(openExternal).toHaveBeenCalledWith('https://example.com/authorize')
+  // The box says what to do, so the line for a browser that finishes by itself is not there.
+  expect(detail().textContent).not.toContain('Finish signing in from your browser.')
+  const form = () => host.querySelector<HTMLFormElement>('[data-mcp-sign-in-finish]')
+  const box = form()!.querySelector('input')!
+  const address = 'http://localhost:4100/callback?code=abc&state=st-1'
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, ` ${address} `)
+    box.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  const submit = () =>
+    act(async () => {
+      form()!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+  await submit()
+  expect(form()!.querySelector('[role="alert"]')?.textContent).toBe('That address doesn’t belong to this sign-in.')
+  const reads = onChanged.mock.calls.length
+  await submit()
+  expect(finish.mock.calls).toEqual([[address], [address]])
+  expect(form()).toBeNull()
+  expect(onChanged.mock.calls.length).toBe(reads + 1)
+})

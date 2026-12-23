@@ -122,6 +122,8 @@ export type HomeStackParamList = {
     workspaceId: string;
     agentId: string;
     files: import("../features/conversations/shownSteps").FileViewFile[];
+    /** The file that a reply linked to, read by its path rather than as one that the chat showed. */
+    linked?: boolean;
   };
   /** A chat's pull request, read through the desktop that lists it. */
   PullRequest: { deviceId: string; url: string };

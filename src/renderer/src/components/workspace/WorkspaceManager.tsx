@@ -367,7 +367,10 @@ import {
 // deferred chunk.
 import { paletteScopeForCommand, type PaletteScope } from '../commandPaletteSearch'
 import { subscribePaletteOpenRequest, type PaletteAgentTarget } from '../palette/paletteOpenRequest'
-import { subscribeEnvironmentChatOpenRequest } from './otherMachines/environmentChatOpenRequest'
+import {
+  subscribeChatLinkOpenRequest,
+  subscribeEnvironmentChatOpenRequest,
+} from './otherMachines/environmentChatOpenRequest'
 import { isGlobalShortcutSuppressedTarget, isTerminalKeyTarget } from '../../utils/keyboard'
 import { cycleFocusedControlTabScope } from '../../utils/controlTab'
 import { useModuleNotificationIngest } from './useModuleNotificationIngest'
@@ -1562,7 +1565,8 @@ export default function WorkspaceManager() {
   // spawn menu, New workspace roster). Driven by the installed-plugin catalog
   // from T2 plus any configured cliRuntimes, so the lists scale with installed
   // agents instead of a hardcoded list. While the registry is loading or after a
-  // registry error this falls back to the legacy bundled options.
+  // registry error this falls back to the legacy bundled options. Only the ones
+  // that run in a terminal, which is what every spawn below starts.
   const cliModelManifest = useCliModelManifest()
   const agentCliCatalog = useMemo(
     () =>
@@ -1577,7 +1581,7 @@ export default function WorkspaceManager() {
         cliModelCatalog,
         Date.now(),
         cliModelManifest,
-      ),
+      ).filter((option) => !option.chatOnly),
     [
       pluginCatalogStatus,
       pluginCatalogEntries,
@@ -3095,7 +3099,12 @@ export default function WorkspaceManager() {
   // its model. Missing-key/unavailable states are handled downstream by
   // AgentChatView.
   const spawnConversationAgent = (
-    confirm: { provider?: { providerId: string; modelId: string }; cli?: AgentCli; reasoning?: string | null },
+    confirm: {
+      provider?: { providerId: string; modelId: string }
+      cli?: AgentCli
+      reasoning?: string | null
+      fast?: true
+    },
     skills?: WorkspaceSkill[],
     placement?: AgentSpawnPlacement,
   ) => {
@@ -3129,6 +3138,7 @@ export default function WorkspaceManager() {
         permissionPreset: resolveCliPermissionPreset(confirm.cli, agentSpawnPermissionPreset),
         ...cliPermissionModeLaunch(confirm.cli),
         reasoning: confirm.reasoning,
+        ...(confirm.fast ? { fast: confirm.fast } : {}),
       }),
       // The typed prompt is the chat's first message, sent as soon as the chat
       // is ready — the same promise a terminal agent's startup prompt makes.
@@ -5032,21 +5042,22 @@ export default function WorkspaceManager() {
   // Listening only once the registry has loaded: main holds a link that
   // launched the app until then, and a store that has not loaded yet would
   // answer that every chat is missing.
+  // One pressed in a chat here comes the same way (`requestChatLinkOpen`).
   useEffect(() => {
-    if (!clientSupports('deep-links') || typeof window.api.onChatLinkOpen !== 'function') return
     let unsubscribe: (() => void) | null = null
     let disposed = false
-    void workspaceRegistryReady.then(() => {
-      if (disposed) return
-      unsubscribe = window.api.onChatLinkOpen((link) => {
-        // This computer's chats are looked for in what its own Studio lists,
-        // as every other environment's are: a link that launched the app waits
-        // for that list's first answer.
-        void windowChatsRead().then(() => {
-          if (!disposed) openLink(link)
-        })
+    // This computer's chats are looked for in what its own Studio lists,
+    // as every other environment's are: a link that launched the app waits
+    // for that list's first answer.
+    const openOnceRead = (link: ChatLink) =>
+      void windowChatsRead().then(() => {
+        if (!disposed) openLink(link)
       })
-    })
+    const unsubscribePressed = subscribeChatLinkOpenRequest(openOnceRead)
+    if (clientSupports('deep-links') && typeof window.api.onChatLinkOpen === 'function')
+      void workspaceRegistryReady.then(() => {
+        if (!disposed) unsubscribe = window.api.onChatLinkOpen(openOnceRead)
+      })
     const openLink = (link: ChatLink) => {
       // An agent's chat is on the Agents page and in no list of chats.
       if (goToResidentOfLink(link)) {
@@ -5112,6 +5123,7 @@ export default function WorkspaceManager() {
     return () => {
       disposed = true
       unsubscribe?.()
+      unsubscribePressed()
     }
   }, [
     workspaceWindowId,

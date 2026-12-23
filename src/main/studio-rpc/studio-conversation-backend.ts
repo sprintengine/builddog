@@ -211,7 +211,7 @@ function pictureReader(host: ConversationGatewayHost): StudioFollowedBackend['pi
       const sent = host.sentImage ? await host.sentImage(key, ref.attachment) : null
       return sent?.ok ? { ok: true, mediaType: sent.mediaType, bytes: sent.bytes } : gone
     }
-    const found = host.toolImagePath ? await host.toolImagePath(key, ref.toolUseId) : null
+    const found = host.toolImagePath ? await host.toolImagePath(key, ref.toolUseId, ref.image) : null
     if (!found?.ok) return gone
     const opened = await openConversationImage(found.path)
     if (!opened.ok)
@@ -364,6 +364,7 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
         ...(request.worktreeName ? { worktreeName: request.worktreeName } : {}),
         ...(request.inWorktree ? { existingWorktreePath: request.inWorktree } : {}),
         ...(request.effort ? { reasoningEffort: request.effort } : {}),
+        ...(request.fast ? { fast: true as const } : {}),
         // Held on the chat for every turn, as the launch keeps it for any caller.
         ...(request.mode ? { mode: request.mode } : {}),
         ...(request.cli ? { cli: request.cli } : {}),

@@ -1,3 +1,4 @@
+import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import type { AgentState } from '../agent-state'
 import type { ConversationSessionSummary } from '../conversation-runtime'
 import { conversationSummaryPhase } from './phase'
@@ -22,8 +23,9 @@ export function subagentStatusOf(
   if (phase === 'running') return 'working'
   // A round its parent has just sent, before its session has taken it: the
   // session still says how the last round left it (or, after a restart, is
-  // not listed at all), which is not how this one stands.
-  if (round && (!summary || (summary.lastTurnEndedAt ?? 0) < round.startedAt)) return 'starting'
+  // not listed at all), which is not how this one stands. A last round that
+  // ended in the same millisecond is still the last one.
+  if (round && (!summary || (summary.lastTurnEndedAt ?? 0) <= round.startedAt)) return 'starting'
   if (!summary || !phase) return 'stopped'
   if (phase === 'failed') return 'failed'
   if (summary.status === 'stopped') return 'stopped'
@@ -47,4 +49,27 @@ export function subagentLiveStatusOf(
   const phase = conversationSummaryPhase(summary)
   if (phase === 'waiting_for_approval' || phase === 'waiting_for_input') return 'needs_input'
   return phase === 'running' ? 'working' : agent.subagentEnd.status
+}
+
+/**
+ * What kind of failure ended a sub-agent, for whoever draws it. A missing
+ * sign-in is said only while signing in would still carry its task on: once a
+ * person has written to it, that message is its next step, and what became of
+ * it is in its own chat.
+ */
+export function subagentFailureOf(
+  agent: Pick<AgentState, 'subagentEnd' | 'subagentRound'> | undefined,
+  summary: ConversationSessionSummary | undefined,
+): AgentFailure | undefined {
+  const end = agent?.subagentEnd
+  if (end?.failure?.kind !== 'auth_expired') return end?.failure
+  return (summary?.lastUserMessageAt ?? 0) > end.at ? undefined : end.failure
+}
+
+/** Whether a sub-agent's task waits for its CLI to be signed in. */
+export function subagentAwaitsSignIn(
+  agent: Pick<AgentState, 'subagentEnd' | 'subagentRound'> | undefined,
+  summary: ConversationSessionSummary | undefined,
+): boolean {
+  return subagentFailureOf(agent, summary)?.kind === 'auth_expired'
 }

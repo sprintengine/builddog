@@ -1,10 +1,12 @@
 import type { StudioClient } from '../../client-runtime/src/public.js'
 import {
   STUDIO_SURFACE_LIMITS,
+  STUDIO_SURFACE_SECRETS_CAPABILITY,
   parseStudioSurfaceDown,
   studioUtf8Bytes,
   type StudioSurfacePanelRef,
   type StudioSurfacePush,
+  type StudioSurfaceSecret,
   type StudioSurfaceUp,
 } from '../../studio-protocol/src/public.js'
 import {
@@ -40,7 +42,7 @@ import { createSurfaceReader, type SurfaceDrawnNode, type SurfaceReader, type Su
 // envelopes come from, where its presses go and its sentences differ.
 
 /** What a surface panel session needs of a Studio client. */
-export type SurfacePanelClient = Pick<StudioClient, 'subscribe' | 'request'>
+export type SurfacePanelClient = Pick<StudioClient, 'subscribe' | 'request' | 'supports'>
 
 /** What the client draws. */
 export type SurfacePanelState = {
@@ -76,6 +78,14 @@ export type SurfacePanelSession = {
   subscribe(listener: () => void): () => void
   /** A press or an edit from the drawn tree, with the client's gesture grant for this press. */
   dispatch(callback: string, args: readonly unknown[], options?: { edit?: number; gesture?: boolean }): void
+  /** Whether the Studio takes a SecretField's value now: one before that capability does not. */
+  savesSecrets(): boolean
+  /**
+   * Save what the person typed in a SecretField, apart from every action. Once
+   * the Studio has kept it, `callback` (the field's `onSaved`) is dispatched
+   * with no argument: the panel hears that it was saved and never the value.
+   */
+  saveSecret(callback: string, secret: StudioSurfaceSecret): Promise<SurfaceSecretSaved>
   /**
    * The person used a surface door's navigation: a row (`nav.select`, which
    * also selects it here at once), the "New …" row or an item of a row's menu.
@@ -88,6 +98,9 @@ export type SurfacePanelSession = {
   retry(): void
   close(): void
 }
+
+/** Whether a secret was kept; when it was not, the Studio's sentence for the person, or null when it gave none. */
+export type SurfaceSecretSaved = { ok: true } | { ok: false; message: string | null }
 
 /** The sentences that a session shows, in the client's own words. */
 export type SurfacePanelWords = {
@@ -119,6 +132,11 @@ export type SurfaceChannel = {
   act(viewer: string, up: StudioSurfaceUp, commandId: string): Promise<unknown>
   /** The surface was opened again with new args: a panel's alone. */
   reopen?(viewer: string, args: unknown): Promise<unknown>
+  /** A SecretField's value: a panel's alone, and only where the Studio takes one. */
+  secrets?: {
+    supported(): boolean
+    save(viewer: string, secret: StudioSurfaceSecret, commandId: string): Promise<unknown>
+  }
 }
 
 export type SurfacePanelSessionOptions = SurfaceSessionCommon & {
@@ -173,6 +191,10 @@ function panelChannel(client: SurfacePanelClient, ref: StudioSurfacePanelRef): S
       ),
     act: (viewer, up, commandId) => client.request('surfaces.act', { viewer, up, commandId }),
     reopen: (viewer, args) => client.request('surfaces.reopen', { viewer, ...(args === undefined ? {} : { args }) }),
+    secrets: {
+      supported: () => client.supports(STUDIO_SURFACE_SECRETS_CAPABILITY),
+      save: (viewer, secret, commandId) => client.request('surfaces.saveSecret', { viewer, secret, commandId }),
+    },
   }
 }
 
@@ -398,6 +420,19 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
       // A new action leaves the last refusal behind.
       if (state.refused !== null) change({ refused: null })
       reader.dispatch(callback, args, extra)
+    },
+    savesSecrets: () => options.channel.secrets?.supported() === true,
+    async saveSecret(callback, secret) {
+      const to = viewer
+      if (closed || to === null || !options.channel.secrets) return { ok: false, message: null }
+      try {
+        await options.channel.secrets.save(to, secret, options.commandId())
+      } catch (error) {
+        const { code, message } = error as { code?: unknown; message?: unknown }
+        return { ok: false, message: code === 'conflict' && typeof message === 'string' ? message : null }
+      }
+      if (!closed && viewer !== null) reader.dispatch(callback, [])
+      return { ok: true }
     },
     navigate(event, payload) {
       if (closed || viewer === null) return

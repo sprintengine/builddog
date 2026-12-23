@@ -888,6 +888,20 @@ test('a restart writes down only the chats that were working, and sends each one
   assert.deepEqual(after.resumer.state().notices, [])
 })
 
+test('a chat that only waits on the person after its turn was not cut off by a restart; one that waits inside its turn was', async () => {
+  const before = await started({ storage: memoryStorage() })
+  const afterTurn = chatN(1)
+  const insideTurn = chatN(2)
+  before.addChat(afterTurn, { phase: 'waiting_for_input', status: 'ready' })
+  before.addChat(insideTurn, { phase: 'waiting_for_input', status: 'awaiting_approval' })
+  await before.resumer.recordRestart()
+  assert.deepEqual(
+    before.resumer.state().notices.map((notice) => notice.agentId),
+    [insideTurn.agentId],
+  )
+  await before.resumer.dispose()
+})
+
 test('a chat that the person stops while its resume runs is not sent on again', async () => {
   const storage = memoryStorage()
   const before = await started({ storage })
@@ -1299,6 +1313,26 @@ test('after a restart the chat says so for a minute, with Cancel, before it is s
     after.sent.map((sent) => sent.chat),
     [OTHER],
   )
+})
+
+test('a chat says that its resume after a restart is due until the chat has taken it', async () => {
+  const h = await started()
+  h.addChat(CHAT, { phase: 'idle' })
+  h.addChat(OTHER, { phase: 'idle' })
+  assert.equal(h.resumer.restartResumeDue(CHAT), false)
+  h.resumer.noteInterruptedTurns([CHAT, OTHER])
+  assert.equal(h.resumer.restartResumeDue(CHAT), true)
+  // Cancelled, it holds nothing back.
+  h.resumer.update({ kind: 'cancel', ...OTHER })
+  assert.equal(h.resumer.restartResumeDue(OTHER), false)
+  const during: boolean[] = []
+  h.answerSends(() => {
+    during.push(h.resumer.restartResumeDue(CHAT))
+    return { ok: true }
+  })
+  await h.advance(RESTART_NOTICE_MS)
+  assert.deepEqual(during, [true], 'still due while it is handed over')
+  assert.equal(h.resumer.restartResumeDue(CHAT), false, 'its turn holds the chat from here')
 })
 
 test('a refused resume after a restart stays on the chat, and its Retry is a new command', async () => {

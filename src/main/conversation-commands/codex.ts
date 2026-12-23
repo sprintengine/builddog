@@ -1,5 +1,5 @@
 import type { ConversationCommand } from '../../shared/conversation/commands'
-import { leadingSlashCommand } from './leading-command'
+import { leadingSlashCommand } from '../../shared/conversation/commands'
 import { copy } from '../../shared/copy'
 
 /**

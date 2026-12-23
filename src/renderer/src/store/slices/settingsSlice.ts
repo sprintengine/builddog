@@ -276,11 +276,19 @@ export function normalizeMcpServer(value: unknown): McpServerConfig | null {
       : {}),
     transport,
     ...(typeof candidate.command === 'string' && candidate.command.trim() ? { command: candidate.command.trim() } : {}),
-    args: normalizeMcpStringList(candidate.args),
+    args: Array.isArray(candidate.args) ? candidate.args.filter((arg) => typeof arg === 'string') : [],
+    ...(typeof candidate.argsLine === 'string' ? { argsLine: candidate.argsLine } : {}),
     ...(typeof candidate.url === 'string' && candidate.url.trim() ? { url: candidate.url.trim() } : {}),
     ...(normalizeMcpRecord(candidate.env) ? { env: normalizeMcpRecord(candidate.env) } : {}),
     envVarNames: normalizeMcpStringList(candidate.envVarNames),
     ...(normalizeMcpRecord(candidate.headers) ? { headers: normalizeMcpRecord(candidate.headers) } : {}),
+    // Kept when they are empty: none of the server's values is saved then, which a client from before them cannot say.
+    ...(Array.isArray(candidate.savedEnvNames)
+      ? { savedEnvNames: normalizeMcpStringList(candidate.savedEnvNames) }
+      : {}),
+    ...(Array.isArray(candidate.savedHeaderNames)
+      ? { savedHeaderNames: normalizeMcpStringList(candidate.savedHeaderNames) }
+      : {}),
     enabled: candidate.enabled === true,
     required: candidate.required === true,
     clients,

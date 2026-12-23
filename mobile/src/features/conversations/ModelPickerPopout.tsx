@@ -4,7 +4,7 @@ import { CliLogo, iconSize } from "../../components/glyphs";
 import { Popout, PopoutBack, PopoutSwitch } from "../../components/Popout";
 import { SheetOption } from "../../components/SheetOption";
 import { DESKTOP_DEFAULT_LABEL, pickerSearchOffered, type PickerProvider, type PickerSelection } from "./modelPickerLogic";
-import { AccessRow, EffortRamp, PickerRows, PickerSearch, ProviderLine, usePickerView, type PickerEffort } from "./ModelPickerParts";
+import { AccessRow, EffortRamp, FastRow, PickerRows, PickerSearch, ProviderLine, usePickerView, type PickerEffort, type PickerFast } from "./ModelPickerParts";
 import { copy } from "../../../../src/shared/copy";
 
 const WIDTH = 296;
@@ -12,7 +12,7 @@ const words = copy.phone.conversations.newChatScreen;
 
 /**
  * New's model picker, over the button that names the model. The provider switch
- * and the search stay at the top, and Reasoning and Access at the foot, while
+ * and the search stay at the top, and Reasoning, Fast and Access at the foot, while
  * the models scroll between them. Access is a page of its own. A choice leaves
  * the pop-out open, so that the model, its window, the effort and the access
  * can be set in one go.
@@ -24,6 +24,7 @@ export function ModelPickerPopout({
   selection,
   onSelect,
   effort,
+  fast,
   access,
 }: {
   anchor: Parameters<typeof Popout>[0]["anchor"];
@@ -32,6 +33,7 @@ export function ModelPickerPopout({
   selection: PickerSelection;
   onSelect: (next: PickerSelection) => void;
   effort: PickerEffort | null;
+  fast: PickerFast | null;
   /** The preset in use, and the rows that change it; `rows` is handed what goes back to the models. */
   access: { label: string; rows: (done: () => void) => ReactNode };
 }) {
@@ -57,6 +59,7 @@ export function ModelPickerPopout({
       foot={
         <>
           {effort?.levels.length ? <EffortRamp {...effort} /> : null}
+          {fast ? <FastRow {...fast} /> : null}
           <AccessRow label={access.label} onPress={() => setAccessOpen(true)} />
         </>
       }

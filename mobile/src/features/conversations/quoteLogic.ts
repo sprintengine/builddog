@@ -172,7 +172,7 @@ export function messageForDesktop(text: string, tokens: boolean): string {
 
 /** A message on one line (a scheduled message's row): each quote as its passage in quotation marks. */
 export function messageInline(text: string): string {
-  return mayHoldQuotes(text) ? quotesToInlineText(text) : text;
+  return quotesToInlineText(text);
 }
 
 /** A person's message cut into what it says and the quotes it carries, in order. */

@@ -16,7 +16,8 @@
  *    caller is a person waiting on a pane that follows the turn live.
  *
  * A session that cannot start takes its record back out, so a refused launch
- * never leaves a chat nobody can open.
+ * never leaves a chat nobody can open. A sub-agent whose CLI is not signed in
+ * keeps its record: its parent's chat offers the sign-in beside it.
  *
  * A workspace here is one chat, and its name is the chat's title. So a caller
  * that means "a new chat in this project" — a phone's or a paired machine's
@@ -35,6 +36,8 @@
 import { ExtensionHookDenied, runExtensionHook, type ExtensionHooks } from '../server/extensions/hooks/extension-hooks'
 import { activeInvoker, nobodyInvoker, type ExtensionInvoker } from './module-host/extension-invocation'
 import { randomUUID } from 'crypto'
+
+import { readAgentFailure, type AgentFailure } from '../../packages/conversation-protocol/src/failure'
 
 import { newAgentIdSuffix } from '../shared/agent-ids'
 import { pickRandomAgentName } from '../shared/agent-names'
@@ -127,7 +130,9 @@ export type ConversationLaunchRequest = {
    * chat cuts one with Worktree on: from the worktree pool where this process
    * keeps one, on the default branch, under the project's worktree container,
    * with the new workspace marked as a worktree of the project it was cut from.
-   * Read only beside `newChat`. A project that is not a git repository refuses
+   * Read only beside `newChat`, or beside `subagentOf`: then the worktree is
+   * the sub-agent's alone, on its record with its branch, and its parent's chat
+   * stays in its own folder. A project that is not a git repository refuses
    * the launch (`worktree_unavailable`) rather than starting the chat in the
    * checkout it was asked to keep clean.
    */
@@ -163,6 +168,12 @@ export type ConversationLaunchRequest = {
    * refuses the launch (`unsupported_effort`).
    */
   reasoningEffort?: string
+  /**
+   * At its model's faster speed, which can cost more: a person's pick in New
+   * chat. The first turn on a model that has none runs at the standard speed
+   * and clears it.
+   */
+  fast?: true
   /**
    * Refuse a `reasoningEffort` that the chat would not run, instead of
    * starting the chat without it: one for a CLI that declares no levels, and
@@ -292,7 +303,7 @@ export type ConversationLaunchRequest = {
    * answered by then, so this is the only way a caller waiting on the chat's
    * first turn learns that none is coming.
    */
-  onFirstSendFailed?: (message: string) => void
+  onFirstSendFailed?: (message: string, failure?: AgentFailure) => void
   /**
    * The command id the first message goes under: a caller that wrote it down
    * before the launch (a scheduled run) can send that message again after a
@@ -326,12 +337,24 @@ export type ConversationLaunchResult =
        */
       worktree?: { path: string; branch: string | null }
     }
-  | { ok: false; code: string; message: string }
+  | {
+      ok: false
+      code: string
+      message: string
+      /**
+       * A sub-agent whose CLI is not signed in, and so could not start. Its
+       * record stays, for its parent's chat to offer the sign-in beside it,
+       * with `task` as what its first turn was to be.
+       */
+      signedOut?: { agentId: string; name: string; task: string; failure: AgentFailure }
+    }
 
 export type ConversationLaunchServiceDeps = {
   getWorkspace: (workspaceId: string) => ConversationLaunchWorkspace | null
   /** Read at launch time, never cached, as the terminal launch reads it. */
   getLaunchSettings: () => AgentLaunchSettings
+  /** An installed server as a chat's session takes it, with the values that the person saved for it. */
+  mcpServer?: (server: McpServerConfig) => Promise<ConversationMcpServer>
   /** Write (or, with null, remove) an agent record through the sequenced workspace bus. */
   writeAgent: (workspaceId: string, agentId: string, agent: AgentState | null) => { ok: boolean; message?: string }
   /** Every workspace, for the name a `newChat` takes beside the others in its folder. */
@@ -391,12 +414,11 @@ export type ConversationLaunchServiceDeps = {
    */
   reasoningLevels?: (cli: string) => readonly string[]
   /**
-   * The effort levels that a chat provider runs (its
-   * `capabilities.reasoningEfforts`). With `refuseIgnoredEffort`, a requested
+   * The effort levels that a chat runs on its model (`modelEfforts`). With `refuseIgnoredEffort`, a requested
    * effort must be one of these as well as one of the CLI's levels. Absent,
    * the CLI's levels alone are checked.
    */
-  providerEfforts?: (providerId: string) => readonly string[] | null | undefined
+  providerEfforts?: (providerId: string, modelId: string) => Promise<readonly string[] | null | undefined>
   /** The repository root a folder is in, asked of the machine's own git; null when it is not in one. */
   getRepoRoot?: (folderPath: string, hostId: ExecutionHostId | null) => Promise<string | null>
   /**
@@ -659,7 +681,8 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     for (const connectorId of connectorIds) {
       const connector = resolveConnectorLaunchFrom({ connectorId, installedServers: settings.mcp?.servers })
       if (!connector.ok) return { ok: false, code: 'connector_unavailable', message: connector.message }
-      mcpServers.push(...Object.values(connector.resolved.mcpSettings.servers).map(conversationMcpServer))
+      for (const server of Object.values(connector.resolved.mcpSettings.servers))
+        mcpServers.push(await (deps.mcpServer ?? conversationMcpServer)(server))
     }
     // The levels the CLI declares are the ones its picker offers. A CLI that
     // declares none has no effort to set, and the request is not taken.
@@ -668,7 +691,9 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     // A caller that refuses a dropped effort is held to the levels that the
     // chat will really run: the CLI's levels that its provider runs too.
     const providerLevels =
-      request.refuseIgnoredEffort && deps.providerEfforts ? deps.providerEfforts(providerId) : undefined
+      request.refuseIgnoredEffort && deps.providerEfforts
+        ? await deps.providerEfforts(providerId, request.cliModel?.trim() || CONVERSATION_DEFAULT_MODEL_ID)
+        : undefined
     const effortLevels =
       providerLevels === undefined
         ? declaredLevels
@@ -688,7 +713,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       }
     }
     const reasoningEffort = requestedEffort && effortLevels.length > 0 ? requestedEffort : undefined
-    if (request.newWorktree === true && request.newChat !== true) {
+    if (request.newWorktree === true && request.newChat !== true && !request.subagentOf) {
       return {
         ok: false,
         code: 'invalid_arguments',
@@ -808,14 +833,18 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     if (planned) {
       const cut = await cutNewChatWorktree(planned, worktreeBranch ?? planned.branchName, worktreeBase)
       if (!cut.ok) return { ok: false, code: 'worktree_unavailable', message: cut.message }
-      chatFolder = cut.folderPath
-      chatWorktree = cut.worktree
+      if (newChat) {
+        chatFolder = cut.folderPath
+        chatWorktree = cut.worktree
+      }
       installing = cut.dependencyInstall ?? null
       launchedWorktree = { path: cut.folderPath, branch: cut.worktree.branch ?? null }
     }
     // The run worktree when there is one: the session starts there, so the
     // agent's edits, its transcript and the skills below all stay inside it.
-    const worktreePath = request.worktreePath?.trim() || undefined
+    // A sub-agent's own worktree is its alone, and the chat stays in its folder.
+    const ownWorktree = newChat ? null : launchedWorktree
+    const worktreePath = ownWorktree?.path ?? (request.worktreePath?.trim() || undefined)
     const workingRoot = worktreePath ?? chatFolder
 
     // Skills first, before anything is written: an id nothing answers to is
@@ -872,9 +901,19 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       // Where a window's New chat keeps its effort pick, and where every
       // window's chat view and a paired device's send read it for each turn.
       ...(reasoningEffort ? { conversationReasoningEffort: reasoningEffort } : {}),
+      ...(request.fast ? { conversationFast: true as const } : {}),
       // Where a window's chat view finds the session: a worktree chat is keyed
       // by the worktree, not the workspace folder (`conversationWorkingRoot`).
-      ...(worktreePath ? { execution: { mode: 'worktree' as const, worktreeId: null, cwd: worktreePath } } : {}),
+      ...(worktreePath
+        ? {
+            execution: {
+              mode: 'worktree' as const,
+              worktreeId: null,
+              cwd: worktreePath,
+              ...(ownWorktree?.branch ? { branch: ownWorktree.branch } : {}),
+            },
+          }
+        : {}),
       ...(skills.length > 0 ? { conversationSkills: skills } : {}),
       ...(subagentOf ? { subagentOf } : {}),
       ...(subagentOf && request.subagentReadOnly ? { subagentReadOnly: true as const } : {}),
@@ -1034,6 +1073,13 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       }))
     if (!started.ok) {
       unkeep()
+      if (subagentOf && !newChat && prompt && started.failure?.kind === 'auth_expired')
+        return {
+          ok: false,
+          code: 'conversation_start_failed',
+          message: started.message,
+          signedOut: { agentId, name, task: prompt, failure: started.failure },
+        }
       if (newChat) deps.removeWorkspace(chatWorkspaceId)
       else deps.writeAgent(workspace.id, agentId, null)
       return { ok: false, code: 'conversation_start_failed', message: started.message }
@@ -1045,9 +1091,9 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
 
     if (prompt && request.sendFirst !== false) {
       const sessionId = started.session.sessionId
-      const failed = (message: string): void => {
+      const failed = (message: string, failure?: AgentFailure | null): void => {
         deps.warn?.(message)
-        request.onFirstSendFailed?.(message)
+        request.onFirstSendFailed?.(message, failure ?? undefined)
       }
       // The chat's worktree is still installing its dependencies: the chat
       // and its session are there, and say so (the chat view shows the
@@ -1060,13 +1106,6 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
             () => true,
           )
         : Promise.resolve(true)
-      // At the chat's effort only where its provider runs that level, as a
-      // window's chat view sends each turn: a level the CLI's terminal takes
-      // and its chat does not (Codex's `max`) runs at the provider's default.
-      const turnEffort =
-        reasoningEffort && started.session.capabilities?.reasoningEfforts?.includes(reasoningEffort)
-          ? reasoningEffort
-          : undefined
       // Let go of once the chat has answered it for good: taken, or refused
       // in an answer its log keeps. A refusal it did not keep (the chat busy,
       // its agent not starting, a failure on the way) leaves it kept, and the
@@ -1089,7 +1128,8 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
             sessionId,
             commandId: firstCommandId,
             message: prompt,
-            ...(turnEffort ? { reasoningEffort: turnEffort } : {}),
+            // The runtime fits it to what the chat's model runs.
+            ...(reasoningEffort ? { reasoningEffort } : {}),
             ...(turnMode ? { mode: turnMode } : {}),
             ...(subagentOf ? { origin: SUBAGENT_TASK_ORIGIN } : {}),
             ...(skills.length > 0 ? { skills: skills.map((id) => ({ id })) } : {}),
@@ -1098,7 +1138,11 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
             ...(request.promptHookAs ? { hookAs: { ...request.promptHookAs, starter: startedBy } } : {}),
           })
           const settled = await settle(sent)
-          if (!sent.ok) failed(copy.main.conversationLaunchService.firstMessageRefused(agentId, sent.message, settled))
+          if (!sent.ok)
+            failed(
+              copy.main.conversationLaunchService.firstMessageRefused(agentId, sent.message, settled),
+              readAgentFailure(sent.event?.payload?.failure),
+            )
           else request.onFirstSent?.()
         })
         .catch(async (error: unknown) => {
@@ -1135,16 +1179,30 @@ function trimTrailingSeparators(path: string): string {
 }
 
 /**
- * The servers that the person added for every project and that a chat of
- * `client` gets: each one switched on and meant for that CLI.
+ * Whether a server is the person's for every project. One that they described
+ * by hand, or imported from their own CLI settings, is: it is kept with a
+ * `workspace` scope only because a terminal launch writes it into the project
+ * that the terminal opens in, whichever project that is, and nothing asked them
+ * for one. A plugin's server that is kept with that scope belongs to the
+ * project whose folder holds the plugin's files. Neither is ever read from a
+ * repository, so a repository cannot switch one on.
+ */
+function forEveryProject(server: McpServerConfig): boolean {
+  return server.scope === 'user' || server.source === 'custom'
+}
+
+/**
+ * The servers that the person added for every project and that every chat gets,
+ * whichever agent runs it: each one that is switched on. A server's `clients`
+ * are only the CLIs whose own config files a terminal launch writes it into.
  */
 export function userWideChatMcpServers(
   servers: Readonly<Record<string, McpServerConfig>> | undefined,
-  client: string,
+  asChatServer: (server: McpServerConfig) => ConversationMcpServer = conversationMcpServer,
 ): ConversationMcpServer[] {
   return Object.values(servers ?? {})
-    .filter((server) => server.enabled && server.scope === 'user' && server.clients.includes(client))
-    .map((server) => ({ ...conversationMcpServer(server), addedByPerson: true as const }))
+    .filter((server) => server.enabled && forEveryProject(server))
+    .map((server) => ({ ...asChatServer(server), addedByPerson: true as const }))
 }
 
 // An installed server as a session takes it: what the CLI needs to start or

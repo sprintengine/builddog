@@ -894,6 +894,41 @@ export const en = {
       thatDidNotWork: 'That didn’t work.',
       useServer: (name: unknown) => `Use ${name}`,
     },
+    // src/renderer/src/components/extensions/McpServerForm.tsx
+    mcpServerForm: {
+      name: 'Name',
+      commandOrAddress: 'Command or web address',
+      commandOrAddressExample: 'npx or https://example.com/mcp',
+      arguments: 'Arguments',
+      argumentsExample: '-y @vendor/server "/Users/dev/My notes"',
+      variables: 'Variables',
+      variablesHelp: 'Leave a value empty to use the one that this computer already has.',
+      headers: 'Headers',
+      tokenVariable: 'Variable that holds the access token',
+      tokenVariableHelp: 'The server gets it as a bearer token. Leave it empty if the server needs none.',
+      valueName: 'Name',
+      value: 'Value',
+      valueOf: (name: string) => (name ? `Value of ${name}` : 'Value'),
+      saved: 'Saved. Type to replace it.',
+      secret: 'Secret',
+      secretOf: (name: string) => (name ? `Keep ${name} secret` : 'Keep this secret'),
+      removeValue: (name: string) => (name ? `Remove ${name}` : 'Remove'),
+      addVariable: 'Add a variable',
+      addHeader: 'Add a header',
+      whenItTakesEffect:
+        'A running chat gets the change with its next message, or in its next session if its agent can’t add a server while it runs. Restart a terminal for it to get the change.',
+      terminalsWithoutSecrets: (always: string[], withConnectors: string[], wsl: boolean) => {
+        const terminals = [
+          ...always.map((cli) => `${cli} terminals`),
+          ...(wsl ? ['terminals in WSL'] : []),
+          ...withConnectors.map((cli) => `${cli} terminals that start with connectors`),
+        ]
+        return `Chats get the secret values, but ${new Intl.ListFormat('en').format(terminals)} start this server without them.`
+      },
+      add: 'Add server',
+      save: 'Save',
+      cancel: 'Cancel',
+    },
     components: {
       // src/renderer/src/components/extensions/components/componentsContent.tsx
       componentsContent: {
@@ -993,6 +1028,17 @@ export const en = {
       quoteTooLong: 'That’s too much text to put in the message box.',
       fileNotHere: 'Couldn’t open that file in this window.',
       tryAgain: 'Try again',
+    },
+    // src/renderer/src/components/extensions/components/componentsSecret.tsx, and the phone's own: a panel's box for a password or an API key.
+    secretField: {
+      save: 'Save',
+      /** In the empty box, once a value is kept. */
+      saved: 'Saved',
+      /** Where a value goes, in BuildDog's own words, by the sites that it may be sent to. */
+      onlySentTo: (sites: readonly string[]) =>
+        `BuildDog sends this only to ${sites.length < 2 ? (sites[0] ?? '') : `${sites.slice(0, -1).join(', ')} and ${sites.at(-1)!}`}.`,
+      notSaved: 'Couldn’t save it. Try again.',
+      needsUpdate: 'To save this here, update BuildDog on the machine that this extension runs on.',
     },
     // src/renderer/src/components/extensions/surfaces/SurfaceDoorPane.tsx: a door that BuildDog draws from what its worker sends.
     surfaceDoor: {
@@ -2764,6 +2810,14 @@ export const en = {
     providers: {
       // src/main/providers/claude-agent-provider.ts
       claudeAgentProvider: {
+        projectInstructionsTooLarge: (files: readonly string[]) =>
+          files.length === 1
+            ? `Claude started without this project’s ${files[0]}, because the file is too large to include. Claude can still open it if you ask.`
+            : `Claude started without some of this project’s instructions, because they are too large to include: ${files.join(', ')}. Claude can still open them if you ask.`,
+        scheduleTooFarOff:
+          'Claude scheduled something for more than two hours from now. BuildDog may close Claude Code before then to save memory, and it would not run. For something that far off, ask Claude for a scheduled agent.',
+        schedulesLapsed:
+          'BuildDog no longer keeps Claude Code open for what Claude scheduled here, because nobody has sent a message for a day. Send one to keep it open again.',
         theAgentStoppedWhenIts: 'The agent stopped when its Claude Code process ended.',
         theConversationWasClosedBefore: 'The conversation was closed before Claude Code started.',
         bypassCannotRunAsRoot:
@@ -2774,6 +2828,7 @@ export const en = {
         theUserDismissedTheQuestion: 'The user dismissed the question without answering.',
         theUserRejectedThisPlan: 'The user rejected this plan. Revise it and keep planning.',
         theUserDeniedThisTool: 'The user denied this tool use in BuildDog.',
+        andTheyWrote: (reason: string) => ` They wrote:\n\n${reason}`,
         claudeCodeCouldNotBe: 'Claude Code could not be started.',
         conversationSessionIsNotRegistered: 'Conversation session is not registered with the Claude provider.',
         theAgentIsNotWorking: 'The agent isn’t working on that any more.',
@@ -2812,6 +2867,12 @@ export const en = {
         theProjectsChangedCommands: 'the project’s changed commands',
         couldNotLeavePlanMode: 'Could not leave plan mode.',
         theNewEffort: 'the new effort',
+        fastDidNotRun: {
+          cooldown: 'Fast has reached its limit for now, so replies run at the normal speed until it resets.',
+          extraUsageOff:
+            'Fast didn’t run because extra usage is off for your Claude account. Replies run at the normal speed.',
+          unavailable: 'Fast didn’t run because Claude Code couldn’t use it. Replies run at the normal speed.',
+        },
         defaultMode: 'default mode',
         theAttachedSkills: 'the attached skills',
         thePermissionPresetAppliesWhen: 'The new permissions apply when you go back to default mode.',
@@ -2861,6 +2922,10 @@ export const en = {
         codexConversationIsNotActive: 'Codex conversation is not active.',
         codexIsAlreadyRunningA: 'Codex is already working.',
         thisCodexConnectionDoesNot: 'This Codex can’t use plan mode.',
+        stopCodexBeforeYouEdit: 'Stop Codex before you edit an earlier message.',
+        codexDidNotSaveAPoint: 'Codex didn’t save a point to go back to before that message.',
+        theAgentStoppedWhenYouWentBack: 'The agent stopped when the chat went back to an earlier message.',
+        codexCannotTakeThisNow: 'Codex can’t take a message right now.',
         thisCodexApprovalIsNo: 'Codex is no longer waiting for this approval.',
         codexIsNotRunningFor: 'Codex is not running for this chat.',
         codexSwitchesItsMCPServers: 'To turn a Codex MCP server on or off, edit its config.toml.',
@@ -3900,7 +3965,16 @@ export const en = {
         },
       },
       // src/main/automation/mcp-dispatch.ts
+      shortToolList: {
+        searchTool:
+          'Find more of BuildDog’s tools. What a search finds is added to your list of tools, and you then call it by its own name. Search before you tell the person that BuildDog cannot do something. These are the tools, by family (“schedule: create” is the tool schedule.create):',
+        query: 'The full names of tools, separated by spaces, or words for what you want to do.',
+        found: 'These tools are in your list now:',
+        nothingFound: (query: string) =>
+          `No tool matches “${query}”. Search for a full name from this tool’s description.`,
+      },
       mcpDispatch: {
+        cancelledBeforeItStarted: (name: string) => `${name} was cancelled before it started, so nothing was done.`,
         wasNotRunItDoesNotTake: (tool: string, count: number, undeclared: string, declared: string) =>
           `${tool} was not run: it does not take the ${count === 1 ? 'argument' : 'arguments'} ${undeclared}. ${declared ? `It takes ${declared}.` : 'It takes no arguments.'}`,
         unknownTool: (name: unknown) => `Unknown tool "${name}".`,
@@ -4305,6 +4379,10 @@ export const en = {
           `Sub-agent "${agentId}" is still working. Wait for it with subagent.status, or cancel it first.`,
         subAgentIsNotOne: (agentId: unknown) => `Sub-agent "${agentId}" is not one that has ended.`,
         theTaskDidNotReach: 'The task did not reach the sub-agent.',
+        notSignedInAndAsked: (cli: string) =>
+          `${cli} is not signed in, and the person has been shown a sign-in, so do not start this sub-agent again: its result reaches you as a notice if they sign in.`,
+        notSignedIn: (cli: string) =>
+          `${cli} is not signed in, so ask the person to sign in, then give this sub-agent its task again with subagent.resume.`,
         itsResultReachesYouAs2:
           'Its result reaches you as a notice when this round ends; end your turn or call subagent.status with wait.',
         reasonMustBeAtMost: (max: unknown) => `"reason" must be at most ${max} characters.`,
@@ -4832,8 +4910,20 @@ export const en = {
     agentPolicy: {
       notAllowed: (organization: string, cli: string) =>
         `${organization} manages BuildDog on this computer and doesn’t allow ${cli}.`,
+      customNotAllowed: (organization: string) =>
+        `${organization} manages BuildDog on this computer and doesn’t allow agents that people add themselves.`,
+      customCannotBeHeldToTheCap: (organization: string) =>
+        `${organization} manages BuildDog on this computer and wants agents to ask before they act. BuildDog can’t make an agent that you added do that, so it doesn’t run here.`,
+    },
+    // src/main/mcp-sign-in-return.ts: an MCP server's sign-in, finished from the address a browser ended on.
+    mcpSignInReturn: {
+      notThisSignIn: 'That address doesn’t belong to this sign-in. Copy the whole address of the page it ended on.',
+      notWaiting: 'The sign-in is no longer waiting. Start it again.',
+      refused: 'The agent didn’t accept that address. Start the sign-in again.',
     },
     conversationRuntime: {
+      addedAgentIsNotHere: (name: string) =>
+        `${name} was removed from this computer, or was never added here. To go on with this chat, add it again under the same name in Settings, under Agents.`,
       thatCommandIdWasAlready:
         'That command id was already used for a different command. Send this one under a new id.',
       // The phone reads a lost chat from this exact sentence (sendRules.ts), so it stays as it is.
@@ -4926,6 +5016,8 @@ export const en = {
       thisChatHasNoMessages: 'This chat has no messages to hand off yet.',
       theConversationCouldNotBe2: 'Couldn’t hand off the chat.',
       thatMessageIsNoLonger: 'That message is no longer in this chat.',
+      theMessagesBeforeThisOne:
+        'The reply before this message is too long for BuildDog to pass on to the agent, so the chat can’t go back to it.',
       thereIsNoRecordOf:
         'BuildDog didn’t save a point to return to before this message, so the chat can’t go back to it.',
       aForkNeedsAChat: 'A fork needs its own new chat.',
@@ -4962,6 +5054,7 @@ export const en = {
       compacting: 'Compacting',
       itsChatIsRevertingFiles: 'its chat is reverting files in it',
       thisAgentCannotTakeA: 'This agent can’t take a message while it’s working.',
+      aCommandGoesInA: 'A command can’t join work that’s already going',
       theAgentHasJustFinished: 'The agent has just finished. Your message goes next.',
       theAgentHasNotStarted: 'The agent has not started on the last message yet.',
       theAgentIsCarryingOn: 'The agent is still working by itself. Your message goes when it stops.',
@@ -4970,8 +5063,18 @@ export const en = {
       anAgentThisChatStarted:
         'An agent that this chat started is still working. Wait for it to finish, or stop it, then hand off the chat.',
       aShellOrMonitorThis:
-        'A shell or monitor that this chat started is still running. Wait for it to finish, or stop it, then hand off the chat.',
+        'A shell, monitor or scheduled run that this chat started is still there. Wait for it to finish, or stop it, then hand off the chat.',
       aSideQuestionAboutThis: 'A side question about this chat is still open.',
+      thisChatIsWithThatAgent: 'This chat is already with that agent.',
+      answerBeforeYouChangeAgent: 'Answer the agent before you change to another one.',
+      stopBeforeYouChangeAgent: 'Stop the agent before you change to another one.',
+      thisChatStaysWithItsAgent: 'This chat was started with tools of its own, so it stays with its agent.',
+      anAgentOfThisChatStillWorks:
+        'An agent that this chat started is still working. Wait for it to finish, or stop it, then change the agent.',
+      anAgentOfThisChatStillWorksBeforeEdit:
+        'An agent that this chat started is still working. Wait for it to finish, or stop it, then edit the message.',
+      aShellOfThisChatStillRuns:
+        'A shell, monitor or scheduled run that this chat started is still there. Wait for it to finish, or stop it, then change the agent.',
     },
     // src/main/studio-mcp-sync.ts
     studioMcpSync: {
@@ -6038,6 +6141,7 @@ export const en = {
     // src/main/attached-files.ts
     attachedFiles: {
       thatIsNotAFile: 'That file isn’t attached here.',
+      thatPasteIsTooLarge: 'That paste is too large to attach.',
       wasNotAttachedHere: (name: unknown) => `${name} was not attached here.`,
       isNotAFileThis: (name: unknown) => `${name} is no longer on this computer.`,
       isLargerThan25MB: (name: unknown) => `${name} is larger than 25 MB, the most you can send to the other machine.`,
@@ -6085,6 +6189,8 @@ export const en = {
     },
     // src/main/agent-launch-notices.ts
     agentLaunchNotices: {
+      // Beside a sub-agent's name, in its parent's chat.
+      isNotSignedIn: (cli: string) => `${cli} isn't signed in.`,
       theCallDidNotCome:
         'The call did not come from an agent of this app, so there is no session to tell; read agent.status instead.',
       thisBuildDogDoesNotTell:
@@ -6729,22 +6835,30 @@ export const en = {
           more > 0 ? `Pull request #${number}, ${state}, and ${more} more` : `Pull request #${number}, ${state}`,
         stopWatching: 'Stop watching',
         running: 'Running',
-        runningPill: (servers: number, tasks: number) =>
-          [
+        runningPill: (servers: number, tasks: number, scheduled: number) => {
+          const running = [
             servers > 0 ? (servers === 1 ? '1 server' : `${servers} servers`) : null,
             tasks > 0 ? (tasks === 1 ? '1 background task' : `${tasks} background tasks`) : null,
+          ].filter(Boolean)
+          return [
+            running.length > 0 ? `${running.join(' and ')} running` : null,
+            scheduled > 0 ? (scheduled === 1 ? '1 scheduled run' : `${scheduled} scheduled runs`) : null,
           ]
             .filter(Boolean)
-            .join(' and ') + ' running',
+            .join(', ')
+        },
+        runsAt: (time: string) => `Runs at ${time}`,
         servers: 'Servers',
         serverMenu: (title: string) => `${title}: open, copy or stop`,
         backgroundWork: 'Shells and monitors',
-        stopBackgroundWork: 'Stop the shells and monitors',
+        stopBackgroundWork: 'Stop the shells, monitors and scheduled runs',
         wakesTheAgent: 'Wakes the agent',
-        taskKind: { command: 'Command', monitor: 'Monitor', task: 'Background task' } as Record<
-          'command' | 'monitor' | 'task',
-          string
-        >,
+        taskKind: {
+          command: 'Command',
+          monitor: 'Monitor',
+          task: 'Background task',
+          scheduled: 'Scheduled',
+        } as Record<'command' | 'monitor' | 'task' | 'scheduled', string>,
         stop: 'Stop',
         stopping: 'Stopping…',
         scheduled: 'Scheduled',
@@ -6857,6 +6971,16 @@ export const en = {
         signIn: 'Sign in',
         retry: 'Retry',
         finishSignIn: 'Finish signing in from your browser.',
+        // For a chat on another machine: the browser's last page is that machine's own, so it does not load here.
+        pasteAddress:
+          'Sign in from your browser. It ends on a page that doesn’t load. Copy that page’s address and paste it here.',
+        // The machine cannot check an address for this one, so no box is offered. Some sign-ins end on a page of their own.
+        finishOnItsMachine:
+          'If your browser ends on a page that doesn’t load, sign in on the machine that runs this chat instead.',
+        addressLabel: 'Address of the page that didn’t load',
+        finish: 'Finish',
+        signInTo: (server: string) => `Sign in to ${server}`,
+        couldNotOpen: 'Couldn’t open the sign-in page. Try again.',
         actionFailed: (message: string) => `That didn’t work: ${message}`,
         reading: 'Reading this chat’s MCP servers…',
         couldNotRead: (error: string) => `Couldn’t list the MCP servers: ${error}`,
@@ -7004,6 +7128,8 @@ export const en = {
         round: (round: number) => `Round ${round}`,
         failedAfter: (took: unknown) => `Failed after ${took}`,
         failed: 'Failed',
+        // A sub-agent whose CLI is not signed in.
+        notSignedIn: 'Not signed in',
         stoppedAfter: (took: unknown) => `Stopped after ${took}`,
         stopped: 'Stopped',
         doneIn: (took: unknown) => `Done in ${took}`,
@@ -7028,14 +7154,16 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/composerContextPicker.tsx
       composerContextPicker: {
-        mentionAWorkspaceFile: 'Mention a project file',
+        mentionAFileChatOrModel: 'Mention a file, a chat or a model',
+        mentionAPullRequest: 'Mention a pull request',
         remove: (name: unknown) => `Remove ${name}`,
         openSkill: 'Open skill',
         attachedContext: 'Attached context',
         remove2: (path: unknown) => `Remove ${path}`,
         searchingFiles: 'Searching files…',
-        noMatchingWorkspaceFiles: 'No matching files.',
-        typeAFileOrFolder: 'Type a file or folder name.',
+        noMatches: 'Nothing matches.',
+        noMatchingPullRequests: 'No matching pull requests.',
+        typeAName: 'Type the name of a file, a chat or a model.',
         availableToInstall: 'Available to install',
         installed: 'Installed',
         folder: 'Folder',
@@ -7129,15 +7257,12 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/ConversationImage.tsx
       conversationImage: {
-        couldNotOpenThatImage: 'Couldn’t open that image',
         open: (name: unknown) => `Open ${name}`,
-        theImageCouldNotBe: 'Couldn’t read the image',
         image: (alt: unknown) => `[Image: ${alt}]`,
         image2: '[Image]',
         loadingImage: 'Loading image…',
         image3: 'Image',
         notAnImageThisApp: 'not an image this app can show',
-        theImageIsNotOn: 'the image isn’t on this machine',
         theImageIsNoLonger: 'the image is no longer available',
         theImageCouldNotBe2: 'the image couldn’t be loaded',
         imageLoadFrom: (alt: string | null | undefined, host: string) =>
@@ -7223,6 +7348,22 @@ export const en = {
         zoomIn: 'Zoom in (+)',
         zoomIn2: 'Zoom in',
       },
+      // src/renderer/src/components/panels/agentChat/ConversationMedia.tsx
+      conversationMedia: {
+        play: (name: string) => `Play ${name}`,
+        noLongerThere: (name: string) => `${name} is no longer available`,
+        cannotPlay: (name: string) => `${name} can’t be played here`,
+      },
+      // src/renderer/src/components/panels/agentChat/pictureViewer.tsx
+      pictureViewer: {
+        previous: 'Previous picture',
+        next: 'Next picture',
+        place: (at: number, of: number) => `${at} of ${of}`,
+        openInAnotherApp: 'Open in another app',
+        openInATab: 'Open in a tab',
+        openInTheBrowser: 'Open in the browser',
+        couldNotOpenThatImage: 'Couldn’t open that image',
+      },
       // src/renderer/src/components/panels/agentChat/visualViewer.tsx
       visualViewer: {
         openVisual: 'Open visual',
@@ -7303,10 +7444,6 @@ export const en = {
         openLink: 'Open link',
         copyLink: 'Copy link',
         copyEmailAddress: 'Copy email address',
-      },
-      // src/renderer/src/components/panels/agentChat/pairedChat.ts
-      pairedChat: {
-        signInToOn: (serverId: unknown, machineName: unknown) => `Sign in to ${serverId} on ${machineName}.`,
       },
       // src/renderer/src/components/panels/agentChat/pendingDock.tsx
       pendingDock: {
@@ -7445,6 +7582,23 @@ export const en = {
         quoteTooLong: 'That’s too much text to put in the message box.',
         tryAgain: 'Try again',
       },
+      // src/renderer/src/components/panels/agentChat/secretAsk/SecretAskCard.tsx: a password or a key that the agent asks for.
+      secretAsk: {
+        /** Where the value goes, in BuildDog's own words: the sites of a web API, or a file for the agent's commands. */
+        forSites: (sites: readonly string[]) =>
+          `BuildDog sends this only to ${sites.length < 2 ? (sites[0] ?? '') : `${sites.slice(0, -1).join(', ')} and ${sites.at(-1)!}`}. The agent never sees it.`,
+        asFile: 'The agent and its commands can read this. BuildDog deletes it after 24 hours.',
+        optional: (label: string) => `${label} (optional)`,
+        save: 'Save',
+        decline: 'Don’t give it',
+        forget: 'Forget it',
+        waiting: 'Nobody has answered this yet.',
+        saved: (title: string) => `You saved “${title}”.`,
+        savedOn: (name: string, title: string) => `${name} saved “${title}”.`,
+        declined: (title: string) => `You didn’t give “${title}”.`,
+        declinedOn: (name: string, title: string) => `${name} didn’t give “${title}”.`,
+        gone: (title: string) => `“${title}” was deleted.`,
+      },
       // src/renderer/src/components/panels/agentChat/fileView/FileViewCard.tsx
       fileView: {
         files: 'Files shown in this chat',
@@ -7504,7 +7658,8 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/queuedTurnBubble.tsx
       queuedTurnBubble: {
         queuedMessage: 'Queued message',
-        edit: 'Edit',
+        editMessage: (message: string) => `Edit: ${message}`,
+        remove: 'Remove',
         sendNow: 'Send now',
         stopAndSend: 'Stop and send',
         answerTheOpenRequestFirst: 'Answer the agent’s request first. It’s waiting on you.',
@@ -7514,8 +7669,6 @@ export const en = {
         giveThisToTheAgent: (shortcutLabel: unknown) => `Give this to the agent while it works (${shortcutLabel})`,
         stopTheReplyAndSend: (shortcutLabel: unknown) => `Stop the reply and send this instead (${shortcutLabel})`,
         takeItBackIntoThe: 'Move back to the message box',
-        queued: 'Queued',
-        sendsWhenThisTurnEnds: 'Sends when this turn ends',
       },
       // src/renderer/src/components/panels/agentChat/quoteHighlights.tsx
       quoteHighlights: {
@@ -7650,6 +7803,20 @@ export const en = {
       subagentRequests: {
         isAsking: ' is asking',
         theAnswerDidNotGo: 'Couldn’t send your response. Try again.',
+      },
+      // src/renderer/src/components/panels/agentChat/chatEngine.ts
+      chatEngine: {
+        effortLevels: {
+          none: 'None',
+          minimal: 'Minimal',
+          low: 'Low',
+          medium: 'Medium',
+          high: 'High',
+          xhigh: 'Extra high',
+          max: 'Max',
+          ultra: 'Ultra',
+          persistent: 'Persistent',
+        },
       },
       // src/renderer/src/components/panels/agentChat/subagentResult.tsx
       subagentResult: {
@@ -7793,7 +7960,6 @@ export const en = {
           thisImageIsNoLonger: 'This image isn’t available any more.',
           loadingImage: 'Loading image',
           open: (label: unknown) => `Open ${label}`,
-          couldNotOpenThatImage: 'Couldn’t open that image',
           outputTooLongShowingThe: 'This output is long, so only the start and end are shown.',
           loadingToolOutput: 'Loading tool output',
           retry: 'Retry',
@@ -7802,8 +7968,6 @@ export const en = {
           stepClock: (started: boolean, when: string) => `${started ? 'Started' : 'Finished'} ${when}`,
           running: 'running',
           failed: 'failed',
-          stepReturnedPictures: (count: number) =>
-            `${count === 1 ? 'This step made a picture. It’s' : `This step made ${count} pictures. They’re`} on the machine that ran it.`,
           toolRequestDeclined: 'Tool request declined',
           toolStopped: 'Tool stopped',
           theFileCouldNotBe: 'Couldn’t read the file.',
@@ -7811,8 +7975,6 @@ export const en = {
           from: (what: unknown) => `from ${what}`,
           toolDetailIsUnavailableFor: 'Can’t show the details of this step',
           couldNotLoadToolOutput: 'Couldn’t load tool output',
-          refreshOutput: 'Refresh output',
-          showFinalOutput: 'Show final output',
           generatedImage: 'Generated image',
         },
         // src/renderer/src/components/panels/agentChat/toolRows/KnowledgeRows.tsx, and the phone's
@@ -7844,6 +8006,8 @@ export const en = {
         contextCleared: 'Context cleared · the agent starts again from here',
         tokensLeftBehind: (count: string) => `${count} tokens left behind`,
         handedOffToANewSession: 'Handed off to a new session',
+        movedTo: (agent: string) => (agent ? `The chat moved to ${agent}` : 'The chat moved to another agent'),
+        savedSessionNotFound: 'Saved session not found · messages handed to a new one',
       },
       // src/renderer/src/components/panels/agentChat/usageLimitResume.tsx
       usageLimitResume: {
@@ -8099,6 +8263,11 @@ export const en = {
       yourQueuedMessageWasNot: 'Your queued message wasn’t sent',
       itSBackInThe: (picturesNotKept: number) =>
         `It's back in the message box. Send it again.${picturesNotKept > 0 ? ` ${picturesNotKept === 1 ? 'Its picture was' : `${picturesNotKept} of its pictures were`} too big to keep. Attach ${picturesNotKept === 1 ? 'it' : 'them'} again.` : ''}`,
+      yourQueuedMessagesWereNot: 'Your queued messages weren’t sent',
+      theyWaitAboveThe: (picturesNotKept: number) =>
+        `They’ll go after your next message, or press Send now on one.${picturesNotKept > 0 ? ` ${picturesNotKept === 1 ? 'One picture was' : `${picturesNotKept} pictures were`} too big to keep.` : ''}`,
+      oneAheadOfItWaits: 'A message ahead of this one is waiting here.',
+      stoppedBeforeItWent: 'The turn was stopped before this message was sent.',
       theMessageDidNotReach: 'Couldn’t deliver your message to the agent. Try again.',
       queuedMessageKeptHere: (serverName: unknown) =>
         `${serverName} couldn’t keep a queued message, so it’s waiting in this window`,
@@ -8128,7 +8297,6 @@ export const en = {
       onItsWayToSends: (machineName: unknown) => `On its way to ${machineName}. Sends after this turn`,
       takeItBackIntoThe: "Move back to the message box (attachments won't be kept)",
       couldnTSendIt: (machineName: unknown) => `${machineName} couldn't send it`,
-      sendsItAfterThisTurn: (machineName: unknown) => `${machineName} sends it after this turn`,
       partOfThisChatWas: "Part of this chat was too long to send, so it's cut short.",
       retry: 'Retry',
       message: (label: unknown) => `Message ${label}`,
@@ -8140,6 +8308,9 @@ export const en = {
         `Couldn't restore ${left} from ${machineName}. Attach them again to send.`,
       theOtherMachine: 'the other machine',
       couldNotRemoveQueuedMessage: "Couldn't remove the queued message.",
+      couldNotResumeTheQueue: "Couldn't resume the queued messages.",
+      resume: 'Resume',
+      couldNotMoveQueuedMessage: "Couldn't move the queued message.",
       newReplies: (count: number) => `${count} new ${count === 1 ? 'reply' : 'replies'}`,
       thisChatCouldNotBe: 'Couldn’t read this chat.',
       thisChatHasNoFolder: 'This chat has no folder to hand off from.',
@@ -8164,13 +8335,15 @@ export const en = {
       theTerminalCouldNotStart: 'Couldn’t start the terminal.',
       couldNotChangeTheReasoning: 'Couldn’t change the reasoning effort.',
       reasoningEffortAppliesFromThe: 'Reasoning effort applies from the next turn.',
+      couldNotChangeFast: 'Couldn’t change the speed. Try again.',
       aTerminalCannotResumeThis: 'This kind of chat can’t continue in a terminal yet.',
       theChatCouldNotBe2: 'Couldn’t continue the chat in a terminal.',
       couldNotChangeTheModel: 'Couldn’t change the model.',
       aSideQuestionAsksAbout: 'A side question asks about the chat so far. Send the chat a message first.',
       thisWindowCannotAskThe: 'You can see how full this chat is, but not what is filling it.',
-      respondToThePlanAbove: 'Respond to the plan above to continue',
-      respondToTheRequestAbove: 'Respond to the request above to continue',
+      respondToThePlanAbove: 'Say what to change. Sending this declines the plan',
+      respondToTheRequestAbove: 'Say what to do instead. Sending this declines the request',
+      declineAndSend: 'Decline and send',
       availableOnceTheChatsTurn: 'Available once the chat’s turn ends',
       aScheduledMessageCarriesText: 'Scheduled messages can only have text. Remove the pictures and files first',
       thatTimeHasPassedPick: 'That time has passed. Pick a later one, or send it now.',
@@ -8179,6 +8352,8 @@ export const en = {
       couldNotDoThat: (serverName: unknown, reason: unknown) => `${serverName} couldn’t do that: ${reason}.`,
       didNotAnswer: (serverName: unknown) => `${serverName} didn’t answer.`,
       modelIsSetOnceThe: '· you can’t change the model once the chat starts',
+      getsTheConversation: '· gets this conversation with your next message',
+      couldNotChangeTheAgent: 'Couldn’t change the agent.',
       couldNotCutToThe: 'Couldn’t cut to the clipboard.',
       couldNotCopyToThe: 'Couldn’t copy to the clipboard.',
       permissions: (label: string) => `Permissions: ${label}`,
@@ -8186,7 +8361,6 @@ export const en = {
       thisChat: 'this chat',
       queuing: 'Queuing',
       couldntSend: (failure: unknown) => `Couldn't send: ${failure}`,
-      queued: 'Queued',
       yourDraftIsKeptFor: 'Your draft will still be here after you answer',
     },
     // src/renderer/src/components/panels/AgentPanel.tsx
@@ -8206,7 +8380,6 @@ export const en = {
     },
     // src/renderer/src/components/panels/ComposerAttachmentStrip.tsx
     composerAttachmentStrip: {
-      couldNotOpenThatImage: 'Couldn’t open that image',
       open: (label: unknown) => `Open ${label}`,
       attachedImage: 'attached image',
       remove: (value: unknown) => `Remove ${value}`,
@@ -8233,30 +8406,6 @@ export const en = {
         payments: 'Payments',
         productivity: 'Productivity',
         data: 'Data',
-      },
-      // src/renderer/src/components/panels/ConnectorsPanel/CustomMcpServerForm.tsx
-      customMcpServerForm: {
-        addACustomMCP: 'Add a custom MCP',
-        serverId: 'Server id',
-        displayName: 'Display name',
-        transport: 'Transport',
-        command: 'Command',
-        uRL: 'URL',
-        eGNpx: 'e.g. npx',
-        argsSpaceSeparated: 'Args (space separated)',
-        eGYVendorServer: 'e.g. -y @vendor/server',
-        requiredEnvVarsCommaSeparated: 'Required env vars (comma separated)',
-        aPIKEYANOTHERVAR: 'API_KEY, ANOTHER_VAR',
-        cancel: 'Cancel',
-        addServer: 'Add server',
-        httpsExampleComMcp: 'https://example.com/mcp',
-        terminalsThatAreAlreadyRunning:
-          'Terminals that are already running keep their old MCP settings until you restart them.',
-        openAWorkspaceFolderTo: 'Open a project folder to share MCP servers with terminal agents.',
-        serverIdPlaceholder: 'server-id',
-        customMCPNeedsAnId: 'A custom MCP needs an id and a name.',
-        stdioMCPNeedsACommand: 'A stdio MCP needs a command.',
-        hTTPMCPNeedsAURL: 'An HTTP MCP needs a URL.',
       },
       // src/renderer/src/components/panels/ConnectorsPanel/ExtensionUpdateBanner.tsx
       extensionUpdateBanner: {
@@ -9101,6 +9250,8 @@ export const en = {
         markdownDocument: {
           quote: (n: unknown) => `Quote ${n}`,
           imageNotLoaded: 'Image not loaded — ',
+          open: 'Open',
+          cancel: 'Cancel',
         },
         rich: {
           // mobile/src/components/document/rich/ReplyBlocks.tsx
@@ -9292,6 +9443,10 @@ export const en = {
       // mobile/src/features/conversations/attachedFiles.ts
       attachedFiles: {
         file: 'File',
+      },
+      // mobile/src/features/conversations/ComposerReferences.tsx
+      composerReferences: {
+        suggestions: 'Suggestions',
       },
       // mobile/src/features/conversations/ChatComposer.tsx
       chatComposer: {
@@ -9487,17 +9642,25 @@ export const en = {
         pullRequestPill: (number: number, more: number) =>
           more > 0 ? `Pull request #${number} and ${more} more` : `Pull request #${number}`,
         running: 'Running',
-        runningPill: (servers: number, tasks: number) =>
-          [
+        runningPill: (servers: number, tasks: number, scheduled: number) => {
+          const running = [
             servers > 0 ? (servers === 1 ? '1 server' : `${servers} servers`) : null,
             tasks > 0 ? (tasks === 1 ? '1 background task' : `${tasks} background tasks`) : null,
+          ].filter(Boolean)
+          return [
+            running.length > 0 ? `${running.join(' and ')} running` : null,
+            scheduled > 0 ? (scheduled === 1 ? '1 scheduled run' : `${scheduled} scheduled runs`) : null,
           ]
             .filter(Boolean)
-            .join(' and ') + ' running',
-        taskKind: { command: 'Command', monitor: 'Monitor', task: 'Background task' } as Record<
-          'command' | 'monitor' | 'task',
-          string
-        >,
+            .join(', ')
+        },
+        runsAt: (time: string) => `Runs at ${time}`,
+        taskKind: {
+          command: 'Command',
+          monitor: 'Monitor',
+          task: 'Background task',
+          scheduled: 'Scheduled',
+        } as Record<'command' | 'monitor' | 'task' | 'scheduled', string>,
         stop: 'Stop',
         scheduled: 'Scheduled',
         scheduledPill: (count: number) => (count === 1 ? '1 scheduled message' : `${count} scheduled messages`),
@@ -9621,6 +9784,14 @@ export const en = {
         thisImageIsTooLarge: 'This image is too large to show.',
         thisImageCouldNotBe: 'Couldn’t load this image.',
       },
+      // mobile/src/features/conversations/ReplyMedia.tsx
+      replyMedia: {
+        play: (name: string) => `Play ${name}`,
+        close: 'Close player',
+        gone: 'This file is no longer on the desktop.',
+        tooLarge: 'This file is too large to play here.',
+        couldNotPlay: 'Couldn’t play this file.',
+      },
       // mobile/src/features/conversations/conversationImageLogic.ts
       conversationImageLogic: {
         generatedImage: 'Generated image',
@@ -9712,6 +9883,8 @@ export const en = {
         contextCleared: 'Context cleared · the agent starts again from here',
         tokensLeftBehind: (tokens: string) => `${tokens} tokens left behind`,
         handedOffToANew: 'Handed off to a new session',
+        movedTo: (agent: string) => (agent ? `The chat moved to ${agent}` : 'The chat moved to another agent'),
+        savedSessionNotFound: 'Saved session not found · messages handed to a new one',
         defaultModel: 'default model',
         noFlag: 'No flag',
         defaultModel2: 'Default model',
@@ -9755,6 +9928,7 @@ export const en = {
       },
       // mobile/src/features/conversations/ConversationScreen.tsx
       conversationScreen: {
+        getsTheConversation: 'gets this conversation with your next message',
         commandOutput: 'Command output',
         chat: 'Chat',
         viewChangedFiles: 'View changed files',
@@ -9799,6 +9973,9 @@ export const en = {
         send: 'Send',
         message: 'Message',
         reply: 'Reply…',
+        declineAndSend: 'Decline and send',
+        sendingDeclinesThePlan: 'Sending this declines the plan',
+        sendingDeclinesTheRequest: 'Sending this declines the request',
         toReachThisSubagentSpeak: (parent: string) => `To message this subagent, use ${parent}.`,
         thisPairingMayFollowThe: 'This pairing lets you read this chat but not send to it.',
         theMainChat: 'the main chat',
@@ -9817,11 +9994,14 @@ export const en = {
         opensTheFilesThisTurn: 'Opens the files this turn changed.',
         newSinceYouLastLooked: 'New since you last looked',
         new: 'New',
+        resume: 'Resume',
         stopsTheReplyTheQueued: 'Stops the reply; the queued message then sends',
         stopAndSend: 'Stop and send',
         takesItBackFromThe: 'Cancels this queued message without sending it.',
         takesItBackFromThe2: 'Moves this queued message back into the composer.',
         takesItBackIntoThe: 'Moves this message back into the composer.',
+        moveUp: 'Move up',
+        moveDown: 'Move down',
         scrollsToTheEndOf: 'Scrolls to the end of the chat.',
         pLAN: 'PLAN',
         openPlan: 'Open plan',
@@ -9830,6 +10010,7 @@ export const en = {
         requestedByASubagent: 'Requested by a subagent',
         approvePlan: 'Approve plan',
         deny: 'Deny',
+        dismiss: 'Dismiss',
         answer: (label: unknown) => `Answer: ${label}`,
         yourAnswer: 'Your answer',
         back: 'Back',
@@ -10128,6 +10309,7 @@ export const en = {
         thisEvening: 'This evening',
         tomorrow: 'Tomorrow',
         nextWeek: 'Next week',
+        custom: 'Custom…',
         sun: 'Sun',
         mon: 'Mon',
         tue: 'Tue',
@@ -10232,6 +10414,10 @@ export const en = {
         theDesktopCouldNotPass: 'The desktop couldn’t pass this on.',
         theDesktopCouldNotStop: 'The desktop couldn’t stop this agent.',
         desktopRefusedThisAction: 'The desktop didn’t accept that.',
+        theDesktopRefusedEffort: 'The desktop couldn’t change the reasoning.',
+        theDesktopDisconnectedBeforeEffort: 'The desktop disconnected, so the reasoning may not have changed.',
+        theDesktopRefusedFast: 'The desktop couldn’t change the speed.',
+        theDesktopDisconnectedBeforeFast: 'The desktop disconnected, so the speed may not have changed.',
         theDesktopRefusedTheModel: 'The desktop didn’t accept that model.',
         theDesktopDisconnectedBefore2: 'The desktop disconnected, so the model may not have changed.',
         theDesktopRefusedThePermission: 'The desktop didn’t accept the permission change.',
@@ -10312,12 +10498,17 @@ export const en = {
         titleAndConnection: 'Title and connection',
         titleProjectAndConnection: 'Title, project and connection',
       },
+      // mobile/src/features/conversations/sideQuestion.ts
+      sideQuestion: {
+        thisAgentTakesNone: 'This agent can’t answer side questions.',
+        typeTheQuestion: 'Type your question after /btw.',
+        askingTheAgent: 'Asking the agent…',
+      },
       // mobile/src/features/conversations/queuedSends.ts
       queuedSends: {
         notSent: 'Not sent',
         waitingForTheAgentsTurn: "Waiting for the agent's turn to end",
         pendingDelivery: 'Waiting to send…',
-        queuedOnTheDesktopSends: 'Queued on the desktop · sends when this turn ends',
         queuingOnTheDesktop: 'Queuing on the desktop…',
         queuedGoesToTheDesktop: 'Queued · goes to the desktop when connected',
         queuedOnThisPhoneSends: 'Queued on this phone · sends when this turn ends',
@@ -10779,6 +10970,7 @@ export const en = {
         theDayBefore: 'The day before',
         theDayAfter: 'The day after',
         whenItSends: 'When it sends',
+        whenItWakes: 'When it comes back',
         thatTimeHasPassedPick: 'That time has passed. Pick a later one.',
         sendAt: 'Send at',
         sends: (words: unknown) => `Sends ${words}`,
@@ -11305,6 +11497,52 @@ export const en = {
       never: 'Never',
     },
     // src/renderer/src/components/settings/AgentClisSection.tsx
+    customAgentsSection: {
+      title: 'Agents you add',
+      add: 'Add an agent',
+      none: 'You can add any agent that speaks the Agent Client Protocol (ACP). BuildDog starts it on this computer, with your account’s access.',
+      couldNotBeRead: 'Couldn’t read the agents that you added.',
+      retry: 'Retry',
+      name: 'Name',
+      command: 'Command',
+      commandHelp: 'The program alone, by its name or its full path.',
+      arguments: 'Arguments',
+      argumentsHelp: 'Put each argument on a line of its own.',
+      variables: 'Environment variables',
+      variableName: 'Variable name',
+      variableValue: (name: string) => (name ? `Value of ${name}` : 'Value'),
+      savedValue: 'Saved',
+      addVariable: 'Add a variable',
+      removeVariable: (name: string) => (name ? `Remove ${name}` : 'Remove this variable'),
+      save: 'Save',
+      cancel: 'Cancel',
+      remove: 'Remove',
+      trying: 'Starting the agent to check it…',
+      needsSignIn: (name: string, hint: string | undefined) =>
+        `${name} was added, and it says that nobody is signed in to it. ${hint ?? 'Sign in to it with its own command.'}`,
+      removeIt: (name: string) => `Remove ${name}?`,
+      removeStops: (running: number) =>
+        `${running === 0 ? '' : running === 1 ? 'One chat is running on it and will stop. ' : `${running} chats are running on it and will stop. `}You can still read its chats. The values of its variables are deleted.`,
+      notAllowed: (organization: string) => `${organization} doesn’t allow agents that you add yourself.`,
+      registry: {
+        agents: 'Agents that you can install',
+        search: 'Search for an agent',
+        couldNotBeRead: 'Couldn’t read the public list of agents.',
+        noneFound: 'No agent matches your search.',
+        byHand: (description: string) =>
+          `${description.replace(/[.\s]+$/u, '')}. Install it yourself, then add its command.`,
+        ownCommand: 'Add an agent by its command',
+        fromTheRegistry: 'From the public list of agents',
+        installIt: (name: string) => `Install ${name}?`,
+        runsCodeFrom: (publisher: string) =>
+          `This runs code from ${publisher} on this computer, with access to your files and the network.`,
+        install: 'Install',
+        installing: (name: string) => `Installing ${name}…`,
+        couldNotInstall: (name: string) => `Couldn’t install ${name}.`,
+        updateAvailable: (version: string) => `Update available · ${version}`,
+        update: 'Update now',
+      },
+    },
     agentClisSection: {
       machine: 'Machine',
       loadingAgentCLIs: 'Loading agent CLIs…',
@@ -11377,7 +11615,7 @@ export const en = {
         'claude-code': 'Claude Code',
         codex: 'Codex',
         opencode: 'OpenCode',
-        grok: 'Grok',
+        grok: 'Grok Build',
         cursor: 'Cursor',
         'kimi-code': 'Kimi Code',
       } as Record<string, string>,
@@ -13338,6 +13576,8 @@ export const en = {
         feedMarketplace: 'The marketplace of agent plugins.',
         feedExtensionCatalogue:
           'The extension catalogue, with the list of extensions that have been withdrawn and the updates of installed extensions.',
+        feedAgentRegistry:
+          'The public registry of agents that speak the Agent Client Protocol, which people can install agents from. Turning it off leaves adding an agent by its command, which agents.allowCustom turns off.',
         extensions: 'Which extensions may be installed and run.',
         extensionsEnabled: 'Whether extensions may be installed and run at all.',
         extensionsAllow: 'The only extensions that may run, by id, or by publisher as publisher/*.',
@@ -13369,6 +13609,8 @@ export const en = {
           'An https address of an internal copy of the spelling dictionaries to download them from instead.',
         agents: 'Which agent CLIs may run, and how.',
         agentsAllow: 'The only agent CLIs that may run, by id, such as claude-code or codex.',
+        agentsAllowCustom:
+          'Whether people may add agents of their own, which are programs that BuildDog runs in chats. An allow list still applies to them.',
         agentsEnv: 'Environment variables to set for each agent CLI, by the id of the CLI.',
         agentsEnvVariables: 'The variables and their values.',
         agentsMaxPermissionMode: 'The most that an agent may do without asking: manual, auto or bypass.',
@@ -14223,6 +14465,7 @@ export const en = {
     },
     // src/shared/conversation-harness.ts
     conversationHarness: {
+      customAgentFollowsItsOwnSettings: 'BuildDog can’t make this agent ask first. It follows its own settings.',
       cursorEditsFilesWithoutAsking: 'Cursor edits files without asking, so it can’t ask before every change.',
       kimiCodeEditsFilesIn:
         'Kimi Code edits files in a git project without asking, so it can’t ask before every change.',
@@ -14334,6 +14577,7 @@ export const en = {
     // src/renderer/src/studio/agentSettings.double.ts
     agentSettingsDouble: {
       noVersionChecksHere: 'No version checks here.',
+      noCustomAgentsHere: 'No agents can be added here.',
       noTitlesHere: 'No titles here.',
       noDraftsHere: 'No drafts here.',
     },
@@ -14667,6 +14911,74 @@ export const en = {
       folderNotRoots: (folder: string) =>
         `The folder ${folder} must belong to the administrator (root), and no other account may be able to change it.`,
     },
+    // src/server/agent-secrets: the secrets that a chat's agent asks the person for. Its tools answer the agent; the
+    // rest is what a person reads: the refusals of an answer, and the message that an answer sends into the chat.
+    agentSecrets: {
+      notAnAgent: 'The secret tools ask in the calling agent’s own chat, and this call came from no agent of this app.',
+      notAChat:
+        'You run in a terminal, which has no card for the person to type a secret in. Ask the person to run the command that needs it themselves, and never ask them to tell you the value.',
+      tooManyWaiting:
+        'This chat already has as many requests as can wait at once. Wait for the person to answer one before you ask for another.',
+      tooManyAsks: 'BuildDog holds as many requests as it can now. Ask again once one of them is answered or removed.',
+      badName:
+        '"name" is your own name for the secret: a letter or a digit, then letters, digits, dots, dashes or underscores, 64 at most.',
+      titleAndReason: (title: number, reason: number) =>
+        `Give a "title" of at most ${title} characters, which says what you need, and a "reason" of at most ${reason}, which says what for.`,
+      badUrl: '"url" is the https page where the person can make or find the secret.',
+      sitesOrFile:
+        'Say how the secret is used: "sites" for a web API that BuildDog calls for you with secret.fetch, or "file": true for a command that reads it. Give one of them, not both.',
+      fieldsForFile: '"fields" goes with "file". For "sites", ask for one secret at a time.',
+      badSites: (limit: number) =>
+        `"sites" lists 1 to ${limit} https origins with no path, such as "https://api.example.com".`,
+      badFields: (limit: number) =>
+        `"fields" lists 1 to ${limit} fields, each { name, label }, with a different name for each and at least one that is not optional.`,
+      nameTaken: (name: string) =>
+        `This chat already asked for "${name}". Call secret.ask with only that name to see where it stands, or ask again under another name.`,
+      noSuchAsk: (name: string) => `This chat has not asked for "${name}". Ask for it first with secret.ask.`,
+      notForSites: (name: string) =>
+        `The person saved "${name}" as a file for your commands, not for web requests. Ask under another name with "sites".`,
+      notSaved: (name: string, state: string) =>
+        `There is no saved value for "${name}" now (${state}). Call secret.ask with only that name to see what happened.`,
+      asked:
+        'The person sees a private card in this chat. Their answer reaches you as your next message, so do other work or end your turn, and say what you are waiting for. Do not ask for the value in the chat.',
+      stillWaiting:
+        'The person has not answered yet. Their answer reaches you as your next message, so do not wait or ask again.',
+      declined:
+        'The person chose not to give it. Do not ask for it in the chat. Go on without it, or say what you cannot do.',
+      gone: 'It was forgotten: the person removed it, its time ran out, or BuildDog started again. If you still need it, ask under another name.',
+      savedForSites: 'It is saved. Use it with secret.fetch. You are not given the value.',
+      savedAsFile:
+        'It is saved in the files that "files" names. Read a file only inside the command that needs it, and never print it.',
+      fetchNeedsUrl: '"url" is the https address that the request goes to.',
+      fetchFailed: 'The request could not be made.',
+      localOnly: (toolName: string) =>
+        `"${toolName}" asks in the calling agent's own chat, and a paired device is not an agent. A person answers from a paired device on the card in the chat instead.`,
+      // These three are the person's own message in the chat. No punctuation touches an address, so that it links whole.
+      toldSavedSite: (title: string, name: string, sites: readonly string[]) =>
+        `I saved “${title}” as the secret "${name}". You can use it on ${sites.join(' and ')} with secret.fetch.`,
+      toldSavedFile: (title: string, name: string, files: ReadonlyArray<readonly [field: string, path: string]>) =>
+        `I saved “${title}” as the secret "${name}". ${
+          files.length === 1
+            ? `Your commands can read it from the file "${files[0]![1]}".`
+            : `Your commands can read ${files.map(([field, path]) => `"${field}" from the file "${path}"`).join(' and ')}.`
+        }`,
+      toldDeclined: (title: string, name: string) =>
+        `I don’t want to give you “${title}”, which you asked for as the secret "${name}".`,
+      askGone: 'This request is no longer in the chat.',
+      alreadyAnswered: 'This has already been answered.',
+      empty: 'Type something first.',
+      emptyField: (label: string) => `Fill in “${label}” first.`,
+      unsendable: 'This has a line break or a hidden character in it, so it can’t be sent to a website.',
+      couldNotKeep: 'Couldn’t save it. Try again.',
+    },
+    // src/main/providers/mcp-elicitation.ts
+    mcpElicitation: {
+      yes: 'Yes',
+      no: 'No',
+      // The two answers to a page that a server asks the person to open. The page's address is a link above them.
+      openedThePage: 'I opened the page',
+      willNotOpenIt: 'I won’t open it',
+    },
     // src/server/agent-surfaces: the surfaces that a chat's agent draws in its chat. Its tools answer the agent;
     // the rest is what a window, a paired machine or a browser tab is told, and the message that a press sends.
     agentSurfaces: {
@@ -14676,6 +14988,8 @@ export const en = {
         '"surfaceId" is your own name for the surface: a letter or a digit, then letters, digits, dots, dashes or underscores, 64 at most.',
       idTaken: (id: string) =>
         `This chat already has a surface "${id}". Change it with surface.update, or give a new surface another id.`,
+      noSecrets: (id: string) =>
+        `Component "${id}" would take a password. What is typed in a surface is kept in the conversation in plain text, so ask for it with secret.ask, which gives the person a private card.`,
       noSuchSurface: (id: string) =>
         `This chat has no surface "${id}". Show it first with surface.show or surface.ask.`,
       componentsList:
@@ -14993,10 +15307,96 @@ export const en = {
       thisAppsGrantDoesNot3: (spec: unknown) => `This app's grant does not include "${spec}".`,
       buildDogCouldNotReadThis: 'BuildDog couldn’t read this folder.',
     },
+    // src/main/providers/acp-questions.ts
+    acpQuestions: {
+      yes: 'Yes',
+      no: 'No',
+      // Offered as an answer to a question that the agent does not need answered.
+      skip: 'Skip this question',
+      noneOfThese: 'None of these',
+      // Added under a question that is asked again, for an answer that it could not take.
+      needsNumber: 'Enter a number.',
+      needsWholeNumber: 'Enter a whole number.',
+      needsChoice: 'Choose one of the answers.',
+      needsAtLeast: (count: number) => `Choose at least ${count}.`,
+      needsAtMost: (count: number) => `Choose at most ${count}.`,
+    },
     // src/main/providers/acp-conversation-provider.ts
+    // src/server/mcp-servers/mcp-server-form.ts
+    mcpServerForm: {
+      nameIsNeeded: 'Give the server a name.',
+      commandOrAddressIsNeeded: 'Enter the command that starts the server, or its web address.',
+      addressIsNotOne: 'The address must start with http:// or https://.',
+      quoteIsNotClosed: 'A quote in the arguments is never closed.',
+      nameIsNotAllowed: (name: string) =>
+        name ? `“${name}” can’t be used as a name here.` : 'Give every variable and header a name.',
+      nameIsThereTwice: (name: string) => `${name} is there twice. Keep one of them.`,
+      valueIsNeeded: (name: string) => `Enter a value for ${name}.`,
+      valueCannotBeUsed: (name: string) =>
+        `The value of ${name} has a character that can’t be used, such as a new line.`,
+      nothingToSealWith:
+        'This computer has no secure storage that BuildDog can use, so it can’t keep a secret. Nothing was saved. Leave the value empty to read it from a variable of this computer instead.',
+      valuesCannotBeOpened:
+        'BuildDog can’t open the values saved for this server on this computer. Enter them again, or remove them.',
+      serverIsGone: 'This server was removed. Add it again.',
+      couldNotBeSaved: 'The server couldn’t be saved. Try again.',
+    },
+    // src/server/custom-agents/: the agents that a person adds themselves.
+    customAgents: {
+      itsOwnSettings: 'Its settings',
+      itsOwnSettingsDecide: 'The agent’s own settings decide what it asks.',
+      bypass: 'Bypass',
+      approvesWhatItAsks: 'Approves everything that the agent asks.',
+      cliDefault: 'Agent default',
+      variablesCannotBeOpened: (name: string) =>
+        `BuildDog can’t open the variables saved for ${name} on this computer. Open Settings, then Agents, and enter them again.`,
+      nothingToSealWith:
+        'This computer has no secure storage that BuildDog can use, so it can’t keep variables for an agent.',
+      nameIsNeeded: 'Give the agent a name.',
+      nameIsTooLong: (most: number) => `The name can be at most ${most} characters long.`,
+      nameIsTaken: (name: string) => `There is already an agent called ${name}. Choose another name.`,
+      commandIsNeeded: 'Enter the command that starts the agent.',
+      commandIsTooLong: 'The command is too long.',
+      commandIsNotAFullPath: 'Enter the program’s full path, or its name alone when it is on your PATH.',
+      hasACharacterThatCannotBeUsed: 'The command, an argument or a variable has a character that can’t be used.',
+      variableIsNotAllowed: (name: string) =>
+        `${name} can’t be set for an agent. Use letters, digits and underscores, and none of the names that decide which programs run.`,
+      variableIsThereTwice: (name: string) => `${name} is there twice. Keep one of them.`,
+      variableNeedsAValue: (name: string) => `Enter a value for ${name}.`,
+      programNotFound: (command: string) =>
+        command.includes(' ')
+          ? `Couldn’t find a program called “${command}”. Put its arguments in the Arguments field.`
+          : `Couldn’t find a program called “${command}” on this computer.`,
+      couldNotBeSaved: (reason: string) => `The agent works, but it couldn’t be saved: ${reason}`,
+      agentIsGone: 'This agent was removed. Add it again.',
+      install: {
+        notListed: 'The registry has no such agent now. Open the list again.',
+        anotherVersion: (name: string, version: string) =>
+          `The registry has a newer ${name} now, ${version}. Try again to install that one.`,
+        byHand: (name: string) => `Install ${name} yourself, then add its command.`,
+        downloadStalled: 'The download stopped. Check your connection, then try again.',
+        downloadAnswered: (status: number) => `The download failed: the server answered with status ${status}.`,
+        downloadIsTooLarge: 'The download is larger than BuildDog accepts for an agent.',
+        hashIsDifferent:
+          'The download isn’t the file that the registry describes, because its SHA-256 is different. Nothing was installed.',
+        archiveIsUnsafe: 'The download has a path or a link that leads out of its own folder. Nothing was installed.',
+        stepFailed: (said: string) =>
+          said ? `The agent couldn’t be installed: ${said}` : 'The agent couldn’t be installed.',
+        packageHasNoProgram: (name: string) => `The npm package ${name} doesn’t say which program starts it.`,
+        programIsMissing: (program: string) => `The download has no program at ${program}. Nothing was installed.`,
+      },
+      signInWithCommand: (description: string, command: string) =>
+        `${description.replace(/[.\s]+$/u, '')}. To sign in, run ${command} in a terminal.`,
+      signInInItsWords: (methods: readonly string[]) =>
+        methods.map((method) => method.replace(/[.\s]+$/u, '')).join('. Or: ') + '.',
+    },
     acpConversationProvider: {
       noConversationOpen: 'No conversation is open.',
+      // Shown as the question when an agent offers several answers and no words with them.
+      agentAsksYouToChoose: 'The agent asks you to choose one.',
       noModelSelection: "You can't choose a model for this agent. Use the default model.",
+      defaultModelUnknown: (agent: string) =>
+        `${agent} didn't say which model is its default. Choose a model by name, then send your message again.`,
       // Follows the agent's own sign-in error, such as Antigravity's "Authentication required".
       antigravitySignIn: 'Run agy acp --login in a terminal to sign in to Antigravity with your Google account.',
       antigravityTooOld: (found: string, minimum: string) =>
@@ -15011,9 +15411,6 @@ export const en = {
       runOpencodeAuthLoginIn: 'Run opencode auth login in a terminal and configure a working model.',
       runGrokLoginInA: 'Run grok login in a terminal.',
       runKimiLoginInA: 'Run kimi login in a terminal.',
-      symbolicLinksAreNotAvailable: 'Symbolic links are not available through conversation file access.',
-      fileParentIsNotA: 'File parent is not a directory.',
-      onlyRegularFilesAreAvailable: 'Only regular files are available through conversation file access.',
       cLIWasNotFoundInstall: (displayName: unknown) =>
         `Couldn't find the ${displayName} CLI. Install it, or set its command in Settings.`,
       exitedBeforeAnswering: (displayName: unknown) => `${displayName} stopped before it answered.`,
@@ -15023,14 +15420,6 @@ export const en = {
       thisModeIsUnavailableFrom: "This agent can't use that mode.",
       conversationWasStoppedDuringStartup: 'The chat was stopped while it was starting.',
       aCPProtocolFrameExceedsThe: 'ACP protocol frame exceeds the size limit.',
-      noActiveConversationTurn: 'No active conversation turn.',
-      fileExceedsTheConversationRead: 'File exceeds the conversation read limit.',
-      binaryFilesAreNotSupported: 'Binary files are not supported.',
-      thisConversationModeIsRead: 'This conversation mode is read-only.',
-      fileExceedsTheConversationWrite: 'File exceeds the conversation write limit.',
-      conversationFileCallbacksCanEdit:
-        'Conversation file callbacks can edit existing files only. Use the native CLI file tool to create a file.',
-      fileWriteWasNotApproved: 'File write was not approved.',
       aCPProtocolVersionIsIncompatible: 'ACP protocol version is incompatible.',
       aCPStartupTimedOut: 'The agent took too long to start.',
       aCPSessionIsUnavailable: 'The agent is no longer running in this chat.',
@@ -15038,13 +15427,20 @@ export const en = {
       thisACPAgentDoesNot: "This agent can't read images.",
       didNotAcceptTheModel: (agent: unknown, modelId: unknown) =>
         `${agent} did not accept the model "${modelId}". Choose another model, then send your message again.`,
-      doesNotConnectToMCP: (agentName: unknown, transport: unknown, server: unknown) =>
-        `${agentName} can't connect to ${transport} MCP servers, so it can't run with "${server}". Choose a CLI that can, such as Claude Code or Codex.`,
+      cannotConnectToMcpServer: (agent: string, transport: string) =>
+        `${agent} can't connect to ${transport} servers, so this chat runs without this one.`,
+      didNotOpenWithMcpServers: (agent: string) =>
+        `${agent} couldn't open this chat with the MCP servers that you added, so it runs without them. Check that each one works, or switch off the one that doesn't.`,
       chooseAnotherPermissionPreset: (reason: string | undefined, displayName: string) =>
         `${reason ?? `${displayName} can't follow this permission preset.`} Choose another permission preset.`,
       wouldChangeSPermissionsFrom: (command: unknown, displayName: unknown) =>
         `${command} would change ${displayName}'s permissions. Use the permission picker in the chat box instead.`,
       processExited: (displayName: unknown) => `${displayName} stopped.`,
+      declinedToAnswer: (agent: string) => `${agent} declined to answer. Reword your message, then send it again.`,
+      replyReachedLengthLimit: (agent: string) =>
+        `This reply was cut off because it reached the length limit. Ask ${agent} to continue.`,
+      replyReachedStepLimit: (agent: string) =>
+        `${agent} stopped because it reached the limit of steps for one message. Ask it to continue.`,
       couldNotReopenItsPrevious: (displayName: unknown) =>
         `${displayName} couldn't reopen its last session, so this chat continues in a new one. It was given the earlier messages as context.`,
       theNewModelStartsWith: 'The new model starts with your next message. This reply finishes on the old one.',
@@ -15057,7 +15453,7 @@ export const en = {
       codexDidNotPrintIts: 'Codex did not print its model list as JSON.',
       codexPrintedJSONWithoutA: 'Codex printed JSON without a models list.',
       cursorDidNotPrintA: 'Cursor did not print a model list.',
-      grokDidNotPrintA: 'Grok did not print a model list.',
+      grokDidNotPrintA: 'Grok Build did not print a model list.',
       openCodePrintedNoModels: 'OpenCode printed no models.',
       didNotAnswerWithinS: (displayName: unknown, command: unknown, seconds: unknown) =>
         `${displayName} did not answer \`${command}\` within ${seconds} s.`,
@@ -15073,6 +15469,8 @@ export const en = {
     // src/main/filesystem-read.ts
     filesystemRead: {
       imageTooLargeToAttach: (size: string, limit: string) => `it is ${size}, and the limit for images is ${limit}.`,
+      mediaTooLargeToPlay: (size: string, limit: string) =>
+        `This file is ${size}. A chat plays files of up to ${limit}.`,
       openingAFileOnScreen: 'Opening a file on screen is the desktop window’s, not the BuildDog server’s.',
       onlyFilesCanBeRead: 'Only files can be read.',
       fileIsTooLargeTo: (size: unknown, limit: unknown) =>
@@ -15113,6 +15511,7 @@ export const en = {
       steerMustBeABoolean: 'steer must be a boolean when present.',
       composedAtMustBeWhenThe: 'composedAt must be when the message was written, in epoch ms.',
       confirmedStaleMustBeABoolean: 'confirmedStale must be a boolean when present.',
+      declinesMustNameARequest: 'declines must name a request when present.',
       mentionReferencesAreInvalid: 'Those mentions can’t be used.',
       attachedFilesMustBeAbsolute: 'Attached files must be absolute paths, at most 50.',
       skillsMustContainSkillIdentities: 'skills must contain skill identities and optional source paths.',
@@ -15268,6 +15667,8 @@ export const en = {
         restartingTooOften: 'The panel stopped because it kept restarting.',
         catchingUp: 'The panel is waiting for this window to catch up.',
         noWorkspace: (workspaceId: string) => `There is no workspace "${workspaceId}" on this machine.`,
+        secretNotAllowed: 'This extension isn’t allowed to keep secrets on this machine.',
+        secretNotKept: 'Couldn’t save it. Try again.',
       },
       // src/server/extensions/extension-open-bridge.ts
       extensionOpenBridge: {
@@ -16198,7 +16599,17 @@ export const en = {
         thisDesktopDoesNotSchedule: 'You can’t schedule messages on this desktop from another device.',
         thisChatsModelCannotBe: "You can't change this chat's model from here.",
         doesNotOfferThatModel: (cliLabel: unknown) => `${cliLabel} doesn't have that model.`,
+        aSubagentStaysWithItsAgent: 'A sub-agent stays with the agent that it was started on.',
+        thisMachineCannotRunThatAgent: 'This computer can’t run a chat with that agent.',
+        thatAgentHasNoPermissionAsStrict: (agent: string) =>
+          `${agent} has no permission setting as strict as this chat’s, so the chat stays with its agent.`,
+        thatAgentRunsAt: (agent: string, permission: string) =>
+          `${agent} doesn’t have this chat’s permission setting, so the chat now runs at ${permission}, which is stricter.`,
+        presetNames: { manual: 'Manual', none: 'No flag', auto: 'Auto', bypass: 'Bypass permissions' },
         thisConversationProviderCannotChange: 'This agent can’t change models in the middle of a chat.',
+        thisDesktopKeepsNoFast: 'You can’t turn on Fast for chats on this desktop.',
+        thisModelHasNoFast: 'This model has no Fast speed.',
+        fastAppliesFromThe: (on: boolean) => `Fast is ${on ? 'on' : 'off'} from your next message.`,
         thisDesktopKeepsNoReasoning: 'You can’t set the reasoning effort for chats on this desktop.',
         thisChatsAgentHasNo: "You can't set the reasoning effort for this chat's agent.",
         thisChatsAgentDoesNot: (effort: unknown) => `This chat's agent can't run at ${effort} effort.`,
@@ -16211,6 +16622,7 @@ export const en = {
         theAgentIsNotRunning: 'The agent isn’t running in this chat. Send a message to see its context usage.',
         thisDesktopDoesNotResume: 'You can’t resume chats on this desktop from another device.',
         thisDesktopHoldsNoQueued: 'This desktop has no queued messages.',
+        answerTheAgentFirst: 'Answer the agent first, then send this message.',
         thisMessageWasWrittenA:
           'You wrote this message a while ago, so it was not sent. Send it again if you still want to.',
         thisChatHasNoAgent: 'This chat has no agent running. Send it a message, then try again.',
@@ -16690,6 +17102,7 @@ export const en = {
         isNotInstalledOnThis: (binary: unknown) => `${binary} is not installed on this machine.`,
         couldNotStart: (binary: unknown, message: unknown) => `${binary} could not start: ${message}`,
         didNotSignIn: (name: unknown, reason: string) => `Couldn't sign in to ${name}.${reason ? ` ${reason}` : ''}`,
+        codexDeviceCodeIsOff: "Turn on device code sign-in for Codex in ChatGPT's security settings, then try again.",
         printedNoSignInLink: (binary: unknown) => `${binary} didn't give a sign-in link.`,
         thatSignInHasAlready: 'That sign-in has already ended.',
       },
@@ -16948,6 +17361,8 @@ export const en = {
     },
     // src/renderer/src/components/ui/CliModelPicker.tsx
     cliModelPicker: {
+      fast: 'Fast',
+      fastCosts: 'Replies come faster. It uses more of your plan, and it can cost extra.',
       starred: 'Starred',
       provider: 'Provider',
       search: (ariaLabel: unknown) => `Search ${ariaLabel}`,
@@ -17393,7 +17808,7 @@ export const en = {
       noAgentSessionsOnThis: 'No agent sessions on this machine yet',
       pickALongerPeriodTo: 'Pick a longer period to see earlier sessions.',
       usageAppearsOnceClaudeCode:
-        'When Claude Code, Codex, OpenCode, Gemini or Grok runs on this machine, its usage will show here.',
+        'When Claude Code, Codex, OpenCode, Gemini or Grok Build runs on this machine, its usage will show here.',
       overview: 'Overview',
       byAgent: 'By agent',
       aPIEstimate: 'API estimate',
@@ -17586,6 +18001,7 @@ export const en = {
       copyAsMarkdown: 'Copy as Markdown',
       copyAsCSV: 'Copy as CSV',
       copyForASpreadsheetTSV: 'Copy for a spreadsheet (TSV)',
+      details: 'Details',
       image: (alt: string) => (alt ? `Image: ${alt}` : 'Image'),
     },
     // src/renderer/src/utils/logEntries.ts
@@ -17774,6 +18190,9 @@ export const en = {
       thisEvening: 'This evening',
       tomorrow: 'Tomorrow',
       nextWeek: 'Next week',
+      custom: 'Custom…',
+      customTime: 'Custom time',
+      pickADayAndTime: 'Pick a day and a time',
     },
     // src/renderer/src/utils/folderRoles.ts
     folderRoles: {
@@ -18366,6 +18785,8 @@ export const en = {
           weekly: 'Weekly',
           schedule: 'Schedule',
           whenItRuns: 'When it runs',
+          whenItWakes: 'When it comes back',
+          snooze: 'Snooze',
           next: (value: unknown) => `Next ${value}`,
         },
         // src/renderer/src/components/workspace/agentComposer/schedule/SendTimeEditor.tsx

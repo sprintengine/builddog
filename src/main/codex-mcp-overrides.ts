@@ -14,13 +14,29 @@
 // its table (`inlineEnv`).
 
 import type { ConversationMcpServer } from '../shared/conversation-runtime'
-import { MCP_SECRET_ENV_PREFIX } from '../shared/studio-env'
+import { STEERING_ENV } from '../shared/mcp/terminal-secrets'
+import { STUDIO_MCP_SERVER_ID } from '../shared/product-identity'
+import { MCP_SECRET_ENV_PREFIX, TOOL_TIMEOUT_MS_ENV } from '../shared/studio-env'
 
 /** The fields of a server this file renders; both the chat and the terminal launch shapes have them. */
 export type CodexMcpServerFields = Pick<
   ConversationMcpServer,
   'transport' | 'command' | 'args' | 'env' | 'url' | 'headers' | 'envVarNames' | 'toolTimeoutMs'
->
+> & {
+  id?: string
+  /** The names of the values that the person saved as secrets. One is never written into the table. */
+  savedEnvNames?: readonly string[]
+  savedHeaderNames?: readonly string[]
+}
+
+/**
+ * How long Codex holds a call to the app's own gateway open. It gives up after
+ * 300 seconds by default, whatever progress it is sent, so nothing keeps a
+ * longer wait alive; the longest wait of any tool is 600 seconds. The
+ * gateway is told the same number, so a tool that waits answers inside it. A
+ * chat whose server names its own limit (`toolTimeoutMs`) has that one instead.
+ */
+const CODEX_GATEWAY_TOOL_TIMEOUT_S = 660
 
 /**
  * What one launch's servers put in the child's environment. `base` is the
@@ -39,18 +55,15 @@ export function codexMcpEnv(base: Readonly<Record<string, string | undefined>>):
 
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u
 
-// Variables that steer how a process runs, or that Studio or Codex set
-// themselves. A server value under one of these names stays in its table: in
-// the CLI's own environment it would change the CLI, not just the server.
-const STEERING_ENV =
-  /^(?:PATH|HOME|USER|LOGNAME|SHELL|PWD|TERM|COLORTERM|FORCE_HYPERLINK|TMPDIR|TMP|TEMP|LANG|WSLENV|COMSPEC|PATHEXT|SYSTEMROOT|WINDIR|USERPROFILE|APPDATA|LOCALAPPDATA)$|^(?:LC_|NODE_|NPM_|LD_|DYLD_|ELECTRON_|BUILDDOG_|CODEX_|OPENAI_|RUST_|GIT_|SSL_|XDG_)|_PROXY$/iu
-
 /** A value the environment can carry: one line (a WSL child reads each from stdin) with no NUL. */
 function carriable(value: string): boolean {
   return !/[\r\n\0]/u.test(value)
 }
 
-/** Puts `value` in the environment under `key`, unless that would change a variable already set. */
+/**
+ * Puts `value` in the environment under `key`, unless that would change the CLI
+ * itself or a variable already set. One that cannot go there stays in its table.
+ */
 function carryServerEnv(carrier: CodexMcpEnv, key: string, value: string): boolean {
   if (!ENV_NAME.test(key) || STEERING_ENV.test(key) || !carriable(value)) return false
   const already = carrier.base[key]
@@ -87,28 +100,47 @@ function tomlList(values: readonly string[]): string {
 /**
  * The fields of one server's Codex table, each `[key, TOML value]`, with its
  * env values and header values moved into `carrier.env`. Anything that cannot
- * move (a multi-line value, a name the CLI itself reads) is written inline as
- * before.
+ * move (a multi-line value, a name the CLI itself reads, a name that another
+ * server has with another value) is written inline as before, unless it is a
+ * saved secret: that one is left out, and `leftOut` is told.
  */
 export function codexMcpServerFields(
   server: CodexMcpServerFields,
   carrier: CodexMcpEnv,
-  options: { inlineEnv?: boolean } = {},
+  options: { inlineEnv?: boolean; leftOut?: () => void } = {},
 ): Array<[string, string]> {
   const fields: Array<[string, string]> = []
-  if (server.toolTimeoutMs) fields.push(['tool_timeout_sec', String(Math.ceil(server.toolTimeoutMs / 1_000))])
+  const writeInline = (
+    table: Array<[string, string]>,
+    [name, value]: [string, string],
+    secrets: readonly string[] = [],
+  ) => {
+    if (secrets.includes(name)) options.leftOut?.()
+    else table.push([name, tomlString(value)])
+  }
+  const gateway = server.id === STUDIO_MCP_SERVER_ID
+  const timeoutS = server.toolTimeoutMs
+    ? Math.ceil(server.toolTimeoutMs / 1_000)
+    : gateway && server.transport === 'stdio'
+      ? CODEX_GATEWAY_TOOL_TIMEOUT_S
+      : null
   if (server.transport === 'stdio') {
     fields.push(['command', tomlString(server.command ?? '')])
     if (server.args?.length) fields.push(['args', tomlList(server.args)])
     const names = [...(server.envVarNames ?? [])]
     const inline: Array<[string, string]> = []
-    for (const [key, value] of Object.entries(server.env ?? {})) {
+    const env = {
+      ...server.env,
+      ...(gateway && timeoutS ? { [TOOL_TIMEOUT_MS_ENV]: String(timeoutS * 1000) } : {}),
+    }
+    for (const [key, value] of Object.entries(env)) {
       if (!options.inlineEnv && carryServerEnv(carrier, key, value)) {
         if (!names.includes(key)) names.push(key)
-      } else inline.push([key, tomlString(value)])
+      } else writeInline(inline, [key, value], server.savedEnvNames)
     }
     if (names.length > 0) fields.push(['env_vars', tomlList(names)])
     if (inline.length > 0) fields.push(['env', tomlInlineTable(inline)])
+    if (timeoutS) fields.push(['tool_timeout_sec', String(timeoutS)])
     return fields
   }
   fields.push(['url', tomlString(server.url ?? '')])
@@ -119,9 +151,10 @@ export function codexMcpServerFields(
     if (server.envVarNames?.length && key.toLowerCase() === 'authorization') continue
     const name = carryHeader(carrier, value)
     if (name) byName.push([key, tomlString(name)])
-    else inline.push([key, tomlString(value)])
+    else writeInline(inline, [key, value], server.savedHeaderNames)
   }
   if (inline.length > 0) fields.push(['http_headers', tomlInlineTable(inline)])
   if (byName.length > 0) fields.push(['env_http_headers', tomlInlineTable(byName)])
+  if (timeoutS) fields.push(['tool_timeout_sec', String(timeoutS)])
   return fields
 }

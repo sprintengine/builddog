@@ -1,8 +1,10 @@
 import { useCallback, useMemo, useState, type JSX } from 'react'
+import type { AgentFailure } from '../../../../../../packages/conversation-protocol/src/failure'
 import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
 import type { ConversationApprovalDecision } from '../../../../../shared/conversation-runtime'
 import {
   subagentEnded,
+  subagentFailureOf,
   subagentLiveStatusOf,
   type SubagentStatus,
 } from '../../../../../shared/conversation/subagentStatus'
@@ -33,7 +35,9 @@ export type StudioSubagent = {
   startedAt: number
   endedAt: number | null
   error: string | null
-  /** What it runs on, for one a machine named; one here reads its record. */
+  /** What kind of failure `error` is, where its CLI said (`subagentFailureOf`). */
+  failure?: AgentFailure
+  /** What it runs on. */
   providerId?: string
   /** The session its answers go to, for one a machine named; one here is found among this window's. */
   sessionId?: string
@@ -68,16 +72,20 @@ export function useStudioSubagents(workspaceId: string, agentId: string): Studio
     for (const [id, agent] of Object.entries(agents ?? {})) {
       if (agent.subagentOf?.agentId !== agentId) continue
       const summary = latestSessionOf(sessions, workspaceId, id)
+      const failure = subagentFailureOf(agent, summary)
+      const providerId = agent.conversation?.providerId
       list.push({
         id,
         name: agent.name,
-        cli: cliForConversationProvider(agent.conversation?.providerId) as AgentCli | null,
+        cli: cliForConversationProvider(providerId) as AgentCli | null,
         readOnly: agent.subagentReadOnly === true,
         status: subagentLiveStatusOf(agent, summary),
         task: agent.subagentOf.task ?? '',
         startedAt: agent.subagentOf.startedAt,
         endedAt: agent.subagentEnd?.at ?? null,
         error: agent.subagentEnd?.error ?? null,
+        ...(failure ? { failure } : {}),
+        ...(providerId ? { providerId } : {}),
         ...(summary?.turnStartedAt !== undefined ? { workingSince: summary.turnStartedAt } : {}),
         ...(agent.subagentEnd?.resumeAt !== undefined ? { resumeAt: agent.subagentEnd.resumeAt } : {}),
         ...(agent.subagentRound && agent.subagentRound.n > 1
@@ -106,6 +114,7 @@ export function studioSubagentsOf(named: readonly MeshSubagent[]): StudioSubagen
     startedAt: subagent.startedAt,
     endedAt: subagent.endedAt ?? null,
     error: subagent.error ?? null,
+    ...(subagent.failure ? { failure: subagent.failure } : {}),
     providerId: subagent.providerId,
     sessionId: subagent.sessionId ?? `remote:${subagent.agentId}`,
     ...(subagent.round !== undefined && subagent.roundStartedAt !== undefined
@@ -148,6 +157,13 @@ export function SubagentStatusWords({ subagent }: { subagent: StudioSubagent }):
       <span className="text-[color:var(--tone-warn)]">
         {lead}
         {copy.panels.agentChat.chatSubagents.waitsForLimit(formatResumeClock(subagent.resumeAt, Date.now()))}
+      </span>
+    )
+  if (status === 'failed' && subagent.failure?.kind === 'auth_expired')
+    return (
+      <span className="text-[color:var(--tone-warn)]">
+        {lead}
+        {copy.panels.agentChat.chatSubagents.notSignedIn}
       </span>
     )
   if (status === 'failed')

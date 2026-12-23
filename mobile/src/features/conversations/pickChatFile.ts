@@ -3,6 +3,7 @@ import * as LegacyFileSystem from "expo-file-system/legacy";
 
 import { CHAT_FILE_MAX_BYTES, readPickedFile, type PickedFile } from "./chatFiles";
 import { copy } from "../../../../src/shared/copy";
+import { PASTED_TEXT_NAME } from "../../../../src/shared/long-paste";
 
 /**
  * One file for a chat, from the system's document picker, as the chat picks
@@ -55,6 +56,15 @@ async function copyToCache(uri: string): Promise<string> {
     throw new Error(copy.phone.conversations.pickChatFile.couldNotBeRead);
   }
   return to;
+}
+
+/** A long paste as a file to send, written to the app's cache. */
+export async function pastedTextFile(text: string): Promise<PickedFile> {
+  const directory = LegacyFileSystem.cacheDirectory;
+  if (!directory) throw new Error(copy.phone.conversations.pickChatFile.couldNotBeOpened);
+  const uri = `${directory}pasted-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.txt`;
+  await LegacyFileSystem.writeAsStringAsync(uri, text);
+  return { uri, name: PASTED_TEXT_NAME, mediaType: "text/plain" };
 }
 
 function safely<T>(read: () => T): T | undefined {

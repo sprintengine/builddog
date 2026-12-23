@@ -99,6 +99,12 @@ export type PanelControls = {
   setDateTime(input: PanelTarget, at: number | null): Promise<void>
   /** Choose a runtime, a model and an effort in an AgentPicker, as the person does in BuildDog's picker. */
   pick(picker: PanelTarget, choice: { cli: string; model?: string; effort?: string }): Promise<void>
+  /**
+   * Save a value in a SecretField. The panel hears `onSaved`, as in BuildDog,
+   * and the value goes nowhere: a test's own fake secrets service holds what
+   * the handler then uses.
+   */
+  saveSecret(target: PanelTarget): Promise<void>
   /** Type into an Input or Textarea, one edit per character. */
   type(target: PanelTarget, text: string, options?: { replace?: boolean; submit?: boolean }): Promise<void>
   submit(target: PanelTarget): Promise<void>
@@ -146,6 +152,7 @@ const ROLES: Record<string, string> = {
   Link: 'link',
   Input: 'textbox',
   Textarea: 'textbox',
+  SecretField: 'textbox',
   Switch: 'switch',
   Checkbox: 'checkbox',
   Select: 'combobox',
@@ -672,6 +679,12 @@ export function createPanelWindow(host: PanelWindowHost): PanelWindow {
         state.local = JSON.stringify(next)
         state.sent += 1
         dispatch(callback, [next], state.sent)
+      }),
+    saveSecret: (target) =>
+      host.act(() => {
+        const at = resolve(target)
+        need(at, ['SecretField'], 'saveSecret')
+        dispatch(callbackOf(at.node, 'onSaved'), [])
       }),
     type: (target, text, typing = {}) =>
       host.act(() => {

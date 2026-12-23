@@ -456,6 +456,19 @@ export function normalizeAgentLaunchSettingsPatch(raw: unknown): AgentLaunchSett
   return patch
 }
 
+/**
+ * A client from before saved values writes a server back without their names,
+ * such as when it switches one off. They stay while the server runs the same thing.
+ */
+function withSavedNames(server: McpServerConfig, before: McpServerConfig | undefined): McpServerConfig {
+  if (!before || server.savedEnvNames || server.savedHeaderNames) return server
+  if (!before.savedEnvNames?.length && !before.savedHeaderNames?.length) return server
+  const runs = ({ transport, command, args, url }: McpServerConfig) =>
+    JSON.stringify([transport, command, args ?? [], url])
+  if (runs(server) !== runs(before)) return server
+  return { ...server, savedEnvNames: before.savedEnvNames, savedHeaderNames: before.savedHeaderNames }
+}
+
 /** The settings with `patch` applied. Pure: neither input is mutated. */
 export function applyAgentLaunchSettingsPatch(
   settings: AgentLaunchSettings,
@@ -499,7 +512,7 @@ export function applyAgentLaunchSettingsPatch(
   if (patch.mcp?.syncEnabled !== undefined) next.mcp.syncEnabled = patch.mcp.syncEnabled
   for (const [id, server] of Object.entries(patch.mcp?.servers ?? {})) {
     if (server === null) delete next.mcp.servers[id]
-    else next.mcp.servers[id] = server
+    else next.mcp.servers[id] = withSavedNames(server, settings.mcp.servers[id])
   }
   for (const [key, root] of Object.entries(patch.projectKnowledgeRoots ?? {})) {
     if (root === null) delete next.projectKnowledgeRoots[key]

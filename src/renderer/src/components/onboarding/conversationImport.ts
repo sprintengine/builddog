@@ -16,7 +16,7 @@ export const IMPORT_SOURCE_LABEL: Record<ConversationImportSource, string> = {
   'claude-code': 'Claude Code',
   codex: 'Codex',
   opencode: 'OpenCode',
-  grok: 'Grok',
+  grok: 'Grok Build',
 }
 
 /** The spans of time that the picker offers to bring in whole. */

@@ -139,9 +139,10 @@ export function ConversationAgentScreen({
     : { kind: "chat", agentId: conversation.agentId, name: live.effectiveThread.title, main: true };
   // Its own subagents, never theirs: those are read by going into each.
   const children = directLanes(live.lanes, lane.id);
+  // Each arrives whole, so its text tells it from the agent's others.
   const said = (text: string, key: string | number) => (
     <View key={key} style={styles.said}>
-      <MarkdownDocument body={text} variant="chat" reply streaming={running} onLinkBlocked={onLinkBlocked} />
+      <MarkdownDocument body={text} variant="chat" reply streaming={running} onLinkBlocked={onLinkBlocked} files={live.files} message={`${lane.id}\n${text}`} />
     </View>
   );
   return (
@@ -268,7 +269,7 @@ export function ConversationAgentScreen({
           <Text accessibilityRole="header" style={styles.group}>{copy.phone.conversations.conversationAgentScreen.report}</Text>
           <View style={styles.report}>
             {lane.report?.trim() ? (
-              <MarkdownDocument body={lane.report} variant="chat" reply onLinkBlocked={onLinkBlocked} />
+              <MarkdownDocument body={lane.report} variant="chat" reply onLinkBlocked={onLinkBlocked} files={live.files} message={`${lane.id}\n${lane.report}`} />
             ) : (
               <Text style={styles.meta}>
                 {lane.agent?.state === "unknown"

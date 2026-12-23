@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { agentModelsEngineOption } from './chatEngine'
+import { agentEffortsEngineOption, agentModelsEngineOption } from './chatEngine'
 
 const claude = {
   value: 'claude-code',
@@ -40,4 +40,18 @@ test("an agent's own models replace its CLI's catalog: a live session's as it sa
     ).modelSelection,
     'no session: what the agent last said in the folder',
   ).toEqual({ options: [{ id: 'grok-4.7[fast=true]', label: 'grok-4.7' }], allowCustomId: false })
+})
+
+test("a session's own thinking levels are offered where its CLI's row names none", () => {
+  const grok = { value: 'grok', label: 'Grok Build' }
+  expect(agentEffortsEngineOption(grok, ['low', 'xhigh', 'deepest']).reasoningSelection).toEqual({
+    levels: [
+      { id: 'low', label: 'Low' },
+      { id: 'xhigh', label: 'Extra high' },
+      { id: 'deepest', label: 'deepest' },
+    ],
+  })
+  expect(agentEffortsEngineOption(grok, null)).toBe(grok)
+  const own = { ...claude, reasoningSelection: { levels: [{ id: 'high', label: 'High' }] } }
+  expect(agentEffortsEngineOption(own, ['low'])).toBe(own)
 })

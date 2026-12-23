@@ -58,6 +58,21 @@ test('permission review shows the full command and proposed patch before approva
   expect(patch).toContain('after')
 })
 
+test('the shell that wraps a command is not a file outside the chat’s folder, and what it runs still can be', () => {
+  const outside = (command: string) =>
+    approvalOutsideWorkspace(
+      request('shell', { input: { command, cwd: '/Users/dev/project' }, cwd: '/Users/dev/project' }),
+      '/Users/dev/project',
+    )
+  expect(outside(`/bin/zsh -lc 'echo x > codex.txt'`)).toBe(false)
+  expect(outside(`/usr/bin/bash -c "npm test"`)).toBe(false)
+  expect(outside(`/bin/zsh -lc 'cat /etc/hosts'`)).toBe(true)
+  expect(outside(`/bin/zsh -lc '/bin/zsh -lc ls'`)).toBe(true)
+  expect(outside(`cat /bin/zsh -lc x`)).toBe(true)
+  expect(outside(`/bin/zsh ../run.sh`)).toBe(true)
+  expect(outside(`/tmp/bin/zsh -lc ls`)).toBe(true)
+})
+
 test('pending requests keep FIFO within kind and show truthful origin/path warnings', () => {
   const entries = [
     request('plan', { requestKind: 'plan' }),

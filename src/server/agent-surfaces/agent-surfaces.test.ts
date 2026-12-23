@@ -7,6 +7,8 @@ import { test } from 'vitest'
 import type { StudioAgentSurfacePush } from '../../../packages/studio-protocol/src/public'
 import type { McpConnectionContext, McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { testDatabaseAt } from '../../../tests/studio-database'
+import { runGatewayCall } from '../tools/client-tool-gateway'
+import { surfaceSnapshotMessages } from './agent-surface-check'
 import { createAgentSurfaceTools } from './agent-surface-tools'
 import { createAgentSurfaces, type AgentSurfaceInvoker } from './agent-surfaces'
 
@@ -269,6 +271,52 @@ test('surface.check describes components and says what would refuse a surface, a
   assert.equal(notAgent.code, 'not_an_agent')
 })
 
+test('a surface names the oldest catalogue that has its components and their props, so a client that is not updated still draws it', () => {
+  const [made] = surfaceSnapshotMessages({ surfaceId: 's', components: COMPONENTS, data: {} })
+  assert.equal((made.createSurface as { catalogId: string }).catalogId, 'builddog/catalog/8')
+  const named = (component: Record<string, unknown>) => {
+    const [message] = surfaceSnapshotMessages({ surfaceId: 's', components: [{ id: 'root', ...component }], data: {} })
+    return (message.createSurface as { catalogId: string }).catalogId
+  }
+  for (const newer of [
+    { component: 'SecretField' },
+    { component: 'Board', label: 'Work', layout: 'list' },
+    { component: 'Board', label: 'Work', layout: { '@path': '/layout' } },
+    { component: 'Lane', title: 'To do', defaultOpen: false },
+    { component: 'Drawer', title: 'One', placement: 'beside' },
+  ])
+    assert.equal(named(newer), 'builddog/catalog/9', JSON.stringify(newer))
+  for (const older of [
+    { component: 'Board', label: 'Work' },
+    { component: 'Lane', title: 'To do' },
+    { component: 'Drawer', title: 'One' },
+  ])
+    assert.equal(named(older), 'builddog/catalog/8', JSON.stringify(older))
+})
+
+test('no surface asks for a password: each way of drawing one is refused and names secret.ask', async () => {
+  const f = fixture()
+  const withField = (field: Record<string, unknown>) => ({
+    surfaceId: 'login',
+    components: [
+      { id: 'root', component: 'Stack', children: ['field'] },
+      { id: 'field', ...field },
+    ],
+    data: { kind: 'text' },
+  })
+  const wanted: Record<string, unknown>[] = [
+    { component: 'Input', label: 'Password', type: 'password' },
+    { component: 'Input', label: 'Password', type: { '@path': '/kind' } },
+    { component: 'SecretField', name: 'k', label: 'Key', sites: ['https://api.example.com'] },
+  ]
+  for (const tool of ['surface.show', 'surface.ask', 'surface.check'])
+    for (const field of wanted)
+      assert.match(JSON.stringify(await f.call(tool, withField(field))), /secret\.ask/u, `${tool} ${field.component}`)
+  assert.equal((await f.call('surface.show', withField({ component: 'Input', label: 'Name', type: 'text' }))).ok, true)
+  const update = { surfaceId: 'login', components: [{ id: 'field', ...wanted[0] }] }
+  assert.match(JSON.stringify(await f.call('surface.update', update)), /secret\.ask/u)
+})
+
 test('an answer held for the agent is taken back when it asks again and takes it, so it hears the answer once', async () => {
   const f = fixture()
   const waited = await f.call('surface.ask', { surfaceId: 'once', components: COMPONENTS, waitSeconds: 1 })
@@ -284,4 +332,21 @@ test('an answer held for the agent is taken back when it asks again and takes it
   // Taken back once: asking a third time takes back nothing more.
   await f.call('surface.ask', { surfaceId: 'once' })
   assert.equal(f.withdrawn.length, 1)
+})
+
+test('a press after the agent gave the call up reaches it as its next message', async () => {
+  const f = fixture()
+  const cancelled = new AbortController()
+  const asking = runGatewayCall({ signal: cancelled.signal, heldForMs: 600_000 }, () =>
+    f.call('surface.ask', { surfaceId: 'late', components: COMPONENTS }),
+  )
+  const client = follow(f, 'late')
+  await until(() => client.state())
+  await tick()
+  cancelled.abort()
+  assert.equal((await asking).answered, false)
+  client.press('go', 'deploy', { env: 'prod' })
+  await f.surfaces.settled()
+  assert.equal(f.delivered.length, 1, 'no call waits any more, so the press is not given to one')
+  assert.match(f.delivered[0]!.text, /"action":"deploy"/u)
 })

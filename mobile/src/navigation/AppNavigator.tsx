@@ -260,6 +260,8 @@ export function AppNavigator() {
     onOpenPlan: (requestId: string) => navigation.push("ConversationPlan", { ...chat, requestId }),
     onOpenChanges: (turnSeq: number) => navigation.push("ConversationChanges", { ...chat, turnSeq }),
     onOpenEditorShown: openEditorShown(navigation, chat),
+    onOpenFile: (file: HomeStackParamList["ConversationEditorFiles"]["files"][number]) =>
+      navigation.push("ConversationEditorFiles", { ...chat, files: [file], linked: true }),
     onOpenPullRequest: viewsPullRequests(chat.deviceId)
       ? (url: string) => navigation.push("PullRequest", { deviceId: chat.deviceId, url })
       : undefined,
@@ -415,6 +417,7 @@ export function AppNavigator() {
           <ConversationEditorFilesScreen
             conversation={route.params}
             files={route.params.files}
+            linked={route.params.linked}
             onBack={() => navigation.goBack()}
           />
         )}
@@ -472,6 +475,7 @@ export function AppNavigator() {
             onOpenPlan={(requestId) => navigation.push("ConversationPlan", { ...route.params, requestId })}
             onOpenChanges={(turnSeq) => navigation.push("ConversationChanges", { ...route.params, turnSeq })}
             onOpenEditorShown={openEditorShown(navigation, route.params)}
+            onOpenFile={(file) => navigation.push("ConversationEditorFiles", { ...route.params, files: [file], linked: true })}
             onOpenChat={({ workspaceId, agentId }) =>
               navigation.push("ConversationLink", { deviceId: route.params.deviceId, workspaceId, agentId })
             }

@@ -357,9 +357,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         "whose project installs its dependencies first (an opt-in in this machine's Settings) answers while the " +
         'install runs, with "dependencyInstall" saying so: the chat and its session are there, and `prompt` is ' +
         'sent once the install ends, however it ends. With "container", the chat starts in a fresh container of ' +
-        'its own. Each call makes a new container. The first container at a place can take several minutes, ' +
-        'because the image is downloaded or built there first, and so can the first chat there on each agent CLI, which is ' +
-        'installed there once.',
+        'its own.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -422,8 +420,8 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
             description:
               "The reasoning effort the chat runs at: one of the CLI's `reasoningLevels` (cli.runtime.list); " +
               'another is refused with "unsupported_effort". The chat keeps it as New chat here keeps its ' +
-              "effort pick, and every turn runs at it where the CLI's chat runtime takes that level: Claude Code " +
-              "and Codex do (Codex's chat runs low to xhigh; a higher level runs at its default). A CLI that " +
+              'effort pick, and every turn runs at it. A level that the chosen model lacks runs at the nearest ' +
+              'lower one that it has. A CLI that ' +
               "declares no levels (Cursor, OpenCode, Grok) ignores it. Omitted, the CLI's own default.",
           },
           permissionPreset: {
@@ -468,9 +466,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
           name: { type: 'string', description: 'Agent display name; one from the name pool when omitted.' },
           notifyParent: {
             type: 'boolean',
-            description:
-              'Tell the calling agent when the chat finishes a turn, fails or closes, with a short notice that ' +
-              'arrives as a new message once the caller is idle. Defaults to true.',
+            description: 'Whether the calling agent gets that notice. Defaults to true.',
           },
           container: {
             type: 'object',

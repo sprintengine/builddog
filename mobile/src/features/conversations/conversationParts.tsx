@@ -6,6 +6,7 @@ import { PrimaryButton } from "../../components/PrimaryButton";
 import type { StudioSignInDone, StudioSignInStarted } from "../../../../packages/studio-protocol/src/public";
 import { useSecondsClock } from "../../components/useNow";
 import { MarkdownDocument } from "../../components/document/MarkdownDocument";
+import type { ReplyFiles } from "../../components/document/replyFiles";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import {
@@ -33,7 +34,7 @@ import {
 import { createToolDetailCache, readToolDetail, type ToolDetail } from "./toolOutput";
 import { ToolOutputPanel, type ToolDetailState } from "./ToolOutputPanel";
 import { ConversationPicture, type ChatImages, type SentImages } from "./ConversationImage";
-import { toolPicture } from "./conversationImageLogic";
+import { picturesOfSteps, toolPicture } from "./conversationImageLogic";
 import { PlaceLight, useLitPlace } from "./placeLight";
 import { DisclosureGlyph, SideQuestionGlyph, ThoughtGlyph, ToolKindGlyph } from "./toolGlyphs";
 import {
@@ -51,6 +52,7 @@ import {
   subagentStartFacts,
 } from "./subagentLogic";
 import { cliForChatProvider } from "./launchLogic";
+import type { ChatSecretAsks } from "./SecretAskCard";
 import { drawsAsCard, ShownStepCard, type ChatFileViews } from "./ShownStepCards";
 import { KnowledgeList, KnowledgeReadsRow, KnowledgeStepGlyph } from "./KnowledgeStepRows";
 import { knowledgeSearchHead, knowledgeSourceCount, knowledgeStepRuns } from "./knowledgeStepLogic";
@@ -68,6 +70,8 @@ import { copy } from "../../../../src/shared/copy";
 export type RequestDetail = ReturnType<typeof usePhoneConversation>["request"];
 /** What a step needs to open onto its detail: the desktop, when it is there to ask. */
 export type StepDetailSource = {
+  /** The files and pictures that the chat's replies name. */
+  files?: ReplyFiles | null;
   request: RequestDetail;
   live: boolean;
   onNotice: (message: string) => void;
@@ -79,6 +83,8 @@ export type StepDetailSource = {
   chat: string;
   /** The files the chat's agent showed, read from the desktop; null or absent where it does not serve them. */
   fileViews?: ChatFileViews | null;
+  /** What the chat's agent asks the person for; null or absent where the desktop does not keep it. */
+  secretAsks?: ChatSecretAsks | null;
   /** The paired desktop's name, where a card says something is done there. */
   desktopName?: string | null;
   /** The workflows the chat's agent started, for a Workflow call's row. */
@@ -213,9 +219,20 @@ export const ToolStepRow = memo(function ToolStepRow({
         <ConversationPicture images={source.images} picture={picture} toolUseId={tool.id} />
       ) : open && sources.length ? (
         <KnowledgeList items={sources} />
-      ) : open ? (
+      ) : open && !(source.images && tool.images?.length && !tool.output?.trim()) ? (
         <ToolOutputPanel tool={tool} detail={detail} state={fetchState} />
       ) : null}
+      {open && !expandsToPicture && source.images
+        ? tool.images?.map((path, index) => (
+            <ConversationPicture
+              key={index}
+              image={index}
+              images={source.images!}
+              picture={{ label: path.split(/[\\/]/u).at(-1) || path }}
+              toolUseId={tool.id}
+            />
+          ))
+        : null}
     </View>
   );
 });
@@ -315,15 +332,36 @@ function StepFold({ tools, source }: { tools: RowTool[]; source: StepDetailSourc
       ) : (
         settled.map((tool) => <ToolStepRow key={tool.id} tool={tool} source={source} />)
       )}
+      {source.images ? <StepPictures images={source.images} tools={settled} /> : null}
       {running.map((tool) => (
         <ToolStepRow key={tool.id} tool={tool} source={source} />
       ))}
       {cards.map((tool) => (
         <View key={tool.id}>
           <PlaceLight ids={[tool.id]} over />
-          <ShownStepCard tool={tool} source={source} />
+          <ShownStepCard tool={tool} source={source} step={<ToolStepRow tool={tool} source={source} />} />
         </View>
       ))}
+    </View>
+  );
+}
+
+// Each is read whole from the chat's machine, over the phone's own connection.
+const PICTURES_UNDER_A_RUN = 4;
+
+/** What the agent looked at, small, under its run of steps, so that it is seen without opening a step. */
+function StepPictures({ images, tools }: { images: ChatImages; tools: RowTool[] }) {
+  const styles = useThemedStyles(createStyles);
+  const pictures = picturesOfSteps(tools);
+  if (!pictures.length) return null;
+  return (
+    <View style={styles.stepPictures}>
+      {pictures.slice(0, PICTURES_UNDER_A_RUN).map(({ toolUseId, image, label }) => (
+        <ConversationPicture key={`${toolUseId}:${image ?? ""}`} image={image} images={images} picture={{ label }} small toolUseId={toolUseId} />
+      ))}
+      {pictures.length > PICTURES_UNDER_A_RUN ? (
+        <Text style={styles.morePictures}>+{pictures.length - PICTURES_UNDER_A_RUN}</Text>
+      ) : null}
     </View>
   );
 }
@@ -490,11 +528,16 @@ export function SideQuestionRow({
   answer,
   truncated = false,
   onNotice,
+  files,
+  message,
 }: {
   question: string;
   answer: string;
   truncated?: boolean;
   onNotice: (message: string) => void;
+  files?: ReplyFiles | null;
+  /** What tells its reply from the chat's others (`MarkdownDocument`). */
+  message: string;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -524,7 +567,7 @@ export function SideQuestionRow({
             {question}
           </Text>
           <View style={styles.prose}>
-            <MarkdownDocument body={answer} variant="chat" reply onLinkBlocked={onLinkBlocked} />
+            <MarkdownDocument body={answer} variant="chat" reply onLinkBlocked={onLinkBlocked} files={files} message={message} />
           </View>
           {truncated ? (
             <Text style={styles.thoughtPreview}>{copy.phone.conversations.conversationParts.answerTooLongToKeep}</Text>
@@ -547,10 +590,15 @@ export function AgentNoticeRow({
   notice,
   at,
   onNotice,
+  files,
+  message,
 }: {
   notice: ConversationAgentNotice;
   at: number;
   onNotice: (message: string) => void;
+  files?: ReplyFiles | null;
+  /** What tells its reply from the chat's others (`MarkdownDocument`). */
+  message: string;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -601,7 +649,7 @@ export function AgentNoticeRow({
             <Text style={styles.thoughtPreview}>{copy.phone.conversations.conversationParts.itsStartWasCutTo}</Text>
           ) : null}
           <View style={styles.prose}>
-            <MarkdownDocument body={reply} variant="chat" reply onLinkBlocked={onLinkBlocked} />
+            <MarkdownDocument body={reply} variant="chat" reply onLinkBlocked={onLinkBlocked} files={files} message={message} />
           </View>
         </View>
       ) : null}
@@ -907,6 +955,8 @@ const createStyles = (theme: Theme) => {
     },
     lineAdded: { color: colors.toneGood, backgroundColor: colors.toneGoodSoft },
     lineRemoved: { color: colors.toneError, backgroundColor: colors.toneErrorSoft },
+    stepPictures: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm, paddingVertical: space.xs },
+    morePictures: { ...typography.meta, color: colors.textSubtle },
     rail: {
       marginLeft: space.xs,
       paddingLeft: space.md,
@@ -1060,7 +1110,7 @@ type SignInStep =
  * code that the page gives back. Once it has finished, the message that
  * failed goes again.
  */
-function ChatSignIn({ signIn }: { signIn: PhoneChatSignIn }) {
+export function ChatSignIn({ signIn }: { signIn: PhoneChatSignIn }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [step, setStep] = useState<SignInStep>({ kind: "idle" });

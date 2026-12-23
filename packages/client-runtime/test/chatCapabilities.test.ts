@@ -17,8 +17,10 @@ const OPERATIONS = [
   'permanentApprovals',
   'quotes',
   'browserQuotes',
+  'declineSends',
   'checkpointRevert',
   'modelSwitch',
+  'agentSwitch',
   'mentions',
   'steer',
   'hostQueue',
@@ -82,6 +84,8 @@ test('a Studio that does not serve a feature is not offered it, and nothing else
   const full = studio(chatWelcome())
   for (const [missing, flags] of [
     ['conversation-steer-sends', ['steer']],
+    ['conversation-agent-switch', ['agentSwitch']],
+    ['conversation-decline-sends', ['declineSends']],
     ['conversation-quote-tokens', ['quotes', 'browserQuotes']],
     ['conversation-browser-quotes', ['browserQuotes']],
     // What a held message carries is held only where messages are.
@@ -95,7 +99,7 @@ test('a Studio that does not serve a feature is not offered it, and nothing else
     [
       'conversation-sessions',
       [
-        ...OPERATIONS.filter((flag) => !['checkpointRevert', 'agentMessages'].includes(flag)),
+        ...OPERATIONS.filter((flag) => !['checkpointRevert', 'agentMessages', 'agentSwitch'].includes(flag)),
         'attachFiles',
         'hostQueueAttachments',
         'hostPullRequests',

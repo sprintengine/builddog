@@ -335,6 +335,7 @@ export function createStudioRpc(
         .flatMap((connection) => connection.environmentId ?? [])
       void removedPlaces.release(held)
     })
+  const signIns = options.signIns
   const service = createStudioRpcService({
     ...(agentSync ? { agentSync } : {}),
     ...(machineMarkSync ? { machineMarkSync } : {}),
@@ -371,7 +372,18 @@ export function createStudioRpc(
     ...(options.modules ? { modules: options.modules } : {}),
     // A surface's `studio.on`, held to its extension's approval and its client's grant.
     extensionEvents: core.extensionEvents,
-    ...(options.signIns ? { signIns: options.signIns } : {}),
+    // A sub-agent whose CLI was not signed in goes on with its task once it is.
+    ...(signIns
+      ? {
+          signIns: async () => {
+            const [table, { signInsHeardByChats }] = await Promise.all([
+              signIns(),
+              import('../machine/machine-sign-in'),
+            ])
+            return signInsHeardByChats(table, (chat) => void core.subagentSignIns.signedIn(chat))
+          },
+        }
+      : {}),
     // A WSL distribution's gateway knows the desktop's terminal agents that run
     // inside it by their launch tokens, which the desktop says by digest.
     ...(options.hostKind === 'wsl'
@@ -458,6 +470,7 @@ export function createStudioRpc(
     // What a desktop's Studio is extended with: its marketplace, the CLI
     // catalogue, the extension scaffold and the hosted feeds.
     ...(core.extensions ? { extensions: core.extensions } : {}),
+    cliCatalogue: core.cliCatalogue,
     // What the conversations' branches have on GitHub, which every client
     // displays and none decides.
     pullRequests: core.pullRequests,
@@ -485,6 +498,8 @@ export function createStudioRpc(
     agentSettings: createStudioAgentSettings({
       launchSettings: core.agentLaunchSettings,
       textGenerationSettings: core.textGenerationSettings,
+      customAgents: core.customAgents,
+      mcpServerForm: core.mcpServerForm,
       personSettings: core.personSettings && withAgentSetup(core.personSettings, agentSetupMode),
     }),
     // What a client reads before it starts a chat: this Studio's own list of
@@ -499,6 +514,7 @@ export function createStudioRpc(
     // limits and the resumes after them, the usage dashboard's report and the import of a CLI's saved sessions.
     chatStores: createStudioChatStores({
       resumes: core.usageLimitResumes,
+      refreshLimits: core.refreshUsageLimits,
       imports: core.conversationImport,
       dataDir: () => core.platform.paths.dataDir(),
       getWorkspaces: () => core.workspaceSyncService.getSnapshot().state.workspaces,
@@ -534,6 +550,8 @@ export function createStudioRpc(
     ...(core.residentsComputer ? { residentComputer: core.residentsComputer } : {}),
     // The surfaces that chats' agents drew, followed and pressed from every client.
     agentSurfaces: core.agentSurfaces,
+    // The secrets that chats' agents ask for, answered from every client that drives the chat.
+    agentSecrets: core.agentSecrets,
     chatLifecycle: createStudioChatLifecycleDomain({
       lifecycle: core.conversationLifecycle,
       deletion: (actor) => core.worktrees.settledChatDeletion(actor),

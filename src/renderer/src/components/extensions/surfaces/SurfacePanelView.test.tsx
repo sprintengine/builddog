@@ -92,6 +92,7 @@ function studioOver(panel: ReturnType<typeof tasksPanel>) {
     })
   }
   const client = {
+    supports: () => true,
     subscribe(_topic: string, params: { workspaceId: string | null }, heard: { onPayload(payload: never): void }) {
       subscriptions.push(structuredClone(params))
       listener = heard.onPayload as (payload: StudioSurfacePush) => void

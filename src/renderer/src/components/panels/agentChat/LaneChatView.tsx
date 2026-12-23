@@ -191,7 +191,7 @@ function LaneBody({
       workspaceId={workspaceId}
       agentId={owner}
       viewKey={viewKey}
-      cwd={fileRoot}
+      cwd={binding.workspaceRoot ?? binding.listed?.folder ?? ''}
       workspaceRoot={fileRoot}
       providerId={providerId}
     >

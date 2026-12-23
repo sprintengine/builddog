@@ -90,7 +90,8 @@ test('settingsSlice', async () => {
   assert.equal(normalized.lastSelectedCli, 'claude-code')
   assert.equal(normalized.mcp.syncEnabled, true)
   assert.deepEqual(Object.keys(normalized.mcp.servers), ['valid-server'])
-  assert.deepEqual(normalized.mcp.servers['valid-server'].args, ['package'])
+  // As they were typed: a quoted space, or an empty argument, is one that the server is given.
+  assert.deepEqual(normalized.mcp.servers['valid-server'].args, [' package ', ''])
   assert.deepEqual(normalized.mcp.servers['valid-server'].clients, ['codex', 'opencode', 'bad-cli'])
   assert.equal(normalized.lastAgentSpawnPermissionPreset, 'auto', 'a value no version wrote takes the default')
   assert.deepEqual(normalized.projectKnowledgeRoots, {

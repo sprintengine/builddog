@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { BottomSheet } from "../../components/BottomSheet";
+import { PrimaryButton } from "../../components/PrimaryButton";
 import { SearchField } from "../../components/SearchField";
 import { SkillMark, iconSize } from "../../components/glyphs";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
@@ -23,7 +24,7 @@ import {
 } from "../../../../packages/conversation-timeline/src/public";
 import { ToolKindGlyph } from "./toolGlyphs";
 import { STUDIO_SERVER } from "./chatActivity";
-import { nextMcpRead, type McpRead } from "./chatMcpLogic";
+import { nextMcpRead, phoneOffersMcpSignIn, type McpRead, type McpSignIn } from "./chatMcpLogic";
 import type { WorkspacesApi } from "../../api/tailnetWorkspaces";
 
 // The MCP pill's sheet on the phone: the desktop's MCP card
@@ -31,8 +32,10 @@ import type { WorkspacesApi } from "../../api/tailnetWorkspaces";
 // so the servers are one list, and tapping one opens its tools beneath it:
 // each tool's name, read-only and destructive marked, and what it does, with
 // the skills its plugin brings. A server waiting on a sign-in or one that
-// failed says so in words; signing in and retrying are the desktop's, since
-// a sign-in's callback goes to the machine that runs the chat.
+// failed says so in words, and the first is signed in to from here: the page
+// opens in the phone's browser, and the address it ends on is pasted back,
+// since a sign-in returns to the machine that runs the chat. Retrying is the
+// desktop's.
 
 const words = copy.panels.agentChat.chatMcp;
 
@@ -98,6 +101,9 @@ export function ChatMcpSheet({
   skills,
   onClose,
   onPickSkill,
+  actions,
+  signIn,
+  onSignedIn,
 }: {
   visible: boolean;
   read: McpRead;
@@ -108,6 +114,12 @@ export function ChatMcpSheet({
   onClose: () => void;
   /** Puts a skill in the box, where this phone may. */
   onPickSkill?: (skill: Skill) => void;
+  /** What the desktop lets this device do to the chat's servers (its listed `capabilities.mcpServerActions`). */
+  actions?: readonly string[];
+  /** Absent where this phone may not act on the chat. */
+  signIn?: McpSignIn;
+  /** A sign-in was finished: the servers are worth reading again. */
+  onSignedIn: () => void;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -168,6 +180,9 @@ export function ChatMcpSheet({
                 ) : null}
               </View>
             </Pressable>
+            {open && signIn && phoneOffersMcpSignIn(server, actions) ? (
+              <SignInToServer serverId={server.id} signIn={signIn} onSignedIn={onSignedIn} />
+            ) : null}
             {open ? (
               <ServerDetail
                 server={server}
@@ -182,6 +197,91 @@ export function ChatMcpSheet({
         );
       })}
     </BottomSheet>
+  );
+}
+
+/** Sign in to a server, and the box for the address that the phone's browser ends on. */
+function SignInToServer({
+  serverId,
+  signIn,
+  onSignedIn,
+}: {
+  serverId: string;
+  signIn: McpSignIn;
+  onSignedIn: () => void;
+}) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  const [address, setAddress] = useState("");
+  const [asksAddress, setAsksAddress] = useState(false);
+  // Its page opened, and the desktop takes no address back for it.
+  const [endsElsewhere, setEndsElsewhere] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const start = async () => {
+    setBusy(true);
+    setError(null);
+    const answer = await signIn(serverId);
+    setBusy(false);
+    if (!answer.ok) {
+      setError(answer.message);
+      return;
+    }
+    setAddress("");
+    setAsksAddress(answer.takesAddress);
+    setEndsElsewhere(answer.page !== null && !answer.takesAddress);
+    if (answer.page) void Linking.openURL(answer.page).catch(() => setError(words.couldNotOpen));
+    else onSignedIn();
+  };
+  const finish = async () => {
+    const pasted = address.trim();
+    if (!pasted || busy) return;
+    setBusy(true);
+    setError(null);
+    const answer = await signIn(serverId, pasted);
+    setBusy(false);
+    if (!answer.ok) {
+      setError(answer.message);
+      return;
+    }
+    setAsksAddress(false);
+    onSignedIn();
+  };
+  return (
+    <View style={styles.signIn}>
+      <PrimaryButton
+        label={words.signIn}
+        accessibilityLabel={words.signInTo(shownName(serverId))}
+        variant="secondary"
+        disabled={busy}
+        onPress={() => void start()}
+      />
+      {asksAddress ? (
+        <>
+          <Text style={styles.meta}>{words.pasteAddress}</Text>
+          <TextInput
+            accessibilityLabel={words.addressLabel}
+            autoCapitalize="none"
+            autoCorrect={false}
+            editable={!busy}
+            keyboardType="url"
+            onChangeText={setAddress}
+            onSubmitEditing={() => void finish()}
+            returnKeyType="done"
+            spellCheck={false}
+            style={[styles.address, { color: colors.textPrimary }]}
+            value={address}
+          />
+          <PrimaryButton label={words.finish} disabled={busy || !address.trim()} onPress={() => void finish()} />
+        </>
+      ) : null}
+      {endsElsewhere ? <Text style={styles.meta}>{words.finishOnItsMachine}</Text> : null}
+      {error ? (
+        <Text accessibilityRole="alert" style={styles.signInError}>
+          {error}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 
@@ -285,6 +385,16 @@ function createStyles(theme: Theme) {
     name: { ...typography.body, color: colors.textPrimary },
     meta: { ...typography.meta, color: colors.textSubtle },
     detail: { paddingLeft: 28 + space.md, gap: space.xs, paddingBottom: space.sm },
+    signIn: { paddingLeft: 28 + space.md, gap: space.sm, paddingBottom: space.sm },
+    signInError: { ...typography.meta, color: colors.toneError },
+    address: {
+      ...typography.body,
+      minHeight: 44,
+      paddingHorizontal: space.md,
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.borderDefault,
+    },
     said: { ...typography.meta, color: colors.textMuted, paddingLeft: 28 + space.md, paddingBottom: space.sm },
     section: { paddingTop: space.xs, gap: space["2xs"] },
     chips: { flexDirection: "row", flexWrap: "wrap", gap: space.xs },

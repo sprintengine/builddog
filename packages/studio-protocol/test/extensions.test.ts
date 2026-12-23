@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import { STUDIO_EXTENSIONS_METHODS, STUDIO_MARKETPLACE_OWNER, STUDIO_SCAFFOLD_OWNER } from '../src/extensions'
-import { STUDIO_EXTENSIONS_CAPABILITY, STUDIO_EXTENSION_HOST_CAPABILITY } from '../src/handshake'
+import {
+  STUDIO_AGENT_RUNTIMES_CAPABILITY,
+  STUDIO_EXTENSIONS_CAPABILITY,
+  STUDIO_EXTENSION_HOST_CAPABILITY,
+} from '../src/handshake'
 import { STUDIO_METHODS, authorizeStudioMethod, parseStudioMethodParams } from '../src/methods'
 import { STUDIO_MODULES_METHODS, STUDIO_MODULES_REPORT_OWNER, STUDIO_MODULES_TOPICS } from '../src/modules'
 import { STUDIO_SCOPES } from '../src/scopes'
@@ -20,7 +24,11 @@ test('what fetches, approves, installs or removes an extension’s code, and a n
     'extensionScaffold.create': STUDIO_SCAFFOLD_OWNER,
   } as const
   for (const [method, spec] of Object.entries(STUDIO_EXTENSIONS_METHODS)) {
-    assert.equal(spec.capability, STUDIO_EXTENSIONS_CAPABILITY, method)
+    // A Studio that holds no extensions has the agent CLIs' catalogue too.
+    const capability = method.startsWith('cliPlugins.')
+      ? STUDIO_AGENT_RUNTIMES_CAPABILITY
+      : STUDIO_EXTENSIONS_CAPABILITY
+    assert.equal(spec.capability, capability, method)
     assert.equal(STUDIO_METHODS[method as keyof typeof STUDIO_METHODS], spec, `${method} is in the merged table`)
     assert.equal(spec.owner, owned[method as keyof typeof owned], `${method}'s owner rule`)
   }
