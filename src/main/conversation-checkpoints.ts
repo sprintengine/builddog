@@ -128,6 +128,21 @@ export class ConversationCheckpoints {
     return this.root(cwd).catch(() => realpath(cwd))
   }
 
+  /**
+   * The work tree that `cwd` is in, as a tree object: tracked and untracked
+   * files as they stand, ignored ones left out. The person's staging is only
+   * read. For a chat that moves to another machine (chat-transfer/transfer-git.ts).
+   */
+  async workTree(cwd: string): Promise<{ ok: true; root: string; tree: string } | { ok: false; message: string }> {
+    try {
+      const root = await this.root(cwd)
+      if (await this.checkSize(root)) return { ok: false, message: copy.server.chatTransfer.tooMuchWork }
+      return { ok: true, root, tree: await this.worktreeTree(root) }
+    } catch (error) {
+      return { ok: false, message: errorMessage(error, CHECKPOINT_FAILED) }
+    }
+  }
+
   async capture(key: ConversationKey, turnSeq: number, point: 'pre' | 'post'): Promise<ConversationCheckpointResult> {
     let root: string
     try {

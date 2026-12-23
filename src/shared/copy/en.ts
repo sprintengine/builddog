@@ -14897,6 +14897,21 @@ export const en = {
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
   server: {
+    // src/server/chat-transfer: a chat that goes on on another machine.
+    chatTransfer: {
+      needsGit: 'Only a chat in a git repository with a commit can move to another machine.',
+      gitFailed: (reason: string) => `Git could not do it: ${reason}`,
+      finishTheMerge: 'Finish or cancel the merge or rebase in this folder first.',
+      nestedRepositoryHasWork: (path: string) =>
+        `The repository inside ${path} has work that is not pushed. Commit and push it first.`,
+      pushLargeFiles: (path: string) => `${path} is a Git LFS file that is not pushed yet. Commit and push it first.`,
+      tooMuchWork: 'There is more than 50 MB of unpushed work. Commit and push the branch, then try again.',
+      missingCommits: 'That machine could not fetch the commits that this work builds on. Push the branch first.',
+      unreadable: 'What arrived could not be read. Try again.',
+      branchDiverged: (branch: string) =>
+        `The branch ${branch} has other commits on that machine. Bring the two together, then try again.`,
+      folderTaken: (path: string) => `Something is already at ${path}.`,
+    },
     // src/server/policy/policy-commands.ts and policy-templates.ts: the server CLI's `policy` commands, for IT.
     policyCommands: {
       profilesNeedMacos:
