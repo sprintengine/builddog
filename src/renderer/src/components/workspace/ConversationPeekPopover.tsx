@@ -50,7 +50,9 @@ const ANCHOR_RISE = 6
  * sidebar's lines share. A chat on another machine brings its own counts.
  */
 function PeekCard({ identity, ...rest }: React.ComponentProps<typeof ConversationPeekCard>) {
-  const summary = useCheckoutChangeSummary(identity.checkoutPath ?? null, 'conversation-peek')
+  // Filed under the folder, so that a card that turns to another agent never shows the last one's files.
+  const checkoutPath = identity.checkoutPath ?? null
+  const summary = useCheckoutChangeSummary(checkoutPath, checkoutPath ?? '')
   const read = lineDiffOf(summary, identity.agent.pullRequests)
   const changes = identity.changes ?? (read.files ? { files: read.files, scope: read.scope } : null)
   return <ConversationPeekCard identity={{ ...identity, changes }} {...rest} />
