@@ -143,7 +143,14 @@ test('a rewind forks at the end of the turn before the message and resumes there
   await chat.send('two')
   await chat.send('three')
   const two = await chat.seqOf('two')
+  const heard: ConversationEvent[] = []
+  chat.runtime.onEvent((entry) => heard.push(entry))
   assert.deepEqual(await chat.runtime.rewindToTurn({ key: chat.key, turnSeq: two }), { ok: true })
+  // Whoever follows the chat hears that messages were taken back.
+  assert.deepEqual(
+    heard.map((entry) => entry.payload?.rewoundFromSeq),
+    [two],
+  )
   // The live session goes back to where the first turn left it.
   assert.deepEqual(chat.record.rewinds, [{ sessionId: 'provider-1', at: 'entry-1' }])
   const marker = (await chat.events()).at(-1)

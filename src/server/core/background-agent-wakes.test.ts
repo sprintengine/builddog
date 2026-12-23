@@ -19,6 +19,7 @@ function setup() {
     idle: () => wakes.onSessionIdle(live),
     person: () => event('user_message', { text: 'Go' }),
     studio: () => event('user_message', { text: 'x', origin: { kind: 'studio', reason: 'agent-notice' } }),
+    editFromHere: () => event('session_updated', { rewoundFromSeq: 1, providerSessionId: null }),
     stop: () => event('turn_failed', { reason: 'interrupted' }),
     done: (name: string, output = 'PLUM', status = 'ok') =>
       event('tool_output', { backgroundResult: true, agentNotTold: name, output, status }),
@@ -88,4 +89,16 @@ test('a chat that cannot be woken now is looked at when it next rests, and one t
   await new Promise((resolve) => setTimeout(resolve))
   f.idle()
   expect(f.send).toHaveBeenCalledTimes(2)
+})
+
+test('messages that were taken back wake nobody', () => {
+  const f = setup()
+  f.person()
+  f.gate.open = false
+  f.done('Done')
+  f.editFromHere()
+  f.gate.open = true
+  f.person()
+  f.idle()
+  expect(f.send).not.toHaveBeenCalled()
 })

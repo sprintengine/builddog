@@ -75,7 +75,9 @@ export function createBackgroundAgentWakes(deps: BackgroundAgentWakesDeps) {
         if (!readConversationMessageOrigin(payload?.origin)) owed.set(sessionId, owed.get(sessionId) ?? [])
         return
       }
-      if (event.type === 'session_closed' || turnWasInterrupted(event)) {
+      // Nor for messages that were taken back ("Edit from here").
+      const rewound = event.type === 'session_updated' && typeof payload?.rewoundFromSeq === 'number'
+      if (event.type === 'session_closed' || rewound || turnWasInterrupted(event)) {
         owed.delete(sessionId)
         return
       }
