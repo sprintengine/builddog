@@ -18213,6 +18213,11 @@ export const en = {
       context: 'Context',
       ofContextUsed: (percentage: unknown) => `${percentage}% of context used`,
       defaultModel: 'Default model',
+      changedOnThisBranch: 'Changed on this branch',
+      notCommittedYet: 'Not committed yet',
+      filesAdded: (count: number) => `${count} file${count === 1 ? '' : 's'} added`,
+      filesUpdated: (count: number) => `${count} file${count === 1 ? '' : 's'} updated`,
+      filesRemoved: (count: number) => `${count} file${count === 1 ? '' : 's'} removed`,
     },
     // src/renderer/src/components/workspace/ConversationPeekPopover.tsx
     conversationPeekPopover: {
