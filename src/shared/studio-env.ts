@@ -68,6 +68,12 @@ export const MCP_CHANNEL_TOKEN_ENV = 'BUILDDOG_MCP_CHANNEL_TOKEN'
 // before the CLI gives up.
 export const TOOL_TIMEOUT_MS_ENV = 'BUILDDOG_TOOL_TIMEOUT_MS'
 
+// Set to 1 in the gateway's entry for an agent that sends its model every tool
+// it is given. The bridge declares it on connect, and the gateway lists that
+// connection a few tools and a search for the rest
+// (main/automation/short-tool-list.ts).
+export const SHORT_TOOL_LIST_ENV = 'BUILDDOG_SHORT_TOOL_LIST'
+
 // The prefix of the variables a chat's CLI child is started with to carry its
 // MCP servers' env values and header values, which the server entries on its
 // command line name instead of holding (codex-mcp-overrides.ts and

@@ -43,6 +43,8 @@ import {
   type AcpReplyFailure,
 } from './acp-failures'
 import { copy } from '../../shared/copy'
+import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
+import { SHORT_TOOL_LIST_ENV } from '../../shared/studio-env'
 import { cliProbeEnv } from '../cli-probe-env'
 import { mergeJsonEnvValue } from '../json-env-value'
 import { cliHostSpawn, localLaunchToken, spawnCliHostChild, type CliChannelToken } from './cli-host-child'
@@ -217,6 +219,11 @@ export type AcpProfile = {
   // by the version its handshake reports. ACP does not say what a second prompt
   // does, and others stop the running turn for it.
   promptsJoin?: (version: string | undefined) => boolean
+  // Set for an agent that sends its model every tool it is given, and reads its
+  // list again when it is told in the middle of a turn that the list changed, by
+  // the version its handshake reports. The gateway lists it a few tools, and a
+  // search adds the rest as it needs them (automation/short-tool-list.ts).
+  shortToolList?: (version: string | undefined) => boolean
 }
 
 // OpenCode's permission rule set for a preset. `opencode acp` takes no
@@ -241,6 +248,8 @@ function opencodePermission(edit: 'allow' | 'ask'): Record<string, string> {
     edit,
     bash: 'ask',
     task: 'ask',
+    // It only names our tools. Each one that it finds asks for itself.
+    [`${STUDIO_MCP_SERVER_ID}_tool_search`]: 'allow',
     webfetch: 'ask',
     websearch: 'ask',
     codesearch: 'ask',
@@ -312,6 +321,8 @@ export const ACP_PROFILES: AcpProfile[] = [
     // Seen on 1.18.32: the running turn takes the message at its next step, and
     // both prompts are answered when it ends.
     promptsJoin: (version) => version?.startsWith('1.') === true,
+    // Measured on 1.18.32: our whole list was 33,000 tokens of its first request.
+    shortToolList: (version) => version?.startsWith('1.') === true,
     authHint: copy.server.acpConversationProvider.runOpencodeAuthLoginIn,
     images: true,
     planMode: true,
@@ -2330,6 +2341,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         await openSession(
           starting,
           (hello.authMethods ?? []).map((method) => method.id),
+          profile.shortToolList?.(hello.agentInfo?.version ?? undefined) === true,
         )
       } finally {
         state.loading = false
@@ -2338,7 +2350,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         throw new Error(copy.server.acpConversationProvider.conversationWasStoppedDuringStartup)
       state.connection = connection
     }
-    const openSession = async (connection: AcpConnection, authMethods: readonly string[]) => {
+    const openSession = async (connection: AcpConnection, authMethods: readonly string[], shortToolList: boolean) => {
       const resumeId = state.nativeId ?? state.input.resumeSessionId
       state.replayHistory = Boolean(resumeId && !reopens(state)) || state.seedPending
       // The app's gateway and the session's own servers, on a new session
@@ -2355,6 +2367,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
             launch ? { value: launch.token } : null,
           )
         : null
+      if (gatewayEntry && shortToolList) gatewayEntry.env = { ...gatewayEntry.env, [SHORT_TOOL_LIST_ENV]: '1' }
       const added = addedServers(state)
       const { generation } = handedExtensionServers(added)
       const refused = generation === state.refusedServers

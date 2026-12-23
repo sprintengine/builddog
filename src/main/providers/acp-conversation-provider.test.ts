@@ -1719,6 +1719,11 @@ test("ACP launches each preset through the CLI's own switch, and Cursor offers n
   expect(manual.read).toEqual(read)
   expect(Object.keys(manual.read)).toEqual(Object.keys(read))
   expect(manual).toMatchObject({ '*': 'ask', grep: 'allow', edit: 'ask', bash: 'ask', webfetch: 'ask' })
+  // Searching for our tools only names them, and each tool still asks for itself.
+  for (const rules of [manual, auto])
+    expect(Object.entries(rules).filter(([name]) => name.startsWith('builddog'))).toEqual([
+      ['builddog_tool_search', 'allow'],
+    ])
   expect(auto).toMatchObject({ '*': 'ask', read, edit: 'allow', bash: 'ask', external_directory: 'ask' })
 })
 
@@ -1781,7 +1786,8 @@ test('an OpenCode chat and an OpenCode terminal agent are held to the same rule 
   for (const preset of ['manual', 'auto'] as const)
     for (const name of ['OPENCODE_PERMISSION', 'OPENCODE_CONFIG_CONTENT'])
       expect(JSON.parse(manifest.permissionPresets[preset]!.env![name]!)).toEqual(
-        JSON.parse(acpLaunchEnv(opencode, preset)[name]!),
+        // A chat alone has the short list of our tools, whose search asks nothing.
+        JSON.parse(acpLaunchEnv(opencode, preset)[name]!.replace('"builddog_tool_search":"allow",', '')),
       )
 })
 

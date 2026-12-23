@@ -3760,6 +3760,14 @@ export const en = {
         },
       },
       // src/main/automation/mcp-dispatch.ts
+      shortToolList: {
+        searchTool:
+          'Find more of BuildDog’s tools. What a search finds is added to your list of tools, and you then call it by its own name. Search before you tell the person that BuildDog cannot do something. These are the tools, by family (“schedule: create” is the tool schedule.create):',
+        query: 'The full names of tools, separated by spaces, or words for what you want to do.',
+        found: 'These tools are in your list now:',
+        nothingFound: (query: string) =>
+          `No tool matches “${query}”. Search for a full name from this tool’s description.`,
+      },
       mcpDispatch: {
         cancelledBeforeItStarted: (name: string) => `${name} was cancelled before it started, so nothing was done.`,
         wasNotRunItDoesNotTake: (tool: string, count: number, undeclared: string, declared: string) =>

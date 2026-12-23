@@ -551,6 +551,12 @@ A tool that waits (`subagent.*` and `conversation.wait` with a wait, `surface.as
 `src/server/tools/client-tool-gateway.ts`, which cuts the wait to what the agent's CLI holds a call open for and says when
 the agent gave up. Codex's limit is set in `src/main/codex-mcp-overrides.ts`. Tests: `src/main/automation/mcp-dispatch.test.ts`.
 
+**The short list of tools** (an agent that sends its model every tool it is given is listed a few of ours and
+`tool_search`, which adds the tools it finds to that connection's own list, so each is then called, asked about, shown and
+audited by its own name; OpenCode 1.x): `src/main/automation/short-tool-list.ts`, used by `mcp-dispatch.ts`. The profile's
+`shortToolList` in `src/main/providers/acp-conversation-provider.ts` switches it on, and the stdio bridge declares it on
+connect. Tests: `src/main/automation/short-tool-list.test.ts`.
+
 **Agent-to-chat tools** (`conversation.send`, `.read`, `.wait`, `.interrupt`): `src/main/automation/conversation-chat-tools.ts`;
 `conversation.create`, `.settle` and the rest in `src/main/automation/conversation-tools.ts`.
 Both `conversation.send` and `conversation.create` take `images`, the paths of pictures on this machine, which
