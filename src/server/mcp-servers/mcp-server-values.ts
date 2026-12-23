@@ -32,8 +32,13 @@ export type McpServerValueStore = {
   put(id: string, values: McpServerValues): Promise<void>
   /** Forgets the values of every server that is gone or names none any more. */
   keepOnly(servers: Readonly<Record<string, McpServerConfig>>): Promise<void>
-  /** The server with its saved values in place, for what starts it. Never for a client. */
+  /**
+   * The server with its saved values in place, for what starts it. Never for a
+   * client. Only for a session that has started, which `open` came before.
+   */
   filled(server: McpServerConfig): McpServerConfig
+  /** The same, for what cannot know that `open` has run. */
+  openedAndFilled(server: McpServerConfig): Promise<McpServerConfig>
 }
 
 const strings = (value: unknown): Record<string, string> =>
@@ -111,26 +116,29 @@ export function createMcpServerValueStore(options: {
   }
   const get = (id: string): McpServerValues | null =>
     opened.get(id) ?? (Object.hasOwn(sealed, id) ? null : { env: {}, headers: {} })
+  const open = async () => {
+    await read()
+    if (!cipher || !sealsValues()) return
+    for (const [id, body] of Object.entries(sealed)) {
+      if (opened.has(id)) continue
+      try {
+        const values: unknown = JSON.parse(await openSecret(cipher, Buffer.from(body, 'base64')))
+        // One saved meanwhile is newer than what was just opened.
+        if (isRecord(values) && sealed[id] === body)
+          remember(id, { env: strings(values.env), headers: strings(values.headers) })
+      } catch {
+        // not-copy: this only goes to the log, which no window shows.
+        console.warn(`[mcp-servers] The saved values of "${id}" could not be opened.`)
+      }
+    }
+  }
+  const filled = (server: McpServerConfig): McpServerConfig =>
+    hasSavedValues(server) ? withValues(server, get(server.id) ?? { env: {}, headers: {} }) : server
 
   return {
     sealsValues,
     get,
-    async open() {
-      await read()
-      if (!cipher || !sealsValues()) return
-      for (const [id, body] of Object.entries(sealed)) {
-        if (opened.has(id)) continue
-        try {
-          const values: unknown = JSON.parse(await openSecret(cipher, Buffer.from(body, 'base64')))
-          // One saved meanwhile is newer than what was just opened.
-          if (isRecord(values) && sealed[id] === body)
-            remember(id, { env: strings(values.env), headers: strings(values.headers) })
-        } catch {
-          // not-copy: this only goes to the log, which no window shows.
-          console.warn(`[mcp-servers] The saved values of "${id}" could not be opened.`)
-        }
-      }
-    },
+    open,
     async put(id, values) {
       await read()
       const { [id]: _before, ...others } = sealed
@@ -154,7 +162,10 @@ export function createMcpServerValueStore(options: {
       write(Object.fromEntries(kept))
       for (const id of opened.keys()) if (!Object.hasOwn(sealed, id)) opened.delete(id)
     },
-    filled: (server) =>
-      hasSavedValues(server) ? withValues(server, get(server.id) ?? { env: {}, headers: {} }) : server,
+    filled,
+    async openedAndFilled(server) {
+      await open()
+      return filled(server)
+    },
   }
 }

@@ -6,7 +6,10 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { McpServerInput } from '../../../packages/studio-protocol/src/public'
 import { conversationMcpServer } from '../../main/conversation-launch-service'
+import { prepareLaunchIntegration } from '../../main/integrations/launch-integration'
 import { createAgentLaunchSettingsStore } from '../../main/launch-settings-store'
+import type { McpServerConfig } from '../../shared/electron-api'
+import { createStudioKnowledgeBases } from '../agent-setup/knowledge-bases'
 import { createDataKeySecretCipher, createUnavailableSecretCipher, type SecretCipher } from '../platform/secret-cipher'
 import { createMcpServerForm } from './mcp-server-form'
 import { createMcpServerValueStore, MCP_SERVER_VALUES_FILE } from './mcp-server-values'
@@ -205,9 +208,68 @@ test('a terminal gets a value by reference, or not at all where only a plain fil
   f.settings.update({ mcp: { servers: { 'my-notes': { ...f.server('my-notes'), enabled: false } } } }, 'ui')
   expect(await at({ format: 'claude-code' }, 'claude')).toEqual(none)
   f.settings.update({ mcp: { servers: { 'my-notes': { ...f.server('my-notes'), enabled: true } } } }, 'ui')
-  // A name that Codex reads itself would stay on its command line.
-  await f.form.save(input({ id: 'my-notes', env: [{ name: 'OPENAI_API_KEY', value: KEY, secret: true }] }))
-  expect((await at({ format: 'codex' }, 'codex')).incomplete).toEqual(['My notes'])
+})
+
+test("no saved value reaches Codex's command line, whatever keeps it out of the environment", async () => {
+  const f = open()
+  const add = (name: string, value: string, secret = true) =>
+    f.form.save(input({ name, command: '/bin/echo', env: [{ name: 'API_KEY', value, secret }] }))
+  await add('Plain', 'made-up-plain', false)
+  await add('Work', `${KEY}-work`)
+  await add('Home', `${KEY}-home`)
+  // BuildDog's own server has this name, and Codex reads the other one itself.
+  const env = [
+    { name: 'BUILDDOG_AGENT_CLI', value: `${KEY}-own`, secret: true },
+    { name: 'OPENAI_API_KEY', value: `${KEY}-reserved`, secret: true },
+  ]
+  await f.form.save(input({ name: 'Names', command: '/bin/echo', env }))
+  const headers = [{ name: 'X-Key', value: `${KEY}-header`, secret: true }]
+  await f.form.save(
+    input({ name: 'Web', command: undefined, argsLine: undefined, url: 'https://example.com', headers }),
+  )
+
+  const manifest = { mcpConfig: { format: 'codex' }, launchIntegration: { route: 'codex' } } as never
+  const launch = { client: 'codex', manifest, wsl: false, connector: false }
+  const { settings } = await terminalServerValues(f.settings.get().mcp, f.values, launch)
+  const warnings: string[] = []
+  const prepared = await prepareLaunchIntegration(
+    { workspaceRoot: dir, cli: 'codex', settings, skillIds: [], connectorLaunch: false } as never,
+    {
+      spec: () => ({ route: 'codex' }),
+      isThisMachine: () => true,
+      launchFilesDir: () => dir,
+      gateway: () => ({ command: '/bin/sh', args: [], env: {} }),
+      agentStateSpec: () => null,
+      skillSourceDir: () => null,
+      gitTracks: async () => false,
+      homeDir: () => dir,
+      warn: (message: string) => warnings.push(message),
+    } as never,
+  )
+  const integration = prepared.ok ? prepared.integration! : null
+  const args = integration!.args.join('\n')
+  expect(args).toContain('mcp_servers.home=')
+  expect(args).not.toContain(KEY)
+  // The first of the three has the name, and the others start without it.
+  expect(integration!.env.API_KEY).toBe('made-up-plain')
+  expect(Object.values(integration!.env)).toContain(`${KEY}-header`)
+  expect(integration!.incompleteServers).toEqual(['Work', 'Home', 'Names'])
+  expect(warnings.filter((message) => message.includes('without a saved value'))).toHaveLength(3)
+  expect(warnings.join()).not.toContain(KEY)
+})
+
+test("a project's knowledge base has its saved value in the first chat after a restart", async () => {
+  await open().form.save(input({ env: [{ name: 'KEY', value: KEY, secret: true }] }))
+  const f = open()
+  const knowledge = { kind: 'mcp' as const, serverId: 'my-notes', name: 'My notes' }
+  f.settings.update({ projectKnowledgeRoots: { '/Users/dev/studio': knowledge } }, 'ui')
+  const bases = createStudioKnowledgeBases({
+    settings: f.settings,
+    projectRootOfChat: () => '/Users/dev/studio',
+    mcpServer: async (server: McpServerConfig) => conversationMcpServer(await f.values.openedAndFilled(server)),
+  } as never)
+  const chat = await bases.forChat({ workspaceId: 'w', workspaceRoot: '/Users/dev/studio' })
+  expect(chat?.mcpServer?.env).toEqual({ KEY })
 })
 
 test('saved values that cannot be read are never written over', async () => {

@@ -397,7 +397,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       console.warn('[mcp-servers] The values of a removed server could not be deleted.', error.code),
     )
   })
-  const chatMcpServer = (server: McpServerConfig) => conversationMcpServer(mcpServerValues.filled(server))
+  const chatMcpServer = async (server: McpServerConfig) =>
+    conversationMcpServer(await mcpServerValues.openedAndFilled(server))
   // The prefix every worktree branch this process names starts with, and the
   // ones its cleanup recognises: read from the record on each use, so a
   // change in Settings ▸ Worktrees names the next one.
@@ -813,7 +814,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const parent = agents?.[agent.subagentOf.agentId]
       return parent?.cliPermissionPreset ? normalizeCliPermissionPreset(parent.cliPermissionPreset) : current
     },
-    userMcpServers: () => userWideChatMcpServers(agentLaunchSettings.get().mcp?.servers, chatMcpServer),
+    // Asked only by a session that has started, so `beforeAgentStart` has opened the values.
+    userMcpServers: () =>
+      userWideChatMcpServers(agentLaunchSettings.get().mcp?.servers, (server) =>
+        conversationMcpServer(mcpServerValues.filled(server)),
+      ),
     ...(options.resolveStudioMcpServer ? { resolveStudioMcpServer: options.resolveStudioMcpServer } : {}),
     // Every session start and turn, whoever sent it, finds the chat's folder
     // where it should be first: a slot the pool gave back is brought back.
@@ -1123,10 +1128,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     hookInvoker: (startedBy) => activeInvoker() ?? hookInvokers.ofAgent({ startedBy }),
     getWorkspace: (workspaceId) => workspaceRegistry.getRecord(workspaceId) ?? null,
     getLaunchSettings: () => agentLaunchSettings.get(),
-    mcpServer: async (server) => {
-      await mcpServerValues.open()
-      return chatMcpServer(server)
-    },
+    mcpServer: chatMcpServer,
     writeAgent: (workspaceId, agentId, agent) =>
       workspaceSyncService.updateWorkspaceAgent(workspaceId, agentId, agent, 'system'),
     listWorkspaces: () => workspaceRegistry.getRecords(),

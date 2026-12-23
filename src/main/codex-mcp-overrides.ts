@@ -22,7 +22,12 @@ import { MCP_SECRET_ENV_PREFIX, TOOL_TIMEOUT_MS_ENV } from '../shared/studio-env
 export type CodexMcpServerFields = Pick<
   ConversationMcpServer,
   'transport' | 'command' | 'args' | 'env' | 'url' | 'headers' | 'envVarNames'
-> & { id?: string }
+> & {
+  id?: string
+  /** The names of the values that the person saved as secrets. One is never written into the table. */
+  savedEnvNames?: readonly string[]
+  savedHeaderNames?: readonly string[]
+}
 
 /**
  * How long Codex holds a call to the app's own gateway open. It gives up after
@@ -94,15 +99,24 @@ function tomlList(values: readonly string[]): string {
 /**
  * The fields of one server's Codex table, each `[key, TOML value]`, with its
  * env values and header values moved into `carrier.env`. Anything that cannot
- * move (a multi-line value, a name the CLI itself reads) is written inline as
- * before.
+ * move (a multi-line value, a name the CLI itself reads, a name that another
+ * server has with another value) is written inline as before, unless it is a
+ * saved secret: that one is left out, and `leftOut` is told.
  */
 export function codexMcpServerFields(
   server: CodexMcpServerFields,
   carrier: CodexMcpEnv,
-  options: { inlineEnv?: boolean } = {},
+  options: { inlineEnv?: boolean; leftOut?: () => void } = {},
 ): Array<[string, string]> {
   const fields: Array<[string, string]> = []
+  const writeInline = (
+    table: Array<[string, string]>,
+    [name, value]: [string, string],
+    secrets: readonly string[] = [],
+  ) => {
+    if (secrets.includes(name)) options.leftOut?.()
+    else table.push([name, tomlString(value)])
+  }
   if (server.transport === 'stdio') {
     const gateway = server.id === STUDIO_MCP_SERVER_ID
     fields.push(['command', tomlString(server.command ?? '')])
@@ -116,7 +130,7 @@ export function codexMcpServerFields(
     for (const [key, value] of Object.entries(env)) {
       if (!options.inlineEnv && carryServerEnv(carrier, key, value)) {
         if (!names.includes(key)) names.push(key)
-      } else inline.push([key, tomlString(value)])
+      } else writeInline(inline, [key, value], server.savedEnvNames)
     }
     if (names.length > 0) fields.push(['env_vars', tomlList(names)])
     if (inline.length > 0) fields.push(['env', tomlInlineTable(inline)])
@@ -131,7 +145,7 @@ export function codexMcpServerFields(
     if (server.envVarNames?.length && key.toLowerCase() === 'authorization') continue
     const name = carryHeader(carrier, value)
     if (name) byName.push([key, tomlString(name)])
-    else inline.push([key, tomlString(value)])
+    else writeInline(inline, [key, value], server.savedHeaderNames)
   }
   if (inline.length > 0) fields.push(['http_headers', tomlInlineTable(inline)])
   if (byName.length > 0) fields.push(['env_http_headers', tomlInlineTable(byName)])

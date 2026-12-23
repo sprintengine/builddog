@@ -7,7 +7,7 @@
 // - a file in Claude Code's format, and OpenCode's settings: by a reference that
 //   the CLI fills in itself;
 // - Codex's command line: the overrides name each variable
-//   (main/codex-mcp-overrides.ts), and what cannot go that way is left out.
+//   (main/codex-mcp-overrides.ts), which leaves out what cannot go that way.
 //
 // Where neither works (a CLI that reads its servers from a settings file in
 // Codex's format, and any terminal in WSL, whose environment is written into a
@@ -17,7 +17,6 @@ import type { McpServerConfig, McpSettings } from '../../shared/electron-api'
 import type { PluginManifest } from '../../shared/plugin-manifest'
 import { terminalMcpSecrets } from '../../shared/mcp/terminal-secrets'
 import { MCP_SECRET_ENV_PREFIX } from '../../shared/studio-env'
-import { codexMcpEnv, codexMcpServerFields } from '../../main/codex-mcp-overrides'
 import { hasSavedValues, withValues, type McpServerValueStore } from './mcp-server-values'
 
 export type TerminalServerValues = {
@@ -72,14 +71,8 @@ export async function terminalServerValues(
     const values = store.get(server.id)
     if (values && reference)
       return withValues(server, { env: byReference(values.env), headers: byReference(values.headers) })
-    if (values && onCodexCommandLine) {
-      const filled = withValues(server, values)
-      // Only the tables of values that stay on the command line have these names.
-      const inline = codexMcpServerFields(filled, codexMcpEnv(process.env)).some(
-        ([field]) => field === 'env' || field === 'http_headers',
-      )
-      if (!inline) return filled
-    }
+    // What writes the command line keeps every saved value off it, and logs what it left out.
+    if (values && onCodexCommandLine) return withValues(server, values)
     incomplete.push(server.name)
     return server
   }
