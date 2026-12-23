@@ -392,3 +392,72 @@ test("the Home badge counts the other machines' chats that want you, less the on
   await readAgain(WSL)
   expect(wanting.at(-1)).toEqual({ needsInput: 0, failed: 0, finished: 1 })
 })
+
+const clickRow = async (name: string, modifiers: MouseEventInit = {}) => {
+  act(() => {
+    rowOf(name).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...modifiers }))
+  })
+  await settled()
+}
+const selectedRows = () =>
+  rows()
+    .filter((row) => row.getAttribute('aria-selected') === 'true')
+    .map((row) => row.dataset.workspaceId ?? row.dataset.chatAddress!.split(':').at(-1))
+/** The changes asked of the machines, each as `method chat`. */
+const asked = () =>
+  studio
+    .writes()
+    .filter((call) => call.method !== 'conversation.visit')
+    .map((call) => `${call.method.slice('conversation.'.length)} ${call.params.workspaceId}`)
+
+test('Shift-click and Ctrl-click select chats on every machine, and one menu acts on them all', async () => {
+  const stars: string[] = []
+  await draw(LOCAL(), 'w1')
+  act(() => useWorkspaceStore.setState({ setWorkspaceHighlight: (id: string) => stars.push(id) } as never))
+  await clickRow('Ubuntu second', { shiftKey: true })
+  expect(selectedRows()).toEqual(['w1', 'u1', 'w2', 'u2'])
+  await clickRow('Ubuntu first', { ctrlKey: true })
+  await clickRow('Build box chat', { ctrlKey: true })
+  expect(selectedRows()).toEqual(['w1', 'w2', 'u2', 's1'])
+  expect(opened).toEqual([])
+
+  await chooseFromMenu('Build box chat', 'Star')
+  expect(stars).toEqual(['w1', 'w2'])
+  expect(asked()).toEqual(['highlight u2', 'highlight s1'])
+
+  // A plain click ends the selection and opens the chat.
+  await clickRow('Ubuntu first')
+  expect(selectedRows()).toEqual([])
+  expect(opened).toEqual([`${WSL}/u1`])
+})
+
+test("a selection of other machines' chats alone is settled together, and the one in front moves on past them", async () => {
+  await draw([], layerOf(WSL, 'u1'))
+  await clickRow('Ubuntu second', { ctrlKey: true })
+  expect(selectedRows()).toEqual(['u1', 'u2'])
+  await chooseFromMenu('Ubuntu second', 'Settle')
+  expect(asked()).toEqual(['settle u1', 'settle u2'])
+  expect(opened).toEqual([`${SSH}/s1`])
+  expect(selectedRows()).toEqual([])
+})
+
+test('the menu of a selection says how many chats each item reaches, and asks no more than those', async () => {
+  listed[WSL] = [
+    far('u1', 'Ubuntu first', 2, { phase: 'running' }),
+    far('u2', 'Ubuntu second', 4, { lastTurnEndedAt: Date.now() - 3 * HOUR, lastVisitedAt: Date.now() - 2 * HOUR }),
+  ]
+  const answers = studio.served.get(SSH)!.answers
+  await readAgain(WSL)
+  await draw([], null)
+  answers['workspaces.list'] = answers['conversation.list'] = () => {
+    throw new StudioError('revoked', 'This device was revoked.')
+  }
+  await readAgain(SSH)
+  for (const name of ['Ubuntu first', 'Ubuntu second', 'Build box chat']) await clickRow(name, { ctrlKey: true })
+  expect(selectedRows()).toEqual(['u1', 'u2', 's1'])
+  await chooseFromMenu('Ubuntu second')
+  const labels = menuItems().map((item) => item.textContent?.trim())
+  expect(labels).toEqual(['Star2 of 3', 'Mark unread1 of 3', 'Regenerate titles0 of 3', 'Settle1 of 3', 'Snooze1 of 3'])
+  await chooseFromMenu('Ubuntu second', 'Snooze', 'Tomorrow')
+  expect(asked()).toEqual(['snooze u2'])
+})

@@ -2975,18 +2975,23 @@ function WorkspaceSidebar({
   // runs the latest closure, so a row that skipped a render still acts on the
   // sidebar's current state (the drag in flight, the rename being typed).
   // Several chats selected at once (Shift- and Cmd-click), for the menu that
-  // acts on all of them (sidebar/sidebarBulkSelection.ts). Only a chat here
-  // is selected: another machine's keeps its marks there.
+  // acts on all of them (sidebar/sidebarBulkSelection.ts), whichever machine
+  // each is on. Each is asked of its own machine, as its own row's menu asks it.
+  const remoteByKey = useMemo(
+    () => new Map(drawnRemote.map((conversation) => [conversation.key, conversation])),
+    [drawnRemote],
+  )
+  const frontRemote = drawnRemote.find((each) => each.layerId !== null && each.layerId === frontWorkspaceId)
   const bulk = useSidebarBulkSelection({
     treeRef,
-    cursorId: frontWorkspaceId,
-    canSelect: (id) => workspaceById.has(id),
+    cursorKey: frontRemote?.key ?? frontWorkspaceId,
+    canSelect: (key) => workspaceById.has(key as WorkspaceId) || remoteByKey.has(key),
   })
   const [bulkMenu, setBulkMenu] = useState<{ x: number; y: number } | null>(null)
   const pruneBulk = bulk.prune
   useEffect(() => {
-    pruneBulk(new Set(localRailWorkspaces.map((workspace) => workspace.id)))
-  }, [pruneBulk, localRailWorkspaces])
+    pruneBulk(new Set([...localRailWorkspaces.map((workspace) => workspace.id), ...remoteByKey.keys()]))
+  }, [pruneBulk, localRailWorkspaces, remoteByKey])
   const stableBulkClick = useStableCallback(bulk.click)
   // A right-click on a row in the selection acts on the selection; on any
   // other row it ends the selection and opens that row's own menu.
@@ -2998,15 +3003,37 @@ function WorkspaceSidebar({
     bulk.clear()
     setContextMenu({ workspaceId, x, y })
   })
+  // What each item of that menu reaches among the other machines' chats: what
+  // the chat's own machine takes from here, and nothing while the machine
+  // cannot be reached. The chat in front is not marked unread, since looking
+  // at it is what reads it.
+  const remoteTakes = {
+    star: (each: RemoteConversation) => each.rowMenu && !each.lastKnown,
+    settle: (each: RemoteConversation) =>
+      each.lifecycle && !each.lastKnown && each.activity !== 'working' && typeof each.settledAt !== 'number',
+    snooze: (each: RemoteConversation) =>
+      each.rowMenu && !each.lastKnown && each.activity !== 'working' && !remoteConversationAsleep(each, now),
+    markUnread: (each: RemoteConversation) =>
+      each !== frontRemote && !each.lastKnown && canMarkRemoteConversationUnread(each, now),
+  }
   const bulkReach = (ids: ReadonlySet<string>): BulkChatReach => {
     const chats = [...ids].flatMap((id) => workspaceById.get(id) ?? [])
+    const remote = [...ids].flatMap((key) => remoteByKey.get(key) ?? [])
+    const starrable = remote.filter(remoteTakes.star)
     return {
-      selected: chats.length,
-      settle: chats.filter((workspace) => !isSettledWorkspace(workspace) && !rowIsWorking(workspace.id)).length,
-      snooze: chats.filter((workspace) => canSnoozeWorkspace(workspace) && !rowIsWorking(workspace.id)).length,
+      selected: chats.length + remote.length,
+      settle:
+        chats.filter((workspace) => !isSettledWorkspace(workspace) && !rowIsWorking(workspace.id)).length +
+        remote.filter(remoteTakes.settle).length,
+      snooze:
+        chats.filter((workspace) => canSnoozeWorkspace(workspace) && !rowIsWorking(workspace.id)).length +
+        remote.filter(remoteTakes.snooze).length,
       regenerateTitle: chats.filter(canRegenerateTitleOf).length,
-      markUnread: chats.filter(canMarkWorkspaceUnread).length,
-      starred: chats.filter((workspace) => isStarred(workspace.highlight)).length,
+      markUnread: chats.filter(canMarkWorkspaceUnread).length + remote.filter(remoteTakes.markUnread).length,
+      star: chats.length + starrable.length,
+      starred:
+        chats.filter((workspace) => isStarred(workspace.highlight)).length +
+        starrable.filter((each) => each.highlight?.starred === true).length,
     }
   }
   const runBulkAction = (action: BulkChatAction) => {
@@ -3014,8 +3041,11 @@ function WorkspaceSidebar({
     setBulkMenu(null)
     if (!ids) return
     const chats = [...ids].flatMap((id) => workspaceById.get(id) ?? [])
+    const remote = [...ids].flatMap((key) => remoteByKey.get(key) ?? [])
     if (action === 'star' || action === 'unstar') {
       for (const workspace of chats) setWorkspaceHighlight(workspace.id, { starred: action === 'star' })
+      for (const each of remote.filter(remoteTakes.star))
+        if ((each.highlight?.starred === true) !== (action === 'star')) changeRemoteChatMarks(each, each, 'toggle-star')
       return
     }
     if (action === 'mark-unread') {
@@ -3024,6 +3054,7 @@ function WorkspaceSidebar({
         if (workspace.id === frontWorkspaceId) unreadOnLeaveRef.current.add(workspace.id)
         else markWorkspaceUnread(workspace.id)
       }
+      for (const each of remote.filter(remoteTakes.markUnread)) changeRemoteChat(each, { kind: 'mark-unread' })
       return
     }
     if (action === 'regenerate-titles') {
@@ -3050,7 +3081,9 @@ function WorkspaceSidebar({
     // own does; the rest go, and the selection with them.
     if (action === 'settle') {
       for (const workspace of chats) if (!isSettledWorkspace(workspace)) settleWorkspaceById(workspace.id)
+      for (const each of remote.filter(remoteTakes.settle)) settleRemoteConversation(each)
     } else {
+      for (const each of remote.filter(remoteTakes.snooze)) changeRemoteChatMarks(each, each, action)
       const presetId = action.slice('snooze:'.length)
       const preset = resolveSnoozePresets(Date.now()).find((candidate) => candidate.id === presetId)
       if (!preset) return
@@ -3235,7 +3268,9 @@ function WorkspaceSidebar({
         ? doneRowClass(active)
         : active
           ? activeRowClass(conversation)
-          : `${highlighted ? inactiveHighlightClass(conversation) : ''} text-[color:var(--text-default)] hover:bg-[color:var(--bg-surface-raised)] hover:text-[color:var(--text-strong)]`
+          : bulk.isSelected(conversation.key)
+            ? BULK_SELECTED_ROW_CLASS
+            : `${highlighted ? inactiveHighlightClass(conversation) : ''} text-[color:var(--text-default)] hover:bg-[color:var(--bg-surface-raised)] hover:text-[color:var(--text-strong)]`
     // Its agents, then the shells that its machine runs for it.
     const lines = [
       ...conversation.agents.map(lineOfRemoteRow),
@@ -3373,18 +3408,28 @@ function WorkspaceSidebar({
           data-remote-session={conversation.agents[0]?.sessionId}
           data-chat-address={conversation.key}
           aria-current={active ? 'true' : undefined}
+          aria-selected={bulk.selected ? bulk.selected.has(conversation.key) : undefined}
           data-remote-conversation={conversation.key}
           data-marquee=""
           data-remote-activity={conversation.activity}
           tabIndex={rovingKey === rowKey ? 0 : -1}
           onFocus={() => setRovingKey(rowKey)}
           onKeyDown={(event) => handleTreeRowKeyDown(event, null, open)}
-          onClick={open}
+          onClick={(event) => {
+            // Shift and Cmd select instead of opening, as on a local row.
+            if (!renamingRemote && bulk.click(event, conversation.key)) return
+            open()
+          }}
           // The local rows' menu gesture: a right-click, or the context-menu
           // key and Shift+F10 on the focused row, which `handleTreeRowKeyDown`
-          // turns into this same event.
+          // turns into this same event. On a selected row it is the selection's.
           onContextMenu={(event) => {
             event.preventDefault()
+            if (bulk.isSelected(conversation.key)) {
+              setBulkMenu({ x: event.clientX, y: event.clientY })
+              return
+            }
+            bulk.clear()
             setRemoteMenu({ key: conversation.key, x: event.clientX, y: event.clientY })
           }}
           // design-tokens-allow: alignment — the same 26px inset as the workspace rows, so a remote title sits on the content column; the flat stream's rows start at the project line instead

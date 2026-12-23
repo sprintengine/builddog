@@ -283,6 +283,14 @@ Snooze of the one in front reads the same list (`handOffFrom` in
 `src/renderer/src/components/workspace/nextWaitingChat.test.ts`,
 `src/renderer/src/components/workspace/WorkspaceSidebar.otherMachinesParity.test.tsx`.
 
+**Several chats at once in the sidebar** (Shift-click and ⌘-click or Ctrl-click, then one menu): the selection in
+`src/renderer/src/components/workspace/sidebar/sidebarBulkSelection.ts`, the menu in
+`src/renderer/src/components/workspace/sidebar/BulkChatContextMenu.tsx`, and what each item does in
+`src/renderer/src/components/workspace/WorkspaceSidebar.tsx` (`runBulkAction`), which asks each chat's own machine. The
+menu says how many of the chats each item reaches. Tests:
+`src/renderer/src/components/workspace/WorkspaceSidebar.bulkSelect.test.tsx`,
+`src/renderer/src/components/workspace/WorkspaceSidebar.otherMachinesParity.test.tsx`.
+
 **Chat titles** (the name that a chat is listed by): the list names a chat by its workspace's name, which is set from
 the first message and then by a model when model-written titles are on, in the process that runs the chat
 (`src/main/text-generation/chat-titler.ts`). Each of a chat's agents also has a thread title, folded from its
