@@ -293,3 +293,44 @@ test('a card cannot hold a control, and a lane lives only in a board', () => {
     /Lane must be a direct child of Board/u,
   )
 })
+
+test('a board as a list draws each lane as a group that folds, and its cards as rows', () => {
+  const list = (lanes: Array<[string, string[], Record<string, unknown>?]>) => {
+    const node = board(lanes)
+    return { ...node, props: { ...node.props, layout: 'list' } }
+  }
+  drawn = draw(
+    list([
+      ['ready', ['1', '2'], { icon: 'lifecycle-ready', emptyText: 'Nothing is ready' }],
+      ['review', [], { emptyText: 'Nothing is waiting' }],
+      ['done', ['3'], { defaultOpen: false, count: 12 }],
+    ]),
+  )
+  const header = (id: string) => lane(id).querySelector<HTMLButtonElement>('button[aria-expanded]')!
+  expect(cardEl('1').getAttribute('data-task-card')).toBe('row')
+  expect(cardEl('1').querySelector('[data-component-icon="lifecycle-ready"]')).not.toBeNull()
+  // An empty group is its heading alone, and a folded one keeps its count.
+  expect(lane('review').textContent).toBe('Review0')
+  expect(header('done').getAttribute('aria-expanded')).toBe('false')
+  expect(lane('done').textContent).toContain('12')
+  const rowsOf = (id: string) => document.getElementById(header(id).getAttribute('aria-controls')!)!
+  expect(rowsOf('done').hidden).toBe(true)
+  click(header('done'))
+  expect(rowsOf('done').hidden).toBe(false)
+  click(header('done'))
+  // A row moves as a card does, and the folded group that it moves to opens, so that it keeps the focus.
+  cardEl('2').focus()
+  key(cardEl('2'), 'ArrowRight', { altKey: true })
+  expect(drawn.sent.map(({ args }) => args[0])).toEqual([
+    { cardId: '2', fromLaneId: 'ready', toLaneId: 'review', index: 0 },
+  ])
+  drawn.draw(
+    list([
+      ['ready', ['1']],
+      ['review', ['2']],
+      ['done', ['3'], { defaultOpen: false }],
+    ]),
+  )
+  key(cardEl('2'), 'ArrowRight', { altKey: true })
+  expect(rowsOf('done').hidden).toBe(false)
+})

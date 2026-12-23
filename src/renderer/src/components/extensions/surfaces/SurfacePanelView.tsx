@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactElement } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactElement } from 'react'
 
 import { copy } from '../../../../../shared/copy'
 import { OutlineButton } from '../../ui/Buttons'
@@ -17,6 +17,24 @@ import type { SurfacePanelSession } from './surfacePanelSession'
 // A panel quicker than this shows no spinner at all.
 const LOADING_GRACE_MS = 300
 
+/** The narrowest panel that holds its content and a drawer beside it, in px. */
+const BESIDE_MIN_WIDTH = 840
+
+/** Whether an element is at least so wide, kept as it changes. */
+function useAtLeast(element: HTMLElement | null, width: number): boolean {
+  const [wide, setWide] = useState(false)
+  useLayoutEffect(() => {
+    if (!element) return undefined
+    const read = () => setWide(element.clientWidth >= width)
+    read()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(read)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [element, width])
+  return wide
+}
+
 export function SurfacePanelView({
   session,
   openLink,
@@ -31,6 +49,9 @@ export function SurfacePanelView({
   const [waited, setWaited] = useState(false)
   const { chats: agentRuntimes } = useLaunchableCliOptions()
   const [overlayRoot, setOverlayRoot] = useState<HTMLElement | null>(null)
+  const [besideRoot, setBesideRoot] = useState<HTMLElement | null>(null)
+  const [frame, setFrame] = useState<HTMLElement | null>(null)
+  const roomBeside = useAtLeast(frame, BESIDE_MIN_WIDTH)
   // The window's gesture grant goes with the press that it was granted to, and only that one.
   const granted = useRef(false)
 
@@ -67,38 +88,39 @@ export function SurfacePanelView({
   const action = state.unavailable ? retry : undefined
   return (
     <div
+      ref={setFrame}
       className="relative isolate flex h-full min-h-0 flex-col overflow-hidden"
       data-surface-panel=""
       data-overlay-scope=""
     >
       {notice ? <InlineNotice tone="warn" title={notice} action={action} className="m-[var(--sem-space-sm)]" /> : null}
-      <div
-        className="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"
-        data-components-scroll=""
-        data-overlay-covered=""
-      >
-        {overlayRoot ? (
-          <ComponentsView
-            tree={tree}
-            revision={state.revision}
-            pendingEdits={state.pendingEdits}
-            dispatch={(callback, args, extra) => {
-              const gesture = granted.current
-              granted.current = false
-              session.dispatch(callback, args, { ...extra, gesture })
-            }}
-            grantGesture={(stood) => {
-              granted.current = stood
-            }}
-            openLink={openLink}
-            readImage={async () => null}
-            inert={state.unavailable !== null}
-            locale={locale}
-            run={state.run}
-            agentRuntimes={agentRuntimes}
-            overlayRoot={overlayRoot}
-          />
-        ) : null}
+      <div className="flex min-h-0 flex-1" data-overlay-covered="">
+        <div className="min-h-0 min-w-0 flex-1 overflow-auto p-[var(--sem-space-lg)]" data-components-scroll="">
+          {overlayRoot ? (
+            <ComponentsView
+              tree={tree}
+              revision={state.revision}
+              pendingEdits={state.pendingEdits}
+              dispatch={(callback, args, extra) => {
+                const gesture = granted.current
+                granted.current = false
+                session.dispatch(callback, args, { ...extra, gesture })
+              }}
+              grantGesture={(stood) => {
+                granted.current = stood
+              }}
+              openLink={openLink}
+              readImage={async () => null}
+              inert={state.unavailable !== null}
+              locale={locale}
+              run={state.run}
+              agentRuntimes={agentRuntimes}
+              overlayRoot={overlayRoot}
+              besideRoot={roomBeside ? besideRoot : null}
+            />
+          ) : null}
+        </div>
+        <div ref={setBesideRoot} data-components-beside="" className="contents" />
       </div>
       <div ref={setOverlayRoot} data-components-overlay="" className="contents" />
     </div>

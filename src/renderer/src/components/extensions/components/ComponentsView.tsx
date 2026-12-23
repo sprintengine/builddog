@@ -182,6 +182,7 @@ export function ComponentsView({
   run = '',
   agentRuntimes = NO_RUNTIMES,
   overlayRoot = null,
+  besideRoot = null,
   pendingEdits,
 }: ComponentsViewProps): JSX.Element {
   const container = useRef<HTMLDivElement | null>(null)
@@ -227,6 +228,7 @@ export function ComponentsView({
       gestures,
       agentRuntimes,
       overlayRoot,
+      besideRoot,
       pressedRecently: () => performance.now() - lastPress.current < PRESS_OPENS_OVERLAY_MS,
       renderChildren,
       ...(pendingEdits ? { editPending: (edit: number) => pendingEdits.includes(edit) } : {}),
@@ -242,6 +244,7 @@ export function ComponentsView({
       gestures,
       agentRuntimes,
       overlayRoot,
+      besideRoot,
       pendingEdits,
     ],
   )

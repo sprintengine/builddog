@@ -1317,6 +1317,9 @@ Guide `packages/extension-sdk/guide/components.md`. The design system's Catalogu
 `src/renderer/src/components/extensions/components/componentsAgentPicker.test.tsx`,
 `src/renderer/src/components/extensions/components/componentsCharts.test.tsx`,
 `packages/extension-sdk/test/surface-charts.test.ts`.
+A `Board` drawn as a list is in `componentsBoard.tsx`, and a `Drawer` beside the panel's content in
+`componentsOverlays.tsx`, with the room for it measured in
+`src/renderer/src/components/extensions/surfaces/SurfacePanelView.tsx`.
 
 **The phone's controls for a surface panel** (every component of the catalogue, drawn natively from the tree that
 the shared reader makes): the list on a chat's page in `mobile/src/features/conversations/ChatPage.tsx`, read by

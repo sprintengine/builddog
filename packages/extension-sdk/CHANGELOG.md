@@ -2,6 +2,32 @@
 
 ## 0.15.0
 
+### Progress on a row of a door's sidebar list
+
+- A row of a door's list may have a `progress`, `{ done, inReview?,
+  inProgress?, remaining? }`. The window and the phone draw it as a bar, with
+  the share that is done, in place of the row's `detail`. In a door that is
+  joined across machines, a row of the whole door shows every machine's counts
+  together. An older BuildDog ignores `progress` and draws `detail`, so keep
+  both. The new type is `ExtensionDoorNavProgress`.
+
+### A board as a list, and a drawer beside the panel (catalogue 9)
+
+The catalogue's id is now `builddog/catalog/9`. A surface written for
+`builddog/catalog/8` is still drawn, since catalogue 9 only adds to it. A
+client that knows only catalogue 8 refuses a surface written for 9 with a
+sentence, so an extension that is built with this SDK and draws a surface asks
+for `engines.studio` `>=0.15.0`.
+
+- `Board` takes a `layout`, `lanes` (the default) or `list`. A list draws the
+  lanes as groups that fold, one under the other, with each card as a row. The
+  cards, their menus and `onMove` are the same in both, and `layout` may be
+  bound, so a viewer can switch.
+- `Lane` takes `defaultOpen`: whether its group starts open in a list.
+- `Drawer` takes a `placement`, `over` (the default) or `beside`. A drawer
+  placed beside is a column next to the panel's content, which stays in use. It
+  is drawn over the panel where there is no room for both, and on a phone.
+
 ### How long an agent waits for a tool
 
 - `McpConnectionMetadata` has an optional `toolTimeoutMs`: how long the calling

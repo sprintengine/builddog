@@ -90,6 +90,8 @@ export interface ThemeColors {
   toneAccent: string;
   toneGood: string;
   toneWarn: string;
+  /** Work under way, where the accent would read as done. */
+  toneInfo: string;
   toneError: string;
   /**
    * Merged-purple. The one tone the desktop declares once in `:root` and never
@@ -257,6 +259,7 @@ const darkColors: ThemeColors = {
   toneAccent: "#3f9468",
   toneGood: "#72ba88",
   toneWarn: "#fcc030",
+  toneInfo: "#5ea0f2",
   toneError: "#d17e75",
   toneMerged: "#8957e5",
 
@@ -365,6 +368,7 @@ const lightColors: ThemeColors = {
   toneAccent: "#2f6a4a",
   toneGood: "#396f49",
   toneWarn: "#805000",
+  toneInfo: "#2b6cd4",
   toneError: "#a14036",
   toneMerged: "#8957e5",
 
