@@ -32,7 +32,7 @@ class ApkUpdaterModule : Module() {
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
   override fun definition() = ModuleDefinition {
-    Name("SprintEngineApkUpdater")
+    Name("BuildDogApkUpdater")
 
     Function("installedApp") {
       val pm = context.packageManager

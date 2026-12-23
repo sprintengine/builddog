@@ -1,6 +1,9 @@
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
 import { Dimensions, Keyboard, Platform, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { requireOptionalNativeModule } from "expo";
+
+import { INSET_API_LEVEL, watchKeyboardHeight, type KeyboardInsetNative } from "./keyboardHeight";
 
 // How a screen keeps its content above the keyboard, on both platforms.
 //
@@ -22,17 +25,18 @@ function report(height: number) {
 }
 
 const ios = Platform.OS === "ios";
-Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", (event) => {
-  const { height, screenY } = event.endCoordinates;
-  // iOS moves with the keyboard, on its curve. Where the person prefers a
-  // cross-fade it reports the keyboard at 0, and its height still holds.
-  if (ios) Keyboard.scheduleLayoutAnimation(event);
-  report(ios && screenY > 0 ? Math.max(0, Dimensions.get("window").height - screenY) : height);
-});
-Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", (event) => {
-  if (ios) Keyboard.scheduleLayoutAnimation(event);
-  report(0);
-});
+watchKeyboardHeight(
+  {
+    os: Platform.OS,
+    inset:
+      Platform.OS === "android" && Platform.Version >= INSET_API_LEVEL
+        ? requireOptionalNativeModule<KeyboardInsetNative>("BuildDogKeyboardInset")
+        : null,
+    keyboard: Keyboard,
+    windowHeight: () => Dimensions.get("window").height,
+  },
+  report,
+);
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
