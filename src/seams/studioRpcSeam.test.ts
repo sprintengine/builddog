@@ -70,6 +70,7 @@ import { createFileViews, type FileViews } from '../server/file-views/file-views
 import { createAgentSurfaces, type AgentSurfaces } from '../server/agent-surfaces/agent-surfaces'
 import { createAgentSecrets, type AgentSecrets } from '../server/agent-secrets/agent-secrets'
 import { createAgentSecretTools } from '../server/agent-secrets/agent-secret-tools'
+import { bindGatewayConversation } from '../server/tools/client-tool-gateway'
 import { createSecretMask } from '../server/agent-secrets/secret-mask'
 import { createSnapshotStorage } from '../server/db/snapshot-storage'
 import { createAgentSurfaceTools } from '../server/agent-surfaces/agent-surface-tools'
@@ -890,8 +891,11 @@ test('a paired app follows a surface that a chat’s agent drew, answers its ask
 test('a paired app answers an agent that asks for a secret; a reader only sees the ask, and no one is sent the value', async () => {
   const VALUE = 'made-up-value-93471'
   const chat = { workspaceId: 'ws-a', agentId: 'agent-1' }
-  const tools = new Map(createAgentSecretTools({ secrets: agentSecrets }).map((tool) => [tool.name, tool]))
+  const tools = new Map(
+    createAgentSecretTools({ secrets: agentSecrets, isChat: () => true }).map((tool) => [tool.name, tool]),
+  )
   const agent = { metadata: { kind: 'studio-agent' as const, ...chat } }
+  bindGatewayConversation(agent, chat)
   const driver = await pairedClient(['conversation:read', 'conversation:operate'], 'auto')
   const reader = await pairedClient(['conversation:read'], 'auto')
   const pushed: StudioSecretAsk[][] = []

@@ -54,8 +54,10 @@ import type { SecretMask } from './secret-mask'
 
 /** How long a saved value is kept. */
 export const SECRET_KEPT_MS = 24 * 60 * 60_000
-/** The most asks kept, over every chat: the oldest that hold no value go first. */
+/** The most asks kept, over every chat. The oldest answered one that holds no value makes room for a new one. */
 const MAX_ASKS = 500
+/** The most asks that wait on the person in one chat, so that one chat cannot take the room of the others. */
+const MAX_WAITING_IN_CHAT = 10
 /** The most of an answer that `secret.fetch` hands an agent. */
 const RESPONSE_LIMIT_BYTES = 256 * 1024
 const RECORD_VERSION = 1
@@ -213,8 +215,9 @@ export function createAgentSecrets(deps: AgentSecretsDeps) {
 
   /** A `site` value, opened again after a restart; undefined when there is none. */
   async function open(record: AskRecord): Promise<string | undefined> {
+    if (record.state !== 'saved') return undefined
     const held = values.get(memoryKey(record))
-    if (held !== undefined || record.state !== 'saved' || !record.sealed || !deps.cipher?.available()) return held
+    if (held !== undefined || !record.sealed || !deps.cipher?.available()) return held
     const value = await openSecret(deps.cipher, Buffer.from(record.sealed, 'base64'))
     values.set(memoryKey(record), value)
     deps.mask.add(value)
@@ -345,11 +348,17 @@ export function createAgentSecrets(deps: AgentSecretsDeps) {
     ask: (chat: AgentSecretChat, draft: AgentSecretDraft): Promise<{ ok: true } | AgentSecretFailure> =>
       inTurn(async () => {
         if (find(chat, draft.name)) return { ok: false, code: 'name_taken', message: said.nameTaken(draft.name) }
-        asks.push({ ...draft, chat, state: 'waiting', askedAt: now() })
-        while (asks.length > MAX_ASKS) {
-          const oldest = asks.findIndex((each) => each.state !== 'saved' && each.state !== 'waiting')
-          asks.splice(oldest < 0 ? 0 : oldest, 1)
+        const waiting = asks.filter((each) => each.state === 'waiting' && sameChat(each.chat, chat)).length
+        if (waiting >= MAX_WAITING_IN_CHAT) return { ok: false, code: 'too_many_asks', message: said.tooManyWaiting }
+        if (asks.length >= MAX_ASKS) {
+          // Never one that is saved or waits: its value or its card would be lost.
+          const ended = asks.find((each) => each.state !== 'saved' && each.state !== 'waiting')
+          if (!ended) return { ok: false, code: 'too_many_asks', message: said.tooManyAsks }
+          await forget(ended)
+          asks = asks.filter((each) => each !== ended)
+          tell(ended.chat)
         }
+        asks.push({ ...draft, chat, state: 'waiting', askedAt: now() })
         await save()
         tell(chat)
         return { ok: true }

@@ -432,7 +432,11 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     // Surfaces an agent draws in its chat, to show the person something live or ask with it.
     ...createAgentSurfaceTools({ surfaces: core.agentSurfaces }),
     // A password or a key that the agent asks the person for on a private card, and web requests made with one.
-    ...createAgentSecretTools({ secrets: core.agentSecrets }),
+    ...createAgentSecretTools({
+      secrets: core.agentSecrets,
+      isChat: ({ workspaceId, agentId }) =>
+        core.workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.runtimeKind === 'conversation',
+    }),
     // `worktree.lease` and `worktree.release`: a worktree of the agent's own
     // from this core's pool, beside the chats that work in it. And
     // `worktree.cleanup`, which the person asks an agent for to clean this

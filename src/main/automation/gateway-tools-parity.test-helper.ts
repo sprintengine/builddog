@@ -70,7 +70,7 @@ export function desktopToolParts(): DesktopToolParts {
       ...createFileViewTools(stub),
       ...createEditorShowTools(stub),
       ...createAgentSurfaceTools({ surfaces: stub }),
-      ...createAgentSecretTools({ secrets: stub }),
+      ...createAgentSecretTools({ secrets: stub, isChat: () => true }),
       ...createWorktreePoolTools(stub),
       ...createWorkspaceTools(stub),
       ...createCliRuntimeTools(stub),

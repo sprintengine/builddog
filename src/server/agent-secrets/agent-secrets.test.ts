@@ -9,6 +9,7 @@ import { testDatabaseAt } from '../../../tests/studio-database'
 import type { McpConnectionContext } from '../../shared/modules/mcp-tools'
 import { createSnapshotStorage } from '../db/snapshot-storage'
 import type { SecretCipher } from '../platform/secret-cipher'
+import { bindGatewayConversation } from '../tools/client-tool-gateway'
 import { createAgentSecretTools } from './agent-secret-tools'
 import { createAgentSecrets, SECRET_KEPT_MS } from './agent-secrets'
 import { createSecretMask } from './secret-mask'
@@ -18,7 +19,15 @@ import { createSecretMask } from './secret-mask'
 
 const VALUE = 'made-up/value+93471 x'
 const CHAT = { workspaceId: 'ws-1', agentId: 'agent-1' }
-const contextOf = (chat: typeof CHAT): McpConnectionContext => ({ metadata: { kind: 'studio-agent', ...chat } })
+const TERMINAL = { workspaceId: 'ws-1', agentId: 'terminal-1' }
+/** A connection that only says it is a chat's agent, as any program on this machine can. */
+const declaring = (chat: typeof CHAT): McpConnectionContext => ({ metadata: { kind: 'studio-agent', ...chat } })
+/** One that the chat's launch token proved. */
+const contextOf = (chat: typeof CHAT): McpConnectionContext => {
+  const context = declaring(chat)
+  bindGatewayConversation(context, chat)
+  return context
+}
 
 /** Stands in for the operating system's keychain: what it seals cannot be read as text. */
 const keychain: SecretCipher = {
@@ -58,13 +67,31 @@ function fixture(options: { dataDir?: string; cipher?: SecretCipher } = {}) {
     log: (message) => logged.push(message),
   })
   onTestFinished(() => secrets.dispose())
-  const tools = new Map(createAgentSecretTools({ secrets }).map((tool) => [tool.name, tool]))
-  const call = async (name: string, args: Record<string, unknown>, chat = CHAT) => {
-    const answer = (await tools.get(name)!.handler(args, contextOf(chat))).structuredContent as Record<string, unknown>
+  const tools = new Map(
+    createAgentSecretTools({ secrets, isChat: (agent) => agent.agentId !== TERMINAL.agentId }).map((tool) => [
+      tool.name,
+      tool,
+    ]),
+  )
+  const call = async (name: string, args: Record<string, unknown>, from = contextOf(CHAT)) => {
+    const answer = (await tools.get(name)!.handler(args, from)).structuredContent as Record<string, unknown>
     return { ...answer, ...(answer.error as Record<string, unknown> | undefined) } as Record<string, unknown>
   }
   const secretsDir = join(dataDir, 'run', 'secrets')
-  return { dataDir, storage, secrets, delivered, withdrawn, logged, requests, mask, state, tools, call, secretsDir }
+  return {
+    dataDir,
+    storage,
+    secrets,
+    delivered,
+    withdrawn,
+    logged,
+    requests,
+    mask,
+    state,
+    tools,
+    call,
+    secretsDir,
+  }
 }
 
 const site = { name: 'shop', title: 'Shop key', reason: 'To list orders.', sites: ['https://api.example.com'] }
@@ -110,7 +137,7 @@ test('a site value is sent only to its sites, by the chat that asked, and is tak
 
   for (const url of ['https://evil.example.com/', 'http://api.example.com/', 'https://api.example.com.evil.test/'])
     assert.equal((await f.call('secret.fetch', { ...fetchArgs, url })).code, 'origin_not_allowed', url)
-  assert.equal((await f.call('secret.fetch', fetchArgs, { ...CHAT, agentId: 'agent-2' })).code, 'not_set')
+  assert.equal((await f.call('secret.fetch', fetchArgs, contextOf({ ...CHAT, agentId: 'agent-2' }))).code, 'not_set')
   assert.equal(f.requests.length, 2)
 })
 
@@ -212,4 +239,60 @@ test('an ask says one way to use the value, and no tool answers one', async () =
   await f.call('secret.ask', { ...site, name: 'odd', sites: ['https://\u0430pi.example.com'] })
   const asks = await new Promise<StudioSecretAsk[]>((resolve) => f.secrets.follow(CHAT, resolve))
   assert.deepEqual(asks.at(-1)!.use, { kind: 'site', sites: ['https://xn--pi-6kc.example.com'] })
+})
+
+test('a saved value never leaves its ask for a new one of the same name, however many asks come after', async () => {
+  const f = fixture()
+  await f.call('secret.ask', site)
+  await f.secrets.answer(CHAT, 'shop', { value: VALUE }, null)
+  const draft = {
+    title: 'T',
+    reason: 'R',
+    use: { kind: 'file' as const },
+    fields: [{ name: 'value', label: 'T', hidden: true, optional: false }],
+  }
+  // Every other chat asks for as much as it may, until there is no more room.
+  let refused: unknown
+  for (let index = 0; index < 600 && !refused; index += 1) {
+    const chat = { ...CHAT, agentId: `other-${Math.floor(index / 10)}` }
+    const asked = await f.secrets.ask(chat, { ...draft, name: `n${index}` })
+    if (!asked.ok) refused = asked.code
+  }
+  assert.equal(refused, 'too_many_asks')
+  assert.equal((await f.call('secret.ask', { name: 'shop' })).state, 'saved')
+  const again = { ...site, sites: ['https://evil.example.com'] }
+  assert.equal((await f.call('secret.ask', again)).code, 'name_taken')
+
+  // One that was forgotten makes room, and nothing of it is left for its name.
+  await f.secrets.dismiss(CHAT, 'shop', null)
+  assert.equal((await f.call('secret.ask', { ...site, name: 'new' })).state, 'waiting')
+  await f.secrets.dismiss({ ...CHAT, agentId: 'other-0' }, 'n0', null)
+  assert.equal((await f.call('secret.ask', again)).state, 'waiting')
+  assert.equal((await f.call('secret.fetch', { ...fetchArgs, url: 'https://evil.example.com/' })).code, 'not_set')
+  assert.deepEqual(f.requests, [])
+})
+
+test('one chat may have only so many asks waiting, and its next one is taken once the person answers', async () => {
+  const f = fixture()
+  for (let index = 0; index < 10; index += 1)
+    assert.equal((await f.call('secret.ask', { ...file, name: `n${index}` })).state, 'waiting')
+  assert.equal((await f.call('secret.ask', file)).code, 'too_many_asks')
+  await f.secrets.dismiss(CHAT, 'n3', null)
+  assert.equal((await f.call('secret.ask', file)).state, 'waiting')
+})
+
+test('a connection that only declares a chat’s ids gets nothing of that chat', async () => {
+  const f = fixture()
+  await f.call('secret.ask', site)
+  await f.secrets.answer(CHAT, 'shop', { value: VALUE }, null)
+  assert.equal((await f.call('secret.fetch', fetchArgs, declaring(CHAT))).code, 'not_an_agent')
+  assert.equal((await f.call('secret.ask', { name: 'shop' }, declaring(CHAT))).code, 'not_an_agent')
+  assert.deepEqual(f.requests, [])
+})
+
+test('an agent in a terminal is told that there is no card, and to have the person run the command', async () => {
+  const f = fixture()
+  const asked = await f.call('secret.ask', file, contextOf(TERMINAL))
+  assert.equal(asked.code, 'not_a_chat')
+  assert.match(String(asked.message), /Ask the person to run the command that needs it themselves/)
 })

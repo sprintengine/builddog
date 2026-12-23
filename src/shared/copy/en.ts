@@ -14460,6 +14460,11 @@ export const en = {
     // rest is what a person reads: the refusals of an answer, and the message that an answer sends into the chat.
     agentSecrets: {
       notAnAgent: 'The secret tools ask in the calling agent’s own chat, and this call came from no agent of this app.',
+      notAChat:
+        'You run in a terminal, which has no card for the person to type a secret in. Ask the person to run the command that needs it themselves, and never ask them to tell you the value.',
+      tooManyWaiting:
+        'This chat already has as many requests as can wait at once. Wait for the person to answer one before you ask for another.',
+      tooManyAsks: 'BuildDog holds as many requests as it can now. Ask again once one of them is answered or removed.',
       badName:
         '"name" is your own name for the secret: a letter or a digit, then letters, digits, dots, dashes or underscores, 64 at most.',
       titleAndReason: (title: number, reason: number) =>

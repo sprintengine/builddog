@@ -3,7 +3,6 @@ import {
   STUDIO_SECRET_LIMITS,
   type StudioSecretField,
 } from '../../../packages/studio-protocol/src/public'
-import { launchingAgentOf } from '../../main/agent-launch-notices'
 import { normalizeAllowedOrigin } from '../../main/module-host/secret-request'
 import { copy } from '../../shared/copy'
 import type { ModuleSecretFetchInit } from '../../shared/modules/brokers'
@@ -11,10 +10,12 @@ import {
   isRecord,
   toolError,
   toolSuccess,
+  type McpConnectionContext,
   type McpToolRegistration,
   type McpToolResult,
 } from '../../shared/modules/mcp-tools'
-import type { AgentSecretDraft, AgentSecrets, AgentSecretStatus } from './agent-secrets'
+import { gatewayConversation } from '../tools/client-tool-gateway'
+import type { AgentSecretChat, AgentSecretDraft, AgentSecrets, AgentSecretStatus } from './agent-secrets'
 
 // The tools that a chat's agent asks the person for a password, an API key or
 // another secret with: `secret.ask` draws a private card in the chat and
@@ -96,8 +97,20 @@ function answered(name: string, status: AgentSecretStatus): McpToolResult {
 
 export function createAgentSecretTools(deps: {
   secrets: Pick<AgentSecrets, 'ask' | 'status' | 'fetch'>
+  /** Whether an agent runs in a chat, where the card is drawn, and not in a terminal. */
+  isChat(agent: AgentSecretChat): boolean
 }): McpToolRegistration[] {
   const said = copy.server.agentSecrets
+  /**
+   * The chat that a call came from. It is the one that the connection's launch
+   * token proved and never the ids that the connection declared: any program
+   * on this machine can declare another chat's, and would use its secrets.
+   */
+  const chatOf = (context: McpConnectionContext | undefined): AgentSecretChat | McpToolResult => {
+    const agent = gatewayConversation(context)
+    if (!agent) return toolError('not_an_agent', said.notAnAgent)
+    return deps.isChat(agent) ? agent : toolError('not_a_chat', said.notAChat)
+  }
   return [
     {
       name: 'secret.ask',
@@ -161,8 +174,8 @@ export function createAgentSecretTools(deps: {
       },
       mutates: true,
       handler: async (args, context) => {
-        const chat = launchingAgentOf(context)
-        if (!chat) return toolError('not_an_agent', said.notAnAgent)
+        const chat = chatOf(context)
+        if (!('agentId' in chat)) return chat
         if (!isStudioSecretName(args.name)) return toolError('invalid_arguments', said.badName)
         if (Object.keys(args).length === 1) {
           const status = await deps.secrets.status(chat, args.name)
@@ -208,8 +221,8 @@ export function createAgentSecretTools(deps: {
       },
       mutates: true,
       handler: async (args, context) => {
-        const chat = launchingAgentOf(context)
-        if (!chat) return toolError('not_an_agent', said.notAnAgent)
+        const chat = chatOf(context)
+        if (!('agentId' in chat)) return chat
         if (!isStudioSecretName(args.name)) return toolError('invalid_arguments', said.badName)
         if (typeof args.url !== 'string') return toolError('invalid_arguments', said.fetchNeedsUrl)
         const { method, headers, body, placement } = args
