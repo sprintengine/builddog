@@ -14708,6 +14708,7 @@ export const en = {
       personHasControl:
         'The person has control of your browser now, so this command did not run. Wait until they hand back, then ' +
         'take a new snapshot, because the page may have changed. To wait, run `sleep 30` and try again.',
+      alreadyConnected: 'Your browser is already connected. Run the command that you need, such as `open <url>`.',
       onlyForTheAgents: 'This browser is only for the agents that live on this computer.',
       serverDidNotAnswer: 'The BuildDog server did not answer, so the browser cannot be used. Try again in a moment.',
       // What the agent reads when it asks for help.

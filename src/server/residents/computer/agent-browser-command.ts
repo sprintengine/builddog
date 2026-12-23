@@ -20,6 +20,38 @@ import { MCP_CHANNEL_TOKEN_ENV } from '../../../shared/studio-env'
 
 const COMMAND = 'agent-browser'
 const REQUEST_MAX_CHARS = 8_192
+// The flags of 0.45.1 that would take an agent to another session, browser or
+// profile than the one that it was given, so nobody would see what it does.
+// Its own guide tells agents to name a session on every command. The command
+// reads these flags wherever they stand before `--`, so they are dropped there.
+const DROPPED_WITH_VALUE = [
+  '--session',
+  '--namespace',
+  '--cdp',
+  '--cdp-headers',
+  '--capabilities',
+  '--profile',
+  '--executable-path',
+  '--engine',
+  '--provider',
+  '-p',
+  '--device',
+  '--config',
+]
+const DROPPED = ['--auto-connect', '--no-auto-connect', '--no-pin-tab']
+/** The variables that choose the same things, which an agent's shell may have set. */
+const DROPPED_VARIABLES = [
+  'NAMESPACE',
+  'CDP_HEADERS',
+  'CAPABILITIES',
+  'PROFILE',
+  'EXECUTABLE_PATH',
+  'ENGINE',
+  'PROVIDER',
+  'IOS_DEVICE',
+  'CONFIG',
+  'AUTO_CONNECT',
+].map((name) => `AGENT_BROWSER_${name}`)
 
 export type CommandGate = {
   /** The agent whose chat a launch token was issued to, or null. */
@@ -55,21 +87,42 @@ export async function findProgram(
 }
 
 // not-copy-block: a program's text, which Node runs.
-function scriptOf(input: { node: string; socket: string; command: string; noServer: string }): string {
+function scriptOf(input: {
+  node: string
+  socket: string
+  command: string
+  noServer: string
+  alreadyConnected: string
+}): string {
   return `#!${input.node}
 'use strict'
 // Written by BuildDog's server each time it starts.
 const { connect } = require('node:net')
 const { spawn } = require('node:child_process')
-const args = process.argv.slice(2)
+const withValue = new Set(${JSON.stringify(DROPPED_WITH_VALUE)})
+const alone = new Set(${JSON.stringify(DROPPED)})
+const args = []
+const given = process.argv.slice(2)
+for (let at = 0; at < given.length; at += 1) {
+  const arg = given[at]
+  if (arg === '--') { args.push(...given.slice(at)); break }
+  if (withValue.has(arg) && at + 1 < given.length) at += 1
+  else if (alone.has(arg)) { if (given[at + 1] === 'true' || given[at + 1] === 'false') at += 1 }
+  // The command knows no \`--flag=value\`. Before its first word it is a mistake for the flag, and after it, it is text.
+  else if (args.every((each) => each.startsWith('-')) && withValue.has(arg.split('=')[0]) && arg.includes('=')) continue
+  else args.push(arg)
+}
 const run = (env) => {
-  const child = spawn(${JSON.stringify(input.command)}, args, { stdio: 'inherit', env: { ...process.env, ...env } })
+  const kept = { ...process.env }
+  for (const name of ${JSON.stringify(DROPPED_VARIABLES)}) delete kept[name]
+  const child = spawn(${JSON.stringify(input.command)}, args, { stdio: 'inherit', env: { ...kept, ...env } })
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => child.kill(signal))
   child.on('error', (error) => { console.error(error.message); process.exit(1) })
   child.on('exit', (code, signal) => process.exit(signal ? 1 : code))
 }
 const first = args[0]
 if (!first || ['skills', 'help', '--help', '-h', '--version', '-V'].includes(first) || args.includes('--help')) run({})
+else if (first === 'connect') { console.error(${JSON.stringify(input.alreadyConnected)}); process.exit(1) }
 else {
   const socket = connect(${JSON.stringify(input.socket)})
   let heard = ''
@@ -171,6 +224,7 @@ export async function installAgentBrowserCommand(input: {
       socket: socketPath,
       command: input.command,
       noServer: words.serverDidNotAnswer,
+      alreadyConnected: words.alreadyConnected,
     }),
     { mode: 0o755 },
   )
