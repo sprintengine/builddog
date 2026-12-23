@@ -855,6 +855,11 @@ this machine's own windows do; nothing in it is specific to a phone.
   (`MAX_MEDIA_READ_BYTES`), from the same folders as a picture. The desktop
   plays it in place (`ConversationMedia.tsx`). The phone keeps the file and
   plays it on a page of its own that runs no script (`ReplyMedia.tsx`).
+- **What a web search found.** Claude Code prints the pages as a line of JSON
+  in the step's output. `src/shared/conversation/webSearchLinks.ts` reads it,
+  and the opened step shows each page as a titled link, on the desktop and the
+  phone. Other agents hand over no pages that a client can read, and no agent
+  hands over the matches of a file search as data, so those stay text.
 - **Web links in a chat.** A link wears the mark of its site, or a globe. The
   marks ship with the app (`src/shared/links/siteMark.ts`), and only a whole
   host name earns one. BuildDog asks no site for its icon, since that would be

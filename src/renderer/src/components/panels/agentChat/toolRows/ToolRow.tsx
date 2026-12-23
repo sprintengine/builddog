@@ -41,6 +41,8 @@ import { useConversationTransport } from '../conversationTransport'
 import { useShellReach } from '../shellReach'
 import { useRemoteChat } from '../remoteChatRegistry'
 import { pairedRoute } from '../../../../studio/environmentStudio'
+import { WebLink } from '../WebLink'
+import { webSearchLinks } from '../../../../../../shared/conversation/webSearchLinks'
 import { useToolImage } from '../useLocalImage'
 import { systemViewer, ViewablePicture } from '../pictureViewer'
 import { isPreviewableImagePath } from '../../../../../../shared/links/imageSource'
@@ -257,6 +259,7 @@ export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?:
   // Parsing megabytes of fetched output on every render (each streamed token
   // re-renders the turn) stalls the chat; it only changes with the output.
   const ansi = useMemo(() => (kind === 'command' ? parseAnsi(output) : null), [kind, output])
+  const found = useMemo(() => (kind === 'web' ? webSearchLinks(output) : null), [kind, output])
   const path = String(input.path ?? input.file_path ?? '')
   const status = detail?.status ?? tool.outputStatus
   if (status === 'declined' || status === 'stopped')
@@ -354,12 +357,18 @@ export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?:
     // the label had to shorten it.
     const query = String(input.query ?? input.pattern ?? input.url ?? input.path ?? '')
     return (
-      <ToolPanel copyText={output || undefined}>
+      <ToolPanel copyText={output || undefined} mono={!found}>
         {query && !presentation.title.includes(query) ? (
           <div className="mb-1.5 text-[color:var(--text-strong)]">{conversationText(query)}</div>
         ) : null}
         <div className="text-[color:var(--text-muted)]">
-          {output ? <LinkedOutput output={output} /> : appCopy.panels.agentChat.toolRows.toolRow.noResults}
+          {found ? (
+            <WebSearchResults {...found} />
+          ) : output ? (
+            <LinkedOutput output={output} />
+          ) : (
+            appCopy.panels.agentChat.toolRows.toolRow.noResults
+          )}
         </div>
         <ToolImages images={tool.images} toolUseId={tool.id} />
       </ToolPanel>
@@ -553,6 +562,26 @@ function ReadOutput({ output, path }: { output: string; path: string }) {
 const LINKED_OUTPUT_LINES = 200
 const LINKABLE =
   /^[([{"'<]*(?:[a-z][a-z0-9+.-]*:\/\/|~?\.{0,2}\/|[A-Za-z]:[\\/]|[\w@.-]+[\\/]|[\w@-][\w@.-]*\.[A-Za-z][\w]{0,9}(?::\d+){0,2}[:.,;)\]}'">]*$)/u
+
+/** The pages that a web search found, each by its title, then what the search said about them. */
+function WebSearchResults({ links, text }: NonNullable<ReturnType<typeof webSearchLinks>>) {
+  return (
+    <div className="space-y-2">
+      <ul className="space-y-1">
+        {links.map((page) => (
+          <li key={page.url} className="truncate">
+            <WebLink href={page.url}>{page.title}</WebLink>
+          </li>
+        ))}
+      </ul>
+      {text ? (
+        <div className="whitespace-pre-wrap break-words">
+          <LinkedOutput output={text} />
+        </div>
+      ) : null}
+    </div>
+  )
+}
 
 // Where the linked lines end: just past the last one's newline.
 function linkedHeadLength(output: string): number {

@@ -1236,3 +1236,16 @@ test("a row's open state is its view's: two views of chats with the same ids kee
   expect(inView('env-b:chat-1')).toContain('aria-expanded="false"')
   setConversationDisclosures('env-a:chat-1', ['tool:tool-shared'], false)
 })
+
+test('a web search shows the pages that it found as titled links', () => {
+  const output = `Web search results for query: "zoom"\n\nLinks: [{"title":"Zoom <b>in</b>","url":"https://github.com/a/b"}]\n\nTwo ways.`
+  const row = tool({ name: 'WebSearch', toolKind: 'web', input: { query: 'zoom' }, output })
+  const html = renderToStaticMarkup(<ToolBody tool={row} />)
+  const body = new JSDOM(html).window.document.body
+  const link = body.querySelector('a')!
+  expect(link.getAttribute('href')).toBe('https://github.com/a/b')
+  expect(link.textContent).toBe('Zoom <b>in</b>')
+  expect(link.querySelector('[data-site-mark]')).not.toBeNull()
+  expect(body.textContent).toContain('Two ways.')
+  expect(body.textContent).not.toContain('Links: [')
+})

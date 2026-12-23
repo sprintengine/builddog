@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, type ReactNode } from "react";
-import { Alert, Linking, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { Linking, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import * as markdownLibrary from "react-native-markdown-display";
 import Markdown, { AstRenderer, MarkdownIt, renderRules, type ASTNode, type RenderRules } from "react-native-markdown-display";
 
@@ -14,13 +14,12 @@ import { installReplyTags, type FoldingMarkdownIt } from "./rich/replyFolds";
 import { installReplyMarkup, type ReplyMarkdownIt } from "./rich/replyMarkup";
 import { installMarkdownMarks, type CoreMarkdownIt } from "./markdownMarks";
 import { ReplyFilesContext, type ReplyFiles } from "./replyFiles";
-import { SiteMark } from "./SiteMark";
+import { sayWhereItGoes, SiteMark } from "./SiteMark";
 import { SourceBlock } from "./SourceBlock";
 import { AlertGlyph, CheckIcon, iconSize } from "../glyphs";
 import type { MarkdownAlertKind } from "../../../../src/shared/conversation/markdownAlerts";
 import { computeColumnWidths } from "./tableLayout";
 import { copy } from "../../../../src/shared/copy";
-import { siteHost } from "../../../../src/shared/links/siteMark";
 
 interface MarkdownDocumentProps {
   body: string;
@@ -603,16 +602,7 @@ const createChatMarkdown = (theme: Theme) => {
           key={node.key}
           accessibilityRole="link"
           onPress={open}
-          // A phone has no pointer to rest on a link, so holding it says where it goes.
-          onLongPress={
-            siteHost(href)
-              ? () =>
-                  Alert.alert(siteHost(href), href, [
-                    { text: copy.phone.components.document.markdownDocument.cancel, style: "cancel" },
-                    { text: copy.phone.components.document.markdownDocument.open, onPress: open },
-                  ])
-              : undefined
-          }
+          onLongPress={sayWhereItGoes(href, open)}
         >
           <SiteMark href={href} color={String((StyleSheet.flatten(styles.link) as TextStyle).color)} />
           <Text style={styles.link}>{children}</Text>

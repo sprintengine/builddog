@@ -1,6 +1,8 @@
+import { Alert } from "react-native";
 import { Path } from "react-native-svg";
 
-import { siteMark } from "../../../../src/shared/links/siteMark";
+import { copy } from "../../../../src/shared/copy";
+import { siteHost, siteMark } from "../../../../src/shared/links/siteMark";
 import { ToolKindGlyph } from "../../features/conversations/toolGlyphs";
 import { GlyphFrame, iconSize } from "../glyphs/Glyph";
 
@@ -20,4 +22,16 @@ export function SiteMark({ href, color }: { href: string; color: string }) {
       {"\u00a0"}
     </>
   );
+}
+
+/** What holding a link does: a phone has no pointer to rest on it, so this says where it goes. Undefined for one that is not on the web. */
+export function sayWhereItGoes(href: string, open: () => void): (() => void) | undefined {
+  const host = siteHost(href);
+  if (!host) return undefined;
+  const words = copy.phone.components.document.markdownDocument;
+  return () =>
+    Alert.alert(host, href, [
+      { text: words.cancel, style: "cancel" },
+      { text: words.open, onPress: open },
+    ]);
 }
