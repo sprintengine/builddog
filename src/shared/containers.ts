@@ -153,6 +153,8 @@ export type ContainerWork = {
   detached: Array<{ worktree: string; commits: number }>
   stashes: Array<{ repo: string; count: number }>
   chats: number | null
+  /** Only the logins stay once it is deleted (`SavedContainer.loginFiles`). */
+  loginFiles?: true
 }
 
 /** What deleting a container would lose, or why that could not be read. */
@@ -201,6 +203,13 @@ export type SavedContainer = {
    * its home.
    */
   serverInImage?: boolean
+  /**
+   * Its CLIs' folders are in its own home, and it shares only the login files
+   * with the other containers on its host. Unset for one made before that,
+   * whose CLIs keep their whole folders in the volume that it shares, and for
+   * the long-lived agents' container.
+   */
+  loginFiles?: boolean
   createdAt: number
   /**
    * The extensions that the desktop put in it, by their keys there

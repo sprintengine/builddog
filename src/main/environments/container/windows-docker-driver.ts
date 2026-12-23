@@ -29,6 +29,7 @@ import {
   mirrorFetchLines,
   parseDockerStatus,
   parseUnpushed,
+  prepareChatLoginsLines,
   prepareLoginsLines,
   repoCacheLines,
   repoCacheMount,
@@ -36,7 +37,7 @@ import {
   unpushedLines,
   volumeHelperArgs,
 } from './container-scripts'
-import { LOGINS_ROOT } from './container-logins'
+import { CHAT_LOGINS_VOLUME, LOGINS_ROOT } from './container-logins'
 import { REPOS_ROOT } from './container-repos'
 import { checkResidentsLogins, LOGINS_LABEL_TEMPLATE } from './residents-container'
 import type { HostResult } from './docker-host'
@@ -412,7 +413,7 @@ export function windowsDocker(exe: DockerExe): DockerDriver {
         checkName(name),
         'sh',
         '-c',
-        prepareLoginsLines(),
+        options.chat ? prepareChatLoginsLines(options.chat.cli) : prepareLoginsLines(),
       ])
       return stepEnd(at.end(prepared.code))
     },
@@ -592,7 +593,7 @@ export function windowsDocker(exe: DockerExe): DockerDriver {
 
     async gitHubSignedIn(input, options) {
       const at = step(options.timeoutMs)
-      const logins = checkLoginsVolume(input.loginsVolume)
+      const logins = checkLoginsVolume(input.loginsVolume ?? CHAT_LOGINS_VOLUME)
       const ran = await volumeHelper(at, dockerContextArgs(null), {
         volume: logins,
         mount: `${logins}:${LOGINS_ROOT}:ro`,

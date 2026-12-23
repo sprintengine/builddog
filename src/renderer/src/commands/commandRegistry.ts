@@ -674,13 +674,15 @@ export const COMMAND_REGISTRY = [
   // Back and forward through the places this window has shown. ⌘[ and ⌘] are
   // the back and forward keys people already know. They reach into a text
   // field, but never into a terminal, where Ctrl+[ is Escape, nor into the
-  // code editor, where they indent and outdent (`shellTakesChordFrom`).
+  // code editor, where they indent and outdent (`shellTakesChordFrom`). ⌘← and
+  // ⌘→ do the same on a Mac, except in a text field that has text in it, where
+  // they move the caret to the ends of the line.
   command({
     id: 'workspace.history.back',
     title: appCopy.commands.commandRegistry.goBackRecentWorkspace,
     category: 'workspace',
     scopes: ['workspace-navigation'],
-    defaultKeybindings: ['Primary+['],
+    defaultKeybindings: ['Primary+[', 'Meta+ArrowLeft'],
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
@@ -695,7 +697,7 @@ export const COMMAND_REGISTRY = [
     title: appCopy.commands.commandRegistry.goForwardRecentWorkspace,
     category: 'workspace',
     scopes: ['workspace-navigation'],
-    defaultKeybindings: ['Primary+]'],
+    defaultKeybindings: ['Primary+]', 'Meta+ArrowRight'],
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.

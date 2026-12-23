@@ -117,6 +117,9 @@
     // wait for a container's sshd with them. Not npm binaries.
     "ssh-keygen",
     "ssh-keyscan",
+    // The certificate tool: the suite of the containers' logins makes a throwaway
+    // authority with it, which Node has no API for. Not an npm binary.
+    "openssl",
     // The shell linter the install-script suites run every generated script
     // through, where it is installed. Not an npm binary.
     "shellcheck",

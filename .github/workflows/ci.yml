@@ -368,6 +368,7 @@ jobs:
           src/main/environments/ssh/ssh-websocket-deflate.docker.test.ts
           src/main/environments/ssh/ssh-compression.docker.test.ts
           src/main/environments/container/container-machines.docker.test.ts
+          src/main/environments/container/container-logins.docker.test.ts
 
   # The chat container's image, built as a release builds it
   # (scripts/release/container-image.mjs) for this runner's architecture, and

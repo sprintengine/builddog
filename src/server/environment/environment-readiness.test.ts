@@ -158,6 +158,17 @@ test('a CLI is signed in where it keeps a key or a sign-in file; a keychain cann
   // In a BuildDog container the CLIs keep their sign-ins in the volume folders.
   const container = { CLAUDE_CONFIG_DIR: '/studio-logins/claude', CODEX_HOME: '/studio-logins/codex' }
   assert.equal(cliSignedInHere('codex', container, 'linux', '/home/dev', at('/studio-logins/codex/auth.json')), true)
+  // A chat's own container keeps each CLI's folder at home, and Claude's login beside the others.
+  const chat = {
+    BUILDDOG_CONTAINER: '1',
+    CLAUDE_CONFIG_DIR: '/home/dev/.claude',
+    CLAUDE_SECURESTORAGE_CONFIG_DIR: '/studio-logins/claude',
+  }
+  assert.equal(cliSignedInHere('codex', chat, 'linux', '/home/dev', at('/home/dev/.codex/auth.json')), true)
+  assert.equal(
+    cliSignedInHere('claude-code', chat, 'linux', '/home/dev', at('/studio-logins/claude/.credentials.json')),
+    true,
+  )
   assert.equal(cliSignedInHere('claude-code', {}, 'linux', '/home/dev', none), false)
   assert.equal(cliSignedInHere('claude-code', {}, 'darwin', '/Users/dev', none), null)
   assert.equal(

@@ -773,8 +773,8 @@ Tests: `mobile/src/features/settings/desktopHomeMachine.regression.test.js`,
 **A container's agent setups** (a chat's own container takes the desktop's, whether a home machine is chosen or not):
 the desktop reads them as the home machine shares them and sends them when it makes the container, each time that it
 connects to it again, and each time that it reads a setup that changed (`src/main/environments/container/container-agent-setups.ts`, told by the server's
-`agents.setups-changed` event). The container's server writes them into its agents' folders in the volume of
-sign-ins, beside the logins, through `agentSync.receiveSetups` under `container-agent-setups`
+`agents.setups-changed` event). The container's server writes them into its agents' folders in the container's
+own home, through `agentSync.receiveSetups` under `container-agent-setups`
 (`src/server/agent-sync/container-setups.ts`). A desktop in global mode sends nothing. Tests:
 `src/server/agent-sync/container-setups.test.ts`, `src/server/rpc/studio-agent-sync.test.ts`,
 `packages/studio-protocol/test/agent-sync.test.ts` and
@@ -803,6 +803,9 @@ New chat, "+" ▸ Container slides to where the chat runs
 (`src/renderer/src/components/workspace/agentComposer/ContainerMenu.tsx`), and the cube takes the machine chip's
 place once one is picked
 (`src/renderer/src/components/workspace/agentComposer/ContainerChip.tsx`). Doc: `docs/design/container-chats.md`.
+The chat containers on a host share their logins only, and each keeps its agents' settings and history in its own
+home (`src/main/environments/container/container-logins.ts`). Test:
+`src/main/environments/container/container-logins.docker.test.ts`.
 Tests: `src/renderer/src/components/workspace/agentComposer/ContainerMenu.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.launch.test.tsx`,
 `src/renderer/src/components/settings/ContainerMachinesSection.test.tsx`.
@@ -2055,7 +2058,8 @@ view over its chats. Tests: `src/renderer/src/utils/logEntries.test.ts`,
 `src/renderer/src/components/settings/LogSettingsTab.test.tsx`,
 `src/renderer/src/components/workspace/useFailureToasts.test.tsx`.
 
-**Back and Forward** (a window's history: the mouse buttons, the title-bar arrows, the shortcuts): each entry names
+**Back and Forward** (a window's history: the mouse buttons, the title-bar arrows, the shortcuts, and on a Mac a
+two-finger swipe, read from the trackpad by `src/renderer/src/utils/swipeNavigation.ts`): each entry names
 the page, and the sidebar follows from the page (the chats beside everything but Settings), so a step restores both.
 The stack in
 `src/renderer/src/utils/workspaceNavigationHistory.ts`; the window's location, recorder, step and restore in

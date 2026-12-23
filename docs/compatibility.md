@@ -332,7 +332,8 @@ is executable, up to 8 MB and 4000 files. `links` names the paths that are left
 as they are in the container. `agentSync.receiveSetups` (`{ commandId,
 uploadId }` to `{ applied, failed }`) spends the upload, once per command id.
 The container writes each setup into the folder that its agents read, which is
-in the volume of sign-ins that the containers on its Docker host share. It
+in its own home (in a container made before 2026-12-23, it is in the volume of
+sign-ins that the containers on its Docker host share). It
 writes the files as a desktop that takes them from the home machine does, and swaps the
 desktop's home folder for its own. A full path, or a path from `~` or `$HOME`,
 that names the runtime's folder on the desktop is written as the runtime's

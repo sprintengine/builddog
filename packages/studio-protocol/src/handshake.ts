@@ -688,11 +688,11 @@ export const STUDIO_CONVERSATION_IMPORT_EVERY_AGENT_CAPABILITY = 'conversation-i
  * (`agentSync.receiveSetups`, 2026-12-14). The desktop stages each runtime's
  * setup as one JSON upload (`uploads.begin` with `purpose: 'file'`), and the
  * container's server writes it into the folders that its agents read, which
- * are in the volume of sign-ins that the container shares with the others on
- * its Docker host. Logins there stay as they are. Only the owner's connection
+ * are in its own home, or in an older container in the volume of sign-ins that
+ * it shares with the others on its Docker host. Logins stay as they are. Only the owner's connection
  * sends it, and only a server in a container that BuildDog made offers it. A
  * server before it does not list it, and its container keeps the setup that
- * its volume already holds.
+ * it already holds.
  */
 export const STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY = 'container-agent-setups' as const
 

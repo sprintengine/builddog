@@ -25,7 +25,7 @@ import { sendUpload } from './container-extensions'
 // The setups go as the extensions do, over the desktop's own connection to
 // the container's server: staged as one upload, and written there by
 // `agentSync.receiveSetups`. A container whose server predates it keeps the
-// setup that its volume already holds.
+// setup that it already holds.
 
 /** Read the desktop's setups as they would be sent; the real reader unless a test gives its own. */
 type ReadSetups = (context: AgentConfigContext) => Promise<{ setups: DesktopAgentSetup[]; tooLarge: string[] }>

@@ -6,23 +6,35 @@
 //   /download                     the visitor's platform, from the latest stable release
 //   /download/<platform>          mac-arm64, mac-x64, windows or linux
 //   /download/nightly[/<platform>]  the same, from the newest nightly
+//   /download/bark[/nightly][/<platform>]  the same for Bark, which has no mac-x64
 //   /tour                         redirects to the homepage, which took its place
 //
-// Each one 302s to the installer on GitHub. The repo is public, so the asset's
+// Each one 302s to the installer on GitHub. Both repos are public, so the asset's
 // browser_download_url works for everyone and the bytes never pass through here.
 // Asset names carry the version (BuildDog-0.12.0-…-mac-arm64.dmg), so the
 // installer is matched by its ending, not by name.
 
-const REPO = 'sprintengine/builddog'
-const RELEASES = `https://github.com/${REPO}/releases`
 // Cached per data centre, so the 60-an-hour unauthenticated API limit is not hit.
 const CACHE_SECONDS = 600
 
-const PLATFORMS = {
-  'mac-arm64': (n) => n.endsWith('.dmg') && n.includes('arm64'),
-  'mac-x64': (n) => n.endsWith('.dmg') && (n.includes('x64') || n.includes('x86_64')),
-  windows: (n) => n.endsWith('.exe'),
-  linux: (n) => n.endsWith('.appimage'),
+const BUILDDOG = {
+  repo: 'sprintengine/builddog',
+  platforms: {
+    'mac-arm64': (n) => n.endsWith('.dmg') && n.includes('arm64'),
+    'mac-x64': (n) => n.endsWith('.dmg') && (n.includes('x64') || n.includes('x86_64')),
+    windows: (n) => n.endsWith('.exe'),
+    linux: (n) => n.endsWith('.appimage'),
+  },
+}
+
+// A Bark release also carries Bark Server, which has a .dmg of its own.
+const BARK = {
+  repo: 'sprintengine/bark',
+  platforms: {
+    'mac-arm64': (n) => n.startsWith('bark-') && !n.startsWith('bark-server-') && n.endsWith('arm64.dmg'),
+    windows: (n) => n.startsWith('bark-') && n.endsWith('-setup.exe'),
+    linux: (n) => n.startsWith('bark-') && n.endsWith('.appimage'),
+  },
 }
 
 // Browsers do not say which Mac they run on (Safari on Apple Silicon still
@@ -37,8 +49,8 @@ function detectPlatform(userAgent) {
   return null
 }
 
-async function githubJSON(path, ctx) {
-  const url = `https://api.github.com/repos/${REPO}/${path}`
+async function githubJSON(repo, path, ctx) {
+  const url = `https://api.github.com/repos/${repo}/${path}`
   const cache = caches.default
   const key = new Request(url)
   const hit = await cache.match(key)
@@ -65,9 +77,9 @@ async function githubJSON(path, ctx) {
   return JSON.parse(body)
 }
 
-async function findRelease(channel, ctx) {
-  if (channel === 'stable') return githubJSON('releases/latest', ctx)
-  const list = await githubJSON('releases?per_page=20', ctx)
+async function findRelease(repo, channel, ctx) {
+  if (channel === 'stable') return githubJSON(repo, 'releases/latest', ctx)
+  const list = await githubJSON(repo, 'releases?per_page=20', ctx)
   if (!Array.isArray(list)) return null
   return list.find((r) => r.prerelease && !r.draft && r.tag_name.includes('-nightly')) ?? null
 }
@@ -77,26 +89,32 @@ function redirect(url) {
 }
 
 async function download(parts, request, ctx) {
+  let product = BUILDDOG
+  if (parts[0] === 'bark') {
+    product = BARK
+    parts = parts.slice(1)
+  }
   let channel = 'stable'
   if (parts[0] === 'nightly') {
     channel = 'nightly'
     parts = parts.slice(1)
   }
-  const fallback = channel === 'stable' ? `${RELEASES}/latest` : RELEASES
+  const releases = `https://github.com/${product.repo}/releases`
+  const fallback = channel === 'stable' ? `${releases}/latest` : releases
   if (parts.length > 1) return redirect(fallback)
 
   const platform = parts[0] ?? detectPlatform(request.headers.get('User-Agent'))
-  if (!platform || !PLATFORMS[platform]) return redirect(fallback)
+  if (!platform || !product.platforms[platform]) return redirect(fallback)
 
   let release = null
   try {
-    release = await findRelease(channel, ctx)
+    release = await findRelease(product.repo, channel, ctx)
   } catch {
     release = null
   }
   if (!release) return redirect(fallback)
 
-  const asset = (release.assets || []).find((a) => PLATFORMS[platform](a.name.toLowerCase()))
+  const asset = (release.assets || []).find((a) => product.platforms[platform](a.name.toLowerCase()))
   return redirect(asset ? asset.browser_download_url : release.html_url)
 }
 

@@ -8,6 +8,7 @@ import { homedir, tmpdir } from 'node:os'
 import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../../server/platform/agent-config-dirs'
 import { chatAgentSetup, machineAgentSetup } from '../../server/platform/agent-setup-mode'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
+import { CONTAINER_MARKER } from '../environments/container/container-logins'
 import { terminateCliChild } from './cli-child-process'
 import {
   acpDiffs,
@@ -1163,12 +1164,16 @@ function withAgentConfigDir(
   return { ...env, ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), env, setup)) }
 }
 
-/** The environment that a chat's child starts from: a terminal's, without what names the app's own chat. */
+/**
+ * The environment that a chat's child starts from: a terminal's, without what
+ * names the app's own chat. It still says that this is a chat's container,
+ * whose agents use the folders in its home.
+ */
 export async function acpEnvironment(): Promise<NodeJS.ProcessEnv> {
   const { getTerminalEnv } = await import('../terminal-launch')
   return Object.fromEntries(
     Object.entries(getTerminalEnv()).filter(
-      ([key]) => !/^(BUILDDOG_|MULTICODE_|CODEX_|CLAUDECODE$|ELECTRON_)/.test(key),
+      ([key]) => key === CONTAINER_MARKER || !/^(BUILDDOG_|MULTICODE_|CODEX_|CLAUDECODE$|ELECTRON_)/.test(key),
     ),
   )
 }

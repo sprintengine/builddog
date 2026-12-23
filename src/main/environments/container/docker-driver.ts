@@ -18,6 +18,8 @@ import {
   parseDockerStatus,
   parseRepoCache,
   parseUnpushed,
+  prepareChatLoginsLines,
+  prepareLoginsLines,
   prepareLoginsScript,
   pullImageScript,
   removeContainerScript,
@@ -92,6 +94,7 @@ export type RunContainerInput = {
   machineId: string
   context: string | null
   loginsVolume?: string
+  loginFiles?: boolean
   reposVolume?: string
   agentsVolume?: string
   env?: Readonly<Record<string, string>>
@@ -140,8 +143,12 @@ export type DockerDriver = {
   ): Promise<StepEnd>
   /** Make a container's volumes and start it. */
   run(input: RunContainerInput, options: StepOptions): Promise<StepEnd>
-  /** Ready the host's logins volume in a container. */
-  prepareLogins(name: string, context: string | null, options: StepOptions): Promise<StepEnd>
+  /** Ready the host's logins volume in a container; `chat` is a chat's own, and the CLI that it starts on. */
+  prepareLogins(
+    name: string,
+    context: string | null,
+    options: StepOptions & { chat?: { cli?: string } },
+  ): Promise<StepEnd>
   /** The container's exec channel: started again if Docker stopped it, then a shell inside it. */
   execChannel(name: string, context: string | null): ExecChannel
   /** Stop a container, only when it is Studio's. */
@@ -273,7 +280,9 @@ export function shellDocker(run: HostRunner, options: { interactive?: boolean } 
       return stepEnd(await on(runContainerScript(input), step))
     },
     async prepareLogins(name, context, step) {
-      return stepEnd(await on(prepareLoginsScript(name, context), step))
+      const { chat, ...rest } = step
+      const lines = chat ? prepareChatLoginsLines(chat.cli) : prepareLoginsLines()
+      return stepEnd(await on(prepareLoginsScript(name, context, lines), rest))
     },
     execChannel(name, context) {
       return run(execSessionScript(name, { context }), { interactive, holdUntil: EXEC_READY_MARKER })

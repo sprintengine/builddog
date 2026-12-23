@@ -17,26 +17,28 @@ import { applySetup, readSetup, rewriteHome, setupChecksum, type SetupFile } fro
 
 // A chat's container gets the agents' setup of the desktop that started it
 // (owner ruling, recorded in the agent setup design). The desktop reads each
-// runtime's setup as sync offers it, from the same files and without the same
-// entries (`readSetup`), and sends the setups over its own connection to the
-// container's server (`agentSync.receiveSetups`). The container writes them
-// as a machine that takes a synced setup does (`applySetup`).
+// runtime's setup as the home machine shares it, from the same files and
+// without the same entries (`readSetup`), and sends the setups over its own
+// connection to the container's server (`agentSync.receiveSetups`). The
+// container writes them as a desktop that takes them from the home machine
+// does (`applySetup`).
 //
 // Where they land: the folders that the agents in the container read, which
-// the container's variables point into its volume of sign-ins. In a container
-// that BuildDog made, those are the folders that the runtimes find from the
-// environment (`globalAgentConfigDir`), which is what `agentConfigDir`
-// answers there. Each runtime keeps its login in that same folder, so the
-// setup is written beside it. `applySetup` writes only the files that make up
-// a setup, and keeps the parts of a shaped file that belong to the machine, so
-// the login and the rest of Claude's `.claude.json` stay as they are. Every
-// container on a Docker host shares the volume, so they all read the setup
-// that the last one was sent.
+// are in its own home, or in its volume of sign-ins where a container is older
+// (container-logins.ts). In a container that BuildDog made, those are the
+// folders that the runtimes find from the environment
+// (`globalAgentConfigDir`), which is what `agentConfigDir` answers there. Each
+// runtime keeps its login in that same folder, so the setup is written beside
+// it. `applySetup` writes only the files that make up a setup, and keeps the
+// parts of a shaped file that belong to the machine, so the login and the rest
+// of Claude's `.claude.json` stay as they are. The older containers on a
+// Docker host share the volume, so they all read the setup that the last one
+// was sent.
 //
-// A desktop that uses the person's global setup sends nothing, as sync offers
-// nothing from it (`syncedFolder`), and its containers keep what their volume
-// holds. A container never sends a setup back: its own agents use the volume's
-// folders, so sync there has nothing to offer.
+// A desktop that uses the person's global setup sends nothing, as it shares
+// nothing from it with a home machine (`syncedFolder`), and its containers
+// keep what they hold. A container never sends a setup back: its agents do not
+// use BuildDog's folders, so there is nothing of theirs to share.
 
 /** One runtime's setup on the desktop, with its checksum. Its files are put in base64 only when it is sent. */
 export type DesktopAgentSetup = Omit<ContainerAgentSetups['setups'][number], 'files'> & {
