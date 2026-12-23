@@ -196,6 +196,8 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'machineMarks.offer',
   // The person's settings, which the desktop that owns a server hands it, and which name the commands that run there.
   'personSettings.apply',
+  'personSettings.changed',
+  'personSettings.held',
   'providers.signIn',
   'providers.signInCancel',
   'providers.signInPaste',

@@ -93,6 +93,7 @@ import {
   STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
   STUDIO_HOME_MACHINE_CAPABILITY,
+  STUDIO_HELD_SETTINGS_CAPABILITY,
   STUDIO_SHARED_PLACES_CAPABILITY,
   STUDIO_MACHINE_MARKS_SYNC_CAPABILITY,
   STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY,
@@ -426,6 +427,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_TERMINALS_CAPABILITY || options.terminals !== undefined) &&
         (capability !== STUDIO_AGENT_RUNTIMES_CAPABILITY || options.runtimes !== undefined) &&
         (capability !== STUDIO_AGENT_SETTINGS_CAPABILITY || options.agentSettings !== undefined) &&
+        (capability !== STUDIO_HELD_SETTINGS_CAPABILITY || options.agentSettings !== undefined) &&
         (capability !== STUDIO_AGENT_SETUP_CAPABILITY || options.agentSetup !== undefined) &&
         (capability !== STUDIO_KNOWLEDGE_BASE_CAPABILITY || options.agentSetup?.knowledgeBases !== undefined) &&
         (capability !== STUDIO_NEW_CHAT_MEMORY_CAPABILITY || options.agentSetup?.newChatMemory !== undefined) &&

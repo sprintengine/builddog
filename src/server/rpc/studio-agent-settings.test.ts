@@ -103,6 +103,8 @@ function stubs() {
       return { entries: [], startedAt: '', finishedAt: '' }
     },
     onModelsChanged: listen(models),
+    heldSettings: () => ({ textGeneration: null, settledChats: null }),
+    onHeldSettingsChanged: () => () => undefined,
     setTextGenerationSettings: (chosen) => void asked.push(['textGeneration', chosen]),
     applyPersonSettings: (chosen) => void asked.push(['personSettings', chosen]),
     chatTitle: async () => ({ ok: true, value: 'A title', ms: 1 }),
@@ -184,6 +186,7 @@ const CALLS: Record<StudioAgentSettingsMethod, Record<string, unknown>> = {
   'machineMarks.offer': { commandId: 'c-marks', entries: [] },
   'layoutTemplates.list': {},
   'layoutTemplates.offer': { commandId: 'c-templates', entries: [] },
+  'personSettings.held': {},
   'personSettings.apply': {
     commandId: 'c-person',
     settings: {

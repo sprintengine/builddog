@@ -91,6 +91,7 @@ export function createStudioAgentSettingsHandlers(
       settings.applyPersonSettings(chosen)
       return ok({})
     },
+    'personSettings.held': () => (settings ? ok(settings.heldSettings()) : unserved('personSettings.held')),
     'textGeneration.setSettings': ({ settings: chosen }) => {
       if (!settings) return unserved('textGeneration.setSettings')
       settings.setTextGenerationSettings(chosen)

@@ -419,6 +419,7 @@ export function createStudioRpc(
     agentSettings: createStudioAgentSettings({
       launchSettings: core.agentLaunchSettings,
       textGenerationSettings: core.textGenerationSettings,
+      settledChatsSettings: core.settledChatsSettings,
       personSettings: core.personSettings && withAgentSetup(core.personSettings, agentSetupMode),
     }),
     // What a client reads before it starts a chat: this Studio's own list of

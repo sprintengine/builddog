@@ -19,6 +19,7 @@ import type {
 import {
   STUDIO_AGENT_RUNTIMES_CAPABILITY,
   STUDIO_AGENT_SETTINGS_CAPABILITY,
+  STUDIO_HELD_SETTINGS_CAPABILITY,
   STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY,
   STUDIO_MACHINE_MARKS_SYNC_CAPABILITY,
 } from './handshake.js'
@@ -672,6 +673,16 @@ export type PersonSettledChatsSettings = {
 }
 
 /**
+ * The person's settings that the Studio keeps beside the launch settings, as
+ * a window follows them. Each is null until one was chosen, and then the
+ * window hands the Studio its own.
+ */
+export type HeldPersonSettings = {
+  textGeneration: TextGenerationSettings | null
+  settledChats: PersonSettledChatsSettings | null
+}
+
+/**
  * A WSL distribution's own entry in its desktop's settings: the command that
  * runs each CLI there, and the environment that every launch there exports.
  */
@@ -759,6 +770,8 @@ export type StudioAgentSettingsMethodMap = {
     params: Commanded<{ settings: PersonSettings }>
     result: Record<string, never>
   }
+  /** The titles setting, the writing style and Settled chats, as this Studio keeps them. */
+  'personSettings.held': { params: Record<string, never>; result: HeldPersonSettings }
   /** The model-written titles setting, which the Studio titles its chats by. */
   'textGeneration.setSettings': {
     params: Commanded<{ settings: TextGenerationSettings }>
@@ -797,6 +810,8 @@ export type StudioAgentSettingsTopicMap = {
   'cliModels.changed': { params: Record<string, never>; payload: CliModelDiscoveryResult; stream: 'push' }
   /** The record after each write that changed it, whoever made it. */
   'launchSettings.changed': { params: Record<string, never>; payload: AgentLaunchSettingsRecord; stream: 'push' }
+  /** `personSettings.held`, whole, after each change to any of them, whoever made it. */
+  'personSettings.changed': { params: Record<string, never>; payload: HeldPersonSettings; stream: 'push' }
 }
 
 // ── Validation ──────────────────────────────────────────────────────────────
@@ -1140,6 +1155,13 @@ export const STUDIO_AGENT_SETTINGS_METHODS: StudioMethodTable<StudioAgentSetting
           ),
     ),
   },
+  'personSettings.held': {
+    scope: 'workspaces:read',
+    mutation: false,
+    owner: LAUNCH_SETTINGS_OWNER,
+    capability: STUDIO_HELD_SETTINGS_CAPABILITY,
+    params: studioNoParams,
+  },
   'textGeneration.setSettings': {
     ...settings('settings:write', true),
     params: commanded((value) => {
@@ -1185,6 +1207,13 @@ export const STUDIO_AGENT_SETTINGS_TOPICS: StudioTopicTable<StudioAgentSettingsT
   'cliModels.changed': {
     scope: 'providers:read',
     capability: STUDIO_AGENT_SETTINGS_CAPABILITY,
+    push: true,
+    params: studioNoParams,
+  },
+  'personSettings.changed': {
+    scope: 'workspaces:read',
+    owner: LAUNCH_SETTINGS_OWNER,
+    capability: STUDIO_HELD_SETTINGS_CAPABILITY,
     push: true,
     params: studioNoParams,
   },

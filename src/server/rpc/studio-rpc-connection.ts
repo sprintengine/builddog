@@ -1767,6 +1767,8 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     'homeMachine.changed': (id) => subscribeFeed(id, 'homeMachine.changed', options.homeMachine?.onChanged ?? null),
     'homeMachine.replaced': (id) => subscribeFeed(id, 'homeMachine.replaced', options.homeMachine?.onReplaced ?? null),
     'places.changed': (id) => subscribeFeed(id, 'places.changed', options.sharedPlaces?.onChanged ?? null),
+    'personSettings.changed': (id) =>
+      subscribeFeed(id, 'personSettings.changed', options.agentSettings?.onHeldSettingsChanged ?? null),
     'launchSettings.changed': (id) =>
       subscribeFeed(id, 'launchSettings.changed', options.agentSettings?.onLaunchSettingsChanged ?? null),
     'usageLimits.changed': (id) =>

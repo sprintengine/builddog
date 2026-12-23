@@ -1,6 +1,7 @@
 import {
   STUDIO_AGENT_RUNTIMES_CAPABILITY,
   STUDIO_AGENT_SETTINGS_CAPABILITY,
+  STUDIO_HELD_SETTINGS_CAPABILITY,
   type StudioCapability,
   type StudioMethod,
   type StudioMethodParams,
@@ -28,6 +29,7 @@ import type {
   CommitMessageResult,
   CliRuntimeTarget,
   ExecutionHostId,
+  HeldPersonSettings,
   TextGenerationResult,
   TextGenerationSettings,
 } from '../../../../packages/studio-protocol/src/public'
@@ -72,7 +74,10 @@ export type AgentSettingsApi = {
   onLaunchSettingsChanged(cb: (record: AgentLaunchSettingsRecord) => void): () => void
   /** A chat's title from its first prompt. Never rejects: a failure is `{ ok: false }`, and the caller keeps what it had. */
   generateChatTitle(request: ChatTitleRequest): Promise<TextGenerationResult>
-  /** The window's titles setting, which the Studio titles its chats by. */
+  /** The titles setting, the writing style and Settled chats, as the Studio keeps them. */
+  heldSettings(): Promise<HeldPersonSettings>
+  onHeldSettingsChanged(cb: (held: HeldPersonSettings) => void): () => void
+  /** The titles setting that the person chose, which the Studio titles its chats by. */
   setTextGenerationSettings(settings: TextGenerationSettings): Promise<void>
   /** A commit message for what is staged in `repoRoot`. Never rejects. */
   draftCommitMessage(request: CommitMessageDraftRequest): Promise<CommitMessageResult>
@@ -198,6 +203,15 @@ export const agentSettingsApi: AgentSettingsApi = {
       return { ok: false, code: 'unavailable', message: words(error) }
     }
   },
+  heldSettings: () => call(STUDIO_HELD_SETTINGS_CAPABILITY, 'personSettings.held', {}),
+  onHeldSettingsChanged: (cb) =>
+    followWindowStudioPush({
+      topic: 'personSettings.changed',
+      params: {},
+      capability: STUDIO_HELD_SETTINGS_CAPABILITY,
+      onPayload: cb,
+      reread: rereadOnReopen(() => call(STUDIO_HELD_SETTINGS_CAPABILITY, 'personSettings.held', {}), cb),
+    }),
   setTextGenerationSettings: async (chosen) => {
     await settings('textGeneration.setSettings', { commandId: randomId(), settings: chosen })
   },

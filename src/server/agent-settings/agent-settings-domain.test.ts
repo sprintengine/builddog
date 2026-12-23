@@ -1,3 +1,7 @@
+import { normalizeTextGenerationSettings } from '../../shared/text-generation/contract'
+import { normalizeSettledChatsSettings } from '../../shared/workspace-settlement'
+import { createSettledChatsSettingsStore } from '../../main/settled-chats-settings-store'
+import { createTextGenerationSettingsStore } from '../../main/text-generation/text-generation-settings-store'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -24,8 +28,18 @@ vi.mock('electron', () => import('../../../tests/stubs/electron'))
 // check (`packages/studio-protocol/test/agent-settings.test.ts`); who may ask
 // is the router's (`src/server/rpc/studio-agent-settings.test.ts`).
 
-const NO_TEXT: Pick<StudioAgentSettingsDeps, 'textGenerationSettings'> = {
-  textGenerationSettings: { set: () => undefined },
+const NO_TEXT: Pick<StudioAgentSettingsDeps, 'textGenerationSettings' | 'settledChatsSettings'> = {
+  textGenerationSettings: {
+    get: () => normalizeTextGenerationSettings(undefined),
+    known: () => false,
+    set: () => undefined,
+    subscribe: () => () => undefined,
+  },
+  settledChatsSettings: {
+    get: () => normalizeSettledChatsSettings(undefined),
+    known: () => false,
+    subscribe: () => () => undefined,
+  },
 }
 
 async function withLaunchSettings(
@@ -248,4 +262,29 @@ test('stopping a draft by its key aborts the drafting run', async () => {
   domain.cancelCommitMessage('owner:draft-1')
   assert.equal(seen?.aborted, true)
   assert.deepEqual(await running, { ok: false, code: 'cancelled', message: 'claude-code was stopped.' })
+})
+
+test('the titles setting and Settled chats are null until one was made, and each change is told', async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'held-settings-'))
+  const textGenerationSettings = createTextGenerationSettingsStore({ resolveUserDataDir: () => dataDir })
+  const settledChatsSettings = createSettledChatsSettingsStore({ resolveUserDataDir: () => dataDir })
+  const domain = createStudioAgentSettings({
+    textGenerationSettings,
+    settledChatsSettings,
+    launchSettings: createAgentLaunchSettingsStore({ resolveUserDataDir: () => dataDir }),
+  })
+  assert.deepEqual(domain.heldSettings(), { textGeneration: null, settledChats: null })
+  const heard: unknown[] = []
+  const stop = domain.onHeldSettingsChanged((held) => heard.push(held))
+  // The first one is kept even at the defaults, so that the Studio is never asked for a window's copy again.
+  const titles = normalizeTextGenerationSettings(undefined)
+  domain.setTextGenerationSettings(titles)
+  assert.deepEqual(domain.heldSettings(), { textGeneration: titles, settledChats: null })
+  const settled = { ...normalizeSettledChatsSettings(undefined), autoSettleAfterDays: 9 }
+  settledChatsSettings.set(settled)
+  assert.deepEqual(heard.at(-1), { textGeneration: titles, settledChats: settled })
+  assert.equal(heard.length, 2)
+  stop()
+  const next = createTextGenerationSettingsStore({ resolveUserDataDir: () => dataDir })
+  assert.equal(next.known(), true)
 })

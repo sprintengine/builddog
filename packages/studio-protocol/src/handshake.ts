@@ -625,6 +625,13 @@ export const STUDIO_NEW_CHAT_MEMORY_CAPABILITY = 'new-chat-memory' as const
 export const STUDIO_HOME_MACHINE_CAPABILITY = 'home-machine' as const
 
 /**
+ * The Studio is the one that keeps the titles setting, the writing style and
+ * Settled chats, and a window follows them (`personSettings.held`,
+ * `personSettings.changed`).
+ */
+export const STUDIO_HELD_SETTINGS_CAPABILITY = 'held-settings' as const
+
+/**
  * Keeping what the agents on a person's machines are set up with the same on
  * each of them (`agentSync.*`). It began with each runtime's instructions file
  * (`CLAUDE.md`, `AGENTS.md`) as one item; an item names its kind, and a reader
@@ -883,6 +890,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_AGENT_SYNC_SETTLE_CAPABILITY,
   STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY,
   STUDIO_HOME_MACHINE_CAPABILITY,
+  STUDIO_HELD_SETTINGS_CAPABILITY,
   STUDIO_RESIDENTS_CAPABILITY,
   STUDIO_RESIDENT_COMPUTER_CAPABILITY,
 ] as const

@@ -123,7 +123,9 @@ export function desktops<const N extends string>(...names: N[]): Record<N, Deskt
     const launch = createAgentLaunchSettingsStore({ resolveUserDataDir: () => dataDir })
     const textGeneration = createTextGenerationSettingsStore({ resolveUserDataDir: () => dataDir })
     const settledChats = createSettledChatsSettingsStore({ resolveUserDataDir: () => dataDir })
-    const desktop = {
+    const desktop: Desktop = {
+      items: null as unknown as MachineItems,
+      service: null as unknown as HomeMachineService,
       name,
       environmentId: randomUUID(),
       home,
@@ -166,7 +168,7 @@ export function desktops<const N extends string>(...names: N[]): Record<N, Deskt
             ]),
         )
       },
-    } as Desktop
+    }
     desktop.items = createMachineItems({
       stores: {
         launch,

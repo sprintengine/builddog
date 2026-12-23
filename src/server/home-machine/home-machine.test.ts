@@ -491,10 +491,10 @@ test('names, layouts and preferences sync, each on its own', async () => {
   const { a, b, c } = desktops('a', 'b', 'c')
   await makeHome(a, b, c)
   // Each desktop calls itself `local` and the others by their tailnet names.
-  a.launch.update({ machineMarks: { local: { name: 'Desk' } }, worktreeBranchPrefix: 'dev' }, 'window')
-  b.launch.update({ machineMarks: { 'tailnet:c': { name: 'Laptop' } }, autoCompactChats: true }, 'window')
-  b.launch.update({ cliRuntimes: { codex: { command: '/Users/dev/bin/codex', models: ['one'] } } }, 'window')
-  b.launch.update({ machineMarks: { 'wsl:Ubuntu': { name: 'Linux' } } }, 'window')
+  a.launch.update({ machineMarks: { local: { name: 'Desk' } }, worktreeBranchPrefix: 'dev' }, 'ui')
+  b.launch.update({ machineMarks: { 'tailnet:c': { name: 'Laptop' } }, autoCompactChats: true }, 'ui')
+  b.launch.update({ cliRuntimes: { codex: { command: '/Users/dev/bin/codex', models: ['one'] } } }, 'ui')
+  b.launch.update({ machineMarks: { 'wsl:Ubuntu': { name: 'Linux' } } }, 'ui')
   b.textGeneration.set({ enabled: false, engine: null, writingStyle: b.textGeneration.get().writingStyle })
   b.settledChats.set({ ...b.settledChats.get(), autoSettleAfterDays: 9 })
   b.autoResume = false
@@ -518,12 +518,12 @@ test('names, layouts and preferences sync, each on its own', async () => {
 test('a setting that is put back to its default is reset on the other desktops', async () => {
   const { a, b, c } = desktops('a', 'b', 'c')
   a.settledChats.set({ ...a.settledChats.get(), autoSettleAfterDays: 9 })
-  a.launch.update({ worktreeBranchPrefix: 'dev' }, 'window')
+  a.launch.update({ worktreeBranchPrefix: 'dev' }, 'ui')
   await makeHome(a, b, c)
   assert.equal(c.settledChats.get().autoSettleAfterDays, 9)
   const fallback = desktops('fresh').fresh.settledChats.get().autoSettleAfterDays
   b.settledChats.set({ ...b.settledChats.get(), autoSettleAfterDays: fallback })
-  b.launch.update({ worktreeBranchPrefix: null }, 'window')
+  b.launch.update({ worktreeBranchPrefix: null }, 'ui')
   await synced(b, c)
   for (const desktop of [a, b, c]) {
     assert.equal(desktop.settledChats.get().autoSettleAfterDays, fallback)
@@ -533,9 +533,9 @@ test('a setting that is put back to its default is reset on the other desktops',
 
 test('a desktop that joins at the defaults takes the settings, and one that chose otherwise keeps a backup', async () => {
   const { a, b, c } = desktops('a', 'b', 'c')
-  a.launch.update({ worktreeBranchPrefix: 'home' }, 'window')
-  c.launch.update({ worktreeBranchPrefix: 'c', machineMarks: { 'tailnet:a': { name: 'Old' } } }, 'window')
-  a.launch.update({ machineMarks: { local: { name: 'Desk' } } }, 'window')
+  a.launch.update({ worktreeBranchPrefix: 'home' }, 'ui')
+  c.launch.update({ worktreeBranchPrefix: 'c', machineMarks: { 'tailnet:a': { name: 'Old' } } }, 'ui')
+  a.launch.update({ machineMarks: { local: { name: 'Desk' } } }, 'ui')
   await makeHome(a, b, c)
   assert.equal(b.launch.get().worktreeBranchPrefix, 'home')
   assert.deepEqual(b.backups(), {})
@@ -554,14 +554,14 @@ test('a changed setting syncs by itself, and one that is not synced asks nothing
   await until(async () => (await b.service.state()).upToDate && (await c.service.state()).upToDate)
   await b.look()
   await b.look()
-  b.launch.update({ worktreeBranchPrefix: 'dev' }, 'window')
+  b.launch.update({ worktreeBranchPrefix: 'dev' }, 'ui')
   await until(() => c.launch.get().worktreeBranchPrefix === 'dev')
-  a.launch.update({ worktreeBranchPrefix: 'home' }, 'window')
+  a.launch.update({ worktreeBranchPrefix: 'home' }, 'ui')
   await until(() => b.launch.get().worktreeBranchPrefix === 'home')
   await until(() => c.launch.get().worktreeBranchPrefix === 'home')
   await new Promise((resolve) => setTimeout(resolve, 100))
   b.asked.length = 0
-  b.launch.update({ projectUse: { folderPath: '/Users/dev/repo', at: 5 } }, 'window')
+  b.launch.update({ projectUse: { folderPath: '/Users/dev/repo', at: 5 } }, 'ui')
   await new Promise((resolve) => setTimeout(resolve, 100))
   assert.deepEqual(b.asked, [])
   for (const desktop of [a, b, c]) desktop.service.stop()
@@ -570,7 +570,7 @@ test('a changed setting syncs by itself, and one that is not synced asks nothing
 test('names wait until the tailnet has said this machine’s own', async () => {
   const { a, b } = desktops('a', 'b')
   b.tailnetName = null
-  a.launch.update({ machineMarks: { 'tailnet:b': { name: 'Laptop' } } }, 'window')
+  a.launch.update({ machineMarks: { 'tailnet:b': { name: 'Laptop' } } }, 'ui')
   await makeHome(a, b)
   assert.deepEqual(b.launch.get().machineMarks, {})
   assert.deepEqual(a.launch.get().machineMarks, { 'tailnet:b': { name: 'Laptop' } })
