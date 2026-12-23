@@ -1,11 +1,12 @@
 import { useContext, type ReactNode } from "react";
-import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet } from "react-native";
 import { BottomTabBarHeightContext } from "@react-navigation/bottom-tabs";
 
 import { useTheme, useThemedStyles } from "../theme/ThemeProvider";
 import { space, type Theme } from "../theme/tokens";
 import { KeyboardRoom, useFootInset } from "./KeyboardRoom";
 import { Painting } from "./Painting";
+import { PopoutHost } from "./Popout";
 import { ScreenHeader, type ScreenGround } from "./ScreenHeader";
 import { StaleSnapshotBanner } from "./StaleSnapshotBanner";
 
@@ -78,14 +79,14 @@ export function ScreenFrame({
   const styles = useThemedStyles(createStyles);
 
   return (
-    <View style={[styles.root, chrome.ground === "agent" ? styles.agentGround : null]}>
+    <PopoutHost style={[styles.root, chrome.ground === "agent" ? styles.agentGround : null]}>
       {chrome.ground && chrome.ground !== "app" && chrome.ground !== "agent" ? <Painting kind={chrome.ground} /> : null}
       <ScreenHeader {...chrome} />
       {staleMessage ? <StaleSnapshotBanner message={staleMessage} /> : null}
       <KeyboardRoom style={styles.body}>
         {children}
       </KeyboardRoom>
-    </View>
+    </PopoutHost>
   );
 }
 

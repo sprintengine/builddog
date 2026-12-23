@@ -8923,6 +8923,10 @@ export const en = {
       bottomSheet: {
         close: (title: unknown) => `Close ${title}`,
       },
+      // mobile/src/components/Popout.tsx
+      popout: {
+        backFrom: (page: string) => `Back from ${page}`,
+      },
       // mobile/src/components/Chip.tsx
       chip: {
         saysTheFullName: 'Shows the full name.',
