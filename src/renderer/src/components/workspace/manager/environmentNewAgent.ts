@@ -6,6 +6,7 @@ import { chatAddressIn } from '../../panels/agentChat/chatMemoryKeys'
 import type { PendingComposerSend } from '../../panels/agentChat/draftStore'
 import { keptPictures } from '../../panels/agentChat/useComposerDraft'
 import type { RemoteNewChatLaunch } from '../agentComposer/NewAgentPanel'
+import { rememberLaunchedSetup } from '../agentComposer/recentSetups'
 
 // "+" ▸ New agent beside a chat that another machine holds. The agent is made
 // there, by that machine's Studio, in the chat it was asked beside
@@ -81,6 +82,6 @@ export async function startEnvironmentNewAgent(
       title: words.agentStartedWithoutItsMessage,
       description: created.firstMessageFailed,
     })
-  }
+  } else rememberLaunchedSetup(launch)
   deps.placeTab(created.agentId, created.title)
 }

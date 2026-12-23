@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
-import { test } from 'vitest'
+import { afterEach, test, vi } from 'vitest'
 
 import type { EnvironmentChatCreated, EnvironmentChatLaunch } from '../../../studio/environmentDiscovery'
 import type { EnvironmentTarget } from '../../../studio/environmentStudio'
 import type { ShowToastInput } from '../../../store/toastStore'
 import type { PendingComposerSend } from '../../panels/agentChat/draftStore'
 import type { RemoteNewChatLaunch } from '../agentComposer/NewAgentPanel'
+import { storedRecentSetups, type ChatSetup } from '../agentComposer/recentSetups'
 import { startEnvironmentNewAgent } from './environmentNewAgent'
 
 // "+" ▸ New agent beside another machine's chat: made in that chat, on that
@@ -108,4 +109,29 @@ test('an agent whose first message was not sent opens, with the message handed b
   assert.equal(given[0]?.send.text, 'Review the parser')
   assert.deepEqual(given[0]?.send.files, ['/Users/dev/notes.md'])
   assert.deepEqual(given[0]?.send.attachments, [PICTURE])
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+/** This computer's storage, which the setups that chats were started with are kept in. */
+function stubStorage(): () => ChatSetup[] {
+  const kept = new Map<string, string>()
+  vi.stubGlobal('window', {
+    localStorage: {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+    },
+  })
+  return storedRecentSetups
+}
+
+test('the setup is remembered once the agent has its message, and not when it was refused', async () => {
+  const setups = stubStorage()
+  await start('ssh:ssh-1', { ok: false, code: 'no', message: 'Codex is not installed.' })
+  await start('ssh:ssh-1', { ...made, firstMessageFailed: 'That picture is too large.' })
+  assert.deepEqual(setups(), [])
+  await start('ssh:ssh-1', made)
+  assert.deepEqual(setups(), [
+    { cli: 'codex', model: 'gpt-5', reasoning: 'high', fast: true, preset: 'auto', mode: null },
+  ])
 })

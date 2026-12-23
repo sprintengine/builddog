@@ -2,7 +2,7 @@ import React, { type JSX } from 'react'
 
 import CliIcon from '../../CliIcon'
 import { ChipButton, CliModelPopoverSurface, Popover, Tooltip, TruncatedText } from '../../ui'
-import type { CliRuntimeOption } from '../../ui/CliModelPicker'
+import type { CliRuntimeOption, RecentSetups } from '../../ui/CliModelPicker'
 import type { AgentCli } from '../../../../../shared/workspace'
 import { ChipCaretGlyph } from './agentSpawnShared'
 import { engineNames } from './useAgentComposer'
@@ -56,6 +56,8 @@ export type EnginePickerChipProps = {
   effortOffered?: boolean
   /** The model's faster speed, where this host keeps it; the picker offers it only for a model that has one. */
   fast?: { on: boolean; onChange: (on: boolean) => void }
+  /** The setups that chats were last started with. Picking one closes the picker. */
+  recents?: RecentSetups
 }
 
 export function EnginePickerChip({
@@ -75,7 +77,9 @@ export function EnginePickerChip({
   warn,
   effortOffered = true,
   fast,
+  recents,
 }: EnginePickerChipProps): JSX.Element {
+  const closeRef = React.useRef<() => void>(() => undefined)
   const names = engineNames(options, cli, model)
   const label = names.modelLabel ?? names.cliLabel
   return (
@@ -85,7 +89,8 @@ export function EnginePickerChip({
       ariaLabel={copy.workspace.agentComposer.enginePicker.engine(names.cliLabel)}
       popupRole="menu"
       placement={placement}
-      renderTrigger={({ ref, triggerProps, togglePopover }) => {
+      renderTrigger={({ ref, triggerProps, togglePopover, closePopover }) => {
+        closeRef.current = closePopover
         // The kit's raised chip: a control in the composer's toolbar row,
         // standing off it on the same edge as every other control there. A
         // solid-ish accent on a standing chip would spend the accent budget on
@@ -149,6 +154,17 @@ export function EnginePickerChip({
         permissions={permissions}
         {...(groupNote ? { groupNote } : {})}
         {...(fast ? { fast } : {})}
+        {...(recents
+          ? {
+              recents: {
+                ...recents,
+                onSelect: (key) => {
+                  recents.onSelect(key)
+                  closeRef.current()
+                },
+              },
+            }
+          : {})}
       />
     </Popover>
   )

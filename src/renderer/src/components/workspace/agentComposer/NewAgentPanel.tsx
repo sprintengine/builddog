@@ -91,6 +91,7 @@ import {
   SendGlyph,
   StarGlyph,
   Tooltip,
+  setCliPermissionPreset,
   useCliPermissionMode,
   useCliPermissionPreset,
   type InlineSkillPickerHandle,
@@ -99,8 +100,14 @@ import { AttachmentChip } from '../../ui/AttachmentChip'
 import { ExtensionIcon } from '../../ui/ExtensionIcon'
 import { mcpIconSlug } from '../../ui/mcpIconSlug'
 import { CliInstallCta } from '../cliInstallRoute'
-import { SpawnPermissionFooter, usePermissionMenuShortcut, usePermissionModeOptions } from './spawnFooter'
+import {
+  SpawnPermissionFooter,
+  chatPermissionModeOptions,
+  usePermissionMenuShortcut,
+  usePermissionModeOptions,
+} from './spawnFooter'
 import { EnginePickerChip } from './enginePicker'
+import { cliOptionsByUse, recentSetupRows, storedRecentSetups, type ChatSetup } from './recentSetups'
 import { ProjectScopePicker } from './ProjectScopePicker'
 import {
   isRemoteNoProject,
@@ -217,7 +224,11 @@ import {
   type ScheduledAgentView,
   type ScheduledAgentsPause,
 } from '../../../../../shared/scheduled-agents'
-import { CONVERSATION_DEFAULT_MODEL_ID, conversationProviderForCli } from '../../../../../shared/conversation-harness'
+import {
+  CONVERSATION_DEFAULT_MODEL_ID,
+  conversationPermissionPresetRefusals,
+  conversationProviderForCli,
+} from '../../../../../shared/conversation-harness'
 import {
   rowMatchesSelection,
   useAgentComposer,
@@ -600,6 +611,7 @@ function scheduledSkill(skill: { id: string; name: string }): WorkspaceSkill {
 }
 
 const NO_SCHEDULED_RUNS: readonly ScheduledRunEntry[] = []
+const NO_SETUPS: readonly ChatSetup[] = []
 
 /**
  * Where focus goes when a choice in a chip's menu takes that chip away. The
@@ -3360,6 +3372,49 @@ export default function NewAgentPanel({
       setFreshPlace(place)
     },
   })
+  // ── The setups used last ─────────────────────────────────────────────────
+  // What the picker opens on, for a chat started now. A schedule keeps no
+  // reasoning, and a terminal agent is no chat, so neither is given any. Read
+  // each time that the picker opens and held while it is open, so that a chat
+  // that starts meanwhile moves nothing under the pointer.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const setupsAtOpen = React.useMemo(() => storedRecentSetups(), [enginePopoverOpen])
+  const setupsUsed = isChatLaunch && !scheduled ? setupsAtOpen : NO_SETUPS
+  const optionsByUse = React.useMemo(() => cliOptionsByUse(pickerOptions, setupsUsed), [pickerOptions, setupsUsed])
+  // A launch on another machine carries the preset alone, so a setup at a mode
+  // of the CLI's own is not offered there.
+  const carriesMode = !remoteTarget && !startsInDistribution && !containerMenu?.fresh.selected
+  const recentRows =
+    enginePopoverOpen && launchCli && setupsUsed.length > 0
+      ? recentSetupRows({
+          setups: setupsUsed,
+          options: pickerOptions,
+          accessOffered: (cli) => {
+            const refused = conversationPermissionPresetRefusals(cli)
+            const specs = pluginCatalogEntries.find((entry) => entry.id === cli)?.permissionModes
+            return chatPermissionModeOptions(cli, specs).filter(
+              (option) => !refused[option.value] && (carriesMode || !option.mode),
+            )
+          },
+          effortOffered,
+          current: {
+            cli: launchCli,
+            model: model ?? null,
+            reasoning: reasoning ?? null,
+            fast: composer.fastForSelection(selection, launchCli),
+            preset: effectivePreset,
+            mode: effectiveMode ?? null,
+          },
+        })
+      : []
+  const applyRecentSetup = (key: string) => {
+    const setup = recentRows.find((row) => row.key === key)?.setup
+    if (!setup) return
+    composer.setEngineModel(selection, setup.cli, setup.model)
+    composer.setEngineReasoning(selection, setup.cli, setup.reasoning)
+    composer.setFast(setup.fast)
+    setCliPermissionPreset(setup.cli, setup.preset, setup.mode)
+  }
   const containerPicked = containerMenu?.selected || containerMenu?.fresh.selected ? containerMenu : null
   // The first pick, from Settings ▸ Machines, once that place has said it can
   // make one; never over a pick the person made here, nor another machine.
@@ -4124,7 +4179,8 @@ export default function NewAgentPanel({
             {launchCli ? (
               <EnginePickerChip
                 cli={launchCli}
-                options={pickerOptions}
+                options={optionsByUse}
+                recents={{ rows: recentRows, onSelect: applyRecentSetup }}
                 model={model}
                 reasoning={reasoning}
                 open={enginePopoverOpen}

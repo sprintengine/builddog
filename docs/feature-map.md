@@ -256,6 +256,13 @@ and checkout, and the Worktree switch (`mobile/src/storage/newChatPlaces.ts` ove
 `mobile/src/features/conversations/newChatPlaceLogic.regression.test.js`); the launch in
 `src/main/conversation-launch-service.ts`. Wire: `conversation.create` (capabilities `conversation-create`,
 `new-chat-folder`, `new-chat-mode`) and `files.listFolders` (`new-chat-folder-browse`).
+Its agent and model picker opens on the setups that the last chats started with: the CLI, the model and every setting,
+applied in one click (`src/renderer/src/components/workspace/agentComposer/recentSetups.ts`, kept in this window's
+storage). The same list puts the CLIs used last first. A setup is kept once its chat has really started: in
+`AgentChatView.tsx` for a chat on this computer, and in `environmentNewChat.ts` and `environmentNewAgent.ts` for one on
+another machine. Tests: `src/renderer/src/components/workspace/agentComposer/recentSetups.test.ts`,
+`NewAgentPanel.test.tsx`, `src/renderer/src/components/ui/CliModelPicker.test.tsx`. The phone's own list is
+`mobile/src/features/conversations/recentSetupLogic.ts`.
 A chat started on another machine shows at once, before that machine answers, which it does only once it has cut the
 worktree and started the CLI. On Enter, New chat closes, and the chat's row and a pane with the message as sent are
 drawn under the create's command id (`src/renderer/src/components/workspace/manager/environmentNewChat.ts`,

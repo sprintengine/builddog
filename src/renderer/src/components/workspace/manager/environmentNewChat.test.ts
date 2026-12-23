@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { beforeEach, test } from 'vitest'
+import { beforeEach, test, vi } from 'vitest'
 
 import type { MeshBrowse, MeshWorkspace } from '../../../../../shared/tailnet-mesh'
 import type { EnvironmentChatCreated } from '../../../studio/environmentDiscovery'
@@ -21,6 +21,7 @@ import {
 } from '../otherMachines/remoteSessionsModel'
 import { remoteTargetAnswered } from '../agentComposer/newChatMachines'
 import { isRemoteNoProject, isRemoteTypedFolder } from '../agentComposer/remoteProjects'
+import { storedRecentSetups } from '../agentComposer/recentSetups'
 import { startEnvironmentNewChat, type StartingInFront } from './environmentNewChat'
 
 // New chat on a paired machine draws the chat's row and a pane with the
@@ -258,6 +259,32 @@ test('a refusal takes the row away and opens New chat again on the prompt', asyn
     chat.toasts.map((toast) => [toast.tone, toast.description]),
     [['error', 'That folder is not on mac-mini.']],
   )
+})
+
+test('the setup is remembered once that machine has started the chat, and not when it refuses', async () => {
+  const kept = new Map<string, string>()
+  vi.stubGlobal('window', {
+    localStorage: {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+    },
+  })
+  try {
+    const refused = harness()
+    refused.answer({ ok: false, code: 'folder_missing', message: 'That folder is not on mac-mini.' })
+    await refused.run
+    assert.deepEqual(storedRecentSetups(), [])
+    const chat = harness()
+    chat.moveOn()
+    assert.deepEqual(storedRecentSetups(), [], 'not before the machine has answered')
+    chat.answer(startedChat)
+    await chat.run
+    assert.deepEqual(storedRecentSetups(), [
+      { cli: 'claude-code', model: null, reasoning: null, fast: false, preset: 'auto', mode: null },
+    ])
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })
 
 test('a refusal after the person moved on keeps the prompt in Drafts', async () => {
