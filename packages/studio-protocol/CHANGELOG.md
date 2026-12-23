@@ -17,6 +17,14 @@
   whose chat provider is `acp-<name>-agent`.
 - `PluginSource` and a provider's `source` can be `custom`.
 
+### Added (an MCP server's sign-in, finished from another device)
+
+- `session.mcpServerAction` and `conversation.mcpServerAction` take
+  `callbackUrl` with the action `sign-in`: the address that the browser ended
+  on. The BuildDog that runs the chat requests it itself, once it has checked
+  that it is the return of the sign-in it started. The answer to a `sign-in`
+  carries `authUrl`, and `takesCallbackUrl` where it can be finished so.
+
 ### Added (one message of a chat's queue)
 
 - `conversation.sendQueuedNow` (`key`, `commandId`, `queuedId`) and

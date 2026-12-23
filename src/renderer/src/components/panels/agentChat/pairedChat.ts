@@ -306,19 +306,22 @@ export function createPairedChatTransport(input: {
     // That machine keeps the chat's effort and runs each turn at it.
     setReasoningEffort: (change) =>
       command('conversation.setReasoningEffort', change.effort ? { effort: change.effort } : {}),
-    mcpServerAction: async (asked) => {
-      // Its CLI waits for the sign-in's callback over there.
-      if (asked.action === 'sign-in')
+    // A sign-in answers the page to sign in at, and is finished by the address it ended on.
+    mcpServerAction: (asked) =>
+      outcome(async () => {
+        const { authUrl, takesCallbackUrl } = await ask(client, 'conversation.mcpServerAction', {
+          key: ref,
+          commandId: randomId(),
+          serverId: asked.serverId,
+          action: asked.action,
+          ...(asked.callbackUrl === undefined ? {} : { callbackUrl: asked.callbackUrl }),
+        })
         return {
-          ok: false,
-          message: copy.panels.agentChat.pairedChat.signInToOn(asked.serverId, machineName),
+          ok: true as const,
+          ...(authUrl ? { authUrl } : {}),
+          ...(takesCallbackUrl ? { takesCallbackUrl } : {}),
         }
-      const done = await command('conversation.mcpServerAction', {
-        serverId: asked.serverId,
-        action: asked.action,
-      })
-      return done.ok ? { ok: true } : { ok: false, message: done.message }
-    },
+      }),
     stopSubagent: (stop) => command('conversation.stopSubagent', { toolUseId: stop.toolUseId }),
     messageSubagent: (words) =>
       command('conversation.messageSubagent', { toolUseId: words.toolUseId, message: words.message }),

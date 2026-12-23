@@ -95,10 +95,15 @@ export type ConversationProviderAdapter = {
   // to. An adapter that implements this declares `capabilities.liveModelSwitch`
   // so the renderer offers the switch; absent, the runtime refuses it.
   setModel?(input: MockAdapterModelInput): Promise<ConversationProviderPermissionResult>
-  /** Reconnect, switch or sign in to one of the live session's MCP servers (`capabilities.mcpServerActions`). */
+  /**
+   * Reconnect, switch or sign in to one of the live session's MCP servers
+   * (`capabilities.mcpServerActions`). A sign-in's `signedIn` settles once the
+   * provider reports the server as signed in. It is the runtime's alone, and
+   * reaches no client.
+   */
   mcpServerAction?(
     input: MockAdapterSessionInput & { serverId: string; action: ConversationMcpServerAction },
-  ): Promise<ConversationMcpServerActionResult>
+  ): Promise<ConversationMcpServerActionResult & { signedIn?: Promise<void> }>
   // Take an idle session back to a point the adapter itself recorded: the
   // `providerCursor` it put on an earlier turn's end, or null for before the
   // first turn. The adapter drops its live child and continues from there on

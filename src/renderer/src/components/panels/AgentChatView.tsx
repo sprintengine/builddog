@@ -173,6 +173,7 @@ import { useComposerRecall } from './agentChat/composerRecall'
 import { ComposerField, type ComposerFieldHandle, type ComposerKeyEvent } from './agentChat/ComposerField'
 import { ChatDog } from '../dog/ChatDog'
 import { ComposerContextChips, SkillContextChip, useComposerContextPicker } from './agentChat/composerContextPicker'
+import { useChatMcpAction } from './agentChat/mcpSignIn'
 import { useRemoteExtensions } from '../workspace/agentComposer/SkillsAndMcpsPicker'
 import { CATALOGUE_VIEWS } from '../workspace/globalSurface/extensions/extensionsSurfaceTarget'
 import { ComposerPlusMenu, type ComposerPlusMenuHandle } from '../workspace/agentComposer/ComposerPlusMenu'
@@ -4201,7 +4202,7 @@ function ConversationChatBodyAt({
     },
     [updateBinding, setDraftMetadata],
   )
-  const runMcpServerAction = transport.mcpServerAction
+  const runMcpServerAction = useChatMcpAction()
   // The project's knowledge base, on the machine that holds this chat: the
   // "+" menu sets it there, for the project's next chats (owner ruling
   // 2026-12-03). Read as the chat opens, since the Knowledge pill says where

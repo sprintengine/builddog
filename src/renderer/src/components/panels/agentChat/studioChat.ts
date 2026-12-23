@@ -968,6 +968,7 @@ export function createStudioConversationParts(
           sessionId: input.sessionId,
           serverId: input.serverId,
           action: input.action,
+          ...(input.callbackUrl === undefined ? {} : { callbackUrl: input.callbackUrl }),
           commandId: commandId(),
         }),
       ),

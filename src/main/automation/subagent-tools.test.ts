@@ -9,6 +9,7 @@ import { conversationProviderForCli } from '../../shared/conversation-harness'
 import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import type { LaunchedAgentLink } from '../agent-launch-notices'
 import type { ConversationLaunchRequest, ConversationLaunchResult } from '../conversation-launch-service'
+import { runGatewayCall } from '../../server/tools/client-tool-gateway'
 import { createSubagentTools, distinctSubagentTitle, type SubagentToolsDeps } from './subagent-tools'
 import { localOnlyGatewayToolReason } from './tailnet/tailnet-scopes'
 
@@ -151,6 +152,7 @@ function harness(
     dismissedChats,
     tasks,
     call,
+    now: () => clock,
     tick: (ms: number) => {
       clock += ms
     },
@@ -646,4 +648,38 @@ test('a sub-agent whose CLI is not signed in answers so, and says whether the pe
     assert.equal(h.agents['agent-child-1']?.subagentEnd?.unsentTask, 'Review it', 'kept for the sign-in')
     assert.equal(h.links[0]?.child.agentId, 'agent-child-1', 'its result reaches the parent when it comes')
   }
+})
+
+test('a wait that its agent gave up on leaves the notice to say how it ended', async () => {
+  const cancelled = new AbortController()
+  const h = harness({
+    result: { text: 'All good.', truncated: false },
+    // The CLI gives up while the sub-agent works, and the sub-agent ends right after.
+    sessions: (agentId, reads) => {
+      if (reads === 3) cancelled.abort()
+      return reads > 3 ? finished(agentId) : undefined
+    },
+  })
+  await runGatewayCall({ signal: cancelled.signal }, () => h.call('subagent.start', { task: 'Review', wait: true }))
+  assert.equal(h.links.length, 1)
+  assert.deepEqual(h.dismissed, [], 'the notice is the only way left for the parent to hear')
+})
+
+test('a wait answers with the id before a CLI that says nothing of its limit gives up', async () => {
+  const h = harness()
+  const answered = await runGatewayCall({ receivedAt: Date.now() - 10_000 }, () =>
+    h.call('subagent.start', { task: 'Slow', wait: true, timeoutMs: 600_000 }),
+  )
+  assert.equal(body(answered).waitTimedOut, true)
+  assert.equal(body(answered).subagentId, 'agent-child-1')
+  const waited = h.now() - 1_000
+  assert.ok(waited > 30_000 && waited <= 35_000, `waited ${waited} ms of the 45 seconds, 10 of them already spent`)
+})
+
+test('a wait runs its whole length for a CLI that holds the call open', async () => {
+  const h = harness()
+  await runGatewayCall({ heldForMs: 660_000 }, () =>
+    h.call('subagent.start', { task: 'Slow', wait: true, timeoutMs: 600_000 }),
+  )
+  assert.ok(h.now() - 1_000 >= 600_000)
 })

@@ -1687,9 +1687,12 @@ conversation-files`, on `conversation:read`), the picker ranks the matches
   Where the machine advertises `conversation-mcp-server-actions` and lists the
   chat's provider as taking the action, the "+" menu's server rows over a
   live chat offer Reconnect and switching a server back on, as a local chat's
-  do, carried out over there, and the rows are read again after. A sign-in is
-  that machine's to finish, since its CLI waits for the sign-in there, so no
-  row offers it from here. The "+" lists that machine's skills and servers
+  do, carried out over there, and the rows are read again after. Sign in opens
+  the page in this computer's browser. That machine's CLI waits for the
+  sign-in's return on its own loopback, so the browser ends on a page that does
+  not load. The person pastes that page's address into the box that shows, and
+  that machine requests it after it has checked that it is on loopback, on the
+  port and path and with the state of the sign-in it started. The "+" lists that machine's skills and servers
   where it takes skills with a message (`conversation-send-skills`).
 - **Restart agent session restarts it over there** (2026-10-25). Where the
   machine advertises `conversation-restart-session`, the palette's Restart

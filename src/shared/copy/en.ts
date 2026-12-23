@@ -3761,6 +3761,7 @@ export const en = {
       },
       // src/main/automation/mcp-dispatch.ts
       mcpDispatch: {
+        cancelledBeforeItStarted: (name: string) => `${name} was cancelled before it started, so nothing was done.`,
         wasNotRunItDoesNotTake: (tool: string, count: number, undeclared: string, declared: string) =>
           `${tool} was not run: it does not take the ${count === 1 ? 'argument' : 'arguments'} ${undeclared}. ${declared ? `It takes ${declared}.` : 'It takes no arguments.'}`,
         unknownTool: (name: unknown) => `Unknown tool "${name}".`,
@@ -4700,6 +4701,12 @@ export const en = {
         `${organization} manages BuildDog on this computer and doesn’t allow agents that people add themselves.`,
       customCannotBeHeldToTheCap: (organization: string) =>
         `${organization} manages BuildDog on this computer and wants agents to ask before they act. BuildDog can’t make an agent that you added do that, so it doesn’t run here.`,
+    },
+    // src/main/mcp-sign-in-return.ts: an MCP server's sign-in, finished from the address a browser ended on.
+    mcpSignInReturn: {
+      notThisSignIn: 'That address doesn’t belong to this sign-in. Copy the whole address of the page it ended on.',
+      notWaiting: 'The sign-in is no longer waiting. Start it again.',
+      refused: 'The agent didn’t accept that address. Start the sign-in again.',
     },
     conversationRuntime: {
       addedAgentIsNotHere: (name: string) =>
@@ -6734,6 +6741,16 @@ export const en = {
         signIn: 'Sign in',
         retry: 'Retry',
         finishSignIn: 'Finish signing in from your browser.',
+        // For a chat on another machine: the browser's last page is that machine's own, so it does not load here.
+        pasteAddress:
+          'Sign in from your browser. It ends on a page that doesn’t load. Copy that page’s address and paste it here.',
+        // The machine cannot check an address for this one, so no box is offered. Some sign-ins end on a page of their own.
+        finishOnItsMachine:
+          'If your browser ends on a page that doesn’t load, sign in on the machine that runs this chat instead.',
+        addressLabel: 'Address of the page that didn’t load',
+        finish: 'Finish',
+        signInTo: (server: string) => `Sign in to ${server}`,
+        couldNotOpen: 'Couldn’t open the sign-in page. Try again.',
         actionFailed: (message: string) => `That didn’t work: ${message}`,
         reading: 'Reading this chat’s MCP servers…',
         couldNotRead: (error: string) => `Couldn’t list the MCP servers: ${error}`,
@@ -7181,10 +7198,6 @@ export const en = {
         openLink: 'Open link',
         copyLink: 'Copy link',
         copyEmailAddress: 'Copy email address',
-      },
-      // src/renderer/src/components/panels/agentChat/pairedChat.ts
-      pairedChat: {
-        signInToOn: (serverId: unknown, machineName: unknown) => `Sign in to ${serverId} on ${machineName}.`,
       },
       // src/renderer/src/components/panels/agentChat/pendingDock.tsx
       pendingDock: {
@@ -14479,6 +14492,14 @@ export const en = {
         `${organization} has turned off remote control on this machine, so you can’t reach, share or pair it over Tailscale.`,
       folderNotRoots: (folder: string) =>
         `The folder ${folder} must belong to the administrator (root), and no other account may be able to change it.`,
+    },
+    // src/main/providers/mcp-elicitation.ts
+    mcpElicitation: {
+      yes: 'Yes',
+      no: 'No',
+      // The two answers to a page that a server asks the person to open. The page's address is a link above them.
+      openedThePage: 'I opened the page',
+      willNotOpenIt: 'I won’t open it',
     },
     // src/server/agent-surfaces: the surfaces that a chat's agent draws in its chat. Its tools answer the agent;
     // the rest is what a window, a paired machine or a browser tab is told, and the message that a press sends.

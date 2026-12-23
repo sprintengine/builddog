@@ -174,9 +174,13 @@ export type ConversationQuestionAnswers = Record<string, string>
  *   switches one on or off, as its composer's server rows do on the desktop:
  *   `serverId` names it as the chat's CLI does, and `action` is one of the
  *   listed chat's `capabilities.mcpServerActions`. Never resumes a chat at
- *   rest: its servers run with its agent. A sign-in is not among them: the
- *   CLI waits for the sign-in's callback on the desktop itself, so one begun
- *   from another device could not be finished there. Needs
+ *   rest: its servers run with its agent. `sign-in` answers the page to sign
+ *   in at (`authUrl`). The CLI waits for the sign-in's callback on the
+ *   desktop's own loopback, so the device's browser ends on an address that
+ *   does not load there: sent again with that address as `callbackUrl`, the
+ *   desktop checks that it is the return of the sign-in it started, and
+ *   requests it itself. A desktop from before sign-ins lists no `sign-in`,
+ *   and a client from before them drops it from the list. Needs
  *   `conversation-mcp-server-actions`; a desktop without it refuses the kind
  *   as `unsupported_command`.
  * - `restartSession` restarts the chat's agent, as its own Restart agent
@@ -268,7 +272,7 @@ export type ConversationCommand =
   | { kind: 'revert'; turnSeq: number; undo?: true; confirmed?: true; files?: string[] }
   | ConversationForkCommand
   | { kind: 'setReasoningEffort'; effort?: string }
-  | { kind: 'mcpServerAction'; serverId: string; action: ConversationWireMcpServerAction }
+  | { kind: 'mcpServerAction'; serverId: string; action: ConversationWireMcpServerAction; callbackUrl?: string }
   | { kind: 'restartSession' }
   | {
       kind: 'scheduleSend'
@@ -321,13 +325,17 @@ export type ConversationRevertAnswer =
   { files: ConversationRevertFile[]; reverted: boolean; kept?: string[] } | { changed: true }
 
 /** What a device may do to one of a live chat's MCP servers (`conversation-mcp-server-actions`). */
-export type ConversationWireMcpServerAction = 'reconnect' | 'enable' | 'disable'
+export type ConversationWireMcpServerAction = 'reconnect' | 'enable' | 'disable' | 'sign-in'
+
+/** The longest address a sign-in may be finished with (`mcpServerAction`'s `callbackUrl`). */
+export const CONVERSATION_MAX_CALLBACK_URL_CHARS = 8_192
 
 /** Every MCP server action a device may ask for. */
 export const CONVERSATION_MCP_SERVER_ACTIONS: readonly ConversationWireMcpServerAction[] = [
   'reconnect',
   'enable',
   'disable',
+  'sign-in',
 ]
 
 /** The modes a `send` may name beside the default one (`conversation-send-mode`). */

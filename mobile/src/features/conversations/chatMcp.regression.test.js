@@ -3,6 +3,8 @@ const { test } = require("node:test");
 const {
   nextMcpRead,
   phoneMcpPill,
+  phoneOffersMcpSignIn,
+  readMcpSignInAnswer,
   readPhoneMcpServers,
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/chatMcpLogic.js");
 const { phonePillRow } = require("../../../.mobile-test-build/mobile/src/features/conversations/chatPillsLogic.js");
@@ -104,4 +106,21 @@ test("the phone reads a chat's servers where it runs on the desktop: the read na
   } finally {
     closeDesktopStudios();
   }
+});
+
+test("a server that waits on a sign-in offers it where the desktop takes one, and the pasted address only where it can be used", () => {
+  const waiting = { id: "figma", status: "needs-auth" };
+  assert.equal(phoneOffersMcpSignIn(waiting, ["reconnect", "sign-in"]), true);
+  // A desktop from before sign-ins lists none, and one that says nothing is not asked.
+  assert.equal(phoneOffersMcpSignIn(waiting, ["reconnect", "enable", "disable"]), false);
+  assert.equal(phoneOffersMcpSignIn(waiting, undefined), false);
+  assert.equal(phoneOffersMcpSignIn({ id: "figma", status: "connected" }, ["sign-in"]), false);
+  const page = "https://auth.example.com/authorize";
+  assert.deepEqual(readMcpSignInAnswer({ authUrl: page, takesCallbackUrl: true }), { ok: true, page, takesAddress: true });
+  assert.deepEqual(readMcpSignInAnswer({ authUrl: page }), { ok: true, page, takesAddress: false });
+  assert.deepEqual(readMcpSignInAnswer({ authUrl: "file:///etc/hosts", takesCallbackUrl: true }), {
+    ok: true,
+    page: null,
+    takesAddress: false,
+  });
 });

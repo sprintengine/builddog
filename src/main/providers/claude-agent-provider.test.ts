@@ -48,6 +48,7 @@ test('claude-agent-provider', async () => {
     await testBypassAnswersSubagentAsksButKeepsSafetyAndRuleAsks()
     await testDeniedToolResultReadsAsDeclined()
     await testAskUserQuestionBecomesQuestionCardAndAnswersFlowBack()
+    await testAnMcpServersQuestionBecomesQuestionCard()
     await testExitPlanModeBecomesPlanCard()
     await testPermissionPresetMapsToSdkPermissionMode()
     await testRootGetsNoBypassOptIn()
@@ -1032,6 +1033,60 @@ test('claude-agent-provider', async () => {
       ['allow', 'deny', 'deny'],
     )
     adapter.disposeAll()
+  }
+
+  async function testAnMcpServersQuestionBecomesQuestionCard(): Promise<void> {
+    const answers: unknown[] = []
+    const { adapter } = createAdapter(async (_userMessage, context) => {
+      const onElicitation = context.options.onElicitation as (
+        request: Record<string, unknown>,
+        options: { signal: AbortSignal; requestId: string },
+      ) => Promise<unknown>
+      const ask = (signal = new AbortController().signal) =>
+        onElicitation(
+          {
+            serverName: 'acme',
+            message: 'Which region?',
+            mode: 'form',
+            requestedSchema: { properties: { region: { type: 'string', enum: ['eu', 'us'] } }, required: ['region'] },
+          },
+          { signal, requestId: 'r1' },
+        )
+      answers.push(await ask())
+      // The server stops waiting: the card comes down and nobody is said to have refused.
+      const stopped = new AbortController()
+      const second = ask(stopped.signal)
+      stopped.abort()
+      answers.push(await second)
+      context.emit({
+        type: 'result',
+        subtype: 'success',
+        is_error: false,
+        session_id: 's1',
+        usage: { input_tokens: 1, output_tokens: 1 },
+      })
+    })
+    await collect(adapter.startSession(SESSION_INPUT) as ConversationEvent[])
+    let cards = 0
+    const events = await collect(adapter.sendTurn(turnInput()) as AsyncIterable<ConversationEvent>, (event) => {
+      if (event.type !== 'approval_requested' || ++cards > 1) return
+      assert.equal(event.payload?.kind, 'question')
+      assert.equal(event.payload?.summary, 'Which region?')
+      void collect(
+        adapter.resolveApproval({
+          ...SESSION_INPUT,
+          turnId: 'turn_1',
+          requestId: event.payload?.requestId as string,
+          approved: true,
+          answers: { 'Which region?': 'eu' },
+        }) as ConversationEvent[],
+      )
+    })
+    assert.deepEqual(answers, [{ action: 'accept', content: { region: 'eu' } }, { action: 'cancel' }])
+    assert.deepEqual(
+      events.filter((event) => event.type === 'approval_resolved').map((event) => event.payload?.approved),
+      [true, false],
+    )
   }
 
   async function testAskUserQuestionBecomesQuestionCardAndAnswersFlowBack(): Promise<void> {

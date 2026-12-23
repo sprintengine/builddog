@@ -8,11 +8,12 @@ import {
   negotiateMcpProtocolVersion,
   SUPPORTED_MCP_PROTOCOL_VERSIONS,
 } from '../../shared/mcp/protocol'
-import type {
-  McpConnectionContext,
-  McpConnectionMetadata,
-  McpToolRegistration,
-  McpToolResult,
+import {
+  toolError,
+  type McpConnectionContext,
+  type McpConnectionMetadata,
+  type McpToolRegistration,
+  type McpToolResult,
 } from '../../shared/modules/mcp-tools'
 import {
   bindGatewayConversation,
@@ -82,6 +83,10 @@ export type McpDispatchGate = {
 export type McpDispatchIo = {
   requestId?: JsonRpcId
   notify?: (message: Record<string, unknown>) => void
+  /** When the message arrived, for a transport that may keep it waiting behind another. */
+  receivedAt?: number
+  /** Told once a tool call only waits, so a transport that runs calls in order may start the next. */
+  onWaiting?: () => void
   /** The caller's connection, while it lasts: when it ends, the call is cancelled as a cancel would. */
   signal?: AbortSignal
   /**
@@ -131,6 +136,20 @@ const runningCalls = new WeakMap<McpConnectionContext, Map<string, AbortControll
 const earlyCancels = new WeakMap<McpConnectionContext, Set<string>>()
 const MAX_EARLY_CANCELS = 64
 const LAUNCH_ENDED_MESSAGE = copy.main.automation.mcpDispatch.theLaunchThisConnectionBelonged
+/**
+ * How often a call that runs on says so to a caller that asked for its
+ * progress. OpenCode gives a call up after 60 seconds of silence and starts
+ * that count again at each progress message (measured with OpenCode 1.18.32,
+ * which held a call open for 330 seconds this way).
+ */
+const CALL_PROGRESS_INTERVAL_MS = 15_000
+/**
+ * How long a caller that asks for progress is trusted to hold a call open,
+ * when its limit was not declared. Asking does not mean that progress keeps
+ * the call alive: Codex 0.179.0 asks for it too, and still gives up at its own
+ * limit, 300 seconds by default.
+ */
+const PROGRESS_CALLER_HOLDS_MS = 300_000
 const callKey = (id: JsonRpcId) => (typeof id === 'number' ? `n:${id}` : `s:${String(id)}`)
 
 export function createMcpDispatcher(options: {
@@ -264,28 +283,49 @@ export function createMcpDispatcher(options: {
               ? meta.progressToken
               : undefined
           let steps = 0
+          const notify = io?.notify
+          const progress: GatewayCallScope['progress'] =
+            progressToken !== undefined && notify
+              ? (update) => {
+                  // MCP progress must rise; a client that names no number still moves it.
+                  steps = Math.max(steps + 1, typeof update.progress === 'number' ? update.progress : 0)
+                  notify({
+                    jsonrpc: '2.0',
+                    method: 'notifications/progress',
+                    params: {
+                      progressToken,
+                      progress: steps,
+                      ...(typeof update.total === 'number' ? { total: update.total } : {}),
+                      ...(update.message ? { message: update.message } : {}),
+                    },
+                  })
+                }
+              : undefined
+          const heldForMs = callContext.metadata.toolTimeoutMs ?? (progress ? PROGRESS_CALLER_HOLDS_MS : undefined)
           const scope: GatewayCallScope = {
             signal: controller.signal,
-            ...(progressToken !== undefined && io?.notify
-              ? {
-                  progress: (update) => {
-                    // MCP progress must rise; a client that names no number still moves it.
-                    steps = Math.max(steps + 1, typeof update.progress === 'number' ? update.progress : 0)
-                    io.notify!({
-                      jsonrpc: '2.0',
-                      method: 'notifications/progress',
-                      params: {
-                        progressToken,
-                        progress: steps,
-                        ...(typeof update.total === 'number' ? { total: update.total } : {}),
-                        ...(update.message ? { message: update.message } : {}),
-                      },
-                    })
-                  },
-                }
-              : {}),
+            receivedAt: io?.receivedAt ?? startedAt,
+            ...(heldForMs === undefined ? {} : { heldForMs }),
+            ...(io?.onWaiting ? { onWaiting: io.onWaiting } : {}),
+            ...(progress ? { progress } : {}),
           }
+          let keepOpen: ReturnType<typeof setTimeout> | undefined
+          const sayStillRunning = (tell: NonNullable<typeof progress>) => {
+            keepOpen = setTimeout(() => {
+              tell({})
+              sayStillRunning(tell)
+            }, CALL_PROGRESS_INTERVAL_MS)
+            keepOpen.unref?.()
+          }
+          if (progress) sayStillRunning(progress)
           try {
+            // Given up on before it started: running it now would do work, such
+            // as starting a sub-agent, that its agent never hears of.
+            if (controller.signal.aborted) {
+              const result = toolError('cancelled', copy.main.automation.mcpDispatch.cancelledBeforeItStarted(name))
+              options.onToolCall?.({ context: callContext, tool: name, args, durationMs: 0, result })
+              return { kind: 'result', value: result as unknown as Record<string, unknown> }
+            }
             const result = await runGatewayCall(scope, () => tool.handler(args, callContext))
             options.onToolCall?.({
               context: callContext,
@@ -306,6 +346,7 @@ export function createMcpDispatcher(options: {
             })
             throw error
           } finally {
+            clearTimeout(keepOpen)
             io?.signal?.removeEventListener('abort', connectionEnded)
             if (key && running.get(key) === controller) running.delete(key)
           }
@@ -390,12 +431,16 @@ function applyDeclaredConnectionMetadata(
     return typeof value === 'string' && value.trim() ? value.trim().slice(0, 256) : undefined
   }
   const agentId = text('agentId')
+  const toolTimeoutMs = params.toolTimeoutMs
   const declared: McpConnectionMetadata = {
     kind: agentId ? 'studio-agent' : 'external-local',
     workspaceId: text('workspaceId'),
     agentId,
     agentName: text('agentName'),
     cliId: text('cliId'),
+    ...(typeof toolTimeoutMs === 'number' && Number.isFinite(toolTimeoutMs) && toolTimeoutMs > 0
+      ? { toolTimeoutMs }
+      : {}),
   }
   if (
     established.kind === 'studio-agent' &&
