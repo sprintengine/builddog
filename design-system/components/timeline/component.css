@@ -123,7 +123,7 @@
 
 /* The head of a side line has no card: it is the line's name. */
 .ds-timeline-item--branch {
-  padding: var(--sem-space-3xs) var(--sem-space-xs);
+  padding: var(--sem-space-3xs) var(--sem-space-lg) var(--sem-space-3xs) var(--sem-space-xs);
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -138,8 +138,17 @@
 .ds-timeline-head {
   display: flex;
   min-inline-size: 0;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--sem-space-xs);
+}
+
+/* The glyph and the time stand on the title's first line, which is 20px high. */
+.ds-timeline-head .ds-timeline-glyph {
+  margin-block-start: 3px; /* ds-lint-allow: centres a 14px glyph on a 20px line */
+}
+
+.ds-timeline-head .ds-timeline-took {
+  line-height: 20px;
 }
 
 .ds-timeline-title {
@@ -198,6 +207,12 @@
   color: var(--sem-color-text-muted);
 }
 
+/* Under a header it starts where the title does, past the chevron, so that the
+ * branch's line passes clear of it. */
+.ds-timeline-item--branch .ds-timeline-quiet {
+  padding-inline-start: calc(14px + var(--sem-space-xs)); /* ds-lint-allow: the width of the glyph */
+}
+
 .ds-timeline-quiet--counts {
   flex-wrap: wrap;
 }
@@ -216,6 +231,9 @@
 }
 
 .ds-timeline-took {
+  flex: none;
   margin-inline-start: auto;
+  font-size: var(--sem-font-size-meta);
+  color: var(--sem-color-text-muted);
   font-variant-numeric: tabular-nums;
 }

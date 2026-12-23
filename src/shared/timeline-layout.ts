@@ -52,6 +52,14 @@ export type TimelineModel = {
   hasBranches: boolean
 }
 
+/**
+ * Whether anything goes under an item's title. Its glyph and its time alone do
+ * not: they stand on the title's own line.
+ */
+export function timelineSaysMore(item: TimelineItemData): boolean {
+  return item.state === 'failed' || Boolean(item.description || item.added || item.removed)
+}
+
 const live = (item: TimelineItemData): boolean => item.state === 'running' || item.state === 'pending'
 
 /** Which items belong to which branch, with whatever is wrong in the data put right. */

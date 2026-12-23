@@ -7,7 +7,7 @@ const path = require("node:path");
 const { test } = require("node:test");
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build");
-const { atEnd, timelineCountsFrom, timelineHasQuietLine, timelineSpoken, timelineTook } = require(
+const { atEnd, timelineCountsFrom, timelineSpoken, timelineTook } = require(
   path.join(buildRoot, "mobile/src/features/panels/timelineLogic.js"),
 );
 const { timelineEntries, timelineList, timelineModel } = require(path.join(buildRoot, "src/shared/timeline-layout.js"));
@@ -25,12 +25,6 @@ test("only an item that runs and has not ended counts up", () => {
   assert.equal(timelineCountsFrom({ key: "a", title: "A", state: "running", startedAt: 5, endedAt: 9 }), undefined);
   assert.equal(timelineCountsFrom({ key: "a", title: "A", state: "done", startedAt: 5 }), undefined);
   assert.equal(timelineTook({ key: "a", title: "A", startedAt: 9_000, endedAt: 0 }), "0.1s", "an end before the start is no time");
-});
-
-test("a title with nothing to say under it has no quiet line, unless it failed", () => {
-  assert.equal(timelineHasQuietLine({ key: "a", title: "A", icon: "edit", state: "pending" }), false);
-  assert.equal(timelineHasQuietLine({ key: "a", title: "A", state: "failed" }), true);
-  assert.equal(timelineHasQuietLine({ key: "a", title: "A", added: 0, removed: 0 }), false);
 });
 
 test("new items come into view only for someone who is at the end", () => {

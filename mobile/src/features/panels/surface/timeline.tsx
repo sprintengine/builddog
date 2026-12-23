@@ -10,6 +10,7 @@ import {
   timelineFoldedAround,
   timelineList,
   timelineModel,
+  timelineSaysMore,
   type TimelineListRow,
   type TimelineStroke,
 } from "../../../../../src/shared/timeline-layout";
@@ -20,7 +21,7 @@ import { useTheme } from "../../../theme/ThemeProvider";
 import { controlSize, fontWeight, iconSize, radius, space, typography } from "../../../theme/tokens";
 import { formatElapsed } from "../../conversations/subagentLogic";
 import { MAX_HEIGHT_POINTS, callbackOf } from "../panelLogic";
-import { atEnd, timelineCountsFrom, timelineHasQuietLine, timelineSpoken, timelineTook } from "../timelineLogic";
+import { atEnd, timelineCountsFrom, timelineSpoken, timelineTook } from "../timelineLogic";
 import { editAckOf, useHostValue, usePanelView } from "./context";
 import { PanelIcon } from "./icons";
 
@@ -230,12 +231,29 @@ function Row({
       {item.title}
     </Text>
   );
-  const quiet = timelineHasQuietLine(item) ? <Quiet item={item} /> : null;
+  const says = timelineSaysMore(item);
+  const header = item.kind === "branch";
+  const mark = hasMark(item) ? (
+    <View style={styles.mark}>
+      <Mark item={item} />
+    </View>
+  ) : null;
+  // What is under a header's title starts where the title does, so the branch's line passes clear of it.
+  const body = (
+    <View style={styles.body}>
+      <View style={styles.titleRow}>
+        {header || says ? null : mark}
+        {title}
+        {header || !says ? <Took item={item} beside /> : null}
+      </View>
+      {says ? <Quiet item={item} /> : null}
+    </View>
+  );
   const states = { selected, ...(folds ? { expanded: open } : {}) };
   return (
     <View style={{ paddingTop: first ? 0 : GAP, paddingLeft: row.indent * INDENT }}>
       <Lines row={row} first={first} />
-      {item.kind === "branch" ? (
+      {header ? (
         <View style={[styles.header, selected ? { backgroundColor: colors.bgSelected } : null]}>
           {folds ? (
             <Pressable
@@ -255,9 +273,8 @@ function Row({
             onPress={() => onSelect(item.key)}
             style={[styles.headerWords, folds ? null : styles.unfolding]}
           >
-            <Mark item={item} />
-            {title}
-            {quiet}
+            {mark}
+            {body}
           </Pressable>
         </View>
       ) : (
@@ -276,20 +293,15 @@ function Row({
             selected ? { backgroundColor: colors.bgSelected, borderColor: colors.borderStrong } : null,
           ]}
         >
-          {quiet ? (
-            title
-          ) : (
-            <View style={styles.titleRow}>
-              <Mark item={item} />
-              {title}
-            </View>
-          )}
-          {quiet}
+          {body}
         </Pressable>
       )}
     </View>
   );
 }
+
+const hasMark = (item: TimelineItemData): boolean =>
+  item.state === "running" || item.state === "failed" || item.state === "pending" || Boolean(item.icon);
 
 /** How an item stands takes the place of its glyph: one mark, not two. */
 function Mark({ item }: { item: TimelineItemData }) {
@@ -302,13 +314,23 @@ function Mark({ item }: { item: TimelineItemData }) {
   return <PanelIcon name={item.icon} color={ink} size={iconSize.sm} />;
 }
 
-/** Under a title, the quiet line: what was done, what changed, and how long it took. Beside it, on a header. */
-function Quiet({ item }: { item: TimelineItemData }) {
+/** How long an item took, or has run for, at the right of its line. */
+function Took({ item, beside = false }: { item: TimelineItemData; beside?: boolean }) {
   const { colors } = useTheme();
   const took = timelineTook(item);
   const since = timelineCountsFrom(item);
+  if (!took && since === undefined) return null;
+  return (
+    <Text numberOfLines={1} style={[typography.meta, { color: colors.textMuted }, styles.digits, styles.took, beside ? styles.beside : null]}>
+      {since === undefined ? took : <Counting since={since} />}
+    </Text>
+  );
+}
+
+/** Under a title, the quiet line: what was done and what changed, and on a card how long it took. */
+function Quiet({ item }: { item: TimelineItemData }) {
+  const { colors } = useTheme();
   const lines = Boolean(item.added || item.removed);
-  const quiet = [typography.meta, { color: colors.textMuted }];
   return (
     // The counts take a line of their own before they cut the words off.
     <View style={[styles.quiet, lines ? styles.wraps : null]}>
@@ -316,12 +338,12 @@ function Quiet({ item }: { item: TimelineItemData }) {
         {item.kind === "branch" ? null : <Mark item={item} />}
         {item.state === "failed" ? <Text style={[typography.meta, { color: colors.toneError }]}>{words.state.failed}</Text> : null}
         {item.description ? (
-          <Text numberOfLines={1} style={[quiet, styles.shrink]}>
+          <Text numberOfLines={1} style={[typography.meta, { color: colors.textMuted }, styles.shrink]}>
             {item.description}
           </Text>
         ) : null}
       </View>
-      {lines || took || since !== undefined ? (
+      {lines || item.kind !== "branch" ? (
         <View style={styles.counts}>
           {lines ? (
             <Text style={[typography.meta, styles.digits]}>
@@ -330,9 +352,7 @@ function Quiet({ item }: { item: TimelineItemData }) {
               {item.removed ? <Text style={{ color: colors.toneError }}>−{item.removed}</Text> : null}
             </Text>
           ) : null}
-          {took || since !== undefined ? (
-            <Text style={[quiet, styles.digits, styles.took]}>{since === undefined ? took : <Counting since={since} />}</Text>
-          ) : null}
+          {item.kind === "branch" ? null : <Took item={item} />}
         </View>
       ) : null}
     </View>
@@ -346,13 +366,15 @@ function Counting({ since }: { since: number }) {
 
 const styles = StyleSheet.create({
   title: { ...typography.body, fontWeight: fontWeight.medium, flexShrink: 1 },
-  titleRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  body: { justifyContent: "center", flexGrow: 1, flexShrink: 1, minWidth: 0, gap: space["2xs"] },
+  titleRow: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
+  mark: { height: typography.body.lineHeight, justifyContent: "center" },
   struck: { textDecorationLine: "line-through" },
-  header: { flexDirection: "row", alignItems: "center", minHeight: HEADER_HEIGHT, borderRadius: radius.control },
+  header: { flexDirection: "row", alignItems: "flex-start", minHeight: HEADER_HEIGHT, borderRadius: radius.control },
   chevron: { width: INDENT, minHeight: HEADER_HEIGHT, alignItems: "center", justifyContent: "center" },
-  headerWords: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: HEADER_HEIGHT, paddingHorizontal: space["2xs"] },
+  headerWords: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "flex-start", gap: space.sm, minHeight: HEADER_HEIGHT, paddingVertical: (HEADER_HEIGHT - typography.body.lineHeight) / 2, paddingLeft: space["2xs"], paddingRight: space.lg },
   unfolding: { paddingLeft: space.sm },
-  card: { borderWidth: 1, borderRadius: radius.control, paddingHorizontal: space.lg, paddingVertical: CARD_PADDING - 1, gap: space["2xs"], minHeight: controlSize.md },
+  card: { borderWidth: 1, borderRadius: radius.control, paddingHorizontal: space.lg, paddingVertical: CARD_PADDING - 1, minHeight: controlSize.md },
   dashed: { borderStyle: "dashed" },
   quiet: { flexDirection: "row", alignItems: "center", columnGap: space.sm, rowGap: space["2xs"], minWidth: 0 },
   wraps: { flexWrap: "wrap" },
@@ -360,5 +382,6 @@ const styles = StyleSheet.create({
   counts: { flexDirection: "row", alignItems: "center", gap: space.sm, flexGrow: 1, flexShrink: 0 },
   shrink: { flexShrink: 1, minWidth: 0 },
   digits: { fontVariant: ["tabular-nums"] },
-  took: { marginLeft: "auto" },
+  took: { marginLeft: "auto", flexShrink: 0 },
+  beside: { lineHeight: typography.body.lineHeight },
 });

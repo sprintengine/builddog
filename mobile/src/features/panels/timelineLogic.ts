@@ -19,16 +19,6 @@ export function timelineCountsFrom(item: TimelineItemData): number | undefined {
   return item.state === "running" && item.endedAt === undefined ? item.startedAt : undefined;
 }
 
-/** Whether anything goes under the title. With nothing there, the item's glyph stands before the title. */
-export function timelineHasQuietLine(item: TimelineItemData): boolean {
-  return (
-    item.state === "failed" ||
-    Boolean(item.description || item.added || item.removed) ||
-    timelineTook(item) !== undefined ||
-    timelineCountsFrom(item) !== undefined
-  );
-}
-
 /** An item as a screen reader says it: its title, how it stands, and what its quiet line shows. */
 export function timelineSpoken(item: TimelineItemData): string {
   return [

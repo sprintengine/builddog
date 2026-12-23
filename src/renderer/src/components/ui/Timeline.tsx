@@ -23,6 +23,7 @@ import {
   timelineGraph,
   timelineList,
   timelineModel,
+  timelineSaysMore,
   type TimelineCrossing,
   type TimelineEntry,
   type TimelineGraphRow,
@@ -574,7 +575,11 @@ function titleInk(item: TimelineItemData): string {
   return 'text-[color:var(--text-strong)]'
 }
 
-/** One item: its title, and under it the quiet line of what was done, what changed and how long it took. */
+/**
+ * One item: its title, and under it the quiet line of what was done, what
+ * changed and how long it took. A time alone makes no line: it stands at the
+ * right of the title.
+ */
 function Item({
   entry,
   id,
@@ -609,7 +614,10 @@ function Item({
       renderIcon(item.icon)
     ) : null
   const changed = added > 0 || removed > 0
-  const quiet = Boolean(description) || changed || state === 'failed' || took !== null
+  const says = timelineSaysMore(item)
+  // A header's time is always on its title's line, and so is any other that would have a line to itself.
+  const elapsed = took === null ? null : <span className="ml-auto shrink-0 tabular-nums">{took}</span>
+  const beside = header || !says
   return (
     <div
       id={id}
@@ -619,84 +627,91 @@ function Item({
       aria-level={entry.depth + 1}
       aria-selected={selected}
       aria-expanded={folds ? open : undefined}
-      className={`flex min-w-0 cursor-pointer flex-col gap-1 text-left ${groundOf(item, selected)} ${header && centred ? 'max-w-full self-center' : ''} ${
-        cursor ? 'group-focus-visible/timeline:focus-ring-inset' : ''
-      }`}
+      className={`flex min-w-0 cursor-pointer items-start gap-1.5 text-left ${groundOf(item, selected)} ${
+        // In the list a header's time ends where the cards' times do.
+        header ? (centred ? 'max-w-full self-center' : 'pr-3') : ''
+      } ${cursor ? 'group-focus-visible/timeline:focus-ring-inset' : ''}`}
     >
-      <span className="flex min-w-0 items-start gap-1.5">
-        {folds ? (
-          <IconButton
-            size="xs"
-            tabIndex={-1}
-            data-timeline-fold=""
-            aria-label={open ? words.collapse(item.title) : words.expand(item.title)}
-            className="-mx-1.5 -my-0.5 shrink-0"
-          >
-            <svg
-              viewBox="0 0 12 12"
-              aria-hidden="true"
-              className={`icon-xs transition-transform ${open ? 'rotate-90' : ''}`}
-              fill="none"
-            >
-              <path
-                d="M4.25 2.5 7.75 6l-3.5 3.5"
-                stroke="currentColor"
-                strokeWidth="1.35"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </IconButton>
-        ) : null}
-        {(header || !quiet) && mark ? (
-          <span
-            className={`flex h-5 shrink-0 items-center ${
-              state === 'abandoned' || !header
-                ? 'text-[color:var(--text-muted)]'
-                : 'text-[color:var(--timeline-branch)]'
-            }`}
-          >
-            {mark}
-          </span>
-        ) : null}
-        <span
-          className={`line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] ${titleInk(item)}`}
+      {folds ? (
+        <IconButton
+          size="xs"
+          tabIndex={-1}
+          data-timeline-fold=""
+          aria-label={open ? words.collapse(item.title) : words.expand(item.title)}
+          className="-mx-1.5 -my-0.5 shrink-0"
         >
-          {item.title}
-        </span>
-        {state === 'done' || state === 'abandoned' ? <span className="sr-only">, {words.state[state]}</span> : null}
-      </span>
-      {quiet ? (
+          <svg
+            viewBox="0 0 12 12"
+            aria-hidden="true"
+            className={`icon-xs transition-transform ${open ? 'rotate-90' : ''}`}
+            fill="none"
+          >
+            <path
+              d="M4.25 2.5 7.75 6l-3.5 3.5"
+              stroke="currentColor"
+              strokeWidth="1.35"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </IconButton>
+      ) : null}
+      {beside && mark ? (
         <span
-          className={`flex min-w-0 items-center gap-x-1.5 gap-y-1 whitespace-nowrap text-meta text-[color:var(--text-muted)] ${
-            // The counts take a line of their own before they cut the words off.
-            changed ? 'flex-wrap' : ''
+          className={`flex h-5 shrink-0 items-center ${
+            state === 'abandoned' || !header ? 'text-[color:var(--text-muted)]' : 'text-[color:var(--timeline-branch)]'
           }`}
         >
-          {(mark && !header) || state === 'failed' || description ? (
-            <span className="flex min-w-0 max-w-full items-center gap-1.5">
-              {header ? null : mark}
-              {state === 'failed' ? (
-                <span className="shrink-0 text-[color:var(--tone-error)]">{words.state.failed}</span>
-              ) : null}
-              {description ? <span className="min-w-0 truncate">{description}</span> : null}
-            </span>
-          ) : null}
-          {changed || took !== null ? (
-            <span className="flex shrink-0 grow items-center gap-1.5">
-              <DiffStatPill
-                added={added}
-                removed={removed}
-                ariaLabel={[
-                  ...(added > 0 ? [words.linesAdded(added)] : []),
-                  ...(removed > 0 ? [words.linesRemoved(removed)] : []),
-                ].join(', ')}
-              />
-              {took === null ? null : <span className="ml-auto shrink-0 tabular-nums">{took}</span>}
+          {mark}
+        </span>
+      ) : null}
+      {/* What is under the title starts where the title does, so a header's line passes clear of it. */}
+      <span className="flex min-w-0 grow flex-col gap-1">
+        <span className="flex min-w-0 items-start gap-1.5">
+          <span
+            className={`line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] ${titleInk(item)}`}
+          >
+            {item.title}
+          </span>
+          {state === 'done' || state === 'abandoned' ? <span className="sr-only">, {words.state[state]}</span> : null}
+          {beside && elapsed ? (
+            <span className="ml-auto flex h-5 shrink-0 items-center pl-1.5 text-meta text-[color:var(--text-muted)]">
+              {elapsed}
             </span>
           ) : null}
         </span>
-      ) : null}
+        {says ? (
+          <span
+            className={`flex min-w-0 items-center gap-x-1.5 gap-y-1 whitespace-nowrap text-meta text-[color:var(--text-muted)] ${
+              // The counts take a line of their own before they cut the words off.
+              changed ? 'flex-wrap' : ''
+            }`}
+          >
+            {(mark && !header) || state === 'failed' || description ? (
+              <span className="flex min-w-0 max-w-full items-center gap-1.5">
+                {header ? null : mark}
+                {state === 'failed' ? (
+                  <span className="shrink-0 text-[color:var(--tone-error)]">{words.state.failed}</span>
+                ) : null}
+                {description ? <span className="min-w-0 truncate">{description}</span> : null}
+              </span>
+            ) : null}
+            {changed || (elapsed && !beside) ? (
+              <span className="flex shrink-0 grow items-center gap-1.5">
+                <DiffStatPill
+                  added={added}
+                  removed={removed}
+                  ariaLabel={[
+                    ...(added > 0 ? [words.linesAdded(added)] : []),
+                    ...(removed > 0 ? [words.linesRemoved(removed)] : []),
+                  ].join(', ')}
+                />
+                {beside ? null : elapsed}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
+      </span>
     </div>
   )
 }

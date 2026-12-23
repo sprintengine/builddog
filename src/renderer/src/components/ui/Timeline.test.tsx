@@ -207,3 +207,23 @@ test('at two thousand items, one more draws its own row and leaves the others al
   expect(rows()).toHaveLength(2000)
   expect(icons).toHaveBeenCalledTimes(1)
 })
+
+test('a time stands on the title’s line, unless a card has something to say under it', () => {
+  const times = { startedAt: 0, endedAt: 11_000 }
+  render({
+    items: [
+      { key: 'read', title: 'Read 2 files', icon: 'file', state: 'done', ...times },
+      { key: 'ran', title: 'Ran it', icon: 'terminal', description: 'Ran 1 command', ...times },
+      { key: 'side', kind: 'branch', title: 'Side line', state: 'failed', description: 'No answer', ...times },
+    ],
+  })
+  /** What stands beside the title, and what stands under it. */
+  const lines = (title: string) => {
+    const head = [...row(title).querySelectorAll('span')].findLast((each) => each.textContent === title)!.parentElement!
+    return [head.textContent, head.nextElementSibling?.textContent]
+  }
+  expect(lines('Read 2 files')).toEqual(['Read 2 files, Done11s', undefined])
+  expect(row('Read 2 files').querySelector('[data-icon="file"]')).not.toBeNull()
+  expect(lines('Ran it')).toEqual(['Ran it', 'Ran 1 command11s'])
+  expect(lines('Side line')).toEqual(['Side line11s', 'FailedNo answer'])
+})
