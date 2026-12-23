@@ -1115,6 +1115,20 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     ...(options.editorSaveHooks ? { editorSaveHooks: options.editorSaveHooks } : {}),
     once: (id, work, voice, method) => once(id, work, voice as Voice, method),
     runtimeId,
+    takeCapture: ({ grant }, uploadId, commandId) => {
+      const id = `captures:${runtimeId(grant, commandId)}`
+      const spent = uploads.spend(grant.clientId, [uploadId], id, 'attachment')
+      if (!spent.ok)
+        return {
+          ok: false,
+          error: { code: spent.code === 'not_found' ? 'not_found' : 'invalid_params', message: spent.message },
+        }
+      return {
+        ok: true,
+        dataBase64: spent.pictures[0]!.bytes.toString('base64'),
+        settle: (kept) => uploads.settle(grant.clientId, id, kept),
+      }
+    },
   })
   const gitRouting = createStudioGitHandlers({
     ...(options.git ? { git: options.git } : {}),

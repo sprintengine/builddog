@@ -1,6 +1,11 @@
 import type { StudioClient, StudioWebSocketConstructor } from '../../packages/client-runtime/src/public'
+import {
+  STUDIO_CAPTURE_UPLOADS_CAPABILITY,
+  STUDIO_MAX_CLIENT_FRAME_BYTES,
+} from '../../packages/studio-protocol/src/public'
 import type { createStudioConversationParts } from '../../src/renderer/src/components/panels/agentChat/studioChat'
 import { conversationNewChatSeed } from '../../src/renderer/src/components/workspace/conversationSpawnOptions'
+import { uploadInPieces } from '../../src/renderer/src/studio/uploadInPieces'
 import { defaultAgent } from '../../src/shared/agent-state'
 import type { ConversationSessionFrame } from '../../src/shared/conversation-runtime'
 import { GATE_WINDOW_ORIGIN, MOCK_PROVIDER } from './client'
@@ -84,6 +89,24 @@ export async function panesServedThere(
   if (!/[\\/]workspaces[\\/][^\\/]+[\\/]browser[\\/]screenshot-localhost-5173-[^\\/]+\.png$/u.test(saved.path))
     throw new Error(`${leg}: the picture was kept at ${saved.path}, not with the project's captures`)
   const read = await client.request('files.readImage', { path: saved.path })
+  if (!client.supports(STUDIO_CAPTURE_UPLOADS_CAPABILITY)) throw new Error(`${leg}: a large picture is not taken`)
+  // One over the size of a frame goes up in pieces first, as the window sends it.
+  const large = Buffer.concat([Buffer.from(CAPTURE, 'base64'), Buffer.alloc(STUDIO_MAX_CLIENT_FRAME_BYTES)])
+  const uploadId = await uploadInPieces(
+    (method, params) => client.request(method, params),
+    { mediaType: 'image/png', name: 'screenshot-large', dataBase64: large.toString('base64') },
+    'attachment',
+  )
+  const kept = await client.request('files.saveDroppedImage', {
+    commandId: `gate-large-capture-${leg}-${Date.now()}`,
+    mediaType: 'image/png',
+    uploadId,
+    folderPath: folder,
+    name: 'screenshot-large',
+  })
+  const whole = await client.request('files.readImage', { path: kept.path })
+  if (!whole.dataUrl.endsWith(large.toString('base64')))
+    throw new Error(`${leg}: the large picture did not read back as it was sent`)
   if (!read.dataUrl.endsWith(CAPTURE)) throw new Error(`${leg}: the picture did not read back as it was sent`)
 
   const path = `${folder.replace(/[\\/]+$/u, '')}/gate-search.txt`

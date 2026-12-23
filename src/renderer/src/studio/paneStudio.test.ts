@@ -37,6 +37,10 @@ vi.mock('./environmentStudio', () => ({
   environmentStudioOutdated: (name: string) => `Update BuildDog on ${name}.`,
 }))
 
+import {
+  STUDIO_MAX_CLIENT_FRAME_BYTES,
+  STUDIO_UPLOAD_CHUNK_BYTES,
+} from '../../../../packages/studio-protocol/src/public'
 import { askStudioOfPaths, distributionOfDrivePath, followMachinePush, machineOfAsk } from './paneStudio'
 
 function distribution(route: string, folders: Array<string | null>, driveMountRoot?: string) {
@@ -193,4 +197,47 @@ test('a pairing that does not reach a folder follows nothing there, and says not
   expect(subscribe).not.toHaveBeenCalled()
   stop()
   expect(asked.released).toBe(1)
+})
+
+test('a capture goes with its call when it fits in a frame, and is sent up in pieces first when it does not', async () => {
+  const { filesApi } = await vi.importActual<typeof import('./files')>('./files')
+  const sent: Array<{ method: string; params: Record<string, unknown> }> = []
+  let serves = (_capability: string) => true
+  asked.client = {
+    request: async (method: string, params: Record<string, unknown>) => {
+      sent.push({ method, params })
+      if (method === 'uploads.begin') return { uploadId: 'up-1', chunkBytes: STUDIO_UPLOAD_CHUNK_BYTES }
+      return method === 'files.saveDroppedImage' ? { path: '/home/dev/.builddog/shot.png' } : {}
+    },
+    supports: (capability: string) => serves(capability),
+    welcome: { environment: {} },
+  }
+  const folder = 'ssh://box/home/dev/app'
+  const small = 'iVBORw0KGgo='
+  expect(await filesApi.saveCapture(folder, { name: 'shot', dataBase64: small })).toBe(
+    'ssh://box/home/dev/.builddog/shot.png',
+  )
+  expect(sent.map((each) => each.method)).toEqual(['files.saveDroppedImage'])
+  expect(sent[0]!.params).toMatchObject({ dataBase64: small, folderPath: '/home/dev/app' })
+
+  // Over the frame limit: every frame fits, the pieces are the picture, and the save names them.
+  sent.length = 0
+  const large = Buffer.alloc(STUDIO_MAX_CLIENT_FRAME_BYTES + 1, 7).toString('base64')
+  expect(await filesApi.saveCapture(folder, { name: 'shot', dataBase64: large })).toBe(
+    'ssh://box/home/dev/.builddog/shot.png',
+  )
+  for (const each of sent) expect(JSON.stringify(each).length).toBeLessThan(STUDIO_MAX_CLIENT_FRAME_BYTES)
+  const pieces = sent.filter((each) => each.method === 'uploads.append').map((each) => each.params.dataBase64)
+  expect(pieces.join('')).toBe(large)
+  expect(sent.at(-1)).toMatchObject({
+    method: 'files.saveDroppedImage',
+    params: { uploadId: 'up-1', folderPath: '/home/dev/app', name: 'shot' },
+  })
+  expect(sent.at(-1)!.params).not.toHaveProperty('dataBase64')
+
+  // A machine whose server is older is told apart in words, and is sent nothing.
+  sent.length = 0
+  serves = (capability) => capability !== 'capture-uploads'
+  await expect(filesApi.saveCapture(folder, { name: 'shot', dataBase64: large })).rejects.toThrow(/BuildDog/)
+  expect(sent).toEqual([])
 })

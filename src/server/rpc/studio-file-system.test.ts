@@ -17,10 +17,12 @@ import { afterEach, test } from 'vitest'
 
 import {
   STUDIO_FILE_SYSTEM_METHODS,
+  STUDIO_MAX_CLIENT_FRAME_BYTES,
+  STUDIO_UPLOAD_CHUNK_BYTES,
   type StudioFileSystemMethod,
   type StudioScope,
 } from '../../../packages/studio-protocol/src/public'
-import { createStudioFileSystem } from '../files/studio-file-system'
+import { createStudioFileSystem, type StudioFileSystem } from '../files/studio-file-system'
 import { MAX_ATTACH_IMAGE_READ_BYTES } from '../../main/filesystem-read-limits'
 import {
   connectLineClient,
@@ -65,6 +67,7 @@ async function serve(
   options: {
     trash?: (path: string) => Promise<void>
     files?: boolean
+    saveCapture?: StudioFileSystem['saveCapture']
     editorSaveHooks?: StudioEditorSaveHooks
   } = {},
 ) {
@@ -75,16 +78,19 @@ async function serve(
     ...(options.files === false
       ? {}
       : {
-          fileSystem: createStudioFileSystem({
-            readableRoots: () => [at.workspace, at.store],
-            writableRoots: () => [at.workspace],
-            trash:
-              options.trash ??
-              (async (path) => {
-                trashed.push(path)
-                rmSync(path, { recursive: true })
-              }),
-          }),
+          fileSystem: {
+            ...createStudioFileSystem({
+              readableRoots: () => [at.workspace, at.store],
+              writableRoots: () => [at.workspace],
+              trash:
+                options.trash ??
+                (async (path) => {
+                  trashed.push(path)
+                  rmSync(path, { recursive: true })
+                }),
+            }),
+            ...(options.saveCapture ? { saveCapture: options.saveCapture } : {}),
+          },
         }),
   })
   cleanups.push(() => started.dispose())
@@ -338,6 +344,66 @@ test('a paired app names only what is really inside the folders Studio knows, by
   assert.equal(failed.t === 'subFailed' && failed.code, 'not_found')
   // Nor is a path on an SSH machine named.
   assert.equal(codeOf(await app.request('files.readText', { path: 'ssh://build-box/etc/hosts' })), 'not_found')
+})
+
+test('a capture too large for a frame is sent up in pieces, kept in its project, and spent once', async () => {
+  const bytes = Buffer.alloc(STUDIO_MAX_CLIENT_FRAME_BYTES + 1, 7)
+  const kept: Array<{ folder: string; name: string; mediaType: string; whole: boolean }> = []
+  let full = true
+  const { started, workspace, outside } = await serve({
+    saveCapture: async (folder, name, input) => {
+      if (full) throw new Error('No space left on the disk.')
+      kept.push({ folder, name, mediaType: input.mediaType, whole: bytes.toString('base64') === input.dataBase64 })
+      return join(folder, 'kept.png')
+    },
+  })
+  const owner = await client(started.path, OWNER_TOKEN)
+  const { uploadId } = resultOf<{ uploadId: string }>(
+    await owner.request('uploads.begin', {
+      mediaType: 'image/png',
+      name: 'shot',
+      byteLength: bytes.length,
+      purpose: 'attachment',
+    }),
+  )
+  for (let offset = 0; offset < bytes.length; offset += STUDIO_UPLOAD_CHUNK_BYTES)
+    resultOf(
+      await owner.request('uploads.append', {
+        uploadId,
+        offset,
+        dataBase64: bytes.subarray(offset, offset + STUDIO_UPLOAD_CHUNK_BYTES).toString('base64'),
+      }),
+    )
+  const save = (params: Record<string, unknown> = {}) =>
+    owner.request('files.saveDroppedImage', {
+      commandId: cid(),
+      mediaType: 'image/png',
+      name: 'shot',
+      folderPath: workspace,
+      uploadId,
+      ...params,
+    })
+  // Another client's upload is not there, and one without a folder is no capture.
+  const app = await client(started.path, pairFakeClient(started.auth, 'app', ['files:read', 'files:write']))
+  assert.equal(
+    codeOf(
+      await app.request('files.saveDroppedImage', {
+        commandId: cid(),
+        mediaType: 'image/png',
+        folderPath: workspace,
+        uploadId,
+      }),
+    ),
+    'not_found',
+  )
+  assert.equal(codeOf(await save({ folderPath: undefined })), 'invalid_params')
+  // A save that fails gives the upload back, for another try.
+  assert.equal(codeOf(await save()), 'unavailable')
+  full = false
+  assert.deepEqual(resultOf(await save()), { path: join(workspace, 'kept.png') })
+  assert.deepEqual(kept, [{ folder: workspace, name: 'shot', mediaType: 'image/png', whole: true }])
+  assert.equal(codeOf(await save()), 'invalid_params', 'it was spent')
+  assert.equal(existsSync(join(outside, 'kept.png')), false)
 })
 
 test('each grant reaches what its scopes name, and nothing more', async () => {

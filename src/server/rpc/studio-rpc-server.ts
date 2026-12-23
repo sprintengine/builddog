@@ -23,6 +23,7 @@ import {
   STUDIO_TERMINAL_HANDOFF_CAPABILITY,
   STUDIO_CHAT_EXPORT_CAPABILITY,
   STUDIO_CLIENT_TOOLS_CAPABILITY,
+  STUDIO_CAPTURE_UPLOADS_CAPABILITY,
   STUDIO_FILE_SYSTEM_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
   STUDIO_CHAT_CONTAINERS_CAPABILITY,
@@ -464,6 +465,8 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY || options.backend.watchContainerSetup !== undefined) &&
         // An extension's archive is staged with `uploads.*`, which the chat surface serves.
         (capability !== STUDIO_EXTENSION_UPLOAD_CAPABILITY || (options.modules !== undefined && chat() !== null)) &&
+        // A large capture is staged with `uploads.*` too, and kept by the files.
+        (capability !== STUDIO_CAPTURE_UPLOADS_CAPABILITY || (options.fileSystem !== undefined && chat() !== null)) &&
         // Dictation's providers are the extensions', and a recording is staged with `uploads.*`.
         (capability !== STUDIO_SPEECH_CAPABILITY || (options.modules?.speech() != null && chat() !== null)),
     ),

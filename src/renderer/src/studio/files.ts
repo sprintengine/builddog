@@ -1,6 +1,8 @@
 import {
+  STUDIO_CAPTURE_UPLOADS_CAPABILITY,
   STUDIO_FILE_SYSTEM_CAPABILITY,
   STUDIO_FILES_CAPABILITY,
+  STUDIO_UPLOAD_CHUNK_BYTES,
   type ContentSearchResult,
   type StudioEditorSave,
   type FileWatchEvent,
@@ -15,8 +17,9 @@ import {
 } from '../../../../packages/studio-protocol/src/public'
 import { isMachinePath, plainPathOf } from '../../../shared/machine-paths'
 import { followWindowStudioPush } from './windowStudioPush'
-import { askStudioOfPaths, followMachinePush } from './paneStudio'
+import { askStudioAtPath, askStudioOfPaths, followMachinePush } from './paneStudio'
 import { watchWindowStudio, windowStudioState } from './windowStudioClient'
+import { uploadInPieces } from './uploadInPieces'
 import { copy } from '../../../shared/copy'
 
 // The window's way to the files on its Studio's machine: the Studio protocol's
@@ -107,6 +110,8 @@ function call<M extends StudioMethod>(
 }
 
 const mention = STUDIO_FILES_CAPABILITY
+/** The base64 of one upload piece, which fits in a frame with room for the call around it. */
+const ONE_PIECE_CHARS = Math.ceil(STUDIO_UPLOAD_CHUNK_BYTES / 3) * 4
 
 export const filesApi: FilesApi = {
   readdir: async (path) => (await call('files.listDirectory', { path })).entries,
@@ -159,16 +164,19 @@ export const filesApi: FilesApi = {
         dataBase64: input.dataBase64,
       })
     ).path,
-  saveCapture: async (folderPath, input) =>
-    (
-      await call('files.saveDroppedImage', {
-        commandId: randomId(),
-        folderPath,
-        name: input.name,
-        mediaType: 'image/png',
-        dataBase64: input.dataBase64,
-      })
-    ).path,
+  saveCapture: async (folderPath, input) => {
+    const capture = { commandId: randomId(), folderPath, name: input.name, mediaType: 'image/png' }
+    // One that fits in a piece goes with the call, which every BuildDog takes.
+    // A larger one would not fit in a frame, so it is sent up in pieces first.
+    if (input.dataBase64.length <= ONE_PIECE_CHARS)
+      return (await call('files.saveDroppedImage', { ...capture, dataBase64: input.dataBase64 })).path
+    const uploadId = await uploadInPieces(
+      (method, params) => askStudioAtPath(folderPath, method, params, STUDIO_CAPTURE_UPLOADS_CAPABILITY, UNSERVED),
+      { mediaType: capture.mediaType, name: input.name, dataBase64: input.dataBase64 },
+      'attachment',
+    )
+    return (await call('files.saveDroppedImage', { ...capture, uploadId }, STUDIO_CAPTURE_UPLOADS_CAPABILITY)).path
+  },
   createFile: async (parentPath, name) =>
     (await call('files.createFile', { commandId: randomId(), parentPath, name })).path,
   createDir: async (parentPath, name) =>

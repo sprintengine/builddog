@@ -19,6 +19,7 @@ import {
   type StudioMethodResult,
   type StudioTopicPayload,
 } from '../../../../../../packages/studio-protocol/src/public'
+import { uploadInPieces } from '../../../studio/uploadInPieces'
 import { mapWithLimit } from '../../../../../shared/concurrency'
 import { randomId as commandId } from '../../../../../shared/random-id'
 import type {
@@ -216,47 +217,17 @@ export const commanded = (work: () => Promise<{ notice?: string }>) =>
     return { ok: true as const, ...(answer.notice ? { notice: answer.notice } : {}) }
   })
 
-/** The decoded length of base64 text, without decoding it. */
-function base64Bytes(base64: string): number {
-  const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0
-  return Math.floor((base64.length * 3) / 4) - padding
-}
-
 /**
  * Stage a picture (or, `purpose: 'attachment'`, a file a keyed send carries,
  * or, `purpose: 'audio'`, a recording to dictate) in pieces and answer its
- * upload id. Pieces are cut on whole base64 quanta, so each is base64 on its
- * own and none is decoded here.
+ * upload id.
  */
-export async function upload(
+export function upload(
   client: ClientSource,
   attachment: Pick<ConversationImageAttachment, 'mediaType' | 'dataBase64' | 'name'>,
   purpose?: 'attachment' | 'audio',
 ): Promise<string> {
-  const byteLength = base64Bytes(attachment.dataBase64)
-  const begun = await ask(client, 'uploads.begin', {
-    mediaType: attachment.mediaType,
-    byteLength,
-    ...(attachment.name === undefined ? {} : { name: attachment.name }),
-    ...(purpose ? { purpose } : {}),
-  })
-  const quanta = Math.max(1, Math.floor(begun.chunkBytes / 3))
-  const step = quanta * 4
-  try {
-    for (let at = 0, offset = 0; at < attachment.dataBase64.length; at += step, offset += quanta * 3) {
-      await ask(client, 'uploads.append', {
-        uploadId: begun.uploadId,
-        offset,
-        dataBase64: attachment.dataBase64.slice(at, at + step),
-      })
-    }
-  } catch (error) {
-    // Begun but not finished: given back, or the Studio holds it against
-    // this window's budget until it expires.
-    void ask(client, 'uploads.discard', { uploadIds: [begun.uploadId] }).catch(() => undefined)
-    throw error
-  }
-  return begun.uploadId
+  return uploadInPieces((method, params) => ask(client, method, params), attachment, purpose)
 }
 
 function sessionFrame(frame: ConversationFollowFrame | { type: 'error'; message: string }): ConversationSessionFrame {

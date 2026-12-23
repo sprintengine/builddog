@@ -1389,7 +1389,9 @@ checks it just before writing and answers `conflict`, leaving the file as it
 is, when the text there is not that. `files.saveDroppedImage` takes
 `folderPath` and `name` (2026-12-23), for a picture taken in the browser pane:
 it is kept with that project's other captures. An older BuildDog ignores both
-and keeps it in its own picture folder. A window asks a paired desktop for its
+and keeps it in its own picture folder. A picture too large for one frame is sent
+up first (`uploads.*`, `purpose: 'attachment'`) and named by `uploadId`, only
+where the BuildDog lists `capture-uploads`; an older one is told to be updated. A window asks a paired desktop for its
 files and git with these same methods, under the pairing's own grant, so only a
 pairing that holds `machine:operate` reaches them, as only it reaches the
 desktop's terminals. `git` (2026-11-13) is git on a BuildDog's machine, by the repository's

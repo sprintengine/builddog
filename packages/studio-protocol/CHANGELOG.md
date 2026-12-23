@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added (a capture larger than one frame)
+
+- `files.saveDroppedImage` takes `uploadId` in place of `dataBase64`, with a
+  `folderPath`: a finished upload of `purpose: 'attachment'` (25 MB at most),
+  spent as the capture is written. The new capability `capture-uploads` says
+  that a BuildDog takes it (`STUDIO_CAPTURE_UPLOADS_CAPABILITY`). An older one
+  refuses the call, so a client sends it only where the capability is listed.
+
 ### Changed (text search on a machine without ripgrep)
 
 - `files.searchContent` answers `engine: 'git'` when the machine has no ripgrep

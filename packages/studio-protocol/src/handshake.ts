@@ -345,6 +345,13 @@ export const STUDIO_SCHEDULE_ATTACHMENTS_CAPABILITY = 'schedule-attachments' as 
 export const STUDIO_FILE_SYSTEM_CAPABILITY = 'file-system' as const
 
 /**
+ * `files.saveDroppedImage` takes `uploadId`: a capture too large for one frame,
+ * sent up first (`uploads.*`, `purpose: 'attachment'`). A Studio without it
+ * refuses such a call, so a client sends one only where this is advertised.
+ */
+export const STUDIO_CAPTURE_UPLOADS_CAPABILITY = 'capture-uploads' as const
+
+/**
  * Git on the Studio's machine (`git.ts`): `git.*`, `github.*` and
  * `versionControl.*`, with the checkout, changelist and clone streams. Every
  * Studio's core serves it.
@@ -860,6 +867,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_SPEECH_CAPABILITY,
   STUDIO_AGENT_SYNC_SETTLE_CAPABILITY,
   STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY,
+  STUDIO_CAPTURE_UPLOADS_CAPABILITY,
 ] as const
 
 /**

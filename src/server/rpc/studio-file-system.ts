@@ -78,6 +78,14 @@ export type StudioFileSystemHandlerOptions = {
   once: Kept
   /** A client's command id, namespaced by the client. */
   runtimeId(grant: StudioGrant, commandId: string): string
+  /** The asker's finished upload of a capture, spent under the command id until it is settled by how it went. */
+  takeCapture(
+    asking: StudioFileSystemAsking,
+    uploadId: string,
+    commandId: string,
+  ):
+    | { ok: true; dataBase64: string; settle(kept: boolean): void }
+    | { ok: false; error: StudioErrorBody & { code: 'not_found' | 'invalid_params' } }
 }
 
 export const UNKNOWN_PATH = copy.server.rpc.studioFileSystem.thatPathIsNotIn
@@ -292,14 +300,28 @@ export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerO
     // picture folder. A capture goes to the store of the project it is for,
     // one that the asker may change.
     'files.saveDroppedImage': (params, asking) => {
-      const { mediaType, dataBase64, commandId, folderPath, name } = params
+      // The bytes, or for a capture the upload that holds them: the parser lets through one of the two.
+      const { mediaType, dataBase64 = '', uploadId, commandId, folderPath, name } = params
       if (folderPath !== undefined)
-        return writing(
+        return writing<'files.saveDroppedImage', 'not_found' | 'invalid_params'>(
           'files.saveDroppedImage',
           params,
           asking,
           [{ raw: folderPath, purpose: 'write' }],
-          async (fs, [folder]) => ({ path: await fs.saveCapture(folder!, name ?? '', { mediaType, dataBase64 }) }),
+          async (fs, [folder]) => {
+            const save = (bytes: string) => fs.saveCapture(folder!, name ?? '', { mediaType, dataBase64: bytes })
+            if (uploadId === undefined) return { path: await save(dataBase64) }
+            const taken = options.takeCapture(asking, uploadId, commandId)
+            if (!taken.ok) return { refused: taken }
+            let kept = false
+            try {
+              const path = await save(taken.dataBase64)
+              kept = true
+              return { path }
+            } finally {
+              taken.settle(kept)
+            }
+          },
         )
       if (!fileSystem) return unserved('files.saveDroppedImage')
       return options.once(
