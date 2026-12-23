@@ -140,7 +140,7 @@ test("fleet ordering puts online desktops first and revoked last", () => {
 });
 
 test("theme preference reads back only known values and round-trips through the adapter", async () => {
-  for (const valid of ["system", "light", "dark"]) {
+  for (const valid of ["system", "builddog-light", "builddog-dark", "light", "dark"]) {
     assert.equal(readThemePreference(valid), valid);
   }
   // Unknown or absent values must not resolve to a guessed theme; the provider

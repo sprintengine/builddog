@@ -8,7 +8,7 @@ import { Screen } from "../../components/Screen";
 import { WorkingMark } from "../../components/WorkingMark";
 import { useNow, useSecondsClock } from "../../components/useNow";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { fontWeight, radius, space, typography, type Theme } from "../../theme/tokens";
+import { fontWeight, radius, raisedCard, raisedControl, space, typography, type Theme } from "../../theme/tokens";
 import {
   agentMessageOffer,
   agentStopOffer,
@@ -326,8 +326,9 @@ function RunningFor({ since }: { since: number }) {
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors } = theme;
+  return StyleSheet.create({
     meta: { ...typography.meta, color: colors.textMuted },
     errorInk: { color: colors.toneError },
     hero: { flexDirection: "row", alignItems: "center", gap: space.lg },
@@ -344,10 +345,10 @@ const createStyles = ({ colors }: Theme) =>
       paddingVertical: space.sm,
       paddingHorizontal: space.lg,
       borderRadius: radius.overlay,
-      backgroundColor: colors.accentPrimarySoft,
+      backgroundColor: colors.toneGoodSoft,
     },
     nowText: { ...typography.meta, fontSize: 13.5, color: colors.textDefault, flexShrink: 1 },
-    nowLabel: { fontWeight: fontWeight.emphasis, color: colors.accentPrimary },
+    nowLabel: { fontWeight: fontWeight.emphasis, color: colors.toneGood },
     group: { ...typography.meta, fontWeight: fontWeight.medium, color: colors.textSubtle, marginTop: space.sm },
     said: {
       borderLeftWidth: 2,
@@ -361,8 +362,8 @@ const createStyles = ({ colors }: Theme) =>
       maxWidth: "90%",
       gap: space.xs,
       padding: space.lg,
+      ...raisedControl(theme),
       borderRadius: radius.overlay,
-      backgroundColor: colors.bgSurface,
     },
     sentText: { ...typography.meta, fontSize: 13.5, color: colors.textDefault },
     blocked: {
@@ -376,24 +377,16 @@ const createStyles = ({ colors }: Theme) =>
     box: {
       gap: space.sm,
       padding: space.lg,
-      borderRadius: radius.overlay,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
-      backgroundColor: colors.bgSurface,
+      ...raisedCard(theme),
     },
     input: { ...typography.meta, fontSize: 15, color: colors.textPrimary, minHeight: 44 },
     children: {
-      borderRadius: radius.overlay,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
-      backgroundColor: colors.bgSurface,
+      ...raisedCard(theme),
       overflow: "hidden",
     },
     report: {
       padding: space.lg,
-      borderRadius: radius.overlay,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
-      backgroundColor: colors.bgSurface,
+      ...raisedCard(theme),
     },
   });
+};

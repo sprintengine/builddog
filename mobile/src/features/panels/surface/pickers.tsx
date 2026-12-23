@@ -6,7 +6,7 @@ import { chatReasoningEfforts } from "../../../../../src/shared/chat-reasoning-e
 import { copy } from "../../../../../src/shared/copy";
 import { ChevronIcon, CliLogo, CloseIcon } from "../../../components/glyphs";
 import { useTheme } from "../../../theme/ThemeProvider";
-import { controlSize, fontWeight, iconSize, radius, space, touchSlop, typography } from "../../../theme/tokens";
+import { controlSize, fontWeight, iconSize, radius, raisedControl, space, touchSlop, typography } from "../../../theme/tokens";
 import { ModelPickerSheet } from "../../conversations/ModelPickerSheet";
 import type { CliRuntime } from "../../conversations/launchLogic";
 import { newChatProviders } from "../../conversations/modelPickerLogic";
@@ -52,7 +52,8 @@ function chatRuntimes(runtimes: readonly CliRuntime[]): CliRuntime[] {
  */
 export function AgentPickerView({ node }: Props) {
   const view = usePanelView();
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const callback = callbackOf(node.props.onChange);
   const given = text(node.props.cli);
   const host = useHostValue<string>({
@@ -80,7 +81,7 @@ export function AgentPickerView({ node }: Props) {
   if (open && disabled) setOpen(false);
   if (!choice && providers.length === 0) {
     return (
-      <View accessibilityLabel={label} style={[styles.trigger, { borderColor: colors.borderDefault }, styles.off]}>
+      <View accessibilityLabel={label} style={[styles.trigger, raisedControl(theme), styles.off]}>
         <Text style={[typography.meta, { color: colors.textMuted }]}>{copy.extensions.components.componentsAgentPicker.noneHere}</Text>
       </View>
     );
@@ -101,8 +102,8 @@ export function AgentPickerView({ node }: Props) {
         onPress={() => setOpen(true)}
         style={({ pressed }) => [
           styles.trigger,
-          { borderColor: colors.borderDefault },
-          pressed ? { backgroundColor: colors.bgHover } : null,
+          raisedControl(theme),
+          pressed ? { backgroundColor: colors.controlFillPressed } : null,
           disabled ? styles.off : null,
         ]}
       >
@@ -152,7 +153,8 @@ const moment = (value: unknown): number | null | undefined =>
  */
 export function DateTimeInputView({ node }: Props) {
   const view = usePanelView();
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const state = useHostValue<number | null>({
     value: moment(node.props.value),
     defaultValue: moment(node.props.defaultValue),
@@ -179,7 +181,7 @@ export function DateTimeInputView({ node }: Props) {
     const bounded = withinBounds(next, min, max);
     if (bounded !== null && bounded !== at) state.change(bounded);
   };
-  const border = invalid ? colors.toneError : colors.borderDefault;
+  const border = invalid ? colors.toneError : colors.cardRing;
   const now = Date.now();
   return (
     <View accessibilityLabel={label} style={styles.dateField}>
@@ -199,7 +201,7 @@ export function DateTimeInputView({ node }: Props) {
         </Pressable>
       ) : (
         <View style={styles.dateRow}>
-          <View style={[styles.day, { borderColor: border }, locked ? styles.off : null]}>
+          <View style={[styles.day, raisedControl(theme), { borderColor: border }, locked ? styles.off : null]}>
             <DayStep label={copy.phone.scheduled.scheduleSheet.theDayBefore} direction="left" disabled={locked} onPress={() => commit(shiftDays(at, -1))} />
             <Text accessibilityLabel={t.day(label)} style={[typography.meta, styles.dayWords, { color: colors.textPrimary }]}>
               {dayWords(at, now, view.locale)}
@@ -231,7 +233,8 @@ export function DateTimeInputView({ node }: Props) {
 }
 
 function DayStep({ label, direction, disabled, onPress }: { label: string; direction: "left" | "right"; disabled: boolean; onPress: () => void }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   return (
     <Pressable
       accessibilityLabel={label}
@@ -265,7 +268,8 @@ function TimeOfDay({
   border: string;
   onChange: (minutes: number) => void;
 }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const shown = formatScheduleTime(minutes);
   const words = `${shown.clock} ${shown.meridiem}`;
   const [draft, setDraft] = useState(words);
@@ -286,7 +290,7 @@ function TimeOfDay({
       onSubmitEditing={commit}
       returnKeyType="done"
       selectTextOnFocus
-      style={[typography.meta, styles.time, { color: colors.textPrimary, borderColor: border }, disabled ? styles.off : null]}
+      style={[typography.meta, styles.time, raisedControl(theme), { color: colors.textPrimary, borderColor: border }, disabled ? styles.off : null]}
       value={draft}
     />
   );

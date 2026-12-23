@@ -324,7 +324,7 @@ const createStyles = ({ colors }: Theme) =>
       borderTopRightRadius: radius.overlay,
       borderWidth: 1,
       borderBottomWidth: 0,
-      borderColor: colors.borderDefault,
+      borderColor: colors.cardRing,
       backgroundColor: colors.bgSurface,
     },
     // Room on the right for the round minimise button over the first row.

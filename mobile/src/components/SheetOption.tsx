@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CheckIcon, iconSize } from "./glyphs";
 import { Toggle } from "./Toggle";
 import { useThemedStyles } from "../theme/ThemeProvider";
-import { radius, space, typography, type Theme } from "../theme/tokens";
+import { radius, raisedControl, space, typography, type Theme } from "../theme/tokens";
 
 interface SheetOptionProps {
   label: string;
@@ -43,11 +43,6 @@ interface SheetOptionProps {
 /**
  * A row inside a `BottomSheet`: label, optional sub-line, and a tick when it is
  * the chosen one.
- *
- * It lived inside New until a second screen gained sheets of its own (the chat
- * now picks its model from one). Two copies of a row that carries the sheet's
- * one filled surface is exactly how the two sheets come to disagree about what
- * a choice looks like, so it moved out whole rather than being replicated.
  */
 export function SheetOption({
   label,
@@ -77,8 +72,6 @@ export function SheetOption({
         pressed && !selected && !disabled ? styles.optionPressed : null,
       ]}
     >
-      {/* On a tile of its own: a glyph in a machine's colour clears its
-          contrast floor on a surface, never on the chosen row's inverse slab. */}
       {icon ? <View style={[styles.iconTile, disabled ? styles.iconOff : null]}>{icon}</View> : null}
       <View style={styles.optionText}>
         <Text
@@ -86,20 +79,19 @@ export function SheetOption({
           style={[
             styles.optionLabel,
             danger ? styles.optionLabelDanger : null,
-            selected ? styles.optionLabelOn : null,
             disabled ? styles.optionLabelOff : null,
           ]}
         >
           {label}
         </Text>
-        {sub ? <Text style={[styles.optionSub, selected ? styles.optionSubOn : null]}>{sub}</Text> : null}
+        {sub ? <Text style={styles.optionSub}>{sub}</Text> : null}
       </View>
       {aside ? (
-        <Text style={[styles.optionAside, selected ? styles.optionSubOn : null, disabled ? styles.optionLabelOff : null]}>
+        <Text style={[styles.optionAside, disabled ? styles.optionLabelOff : null]}>
           {aside}
         </Text>
       ) : null}
-      {selected ? <CheckIcon size={iconSize.sm} tone="buttonInk" /> : null}
+      {selected ? <CheckIcon size={iconSize.sm} tone="textPrimary" /> : null}
       {/* Drawn only: the row is the control, and says its state itself. */}
       {isSwitch ? (
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
@@ -110,8 +102,9 @@ export function SheetOption({
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors } = theme;
+  return StyleSheet.create({
     option: {
       flexDirection: "row",
       alignItems: "center",
@@ -121,10 +114,9 @@ const createStyles = ({ colors }: Theme) =>
       paddingHorizontal: space.lg,
       paddingVertical: space.lg,
     },
-    // The chosen one is the inverse-ink slab the mockup draws — a sheet's one
-    // filled surface, and the place a choice is loud.
+    // The chosen one is a soft neutral fill with a check, as on the desktop.
     optionOn: {
-      backgroundColor: colors.buttonBg,
+      backgroundColor: colors.bgSelected,
     },
     optionPressed: {
       backgroundColor: colors.bgHover,
@@ -142,9 +134,6 @@ const createStyles = ({ colors }: Theme) =>
     optionLabelDanger: {
       color: colors.toneError,
     },
-    optionLabelOn: {
-      color: colors.buttonInk,
-    },
     optionSub: {
       ...typography.meta,
       color: colors.textSubtle,
@@ -154,20 +143,14 @@ const createStyles = ({ colors }: Theme) =>
       color: colors.textSubtle,
       fontVariant: ["tabular-nums"],
     },
-    optionSubOn: {
-      color: colors.buttonInk,
-      opacity: 0.7,
-    },
     optionLabelOff: {
       color: colors.textDisabled,
     },
     iconTile: {
-      width: 28,
-      height: 28,
-      borderRadius: radius.chip,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
-      backgroundColor: colors.bgSurfaceRaised,
+      width: 32,
+      height: 32,
+      borderRadius: radius.control,
+      ...raisedControl(theme),
       alignItems: "center",
       justifyContent: "center",
     },
@@ -175,3 +158,4 @@ const createStyles = ({ colors }: Theme) =>
       opacity: 0.5,
     },
   });
+};

@@ -119,7 +119,7 @@ function StepMark({ status, color }: { status: "completed" | "in_progress" | "pe
 }
 
 /**
- * A pill's ground and hairline: neutral while calm, and the tone's wash while
+ * A pill's ground and hairline: a raised control's while calm, and the tone's wash while
  * its state needs the person, as the desktop's `ChatPill` draws them.
  */
 function pillGround(
@@ -129,8 +129,8 @@ function pillGround(
 ): { borderColor: string; backgroundColor: string } {
   if (!tone)
     return {
-      borderColor: pressedOrOpen ? colors.borderStrong : colors.borderDefault,
-      backgroundColor: pressedOrOpen ? colors.bgActive : colors.bgHover,
+      borderColor: pressedOrOpen ? colors.borderStrong : colors.cardRing,
+      backgroundColor: pressedOrOpen ? colors.controlFillPressed : colors.controlFill,
     };
   const ink = tone === "warn" ? colors.toneWarn : colors.toneError;
   return {
@@ -572,7 +572,8 @@ function createStyles(theme: Theme) {
       paddingLeft: space.sm,
       paddingRight: space.md,
       borderRadius: radius.chip,
-      borderWidth: StyleSheet.hairlineWidth * 2,
+      borderWidth: 1,
+      boxShadow: theme.depth.lift,
     },
     showPill: { alignSelf: "flex-start" },
     pillText: { ...typography.meta, color: colors.textPrimary },

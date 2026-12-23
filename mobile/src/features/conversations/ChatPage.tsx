@@ -14,7 +14,7 @@ import {
 } from "../../components/glyphs";
 import { useReducedMotion } from "../../components/motion";
 import { useThemedStyles } from "../../theme/ThemeProvider";
-import { iconSize, radius, space, typography, type Theme } from "../../theme/tokens";
+import { iconSize, radius, raisedCard, raisedControl, space, typography, type Theme } from "../../theme/tokens";
 import { urlHost, type ChatActivity, type ChatActivityKind } from "./chatActivity";
 import { ConversationPicture, type ChatImages, type SentImages } from "./ConversationImage";
 import { SentPhotoSquares } from "./SentPhotoSquares";
@@ -343,6 +343,7 @@ export function ChatPage({
             icon={<ChevronIcon direction="left" size={iconSize.md} tone="textPrimary" />}
             label={view === "page" ? copy.phone.conversations.chatPage.backToTheChat : copy.phone.conversations.chatPage.back}
             onPress={back}
+            variant="floating"
           />
         </View>
       </View>
@@ -420,8 +421,9 @@ function GroupRow({
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors } = theme;
+  return StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.bgApp },
     content: { paddingHorizontal: space.xl },
     float: { position: "absolute", left: space.lg },
@@ -429,10 +431,8 @@ const createStyles = ({ colors }: Theme) =>
     mark: {
       width: 72,
       height: 72,
+      ...raisedControl(theme),
       borderRadius: radius.shell,
-      backgroundColor: colors.bgSurfaceRaised,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.borderSubtle,
       alignItems: "center",
       justifyContent: "center",
       marginBottom: space["2xs"],
@@ -442,10 +442,7 @@ const createStyles = ({ colors }: Theme) =>
     chip: { flexDirection: "row", alignItems: "center", gap: space["2xs"], maxWidth: 200 },
     chipText: { ...typography.meta, color: colors.textMuted },
     group: {
-      borderRadius: radius.shell,
-      backgroundColor: colors.bgSurfaceRaised,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.borderSubtle,
+      ...raisedCard(theme),
       overflow: "hidden",
       marginBottom: space.lg,
     },
@@ -472,3 +469,4 @@ const createStyles = ({ colors }: Theme) =>
     picture: { marginBottom: space.lg },
     caption: { ...typography.meta, color: colors.textMuted, marginTop: space["2xs"] },
   });
+};

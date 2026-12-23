@@ -22,8 +22,8 @@ const { glyphSurfaces, nonTextContrastFloor } = require(
   path.join(buildRoot, "mobile/src/components/glyphs/lifecycleTone.js"),
 );
 
-const THEMES = { dark: themes.dark.colors, light: themes.light.colors };
-const darkColors = THEMES.dark;
+const THEMES = Object.fromEntries(Object.entries(themes).map(([name, theme]) => [name, theme.colors]));
+const darkColors = themes.dark.colors;
 
 test("the phone picks the desktop's glyph for a name", () => {
   for (const [name, id] of [
@@ -67,7 +67,7 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-test("both inks clear the 3:1 glyph floor on their tile, on every surface, in both themes", () => {
+test("both inks clear the 3:1 glyph floor on their tile, on every surface, in every theme", () => {
   const failures = [];
   for (const [themeName, colors] of Object.entries(THEMES)) {
     for (const surface of glyphSurfaces) {

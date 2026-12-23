@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type TextStyle } from "r
 import { CopyButton } from "../../components/CopyButton";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
-import { fontWeight, radius, space, typography, type Theme } from "../../theme/tokens";
+import { fontWeight, radius, raisedControl, space, typography, type Theme } from "../../theme/tokens";
 import { displayText } from "../diff/unifiedDiff";
 import {
   ansiLines,
@@ -420,18 +420,16 @@ const EditBlock = memo(function EditBlock({ edit, subject }: { edit: EditView; s
 const CODE_SIZE = 12;
 const CODE_LINE = 17;
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors } = theme;
+  return StyleSheet.create({
     wrap: { gap: space.xs, marginTop: space["2xs"], marginBottom: space.sm },
     pressed: { opacity: 0.6 },
     mono: { fontFamily: monoFontFamily, fontSize: CODE_SIZE, lineHeight: CODE_LINE },
-    // A command and its output stand on the inset a command's output takes,
-    // one step off the conversation's ground.
+    // A command and its output stand on one raised card.
     terminal: {
-      backgroundColor: colors.agentInset,
-      borderRadius: radius.control,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.borderSubtle,
+      ...raisedControl(theme),
+      borderRadius: radius.overlay,
       overflow: "hidden",
     },
     commandRow: {
@@ -459,10 +457,8 @@ const createStyles = ({ colors }: Theme) =>
     },
     output: { color: colors.textDefault },
     panel: {
-      backgroundColor: colors.agentInset,
-      borderRadius: radius.control,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.borderSubtle,
+      ...raisedControl(theme),
+      borderRadius: radius.overlay,
       paddingHorizontal: space.md,
       paddingVertical: space.sm,
       gap: space.xs,
@@ -482,7 +478,7 @@ const createStyles = ({ colors }: Theme) =>
     gutter: { color: colors.textDisabled },
     errorInk: { color: colors.toneError },
     goodInk: { color: colors.toneGood },
-    liveInk: { color: colors.accentPrimary },
+    liveInk: { color: colors.toneGood },
     bold: { fontWeight: fontWeight.emphasis } as TextStyle,
     ansiRed: { color: colors.toneError },
     ansiGreen: { color: colors.toneGood },
@@ -500,3 +496,4 @@ const createStyles = ({ colors }: Theme) =>
     diffText: { flex: 1, color: colors.textDefault },
     gap: { color: colors.textSubtle, paddingVertical: space["3xs"] },
   });
+};
