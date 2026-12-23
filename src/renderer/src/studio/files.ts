@@ -67,6 +67,8 @@ export type FilesApi = {
     options?: { roots?: readonly string[]; save?: StudioEditorSave; ifTextHash?: string },
   ): Promise<{ text?: string }>
   saveDroppedImage(input: { mediaType: string; dataBase64: string }): Promise<string>
+  /** A picture taken in the browser pane, kept with the project's others on the folder's own machine. */
+  saveCapture(folderPath: string, input: { name: string; dataBase64: string }): Promise<string>
   createFile(parentDir: string, name: string): Promise<string>
   createDir(parentDir: string, name: string): Promise<string>
   /** As `createDir`, but a folder already there (and any missing parents) is fine. */
@@ -154,6 +156,16 @@ export const filesApi: FilesApi = {
       await call('files.saveDroppedImage', {
         commandId: randomId(),
         mediaType: input.mediaType,
+        dataBase64: input.dataBase64,
+      })
+    ).path,
+  saveCapture: async (folderPath, input) =>
+    (
+      await call('files.saveDroppedImage', {
+        commandId: randomId(),
+        folderPath,
+        name: input.name,
+        mediaType: 'image/png',
         dataBase64: input.dataBase64,
       })
     ).path,

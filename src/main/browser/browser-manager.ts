@@ -1,5 +1,4 @@
 import { execFile } from 'node:child_process'
-import { writeFile } from 'node:fs/promises'
 import { chmodSync, existsSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -30,6 +29,7 @@ import {
   type BrowserRecordingState,
   type BrowserRegisterInput,
   type BrowserRegisterResult,
+  type BrowserCapturedImage,
   type BrowserScreenshotResult,
   type BrowserTabState,
   type LocalServer,
@@ -44,6 +44,7 @@ import { listProcListeners } from '../../server/web/preview-ports'
 import { safeExternalUrl } from '../ipc/external-url'
 import { parsePsTree, type ProcRow } from '../terminal-subtree-probe'
 import { ensureWorkspaceStoreDir, ensureWorkspaceStoreDirSync } from '../workspace-store'
+import { writeCaptureFile } from './capture-file'
 import { createAgentDownloads, reportedDownloadUrl, type AgentDownloadItem } from './agent-downloads'
 import { copy } from '../../shared/copy'
 
@@ -357,36 +358,6 @@ async function probeLocalServer(browserSession: Session, url: string): Promise<b
     return false
   } finally {
     clearTimeout(timer)
-  }
-}
-
-/** Local wall-clock stamp (`2026-09-04_08-18-02`): the file is named for the person's clock, not UTC. */
-export function fileStamp(now = new Date()): string {
-  const two = (n: number) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}_${two(now.getHours())}-${two(now.getMinutes())}-${two(now.getSeconds())}`
-}
-
-/**
- * Write a capture as `<name>-<stamp>.png` in `directory`, never over another
- * file. The stamp is to the second, so a second capture within it (an agent
- * taking two in a row) is numbered `-2`, `-3`, … instead of replacing the
- * first, which an earlier message may already show. Returns the path written.
- */
-export async function writeCaptureFile(
-  directory: string,
-  name: string,
-  data: Uint8Array,
-  now = new Date(),
-): Promise<string> {
-  const base = `${name}-${fileStamp(now)}`
-  for (let n = 1; ; n += 1) {
-    const file = join(directory, n === 1 ? `${base}.png` : `${base}-${n}.png`)
-    try {
-      await writeFile(file, data, { flag: 'wx' })
-      return file
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || n >= 1000) throw error
-    }
   }
 }
 
@@ -872,6 +843,31 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
     }
   }
 
+  /** The page as it is drawn, or the asked part of it, and the stem its file is named by. */
+  async function pictureOf(
+    tab: BrowserTab,
+    input: BrowserCaptureInput,
+  ): Promise<{ ok: true; image: Electron.NativeImage; name: string } | { ok: false; message: string }> {
+    const full = await capturePage(tab.wc)
+    const fullSize = full.getSize()
+    if (fullSize.width === 0 || fullSize.height === 0)
+      return { ok: false, message: copy.main.browser.browserManager.thePageHadNothingTo }
+    const name = `${input.kind}-${hostSlug(tab.state.url)}`
+    if (!input.rect) return { ok: true, image: full, name }
+    // The guest reports CSS px; the capture is in the view's DIP, which
+    // differ by the zoom factor. Pad, then clamp to what was captured.
+    const crop = cropRect(input.rect, tab.wc.getZoomFactor(), fullSize)
+    if (!crop) return { ok: false, message: copy.main.browser.browserManager.theElementIsOutsideThe }
+    return { ok: true, image: full.crop(crop), name }
+  }
+
+  function captureFailed(error: unknown): { ok: false; message: string } {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : copy.main.browser.browserManager.theCaptureFailed,
+    }
+  }
+
   function requireTab(tabId: string): BrowserTab | null {
     const tab = tabs.get(tabId)
     if (!tab || tab.wc.isDestroyed()) {
@@ -1229,29 +1225,33 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
         return { ok: false, message: copy.main.browser.browserManager.theWorkspaceFolderIsNot }
       }
       try {
-        const full = await capturePage(tab.wc)
-        const fullSize = full.getSize()
-        if (fullSize.width === 0 || fullSize.height === 0)
-          return { ok: false, message: copy.main.browser.browserManager.thePageHadNothingTo }
-        let image = full
-        if (input.rect) {
-          // The guest reports CSS px; the capture is in the view's DIP, which
-          // differ by the zoom factor. Pad, then clamp to what was captured.
-          const crop = cropRect(input.rect, tab.wc.getZoomFactor(), fullSize)
-          if (!crop) return { ok: false, message: copy.main.browser.browserManager.theElementIsOutsideThe }
-          image = full.crop(crop)
-        }
-        const size = image.getSize()
+        const taken = await pictureOf(tab, input)
+        if (!taken.ok) return taken
+        const size = taken.image.getSize()
         // In the store in the person's home, never in the project: a capture
         // is the app's, and in the project it was one more file to ignore.
         const directory = await ensureWorkspaceStoreDir(resolve(workspaceRoot), 'browser')
-        const file = await writeCaptureFile(directory, `${input.kind}-${hostSlug(tab.state.url)}`, image.toPNG())
+        const file = await writeCaptureFile(directory, taken.name, taken.image.toPNG())
         return { ok: true, path: file, width: size.width, height: size.height }
       } catch (error) {
-        return {
-          ok: false,
-          message: error instanceof Error ? error.message : copy.main.browser.browserManager.theCaptureFailed,
-        }
+        return captureFailed(error)
+      }
+    },
+
+    /**
+     * The same picture as bytes, for a tab beside a chat on another machine:
+     * its project's store is there, so the window hands the picture to that
+     * machine's server, which writes it.
+     */
+    async captureImage(input: BrowserCaptureInput): Promise<BrowserCapturedImage> {
+      const tab = requireTab(input.tabId)
+      if (!tab) return { ok: false, message: copy.main.browser.browserManager.thisBrowserTabIsGone }
+      try {
+        const taken = await pictureOf(tab, input)
+        if (!taken.ok) return taken
+        return { ok: true, name: taken.name, dataBase64: taken.image.toPNG().toString('base64') }
+      } catch (error) {
+        return captureFailed(error)
       }
     },
 

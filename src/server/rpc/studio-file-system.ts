@@ -288,8 +288,19 @@ export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerO
           return text === params.text ? {} : { text }
         },
       ),
-    // It names no path: the picture goes to Studio's own picture folder.
-    'files.saveDroppedImage': ({ mediaType, dataBase64, commandId }, asking) => {
+    // With no folder it names no path: the picture goes to Studio's own
+    // picture folder. A capture goes to the store of the project it is for,
+    // one that the asker may change.
+    'files.saveDroppedImage': (params, asking) => {
+      const { mediaType, dataBase64, commandId, folderPath, name } = params
+      if (folderPath !== undefined)
+        return writing(
+          'files.saveDroppedImage',
+          params,
+          asking,
+          [{ raw: folderPath, purpose: 'write' }],
+          async (fs, [folder]) => ({ path: await fs.saveCapture(folder!, name ?? '', { mediaType, dataBase64 }) }),
+        )
       if (!fileSystem) return unserved('files.saveDroppedImage')
       return options.once(
         `files.saveDroppedImage:${options.runtimeId(asking.grant, commandId)}`,

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added (a capture kept with its project on the chat's machine)
+
+- `files.saveDroppedImage` takes `folderPath` and `name`. With a folder, the
+  picture is kept with the other browser captures of the project that the
+  folder is in, named by `name` and the time, and a client that is not an owner
+  names only a folder that it may change (`not_found` otherwise). A BuildDog
+  that does not know them keeps the picture in its own picture folder, as
+  before, and answers that path.
+
 ### Added (saved layout templates kept the same on the owner's desktops)
 
 - `AgentLaunchSettings.layoutTemplates` (optional) holds the chat layouts that

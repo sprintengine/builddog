@@ -9,6 +9,7 @@ import {
   BROWSER_SELECTION_CHANNEL,
   BROWSER_SELECTION_MOVED_CHANNEL,
   BROWSER_WEBPREFERENCES,
+  type BrowserCaptureInput,
   type BrowserConfig,
   type BrowserHostKey,
   type BrowserPageSelection,
@@ -55,7 +56,7 @@ import {
   sendTextToFocusedAgent,
 } from './browserPick'
 import { QUOTE_TOKEN_MAX_CHARS, pageQuoteAsMarkdown, quoteToken } from '../../../../../../shared/chat-quotes'
-import { deliverPageQuoteToWorkspaceChat } from '../../../panels/agentChat/composerHandoff'
+import { deliverPageQuoteToWorkspaceChat, deliverQuoteToWorkspaceChat } from '../../../panels/agentChat/composerHandoff'
 import {
   QUOTE_MAX_CHARS,
   QuoteToolbar,
@@ -66,7 +67,9 @@ import { usePaneHost } from '../paneHost'
 import { replayGuestFocusAsPress } from './guestPress'
 import { copy as appCopy } from '../../../../../../shared/copy'
 import { usePaneChat } from '../../../panels/agentChat/paneChat'
+import { usePaneFolder } from '../../../panels/agentChat/paneFolder'
 import { browserConfig } from './browserConfig'
+import { saveBrowserCapture, type SavedCapture } from './saveCapture'
 
 // The browser tab (browser-pane epic): a `<webview>` guest the renderer mounts
 // and main drives. The element is created once per tab and never re-keyed —
@@ -219,12 +222,17 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
   const setPaneTabFloating = useWorkspaceStore((s) => s.setPaneTabFloating)
   const paneHost = usePaneHost()
   const notePaneRecentUrl = useWorkspaceStore((s) => s.notePaneRecentUrl)
-  const workspaceRoot = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.folderPath ?? null)
   // A stable empty list: a selector minting `[]` per call is a new snapshot
   // every render, which zustand's useSyncExternalStore turns into an update
   // loop (React #185).
   // The route of the chat this tab sits beside, by its address; null for this computer's.
   const chatRoute = usePaneChat(workspaceId).environment?.route ?? null
+  // The project's folder, on whichever machine the chat runs on.
+  const folderPath = usePaneFolder(workspaceId).folderPath
+  const saveCapture = useCallback(
+    (input: BrowserCaptureInput): Promise<SavedCapture> => saveBrowserCapture(input, chatRoute, folderPath),
+    [chatRoute, folderPath],
+  )
   const recentUrls = useWorkspaceStore(
     (s) => chatViewOfWorkspace(s, workspaceId)?.paneState?.recentUrls ?? NO_RECENT_URLS,
   )
@@ -523,8 +531,8 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
         if (delivery === 'failed') return void (await copyPageQuote(citation, delivery))
       }
       let screenshotPath: string | null = null
-      if (workspaceRoot) {
-        const capture = await window.api.browserCapture({ tabId: tab.id, rect: picked.rect, kind: 'element' })
+      if (folderPath) {
+        const capture = await saveCapture({ tabId: tab.id, rect: picked.rect, kind: 'element' })
         if (capture.ok) screenshotPath = capture.path
       }
       const block = buildBrowserElementBlock(picked, screenshotPath)
@@ -557,7 +565,7 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
             : appCopy.workspace.pane.browser.browserTab.theFocusedAgentHasNo,
       })
     },
-    [copyPageQuote, deliverPageQuote, onScreen, tab.id, workspaceId, workspaceRoot],
+    [copyPageQuote, deliverPageQuote, onScreen, tab.id, workspaceId, folderPath, saveCapture],
   )
 
   useEffect(() => {
@@ -635,11 +643,11 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
         )
         return
       }
-      if (!workspaceRoot) {
+      if (!folderPath) {
         showToast({ tone: 'warn', title: appCopy.workspace.pane.browser.browserTab.openAProjectFolderTo })
         return
       }
-      const result = await window.api.browserCapture({ tabId: tab.id, kind: 'screenshot' })
+      const result = await saveCapture({ tabId: tab.id, kind: 'screenshot' })
       if (!result.ok) {
         showToast({
           tone: 'error',
@@ -648,7 +656,7 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
         })
         return
       }
-      const fileName = result.path.split('/').pop() ?? result.path
+      const fileName = result.path.split(/[\\/]/u).pop() ?? result.path
       if (intent === 'save') {
         showToast({
           tone: 'good',
@@ -658,8 +666,10 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
         return
       }
       // not-copy: a turn sent to the focused agent as its input, which the agent reads rather than a person.
-      const sent = await sendTextToFocusedAgent(workspaceId, `Look at the screenshot at ${result.path}`)
-      if (sent.ok)
+      const words = `Look at the screenshot at ${result.path}`
+      // A terminal's prompt, or else the composer of the chat beside the page.
+      const sent = await sendTextToFocusedAgent(workspaceId, words)
+      if (sent.ok || deliverQuoteToWorkspaceChat(workspaceId, words))
         showToast({
           tone: 'good',
           title: appCopy.workspace.pane.browser.browserTab.screenshotSentToTheAgent,
@@ -674,7 +684,7 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
         })
       }
     },
-    [tab.id, workspaceId, workspaceRoot],
+    [tab.id, workspaceId, folderPath, saveCapture],
   )
 
   const hasPage = Boolean(state ? state.url && state.url !== 'about:blank' : initialSrcRef.current !== 'about:blank')
@@ -863,13 +873,13 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
                     id: 'save',
                     label: appCopy.workspace.pane.browser.browserTab.saveToWorkspace,
                     onSelect: () => void capturePage('save'),
-                    disabled: !canCapture || !workspaceRoot,
+                    disabled: !canCapture || !folderPath,
                   },
                   {
                     id: 'send',
                     label: appCopy.workspace.pane.browser.browserTab.sendToAgent,
                     onSelect: () => void capturePage('send'),
-                    disabled: !canCapture || !workspaceRoot,
+                    disabled: !canCapture || !folderPath,
                   },
                 ]}
               />

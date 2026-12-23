@@ -44,8 +44,12 @@ export type AttachmentImageInput = {
 // to `fallbackStem`.
 export function safeImageFileName(rawName: unknown, fallbackStem: string, extension: string): string {
   const suggested = typeof rawName === 'string' ? basename(rawName) : ''
-  const stem = suggested
-    .slice(0, suggested.length - extname(suggested).length)
+  return `${safeImageStem(suggested.slice(0, suggested.length - extname(suggested).length), fallbackStem)}.${extension}`
+}
+
+/** A name with no extension, held to what every file system takes. */
+export function safeImageStem(rawStem: string, fallbackStem: string): string {
+  const stem = rawStem
     .replace(/[\u0000-\u001f<>:"/\\|?*]/gu, ' ')
     .replace(/\s+/gu, ' ')
     .replace(/^[.\s]+|[.\s]+$/gu, '')
@@ -54,7 +58,7 @@ export function safeImageFileName(rawName: unknown, fallbackStem: string, extens
   // Windows keeps device names for itself, whatever follows the first dot:
   // `CON.png` and `nul.tar.png` cannot be created there.
   const usable = WINDOWS_DEVICE_NAME.test(stem) ? `_${stem}` : stem
-  return `${usable || fallbackStem}.${extension}`
+  return usable || fallbackStem
 }
 
 /** A stem Windows reads as a device: CON, PRN, AUX, NUL, COM1–9, LPT1–9 (and the superscript digits), alone or before a dot. */
@@ -99,7 +103,7 @@ export async function writeAttachmentImageFile(input: AttachmentImageInput, fall
   return filePath
 }
 
-function imageBytesOf(input: AttachmentImageInput): { bytes: Buffer; extension: string } {
+export function imageBytesOf(input: AttachmentImageInput): { bytes: Buffer; extension: string } {
   const mediaType = typeof input?.mediaType === 'string' ? input.mediaType : ''
   const extension = ATTACHMENT_IMAGE_EXTENSIONS[mediaType]
   if (!extension) throw new Error(copy.main.attachmentImageFile.onlyPNGJPEGWebPAnd)

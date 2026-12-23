@@ -290,6 +290,10 @@ test('a paired app names only what is really inside the folders Studio knows, by
     ['files.writeText', { path: join(store, 'planted.txt'), text: 'x' }],
     ['files.createFile', { parentPath: join(workspace, 'link'), name: 'planted.txt' }],
     ['files.createDirectory', { parentPath: outside, name: 'planted' }],
+    [
+      'files.saveDroppedImage',
+      { folderPath: outside, name: 'shot', mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=' },
+    ],
     ['files.rename', { path: secret, name: 'gone.txt' }],
     ['files.move', { path: join(workspace, 'a.txt'), toFolder: join(workspace, 'link') }],
     ['files.copy', { path: secret, toFolder: workspace, onConflict: 'rename' }],

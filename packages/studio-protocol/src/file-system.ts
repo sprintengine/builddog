@@ -183,10 +183,15 @@ export type StudioFileSystemMethodMap = {
     result: { text?: string }
     errors: Unknown | 'refused_by_extension' | 'conflict'
   }
-  /** Keep a dropped or pasted picture in Studio's own picture folder; answers where. */
+  /**
+   * Keep a dropped or pasted picture in Studio's own picture folder; answers
+   * where. With `folderPath`, a picture taken in the browser pane is kept with
+   * that project's other captures instead, named by `name` and the time.
+   */
   'files.saveDroppedImage': {
-    params: Commanded<{ mediaType: string; dataBase64: string }>
+    params: Commanded<{ mediaType: string; dataBase64: string; folderPath?: string; name?: string }>
     result: { path: string }
+    errors: Unknown
   }
   /** A new empty file named `name` in a folder; fails if the name is taken. */
   'files.createFile': {
@@ -364,7 +369,16 @@ export const STUDIO_FILE_SYSTEM_METHODS: StudioMethodTable<StudioFileSystemMetho
         value.dataBase64.length > STUDIO_MAX_DROPPED_IMAGE_CHARS
       )
         return refuse('"dataBase64" is the picture, at most 32 MB.')
-      return studioParams({ mediaType: value.mediaType, dataBase64: value.dataBase64 })
+      if (value.folderPath !== undefined && !isStudioPath(value.folderPath))
+        return refuse('"folderPath" is a folder of the project that the picture is kept for.')
+      if (value.name !== undefined && (!shortText(value.name, 200) || !entryName(value.name)))
+        return refuse('"name" is the start of the picture’s file name, with no separators.')
+      return studioParams({
+        mediaType: value.mediaType,
+        dataBase64: value.dataBase64,
+        ...(value.folderPath === undefined ? {} : { folderPath: value.folderPath }),
+        ...(value.name === undefined ? {} : { name: value.name }),
+      })
     }),
   },
   'files.createFile': { ...writing, params: commanded(named) },

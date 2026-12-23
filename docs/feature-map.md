@@ -1037,6 +1037,12 @@ and `browserPick.ts`, handed to the composer by
 the chat's own (`src/shared/chat-quotes.ts`, `page`). Doc: `docs/conversations.md` ("Quoting a web page"). Tests:
 `src/renderer/src/components/workspace/pane/browser/BrowserTab.quote.test.tsx`, `browserPick.test.ts`,
 `src/shared/chat-quotes.test.ts`.
+A picture of the page (Save to workspace, Send to agent): kept with the project's other captures on the chat's own
+machine, by `saveCapture.ts` beside the tab. Main writes it for a chat here (`captureScreenshot` in
+`browser-manager.ts`), and another machine's server is handed it (`captureImage`, then `files.saveDroppedImage` with a
+`folderPath`, `saveCapture` in `src/server/files/studio-file-system.ts`). Tests:
+`src/renderer/src/components/workspace/pane/browser/BrowserTab.capture.test.tsx`,
+`src/server/files/studio-file-system.test.ts`.
 
 ## Running on its own
 

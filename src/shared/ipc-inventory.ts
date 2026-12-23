@@ -165,6 +165,7 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'browser:back': BROWSER_PANE('invoke'),
   'browser:local-servers': BROWSER_PANE('invoke'),
   'browser:capture': BROWSER_PANE('invoke'),
+  'browser:capture-image': BROWSER_PANE('invoke'),
   'browser:clear-cache': BROWSER_PANE('invoke'),
   'browser:clear-cookies': BROWSER_PANE('invoke'),
   'browser:config': BROWSER_PANE('invoke'),

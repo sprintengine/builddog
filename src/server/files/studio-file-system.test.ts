@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { link, mkdtemp, mkdir, readFile, readdir, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
@@ -22,6 +22,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return { ...actual, realpath, default: { ...actual, realpath } }
 })
 
+import { workspaceStorePath } from '../../main/workspace-store'
 import { createStudioFileSystem } from './studio-file-system'
 
 // The core's files by path, on a real disk: what each change does, and the
@@ -48,6 +49,14 @@ test('copies, renames, moves and dropped pictures', async () => {
     } finally {
       await rm(savedPath, { force: true })
     }
+    const project = join(tempRoot, 'captured project')
+    await mkdir(project, { recursive: true })
+    const capture = { mediaType: 'image/png', dataBase64: pngBytes.toString('base64') }
+    const captured = await files.saveCapture(project, '../screenshot-localhost', capture)
+    assert.equal(dirname(captured), workspaceStorePath(project, 'browser'), "a capture is kept in its project's store")
+    assert.match(basename(captured), /^screenshot-localhost-\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d\.png$/u)
+    assert.deepEqual(await readFile(captured), pngBytes)
+    await assert.rejects(() => files.saveCapture(join(tempRoot, 'gone'), 'screenshot', capture))
     await assert.rejects(
       () => files.saveDroppedImage({ mediaType: 'image/svg+xml', dataBase64: pngBytes.toString('base64') }),
       /Only PNG, JPEG, WebP, and GIF/,
