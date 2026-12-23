@@ -146,6 +146,9 @@ and adds, each behind its capability:
   a desktop that advertises `conversation-queued-attachments`, and refused
   `busy` by one that does not. Never beside `queue`. A desktop without it drops `steer`, so
   a send made while a turn runs is refused `busy` as before.
+- `conversation-decline-sends`: a `send` with `steer` may name in `declines` the
+  permission or the plan that it declines. A desktop without it drops
+  `declines`, and the request goes on waiting.
 - `conversation-stop-subagent`: `stopSubagent` stops one agent a chat spawned,
   named by the call that spawned it (`toolUseId`), where the chat's provider
   can (a listed thread's `capabilities.stopSubagent`), and leaves the chat,

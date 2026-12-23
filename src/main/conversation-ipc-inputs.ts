@@ -197,6 +197,8 @@ export function parseSendTurnInput(
     return { ok: false, message: copy.server.conversationIpcInputs.invalidConversationMode }
   if (input.steer !== undefined && typeof input.steer !== 'boolean')
     return { ok: false, message: copy.server.conversationIpcInputs.steerMustBeABoolean }
+  if (input.declines !== undefined && typeof input.declines !== 'string')
+    return { ok: false, message: copy.server.conversationIpcInputs.declinesMustNameARequest }
   if (
     input.composedAt !== undefined &&
     !(typeof input.composedAt === 'number' && Number.isSafeInteger(input.composedAt) && input.composedAt >= 0)
@@ -239,6 +241,7 @@ export function parseSendTurnInput(
       ...(typeof input.reasoningEffort === 'string' ? { reasoningEffort: input.reasoningEffort } : {}),
       ...(input.mode ? { mode: input.mode as ConversationSendTurnInput['mode'] } : {}),
       ...(input.steer === true ? { steer: true } : {}),
+      ...(typeof input.declines === 'string' ? { declines: input.declines } : {}),
       ...(typeof input.composedAt === 'number' ? { composedAt: input.composedAt } : {}),
       ...(input.confirmedStale === true ? { confirmedStale: true } : {}),
     },

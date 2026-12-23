@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { app, BrowserWindow, nativeImage, shell, webContents } from 'electron'
 import type { IpcMain } from 'electron'
 import { registerAppearanceIpc } from './ipc/appearance-ipc'
@@ -13,6 +14,7 @@ import { registerClipboardIpc } from './ipc/clipboard-ipc'
 import { registerChatExportIpc } from './ipc/chat-export-ipc'
 import { getPluginRegistry } from './plugin-registry-instance'
 import { registerDiagnosticsIpc } from './ipc/diagnostics-ipc'
+import { createTailnetFileUploads, TAILNET_UPLOADS_DIRNAME } from './automation/tailnet/tailnet-file-uploads'
 import { registerAttachedFilesIpc } from './ipc/attached-files-ipc'
 import { createAttachedFileRegistry, createAttachedFiles, createAttachedFileThumbnails } from './attached-files'
 import { registerFilesystemShellIpc } from './ipc/filesystem-shell-ipc'
@@ -140,10 +142,12 @@ export function registerCoreIpc(
   // Its writes wait a moment so a drop of many files is one; one still
   // waiting is written as the app goes.
   app.on('will-quit', () => attachedFileRegistry.flush())
+  const pastedText = createTailnetFileUploads({ root: join(app.getPath('userData'), TAILNET_UPLOADS_DIRNAME) })
   registerAttachedFilesIpc(
     ipcMain,
     createAttachedFiles({
       registry: attachedFileRegistry,
+      placeFile: (name) => pastedText.place('this-computer', name),
       thumbnails: createAttachedFileThumbnails({
         platform: process.platform,
         createThumbnail: (path, size) => nativeImage.createThumbnailFromPath(path, size),

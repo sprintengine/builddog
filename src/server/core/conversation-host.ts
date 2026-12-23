@@ -2381,7 +2381,12 @@ export function createConversationGatewayHost(
           return { ok: false, code: 'busy', retryAfterMs: SEND_BUSY_RETRY_MS, message: reason }
         const stale = staleHold()
         if (stale) return stale
+        const waiting = held.list(chat)[0]
         const holding = await holdMessage(command, held)
+        // What the person wrote as they declined a request goes next, ahead of
+        // what already waits.
+        const reply = command.declines && waiting ? held.list(chat).at(-1) : undefined
+        if (holding.ok && waiting && reply && reply.id !== waiting.id) held.move(chat, reply.id, waiting.id)
         return holding.ok
           ? { ok: true, notice: copy.server.core.conversationHost.soItIsQueuedAnd(reason.replace(/\.$/u, '')) }
           : holding
@@ -2392,8 +2397,21 @@ export function createConversationGatewayHost(
       const joinsTurn = live?.status === 'active' || live?.status === 'awaiting_approval'
       // Not asked of a provider that cannot take one: the runtime would only
       // refuse it, after resolving its skills and mentions.
-      if (joinsTurn && live?.capabilities?.steer !== true)
+      if (joinsTurn && live?.capabilities?.steer !== true) {
+        // The request that it declines is still declined, before the words
+        // wait. One answered meanwhile stays as it was answered.
+        if (command.kind === 'send' && command.declines)
+          return api
+            .resolveApproval({
+              sessionId: live!.sessionId,
+              commandId: `${commandId}:decline`,
+              requestId: command.declines,
+              approved: false,
+              decision: 'deny',
+            })
+            .then(() => holdInstead(copy.server.core.conversationHost.thisAgentCannotTakeA))
         return holdInstead(copy.server.core.conversationHost.thisAgentCannotTakeA)
+      }
       const stamp = fingerprint ? { commandFingerprint: fingerprint } : {}
       const execute = async (): Promise<ConversationGatewayCommandResult> => relay(await run())
       const run = async (): Promise<ConversationGatewayCommandResult | ConversationSessionActionResult> => {
@@ -2441,7 +2459,7 @@ export function createConversationGatewayHost(
               ids.every((id) => spent.get(id)?.deviceId === deviceId && spent.get(id)?.commandId === commandId)
             // Into the running turn, where there is one; with none, the runtime
             // sends it as the next turn, as an ordinary send.
-            const turnSteer = steer ? { steer: true } : {}
+            const turnSteer = steer ? { steer: true, ...(command.declines ? { declines: command.declines } : {}) } : {}
             // When the person wrote it, and whether they confirmed one written
             // long ago: the runtime refuses an unconfirmed old one and records
             // the time on the message.

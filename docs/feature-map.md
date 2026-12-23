@@ -65,7 +65,8 @@ Wire: `conversation.picture`, `files.stat`, `files.readText`, `files.readImage`.
 `mobile/src/components/document/rich/replyFolds.regression.test.js`.
 
 **Composer** (the box a message is typed in): `src/renderer/src/components/panels/agentChat/ComposerField.tsx`,
-`composerControls.tsx`, `composerContextPicker.tsx`; the slash commands in `src/main/conversation-commands/`.
+`composerControls.tsx`, `composerContextPicker.tsx` (what `@` and `#` find beside files: `composerReferences.ts` there,
+`src/shared/chat-reference.ts`, and the phone's `mobile/src/features/conversations/referenceLogic.ts`); the slash commands in `src/main/conversation-commands/`.
 The slash list offers every command that the agent reports, with none held back by name. Where the agent
 lists its own model, effort or clear command, and always in a Claude chat, the message is sent to the agent as typed, the model and
 effort controls follow what it set (`followAgentModelCommand` in `src/main/conversation-runtime.ts`,
@@ -348,6 +349,10 @@ its chats the desktop's windows have in front from `src/server/core/shown-chats-
 (`workspaceSync.setShownChats`). Wire: `chat-lifecycle` (`packages/studio-protocol/src/chat-lifecycle.ts`). Tests:
 `src/main/automation/conversation-lifecycle.test.ts`, `src/server/core/studio-settlement.test.ts`,
 `src/server/core/shown-chats-push.test.ts`.
+
+**When a snoozed chat comes back**: the wake times are in `src/renderer/src/utils/workspaceSnooze.ts` and the menu's
+pages, with Custom's day and time, in `src/renderer/src/components/workspace/sidebar/snoozePages.tsx`. The phone's are
+`mobile/src/features/conversations/snoozeLogic.ts` and `SnoozeTimePicker` in `mobile/src/features/scheduled/ScheduleSheet.tsx`.
 
 **Undo a Settle or a Snooze** (the toast's Undo, and ⌘Z outside a text field): the groups, the toast and the conflict
 rule are in `src/renderer/src/components/workspace/sidebar/chatUndo.ts`, which the sidebar's Settle and Snooze feed for

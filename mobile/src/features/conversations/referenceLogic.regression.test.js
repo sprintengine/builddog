@@ -1,0 +1,37 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const {
+  chatReferences,
+  pullRequestReferences,
+} = require("../../../.mobile-test-build/mobile/src/features/conversations/referenceLogic.js");
+
+const pr = (number) => ({ number, title: `Change ${number}`, url: `https://github.com/acme/app/pull/${number}`, state: "open" });
+const row = (workspaceId, more = {}, pullRequests = []) => ({
+  deviceId: "desk",
+  environmentId: "env-desk",
+  workspaceTitle: workspaceId,
+  projectName: "app",
+  projectKey: "app",
+  ...more,
+  thread: { workspaceId, agentId: `${workspaceId}-agent`, title: "", createdAt: more.at ?? 0, pullRequests },
+});
+const open = { deviceId: "desk", workspaceId: "mine", agentId: "mine-agent" };
+const chats = [
+  row("mine", {}, [pr(3)]),
+  row("older", { at: 1 }, [pr(8), pr(3)]),
+  row("newer", { at: 2, projectKey: "other" }, [pr(20)]),
+  row("elsewhere", { deviceId: "laptop", environmentId: "env-laptop", at: 3 }),
+];
+
+test("@ offers the other chats of the chat's own desktop, newest first", () => {
+  const rows = chatReferences(chats, open);
+  assert.deepEqual(rows.map((entry) => entry.label), ["newer", "older"]);
+  assert.equal(rows[0].markdown, "[newer](builddog://chat/env-desk/newer)");
+});
+
+test("# offers the pull requests of the chat's project, its own first", () => {
+  assert.deepEqual(
+    pullRequestReferences(chats, open, [pr(3)]).map((entry) => entry.label),
+    ["#3 Change 3", "#8 Change 8"],
+  );
+});

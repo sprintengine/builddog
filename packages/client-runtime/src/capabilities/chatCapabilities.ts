@@ -15,6 +15,7 @@ import {
   CONVERSATION_SEND_MENTIONS_CAPABILITY,
   CONVERSATION_SEND_SKILLS_CAPABILITY,
   CONVERSATION_SIDE_QUESTION_RECORDS_CAPABILITY,
+  CONVERSATION_DECLINE_SENDS_CAPABILITY,
   CONVERSATION_STEER_SENDS_CAPABILITY,
   CONVERSATION_USAGE_LIMITS_CAPABILITY,
   STUDIO_METHODS,
@@ -62,6 +63,8 @@ export type ChatCapabilities = {
   agentSwitch: boolean
   /** Hand a message to a turn that is running (a steer), where the provider takes one. */
   steer: boolean
+  /** A message may decline the permission or the plan that the agent waits on. */
+  declineSends: boolean
   /** The server holds a message queued mid-turn and sends it when the turn ends. */
   hostQueue: boolean
   /** …with its images, files, skills and mentions, not its words alone. */
@@ -163,6 +166,7 @@ export function negotiateChatCapabilities(offer: ChatServerOffer | null): ChatCa
     commandList: offers('conversation.commands') || offers('conversation.listCommands'),
     permissionModes: serves(CONVERSATION_PERMISSION_MODES_CAPABILITY),
     steer: sends && serves(CONVERSATION_STEER_SENDS_CAPABILITY),
+    declineSends: sends && serves(CONVERSATION_DECLINE_SENDS_CAPABILITY),
     hostQueue: queues,
     hostQueueAttachments: queues && serves(CONVERSATION_QUEUED_ATTACHMENTS_CAPABILITY),
     skills: sends && serves(CONVERSATION_SEND_SKILLS_CAPABILITY),

@@ -251,6 +251,8 @@ export type ClaudeAgentProviderAdapter = ConversationProviderAdapter & {
 
 type PermissionDecision = {
   approved: boolean
+  /** What the person wrote as they declined it. */
+  reason?: string
   answers?: Record<string, string>
 }
 
@@ -2144,7 +2146,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
             ? copy.main.providers.claudeAgentProvider.theUserDismissedTheQuestion
             : plan !== null
               ? copy.main.providers.claudeAgentProvider.theUserRejectedThisPlan
-              : copy.main.providers.claudeAgentProvider.theUserDeniedThisTool),
+              : copy.main.providers.claudeAgentProvider.theUserDeniedThisTool) +
+            (decision.reason ? copy.main.providers.claudeAgentProvider.andTheyWrote(decision.reason) : ''),
       }
     }
     if (questions) {
@@ -2521,6 +2524,15 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // approval_resolved is emitted through the still-open turn stream so the
       // transcript stays ordered; nothing to return here.
       return []
+    },
+
+    declineWith({ sessionId, requestId, reason }) {
+      const state = sessions.get(sessionId)
+      const pending = state?.pendingPermissions.get(requestId)
+      if (!state || !pending) return false
+      state.pendingPermissions.delete(requestId)
+      pending.resolve({ approved: false, reason })
+      return true
     },
 
     // Live permission switch. The preset is recorded and pushed into a running

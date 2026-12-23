@@ -64,6 +64,7 @@ test('the lane says how it carries every part of the request', () => {
     | 'uploadIds'
     | 'skills'
     | 'steer'
+    | 'declines'
     | 'queue'
     | 'confirmedStale'
     | 'mode'

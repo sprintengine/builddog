@@ -61,6 +61,13 @@ commandId }`) saves what a person typed in the SecretField of an extension's
   that it is the return of the sign-in it started. The answer to a `sign-in`
   carries `authUrl`, and `takesCallbackUrl` where it can be finished so.
 
+### Added (words that decline a request)
+
+- `session.send` and `conversation.send` take `declines` beside `steer`: the
+  `requestId` of the permission or plan that the message declines. The
+  capability `conversation-decline-sends`, in `welcome.conversation`, names a
+  BuildDog that takes it.
+
 ### Added (one message of a chat's queue)
 
 - `conversation.sendQueuedNow` (`key`, `commandId`, `queuedId`) and

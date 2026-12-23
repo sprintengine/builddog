@@ -25,9 +25,10 @@
  * modification time.
  */
 import { readFileSync } from 'fs'
-import { readFile, realpath, stat } from 'fs/promises'
+import { readFile, realpath, stat, writeFile } from 'fs/promises'
 import { isAbsolute, join } from 'path'
 
+import { PASTED_TEXT_NAME } from '../shared/long-paste'
 import { writeFileAtomicSync } from '../server/platform/atomic-file'
 
 import {
@@ -247,6 +248,8 @@ export type AttachedFilesDeps = {
   thumbnails: AttachedFileThumbnails
   platform: NodeJS.Platform
   openPath(path: string): Promise<string>
+  /** A new place of Studio's own for a file by this name. */
+  placeFile(name: string): { path: string }
 }
 
 // Where a refused file can still be found, in the platform's own words.
@@ -267,6 +270,19 @@ export function createAttachedFiles(deps: AttachedFilesDeps) {
   return {
     register(path: unknown): void {
       if (isAttachablePath(path)) deps.registry.register(path)
+    },
+
+    /**
+     * A long paste as a file of its own, attached: its path. Kept as a file
+     * that a device sends is, for as long as a chat that it was sent in is.
+     */
+    async writePastedText(text: unknown): Promise<string> {
+      if (typeof text !== 'string' || Buffer.byteLength(text) > MAX_ATTACHED_FILE_READ_BYTES)
+        throw new Error(copy.main.attachedFiles.thatPasteIsTooLarge)
+      const { path } = deps.placeFile(PASTED_TEXT_NAME)
+      await writeFile(path, text, { mode: 0o600 })
+      deps.registry.register(path)
+      return path
     },
 
     async preview(path: unknown): Promise<AttachedFilePreview> {

@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from "react-native";
+import { Fragment, useEffect, useState } from "react";
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BottomSheet } from "../../components/BottomSheet";
@@ -19,6 +19,7 @@ import {
   typography,
   type Theme,
 } from "../../theme/tokens";
+import { messageReferences, parseModelLink } from "../../../../src/shared/chat-reference";
 import { quoteLabel, type ChatQuote, type ChatQuoteToken } from "../../../../src/shared/chat-quotes";
 import { messageParts } from "./quoteLogic";
 import { copy } from "../../../../src/shared/copy";
@@ -76,17 +77,11 @@ export function QuotedWords({
 }) {
   const styles = useThemedStyles(createStyles);
   const parts = messageParts(text);
-  if (parts.length === 1 && parts[0].kind === "words")
-    return (
-      <Text selectable style={style}>
-        {text}
-      </Text>
-    );
   return (
     <Text selectable style={style}>
       {parts.map((part, index) =>
         part.kind === "words" ? (
-          part.text
+          <WordsWithReferences key={index} text={part.text} />
         ) : (
           <Text
             key={`${index}:${part.quote.n}`}
@@ -101,6 +96,39 @@ export function QuotedWords({
         ),
       )}
     </Text>
+  );
+}
+
+/** Words with each chat, pull request or model that they name drawn as its name; a press opens a chat or a pull request. */
+function WordsWithReferences({ text }: { text: string }) {
+  const styles = useThemedStyles(createStyles);
+  const references = messageReferences(text);
+  if (!references.length) return <>{text}</>;
+  let at = 0;
+  return (
+    <>
+      {references.map(({ from, to, label, href }) => {
+        const before = text.slice(at, from);
+        at = to;
+        return (
+          <Fragment key={from}>
+            {before}
+            {parseModelLink(href) ? (
+              <Text style={styles.referenceName}>{label}</Text>
+            ) : (
+              <Text
+                accessibilityRole="link"
+                onPress={() => void Linking.openURL(href).catch(() => undefined)}
+                style={[styles.referenceName, styles.referenceLink]}
+              >
+                {label}
+              </Text>
+            )}
+          </Fragment>
+        );
+      })}
+      {text.slice(at)}
+    </>
   );
 }
 
@@ -236,6 +264,8 @@ export function QuotePicker({
 const createStyles = (theme: Theme) => {
   const { colors } = theme;
   return StyleSheet.create({
+    referenceName: { fontWeight: fontWeight.emphasis },
+    referenceLink: { textDecorationLine: "underline" },
     chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.md },
     chip: {
       flexDirection: "row",

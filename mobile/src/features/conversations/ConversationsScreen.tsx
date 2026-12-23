@@ -69,6 +69,7 @@ import {
 } from "./conversationListLogic";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import type { ConversationTarget } from "./conversationLogic";
+import { SnoozeTimePicker } from "../scheduled/ScheduleSheet";
 import { isChatSnoozed, resolveSnoozePresets, snoozeOffered, snoozeWakeLabel, splitSnoozed } from "./snoozeLogic";
 import { copy as appCopy } from "../../../../src/shared/copy";
 import { CONVERSATION_HIGHLIGHT_COLORS, type ConversationHighlightColor } from "../../../../packages/conversation-protocol/src/public";
@@ -189,6 +190,7 @@ export function ConversationsScreen({
   const sheetHandoff = useSheetHandoff();
   // The chat whose Snooze is choosing a wake time, from its swipe, its sheet or its screen-reader action.
   const [snoozeRow, setSnoozeRow] = useState<ChatListRow | null>(null);
+  const [snoozeCustom, setSnoozeCustom] = useState(false);
   // The chat whose Move to project is choosing a project, and that desktop's
   // projects once read: null while they are read, an error's words if they
   // could not be.
@@ -382,6 +384,7 @@ export function ConversationsScreen({
   const askSnooze = useCallback(
     (row: ChatListRow, fromSheet = false) => {
       setMenuRow(null);
+      setSnoozeCustom(false);
       if (fromSheet) sheetHandoff.after(() => setSnoozeRow(row));
       else setSnoozeRow(row);
     },
@@ -807,15 +810,28 @@ export function ConversationsScreen({
         title={snoozeRow ? appCopy.phone.conversations.conversationsScreen.snooze2(chatRowTitle(snoozeRow).title) : appCopy.phone.conversations.conversationsScreen.snooze}
         visible={snoozeRow !== null}
       >
-        {snoozeRow
-          ? resolveSnoozePresets(Date.now()).map((preset) => (
+        {snoozeRow && snoozeCustom ? (
+          <SnoozeTimePicker
+            label={appCopy.phone.conversations.conversationsScreen.snooze}
+            onPick={(wakeAt) => snoozeUntil(snoozeRow, wakeAt)}
+          />
+        ) : null}
+        {snoozeRow && !snoozeCustom
+          ? [
+              ...resolveSnoozePresets(Date.now()).map((preset) => (
+                <SheetOption
+                  key={preset.id}
+                  label={preset.label}
+                  onPress={() => snoozeUntil(snoozeRow, preset.wakeAt)}
+                  sub={preset.whenLabel}
+                />
+              )),
               <SheetOption
-                key={preset.id}
-                label={preset.label}
-                onPress={() => snoozeUntil(snoozeRow, preset.wakeAt)}
-                sub={preset.whenLabel}
-              />
-            ))
+                key="custom"
+                label={appCopy.phone.conversations.snoozeLogic.custom}
+                onPress={() => setSnoozeCustom(true)}
+              />,
+            ]
           : null}
       </BottomSheet>
     </ScreenFrame>

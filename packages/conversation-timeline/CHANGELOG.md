@@ -8,6 +8,12 @@
   the chat moved to, or an empty string where the event names none. The context
   reading and the prompt cache of the agent before it are dropped there.
 
+### Fixed (a request that a steer left in an earlier turn)
+
+- `deriveConversationRows` keeps it in `pending` while the work goes on in the
+  turn that the steer opened, and `projectConversation` cancels it when that
+  turn ends. It reads `cancelled` on an `approval_resolved`.
+
 ### Added (a secret that the agent asks for)
 
 - `secretAskCall`: the name that a call of Studio's `secret.ask` asks the
