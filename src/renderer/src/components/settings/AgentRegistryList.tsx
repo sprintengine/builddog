@@ -77,8 +77,12 @@ export function AgentRegistryList({
         {shown.map((agent) => (
           <li key={agent.id}>
             <RowButton
-              disabled={installing !== null}
-              onClick={() => (agent.installs ? onInstall(agent) : void window.api.openExternal(agent.page!))}
+              // The one that is being installed is not dimmed with the others, and a press on it does nothing.
+              disabled={installing !== null && installing !== agent.id}
+              aria-busy={installing === agent.id || undefined}
+              onClick={() =>
+                installing ? undefined : agent.installs ? onInstall(agent) : void window.api.openExternal(agent.page!)
+              }
             >
               <ExtensionIcon name={agent.name} icon={agent.icon} size={28} />
               <span className="min-w-0 flex-1">
@@ -99,9 +103,9 @@ export function AgentRegistryList({
           </li>
         ) : null}
       </ul>
-      <div className="px-2 pb-2">
+      <div className="px-2 py-2">
         <RowButton disabled={installing !== null} onClick={onCommand}>
-          {words.ownCommand}
+          <span className="text-body">{words.ownCommand}</span>
         </RowButton>
       </div>
     </>

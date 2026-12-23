@@ -1920,15 +1920,14 @@ Protocol): what such an agent is, and the rule that tells one from its id alone 
 `acp-<name>-agent`), in `packages/studio-protocol/src/custom-agents.ts`. The server keeps them in
 `src/server/custom-agents/custom-agent-store.ts`, with their variables sealed, and `custom-agent-service.ts` starts one
 before it saves it. `agent-registry.ts` reads and checks the public registry's list, and `agent-installer.ts` installs a
-version of an agent from it (`<data>/acp-agents`). A chat on one runs on the shared provider with the profile in
+version of an agent from it. A chat on one runs on the shared provider with the profile in
 `src/main/providers/custom-agent-profile.ts`. The list and its form are
 `src/renderer/src/components/settings/CustomAgentsSection.tsx`, and the registry's search is `AgentRegistryList.tsx`
 beside it. An agent wears its first letter, on the desktop
 (`CliIcon.tsx`) and the phone (`mobile/src/components/glyphs/CliLogo.tsx`). Wire: `customAgents.*`, an owner's alone
 (`packages/studio-protocol/src/agent-settings.ts`). A managed policy turns them off with `limits.agents.allowCustom`.
 Tests: `src/server/custom-agents/custom-agent-service.test.ts`, `agent-registry.test.ts` and `agent-installer.test.ts`
-beside it,
-`packages/studio-protocol/test/custom-agents.test.ts`,
+beside it, `packages/studio-protocol/test/custom-agents.test.ts`,
 `src/renderer/src/components/settings/CustomAgentsSection.test.tsx`.
 
 **Model lists** (each CLI's models in every picker and in Settings ▸ Agents): the merge of what the CLI

@@ -191,5 +191,11 @@ export type ManagedPolicy = {
 }
 
 /** The hosted feeds that a policy can switch off or mirror. */
-export const POLICY_FEEDS = ['skillSources', 'modelManifest', 'marketplace', 'extensionCatalogue', 'agentRegistry'] as const
+export const POLICY_FEEDS = [
+  'skillSources',
+  'modelManifest',
+  'marketplace',
+  'extensionCatalogue',
+  'agentRegistry',
+] as const
 export type PolicyFeedId = (typeof POLICY_FEEDS)[number]
