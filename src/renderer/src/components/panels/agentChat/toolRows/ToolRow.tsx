@@ -9,7 +9,6 @@ import {
   CopyGlyphButton,
   GhostButton,
   InlineNotice,
-  MediaButton,
   RowButton,
   Spinner,
   Tooltip,
@@ -43,10 +42,10 @@ import { useShellReach } from '../shellReach'
 import { useRemoteChat } from '../remoteChatRegistry'
 import { pairedRoute } from '../../../../studio/environmentStudio'
 import { useToolImage } from '../useLocalImage'
+import { systemViewer, ViewablePicture } from '../pictureViewer'
 import { isPreviewableImagePath } from '../../../../../../shared/links/imageSource'
 import { treeRelativePath } from '../../../../utils/fileTreeEntries'
 import { revealLabel } from '../../../../utils/revealLabel'
-import { showToast } from '../../../../store/toastStore'
 import { ChevronRightGlyph, ToolKindGlyph } from './ToolKindGlyph'
 import { InlineMarkdown } from './InlineMarkdown'
 import { useClientToolOrigin } from '../../../../studio/clientTools'
@@ -413,18 +412,22 @@ function ImagePreview({ path, toolUseId, image }: { path: string; toolUseId: str
       <p className="text-[color:var(--text-muted)]">{appCopy.panels.agentChat.toolRows.toolRow.thisImageIsNoLonger}</p>
     )
   if (!current.src) return <Spinner label={appCopy.panels.agentChat.toolRows.toolRow.loadingImage} />
+  const name = path.split(/[\\/]/).at(-1) ?? path
   return (
-    <img
+    <ViewablePicture
       src={current.src}
-      alt={path.split(/[\\/]/).at(-1) ?? path}
-      className="block max-h-64 max-w-full rounded-sm border border-[color:var(--border-subtle)] object-contain"
+      name={name}
+      label={appCopy.panels.agentChat.toolRows.toolRow.open(name)}
+      elsewhere={systemViewer(current.src, name)}
+      className="w-fit max-w-full"
+      imageClassName="block max-h-64 max-w-full object-contain"
     />
   )
 }
 
 // A picture the agent made is what the step was for, so it shows under its row
-// without the row being opened, at a size that says what it is. A click hands
-// it to the system's viewer, as an attached image is; where it was saved is a
+// without the row being opened, at a size that says what it is. A click
+// opens it larger; where it was saved is a
 // click away for keeping it. A picture that cannot be shown here draws nothing:
 // the row, opened, says why. A picture made on a paired machine has no folder
 // here to reveal.
@@ -432,30 +435,17 @@ function GeneratedImage({ path, prompt, toolUseId }: { path: string; prompt?: st
   const current = useToolImage(toolUseId, path)
   if (!current.resolved || current.failed) return null
   if (!current.src) return <Spinner label={appCopy.panels.agentChat.toolRows.toolRow.loadingImage} />
-  const src = current.src
-  const [, mediaType = 'image/png', dataBase64 = ''] = /^data:([^;]+);base64,(.*)$/s.exec(src) ?? []
   const label = prompt || appCopy.panels.agentChat.toolRows.toolRow.generatedImage
   return (
     <figure data-generated-image="" className="mb-1.5 ml-6 mt-1 flex flex-col items-start gap-1">
-      <MediaButton
-        aria-label={appCopy.panels.agentChat.toolRows.toolRow.open(label)}
+      <ViewablePicture
+        src={current.src}
+        name={label}
+        label={appCopy.panels.agentChat.toolRows.toolRow.open(label)}
+        elsewhere={systemViewer(current.src)}
         className="max-w-full"
-        onClick={() =>
-          void window.api.openImageAttachment({ mediaType, dataBase64 }).catch((error: unknown) =>
-            showToast({
-              tone: 'error',
-              title: appCopy.panels.agentChat.toolRows.toolRow.couldNotOpenThatImage,
-              description: error instanceof Error ? error.message : String(error),
-            }),
-          )
-        }
-      >
-        <img
-          src={src}
-          alt={label}
-          className="block max-h-96 max-w-full rounded-sm border border-[color:var(--border-subtle)] object-contain"
-        />
-      </MediaButton>
+        imageClassName="block max-h-96 max-w-full object-contain"
+      />
       {prompt || !current.remote ? (
         <figcaption className="flex min-w-0 max-w-full items-center gap-2 text-meta text-[color:var(--text-subtle)]">
           {prompt ? (

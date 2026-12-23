@@ -7025,9 +7025,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/ConversationImage.tsx
       conversationImage: {
-        couldNotOpenThatImage: 'Couldn’t open that image',
         open: (name: unknown) => `Open ${name}`,
-        theImageCouldNotBe: 'Couldn’t read the image',
         image: (alt: unknown) => `[Image: ${alt}]`,
         image2: '[Image]',
         loadingImage: 'Loading image…',
@@ -7117,6 +7115,16 @@ export const en = {
         zoomFitToWindow: (diagramZoomLabel: unknown) => `Zoom ${diagramZoomLabel}, fit to window`,
         zoomIn: 'Zoom in (+)',
         zoomIn2: 'Zoom in',
+      },
+      // src/renderer/src/components/panels/agentChat/pictureViewer.tsx
+      pictureViewer: {
+        previous: 'Previous picture',
+        next: 'Next picture',
+        place: (at: number, of: number) => `${at} of ${of}`,
+        openInAnotherApp: 'Open in another app',
+        openInATab: 'Open in a tab',
+        openInTheBrowser: 'Open in the browser',
+        couldNotOpenThatImage: 'Couldn’t open that image',
       },
       // src/renderer/src/components/panels/agentChat/visualViewer.tsx
       visualViewer: {
@@ -7693,7 +7701,6 @@ export const en = {
           thisImageIsNoLonger: 'This image isn’t available any more.',
           loadingImage: 'Loading image',
           open: (label: unknown) => `Open ${label}`,
-          couldNotOpenThatImage: 'Couldn’t open that image',
           outputTooLongShowingThe: 'This output is long, so only the start and end are shown.',
           loadingToolOutput: 'Loading tool output',
           retry: 'Retry',
@@ -8109,7 +8116,6 @@ export const en = {
     },
     // src/renderer/src/components/panels/ComposerAttachmentStrip.tsx
     composerAttachmentStrip: {
-      couldNotOpenThatImage: 'Couldn’t open that image',
       open: (label: unknown) => `Open ${label}`,
       attachedImage: 'attached image',
       remove: (value: unknown) => `Remove ${value}`,

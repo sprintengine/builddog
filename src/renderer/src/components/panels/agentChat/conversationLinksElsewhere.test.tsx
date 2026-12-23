@@ -26,6 +26,13 @@ let host: HTMLDivElement
 const inEditor: unknown[] = []
 
 beforeEach(async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   const api: Record<string, unknown> = {
     platform: 'darwin',
@@ -48,6 +55,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount())
   host.remove()
+  vi.unstubAllGlobals()
 })
 
 function chatOn(id: string | null, route: string, files: ReadonlySet<string> | Error): ConversationTransport {
@@ -162,6 +170,7 @@ test('a picture that a reply names is read from the chat’s own machine and ope
   const picture = await draw(chatOn('desk', 'tailnet:c1', files), '![the result](shot.png)', '/Users/dev/app')
   expect(host.querySelector('img')?.getAttribute('src')).toBe(src('desk'))
   await act(async () => picture!.click())
+  await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Open in a tab"]')!.click())
   expect(opened).toMatchObject([{ path: 'paired://c1/Users/dev/app/shot.png' }])
   // The same path, size and time on another machine is another picture.
   await draw(chatOn('other', 'tailnet:c2', files), '![the result](shot.png)', '/Users/dev/app')

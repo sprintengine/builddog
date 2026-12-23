@@ -11,7 +11,8 @@ import { showToast } from '../../store/toastStore'
 // The two button modules directly, not the `../ui` barrel: this strip is on the
 // lazily-loaded launch surface's path and should pull in two primitives, not the
 // whole kit.
-import { IconButton, MediaButton } from '../ui/Buttons'
+import { IconButton } from '../ui/Buttons'
+import { systemViewer, ViewablePicture } from './agentChat/pictureViewer'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 import { writeClipboardImage } from '../../utils/clipboardImage'
 import { ComposerFileChip } from './agentChat/ComposerFileChip'
@@ -44,28 +45,6 @@ function attachmentImageLabel(attachment: ConversationImageAttachment): string {
   return attachment.name ?? copy.panels.composerAttachmentStrip.attachedImage2
 }
 
-// Hands the image to the operating system's own viewer. A thumbnail this small
-// is a reference, not a look at the picture, and the app has no lightbox worth
-// preferring to Preview or Photos — so the click leaves the app rather than
-// growing a second-rate viewer inside it. Main writes the bytes to a temp file
-// first (fs:open-image-attachment); a failure is reported, never swallowed,
-// because nothing else on screen would change to say the click did nothing.
-export async function openAttachmentImage(attachment: ConversationImageAttachment): Promise<void> {
-  try {
-    await window.api.openImageAttachment({
-      mediaType: attachment.mediaType,
-      dataBase64: attachment.dataBase64,
-      name: attachment.name,
-    })
-  } catch (error) {
-    showToast({
-      tone: 'error',
-      title: copy.panels.composerAttachmentStrip.couldNotOpenThatImage,
-      description: error instanceof Error ? error.message : String(error),
-    })
-  }
-}
-
 /** Puts the picture on the clipboard, and says whether it landed: nothing else on screen would. */
 export async function copyAttachmentImage(attachment: ConversationImageAttachment): Promise<void> {
   const copied = await writeClipboardImage(attachment)
@@ -92,19 +71,20 @@ export const AttachmentThumbnail = memo(function AttachmentThumbnail({
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null)
   return (
     <>
-      <MediaButton
-        onClick={() => void openAttachmentImage(attachment)}
+      <ViewablePicture
+        src={attachmentPreviewUrl(attachment)}
+        name={label}
+        label={copy.panels.composerAttachmentStrip.open(label)}
+        elsewhere={systemViewer(attachmentPreviewUrl(attachment), attachment.name)}
+        className={className}
+        imageClassName="h-full w-full object-cover"
         onContextMenu={(event) => {
           // The picture's own menu, not the message's around it.
           event.preventDefault()
           event.stopPropagation()
           setMenuAt({ x: event.clientX, y: event.clientY })
         }}
-        aria-label={copy.panels.composerAttachmentStrip.open(label)}
-        className={className}
-      >
-        <img src={attachmentPreviewUrl(attachment)} alt={label} className="h-full w-full object-cover" />
-      </MediaButton>
+      />
       {menuAt ? (
         <ContextMenu x={menuAt.x} y={menuAt.y} ariaLabel={label} onClose={() => setMenuAt(null)}>
           <MenuItem

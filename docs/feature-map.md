@@ -45,7 +45,8 @@ for the wire carries the counts that it made from the whole input (`toolStartedF
 
 **Files, pictures and Markdown in a reply**: a file link and its menu in
 `src/renderer/src/components/panels/agentChat/conversationLinks.tsx`, with the spelling of another machine's file in
-`shellReach.ts`; a picture in `ConversationImage.tsx` and `useLocalImage.ts`; a step's screenshots and a running
+`shellReach.ts`; a picture in `ConversationImage.tsx` and `useLocalImage.ts`, opened
+larger by `pictureViewer.tsx`; a step's screenshots and a running
 command's output, which follows its newest line, in
 `src/renderer/src/components/panels/agentChat/toolRows/ToolRow.tsx`. A web link is `WebLink.tsx` there and
 `mobile/src/components/document/SiteMark.tsx` on the phone. What a link or a picture names is read by

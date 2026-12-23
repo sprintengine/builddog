@@ -258,14 +258,24 @@ export function PictureViewer({
         <View style={styles.viewerBar}>
           <IconButton icon={<CloseIcon size={iconSize.md} tone="textPrimary" />} label={appCopy.phone.conversations.conversationImage.closePicture} onPress={onClose} />
         </View>
-        <Image
-          accessibilityIgnoresInvertColors
-          accessibilityLabel={label}
-          accessible
-          resizeMode="contain"
-          source={source}
-          style={styles.viewerImage}
-        />
+        {/* A pinch looks closer. Android's scroll view has no zoom, and shows the picture whole. */}
+        <ScrollView
+          centerContent
+          contentContainerStyle={styles.viewerPicture}
+          maximumZoomScale={5}
+          showsHorizontalScrollIndicator={false}
+          showsVerticalScrollIndicator={false}
+          style={styles.viewerPicture}
+        >
+          <Image
+            accessibilityIgnoresInvertColors
+            accessibilityLabel={label}
+            accessible
+            resizeMode="contain"
+            source={source}
+            style={styles.viewerImage}
+          />
+        </ScrollView>
         {caption ? (
           <ScrollView style={styles.viewerCaption}>
             <Text selectable style={styles.viewerCaptionText}>
@@ -293,6 +303,7 @@ const createStyles = (theme: Theme) => {
     problem: { ...typography.meta, color: colors.textSubtle, paddingVertical: space.xs },
     viewer: { flex: 1, backgroundColor: colors.bgApp },
     viewerBar: { flexDirection: "row", justifyContent: "flex-end", paddingHorizontal: space.sm },
+    viewerPicture: { flex: 1 },
     viewerImage: { flex: 1, width: "100%" },
     viewerCaption: { flexGrow: 0, maxHeight: 120, paddingHorizontal: space["2xl"], paddingTop: space.md },
     viewerCaptionText: { ...typography.body, color: colors.textDefault },

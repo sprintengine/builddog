@@ -846,6 +846,8 @@ this machine's own windows do; nothing in it is specific to a phone.
   another desktop carries has no spelling for that pane, so a file on it stays
   text. The phone opens the file to read, and shows the picture. A picture on
   the web is asked for only once the person taps it.
+  A picture opens larger in the app, and the desktop's arrow keys walk the
+  pictures of the same message or turn (`pictureViewer.tsx`).
 - **Web links in a chat.** A link wears the mark of its site, or a globe. The
   marks ship with the app (`src/shared/links/siteMark.ts`), and only a whole
   host name earns one. BuildDog asks no site for its icon, since that would be

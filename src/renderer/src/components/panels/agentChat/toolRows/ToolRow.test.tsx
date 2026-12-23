@@ -966,7 +966,7 @@ test('a file step names its file once: the label has the name, the link beside i
   expect(row('/Users/dev/project/package.json')).toBe('Read package.json')
 })
 
-test('a generated picture shows under its row unopened, opens in the system viewer, and reveals where it was saved', async () => {
+test('a generated picture shows under its row unopened, opens larger and in the system viewer, and reveals where it was saved', async () => {
   const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://localhost', pretendToBeVisual: true })
   const previous = Object.getOwnPropertyDescriptors(globalThis)
   const globals = {
@@ -976,6 +976,10 @@ test('a generated picture shows under its row unopened, opens in the system view
     HTMLElement: dom.window.HTMLElement,
     Node: dom.window.Node,
     MutationObserver: dom.window.MutationObserver,
+    ResizeObserver: class {
+      observe() {}
+      disconnect() {}
+    },
     getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
     IS_REACT_ACT_ENVIRONMENT: true,
   }
@@ -1029,6 +1033,9 @@ test('a generated picture shows under its row unopened, opens in the system view
     expect(host.textContent).toContain('Generated image')
     await act(async () =>
       host.querySelector<HTMLButtonElement>('button[aria-label="Open A flat orange circle"]')!.click(),
+    )
+    await act(async () =>
+      dom.window.document.querySelector<HTMLButtonElement>('button[aria-label="Open in another app"]')!.click(),
     )
     expect(opened).toEqual([{ mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=' }])
     await act(async () =>

@@ -88,11 +88,17 @@ export function DiagramViewer({ svg, onClose }: { svg: string; onClose: () => vo
 export function DrawingViewer({
   title,
   size,
+  fitKey,
+  actions,
   onClose,
   children,
 }: {
   title: string
   size: DiagramSize | null
+  /** Tells one drawing from the next where the dialog shows several: each opens fitted. */
+  fitKey?: string
+  /** Controls at the start of the zoom's own row. */
+  actions?: ReactNode
   onClose: () => void
   children: (scale: number) => ReactNode
 }) {
@@ -102,6 +108,8 @@ export function DrawingViewer({
   // 'fit' follows the dialog's size; a number is the person's own choice and
   // stays put when the window changes.
   const [zoom, setZoom] = useState<number | 'fit'>('fit')
+
+  useLayoutEffect(() => setZoom('fit'), [fitKey])
 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current
@@ -175,10 +183,12 @@ export function DrawingViewer({
       <div className="flex min-h-0 flex-1 flex-col">
         <ModalHeader titleId={titleId} title={title} onClose={onClose} />
         <div
-          className="flex items-center justify-end gap-1 px-6 pb-2 pt-3"
+          className="flex items-center gap-1 px-6 pb-2 pt-3"
           role="toolbar"
           aria-label={appCopy.panels.agentChat.diagramViewer.zoom}
         >
+          {actions}
+          <span className="flex-1" />
           <Tooltip content={appCopy.panels.agentChat.diagramViewer.zoomOut}>
             <IconButton
               size="sm"
