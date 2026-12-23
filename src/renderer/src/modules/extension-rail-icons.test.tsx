@@ -23,7 +23,7 @@ vi.mock('../studio/extensions', () => ({
   },
 }))
 
-import { extensionRailIcon, resetRailIconSources } from './extension-rail-icons'
+import { extensionRailIcon, isOneColourGlyph, resetRailIconSources } from './extension-rail-icons'
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(2)</script></svg>'
 const DATA_URL = `data:image/svg+xml;base64,${btoa(SVG)}`
@@ -99,4 +99,28 @@ test('anything but an SVG data URL is never put in the page', async () => {
     await act(async () => root?.unmount())
     host?.remove()
   }
+})
+
+const dataUrl = (svg: string) => `data:image/svg+xml;base64,${btoa(svg)}`
+
+test('a glyph in one colour takes the rail’s own ink, and is still never markup', async () => {
+  const src = dataUrl('<svg fill="none" stroke="#857c73"><path d="M1 1h4"/><circle r="1" fill="#857C73"/></svg>')
+  served.answer = async () => ({ kind: 'railIcon', src })
+  const shown = await mount()
+  const mark = shown.querySelector('span')
+  assert.ok(mark)
+  assert.match(mark.className, /bg-current/)
+  assert.match(mark.className, /icon-lg/)
+  assert.equal(shown.querySelector('img, svg, path'), null)
+})
+
+test('a glyph with more than one colour, or that could have, stays a picture', () => {
+  for (const svg of [
+    '<svg fill="none" stroke="#857c73"><circle stroke="#b4553a"/></svg>',
+    '<svg><path stroke="#857c73"/></svg>',
+    '<svg fill="none"><style>path{fill:red}</style><path stroke="#857c73"/></svg>',
+    '<svg fill="url(#a)"><path stroke="#857c73"/></svg>',
+  ])
+    assert.equal(isOneColourGlyph(dataUrl(svg)), false, svg)
+  assert.equal(isOneColourGlyph('data:image/svg+xml;base64,%%%'), false)
 })

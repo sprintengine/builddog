@@ -28,6 +28,13 @@ for `engines.studio` `>=0.15.0`.
   placed beside is a column next to the panel's content, which stays in use. It
   is drawn over the panel where there is no room for both, and on a phone.
 
+### A rail icon in the app's own ink
+
+- A door's `railIcon` that is drawn in one colour, with a `fill` on its
+  `<svg>`, is shown in the ink of BuildDog's own rail glyphs, so it fits every
+  theme. An icon with more colours is shown in the colours that it holds, as
+  before.
+
 ### The layout that a scheduled agent's runs open with
 
 - `ScheduledAgent` and `ScheduledAgentDraft` have an optional

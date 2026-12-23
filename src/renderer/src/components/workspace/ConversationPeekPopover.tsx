@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 
 import { PointerPopover, TooltipsSuppressed } from '../ui'
 import type { ConversationPeekIdentity } from './ConversationPeekCard'
+import { useCheckoutChangeSummary } from './checkoutChanges'
+import { lineDiffOf } from './terminalLines'
 import { useConversationPeek } from './useConversationPeek'
 import { useRelativeNow } from '../../hooks/useRelativeNow'
 import { copy } from '../../../../shared/copy'
@@ -41,6 +43,20 @@ const ConversationPeekCard = React.lazy(loadConversationPeekCard)
  */
 const ANCHOR_GAP = 8
 const ANCHOR_RISE = 6
+
+/**
+ * The card, with the files that the agent's folder on this computer carries.
+ * They are read here, so only while a card is open, through the read that the
+ * sidebar's lines share. A chat on another machine brings its own counts.
+ */
+function PeekCard({ identity, ...rest }: React.ComponentProps<typeof ConversationPeekCard>) {
+  // Filed under the folder, so that a card that turns to another agent never shows the last one's files.
+  const checkoutPath = identity.checkoutPath ?? null
+  const summary = useCheckoutChangeSummary(checkoutPath, checkoutPath ?? '')
+  const read = lineDiffOf(summary, identity.agent.pullRequests)
+  const changes = identity.changes ?? (read.files ? { files: read.files, scope: read.scope } : null)
+  return <ConversationPeekCard identity={{ ...identity, changes }} {...rest} />
+}
 
 export function ConversationPeekPopover({
   identities,
@@ -245,7 +261,7 @@ export function ConversationPeekPopover({
                 still shows in full on hover. */}
             <TooltipsSuppressed.Provider value={false}>
               <React.Suspense fallback={null}>
-                <ConversationPeekCard identity={leaving(identity)} roster={identities.map(leaving)} now={cardNow} />
+                <PeekCard identity={leaving(identity)} roster={identities.map(leaving)} now={cardNow} />
               </React.Suspense>
             </TooltipsSuppressed.Provider>
           </div>
