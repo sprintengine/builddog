@@ -8,6 +8,9 @@
 import React, { useEffect, useMemo, useState } from 'react'
 
 import { copy as appCopy } from '../../../../../shared/copy'
+import { readResidentRoutineMessage } from '../../../../../shared/residents'
+import { ScheduleGlyph } from '../../AppIcons'
+import { useResidentChat } from '../../residents/residentChat'
 import { CHAT_FIND_SEGMENT_ATTRIBUTE, chatFindSegmentKey } from './chatFindSegment'
 import type { ConversationTimelineRow } from './conversationTimeline'
 import { ConversationMarkdown } from './conversationLinks'
@@ -24,6 +27,7 @@ import {
 import { ToolRow } from './toolRows/ToolRow'
 import { transcriptCardOf } from './transcriptCards'
 
+type UserRow = Extract<ConversationTimelineRow, { kind: 'user' }>
 type AssistantRow = Extract<ConversationTimelineRow, { kind: 'assistant' }>
 
 // His bubble: the person's bubble's shape, on the other side and in the pane's
@@ -40,6 +44,11 @@ export const DogThreadRow = React.memo(function DogThreadRow({
   row: ConversationTimelineRow
   chrome: TimelineChrome
 }) {
+  const resident = useResidentChat()
+  if (row.kind === 'user' && resident) {
+    const routine = readResidentRoutineMessage(row.entry.text)
+    if (routine) return <RoutineLine row={row} title={routine.title} />
+  }
   if (row.kind === 'assistant')
     return (
       <div className="group/conversation" data-conversation-row-kind={row.kind}>
@@ -49,6 +58,25 @@ export const DogThreadRow = React.memo(function DogThreadRow({
   if (row.kind === 'working') return <DogWorkingLine row={row} />
   return <TimelineRow row={row} chrome={chrome} />
 })
+
+// A routine woke the agent. The person did not write this, so it is not one of
+// their bubbles: it is a line across the thread with the routine's name. What
+// the routine asks for is in the agent's routines.
+function RoutineLine({ row, title }: { row: UserRow; title: string }) {
+  return (
+    <div
+      className="group/conversation flex items-center justify-center gap-2 pb-6"
+      data-conversation-row-kind={row.kind}
+      data-routine-message=""
+    >
+      <div className="resident-plate flex min-w-0 max-w-[76%] items-center gap-2 px-3 py-1 text-meta text-[color:var(--text-muted)]">
+        <ScheduleGlyph className="icon-sm shrink-0" />
+        <span className="sr-only">{appCopy.residents.routineRan}</span>
+        <span className="truncate">{title}</span>
+      </div>
+    </div>
+  )
+}
 
 function DogWorkingLine({ row }: { row: DogWorkingRow }) {
   const long = useReached(row.long?.at) ? row.long : undefined

@@ -36,6 +36,8 @@ const TABS: { value: ScheduleTab | 'once'; label: string }[] = [
   { value: 'cron', label: copy.workspace.agentComposer.schedule.schedulePicker.cron },
 ]
 
+const REPEAT_TABS = TABS.filter((tab) => tab.value !== 'once')
+
 // Monday first, the way a working week is read; the values are cron's.
 const WEEKDAYS: { value: number; short: string; name: string }[] = [
   { value: 1, short: 'M', name: copy.workspace.agentComposer.schedule.schedulePicker.monday },
@@ -227,10 +229,13 @@ export function ScheduleEditor({
   schedule,
   timezone,
   onChange,
+  repeatsOnly = false,
 }: {
   schedule: PickedSchedule
   timezone: string
   onChange: (schedule: PickedSchedule) => void
+  /** Leaves out Once, for what always repeats (a long-lived agent's routine). */
+  repeatsOnly?: boolean
 }) {
   const [state, setState] = React.useState<ScheduleEditorState>(() => editorStateFromCron(schedule.cron))
   // The time Once picks, kept while a repeat is picked so going back finds it.
@@ -247,7 +252,7 @@ export function ScheduleEditor({
     <SegmentedControl
       ariaLabel={copy.workspace.agentComposer.schedule.schedulePicker.howOften}
       size="sm"
-      items={TABS}
+      items={repeatsOnly ? REPEAT_TABS : TABS}
       value={schedule.once !== null ? 'once' : state.tab}
       onChange={(tab) => {
         if (tab === 'once') {

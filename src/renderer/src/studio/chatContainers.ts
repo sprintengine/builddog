@@ -4,6 +4,7 @@ import type { EnvironmentEntry } from '../../../shared/environments'
 import { currentEnvironments } from '../hooks/useEnvironments'
 import { useEffect } from 'react'
 import { holdEnvironmentStudio } from './environmentStudio'
+import { wakeResidentsAt } from './residents'
 import { isWindowVisible } from '../utils/windowActivity'
 import { copy } from '../../../shared/copy'
 
@@ -44,6 +45,8 @@ export async function readyEnvironmentForSend(
   api: StartApi = (typeof window !== 'undefined' ? window.api : {}) as StartApi,
   environments: readonly EnvironmentEntry[] = currentEnvironments(),
 ): Promise<void> {
+  // The long-lived agents' computer is woken by the desktop that keeps them.
+  if (await wakeResidentsAt(route)) return openedEnvironment(route)
   const container = chatContainerOfRoute(route, environments)
   if (!container?.stopped || typeof api.containerStart !== 'function') return
   const started = await api.containerStart(container.machine)

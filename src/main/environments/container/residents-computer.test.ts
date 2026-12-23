@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 
 import type { SavedContainer } from '../../../shared/containers'
 import { copy } from '../../../shared/copy'
@@ -279,4 +279,26 @@ test('deleting it takes its home and its logins, and can be tried again when the
   expect(calls.slice(0, 2)).toEqual(['remove with its home', 'remove builddog-logins-residents'])
   expect(world.saved()).toBeNull()
   expect(computer.state()).toEqual({ state: 'none', steps: [], problem: null })
+})
+
+test('it is looked at again only once the look before has finished, and never after the end', async () => {
+  const { computer } = setup()
+  vi.useFakeTimers()
+  try {
+    let finish = () => {}
+    const looks = vi.spyOn(computer, 'check').mockImplementation(() => new Promise((resolve) => (finish = resolve)))
+    computer.begin()
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(looks).toHaveBeenCalledTimes(1)
+    finish()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(looks).toHaveBeenCalledTimes(2)
+    // The app quits while it is being looked at.
+    computer.end()
+    finish()
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(looks).toHaveBeenCalledTimes(2)
+  } finally {
+    vi.useRealTimers()
+  }
 })

@@ -15,6 +15,7 @@ import {
   chatTurnEndedAt,
   type ChatListRow,
 } from "../conversations/conversationListLogic";
+import type { Resident } from "../../../../packages/studio-protocol/src/public";
 import { copy } from "../../../../src/shared/copy";
 
 /**
@@ -26,7 +27,7 @@ import { copy } from "../../../../src/shared/copy";
  */
 export type NoticeLane = "needs-you" | "can-wait";
 
-export type NoticeKind = "chat-waiting" | "chat-finished";
+export type NoticeKind = "chat-waiting" | "chat-finished" | "resident-waiting";
 
 export interface Notice {
   /**
@@ -43,8 +44,8 @@ export interface Notice {
   context: string | null;
   /** When it happened, for the row's age. */
   at: number;
-  /** Where opening it lands: the chat itself. */
-  target: { deviceId: string; thread: ConversationThread };
+  /** Where opening it lands: the chat itself, or the chat of one of the person's long-lived agents. */
+  target: { deviceId: string; thread: ConversationThread } | { deviceId: string; residentId: string };
 }
 
 export interface NoticeBuildInput {
@@ -52,6 +53,8 @@ export interface NoticeBuildInput {
   /** When this phone last opened each chat, by `chatOpenedKey`; a turn seen is not a turn to report. */
   openedAt: Record<string, number>;
   now: number;
+  /** The person's long-lived agents, which are in no chat list. */
+  residents?: readonly { deviceId: string; resident: Pick<Resident, "id" | "name" | "state" | "needs" | "lastAt"> }[];
 }
 
 /**
@@ -112,6 +115,22 @@ export function buildNotices(input: NoticeBuildInput): Notice[] {
         target,
       });
     }
+  }
+
+  // An agent that needs the person is stopped as a chat that waits is. What it
+  // finished is said by its own row, so it is no notice.
+  for (const { deviceId, resident } of input.residents ?? []) {
+    if (resident.state !== "needs-you") continue;
+    notices.push({
+      id: `resident-waiting:${deviceId}:${resident.id}`,
+      lane: "needs-you",
+      kind: "resident-waiting",
+      title: copy.phone.residents.notice.needsYou(resident.name),
+      message: resident.needs,
+      context: null,
+      at: resident.lastAt ?? input.now,
+      target: { deviceId, residentId: resident.id },
+    });
   }
 
   return notices.sort((a, b) => b.at - a.at);

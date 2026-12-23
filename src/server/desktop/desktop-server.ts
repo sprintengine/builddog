@@ -60,7 +60,10 @@ import { WORKTREE_QUIT_WAIT_MS } from '../core/studio-worktree-pool'
 import { createPluginTools } from '../../main/automation/plugin-tools'
 import { createStudioRpc } from '../core/studio-rpc'
 import { mirroredStudioUpdates, type StudioUpdateStart } from '../update/studio-updates'
-import type { StudioBrowserTab } from '../../../packages/studio-protocol/src/public'
+import {
+  STUDIO_RESIDENT_COMPUTER_CAPABILITY,
+  type StudioBrowserTab,
+} from '../../../packages/studio-protocol/src/public'
 import type { MessagePortLike } from '../ipc/port-duplex'
 import { createStaticAppIdentity } from '../platform/app-identity'
 import { installStudioPlatform, type StudioPlatform } from '../platform/platform'
@@ -95,6 +98,10 @@ import { createShellEnvironmentClients } from './shell-environment-clients'
 import { createMachineChatAttention } from './machine-chat-attention'
 import type { EnvironmentEntry } from '../../shared/environments'
 import { createShellComputerPort } from '../residents/shell-computer-port'
+import type { AgentPhaseEvent } from '../../shared/agent-runtime'
+import { residentsAvailability } from '../../shared/residents'
+import type { ResidentsComputerPort } from '../residents/computer-port'
+import { createResidentsService, type ResidentsService } from '../residents/residents-service'
 import { createContainerChatRows } from './container-chat-rows'
 import {
   carriedMachineOfRoutes,
@@ -266,7 +273,10 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   })
   shellEnvironments.onConnected((route) => {
     shellEnvironments.owner(route, { running: true }).then(
-      ({ client }) => machineChatAttention.follow(route, client),
+      ({ client }) => {
+        // The long-lived agents say for themselves when they need the person (residents-service.ts).
+        if (!client.supports(STUDIO_RESIDENT_COMPUTER_CAPABILITY)) machineChatAttention.follow(route, client)
+      },
       (error: unknown) => {
         void writeDiagnosticLog({
           level: 'info',
@@ -481,6 +491,13 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       ? terminals.launchService.launch(request)
       : Promise.resolve({ ok: false, code: 'terminals_unavailable', message: TERMINALS_UNAVAILABLE })
 
+  // The person's long-lived agents (server/residents), on the container that the shell holds.
+  const residents = await openDesktopResidents(residentsComputer, {
+    storePath: join(envelope.dataDir, 'residents.json'),
+    settings: agentLaunchSettings,
+    onPhase: (event) => rpc.emit(SERVER_EVENTS.attentionPhase, event),
+  })
+
   // OS notifications for pairing and reachability, only while no window has
   // focus; a click opens the Remote popover, which the shell does.
   let tailnetFrontDoor: TailnetToolsFrontDoor | null = null
@@ -535,7 +552,13 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     // The other machines, for `machine.list`: the registry's own list, asked each time.
     environmentList: async () => {
       const listed = await rpc.call<unknown>(SHELL_METHODS.environmentList, {})
-      return Array.isArray(listed) ? (listed as EnvironmentEntry[]) : []
+      const entries = Array.isArray(listed) ? (listed as EnvironmentEntry[]) : []
+      // The long-lived agents' container is no machine of the person's.
+      return entries.filter(
+        (entry) =>
+          (entry.environmentId === null || entry.environmentId !== residents.environmentId()) &&
+          !entry.descriptor?.capabilities.includes(STUDIO_RESIDENT_COMPUTER_CAPABILITY),
+      )
     },
     // An agent that starts a chat hears back from it, as one that launches a
     // terminal agent does.
@@ -679,10 +702,13 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     onConnected: (listener) =>
       void shellEnvironments.onConnected((route) => {
         shellEnvironments.owner(route).then(
-          ({ client, label }) =>
+          ({ client, label }) => {
+            // The long-lived agents have a browser of their own, and never the person's.
+            if (client.supports(STUDIO_RESIDENT_COMPUTER_CAPABILITY)) return
             listener(
               sshRelayTarget({ route, name: label, owner: client, open: () => shellEnvironments.openStudio(route) }),
-            ),
+            )
+          },
           (error: unknown) => {
             void writeDiagnosticLog({
               level: 'info',
@@ -731,6 +757,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   let signInTable: SignIns | null = null
   const studioRpc = createStudioRpc(core, gateway, {
     containerChats: { list: (options) => containerChatRows.list(options) },
+    residents,
     // A chat's own container is the shell's to make.
     chatContainers: chatContainerRequests,
     // The peek card and a pull request refresh, where the sessions run: here.
@@ -900,6 +927,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     .catch(() => undefined)
   sendTerminalSessions()
   modules.startup()
+  residents.start()
   // The boot pass of model discovery runs where its cache lives, a little
   // after start, so its probes do not compete with the window's first paint.
   const discoveryTimer = setTimeout(() => {
@@ -938,6 +966,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       signInTable?.stopAll()
       containerChatRows.close()
       machineChatAttention.close()
+      await residents.close()
       // not-copy-block: Shutdown legs are named for the log and matched by name against the urgent set below.
       const legs: Array<readonly [string, () => unknown]> = [
         // First, while every chat still works: the chats and sub-agents that
@@ -1030,6 +1059,31 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     message: `BuildDog server ${envelope.app.version} serving ${envelope.dataDir} (pid ${process.pid}).`,
   }).catch(() => undefined)
   return running
+}
+
+/** The long-lived agents: on by the switch and the policy as they stand. */
+async function openDesktopResidents(
+  computer: ResidentsComputerPort,
+  input: {
+    storePath: string
+    settings: ReturnType<typeof createStudioCore>['agentLaunchSettings']
+    onPhase: (event: AgentPhaseEvent) => void
+  },
+): Promise<ResidentsService> {
+  const { settings } = input
+  const service = await createResidentsService({
+    computer,
+    storePath: input.storePath,
+    availability: () => residentsAvailability(machinePolicy(), settings.get().residents),
+    model: () => settings.get().residents?.model ?? null,
+    onPhase: input.onPhase,
+    log: (message) => {
+      void writeDiagnosticLog({ level: 'info', source: 'agents', title: 'Long-lived agents', message })
+    },
+  })
+  settings.subscribe(() => service.availabilityChanged())
+  powerActivity.onResume(() => service.wokeUp())
+  return service
 }
 
 const BOOT_MODEL_DISCOVERY_DELAY_MS = 10_000

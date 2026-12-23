@@ -19,6 +19,20 @@ export const RESIDENT_NOTES_FILE = 'notes.md'
 export const RESIDENT_NOTES_MAX_CHARS = 32_000
 
 /**
+ * A routine's instruction as it stands in the agent's chat. Its first line says
+ * which routine it is from, for the agent and for whoever draws the chat.
+ */
+export function residentRoutineMessage(title: string, prompt: string): string {
+  return `[Routine: ${title.replace(/\s+/gu, ' ').trim()}]\n\n${prompt}`
+}
+
+/** The routine that a message is from and what it says, or null for a message that is not from one. */
+export function readResidentRoutineMessage(text: string): { title: string; prompt: string } | null {
+  const match = /^\[Routine: ([^\n]+)\]\n\n([\s\S]*)$/u.exec(text)
+  return match ? { title: match[1]!, prompt: match[2]! } : null
+}
+
+/**
  * Whether a chat's record is a long-lived agent's own: one of its agents wears
  * the mark (`AgentState.resident`). It is listed nowhere a person picks a chat
  * or a project, as Dog's is not (`isDogChat`).

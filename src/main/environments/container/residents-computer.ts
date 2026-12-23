@@ -88,7 +88,7 @@ export class ResidentsComputer {
   /** A stop was asked for while it was waking: the wake ends with it stopped. */
   private stopAsked = false
   private lastUsed: number
-  private timer: ReturnType<typeof setInterval> | null = null
+  private timer: ReturnType<typeof setTimeout> | null = null
 
   constructor(private readonly deps: ResidentsComputerDeps) {
     this.timing = { ...TIMING, ...deps.timing }
@@ -141,15 +141,28 @@ export class ResidentsComputer {
 
   /** Follow it from the app's start: one that was left running is reached again, or stopped when agents are off. */
   begin(): void {
-    this.timer ??= setInterval(() => void this.check(), this.timing.checkEveryMs)
-    this.timer.unref?.()
+    if (!this.timer) this.checkLater()
     const saved = this.saved()
     if (!saved || saved.container.stopped || saved.container.provisioning) return
     void (this.deps.availability() === 'on' ? this.ensure() : this.stop())
   }
 
+  /** The next check is set only once this one has finished, so two never overlap. */
+  private checkLater(): void {
+    const timer = setTimeout(() => {
+      void this.check()
+        .catch((error: unknown) => this.log(`The agents' computer was not looked at: ${words(error)}`))
+        .finally(() => {
+          // `end()` may have been called meanwhile.
+          if (this.timer === timer) this.checkLater()
+        })
+    }, this.timing.checkEveryMs)
+    timer.unref?.()
+    this.timer = timer
+  }
+
   end(): void {
-    if (this.timer) clearInterval(this.timer)
+    if (this.timer) clearTimeout(this.timer)
     this.timer = null
   }
 
@@ -374,6 +387,7 @@ export class ResidentsComputer {
     if (!owner?.supports(STUDIO_RESIDENT_COMPUTER_CAPABILITY)) return
     let timer: ReturnType<typeof setTimeout> | undefined
     const late = new Promise<never>((_resolve, reject) => {
+      // not-copy: only the log says it.
       timer = setTimeout(() => reject(new Error('it took too long')), this.timing.closeBrowserMs)
     })
     await Promise.race([owner.request('computer.close', { commandId: randomUUID() }), late]).catch((error: unknown) =>

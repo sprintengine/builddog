@@ -155,10 +155,25 @@ not once for each time missed. The agent makes and changes its own routines
 with `routine.*` tools, which the desktop offers to the server in the container
 over its owner connection. A person can pause, run now and delete one.
 
+The mark is the message's first line, `[Routine: <title>]`, because a client of
+another server cannot set a message's origin. `residentRoutineMessage` writes it
+and `readResidentRoutineMessage` reads it (`src/shared/residents.ts`). Times are
+at least 5 minutes apart. Times that pass while a routine is paused, or while
+the agents are turned off, are not made up. "Run now" is answered at once, and
+how it went is the routine's last run, because the container may take minutes
+to start. The last run says whether the instruction reached the agent's chat,
+not how the agent's turn went: the message is always sent as a queued one, which
+the server in the container holds and sends at once to a chat at rest.
+
+The desktop tells its shell when an agent works, needs the person or rests, as
+it does for a chat on an SSH machine. So one that needs the person raises the
+same notification, and one that finishes raises none.
+
 ## Protocol
 
 Every client uses the BuildDog protocol, so a desktop window, a paired desktop,
-a browser tab and the phone behave alike.
+a browser tab and the phone behave alike, as far as a browser tab reaches (see
+"Left for later").
 
 On the desktop's server, capability `residents`:
 
@@ -267,7 +282,9 @@ Coordinates are in the page's own pixels, as `width` and `height` of the frame.
 ## How it looks
 
 - **Rail.** One glyph, Agents, in Dog's place. With only Dog on, Dog's button
-  stays as it was.
+  stays as it was. The glyph is there while this desktop's agents are on or a
+  paired desktop of the owner's has some. A policy against agents on this
+  desktop hides both.
 - **List.** The column beside the rail lists the agents: face, name, and one
   line with the start of the last message. The face shows the state by its
   clip: `working`, `waiting-for-input`, `sleep`. One that needs the person says
@@ -278,13 +295,18 @@ Coordinates are in the page's own pixels, as `width` and `height` of the frame.
   parts are in `resources/brand/mascot/dog-parts.json`, beside the drawing that
   they vary, and the phone reads the same file.
 - **Chat.** Bubbles, as Dog's thread, on the agent's painting. The painting is
-  there under every theme.
+  there under every theme. A routine's message is a line across the thread
+  with the routine's name, not a bubble. The chat is on the Agents page only,
+  and the container's chats are left out of every other list of chats.
 - **Browser.** A picture of the page in the chat opens the browser view, which
   fills the main area. It has the page, Take control, and Hand back. While the
   person has control the frame is ringed in the accent.
 - **Phone.** The same list, maker, chat, routines and browser. In the browser a
-  tap is a click, a drag scrolls, two fingers zoom the picture, and a button
-  brings up the keyboard.
+  tap is a click, a press that is held is a right click, a drag scrolls, two
+  fingers zoom the picture, and a button brings up the keyboard. Leaving the
+  browser hands the page back. Pressing the site's name while in control offers
+  pasting the phone's text, going back a page and reloading it. An agent that needs the person is on the
+  phone's bell while the app is connected.
 
 ## Threat model
 
@@ -300,4 +322,6 @@ Coordinates are in the page's own pixels, as `width` and `height` of the frame.
 
 - A container for each agent, for a person who wants logins kept apart.
 - The agents' computer on an SSH machine rather than on this one.
+- The chat and the browser in a browser tab. A tab reaches only the server that
+  served it, so it lists the agents and says that they open in the desktop app.
 - Uploading a file from the phone into the browser, and sound.

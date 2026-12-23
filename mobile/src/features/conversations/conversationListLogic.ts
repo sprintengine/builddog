@@ -366,7 +366,7 @@ export function pickableProjects(
     DesktopWorkspace,
     "workspaceId" | "projectName" | "folderPath" | "projectFrecency" | "projectLastUsedAt"
   > &
-    Partial<Pick<DesktopWorkspace, "projectFolder" | "worktree" | "projectless" | "dog">>)[],
+    Partial<Pick<DesktopWorkspace, "projectFolder" | "worktree" | "projectless" | "dog" | "resident">>)[],
   picks?: Readonly<Record<string, number>> | null,
 ): PickableProject[] {
   const byFolder = new Map<string, PickableProject>();
