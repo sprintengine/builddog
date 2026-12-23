@@ -102,6 +102,7 @@
     "src/features/conversations/snoozeLogic.ts",
     "src/components/swipeRowLogic.ts",
     "src/components/popoutPlacement.ts",
+    "src/components/keyboardHeight.ts",
     "src/components/logoPaths.ts",
     "src/features/conversations/composerOptions.ts",
     "src/features/conversations/knowledgeBaseLogic.ts",
