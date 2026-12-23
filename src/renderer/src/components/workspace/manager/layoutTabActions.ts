@@ -3,7 +3,6 @@
 
 import { convertNewAgentTabToAgent, addAgentTabAfter, addAgentTabTiled, getModel } from '../../../utils/modelRegistry'
 import { guardsExtensionEditorClose } from '../../../modules/extension-editors'
-import type { Workspace } from '../../../../../shared/workspace'
 import { TabNode, Actions, type Model, TabSetNode } from 'flexlayout-react'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { rememberClosedLayoutTab } from '../../../utils/recentlyClosedTabs'
@@ -51,18 +50,16 @@ export function placeSpawnedAgentTab(
   addAgentTabTiled(workspaceId, agentId, tabName)
 }
 
-export function getNextWorkspaceId(
-  workspaces: Workspace[],
-  activeWorkspaceId: string | null,
+/** The chat one step on from the one on screen, by its layer, wrapping round; null when there is nowhere to go. */
+export function getNextChat<Chat extends { layerId: string | null }>(
+  chats: readonly Chat[],
+  activeLayerId: string | null,
   step: 1 | -1,
-): string | null {
-  if (workspaces.length < 2) return null
-
-  const activeIndex = workspaces.findIndex((workspace) => workspace.id === activeWorkspaceId)
-  if (activeIndex === -1) return workspaces[0].id
-
-  const nextIndex = (activeIndex + step + workspaces.length) % workspaces.length
-  return workspaces[nextIndex].id
+): Chat | null {
+  const activeIndex = activeLayerId === null ? -1 : chats.findIndex((chat) => chat.layerId === activeLayerId)
+  if (activeIndex === -1) return chats[0] ?? null
+  if (chats.length < 2) return null
+  return chats[(activeIndex + step + chats.length) % chats.length] ?? null
 }
 
 export function workspaceWindowBoundsForDrop(

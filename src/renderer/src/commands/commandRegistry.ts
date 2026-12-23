@@ -651,8 +651,7 @@ export const COMMAND_REGISTRY = [
     handlerPath: {
       kind: 'context-bound',
       owner: 'WorkspaceManager',
-      action:
-        'getNextWorkspaceId(numberedChatIds(drawn, ...), 1) -> setActiveWorkspaceForWindow(workspaceWindowId, nextWorkspaceId)',
+      action: 'getNextChat(numberedChats(drawn, ...), 1) -> openRailChat(nextChat)',
     },
   }),
   command({
@@ -667,8 +666,7 @@ export const COMMAND_REGISTRY = [
     handlerPath: {
       kind: 'context-bound',
       owner: 'WorkspaceManager',
-      action:
-        'getNextWorkspaceId(numberedChatIds(drawn, ...), -1) -> setActiveWorkspaceForWindow(workspaceWindowId, previousWorkspaceId)',
+      action: 'getNextChat(numberedChats(drawn, ...), -1) -> openRailChat(previousChat)',
     },
   }),
   // Back and forward through the places this window has shown. ⌘[ and ⌘] are
@@ -718,7 +716,7 @@ export const COMMAND_REGISTRY = [
       handlerPath: {
         kind: 'context-bound',
         owner: 'WorkspaceManager',
-        action: `setActiveWorkspaceForWindow(workspaceWindowId, numberedChatIds(drawnSidebarChatIds(document), ...)[${index}])`,
+        action: `openRailChat(numberedChats(drawnSidebarChatKeys(document), ...)[${index}])`,
       },
     })
   }),

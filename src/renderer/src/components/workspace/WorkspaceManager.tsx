@@ -210,6 +210,7 @@ import { useStableCallback } from '../../hooks/useStableCallback'
 import { useNarrowViewport } from '../../hooks/useNarrowViewport'
 import {
   openSpecOfConversation,
+  type RemoteConversation,
   type RemoteSessionOpenSpec,
   type RemoteWindowPlace,
 } from './otherMachines/remoteSessionsModel'
@@ -382,13 +383,14 @@ import { preloadableLazy } from '../../utils/preloadableLazy'
 import { hasTerminalInstance } from '../../utils/diagnostics/terminalInstanceRegistry'
 import { clearPaneAttachedHidden, paneAttachedHidden } from '../../utils/terminalPaneVisibility'
 import { pairedShellPaints, shouldSendTerminalPaintVisibility } from './manager/terminalPaintVisibility'
-import { drawnSidebarChatIds, numberedChatIds } from './manager/numberedChats'
+import { drawnSidebarChatKeys, numberedChats } from './manager/numberedChats'
+import { railChats, type RailChat } from './sidebar/railChats'
 import { shellTakesChordFrom } from '../../commands/keyTargetGate'
 import {
   closeActiveLayoutTab,
   cycleActiveLayoutTab,
   firstTabset,
-  getNextWorkspaceId,
+  getNextChat,
   placeSpawnedAgentTab,
   stopActiveTerminal,
   workspaceWindowBoundsForDrop,
@@ -4058,6 +4060,19 @@ export default function WorkspaceManager() {
     },
     [openEnvironmentChatAt, closeGlobalSurface],
   )
+  // Every other machine's chats as the sidebar draws them, for the commands
+  // that go from chat to chat. Kept in a ref: a list that moves on another
+  // machine is read when a command runs, and re-renders nothing here.
+  const environmentChatsRef = useRef<readonly RemoteConversation[]>([])
+  const noteEnvironmentChats = useStableCallback((chats: readonly RemoteConversation[]) => {
+    environmentChatsRef.current = chats
+  })
+  const railChatsNow = useStableCallback(() => railChats(railWorkspaces, environmentChatsRef.current, Date.now()))
+  // One chat of the sidebar brought to the front, whichever machine it is on, as a click on its row opens it.
+  const openRailChat = useStableCallback((chat: RailChat) => {
+    if (chat.conversation) openRemoteSession(openSpecOfConversation(chat.conversation))
+    else setActiveWorkspaceForWindow(workspaceWindowId, chat.key)
+  })
   // Settings ▸ Settled chats' Open on another environment's chat: Settings
   // has no path to this opener, so it asks by a window event.
   useEffect(() => subscribeEnvironmentChatOpenRequest((spec) => void openRemoteSession(spec)), [openRemoteSession])
@@ -4267,29 +4282,22 @@ export default function WorkspaceManager() {
       }
       if (commandId === 'workspace.switch.next' || commandId === 'workspace.switch.previous') {
         // The same drawn order the number keys count (`numberedChats.ts`).
-        const byId = new Map(railWorkspaces.map((workspace) => [workspace.id, workspace]))
-        const drawnOrder = numberedChatIds(
-          drawnSidebarChatIds(document),
-          railWorkspaces,
-          Date.now(),
-          windowActiveWorkspaceId,
-        ).flatMap((id) => byId.get(id) ?? [])
-        const nextWorkspaceId = getNextWorkspaceId(
-          drawnOrder,
+        const nextChat = getNextChat(
+          numberedChats(drawnSidebarChatKeys(document), railChatsNow(), windowActiveWorkspaceId),
           windowActiveWorkspaceId,
           commandId === 'workspace.switch.previous' ? -1 : 1,
         )
-        if (!nextWorkspaceId) return false
-        setActiveWorkspaceForWindow(workspaceWindowId, nextWorkspaceId)
+        if (!nextChat) return false
+        openRailChat(nextChat)
         return true
       }
       if (commandId.startsWith('workspace.switch.')) {
         // The number keys count the rows the sidebar draws, in the order it
         // draws them (`numberedChats.ts`), not the store's order.
         const workspaceIndex = Number(commandId.slice('workspace.switch.'.length)) - 1
-        const workspaceId = numberedChatIds(drawnSidebarChatIds(document), railWorkspaces, Date.now())[workspaceIndex]
-        if (!workspaceId) return false
-        setActiveWorkspaceForWindow(workspaceWindowId, workspaceId)
+        const chat = numberedChats(drawnSidebarChatKeys(document), railChatsNow())[workspaceIndex]
+        if (!chat) return false
+        openRailChat(chat)
         return true
       }
       if (
@@ -4493,6 +4501,8 @@ export default function WorkspaceManager() {
       activeGlobalSurface,
       openModalSurface,
       railWorkspaces,
+      railChatsNow,
+      openRailChat,
       visibleWorkspaceIdSet,
       setActiveWorkspaceForWindow,
       stepNavigation,
@@ -5267,6 +5277,7 @@ export default function WorkspaceManager() {
               conversationSessions={conversationSessions}
               onUnseenDoneChange={setUnseenDoneIds}
               onSnoozedWorkspacesChange={setSnoozedWorkspaceIds}
+              onEnvironmentChatsChange={noteEnvironmentChats}
               onOpenRemoteSession={sidebarOpenRemoteSession}
               onSelectWorkspace={sidebarSelectWorkspace}
               onMoveWorkspaceToNewWindow={sidebarMoveToNewWindow}

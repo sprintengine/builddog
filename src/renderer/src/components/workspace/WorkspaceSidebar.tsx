@@ -228,6 +228,7 @@ import {
 } from './sidebar/rowTerminals'
 import { useVisitStamp, type VisitTarget } from './sidebar/useVisitStamp'
 import { useChatJumpHints } from './sidebar/useChatJumpHints'
+import { railChats } from './sidebar/railChats'
 import { platformKeybindingsFromApiPlatform } from '../../commands/effectiveKeybindings'
 import { noteChatLeft, noteChatOpened } from '../panels/agentChat/unreadDivider'
 import {
@@ -343,6 +344,12 @@ type WorkspaceSidebarProps = {
    * reading because it owns the clock the wake is derived from.
    */
   onSnoozedWorkspacesChange?: (ids: ReadonlySet<WorkspaceId>) => void
+  /**
+   * Every other machine's chats as this rail draws them, as they change, for
+   * the commands that go from chat to chat (`sidebar/railChats.ts`): no record
+   * here stands for one, so the window's own list of chats leaves them out.
+   */
+  onEnvironmentChatsChange?: (chats: readonly RemoteConversation[]) => void
   onSelectWorkspace: (id: WorkspaceId) => void
   // Open a session that lives on a paired machine (the Remote band): focus
   // the workspace here that already is it, or attach a new one. Absent in a
@@ -488,6 +495,7 @@ function WorkspaceSidebar({
   conversationSessions = NO_CONVERSATIONS,
   onUnseenDoneChange,
   onSnoozedWorkspacesChange,
+  onEnvironmentChatsChange,
   onSelectWorkspace,
   onOpenRemoteSession,
   onMoveWorkspaceToNewWindow,
@@ -1534,7 +1542,7 @@ function WorkspaceSidebar({
   const keybindingSettings = useWorkspaceStore((s) => s.appSettings.keybindings)
   useChatJumpHints({
     enabled: !sidebarCollapsed && !homeHidden,
-    workspaces: localRailWorkspaces,
+    chats: () => railChats(localRailWorkspaces, drawnRemote, Date.now()),
     keybindings: keybindingSettings,
     platform: platformKeybindingsFromApiPlatform(window.api?.platform ?? ''),
   })
@@ -1654,6 +1662,9 @@ function WorkspaceSidebar({
     () => drawnEnvironmentRows(environmentRows, settledRows, newChatOpen ? null : windowActiveChat, activeWorkspaceId),
     [environmentRows, settledRows, newChatOpen, windowActiveChat, activeWorkspaceId],
   )
+  useEffect(() => {
+    onEnvironmentChatsChange?.(drawnRemote)
+  }, [drawnRemote, onEnvironmentChatsChange])
   // When each of this window's own chats was last written to.
   const chatRecency = workspaceLastUserMessageAt
   const rowRecencyByWorkspaceId = terminalRecencyByWorkspaceId
@@ -3464,6 +3475,8 @@ function WorkspaceSidebar({
               </React.Fragment>
             )
           })}
+          {/* The number key that opens it, as on a local row. */}
+          <ChatJumpHint rowKey={rowKey} />
         </div>
       </TooltipsSuppressed.Provider>
     )
