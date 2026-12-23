@@ -41,8 +41,11 @@ const AGENT_BROWSER = {
 /** The libraries that Chrome's own list of what it depends on names, for the base image's Debian. */
 const CHROME_LIBRARIES =
   'libasound2 libatk-bridge2.0-0 libatk1.0-0 libatspi2.0-0 libcairo2 libcups2 libdbus-1-3 libdrm2 libexpat1 libgbm1 libglib2.0-0 libgtk-3-0 libnspr4 libnss3 libpango-1.0-0 libudev1 libvulkan1 libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2'
-/** Fonts for the pages that a person watches: Latin, Chinese, Japanese and Korean, and emoji. */
-const FONTS = 'fonts-liberation fonts-noto-cjk fonts-noto-color-emoji'
+/**
+ * Fonts for the pages that a person watches: Latin, Chinese, Japanese and
+ * Korean, emoji, and the other scripts, such as Arabic, Hebrew, Hindi and Thai.
+ */
+const FONTS = 'fonts-liberation fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji'
 
 /** The image that the agents' container gets, with BuildDog's server as its last layers when there is one. */
 export function residentsImage(server?: ImageServer | null): ContainerImage {
