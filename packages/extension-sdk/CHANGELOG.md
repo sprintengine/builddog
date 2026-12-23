@@ -28,6 +28,12 @@ for `engines.studio` `>=0.15.0`.
   placed beside is a column next to the panel's content, which stays in use. It
   is drawn over the panel where there is no room for both, and on a phone.
 
+### How long an agent waits for a tool
+
+- `McpConnectionMetadata` has an optional `toolTimeoutMs`: how long the calling
+  agent holds a tool call open, where BuildDog set that limit. A tool that
+  waits can answer inside it.
+
 ### The layout that a scheduled agent's runs open with
 
 - `ScheduledAgent` and `ScheduledAgentDraft` have an optional

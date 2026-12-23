@@ -14,13 +14,22 @@
 // its table (`inlineEnv`).
 
 import type { ConversationMcpServer } from '../shared/conversation-runtime'
-import { MCP_SECRET_ENV_PREFIX } from '../shared/studio-env'
+import { STUDIO_MCP_SERVER_ID } from '../shared/product-identity'
+import { MCP_SECRET_ENV_PREFIX, TOOL_TIMEOUT_MS_ENV } from '../shared/studio-env'
 
 /** The fields of a server this file renders; both the chat and the terminal launch shapes have them. */
 export type CodexMcpServerFields = Pick<
   ConversationMcpServer,
   'transport' | 'command' | 'args' | 'env' | 'url' | 'headers' | 'envVarNames'
->
+> & { id?: string }
+
+/**
+ * How long Codex holds a call to the app's own gateway open. It gives up after
+ * 300 seconds by default, whatever progress it is sent, so nothing keeps a
+ * longer wait alive; the longest wait of any tool is 600 seconds. The
+ * gateway is told the same number, so a tool that waits answers inside it.
+ */
+const CODEX_GATEWAY_TOOL_TIMEOUT_S = 660
 
 /**
  * What one launch's servers put in the child's environment. `base` is the
@@ -97,17 +106,23 @@ export function codexMcpServerFields(
 ): Array<[string, string]> {
   const fields: Array<[string, string]> = []
   if (server.transport === 'stdio') {
+    const gateway = server.id === STUDIO_MCP_SERVER_ID
     fields.push(['command', tomlString(server.command ?? '')])
     if (server.args?.length) fields.push(['args', tomlList(server.args)])
     const names = [...(server.envVarNames ?? [])]
     const inline: Array<[string, string]> = []
-    for (const [key, value] of Object.entries(server.env ?? {})) {
+    const env = {
+      ...server.env,
+      ...(gateway ? { [TOOL_TIMEOUT_MS_ENV]: String(CODEX_GATEWAY_TOOL_TIMEOUT_S * 1000) } : {}),
+    }
+    for (const [key, value] of Object.entries(env)) {
       if (!options.inlineEnv && carryServerEnv(carrier, key, value)) {
         if (!names.includes(key)) names.push(key)
       } else inline.push([key, tomlString(value)])
     }
     if (names.length > 0) fields.push(['env_vars', tomlList(names)])
     if (inline.length > 0) fields.push(['env', tomlInlineTable(inline)])
+    if (gateway) fields.push(['tool_timeout_sec', String(CODEX_GATEWAY_TOOL_TIMEOUT_S)])
     return fields
   }
   fields.push(['url', tomlString(server.url ?? '')])

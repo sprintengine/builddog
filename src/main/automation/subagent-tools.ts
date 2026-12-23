@@ -24,6 +24,7 @@ import {
   type LaunchedAgentLink,
   type LaunchLinkResult,
 } from '../agent-launch-notices'
+import { beginGatewayWait } from '../../server/tools/client-tool-gateway'
 import type { ConversationLaunchRequest, ConversationLaunchService } from '../conversation-launch-service'
 import type { SubagentLifecycle } from '../subagent-lifecycle'
 import type { ConversationChatControl } from './conversation-chat-tools'
@@ -242,7 +243,10 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
   }
 
   // Until it ends, needs the person, or `timeoutMs` passes. A timeout never
-  // cancels: the caller waits again, or goes on and hears from the notice.
+  // cancels: the caller waits again, or goes on and hears from the notice. The
+  // wait is cut to what the caller's CLI holds a call open for, so the caller
+  // always gets the sub-agent's id; one that gave up all the same hears of the
+  // end from the notice, which only a wait that answers drops.
   async function waited(
     chats: SubagentChatControl,
     workspaceId: string,
@@ -252,17 +256,19 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
     const now = chats.now ?? Date.now
     const sleep = chats.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
     const started = now()
+    const { waitMs, signal } = beginGatewayWait(timeoutMs)
     for (;;) {
       const status = statusOf(chats, workspaceId, agentId)
       if (subagentEnded(status)) {
+        const ended = await answer(chats, workspaceId, agentId)
         const sessionId = chats.session(workspaceId, agentId)?.sessionId
-        if (sessionId) deps.dismissNotice?.(sessionId, { workspaceId, agentId })
-        return answer(chats, workspaceId, agentId)
+        if (sessionId && !signal?.aborted) deps.dismissNotice?.(sessionId, { workspaceId, agentId })
+        return ended
       }
       if (status === 'needs_input') return answer(chats, workspaceId, agentId)
       const elapsed = now() - started
-      if (elapsed >= timeoutMs) return answer(chats, workspaceId, agentId, { waitTimedOut: true })
-      await sleep(Math.min(SUBAGENT_WAIT_POLL_MS, timeoutMs - elapsed))
+      if (elapsed >= waitMs || signal?.aborted) return answer(chats, workspaceId, agentId, { waitTimedOut: true })
+      await sleep(Math.min(SUBAGENT_WAIT_POLL_MS, waitMs - elapsed))
     }
   }
 
@@ -315,7 +321,8 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
         'one task. It gets `task` and nothing else from this chat, works in the same folder, and its final reply ' +
         'comes back as text. With `wait`, the call answers when it finishes, stops on a question or an approval ' +
         'for the person (`status: "needs_input"`), or `timeoutMs` passes, which never cancels it: the answer says ' +
-        '`waitTimedOut`, and subagent.status with `wait` keeps waiting. Without `wait` the call answers at once, ' +
+        '`waitTimedOut`, and subagent.status with `wait` keeps waiting. A wait ends sooner, in the same way, where ' +
+        'your CLI would give the call up. Without `wait` the call answers at once, ' +
         "and its result reaches you as a notice when it ends. `readOnly` runs it in its CLI's read-only mode, " +
         'which is not a lock, and a CLI without one is refused with "read_only_unsupported". Only a chat can ' +
         'start one, and a ' +

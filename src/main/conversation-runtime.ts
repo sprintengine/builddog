@@ -159,6 +159,12 @@ import {
 import { isRecord } from '../shared/records'
 import { getConversationProviderById } from './plugin-registry-instance'
 import { ProviderSecretStore } from './secret-store'
+import {
+  mcpSignInRequestFor,
+  mcpSignInReturnOf,
+  requestMcpSignInReturn,
+  type McpSignInReturn,
+} from './mcp-sign-in-return'
 import { clampSuspendIdleAfterMs, DEFAULT_SUSPEND_IDLE_AFTER_MS } from './terminal-reap-policy'
 import type { TerminalRootInfo } from './workspace-memory'
 import type { PowerActivity } from './power-activity'
@@ -258,6 +264,10 @@ export type ConversationTerminalHandoffTarget = {
 }
 
 type RuntimeSession = ConversationSessionSummary & {
+  // The MCP sign-ins this session started, by server: where each returns to,
+  // which a pasted address is checked against (mcp-sign-in-return.ts), and
+  // when its server is signed in.
+  mcpSignIns?: Map<string, McpSignInReturn & { signedIn?: Promise<void> }>
   // The idle listeners were told this session came to rest, and it has not
   // been busy since (noteSettled).
   idleAnnounced?: boolean
@@ -600,6 +610,9 @@ const ADAPTERS_WITHOUT_FALLBACK_HISTORY: ReadonlySet<string> = new Set([CLAUDE_A
 // longer than this shows its newest part; the card draws a few hundred
 // characters of it either way.
 const PEEK_TURN_BYTES = 256 * 1024
+
+/** How long a finished MCP sign-in is waited on for its server to connect. */
+const MCP_SIGNED_IN_WAIT_MS = 15_000
 
 // Same cadence as the terminal runtime's stale-terminal sweep: often enough
 // that an idle child process does not outlive the threshold by much, rare
@@ -2682,7 +2695,45 @@ export class ConversationRuntime {
     const adapter = this.getAdapterForProviderId(session.providerId)
     if (!adapter?.mcpServerAction || !session.capabilities?.mcpServerActions?.includes(input.action))
       return { ok: false, message: copy.main.conversationRuntime.thisChatCannotDoThat }
-    return adapter.mcpServerAction({ ...session, serverId: input.serverId, action: input.action })
+    if (input.callbackUrl !== undefined) return this.finishMcpSignIn(session, input.serverId, input.callbackUrl)
+    const done = await adapter.mcpServerAction({ ...session, serverId: input.serverId, action: input.action })
+    if (!done.ok || input.action !== 'sign-in') return done
+    const { signedIn, ...answer } = done
+    const returns = answer.authUrl ? mcpSignInReturnOf(answer.authUrl) : null
+    session.mcpSignIns ??= new Map()
+    if (!returns) {
+      session.mcpSignIns.delete(input.serverId)
+      return answer
+    }
+    session.mcpSignIns.set(input.serverId, { ...returns, ...(signedIn ? { signedIn } : {}) })
+    return { ...answer, takesCallbackUrl: true }
+  }
+
+  /** Finish a sign-in that this machine started, from the address that a browser on another device ended on. */
+  private async finishMcpSignIn(
+    session: RuntimeSession,
+    serverId: string,
+    pasted: string,
+  ): Promise<ConversationMcpServerActionResult> {
+    const words = copy.main.mcpSignInReturn
+    const started = session.mcpSignIns?.get(serverId)
+    if (!started) return { ok: false, message: words.notWaiting }
+    const url = mcpSignInRequestFor(started, pasted)
+    if (!url) return { ok: false, message: words.notThisSignIn }
+    const requested = await requestMcpSignInReturn(url)
+    // One started again meanwhile is another sign-in, and stays.
+    if ((requested.ok || !requested.waiting) && session.mcpSignIns?.get(serverId) === started)
+      session.mcpSignIns.delete(serverId)
+    if (!requested.ok) return { ok: false, message: requested.message }
+    // The CLI still has to trade the code and connect. Waited for a while, so
+    // that the client's next read of the servers shows how it went.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([
+      started.signedIn,
+      new Promise<void>((resolve) => (timer = setTimeout(resolve, MCP_SIGNED_IN_WAIT_MS))),
+    ])
+    clearTimeout(timer)
+    return { ok: true }
   }
 
   setModel(input: ConversationSetModelInput): Promise<ConversationSessionActionResult> {

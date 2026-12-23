@@ -7,6 +7,7 @@ import { test } from 'vitest'
 import type { StudioAgentSurfacePush } from '../../../packages/studio-protocol/src/public'
 import type { McpConnectionContext, McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { testDatabaseAt } from '../../../tests/studio-database'
+import { runGatewayCall } from '../tools/client-tool-gateway'
 import { createAgentSurfaceTools } from './agent-surface-tools'
 import { createAgentSurfaces, type AgentSurfaceInvoker } from './agent-surfaces'
 
@@ -284,4 +285,21 @@ test('an answer held for the agent is taken back when it asks again and takes it
   // Taken back once: asking a third time takes back nothing more.
   await f.call('surface.ask', { surfaceId: 'once' })
   assert.equal(f.withdrawn.length, 1)
+})
+
+test('a press after the agent gave the call up reaches it as its next message', async () => {
+  const f = fixture()
+  const cancelled = new AbortController()
+  const asking = runGatewayCall({ signal: cancelled.signal, heldForMs: 600_000 }, () =>
+    f.call('surface.ask', { surfaceId: 'late', components: COMPONENTS }),
+  )
+  const client = follow(f, 'late')
+  await until(() => client.state())
+  await tick()
+  cancelled.abort()
+  assert.equal((await asking).answered, false)
+  client.press('go', 'deploy', { env: 'prod' })
+  await f.surfaces.settled()
+  assert.equal(f.delivered.length, 1, 'no call waits any more, so the press is not given to one')
+  assert.match(f.delivered[0]!.text, /"action":"deploy"/u)
 })

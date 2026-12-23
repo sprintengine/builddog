@@ -768,7 +768,10 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     asking: Asking,
     params: { key: StudioConversationKey; commandId: string; limit?: ConversationWirePermissionPreset },
     command: ConversationCommand,
-  ): Promise<{ ok: true; carried: ConversationCommand; answer: StudioCommandAnswer } | CommandRefused> {
+  ): Promise<
+    | { ok: true; carried: ConversationCommand; answer: StudioCommandAnswer; data?: Record<string, unknown> }
+    | CommandRefused
+  > {
     const { grant, voice, fingerprint } = asking
     const key = resolve(params.key, grant)
     if (!key) return notFound(params.key)
@@ -829,7 +832,12 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       )
     if (!outcome.ok)
       return voice.failedFrom(outcome.code, outcome.message, `conversation.${carried.kind}`, outcome.retryAfterMs)
-    return { ok: true, carried, answer: outcome.notice ? { notice: outcome.notice } : {} }
+    return {
+      ok: true,
+      carried,
+      answer: outcome.notice ? { notice: outcome.notice } : {},
+      ...(outcome.data ? { data: outcome.data } : {}),
+    }
   }
 
   /**
@@ -1388,7 +1396,20 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     'conversation.messageSubagent': (p, asking) => plainCommand(asking, p, { kind: 'messageSubagent', ...members(p) }),
     'conversation.setReasoningEffort': (p, asking) =>
       plainCommand(asking, p, { kind: 'setReasoningEffort', ...members(p) }),
-    'conversation.mcpServerAction': (p, asking) => plainCommand(asking, p, { kind: 'mcpServerAction', ...members(p) }),
+    'conversation.mcpServerAction': async (p, asking) => {
+      const done = await command(asking, p, { kind: 'mcpServerAction', ...members(p) })
+      if (!done.ok) return done
+      // A sign-in's page, and whether the address it ends on can be sent back.
+      const { authUrl, takesCallbackUrl } = done.data ?? {}
+      return {
+        ok: true,
+        result: {
+          ...done.answer,
+          ...(typeof authUrl === 'string' ? { authUrl } : {}),
+          ...(takesCallbackUrl === true ? { takesCallbackUrl } : {}),
+        },
+      }
+    },
     'conversation.restartSession': (p, asking) => plainCommand(asking, p, { kind: 'restartSession' }),
     'conversation.scheduleSend': (p, asking) => plainCommand(asking, p, { kind: 'scheduleSend', ...members(p) }),
     'conversation.sendScheduledNow': (p, asking) =>

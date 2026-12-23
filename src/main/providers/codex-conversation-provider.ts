@@ -1,6 +1,7 @@
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import { withPolicyAgentEnv } from '../agent-policy'
 import { AgentFailureError, agentFailureOf } from './agent-failure-error'
+import { answerMcpElicitation, type McpElicitation } from './mcp-elicitation'
 import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import { randomUUID } from 'node:crypto'
 import { handedExtensionServers, withdrawnExtensionServers, type HandedExtensionServers } from './extension-mcp-servers'
@@ -19,6 +20,7 @@ import type {
   ConversationGoalStatus,
   ConversationMcpServer,
   ConversationPermissionPreset,
+  ConversationQuestion,
   ConversationSubagentState,
   ConversationTurnUsage,
 } from '../../shared/conversation-runtime'
@@ -246,6 +248,10 @@ type PendingRequest = {
   questions?: RecordValue[]
   // The answer an elicitation's approval sends (`codexElicitationAccept`).
   accept?: RecordValue
+  // Set on a card that asks an elicitation's questions: takes the answers, null
+  // when the card was dismissed, or undefined when Codex let the request go.
+  // Whoever asked answers Codex.
+  asked?: (answers: Record<string, string> | null | undefined) => void
 }
 type Session = {
   closed: boolean
@@ -631,7 +637,8 @@ export function createCodexConversationProvider(
     const request = state.pending.get(requestId)
     if (!request) return
     state.pending.delete(requestId)
-    if (tellCodex) state.transport?.respond(request.rpcId, answerTo(request, false))
+    if (request.asked) request.asked(tellCodex ? null : undefined)
+    else if (tellCodex) state.transport?.respond(request.rpcId, answerTo(request, false))
     emit(state, 'approval_resolved', { requestId, approved: false })
   }
   // A turn that only its cards kept open ends with the last of them.
@@ -901,12 +908,51 @@ export function createCodexConversationProvider(
     const goal = record(answer).goal
     if (goal) noteGoal(state, goal as ThreadGoalSetResponse['goal'])
   }
+  // An MCP server's question that Allow and Deny cannot answer: it goes on the
+  // question card, once more for an answer that a field could not take, and
+  // Codex hears once.
+  function askElicitation(
+    state: Session,
+    turn: ActiveTurn,
+    rpcId: string | number,
+    threadId: string,
+    request: McpElicitation,
+  ) {
+    const transport = state.transport
+    let cards = 0
+    let letGo = false
+    const ask = (questions: ConversationQuestion[]) =>
+      new Promise<Record<string, string> | null>((resolve) => {
+        if (state.turn !== turn) return resolve(null)
+        cards += 1
+        const requestId = `${turn.id}:${String(rpcId)}${cards > 1 ? `:${cards}` : ''}`
+        const asked = (answers: Record<string, string> | null | undefined) => {
+          letGo = answers === undefined
+          resolve(answers ?? null)
+        }
+        state.pending.set(requestId, { rpcId, threadId, kind: 'elicitation', asked })
+        emit(state, 'approval_requested', {
+          requestId,
+          // not-copy: the name of a tool, which the chat's rows compare as they do the CLIs' own tool names.
+          action: 'AskUserQuestion',
+          kind: 'question',
+          toolKind: 'mcp',
+          input: { questions },
+          cwd: state.input.workspaceRoot,
+          summary: questions[0]?.question,
+          questions,
+        })
+      })
+    void answerMcpElicitation(request, ask).then((answer) => {
+      if (!letGo && !state.closed) transport?.respond(rpcId, answer)
+      settleCards(state)
+    })
+  }
   // An MCP server (or an app Codex connects) asking the person's consent
   // before a tool runs. Approving sends the answer worked out now; one that
-  // cannot be given is declined without a card, which approving would not
-  // change: a URL to finish in a browser, or a form with a required field the
-  // card has no way to fill in. Like a question, it is the person's to answer,
-  // so no permission mode or remembered rule answers it for them.
+  // needs more than that is asked as questions. Like a question, it is the
+  // person's to answer, so no permission mode or remembered rule answers it
+  // for them.
   function raiseElicitation(
     state: Session,
     turn: ActiveTurn,
@@ -915,13 +961,19 @@ export function createCodexConversationProvider(
     params: RecordValue,
   ) {
     const accept = codexElicitationAccept(params)
+    const server = text(params.serverName)
     if (!accept) {
-      state.transport?.respond(rpcId, { action: 'decline' })
+      askElicitation(state, turn, rpcId, threadId, {
+        serverName: server,
+        message: text(params.message),
+        mode: text(params.mode) || undefined,
+        url: text(params.url),
+        requestedSchema: params.requestedSchema,
+      })
       return
     }
     const requestId = `${turn.id}:${String(rpcId)}`
     const meta = record(params._meta)
-    const server = text(params.serverName)
     const app =
       text(meta.app_name) ||
       text(meta.appName) ||
@@ -1007,8 +1059,6 @@ export function createCodexConversationProvider(
       const threadId = text(params.threadId) || state.threadId || ''
       if (isElicitation) {
         raiseElicitation(state, turn, rpcId, threadId, params)
-        // One declined without a card leaves a turn opened for it with none.
-        settleCards(state)
         return
       }
       const itemId = text(params.itemId)
@@ -1806,18 +1856,21 @@ export function createCodexConversationProvider(
   // A sign-in finishes in the browser; Codex says so with
   // `mcpServer/oauthLogin/completed`, and until then the list is read again
   // now and then for as long as a person takes to sign in.
-  function watchSignIn(state: Session, serverId: string): void {
+  function watchSignIn(state: Session, serverId: string): Promise<void> {
     const startedAt = Date.now()
+    let settle = () => undefined as void
+    const signedIn = new Promise<void>((resolve) => (settle = resolve))
     const check = async () => {
       if (!state.transport || Date.now() - startedAt > MCP_SIGN_IN_WATCH_MS) return
       await refreshMcpServers(state)
       const known = state.input.workspaceRoot
         ? mcpServerStatusFor('codex', state.input.workspaceRoot).get(serverId)
         : null
-      if (known && known.status !== 'needs-auth' && known.status !== 'pending') return
+      if (known && known.status !== 'needs-auth' && known.status !== 'pending') return settle()
       setTimeout(() => void check(), MCP_SIGN_IN_POLL_MS).unref?.()
     }
     setTimeout(() => void check(), MCP_SIGN_IN_POLL_MS).unref?.()
+    return signedIn
   }
 
   async function ensureConnected(state: Session) {
@@ -2296,14 +2349,16 @@ export function createCodexConversationProvider(
         pending = state?.pending.get(input.requestId)
       if (!state || !pending || !state.transport)
         throw new Error(copy.main.providers.codexConversationProvider.thisCodexApprovalIsNo)
-      state.transport.respond(pending.rpcId, answerTo(pending, input.approved, input.answers))
       state.pending.delete(input.requestId)
+      if (!pending.asked) state.transport.respond(pending.rpcId, answerTo(pending, input.approved, input.answers))
       emit(state, 'approval_resolved', {
         requestId: input.requestId,
         approved: input.approved,
         ...(input.answers ? { answers: input.answers } : {}),
       })
-      settleCards(state)
+      // A question that is asked again keeps its turn, so its asker settles it.
+      if (pending.asked) pending.asked(input.approved ? (input.answers ?? {}) : null)
+      else settleCards(state)
       return []
     },
     // The commands that run on without a turn, a subagent's too. Each reports
@@ -2408,9 +2463,9 @@ export function createCodexConversationProvider(
               ...(state.threadId ? { threadId: state.threadId } : {}),
             }),
           )
-          watchSignIn(state, input.serverId)
+          const signedIn = watchSignIn(state, input.serverId)
           const authUrl = text(answer.authorizationUrl)
-          return { ok: true, ...(/^https?:\/\//u.test(authUrl) ? { authUrl } : {}) }
+          return { ok: true, signedIn, ...(/^https?:\/\//u.test(authUrl) ? { authUrl } : {}) }
         } else return { ok: false, message: copy.main.providers.codexConversationProvider.codexSwitchesItsMCPServers }
       } catch (error) {
         return {
@@ -2727,9 +2782,9 @@ function isArchivedThreadError(error: unknown): boolean {
 /**
  * What approving an `mcpServer/elicitation/request` answers, or null when
  * approval cannot answer it. A form is sent back filled with each field's
- * default, which is all a card with Allow and Deny can choose; a required
- * field without one would make an invalid form. A URL is for the person to
- * open and finish elsewhere, which an approval does not do.
+ * default, which is all a card with Allow and Deny can choose; a field without
+ * one is the person's to fill in. A URL is for the person to open and finish
+ * elsewhere, which an approval does not do.
  */
 function codexElicitationAccept(params: RecordValue): RecordValue | null {
   if (params.mode === 'url') return null
@@ -2738,7 +2793,8 @@ function codexElicitationAccept(params: RecordValue): RecordValue | null {
   const content: RecordValue = {}
   for (const [key, field] of Object.entries(properties)) {
     const fallback = record(field).default
-    if (fallback !== undefined && fallback !== null) content[key] = fallback
+    if (fallback === undefined || fallback === null) return null
+    content[key] = fallback
   }
   const required = Array.isArray(schema.required) ? schema.required : []
   if (required.some((key) => typeof key !== 'string' || !Object.hasOwn(content, key))) return null

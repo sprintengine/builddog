@@ -8,6 +8,7 @@ import {
   CONVERSATION_MAX_REVERT_FILES,
   CONVERSATION_MAX_REVERT_PATH_CHARS,
   CONVERSATION_MAX_SEND_SKILLS,
+  CONVERSATION_MAX_CALLBACK_URL_CHARS,
   CONVERSATION_MCP_SERVER_ACTIONS,
   CONVERSATION_SEND_MODES,
   CONVERSATION_USAGE_LIMIT_RESUME_ACTIONS,
@@ -113,7 +114,12 @@ export function parseConversationClientMessage(value: unknown): ConversationClie
     if (command.kind === 'mcpServerAction') {
       return id(value.commandId) &&
         id(command.serverId) &&
-        CONVERSATION_MCP_SERVER_ACTIONS.includes(command.action as never)
+        CONVERSATION_MCP_SERVER_ACTIONS.includes(command.action as never) &&
+        (command.callbackUrl === undefined ||
+          (command.action === 'sign-in' &&
+            typeof command.callbackUrl === 'string' &&
+            command.callbackUrl.length > 0 &&
+            command.callbackUrl.length <= CONVERSATION_MAX_CALLBACK_URL_CHARS))
         ? {
             type: 'command',
             commandId: value.commandId,
@@ -121,6 +127,7 @@ export function parseConversationClientMessage(value: unknown): ConversationClie
               kind: 'mcpServerAction',
               serverId: command.serverId,
               action: command.action as (typeof CONVERSATION_MCP_SERVER_ACTIONS)[number],
+              ...(command.callbackUrl === undefined ? {} : { callbackUrl: command.callbackUrl as string }),
             },
           }
         : null

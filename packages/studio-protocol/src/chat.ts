@@ -8,6 +8,7 @@ import {
   type StudioTopicTable,
 } from './contract.js'
 import {
+  CONVERSATION_MAX_CALLBACK_URL_CHARS,
   CONVERSATION_MAX_MESSAGE_CHARS,
   isConversationWirePermissionPreset,
   isConversationApprovalDecision,
@@ -1068,10 +1069,19 @@ export const STUDIO_CHAT_METHODS: StudioMethodTable<StudioChatMethodMap> = {
       if (!id(value.serverId)) return refuse('"serverId" names the MCP server.')
       if (!MCP_SERVER_ACTIONS.includes(value.action as ConversationMcpServerAction))
         return refuse('"action" is reconnect, enable, disable or sign-in.')
+      if (
+        value.callbackUrl !== undefined &&
+        (value.action !== 'sign-in' ||
+          typeof value.callbackUrl !== 'string' ||
+          !value.callbackUrl ||
+          value.callbackUrl.length > CONVERSATION_MAX_CALLBACK_URL_CHARS)
+      )
+        return refuse('"callbackUrl" is the address that a sign-in ended on, given with the action sign-in.')
       return studioParams({
         ...session.params,
         serverId: value.serverId,
         action: value.action as ConversationMcpServerAction,
+        ...(value.callbackUrl === undefined ? {} : { callbackUrl: value.callbackUrl as string }),
       })
     },
   },

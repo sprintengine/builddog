@@ -1156,6 +1156,19 @@ function trimTrailingSeparators(path: string): string {
 }
 
 /**
+ * Whether a server is the person's for every project. One that they described
+ * by hand, or imported from their own CLI settings, is: it is kept with a
+ * `workspace` scope only because a terminal launch writes it into the project
+ * that the terminal opens in, whichever project that is, and nothing asked them
+ * for one. A plugin's server that is kept with that scope belongs to the
+ * project whose folder holds the plugin's files. Neither is ever read from a
+ * repository, so a repository cannot switch one on.
+ */
+function forEveryProject(server: McpServerConfig): boolean {
+  return server.scope === 'user' || server.source === 'custom'
+}
+
+/**
  * The servers that the person added for every project and that a chat of
  * `client` gets: each one switched on and meant for that CLI.
  */
@@ -1164,7 +1177,7 @@ export function userWideChatMcpServers(
   client: string,
 ): ConversationMcpServer[] {
   return Object.values(servers ?? {})
-    .filter((server) => server.enabled && server.scope === 'user' && server.clients.includes(client))
+    .filter((server) => server.enabled && forEveryProject(server) && server.clients.includes(client))
     .map((server) => ({ ...conversationMcpServer(server), addedByPerson: true as const }))
 }
 

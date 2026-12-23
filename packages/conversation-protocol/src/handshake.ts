@@ -139,7 +139,8 @@ export const CONVERSATION_REASONING_EFFORT_CAPABILITY = 'conversation-reasoning-
  * A live chat's MCP servers may be reconnected and switched on or off, as its
  * composer's server rows do on the desktop: `mcpServerAction`, where a listed
  * chat names the actions its provider takes (`capabilities.mcpServerActions`).
- * A sign-in stays on the desktop, whose CLI waits for its callback there.
+ * `sign-in` is among them where the desktop can finish one from the address that
+ * the device's browser ended on (`callbackUrl`).
  */
 export const CONVERSATION_MCP_SERVER_ACTIONS_CAPABILITY = 'conversation-mcp-server-actions' as const
 /**
