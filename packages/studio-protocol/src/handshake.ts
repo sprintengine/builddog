@@ -765,6 +765,15 @@ export const STUDIO_MACHINE_MARKS_SYNC_CAPABILITY = 'machine-marks-sync' as cons
 export const STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY = 'layout-templates-sync' as const
 
 /**
+ * The agents that the person added themselves on this machine
+ * (`customAgents.list`, `customAgents.save`, `customAgents.remove`,
+ * 2026-12-22). Only an owner's connection is answered. A client needs it to
+ * edit them, not to run them: `cliRuntimes.list` and `providers.list` name
+ * them as they name any other agent.
+ */
+export const STUDIO_CUSTOM_AGENTS_CAPABILITY = 'custom-agents' as const
+
+/**
  * This Studio turns a recording into text with a speech provider that one of
  * its extensions contributes (`speech.ts`): `speech.status`, the
  * `speech.changed` push and `speech.transcribe`, and `uploads.begin` takes
@@ -878,6 +887,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_SPEECH_CAPABILITY,
   STUDIO_AGENT_SYNC_SETTLE_CAPABILITY,
   STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY,
+  STUDIO_CUSTOM_AGENTS_CAPABILITY,
 ] as const
 
 /**

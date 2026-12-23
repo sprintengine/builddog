@@ -33,7 +33,10 @@ function useInstallableCliSummary(): string {
   const pluginCatalogEntries = useWorkspaceStore((s) => s.pluginCatalogEntries)
   return useMemo(
     // The unfiltered registry catalog: what can be installed, not what is.
-    () => installableCliSummary(buildAgentCliCatalog(pluginCatalogEntries).map((option) => option.label)),
+    () =>
+      installableCliSummary(
+        buildAgentCliCatalog(pluginCatalogEntries).flatMap((option) => (option.chatOnly ? [] : [option.label])),
+      ),
     [pluginCatalogEntries],
   )
 }

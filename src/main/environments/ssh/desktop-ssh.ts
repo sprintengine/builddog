@@ -34,6 +34,7 @@ import { SshEnvironments } from './ssh-environments'
 import { broadcastToAllWindows } from '../../window-broadcast'
 import { prefixedId } from '../../../shared/random-id'
 import { copy } from '../../../shared/copy'
+import { isCustomAgentCli } from '../../../shared/custom-agents'
 
 // The desktop's SSH machines (phase 8), composed in main: the saved machines
 // and their sessions, their IPC, the pane's partitions behind their forwards,
@@ -117,7 +118,8 @@ export function createDesktopSsh(deps: {
     image: agentImage,
     // A place pulls this build's image from where releases publish it, and builds it when there is none.
     publishedImages: PUBLISHED_IMAGE_REPOSITORY,
-    agentEntries: () => listPluginRegistryEntries(),
+    // An agent that the person added is on this computer alone, so no container can be given it.
+    agentEntries: () => listPluginRegistryEntries().filter((entry) => !isCustomAgentCli(entry.id)),
     ...(suffix
       ? {
           loginsVolume: `builddog-logins${suffix}`,

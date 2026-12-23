@@ -45,3 +45,13 @@ test('Claude Code, Kimi Code, Grok Build and Antigravity chats sign in through t
   expect(conversationSignIn('antigravity')).toEqual({ name: 'Antigravity', args: ['acp', '--login'] })
   for (const cli of ['codex', 'cursor', 'opencode', null, 'toString']) expect(conversationSignIn(cli)).toBeNull()
 })
+
+test('an agent that the person added has a chat runtime by its id alone, which refuses Manual and Auto', () => {
+  expect(conversationProviderForCli('acp-my-tool')).toBe('acp-my-tool-agent')
+  expect(cliForConversationProvider('acp-my-tool-agent')).toBe('acp-my-tool')
+  expect(Object.keys(conversationPermissionPresetRefusals('acp-my-tool'))).toEqual(['manual', 'auto'])
+  expect(conversationPermissionModes('acp-my-tool')).toEqual([])
+  // Neither is one: a provider's own id, and an id that no name makes.
+  expect(conversationProviderForCli('acp-my-tool-agent')).toBeNull()
+  expect(conversationProviderForCli('acp-My_Tool')).toBeNull()
+})

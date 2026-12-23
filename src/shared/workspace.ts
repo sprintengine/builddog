@@ -111,6 +111,8 @@ type CliAvailability = {
   installed: boolean
   resolvedPath: string | null
   version: string | null
+  /** Set for an agent that the person added on another machine: what it is called there. */
+  name?: string
 }
 
 export type AgentCliAvailabilityMap = Record<AgentCli, CliAvailability>

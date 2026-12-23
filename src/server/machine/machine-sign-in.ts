@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 
 import { cliForConversationProvider, conversationClis } from '../../shared/conversation-harness'
 import { copy } from '../../shared/copy'
+import { isCustomAgentCli } from '../../shared/custom-agents'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../platform/agent-config-dirs'
 import { cliSpawnTarget } from '../../main/providers/cli-child-process'
@@ -142,7 +143,7 @@ function signInFlow(cli: string): SignInFlow | null {
  */
 export function signInCli(name: string): string | null {
   // A CLI by its own id: one with a flow here, or a chat's CLI that has none (told its command).
-  if (signInFlow(name) || conversationClis().includes(name)) return name
+  if (signInFlow(name) || conversationClis().includes(name) || isCustomAgentCli(name)) return name
   return cliForConversationProvider(name)
 }
 

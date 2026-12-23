@@ -4708,6 +4708,10 @@ export const en = {
     agentPolicy: {
       notAllowed: (organization: string, cli: string) =>
         `${organization} manages BuildDog on this computer and doesn’t allow ${cli}.`,
+      customNotAllowed: (organization: string) =>
+        `${organization} manages BuildDog on this computer and doesn’t allow agents that people add themselves.`,
+      customCannotBeHeldToTheCap: (organization: string) =>
+        `${organization} manages BuildDog on this computer and wants agents to ask before they act. BuildDog can’t make an agent that you added do that, so it doesn’t run here.`,
     },
     // src/main/mcp-sign-in-return.ts: an MCP server's sign-in, finished from the address a browser ended on.
     mcpSignInReturn: {
@@ -4716,6 +4720,8 @@ export const en = {
       refused: 'The agent didn’t accept that address. Start the sign-in again.',
     },
     conversationRuntime: {
+      addedAgentIsNotHere: (name: string) =>
+        `${name} was removed from this computer, or was never added here. To go on with this chat, add it again under the same name in Settings, under Agents.`,
       thatCommandIdWasAlready:
         'That command id was already used for a different command. Send this one under a new id.',
       // The phone reads a lost chat from this exact sentence (sendRules.ts), so it stays as it is.
@@ -11124,6 +11130,34 @@ export const en = {
       never: 'Never',
     },
     // src/renderer/src/components/settings/AgentClisSection.tsx
+    customAgentsSection: {
+      title: 'Agents you add',
+      add: 'Add an agent',
+      none: 'You can add any agent that speaks the Agent Client Protocol (ACP). BuildDog starts it on this computer, with your account’s access.',
+      couldNotBeRead: 'Couldn’t read the agents that you added.',
+      retry: 'Retry',
+      name: 'Name',
+      command: 'Command',
+      commandHelp: 'The program alone, by its name or its full path.',
+      arguments: 'Arguments',
+      argumentsHelp: 'Put each argument on a line of its own.',
+      variables: 'Environment variables',
+      variableName: 'Variable name',
+      variableValue: (name: string) => (name ? `Value of ${name}` : 'Value'),
+      savedValue: 'Saved',
+      addVariable: 'Add a variable',
+      removeVariable: (name: string) => (name ? `Remove ${name}` : 'Remove this variable'),
+      save: 'Save',
+      cancel: 'Cancel',
+      remove: 'Remove',
+      trying: 'Starting the agent to check it…',
+      needsSignIn: (name: string, hint: string | undefined) =>
+        `${name} was added, and it says that nobody is signed in to it. ${hint ?? 'Sign in to it with its own command.'}`,
+      removeIt: (name: string) => `Remove ${name}?`,
+      removeStops: (running: number) =>
+        `${running === 0 ? '' : running === 1 ? 'One chat is running on it and will stop. ' : `${running} chats are running on it and will stop. `}You can still read its chats. The values of its variables are deleted.`,
+      notAllowed: (organization: string) => `${organization} doesn’t allow agents that you add yourself.`,
+    },
     agentClisSection: {
       machine: 'Machine',
       loadingAgentCLIs: 'Loading agent CLIs…',
@@ -13185,6 +13219,8 @@ export const en = {
           'An https address of an internal copy of the spelling dictionaries to download them from instead.',
         agents: 'Which agent CLIs may run, and how.',
         agentsAllow: 'The only agent CLIs that may run, by id, such as claude-code or codex.',
+        agentsAllowCustom:
+          'Whether people may add agents of their own, which are programs that BuildDog runs in chats. An allow list still applies to them.',
         agentsEnv: 'Environment variables to set for each agent CLI, by the id of the CLI.',
         agentsEnvVariables: 'The variables and their values.',
         agentsMaxPermissionMode: 'The most that an agent may do without asking: manual, auto or bypass.',
@@ -14039,6 +14075,7 @@ export const en = {
     },
     // src/shared/conversation-harness.ts
     conversationHarness: {
+      customAgentFollowsItsOwnSettings: 'BuildDog can’t make this agent ask first. It follows its own settings.',
       cursorEditsFilesWithoutAsking: 'Cursor edits files without asking, so it can’t ask before every change.',
       kimiCodeEditsFilesIn:
         'Kimi Code edits files in a git project without asking, so it can’t ask before every change.',
@@ -14150,6 +14187,7 @@ export const en = {
     // src/renderer/src/studio/agentSettings.double.ts
     agentSettingsDouble: {
       noVersionChecksHere: 'No version checks here.',
+      noCustomAgentsHere: 'No agents can be added here.',
       noTitlesHere: 'No titles here.',
       noDraftsHere: 'No drafts here.',
     },
@@ -14849,6 +14887,39 @@ export const en = {
       needsAtMost: (count: number) => `Choose at most ${count}.`,
     },
     // src/main/providers/acp-conversation-provider.ts
+    // src/server/custom-agents/: the agents that a person adds themselves.
+    customAgents: {
+      itsOwnSettings: 'Its settings',
+      itsOwnSettingsDecide: 'The agent’s own settings decide what it asks.',
+      bypass: 'Bypass',
+      approvesWhatItAsks: 'Approves everything that the agent asks.',
+      cliDefault: 'Agent default',
+      variablesCannotBeOpened: (name: string) =>
+        `BuildDog can’t open the variables saved for ${name} on this computer. Open Settings, then Agents, and enter them again.`,
+      nothingToSealWith:
+        'This computer has no secure storage that BuildDog can use, so it can’t keep variables for an agent.',
+      nameIsNeeded: 'Give the agent a name.',
+      nameIsTooLong: (most: number) => `The name can be at most ${most} characters long.`,
+      nameIsTaken: (name: string) => `There is already an agent called ${name}. Choose another name.`,
+      commandIsNeeded: 'Enter the command that starts the agent.',
+      commandIsTooLong: 'The command is too long.',
+      commandIsNotAFullPath: 'Enter the program’s full path, or its name alone when it is on your PATH.',
+      hasACharacterThatCannotBeUsed: 'The command, an argument or a variable has a character that can’t be used.',
+      variableIsNotAllowed: (name: string) =>
+        `${name} can’t be set for an agent. Use letters, digits and underscores, and none of the names that decide which programs run.`,
+      variableIsThereTwice: (name: string) => `${name} is there twice. Keep one of them.`,
+      variableNeedsAValue: (name: string) => `Enter a value for ${name}.`,
+      programNotFound: (command: string) =>
+        command.includes(' ')
+          ? `Couldn’t find a program called “${command}”. Put its arguments in the Arguments field.`
+          : `Couldn’t find a program called “${command}” on this computer.`,
+      couldNotBeSaved: (reason: string) => `The agent works, but it couldn’t be saved: ${reason}`,
+      agentIsGone: 'This agent was removed. Add it again.',
+      signInWithCommand: (description: string, command: string) =>
+        `${description.replace(/[.\s]+$/u, '')}. To sign in, run ${command} in a terminal.`,
+      signInInItsWords: (methods: readonly string[]) =>
+        methods.map((method) => method.replace(/[.\s]+$/u, '')).join('. Or: ') + '.',
+    },
     acpConversationProvider: {
       noConversationOpen: 'No conversation is open.',
       // Shown as the question when an agent offers several answers and no words with them.

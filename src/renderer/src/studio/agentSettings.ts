@@ -1,6 +1,7 @@
 import {
   STUDIO_AGENT_RUNTIMES_CAPABILITY,
   STUDIO_AGENT_SETTINGS_CAPABILITY,
+  STUDIO_CUSTOM_AGENTS_CAPABILITY,
   type StudioCapability,
   type StudioMethod,
   type StudioMethodParams,
@@ -27,6 +28,9 @@ import type {
   CommitMessageDraftRequest,
   CommitMessageResult,
   CliRuntimeTarget,
+  CustomAgentInput,
+  CustomAgentListing,
+  CustomAgentSaveResult,
   ExecutionHostId,
   TextGenerationResult,
   TextGenerationSettings,
@@ -64,6 +68,11 @@ export type AgentSettingsApi = {
   /** Ask the installed CLIs which models they accept; every catalog a probe produced is told to `onCliModelsChanged` too. */
   cliModelsDiscover(input?: CliModelDiscoveryInput): Promise<CliModelDiscoveryResult>
   onCliModelsChanged(cb: (result: CliModelDiscoveryResult) => void): () => void
+  /** The agents that the person added on this computer, or null from a Studio too old to have any. */
+  customAgentsList(): Promise<CustomAgentListing[] | null>
+  /** Start an agent once and save it when it answers. */
+  customAgentsSave(agent: CustomAgentInput): Promise<CustomAgentSaveResult>
+  customAgentsRemove(id: string): Promise<void>
   /** The Studio's launch settings: the record (null before any write) and the settings in force. */
   launchSettingsGet(): Promise<AgentLaunchSettingsSnapshot>
   /** A partial write; the answer carries the record the Studio now holds. */
@@ -176,6 +185,16 @@ export const agentSettingsApi: AgentSettingsApi = {
       // What the Studio last found, within its freshness window: no probe is forced.
       reread: rereadOnReopen(() => settings('cliModels.discover', {}), cb),
     }),
+  customAgentsList: async () => {
+    const client = await windowStudioClient()
+    if (!client.supports(STUDIO_CUSTOM_AGENTS_CAPABILITY)) return null
+    return (await client.request('customAgents.list', {})).agents
+  },
+  customAgentsSave: (agent) =>
+    call(STUDIO_CUSTOM_AGENTS_CAPABILITY, 'customAgents.save', { commandId: randomId(), agent }),
+  customAgentsRemove: async (id) => {
+    await call(STUDIO_CUSTOM_AGENTS_CAPABILITY, 'customAgents.remove', { commandId: randomId(), id })
+  },
   launchSettingsGet: () => settings('launchSettings.get', {}),
   launchSettingsUpdate: (patch) => settings('launchSettings.update', { commandId: randomId(), patch }),
   onLaunchSettingsChanged: (cb) =>

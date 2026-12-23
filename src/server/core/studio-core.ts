@@ -95,6 +95,7 @@ import { startedDependencyInstall } from '../../main/worktree-pool/dependency-in
 import { installGitHostResolver, withGitHost } from '../../main/git-run'
 import { createHostRegistry, installHostRegistry } from '../../main/hosts/host-registry'
 import { createAgentLaunchSettingsStore } from '../../main/launch-settings-store'
+import { createCustomAgentService } from '../custom-agents/custom-agent-service'
 import { createStudioKnowledgeBases } from '../agent-setup/knowledge-bases'
 import { createStudioNewChatMemory } from '../agent-setup/new-chat-memory'
 import {
@@ -2466,6 +2467,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     /** The data folder's database (`server/db/`): the stores that moved out of files keep their records in it. */
     database,
     agentLaunchSettings,
+    // The agents that the person added on this machine, changed by the owner's clients alone.
+    customAgents: createCustomAgentService({ chats: conversationRuntime }),
     hosts,
     workspaceRegistry,
     workspaceSyncService,

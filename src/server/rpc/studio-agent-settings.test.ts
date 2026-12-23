@@ -105,6 +105,20 @@ function stubs() {
     onModelsChanged: listen(models),
     setTextGenerationSettings: (chosen) => void asked.push(['textGeneration', chosen]),
     applyPersonSettings: (chosen) => void asked.push(['personSettings', chosen]),
+    customAgents: {
+      list: () => {
+        asked.push(['customAgents', 'list'])
+        return []
+      },
+      save: async (agent) => {
+        asked.push(['customAgents', agent])
+        return { ok: false, message: 'It did not start.' }
+      },
+      remove: async (id) => {
+        asked.push(['customAgents', id])
+        return { removed: true }
+      },
+    },
     chatTitle: async () => ({ ok: true, value: 'A title', ms: 1 }),
     draftCommitMessage: async (request, key) => {
       asked.push(['draft', { repoRoot: request.repoRoot, key }])
@@ -178,6 +192,12 @@ const CALLS: Record<StudioAgentSettingsMethod, Record<string, unknown>> = {
   'cliVersions.advisories': {},
   'cliVersions.setEnabled': { commandId: 'c-enabled', enabled: true },
   'cliModels.discover': { clis: ['codex'] },
+  'customAgents.list': {},
+  'customAgents.save': {
+    commandId: 'c-agent',
+    agent: { name: 'Tiny', command: '/opt/tiny', args: ['acp'], env: [{ name: 'TOKEN', value: 'secret' }] },
+  },
+  'customAgents.remove': { commandId: 'c-agent-remove', id: 'acp-tiny' },
   'launchSettings.get': {},
   'launchSettings.update': { commandId: 'c-launch', patch: { lastSelectedCli: 'codex' } },
   'machineMarks.list': {},
@@ -315,6 +335,11 @@ test('a paired app reaches what its scopes name; a CLI program, the launch setti
   // A machine is the app's to name.
   const detected = await app.request('cliRuntimes.detect', { cli: 'codex', runtime: { hostId: 'wsl:Ubuntu' } })
   assert.equal(codeOf(detected), null)
+  assert.equal(
+    asked.some(([kind]) => kind === 'customAgents'),
+    false,
+    'a paired app neither adds, edits, removes nor lists an agent',
+  )
   assert.equal(
     asked.some(([kind]) => kind === 'draft'),
     false,

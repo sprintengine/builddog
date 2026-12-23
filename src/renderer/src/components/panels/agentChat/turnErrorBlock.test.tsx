@@ -106,6 +106,17 @@ test('a chat whose CLI has no known sign-in command is told to sign in, not hand
   expect(html).not.toContain('claude')
 })
 
+test('an agent that the person added is shown by its own words, and by a button once it said it signs in in a terminal', () => {
+  const own = 'Tiny is not signed in. Put your key in ~/.tiny/key.'
+  const chat = chrome({ assistantName: 'Tiny', cli: 'acp-tiny', signInName: 'Tiny', onSignIn: async () => undefined })
+  const failed = (failure: object) =>
+    ({ ...failedTurn(own), failure: { kind: 'auth_expired', retryable: false, ...failure } }) as AssistantEntry
+  const words = render(failed({}), chat)
+  expect(words).toContain(own)
+  expect(words).not.toContain('Sign in to Tiny')
+  expect(render(failed({ terminalSignIn: true }), chat)).toContain('Sign in to Tiny</button>')
+})
+
 test('a failure that is not about signing in offers no sign-in', () => {
   const html = render(failedTurn('network timeout'), chrome({ onSignIn: async () => undefined }))
   expect(html).not.toContain('Sign in')
