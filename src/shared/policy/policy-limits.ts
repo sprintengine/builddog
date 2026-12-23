@@ -15,6 +15,7 @@ export type PolicyFeature =
   | 'extensions'
   | 'remoteControl'
   | 'containers'
+  | 'longLivedAgents'
   | 'browser'
   | 'catalogueImages'
   | 'spellcheck'

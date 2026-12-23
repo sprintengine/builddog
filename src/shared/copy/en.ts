@@ -13069,6 +13069,9 @@ export const en = {
           'Whether the tailnet gateway, sharing over Tailscale Serve, sharing a dev server and pairing may be used. Turning it off also forgets the paired devices.',
         containers: 'Chats that run inside a container on this machine.',
         containersEnabled: 'Whether container chats may be used.',
+        longLivedAgents: 'The agents that stay, each with a chat of its own, on a computer that they share.',
+        longLivedAgentsEnabled:
+          'Whether long-lived agents may be used. They also need limits.containers.enabled, because they run in a container.',
         browser: 'The browser pane and the browser tools that agents use.',
         browserEnabled: 'Whether the browser pane and the agents’ browser tools may be used.',
         catalogueImages:

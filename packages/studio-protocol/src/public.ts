@@ -58,6 +58,8 @@ export * from './chat-lifecycle.js'
 export * from './file-views.js'
 // Dog, the app's orchestrator: his chat, and his settings.
 export * from './dog.js'
+export * from './residents.js'
+export * from './resident-computer.js'
 // Keeping a Studio up to date, and reaching one whose protocol does not meet the client's.
 export * from './update.js'
 export * from './modules.js'
