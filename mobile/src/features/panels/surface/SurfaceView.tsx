@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import type { ComponentChild, ComponentNode, UnsupportedNode } from "../../../../../packages/extension-sdk/src/components/tree";
 import { COMPONENT_SETTLE_MS } from "../../../../../packages/surface-reader/src/stationary";
 import { useScreenBottomInset } from "../../../components/Screen";
+import { useShowsSheets } from "../../../components/useScreenFront";
 import { space } from "../../../theme/tokens";
 import type { CliRuntime } from "../../conversations/launchLogic";
 import { isAwayItem, phoneDraws, type PhoneDrawnComponent } from "../panelLogic";
@@ -161,6 +162,7 @@ export type SurfaceTreeProps = {
 export function SurfaceTree({ tree, revision, pendingEdits, run, inert, locale, runtimes, send, grantGesture, openLink, header }: SurfaceTreeProps) {
   const gestures = useMemo(() => createPhoneGestures(), []);
   const [held, setHeld] = useState(false);
+  const sheets = useShowsSheets();
 
   // Every accepted tree is observed when it is drawn: a changed control starts its wait again.
   useLayoutEffect(() => {
@@ -188,6 +190,7 @@ export function SurfaceTree({ tree, revision, pendingEdits, run, inert, locale, 
         if (!inert) openLink(href);
       },
       inert,
+      sheets,
       locale,
       run,
       runtimes,
@@ -195,7 +198,7 @@ export function SurfaceTree({ tree, revision, pendingEdits, run, inert, locale, 
       editPending: (edit) => pendingEdits.includes(edit),
       holdScroll: setHeld,
     }),
-    [send, grantGesture, openLink, inert, locale, run, runtimes, pendingEdits],
+    [send, grantGesture, openLink, inert, sheets, locale, run, runtimes, pendingEdits],
   );
 
   const footInset = useScreenBottomInset();

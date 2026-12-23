@@ -320,7 +320,7 @@ function StepFold({ tools, source }: { tools: RowTool[]; source: StepDetailSourc
       ))}
       {cards.map((tool) => (
         <View key={tool.id}>
-          <PlaceLight ids={[tool.id]} />
+          <PlaceLight ids={[tool.id]} over />
           <ShownStepCard tool={tool} source={source} />
         </View>
       ))}

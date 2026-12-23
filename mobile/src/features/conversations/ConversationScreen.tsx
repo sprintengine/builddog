@@ -1708,7 +1708,7 @@ export function ConversationScreen({
       );
       const drawn = (
         <>
-          <PlaceLight ids={[rowLight(item.id)]} />
+          <PlaceLight ids={[rowLight(item.id)]} over />
           {row}
         </>
       );
