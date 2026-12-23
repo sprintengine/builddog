@@ -1,4 +1,3 @@
-import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { leadAgentPath } from '../../../main/terminal-launch'
@@ -57,29 +56,32 @@ export function createResidentsComputer(
   // The folder is one that a login shell puts first too (Debian's `~/.profile`), as some agents start one for each command.
   const commandFolder = join(home, '.local', 'bin')
   const path = env.PATH ?? ''
-  let command: Promise<AgentBrowserCommand> | null = null
+  let command: Promise<AgentBrowserCommand | null> = Promise.resolve(null)
   const screens = createResidentScreens({
     known: chats.known,
     browser: browser
       ? (events) =>
           createSharedBrowser({
             // Named even when it is missing, so that the start fails in words that say what is.
-            chrome: env[RESIDENTS_CHROME_ENV] || findProgram(CHROME_NAMES, path) || CHROME_NAMES[0],
+            chrome: async () => env[RESIDENTS_CHROME_ENV] || (await findProgram(CHROME_NAMES, path)) || CHROME_NAMES[0],
             profile: join(home, BROWSER_FOLDER),
             events,
           })
       : null,
     run: async (args, sessionEnv) => {
-      if (!command) throw new Error(words.noBrowserCommand)
-      await (await command).run(args, sessionEnv)
+      const installed = await command
+      if (!installed) throw new Error(words.noBrowserCommand)
+      await installed.run(args, sessionEnv)
     },
     log,
   })
-  const real = browser ? findAgentBrowser(path, commandFolder) : null
-  if (real) {
-    mkdirSync(commandFolder, { recursive: true })
-    leadAgentPath(commandFolder)
-    command = installAgentBrowserCommand({
+  const install = async (): Promise<AgentBrowserCommand | null> => {
+    const real = await findAgentBrowser(path, commandFolder)
+    if (!real) {
+      log('agent-browser is not installed here, so the agents have no browser command.')
+      return null
+    }
+    return installAgentBrowserCommand({
       folder: commandFolder,
       command: real,
       gate: {
@@ -91,10 +93,14 @@ export function createResidentsComputer(
         end: screens.end,
       },
     })
+  }
+  if (browser) {
+    leadAgentPath(commandFolder)
+    command = install()
     command.catch((error: unknown) =>
       log(`The agents' browser command could not be set up: ${error instanceof Error ? error.message : String(error)}`),
     )
-  } else if (browser) log('agent-browser is not installed here, so the agents have no browser command.')
+  }
 
   const toolDeps = { browser, residentOf: chats.residentOf, askForHelp: screens.askForHelp }
   return {
@@ -111,8 +117,8 @@ export function createResidentsComputer(
     offered: (tools, context) => forResidentsOnly(toolDeps, tools, context),
     async dispose() {
       await screens.close()
-      await command?.then(
-        (each) => each.dispose(),
+      await command.then(
+        (installed) => installed?.dispose(),
         () => undefined,
       )
     },

@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { accessSync, constants, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { access, constants, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
@@ -31,18 +31,22 @@ export type CommandGate = {
 }
 
 /** The first `agent-browser` on a PATH that is not the script in `ownFolder`. */
-export function findAgentBrowser(path: string, ownFolder: string): string | null {
+export function findAgentBrowser(path: string, ownFolder: string): Promise<string | null> {
   return findProgram([COMMAND], path, ownFolder)
 }
 
-export function findProgram(names: readonly string[], path: string, exceptFolder?: string): string | null {
+export async function findProgram(
+  names: readonly string[],
+  path: string,
+  exceptFolder?: string,
+): Promise<string | null> {
   for (const name of names)
     for (const folder of path.split(delimiter)) {
       if (!folder || folder === exceptFolder) continue
       const candidate = join(folder, name)
       try {
-        accessSync(candidate, constants.X_OK)
-        return realpathSync(candidate)
+        await access(candidate, constants.X_OK)
+        return await realpath(candidate)
       } catch {
         // Not here: the next folder.
       }
@@ -90,7 +94,7 @@ else {
 export type AgentBrowserCommand = {
   /** Run the real command for the server itself, as the agent's own session. Rejects when it fails. */
   run(args: readonly string[], env: Record<string, string>): Promise<void>
-  dispose(): void
+  dispose(): Promise<void>
 }
 
 export async function installAgentBrowserCommand(input: {
@@ -117,7 +121,7 @@ export async function installAgentBrowserCommand(input: {
     return { resident: begun.ok ? resident : null, answer: begun }
   }
 
-  const socketFolder = mkdtempSync(join(tmpdir(), 'bd-agents-'))
+  const socketFolder = await mkdtemp(join(tmpdir(), 'bd-agents-'))
   const socketPath = join(socketFolder, 's')
   const server: Server = createServer((socket) => {
     let heard = ''
@@ -156,11 +160,11 @@ export async function installAgentBrowserCommand(input: {
     server.listen(socketPath, resolve)
   })
   server.unref()
-  mkdirSync(input.folder, { recursive: true })
+  await mkdir(input.folder, { recursive: true })
   const script = join(input.folder, COMMAND)
   // Removed first, so that a link left there is not written through.
-  rmSync(script, { force: true })
-  writeFileSync(
+  await rm(script, { force: true })
+  await writeFile(
     script,
     scriptOf({
       node: input.node ?? process.execPath,
@@ -181,9 +185,9 @@ export async function installAgentBrowserCommand(input: {
             error ? reject(new Error(stderr.trim().split('\n')[0] || error.message)) : resolve(),
         )
       }),
-    dispose() {
+    async dispose() {
       server.close()
-      rmSync(socketFolder, { recursive: true, force: true })
+      await rm(socketFolder, { recursive: true, force: true })
     },
   }
 }

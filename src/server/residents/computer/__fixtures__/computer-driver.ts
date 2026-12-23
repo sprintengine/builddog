@@ -75,7 +75,17 @@ async function main(): Promise<Record<string, unknown>> {
       let said = ''
       child.stdout.on('data', (chunk) => (said += chunk))
       child.stderr.on('data', (chunk) => (said += chunk))
-      child.on('exit', (code) => resolve({ code, said: said.trim() }))
+      // Without the command's own notices, such as that Chrome has a newer version.
+      child.on('close', (code) =>
+        resolve({
+          code,
+          said: said
+            .split('\n')
+            .filter((line) => line.trim() && !/^(?:⚠|\[agent-browser\]|Chrome \d)/u.test(line))
+            .join('\n')
+            .trim(),
+        }),
+      )
     })
   const viewNow = async (id: string): Promise<ComputerView> => {
     const view = await computer.view(id, me)
@@ -190,7 +200,11 @@ async function main(): Promise<Record<string, unknown>> {
   found.cookieAfterClose = (await agent('b', 'get', 'text', '#who')).said.split('\n')[0]
 
   // Chrome dies, and the server starts again as well.
-  const chrome = Number(readlinkSync(join(homedir(), 'browser', 'SingletonLock')).split('-').at(-1))
+  const chrome = Number(
+    readlinkSync(join(homedir(), 'browser', 'SingletonLock'))
+      .split('-')
+      .at(-1),
+  )
   process.kill(chrome, 'SIGKILL')
   await pause(500)
   found.afterCrash = await agent('b', 'open', `${at}/who`)

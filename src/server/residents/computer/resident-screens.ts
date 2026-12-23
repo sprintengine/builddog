@@ -1,8 +1,4 @@
-import type {
-  ComputerDestination,
-  ComputerFrame,
-  ComputerView,
-} from '../../../../packages/studio-protocol/src/public'
+import type { ComputerDestination, ComputerFrame, ComputerView } from '../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../shared/copy'
 import type { ResidentAnswer } from '../../rpc/studio-residents'
 import type { StudioResidentComputer } from '../../rpc/studio-resident-computer'
@@ -22,6 +18,10 @@ import type { Browser, Page, SharedBrowser, SharedBrowserEvents } from './shared
 // agent would use.
 
 const JPEG_QUALITY = 60
+/** How often the agent's session is asked to move to a page before it is given up. */
+const MOVE_TRIES = 10
+/** How long one press or key may hold up the next, on a page that does not answer. */
+const INPUT_LIMIT_MS = 1_000
 /** How long an agent waits for the person it asked, before it goes on without them. */
 export const HELP_LIMIT_MS = 30 * 60_000
 
@@ -70,7 +70,11 @@ type Screens = Pick<
   | 'connectionClosed'
 > &
   Pick<CommandGate, 'begin' | 'end'> & {
-    askForHelp(resident: string, reason: string, options?: { signal?: AbortSignal; limitMs?: number }): Promise<HelpOutcome>
+    askForHelp(
+      resident: string,
+      reason: string,
+      options?: { signal?: AbortSignal; limitMs?: number },
+    ): Promise<HelpOutcome>
     /** Close an agent's tabs and forget it. */
     forget(resident: string): Promise<void>
     /** Whether somebody watches a screen, has control, or was asked for help. */
@@ -156,7 +160,10 @@ export function createResidentScreens(deps: ResidentScreensDeps): Screens {
     return session
   }
   const detach = (session: string): void => {
-    void shared?.now()?.send('Target.detachFromTarget', { sessionId: session }).catch(() => undefined)
+    void shared
+      ?.now()
+      ?.send('Target.detachFromTarget', { sessionId: session })
+      .catch(() => undefined)
   }
   const sendNewest = (frames: Frames): void => {
     if (frames.sent !== null || !frames.newest || frames.stopped) return
@@ -224,9 +231,16 @@ export function createResidentScreens(deps: ResidentScreensDeps): Screens {
   const moveTo = (resident: string, page: string): Promise<void> =>
     inTurn(screenOf(resident), async () => {
       const browser = shared?.now()
-      if (!browser?.pages.has(page)) return
-      await deps.run(['tab', page], browser.envOf(resident))
-      await follow(resident, browser)
+      // The agent's own session may hear of a new page a moment after this server does.
+      for (let tries = 1; browser?.pages.has(page); tries += 1) {
+        try {
+          await deps.run(['tab', page], browser.envOf(resident))
+          return await follow(resident, browser)
+        } catch (error) {
+          if (tries === MOVE_TRIES) throw error
+          await new Promise((resolve) => setTimeout(resolve, 100))
+        }
+      }
     })
   /** The browser running, and the agent on a tab of its own. */
   const withTab = (resident: string): Promise<Browser> => {
@@ -255,7 +269,9 @@ export function createResidentScreens(deps: ResidentScreensDeps): Screens {
       for (const [resident, screen] of screens)
         if (screen.control && screen.page === page.openerId) {
           owners.set(page.id, resident)
-          moveTo(resident, page.id).catch((error: unknown) => deps.log?.(`A new page was not followed: ${reasonOf(error)}`))
+          moveTo(resident, page.id).catch((error: unknown) =>
+            deps.log?.(`A new page was not followed: ${reasonOf(error)}`),
+          )
         }
     },
     changed(page) {
@@ -270,7 +286,9 @@ export function createResidentScreens(deps: ResidentScreensDeps): Screens {
       screen.last = page
       showPage(owner, null)
       if (screen.control && page.openerId && owners.get(page.openerId) === owner)
-        moveTo(owner, page.openerId).catch((error: unknown) => deps.log?.(`A page was not gone back to: ${reasonOf(error)}`))
+        moveTo(owner, page.openerId).catch((error: unknown) =>
+          deps.log?.(`A page was not gone back to: ${reasonOf(error)}`),
+        )
     },
     ended() {
       owners.clear()
@@ -351,7 +369,10 @@ export function createResidentScreens(deps: ResidentScreensDeps): Screens {
     hand.session.then(
       (session) => {
         for (const { method, params } of hand.mapper.letGo())
-          void shared?.now()?.send(method, params, session).catch(() => undefined)
+          void shared
+            ?.now()
+            ?.send(method, params, session)
+            .catch(() => undefined)
         detach(session)
       },
       () => undefined,
@@ -411,8 +432,9 @@ export function createResidentScreens(deps: ResidentScreensDeps): Screens {
       answerFor(resident, () => {
         const screen = screenOf(resident)
         if (screen.control !== connectionId) return refused('conflict', words.takeControlFirst)
-        // In the order that they came, whoever is still being attached. The page's own answer is not waited for,
-        // so a page that is slow to take one move does not hold up the next.
+        // In the order that they came. Chrome hands keys to the page by a shorter way than the mouse, so a key that
+        // is sent right after a click arrives before it, in a field that has no focus yet. So each press, release
+        // and key is waited for, though not for long, as a page may be stuck. Moves and scrolls are not.
         const sent = screen.inputs.then(async () => {
           const browser = shared?.now()
           if (!browser || !screen.page || screen.control !== connectionId) return
@@ -420,8 +442,11 @@ export function createResidentScreens(deps: ResidentScreensDeps): Screens {
           const session = await hand.session
           if (screen.hand !== hand) return
           for (const event of events)
-            for (const { method, params } of hand.mapper.commandsOf(event))
-              void browser.send(method, params, session).catch(() => undefined)
+            for (const { method, params } of hand.mapper.commandsOf(event)) {
+              const taken = browser.send(method, params, session).catch(() => undefined)
+              if (params.type !== 'mouseMoved' && params.type !== 'mouseWheel')
+                await Promise.race([taken, new Promise((resolve) => setTimeout(resolve, INPUT_LIMIT_MS))])
+            }
         })
         screen.inputs = sent.catch(() => undefined)
         return sent.then(
@@ -531,7 +556,7 @@ export function createResidentScreens(deps: ResidentScreensDeps): Screens {
       await inTurn(screen, async () => {
         const browser = shared?.now()
         if (!browser) return
-        browser.endSession(resident)
+        await browser.endSession(resident)
         const pages = [...owners].filter(([, owner]) => owner === resident).map(([page]) => page)
         await Promise.all(
           pages.map((targetId) => browser.send('Target.closeTarget', { targetId }).catch(() => undefined)),

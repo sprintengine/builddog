@@ -1,5 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -26,7 +25,7 @@ export type Browser = {
   /** The page that the agent's `agent-browser` is on. */
   pageOf(resident: string): Promise<string | null>
   /** End the agent's own `agent-browser` process. */
-  endSession(resident: string): void
+  endSession(resident: string): Promise<void>
 }
 
 export type SharedBrowser = {
@@ -56,17 +55,24 @@ function pageIn(info: TargetInfo | undefined): Page | null {
     : null
 }
 
-function endProcess(pidFile: string): void {
+async function endProcess(pidFile: string): Promise<void> {
   try {
-    const pid = Number(readFileSync(pidFile, 'utf8').trim())
+    const pid = Number((await readFile(pidFile, 'utf8')).trim())
     if (Number.isInteger(pid) && pid > 1) process.kill(pid, 'SIGTERM')
   } catch {
     // It has already ended.
   }
 }
 
+/** End what `agent-browser` ran for a Chrome that has gone, and delete its files. */
+async function clear(sessions: string): Promise<void> {
+  for (const name of await readdir(sessions)) if (name.endsWith('.pid')) await endProcess(join(sessions, name))
+  await rm(sessions, { recursive: true, force: true })
+}
+
 export function createSharedBrowser(input: {
-  chrome: string
+  /** Where Chrome's program is. */
+  chrome(): Promise<string>
   profile: string
   events: SharedBrowserEvents
   start?: (input: { binary: string; profile: string }) => Promise<Chrome>
@@ -84,9 +90,9 @@ export function createSharedBrowser(input: {
 
   const open = async (): Promise<Browser> => {
     if (current) return current.browser
-    const chrome = await start({ binary: input.chrome, profile: input.profile })
+    const chrome = await start({ binary: await input.chrome(), profile: input.profile })
     const pages = new Map<string, Page>()
-    const sessions = mkdtempSync(join(tmpdir(), 'bd-tabs-'))
+    const sessions = await mkdtemp(join(tmpdir(), 'bd-tabs-'))
     const browser: Browser = {
       send: (method, params, session) => chrome.cdp.send(method, params, session),
       pages,
@@ -118,9 +124,9 @@ export function createSharedBrowser(input: {
           return null
         }
       },
-      endSession(resident) {
-        endProcess(join(sessions, `${resident}.pid`))
-        rmSync(join(sessions, `${resident}.target`), { force: true })
+      async endSession(resident) {
+        await endProcess(join(sessions, `${resident}.pid`))
+        await rm(join(sessions, `${resident}.target`), { force: true })
       },
     }
     chrome.cdp.onEvent((event) => {
@@ -147,13 +153,8 @@ export function createSharedBrowser(input: {
       ended = true
       if (current === running) current = null
       pages.clear()
-      try {
-        for (const name of readdirSync(sessions)) if (name.endsWith('.pid')) endProcess(join(sessions, name))
-        rmSync(sessions, { recursive: true, force: true })
-      } catch {
-        // The folder is in the temporary directory, which the system clears.
-      }
       events.ended()
+      void clear(sessions).catch(() => undefined)
     }
     void chrome.exited.then(end)
     void chrome.cdp.closed.then(end)

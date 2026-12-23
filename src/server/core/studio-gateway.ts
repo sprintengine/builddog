@@ -596,11 +596,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   }
   const resolveTools = (context?: McpConnectionContext) =>
     bindDevToolsToCaller(
-      [
-        ...clientGateway.builtIns(context),
-        ...served(context),
-        ...clientGateway.apps(context),
-      ],
+      [...clientGateway.builtIns(context), ...served(context), ...clientGateway.apps(context)],
       callerInvoker,
     )
 

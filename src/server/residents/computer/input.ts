@@ -66,7 +66,13 @@ export function createInputMapper(): InputMapper {
         if (type === 'move') {
           if (held) held = { ...held, x, y }
           return [
-            mouse({ type: 'mouseMoved', x, y, button: held?.button ?? 'none', buttons: held ? BUTTONS[held.button] : 0 }),
+            mouse({
+              type: 'mouseMoved',
+              x,
+              y,
+              button: held?.button ?? 'none',
+              buttons: held ? BUTTONS[held.button] : 0,
+            }),
           ]
         }
         if (type === 'down') {
@@ -79,6 +85,7 @@ export function createInputMapper(): InputMapper {
       // The computer is a Linux one, where a Mac's Command shortcuts are Control's.
       const sent = event.modifiers ?? 0
       const modifiers = sent & META ? (sent & ~META) | CONTROL : sent
+      // not-copy: these are the names of keys, which Chrome reads.
       const key = event.key === 'Meta' ? 'Control' : event.key
       const windowsVirtualKeyCode = keyCodeOf(key, event.code)
       const text = key === 'Enter' ? '\r' : [...key].length === 1 && !(modifiers & (ALT | CONTROL)) ? key : undefined

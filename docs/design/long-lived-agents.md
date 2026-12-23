@@ -109,21 +109,29 @@ Chrome's own sandbox needs a kernel feature that the container's settings
 refuse, so it runs with `--no-sandbox` and the container is the wall around it.
 
 - **The command.** `agent-browser` on the agent's PATH is a small script of
-  ours that starts Chrome through the server, gives the agent its tab, and runs
+  ours, written to `~/.local/bin` when the server starts, that starts Chrome through the server, gives the agent its tab, and runs
   the real command. While the person has control it refuses, in words that tell
   the agent to wait. This keeps the two from fighting over the mouse. It is not
   a security wall.
-- **Watching.** The server follows the session's own stream on loopback and
-  sends JPEG frames to clients on the protocol. Only the newest frame is sent,
+- **Watching.** The server talks to Chrome's DevTools port on loopback, and
+  sends JPEG frames to clients on the protocol. It shows the tab that
+  `agent-browser` wrote down as the session's own. This has fewer parts than
+  the session's own stream, which ends with the session. Only the newest frame is sent,
   one at a time, each after the client acknowledged the last, so a slow phone
   sees the present and not a backlog. Nothing is captured while nobody watches.
 - **Control.** A client takes control, and its mouse, touch and keys go to the
-  tab until it hands back. One client at a time. Control ends by itself when
+  tab until it hands back. A window that the page opens meanwhile, as a sign-in
+  does, becomes the agent's tab, and when it closes the page before it does. One client at a time. Control ends by itself when
   that client's connection closes.
 - **Asking for help.** The agent calls `computer.ask_for_help` with a short
   reason, such as a sign-in. Its state becomes `needs-you` and the call waits
-  until the person hands back. What is typed goes only to the page and is
+  until the person hands back, or for 30 minutes. What is typed goes only to the page and is
   never logged.
+
+The image tells the server what it is with variables: `BUILDDOG_RESIDENTS=1`,
+`BUILDDOG_RESIDENTS_BROWSER=0` where a policy turned the browser off, and
+`BUILDDOG_RESIDENTS_CHROME` with the path of Chrome when it is not on the PATH
+as `chrome`, `google-chrome` or `chromium`.
 
 ## Routines
 

@@ -1,9 +1,10 @@
-import { spawn, execFileSync } from 'node:child_process'
-import { readFileSync, readlinkSync, rmSync } from 'node:fs'
-import { mkdir, readFile } from 'node:fs/promises'
+import { execFile, spawn } from 'node:child_process'
+import { mkdir, readFile, readlink, rm } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 
+import { copy } from '../../../shared/copy'
 import { connectCdp, type Cdp } from './cdp'
 
 // The one headless Chrome of the agents' container, as a process: started on
@@ -39,10 +40,10 @@ const within = (work: Promise<unknown>, ms: number): Promise<boolean> => {
   ]).finally(() => clearTimeout(timer))
 }
 
-function commandLineOf(pid: number): string {
+async function commandLineOf(pid: number): Promise<string> {
   try {
-    if (process.platform === 'linux') return readFileSync(`/proc/${pid}/cmdline`, 'utf8').replaceAll('\0', ' ')
-    return execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' })
+    if (process.platform === 'linux') return (await readFile(`/proc/${pid}/cmdline`, 'utf8')).replaceAll('\0', ' ')
+    return (await promisify(execFile)('ps', ['-o', 'command=', '-p', String(pid)])).stdout
   } catch {
     return ''
   }
@@ -57,21 +58,21 @@ function commandLineOf(pid: number): string {
 async function endLeftoverChrome(profile: string): Promise<void> {
   let owner: string
   try {
-    owner = readlinkSync(join(profile, 'SingletonLock'))
+    owner = await readlink(join(profile, 'SingletonLock'))
   } catch {
     return
   }
   const pid = Number(owner.slice(owner.lastIndexOf('-') + 1))
   if (!owner.startsWith(`${hostname()}-`) || !Number.isInteger(pid) || pid <= 1) return
-  const running = () => commandLineOf(pid).includes(`--user-data-dir=${profile}`)
+  const running = async () => (await commandLineOf(pid)).includes(`--user-data-dir=${profile}`)
   for (const signal of ['SIGTERM', 'SIGKILL'] as const) {
-    if (!running()) return
+    if (!(await running())) return
     try {
       process.kill(pid, signal)
     } catch {
       return
     }
-    for (let waited = 0; waited < KILL_LIMIT_MS && running(); waited += 100) await pause(100)
+    for (let waited = 0; waited < KILL_LIMIT_MS && (await running()); waited += 100) await pause(100)
   }
 }
 
@@ -82,7 +83,7 @@ export async function startChrome(input: { binary: string; profile: string }): P
   // Left by a Chrome that did not close, for example in a container that was
   // killed: a new one would take the profile to be in use and refuse to start.
   for (const stale of ['SingletonLock', 'SingletonCookie', 'SingletonSocket', 'DevToolsActivePort'])
-    rmSync(join(profile, stale), { force: true })
+    await rm(join(profile, stale), { force: true })
 
   const child = spawn(
     binary,
@@ -129,8 +130,8 @@ export async function startChrome(input: { binary: string; profile: string }): P
   try {
     const deadline = Date.now() + START_LIMIT_MS
     for (;;) {
-      if (gone) throw new Error(said.trim().split('\n').at(-1) || 'Chrome stopped as it started.')
-      if (Date.now() > deadline) throw new Error('Chrome did not start in time.')
+      if (gone) throw new Error(said.trim().split('\n').at(-1) || copy.server.residentsComputer.chromeStopped)
+      if (Date.now() > deadline) throw new Error(copy.server.residentsComputer.chromeWasSlow)
       // Chrome writes the port that it chose, and the path of its own socket, on two lines.
       const [port, path] = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(() => '')).split('\n')
       if (port && path) {

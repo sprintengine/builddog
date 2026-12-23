@@ -37,7 +37,7 @@ function harness() {
     settled: async () => undefined,
     envOf: (resident) => ({ AGENT_BROWSER_SESSION: resident }),
     pageOf: async (resident) => at.get(resident) ?? null,
-    endSession: (resident) => void at.delete(resident),
+    endSession: async (resident) => void at.delete(resident),
   }
   const screens = createResidentScreens({
     known: (id) => id !== 'nobody',
