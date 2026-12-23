@@ -154,7 +154,7 @@ export const PHONE_PROJECTION: ConversationProjectionOptions = { sessionEndSettl
  * follow what the chat's desktop serves (`ShownCards`).
  */
 export function phoneRowsOptions(cards: ShownCards): ConversationRowsOptions {
-  return cards.fileViews ? PHONE_ROWS_WITH_FILE_VIEWS : PHONE_ROWS;
+  return PHONE_ROWS[cards.fileViews ? 1 : 0][cards.secretAsks ? 1 : 0];
 }
 
 const phoneRowsFor = (cards: ShownCards): ConversationRowsOptions => ({
@@ -163,11 +163,13 @@ const phoneRowsFor = (cards: ShownCards): ConversationRowsOptions => ({
   sentImages: parseSentImages,
   studioNoticeText: withoutStudioNoticePrefix,
 });
-const PHONE_ROWS = phoneRowsFor({ fileViews: false });
-const PHONE_ROWS_WITH_FILE_VIEWS = phoneRowsFor({ fileViews: true });
+// One object for each set of cards, so that a chat's rows keep the same options from one read to the next.
+const PHONE_ROWS = [false, true].map((fileViews) =>
+  [false, true].map((secretAsks) => phoneRowsFor({ fileViews, secretAsks })),
+);
 
 /** What a chat draws as cards before its desktop has said what it serves: only what needs nothing of it. */
-export const NO_SHOWN_CARDS: ShownCards = { fileViews: false };
+export const NO_SHOWN_CARDS: ShownCards = { fileViews: false, secretAsks: false };
 
 /** Sends the phone has not seen echoed are its courier's, never the projection's. */
 export const NO_LOCAL_TURNS: UserTurn[] = [];

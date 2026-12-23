@@ -236,7 +236,7 @@ export function ListItemView({ node, path }: Props): JSX.Element {
 }
 
 /** A field's label above it, or kept as its name alone (`labelHidden`). */
-function Labelled({
+export function Labelled({
   id,
   label,
   hidden,

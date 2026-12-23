@@ -3,7 +3,7 @@ import {
   type ConversationEvent,
   type ConversationSessionSummary,
 } from '../../shared/conversation-runtime'
-import { conversationSummaryPhase } from '../../shared/conversation/phase'
+import { conversationSummaryPhase, conversationTurnOpen } from '../../shared/conversation/phase'
 import { isRecord } from '../../shared/records'
 import type {
   UsageLimitKind,
@@ -679,8 +679,9 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     const working = new Map<string, ConversationSessionSummary>()
     for (const session of sessions) {
       if (session.status === 'stopped' || session.status === 'failed') continue
-      // Its own turn, not the background work that keeps a finished chat reading as busy.
-      if (session.turnStartedAt === undefined && !(session.phase && BUSY_PHASES.has(session.phase))) continue
+      // Its own turn, not the background work that keeps a finished chat reading
+      // as busy, nor a question or a secret that waits on the person after it.
+      if (session.turnStartedAt === undefined && !conversationTurnOpen(session)) continue
       const asked = deps.stopAskedAt?.(session.sessionId)
       if (asked !== undefined && asked >= (session.turnStartedAt ?? 0)) continue
       working.set(chatKey(session), session)

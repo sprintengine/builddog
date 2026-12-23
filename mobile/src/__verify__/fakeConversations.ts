@@ -1,4 +1,5 @@
 import type { ChatLifecycleApi } from "../api/chatLifecycle";
+import type { StudioSecretAsk } from "../../../packages/studio-protocol/src/public";
 import type { ConversationApi, ConversationStreamHandlers } from "../api/desktopConversations";
 import {
   type ConversationWireEvent as ConversationEvent,
@@ -1053,9 +1054,27 @@ function shownTurn(
     said(turn, "tool_output", { toolUseId: "shown-view", output: JSON.stringify(shown, null, 2), status: "ok" }, 2 * day + 38 * minutes),
     said(turn, "tool_started", { toolUseId: "shown-offer", name: "mcp__builddog__plugin_offer", ...studio, input: { sourceId: "acme-plugins", pluginId: "sheets" } }, 2 * day + 37 * minutes),
     said(turn, "tool_output", { toolUseId: "shown-offer", output: JSON.stringify(offered, null, 2), status: "ok" }, 2 * day + 37 * minutes),
+    said(turn, "tool_started", { toolUseId: "shown-secret", name: "mcp__builddog__secret_ask", ...studio, input: { name: "budget", title: "API key for the budget service" } }, 2 * day + 37 * minutes),
+    said(turn, "tool_output", { toolUseId: "shown-secret", output: JSON.stringify({ ok: true, state: "waiting" }), status: "ok" }, 2 * day + 37 * minutes),
     said(turn, "content_delta", { text: "Lines 9 to 12 of the notes say what a paired phone may do. Sheets reads the budget workbook; install it if you want me to compare it line by line." }, 2 * day + 36 * minutes),
     said(turn, "turn_completed", { durationMs: 4 * minutes }, 2 * day + 36 * minutes),
   ];
+}
+
+/** The key that the fixture's agent asks for, and whoever draws it. */
+let fakeSecretAsk: StudioSecretAsk = {
+  name: "budget",
+  title: "API key for the budget service",
+  reason: "I need it to read this quarter’s numbers.",
+  url: "https://example.com/account/keys",
+  use: { kind: "site", sites: ["https://api.example.com"] },
+  fields: [{ name: "value", label: "API key", hidden: true, optional: false }],
+  state: "waiting",
+};
+const secretFollowers = new Set<(asks: readonly StudioSecretAsk[]) => void>();
+function tellSecretAsk(state: StudioSecretAsk["state"]): void {
+  fakeSecretAsk = { ...fakeSecretAsk, state, by: "Phone" };
+  for (const tell of secretFollowers) tell([fakeSecretAsk]);
 }
 
 /** The files the fixture's agent showed, as the fake desktop serves them. */
@@ -1460,6 +1479,21 @@ export const fakeConversationsApi: ConversationApi = {
   },
   async editorShown() {
     return null;
+  },
+  secretAsks: {
+    follow(_key, onAsks) {
+      secretFollowers.add(onAsks);
+      onAsks([fakeSecretAsk]);
+      return () => secretFollowers.delete(onAsks);
+    },
+    async save() {
+      tellSecretAsk("saved");
+      return { ok: true };
+    },
+    async dismiss() {
+      tellSecretAsk(fakeSecretAsk.state === "saved" ? "gone" : "declined");
+      return { ok: true };
+    },
   },
   async skills() {
     return {

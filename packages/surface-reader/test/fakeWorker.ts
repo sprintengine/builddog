@@ -24,7 +24,7 @@ import {
   type SurfaceReceived,
 } from '../src/index.js'
 
-const CATALOG = 'builddog/catalog/8'
+const CATALOG = 'builddog/catalog/9'
 
 /** The shared model as an action handler sees it. */
 export type FakeModel = {

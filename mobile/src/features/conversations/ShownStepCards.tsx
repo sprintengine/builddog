@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { ConversationApi, ConversationFileView } from "../../api/desktopConversations";
@@ -8,9 +8,10 @@ import { FileTypeGlyph, LibraryGlyph, WorkflowGlyph, iconSize } from "../../comp
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import { fontWeight, radius, raisedCard, raisedControl, space, typography, type Theme } from "../../theme/tokens";
-import { workflowBoard, type RowTool } from "../../../../packages/conversation-timeline/src/public";
+import { secretAskCall, workflowBoard, type RowTool } from "../../../../packages/conversation-timeline/src/public";
 import type { ConversationWorkflow } from "../../../../packages/conversation-protocol/src/public";
 import { attachedFileType } from "./attachedFiles";
+import { SecretAskCard, type ChatSecretAsks } from "./SecretAskCard";
 import {
   fileViewExcerpt,
   fileViewFiles,
@@ -64,6 +65,8 @@ export function useChatFileViews(
 export type ShownCardSource = {
   /** The chat's shown files; null where the desktop does not serve them. */
   fileViews?: ChatFileViews | null;
+  /** What the chat's agent asks the person for; null where the desktop does not keep it. */
+  secretAsks?: ChatSecretAsks | null;
   /** The paired desktop's name, which the cards say editing and installing are on. */
   desktopName?: string | null;
   /** The chat the card is in: a shown file is kept by chat and path. */
@@ -76,16 +79,26 @@ export type ShownCardSource = {
 
 /** Whether a step is drawn as a card here, rather than its ordinary step. */
 export function drawsAsCard(tool: RowTool, source: ShownCardSource): boolean {
-  const card = shownCard(tool, { fileViews: !!source.fileViews });
+  const card = shownCard(tool, { fileViews: !!source.fileViews, secretAsks: !!source.secretAsks });
   if (card === "plugin-offer") return pluginOffer(tool) !== null;
   if (card === "file-view") return fileViewFiles(tool).length > 0;
+  if (card === "secret-ask") return true;
   if (card === "workflow") return Boolean(source.onOpenWorkflow && workflowOfCall(tool, source));
   return false;
 }
 
 /** The card a step is drawn as, or null where it stays its step (`drawsAsCard`). */
-export const ShownStepCard = memo(function ShownStepCard({ tool, source }: { tool: RowTool; source: ShownCardSource }) {
-  const card = shownCard(tool, { fileViews: !!source.fileViews });
+export function ShownStepCard({ tool, source, step }: { tool: RowTool; source: ShownCardSource; /** Its ordinary step. */ step: ReactNode }) {
+  const asked = shownCard(tool, { fileViews: false, secretAsks: !!source.secretAsks }) === "secret-ask" ? secretAskCall(tool) : null;
+  return asked !== null && source.secretAsks ? (
+    <SecretAskCard name={asked} running={tool.status === "running"} asks={source.secretAsks} fallback={step} />
+  ) : (
+    <SettledCard tool={tool} source={source} />
+  );
+}
+
+const SettledCard = memo(function SettledCard({ tool, source }: { tool: RowTool; source: ShownCardSource }) {
+  const card = shownCard(tool, { fileViews: !!source.fileViews, secretAsks: !!source.secretAsks });
   if (card === "plugin-offer") {
     const offer = pluginOffer(tool);
     return offer ? <PluginOfferCard offer={offer} desktopName={source.desktopName ?? null} /> : null;

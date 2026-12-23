@@ -11,6 +11,9 @@ type Schema = Record<string, unknown>
 const isRecord = (value: unknown): value is Schema =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
+/** What only an extension's panel may draw: an agent asks for a secret with `secret.ask`. */
+const NOT_FOR_AGENTS: ReadonlySet<string> = new Set(['SecretField'])
+
 /** Props that every component takes, which a summary of one component leaves out. */
 const COMMON_PROPS: ReadonlySet<string> = new Set(['component', 'id', 'visible', 'accessibility', 'weight'])
 
@@ -48,6 +51,7 @@ function catalogue(): { names: string[]; props: Map<string, ComponentProps> } {
   const components = componentsCatalogDocument().components as Record<string, Schema>
   const props = new Map<string, ComponentProps>()
   for (const [name, definition] of Object.entries(components)) {
+    if (NOT_FOR_AGENTS.has(name)) continue
     const parts = Array.isArray(definition.allOf) ? definition.allOf : [definition]
     const own: Array<{ name: string; kind: string; required: boolean }> = []
     for (const part of parts) {
@@ -60,7 +64,7 @@ function catalogue(): { names: string[]; props: Map<string, ComponentProps> } {
     }
     props.set(name, own)
   }
-  cached = { names: Object.keys(components), props }
+  cached = { names: [...props.keys()], props }
   return cached
 }
 

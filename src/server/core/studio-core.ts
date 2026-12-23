@@ -181,6 +181,8 @@ import { AGENT_COMPACT_ORIGIN, createStudioAutoCompact, sendStudioCompaction } f
 import { createConversationSelfCompact } from '../../main/automation/conversation-self-compact'
 import { createFileViews } from '../file-views/file-views'
 import { createEditorStates } from '../editor-state/editor-state'
+import { createAgentSecrets, type AgentSecrets } from '../agent-secrets/agent-secrets'
+import { createSecretMask } from '../agent-secrets/secret-mask'
 import { createAgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createSettledChatsSettingsStore } from '../../main/settled-chats-settings-store'
 import { machineLaunchEnvOf, personSettingsFor } from '../../shared/person-settings'
@@ -735,8 +737,14 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     }
     return found
   }
+  // The values that people gave this server's agents, which no chat's record may hold.
+  const secretMask = createSecretMask()
+  // Since when a chat has waited for the person to answer a secret its agent
+  // asked for. The asks (`agentSecrets`, below) say, once they are made.
+  let secretAwaitedSince: AgentSecrets['waitingSince'] = () => undefined
   const conversationRuntime = new ConversationRuntime({
     database,
+    secretMask,
     beforeSessionStart: beforeChatSessionStart({
       noteAgentLaunch: () => noteAgentLaunch(),
       beforeAgentStart: (input) => agentSetupImport.beforeAgentStart(input),
@@ -751,6 +759,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     uploadRoots: [join(dataDir, TAILNET_UPLOADS_DIRNAME), join(dataDir, WEB_UPLOADS_DIRNAME)],
     planStore: new ConversationPlanStore(dataDir),
     outbox: new ConversationOutbox(database),
+    personAwaitedSince: (chat) => secretAwaitedSince(chat),
     heldChatMode: ({ workspaceId, agentId }) => {
       const agent = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]
       return agent?.conversationModeHeld && agent.conversationMode !== 'default' ? agent.conversationMode : undefined
@@ -779,7 +788,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const parent = agents?.[agent.subagentOf.agentId]
       return parent?.cliPermissionPreset ? normalizeCliPermissionPreset(parent.cliPermissionPreset) : current
     },
-    userMcpServers: (client) => userWideChatMcpServers(agentLaunchSettings.get().mcp?.servers, client),
+    userMcpServers: () => userWideChatMcpServers(agentLaunchSettings.get().mcp?.servers),
     ...(options.resolveStudioMcpServer ? { resolveStudioMcpServer: options.resolveStudioMcpServer } : {}),
     // Every session start and turn, whoever sent it, finds the chat's folder
     // where it should be first: a slot the pool gave back is brought back.
@@ -798,8 +807,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // without its lock. (A server this one took over has exited by now.)
   // First, a chat move a crash cut short is finished (chat-moves.ts), so the
   // history read after it is under the project its record names.
+  let openTurnsClosed: Promise<void> = Promise.resolve()
   if (dataDirLock)
-    void settleInterruptedChatMoves({
+    openTurnsClosed = settleInterruptedChatMoves({
       database,
       folderOf: (workspaceId) => workspaceRegistry.getRecord(workspaceId)?.folderPath?.trim() || null,
       moveFolder: moveConversationStorage,
@@ -878,6 +888,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const listed = conversations.listSessions({ workspaceId: chat.workspaceId, agentId: chat.agentId })
       return listed.ok ? listed.sessions.sort((a, b) => b.updatedAt - a.updatedAt)[0] : undefined
     },
+    awaitsPerson: (chat) => secretAwaitedSince(chat) !== undefined,
     interrupt: (sessionId) => conversations.interrupt({ sessionId }),
     rest: (sessionId) => conversations.suspendSession({ sessionId }),
     readEvents: async (chat, turns) => {
@@ -913,7 +924,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         })
     }
   })
-  subagents.reconcile()
 
   // Whether a client of this server offers a sub-agent's sign-in with no
   // terminal, which is the one that is heard finishing: the CLI has such a
@@ -957,6 +967,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     conversations,
     subagents,
     signInOffered: subagentSignInOffered,
+    awaitsPerson: (chat) => secretAwaitedSince(chat) !== undefined,
     extensionHooks,
     chatInvoker,
     agentInvoker: (agent) => hookInvokers.ofAgent(agent),
@@ -2004,21 +2015,28 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     if (session) scheduledMessages.holdBack(session)
   }
 
+  // An answer that a person gave an agent on a card of its chat reaches it as
+  // the person's next message, held until its turn ends, as a paired machine's
+  // queued message is, and is taken back when a call of the agent's reads it first.
+  const agentAnswers = {
+    deliver: (chat: { workspaceId: string; agentId: string }, text: string, source: string, byPerson = true) => {
+      const held = scheduledMessages.hold(chat, text, source, undefined, byPerson)
+      return held.ok ? { ok: true as const, id: held.id } : { ok: false as const, reason: held.reason }
+    },
+    withdraw: (id: string, text: string) => {
+      // Only a message that still waits and holds this answer alone: one joined with other words keeps them.
+      const waiting = scheduledMessages.state().messages.find((message) => message.id === id)
+      if (waiting?.queued && waiting.text === text.trim()) scheduledMessages.update({ kind: 'delete', id })
+    },
+  }
+
   // The surfaces that chats' agents draw in their chats (`surface.show`,
   // `surface.ask`): kept here beside the chats, so every client draws the same
   // one. A press reaches the agent as the person's next message, held until
   // its turn ends, as a paired machine's queued message is.
   const agentSurfaces = createAgentSurfaces({
     database,
-    deliver: (chat, text, source) => {
-      const held = scheduledMessages.hold(chat, text, source)
-      return held.ok ? { ok: true, id: held.id } : { ok: false, reason: held.reason }
-    },
-    withdraw: (id, text) => {
-      // Only a message that still waits and holds this answer alone: one joined with other words keeps them.
-      const waiting = scheduledMessages.state().messages.find((message) => message.id === id)
-      if (waiting?.queued && waiting.text === text.trim()) scheduledMessages.update({ kind: 'delete', id })
-    },
+    ...agentAnswers,
     turnRunning: ({ workspaceId, agentId }) => {
       const listed = conversations.listSessions({ workspaceId, agentId })
       return (listed.ok ? listed.sessions : []).some((session) => conversationTurnOpen(session))
@@ -2031,6 +2049,47 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     if (event.type === 'turn_completed' || event.type === 'turn_failed' || event.type === 'session_closed')
       agentSurfaces.turnEnded({ workspaceId: event.workspaceId, agentId: event.agentId })
   })
+
+  // The passwords and keys that chats' agents ask the person for
+  // (`secret.ask`), kept here with the chats. A settled or deleted chat's
+  // values are forgotten with it.
+  const agentSecrets = createAgentSecrets({
+    ...agentAnswers,
+    // The person answered a card and wrote nothing, so what their Stop held back stays held.
+    deliver: (chat, text, source) => agentAnswers.deliver(chat, text, source, false),
+    storage: createSnapshotStorage(database, 'agent_secrets'),
+    runDir: join(dataDir, 'run'),
+    cipher: platform.secrets,
+    mask: secretMask,
+    chatState: ({ workspaceId, agentId }) => {
+      if (isWorkspaceTombstoned(workspaceRegistry.getTombstones(), workspaceId)) return 'gone'
+      const record = workspaceRegistry.getRecord(workspaceId)
+      // A registry with no records at all may simply not have loaded.
+      if (!record) return workspaceRegistry.getRecords().length > 0 ? 'gone' : null
+      if (!record.agents[agentId]) return 'gone'
+      return record.settledAt ? 'rest' : 'open'
+    },
+    waitingChanged: (chat) => conversationRuntime.personAwaitedChanged(chat),
+    log: (message) => {
+      void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Agent secrets', message })
+    },
+  })
+  secretAwaitedSince = agentSecrets.waitingSince
+  // Once the kept asks are read: a sub-agent that waits on one was not cut off
+  // by the last quit, and a chat that waits on one needs its session for every
+  // list to say so. No agent's process starts until the chat's next turn.
+  const coreStartedAt = Date.now()
+  void agentSecrets.waitingChats().then(async (chats) => {
+    subagents.reconcile(coreStartedAt)
+    await openTurnsClosed
+    const host = createConversationHost()
+    for (const chat of chats) {
+      const key = host.resolveKey(chat.workspaceId, chat.agentId)
+      // not-copy: this only goes to the log, which no window shows.
+      if (key) await host.resume?.(key).catch(() => console.warn('[secrets] A chat that waits could not be resumed.'))
+    }
+  })
+  const stopSweepingSecrets = workspaceRegistry.subscribe(() => agentSecrets.sweep())
 
   // The first messages of chats a launch made that the last stop cut off,
   // sent now through each chat's ordinary send under the id they were meant
@@ -2346,6 +2405,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       () => {
         for (const stop of stopFollowingWatchedChats.splice(0)) stop()
         pullRequests.dispose()
+        stopSweepingSecrets()
+        agentSecrets.dispose()
       },
       // The servers the Studio itself started stop with it: nothing would be
       // left to stop them from.
@@ -2474,6 +2535,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     editorStates,
     /** The surfaces that chats' agents draw in their chats (agent-surfaces.ts). */
     agentSurfaces,
+    /** The secrets that chats' agents ask the person for (agent-secrets.ts). */
+    agentSecrets,
     /** The Settled chats settings, as the windows push them; the rest sweep reads them. */
     settledChatsSettings,
     /** The rest sweep, for the module run states the windows push. */

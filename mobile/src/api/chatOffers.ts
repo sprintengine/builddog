@@ -15,6 +15,7 @@ import {
   CONVERSATION_SUBAGENTS_CAPABILITY,
 } from "../../../packages/conversation-protocol/src/public";
 import {
+  STUDIO_AGENT_SECRETS_CAPABILITY,
   STUDIO_CHAT_CONTAINERS_CAPABILITY,
   STUDIO_SCHEDULE_ATTACHMENTS_CAPABILITY,
   studioGrantAllowsTopic,
@@ -48,6 +49,10 @@ export type PhoneChatOffers = ChatCapabilities & {
   subagents: boolean;
   /** The files a chat's agent showed are read from the desktop (`fileViews.read`), drawn as a card of each. */
   fileViews: boolean;
+  /** The desktop keeps what a chat's agent asks the person for (`secret.ask`), drawn as a card of each. */
+  secretAsks: boolean;
+  /** This pairing may answer one. */
+  answerSecrets: boolean;
   /** A file that a reply links to, and a picture that it names, are read by path (`files.readText`, `files.readImage`). */
   linkedFiles: boolean;
   /** Settle, Mark unread, Snooze and visit stamps: the Studio keeps its chats' rest (`chat-lifecycle`) and the grant reaches it. */
@@ -124,6 +129,8 @@ export function phoneChatOffers(welcome: Pick<StudioWelcomeFrame, "capabilities"
     stopAgents: !!welcome && serves(CONVERSATION_STOP_SUBAGENT_CAPABILITY) && studioOffers(welcome, "conversation.stopSubagent"),
     subagents: follow && serves(CONVERSATION_SUBAGENTS_CAPABILITY),
     fileViews: follow && studioOffers(welcome!, "fileViews.read"),
+    secretAsks: !!welcome && welcome.capabilities.includes(STUDIO_AGENT_SECRETS_CAPABILITY) && studioGrantAllowsTopic(welcome.grant, "agentSecrets.asks"),
+    answerSecrets: !!welcome && studioOffers(welcome, "agentSecrets.save"),
     linkedFiles:
       follow &&
       studioOffers(welcome!, "files.stat") &&

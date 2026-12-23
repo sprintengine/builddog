@@ -54,6 +54,7 @@ import {
   type DesktopStudioOptions,
   type DesktopTarget,
 } from "./desktopStudio";
+import { createSecretAsksApi, type SecretAsksApi } from "./secretAsks";
 import { copy } from "../../../src/shared/copy";
 
 // The phone's chats on a paired desktop, over the desktop's Studio protocol:
@@ -265,6 +266,8 @@ export interface ConversationApi {
    * over there.
    */
   skills(key: { workspaceId: string; agentId: string }): Promise<ConversationSkillsRead>;
+  /** What the chat's agent asks the person for with `secret.ask`, and the answers. */
+  secretAsks: SecretAsksApi;
   /**
    * The chat's agent's own sign-in, run with no terminal on the machine that
    * runs the chat (`providers.signInStart` and the calls after it). That
@@ -449,6 +452,7 @@ export function createDesktopConversationsApi(
       return (await client.request("editorState.read", { key })).shown;
     },
     skills: (key) => skills(studio, key),
+    secretAsks: createSecretAsksApi(target, studio, identifier),
     signIn: chatSignInCalls(target, studio),
   };
 }

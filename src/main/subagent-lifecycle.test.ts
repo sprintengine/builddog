@@ -469,3 +469,20 @@ test('the session that a round failed in may close as the next round begins, whi
   h.lifecycle.onConversationEvent(event('session_closed', child, {}, 503))
   assert.equal(h.agents[child.agentId]?.subagentEnd?.status, 'stopped')
 })
+
+test('a sub-agent that waits for a secret has not ended with its turn, nor with a restart, until the answer’s turn', () => {
+  let waits = true
+  const h = harness(undefined, { awaitsPerson: () => waits, session: () => undefined })
+  h.lifecycle.onConversationEvent(event('turn_completed', child))
+  // A quit closes its session and its parent's.
+  h.lifecycle.onConversationEvent(event('session_closed', parent))
+  h.lifecycle.onConversationEvent(event('session_closed', child))
+  h.lifecycle.reconcile()
+  assert.equal(h.agents[child.agentId]?.subagentEnd, undefined)
+  waits = false
+  // One that this run started before the read (its start is 1) was not cut off either.
+  h.lifecycle.reconcile(1)
+  assert.equal(h.agents[child.agentId]?.subagentEnd, undefined)
+  h.lifecycle.onConversationEvent(event('turn_completed', child))
+  assert.equal(h.agents[child.agentId]?.subagentEnd?.status, 'completed')
+})

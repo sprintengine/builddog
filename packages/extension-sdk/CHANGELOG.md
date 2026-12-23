@@ -11,7 +11,7 @@
   together. An older BuildDog ignores `progress` and draws `detail`, so keep
   both. The new type is `ExtensionDoorNavProgress`.
 
-### A board as a list, and a drawer beside the panel (catalogue 9)
+### Boards as lists, drawers beside the panel, and a box for a password (catalogue 9)
 
 The catalogue's id is now `builddog/catalog/9`. A surface written for
 `builddog/catalog/8` is still drawn, since catalogue 9 only adds to it. A
@@ -27,6 +27,15 @@ for `engines.studio` `>=0.15.0`.
 - `Drawer` takes a `placement`, `over` (the default) or `beside`. A drawer
   placed beside is a column next to the panel's content, which stays in use. It
   is drawn over the panel where there is no room for both, and on a phone.
+- `SecretField` takes a password or an API key and saves it into the
+  extension's own secrets, for the sites that it names. BuildDog draws the line
+  that says where the value goes and sends the value apart from every action.
+  The panel's `onSaved` hears only that it was saved.
+- `PanelControls` has `saveSecret(target)`, which saves in a SecretField as the
+  person does.
+- An `Input` of type `password` and `getSecretsService(studio).set` work as
+  they did. The guide's `brokers` topic no longer shows a key that passes
+  through the extension's code.
 
 ### How long an agent waits for a tool
 
