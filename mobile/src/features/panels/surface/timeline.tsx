@@ -85,6 +85,12 @@ export function TimelineView({ node }: { node: ComponentNode; path: string }) {
     scroll.current = { offset: 0, height: 0, content: 0 };
     setStart(({ times }) => ({ at: Math.max(0, row - LEAD), times: times + 1 }));
   };
+  // From what has been laid out: the list's own way to its end works from rows that it may not have measured yet, and
+  // stops short of the last one.
+  const toEnd = () => {
+    const { content, height } = scroll.current;
+    if (height > 0) list.current?.scrollToOffset({ offset: Math.max(0, content - height), animated: false });
+  };
   /** The selection that is already where the person sees it: the first one, and any that they pressed. */
   const seen = useRef(selected);
   const begin = Math.min(start.at, Math.max(0, rows.length - 1));
@@ -144,12 +150,12 @@ export function TimelineView({ node }: { node: ComponentNode; path: string }) {
       }}
       onLayout={({ nativeEvent }) => {
         scroll.current.height = nativeEvent.layout.height;
-        if (following.current) list.current?.scrollToEnd({ animated: false });
+        if (following.current) toEnd();
         else following.current = atEnd(scroll.current);
       }}
       onContentSizeChange={(_, content) => {
         scroll.current.content = content;
-        if (following.current) list.current?.scrollToEnd({ animated: false });
+        if (following.current) toEnd();
         else following.current = atEnd(scroll.current);
       }}
       // The row is too far away to have been measured. Walking there would draw every row between, so the
