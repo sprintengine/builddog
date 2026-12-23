@@ -30,6 +30,7 @@ const {
   pickerLabel,
   pickerRowDetail,
   pickerRowSelected,
+  modelSearchOffered,
   pickerSearchOffered,
   providerRows,
   readOnlyProvider,
@@ -394,4 +395,10 @@ test("a stored file that is not picks reads as none", () => {
   assert.deepEqual(normalizeModelPicks({ a: { cli: "" }, b: "x", c: { cli: "codex", model: 3 } }), {
     c: { cli: "codex", model: null, effort: null },
   });
+});
+
+test("a CLI's own page has a search only where its list is long", () => {
+  const provider = (count) => ({ rows: Array.from({ length: count }, (_, at) => ({ key: `${at}` })) });
+  assert.equal(modelSearchOffered(provider(8)), false);
+  assert.equal(modelSearchOffered(provider(9)), true);
 });

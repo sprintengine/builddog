@@ -155,7 +155,7 @@ export function PickerRows({
   onSelect: (next: PickerSelection) => void;
 }) {
   const styles = useThemedStyles(createStyles);
-  const marked = useMarkedRows(searching);
+  const marked = useMarkedRows();
   return (
     <View style={styles.list}>
       {rows.length === 0 ? (
@@ -210,12 +210,9 @@ export function PickerRows({
   );
 }
 
-/**
- * Whether each row wears its CLI's mark. In a pop-out the switch over the rows
- * already shows it, so there only a search, which mixes the providers, does.
- */
-function useMarkedRows(searching: boolean): boolean {
-  return !useInPopout() || searching;
+/** Whether each row wears its CLI's mark. In a pop-out the page is one CLI's, and its top has the mark. */
+function useMarkedRows(): boolean {
+  return !useInPopout();
 }
 
 /** The Access row: the preset, a tap away. */
@@ -256,8 +253,8 @@ function ModelRow({
   onPress: () => void;
 }) {
   const styles = useThemedStyles(createStyles);
-  const detail = pickerRowDetail(row, { spansProviders: searching });
-  const marked = useMarkedRows(searching);
+  const marked = useMarkedRows();
+  const detail = pickerRowDetail(row, { spansProviders: searching && marked });
   return (
     <Pressable
       accessibilityLabel={[row.name, row.isNew ? "new" : null, detail || null, row.note ?? null].filter(Boolean).join(", ")}

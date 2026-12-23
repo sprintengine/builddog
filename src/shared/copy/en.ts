@@ -9952,6 +9952,11 @@ export const en = {
         noFlagTheCLIS: "Uses the CLI's own settings.",
         bypass: 'Bypass',
       },
+      // mobile/src/features/conversations/recentSetupLogic.ts
+      recentSetups: {
+        autoAccess: 'Auto access',
+        defaultAccess: 'Desktop default',
+      },
       // mobile/src/features/conversations/modelPickerLogic.ts
       modelPickerLogic: {
         standard: 'Standard',

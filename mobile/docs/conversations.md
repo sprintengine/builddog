@@ -250,15 +250,32 @@ is offered; if the desktop then cannot make the worktree
 without a worktree" starts the same chat in the folder. `worktree` is never sent to a desktop that did not advertise it, and New
 there shows no Worktree.
 
-The model picker is the desktop's (`ModelPickerParts.tsx`,
-`modelPickerLogic.ts`), on New and in a chat alike. New has it in a pop-out
-(`ModelPickerPopout.tsx`), with the providers and the search at the top and
-Reasoning and Access at the foot; Access is a page of it, and a choice leaves
-it open. An open chat has it in a sheet (`ModelPickerSheet.tsx`), because it is
-opened from the chat's page and has no button in the composer. The desktop's
-provider rail is a row across the top, each a CLI's mark and
-name, with the provider line under it ("Kimi K3 · via Claude Code"). A
-search field searches every provider's models at once. Each row is one
+The model picker's rules and rows are shared by New and an open chat
+(`modelPickerLogic.ts`, `ModelPickerParts.tsx`).
+
+New has it in a pop-out of two steps (`ModelPickerPopout.tsx`). The first step
+leads with up to three recent setups (`recentSetupLogic.ts`). Each is a CLI,
+model, effort and access that this phone started a chat with, and one tap
+applies all of it. The phone keeps them in one small file
+(`storage/recentSetups.ts`), and the chats that it lists fill the rows that are
+left, with the effort and access at their defaults, since a chat does not say
+its effort. A setup is left out where the desktop does not offer its CLI, its
+model or its access, and a row always says its access. Under the setups are the
+CLIs, the ones used last first, and then Desktop default. While Desktop default
+is in use, Access is at the foot of this step.
+
+The second step is one CLI's models, with Reasoning and Access at the foot, and
+a search where the list is long. Access is a page of it. Looking at a CLI
+changes nothing, and a choice leaves the pop-out open. With one CLI and nothing
+recent, the pop-out opens on that CLI's page.
+
+An open chat has the picker in a sheet (`ModelPickerSheet.tsx`), because it is
+opened from the chat's page and has no button in the composer. There the
+desktop's provider rail is a row across the top, each a CLI's mark and name,
+and a search field searches every provider's models at once.
+
+In both, a line over the models says who runs them where that is not the CLI
+itself ("Kimi K3 · via Claude Code"). Each row is one
 model: the CLI's own default first, under the CLI's name, then one row per
 model family, named by the id the desktop's picker names it by, with "New"
 where the desktop marks it and the raw id under the name only where it says
