@@ -3,12 +3,13 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 
+import { StudioError } from '../../../../../packages/client-runtime/src/public'
 import {
   STUDIO_CHAT_ROWS_CAPABILITY,
   STUDIO_CONVERSATIONS_CAPABILITY,
 } from '../../../../../packages/studio-protocol/src/public'
 import type { Workspace } from '../../../../shared/workspace'
-import { followEnvironmentChats } from '../../studio/environmentChats'
+import { followedEnvironmentChats, followEnvironmentChats } from '../../studio/environmentChats'
 import {
   fakePairedStudios,
   PAIRED_STUDIO_CAPABILITIES,
@@ -35,6 +36,7 @@ const WSL = 'wsl:Ubuntu'
 const SSH = 'ssh:m1'
 const WINDOW = 'win1'
 
+const storeAtFirst = useWorkspaceStore.getState()
 let root: Root
 let host: HTMLDivElement
 let studio: PairedStudiosDouble
@@ -103,6 +105,9 @@ const machine = (route: string) => ({
 function write(route: string, params: Record<string, unknown>, facts: Record<string, unknown>): void {
   listed[route] = listed[route]!.map((chat) => (chat.workspaceId === params.workspaceId ? { ...chat, ...facts } : chat))
 }
+
+/** The layer of a chat on another machine that this window holds, with no record here. */
+const layerOf = (route: string, chatId: string) => farViewOf(route, chatId).key
 
 /** Draw the sidebar with this chat in front: a record's id, or a far chat's layer. */
 async function draw(records: readonly Workspace[], active: string | null, over: Partial<SidebarProps> = {}) {
@@ -177,6 +182,11 @@ const far = (workspaceId: string, name: string, hoursAgo: number, facts: Record<
 })
 
 const rows = () => [...host.querySelectorAll<HTMLElement>('[role="treeitem"][data-workspace-id], [data-chat-address]')]
+const rowOf = (name: string) => {
+  const row = rows().find((candidate) => candidate.textContent?.includes(name))
+  if (!row) throw new Error(`No row ${name} in: ${host.textContent}`)
+  return row
+}
 
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -225,6 +235,7 @@ afterEach(() => {
   host.remove()
   followEnvironmentChats([])
   resetPendingChatChanges()
+  useWorkspaceStore.setState(storeAtFirst, true)
   useToastStore.setState({ toasts: [] } as never)
 })
 
@@ -256,4 +267,99 @@ test('holding the number keys modifier labels every chat row in drawn order, whi
   await hold()
   expect(labels()).toEqual(['primary+1', 'primary+2', 'primary+3'])
   release()
+})
+
+/** Read a machine's list again, as a change notice from it does. */
+const readAgain = async (route: string) => {
+  followedEnvironmentChats()
+    .find((source) => source.route === route)!
+    .refresh()
+  await settled()
+}
+/** The tick on a chat's row. */
+const settleRow = async (name: string) => {
+  act(() => rowOf(name).querySelector<HTMLButtonElement>('[aria-label^="Settle"]')!.click())
+  await settled()
+}
+/** An item of the menu a right-click on a chat's row opens, by how it starts; a page's item after its page. */
+const chooseFromMenu = async (name: string, ...items: string[]) => {
+  act(() => {
+    rowOf(name).dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }),
+    )
+  })
+  await settled()
+  for (const label of items) {
+    const item = menuItems().find((candidate) => candidate.textContent?.trim().startsWith(label))
+    if (!item) throw new Error(`No ${label} in: ${menuItems().map((each) => each.textContent)}`)
+    act(() => item.click())
+    await settled()
+  }
+}
+const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role="menu"] [data-menu-item="true"]')]
+
+test("settling another machine's chat in front moves on to the next chat, on any machine", async () => {
+  await draw(LOCAL(), layerOf(WSL, 'u1'))
+  await settleRow('Ubuntu first')
+  expect(opened).toEqual(['w2'])
+  expect(newChats).toBe(0)
+
+  opened = []
+  await draw([], layerOf(WSL, 'u2'))
+  await settleRow('Ubuntu second')
+  expect(opened).toEqual([`${SSH}/s1`])
+})
+
+test("settling this computer's chat in front moves on to the next one on another machine", async () => {
+  await draw(LOCAL(), 'w1')
+  const settle = (id: string) => {
+    useWorkspaceStore.setState((state) => ({
+      workspaces: state.workspaces.map((each) => (each.id === id ? { ...each, settledAt: Date.now() } : each)),
+    }))
+    return Promise.resolve({ ok: true })
+  }
+  act(() => useWorkspaceStore.setState({ setWorkspaceSettled: settle } as never))
+  await settleRow('Alpha')
+  expect(opened).toEqual([`${WSL}/u1`])
+})
+
+test("snoozing another machine's chat in front moves on; one that is not in front moves nobody", async () => {
+  await draw(LOCAL(), layerOf(WSL, 'u1'))
+  await chooseFromMenu('Build box chat', 'Snooze', 'Tomorrow')
+  expect(studio.writes().filter((call) => call.method === 'conversation.snooze')).toHaveLength(1)
+  expect(opened).toEqual([])
+
+  await chooseFromMenu('Ubuntu first', 'Snooze', 'Tomorrow')
+  expect(opened).toEqual(['w2'])
+})
+
+test('a Settle or Snooze that its machine refuses leaves the person where they are', async () => {
+  const refuse = () => {
+    throw new Error('An agent is working.')
+  }
+  const answers = studio.served.get(WSL)!.answers
+  answers['conversation.settle'] = refuse
+  answers['conversation.snooze'] = refuse
+  await draw(LOCAL(), layerOf(WSL, 'u1'))
+  await settleRow('Ubuntu first')
+  await chooseFromMenu('Ubuntu first', 'Snooze', 'Tomorrow')
+  expect(opened).toEqual([])
+  expect(newChats).toBe(0)
+})
+
+test('the move on passes over a machine that has gone away, and opens New chat when nothing is left', async () => {
+  // The next row down is on the SSH machine, which no longer takes this device.
+  listed[WSL] = [far('u1', 'Ubuntu first', 2)]
+  await readAgain(WSL)
+  await draw([], layerOf(WSL, 'u1'))
+  const answers = studio.served.get(SSH)!.answers
+  answers['workspaces.list'] = answers['conversation.list'] = () => {
+    throw new StudioError('revoked', 'This device was revoked.')
+  }
+  await readAgain(SSH)
+  expect(rowOf('Build box chat').textContent).toContain('Signed out')
+
+  await settleRow('Ubuntu first')
+  expect(opened).toEqual([])
+  expect(newChats).toBe(1)
 })

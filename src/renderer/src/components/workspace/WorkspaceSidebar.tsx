@@ -228,7 +228,8 @@ import {
 } from './sidebar/rowTerminals'
 import { useVisitStamp, type VisitTarget } from './sidebar/useVisitStamp'
 import { useChatJumpHints } from './sidebar/useChatJumpHints'
-import { railChats } from './sidebar/railChats'
+import { drawnChatKeyOf, railChats } from './sidebar/railChats'
+import { numberedChats } from './manager/numberedChats'
 import { platformKeybindingsFromApiPlatform } from '../../commands/effectiveKeybindings'
 import { noteChatLeft, noteChatOpened } from '../panels/agentChat/unreadDivider'
 import {
@@ -1071,58 +1072,70 @@ function WorkspaceSidebar({
     return Array.from(root.querySelectorAll<HTMLElement>('[role="treeitem"]'))
   }, [])
 
-  // The chat to open when the one you are in is settled: the next chat row
-  // down the rail as drawn, else the one above it. Rows on a Settled or
-  // Snoozed shelf are skipped — settling one chat should land you in another
-  // that is still going, not open a resting one.
-  const successorRowOf = useCallback(
-    (id: WorkspaceId): WorkspaceId | null => {
-      const byId = new Map(openAgentSourcesRef.current.workspaces.map((workspace) => [workspace.id, workspace]))
-      const now = Date.now()
-      const ids = getTreeRows()
-        .map((row) => row.dataset.workspaceId as WorkspaceId | undefined)
-        .filter((candidate): candidate is WorkspaceId => {
-          if (!candidate) return false
-          if (candidate === id) return true
-          const workspace = byId.get(candidate)
-          return !!workspace && !isSettledWorkspace(workspace) && !isSnoozedWorkspace(workspace, now)
-        })
-      const index = ids.indexOf(id)
-      if (index < 0) return null
-      return (
-        ids.slice(index + 1).find((candidate) => candidate !== id) ??
-        ids
-          .slice(0, index)
-          .reverse()
-          .find((candidate) => candidate !== id) ??
-        null
-      )
+  // Every other machine's chats as the rail draws them, read when a gesture
+  // needs them; set where they are worked out, below.
+  const drawnRemoteRef = useRef<readonly RemoteConversation[]>([])
+  // The rail's chats on every machine now (`sidebar/railChats.ts`).
+  const railChatsNow = useCallback(
+    () => railChats(openAgentSourcesRef.current.workspaces, drawnRemoteRef.current, Date.now()),
+    [],
+  )
+
+  // The chats to open when the one you are in is settled, best first: the
+  // rows below it in the rail as drawn, then the ones above it, nearest first,
+  // whichever machine each is on. Rows on a Settled or Snoozed shelf are
+  // skipped, because settling one chat should land you in another that is
+  // still going, not open a resting one.
+  const successorsOf = useCallback(
+    (layerId: string): string[] => {
+      const drawn = getTreeRows().flatMap((row) => drawnChatKeyOf(row) ?? [])
+      const chats = numberedChats(drawn, railChatsNow(), layerId)
+      const index = chats.findIndex((chat) => chat.layerId === layerId)
+      if (index < 0) return []
+      return [...chats.slice(index + 1), ...chats.slice(0, index).reverse()].map((chat) => chat.key)
     },
-    [getTreeRows],
+    [getTreeRows, railChatsNow],
   )
 
   // Settling the chat you are in moves you on to the next one. The row you are
   // in is never shelved (`isShelved`), so without the hand-off it sat there,
   // checked off and still open, until you clicked somewhere else.
   //
-  // The successor is read off the rail as drawn, so it is chosen BEFORE the
-  // record moves, and the returned step is run after.
+  // The successors are read off the rail as drawn, so they are chosen BEFORE
+  // the record moves, and the returned step is run after. The step takes the
+  // first one that is still going by then: the machine it is on may have gone
+  // away meanwhile, or it may have been settled in the same gesture.
   const handOffFrom = useCallback(
-    (id: WorkspaceId): (() => void) => {
+    (layerId: string): (() => void) => {
       // Only the chat on screen: with New chat or a full-page surface over it
       // the person has already left it, and settling it from its row must not
       // pull them out of where they are into another chat.
-      if (id !== activeWorkspaceId || newChatOpen || globalSurfaceActive) return () => {}
-      const successor = successorRowOf(id)
+      if (layerId !== activeWorkspaceId || newChatOpen || globalSurfaceActive) return () => {}
+      const successors = successorsOf(layerId)
       return () => {
-        if (successor) onSelectWorkspace(successor)
+        const chats = new Map(railChatsNow().map((chat) => [chat.key, chat]))
+        const successor = successors
+          .flatMap((key) => chats.get(key) ?? [])
+          // Nobody asked for the next chat by name, so it never starts a machine that is not running.
+          .find((chat) => !chat.passedOver && !chat.conversation?.lastKnown)
+        if (successor?.conversation) onOpenRemoteSession?.(openSpecOfConversation(successor.conversation))
+        else if (successor) onSelectWorkspace(successor.key)
         // The last chat still going: there is nothing to move on to, so New
         // chat opens and the settled row leaves the rail (owner, 2026-10-03).
         // Before, it stayed open and checked off.
         else onNewChat()
       }
     },
-    [activeWorkspaceId, newChatOpen, globalSurfaceActive, successorRowOf, onSelectWorkspace, onNewChat],
+    [
+      activeWorkspaceId,
+      newChatOpen,
+      globalSurfaceActive,
+      successorsOf,
+      railChatsNow,
+      onSelectWorkspace,
+      onOpenRemoteSession,
+      onNewChat,
+    ],
   )
 
   // Settle by hand: the record first, then the ptys — the row must move even
@@ -1142,7 +1155,7 @@ function WorkspaceSidebar({
   // The yes can come late (main a beat behind, a retry): by then the person
   // may have moved on, or put the row back, and is handed on only from a chat
   // they are still in and that is still put away (`stillLeaving`).
-  const stillLeaving = useStableCallback((id: WorkspaceId, putAway: (workspace: Workspace) => boolean) => {
+  const stillLeaving = useStableCallback((id: string, putAway: (workspace: Workspace) => boolean = () => true) => {
     if (id !== activeWorkspaceId) return false
     // A row the store does not hold (one gone meanwhile) has nothing to check.
     const workspace = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === id)
@@ -1662,6 +1675,7 @@ function WorkspaceSidebar({
     () => drawnEnvironmentRows(environmentRows, settledRows, newChatOpen ? null : windowActiveChat, activeWorkspaceId),
     [environmentRows, settledRows, newChatOpen, windowActiveChat, activeWorkspaceId],
   )
+  drawnRemoteRef.current = drawnRemote
   useEffect(() => {
     onEnvironmentChatsChange?.(drawnRemote)
   }, [drawnRemote, onEnvironmentChatsChange])
@@ -1722,7 +1736,7 @@ function WorkspaceSidebar({
             restore(answer.message)
             return
           }
-          handOff()
+          if (held && stillLeaving(held)) handOff()
           // Undone by Un-settle, asked of its own machine.
           recordUndoable('settle', {
             chat: pendingChatKey(conversation.route, conversation.workspaceId),
@@ -1731,7 +1745,7 @@ function WorkspaceSidebar({
         })
         .catch((error: unknown) => restore(error instanceof Error ? error.message : String(error)))
     },
-    [settleWorkspaceById, handOffFrom],
+    [handOffFrom, stillLeaving],
   )
 
   // The row menu on another environment's chat: its star, colour, sleep and
@@ -1747,12 +1761,19 @@ function WorkspaceSidebar({
       const refused = (message: string) => {
         showToast({ tone: 'error', title: remoteChangeRefusedTitle(change, target.title), description: message })
       }
+      // Snoozing the chat you are in moves you on once its machine agrees, as a local Snooze does.
+      const front =
+        change.kind === 'snooze' && change.until !== null
+          ? (drawnRemoteRef.current.find((conversation) => conversation.key === target.key)?.layerId ?? null)
+          : null
+      const handOff = front ? handOffFrom(front) : null
       void askChatChange(targetOfConversation(target), target.workspaceId, change, marks)
         .then((answer) => {
           if (!answer.ok) {
             refused(answer.message)
             return
           }
+          if (front && stillLeaving(front)) handOff?.()
           onTaken?.()
           // Read again: a change that draws nothing ahead (Mark unread) is said by the next list.
           if (!marks) refreshRemote(target.route)
@@ -1760,7 +1781,7 @@ function WorkspaceSidebar({
         .catch((error: unknown) => refused(error instanceof Error ? error.message : String(error)))
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- targetOfConversation reads only its argument
-    [refreshRemote],
+    [refreshRemote, handOffFrom, stillLeaving],
   )
   // The same, from either menu's action: what each asks of the machine, and
   // what the row wears meanwhile. Snooze presets are resolved against the

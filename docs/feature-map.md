@@ -272,7 +272,9 @@ chats on every machine as one list, and which of them are passed over, in
 in `src/renderer/src/components/workspace/manager/numberedChats.ts`; the hints on the rows in
 `src/renderer/src/components/workspace/sidebar/useChatJumpHints.ts`. The commands run in
 `src/renderer/src/components/workspace/WorkspaceManager.tsx`, which the sidebar hands every other machine's chats to
-(`onEnvironmentChatsChange`), because no record here stands for one. Tests:
+(`onEnvironmentChatsChange`), because no record here stands for one. The move on to the next chat after a Settle or a
+Snooze of the one in front reads the same list (`handOffFrom` in
+`src/renderer/src/components/workspace/WorkspaceSidebar.tsx`). Tests:
 `src/renderer/src/components/workspace/manager/numberedChats.test.ts`,
 `src/renderer/src/components/workspace/WorkspaceSidebar.otherMachinesParity.test.tsx`.
 
