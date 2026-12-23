@@ -168,20 +168,42 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
       const phase = phaseOf(stateOf(resident))
       if (phase === previousPhase) continue
       phases.set(resident.id, phase)
-      deps.onPhase?.({
-        workspaceId: resident.chat.workspaceId,
-        agentId: resident.chat.agentId,
-        executionId: null,
-        phase,
-        previousPhase,
-        event: null,
-        turnEnd: false,
-        turnFailure: false,
-        ts: clock.now(),
-        pendingWakeupAt: null,
-        machineChat: { environmentId: resident.chat.environmentId, title: resident.name },
-      })
+      tellPhase(resident.name, resident.chat, phase, previousPhase)
     }
+  }
+
+  function tellPhase(
+    title: string,
+    chat: NonNullable<Resident['chat']>,
+    phase: AgentPhaseEvent['phase'],
+    previousPhase: AgentPhaseEvent['phase'],
+  ): void {
+    deps.onPhase?.({
+      workspaceId: chat.workspaceId,
+      agentId: chat.agentId,
+      executionId: null,
+      phase,
+      previousPhase,
+      event: null,
+      turnEnd: false,
+      turnFailure: false,
+      ts: clock.now(),
+      pendingWakeupAt: null,
+      machineChat: { environmentId: chat.environmentId, title },
+    })
+  }
+
+  /**
+   * An agent took another step of its work. The shell is told again that it
+   * works, because keep-awake lets go of a chat that has said nothing for a
+   * while (`STALE_AGENT_MS`). One that waits for the person is left as waiting.
+   */
+  function stillWorking(chat: { workspaceId: string | null; agentId: string }): void {
+    const resident = record.residents.find(
+      (each) => each.chat?.workspaceId === chat.workspaceId && each.chat.agentId === chat.agentId,
+    )
+    if (resident?.chat && phases.get(resident.id) === 'thinking')
+      tellPhase(resident.name, resident.chat, 'thinking', 'thinking')
   }
 
   // ── The container, while it runs ──────────────────────────────────────────
@@ -229,7 +251,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
       if (open) {
         followed = {
           client: open,
-          follower: followResidents(open, { chats: readChats, help: changed, log }),
+          follower: followResidents(open, { chats: readChats, help: changed, working: stillWorking, log }),
         }
         followChats()
         const ended = (): void => {
@@ -354,18 +376,15 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
     const client = followed?.client
     const chat = opened.result.resident.chat
     if (!client || !chat) return words.computerDidNotAnswer
-    const send = (id: string, queue: boolean) =>
-      client.request('conversation.send', {
-        key: { workspaceId: chat.workspaceId, agentId: chat.agentId },
-        commandId: id,
-        message: residentRoutineMessage(current.title, current.prompt),
-        ...(queue ? { queue: true as const } : {}),
-      })
     try {
-      await send(commandId, false).catch((error: unknown) => {
-        // It is working: the message is held there until that turn ends.
-        if (error instanceof StudioError && error.code === 'busy') return send(`${commandId}:queued`, true)
-        throw error
+      // Always queued: it is answered once the chat holds the message, where a
+      // plain send is answered only when its turn ends. A chat at rest takes a
+      // held message at once, and one that is working takes it after its turn.
+      await client.request('conversation.send', {
+        key: { workspaceId: chat.workspaceId, agentId: chat.agentId },
+        commandId,
+        message: residentRoutineMessage(current.title, current.prompt),
+        queue: true,
       })
       return null
     } catch (error) {

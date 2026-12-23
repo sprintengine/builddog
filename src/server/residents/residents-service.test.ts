@@ -15,7 +15,10 @@ import {
   type ResidentComputer,
   type ResidentsSnapshot,
 } from '../../../packages/studio-protocol/src/public'
+import { createAgentKeepAwake, STALE_AGENT_MS } from '../../main/agent-keep-awake'
+import { createScheduledMessages } from '../../main/scheduled-messages/scheduled-messages'
 import type { AgentPhaseEvent } from '../../shared/agent-runtime'
+import type { ConversationEvent, ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { readResidentRoutineMessage, RESIDENT_FIRST_LOOK } from '../../shared/residents'
 import type { ResidentsComputerPort } from './computer-port'
 import { createResidentsService, type ResidentsService } from './residents-service'
@@ -66,12 +69,49 @@ function fakeClock(start: number) {
 
 type Thread = Record<string, unknown> & { workspaceId: string; agentId: string }
 
-/** The container: what is in it outlives each connection to its server. */
-function fakeContainer() {
+/**
+ * The container: what is in it outlives each connection to its server. A
+ * message starts a turn that lasts until `endTurn`. As on the real server, a
+ * send that is not queued is answered only when its turn ends, and a queued one
+ * is held by the real scheduled messages, on a clock of their own.
+ */
+async function fakeContainer() {
   const threads: Thread[] = []
   const requests: Array<{ method: string; params: Record<string, unknown> }> = []
   const listeners = new Set<(computer: ResidentComputer) => void>()
-  const seen = new Set<string>()
+  const heldClock = fakeClock(NINE)
+  let turnEnded: ((event: ConversationEvent) => void) | null = null
+  let turn: { chat: { workspaceId: string; agentId: string }; ended: Promise<void>; end(): void } | null = null
+  const turns: string[] = []
+  function startTurn(chat: { workspaceId: string; agentId: string }, text: string): Promise<void> {
+    let end: () => void = () => undefined
+    const ended = new Promise<void>((resolve) => (end = resolve))
+    turn = { chat, ended, end }
+    turns.push(text)
+    return ended
+  }
+  const held = createScheduledMessages({
+    storage: { read: async () => null, write: async () => undefined },
+    listSessions: () =>
+      turn ? [{ ...turn.chat, status: 'active', phase: 'running' } as ConversationSessionSummary] : [],
+    onConversationEvent: (listener) => {
+      turnEnded = listener
+      return () => (turnEnded = null)
+    },
+    chatExists: (chat) => threads.some((thread) => thread.workspaceId === chat.workspaceId),
+    send: async (chat, text) => {
+      if (turn) return { ok: false, code: 'busy' }
+      await startTurn(chat, text)
+      return { ok: true }
+    },
+    now: heldClock.now,
+    // No wait at all is run at once. Any other waits for the test to move the clock.
+    setTimer: (run, ms) => (ms === 0 ? setTimeout(run, 0) : heldClock.setTimer(run, ms)),
+    clearTimer: (handle) => (typeof handle === 'number' ? heldClock.clearTimer(handle) : clearTimeout(handle as never)),
+  })
+  await held.start()
+  // Past the seconds after its start in which it sends nothing.
+  await heldClock.advance(MINUTE)
   const it = {
     threads,
     requests,
@@ -79,7 +119,16 @@ function fakeContainer() {
     wakes: 0,
     stops: 0,
     refusal: null as string | null,
-    working: false,
+    /** What each turn was started with. */
+    turns,
+    beginTurn: (id: string, text: string) => void startTurn({ workspaceId: `chat-${id}`, agentId: 'agent-1' }, text),
+    async endTurn() {
+      const { chat, end } = turn!
+      turn = null
+      end()
+      turnEnded?.({ ...chat, type: 'turn_completed' } as ConversationEvent)
+      await heldClock.advance(5_000)
+    },
     /** Holds `resident.chat` open until it is called. */
     holdChat: null as Promise<void> | null,
     offered: null as ToolsetInput | null,
@@ -120,8 +169,14 @@ function fakeContainer() {
           return { workspaceId, agentId: 'agent-1', created }
         }
         if (method === 'conversation.send') {
-          if (it.working && !params.queue) throw new StudioError('busy', 'A turn is running.')
-          seen.add(String(params.commandId))
+          const chat = params.key as { workspaceId: string; agentId: string }
+          if (params.queue) {
+            const answer = held.hold(chat, String(params.message), String(params.commandId))
+            if (!answer.ok) throw new StudioError('unavailable', answer.reason)
+          } else {
+            if (turn) throw new StudioError('busy', 'A turn is running.')
+            await startTurn(chat, String(params.message))
+          }
         }
         return {}
       },
@@ -167,10 +222,12 @@ function fakeContainer() {
   return Object.assign(it, { port })
 }
 
-async function setup(options: { at?: number; dir?: string; container?: ReturnType<typeof fakeContainer> } = {}) {
+async function setup(
+  options: { at?: number; dir?: string; container?: Awaited<ReturnType<typeof fakeContainer>> } = {},
+) {
   const dir = options.dir ?? mkdtempSync(join(tmpdir(), 'residents-'))
   if (!options.dir) dirs.push(dir)
-  const container = options.container ?? fakeContainer()
+  const container = options.container ?? (await fakeContainer())
   const clock = fakeClock(options.at ?? NINE)
   const state = { availability: 'on' as ResidentsSnapshot['availability'] }
   const phases: AgentPhaseEvent[] = []
@@ -361,18 +418,89 @@ test('a routine that is due wakes the container and puts its instruction in the 
   assert.equal(ran.nextAt, NINE + 25 * 60 * MINUTE)
 })
 
-test('a routine for an agent that is working is queued behind its turn', async () => {
+test('a routine for an agent at rest starts its turn at once', async () => {
+  const it = await setup()
+  const { id } = await routine(it, await make(it))
+  assert.ok((await it.service.runRoutine(id)).ok)
+  await settle()
+  assert.equal(it.container.turns.length, 1)
+  assert.equal(it.service.snapshot().routines[0]!.lastRun?.ok, true, 'said while the turn still runs')
+})
+
+test('a routine for an agent that is working goes once that turn ends', async () => {
+  const it = await setup()
+  const residentId = await make(it)
+  const { id } = await routine(it, residentId)
+  it.container.beginTurn(residentId, 'From the person.')
+  assert.ok((await it.service.runRoutine(id)).ok)
+  await settle()
+  assert.deepEqual(it.container.turns, ['From the person.'])
+  assert.equal(it.service.snapshot().routines[0]!.lastRun?.ok, true)
+  await it.container.endTurn()
+  assert.deepEqual(readResidentRoutineMessage(it.container.turns[1]!), {
+    title: 'Prices',
+    prompt: 'Look at the price.',
+  })
+})
+
+test('a time that comes due while the routine’s own turn still runs is not dropped', async () => {
+  const it = await setup()
+  const { id } = await routine(it, await make(it), '0 * * * *')
+  await it.clock.advance(60 * MINUTE)
+  await settle()
+  assert.equal(it.container.turns.length, 1)
+  await it.clock.advance(60 * MINUTE)
+  await settle()
+  assert.equal(it.container.sent().length, 2)
+  assert.equal(it.service.snapshot().routines[0]!.nextAt, NINE + 180 * MINUTE)
+  await it.container.endTurn()
+  assert.equal(it.container.turns.length, 2)
+  assert.ok((await it.service.runRoutine(id)).ok, 'nor is Run now refused')
+})
+
+test('an agent that works for long keeps the computer awake, and one that waits is not said to work', async () => {
   const it = await setup()
   const id = await make(it)
-  const { id: routineId } = await routine(it, id)
-  it.container.working = true
-  assert.ok((await it.service.runRoutine(routineId)).ok)
-  await settle()
-  assert.deepEqual(
-    it.container.sent().map((each) => each.queue ?? false),
-    [false, true],
-  )
-  assert.equal(it.service.snapshot().routines[0]!.lastRun?.ok, true)
+  let at = NINE
+  const awake = createAgentKeepAwake({
+    blocker: { start: () => 1, stop: () => undefined },
+    isEnabled: () => true,
+    now: () => at,
+    setInterval: () => 1,
+    clearInterval: () => undefined,
+  })
+  let told = 0
+  const tellShell = () => {
+    for (const event of it.phases.slice(told)) awake.onAgentPhase(event)
+    told = it.phases.length
+  }
+  const step = (phase: string, previousPhase: string) =>
+    it.container.push('conversation.attention', {
+      workspaceId: `chat-${id}`,
+      agentId: 'agent-1',
+      phase,
+      previousPhase,
+      turnEnd: false,
+      turnFailure: false,
+      ts: at,
+    })
+  Object.assign(it.container.threads[0]!, { phase: 'running' })
+  step('thinking', 'idle')
+  await settle(350)
+  tellShell()
+  for (let round = 0; round < 3; round += 1) {
+    at += STALE_AGENT_MS - MINUTE
+    step('tool_use', 'thinking')
+    tellShell()
+    awake.check()
+    assert.equal(awake.workingCount(), 1)
+  }
+  assert.ok(it.phases.every((event) => event.phase === 'thinking' && !event.turnEnd))
+
+  const view = { available: true, open: true, url: null, title: null, control: 'agent' }
+  it.container.push('computer.changed', { ...view, help: { reason: 'Sign in.', since: 1 } }, id)
+  step('tool_use', 'thinking')
+  assert.equal(it.phases.at(-1)!.phase, 'awaiting_input')
 })
 
 test('times missed while the desktop was off, or asleep, run once', async () => {
