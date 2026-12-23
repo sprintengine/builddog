@@ -173,7 +173,10 @@ import { STUDIO_HOME_DIR } from '../../shared/data-folder-names'
 import { createStudioDog } from './studio-dog'
 import { keepExtensionApprovalsIn } from '../../main/modules/extension-approvals'
 import { createUsageLimitsRefresher, usageLimitReads } from '../../main/usage-limits/refresh'
-import { usageLimitsStore } from '../../main/usage-limits/store'
+import { createBackgroundAgentWakes } from './background-agent-wakes'
+import { isSettledWorkspace } from '../../shared/workspace-lifecycle'
+import { usageLimitProviderOfConversation } from '../../shared/usage-limits'
+import { usageLimitsStore, usageRateLimit } from '../../main/usage-limits/store'
 import { createStudioUsageLimitResumes, studioConversationUsageLimits } from './studio-usage-limit-resumes'
 import { studioPullRequestWakes } from './studio-pull-request-wakes'
 import { createStudioScheduledAgents } from './studio-scheduled-agents'
@@ -772,6 +775,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       clear: () =>
         void workspaceSyncService.updateWorkspaceAgent(workspaceId, agentId, { conversationFast: undefined }, 'system'),
     }),
+    reasoningEffortOf: ({ workspaceId, agentId }) =>
+      workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.conversationReasoningEffort,
     modelTraits: async (providerId, modelId) =>
       discoveredModelTraits(await readDiscoveredCliModelCatalogs(), providerId, modelId),
     releasableAskHold: ({ workspaceId, agentId }) => {
@@ -1244,6 +1249,32 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       return ids
     },
   })
+
+  // A chat whose CLI does not go on by itself when the agents it left working
+  // are done is told what they did (background-agent-wakes.ts).
+  const backgroundAgentWakes = createBackgroundAgentWakes({
+    session: (sessionId) => {
+      const listed = conversations.listSessions()
+      return listed.ok ? listed.sessions.find((session) => session.sessionId === sessionId) : undefined
+    },
+    mayWake: (chat, session) => {
+      const record = workspaceRegistry.getRecord(chat.workspaceId)
+      const agent = record?.agents[chat.agentId]
+      if (!record || !agent || agent.subagentOf || isSettledWorkspace(record)) return false
+      if (session.phase === 'waiting_for_input' || secretAwaitedSince(chat) !== undefined) return false
+      const provider = usageLimitProviderOfConversation(session.providerId)
+      if (provider && usageRateLimit(provider).limited) return false
+      return !scheduledMessages
+        .state()
+        .messages.some(
+          (message) => message.queued && message.workspaceId === chat.workspaceId && message.agentId === chat.agentId,
+        )
+    },
+    send: (input) => conversations.sendTurn(input),
+    log: (message) => console.warn(`[background-agents] ${message}`),
+  })
+  conversations.onEvent(backgroundAgentWakes.onConversationEvent)
+  conversationRuntime.onSessionIdle(backgroundAgentWakes.onSessionIdle)
 
   // The pull requests the conversations opened (pull-request-domain.ts): heard
   // from a chat's create calls, from a client's forwarded terminal tool calls,

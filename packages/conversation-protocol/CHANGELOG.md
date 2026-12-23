@@ -12,6 +12,10 @@
 
 ### Added
 
+- **`agentNotTold` on a `tool_output`.** The name of an agent that finished in the
+  background and whose provider does not tell the chat's own agent. The desktop
+  sends the chat an `agent-notice` with the result. A reader built before it
+  ignores the member.
 - **The effort levels of a model.** A listed model carries `effortLevels`, the
   levels that it lists, cheapest first, and a thread's
   `capabilities.reasoningEfforts` are now the ones that its own model runs, so

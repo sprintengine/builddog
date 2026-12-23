@@ -1661,7 +1661,8 @@ export function createCodexConversationProvider(
     }
     if (state.turn && !state.turn.cancelled) emit(state, 'tool_output', result)
     // The turn that spawned it is over: the result closes the lane on its own.
-    else emitSessionEvent(state, 'tool_output', { ...result, backgroundResult: true })
+    // Codex tells its parent nothing, now or at the next turn, so BuildDog does.
+    else emitSessionEvent(state, 'tool_output', { ...result, backgroundResult: true, agentNotTold: child.description })
   }
   // The app-server ends, and with it everything that ran in it. The steps of a
   // turn still open are closed by that turn's own end.

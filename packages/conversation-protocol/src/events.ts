@@ -461,6 +461,11 @@ export type ConversationToolOutputPayload = {
    */
   backgroundResult?: boolean
   /**
+   * On a background result: the name of an agent whose provider does not tell the
+   * chat's own agent that it finished, so that the desktop does (an `agent-notice`).
+   */
+  agentNotTold?: string
+  /**
    * On a background result: the provider's id for the agent. An agent resumed
    * after the process that knew its lane ended reports under the call that
    * resumed it, and this is how a reader finds the lane it started in.

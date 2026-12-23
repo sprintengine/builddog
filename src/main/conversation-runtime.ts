@@ -425,6 +425,11 @@ export type ConversationRuntimeOptions = {
    * so that every sender's turn runs at the speed that the chat shows.
    */
   fastMode?: (chat: { workspaceId: string; agentId: string }) => { on: boolean; clear: () => void }
+  /**
+   * The effort that a chat's record keeps, for a turn that BuildDog starts itself
+   * (a launched agent's notice, a resume), whose sender has none to name.
+   */
+  reasoningEffortOf?: (chat: { workspaceId: string; agentId: string }) => string | undefined
   /** What a provider's model can do, as its CLI last said; null when it has not said. */
   modelTraits?: (providerId: string, modelId: string) => Promise<ChatModelTraits | null>
   /**
@@ -730,6 +735,7 @@ export class ConversationRuntime {
   private readonly personAwaitedSince: ConversationRuntimeOptions['personAwaitedSince']
   private readonly releasableAskHold: ConversationRuntimeOptions['releasableAskHold']
   private readonly fastMode: ConversationRuntimeOptions['fastMode']
+  private readonly reasoningEffortOf: ConversationRuntimeOptions['reasoningEffortOf']
   private readonly modelTraits: ConversationRuntimeOptions['modelTraits']
   private readonly subagentPresetCeiling: ConversationRuntimeOptions['subagentPresetCeiling']
   private readonly extensionHooks: ExtensionHooks | undefined
@@ -882,6 +888,7 @@ export class ConversationRuntime {
     this.personAwaitedSince = options.personAwaitedSince
     this.releasableAskHold = options.releasableAskHold
     this.fastMode = options.fastMode
+    this.reasoningEffortOf = options.reasoningEffortOf
     this.modelTraits = options.modelTraits
     this.subagentPresetCeiling = options.subagentPresetCeiling
     this.extensionHooks = options.extensionHooks
@@ -1943,7 +1950,7 @@ export class ConversationRuntime {
         const fast = this.turnSpeed(session, traits)
         // The chat's effort, as the model that this turn runs on can take it.
         const reasoningEffort = fitEffort(
-          input.reasoningEffort,
+          input.reasoningEffort ?? (input.origin ? this.reasoningEffortOf?.(session) : undefined),
           modelEfforts(session.capabilities?.reasoningEfforts, traits?.effortLevels),
         )
         // Held to the caller's limit where the turn is handed to the agent

@@ -1430,6 +1430,12 @@ Tests: `src/server/pull-requests/pull-request-record.follow.test.ts`,
 `src/main/module-host/module-pull-requests.test.ts`, `src/main/github/pull-request-check-counts.test.ts`,
 `packages/extension-sdk/test/testing.test.ts`.
 
+**A chat goes on when its own agents are done**: `src/server/core/background-agent-wakes.ts`. Claude Code does this by
+itself. For Codex, whose adapter marks the result (`agentNotTold`), the chat is sent one message with what its agents
+said, drawn as any agent notice is. It happens once for each message from a person, never after Stop, and never while
+the chat waits for the person or holds queued messages. A command that finishes wakes nobody. Tests:
+`src/server/core/background-agent-wakes.test.ts`.
+
 **Usage limits for extensions** (`getUsageLimitsService`, `limits:read`, a chat summary's `usageLimit`):
 `src/main/module-host/module-usage-limits.ts`, provided in `src/main/modules/host-data-services.ts` from
 `src/main/usage-limits/store.ts`; the summary's notice in `src/main/module-host/module-conversation-service.ts`; the
