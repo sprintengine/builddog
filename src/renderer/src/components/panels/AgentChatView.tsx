@@ -101,6 +101,7 @@ import {
 } from '../../../../../packages/conversation-protocol/src/public'
 import { fitEffort, modelEfforts, pickedModelTraits, speedForModel } from '../../../../shared/chat-model-traits'
 import { EnginePickerChip } from '../workspace/agentComposer/enginePicker'
+import { newChatAgentStarted } from '../workspace/agentComposer/recentSetups'
 import type { CliRuntimeOption } from '../ui/CliModelPicker'
 import { chatRuntimeOptions } from '../ui/cliRuntimeCatalog'
 import {
@@ -2037,6 +2038,9 @@ function ConversationChatBodyAt({
     ],
   )
 
+  // As the record stands when a session starts, for the setups that New chat remembers.
+  const agentRef = useRef(agent)
+  agentRef.current = agent
   // Send one turn. A turn needs text or at least one image — the runtime accepts
   // an image-only turn, so the composer does too.
   const sendTurn = useCallback(
@@ -2160,6 +2164,7 @@ function ConversationChatBodyAt({
         }
         return false
       }
+      newChatAgentStarted(agentId, agentRef.current)
       setPending('sending')
       try {
         const result = await sendRecoveringSession({

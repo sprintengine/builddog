@@ -321,7 +321,10 @@ test('NewAgentPanel', async () => {
     // `models` is what each CLI reported about itself, by CLI id: a manifest
     // names no models, so the picker's rows come from here.
     const seedStore = (
-      options: { plugins?: unknown[]; models?: Record<string, Array<{ id: string; label?: string }>> } = {},
+      options: {
+        plugins?: unknown[]
+        models?: Record<string, Array<{ id: string; label?: string; supportsFastMode?: boolean }>>
+      } = {},
     ): void => {
       // Permissions are remembered per CLI, in the store's launch-settings read
       // model, which would otherwise carry a preset from one check into the next.
@@ -370,7 +373,11 @@ test('NewAgentPanel', async () => {
             Object.entries(options.models ?? {}).map(([cli, models]) => [
               cli,
               {
-                models: models.map(({ id, label }) => ({ id, ...(label ? { displayName: label } : {}) })),
+                models: models.map(({ id, label, supportsFastMode }) => ({
+                  id,
+                  ...(label ? { displayName: label } : {}),
+                  ...(supportsFastMode ? { supportsFastMode } : {}),
+                })),
                 fetchedAt: '2026-01-01T00:00:00Z',
                 source: 'argv-probe',
               },
@@ -1274,6 +1281,90 @@ test('NewAgentPanel', async () => {
       )
       assert.equal('reasoning' in (view.launches[0] ?? {}), true, 'and the effort rides the same confirm')
       view.unmount()
+    })
+
+    // The picker opens on the setups that chats were last started with, and one
+    // click there is the whole choice.
+    await check('a recent setup is applied whole in one click, and one that is not offered is not shown', async () => {
+      const plugin = (id: string, displayName: string) => ({
+        id,
+        displayName,
+        source: 'bundled',
+        version: 1,
+        binary: id,
+        resumeSession: true,
+        sessionIdFromCaller: true,
+        modelSelection: { allowCustomId: true },
+        permissionModes: bundledPermissionModes(id),
+        reasoningSelection: {
+          levels: [
+            { id: 'low', label: 'Low' },
+            { id: 'high', label: 'High' },
+          ],
+        },
+      })
+      seedStore({
+        plugins: [plugin('claude-code', 'Claude Code'), plugin('codex', 'Codex')],
+        models: {
+          'claude-code': [{ id: 'claude-opus-5', label: 'Opus 5' }],
+          codex: [{ id: 'gpt-5.5', label: 'GPT-5.5', supportsFastMode: true }],
+        },
+      })
+      const setup = { cli: 'codex', model: 'gpt-5.5', reasoning: 'high', fast: true, preset: 'bypass', mode: null }
+      dom.window.localStorage.setItem(
+        'builddog.recent-setups',
+        JSON.stringify([
+          { ...setup, cli: 'grok', model: null },
+          { ...setup, model: 'gpt-gone' },
+          { ...setup, mode: 'not-a-mode' },
+          setup,
+        ]),
+      )
+      try {
+        const view = await render({ initialSelection: { kind: 'conversation' }, permissionPreset: 'manual' })
+        const engine = () =>
+          [...view.container.querySelectorAll('button')].find((button) =>
+            (button.getAttribute('aria-label') ?? '').startsWith('Engine: '),
+          )!
+        await act(async () => engine().click())
+        const rail = [...dom.window.document.querySelectorAll('[data-model-picker] [role="radio"]')]
+        assert.deepEqual(
+          rail.map((entry) => entry.getAttribute('aria-label')),
+          ['Recent', 'Codex', 'Claude Code'],
+          'the CLI used last leads the rail',
+        )
+        const rows = [...dom.window.document.querySelectorAll<HTMLElement>('[data-model-row="true"]')]
+        assert.equal(rows.length, 1)
+        assert.match(rows[0]!.textContent ?? '', /^GPT-5\.5High · Fast · YOLO/)
+        await act(async () => rows[0]!.click())
+        assert.equal(dom.window.document.querySelector('[data-model-picker]'), null, 'the picker closed')
+        assert.equal(dom.window.document.activeElement, engine(), 'and the focus is back on its trigger')
+        assert.equal(engine().textContent, 'GPT-5.5· high· Fast')
+        assert.equal(storedCliPermissionPreset('codex'), 'bypass')
+
+        await act(async () => engine().click())
+        assert.equal(
+          dom.window.document.querySelector('[data-model-row="true"]')?.getAttribute('aria-selected'),
+          'true',
+          'the setup in use is the selected one',
+        )
+        view.unmount()
+
+        const terminal = await render({ initialSelection: { kind: 'general' }, permissionPreset: 'manual' })
+        await act(async () =>
+          [...terminal.container.querySelectorAll('button')]
+            .find((button) => (button.getAttribute('aria-label') ?? '').startsWith('Engine: '))!
+            .click(),
+        )
+        assert.equal(
+          dom.window.document.querySelector('[data-model-picker] [aria-label="Recent"]'),
+          null,
+          'a terminal agent is no chat, and is given no recent setups',
+        )
+        terminal.unmount()
+      } finally {
+        dom.window.localStorage.removeItem('builddog.recent-setups')
+      }
     })
 
     // 4. The suggested tasks type themselves into the empty box, drawn over

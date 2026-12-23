@@ -12,6 +12,7 @@ import type { ShowToastInput } from '../../../store/toastStore'
 import { containerRoute } from '../agentComposer/ContainerMenu'
 import type { RemoteNewChatLaunch } from '../agentComposer/NewAgentPanel'
 import type { RemoteSeed } from '../agentComposer/newChatMachines'
+import { rememberLaunchedSetup } from '../agentComposer/recentSetups'
 import type { ChatLayoutRow } from '../../../../../shared/workspace'
 import {
   keepNewChatDraft,
@@ -190,6 +191,7 @@ export async function startEnvironmentNewChat(
     })
     return
   }
+  rememberLaunchedSetup(launch)
   // A WSL distribution and a fresh container are given a folder of this
   // computer's project list, spelled as this computer spells it. Any other
   // machine's folder is that machine's, which lists its own projects.

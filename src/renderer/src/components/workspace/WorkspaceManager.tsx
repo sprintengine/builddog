@@ -223,6 +223,7 @@ import { useSurfaceView } from './surfaceView'
 import { useDoorNav } from '../../modules/door-nav'
 import type { NewAgentPanelMode, RemoteNewChatLaunch } from './agentComposer/NewAgentPanel'
 import type { RemoteSeed } from './agentComposer/newChatMachines'
+import { newChatAgentMade } from './agentComposer/recentSetups'
 import { useScheduledAgents } from '../../store/scheduledAgentsStore'
 import {
   remoteScheduledAgentNow,
@@ -3155,6 +3156,7 @@ export default function WorkspaceManager() {
       // is ready — the same promise a terminal agent's startup prompt makes.
       ...conversationLaunchDraftPatch(skills, placement?.prompt, placement?.images, placement?.files),
     })
+    newChatAgentMade(newId)
     placeSpawnedAgentTab(windowActiveWorkspaceId, newId, tabName, placement)
   }
 
@@ -3915,7 +3917,7 @@ export default function WorkspaceManager() {
           ),
         startConversation: (conversation, folderPath, prompt, worktree, images, files, inBackground, pending) => {
           setLastNewChatAgent({ kind: 'conversation' })
-          return openConversationInNewChat(
+          const workspaceId = openConversationInNewChat(
             folderPath,
             conversation,
             prompt,
@@ -3925,6 +3927,9 @@ export default function WorkspaceManager() {
             inBackground,
             pending,
           )
+          const made = useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === workspaceId)
+          newChatAgentMade(Object.keys(made?.agents ?? {})[0])
+          return workspaceId
         },
         prepareWorktree: (workspaceId) => void prepareNewChatWorktree(workspaceId),
         titleFromPrompt: (workspaceId, prompt) =>

@@ -415,6 +415,43 @@ test('the launcher’s prompt is sent as the first message the moment the chat i
   }
 })
 
+// New chat's model picker opens on the setups that chats were started with.
+test('the setup of a New chat is remembered once its session has started, and not when it is refused', async () => {
+  const { newChatAgentMade, storedRecentSetups } = await import('../../workspace/agentComposer/recentSetups')
+  const launched = {
+    chatStartupPrompt: 'hi',
+    conversationReasoningEffort: 'high',
+    conversationFast: true,
+    cliPermissionPreset: 'auto',
+    cliPermissionMode: 'acceptEdits',
+  }
+  const start = async (options: { made: boolean; refused?: boolean }) => {
+    const chat = await mountChat({
+      providerId: 'claude-agent',
+      modelId: 'opus',
+      agent: launched,
+      sendTurn: async () => ({ ok: true }),
+      beforeRender: () => {
+        if (options.made) newChatAgentMade('agent')
+      },
+      ...(options.refused
+        ? { api: { conversationSessionStart: async () => ({ ok: false, message: 'Not signed in.' }) } }
+        : {}),
+    })
+    try {
+      await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+      return storedRecentSetups()
+    } finally {
+      await chat.unmount()
+    }
+  }
+  expect(await start({ made: true, refused: true }), 'a refused start').toEqual([])
+  expect(await start({ made: true })).toEqual([
+    { cli: 'claude-code', model: 'opus', reasoning: 'high', fast: true, preset: 'auto', mode: 'acceptEdits' },
+  ])
+  expect(await start({ made: false }), 'a chat that New chat did not make').toEqual([])
+})
+
 // The launcher's prompt is on screen as its pending bubble before it is sent;
 // its row takes that bubble's place without the entrance a new row plays.
 test('the launcher’s prompt lands in place of its pending bubble, while a typed message slides in', async () => {

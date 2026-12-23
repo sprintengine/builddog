@@ -161,12 +161,20 @@ export function usePermissionModeOptions(
   const specs = useWorkspaceStore((state) =>
     cli ? state.pluginCatalogEntries.find((entry) => entry.id === cli)?.permissionModes : undefined,
   )
-  return React.useMemo(() => {
-    const options = agentPermissionOptions(specs)
-    if (launch !== 'chat') return options
-    const own = chatModes ?? conversationPermissionModes(cli)
-    return options.filter((option) => !option.mode || own.includes(option.mode))
-  }, [chatModes, cli, launch, specs])
+  return React.useMemo(
+    () => (launch === 'chat' ? chatPermissionModeOptions(cli, specs, chatModes) : agentPermissionOptions(specs)),
+    [chatModes, cli, launch, specs],
+  )
+}
+
+/** The rows for a chat on `cli`, from the modes that its manifest names. */
+export function chatPermissionModeOptions(
+  cli: AgentCli | null | undefined,
+  specs: Parameters<typeof agentPermissionOptions>[0],
+  chatModes?: readonly string[],
+): PermissionModeOption[] {
+  const own = chatModes ?? conversationPermissionModes(cli)
+  return agentPermissionOptions(specs).filter((option) => !option.mode || own.includes(option.mode))
 }
 
 /**
