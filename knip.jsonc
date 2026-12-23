@@ -123,6 +123,9 @@
     // Hyprland's control tool: the entry asks it for the compositor's version
     // before the app is ready (hyprland-color-manager.ts). Not an npm binary.
     "hyprctl",
+    // The browser tool in the long-lived agents' image, which the driver of their
+    // container test runs in there. Not an npm binary of this package.
+    "agent-browser",
   ],
   "ignoreDependencies": [
     // Imported from CSS (`@import "tailwindcss"`), which knip does not read.
