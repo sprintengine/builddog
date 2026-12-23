@@ -51,8 +51,8 @@ function entryOf(id: string, name: string, route: EnvironmentEntry['routes'][num
     routes: [route],
     machine: { id, name } as never,
     descriptor: null,
-    connection: { state: 'connected', detail: null, lastReachedAt: null } as never,
-    compatibility: 'compatible' as never,
+    connection: { state: 'up', detail: null, lastReachedAt: null },
+    compatibility: 'compatible',
   }
 }
 
