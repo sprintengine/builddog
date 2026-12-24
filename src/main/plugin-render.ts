@@ -282,6 +282,11 @@ function buildVariableScope(
   const preset = resolvePermissionPreset(manifest, context.permissionPreset)
   scope.set('permissionArgs', preset?.args ?? [])
 
+  // Each list below stays empty unless its own rule renders it.
+  for (const name of ['modelArgs', 'promptOverflowArgs', 'themeArgs', 'launchSettingsArgs']) scope.set(name, [])
+  const renderArgs = (templates: readonly string[], variables = scope): string[] =>
+    templates.map((template) => substituteString(template, variables))
+
   // `modelArgs` mirrors `permissionArgs`: a spreadable token list manifests
   // opt into via { spreadIf: "modelArgs" }. Rendered only when a model was
   // selected AND the manifest declares how to pass it; otherwise empty, so the
@@ -291,12 +296,7 @@ function buildVariableScope(
   const modelArgTemplates = manifest.modelSelection?.args
   if (model && modelArgTemplates && modelArgTemplates.length > 0) {
     scope.set('model', model)
-    scope.set(
-      'modelArgs',
-      modelArgTemplates.map((template) => substituteString(template, scope)),
-    )
-  } else {
-    scope.set('modelArgs', [])
+    scope.set('modelArgs', renderArgs(modelArgTemplates))
   }
 
   // `reasoningArgs` mirrors `modelArgs`: spread into argv via
@@ -313,13 +313,8 @@ function buildVariableScope(
   // manifest declares `mode: "argv"`, so a CLI with no out-of-band channel (or
   // a launch with nothing to say) passes no flag.
   const contextInjection = manifest.contextInjection
-  const contextArgTemplates = contextInjection?.mode === 'argv' ? contextInjection.args : undefined
-  scope.set(
-    'contextArgs',
-    contextArgTemplates && contextArgTemplates.length > 0 && hasHostContext(context)
-      ? contextArgTemplates.map((template) => substituteString(template, scope))
-      : [],
-  )
+  const contextArgTemplates = contextInjection?.mode === 'argv' && hasHostContext(context) ? contextInjection.args : []
+  scope.set('contextArgs', renderArgs(contextArgTemplates ?? []))
 
   // `promptOverflowArgs`: what a launch carries instead of a prompt too long for
   // the platform's command line (see `promptInjection.overflow`). Rendered only
@@ -331,12 +326,7 @@ function buildVariableScope(
   if (overflow && overflow.mode === overflowSpec.mode) {
     const overflowScope = new Map(scope)
     if (overflow.mode === 'file') overflowScope.set('promptFile', overflow.promptFile)
-    scope.set(
-      'promptOverflowArgs',
-      (overflowSpec.args ?? []).map((template) => substituteString(template, overflowScope)),
-    )
-  } else {
-    scope.set('promptOverflowArgs', [])
+    scope.set('promptOverflowArgs', renderArgs(overflowSpec.args ?? [], overflowScope))
   }
 
   // `themeArgs` mirrors `modelArgs`: spread into argv via { spreadIf: "themeArgs" }.
@@ -361,12 +351,7 @@ function buildVariableScope(
   if (colorScheme && themeName && themeArgTemplates && themeArgTemplates.length > 0) {
     scope.set('colorScheme', colorScheme)
     scope.set('themeName', themeName)
-    scope.set(
-      'themeArgs',
-      themeArgTemplates.map((template) => substituteString(template, scope)),
-    )
-  } else {
-    scope.set('themeArgs', [])
+    scope.set('themeArgs', renderArgs(themeArgTemplates))
   }
 
   // `launchSettingsArgs`: ONE `--settings` document carrying every setting this
@@ -390,16 +375,9 @@ function buildVariableScope(
     }
     if (Object.keys(payload).length > 0) {
       scope.set('launchSettingsJson', JSON.stringify(payload))
-      scope.set(
-        'launchSettingsArgs',
-        launchSettingsTemplates.map((template) => substituteString(template, scope)),
-      )
+      scope.set('launchSettingsArgs', renderArgs(launchSettingsTemplates))
       scope.set('themeArgs', [])
-    } else {
-      scope.set('launchSettingsArgs', [])
     }
-  } else {
-    scope.set('launchSettingsArgs', [])
   }
 
   // `pluginDirArgs` mirrors `modelArgs`: spread into argv via
@@ -414,18 +392,11 @@ function buildVariableScope(
   // these CLIs accept, and a copy rather than a mutation so the binding cannot
   // leak into any template rendered after this one.
   const pluginDirs = (context.pluginDirs ?? []).map((dir) => dir.trim()).filter((dir) => dir !== '')
-  const pluginDirArgTemplates = manifest.launchPlugins?.args
-  const pluginDirArgs: string[] = []
-  if (pluginDirArgTemplates && pluginDirArgTemplates.length > 0) {
-    for (const dir of pluginDirs) {
-      const perDirectory = new Map(scope)
-      perDirectory.set('pluginDir', dir)
-      for (const template of pluginDirArgTemplates) {
-        pluginDirArgs.push(substituteString(template, perDirectory))
-      }
-    }
-  }
-  scope.set('pluginDirArgs', pluginDirArgs)
+  const pluginDirArgTemplates = manifest.launchPlugins?.args ?? []
+  scope.set(
+    'pluginDirArgs',
+    pluginDirs.flatMap((dir) => renderArgs(pluginDirArgTemplates, new Map(scope).set('pluginDir', dir))),
+  )
 
   // `integrationArgs`: passed through as main rendered them, launch and resume
   // alike (a resumed session needs its MCP servers and hooks as much as a fresh
@@ -445,29 +416,15 @@ function expandArgv(argvSpec: PluginArgvToken[], variables: Map<string, string |
       out.push(substituteString(token, variables))
       continue
     }
-    if ('spread' in token) {
-      const value = variables.get(token.spread)
-      if (Array.isArray(value)) {
-        out.push(...value)
-      } else if (typeof value === 'string' && value.length > 0) {
-        out.push(value)
-      }
-      continue
-    }
-    if ('spreadIf' in token) {
-      const value = variables.get(token.spreadIf)
-      if (Array.isArray(value) && value.length > 0) {
-        out.push(...value)
-      } else if (typeof value === 'string' && value.length > 0) {
-        out.push(value)
-      }
+    if ('spread' in token || 'spreadIf' in token) {
+      const value = variables.get('spread' in token ? token.spread : token.spreadIf)
+      if (Array.isArray(value)) out.push(...value)
+      else if (value) out.push(value)
       continue
     }
     if ('valueIf' in token) {
-      const condition = variables.get(token.valueIf)
-      const truthy =
-        (Array.isArray(condition) && condition.length > 0) || (typeof condition === 'string' && condition.length > 0)
-      if (truthy) out.push(substituteString(token.value, variables))
+      // An empty string or an empty list is not a value.
+      if (variables.get(token.valueIf)?.length) out.push(substituteString(token.value, variables))
       continue
     }
   }
