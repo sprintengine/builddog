@@ -23,6 +23,7 @@ import {
   isApprovalPathInGitDirectory,
   isPathWithinApprovalRoot,
   mcpCallOf,
+  namedPath,
   type ApprovalRuleRequest,
 } from './approvalRules'
 import { copy } from '../copy'
@@ -174,12 +175,6 @@ function mentionsOutside(value: unknown, workspaceRoot: string): boolean {
     const path = approvalFilePath({ action: '', input: { path: token } }, workspaceRoot)
     return !path || !isPathWithinApprovalRoot(path, workspaceRoot)
   })
-}
-
-const PATH_KEYS = ['file_path', 'path', 'filePath', 'notebook_path'] as const
-
-function namedPath(input: Record<string, unknown>): boolean {
-  return PATH_KEYS.some((key) => typeof input[key] === 'string' && input[key] !== '')
 }
 
 // Every place a lookup reads, or null when one of them cannot be placed: the
