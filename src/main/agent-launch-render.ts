@@ -14,10 +14,6 @@ import {
 import { quotePosix } from './integrations/launcher'
 import { copy } from '../shared/copy'
 
-export function pluginIdForCli(cli: AgentCli): string {
-  return cli
-}
-
 /**
  * Whether this CLI is handed the app's own plugin directories at launch.
  *
@@ -137,10 +133,9 @@ export type RenderedAgentLaunch = {
 class AgentLaunchRenderError extends Error {}
 
 function resolveLaunchPlugin(cli: AgentCli): LoadedPlugin {
-  const pluginId = pluginIdForCli(cli)
-  const plugin = getPluginById(pluginId)
+  const plugin = getPluginById(cli)
   if (!plugin) {
-    throw new AgentLaunchRenderError(copy.main.agentLaunchRender.noPluginManifestFoundFor(cli, pluginId))
+    throw new AgentLaunchRenderError(copy.main.agentLaunchRender.noPluginManifestFoundFor(cli, cli))
   }
   return plugin
 }

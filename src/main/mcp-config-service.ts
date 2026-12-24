@@ -27,7 +27,6 @@ import type { PluginManifest, PluginMcpConfigSpec } from '../shared/plugin-manif
 // (the marketplace registry validator) apply identical rules; re-exported here
 // to keep this module's public surface stable for existing callers.
 import { normalizeMcpClients, normalizeMcpServerConfig, normalizeServer } from '../shared/mcp/normalize-server'
-import { pluginIdForCli } from './agent-launch-render'
 import { commandOnPathAsync } from './command-on-path'
 import { getPluginById } from './plugin-registry-instance'
 import { STUDIO_MCP_SERVER_ID } from '../shared/product-identity'
@@ -131,16 +130,15 @@ async function syncMcpConfig(input: McpSyncInput, base: SyncContext): Promise<Mc
     ]
     if (clientServers.length === 0 && knownClientServerIds.length === 0) continue
 
-    const pluginId = pluginIdForCli(client)
-    const plugin = context.lookupPlugin(pluginId)
+    const plugin = context.lookupPlugin(client)
     if (!plugin || !plugin.manifest.mcpConfig) {
       const hasRequired = clientServers.some((server) => server.required)
       issues.push({
         level: hasRequired ? 'error' : 'warning',
         client,
         message: hasRequired
-          ? copy.main.mcpConfigService.pluginHasNoMCPConfig(pluginId)
-          : copy.main.mcpConfigService.pluginDoesNotDeclareAn(pluginId),
+          ? copy.main.mcpConfigService.pluginHasNoMCPConfig(client)
+          : copy.main.mcpConfigService.pluginDoesNotDeclareAn(client),
       })
       continue
     }
@@ -150,8 +148,8 @@ async function syncMcpConfig(input: McpSyncInput, base: SyncContext): Promise<Mc
         level: hasRequired ? 'error' : 'warning',
         client,
         message: hasRequired
-          ? copy.main.mcpConfigService.pluginDoesNotSupportManaged(pluginId)
-          : copy.main.mcpConfigService.pluginDoesNotDeclareMCP(pluginId),
+          ? copy.main.mcpConfigService.pluginDoesNotSupportManaged(client)
+          : copy.main.mcpConfigService.pluginDoesNotDeclareMCP(client),
       })
       continue
     }
@@ -255,14 +253,14 @@ export function resolveMcpConfigPath(
   scope: McpScope,
   workspaceRoot: string,
   homeDir: () => string,
-  pluginId?: string,
+  client?: string,
   setup?: AgentSetupMode,
 ): string | null {
   const template = scope === 'user' ? spec.userPath : spec.path
   if (!template) return null
   let folder: string | null = null
   if (/\{\{\s*agentConfigDir\s*\}\}/.test(template)) {
-    const runtime = pluginId ? agentConfigRuntimeOfCli(pluginId) : null
+    const runtime = client ? agentConfigRuntimeOfCli(client) : null
     if (!runtime) return null
     folder = agentConfigDir(runtime, localAgentConfigContext(homeDir(), process.env, setup))
   }

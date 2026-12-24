@@ -34,32 +34,26 @@ export type TerminalSize = {
   rows: number
 }
 
-type FailedTerminalSessionInput = {
+export type FailedTerminalSessionInput = {
   sessionId: string
   viewer?: TerminalViewer
   message: string
   at?: number
-  exitCode?: number
-  kind?: TerminalKind
-  pathStyle?: TerminalPathStyle
-  // The machine the session runs on (see shared/execution-host.ts). A resume
-  // reads it before anything else, so a CLI's transcript is always looked for
-  // in the home it was written to.
-  hostId?: ExecutionHostId
-  workspaceId?: string
-  agentId?: string
-  agentName?: string
-  terminalId?: string
-  cli?: AgentCli
-  cwd?: string
-  executionMode?: AgentExecutionMode
-  worktreeId?: string
-  worktreePath?: string
-  agentSession?: AgentSessionIdentity
-  visible?: boolean
-  lastOutputAt?: number | null
-  lastInputAt?: number | null
-}
+  kind: TerminalKind
+} & Pick<
+  TerminalSession,
+  | 'workspaceId'
+  | 'agentId'
+  | 'agentName'
+  | 'terminalId'
+  | 'cli'
+  | 'cwd'
+  | 'executionMode'
+  | 'worktreeId'
+  | 'worktreePath'
+  | 'agentSession'
+> &
+  Partial<Pick<TerminalSession, 'visible'>>
 
 export type TerminalSession = {
   sessionId: string
@@ -304,9 +298,7 @@ export type TerminalSession = {
 // Working/idle bolding for PLAIN terminals only: agent sessions' activity is
 // bridged from their hook-reported phases (ingestAgentStateFrame), never from
 // output timing — the agent idle-flip variant died with the status inference.
-const DEFAULT_IDLE_POLICY = {
-  flipToIdleAfterMs: 3_000,
-} as const
+export const TERMINAL_IDLE_TIMEOUT_MS = 3_000
 
 export function getTerminalSize(cols: number, rows: number): TerminalSize {
   return {
@@ -344,10 +336,6 @@ export function clearAgentStallTimer(session: TerminalSession): void {
 // every selectable agent CLI now reports them.
 export function createInitialAgentState(kind: TerminalKind, startedAt: number): AgentState | undefined {
   return kind === 'agent' ? { phase: 'starting', since: startedAt, source: 'lifecycle' } : undefined
-}
-
-export function getTerminalIdleTimeoutMs(_session: TerminalSession): number {
-  return DEFAULT_IDLE_POLICY.flipToIdleAfterMs
 }
 
 export function createInitialTerminalActivity(startedAt: number): SessionActivity {
@@ -446,44 +434,27 @@ export function isTerminalSessionStale(
 }
 
 export function createFailedTerminalSession(input: FailedTerminalSessionInput): TerminalSession {
-  const at = input.at ?? Date.now()
-  const kind = input.kind ?? 'agent'
+  const { message, viewer, at = Date.now(), visible = false, ...identity } = input
   return {
-    sessionId: input.sessionId,
+    ...identity,
     process: createInactiveTerminalProcess(),
-    viewer: input.viewer ?? headlessTerminalViewer(),
+    viewer: viewer ?? headlessTerminalViewer(),
     isReady: true,
     hasExited: true,
     exitedAt: at,
-    exitCode: input.exitCode ?? 1,
+    exitCode: 1,
     isDisposed: false,
-    activity: {
-      kind: 'failed',
-      at,
-      exitCode: input.exitCode ?? 1,
-      message: input.message,
-    },
+    activity: { kind: 'failed', at, exitCode: 1, message },
     // Lifecycle stamp, not inference: a retained failure IS the failed phase.
-    ...(kind === 'agent' ? { agentState: { phase: 'failed' as const, since: at, source: 'lifecycle' as const } } : {}),
+    ...(input.kind === 'agent'
+      ? { agentState: { phase: 'failed' as const, since: at, source: 'lifecycle' as const } }
+      : {}),
     output: new TerminalReplayBuffer(),
-    kind: input.kind ?? 'agent',
-    pathStyle: input.pathStyle,
-    hostId: input.hostId,
-    workspaceId: input.workspaceId,
-    agentId: input.agentId,
-    agentName: input.agentName,
-    terminalId: input.terminalId,
-    cli: input.cli,
-    cwd: input.cwd,
-    executionMode: input.executionMode,
-    worktreeId: input.worktreeId,
-    worktreePath: input.worktreePath,
-    agentSession: input.agentSession,
-    visible: input.visible ?? false,
+    visible,
     startedAt: at,
-    lastOutputAt: input.lastOutputAt === undefined ? at : input.lastOutputAt,
-    lastInputAt: input.lastInputAt ?? null,
-    lastVisibleAt: input.visible ? at : null,
+    lastOutputAt: at,
+    lastInputAt: null,
+    lastVisibleAt: visible ? at : null,
   }
 }
 
@@ -715,28 +686,16 @@ export const MAX_SESSION_FILE_CHANGES = 500
 export const MAX_SESSION_FILE_CHANGE_PATH_CHARS = 64 * 1024
 
 /**
- * Fold one reported edit into the session's ledger. Counts ACCUMULATE (a line
- * edited twice counts twice — see SessionFileChange), `edits` counts the tool
- * calls, and the entry is re-inserted so the map's last key is always the most
- * recent edit.
- *
- * Returns whether anything changed, which is what decides whether the caller
- * broadcasts. An edit always changes something (`edits` at minimum), so this is
- * true whenever a well-formed change arrives — the return value exists so the
- * call site reads like the other observations, and so a future no-op case has
- * somewhere to live.
- */
-/**
  * How many recent folds the duplicate ring remembers. A duplicate arrives
  * within milliseconds of its twin (two hook processes on one tool call), so the
  * window only has to outlive the burst of frames one call produces — a Codex
  * multi-file patch is the widest, at one frame per file. 128 covers that many
  * times over and costs a few KB.
  */
+export const MAX_FOLDED_FILE_CHANGE_KEYS = 128
+
 /** One fold the ring remembers: when, and which tool call (null for an id-less reporter). */
 export type FoldedFileChange = { at: number; toolUseId: string | null }
-
-export const MAX_FOLDED_FILE_CHANGE_KEYS = 128
 
 /**
  * How far apart two IDENTICAL file changes with no tool-call id may be and
@@ -810,11 +769,17 @@ export function noteFoldedFileChange(
   return true
 }
 
+/**
+ * Fold one reported edit into the session's ledger. Counts ACCUMULATE (a line
+ * edited twice counts twice — see SessionFileChange), `edits` counts the tool
+ * calls, and the entry is re-inserted so the map's last key is always the most
+ * recent edit.
+ */
 export function recordSessionFileChange(
   session: TerminalSession,
   change: { path: string; additions: number; deletions: number },
   at: number,
-): boolean {
+): void {
   const ledger = (session.fileChanges ??= new Map<string, SessionFileChange>())
   const existing = ledger.get(change.path)
   // Delete before set so the entry moves to the end of the insertion order:
@@ -834,7 +799,6 @@ export function recordSessionFileChange(
   })
   evictOldestFileChangesPastBudget(ledger)
   session.fileChangesVersion = (session.fileChangesVersion ?? 0) + 1
-  return true
 }
 
 /** Drop least-recently-edited entries until the ledger is inside both bounds. */

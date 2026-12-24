@@ -6,7 +6,6 @@ import {
   argvToPosixShellCommand,
   buildAgentShellCommand,
   cliCredentialLaunchBlock,
-  pluginIdForCli,
   quotePosixToken,
   renderAgentLaunchArgv,
   renderAgentLaunchPreview,
@@ -28,7 +27,6 @@ test('agent-launch-render', async () => {
 
   async function main(): Promise<void> {
     await usingBundledRegistry(async () => {
-      testPluginCliMapping()
       testClaudeCodeRenderDefault()
       testClaudeCodeRenderWithBypass()
       testClaudeCodeRenderResume()
@@ -209,11 +207,6 @@ test('agent-launch-render', async () => {
       renderAgentLaunchArgv({ cli: 'claude-code', sessionId: 's1', colorScheme: 'dark', launchSettings: {} }).argv,
       renderAgentLaunchArgv({ cli: 'claude-code', sessionId: 's1', colorScheme: 'dark' }).argv,
     )
-  }
-
-  function testPluginCliMapping(): void {
-    assert.equal(pluginIdForCli('claude-code'), 'claude-code')
-    assert.equal(pluginIdForCli('codex'), 'codex')
   }
 
   function testResolveCliRuntimeSettings(): void {
