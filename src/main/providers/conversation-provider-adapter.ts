@@ -81,11 +81,14 @@ export type ConversationProviderAdapter = {
   startSession(input: MockAdapterSessionInput): ConversationProviderEventStream
   sendTurn(input: MockAdapterTurnInput): ConversationProviderEventStream
   resolveApproval(input: MockAdapterApprovalInput): ConversationProviderEventStream
-  // Decline a permission request or a plan and tell the agent that asked why,
+  // Decline a permission request, a plan or a question and tell the agent that asked why,
   // in the same answer. False when nothing waits on that request any more, and
   // then nothing was said. Absent for an agent that takes no reason: the
   // person's words reach it as a message after the refusal.
   declineWith?(input: { sessionId: string; requestId: string; reason: string }): boolean
+  // False for a request whose refusal carries no reason to the agent (an MCP
+  // server's form): it is declined, and the words follow as a message.
+  hearsRefusal?(input: { sessionId: string; requestId: string }): boolean
   interrupt(input: MockAdapterSessionInput): ConversationProviderEventStream
   stopSession(
     input: MockAdapterSessionInput,

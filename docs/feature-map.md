@@ -166,6 +166,19 @@ box is `src/renderer/src/components/panels/agentChat/mcpSignIn.tsx` on the deskt
 Tests: `src/main/mcp-sign-in-return.test.ts`, `src/main/mcp-server-status/mcp-server-actions.test.ts`,
 `src/server/core/conversation-host.mcp-server-actions.test.ts`.
 
+**A question that the agent asks** (a card at the end of the conversation, with the message box still in use; words sent
+skip it, and it stays in the transcript once it is answered): the card is `TranscriptQuestions` in
+`src/renderer/src/components/panels/agentChat/pendingDock.tsx`, drawn in the transcript's foot by
+`src/renderer/src/components/panels/AgentChatView.tsx` and `src/renderer/src/components/panels/agentChat/LaneChatView.tsx`;
+the answered one is `src/renderer/src/components/panels/agentChat/answeredQuestion.tsx`, which reads the answer with
+`packages/conversation-timeline/src/answeredQuestion.ts`, as the phone does
+(`mobile/src/features/conversations/ConversationScreen.tsx`, `questionStepLogic.ts`). Words reach the agent through
+`declines` on a send (`src/main/conversation-runtime.ts`). Tests:
+`src/renderer/src/components/panels/agentChat/pendingDock.test.tsx`,
+`src/renderer/src/components/panels/agentChat/answeredQuestion.test.tsx`,
+`packages/conversation-timeline/test/answeredQuestion.test.ts`, `src/main/conversation-runtime-steer.test.ts`,
+`mobile/src/features/conversations/questionStep.regression.test.js`.
+
 **An MCP server's own question** (a form that it asks the person to fill in, a yes or no, or a page to open, in the middle
 of a tool call) on the chat's question card, in Claude Code and Codex chats: `src/main/providers/mcp-elicitation.ts`, which
 reads a form as the ACP agents' forms are read (`src/main/providers/acp-questions.ts`) and cancels what the card cannot

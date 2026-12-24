@@ -49,7 +49,7 @@ export type ConversationSendRequest<Picture = ConversationSendUpload> = {
   /** Into the turn that is running, where the provider takes one; with none running, an ordinary send. */
   steer?: boolean
   /**
-   * The permission request or plan, by its `requestId`, that this message
+   * The permission request, plan or question, by its `requestId`, that this message
    * declines, beside `steer`. The agent hears the words with the refusal where
    * it takes a reason, and otherwise as its next message.
    */

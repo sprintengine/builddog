@@ -701,6 +701,34 @@ test('an agent that takes no reason is refused first, and then gets the words', 
   assert.equal((await first.settled).ok, true)
 })
 
+for (const heard of [true, false])
+  test(`words skip a question that the agent waits on, ${heard ? 'and go with the refusal' : 'and follow it where the refusal carries none'}`, async () => {
+    const chat = await setup()
+    const reasons: string[] = []
+    chat.provider.adapter.declineWith = ({ reason }) => {
+      reasons.push(reason)
+      return true
+    }
+    chat.provider.adapter.hearsRefusal = () => heard
+    const first = await chat.sendRunning('paint it')
+    chat.provider.emit(first.turnId, 'approval_requested', {
+      requestId: 'ask',
+      kind: 'question',
+      questions: [{ question: 'Which colour?', options: [{ label: 'Red' }] }],
+    })
+    await until(() => chat.summary()?.status === 'awaiting_approval', 'the question')
+    void chat.runtime.sendTurn({ sessionId: chat.sessionId, message: 'leave it bare', steer: true, declines: 'ask' })
+    await until(() => Boolean(chat.landed('leave it bare')), 'the words')
+    assert.deepEqual(reasons, heard ? ['leave it bare'] : [])
+    assert.deepEqual(chat.provider.resolved, heard ? [] : ['ask'])
+    assert.deepEqual(
+      chat.provider.steers.map((steer) => steer.message),
+      heard ? [] : ['leave it bare'],
+    )
+    chat.provider.finish(first.turnId)
+    assert.equal((await first.settled).ok, true)
+  })
+
 for (const end of ['a Stop', 'a failure', 'its own end', 'an answer'] as const)
   test(`a second card, left in the turn that a refusal with words ended, is settled by ${end}`, async () => {
     const chat = await setup()

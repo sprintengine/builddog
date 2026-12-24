@@ -28,8 +28,16 @@ a reload, or a BuildDog that stopped, before the answer finds it when the chat
 opens again, and lets it go if the chat's log shows the message, or puts it
 back in the composer with a notice if not. Sent again unchanged, it goes under
 the same command id, so a copy BuildDog took late is answered from its receipt,
-never run twice. Pending approvals and questions appear above
+never run twice. Pending approvals appear above
 the composer, with a counter and keyboard navigation when several are waiting.
+
+A question is asked at the end of the conversation (2026-12-24), and the
+composer stays in use while it waits. A message sent then skips the question:
+the send reads "Skip and send", and the words go to the agent that asked. Stop
+works as it does at any time. While the question is out of view, the button
+over the transcript's foot reads "Question waiting" and goes to it. Answered,
+the question stays where it was asked with the option that was picked, and a
+click shows every option. The phone does the same.
 
 Remembered tool permissions are scoped to the conversation or workspace.
 Requests that cannot be represented safely as a rule offer only a one-time
@@ -1629,8 +1637,11 @@ each is reached only from the desktop that holds it.
   Codex gets them in the turn right after it, and an agent that takes nothing
   in a turn gets them as its next message, ahead of the queue. A slash command
   declines nothing and is queued, and so is a message sent with Primary+Enter.
-  A question is answered on its own card. With several cards up, the words
-  decline the one that the dock shows. A machine that does not advertise
+  A question that the agent waits on is skipped the same way ("Skip and send"),
+  and the words follow the refusal as a message where an MCP server asked it. A
+  question that the agent did not wait for stays open. With several cards up,
+  the words decline the one that the dock shows, and a question only when the
+  dock shows none. A machine that does not advertise
   `conversation-decline-sends` is offered the ordinary queue, and the phone shows
   no composer under its cards.
   **`@` finds chats and models beside files, and `#` finds pull requests**

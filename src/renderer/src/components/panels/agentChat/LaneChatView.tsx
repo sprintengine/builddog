@@ -14,7 +14,8 @@ import { useConversationSearchJump } from './conversationSearchJump'
 import { setConversationDisclosures } from './conversationViewState'
 import { laneJumpAgent, usePendingConversationJump } from '../../../utils/conversationHistoryNavigation'
 import { ConversationRowFrame } from './conversationRowFrame'
-import { ConversationPendingDock, coversComposer } from './pendingDock'
+import { askedInTranscript, ConversationPendingDock, TranscriptQuestions } from './pendingDock'
+import { TranscriptJumpToLatest } from './TranscriptJumpToLatest'
 import { ComposerField, type ComposerFieldHandle } from './ComposerField'
 import { ComposerTray, ComposerTrayRow } from './composerTray'
 import { useLaneSendRefusal } from './laneSendRefusal'
@@ -156,8 +157,7 @@ function LaneBody({
         ...(transport.environment.label ? { machineName: transport.environment.label } : {}),
       })
     : null
-  // The requests waiting on the person from this agent or one inside it, and
-  // whether one of them is a question, which takes the box's place.
+  // The requests waiting on the person from this agent or one inside it.
   const taskIds = useMemo(() => {
     const ids = new Set<string>()
     if (!lane) return ids
@@ -176,11 +176,10 @@ function LaneBody({
       ),
     [projection.entries, taskIds],
   )
-  const question = pending.some(coversComposer)
   // A running agent's Stop sits in its box beside Send, where a chat's own
   // Stop sits. Only where there is no box to hold it does the band carry it.
   const stopShown = lane?.status === 'running' && stop !== null && !workflowAgent
-  const boxShown = delivery?.kind === 'box' && !question
+  const boxShown = delivery?.kind === 'box'
   const fileRoot = binding.workspaceRoot ?? ''
   // Its rows' disclosures are its owner chat's (`chatMemoryKey`), by that chat's address.
   const address = useChatAddress(transport.environment, source.remote?.key.workspaceId ?? workspaceId)
@@ -226,7 +225,6 @@ function LaneBody({
                 sessionId={sessionId}
                 delivery={delivery}
                 pending={pending}
-                question={question}
                 stop={stopShown ? stop : null}
                 workflowAgent={workflowAgent}
                 onBack={onBack}
@@ -280,7 +278,6 @@ function LaneConversation({
   sessionId,
   delivery,
   pending,
-  question,
   stop,
   workflowAgent,
   onBack,
@@ -300,8 +297,6 @@ function LaneConversation({
   delivery: SubagentDelivery
   /** The requests waiting on the person from this agent or one inside it. */
   pending: Extract<TranscriptEntry, { kind: 'approval' }>[]
-  /** One of them is a question, which takes the box's place. */
-  question: boolean
   /** Stops this agent, while it runs and the chat can stop one agent alone. */
   stop: ((laneId: string) => Promise<boolean>) | null
   /** One of a workflow's agents, which no message can reach. */
@@ -322,10 +317,15 @@ function LaneConversation({
     return laneSentOutcomes(lane, parentTools)
   }, [lane, entries])
   const { responding, refusal, respond } = useAnswerSubagentRequest(sessionId)
+  // Its questions, at the end of its conversation as in any chat.
+  const questions = pending.filter(askedInTranscript)
+  const questionAsked = questions.length > 0
+  // The one that the agent stands still for, which a message skips.
+  const skips = questions.find((entry) => entry.blocking !== false)?.requestId ?? null
   // What the box below said back when a message did not go: lifted here so it
   // and an answer that did not go share the tray's one warning area.
-  const [sendRefusal, setSendRefusal] = useLaneSendRefusal(lane.id, question)
-  const scroller = useFollowEnd(rows)
+  const [sendRefusal, setSendRefusal] = useLaneSendRefusal(lane.id)
+  const scroller = useFollowEnd(rows, questionAsked)
   const viewKey = useConversationLinkContext()?.viewKey ?? ''
   // A jump to one of this agent's steps (`openChat`'s `item`), which its chat handed over.
   const { flashRowId, clearFlash } = useConversationSearchJump({
@@ -378,38 +378,49 @@ function LaneConversation({
             <SentNote row={row} outcomes={outcomes} />
           </div>
         ))}
+        <div data-transcript-foot="">
+          {questionAsked ? (
+            <TranscriptQuestions
+              pendingApprovals={questions}
+              onApprove={(...answer) => void respond(...answer)}
+              busy={responding || !transport.capabilities.operate}
+              inSight={scroller.isFollowing}
+            />
+          ) : null}
+        </div>
       </div>
       <div className="chat-column-gutter relative pb-4 pt-1">
+        {questionAsked ? (
+          <TranscriptJumpToLatest
+            transcriptRef={scroller.ref}
+            dogShown={false}
+            questionWaiting
+            newReplies={noReplies}
+            onSeen={noop}
+            onJump={scroller.toEnd}
+          />
+        ) : null}
         <ConversationPendingDock
           placement="tray"
           pendingApprovals={pending}
           onApprove={respond}
           busy={responding || !transport.capabilities.operate}
         />
-        {refusal || (sendRefusal && delivery.kind === 'box' && !question) ? (
+        {refusal || (sendRefusal && delivery.kind === 'box') ? (
           <ComposerTray>
             {refusal ? (
               <ComposerTrayRow tone="error">
                 {withReason(copy.panels.agentChat.laneChatView.theAnswerDidNotGo, refusal)}
               </ComposerTrayRow>
             ) : null}
-            {sendRefusal && delivery.kind === 'box' && !question ? (
+            {sendRefusal && delivery.kind === 'box' ? (
               <ComposerTrayRow tone="error" onDismiss={() => setSendRefusal(null)}>
                 {withReason(copy.panels.agentChat.laneChatView.theMessageDidNotGo, sendRefusal)}
               </ComposerTrayRow>
             ) : null}
           </ComposerTray>
         ) : null}
-        {question ? (
-          <div className={`relative overflow-hidden ${COMPOSER_SURFACE_CLASS} border-[color:var(--border-default)]`}>
-            <ConversationPendingDock
-              placement="composer"
-              pendingApprovals={pending}
-              onApprove={respond}
-              busy={responding || !transport.capabilities.operate}
-            />
-          </div>
-        ) : workflowAgent ? (
+        {workflowAgent ? (
           // Laid out as any chat's, with the box saying why it is shut
           // (owner, 2026-12-03).
           <WorkflowAgentComposer />
@@ -421,6 +432,7 @@ function LaneConversation({
             owner={owner}
             sessionId={sessionId}
             stop={stop}
+            skipQuestion={skips === null ? null : () => respond(skips, false)}
             onRefusal={setSendRefusal}
           />
         ) : (
@@ -469,13 +481,13 @@ function SentNote({
 }
 
 // Keep the end of a working agent's thread in view, until the person scrolls up.
-function useFollowEnd(rows: readonly ConversationTimelineRow[]) {
+function useFollowEnd(rows: readonly ConversationTimelineRow[], questionAsked: boolean) {
   const ref = useRef<HTMLDivElement | null>(null)
   const following = useRef(true)
   useLayoutEffect(() => {
     const element = ref.current
     if (element && following.current) element.scrollTop = element.scrollHeight
-  }, [rows])
+  }, [rows, questionAsked])
   const onScroll = useCallback(() => {
     const element = ref.current
     if (element) following.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48
@@ -484,9 +496,14 @@ function useFollowEnd(rows: readonly ConversationTimelineRow[]) {
     following.current = next
   }, [])
   const isFollowing = useCallback(() => following.current, [])
-  return { ref, onScroll, follow, isFollowing }
+  const toEnd = useCallback(() => {
+    following.current = true
+    if (ref.current) ref.current.scrollTop = ref.current.scrollHeight
+  }, [])
+  return { ref, onScroll, follow, isFollowing, toEnd }
 }
 
+const noReplies = () => 0
 const nothingEarlier = () => Promise.resolve()
 
 // The chat's box, without what a relayed message cannot carry: it goes through
@@ -499,6 +516,7 @@ function LaneComposer({
   owner,
   sessionId,
   stop,
+  skipQuestion,
   onRefusal: setRefusal,
 }: {
   lane: TranscriptToolEntry
@@ -507,6 +525,8 @@ function LaneComposer({
   owner: string
   sessionId: string | undefined
   stop: ((laneId: string) => Promise<boolean>) | null
+  /** Skips the question that the agent waits on, so that a message can reach it; null while it waits on none. */
+  skipQuestion: (() => Promise<boolean>) | null
   /** Why a message did not go, or null when one is on its way: said in the tray above the box. */
   onRefusal: (why: string | null) => void
 }): React.JSX.Element {
@@ -515,6 +535,7 @@ function LaneComposer({
   const [draft, setDraft] = useState(() => laneDrafts.get(key) ?? '')
   const [sending, setSending] = useState(false)
   const fieldRef = useRef<ComposerFieldHandle | null>(null)
+  const skips = skipQuestion !== null && draft.trim().length > 0
   useEffect(() => {
     laneDrafts.set(key, draft)
   }, [key, draft])
@@ -531,6 +552,9 @@ function LaneComposer({
         setRefusal(copy.panels.agentChat.laneChatView.mainChatCouldNotStart)
         return
       }
+      // No message goes into a turn that waits on an answer. A skip that was
+      // refused says so itself, and the words stay in the box.
+      if (skipQuestion && !(await skipQuestion())) return
       const result = await transport.messageSubagent!({ sessionId: session, toolUseId: lane.id, message })
       if (result.ok) setDraft('')
       else setRefusal(result.message)
@@ -559,7 +583,11 @@ function LaneComposer({
               event.preventDefault()
               void send()
             }}
-            placeholder={copy.panels.agentChat.laneChatView.sendAMessageTo(name)}
+            placeholder={
+              skipQuestion
+                ? copy.panels.agentChatView.sendAMessageToSkipThe
+                : copy.panels.agentChat.laneChatView.sendAMessageTo(name)
+            }
             className="max-h-[280px] min-h-[40px] w-full"
           />
         </div>
@@ -567,12 +595,12 @@ function LaneComposer({
           {stop ? <StopAgentButton laneId={lane.id} stop={stop} size="md" /> : null}
           <SendButton
             size="sm"
-            aria-label={copy.panels.agentChat.laneChatView.send}
+            aria-label={skips ? undefined : copy.panels.agentChat.laneChatView.send}
             disabled={!draft.trim() || sending}
             onClick={() => void send()}
-            className="w-control-sm shrink-0"
+            className={skips ? 'shrink-0 px-3' : 'w-control-sm shrink-0'}
           >
-            <SendGlyph className="icon-sm shrink-0" />
+            {skips ? copy.panels.agentChatView.skipAndSend : <SendGlyph className="icon-sm shrink-0" />}
           </SendButton>
         </div>
       </div>
