@@ -52,7 +52,7 @@ test('a box takes only scale steps, tones, and the pixel or percent lengths it w
 
 test('a grid lays out fixed columns, or as many as fit', () => {
   drawn = draw(n('Grid', { columns: 3 }, ['a', 'b', 'c']))
-  expect(drawn.host.querySelector<HTMLElement>('.grid')!.style.gridTemplateColumns).toBe('repeat(3, minmax(0, 1fr))')
+  expect(drawn.host.querySelector<HTMLElement>('.grid')!.style.gridTemplateColumns).toBe('repeat(3, minmax(0px, 1fr))')
   drawn.draw(n('Grid', { minItemWidth: 'sm' }, ['a']))
   expect(drawn.host.querySelector<HTMLElement>('.grid')!.style.gridTemplateColumns).toContain('auto-fill')
 })

@@ -11,8 +11,8 @@ package in `node_modules/`.
 `src/components/document/rich/richRendererDocument.generated.ts` is built by
 `scripts/build-rich-renderer.mjs` from the minified distributions of Mermaid
 and KaTeX (including KaTeX's fonts). The Mermaid bundle keeps, inline, the
-licence notices of the libraries it bundles in turn (among them DOMPurify,
-under Apache-2.0 or MPL-2.0; js-yaml, lodash-es and Cytoscape.js, under MIT).
+licence notices of the libraries it bundles in turn (among them D3, under
+ISC, and Braintree's sanitize-url, under MIT).
 
 ### KaTeX 0.16.47
 
@@ -40,12 +40,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Mermaid 11.13.0
+### Mermaid 13.0.0
 
 ```
 The MIT License (MIT)
 
-Copyright (c) 2014 - 2022 Knut Sveidqvist
+Copyright (c) 2014 - 2026 Knut Sveidqvist
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

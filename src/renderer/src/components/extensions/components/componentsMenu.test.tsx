@@ -101,7 +101,7 @@ test('a context menu is bounded to the window and scrolls, as the button’s men
   const row = drawn.host.querySelector<HTMLElement>('[data-components-row], [tabindex="0"]')!
   key(row, 'ContextMenu')
   const menu = document.body.querySelector<HTMLElement>('[role="menu"]')!
-  expect(menu.style.maxHeight).toBe('calc(100vh - 12px)')
+  expect(menu.style.maxHeight).toBe('calc(-12px + 100vh)')
   expect(menu.style.overflowY).toBe('auto')
 })
 

@@ -141,7 +141,8 @@ test('WorkspaceSidebar.remoteMenu', async () => {
   // The window follows the machine it is paired with (`useFollowWindowEnvironments`).
   const { followEnvironmentChats } = await import('../../studio/environmentChats')
   followEnvironmentChats([{ route: 'tailnet:c1', name: 'mac-mini' }])
-  const changes = () => studio.writes()
+  // Less the visit that the window, in front and focused, stamps on its own chat.
+  const changes = () => studio.writes().filter((write) => write.method !== 'conversation.visit')
 
   async function main(): Promise<void> {
     const React = await import('react')

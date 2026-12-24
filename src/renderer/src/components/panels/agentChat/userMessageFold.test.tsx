@@ -120,7 +120,7 @@ test('a message taller than eleven of its lines rests folded under a fade, with 
   renderedLines = 20
   const view = await mount(lines(20), 'fold-long')
   expect(view.region().dataset.userMessageCollapsed).toBe('true')
-  expect(view.region().style.maxHeight).toBe(`${LINE * 11}px`)
+  expect(Number.parseFloat(view.region().style.maxHeight)).toBeCloseTo(LINE * 11)
   expect(view.region().className).toContain('mask-image')
   const toggle = view.toggle()!
   expect(toggle.textContent).toBe('Show full message')

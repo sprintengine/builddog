@@ -217,12 +217,14 @@ export function useSidebarHoverReveal({
   const show = useCallback(
     (target: string | null) => {
       clearClose()
-      clearMotion()
       // Already out: it shows what was asked for now, without sliding again.
+      // The frames that open it are left to run, because it would stay at the
+      // start of its slide without them.
       if (phaseRef.current === 'open' || phaseRef.current === 'entering') {
         if (doorIdRef.current !== target) setDoorId(target)
         return
       }
+      clearMotion()
       if (phaseRef.current === 'closing') {
         setDoorId(target)
         setPhase('open')

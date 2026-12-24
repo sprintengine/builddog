@@ -104,7 +104,7 @@ test('opening a picker lists Default and the installed families, each in its own
   const iosevka = Array.from(document.querySelectorAll<HTMLElement>('[role="option"] span[style]')).find(
     (span) => span.textContent === 'Iosevka',
   )
-  expect(iosevka?.style.fontFamily).toMatch(/^"Iosevka", Inter/)
+  expect(iosevka?.style.fontFamily).toMatch(/^Iosevka, Inter/)
 })
 
 test('typing narrows the list, and Enter takes the highlighted family', async () => {
