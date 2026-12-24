@@ -48,6 +48,7 @@ export function readTicket(stream: Duplex, timeoutMs = 10_000): Promise<string> 
     const done = (error: Error | null, ticket?: string) => {
       clearTimeout(timer)
       stream.off('readable', onReadable)
+      stream.off('error', onClose)
       stream.off('close', onClose)
       if (error) reject(error)
       else resolve(ticket!)
@@ -75,6 +76,7 @@ export function readTicket(stream: Duplex, timeoutMs = 10_000): Promise<string> 
     const timer = setTimeout(() => done(new Error(copy.server.wsl.studioDoor.theBuildDogServerGaveNo)), timeoutMs)
     timer.unref?.()
     stream.on('readable', onReadable)
+    stream.once('error', onClose)
     stream.once('close', onClose)
   })
 }
