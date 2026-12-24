@@ -545,7 +545,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
             contentHash: release.contentHash,
           })
       }
-      await lockReleases(deps.dataDir, seen, now())
+      await lockReleases(deps.dataDir, seen, lastRefreshAll)
     })().finally(() => {
       refreshAllRunning = null
     })
