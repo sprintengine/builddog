@@ -69,10 +69,9 @@ import {
   summarizeSyncRun,
   type SkillListItem,
 } from './skillsSurfaceModel'
+import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { copy as appCopy } from '../../../../../../../shared/copy'
-
-const MISSING_API_MESSAGE = appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.skillsNeedAnAppRestart
 
 /** The row's icon slot, in one place: the artwork ladder asks for its size. */
 const ROW_ICON_SIZE = 36
@@ -246,10 +245,6 @@ export function SkillsCatalogue({
     // project; `workspace` installs into the open folder only.
     async (source: SkillSource, skillId: string, scope: SkillInstallScope = 'global'): Promise<boolean> => {
       if (scope === 'workspace' && !workspaceRoot) return false
-      if (typeof agentSkillsApi.skillsInstall !== 'function') {
-        setReport({ sourceId: source.id, outcome: null, error: MISSING_API_MESSAGE })
-        return false
-      }
       setInstalling(skillId)
       setReport(null)
       try {
@@ -268,7 +263,7 @@ export function SkillsCatalogue({
         setReport({
           sourceId: source.id,
           outcome: null,
-          error: summarizeInstallRun(0, [{ skillId, message: describe(error) }]),
+          error: summarizeInstallRun(0, [{ skillId, message: errorMessage(error) }]),
         })
         return false
       } finally {
@@ -304,7 +299,7 @@ export function SkillsCatalogue({
           sources.refreshInstalled()
         }
       } catch (error) {
-        setReport({ sourceId, outcome: null, error: describe(error) })
+        setReport({ sourceId, outcome: null, error: errorMessage(error) })
       }
     },
     [sources, workspaceRoot],
@@ -715,8 +710,4 @@ function LoadingLine({ label }: { label: string }): JSX.Element {
       {label}
     </div>
   )
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

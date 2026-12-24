@@ -28,6 +28,7 @@ import { serversUnchangedDuringSync } from '../../../../../../../shared/mcp/serv
 import { useWorkspaceStore } from '../../../../../store/workspaceStore'
 import { OutlineButton, OverflowMenu } from '../../../../ui'
 import { skillSourceCommitsUrl } from '../skills/skillsSurfaceModel'
+import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { copy } from '../../../../../../../shared/copy'
 
@@ -106,7 +107,7 @@ export function useSourceSync({
   const [syncingId, setSyncingId] = useState<string | null>(null)
 
   const run = async (source: SkillSource): Promise<void> => {
-    if (typeof agentSkillsApi.skillsSyncSource !== 'function' || syncingId !== null) return
+    if (syncingId !== null) return
     setSyncingId(source.id)
     try {
       // The servers ride the call because MCP settings live in this store, not
@@ -145,7 +146,7 @@ export function useSourceSync({
         mcpMissing: mcp.missing.filter((id) => !stale.has(id)).length,
       })
     } catch (error) {
-      onSyncFailed(source, error instanceof Error ? error.message : String(error))
+      onSyncFailed(source, errorMessage(error))
     } finally {
       setSyncingId(null)
     }
@@ -183,16 +184,14 @@ export function SourceTabActions({
   const commitsUrl = skillSourceCommitsUrl(source)
 
   const checkForUpdates = async (): Promise<void> => {
-    if (typeof agentSkillsApi.skillsCheckSourceUpdates !== 'function') return
     try {
       onCheckReport(source, sourceUpdateCheckLine(await agentSkillsApi.skillsCheckSourceUpdates(), source.id))
     } catch (error) {
-      onSyncFailed(source, error instanceof Error ? error.message : String(error))
+      onSyncFailed(source, errorMessage(error))
     }
   }
 
   const remove = async (): Promise<void> => {
-    if (typeof agentSkillsApi.skillsRemoveSource !== 'function') return
     const result = await agentSkillsApi.skillsRemoveSource({ sourceId: source.id })
     if (!result.ok) {
       onSyncFailed(source, result.message)

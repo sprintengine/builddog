@@ -19454,7 +19454,6 @@ export const en = {
               `Couldn't check which plugins are installed, so none are marked: ${message}`,
             removedPlugin: (pluginName: string, disabledPluginKey: string | null | undefined) =>
               `Removed ${pluginName}${disabledPluginKey ? ` and disabled ${disabledPluginKey}` : ''}.`,
-            pluginsNeedAnAppRestart: 'Restart BuildDog to use plugins.',
             installed: 'Installed',
             updateAvailable2: 'Update available',
             mCPServer: 'MCP server',
@@ -19501,7 +19500,6 @@ export const en = {
           addSkillSourceModal: {
             thatIsAlreadyTheTab: (name: unknown) => `That is already the ${name} tab.`,
             isBuiltInSoNothing: (repo: unknown) => `${repo} is built in, so nothing was added. Its list was refreshed.`,
-            restartTheAppToUse: 'Restart BuildDog to use skills.',
             addASourceFromA: 'Add a source from a git repository',
             ownerRepoOrAnyGit: 'owner/repo, or any git clone address',
             repository: 'Repository',
@@ -19549,7 +19547,6 @@ export const en = {
             fileCount: (count: number) => `${count} file${count === 1 ? '' : 's'}`,
             reading: (path: unknown) => `Reading ${path}…`,
             carriesFrontmatterAndNoBody: (path: unknown) => `${path} has settings at the top but no other text.`,
-            skillsNeedAnAppRestart: 'Restart BuildDog to use skills.',
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/skills/SkillsCatalogue.tsx
           skillsCatalogue: {
@@ -19573,7 +19570,6 @@ export const en = {
             fileCount: (count: number) => `${count} file${count === 1 ? '' : 's'}`,
             installedInThisWorkspace: 'Installed in this workspace',
             installing: 'Installing…',
-            skillsNeedAnAppRestart: 'Restart BuildDog to use skills.',
             runsScripts: 'Runs scripts',
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/skills/SkillsDiscover.tsx
@@ -19606,7 +19602,6 @@ export const en = {
             addAGitHubToken: 'Add a GitHub token',
             addedAlreadyASource: (repo: string) => ['Added', ` — ${repo} is already one of your sources`] as const,
             starCount: (stars: string) => [stars, ' stars'] as const,
-            skillsNeedAnAppRestart: 'Restart BuildDog to use skills.',
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/skills/skillsSurfaceModel.ts
           skillsSurfaceModel: {
@@ -19637,10 +19632,6 @@ export const en = {
             noSKILLMdOnGitHub: (query: string) => `No SKILL.md on GitHub matches “${query}”.`,
             gitHubReturnedNoRepositoriesTagged: 'GitHub returned no repositories tagged as skill collections.',
           },
-          // src/renderer/src/components/workspace/globalSurface/extensions/skills/useSkillSources.ts
-          useSkillSources: {
-            skillsNeedAnAppRestart: 'Restart BuildDog to use skills.',
-          },
         },
         // src/renderer/src/components/workspace/globalSurface/extensions/UseSkillInAgentAction.tsx
         useSkillInAgentAction: {
@@ -19648,10 +19639,6 @@ export const en = {
           useInAgent: 'Use in agent',
           theInstallDidNotFinish: 'The install didn’t finish, so there’s nothing to use yet.',
           noWorkspaceIsOpenTo: 'No workspace is open to start an agent in.',
-        },
-        // src/renderer/src/components/workspace/globalSurface/extensions/ExtensionsGlobalSurface.tsx
-        extensionsGlobalSurface: {
-          addingAFolderNeedsA: 'Update and restart BuildDog to add a folder.',
         },
       },
       // src/renderer/src/components/workspace/globalSurface/GlobalSurfaceShell.tsx

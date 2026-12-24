@@ -48,10 +48,9 @@ import {
   type SkillSearchIntent,
   type SkillSearchScheduler,
 } from './discoverModel'
+import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { copy } from '../../../../../../../shared/copy'
-
-const MISSING_API_MESSAGE = copy.workspace.globalSurface.extensions.skills.skillsDiscover.skillsNeedAnAppRestart
 
 type DiscoverTab = 'starred' | 'search'
 
@@ -94,10 +93,6 @@ export function SkillsDiscover({
   const awaiting = useRef('')
 
   const runSearch = useCallback(async (terms: string): Promise<void> => {
-    if (typeof agentSkillsApi.skillsSearch !== 'function') {
-      setHits({ status: 'error', message: MISSING_API_MESSAGE })
-      return
-    }
     awaiting.current = terms
     setHits({ status: 'loading' })
     try {
@@ -106,7 +101,7 @@ export function SkillsDiscover({
       setHits({ status: 'ready', query: terms, result })
     } catch (error) {
       if (!mounted.current || awaiting.current !== terms) return
-      setHits({ status: 'error', message: describe(error) })
+      setHits({ status: 'error', message: errorMessage(error) })
     }
   }, [])
 
@@ -126,10 +121,6 @@ export function SkillsDiscover({
   useEffect(() => () => scheduler.current?.cancel(), [])
 
   const loadRepos = useCallback(async (): Promise<void> => {
-    if (typeof agentSkillsApi.skillsListPopularRepos !== 'function') {
-      setRepos({ status: 'error', message: MISSING_API_MESSAGE })
-      return
-    }
     setRepos({ status: 'loading' })
     try {
       const result = await agentSkillsApi.skillsListPopularRepos()
@@ -137,7 +128,7 @@ export function SkillsDiscover({
       setRepos({ status: 'ready', query: '', result })
     } catch (error) {
       if (!mounted.current) return
-      setRepos({ status: 'error', message: describe(error) })
+      setRepos({ status: 'error', message: errorMessage(error) })
     }
   }, [])
 
@@ -566,8 +557,4 @@ function Loading({ label }: { label: string }): JSX.Element {
       {label}
     </div>
   )
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

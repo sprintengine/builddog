@@ -58,7 +58,6 @@ import {
 import { publishSurfaceView } from '../../surfaceView'
 import { agentSetupApi } from '../../../../studio/agentSetup'
 import { agentSkillsApi } from '../../../../studio/agentSkills'
-import { copy } from '../../../../../../shared/copy'
 
 export default function ExtensionsGlobalSurface(): JSX.Element {
   const activeWorkspaceRoot = useWorkspaceStore((s) => selectActiveWorkspace(s)?.folderPath ?? null)
@@ -230,14 +229,7 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
    */
   const addFromFile = useCallback(async (): Promise<void> => {
     setAddError(null)
-    if (typeof agentSkillsApi.skillsAddLocalSource !== 'function') {
-      setAddError(copy.workspace.globalSurface.extensions.extensionsGlobalSurface.addingAFolderNeedsA)
-      return
-    }
-    const defaultPath =
-      typeof agentSkillsApi.ensureDefaultUserSkillsDir === 'function'
-        ? await agentSkillsApi.ensureDefaultUserSkillsDir()
-        : undefined
+    const defaultPath = await agentSkillsApi.ensureDefaultUserSkillsDir()
     const path = await window.api.openDir(defaultPath ? { defaultPath } : undefined)
     if (!path) return
     // No `replace`: a folder already in the list is not an error to report but

@@ -34,6 +34,7 @@ import { skillSourceMonogram, type ScanResult, type SkillSource } from '../../..
 import { GhostButton, InlineNotice, SettingCard, Spinner } from '../../../../ui'
 import { ConnectorRow, ConnectorSectionHeading } from '../../../../panels/ConnectorsPanel/ConnectorRow'
 import { SourceMonogram } from '../skills/SourceMonogram'
+import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { extensionsApi, windowHasStudio } from '../../../../../studio/extensions'
 import { copy as appCopy } from '../../../../../../../shared/copy'
@@ -104,7 +105,7 @@ export function RecommendedSources({
 
   const add = useCallback(
     async (source: HostedSource): Promise<void> => {
-      if (typeof agentSkillsApi.skillsAddSource !== 'function' || busyRepo) return
+      if (busyRepo) return
       setBusyRepo(source.repo)
       setFailure(null)
       try {
@@ -119,7 +120,7 @@ export function RecommendedSources({
         }
         onAdded(result.source, result.scan)
       } catch (error) {
-        setFailure({ repo: source.repo, message: error instanceof Error ? error.message : String(error) })
+        setFailure({ repo: source.repo, message: errorMessage(error) })
       } finally {
         setBusyRepo(null)
       }

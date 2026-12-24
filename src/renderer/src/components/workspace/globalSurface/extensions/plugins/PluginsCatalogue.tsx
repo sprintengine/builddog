@@ -101,11 +101,10 @@ import {
   summarizePluginInstall,
   type PluginListItem,
 } from './pluginsSurfaceModel'
+import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { extensionsApi, windowHasStudio } from '../../../../../studio/extensions'
 import { copy as appCopy } from '../../../../../../../shared/copy'
-
-const MISSING_API_MESSAGE = appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.pluginsNeedAnAppRestart
 
 /** The row's icon slot, in one place: the artwork ladder asks for its size. */
 const ROW_ICON_SIZE = 36
@@ -359,10 +358,6 @@ export function PluginsCatalogue({
 
   const readLinked = useCallback(
     async (source: SkillSource, plugin: ScannedPlugin): Promise<void> => {
-      if (typeof agentSkillsApi.skillsScanLinkedPlugin !== 'function') {
-        setReadError({ pluginId: plugin.id, message: MISSING_API_MESSAGE })
-        return
-      }
       setReading(plugin.id)
       setReadError(null)
       try {
@@ -373,7 +368,7 @@ export function PluginsCatalogue({
         }
         sources.applySync(result.source, result.scan)
       } catch (error) {
-        setReadError({ pluginId: plugin.id, message: describe(error) })
+        setReadError({ pluginId: plugin.id, message: errorMessage(error) })
       } finally {
         setReading((current) => (current === plugin.id ? null : current))
       }
@@ -438,10 +433,6 @@ export function PluginsCatalogue({
       busyKey: string,
     ): Promise<boolean> => {
       if (!workspaceRoot) return false
-      if (typeof agentSkillsApi.skillsInstallPlugin !== 'function') {
-        setReport({ sourceId: source.id, outcome: null, error: MISSING_API_MESSAGE })
-        return false
-      }
       setBusyItem(busyKey)
       setReport(null)
       try {
@@ -466,7 +457,7 @@ export function PluginsCatalogue({
         sources.refreshInstalled()
         return true
       } catch (error) {
-        setReport({ sourceId: source.id, outcome: null, error: describe(error) })
+        setReport({ sourceId: source.id, outcome: null, error: errorMessage(error) })
         return false
       } finally {
         setBusyItem(null)
@@ -477,7 +468,7 @@ export function PluginsCatalogue({
 
   const uninstallPlugin = useCallback(
     async (source: SkillSource, record: InstalledPluginRecord): Promise<void> => {
-      if (!workspaceRoot || typeof agentSkillsApi.skillsUninstallPlugin !== 'function') return
+      if (!workspaceRoot) return
       setBusyItem('plugin')
       setReport(null)
       try {
@@ -509,7 +500,7 @@ export function PluginsCatalogue({
         })
         sources.refreshInstalled()
       } catch (error) {
-        setReport({ sourceId: source.id, outcome: null, error: describe(error) })
+        setReport({ sourceId: source.id, outcome: null, error: errorMessage(error) })
       } finally {
         setBusyItem(null)
       }
@@ -519,7 +510,7 @@ export function PluginsCatalogue({
 
   const removePluginSkill = useCallback(
     async (source: SkillSource, skillId: string): Promise<void> => {
-      if (!workspaceRoot || typeof agentSkillsApi.skillsUninstall !== 'function') return
+      if (!workspaceRoot) return
       setBusyItem(`skill:${skillId}`)
       setReport(null)
       try {
@@ -540,7 +531,7 @@ export function PluginsCatalogue({
           sources.refreshInstalled()
         }
       } catch (error) {
-        setReport({ sourceId: source.id, outcome: null, error: describe(error) })
+        setReport({ sourceId: source.id, outcome: null, error: errorMessage(error) })
       } finally {
         setBusyItem(null)
       }
@@ -554,7 +545,7 @@ export function PluginsCatalogue({
       setBusyItem(`mcp:${serverId}`)
       setReport(null)
       try {
-        if (record && typeof agentSkillsApi.skillsUninstallPlugin === 'function') {
+        if (record) {
           const result = await agentSkillsApi.skillsUninstallPlugin({
             sourceId: record.sourceId,
             pluginId: record.pluginId,
@@ -579,7 +570,7 @@ export function PluginsCatalogue({
         })
         sources.refreshInstalled()
       } catch (error) {
-        setReport({ sourceId: source.id, outcome: null, error: describe(error) })
+        setReport({ sourceId: source.id, outcome: null, error: errorMessage(error) })
       } finally {
         setBusyItem(null)
       }
@@ -1348,8 +1339,4 @@ function LoadingLine({ label }: { label: string }): JSX.Element {
       {label}
     </div>
   )
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
