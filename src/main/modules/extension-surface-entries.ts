@@ -17,6 +17,7 @@ import type {
   ThirdPartyRendererEntryView,
 } from '../../../packages/studio-protocol/src/public'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 import { createBoundedCache } from './bounded-cache'
 import { EXTENSION_SURFACE_POINTS } from '../../shared/modules/third-party-manifest'
 import { resolveContainedEntry, sanitizeEntryMessage } from './entry-containment'
@@ -72,7 +73,7 @@ function resolveRendererEntries(installed: InstalledModule): RendererEntriesReso
     try {
       absolute = resolveContainedEntry(installed.moduleRoot, path, 'entry')
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = errorMessage(error)
       return {
         servable: false,
         view: { availability: 'error', message: sanitizeEntryMessage(message, READ_FAILURE_MESSAGE) },

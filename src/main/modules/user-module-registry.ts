@@ -28,6 +28,7 @@ import { agentContributionIssues } from '../../server/extensions/agent-contribut
 import { isReservedInstallKey } from '../../../packages/extension-sdk/src/catalogue'
 import { studioHomeDir } from '../studio-home'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // Discovery and install of extensions under
 // ~/.builddog/extensions/<publisher>.<id>/extension.json, and of the
@@ -564,7 +565,7 @@ export async function installModuleFolder(
     await rename(staging, destination)
   } catch (error) {
     await rm(staging, { recursive: true, force: true }).catch(() => undefined)
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorMessage(error)
     return {
       ok: false,
       rejected: { path: destination, issues: [{ path: '', message }] },

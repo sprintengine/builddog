@@ -1,5 +1,6 @@
 import { policyInstallRefusal } from '../../server/extensions/extension-policy'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 import { lstat, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import type { StudioExtensionApproval, StudioExtensionDevFolder } from '../../../packages/studio-protocol/src/public'
 import { basename, dirname, join } from 'node:path'
@@ -362,7 +363,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
   ]
   const failed = (error: unknown) => ({
     ok: false as const,
-    message: error instanceof Error ? error.message : String(error),
+    message: errorMessage(error),
   })
   // What the extensions hand agents and chats (their skills, MCP servers and
   // providers) follows every change here, and is put right at every start:

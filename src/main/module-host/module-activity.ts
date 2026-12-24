@@ -37,6 +37,7 @@ import type {
 import { redactEvent } from '../companion-agent-service'
 import { quotesToPlainText } from '../../shared/chat-quotes'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 import { createChatFollows, type ChatFollowSource } from './chat-follows'
 import { createActivityStepsStream } from './module-activity-follow'
 import { activityStepsPage, createActivityStepsReader } from './module-activity-steps'
@@ -189,7 +190,7 @@ export function createModuleActivityRegistry(deps: ModuleActivityDeps): {
           .sort((a, b) => b.updatedAt - a.updatedAt)
         return { ok: true, chats: listed }
       } catch (error) {
-        return failure('unavailable', error instanceof Error ? error.message : String(error))
+        return failure('unavailable', errorMessage(error))
       }
     },
 
@@ -216,7 +217,7 @@ export function createModuleActivityRegistry(deps: ModuleActivityDeps): {
         const truncated = prompts.length > limit
         return { ok: true, prompts: truncated ? prompts.slice(-limit) : prompts, truncated }
       } catch (error) {
-        return failure('unavailable', error instanceof Error ? error.message : String(error))
+        return failure('unavailable', errorMessage(error))
       }
     },
 
@@ -236,7 +237,7 @@ export function createModuleActivityRegistry(deps: ModuleActivityDeps): {
         const events = read.page.events.map(redactEvent)
         return { ok: true, page: activityStepsPage(createActivityStepsReader(), { ...read.page, events }) }
       } catch (error) {
-        return failure('unavailable', error instanceof Error ? error.message : String(error))
+        return failure('unavailable', errorMessage(error))
       }
     },
 
@@ -284,7 +285,7 @@ export function createModuleActivityRegistry(deps: ModuleActivityDeps): {
           },
         }
       } catch (error) {
-        return failure('unavailable', error instanceof Error ? error.message : String(error))
+        return failure('unavailable', errorMessage(error))
       }
     },
   }
