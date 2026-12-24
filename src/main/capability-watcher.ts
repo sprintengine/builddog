@@ -86,8 +86,16 @@ const MAX_WATCHED_WORKSPACES = 8
 
 export function createFsWatchDirectory(): WatchDirectory {
   return (target, onChange) => {
-    const start = (recursive: boolean): WatchHandle =>
-      watch(target.path, { recursive }, (_event, filename) => onChange(typeof filename === 'string' ? filename : null))
+    const start = (recursive: boolean): WatchHandle => {
+      const watcher = watch(target.path, { recursive }, (_event, filename) =>
+        onChange(typeof filename === 'string' ? filename : null),
+      )
+      // Windows reports a deleted watched folder as an `error`, which with no
+      // listener would throw on this process. It is a change like any other:
+      // the pass it schedules watches the parent until the folder comes back.
+      watcher.on('error', () => onChange(null))
+      return watcher
+    }
     // Recursive is supported on macOS and Windows and is what catches an edit
     // to an existing skill's SKILL.md rather than only the directory appearing.
     // Asked for only where the caller wants a tree — never for the workspace
