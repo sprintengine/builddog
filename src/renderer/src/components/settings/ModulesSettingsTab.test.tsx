@@ -65,7 +65,7 @@ vi.mock('../../studio/moduleLifecycle', () => {
       addCatalogueCalls.push(url)
       return { ok: true, catalogue: { id: `git:${url}`, kind: 'added', name: 'Acme', url, entries: [] } }
     },
-    removeCatalogue: async () => ({ ok: true }),
+    removeCatalogue: async () => removeCatalogueAnswer,
     uninstall: async (id: string) => {
       uninstallCalls.push(id)
       installed = installed.filter((candidate) => candidate.manifest.id !== id)
@@ -258,6 +258,7 @@ const installFromCalls: unknown[] = []
 let installFromAnswer: { ok: false; message: string; folders?: string[] } = { ok: false, message: 'not here' }
 const updateCalls: string[] = []
 const addCatalogueCalls: string[] = []
+let removeCatalogueAnswer: { ok: boolean; message?: string } = { ok: true }
 const catalogueEntryCalls: Array<[string, string]> = []
 const restartApp = vi.fn(async () => ({ restarting: false }))
 let root: Root | null = null
@@ -285,6 +286,7 @@ beforeEach(() => {
   cataloguesServed = defaultCatalogues()
   updateCalls.length = 0
   addCatalogueCalls.length = 0
+  removeCatalogueAnswer = { ok: true }
   catalogueEntryCalls.length = 0
   restartApp.mockClear()
   ;(window as unknown as { api: unknown }).api = {
@@ -640,6 +642,10 @@ test('the More menu removes the community catalogue after asking', async () => {
   )
   expect(modal()?.textContent).toContain('Remove the community catalogue?')
   expect(modal()?.textContent).toContain('Extensions you installed from it stay, but they won’t update anymore.')
+  // Refused, the list says why, and goes on saying it.
+  removeCatalogueAnswer = { ok: false, message: 'An administrator chose the catalogues.' }
+  await click(button('Remove', modal()!))
+  expect(rowNames()).toContain('An administrator chose the catalogues.')
 })
 
 test('built-in modules are folded away until asked for', async () => {

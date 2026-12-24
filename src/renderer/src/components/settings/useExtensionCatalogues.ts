@@ -63,8 +63,9 @@ export function useExtensionCatalogues(
     async (url: string) => {
       if (!lifecycle) return
       const answer = await lifecycle.removeCatalogue(url)
+      // Refused, nothing changed, and reading the list again would clear why.
       if (!answer.ok) setError(answer.message)
-      await load(false)
+      else await load(false)
     },
     [lifecycle, load],
   )
