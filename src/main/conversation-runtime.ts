@@ -920,8 +920,8 @@ export class ConversationRuntime {
     this.toolPreviewIntervalMs = options.toolPreviewIntervalMs ?? DEFAULT_TOOL_PREVIEW_INTERVAL_MS
     this.toolDetailStore = new ToolDetailStore(options.database)
     this.toolDetailWrites = new ToolDetailWriteQueue({
-      read: (root, path) => this.toolDetailStore.read(root, path),
-      write: (root, path, detail) => this.toolDetailStore.write(root, path, detail),
+      read: (path) => this.toolDetailStore.read(path),
+      write: (path, detail) => this.toolDetailStore.write(path, detail),
       ...(options.toolDetailWriteWindowMs !== undefined ? { windowMs: options.toolDetailWriteWindowMs } : {}),
     })
     this.randomId = options.randomId ?? (() => Math.random().toString(36).slice(2, 10))
@@ -4770,7 +4770,7 @@ export class ConversationRuntime {
     // and the newest output, which may still be waiting out its write's window.
     await this.toolStreams.get(path)?.settled()
     await this.toolDetailWrites.flush(path)
-    return this.toolDetailStore.read(input.workspaceRoot, path)
+    return this.toolDetailStore.read(path)
   }
 
   /**
@@ -4988,12 +4988,12 @@ export class ConversationRuntime {
     if (event.type === 'tool_started') {
       // A step announced again mid-stream reads the output it has so far.
       await this.toolDetailWrites.flush(path)
-      const previous = await this.toolDetailStore.read(session.workspaceRoot, path)
+      const previous = await this.toolDetailStore.read(path)
       const detail: ConversationToolDetail = previous.ok ? previous.detail : emptyToolDetail()
       setToolInput(payload, detail)
       this.toolDetails.set(path, detail)
       session.toolDetailPaths.add(path)
-      await this.toolDetailWrites.queue(session.workspaceRoot, path, detail)
+      await this.toolDetailWrites.queue(path, detail)
       return { ...event, payload }
     }
 
@@ -5051,7 +5051,7 @@ export class ConversationRuntime {
       // The cached detail itself: a later write serializes the latest output,
       // and an input merged from disk by the first write stays for the rest.
       // Updates close together share one write (`coalesce`).
-      void this.toolDetailWrites.queue(session.workspaceRoot, path, detail, { mergeInput: !known, coalesce: true })
+      void this.toolDetailWrites.queue(path, detail, { mergeInput: !known, coalesce: true })
       return { ...event, payload }
     }
     this.toolDetails.delete(path)
@@ -5062,7 +5062,7 @@ export class ConversationRuntime {
       // A final output that carries everything supersedes what streamed.
       if (!append) await this.toolDetailStore.removeOutput(path).catch(() => undefined)
     }
-    await this.toolDetailWrites.queue(session.workspaceRoot, path, detail, { mergeInput: !known })
+    await this.toolDetailWrites.queue(path, detail, { mergeInput: !known })
     session.toolDetailPaths.delete(path)
     return { ...event, payload }
   }
@@ -6320,9 +6320,7 @@ export class ConversationRuntime {
       if (!(await this.writeNewTranscript(key, masked)))
         return { ok: false, message: copy.main.conversationRuntime.theImportedConversationCouldNot }
       for (const [toolUseId, detail] of details)
-        await this.toolDetailStore
-          .write(key.workspaceRoot, this.toolDetailPath({ ...key, toolUseId }), detail)
-          .catch(() => undefined)
+        await this.toolDetailStore.write(this.toolDetailPath({ ...key, toolUseId }), detail).catch(() => undefined)
       this.runInBackground(this.threadIndex.refresh(key).catch(() => undefined))
       return { ok: true }
     } catch (error) {
@@ -6514,8 +6512,6 @@ export class ConversationRuntime {
       const from = this.toolDetailPath({ ...key, toolUseId })
       const to = this.toolDetailPath({ ...key, agentId: newAgentId, toolUseId })
       await this.toolDetailWrites.flush(from)
-      // Read first, so a detail kept as a file before the database is brought in to be copied.
-      await this.toolDetailStore.read(key.workspaceRoot, from).catch(() => undefined)
       await this.toolDetailStore.copy(from, to).catch(() => undefined)
     }
   }

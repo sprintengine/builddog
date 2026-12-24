@@ -206,23 +206,14 @@ export class ConversationTranscriptReader {
     })
   }
 
-  /**
-   * The newest stored event matching `predicate`, scanning back as far as it
-   * takes, or with `maxBytes`, no further back than that many bytes.
-   */
+  /** The newest stored event matching `predicate`, scanning back as far as it takes. */
   findLast(
     root: string,
     path: string,
     predicate: (event: ConversationEvent) => boolean,
-    maxBytes = Number.POSITIVE_INFINITY,
   ): Promise<ConversationEvent | undefined> {
     return this.read(root, path, async (records) => {
-      let read = 0
-      for await (const record of records) {
-        if (predicate(record.event)) return { ...record.event }
-        read += record.bytes
-        if (read > maxBytes) break
-      }
+      for await (const record of records) if (predicate(record.event)) return { ...record.event }
       return undefined
     })
   }
@@ -373,11 +364,6 @@ function parseRecordEvent(line: string): ConversationEvent | null {
 
 async function* emptyRecords(): Records {}
 
-/**
- * One record as one event: a merged run of deltas stays merged, numbered with
- * its last delta's sequence. With `afterSeq`, only the deltas after it are
- * kept — a reconnect can land in the middle of a run.
- */
 /** The span of a record from the event `id` names through the one numbered `seq`, or undefined. */
 function spanOf(record: TranscriptRecord, seq: number, id: string): ConversationEvent | undefined {
   const { parts, ...event } = record.event
@@ -400,6 +386,11 @@ function spanOf(record: TranscriptRecord, seq: number, id: string): Conversation
   }
 }
 
+/**
+ * One record as one event: a merged run of deltas stays merged, numbered with
+ * its last delta's sequence. With `afterSeq`, only the deltas after it are
+ * kept — a reconnect can land in the middle of a run.
+ */
 function compact(record: TranscriptRecord, afterSeq?: number): ConversationEvent {
   const { parts, ...event } = record.event
   if (!Array.isArray(parts) || parts.length === 0) return { ...event, seq: record.lastSeq }

@@ -2,17 +2,19 @@ import { constants } from 'node:fs'
 import { lstat, mkdir, open, rename, rm, unlink, type FileHandle } from 'node:fs/promises'
 import { dirname, relative, resolve, sep } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import {
-  openConfinedExistingFile,
-  readBoundedConversationFile,
-  resolveConversationPath,
-} from './conversation-file-access'
+import { openConfinedExistingFile, resolveConversationPath } from './conversation-file-access'
 import { conversationConfinementRoot } from './workspace-store'
 import { copy } from '../shared/copy'
 
 export const MAX_CONVERSATION_TRANSCRIPT_BYTES = 64 * 1024 * 1024
 export const MAX_CONVERSATION_METADATA_BYTES = 8 * 1024 * 1024
 const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT'
+/** What is at `path` itself, a link not followed; null when nothing is. */
+const entryAt = (path: string) =>
+  lstat(path).catch((error) => {
+    if (missing(error)) return null
+    throw error
+  })
 const identity = (info: { dev: number; ino: number }) => `${info.dev}:${info.ino}`
 
 /** Validate each parent, rather than treating the storage folder as trusted.
@@ -55,21 +57,9 @@ async function storagePath(rootPath: string, requested: string, createParents = 
   }
 }
 
-export async function readConversationStorage(root: string, path: string, limit: number): Promise<Buffer> {
-  const file = await openConfinedExistingFile(await conversationConfinementRoot(root, path), path)
-  try {
-    return await readBoundedConversationFile(file, limit)
-  } finally {
-    await file.close()
-  }
-}
-
 async function removeOwnedFile(guard: Awaited<ReturnType<typeof storagePath>>, path: string, inode: string) {
   await guard.verify()
-  const info = await lstat(path).catch((error) => {
-    if (missing(error)) return null
-    throw error
-  })
+  const info = await entryAt(path)
   if (info?.isFile() && !info.isSymbolicLink() && identity(info) === inode) await unlink(path)
 }
 
@@ -114,10 +104,7 @@ export async function writeConversationStorage(rootPath: string, path: string, c
   if (Buffer.byteLength(content) > MAX_CONVERSATION_METADATA_BYTES)
     throw new Error(copy.main.conversationPersistence.conversationMetadataExceedsThe)
   const guard = await storagePath(rootPath, path, true)
-  const previous = await lstat(guard.path).catch((error) => {
-    if (missing(error)) return null
-    throw error
-  })
+  const previous = await entryAt(guard.path)
   if (previous && (!previous.isFile() || previous.isSymbolicLink() || previous.nlink !== 1))
     throw new Error(copy.main.conversationPersistence.conversationStorageTargetIsNot)
   const temp = `${guard.path}.${randomUUID()}.tmp`
@@ -128,10 +115,7 @@ export async function writeConversationStorage(rootPath: string, path: string, c
     await file.writeFile(content, 'utf8')
     await file.close()
     await guard.verify()
-    const current = await lstat(guard.path).catch((error) => {
-      if (missing(error)) return null
-      throw error
-    })
+    const current = await entryAt(guard.path)
     if ((current ? identity(current) : null) !== (previous ? identity(previous) : null) || current?.isSymbolicLink())
       throw new Error(copy.main.conversationPersistence.conversationStorageTargetChanged)
     const temporary = await lstat(temp)
@@ -153,10 +137,7 @@ export async function removeConversationStorage(rootPath: string, path: string):
     if (missing(error)) return
     throw error
   }
-  const info = await lstat(guard.path).catch((error) => {
-    if (missing(error)) return null
-    throw error
-  })
+  const info = await entryAt(guard.path)
   if (!info) return
   if (info.isSymbolicLink()) throw new Error(copy.main.conversationPersistence.conversationStorageCannotBeA)
   await guard.verify()

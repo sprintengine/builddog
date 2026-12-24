@@ -241,7 +241,6 @@ export type ConversationLaunchRequest = {
   files?: string[]
   /** The module that started the chat; only that module reaches it through the module service. */
   ownerModuleId?: string
-  /** The caller's namespaced id for this create, kept on the chat so a retry can find it. */
   /**
    * Who asked for the chat: kept on its record, and what its hooks run as.
    * Absent, the extension whose call this is, else no one.
@@ -254,6 +253,7 @@ export type ConversationLaunchRequest = {
    * a person's own and is never hooked.
    */
   promptHookAs?: Omit<ConversationPromptHookAs, 'starter'>
+  /** The caller's namespaced id for this create, kept on the chat so a retry can find it. */
   launchCommandId?: string
   /**
    * The scheduled agent whose run this is. Written on the workspace a new

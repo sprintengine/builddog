@@ -4,7 +4,6 @@ import { mkdtemp, mkdir, writeFile, readFile, symlink, link, open, rm, rename, r
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
-  readConversationStorage,
   writeConversationStorage,
   openConversationAppendFile,
   removeConversationStorage,
@@ -32,8 +31,7 @@ test('selected root aliases remain usable without accepting descendant links', a
     await symlink(f.root, alias, 'dir')
     const path = join(alias, 'nested/file.json')
     await writeConversationStorage(alias, path, 'safe')
-    expect((await readConversationStorage(alias, path, 1024)).toString()).toBe('safe')
-    await expect(readConversationStorage(alias, join(f.outside, 'private.json'), 1024)).rejects.toThrow('outside')
+    expect(await readFile(path, 'utf8')).toBe('safe')
   } finally {
     await f.cleanup()
   }
@@ -70,10 +68,9 @@ test('bounded descriptor reads and atomic updates keep regular conversation file
     const path = join(f.root, '.builddog/conversations/workspace/handoffs/agent-1.md')
     await writeConversationStorage(f.root, path, 'first')
     await writeConversationStorage(f.root, path, 'second')
-    expect((await readConversationStorage(f.root, path, 1024)).toString('utf8')).toBe('second')
-    await expect(readConversationStorage(f.root, path, 1)).rejects.toThrow('limit')
+    expect(await readFile(path, 'utf8')).toBe('second')
     await removeConversationStorage(f.root, path)
-    await expect(readConversationStorage(f.root, path, 1024)).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readFile(path)).rejects.toMatchObject({ code: 'ENOENT' })
   } finally {
     await f.cleanup()
   }
@@ -118,7 +115,6 @@ test('sidecar ancestor symlinks refuse reads, writes, append and deletion withou
     await writeFile(join(f.outside, 'target.json'), 'outside sentinel')
     await symlink(f.outside, join(f.root, '.builddog'))
     const path = join(f.root, '.builddog/target.json')
-    await expect(readConversationStorage(f.root, path, 1024)).rejects.toThrow('Symbolic links')
     await expect(writeConversationStorage(f.root, path, 'replacement')).rejects.toThrow('real directory')
     await expect(openConversationAppendFile(f.root, path)).rejects.toThrow('real directory')
     await expect(removeConversationStorage(f.root, path)).rejects.toThrow('real directory')

@@ -49,15 +49,13 @@ export function redactConversationValue<T>(value: T): T {
 /**
  * A tool's details in the data folder's database: its JSON detail
  * (`tool_details`) and the output it streamed (`tool_outputs`, in parts), read
- * by Studio when a tool row is expanded. Builds before the database kept them
- * as files beside the transcript; a detail asked for that the database does
- * not have is imported from its file once, if it is there.
+ * by Studio when a tool row is expanded.
  */
 export class ToolDetailStore {
   constructor(private readonly database?: StudioDatabase) {}
 
   /** A tool's detail, with the output that streamed in joined to it. */
-  async read(_workspaceRoot: string, path: string): Promise<ConversationToolDetailResult> {
+  async read(path: string): Promise<ConversationToolDetailResult> {
     const database = this.database
     if (!database)
       return { ok: false, code: 'not_found', message: appCopy.main.conversationToolDetails.toolDetailIsUnavailable }
@@ -70,8 +68,8 @@ export class ToolDetailStore {
         return { ok: false, code: 'not_found', message: appCopy.main.conversationToolDetails.toolDetailIsUnavailable }
       const detail = JSON.parse(row.body) as ConversationToolDetail
       if (detail.output === '') {
-        const streamed = await this.output(key.detail)
-        if (streamed !== null) detail.output = streamed
+        const streamed = await this.outputBytes(key.detail, MAX_DETAIL_BYTES + 1024)
+        if (streamed) detail.output = streamed.toString('utf8')
       }
       return { ok: true, detail }
     } catch {
@@ -80,7 +78,7 @@ export class ToolDetailStore {
   }
 
   /** Keep a tool's detail, redacted and clipped to the budget a detail keeps. */
-  async write(_workspaceRoot: string, path: string, value: ConversationToolDetail): Promise<void> {
+  async write(path: string, value: ConversationToolDetail): Promise<void> {
     if (!this.database) return
     const key = detailKey(path)
     await this.database.run(
@@ -146,14 +144,8 @@ export class ToolDetailStore {
   }
 
   /** @internal The first `limit` bytes of a stream's output, or null when it streamed none. */
-  async outputHead(path: string, limit: number): Promise<Buffer | null> {
-    const text = await this.outputBytes(detailKey(path).detail, limit)
-    return text
-  }
-
-  private async output(detail: string): Promise<string | null> {
-    const bytes = await this.outputBytes(detail, MAX_DETAIL_BYTES + 1024)
-    return bytes === null ? null : bytes.toString('utf8')
+  outputHead(path: string, limit: number): Promise<Buffer | null> {
+    return this.outputBytes(detailKey(path).detail, limit)
   }
 
   private async outputBytes(detail: string, limit: number): Promise<Buffer | null> {
@@ -288,7 +280,6 @@ export class ToolOutputStream {
 export const TOOL_DETAIL_WRITE_WINDOW_MS = 250
 
 type WaitingToolDetailWrite = {
-  workspaceRoot: string
   detail: ConversationToolDetail
   mergeInput: boolean
   write: Promise<void>
@@ -327,7 +318,6 @@ export class ToolDetailWriteQueue {
   ) {}
 
   queue(
-    workspaceRoot: string,
     path: string,
     detail: ConversationToolDetail,
     options: { mergeInput?: boolean; coalesce?: boolean } = {},
@@ -343,7 +333,6 @@ export class ToolDetailWriteQueue {
     const windowEnd = new Promise<void>((resolve) => (open = resolve))
     let timer: ReturnType<typeof setTimeout> | null = null
     const entry: WaitingToolDetailWrite = {
-      workspaceRoot,
       detail,
       mergeInput: options.mergeInput === true,
       write: Promise.resolve(),
@@ -365,10 +354,10 @@ export class ToolDetailWriteQueue {
         // Started: a newer detail now queues behind this write.
         if (this.waiting.get(path) === entry) this.waiting.delete(path)
         if (entry.mergeInput) {
-          const previous = await this.deps.read(entry.workspaceRoot, path)
+          const previous = await this.deps.read(path)
           if (previous.ok) entry.detail.input = previous.detail.input
         }
-        await this.deps.write(entry.workspaceRoot, path, entry.detail)
+        await this.deps.write(path, entry.detail)
       })
     entry.write = write
     this.waiting.set(path, entry)
