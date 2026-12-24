@@ -87,13 +87,20 @@ export function defaultMarketplacePluginInstallStorePath(userDataDir: string): s
 }
 
 export function createMarketplacePluginLifecycleService(services: MarketplacePluginLifecycleServices) {
+  // One change at a time. Each reads the whole receipt store, copies skills and
+  // writes the store back, so two at once would lose the receipt of the first.
+  let last: Promise<unknown> = Promise.resolve()
+  const inTurn = <T>(run: () => Promise<T>): Promise<T> => {
+    const turn = last.then(run)
+    last = turn.catch(() => undefined)
+    return turn
+  }
+  const install = (input: MarketplacePluginLifecycleInstallInput) =>
+    inTurn(() => installOrUpdateMarketplacePlugin(input, services))
   return {
-    install: (input: MarketplacePluginLifecycleInstallInput): Promise<MarketplacePluginRegistryInstallResult> =>
-      installOrUpdateMarketplacePlugin(input, services),
-    update: (input: MarketplacePluginLifecycleInstallInput): Promise<MarketplacePluginRegistryInstallResult> =>
-      installOrUpdateMarketplacePlugin(input, services),
-    uninstall: (input: MarketplacePluginUninstallInput): Promise<MarketplacePluginUninstallResult> =>
-      uninstallMarketplacePlugin(input, services),
+    install,
+    update: install,
+    uninstall: (input: MarketplacePluginUninstallInput) => inTurn(() => uninstallMarketplacePlugin(input, services)),
   }
 }
 
