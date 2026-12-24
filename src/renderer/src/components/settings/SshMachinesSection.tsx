@@ -445,20 +445,17 @@ function AddSshMachineForm({ api, onAdded }: { api: Api; onAdded: () => void }):
   const shownKey = showList ? matches.join('\n') : ''
   useEffect(() => {
     if (!shownKey) return
-    let current = true
     for (const name of shownKey.split('\n')) {
       if (name in addresses) continue
       setAddresses((known) => ({ ...known, [name]: null }))
       void api
         .sshEnvironmentResolve(name)
         .then((resolved) => {
-          if (current && resolved.ok) setAddresses((known) => ({ ...known, [name]: sshAddress(resolved.resolved) }))
+          if (resolved.ok) setAddresses((known) => ({ ...known, [name]: sshAddress(resolved.resolved) }))
         })
         .catch(() => undefined)
     }
-    return () => {
-      current = false
-    }
+    // An answer is kept however late it comes, since its host is not asked again.
     // `addresses` is read to skip the hosts already asked, not to ask again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, shownKey])
