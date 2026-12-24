@@ -16,8 +16,7 @@ test('GlobalSurfaceShell', async () => {
   }
 
   // The mockup §1/§2 anatomy: a labelled surface region → surface bar (the door's
-  // NAME, nothing else) → optional attention strip → body of an
-  // optional internal rail beside the canvas. Each slot is proven present when
+  // NAME, nothing else) → body of an optional internal rail beside the canvas. Each slot is proven present when
   // supplied and absent when omitted. The bar carries no status chip and no counts
   // line: state belongs to the thing that has it, not to the title of the room.
   run('renders the full anatomy when every slot is supplied', () => {
@@ -27,7 +26,6 @@ test('GlobalSurfaceShell', async () => {
         bar={{
           title: 'summer26',
         }}
-        attention={<div data-testid="wait">Approve &amp; merge</div>}
         rail={
           <button type="button" data-testid="rail-row">
             summer26
@@ -47,8 +45,7 @@ test('GlobalSurfaceShell', async () => {
     // Surface bar: the name as the heading.
     assert.match(html, /<h2[^>]*>summer26<\/h2>/, 'the bar renders the title as the region heading')
     assert.doesNotMatch(html, /Active|2 tracks/, 'the bar carries no status chip and no counts line')
-    // Attention strip, rail (a labelled list aside), and canvas.
-    assert.match(html, /data-testid="wait"/, 'the attention strip renders')
+    // Rail (a labelled list aside), and canvas.
     assert.match(html, /<aside aria-label="Roadmap list"/, 'the rail is a labelled list aside owned by the surface')
     assert.match(html, /data-testid="rail-row"/, 'the rail content renders')
     assert.match(html, /data-testid="canvas"/, 'the canvas renders the children')

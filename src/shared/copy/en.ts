@@ -19653,12 +19653,6 @@ export const en = {
         reloadSurface: 'Reload surface',
         close: 'Close',
       },
-      // src/renderer/src/components/workspace/globalSurface/surfaceSubstrate.tsx
-      surfaceSubstrate: {
-        project: 'Project',
-        filter: 'Filter',
-        tryAgain: 'Try again',
-      },
     },
     // src/renderer/src/components/workspace/LocalServerMarks.tsx
     localServerMarks: {

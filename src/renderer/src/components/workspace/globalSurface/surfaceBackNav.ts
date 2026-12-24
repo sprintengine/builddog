@@ -18,9 +18,8 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 // all. Item 1993 makes this louder still, since a door with a rail hides the rows
 // you would otherwise have escaped through.
 //
-// Kept out of `surfaceSubstrate.tsx` so the pure presentational primitives there
-// (SurfaceCanvasState / SurfaceRail) stay free of the workspace
-// store's transitive imports and remain unit-testable as bare markup.
+// Kept out of `GlobalSurfaceShell.tsx` so the shell stays free of the workspace
+// store's transitive imports and remains unit-testable as bare markup.
 
 /**
  * How the host wants a door left. Closing the door is the surface's half; handing

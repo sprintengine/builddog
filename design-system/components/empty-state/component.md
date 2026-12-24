@@ -8,20 +8,16 @@ first-run surface. Five local `EmptyState` components re-declare this idea
 today (`workspace/WorkspaceManager.tsx`, `AutomationsPanel.tsx`,
 `AutomationsList.tsx`, `SkillsDiscover.tsx`), and
 the `icon.size.lg` token already names "empty-state glyphs" as a use with no
-component to consume it. The likely base is `SurfaceCanvasState` in
-`workspace/globalSurface/surfaceSubstrate.tsx`, which already renders one
-shared loading/empty/error anatomy (glyph in an `accent.soft` disc, title, one
-CTA) for the global surfaces that use it (Automations, Design). This entry
-generalizes that anatomy; the empty-state consolidation consumes it.
+component to consume it.
 
 ## As shipped
 
 Two densities, because the five hand-rolls were doing two different jobs:
 
-| Density | Where | Shape |
-|---|---|---|
+| Density          | Where                                                             | Shape                     |
+| ---------------- | ----------------------------------------------------------------- | ------------------------- |
 | `pane` (default) | a region with nothing in it — no workspace open, nothing selected | fills the height, centred |
-| `list` | a list that came back empty | top-aligned and compact |
+| `list`           | a list that came back empty                                       | top-aligned and compact   |
 
 Title in `text.muted`, optional body in `text.subtle`, optional glyph in the
 `icon.size.lg` slot the token's own comment reserves for exactly this, and at
@@ -31,13 +27,10 @@ most one action.
 its sentence in `text.disabled`: copy meant to be read, greyed out as though it
 were a dead control, next to the only thing on screen you could actually do.
 
-**Ruling — no accent disc, and `SurfaceCanvasState` is not generalized into
-this.** The intent above proposed basing this on `SurfaceCanvasState`'s anatomy
-(a glyph in an `accent.soft` disc). They are different jobs. A door's *first-run*
-canvas earns a prominent accent treatment; a list that filtered down to nothing
-does not, and giving every empty list an accent disc would spend the accent
-budget on absence. `SurfaceCanvasState` keeps its richer door-canvas treatment;
-this is the quiet general one.
+**Ruling — no accent disc.** A glyph in an `accent.soft` disc was proposed as the
+base. A list that filtered down to nothing does not earn a prominent accent
+treatment, and giving every empty list one would spend the accent budget on
+absence.
 
 ## Consumers (2026-08-05)
 
