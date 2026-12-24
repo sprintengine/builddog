@@ -118,12 +118,9 @@ export async function scanPluginTree(input: PluginTreeScanInput): Promise<Plugin
   const claimedDirs = new Set<string>()
   if (marketplace) {
     for (const entry of marketplace.plugins) {
-      if (entry.source.kind === 'in-tree') {
-        claimedDirs.add(entry.source.path)
-        plans.push({ entry, dir: entry.source.path, listedSkills: entry.skills, readIndex: -1 })
-      } else {
-        plans.push({ entry, dir: null, listedSkills: entry.skills, readIndex: -1 })
-      }
+      const dir = entry.source.kind === 'in-tree' ? entry.source.path : null
+      if (dir !== null) claimedDirs.add(dir)
+      plans.push({ entry, dir, listedSkills: entry.skills, readIndex: -1 })
     }
   }
   for (const dir of pluginDirs) {
@@ -143,7 +140,7 @@ export async function scanPluginTree(input: PluginTreeScanInput): Promise<Plugin
   // repository *is* a server (or ships one) without being a plugin.
   const rootIsPlugin = pluginDirs.includes('')
   const rootServers = rootIsPlugin ? [] : await readRootServers(blobs, input.readFile)
-  const mcpServers = dedupeScannedMcpServers([...declared, ...rootServers])
+  const mcpServers = dedupeScannedServers([...declared, ...rootServers])
 
   return {
     shape: deriveShape({
@@ -339,8 +336,7 @@ export type FollowLinkedPluginsResult = {
  */
 export async function followLinkedPlugins(input: FollowLinkedPluginsInput): Promise<FollowLinkedPluginsResult> {
   const listedSkills = listedSkillsByPlugin(input.marketplaceManifest ?? null)
-  const cached = new Map<string, ScannedPlugin>()
-  for (const plugin of input.cached ?? []) cached.set(plugin.id, plugin)
+  const cached = new Map((input.cached ?? []).map((plugin) => [plugin.id, plugin]))
 
   const plugins = [...input.plugins]
   const groups = new Map<string, { sha: string; ref: string; repo: string; indexes: number[]; retryOnly: boolean }>()
@@ -400,11 +396,10 @@ export async function followLinkedPlugins(input: FollowLinkedPluginsInput): Prom
   // Never-read repositories first; ones with nothing new to gain from a retry last.
   const ordered = [...groups.values()].sort((a, b) => Number(a.retryOnly) - Number(b.retryOnly))
   const affordable = ordered.slice(0, Math.max(0, input.budget))
-  for (const group of ordered.slice(Math.max(0, input.budget))) {
-    for (const index of group.indexes) {
-      plugins[index] = markLinked(plugins[index], { status: 'pending', reason: 'budget' })
-    }
+  const markGroup = (group: { indexes: number[] }, state: PluginReadState): void => {
+    for (const index of group.indexes) plugins[index] = markLinked(plugins[index], state)
   }
+  for (const group of ordered.slice(affordable.length)) markGroup(group, { status: 'pending', reason: 'budget' })
 
   // Set by the first reply that says the problem is the minute, not the
   // repository; every group after it is marked with the same reason and asks
@@ -420,9 +415,7 @@ export async function followLinkedPlugins(input: FollowLinkedPluginsInput): Prom
       const group = affordable[cursor]
       cursor += 1
       if (halted) {
-        for (const index of group.indexes) {
-          plugins[index] = markLinked(plugins[index], { status: 'pending', reason: halted })
-        }
+        markGroup(group, { status: 'pending', reason: halted })
         continue
       }
       try {
@@ -435,9 +428,7 @@ export async function followLinkedPlugins(input: FollowLinkedPluginsInput): Prom
         if (group.sha === '') {
           const cost = group.ref === '' ? 2 : 1
           if (spent + cost > input.budget) {
-            for (const index of group.indexes) {
-              plugins[index] = markLinked(plugins[index], { status: 'pending', reason: 'budget' })
-            }
+            markGroup(group, { status: 'pending', reason: 'budget' })
             continue
           }
           spent += cost
@@ -449,6 +440,9 @@ export async function followLinkedPlugins(input: FollowLinkedPluginsInput): Prom
         for (const index of group.indexes) {
           plugins[index] = await readLinkedPlugin({
             plugin: plugins[index],
+            // The components are real, but no skill's entry document was
+            // fetched, so the descriptions arrive when it is opened.
+            status: 'listed',
             sha,
             entries,
             skills: tree.skills,
@@ -466,7 +460,7 @@ export async function followLinkedPlugins(input: FollowLinkedPluginsInput): Prom
               // the pass. The next pass ranks it behind everything else rather
               // than picking it first and stopping on it again.
               { status: 'pending', reason: kind, blocked: true }
-        for (const index of group.indexes) plugins[index] = markLinked(plugins[index], state)
+        markGroup(group, state)
       }
     }
   })
@@ -476,7 +470,7 @@ export async function followLinkedPlugins(input: FollowLinkedPluginsInput): Prom
   return {
     plugins,
     repositoriesRead,
-    mcpServers: dedupeScannedMcpServers(followed.flatMap((plugin) => plugin.components.mcpServers)),
+    mcpServers: dedupeScannedServers(followed.flatMap((plugin) => plugin.components.mcpServers)),
   }
 }
 
@@ -519,8 +513,14 @@ function withManifestWords(
   }
 }
 
-async function readLinkedPlugin(options: {
+/**
+ * One linked plugin, read from its own repository's tree at a commit. The
+ * follow reads it without any skill's entry document (`listed`); opening it
+ * reads those too (`read`).
+ */
+export async function readLinkedPlugin(options: {
   plugin: ScannedPlugin
+  status: 'listed' | 'read'
   sha: string
   entries: readonly SkillTreeEntry[]
   skills: readonly ScannedSkill[]
@@ -549,11 +549,7 @@ async function readLinkedPlugin(options: {
     // plugin installed with nobody shown the commands it runs.
     componentsKnown: read.unreadFiles.length === 0,
     readState:
-      read.unreadFiles.length > 0
-        ? { status: 'partial', unread: read.unreadFiles }
-        : // `listed`, not `read`: the components are real, but no skill's entry
-          // document was fetched, so the descriptions arrive when it is opened.
-          { status: 'listed' },
+      read.unreadFiles.length > 0 ? { status: 'partial', unread: read.unreadFiles } : { status: options.status },
     components: {
       ...read.components,
       mcpServers: read.components.mcpServers.map((server) => ({ ...server, declaredBy: plugin.id })),
@@ -677,7 +673,7 @@ async function realisePlan(
   // A marketplace entry's language servers and the plugin manifest's are one
   // list: the twelve `*-lsp` plugins declare theirs in the entry alone, and a
   // plugin that ships a manifest may declare its own.
-  const lspServers = dedupeLspServers([
+  const lspServers = dedupeScannedServers([
     ...(entry?.lspServers ?? []).map((server) => ({ ...server, declaredBy: id })),
     ...components.lspServers.map((server) => ({ ...server, declaredBy: id })),
   ])
@@ -802,17 +798,7 @@ async function readComponents(
   const lspServers = parseLspServers(parsedManifest?.inlineLspServers ?? null, manifestPath, declaredBy ?? '')
 
   return {
-    manifest: parsedManifest
-      ? {
-          name: parsedManifest.name,
-          description: parsedManifest.description,
-          version: parsedManifest.version,
-          author: parsedManifest.author,
-          homepage: parsedManifest.homepage,
-          icon: parsedManifest.icon,
-          logo: parsedManifest.logo,
-        }
-      : null,
+    manifest: parsedManifest,
     components: { skills: pluginSkills, commands, agents, hooks, mcpServers, lspServers, missingSkills },
     unreadFiles,
   }
@@ -875,7 +861,7 @@ export function parseLspServers(value: unknown, declaredIn: string, declaredBy: 
     servers.push({
       id,
       command,
-      args: Array.isArray(raw.args) ? raw.args.filter((arg): arg is string => typeof arg === 'string') : [],
+      args: stringList(raw.args),
       extensionToLanguage: stringRecord(raw.extensionToLanguage),
       startupTimeout: timeout,
       declaredIn,
@@ -883,17 +869,6 @@ export function parseLspServers(value: unknown, declaredIn: string, declaredBy: 
     })
   }
   return servers
-}
-
-function dedupeLspServers(servers: readonly ScannedLspServer[]): ScannedLspServer[] {
-  const seen = new Set<string>()
-  const out: ScannedLspServer[] = []
-  for (const server of servers) {
-    if (seen.has(server.id)) continue
-    seen.add(server.id)
-    out.push(server)
-  }
-  return out
 }
 
 // ── Hooks ───────────────────────────────────────────────────────────────────
@@ -940,7 +915,7 @@ function readMcpServers(raw: string | null, path: string, inline: unknown, decla
     servers.push(...parseMcpServers(inline, `${declaredBy || 'plugin'}/${CLAUDE_PLUGIN_MANIFEST_PATH}`, declaredBy))
   const parsed = parseJsonObject(raw)
   if (parsed) servers.push(...parseMcpServers(parsed, path, declaredBy))
-  return dedupeScannedMcpServers(servers)
+  return dedupeScannedServers(servers)
 }
 
 /**
@@ -960,7 +935,7 @@ export function parseMcpServers(value: unknown, declaredIn: string, declaredBy: 
     const transport: ScannedMcpServer['transport'] = type === 'http' || type === 'sse' ? type : url ? 'http' : 'stdio'
     if (transport === 'stdio' && command === '') continue
     if (transport !== 'stdio' && url === '') continue
-    const args = Array.isArray(raw.args) ? raw.args.filter((arg): arg is string => typeof arg === 'string') : []
+    const args = stringList(raw.args)
     const env = stringRecord(raw.env)
     const headers = stringRecord(raw.headers)
     servers.push({
@@ -1071,16 +1046,12 @@ async function readRootServers(blobs: ReadonlySet<string>, readFile: PluginFileR
  * two plugins may each ship a server called `context7`, and collapsing them
  * would attribute one plugin's server to the other.
  */
-export function dedupeScannedMcpServers(servers: readonly ScannedMcpServer[]): ScannedMcpServer[] {
+export function dedupeScannedServers<T extends { id: string; declaredBy: string }>(servers: readonly T[]): T[] {
   const seen = new Set<string>()
-  const out: ScannedMcpServer[] = []
-  for (const server of servers) {
+  return servers.filter((server) => {
     const key = `${server.declaredBy}\0${server.id}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    out.push(server)
-  }
-  return out
+    return !seen.has(key) && seen.add(key)
+  })
 }
 
 /** `${CONTEXT7_API_KEY:-}` and `$CONTEXT7_API_KEY` both name an env var. */
@@ -1152,9 +1123,7 @@ export function parseMarketplaceManifest(
       author: authorName(item.author),
       homepage: stringOf(item.homepage),
       source,
-      skills: Array.isArray(item.skills)
-        ? item.skills.filter((skill): skill is string => typeof skill === 'string')
-        : [],
+      skills: stringList(item.skills),
       icon: pluginIconGlyph(item.icon),
       logo: pluginLogoUrl(item.logo),
       strict: item.strict !== false,
