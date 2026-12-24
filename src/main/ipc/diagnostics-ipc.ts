@@ -14,95 +14,37 @@ import { sampleThreadCounts, THREAD_SAMPLE_THROTTLE_MS } from '../thread-counts'
 import { listRecentReapEvents } from '../terminal-reap-log'
 import { sampleWorkspaceMemory, WORKSPACE_MEMORY_SAMPLE_THROTTLE_MS, type TerminalRootInfo } from '../workspace-memory'
 
-// Thread counts come from the OS (getAppMetrics has none), which on macOS means a
-// `ps` spawn. To keep that off the 1s metrics poll, the latest counts are cached
-// and refreshed at most once per THREAD_SAMPLE_THROTTLE_MS, asynchronously and
-// fire-and-forget so the metrics response never waits on it. The poll attaches
-// whatever is currently cached; counts lag by at most one throttle window, which
-// is fine for a value that changes slowly.
-let threadCountCache: ReadonlyMap<number, number> = new Map()
-let threadCountSampledAt = 0
-let threadCountSampleInFlight = false
-let childProcessMetricCache: readonly ProcessMetricSample[] = []
-let childProcessMetricSampledAt = 0
-let childProcessMetricSampleInFlight = false
-let systemMemoryCache: SystemMemorySample | undefined
-let systemMemorySampledAt = 0
-let systemMemorySampleInFlight = false
-let workspaceMemoryCache: WorkspaceMemorySample[] = []
-let workspaceMemorySampledAt = 0
-let workspaceMemorySampleInFlight = false
-
-function maybeRefreshThreadCounts(pids: readonly number[]): void {
-  if (threadCountSampleInFlight) return
-  if (Date.now() - threadCountSampledAt < THREAD_SAMPLE_THROTTLE_MS) return
-  threadCountSampleInFlight = true
-  void sampleThreadCounts(pids)
-    .then((counts) => {
-      threadCountCache = counts
-      threadCountSampledAt = Date.now()
-    })
-    .catch(() => {
-      // Best-effort: keep the last good counts on failure.
-    })
-    .finally(() => {
-      threadCountSampleInFlight = false
-    })
-}
-
-function maybeRefreshSystemMemory(): void {
-  if (systemMemorySampleInFlight) return
-  if (Date.now() - systemMemorySampledAt < SYSTEM_MEMORY_SAMPLE_THROTTLE_MS) return
-  systemMemorySampleInFlight = true
-  void sampleSystemMemory()
-    .then((sample) => {
-      systemMemoryCache = sample
-      systemMemorySampledAt = Date.now()
-    })
-    .catch(() => {
-      // Best-effort: keep the last good system memory sample on failure.
-    })
-    .finally(() => {
-      systemMemorySampleInFlight = false
-    })
-}
-
-// Per-workspace RSS attribution. Like the child-process sampler this shells out
-// to `ps`, so it is throttled and refreshed off the hot path; the poll attaches
-// whatever is cached. Reads the live terminal roots each refresh so it tracks
-// spawns/suspends.
-function maybeRefreshWorkspaceMemory(): void {
-  if (workspaceMemorySampleInFlight) return
-  if (Date.now() - workspaceMemorySampledAt < WORKSPACE_MEMORY_SAMPLE_THROTTLE_MS) return
-  workspaceMemorySampleInFlight = true
-  void sampleWorkspaceMemory(collectAttributionRoots())
-    .then((samples) => {
-      workspaceMemoryCache = samples
-      workspaceMemorySampledAt = Date.now()
-    })
-    .catch(() => {
-      // Best-effort: keep the last good workspace-memory sample on failure.
-    })
-    .finally(() => {
-      workspaceMemorySampleInFlight = false
-    })
-}
-
-function maybeRefreshChildProcessMetrics(pids: readonly number[]): void {
-  if (childProcessMetricSampleInFlight) return
-  if (Date.now() - childProcessMetricSampledAt < CHILD_PROCESS_SAMPLE_THROTTLE_MS) return
-  childProcessMetricSampleInFlight = true
-  void sampleChildProcessMetrics(process.pid, pids)
-    .then((metrics) => {
-      childProcessMetricCache = metrics
-      childProcessMetricSampledAt = Date.now()
-    })
-    .catch(() => {
-      // Best-effort: keep the last good child process sample on failure.
-    })
-    .finally(() => {
-      childProcessMetricSampleInFlight = false
-    })
+/**
+ * A sample that costs a process spawn (`ps` on macOS), kept off the panel's 1 s
+ * poll: `latest` is attached as it stands, and `refresh` takes another at most
+ * once per `throttleMs`, never awaited. A failed sample keeps the last good one.
+ */
+function throttledSample<T, Args extends unknown[]>(
+  initial: T,
+  throttleMs: number,
+  sample: (...args: Args) => Promise<T>,
+): { readonly latest: T; refresh(...args: Args): void } {
+  let latest = initial
+  let sampledAt = 0
+  let inFlight = false
+  return {
+    get latest() {
+      return latest
+    },
+    refresh(...args) {
+      if (inFlight || Date.now() - sampledAt < throttleMs) return
+      inFlight = true
+      void sample(...args)
+        .then((next) => {
+          latest = next
+          sampledAt = Date.now()
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          inFlight = false
+        })
+    },
+  }
 }
 
 type DiagnosticsIpcDependencies = {
@@ -111,21 +53,30 @@ type DiagnosticsIpcDependencies = {
   openDiagnosticsWindow(): void
   // The server's terminals and headless conversation child processes (Claude
   // SDK sessions), shaped alike, for the per-workspace memory attribution.
-  listProcessRoots?: () => TerminalRootInfo[]
-}
-
-let listProcessRootsDep: (() => TerminalRootInfo[]) | undefined
-
-function collectAttributionRoots(): TerminalRootInfo[] {
-  try {
-    return listProcessRootsDep?.() ?? []
-  } catch {
-    return []
-  }
+  listProcessRoots: () => TerminalRootInfo[]
 }
 
 export function registerDiagnosticsIpc(ipcMain: IpcMain, deps: DiagnosticsIpcDependencies): void {
-  listProcessRootsDep = deps.listProcessRoots
+  const threadCounts = throttledSample<ReadonlyMap<number, number>, [readonly number[]]>(
+    new Map(),
+    THREAD_SAMPLE_THROTTLE_MS,
+    sampleThreadCounts,
+  )
+  const childProcesses = throttledSample<readonly ProcessMetricSample[], [readonly number[]]>(
+    [],
+    CHILD_PROCESS_SAMPLE_THROTTLE_MS,
+    (pids) => sampleChildProcessMetrics(process.pid, pids),
+  )
+  const systemMemory = throttledSample<SystemMemorySample | undefined, []>(
+    undefined,
+    SYSTEM_MEMORY_SAMPLE_THROTTLE_MS,
+    sampleSystemMemory,
+  )
+  // Per-workspace memory reads the live roots at each sample, so it follows spawns and suspends.
+  const workspaceMemory = throttledSample<WorkspaceMemorySample[], []>([], WORKSPACE_MEMORY_SAMPLE_THROTTLE_MS, () =>
+    sampleWorkspaceMemory(deps.listProcessRoots()),
+  )
+
   ipcMain.handle('diagnostics:log', async (_, input: DiagnosticLogInput) => {
     return deps.writeDiagnosticLog(input)
   })
@@ -149,22 +100,22 @@ export function registerDiagnosticsIpc(ipcMain: IpcMain, deps: DiagnosticsIpcDep
       () => app.getAppMetrics() as unknown as RawProcessMetric[],
       Date.now(),
       { pid: process.pid, heapUsedBytes: heap.heapUsed, heapTotalBytes: heap.heapTotal },
-      threadCountCache,
-      childProcessMetricCache,
+      threadCounts.latest,
+      childProcesses.latest,
     )
     const electronPids = snapshot.processes
       .filter((metric) => metric.type !== 'Child')
       .map((metric) => metric.pid)
       .filter((pid) => Number.isInteger(pid))
-    maybeRefreshThreadCounts(electronPids)
-    maybeRefreshChildProcessMetrics(electronPids)
-    maybeRefreshSystemMemory()
-    maybeRefreshWorkspaceMemory()
+    threadCounts.refresh(electronPids)
+    childProcesses.refresh(electronPids)
+    systemMemory.refresh()
+    workspaceMemory.refresh()
     const reapEvents = listRecentReapEvents()
     return {
       ...snapshot,
-      systemMemory: systemMemoryCache,
-      workspaceMemory: workspaceMemoryCache,
+      systemMemory: systemMemory.latest,
+      workspaceMemory: workspaceMemory.latest,
       ...(reapEvents.length > 0 ? { reapEvents } : {}),
     }
   })

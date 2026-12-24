@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-import { offerDockDiff, type DockDiffRequest, type DockDiffTarget } from './dock-diff'
+import { offerToFirstTaker, type DockDiffOffer, type DockDiffRequest, type DockDiffTarget } from './dock-diff'
 import { test } from 'vitest'
 
 test('window-ipc', async () => {
@@ -60,8 +60,9 @@ test('window-ipc', async () => {
     focusKind: 'unstaged' as const,
   }
 
-  function offer(targets: DockDiffTarget[], patch: Partial<Parameters<typeof offerDockDiff>[0]> = {}) {
-    return offerDockDiff({ targets, payload: PAYLOAD, subscribe, waitMs: 20, totalMs: 200, ...patch })
+  async function offer(targets: DockDiffTarget[], patch: Partial<DockDiffOffer> = {}) {
+    const asked = { targets, payload: PAYLOAD, subscribe, waitMs: 20, totalMs: 200, ...patch }
+    return (await offerToFirstTaker(asked)) !== null
   }
 
   /* ── the findings ─────────────────────────────────────────────────────────── */
@@ -153,7 +154,6 @@ test('window-ipc', async () => {
 // the dock, and the input main refuses before any window is asked.
 
 test('Add to chat is offered one window at a time, and answers the window that took it', async () => {
-  const { offerToFirstTaker } = await import('./dock-diff')
   type Request = { requestId: string; workspaceId: string; text: string }
   const listeners = new Set<(from: unknown, requestId: unknown) => void>()
   const asked: string[] = []

@@ -172,13 +172,13 @@ import { extensionManifest, writeExtensionFolder } from '../../tests/extension-f
 const NOT_DRIVEN: ReadonlyArray<{ file: string; registers: string; channel: string; why: string }> = [
   {
     file: 'src/main/ipc/window-ipc.ts',
-    registers: "'window:dock-diff-ack'",
+    registers: 'channels.ack',
     channel: 'window:dock-diff-ack',
     why: 'registered per dock offer, while it waits for a window to take it',
   },
   {
     file: 'src/main/ipc/window-ipc.ts',
-    registers: "'window:diff-to-chat-ack'",
+    registers: 'channels.ack',
     channel: 'window:diff-to-chat-ack',
     why: 'registered per offer, while it waits for a chat to take it',
   },

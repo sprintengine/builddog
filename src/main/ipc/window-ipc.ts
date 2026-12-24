@@ -1,12 +1,6 @@
 import { isAbsolute } from 'node:path'
 import { app, BrowserWindow, screen, shell, type IpcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
-import {
-  offerDockDiff,
-  offerToFirstTaker,
-  readDiffToChatInput,
-  type DiffToChatRequest,
-  type DockDiffRequest,
-} from './dock-diff'
+import { offerToFirstTaker, readDiffToChatInput, type DiffToChatRequest, type DockDiffRequest } from './dock-diff'
 import { isHiddenPageWindow } from '../hidden-pages/hidden-page-window'
 import { readScreenPoint, windowAtPoint } from './window-at-point'
 import { safeWindowExternalUrl } from './external-url'
@@ -18,6 +12,9 @@ import type {
   DiffToChatResult,
   DockDiffToWorkspaceResult,
   OpenAuxWindowResult,
+  WindowBounds,
+  WindowPlacement,
+  WindowState,
 } from '../../shared/electron-api'
 import { DIFF_TO_CHAT_MAX_CHARS } from '../../shared/ipc/window'
 import { copy } from '../../shared/copy'
@@ -26,24 +23,6 @@ import { copy } from '../../shared/copy'
 // belongs to the window it came from, and only `pane-popout:open` records that
 // (pane-popout-ipc.ts) — opened here it would be a window nobody could dock.
 const AUX_WINDOW_KINDS: readonly AuxWindowKind[] = ['diff', 'file']
-
-type WindowState = {
-  isMaximized: boolean
-  isFullScreen: boolean
-}
-
-type WindowBounds = {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
-type WindowPlacement = {
-  bounds: WindowBounds
-  isMaximized: boolean
-  displayId: number | null
-}
 
 function getWindowState(win: BrowserWindow): WindowState {
   return {
@@ -93,6 +72,14 @@ function getRequestWindow(event: IpcMainInvokeEvent): BrowserWindow | null {
   const win = BrowserWindow.fromWebContents(event.sender)
   if (!win || win.isDestroyed()) return null
   return win
+}
+
+/** Every open window but the one asking; each decides for itself whether the message is its own. */
+function sendToOtherWindows(event: IpcMainInvokeEvent, channel: string, payload: unknown): void {
+  const sender = BrowserWindow.fromWebContents(event.sender)
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (win !== sender && !win.isDestroyed()) win.webContents.send(channel, payload)
+  }
 }
 
 type RegisterWindowIpcOptions = {
@@ -223,11 +210,7 @@ export function registerWindowIpc(ipcMain: IpcMain, options: RegisterWindowIpcOp
       if (!workspaceId || !path || !name) return
       // Broadcast to every other window; only the one whose model owns the
       // workspace acts on it (others no-op), so we avoid tracking window ownership.
-      const sender = BrowserWindow.fromWebContents(event.sender)
-      for (const win of BrowserWindow.getAllWindows()) {
-        if (win === sender || win.isDestroyed()) continue
-        win.webContents.send('workspace:dock-file', { workspaceId, path, name })
-      }
+      sendToOtherWindows(event, 'workspace:dock-file', { workspaceId, path, name })
     },
   )
 
@@ -236,12 +219,40 @@ export function registerWindowIpc(ipcMain: IpcMain, options: RegisterWindowIpcOp
   ipcMain.handle('window:paths-removed', (event, input: unknown) => {
     const paths = Array.isArray(input) ? input.filter((path): path is string => typeof path === 'string' && !!path) : []
     if (paths.length === 0) return
-    const sender = BrowserWindow.fromWebContents(event.sender)
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (win === sender || win.isDestroyed()) continue
-      win.webContents.send('workspace:paths-removed', paths)
-    }
+    sendToOtherWindows(event, 'workspace:paths-removed', paths)
   })
+
+  /** The hand-off both of the diff window's offers make; the window that took it, or null. */
+  const offerToWorkspaceWindows = async <Request extends { requestId: string }>(
+    event: IpcMainInvokeEvent,
+    channels: { push: string; ack: string },
+    payload: Omit<Request, 'requestId'>,
+  ): Promise<BrowserWindow | null> => {
+    const sender = BrowserWindow.fromWebContents(event.sender)
+    // Only an aux window hands a diff back; the registry already knows which
+    // those are, so the check costs a Map scan.
+    if (!sender || !options.isAuxWindow(sender)) return null
+    const windows = dockDiffCandidates(sender, options.isAuxWindow)
+    const taker = await offerToFirstTaker<Request>({
+      targets: windows.map((win) => ({
+        id: win,
+        isDestroyed: () => win.isDestroyed(),
+        send: (request) => win.webContents.send(channels.push, request),
+      })),
+      payload,
+      subscribe: (listener) => {
+        // The ack's SENDER, resolved here rather than trusted from the message:
+        // `offerToFirstTaker` compares it with the window it asked, so a window
+        // acking a hand-off it was never sent is ignored.
+        const onAck = (ackEvent: IpcMainEvent, id: unknown): void => {
+          listener(BrowserWindow.fromWebContents(ackEvent.sender), id)
+        }
+        ipcMain.on(channels.ack, onAck)
+        return () => ipcMain.removeListener(channels.ack, onAck)
+      },
+    })
+    return windows.find((win) => win === taker?.id) ?? null
+  }
 
   // The diff window's "Show in the app". Shaped like a docked file, but it is a
   // HAND-OFF rather than a broadcast, and the difference is the whole point:
@@ -251,7 +262,7 @@ export function registerWindowIpc(ipcMain: IpcMain, options: RegisterWindowIpcOp
   // Main still tracks no window ownership — the receiving renderer is the only
   // thing that knows which workspaces its model holds — so it ASKS, one window
   // at a time, most likely holder first, and stops at the first that says it
-  // took the diff (`offerDockDiff`). Asking them all at once was the original
+  // took the diff (`offerToFirstTaker`). Asking them all at once was the original
   // bug: acting on the request is what a window acks, so two windows holding
   // the same workspace both opened a Diff tab and both flipped the sticky
   // preference before either answer came back. Silence from all of them is
@@ -281,32 +292,12 @@ export function registerWindowIpc(ipcMain: IpcMain, options: RegisterWindowIpcOp
       // up in the repository's own lists and shows all changes if it is gone.
       const changelistId =
         typeof input?.changelistId === 'string' && input.changelistId.trim() ? input.changelistId.trim() : null
-      const sender = BrowserWindow.fromWebContents(event.sender)
-      // Only an aux window hands a diff back; the registry already knows which
-      // those are, so the check costs a Map scan.
-      if (!sender || !options.isAuxWindow(sender)) return { accepted: false }
-      const windows = dockDiffCandidates(sender, options.isAuxWindow)
-      if (windows.length === 0) return { accepted: false }
-
-      const accepted = await offerDockDiff({
-        targets: windows.map((win) => ({
-          id: win,
-          isDestroyed: () => win.isDestroyed(),
-          send: (request: DockDiffRequest) => win.webContents.send('workspace:dock-diff', request),
-        })),
-        payload: { workspaceId, repoRoot, focusPath, focusKind, changelistId },
-        subscribe: (listener) => {
-          // The ack's SENDER, resolved here rather than trusted from the message:
-          // `offerDockDiff` compares it with the window it asked, so a window
-          // acking a hand-off it was never sent is ignored.
-          const onAck = (ackEvent: IpcMainEvent, id: unknown): void => {
-            listener(BrowserWindow.fromWebContents(ackEvent.sender), id)
-          }
-          ipcMain.on('window:dock-diff-ack', onAck)
-          return () => ipcMain.removeListener('window:dock-diff-ack', onAck)
-        },
-      })
-      return { accepted }
+      const taker = await offerToWorkspaceWindows<DockDiffRequest>(
+        event,
+        { push: 'workspace:dock-diff', ack: 'window:dock-diff-ack' },
+        { workspaceId, repoRoot, focusPath, focusKind, changelistId },
+      )
+      return { accepted: taker !== null }
     },
   )
 
@@ -318,29 +309,14 @@ export function registerWindowIpc(ipcMain: IpcMain, options: RegisterWindowIpcOp
   ipcMain.handle('window:diff-to-chat', async (event, input: unknown): Promise<DiffToChatResult> => {
     const payload = readDiffToChatInput(input, DIFF_TO_CHAT_MAX_CHARS)
     if (!payload) return { accepted: false, refused: true }
-    const sender = BrowserWindow.fromWebContents(event.sender)
-    if (!sender || !options.isAuxWindow(sender)) return { accepted: false }
-    const windows = dockDiffCandidates(sender, options.isAuxWindow)
-    if (windows.length === 0) return { accepted: false }
-    const taker = await offerToFirstTaker<DiffToChatRequest>({
-      targets: windows.map((win) => ({
-        id: win,
-        isDestroyed: () => win.isDestroyed(),
-        send: (request) => win.webContents.send('workspace:diff-to-chat', request),
-      })),
+    const taker = await offerToWorkspaceWindows<DiffToChatRequest>(
+      event,
+      { push: 'workspace:diff-to-chat', ack: 'window:diff-to-chat-ack' },
       payload,
-      subscribe: (listener) => {
-        const onAck = (ackEvent: IpcMainEvent, id: unknown): void => {
-          listener(BrowserWindow.fromWebContents(ackEvent.sender), id)
-        }
-        ipcMain.on('window:diff-to-chat-ack', onAck)
-        return () => ipcMain.removeListener('window:diff-to-chat-ack', onAck)
-      },
-    })
-    const took = taker?.id
-    if (took instanceof BrowserWindow && !took.isDestroyed()) {
-      if (took.isMinimized()) took.restore()
-      took.focus()
+    )
+    if (taker && !taker.isDestroyed()) {
+      if (taker.isMinimized()) taker.restore()
+      taker.focus()
     }
     return { accepted: taker !== null }
   })
@@ -443,22 +419,6 @@ function normalizeStringParams(input: unknown): Record<string, string> {
 
 function normalizeWindowBounds(input: unknown): WindowBounds | null {
   if (!input || typeof input !== 'object') return null
-  const bounds = input as Partial<WindowBounds>
-  const x = bounds.x
-  const y = bounds.y
-  const width = bounds.width
-  const height = bounds.height
-  if (
-    typeof x !== 'number' ||
-    typeof y !== 'number' ||
-    typeof width !== 'number' ||
-    typeof height !== 'number' ||
-    !Number.isFinite(x) ||
-    !Number.isFinite(y) ||
-    !Number.isFinite(width) ||
-    !Number.isFinite(height)
-  ) {
-    return null
-  }
-  return { x, y, width, height }
+  const { x, y, width, height } = input as WindowBounds
+  return [x, y, width, height].every(Number.isFinite) ? { x, y, width, height } : null
 }

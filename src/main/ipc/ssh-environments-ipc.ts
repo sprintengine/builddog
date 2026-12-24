@@ -1,6 +1,6 @@
 import type { IpcMain } from 'electron'
 
-import { isResidentsContainer, parseContainerHost } from '../../shared/containers'
+import { isResidentsContainer, parseContainerHost, type ContainerHost } from '../../shared/containers'
 import { SSH_ENV_CHANNELS } from '../../shared/ssh-environments'
 import type { ContainerMachines } from '../environments/container/container-machines'
 import { openLearnedSshPlace, type LearnedSshPlace } from '../environments/ssh/learned-ssh'
@@ -44,7 +44,7 @@ export function registerSshEnvironmentsIpc(
     | 'unpushed'
     | 'installAgent'
   >,
-): () => void {
+): void {
   const handle = (channel: string, run: (payload: unknown) => unknown) =>
     ipcMain.handle(channel, (_event, payload) => run(payload))
   // The long-lived agents' container is not among the machines that a window lists, manages or deletes.
@@ -111,40 +111,19 @@ export function registerSshEnvironmentsIpc(
     }),
   )
   const noHost = { ok: false as const, message: copy.main.ipc.sshEnvironmentsIpc.thatIsNotAMachine }
-  handle(SSH_ENV_CHANNELS.dockerStatus, (payload) => {
-    const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
-    return host
-      ? containers.status(host)
-      : { state: 'unreachable', words: noHost.message, imageReady: false, canStart: null }
-  })
-  handle(SSH_ENV_CHANNELS.startDocker, (payload) => {
-    const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
-    return host
-      ? containers.startDocker(host)
-      : { state: 'unreachable', words: noHost.message, imageReady: false, canStart: null }
-  })
-  handle(SSH_ENV_CHANNELS.installDocker, (payload) => {
-    const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
-    return host
-      ? containers.installDocker(host)
-      : { state: 'unreachable', words: noHost.message, imageReady: false, canStart: null }
-  })
-  handle(SSH_ENV_CHANNELS.repoCache, (payload) => {
-    const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
-    return host ? containers.repoCache(host) : null
-  })
-  handle(SSH_ENV_CHANNELS.clearRepoCache, (payload) => {
-    const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
-    return host ? containers.clearRepoCache(host) : noHost
-  })
-  handle(SSH_ENV_CHANNELS.gitHubSignedIn, (payload) => {
-    const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
-    return host ? containers.gitHubSignedIn(host) : null
-  })
-  handle(SSH_ENV_CHANNELS.signInGitHub, (payload) => {
-    const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
-    return host ? containers.signInGitHub(host) : noHost
-  })
+  const noDocker = { state: 'unreachable', words: noHost.message, imageReady: false, canStart: null }
+  const byHost = (channel: string, run: (host: ContainerHost) => unknown, refusal: unknown) =>
+    handle(channel, (payload) => {
+      const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
+      return host ? run(host) : refusal
+    })
+  byHost(SSH_ENV_CHANNELS.dockerStatus, (host) => containers.status(host), noDocker)
+  byHost(SSH_ENV_CHANNELS.startDocker, (host) => containers.startDocker(host), noDocker)
+  byHost(SSH_ENV_CHANNELS.installDocker, (host) => containers.installDocker(host), noDocker)
+  byHost(SSH_ENV_CHANNELS.repoCache, (host) => containers.repoCache(host), null)
+  byHost(SSH_ENV_CHANNELS.clearRepoCache, (host) => containers.clearRepoCache(host), noHost)
+  byHost(SSH_ENV_CHANNELS.gitHubSignedIn, (host) => containers.gitHubSignedIn(host), null)
+  byHost(SSH_ENV_CHANNELS.signInGitHub, (host) => containers.signInGitHub(host), noHost)
   byId(SSH_ENV_CHANNELS.containerUnpushed, (id) => containers.unpushed(id))
   byId(SSH_ENV_CHANNELS.containerStart, (id) => machines.startChatContainer(id))
   byId(SSH_ENV_CHANNELS.containerInUse, (id) => machines.markChatContainerUsed(id))
@@ -153,39 +132,8 @@ export function registerSshEnvironmentsIpc(
       ? containers.installAgent(id, payload.cli)
       : unknown,
   )
-  const onAnswer = (_event: unknown, payload: unknown) => {
-    const id = (payload as { id?: unknown } | null)?.id
-    const answer = (payload as { answer?: unknown } | null)?.answer
+  ipcMain.on(SSH_ENV_CHANNELS.answer, (_event, payload: unknown) => {
+    const { id, answer } = (payload ?? {}) as { id?: unknown; answer?: unknown }
     if (typeof id === 'string') machines.answer(id, typeof answer === 'string' ? answer : null)
-  }
-  ipcMain.on(SSH_ENV_CHANNELS.answer, onAnswer)
-  return () => {
-    for (const channel of [
-      SSH_ENV_CHANNELS.list,
-      SSH_ENV_CHANNELS.suggestions,
-      SSH_ENV_CHANNELS.resolve,
-      SSH_ENV_CHANNELS.add,
-      SSH_ENV_CHANNELS.update,
-      SSH_ENV_CHANNELS.connect,
-      SSH_ENV_CHANNELS.disconnect,
-      SSH_ENV_CHANNELS.stopServer,
-      SSH_ENV_CHANNELS.upgradeServer,
-      SSH_ENV_CHANNELS.diagnostics,
-      SSH_ENV_CHANNELS.signIn,
-      SSH_ENV_CHANNELS.forget,
-      SSH_ENV_CHANNELS.dockerStatus,
-      SSH_ENV_CHANNELS.startDocker,
-      SSH_ENV_CHANNELS.installDocker,
-      SSH_ENV_CHANNELS.repoCache,
-      SSH_ENV_CHANNELS.clearRepoCache,
-      SSH_ENV_CHANNELS.gitHubSignedIn,
-      SSH_ENV_CHANNELS.signInGitHub,
-      SSH_ENV_CHANNELS.containerUnpushed,
-      SSH_ENV_CHANNELS.containerStart,
-      SSH_ENV_CHANNELS.containerInUse,
-      SSH_ENV_CHANNELS.containerInstallAgent,
-    ])
-      ipcMain.removeHandler(channel)
-    ipcMain.removeListener(SSH_ENV_CHANNELS.answer, onAnswer)
-  }
+  })
 }
