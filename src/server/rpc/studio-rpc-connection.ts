@@ -73,6 +73,7 @@ import type { StudioResidentComputer } from './studio-resident-computer'
 import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
 import type { HomeMachineService } from '../home-machine/home-machine-service'
 import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
@@ -1855,7 +1856,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         try {
           handleLine(line)
         } catch (error) {
-          options.log?.(`BuildDog RPC frame failed: ${error instanceof Error ? error.message : String(error)}`)
+          options.log?.(`BuildDog RPC frame failed: ${errorMessage(error)}`)
           bye('internal_error', copy.server.rpc.studioRpcConnection.buildDogCouldNotHandleThat, 1_000)
           return
         }
