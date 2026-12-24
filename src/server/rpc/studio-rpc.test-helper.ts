@@ -40,6 +40,7 @@ import type { CliRuntimes } from '../../main/cli-runtimes'
 import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
 import type { StudioPhoneReads } from '../phone/phone-reads'
 import type { StudioChatLifecycleDomain } from '../chat-lifecycle/chat-lifecycle-domain'
+import type { ChatTransferDomain } from '../chat-transfer/chat-transfer-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import type { StudioAgentSettings } from '../agent-settings/agent-settings-domain'
 import type { StudioAgentSetup } from '../agent-setup/agent-setup-domain'
@@ -430,6 +431,7 @@ export async function startTestServer(
     schedules?: StudioSchedulesDomain
     chatLifecycle?: StudioChatLifecycleDomain
     homeMachine?: HomeMachineService
+    chatTransfers?: ChatTransferDomain
     sharedPlaces?: SharedPlacesService
     updates?: StudioUpdates
     protocol?: StudioProtocolWindow
@@ -498,6 +500,7 @@ export async function startTestServer(
     ...(input.schedules ? { schedules: input.schedules } : {}),
     ...(input.chatLifecycle ? { chatLifecycle: input.chatLifecycle } : {}),
     ...(input.homeMachine ? { homeMachine: input.homeMachine } : {}),
+    ...(input.chatTransfers ? { chatTransfers: input.chatTransfers } : {}),
     ...(input.sharedPlaces ? { sharedPlaces: input.sharedPlaces } : {}),
     ...(input.updates ? { updates: input.updates } : {}),
     ...(input.protocol ? { protocol: input.protocol } : {}),

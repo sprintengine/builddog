@@ -1,0 +1,229 @@
+import { create } from 'zustand'
+
+import {
+  carryChat,
+  keepChat,
+  type ChatTransferProgress,
+  type ChatTransferResult,
+  type ChatTransferSide,
+} from '../../../../../../packages/client-runtime/src/public'
+import { formatEnvironmentRoute } from '../../../../../../packages/studio-protocol/src/environment'
+import type { ConversationTransfer } from '../../../../../../packages/conversation-protocol/src/events'
+import { copy } from '../../../../../shared/copy'
+import { machineNameOf, resolveMachineIdentity, type MachineIdentity } from '../../../../../shared/machine-identity'
+import { currentEnvironments } from '../../../hooks/useEnvironments'
+import { followedEnvironmentChats, WINDOW_STUDIO_TARGET } from '../../../studio/environmentChats'
+import { environmentCommandId, withEnvironmentStudio, WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
+import { showToast } from '../../../store/toastStore'
+import { useWorkspaceStore } from '../../../store/workspaceStore'
+import { shortMachineName } from '../../remote/machineRowModel'
+import { machineCopyOf } from '../agentComposer/newChatMachines'
+import { requestChatLinkOpen } from './environmentChatOpenRequest'
+
+// "Continue on another machine": which machines can take a chat, and the moves
+// that this window carries now. The carrying itself is every client's
+// (`carryChat`, packages/client-runtime). This window reads the chat from one
+// machine and hands it to the other, so a move stops when the window closes.
+// The chat then says that the move did not finish, and offers to go on.
+
+const words = copy.panels.agentChat.chatTransfer
+
+/** A machine that a chat can continue on. */
+export type ChatTransferMachine = {
+  route: string
+  environmentId: string
+  name: string
+  /** How the machine is drawn; null for this computer, which has no mark. */
+  identity: MachineIdentity | null
+  /** A workspace there in the chat's repository. */
+  project: string
+}
+
+/** A chat by the route of the machine that keeps it. */
+export type TransferChat = { route: string; workspaceId: string; agentId: string }
+
+type Running = { machine: string; progress: ChatTransferProgress; cancel: () => void }
+
+/** The moves that this window carries now, by `chatTransferKey`. */
+export const useChatTransferStore = create<{ running: Readonly<Record<string, Running>> }>()(() => ({ running: {} }))
+
+export const chatTransferKey = (chat: Pick<TransferChat, 'route' | 'workspaceId'>) =>
+  `${chat.route}\n${chat.workspaceId}`
+
+function setRunning(key: string, running: Running | null): void {
+  useChatTransferStore.setState((state) => {
+    const { [key]: _gone, ...rest } = state.running
+    return { running: running ? { ...rest, [key]: running } : rest }
+  })
+}
+
+const sourceOf = (route: string) => followedEnvironmentChats().find((source) => source.route === route)
+const environmentOf = (route: string) =>
+  currentEnvironments().find((entry) => entry.routes.some((known) => formatEnvironmentRoute(known) === route))
+
+function machineOf(route: string): { name: string; identity: MachineIdentity | null } {
+  const entry = environmentOf(route)
+  if (route === WINDOW_STUDIO_ROUTE || !entry) return { name: WINDOW_STUDIO_TARGET.name, identity: null }
+  const identity = resolveMachineIdentity(entry.machine, useWorkspaceStore.getState().appSettings.machineMarks)
+  return { name: machineNameOf(identity, shortMachineName(entry.displayName)), identity }
+}
+
+/**
+ * The connected machines that have the repository that a chat is in. Null when
+ * the move cannot be offered at all: the chat's machine does not serve it, or
+ * no other machine that serves it is connected.
+ */
+export function chatTransferMachines(chat: Pick<TransferChat, 'route' | 'workspaceId'>): ChatTransferMachine[] | null {
+  const from = sourceOf(chat.route)?.snapshot()
+  if (!from?.rows.chatRecord?.transfer) return null
+  const repository = from.rows.browse?.workspaces.find((entry) => entry.id === chat.workspaceId)?.repository ?? null
+  let connected = 0
+  const machines: ChatTransferMachine[] = []
+  for (const source of followedEnvironmentChats()) {
+    const { route, environmentId, rows, stale } = source.snapshot()
+    const entry = environmentOf(route)
+    if (route === chat.route || !environmentId || environmentId === from.environmentId) continue
+    if (stale || !rows.browse?.reachable || !rows.chatRecord?.transfer || entry?.guest || entry?.chatContainer) continue
+    connected += 1
+    const project = machineCopyOf(rows.browse, repository)
+    if (project && !machines.some((machine) => machine.environmentId === environmentId))
+      machines.push({ route, environmentId, ...machineOf(route), project: project.id })
+  }
+  return connected > 0 ? machines : null
+}
+
+/** What a window calls the machine of an environment: its own name for it, else the name that the chat kept. */
+export function transferMachineName(to: { environmentId: string; name: string }): string {
+  const route = routeOfEnvironment(to.environmentId)
+  return route ? machineOf(route).name : to.name
+}
+
+/** The route that this window follows an environment by; null for one that it does not follow. */
+export function routeOfEnvironment(environmentId: string): string | null {
+  return followedEnvironmentChats().find((source) => source.environmentId() === environmentId)?.route ?? null
+}
+
+function side(route: string): ChatTransferSide | null {
+  const environmentId = sourceOf(route)?.environmentId()
+  if (!environmentId) return null
+  const { name } = machineOf(route)
+  return {
+    place: { environmentId, name },
+    ask: (work, timeoutMs) => withEnvironmentStudio({ route, name }, work, { timeoutMs, onlyWhenConnected: true }),
+  }
+}
+
+// The chats that a person has in front of them, by their views. A chat that
+// has moved opens in the place of one, and is only told of otherwise.
+const inFront = new Map<string, () => boolean>()
+
+/** Say whether a chat's view is in front, for as long as the view is there. */
+export function noteChatInFront(key: string, front: () => boolean): () => void {
+  inFront.set(key, front)
+  return () => {
+    if (inFront.get(key) === front) inFront.delete(key)
+  }
+}
+
+/** Open a chat on a machine once that machine lists it, which it may not yet do for one that has just arrived. */
+export function openTransferredChat(place: { environmentId: string; workspaceId: string }): void {
+  const open = () =>
+    requestChatLinkOpen({ kind: 'chat', environmentId: place.environmentId, chatId: place.workspaceId, agentId: null })
+  const route = routeOfEnvironment(place.environmentId)
+  const source = route ? sourceOf(route) : undefined
+  const listed = () => source?.snapshot().rows.browse?.workspaces.some((entry) => entry.id === place.workspaceId)
+  if (!source || listed()) return open()
+  const done = () => {
+    clearTimeout(timer)
+    stop()
+    open()
+  }
+  const timer = setTimeout(done, 10_000)
+  const stop = source.watch(() => {
+    if (listed()) done()
+  })
+  source.refresh()
+}
+
+/** Move a chat to a machine, and open it there. Asked again after a move that did not finish, it goes on with it. */
+export async function moveChatToMachine(
+  chat: TransferChat,
+  title: string,
+  to: Pick<ChatTransferMachine, 'route' | 'name' | 'project'>,
+): Promise<void> {
+  const key = chatTransferKey(chat)
+  if (useChatTransferStore.getState().running[key]) return
+  const source = side(chat.route)
+  const destination = side(to.route)
+  if (!source || !destination) return refused(title, to.name, words.machineNotConnected(to.name))
+  const stop = new AbortController()
+  const cancel = () => stop.abort()
+  setRunning(key, { machine: to.name, progress: { stage: 'packing' }, cancel })
+  try {
+    const result = await carryChat({
+      chat: { workspaceId: chat.workspaceId, agentId: chat.agentId },
+      source,
+      destination,
+      project: to.project,
+      commandId: environmentCommandId,
+      signal: stop.signal,
+      onProgress: (progress) => setRunning(key, { machine: to.name, progress, cancel }),
+    })
+    settled(key, title, to.name, destination.place.environmentId, result)
+  } finally {
+    setRunning(key, null)
+    sourceOf(chat.route)?.refresh()
+  }
+}
+
+/** Go on with a move that did not finish. */
+export function resumeTransfer(chat: TransferChat, title: string, transfer: ConversationTransfer): void {
+  const name = transferMachineName(transfer.to)
+  const route = routeOfEnvironment(transfer.to.environmentId)
+  const to = chatTransferMachines(chat)?.find((machine) => machine.route === route)
+  if (to) void moveChatToMachine(chat, title, to)
+  else refused(title, name, route && side(route) ? words.noCopyThere(name) : words.machineNotConnected(name))
+}
+
+/** Give a chat back to its machine after a move that did not finish, unless the other machine has it. */
+export async function keepTransferredChat(
+  chat: TransferChat,
+  title: string,
+  transfer: ConversationTransfer,
+): Promise<void> {
+  const source = side(chat.route)
+  const name = transferMachineName(transfer.to)
+  if (!source) return refused(title, name, words.machineNotConnected(machineOf(chat.route).name))
+  const route = routeOfEnvironment(transfer.to.environmentId)
+  const away: ChatTransferSide = {
+    place: transfer.to,
+    ask: () => Promise.reject(new Error(words.machineNotConnected(name))),
+  }
+  const result = await keepChat({
+    chat: { workspaceId: chat.workspaceId, agentId: chat.agentId },
+    source,
+    destination: (route && side(route)) || away,
+    commandId: environmentCommandId,
+    transferId: transfer.transferId,
+  })
+  settled(chatTransferKey(chat), title, name, transfer.to.environmentId, result)
+}
+
+function refused(title: string, machine: string, why: string): void {
+  showToast({ tone: 'error', title: words.couldNotMove(title, machine), description: why })
+}
+
+function settled(key: string, title: string, machine: string, environmentId: string, result: ChatTransferResult): void {
+  if (!result.ok) {
+    if (!result.cancelled)
+      refused(title, machine, result.stayed ? result.message : words.mayHaveArrived(result.message))
+    return
+  }
+  const place = { environmentId, workspaceId: result.arrival.workspaceId }
+  if (inFront.get(key)?.()) return openTransferredChat(place)
+  showToast({
+    tone: 'good',
+    title: words.moved(title, machine),
+    actions: [{ id: 'open', label: words.open, run: () => openTransferredChat(place) }],
+  })
+}

@@ -67,6 +67,8 @@ export interface ChatListRow {
    * it, which `worktree` says.
    */
   movable?: boolean;
+  /** Its desktop hands chats to other machines (`chat-transfer`). */
+  transferable?: boolean;
   thread: ConversationThread;
 }
 
@@ -263,6 +265,8 @@ export function buildChatRows(input: {
   manage: boolean;
   /** The desktop moves its chats to another of its projects, and this pairing may ask it to (`chat-move`). */
   move?: boolean;
+  /** It hands chats to other machines (`chat-transfer`). */
+  transfer?: boolean;
 }): ChatListRow[] {
   const byId = new Map((input.workspaces ?? []).map((workspace) => [workspace.workspaceId, workspace]));
   const listed: ChatListRow[] = [];
@@ -284,11 +288,16 @@ export function buildChatRows(input: {
       canMarkUnread: input.manage,
       snoozable: input.manage,
       ...(input.move && input.manage ? { movable: true } : {}),
+      ...(input.transfer ? { transferable: true } : {}),
       thread,
     });
   }
   const counts = countWorkspaceChats(listed);
-  return listed.map((row) => ({ ...row, workspaceChats: counts.get(chatWorkspaceKey(row)) ?? 1 }));
+  return listed.map(({ transferable, ...row }) => {
+    const workspaceChats = counts.get(chatWorkspaceKey(row)) ?? 1;
+    // A chat with several agents stays where it is, as on the desktop.
+    return { ...row, ...(transferable && workspaceChats === 1 ? { transferable } : {}), workspaceChats };
+  });
 }
 
 /** How many listed chats each workspace holds, keyed as `chatWorkspaceKey` does. */

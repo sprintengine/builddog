@@ -1,3 +1,4 @@
+import { LOCAL_MACHINE_MARK_ID, shortHostName } from '../../shared/machine-identity'
 import { randomUUID } from 'node:crypto'
 import type { McpServerConfig } from '../../shared/electron-api'
 import { homedir, hostname } from 'node:os'
@@ -75,6 +76,8 @@ import {
 } from '../../main/conversation-first-messages'
 import { createSubagentLifecycle, subagentChangesOf } from '../../main/subagent-lifecycle'
 import { createConversationCheckoutChanges } from '../../main/conversation-checkout-changes'
+import { createChatTransferDomain } from '../chat-transfer/chat-transfer-domain'
+import { readChatPictures } from '../../main/chat-export/chat-export-source'
 import { createConversationImportService } from '../../main/conversation-import/conversation-import-service'
 import { createChatSessionRecord, RECORDED_CHAT_PROVIDERS } from '../../main/conversation-import/chat-session-record'
 import { createConversationModelCatalog } from '../../main/conversation-model-catalog'
@@ -835,6 +838,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   const conversationRuntime = new ConversationRuntime({
     database,
     secretMask,
+    // Set below, once what it stands on is built; no chat starts before then.
+    chatAway: (chat) => chatTransfers.away(chat),
     beforeSessionStart: beforeChatSessionStart({
       noteAgentLaunch: () => noteAgentLaunch(),
       beforeAgentStart: async (input) => {
@@ -1362,6 +1367,39 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           if (sessionId) ids.push(sessionId)
         }
       return ids
+    },
+  })
+
+  // Chats that go on on another of the owner's machines, and those that come
+  // from one (chat-transfer-domain.ts).
+  const chatTransfers = createChatTransferDomain({
+    database,
+    dataDir: () => dataDir,
+    record: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
+    runtime: conversationRuntime,
+    readPictures: (events) => readChatPictures(conversationRuntime, events),
+    messageWaiting: (workspaceId) => messageWaitingIn(workspaceId),
+    createWorkspace: (request) => {
+      const created = workspaceSyncService.createWorkspace(request, 'system')
+      return created.ok ? { ok: true, workspaceId: created.result.workspace.id } : created
+    },
+    removeWorkspace: (workspaceId) => {
+      workspaceSyncService.removeWorkspace(workspaceId, 'system')
+    },
+    settle: (workspaceId, settled) => void conversationLifecycle.settle(workspaceId, settled, 'system'),
+    send: async (chat, message, commandId) => {
+      const host = createConversationHost({ origin: { kind: 'studio', reason: 'chat-transfer' } })
+      const key = host.resolveKey(chat.workspaceId, chat.agentId)
+      const sent = key && (await host.command(key, 'studio-chat-transfer', commandId, { kind: 'send', message }))
+      // not-copy: it goes to the diagnostics log.
+      if (!sent?.ok) throw new Error(sent ? sent.message : 'the chat has no folder')
+    },
+    name: () =>
+      agentLaunchSettings.get().machineMarks?.[LOCAL_MACHINE_MARK_ID]?.name?.trim() || shortHostName(readHostName()),
+    installed: (cli) =>
+      knownCliAvailability({ cliRuntimes: agentLaunchSettings.get().cliRuntimes })[cli]?.installed !== false,
+    log: (message) => {
+      void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Chat transfer', message })
     },
   })
 
@@ -2710,6 +2748,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     conversationModelCatalog,
     conversationLaunchService,
     conversationImport,
+    /** Chats that go on on another machine, and those that come from one. */
+    chatTransfers,
     resolveAgentPermissionPreset,
     createConversationHost,
     /** This machine's own kind and colour, as a paired device draws it. */

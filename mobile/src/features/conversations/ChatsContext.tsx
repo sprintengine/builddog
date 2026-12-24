@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Linking } from "react-native";
 
 import { createChatLifecycleApi, type ChatChange, type ChatLifecycleApi } from "../../api/chatLifecycle";
 import { chatOffersNow, useChatOffersOf, type PhoneChatOffers } from "../../api/chatOffers";
@@ -60,6 +61,17 @@ import { SessionDataContext } from "../../navigation/SessionDataProvider";
 import { chatMachinesOf, type ChatMachine } from "../doors/machineDoors";
 import { chatListIdOf, containerChatRows, desktopIdOf } from "./containerChats";
 import { machineChatSessionsOf, machineChatThreads } from "./machineChats";
+import {
+  keepChatHere,
+  moveChatToMachine,
+  transferProject,
+  type TransferChat,
+  type TransferMachine,
+  type TransferPlace,
+} from "./chatTransfer";
+import type { ChatTransferResult } from "../../../../packages/client-runtime/src/public";
+import type { ConversationTransfer } from "../../../../packages/conversation-protocol/src/public";
+import { chatLinkFor } from "../../../../packages/studio-protocol/src/public";
 import { copy } from "../../../../src/shared/copy";
 
 /** One paired desktop whose projects this phone may read. */
@@ -193,6 +205,19 @@ export interface ChatsValue {
    * that is `movable`.
    */
   moveChat: (row: ChatListRow, project: { folderPath: string; projectName: string }) => Promise<boolean>;
+  /**
+   * The machines that a chat can continue on: the servers this phone lists
+   * chats from that have the chat's repository, read now.
+   */
+  transferMachines: (chat: { deviceId: string; workspaceId: string }) => Promise<TransferMachine[]>;
+  /** Moves the chat with its work to another machine. A toast says how it ended and opens it there. */
+  transferChat: (chat: TransferChat, machine: TransferMachine) => Promise<void>;
+  /** Goes on with a move that did not finish. */
+  resumeTransfer: (chat: TransferChat, transfer: ConversationTransfer) => Promise<void>;
+  /** Gives the chat back to its machine after a move that did not finish, unless the other machine has it. */
+  keepTransferredChat: (chat: TransferChat, transfer: ConversationTransfer) => Promise<void>;
+  /** What this phone calls the machine of an environment; null for one whose chats it does not list. */
+  transferPlaceName: (to: { environmentId: string }) => string | null;
   /**
    * Stars the chat, picks its highlight colour, switches its Auto-settle or
    * Auto compact, or renames it on its desktop, as the desktop's row menu
@@ -496,6 +521,7 @@ export function ChatsProvider({
               workspaces: workspaces?.ok ? (workspaces.data ?? []) : null,
               manage: offers.manage,
               move: offers.move,
+              transfer: offers.transfer,
             }),
             ...(offers.follow && containers
               ? containerChatRows({ deviceId: session.deviceId, desktopName: session.desktopName, chats: containers })
@@ -993,6 +1019,94 @@ export function ChatsProvider({
     },
     [lifecycleFor, refresh],
   );
+  // The servers a chat can move between: every one whose chats are listed here
+  // and that has said its environment id and that it serves moves.
+  const transferPlaces = useMemo(
+    (): TransferPlace[] =>
+      chatClients.flatMap(({ session, machine }) => {
+        const environmentId = machine?.environmentId ?? session.environmentId;
+        return environmentId && offersOf(session).transfer
+          ? [{ deviceId: session.deviceId, name: session.desktopName, environmentId, target: studioTargetOf(session) }]
+          : [];
+      }),
+    [chatClients, offersOf],
+  );
+  const transferPlaceName = useCallback(
+    (to: { environmentId: string }) =>
+      transferPlaces.find((place) => place.environmentId === to.environmentId)?.name ?? null,
+    [transferPlaces],
+  );
+  const transferMachines = useCallback(
+    async (chat: { deviceId: string; workspaceId: string }): Promise<TransferMachine[]> => {
+      const source = transferPlaces.find((place) => place.deviceId === chat.deviceId);
+      const here = await recentWorkspaces(chat.deviceId);
+      if (!source || !here?.ok) return [];
+      const others = transferPlaces.filter((place) => place.environmentId !== source.environmentId);
+      const found = await Promise.all(
+        others.map(async (place) => {
+          const there = await recentWorkspaces(place.deviceId)?.catch(() => null);
+          const project = there?.ok ? transferProject(here.data ?? [], chat.workspaceId, there.data ?? []) : null;
+          return project ? [{ place, project }] : [];
+        }),
+      );
+      return found.flat();
+    },
+    [recentWorkspaces, transferPlaces],
+  );
+  const sayTransferred = useCallback(
+    (chat: TransferChat, to: { environmentId: string; name: string }, result: ChatTransferResult | null) => {
+      const words = copy.panels.agentChat.chatTransfer;
+      void refresh();
+      if (!result || (!result.ok && result.cancelled)) return;
+      if (!result.ok) {
+        toastRef.current.show({
+          title: words.couldNotMove(chat.title, to.name),
+          message: result.stayed ? result.message : words.mayHaveArrived(result.message),
+          tone: "error",
+        });
+        return;
+      }
+      const link = chatLinkFor({ environmentId: to.environmentId, chatId: result.arrival.workspaceId });
+      toastRef.current.show({
+        title: words.moved(chat.title, to.name),
+        tone: "success",
+        ...(link ? { action: { label: words.open, onPress: () => void Linking.openURL(link).catch(() => undefined) } } : {}),
+      });
+    },
+    [refresh],
+  );
+  const transferChat = useCallback(
+    async (chat: TransferChat, machine: TransferMachine) => {
+      const source = transferPlaces.find((place) => place.deviceId === chat.deviceId);
+      if (source) sayTransferred(chat, machine.place, await moveChatToMachine(chat, source, machine));
+    },
+    [sayTransferred, transferPlaces],
+  );
+  const resumeTransfer = useCallback(
+    async (chat: TransferChat, transfer: ConversationTransfer) => {
+      const machine = (await transferMachines(chat)).find(
+        (candidate) => candidate.place.environmentId === transfer.to.environmentId,
+      );
+      if (machine) return transferChat(chat, machine);
+      const words = copy.panels.agentChat.chatTransfer;
+      const name = transferPlaceName(transfer.to) ?? transfer.to.name;
+      toastRef.current.show({
+        title: words.couldNotMove(chat.title, name),
+        message: words.machineNotConnected(name),
+        tone: "error",
+      });
+    },
+    [transferChat, transferMachines, transferPlaceName],
+  );
+  const keepTransferredChat = useCallback(
+    async (chat: TransferChat, transfer: ConversationTransfer) => {
+      const source = transferPlaces.find((place) => place.deviceId === chat.deviceId);
+      const destination = transferPlaces.find((place) => place.environmentId === transfer.to.environmentId) ?? null;
+      if (source)
+        sayTransferred(chat, destination ?? transfer.to, await keepChatHere(chat, source, transfer, destination));
+    },
+    [sayTransferred, transferPlaces],
+  );
   const changeChat = useCallback(
     async (row: ChatListRow, change: ChatChange) => {
       const api = lifecycleFor(row.deviceId);
@@ -1144,6 +1258,11 @@ export function ChatsProvider({
       snoozeChat,
       markUnreadChat,
       moveChat,
+      transferMachines,
+      transferChat,
+      resumeTransfer,
+      keepTransferredChat,
+      transferPlaceName,
       changeChat,
       visitChat,
       chatGrouping,
@@ -1176,6 +1295,11 @@ export function ChatsProvider({
       settleChat,
       snoozeChat,
       markUnreadChat,
+      transferMachines,
+      transferChat,
+      resumeTransfer,
+      keepTransferredChat,
+      transferPlaceName,
       moveChat,
       changeChat,
       visitChat,

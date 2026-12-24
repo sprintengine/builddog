@@ -18,6 +18,10 @@ everything as if it were one computer: every chat and every extension, from
 every machine. Servers do not know about each other, but for the person's
 settings. The client does the joining. (Records 0001 and 0003.)
 
+A chat can continue on another machine. The client carries that too: it reads
+the chat and its work from one server and hands them to the other
+(`docs/compatibility.md`, `chat-transfer`).
+
 ## The pieces
 
 ```mermaid

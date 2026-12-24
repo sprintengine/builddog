@@ -51,6 +51,26 @@ export function chatExportChatOf(
 /** More pictures than any chat a person would send is a transcript gone wrong; the rest are named, not drawn. */
 const MAX_ATTACHMENTS = 200
 
+/** The pictures that a chat's messages carried, by their references; one that is gone is left out. */
+export async function readChatPictures(
+  reader: Pick<ChatExportReader, 'readAttachment'>,
+  events: ReadonlyArray<{ type: string; payload?: Record<string, unknown> }>,
+): Promise<ChatExportSource['attachments']> {
+  const refs = new Set<string>()
+  for (const event of events) {
+    if (event.type !== 'user_message') continue
+    for (const attachment of parseStoredAttachments(event.payload?.attachments) ?? []) {
+      if (refs.size < MAX_ATTACHMENTS) refs.add(attachment.ref)
+    }
+  }
+  const attachments: ChatExportSource['attachments'] = {}
+  for (const ref of refs) {
+    const read = await reader.readAttachment(ref).catch(() => null)
+    if (read?.ok) attachments[ref] = { mediaType: read.mediaType, dataBase64: read.dataBase64 }
+  }
+  return attachments
+}
+
 /** A chat's whole export, read where it is kept. `not_found`: no such chat, or not a conversation. */
 export async function readChatExport(
   reader: ChatExportReader,
@@ -72,18 +92,7 @@ export async function readChatExport(
     { all: true },
   )
   if (!transcript.ok) return transcript
-  const refs = new Set<string>()
-  for (const event of transcript.events) {
-    if (event.type !== 'user_message') continue
-    for (const attachment of parseStoredAttachments(event.payload?.attachments) ?? []) {
-      if (refs.size < MAX_ATTACHMENTS) refs.add(attachment.ref)
-    }
-  }
-  const attachments: ChatExportSource['attachments'] = {}
-  for (const ref of refs) {
-    const read = await reader.readAttachment(ref).catch(() => null)
-    if (read?.ok) attachments[ref] = { mediaType: read.mediaType, dataBase64: read.dataBase64 }
-  }
+  const attachments = await readChatPictures(reader, transcript.events)
   return { ok: true, chat: meta, events: transcript.events, attachments }
 }
 

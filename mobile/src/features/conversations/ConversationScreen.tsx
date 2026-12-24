@@ -73,6 +73,8 @@ import { ChatPills } from "./ChatPills";
 import { phonePillFacts } from "./chatPillsLogic";
 import { useChatPref } from "../../storage/chatPrefs";
 import { ChatComposer } from "./ChatComposer";
+import { ChatTransferBar } from "./ChatTransferBar";
+import { useRunningTransfer } from "./chatTransfer";
 import { McpComposerButton, SkillsComposerButton } from "./ChatToolButtons";
 import { usePhoneKnowledgeBase } from "./KnowledgeBaseSheet";
 import { knowledgeLocation } from "./knowledgeBaseLogic";
@@ -344,12 +346,15 @@ export function ConversationScreen({
   onOpenParent,
   onOpenSubagent,
   onOpenChat,
+  onOpenLinked,
   resident,
 }: {
   /** Set in the chat of one of the person's long-lived agents (features/residents). */
   resident?: ConversationResident;
   /** Another chat of the same desktop, by its ids there: a fork made from the "+" opens in it. */
   onOpenChat?: (target: { workspaceId: string; agentId: string }) => void;
+  /** A chat on any paired desktop, by its address: where a chat that moved away continues. */
+  onOpenLinked?: (address: { environmentId: string; chatId: string }) => void;
   /** A chat this one started, opened as a chat of its own over this one. */
   onOpenSubagent?: (target: { thread: ConversationThread; parent: SubagentChatParent }) => void;
   /** The chat this one was started from, when it is a subagent: its screen links back up to it. */
@@ -892,8 +897,13 @@ export function ConversationScreen({
   // request to answer, a lost link or grant takes its place. The microphone
   // goes off with it, keeping what it heard, rather than listening on behind
   // a card with no control to stop it.
+  // A chat that went to another machine, or is on its way there, takes no
+  // messages here: a bar in the composer's place says where it is.
+  const { transfer } = chat;
+  const transferring = useRunningTransfer({ deviceId, workspaceId: thread.workspaceId }) !== null || transfer !== null;
   const composerShown =
     canOperate &&
+    !transferring &&
     (!pending || (chat.takesDeclines && declinedWithWords(pending))) &&
     chat.state !== "revoked" && chat.state !== "blocked" && chat.state !== "unavailable";
   const stopDictation = dictation.stop;
@@ -2410,6 +2420,12 @@ export function ConversationScreen({
             </Text>
             <PrimaryButton label={appCopy.phone.conversations.conversationScreen.tryAgain} onPress={chat.retry} />
           </>
+        ) : transferring ? (
+          <ChatTransferBar
+            chat={{ deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId, title: thread.chatTitle ?? thread.title }}
+            onOpen={onOpenLinked}
+            transfer={transfer}
+          />
         ) : pending || canOperate ? (
           <>
             {chat.pending.map((item) => (

@@ -29,6 +29,9 @@ export type ModuleConversationEventType =
   // file of its messages, instead of being compacted (payload: `path`,
   // `preTokens`, `seedOwed`).
   | 'context_handed_off'
+  // The chat went to another machine, is on its way there, or stayed after all
+  // (payload: `state`, `moving`, `moved` or `stayed`, and `to`, the machine).
+  | 'chat_transferred'
   | 'command_output'
   // The turn ended. Its payload carries `ModuleConversationTurnCompletedPayload`:
   // `text` (the agent's last message) and `usage` (what the turn spent) where

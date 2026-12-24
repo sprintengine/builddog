@@ -76,6 +76,7 @@ import type { StudioAgentSetup } from '../../server/agent-setup/agent-setup-doma
 import type { StudioSchedulesDomain } from '../../server/schedules/schedules-domain'
 import type { StudioPhoneReads } from '../../server/phone/phone-reads'
 import type { StudioChatLifecycleDomain } from '../../server/chat-lifecycle/chat-lifecycle-domain'
+import type { ChatTransferDomain } from '../../server/chat-transfer/chat-transfer-domain'
 import type { StudioChatStores } from '../../server/chat-stores/chat-stores-domain'
 import type { StudioAgentSkills } from '../../server/core/studio-agent-skills'
 import type { StudioUpdates } from '../../server/update/studio-updates'
@@ -283,6 +284,8 @@ export type StudioRpcServiceOptions = {
   schedules?: StudioSchedulesDomain
   /** The chats' records beyond their rest (`chat-lifecycle`). */
   chatLifecycle?: StudioChatLifecycleDomain
+  /** Chats that go on on another machine, and those that come from one. */
+  chatTransfers?: ChatTransferDomain
   /** The files chats' agents showed, read and saved from the chat (`file-views`). */
   fileViews?: Pick<FileViews, 'read' | 'write'>
   /** What each chat's editor shows (`editor-state`). */
@@ -614,6 +617,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       ...(options.agentSkills ? { agentSkills: options.agentSkills } : {}),
       ...(options.schedules ? { schedules: options.schedules } : {}),
       ...(options.chatLifecycle ? { chatLifecycle: options.chatLifecycle } : {}),
+      ...(options.chatTransfers ? { chatTransfers: options.chatTransfers } : {}),
       ...(options.fileViews ? { fileViews: options.fileViews } : {}),
       ...(options.editorStates ? { editorStates: options.editorStates } : {}),
       ...(options.dog ? { dog: options.dog } : {}),

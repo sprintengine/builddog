@@ -12,6 +12,11 @@
 
 ### Added
 
+- **A chat that moves to another machine.** The event `chat_transferred` says that
+  a chat is moving, has moved, or stayed after all, and `readConversationTransfer`
+  reads it. A handoff carries `fromMachine` when the chat came from another
+  machine, and a message's origin can be `chat-transfer`. A reader built before
+  them ignores all three.
 - **`agentNotTold` on a `tool_output`.** The name of an agent that finished in the
   background and whose provider does not tell the chat's own agent. The desktop
   sends the chat an `agent-notice` with the result. A reader built before it

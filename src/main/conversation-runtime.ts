@@ -127,6 +127,8 @@ import { noteUploadsSent } from './upload-references'
 import { parseConversationAttachedFiles, type ConversationAttachedFile } from '../shared/conversation/attachedFiles'
 import { worktreeLeases, type WorktreeBusy, type WorktreeHold, type WorktreeLeases } from './worktree-leases'
 import { ConversationCheckpoints } from './conversation-checkpoints'
+import type { ConversationTransferPayload } from '../../packages/conversation-protocol/src/events'
+import { parseStoredAttachments } from '../../packages/conversation-timeline/src/conversationProjection'
 import { ConversationIndex } from './conversation-index'
 import { createChatLogs, type ChatLogs } from '../server/db/chat-logs'
 import type { StudioDatabase } from '../server/db/database'
@@ -564,6 +566,8 @@ export type ConversationRuntimeOptions = {
   chatInvoker?: (chat: { workspaceId: string; agentId: string }) => ExtensionInvoker
   // Who a send that names its own starter runs as.
   starterInvoker?: (starter: AgentStarter) => ExtensionInvoker
+  /** Why a chat takes no session here, in words: it went to another machine (chat-transfer-domain.ts). */
+  chatAway?: (chat: { workspaceId: string; agentId: string }) => Promise<string | null>
 }
 
 type ConversationRuntimeListener = (event: ConversationEvent) => void
@@ -773,6 +777,7 @@ export class ConversationRuntime {
   private readonly extensionHooks: ExtensionHooks | undefined
   private readonly chatInvoker: ConversationRuntimeOptions['chatInvoker']
   private readonly starterInvoker: ConversationRuntimeOptions['starterInvoker']
+  private readonly chatAway: ConversationRuntimeOptions['chatAway']
   private readonly worktreeLeases: WorktreeLeases
   // Starts waiting for their folder's hold, by session id, or by chat for a
   // session start or a revert (`chatWaitKey`): see `holdChatFolder`.
@@ -927,6 +932,7 @@ export class ConversationRuntime {
     this.extensionHooks = options.extensionHooks
     this.chatInvoker = options.chatInvoker
     this.starterInvoker = options.starterInvoker
+    this.chatAway = options.chatAway
     this.prepareChatFolder = options.prepareChatFolder ?? (() => Promise.resolve({ ok: true }))
     this.beforeSessionStart = options.beforeSessionStart
     this.knowledgeBaseFor = options.knowledgeBaseFor
@@ -1095,6 +1101,8 @@ export class ConversationRuntime {
     if (cliRuntimes !== input.cliRuntimes) input = { ...input, cliRuntimes }
     this.startingTranscripts.add(path)
     try {
+      const away = await this.chatAway?.({ workspaceId: input.workspaceId.trim(), agentId: input.agentId.trim() })
+      if (away) return { ok: false, message: away }
       // Held until the session is up: a return or removal of the folder waits
       // for it, and one under way is waited for (worktree-leases.ts).
       const folderHold = await this.holdChatFolder(
@@ -6523,6 +6531,167 @@ export class ConversationRuntime {
     } finally {
       this.startingTranscripts.delete(path)
     }
+  }
+
+  /**
+   * Let a chat go to another machine: once nothing of it runs, its session
+   * ends, `hold` records that it takes no more messages here, and the
+   * transcript says so. Answers its events. `busy` while anything still runs
+   * or asks the person something. The chat's lock is held throughout, so no
+   * message slips in between.
+   */
+  async departChat(
+    key: ConversationKey,
+    transfer: ConversationTransferPayload,
+    hold: () => Promise<void>,
+  ): Promise<{ ok: true; events: ConversationEvent[] } | { ok: false; busy?: true; message: string }> {
+    const path = this.transcriptPath(key.workspaceRoot, key.workspaceId, key.agentId)
+    if (this.deletingTranscripts.has(path) || this.startingTranscripts.has(path) || this.rewindingTranscripts.has(path))
+      return { ok: false, busy: true, message: copy.main.conversationRuntime.aWorkspaceLifecycleOperationIs }
+    this.rewindingTranscripts.add(path)
+    try {
+      await this.initializeSequence(key)
+      await this.eventLog.flush(path)
+      const read = await this.transcripts.tail(key.workspaceRoot, path, { compact: true })
+      const live = this.liveSessionFor(path)
+      const waits =
+        (live ? handoffRefusal(live) : null) ??
+        (live?.openQuestions.size || (!live && this.asksOpenQuestion(read))
+          ? copy.main.conversationRuntime.answerWhatTheAgentIs
+          : null) ??
+        (this.hasOpenSubagents?.(key) ? copy.main.conversationRuntime.anAgentOfThisChatStillWorks : null)
+      if (waits) return { ok: false, busy: true, message: waits }
+      if (!completedHistory(read).length)
+        return { ok: false, message: copy.main.conversationRuntime.thisChatHasNoMessages }
+      if (live) {
+        const stopped = await this.stopSessionNow({ sessionId: live.sessionId }, { chatGoesOn: true })
+        if (!stopped.ok) return { ok: false, message: stopped.message }
+      }
+      for (const session of [...this.sessions.values()])
+        if (this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId) === path)
+          this.sessions.delete(session.sessionId)
+      await hold()
+      await this.markTransfer(key, transfer)
+      await this.eventLog.flush(path)
+      const stored = await this.readTranscript(key, { all: true })
+      return stored.ok ? { ok: true, events: stored.events } : stored
+    } finally {
+      this.rewindingTranscripts.delete(path)
+    }
+  }
+
+  /** Say in a chat's transcript where the chat stands between two machines. */
+  async markTransfer(key: ConversationKey, transfer: ConversationTransferPayload): Promise<void> {
+    await this.initializeSequence(key)
+    const path = this.transcriptPath(key.workspaceRoot, key.workspaceId, key.agentId)
+    const last = (await this.transcripts.tail(key.workspaceRoot, path, { events: 1 })).at(-1)
+    await this.commitMark(key, {
+      sessionId: last?.sessionId ?? 'transferred',
+      providerId: last?.providerId ?? '',
+      modelId: last?.modelId ?? '',
+      type: 'chat_transferred',
+      payload: transfer,
+    })
+  }
+
+  /**
+   * Write the history of a chat that came from another machine into a new
+   * chat here, ending in a handoff to a new session of the same agent: the
+   * session it had is on the machine that it left. Its pictures are kept
+   * here, and what belongs to that machine's repository (each turn's
+   * checkpoint) is left out.
+   */
+  async receiveTranscript(input: {
+    key: ConversationKey
+    providerId: string
+    modelId: string
+    events: ConversationEvent[]
+    attachments: Record<string, { mediaType: string; dataBase64: string }>
+    fromMachine: string
+  }): Promise<{ ok: true } | { ok: false; message: string }> {
+    const { key, providerId, modelId } = input
+    const path = this.transcriptPath(key.workspaceRoot, key.workspaceId, key.agentId)
+    if (this.deletingTranscripts.has(path) || this.startingTranscripts.has(path) || this.liveSessionFor(path))
+      return { ok: false, message: copy.main.conversationRuntime.theChatToImportInto }
+    this.startingTranscripts.add(path)
+    try {
+      const events: ConversationEvent[] = []
+      // The numbers stay as they were, because a rewind names the messages it took back by them.
+      let seq = 0
+      for (const event of input.events) {
+        if (event.type === 'chat_transferred') continue
+        const payload = forkedPayload(event)
+        const pictures = event.type === 'user_message' ? payload?.attachments : undefined
+        events.push({
+          ...event,
+          workspaceId: key.workspaceId,
+          agentId: key.agentId,
+          seq: (seq = Math.max(event.seq ?? 0, seq + 1)),
+          payload: Array.isArray(pictures)
+            ? { ...payload, attachments: await this.keepPictures(key, pictures, input.attachments) }
+            : payload,
+        })
+      }
+      const at = this.now()
+      const file = await this.writeHandoffFile(
+        key,
+        events,
+        this.getAdapterForProviderId(providerId)?.displayName,
+        modelId,
+        at,
+        { moved: true },
+      )
+      if (!file) return { ok: false, message: copy.main.conversationRuntime.thisChatHasNoMessages }
+      events.push({
+        id: `conv_evt_${this.eventEpoch}_${++this.eventSequence}`,
+        seq: ++seq,
+        createdAt: at,
+        workspaceId: key.workspaceId,
+        agentId: key.agentId,
+        sessionId: 'transferred',
+        providerId,
+        modelId,
+        type: 'context_handed_off',
+        payload: { ...movePayload(file, { providerId, modelId }, undefined), fromMachine: input.fromMachine },
+      })
+      const appended = events.map((event) =>
+        this.eventLog.append(path, redactEvent(this.secretMask?.deep(event) ?? event), key.workspaceRoot),
+      )
+      await this.eventLog.flush(path)
+      const failed = (await Promise.all(appended)).includes('failed')
+      await this.eventLog.close(path)
+      if (failed) {
+        await this.history.remove(path, key.workspaceRoot).catch(() => undefined)
+        return { ok: false, message: copy.main.conversationRuntime.theImportedConversationCouldNot }
+      }
+      this.sequences.set(path, seq)
+      this.runInBackground(this.threadIndex.refresh(key).catch(() => undefined))
+      return { ok: true }
+    } catch (error) {
+      return {
+        ok: false,
+        message: error instanceof Error ? error.message : copy.main.conversationRuntime.theConversationCouldNotBe4,
+      }
+    } finally {
+      this.startingTranscripts.delete(path)
+    }
+  }
+
+  /** A message's pictures kept for this chat; one that did not come along still says that it was there. */
+  private async keepPictures(
+    key: ConversationKey,
+    pictures: unknown[],
+    carried: Record<string, { mediaType: string; dataBase64: string }>,
+  ): Promise<unknown[]> {
+    const kept: unknown[] = []
+    for (const stored of parseStoredAttachments(pictures) ?? []) {
+      const bytes = Object.hasOwn(carried, stored.ref) ? carried[stored.ref] : undefined
+      const [saved] = bytes
+        ? await this.attachmentStore.save(key, [{ ...stored, dataBase64: bytes.dataBase64 }]).catch(() => [])
+        : []
+      kept.push(saved ?? stored)
+    }
+    return kept
   }
 
   // The details of the steps a fork holds, so its tool rows open as the

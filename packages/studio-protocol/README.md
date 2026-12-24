@@ -258,6 +258,13 @@ method `createStudioRpcClient` builds from the same table.
 | `conversation.turnDiff`            | read     | `key`, `turnSeq`, `path?`                                | `{ diff, patch?, … }`                            |
 | `update.status`                    | any      | —                                                        | `StudioUpdateStatus`: how it is updated          |
 | `update.start`                     | maintain | `commandId`, `targetVersion?`                            | `{ accepted, method: 'self', targetVersion }`    |
+| `chatTransfer.begin`               | operate  | `commandId`, `workspaceId`, `agentId`, `to`              | `{ transferId, bytes, cli, name, again }`        |
+| `chatTransfer.read`                | operate  | `transferId`, `offset`                                   | `{ dataBase64 }`                                 |
+| `chatTransfer.finish`              | operate  | `transferId`, `commandId`, `to`                          | `{}`                                             |
+| `chatTransfer.cancel`              | operate  | `commandId`, `workspaceId`, `agentId`                    | `{}`                                             |
+| `chatTransfer.check`               | create   | `transferId`, `cli?`                                     | `{ arrived, refused?, name }`                    |
+| `chatTransfer.receive`             | create   | `transferId`, `commandId`, `offset`, `dataBase64`        | `{ received }`                                   |
+| `chatTransfer.arrive`              | create   | `transferId`, `commandId`, `bytes`, `workspaceId`, `from`| `{ workspaceId, agentId, branch }`               |
 
 `conversation.fork` (`conversation-fork`) forks a chat at a reply
 (`side: 'assistant'`, `turnId`) or before one of the person's messages

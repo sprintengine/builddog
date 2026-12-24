@@ -1,3 +1,4 @@
+import { isSubagentRecord } from '../../../../shared/agent-state'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { visitEnvironmentChat } from '../../studio/environmentChatRecords'
 import { askChatChange, askChatRest, pendingChatKey } from '../../studio/pendingChatChanges'
@@ -124,6 +125,7 @@ import { useStableCallback } from '../../hooks/useStableCallback'
 import { useRemoteSessions } from './otherMachines/useRemoteSessions'
 import { workspaceLastUserMessageAt } from '../../utils/workspaceRecency'
 import { useEnvironments } from '../../hooks/useEnvironments'
+import { chatTransferMachines, moveChatToMachine, type ChatTransferMachine } from './otherMachines/chatTransfers'
 import { useEnvironmentChatRows } from './otherMachines/useEnvironmentChatRows'
 import { drawnEnvironmentRows, localChatRows, restsOffRail } from './sidebar/localChatRows'
 import { WINDOW_STUDIO_TARGET } from '../../studio/environmentChats'
@@ -2242,6 +2244,19 @@ function WorkspaceSidebar({
     }),
     [localMoveProjects, groupByKey, keyOf],
   )
+  // "Continue on another machine", for a chat with one agent of its own.
+  const transferOffer = (route: string, workspaceId: string, title: string, agentIds: readonly string[]) => {
+    const [agentId] = agentIds
+    if (!agentId || agentIds.length !== 1) return {}
+    return {
+      transfer: chatTransferMachines({ route, workspaceId }),
+      onTransfer: (machine: ChatTransferMachine) => {
+        setContextMenu(null)
+        setRemoteMenu(null)
+        void moveChatToMachine({ route, workspaceId, agentId }, title, machine)
+      },
+    }
+  }
   const remoteMoveOffer = useCallback(
     (conversation: RemoteConversation): ChatMoveOffer | null => {
       if (!conversation.manage.move) return null
@@ -4603,6 +4618,19 @@ function WorkspaceSidebar({
               { kind: 'move', folder },
             )
           }}
+          {...(() => {
+            const workspace = railWorkspaceById.get(contextMenu.workspaceId)
+            return workspace
+              ? transferOffer(
+                  WINDOW_STUDIO_ROUTE,
+                  workspace.id,
+                  workspace.name,
+                  Object.entries(workspace.agents ?? {}).flatMap(([id, agent]) =>
+                    agent?.runtimeKind === 'conversation' && !isSubagentRecord(agent) ? [id] : [],
+                  ),
+                )
+              : {}
+          })()}
           canSettle
           marks
           isDetachedWindow={isDetachedWindow}
@@ -4788,6 +4816,12 @@ function WorkspaceSidebar({
                   setRemoteMenu(null)
                   changeRemoteChat(target, { kind: 'move', folder })
                 }}
+                {...transferOffer(
+                  conversation.route,
+                  conversation.workspaceId,
+                  conversation.title,
+                  conversation.lastKnown ? [] : conversation.agents.map((agent) => agent.remoteAgentId),
+                )}
                 onClose={() => setRemoteMenu(null)}
                 onSelect={(action) => {
                   // Star, Auto-settle and the swatches keep the menu open to

@@ -65,6 +65,8 @@ export type PhoneChatOffers = ChatCapabilities & {
   fork: boolean;
   /** Move to project: the Studio moves its chats to another of its projects (`chat-move`) and the grant reaches it. */
   move: boolean;
+  /** Continue on another machine: the Studio hands its chats over and takes others' (`chat-transfer`), to the owner's own phone. */
+  transfer: boolean;
   /**
    * New chat may ask for a fresh container on the desktop (`chat-containers`):
    * the desktop offers it only while its containers are on, and the grant may start chats.
@@ -141,6 +143,11 @@ export function phoneChatOffers(welcome: Pick<StudioWelcomeFrame, "capabilities"
     rewind: chat.operate && serves(CONVERSATION_REWIND_CAPABILITY) && studioOffers(welcome!, "conversation.rewind"),
     fork: chat.operate && serves(CONVERSATION_FORK_CAPABILITY) && studioOffers(welcome!, "conversation.fork"),
     move: !!welcome && studioOffers(welcome, "conversation.move"),
+    transfer:
+      !!welcome &&
+      welcome.grant.owner &&
+      studioOffers(welcome, "chatTransfer.begin") &&
+      studioOffers(welcome, "chatTransfer.arrive"),
     chatContainers:
       !!welcome &&
       welcome.capabilities.includes(STUDIO_CHAT_CONTAINERS_CAPABILITY) &&

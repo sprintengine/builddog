@@ -12,6 +12,7 @@ import {
   type StudioTopic,
 } from '../src/methods'
 import type { StudioAccess } from '../src/permissions'
+import { STUDIO_CHAT_TRANSFER_METHODS } from '../src/chat-transfer'
 import { STUDIO_TERMINALS_METHODS, STUDIO_TERMINALS_TOPICS } from '../src/terminals'
 import { STUDIO_SCOPES } from '../src/scopes'
 
@@ -99,6 +100,8 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   // A revoke or a forget is the owner's own word about the owner's own machines.
   'places.record',
   'places.revokes',
+  // A chat that moves between the owner's machines carries a project's code and starts an agent.
+  ...(Object.keys(STUDIO_CHAT_TRANSFER_METHODS) as StudioMethod[]),
   'commitMessage.cancel',
   'commitMessage.draft',
   // Dog sees and runs the owner's agents.

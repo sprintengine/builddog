@@ -200,6 +200,7 @@ function harness({ chatsPerDesktop = 3, threads = null } = {}) {
                 : real.createChatLifecycleApi(target),
           };
         }
+        if (name === "react-native") return { Linking: { openURL: async () => undefined } };
         if (name.endsWith("/components/Toast"))
           return {
             useToast: () => ({

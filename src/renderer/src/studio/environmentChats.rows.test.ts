@@ -105,6 +105,7 @@ test('a push re-reads what it names, a hidden window holds them, and a reconnect
       unwatchPullRequest: true,
       move: false,
       regenerateTitle: false,
+      transfer: false,
     })
 
     mounted.studio.push('conversations.changed', { what: 'conversations' })

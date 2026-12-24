@@ -84,6 +84,7 @@ import {
   STUDIO_SCHEDULE_ATTACHMENTS_CAPABILITY,
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_CHAT_MOVE_CAPABILITY,
+  STUDIO_CHAT_TRANSFER_CAPABILITY,
   STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY,
   STUDIO_FILE_VIEWS_CAPABILITY,
   STUDIO_EDITOR_STATE_CAPABILITY,
@@ -139,6 +140,7 @@ import type { StudioAgentSetup } from '../agent-setup/agent-setup-domain'
 import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
 import type { StudioPhoneReads } from '../phone/phone-reads'
 import type { StudioChatLifecycleDomain } from '../chat-lifecycle/chat-lifecycle-domain'
+import type { ChatTransferDomain } from '../chat-transfer/chat-transfer-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
 import type { AgentSetupImportService } from '../agent-setup-import/agent-setup-import-service'
@@ -274,6 +276,8 @@ export type StudioRpcServerOptions = {
   schedules?: StudioSchedulesDomain
   /** The chats' records beyond their rest. Advertised as `chat-lifecycle` only when given. */
   chatLifecycle?: StudioChatLifecycleDomain
+  /** Chats that go on on another machine. Advertised as `chat-transfer` only when given. */
+  chatTransfers?: ChatTransferDomain
   /** The surfaces that chats' agents drew. Advertised as `agent-surfaces` only when given. */
   agentSurfaces?: Pick<AgentSurfaces, 'open' | 'act' | 'chatOfViewer'>
   /** The secrets that chats' agents ask for. Advertised as `agent-secrets` only when given. */
@@ -441,6 +445,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_SCHEDULE_ATTACHMENTS_CAPABILITY || options.schedules !== undefined) &&
         (capability !== STUDIO_CHAT_LIFECYCLE_CAPABILITY || options.chatLifecycle !== undefined) &&
         (capability !== STUDIO_CHAT_MOVE_CAPABILITY || options.chatLifecycle?.move !== undefined) &&
+        (capability !== STUDIO_CHAT_TRANSFER_CAPABILITY || options.chatTransfers !== undefined) &&
         (capability !== STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY ||
           options.chatLifecycle?.regenerateTitle !== undefined) &&
         // A row's reading guards both a settle and a snooze, so it is said only where both are served.
@@ -532,6 +537,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.agentSkills ? { agentSkills: options.agentSkills } : {}),
     ...(options.schedules ? { schedules: options.schedules } : {}),
     ...(options.chatLifecycle ? { chatLifecycle: options.chatLifecycle } : {}),
+    ...(options.chatTransfers ? { chatTransfers: options.chatTransfers } : {}),
     ...(options.fileViews ? { fileViews: options.fileViews } : {}),
     ...(options.editorStates ? { editorStates: options.editorStates } : {}),
     ...(options.dog ? { dog: options.dog } : {}),

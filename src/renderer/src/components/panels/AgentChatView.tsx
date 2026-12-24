@@ -98,6 +98,7 @@ import {
   isConversationReasoningEffortId,
   parseConversationWireModelOptions,
   type ConversationWireModelOption,
+  latestConversationTransfer,
 } from '../../../../../packages/conversation-protocol/src/public'
 import { fitEffort, modelEfforts, pickedModelTraits, speedForModel } from '../../../../shared/chat-model-traits'
 import { EnginePickerChip } from '../workspace/agentComposer/enginePicker'
@@ -388,6 +389,7 @@ import { WorktreeInstallTrayRow } from './agentChat/worktreeInstallRow'
 import { StudioConnectionNotice } from './agentChat/studioConnectionNotice'
 import { tellOfTurnFailure } from './agentChat/turnFailureNotices'
 import { TimelineRow, type TimelineChrome } from './agentChat/timelineRows'
+import { ChatTransferBar, useChatTransferRunning } from './agentChat/ChatTransferBar'
 import { dogThreadRows } from './agentChat/dogThread'
 import { DogThreadRow } from './agentChat/dogThreadRow'
 import { UnreadDivider } from './agentChat/turnMeta'
@@ -912,7 +914,12 @@ function ConversationChatBodyAt({
   // Nor is anything else done to the chat from it, whatever asks (a button,
   // the palette, a shortcut, a slash command): from here on the view and
   // everything in it hold a transport that offers no change and refuses one.
-  const readOnly = lastKnown !== null
+  // So is a chat that went to another machine, or is on its way there: it
+  // goes on in one place (`ChatTransferBar`, in the composer's place).
+  const transfer = useMemo(() => latestConversationTransfer(events), [events])
+  const transferChat = { route: environment.route ?? WINDOW_STUDIO_ROUTE, workspaceId, agentId }
+  const transferring = useChatTransferRunning(transferChat, viewActive) || transfer !== null
+  const readOnly = lastKnown !== null || transferring
   const transport = useMemo(
     () => (readOnly ? readOnlyConversationTransport(liveTransport) : liveTransport),
     [readOnly, liveTransport],
@@ -6526,6 +6533,7 @@ function ConversationChatBodyAt({
                   onGoToParent={binding.subagent.onGoToParent}
                 />
               ) : null}
+              {transferring ? <ChatTransferBar chat={transferChat} title={label} transfer={transfer} /> : null}
               {questionCoversComposer ? (
                 <div
                   className={`relative overflow-hidden ${COMPOSER_SURFACE_CLASS} border-[color:var(--border-default)]`}
@@ -6548,7 +6556,7 @@ function ConversationChatBodyAt({
                 data-chat-composer=""
                 className={`relative transition-colors ${COMPOSER_SURFACE_CLASS} ${FOCUS_RING_WITHIN_EDITOR_CLASS} ${
                   dropActive ? 'border-[color:var(--accent-primary)]' : 'border-[color:var(--border-default)]'
-                } ${questionCoversComposer || binding.subagent?.blocked ? 'hidden' : ''}`}
+                } ${questionCoversComposer || binding.subagent?.blocked || transferring ? 'hidden' : ''}`}
               >
                 {dropActive ? <ComposerDropOverlay ground="surface" /> : null}
                 {contextPicker.picker}

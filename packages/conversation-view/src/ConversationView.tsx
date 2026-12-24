@@ -215,9 +215,11 @@ function Row({
     case 'handoff':
       return (
         <p className="se-row se-note">
-          {row.entry.movedTo === undefined
-            ? 'Handed off to a new session.'
-            : `The chat moved to ${row.entry.movedTo || 'another agent'}.`}
+          {row.entry.fromMachine
+            ? `The chat came here from ${row.entry.fromMachine}.`
+            : row.entry.movedTo === undefined
+              ? 'Handed off to a new session.'
+              : `The chat moved to ${row.entry.movedTo || 'another agent'}.`}
         </p>
       )
     case 'sideQuestion':

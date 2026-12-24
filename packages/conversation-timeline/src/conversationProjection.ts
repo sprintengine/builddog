@@ -17,6 +17,7 @@ import type {
   ConversationMessageOrigin,
   ConversationSubagentMessage,
   ConversationKnowledgeStep,
+  ConversationTransfer,
 } from './protocol.js'
 import {
   movesToAnotherAgent,
@@ -26,6 +27,7 @@ import {
   readConversationMessageOrigin,
   readConversationSideQuestion,
   readConversationSubagentMessage,
+  readConversationTransfer,
 } from './protocol.js'
 import { parseConversationMentions, type ConversationMentionRef } from './mentions.js'
 import { parseConversationAttachedFiles, type ConversationAttachedFile } from './attachedFiles.js'
@@ -315,6 +317,8 @@ export type HandoffEntry = {
   // The chat moved to another agent here: what that agent is called, or empty
   // where the event does not say.
   movedTo?: string
+  // The chat came here from another machine, by the name the person gave it.
+  fromMachine?: string
   createdAt: number
 }
 
@@ -433,6 +437,8 @@ export type ConversationProjection = {
   // The goal the agent keeps working toward by itself, as it last reported
   // it; null for none.
   goal: ConversationGoal | null
+  /** The other machine that the chat went to, or is on its way to; null for a chat that is here. */
+  transfer: ConversationTransfer | null
   // What each kind of agent this session can spawn is for, by type name
   // ('Explore', 'Plan', a custom agent), as the provider described them.
   agentTypes: Record<string, string>
@@ -898,6 +904,7 @@ export function projectConversation(
   let backgroundTasks: ConversationBackgroundTask[] = []
   let workflows: ConversationWorkflow[] = []
   let goal: ConversationGoal | null = null
+  let transfer: ConversationTransfer | null = null
   const agentTypes: Record<string, string> = {}
   let promptCache: PromptCacheReading | null = null
   // Reverts still in effect, oldest first. Each covers the turns from its
@@ -1482,13 +1489,14 @@ export function projectConversation(
         if (!path) break
         const preTokens = readNumber(event.payload, 'preTokens')
         const moved = movesToAnotherAgent(event)
+        const fromMachine = readString(event.payload, 'fromMachine')
         const handoff: HandoffEntry = {
           kind: 'handoff',
           id: event.id,
           path,
           ...(preTokens !== undefined ? { preTokens } : {}),
           ...(event.payload?.sessionLost === true ? { sessionLost: true as const } : {}),
-          ...(moved ? { movedTo: readString(event.payload, 'agentName') ?? '' } : {}),
+          ...(fromMachine ? { fromMachine } : moved ? { movedTo: readString(event.payload, 'agentName') ?? '' } : {}),
           createdAt: event.createdAt,
         }
         // Another agent has a window of its own, and none of what the one
@@ -1532,6 +1540,9 @@ export function projectConversation(
         compactionsAfterTurn.set(after, [...(compactionsAfterTurn.get(after) ?? []), handoff])
         break
       }
+      case 'chat_transferred':
+        transfer = readConversationTransfer(event.payload)
+        break
       case 'workflow_updated': {
         const workflow = readWorkflow(event.payload)
         if (workflow) workflows = foldWorkflow(workflows, workflow)
@@ -1776,6 +1787,7 @@ export function projectConversation(
     backgroundTasks,
     workflows,
     goal,
+    transfer,
     agentTypes,
     revertedAfterSeq: reverts.at(-1)?.afterSeq ?? null,
     promptCache,

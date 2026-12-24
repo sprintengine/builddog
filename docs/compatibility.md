@@ -285,6 +285,22 @@ setup's content is bytes in base64, and `home` is the sending machine's home
 folder, which the reader swaps for its own in full paths. Logins, history,
 sessions and caches are never items.
 
+A chat goes on on another machine with `chatTransfer.*` (capability
+`chat-transfer`, 2026-12-23; an owner's connection only, since it carries a
+project's code and starts an agent). The two machines do not ask each other
+anything: the client carries the chat. `begin` on the chat's machine ends its
+session, stops it from taking messages and packs its conversation and its work,
+and answers `busy` while its agent works. `read` gives the package in parts of
+512 KB, `receive` takes them on the other machine and answers how many bytes it
+holds, and `arrive` makes the worktree and the chat there. `finish` then tells
+the first machine where the chat went, and `cancel` gives the chat back.
+`check` says whether a transfer has arrived. Every step may be asked again
+after a dropped connection, under the transfer's one id. A client gives a chat
+back only when the other machine is known not to have it, so a chat never goes
+on in two places. `begin` answers `again` for a move that was begun before, and
+the client then asks `check` first. The transcript says it with `chat_transferred` (`moving`,
+`moved` or `stayed`), which a client that does not know it leaves out.
+
 The home machine replaced three older ways of keeping settings the same, and
 nothing stands in for them with a BuildDog from before it: agent sync (the
 capabilities `agent-sync`, `agent-sync-setups`, `agent-sync-taken` and

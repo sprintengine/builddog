@@ -7797,6 +7797,26 @@ export const en = {
           `Couldn’t reach this chat’s machine for ${seconds} seconds, so your message wasn’t sent.`,
       },
       // src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx
+      // src/renderer/src/components/panels/agentChat/ChatTransferBar.tsx and workspace/otherMachines/chatTransfers.ts
+      chatTransfer: {
+        continuesOn: (machine: string) => `This chat continues on ${machine}.`,
+        underWay: (machine: string) =>
+          `This chat is moving to ${machine}. If the move has stopped, try again or keep the chat here.`,
+        waiting: (machine: string, why: string) => `Waiting to move to ${machine}. ${why}`,
+        packing: (machine: string) => `Getting the chat ready for ${machine}…`,
+        sending: (machine: string, percent: number) =>
+          `Sending the chat to ${machine}, ${percent}% done. Keep BuildDog open.`,
+        arriving: (machine: string) => `Starting the chat on ${machine}…`,
+        open: 'Open',
+        cancel: 'Cancel',
+        tryAgain: 'Try again',
+        keepItHere: 'Keep it here',
+        moved: (title: string, machine: string) => `“${title}” continues on ${machine}`,
+        couldNotMove: (title: string, machine: string) => `Couldn’t move “${title}” to ${machine}`,
+        mayHaveArrived: (reason: string) => `${reason} It may have arrived. Open the chat to try again.`,
+        machineNotConnected: (machine: string) => `${machine} is not connected.`,
+        noCopyThere: (machine: string) => `${machine} no longer has this project.`,
+      },
       subagentChatHost: {
         backUp: (steps: number) => `${steps === 1 ? 'One more step' : `${steps} more steps`} back up`,
         backUpToTheChat: 'Back up to the chat',
@@ -8018,6 +8038,7 @@ export const en = {
         tokensLeftBehind: (count: string) => `${count} tokens left behind`,
         handedOffToANewSession: 'Handed off to a new session',
         movedTo: (agent: string) => (agent ? `The chat moved to ${agent}` : 'The chat moved to another agent'),
+        cameFrom: (machine: string) => `The chat came here from ${machine}`,
         savedSessionNotFound: 'Saved session not found · messages handed to a new one',
       },
       // src/renderer/src/components/panels/agentChat/usageLimitResume.tsx
@@ -9896,6 +9917,7 @@ export const en = {
         tokensLeftBehind: (tokens: string) => `${tokens} tokens left behind`,
         handedOffToANew: 'Handed off to a new session',
         movedTo: (agent: string) => (agent ? `The chat moved to ${agent}` : 'The chat moved to another agent'),
+        cameFrom: (machine: string) => `The chat came here from ${machine}`,
         savedSessionNotFound: 'Saved session not found · messages handed to a new one',
         defaultModel: 'default model',
         noFlag: 'No flag',
@@ -14897,6 +14919,32 @@ export const en = {
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
   server: {
+    // src/server/chat-transfer: a chat that goes on on another machine.
+    chatTransfer: {
+      needsGit: 'Only a chat in a git repository with a commit can move to another machine.',
+      gitFailed: (reason: string) => `Git could not do it: ${reason}`,
+      finishTheMerge: 'Finish or cancel the merge or rebase in this folder first.',
+      nestedRepositoryHasWork: (path: string) =>
+        `The repository inside ${path} has work that is not pushed. Commit and push it first.`,
+      pushLargeFiles: (path: string) => `${path} is a Git LFS file that is not pushed yet. Commit and push it first.`,
+      tooMuchWork: 'There is more than 50 MB of unpushed work. Commit and push the branch, then try again.',
+      missingCommits: 'That machine could not fetch the commits that this work builds on. Push the branch first.',
+      unreadable: 'What arrived could not be read. Try again.',
+      branchDiverged: (branch: string) =>
+        `The branch ${branch} has other commits on that machine. Bring the two together, then try again.`,
+      folderTaken: (path: string) => `Something is already at ${path}.`,
+      tooLarge: 'This chat is too large to move.',
+      noSuchChat: 'That chat is no longer here.',
+      noProject: 'That project is no longer on that machine.',
+      staysHere: 'This chat belongs to this machine and cannot move.',
+      severalAgents: 'Only a chat with one agent can move to another machine.',
+      wentTo: (machine: string) => `This chat went to ${machine}. Continue it there.`,
+      onItsWayTo: (machine: string) => `This chat is on its way to ${machine}.`,
+      messageWaits: 'A message is still waiting to go to the agent.',
+      startAgain: 'The move was cut short. Try again.',
+      cliMissing: (cli: string) => `${cli} is not installed on that machine.`,
+      notServed: 'This BuildDog cannot move chats between machines.',
+    },
     // src/server/policy/policy-commands.ts and policy-templates.ts: the server CLI's `policy` commands, for IT.
     policyCommands: {
       profilesNeedMacos:
@@ -20221,6 +20269,8 @@ export const en = {
         snooze: 'Snooze',
         snoozeUntil: 'Snooze until',
         moveToProject: 'Move to project',
+        continueOnAnotherMachine: 'Continue on another machine',
+        noOtherMachineHasIt: 'Project not found there',
         findAProject: 'Find a project',
         noProjectMatches: 'No project matches',
         noOtherProject: 'No other project',
@@ -20383,6 +20433,10 @@ export const en = {
         fileUnderAnotherProjectOn: (machineName: string) =>
           `Move to another project on ${machineName}. Its agent works there from the next turn`,
         fileUnderAnotherProject: 'Move to another project. Its agent works there from the next turn',
+        continueOnAnotherMachine:
+          'Move this chat and its code, with uncommitted changes, to another of your machines. If its agent is working, the move waits',
+        noOtherMachineHasIt: 'None of your connected machines has a chat or project from this Git repository',
+        continueOn: (machineName: string) => `Continue this chat on ${machineName}`,
         moveTo: (project: string) => `Move to ${project}`,
         itIsInThisProject: 'It is in this project',
         worksInAWorktree: 'Works in a worktree of its project, so it can’t move',

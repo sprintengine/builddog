@@ -1,0 +1,462 @@
+import { randomUUID } from 'node:crypto'
+import { mkdir, open, realpath, rm, stat } from 'node:fs/promises'
+import { join, relative, sep } from 'node:path'
+
+import type { ConversationTransferPayload } from '../../../packages/conversation-protocol/src/events'
+import {
+  STUDIO_CHAT_TRANSFER_CHUNK_BYTES,
+  STUDIO_CHAT_TRANSFER_MAX_BYTES,
+  type StudioChatTransferArrival,
+  type StudioChatTransferPlace,
+} from '../../../packages/studio-protocol/src/public'
+import { runGitCommand } from '../../main/git-run'
+import { deepRedactLocalPaths } from '../../main/mobile/control/path-safety'
+import type { WorkspaceCreateRequest } from '../../main/workspace-registry-service'
+import { newAgentIdSuffix } from '../../shared/agent-ids'
+import { conversationWorkingRoot, defaultAgent, isSubagentRecord, type AgentState } from '../../shared/agent-state'
+import { parseCliPermissionModeId } from '../../shared/cli-permission-mode'
+import { parseCliPermissionPreset } from '../../shared/cli-permission-preset'
+import { cliForConversationProvider, conversationPermissionModes } from '../../shared/conversation-harness'
+import type { ConversationEvent, ConversationKey } from '../../shared/conversation-runtime'
+import { copy } from '../../shared/copy'
+import { SOLO_CHAT_TEMPLATE_AGENT_ID, SOLO_CHAT_TEMPLATE_ID } from '../../shared/layouts/templates'
+import type { WorkspaceWorktree } from '../../shared/workspace'
+import { slugifyWorktreeName, worktreeContainerPath, workspaceProjectRootOf } from '../../shared/worktree-paths'
+import type { StudioDatabase } from '../db/database'
+import { canPackWork, ChatTransferError, packWork, unpackWork, type LeftWorktree } from './transfer-git'
+import { readTransferPackage, writeTransferPackage } from './transfer-package'
+
+// A chat that goes on on another of the owner's machines, seen from either
+// one (`chatTransfer.*`, packages/studio-protocol/src/chat-transfer.ts). The
+// client carries it between the two.
+//
+// A machine keeps a row for each transfer (`chat_transfers`): `out` for a chat
+// that left, `in` for one that came. The `out` row is what stops the chat from
+// taking messages here (`away`), across a restart too. It also remembers the
+// worktree that the chat left and what it held, so that a chat that comes
+// back can take it up again. The `in` row is what makes `arrive` safe to ask
+// twice: it answers with the chat that the first one made.
+//
+// The transcript says the same to everyone who draws the chat
+// (`chat_transferred`), and the settled record keeps it out of the way.
+
+const words = () => copy.server.chatTransfer
+
+export type ChatTransferChatRecord = {
+  id: string
+  name: string
+  folderPath: string | null
+  worktree?: WorkspaceWorktree | null
+  agents: Record<string, AgentState>
+}
+
+export type ChatTransferDeps = {
+  database: StudioDatabase
+  dataDir: () => string
+  record(workspaceId: string): ChatTransferChatRecord | null
+  runtime: {
+    departChat(
+      key: ConversationKey,
+      transfer: ConversationTransferPayload,
+      hold: () => Promise<void>,
+    ): Promise<{ ok: true; events: ConversationEvent[] } | { ok: false; busy?: true; message: string }>
+    markTransfer(key: ConversationKey, transfer: ConversationTransferPayload): Promise<void>
+    receiveTranscript(input: {
+      key: ConversationKey
+      providerId: string
+      modelId: string
+      events: ConversationEvent[]
+      attachments: Record<string, { mediaType: string; dataBase64: string }>
+      fromMachine: string
+    }): Promise<{ ok: true } | { ok: false; message: string }>
+  }
+  /** The pictures that a chat's messages carried, by their references. */
+  readPictures(events: readonly ConversationEvent[]): Promise<Record<string, { mediaType: string; dataBase64: string }>>
+  /** Whether a message is held for the chat, to go in when its turn ends. */
+  messageWaiting(workspaceId: string): boolean
+  createWorkspace(request: WorkspaceCreateRequest): { ok: true; workspaceId: string } | { ok: false; message: string }
+  removeWorkspace(workspaceId: string): void
+  /** Settle the chat that left, or bring back one that stays. */
+  settle(workspaceId: string, settled: boolean): void
+  /** Send the first message of a chat that arrived, as BuildDog's own. */
+  send(chat: { workspaceId: string; agentId: string }, message: string, commandId: string): Promise<void>
+  /** What this machine is called. */
+  name(): string
+  /** False when the CLI is known not to be installed here. */
+  installed(cli: string): boolean
+  log(message: string): void
+}
+
+type Refusal<C extends string> = { ok: false; code: C; message: string }
+type Answer<R, C extends string> = Promise<{ ok: true; value: R } | Refusal<C>>
+type Chat = { workspaceId: string; agentId: string }
+
+export type ChatTransferDomain = {
+  begin(
+    chat: Chat,
+    to: StudioChatTransferPlace,
+  ): Answer<
+    { transferId: string; bytes: number; cli: string; name: string; again: boolean },
+    'busy' | 'not_found' | 'conflict'
+  >
+  read(transferId: string, offset: number): Answer<{ dataBase64: string }, 'not_found'>
+  finish(transferId: string, to: StudioChatTransferPlace): Answer<Record<string, never>, 'not_found'>
+  cancel(chat: Chat): Answer<Record<string, never>, 'not_found' | 'conflict'>
+  check(
+    transferId: string,
+    cli?: string,
+  ): Promise<{ arrived: StudioChatTransferArrival | null; refused?: string; name: string }>
+  receive(transferId: string, offset: number, bytes: Buffer): Answer<{ received: number }, 'too_large'>
+  arrive(input: {
+    transferId: string
+    bytes: number
+    workspaceId: string
+    from: StudioChatTransferPlace
+  }): Answer<StudioChatTransferArrival, 'not_found' | 'conflict'>
+  /** Why a chat takes no messages here, in words, or null. */
+  away(chat: Chat): Promise<string | null>
+}
+
+type OutBody = {
+  to: StudioChatTransferPlace
+  /** Unset until the work is packed. */
+  left?: LeftWorktree & { folder: string; worktree: WorkspaceWorktree | null }
+}
+type Row<B> = { id: string; workspaceId: string; agentId: string; state: string; body: B }
+
+const chatKey = (chat: Chat) => `chat:${chat.workspaceId}:${chat.agentId}`
+
+function refused<C extends string>(code: C, message: string): Refusal<C> {
+  return { ok: false, code, message: deepRedactLocalPaths(message) }
+}
+
+export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDomain {
+  const { database, runtime } = deps
+  /** The work under way on each transfer or chat: a second ask of the same waits for the first. */
+  const underWay = new Map<string, Promise<unknown>>()
+  function once<T>(key: string, work: () => Promise<T>): Promise<T> {
+    const running = underWay.get(key) as Promise<T> | undefined
+    if (running) return running
+    const started = work().finally(() => underWay.delete(key))
+    underWay.set(key, started)
+    return started
+  }
+
+  // What a stop left half done goes: a client asks for the package again, and sends its bytes from the start.
+  const folder = join(deps.dataDir(), 'chat-transfers')
+  const cleared = rm(folder, { recursive: true, force: true }).catch(() => undefined)
+  const fileOf = async (direction: 'out' | 'in', transferId: string, kind: 'package' | 'bundle') => {
+    await cleared
+    await mkdir(folder, { recursive: true, mode: 0o700 })
+    return join(folder, `${transferId}.${direction}.${kind}`)
+  }
+  const dropFiles = async (direction: 'out' | 'in', transferId: string) => {
+    await rm(await fileOf(direction, transferId, 'package'), { force: true }).catch(() => undefined)
+    await rm(await fileOf(direction, transferId, 'bundle'), { force: true }).catch(() => undefined)
+  }
+
+  type Stored = { id: string; workspace_id: string; agent_id: string; state: string; body: string }
+  const read = <B>(row: Stored | undefined): Row<B> | null =>
+    row
+      ? {
+          id: row.id,
+          workspaceId: row.workspace_id,
+          agentId: row.agent_id,
+          state: row.state,
+          body: JSON.parse(row.body) as B,
+        }
+      : null
+  const byId = async <B>(id: string, direction: 'out' | 'in') =>
+    read<B>(await database.get<Stored>('SELECT * FROM chat_transfers WHERE id = ? AND direction = ?', [id, direction]))
+  const byChat = async <B>(chat: Chat, direction: 'out' | 'in') =>
+    read<B>(
+      await database.get<Stored>(
+        'SELECT * FROM chat_transfers WHERE workspace_id = ? AND agent_id = ? AND direction = ?',
+        [chat.workspaceId, chat.agentId, direction],
+      ),
+    )
+  const write = (direction: 'out' | 'in', row: Row<unknown>) =>
+    database.run(
+      `INSERT INTO chat_transfers (id, direction, workspace_id, agent_id, state, body) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (id, direction) DO UPDATE SET state = excluded.state, body = excluded.body`,
+      [row.id, direction, row.workspaceId, row.agentId, row.state, JSON.stringify(row.body)],
+    )
+
+  function chatOf(chat: Chat) {
+    const record = deps.record(chat.workspaceId)
+    const agent = record?.agents[chat.agentId]
+    const folder = record && agent ? conversationWorkingRoot(agent, record.folderPath) : null
+    if (!record || !agent || !folder || agent.runtimeKind !== 'conversation' || !agent.conversation) return null
+    return { record, agent, folder, conversation: agent.conversation, key: { ...chat, workspaceRoot: folder } }
+  }
+
+  async function stay(row: Row<OutBody>): Promise<void> {
+    const chat = chatOf(row)
+    await database.run('DELETE FROM chat_transfers WHERE id = ? AND direction = ?', [row.id, 'out'])
+    await dropFiles('out', row.id)
+    if (chat) await runtime.markTransfer(chat.key, { state: 'stayed', transferId: row.id, to: row.body.to })
+  }
+
+  async function begin(chat: Chat, to: StudioChatTransferPlace): ReturnType<ChatTransferDomain['begin']> {
+    const found = chatOf(chat)
+    if (!found) return refused('not_found', words().noSuchChat)
+    const { record, agent, folder, conversation, key } = found
+    const cli = cliForConversationProvider(conversation.providerId)
+    if (!cli || agent.subagentOf || agent.dog || agent.resident) return refused('conflict', words().staysHere)
+    // Its workspace is settled when it goes, and another agent's chat in it would go out of sight too.
+    const own = Object.values(record.agents ?? {}).filter(
+      (other) => other?.runtimeKind === 'conversation' && !isSubagentRecord(other),
+    )
+    if (own.length > 1) return refused('conflict', words().severalAgents)
+    if (!(await canPackWork(folder))) return refused('conflict', words().needsGit)
+    const earlier = await byChat<OutBody>(chat, 'out')
+    if (earlier?.state === 'moved') return refused('conflict', words().wentTo(earlier.body.to.name))
+    if (earlier && earlier.body.to.environmentId !== to.environmentId)
+      return refused('conflict', words().onItsWayTo(earlier.body.to.name))
+    if (deps.messageWaiting(chat.workspaceId)) return refused('busy', words().messageWaits)
+    // A move that was cut short goes on under the id it had, so the other
+    // machine knows it when it has arrived there already.
+    const row: Row<OutBody> = { id: earlier?.id ?? randomUUID(), ...chat, state: 'moving', body: { to } }
+    const left = await runtime.departChat(key, { state: 'moving', transferId: row.id, to }, async () => {
+      await write('out', row)
+    })
+    if (!left.ok) return refused(left.busy ? 'busy' : 'conflict', left.message)
+    try {
+      const bundle = await fileOf('out', row.id, 'bundle')
+      const { root, ...work } = await packWork({ folder, id: row.id, outFile: bundle })
+      const inside = relative(await realpath(root), await realpath(folder))
+      const cameBy = (await byChat(chat, 'in'))?.id
+      const bytes = await writeTransferPackage(
+        await fileOf('out', row.id, 'package'),
+        {
+          version: 1,
+          chat: {
+            title: record.name,
+            providerId: conversation.providerId,
+            modelId: conversation.modelId,
+            ...(agent.cliPermissionPreset ? { permissionPreset: agent.cliPermissionPreset } : {}),
+            ...(agent.cliPermissionMode ? { permissionMode: agent.cliPermissionMode } : {}),
+            ...(agent.conversationReasoningEffort ? { reasoningEffort: agent.conversationReasoningEffort } : {}),
+            ...(agent.conversationMode && agent.conversationMode !== 'default' ? { mode: agent.conversationMode } : {}),
+            ...(agent.conversationFast ? { fast: true as const } : {}),
+          },
+          work,
+          subfolder: inside.startsWith('..') ? '' : inside.split(sep).join('/'),
+          ...(cameBy ? { cameBy } : {}),
+          events: left.events,
+          attachments: await deps.readPictures(left.events),
+        },
+        bundle,
+      )
+      await rm(bundle, { force: true })
+      row.body.left = {
+        path: root,
+        folder,
+        branch: work.branch,
+        tip: work.tip,
+        tree: work.tree,
+        worktree: record.worktree ?? null,
+      }
+      await write('out', row)
+      return { ok: true, value: { transferId: row.id, bytes, cli, name: deps.name(), again: Boolean(earlier) } }
+    } catch (error) {
+      // A move that was begun before may have arrived: the chat stays locked until the other machine is asked.
+      if (!earlier) await stay(row)
+      if (error instanceof ChatTransferError) return refused('conflict', error.message)
+      throw error
+    }
+  }
+
+  async function arrive(input: Parameters<ChatTransferDomain['arrive']>[0]): ReturnType<ChatTransferDomain['arrive']> {
+    const { transferId, from } = input
+    const arrived = await byId<StudioChatTransferArrival>(transferId, 'in')
+    if (arrived) return { ok: true, value: arrived.body }
+    const project = deps.record(input.workspaceId)
+    const projectFolder = project && (workspaceProjectRootOf(project) ?? project.folderPath)
+    if (!projectFolder) return refused('not_found', words().noProject)
+    const file = await fileOf('in', transferId, 'package')
+    const held = await stat(file).catch(() => null)
+    if (held?.size !== input.bytes) return refused('conflict', words().unreadable)
+    const bundle = await fileOf('in', transferId, 'bundle')
+    let undo: (() => Promise<void>) | null = null
+    let workspaceId: string | null = null
+    try {
+      const manifest = await readTransferPackage(file, bundle)
+      const { chat, work } = manifest
+      const cli = cliForConversationProvider(chat.providerId)
+      if (!cli || !deps.installed(cli)) return refused('conflict', words().cliMissing(cli ?? chat.providerId))
+      const agentId = `agent-${cli}-${newAgentIdSuffix()}`
+      const main = (await runGitCommand(projectFolder, ['worktree', 'list', '--porcelain'])).stdout
+        .split(/\r?\n/)[0]
+        ?.replace(/^worktree /u, '')
+      if (!main) return refused('conflict', words().needsGit)
+      const slug = slugifyWorktreeName((work.branch ?? 'chat').replaceAll('/', '-')) || 'chat'
+      const worktreePath = join(worktreeContainerPath(main), `${slug}-${transferId.slice(0, 8)}`)
+      // Named for this transfer, and the transfer has not arrived: what is there
+      // is what a stop of this server cut short.
+      if (await stat(worktreePath).catch(() => null))
+        for (const args of [
+          ['unlock', worktreePath],
+          ['remove', '--force', worktreePath],
+        ])
+          await runGitCommand(main, ['worktree', ...args])
+      const before = manifest.cameBy ? await byId<OutBody>(manifest.cameBy, 'out') : null
+      const left = before?.state === 'moved' ? before.body.left : undefined
+      const unpacked = await unpackWork({
+        projectFolder,
+        id: transferId,
+        bundle,
+        work,
+        worktreePath,
+        left: left ? [left] : [],
+        owner: agentId,
+      })
+      undo = unpacked.undo
+      const folderPath =
+        unpacked.reused && left
+          ? left.folder
+          : manifest.subfolder
+            ? join(unpacked.path, manifest.subfolder)
+            : unpacked.path
+      const worktree = unpacked.reused
+        ? (left?.worktree ?? null)
+        : { ...(unpacked.branch ? { branch: unpacked.branch } : {}), repoRoot: projectFolder }
+      const preset = parseCliPermissionPreset(chat.permissionPreset)
+      const mode = parseCliPermissionModeId(chat.permissionMode)
+      const agent: AgentState = {
+        ...defaultAgent(agentId, chat.title),
+        runtimeKind: 'conversation',
+        conversation: { providerId: chat.providerId, modelId: chat.modelId },
+        ...(preset ? { cliPermissionPreset: preset } : {}),
+        ...(preset && mode && conversationPermissionModes(cli).includes(mode) ? { cliPermissionMode: mode } : {}),
+        ...(chat.mode ? { conversationMode: chat.mode, conversationModeHeld: true as const } : {}),
+        ...(chat.reasoningEffort ? { conversationReasoningEffort: chat.reasoningEffort } : {}),
+        ...(chat.fast ? { conversationFast: true as const } : {}),
+      }
+      const created = deps.createWorkspace({
+        name: chat.title,
+        folderPath,
+        templateId: SOLO_CHAT_TEMPLATE_ID,
+        templateAgentIds: { [SOLO_CHAT_TEMPLATE_AGENT_ID]: agentId },
+        agents: { [agentId]: agent },
+        background: true,
+        ...(worktree ? { worktree } : {}),
+      })
+      if (!created.ok) throw new ChatTransferError(created.message)
+      workspaceId = created.workspaceId
+      const written = await runtime.receiveTranscript({
+        key: { workspaceRoot: folderPath, workspaceId, agentId },
+        providerId: chat.providerId,
+        modelId: chat.modelId,
+        events: manifest.events,
+        attachments: manifest.attachments,
+        fromMachine: from.name,
+      })
+      if (!written.ok) throw new ChatTransferError(written.message)
+      const value: StudioChatTransferArrival = { workspaceId, agentId, branch: unpacked.branch }
+      await write('in', { id: transferId, workspaceId, agentId, state: 'arrived', body: value })
+      undo = null
+      workspaceId = null
+      await dropFiles('in', transferId)
+      // The answer does not wait for the turn that this starts.
+      void deps
+        .send(
+          { workspaceId: value.workspaceId, agentId },
+          carryOnMessage(from.name, value.branch),
+          `transfer:${transferId}`,
+        )
+        .catch((error: unknown) =>
+          deps.log(
+            `A chat that moved here was not told to carry on: ${error instanceof Error ? error.message : error}`,
+          ),
+        )
+      return { ok: true, value }
+    } catch (error) {
+      if (error instanceof ChatTransferError) return refused('conflict', error.message)
+      throw error
+    } finally {
+      if (workspaceId) deps.removeWorkspace(workspaceId)
+      if (undo) await undo().catch((error: unknown) => deps.log(`A move was not taken back whole: ${String(error)}`))
+      await rm(bundle, { force: true }).catch(() => undefined)
+    }
+  }
+
+  return {
+    begin: (chat, to) => once(chatKey(chat), () => begin(chat, to)),
+    async read(transferId, offset) {
+      const handle = await open(await fileOf('out', transferId, 'package'), 'r').catch(() => null)
+      if (!handle) return refused('not_found', words().startAgain)
+      try {
+        const chunk = Buffer.alloc(STUDIO_CHAT_TRANSFER_CHUNK_BYTES)
+        const { bytesRead } = await handle.read(chunk, 0, chunk.length, offset)
+        return { ok: true, value: { dataBase64: chunk.subarray(0, bytesRead).toString('base64') } }
+      } finally {
+        await handle.close()
+      }
+    },
+    async finish(transferId, to) {
+      const row = await byId<OutBody>(transferId, 'out')
+      if (!row) return refused('not_found', words().noSuchChat)
+      if (row.state !== 'moved') {
+        const chat = chatOf(row)
+        // The row last: a finish that a stop cut short is asked again, and does all of it again.
+        if (chat) {
+          await runtime.markTransfer(chat.key, { state: 'moved', transferId, to })
+          deps.settle(row.workspaceId, true)
+        }
+        await write('out', { ...row, state: 'moved', body: { ...row.body, to } })
+        await dropFiles('out', transferId)
+      }
+      return { ok: true, value: {} }
+    },
+    async cancel(chat) {
+      // One that is still being packed is let finish first, so that its files and its row both go.
+      await underWay.get(chatKey(chat))?.catch(() => undefined)
+      const row = await byChat<OutBody>(chat, 'out')
+      if (!row) return { ok: true, value: {} }
+      if (row.state === 'moved') return refused('conflict', words().wentTo(row.body.to.name))
+      await stay(row)
+      return { ok: true, value: {} }
+    },
+    async check(transferId, cli) {
+      // One that is arriving is neither there nor not: whoever asks may give the chat back.
+      await underWay.get(`arrive:${transferId}`)?.catch(() => undefined)
+      const arrived = await byId<StudioChatTransferArrival>(transferId, 'in')
+      return {
+        arrived: arrived?.body ?? null,
+        name: deps.name(),
+        ...(cli && !deps.installed(cli) ? { refused: words().cliMissing(cli) } : {}),
+      }
+    },
+    receive: (transferId, offset, bytes) =>
+      once(`in:${transferId}:${offset}`, async () => {
+        const file = await fileOf('in', transferId, 'package')
+        const held = offset === 0 ? 0 : ((await stat(file).catch(() => null))?.size ?? 0)
+        if (held !== offset) return { ok: true, value: { received: held } }
+        if (offset + bytes.length > STUDIO_CHAT_TRANSFER_MAX_BYTES) return refused('too_large', words().tooLarge)
+        const handle = await open(file, offset === 0 ? 'w' : 'a', 0o600)
+        try {
+          await handle.writeFile(bytes)
+        } finally {
+          await handle.close()
+        }
+        return { ok: true, value: { received: offset + bytes.length } }
+      }),
+    arrive: (input) => once(`arrive:${input.transferId}`, () => arrive(input)),
+    async away(chat) {
+      const row = await byChat<OutBody>(chat, 'out')
+      if (!row) return null
+      return row.state === 'moved' ? words().wentTo(row.body.to.name) : words().onItsWayTo(row.body.to.name)
+    },
+  }
+}
+
+/** What a chat's agent is told when the chat has come to its machine. */
+function carryOnMessage(machine: string, branch: string | null): string {
+  // not-copy: the agent reads this as its input, and the chat draws it as BuildDog's own message.
+  return `This chat was just moved here from another machine (${machine}), with its conversation and its uncommitted work. ${
+    branch
+      ? `The work is on the branch ${branch}`
+      : 'The work is on a detached HEAD, because its branch is checked out elsewhere here'
+  }, in the folder you are in now. Paths from before the move are the other machine's, files that git ignores did not come along, and nothing that ran there runs here. Continue where it left off. If nothing was left to do, say so in one line and wait.`
+}
