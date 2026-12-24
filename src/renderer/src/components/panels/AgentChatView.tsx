@@ -423,6 +423,7 @@ import {
   composerSendAction,
   draftAfterRetried,
   isConversationBusy,
+  metadataAhead,
   moveQueuedTurn,
   QUEUED_BUSY_RETRIES,
   queueComposerDraft,
@@ -1051,11 +1052,7 @@ function ConversationChatBodyAt({
     }
     const [turn] = left
     setDraft((current) => [turn.text, current].filter(Boolean).join('\n'))
-    setDraftMetadata((current) => ({
-      skillIds: [...new Set([...turn.skillIds, ...current.skillIds])],
-      mentions: [...turn.mentions, ...current.mentions],
-      files: [...new Set([...turn.files, ...current.files])],
-    }))
+    setDraftMetadata((current) => metadataAhead(turn, current))
     if (turn.attachments.length > 0)
       setAttachments((current) => [...turn.attachments, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN))
     showToast({
@@ -2158,11 +2155,7 @@ function ConversationChatBodyAt({
         setPending(null)
         if (!fromDraft) {
           setDraft(putBack)
-          setDraftMetadata((current) => ({
-            skillIds: [...new Set([...metadata.skillIds, ...current.skillIds])],
-            mentions: [...metadata.mentions, ...current.mentions],
-            files: [...new Set([...metadata.files, ...current.files])],
-          }))
+          setDraftMetadata((current) => metadataAhead(metadata, current))
         }
         // The turn never left, so hand the staged images back rather than make
         // the user re-attach them — unless they already staged new ones.
@@ -2221,11 +2214,7 @@ function ConversationChatBodyAt({
           if (turnAttachments.length) setAttachments((current) => (current.length ? current : turnAttachments))
           if (!fromDraft) {
             setDraft(putBack)
-            setDraftMetadata((current) => ({
-              skillIds: [...new Set([...metadata.skillIds, ...current.skillIds])],
-              mentions: [...metadata.mentions, ...current.mentions],
-              files: [...new Set([...metadata.files, ...current.files])],
-            }))
+            setDraftMetadata((current) => metadataAhead(metadata, current))
           }
         }
         return result.ok
@@ -2235,11 +2224,7 @@ function ConversationChatBodyAt({
         setTurnRequestedAt(null)
         if (!fromDraft) {
           setDraft(putBack)
-          setDraftMetadata((current) => ({
-            skillIds: [...new Set([...metadata.skillIds, ...current.skillIds])],
-            mentions: [...metadata.mentions, ...current.mentions],
-            files: [...new Set([...metadata.files, ...current.files])],
-          }))
+          setDraftMetadata((current) => metadataAhead(metadata, current))
         }
         if (turnAttachments.length) setAttachments((current) => (current.length ? current : turnAttachments))
         setActionError({
@@ -2722,8 +2707,7 @@ function ConversationChatBodyAt({
     // back ahead of anything typed while the chat waited.
     const keepAsDraft = (words: string) => {
       setDraft((current) => restoreRefusedText(current, words))
-      if (startupFiles?.length)
-        setDraftMetadata((current) => ({ ...current, files: [...new Set([...startupFiles, ...current.files])] }))
+      if (startupFiles?.length) setDraftMetadata((current) => metadataAhead({ files: startupFiles }, current))
     }
     if (!startupTakesImages) {
       const withPaths = [text, ...paths.map(quotePromptPath)].filter(Boolean).join(' ')
@@ -3233,11 +3217,7 @@ function ConversationChatBodyAt({
   // pictures come back into the composer, ahead of what is typed there.
   const editQueuedTurn = (turn: QueuedTurn) => {
     setDraft((current) => [turn.text, current].filter(Boolean).join('\n'))
-    setDraftMetadata({
-      skillIds: [...new Set([...turn.metadata.skillIds, ...draftMetadata.skillIds])],
-      mentions: [...turn.metadata.mentions, ...draftMetadata.mentions],
-      files: [...new Set([...turn.metadata.files, ...draftMetadata.files])],
-    })
+    setDraftMetadata((current) => metadataAhead(turn.metadata, current))
     setAttachments((current) => [...turn.attachments, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN))
     removeQueuedTurn(turn)
     composerRef.current?.focus()
@@ -3271,11 +3251,7 @@ function ConversationChatBodyAt({
     if (!(await removeHostQueued(message))) return
     setDraft((current) => [message.text, current].filter(Boolean).join('\n'))
     if (message.skills?.length || message.mentions?.length)
-      setDraftMetadata((current) => ({
-        ...current,
-        skillIds: [...new Set([...(message.skills ?? []), ...current.skillIds])],
-        mentions: [...(message.mentions ?? []), ...current.mentions],
-      }))
+      setDraftMetadata((current) => metadataAhead({ skillIds: message.skills, mentions: message.mentions }, current))
     const left = heldMessageCarries({ images: message.images, files: message.files })
     if (left)
       setActionError(
@@ -3556,17 +3532,7 @@ function ConversationChatBodyAt({
   const restoreDraftRef = useRef<(draft: EditFromHereDraft) => void>(() => undefined)
   restoreDraftRef.current = (restored) => {
     setDraft((current) => [restored.text, current].filter(Boolean).join('\n\n'))
-    setDraftMetadata({
-      // The files the message carried come back as their cards.
-      files: [...new Set([...restored.files, ...draftMetadata.files])],
-      skillIds: [...new Set([...restored.skills, ...draftMetadata.skillIds])],
-      mentions: [
-        ...restored.mentions,
-        ...draftMetadata.mentions.filter(
-          (mention) => !restored.mentions.some((kept) => kept.path === mention.path && kept.kind === mention.kind),
-        ),
-      ],
-    })
+    setDraftMetadata((current) => metadataAhead({ ...restored, skillIds: restored.skills }, current))
     setAttachments((current) => [...restored.attachments, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN))
     composerRef.current?.focus()
   }

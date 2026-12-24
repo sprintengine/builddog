@@ -24,6 +24,24 @@ export function draftAfterRetried(current: string, text: string): string | null 
   return text && current.startsWith(`${text}\n`) ? current.slice(text.length + 1) : null
 }
 
+/** What a message carried, put back in the composer ahead of what it holds now, each thing once. */
+export function metadataAhead(
+  returned: Partial<ComposerDraftMetadata>,
+  current: ComposerDraftMetadata,
+): ComposerDraftMetadata {
+  const { skillIds = [], mentions = [], files = [] } = returned
+  return {
+    skillIds: [...new Set([...skillIds, ...current.skillIds])],
+    mentions: [
+      ...mentions,
+      ...current.mentions.filter(
+        (mention) => !mentions.some((kept) => kept.path === mention.path && kept.kind === mention.kind),
+      ),
+    ],
+    files: [...new Set([...files, ...current.files])],
+  }
+}
+
 export type PendingAction = 'starting' | 'sending' | 'stopping' | null
 
 // A message committed while the session was busy, waiting for a turn of its
