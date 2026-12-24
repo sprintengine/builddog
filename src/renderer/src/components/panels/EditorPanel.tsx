@@ -140,6 +140,13 @@ function workspaceRelativePath(folderPath: string | null, path: string | null): 
   return path.slice(root.length + 1).replaceAll('\\', '/')
 }
 
+/** The lines that differ from git's copy of the file; none where either side is too big to compare as it is typed. */
+function detailedLineChanges(base: string, content: string): GitLineChange[] {
+  const tooLarge = (text: string) =>
+    text.length > GIT_DECORATION_MAX_CHARS || text.split(/\r\n|\r|\n/).length > GIT_DECORATION_MAX_LINES
+  return tooLarge(content) || tooLarge(base) ? [] : getGitLineChanges(base, content)
+}
+
 function readCssVar(name: string): string {
   if (typeof document === 'undefined') return ''
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
@@ -250,15 +257,7 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
   const previewGitLineChanges = useMemo(() => {
     if (!showPreview || !activeFile || gitBaseContent?.path !== activeFile.path) return []
 
-    const lineCount = Math.max(activeContent.split(/\r\n|\r|\n/).length, 1)
-    const baseLineCount = gitBaseContent.content.split(/\r\n|\r|\n/).length
-    const tooLargeForDetailedDiff =
-      activeContent.length > GIT_DECORATION_MAX_CHARS ||
-      gitBaseContent.content.length > GIT_DECORATION_MAX_CHARS ||
-      lineCount > GIT_DECORATION_MAX_LINES ||
-      baseLineCount > GIT_DECORATION_MAX_LINES
-
-    return tooLargeForDetailedDiff ? [] : getGitLineChanges(gitBaseContent.content, activeContent)
+    return detailedLineChanges(gitBaseContent.content, activeContent)
   }, [activeContent, activeFile?.path, gitBaseContent, showPreview])
   // The same element while the text and its line changes are, so a re-render
   // for anything else (a git status refresh, a menu opening) does not parse
@@ -723,11 +722,6 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
         return
       }
 
-      if (typeof gitApi.getGitFileBase !== 'function') {
-        setGitBaseContent(null)
-        return
-      }
-
       const result = await gitApi.getGitFileBase(repoRoot, activeFilePath)
       if (cancelled) return
 
@@ -761,22 +755,6 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
     }
 
     const lineCount = Math.max(model.getLineCount(), 1)
-    const tooLargeForDetailedDiff =
-      activeContent.length > GIT_DECORATION_MAX_CHARS ||
-      gitBaseContent.content.length > GIT_DECORATION_MAX_CHARS ||
-      lineCount > GIT_DECORATION_MAX_LINES
-
-    if (tooLargeForDetailedDiff) {
-      decorations.clear()
-      return
-    }
-
-    const baseLineCount = gitBaseContent.content.split(/\r\n|\r|\n/).length
-    if (baseLineCount > GIT_DECORATION_MAX_LINES) {
-      decorations.clear()
-      return
-    }
-
     const toDecoration = (change: GitLineChange): Monaco.editor.IModelDeltaDecoration => {
       const startLine = Math.min(Math.max(change.startLine, 1), lineCount)
       const endLine = Math.min(Math.max(change.endLine, startLine), lineCount)
@@ -815,7 +793,7 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
     }
 
     const timer = window.setTimeout(() => {
-      decorations.set(getGitLineChanges(gitBaseContent.content, activeContent).map(toDecoration))
+      decorations.set(detailedLineChanges(gitBaseContent.content, activeContent).map(toDecoration))
     }, GIT_DECORATION_DEBOUNCE_MS)
 
     return () => window.clearTimeout(timer)
