@@ -10,7 +10,8 @@ builds, a painting behind its chat, one chat that never ends, notes that it
 keeps for itself, and routines that wake it. They work on a computer of their
 own: one container that they all share, with a browser that the person can watch
 and take control of. They are for looking after things, such as invoices, a
-price or a set of websites. Work in a project stays with ordinary chats.
+price or a set of websites. Work in a project is done by ordinary chats, and an
+agent may hand work to those when the person allows it (see "Other chats").
 
 People call them **Dog bots**, and one of them a dog bot (owner's ruling of
 2026-12-24). They were called Agents before, a word that also means Claude Code,
@@ -26,6 +27,11 @@ Codex and the rest. In code the feature is `residents` and one of them is a
 - The phone has the whole feature.
 - The feature has a switch, and a managed policy can turn it off.
 - Each agent has its own painting.
+- The desktop keeps the keys for web APIs that a person gives an agent, and
+  makes the requests with them (2026-12-24, see "Keys").
+- They work with all of the person's agents, on all of their machines, behind a
+  switch that is off at first (2026-12-24,
+  `docs/decisions/0005-dog-bots-work-with-other-chats.md`).
 - New ones live on the home machine, and every one is in one list (2026-12-24,
   `docs/decisions/0004-new-dog-bots-live-on-the-home-machine.md`).
 
@@ -62,7 +68,7 @@ moved, and choosing another home machine moves nothing either.
 
 ## Turning it on and off
 
-`AgentLaunchSettings.residents` is `{ enabled, model }`, kept by the desktop's
+`AgentLaunchSettings.residents` is `{ enabled, model, workWithChats }`, kept by the desktop's
 server and never sent to another machine (`machine` in `person-settings.ts`).
 Null reads as off. The switch is in Settings, on a page of its own. That page
 sets the home machine's switch, over the window's connection to it
@@ -87,6 +93,8 @@ brings every agent back.
 | The agent's record: name, face, painting, chat | the desktop's server, `residents.json` in its data dir |
 | Its routines and when they last ran            | the desktop's server, in the same file                 |
 | Its chat and log                               | the server in the agents' container                    |
+| The keys that it was given, sealed             | the desktop's server, in the same file                 |
+| The chats that it needs a yes for              | the desktop's server, in the same file                 |
 | Its folder and notes                           | `/home/node/agents/<id>/` in the container's home      |
 | The browser's profile and its logins           | `/home/node/browser/` in the container's home          |
 
@@ -208,6 +216,95 @@ The desktop tells its shell when an agent works, needs the person or rests, as
 it does for a chat on an SSH machine. So one that needs the person raises the
 same notification, and one that finishes raises none.
 
+## Keys
+
+An agent that needs a key for a web API asks for it with `key.ask`, and names
+the https sites that the key is for. The person types it into a card at the foot
+of the agent's chat, in a window, in a paired desktop's window or on the phone.
+The client sends it straight to the desktop that keeps the agent
+(`residents.key.save`). That desktop seals it with the operating system's own
+protection (Electron's `safeStorage`) and keeps it with the agent's record. When
+the agent calls `key.fetch`, the desktop makes the web request itself, only to
+the sites that the card named, refuses redirects, and takes the key out of the
+answer. The code is `src/server/residents/key-tools.ts`, on the same request
+code as `secret.fetch`.
+
+- **The key never enters the container**, neither when it is typed nor when it
+  is used. Sealing it in there would protect nothing, because the agents' own
+  user could read whatever opens it.
+- **It is kept until the person removes it or deletes the agent.** It outlives a
+  rest, an update and a deletion of the container, so a routine can use it weeks
+  later. The agent's edit page lists the keys that it holds, with a button that
+  removes each one.
+- **The tools are the desktop's**, offered to the server in the container as the
+  `routine.*` tools are. Which agent asks comes from the calling chat, which
+  that server proves. That keeps one agent's keys apart from another's in the
+  list. It is not a wall: the agents share one user, so one that was tricked
+  could act in another's name.
+- **A key that waits for the person** makes the agent `needs-you`, also while
+  the container sleeps. The answer reaches the agent as its next message.
+- **In the container, `secret.ask` keeps only its `file` kind**, and there is no
+  `secret.fetch`. A file has to reach the container, because a command there
+  reads it, so the agents can read it as well. The card says so, and the file
+  goes after 24 hours at most. The instructions tell an agent to prefer a key. A
+  client also does not draw a card for a site's key that the container asks for.
+- **Where the desktop has no protected storage**, such as a Linux desktop with
+  no keyring, `key.*` is not offered and `Resident.keys` is absent. `secret.ask`
+  and `secret.fetch` then work in the container as in any chat: the value is in
+  memory, for 24 hours at most.
+
+## Other chats
+
+An agent can work with the person's other agents: see the machines, projects and
+chats, start a chat, write to one, read it, wait for it and stop its turn. The
+desktop runs its own gateway tools for it and offers them to the server in the
+container, as it does the `routine.*` tools. So an agent reaches exactly the
+machines that the desktop reaches, and nothing that opens one is in the
+container. The code is `src/server/residents/chat-tools.ts`.
+
+- **What is offered** is a list there, by tool and by parameter: `machine.list`,
+  `workspace.list`, `workspace.status`, `workspace.checkout`, `agent.status`, and
+  `conversation.create`, `send`, `read`, `wait` and `interrupt`. A permission
+  level, a container, skills and pictures by their path are not parameters of
+  theirs. A test holds the list against the desktop's real tools.
+- **The server in the container** serves none of `machine.*`, `workspace.*` and
+  `conversation.*` itself, because its own would show only the container.
+  `conversation.compact` stays, with which an agent compacts its own chat.
+- **The switch** is `workWithChats`, in Settings under the agents' own, and the
+  policy key is `limits.longLivedAgents.workWithChats`. Both are read at every
+  call. While it is off the tools are still listed, and each refuses in words
+  that tell the agent where the person can turn it on.
+- **A chat that it starts** is always a new one. It runs at the level that the
+  person chose for that CLI on this desktop, and below full access at most, also
+  under the policy's cap. An agent that the person added by hand is refused, and
+  so is a CLI that does not take that level (Cursor and Kimi Code take no
+  Manual), because BuildDog cannot hold it below full access. The refusal names
+  the CLIs that are installed on that machine and can be used. When no CLI is
+  named, it is one that is installed there. A chat that is started or resumed
+  under an agent's limit never falls back to its CLI's own configuration: the
+  start fails.
+- **A chat with full access** takes a message only with the person's yes, and so
+  does one on No flag, which runs on its CLI's own configuration and so may have
+  full access. The card says which of the two it is. The
+  chat's own server refuses the message, held to a limit as between any two
+  chats. The desktop then asks the person, with a card at the foot of the
+  agent's chat, as for a key. The card names the chat and its machine as the
+  desktop knows them. The answer goes from the person's client to the desktop
+  (`residents.chat.allow`, `residents.chat.forbid`), and reaches the agent as its
+  next message. A yes is for that agent and that chat, is kept, and is taken back
+  on the agent's edit page. A no holds for a day. An agent can wait for three
+  answers at a time.
+- **A message that waits** for a busy chat's turn to end keeps its limit, also
+  over a restart. If the person raised the chat meanwhile, it does not run, and
+  it stays in the chat's queue with the reason.
+- **Another machine** takes these calls only when its BuildDog holds the same
+  limits (`strict-caller-limit`). An older one has to be updated first.
+- **What it writes** starts with a line that says which dog bot it is from. The
+  first prompt of a chat ends with that line, because the chat is named from its
+  first words.
+- **The agents' own container** is no machine to work on, so one agent cannot
+  write to another in this way.
+
 ## Protocol
 
 Every client uses the BuildDog protocol, so a desktop window, a paired desktop,
@@ -234,6 +331,28 @@ type Resident = {
   unread: boolean
   /** Null until its chat was first made. */
   chat: { environmentId: string; workspaceId: string; agentId: string } | null
+  /** Never with a value. Absent from a desktop that has no protected storage. */
+  keys?: ResidentKey[]
+  /** Absent from a desktop that offers it no other chats. */
+  chats?: ResidentChatLeave[]
+}
+type ResidentChatLeave = {
+  /** `<environmentId>:<chatId>` */
+  chat: string
+  title: string | null
+  machine: string | null
+  /** It runs on its agent's own settings, which may give it full access. */
+  ownSettings?: true
+  state: 'waiting' | 'allowed'
+}
+type ResidentKey = {
+  name: string
+  title: string
+  reason: string
+  url?: string
+  /** The https origins that the desktop sends it to. */
+  sites: string[]
+  state: 'waiting' | 'saved'
 }
 type ResidentRoutine = {
   id: string
@@ -256,6 +375,8 @@ type ResidentsSnapshot = {
   residents: Resident[]
   routines: ResidentRoutine[]
   computer: ResidentComputer
+  /** Absent from a desktop whose agents cannot work with other chats. */
+  workWithChats?: 'on' | 'off' | 'policy'
 }
 ```
 
@@ -271,6 +392,10 @@ type ResidentsSnapshot = {
 | `residents.routine.pause`   | `id, paused`                                          | `{ routine }`         |
 | `residents.routine.run`     | `id`                                                  | `{}`                  |
 | `residents.routine.delete`  | `id`                                                  | `{}`                  |
+| `residents.key.save`        | `id, name, value`                                     | `{}`                  |
+| `residents.key.forget`      | `id, name`                                            | `{}`                  |
+| `residents.chat.allow`      | `id, chat`                                            | `{}`                  |
+| `residents.chat.forbid`     | `id, chat`                                            | `{}`                  |
 | `residents.computer.delete` | none                                                  | `{}`                  |
 
 Every method but `residents.list` also takes a `commandId`, and is carried out
@@ -358,8 +483,21 @@ Coordinates are in the page's own pixels, as `width` and `height` of the frame.
   files, notes and website logins. A web page that tricks one agent reaches
   what all of them are signed in to.
 - **Kept out:** the desktop's folders, credentials and other containers' logins.
+- **A key for a web API** stays on the desktop. A tricked agent can still use it,
+  on the sites that the person saw and for whatever the key allows there, and it
+  can read the answers. It cannot take the key away. A person who wants less
+  gives a key that may do less.
+- **The person's other chats** are out of reach until the person turns the switch
+  on. From then on a tricked agent can read all of them, on every machine that
+  the desktop reaches, and carry what it read away through its browser. It can
+  ask a chat below full access for harm, and that chat's own approvals decide.
+  It cannot run a command on a computer itself, start a chat with full access,
+  or write to one that has it, or may have it, without the person's yes.
+- **A yes** is one agent's in the list. As with a key, that is no wall between
+  agents that share one user.
 - **The person's typing** passes through the container's server, which an agent
-  there could in principle read, since both run as one user.
+  there could in principle read, since both run as one user. A key for a web API
+  is not typed there.
 - **A device** may watch and control only when it is the owner's own.
 
 ## Left for later

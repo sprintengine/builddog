@@ -7,7 +7,12 @@ import type { ResidentLook } from '../../../../../packages/studio-protocol/src/p
  * shows there: draw it as bubbles, with this face at its foot, and this under
  * the last message.
  */
-export type ResidentChat = { face: { name: string; look: ResidentLook }; foot: ReactNode }
+export type ResidentChat = {
+  face: { name: string; look: ResidentLook }
+  foot: ReactNode
+  /** Whether its desktop keeps the keys that it is given, so that none belongs in its container. */
+  keepsKeys: boolean
+}
 
 export const ResidentChatContext = createContext<ResidentChat | null>(null)
 

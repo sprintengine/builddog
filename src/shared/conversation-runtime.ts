@@ -176,6 +176,11 @@ export type ConversationStartSessionInput = {
   // over IPC never carries them. A provider that cannot take servers per
   // session refuses a start that names any, rather than running without them.
   mcpServers?: ConversationMcpServer[]
+  // The permission ceiling of whoever the chat is started or resumed for, when
+  // that is not the person. Below full access, the start fails when the CLI
+  // refuses the preset, and is never tried again on the CLI's own
+  // configuration, which may be looser than the caller. Main-only.
+  limit?: ConversationPermissionPreset
 }
 
 export type ConversationProvidersListInput = {
@@ -266,6 +271,8 @@ export type ConversationSendTurnInput = Omit<ConversationSendRequest<Conversatio
   // any preset change on its way to the agent has landed, and refused
   // `ceiling_exceeded` with nothing recorded. Absent, none.
   limit?: ConversationPermissionPreset
+  // Beside `limit`: a chat on `none` is beyond it too (`isBeyondLimit`).
+  strictLimit?: true
 }
 
 export type ConversationInterruptInput = {

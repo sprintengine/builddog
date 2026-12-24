@@ -187,6 +187,12 @@ export type ConversationLaunchRequest = {
   /** The CLI's own mode at `permissionPreset`, read only beside it. */
   permissionMode?: string
   /**
+   * The ceiling of whoever asked for the chat, below which `permissionPreset`
+   * already is: its start and its first message are held to it, so neither
+   * falls back to the CLI's own configuration.
+   */
+  limit?: CliPermissionPreset
+  /**
    * The mode every turn of the chat runs in, the first included, kept on its
    * record. `ask` and `plan` are read-only. A provider that cannot run one
    * refuses the launch (`unsupported_mode`), never running the chat without it.
@@ -941,6 +947,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
             ...(turnMode ? { mode: turnMode } : {}),
             ...(subagentOf ? { subagentTask: true as const } : {}),
             ...(request.promptHookAs ? { from: request.promptHookAs.from } : {}),
+            ...(request.limit ? { limit: request.limit } : {}),
             at: Date.now(),
           },
           request.attachments ?? [],
@@ -1049,6 +1056,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
           : {}),
         permissionPreset,
         ...(permissionMode ? { permissionMode } : {}),
+        ...(request.limit ? { limit: request.limit } : {}),
         ...(mcpServers.length > 0 ? { mcpServers } : {}),
         ...(allowedTools.length > 0 ? { allowedTools } : {}),
       })
@@ -1121,6 +1129,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
             ...(skills.length > 0 ? { skills: skills.map((id) => ({ id })) } : {}),
             ...(request.attachments?.length ? { attachments: request.attachments } : {}),
             ...(request.files?.length ? { files: request.files.map((path) => ({ path })) } : {}),
+            ...(request.limit ? { limit: request.limit } : {}),
             ...(request.promptHookAs ? { hookAs: { ...request.promptHookAs, starter: startedBy } } : {}),
           })
           const settled = await settle(sent)

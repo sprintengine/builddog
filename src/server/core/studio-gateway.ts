@@ -5,6 +5,7 @@ import type { ConversationEvent, ConversationEventType } from '../../shared/conv
 import { createAutomationService } from '../../main/automation/automation-service'
 import { createConversationTools, type ConversationToolsDeps } from '../../main/automation/conversation-tools'
 import {
+  chatRefOf,
   createConversationChatTools,
   type ConversationChatControl,
   type FoundChat,
@@ -28,6 +29,8 @@ import {
   movesWorkspaceList,
 } from '../../main/automation/conversation-lifecycle'
 import { gatewayCallerStarter, launchPermissionCeiling } from '../../main/automation/launch-permission-cap'
+import { detectAgentCliAvailability } from '../../main/cli-availability'
+import type { AgentCliAvailabilityMap } from '../../shared/workspace'
 import { tailnetDeviceGrant } from '../../main/automation/tailnet/tailnet-studio-endpoint'
 import { activeInvoker, ownerInvoker, type ExtensionInvoker } from '../../main/module-host/extension-invocation'
 import { bindDevToolsToCaller } from '../../main/automation/extension-dev-tools'
@@ -53,7 +56,8 @@ import { createLocalServerTools } from '../local-servers/local-server-tools'
 import { createFileViewTools } from '../file-views/file-view-tools'
 import { createEditorShowTools } from '../../main/automation/editor-tools'
 import { createEditorShowBackends } from '../../main/editor-reveal/editor-tool-backends'
-import { createAgentSecretTools } from '../agent-secrets/agent-secret-tools'
+import { KEY_TOOLSET } from '../residents/key-tools'
+import { createAgentSecretTools, forFilesOnly } from '../agent-secrets/agent-secret-tools'
 import { createAgentSurfaceTools } from '../agent-surfaces/agent-surface-tools'
 import { createWorkspaceTools, type ContainerChatListing } from '../workspaces/workspace-tools'
 import { createWorkspaceWithHooks } from '../extensions/hooks/workspace-hooks'
@@ -207,6 +211,13 @@ export type GatewayChatContainers = {
   start(machine: string): Promise<{ ok: true } | { ok: false; message: string }>
   /** The chats in them, as this desktop last read them (`container-chat-rows.ts`). */
   chats(): StudioContainerChat[]
+}
+
+/** The tools that the server on the long-lived agents' computer leaves to the person's home desktop (server/residents/chat-tools.ts). */
+function leftToTheirDesktop(tool: string): boolean {
+  const family = tool.split('.')[0]!
+  if (family === 'machine' || family === 'workspace') return true
+  return family.split('_')[0] === 'conversation' && tool !== 'conversation.compact'
 }
 
 /** The chats in this desktop's containers, each by the address that the conversation tools take. */
@@ -504,7 +515,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     }
   }
   // The gateway's own tools: what no client may offer under the same family.
-  const resolveGatewayTools = createStudioGatewayTools({
+  const resolveEveryGatewayTool = createStudioGatewayTools({
     resolveModuleTools: () => options.resolveModuleTools?.() ?? [],
     isModuleEnabled: (moduleId) => options.isModuleEnabled?.(moduleId) ?? false,
     // A module tool runs on its caller's behalf: an agent here is the person,
@@ -527,6 +538,14 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     appTools: options.appTools ? options.appTools(coreTools) : coreTools,
   })
 
+  // On the long-lived agents' computer the person's home desktop offers the
+  // tools for chats and projects, for every machine that it reaches. This
+  // server's own reach only the container, so it serves none of those families
+  // but the one tool with which an agent compacts its own chat.
+  const resolveGatewayTools = core.residentsComputer
+    ? () => resolveEveryGatewayTool().filter((tool) => !leftToTheirDesktop(tool.name))
+    : resolveEveryGatewayTool
+
   // Client toolsets: offered over the Studio RPC, listed to agents here. The
   // RPC that pairs apps links in each app's reach and who started a chat.
   const clientToolLinks: ClientToolLinks = {}
@@ -544,7 +563,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       new Set(
         resolveGatewayTools()
           .map((tool) => tool.name.split('.')[0]!)
-          .filter((family) => family !== 'editor'),
+          .filter((family) => family !== 'editor' && !(core.residentsComputer && family === 'conversation')),
       ),
     servedTools: () => resolveGatewayTools().map((tool) => tool.name),
     reservedNames: () =>
@@ -589,8 +608,11 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   // (extension-dev-tools.ts), whether this process serves them or the shell does.
   const served = (context?: McpConnectionContext) => {
     const tools = hideTool ? resolveGatewayTools().filter((tool) => !hideTool(tool.name)) : resolveGatewayTools()
+    if (!core.residentsComputer) return tools
+    // Their desktop keeps the keys for web APIs, so this server takes none.
+    const secrets = clientTools.definitionOf(KEY_TOOLSET, 'ask') ? forFilesOnly(tools) : tools
     // A long-lived agent's own tools are offered in its own chat alone.
-    return core.residentsComputer?.offered(tools, context) ?? tools
+    return core.residentsComputer.offered(secrets, context)
   }
   const resolveTools = (context?: McpConnectionContext) =>
     bindDevToolsToCaller(
@@ -694,7 +716,54 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
      * The names of the core's own tools, without any a module contributes:
      * what the module host refuses a module tool name against.
      */
-    coreToolNames: (): ReadonlySet<string> => resolveGatewayTools.coreToolNames(),
+    coreToolNames: (): ReadonlySet<string> => resolveEveryGatewayTool.coreToolNames(),
+    /**
+     * The chat that a tool's arguments name, by its address and as the person
+     * knows it: what a long-lived agent's question to the person says, in this
+     * desktop's words and never in the agent's.
+     */
+    chatNamed: async (args: Record<string, unknown>) => {
+      const named = chatRefOf(args)
+      const found = named.ok ? await chats.find(named.ref) : null
+      if (!named.ok || !found?.ok) return null
+      const own = (ownEnvironmentId ??= readStudioEnvironmentId(core.platform.paths.dataDir()))
+      const environmentId = found.chat.route === null ? own : named.ref.environmentId
+      const address = { environmentId, chatId: found.chat.workspaceId }
+      if (!isChatAddress(address)) return null
+      const machines = found.chat.route === null ? [] : ((await options.environmentList?.().catch(() => [])) ?? [])
+      const machine =
+        found.chat.route === null
+          ? (core.selfMachine().name ?? null)
+          : (machines.find((entry) => entry.environmentId === environmentId)?.displayName ?? null)
+      const asked = typeof args.agentId === 'string' ? args.agentId : null
+      const presets = (await chats.threadsOn(found.chat.route))
+        .filter((row) => row.workspaceId === found.chat.workspaceId && (asked === null || row.agentId === asked))
+        .map((row) => row.permissionPreset ?? 'none')
+      const ownSettings = presets.includes('none') && !presets.includes('bypass')
+      return {
+        chat: formatChatAddress(address),
+        title: found.chat.title,
+        machine,
+        ...(ownSettings ? { ownSettings: true as const } : {}),
+      }
+    },
+    /** Which agent CLIs are installed on a machine, by its environment id, or here for null; null when it does not say. */
+    installedClis: async (environmentId: string | null): Promise<Record<string, boolean> | null> => {
+      const place = await environments.place({ environmentId, chatId: null })
+      if (!place.ok) return null
+      let found: AgentCliAvailabilityMap
+      if (place.route === null) {
+        found = await detectAgentCliAvailability({ cliRuntimes: core.agentLaunchSettings.get().cliRuntimes })
+      } else {
+        const reached = await reachedClients?.clientFor(place.route)
+        const answer = reached?.ok
+          ? await reached.client.request('cliPlugins.availability', {}).catch(() => null)
+          : null
+        if (!answer?.ok) return null
+        found = answer.availability
+      }
+      return Object.fromEntries(Object.values(found).map(({ cli, installed }) => [cli, installed]))
+    },
     /** Hear that the chat or workspace list may read differently now (`conversations.changed`). */
     onListChanged: listChanges.listen,
     /**
@@ -772,6 +841,8 @@ function studioChatControl(
   stageImages: NonNullable<ConversationChatControl['stageImages']>
   /** A chat on the environment that a route reaches, by its id there. */
   findAt(route: string, chatId: string): ReturnType<ConversationChatControl['find']>
+  /** The chats' agents as a machine lists them, or this core for null, each with the preset it runs or resumes on. */
+  threadsOn(route: string | null): Promise<Array<{ workspaceId: string; agentId: string; permissionPreset?: string }>>
 } {
   let host: ReturnType<StudioCore['createConversationHost']> | null = null
   const hostOf = () => (host ??= core.createConversationHost({ origin: LAUNCH_NOTICE_ORIGIN }))
@@ -865,6 +936,15 @@ function studioChatControl(
   }
   return {
     findAt: (route, chatId) => there(route, chatId),
+    threadsOn: async (route) => {
+      if (!route) return hostOf().list()
+      const reached = await clients?.clientFor(route)
+      if (!reached?.ok) return []
+      return reached.client.request('conversation.list', {}).then(
+        (answer) => answer.conversations,
+        () => [],
+      )
+    },
     find: async (ref, options) => {
       const place = await environments.place(ref)
       if (!place.ok) return place
@@ -886,9 +966,10 @@ function studioChatControl(
     // Held to the caller's limit where the chat is: by this core's host, or by
     // the Studio on the machine that holds it, which is sent the limit only if
     // it says it holds a call to one (`caller-limit`).
-    command: async ({ route, key }, clientId, commandId, command, limit) => {
-      if (!route) return hostOf().command(key, clientId, commandId, command, undefined, limit ? { limit } : undefined)
-      return environmentCommand(clients, route, key, commandId, command, limit)
+    command: async ({ route, key }, clientId, commandId, command, limit, strictLimit) => {
+      if (route) return environmentCommand(clients, route, key, commandId, command, limit, strictLimit)
+      const held = limit ? { limit, ...(strictLimit ? { strictLimit } : {}) } : undefined
+      return hostOf().command(key, clientId, commandId, command, undefined, held)
     },
     // A chat here takes them as the host takes a paired device's: written to
     // a file, and registered for this chat and this caller's next send.

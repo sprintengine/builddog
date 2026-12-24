@@ -27,6 +27,20 @@ export function clampPresetToCeiling(
   return isLooserCliPermissionPreset(requested, ceiling) ? ceiling : requested
 }
 
+/** What a command is held to: the caller's ceiling, and whether a chat on `none` is beyond it too. */
+export type CallerLimit = { limit?: CliPermissionPreset; strictLimit?: true }
+
+/**
+ * Whether a caller held to `limit` may drive a chat that runs at `running`.
+ * `none` leaves the chat to its CLI's own configuration, which may let it do
+ * everything. Between two agents that is allowed as the presets' order says,
+ * and for a `strictLimit` it counts as the loosest.
+ */
+export function isBeyondLimit(running: CliPermissionPreset, { limit, strictLimit }: CallerLimit): boolean {
+  if (limit === undefined || isMostPermissiveCliPermissionPreset(limit)) return false
+  return isLooserCliPermissionPreset(running, limit) || (strictLimit === true && running === 'none')
+}
+
 /**
  * Whether tools may be named that a chat uses without asking. Allowing a tool
  * unasked is as loose as `bypass` for that tool, so only a caller whose own

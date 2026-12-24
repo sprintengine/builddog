@@ -89,6 +89,10 @@ beforeEach(() => {
       'residents.routine.save': () => ({ routine: {} }),
       'residents.routine.pause': () => ({ routine: {} }),
       'residents.routine.run': () => ({}),
+      'residents.key.save': () => ({}),
+      'residents.key.forget': () => ({}),
+      'residents.chat.allow': () => ({}),
+      'residents.chat.forbid': () => ({}),
       'computer.take': () => viewOf({ control: 'you' }),
       'computer.handBack': () => viewOf(),
       'computer.input': () => ({}),
@@ -623,11 +627,66 @@ test('a routine is added on a schedule, paused and run', async () => {
   })
 })
 
+const KEY = { name: 'shop', title: 'Shop key', reason: 'To read your orders.', sites: ['https://api.example.com'] }
+
+test('a key that an agent waits for is typed under its chat, and goes to its desktop alone', async () => {
+  const waiting = residentOf({ keys: [{ ...KEY, state: 'waiting' }], state: 'needs-you', needs: 'Shop key' })
+  studio.answers['residents.list'] = () => snapshotOf({ residents: [waiting] })
+  await show()
+  expect(host.textContent).toContain('To read your orders.')
+  expect(host.textContent).toContain('until you remove it or delete Biscuit')
+  expect(host.textContent).toContain('api.example.com')
+  await type('Shop key', 'sk-live-0123456789')
+  await press('Save')
+  expect(asked('residents.key.save')).toMatchObject([
+    { params: { id: 'r-1', name: 'shop', value: 'sk-live-0123456789' } },
+  ])
+  await push('residents.changed', snapshotOf({ residents: [residentOf({ keys: [{ ...KEY, state: 'saved' }] })] }))
+  expect(named('Shop key')).toEqual([])
+  expect(host.textContent).not.toContain('To read your orders.')
+})
+
+test('the keys that an agent holds are on its edit page, each with a way to take it back', async () => {
+  studio.answers['residents.list'] = () =>
+    snapshotOf({ residents: [residentOf({ keys: [{ ...KEY, state: 'saved' }] })] })
+  await show()
+  await press('Change Biscuit')
+  expect(host.textContent).toContain('Shop key')
+  await press('Remove Shop key')
+  expect(asked('residents.key.forget')).toMatchObject([{ params: { id: 'r-1', name: 'shop' } }])
+})
+
+const CHAT = { chat: '22222222-2222-3333-4444-555555555555:w-9', title: 'Deploys', machine: 'mac-mini' }
+
+test('a yes to write to a chat with full access is asked for under the chat, and taken back on the edit page', async () => {
+  const waiting = residentOf({ chats: [{ ...CHAT, state: 'waiting' }], state: 'needs-you' })
+  studio.answers['residents.list'] = () => snapshotOf({ residents: [waiting] })
+  await show()
+  expect(host.textContent).toContain('Let Biscuit write to “Deploys” on mac-mini?')
+  expect(host.textContent).toContain('That chat has full access')
+  await press('Allow')
+  expect(asked('residents.chat.allow')).toMatchObject([{ params: { id: 'r-1', chat: CHAT.chat } }])
+  await push('residents.changed', snapshotOf({ residents: [residentOf({ chats: [{ ...CHAT, state: 'allowed' }] })] }))
+  expect(host.textContent).not.toContain('Let Biscuit write')
+  await press('Change Biscuit')
+  expect(host.textContent).toContain('On mac-mini, with full access')
+  await press('Remove Deploys')
+  expect(asked('residents.chat.forbid')).toMatchObject([{ params: { id: 'r-1', chat: CHAT.chat } }])
+})
+
+test('the card for a chat on its agent’s own settings says that, and not that it has full access', async () => {
+  const waiting = residentOf({ chats: [{ ...CHAT, ownSettings: true, state: 'waiting' }], state: 'needs-you' })
+  studio.answers['residents.list'] = () => snapshotOf({ residents: [waiting] })
+  await show()
+  expect(host.textContent).toContain("That chat runs on its agent's own settings")
+  expect(host.textContent).not.toContain('That chat has full access')
+})
+
 test('a routine’s message is a line with its name, not the person’s bubble', async () => {
   const text = '[Routine: Check the sites]\n\nSee that all four are up.'
   const row = { kind: 'user', id: 'u', entry: { kind: 'user', id: 'u', text } } as never
   await show(
-    <ResidentChatContext.Provider value={{ face: { name: 'Biscuit', look: LOOK }, foot: null }}>
+    <ResidentChatContext.Provider value={{ face: { name: 'Biscuit', look: LOOK }, foot: null, keepsKeys: false }}>
       <ResidentThreadRow row={row} chrome={{} as never} />
     </ResidentChatContext.Provider>,
   )

@@ -59,6 +59,7 @@ const EXAMPLE_VALUES: Readonly<Record<string, unknown>> = {
   'limits.remoteControl.enabled': false,
   'limits.containers.enabled': false,
   'limits.longLivedAgents.enabled': false,
+  'limits.longLivedAgents.workWithChats': false,
   'limits.browser.enabled': true,
   'limits.spellcheck.enabled': true,
   'limits.spellcheck.dictionaryUrl': 'https://mirror.example.com/builddog/dictionaries/',

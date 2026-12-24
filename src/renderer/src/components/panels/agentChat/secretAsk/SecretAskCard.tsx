@@ -9,6 +9,7 @@ import { Input } from '../../../ui/Input'
 import { LinkButton } from '../../../ui/LinkButton'
 import { SECRET_INPUT_PROPS, secretSiteHosts } from '../../../ui/secretInputProps'
 import { useConversationLinkContext } from '../conversationLinks'
+import { useResidentChat } from '../../../residents/residentChat'
 import type { TranscriptToolEntry } from '../conversationProjection'
 import { useConversationTransport, type ConversationTransport } from '../conversationTransport'
 import { secretAskCall } from '../turnFolds'
@@ -38,6 +39,7 @@ export const SecretAskCard = memo(function SecretAskCard({
   const name = secretAskCall(tool)
   const link = useConversationLinkContext()
   const transport = useConversationTransport()
+  const resident = useResidentChat()
   const [followed, setFollowed] = useState<Followed>({ canAnswer: false, asks: null, ended: false })
   const workspaceId = link?.workspaceId
   const agentId = link?.agentId
@@ -62,12 +64,17 @@ export const SecretAskCard = memo(function SecretAskCard({
   if (!ask)
     // While the call runs, the Studio may not have the ask yet.
     return followed.asks && tool.status === 'done' ? fallback : <div className="mb-3 min-h-8" aria-busy="true" />
+  // Its desktop keeps such a key and asks for it itself (residents/ResidentAsks.tsx), so nothing in the
+  // container has a reason to ask, and what was typed here would go into it.
+  if (ask.use.kind === 'site' && resident?.keepsKeys) return fallback
+  const chatKey = { workspaceId, agentId, workspaceRoot } as ConversationKey
   return (
     <SecretAskBody
       ask={ask}
-      chatKey={{ workspaceId, agentId, workspaceRoot } as ConversationKey}
-      transport={transport}
+      line={ask.use.kind === 'site' ? t.forSites(secretSiteHosts(ask.use.sites)) : t.asFile}
       canAnswer={followed.canAnswer && transport.capabilities.operate && transport.saveSecret !== undefined}
+      onSave={(values) => transport.saveSecret!({ key: chatKey, name: ask.name, values })}
+      onDismiss={() => transport.dismissSecret!({ key: chatKey, name: ask.name })}
     />
   )
 })
@@ -78,16 +85,27 @@ function settledLine(ask: StudioSecretAsk): string {
   return ask.by ? t.savedOn(ask.by, ask.title) : t.saved(ask.title)
 }
 
-function SecretAskBody({
+type Answer = ReturnType<NonNullable<ConversationTransport['saveSecret']>>
+
+/**
+ * One ask: the card while it waits, and a line once it is answered. An ask
+ * with no field to fill is a question for a yes, and `answers` names its buttons.
+ */
+export function SecretAskBody({
   ask,
-  chatKey,
-  transport,
+  line,
+  answers = { save: t.save, decline: t.decline },
   canAnswer,
+  onSave,
+  onDismiss,
 }: {
   ask: StudioSecretAsk
-  chatKey: ConversationKey
-  transport: ConversationTransport
+  /** Where the value is kept and where it goes, in BuildDog's words. */
+  line: string
+  answers?: { save: string; decline: string }
   canAnswer: boolean
+  onSave: (values: Record<string, string>) => Answer
+  onDismiss: () => Answer
 }): React.ReactNode {
   const id = useId()
   const [typed, setTyped] = useState<Record<string, string>>({})
@@ -99,7 +117,7 @@ function SecretAskBody({
     if (!waiting) setTyped({})
   }, [waiting])
 
-  const answer = async (work: () => ReturnType<NonNullable<ConversationTransport['saveSecret']>>): Promise<void> => {
+  const answer = async (work: () => Answer): Promise<void> => {
     if (sending) return
     setSending(true)
     setProblem(null)
@@ -107,7 +125,7 @@ function SecretAskBody({
     setSending(false)
     if (!answered.ok) setProblem(answered.message)
   }
-  const dismiss = () => void answer(() => transport.dismissSecret!({ key: chatKey, name: ask.name }))
+  const dismiss = () => void answer(onDismiss)
   const alert = problem ? (
     <p role="alert" className="text-meta text-[color:var(--tone-error)]">
       {problem}
@@ -134,7 +152,7 @@ function SecretAskBody({
 
   const ready = ask.fields.every((field) => field.optional || (typed[field.name] ?? '').trim() !== '')
   const save = () => {
-    if (ready) void answer(() => transport.saveSecret!({ key: chatKey, name: ask.name, values: typed }))
+    if (ready) void answer(() => onSave(typed))
   }
   const only = ask.fields.length === 1
   // Named by its host, so the agent's words cannot say that it leads somewhere else.
@@ -200,16 +218,16 @@ function SecretAskBody({
           )
         : null}
       <p id={`${id}-line`} className="text-meta text-[color:var(--text-muted)]">
-        {ask.use.kind === 'site' ? t.forSites(secretSiteHosts(ask.use.sites)) : t.asFile}
+        {line}
       </p>
       {alert}
       {canAnswer ? (
         <div className="flex items-center gap-2">
           <PrimaryButton size="sm" disabled={!ready || sending} onClick={save}>
-            {t.save}
+            {answers.save}
           </PrimaryButton>
           <GhostButton size="sm" disabled={sending} onClick={dismiss}>
-            {t.decline}
+            {answers.decline}
           </GhostButton>
         </div>
       ) : (

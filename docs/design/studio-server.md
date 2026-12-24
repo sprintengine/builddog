@@ -1065,7 +1065,9 @@ not part of v1.
   tools unasked counts as `bypass`), judged as the command runs, in the chat's
   own command order. A call may also name a `limit` (`caller-limit`), the
   ceiling of the agent it is made for, which narrows the app's or the owner's
-  ceiling for that call alone. Allowing a request for the rest of a
+  ceiling for that call alone. A chat that is started under one never falls
+  back to its CLI's own configuration, and a message that is held for the
+  turn's end keeps it. Allowing a request for the rest of a
   conversation needs a ceiling of at least `auto`. Revocation in Settings
   closes the app's connections at once, and a connection re-reads its grant
   before every frame it streams. One app holds at most eight connections.

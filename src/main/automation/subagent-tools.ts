@@ -2,7 +2,11 @@ import type { AgentFailure } from '../../../packages/conversation-protocol/src/f
 import type { ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { LAUNCH_PROMPT_READS_AS_OPTION_MESSAGE, launchPromptReadsAsOption } from '../../shared/agent-launch'
 import type { AgentStarter, AgentState } from '../../shared/agent-state'
-import { parseCliPermissionPreset, type CliPermissionPreset } from '../../shared/cli-permission-preset'
+import {
+  isMostPermissiveCliPermissionPreset,
+  parseCliPermissionPreset,
+  type CliPermissionPreset,
+} from '../../shared/cli-permission-preset'
 import { cliForConversationProvider, conversationProviderForCli } from '../../shared/conversation-harness'
 import { slugifyWorktreeName } from '../../shared/worktree-paths'
 import {
@@ -468,6 +472,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
           )
         }
         let permissionPreset: CliPermissionPreset | undefined = readOnlyRun?.preset
+        let limit: CliPermissionPreset | undefined
         if (!readOnly) {
           const requested =
             args.permissionPreset === undefined ? undefined : parseCliPermissionPreset(args.permissionPreset)
@@ -481,6 +486,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
           const capped = capLaunchPermissionPreset(requested ?? ceiling ?? undefined, ceiling)
           if ('refused' in capped) return toolError(capped.refused.code, capped.refused.message)
           permissionPreset = capped.permissionPreset
+          if (ceiling && !isMostPermissiveCliPermissionPreset(ceiling)) limit = ceiling
         }
 
         const siblings = Object.entries(chats.agentsOf(parent.workspaceId) ?? {}).filter(
@@ -532,6 +538,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
                 ? { worktreePath: parentWorktree }
                 : {}),
             ...(permissionPreset ? { permissionPreset } : {}),
+            ...(limit ? { limit } : {}),
             ...(readOnlyRun?.mode ? { mode: readOnlyRun.mode } : {}),
             subagentOf: { agentId: parent.agentId, startedAt, task: taskLine(args.task) },
             ...(readOnly ? { subagentReadOnly: true } : {}),

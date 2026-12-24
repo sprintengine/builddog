@@ -6,6 +6,7 @@ import {
   parseEnvironmentRoute,
   type EnvironmentRoute,
   STUDIO_CALLER_LIMIT_CAPABILITY,
+  STUDIO_STRICT_CALLER_LIMIT_CAPABILITY,
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_COMMAND_METHODS,
   STUDIO_CONVERSATION_CREATE_CAPABILITY,
@@ -101,6 +102,10 @@ const COMMAND_METHOD_OF = new Map<string, StudioCommandMethod>(
   ]),
 )
 
+/** What a machine has to say before a call with a caller's limit is sent to it. */
+const limitCapability = (strict: true | undefined) =>
+  strict ? STUDIO_STRICT_CALLER_LIMIT_CAPABILITY : STUDIO_CALLER_LIMIT_CAPABILITY
+
 /**
  * One command carried out on the environment that holds the chat, answered as
  * this core's host answers it. `limit` (the calling agent's ceiling) goes
@@ -114,6 +119,7 @@ export async function environmentCommand(
   commandId: string,
   command: ConversationCommand,
   limit?: ConversationPermissionPreset,
+  strictLimit?: true,
 ): Promise<ConversationGatewayCommandResult> {
   const method = COMMAND_METHOD_OF.get(command.kind)
   if (!method)
@@ -124,7 +130,7 @@ export async function environmentCommand(
     }
   // A machine too old to hold the limit is said so as it is, as an update
   // to make, never as a chat running looser than the caller.
-  const reached = await clients?.clientFor(route, limit ? STUDIO_CALLER_LIMIT_CAPABILITY : null)
+  const reached = await clients?.clientFor(route, limit ? limitCapability(strictLimit) : null)
   if (!reached)
     return { ok: false, code: 'unavailable', message: copy.server.core.environmentChatCalls.thatMachineCannotBeReached }
   if (!reached.ok) return { ok: false, code: 'unavailable', message: reached.message }
@@ -134,7 +140,7 @@ export async function environmentCommand(
       key: keyThere(route, key),
       commandId,
       ...members,
-      ...(limit ? { limit } : {}),
+      ...(limit ? { limit, ...(strictLimit ? { strictLimit } : {}) } : {}),
     })) as { notice?: string } | null
     return { ok: true, ...(answer?.notice ? { notice: answer.notice } : {}) }
   } catch (error) {
@@ -375,7 +381,7 @@ export function chatEnvironments(deps: {
       }
     // A machine too old to hold the caller's limit is told to update first.
     if (request.limit) {
-      const reached = await deps.clients?.clientFor(route, STUDIO_CALLER_LIMIT_CAPABILITY)
+      const reached = await deps.clients?.clientFor(route, limitCapability(request.strictLimit))
       if (!reached) return { ok: false, code: 'unavailable', message: UNREACHABLE }
       if (!reached.ok) return { ok: false, code: 'unavailable', message: reached.message }
     }

@@ -9,9 +9,9 @@ import {
   type ConversationCommand,
   type StudioChatMethod,
   type StudioCommandAnswer,
+  type StudioCallerLimit,
   type StudioCommonErrorCode,
   type StudioConversationKey,
-  type ConversationWirePermissionPreset,
   type StudioCreatedConversation,
   type StudioErrorBody,
   type StudioErrorCode,
@@ -576,10 +576,10 @@ type Asking = {
 }
 
 /** A conversation command's members, without the address and the caller's limit the method carries them under. */
-function members<P extends { key: StudioConversationKey; commandId: string; limit?: unknown }>(
+function members<P extends { key: StudioConversationKey; commandId: string; limit?: unknown; strictLimit?: unknown }>(
   params: P,
-): Omit<P, 'key' | 'commandId' | 'limit'> {
-  const { key: _key, commandId: _commandId, limit: _limit, ...rest } = params
+): Omit<P, 'key' | 'commandId' | 'limit' | 'strictLimit'> {
+  const { key: _key, commandId: _commandId, limit: _limit, strictLimit: _strictLimit, ...rest } = params
   return rest
 }
 
@@ -772,7 +772,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
    */
   async function command(
     asking: Asking,
-    params: { key: StudioConversationKey; commandId: string; limit?: ConversationWirePermissionPreset },
+    params: { key: StudioConversationKey; commandId: string } & StudioCallerLimit,
     command: ConversationCommand,
   ): Promise<
     | { ok: true; carried: ConversationCommand; answer: StudioCommandAnswer; data?: Record<string, unknown> }
@@ -821,6 +821,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         fingerprint,
         // None to hold it to at the loosest: a call that may drive any chat.
         isMostPermissiveCliPermissionPreset(ceiling) ? undefined : ceiling,
+        params.strictLimit,
       )
       .catch((error: unknown) => {
         undoSender?.()
@@ -920,11 +921,18 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     if (found) return { ok: true, result: { conversation: found } }
     let pending = creating.get(launchCommandId)
     if (!pending) {
-      pending = backend.create(capped, launchCommandId, starterOfGrant(grant)).catch((error: unknown) => ({
-        ok: false as const,
-        code: 'conversation_start_failed',
-        message: error instanceof Error ? error.message : String(error),
-      }))
+      pending = backend
+        .create(
+          capped,
+          launchCommandId,
+          starterOfGrant(grant),
+          isMostPermissiveCliPermissionPreset(ceiling) ? undefined : ceiling,
+        )
+        .catch((error: unknown) => ({
+          ok: false as const,
+          code: 'conversation_start_failed',
+          message: error instanceof Error ? error.message : String(error),
+        }))
       creating.set(launchCommandId, pending)
       const settled = pending
       void settled.then((answer) => {

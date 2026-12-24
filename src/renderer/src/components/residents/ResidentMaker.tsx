@@ -13,6 +13,7 @@ import type { EnvironmentTarget } from '../../studio/environmentStudio'
 import { residentsApi } from '../../studio/residents'
 import { isImeKey } from '../../utils/imeKey'
 import { CardButton, InlineNotice, Input, OutlineButton, PrimaryButton, SegmentedControl, Textarea } from '../ui'
+import { ResidentHeld } from './ResidentAsks'
 import { ResidentFigure } from './ResidentFigure'
 import { ResidentGround } from './ResidentGround'
 import { choiceName, type ResidentPart } from './residentsPlace'
@@ -129,7 +130,9 @@ export function ResidentMaker({
                   </CardButton>
                 ))}
           </div>
-          {resident ? null : (
+          {resident ? (
+            <ResidentHeld desktop={desktop} resident={resident} />
+          ) : (
             <Textarea
               aria-label={words.job}
               placeholder={words.job}

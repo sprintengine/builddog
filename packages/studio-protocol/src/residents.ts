@@ -6,7 +6,9 @@ import {
   type StudioParsed,
   type StudioTopicTable,
 } from './contract.js'
+import { parseChatAddress } from './environment.js'
 import { STUDIO_RESIDENTS_CAPABILITY } from './handshake.js'
+import { isStudioSecretName, STUDIO_SECRET_LIMITS } from './agent-secrets.js'
 
 // The person's long-lived agents (docs/design/long-lived-agents.md). People see
 // the word "Agents"; in code one of them is a resident, because `agent` already
@@ -20,6 +22,34 @@ import { STUDIO_RESIDENTS_CAPABILITY } from './handshake.js'
 export type ResidentLook = { colour: string; ears: string; head: string; eyes: string; snout: string }
 
 export type ResidentState = 'asleep' | 'idle' | 'working' | 'needs-you' | 'failed'
+
+/**
+ * A key for a web API that the person gives a resident. The desktop keeps the
+ * value, and no answer of this protocol ever has it.
+ */
+export type ResidentKey = {
+  /** The resident's own name for it. */
+  name: string
+  title: string
+  reason: string
+  /** The https page where the person can make or find it. */
+  url?: string
+  /** The https origins that the desktop sends it to, and no others. */
+  sites: string[]
+  state: 'waiting' | 'saved'
+}
+
+/** A chat that has full access, or may have it, that a resident wants to write to, or that the person lets it write to. */
+export type ResidentChatLeave = {
+  /** The chat's address, `<environmentId>:<chatId>`. */
+  chat: string
+  /** The chat's name and its machine's, as the desktop knows them and never as the resident says them. */
+  title: string | null
+  machine: string | null
+  /** The chat runs on its agent's own settings, which may give it full access; absent for one that has it. */
+  ownSettings?: true
+  state: 'waiting' | 'allowed'
+}
 
 export type Resident = {
   id: string
@@ -37,6 +67,10 @@ export type Resident = {
   unread: boolean
   /** Where its chat is; null until the chat was first made. */
   chat: { environmentId: string; workspaceId: string; agentId: string } | null
+  /** The keys that it asked for or holds. Absent from a desktop that has no protected place to keep one. */
+  keys?: ResidentKey[]
+  /** The chats with full access that it asked to write to, or may. Absent from a desktop that offers it no other chats. */
+  chats?: ResidentChatLeave[]
 }
 
 export type ResidentSchedule = {
@@ -71,6 +105,11 @@ export type ResidentsSnapshot = {
   residents: Resident[]
   routines: ResidentRoutine[]
   computer: ResidentComputer
+  /**
+   * Whether they may work with the person's other chats: the person's switch
+   * and the policy. Absent from a desktop whose residents cannot.
+   */
+  workWithChats?: 'on' | 'off' | 'policy'
 }
 
 /** The settings of the person's long-lived agents. Each member is null until someone chooses. */
@@ -79,6 +118,8 @@ export type ResidentsSettings = {
   enabled: boolean | null
   /** The CLI and model that their chats run on; null for the default. An empty `model` is the CLI's own default. */
   model: { cli: string; model: string } | null
+  /** Whether they may see and work with the person's other chats, on every machine. Null reads as off. */
+  workWithChats: boolean | null
 }
 
 export const RESIDENT_NAME_MAX_CHARS = 40
@@ -121,6 +162,30 @@ export type StudioResidentsMethodMap = {
   }
   'residents.routine.run': { params: Command<{ id: string }>; result: Record<string, never>; errors: Refusals }
   'residents.routine.delete': { params: Command<{ id: string }>; result: Record<string, never>; errors: Refusals }
+  /** What the person typed for a key that the resident waits for. */
+  'residents.key.save': {
+    params: Command<{ id: string; name: string; value: string }>
+    result: Record<string, never>
+    errors: Refusals
+  }
+  /** Turn down a key that the resident waits for, or forget one that it holds. */
+  'residents.key.forget': {
+    params: Command<{ id: string; name: string }>
+    result: Record<string, never>
+    errors: Refusals
+  }
+  /** Let the resident write to a chat with full access that it asked about. */
+  'residents.chat.allow': {
+    params: Command<{ id: string; chat: string }>
+    result: Record<string, never>
+    errors: Refusals
+  }
+  /** Say no to that, or take a yes back. */
+  'residents.chat.forbid': {
+    params: Command<{ id: string; chat: string }>
+    result: Record<string, never>
+    errors: Refusals
+  }
   /** Delete the container with every file and login in it. The residents stay and start afresh. */
   'residents.computer.delete': { params: Command<object>; result: Record<string, never>; errors: Refusals }
 }
@@ -152,6 +217,7 @@ export function parseResidentLook(value: unknown): ResidentLook | null {
 
 const NAME = `"name" is a name of 1 to ${RESIDENT_NAME_MAX_CHARS} characters.`
 const LOOK = '"look" names a colour, ears, head, eyes and snout, each by its id.'
+const KEY = '"id" names the agent, and "name" one of its keys.'
 const PAINTING = '"painting" names a painting by its id.'
 
 function commanded<P extends object>(
@@ -165,6 +231,12 @@ function commanded<P extends object>(
 }
 
 const named = commanded((value) => (id(value.id) ? studioParams({ id: value.id }) : refuse('"id" must be given.')))
+
+const aboutChat = commanded((value) =>
+  id(value.id) && typeof value.chat === 'string' && parseChatAddress(value.chat)
+    ? studioParams({ id: value.id, chat: value.chat })
+    : refuse('"id" names the agent, and "chat" a chat by its address.'),
+)
 
 const RESIDENTS_OWNER =
   "The person's agents are signed in to the person's own accounts, so only the owner sees and runs them."
@@ -241,6 +313,23 @@ export const STUDIO_RESIDENTS_METHODS: StudioMethodTable<StudioResidentsMethodMa
   },
   'residents.routine.run': { ...operate, params: named },
   'residents.routine.delete': { ...operate, params: named },
+  'residents.key.save': {
+    ...operate,
+    params: commanded((value) => {
+      if (!id(value.id) || !isStudioSecretName(value.name)) return refuse(KEY)
+      if (typeof value.value !== 'string' || value.value.length > STUDIO_SECRET_LIMITS.valueChars)
+        return refuse(`"value" is a text of at most ${STUDIO_SECRET_LIMITS.valueChars} characters.`)
+      return studioParams({ id: value.id, name: value.name, value: value.value })
+    }),
+  },
+  'residents.key.forget': {
+    ...operate,
+    params: commanded((value) =>
+      id(value.id) && isStudioSecretName(value.name) ? studioParams({ id: value.id, name: value.name }) : refuse(KEY),
+    ),
+  },
+  'residents.chat.allow': { ...operate, params: aboutChat },
+  'residents.chat.forbid': { ...operate, params: aboutChat },
   'residents.computer.delete': { ...operate, params: commanded(() => studioParams({})) },
 }
 

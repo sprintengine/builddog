@@ -114,7 +114,7 @@ function DesktopCard({
         : words.heldByPolicyPlain
   const update = (patch: Partial<ResidentsSettings>): void => {
     const before = stored
-    setStored({ enabled: null, model: null, ...stored, ...patch })
+    setStored({ enabled: null, model: null, workWithChats: null, ...stored, ...patch })
     residentsApi.saveSettings(desktop, patch).catch((error: unknown) => {
       setStored(before)
       showToast({
@@ -164,6 +164,22 @@ function DesktopCard({
           // Their computer has CLIs of its own, so what is installed on this one does not matter.
           model={stored?.model ?? residentsDefaultModel({})}
           onChange={(model) => update({ model })}
+        />
+      ) : null}
+      {/* A desktop that does not say how this stands has no such thing to switch. */}
+      {on && snapshot?.workWithChats !== undefined ? (
+        <SettingToggle
+          label={words.workWithChats}
+          description={
+            snapshot.workWithChats !== 'policy'
+              ? words.workWithChatsHelp
+              : name === null && managed
+                ? words.workWithChatsHeld(managed.organization)
+                : words.workWithChatsHeldPlain
+          }
+          enabled={snapshot.workWithChats !== 'policy' && stored?.workWithChats === true}
+          onChange={(workWithChats) => update({ workWithChats })}
+          disabled={snapshot.workWithChats === 'policy'}
         />
       ) : null}
       {on && computer !== 'none' ? (

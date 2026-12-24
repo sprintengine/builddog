@@ -13,14 +13,15 @@ import {
   residentPainting,
   residentsAvailability,
   residentsBrowserAllowed,
+  residentsWorkWithChats,
 } from './residents'
 
 const policy = (limits: ManagedPolicy['limits']) => ({ version: 1, limits }) as ManagedPolicy
-const on = { enabled: true, model: null }
+const on = { enabled: true, model: null, workWithChats: null }
 
 test('they are off until they are turned on, and a policy against them or against containers wins', () => {
   assert.equal(residentsAvailability(null, undefined), 'off')
-  assert.equal(residentsAvailability(null, { enabled: null, model: null }), 'off')
+  assert.equal(residentsAvailability(null, { enabled: null, model: null, workWithChats: null }), 'off')
   assert.equal(residentsAvailability(null, on), 'on')
   assert.equal(residentsAvailability(policy({ longLivedAgents: { enabled: false } }), on), 'policy')
   assert.equal(residentsAvailability(policy({ containers: { enabled: false } }), on), 'policy')
@@ -36,7 +37,17 @@ test('a settings patch keeps what it does not name, and drops what is not a sett
   assert.deepEqual(applyResidentsSettingsPatch(chosen, { enabled: true }), {
     enabled: true,
     model: { cli: 'codex', model: '' },
+    workWithChats: null,
   })
+})
+
+test('working with the person’s other chats is off until they turn it on, and a policy against it wins', () => {
+  assert.equal(residentsWorkWithChats(null, undefined), 'off')
+  assert.equal(residentsWorkWithChats(null, on), 'off')
+  assert.equal(residentsWorkWithChats(null, { ...on, workWithChats: true }), 'on')
+  const forbidden = policy({ longLivedAgents: { workWithChats: false } })
+  assert.equal(residentsWorkWithChats(forbidden, { ...on, workWithChats: true }), 'policy')
+  assert.equal(residentsAvailability(forbidden, on), 'on')
 })
 
 test('the first look is Dog himself, drawn from the same blocks', () => {

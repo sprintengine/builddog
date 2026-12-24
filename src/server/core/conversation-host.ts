@@ -65,7 +65,7 @@ import { latestTurnEnd } from '../../main/automation/conversation-lifecycle'
 import { randomUUID } from 'node:crypto'
 import { DEFAULT_AGENT_SPAWN_PERMISSION_PRESET } from '../../shared/launch-settings'
 import { parseCliPermissionModeId } from '../../shared/cli-permission-mode'
-import { isLooserCliPermissionPreset } from '../../shared/cli-permission-preset'
+import { isBeyondLimit, type CallerLimit } from '../../shared/permission-ceiling'
 import { copy } from '../../shared/copy'
 import { readResidentRoutineMessage } from '../../shared/residents'
 import { basename, dirname, isAbsolute, relative, resolve, sep, win32 } from 'node:path'
@@ -429,8 +429,7 @@ export type ConversationCommandOptions = {
   carried?: ConversationHeldSend
   /** The send is a held message's own: a steer the turn cannot take is answered `busy`, never held a second time. */
   heldAlready?: true
-  limit?: ConversationPermissionPreset
-}
+} & CallerLimit
 
 // Commands that move a chat's work forward. The rest — interrupt, a denial, a
 // rejected plan, a stricter preset, stop — only ever hold it back, so they are
@@ -858,7 +857,8 @@ export type ConversationHeldMessages = {
   /**
    * Hold `text` for the chat, with what it `carried` beside it
    * (`conversation-queued-attachments`), which the held messages make their
-   * own before answering. `source` names the command it came in on: the same
+   * own before answering. `held` is the limit of whoever sent it, which it is
+   * held to again when it goes. `source` names the command it came in on: the same
    * one twice is held once. Only a message `byPerson` lets go what their Stop
    * holds back.
    */
@@ -868,6 +868,7 @@ export type ConversationHeldMessages = {
     source: string,
     carried: ConversationHeldAttachments | undefined,
     byPerson: boolean,
+    held?: CallerLimit,
   ): HeldAnswer | Promise<HeldAnswer>
   /**
    * Whether the command `source` was held already, still held or gone: sent
@@ -1449,7 +1450,8 @@ export function createConversationGatewayHost(
   // `modelId` starts it on that model rather than the one the chat last ran:
   // a switch made while it has no session, so a model its agent has since
   // refused is never asked for again.
-  const ensureSession = async (key: ConversationKey, modelId?: string) => {
+  // `limit` is the ceiling of whoever drives the chat, which the start is held to.
+  const ensureSession = async (key: ConversationKey, modelId?: string, limit?: ConversationPermissionPreset) => {
     const active = sessionFor(key)
     if (active) return { ok: true as const, session: active }
     const id = JSON.stringify([key.workspaceId, key.agentId])
@@ -1466,6 +1468,7 @@ export function createConversationGatewayHost(
           modelId: modelId ?? thread.model,
           ...(cliRuntimes ? { cliRuntimes } : {}),
           ...permissionFor(key, listed.ok ? listed.sessions : []),
+          ...(limit ? { limit } : {}),
         })
       })()
       starting.set(id, request)
@@ -1597,7 +1600,7 @@ export function createConversationGatewayHost(
     if (!models.liveModelSwitch)
       return { ok: false, message: copy.server.core.conversationHost.thisConversationProviderCannotChange }
     if (!session) {
-      const resumed = await ensureSession(key, modelId)
+      const resumed = await ensureSession(key, modelId, limit)
       if (!resumed.ok) return resumed
       session = resumed.session
     }
@@ -2333,19 +2336,19 @@ export function createConversationGatewayHost(
       const carried = options?.carried
       // Held to the caller's limit only where the command drives the chat.
       const limit = options?.limit !== undefined && drivesChat(command) ? options.limit : undefined
+      const bound: CallerLimit = limit ? { limit, ...(options?.strictLimit ? { strictLimit: true } : {}) } : {}
       if (limit) {
         // Asked first, of the chat as it stands, so a chat at rest is not
         // resumed, nor a message held or scheduled, only to be refused; the
         // runtime asks again as the command runs (`runCommand`).
         const running = runningPreset(key)
-        if (isLooserCliPermissionPreset(running, limit))
+        if (isBeyondLimit(running, bound))
           return Promise.resolve({
             ok: false,
             code: 'ceiling_exceeded',
             message: copy.server.callerLimit.chatRunsLooserThanLimit(running, limit),
           })
       }
-      const bound = limit ? { limit } : {}
       if (command.kind === 'setModel') {
         const { cli, modelId } = command
         return cli === undefined
@@ -2440,7 +2443,7 @@ export function createConversationGatewayHost(
         if (!read.ok) return read
         // A long-lived agent's routine comes over the desktop's connection as a person's words do.
         const byPerson = !registry.sendOrigin && !readResidentRoutineMessage(send.message)
-        const holding = await heldMessages.hold(chat, send.message, source, read.carried, byPerson)
+        const holding = await heldMessages.hold(chat, send.message, source, read.carried, byPerson, bound)
         // Its pictures are in the held message now, and its files are its own:
         // their staged copies and references go, as a sent message's do.
         if (holding.ok) for (const id of send.uploadIds ?? []) spendUpload(id)
@@ -2518,7 +2521,7 @@ export function createConversationGatewayHost(
             command.kind === 'answerQuestion' ||
             command.kind === 'resolveApproval')
         ) {
-          const resumed = await ensureSession(key)
+          const resumed = await ensureSession(key, undefined, limit)
           if (!resumed.ok) return resumed
           session = resumed.session
         }
@@ -2706,8 +2709,7 @@ export function createConversationGatewayHost(
                   ok: true,
                   notice: copy.server.core.conversationHost.itReachedTheAgentAnd(sent.message.replace(/\.$/u, '')),
                 }
-              // Refused for its caller's limit: never held, since a held
-              // message goes later without the limit.
+              // Refused for its caller's limit: held, it would only be refused later.
               if (sent.code === 'ceiling_exceeded') return sent
               // The turn could not take it (one awaiting an answer, one that
               // ended on the way): it waits for the turn's end instead.

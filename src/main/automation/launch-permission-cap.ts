@@ -41,6 +41,27 @@ export type AgentPermissionResolver = (agent: { workspaceId?: string; agentId: s
 
 export type LaunchPermissionRefusal = { code: 'permission_escalation'; message: string }
 
+/** One of the person's dog bots as a caller: what the person calls it, and the loosest level it may start or drive a chat at. */
+export type DogBotCaller = { name: string; ceiling: CliPermissionPreset }
+
+// Kept beside the context and not in it, so that nothing that a connection
+// says about itself, and no extension that is handed a context, can set it.
+const dogBots = new WeakMap<McpConnectionContext, DogBotCaller>()
+
+/**
+ * The context of a tool that this desktop runs for a dog bot
+ * (server/residents/chat-tools.ts). It names no agent of this desktop's, since
+ * the bot has no record here to read a level from.
+ */
+export function dogBotContext(bot: DogBotCaller): McpConnectionContext {
+  const context: McpConnectionContext = { metadata: { kind: 'studio-agent' } }
+  dogBots.set(context, bot)
+  return context
+}
+
+export const dogBotOf = (context: McpConnectionContext | undefined): DogBotCaller | undefined =>
+  context && dogBots.get(context)
+
 /**
  * The loosest preset a launch this connection asks for may run on, or null
  * when the connection is not capped. An agent that names itself and cannot be
@@ -51,6 +72,8 @@ export function launchPermissionCeiling(
   context: McpConnectionContext | undefined,
   resolve: AgentPermissionResolver,
 ): CliPermissionPreset | null {
+  const bot = dogBotOf(context)
+  if (bot) return bot.ceiling
   const metadata = context?.metadata
   if (metadata?.kind !== 'studio-agent' || !metadata.agentId) return null
   return (

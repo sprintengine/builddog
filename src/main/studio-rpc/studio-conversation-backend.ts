@@ -267,8 +267,15 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
     event: (key, seq, id) => host.getEvent(key, seq, id),
     turnDiff: (key, turnSeq, path) => host.getTurnDiff(key, turnSeq, path),
     conversationDiff: (key, path) => host.getConversationDiff(key, path),
-    command: (key, clientId, commandId, command, fingerprint, limit) =>
-      host.command(key, clientId, commandId, command, fingerprint, limit ? { limit } : undefined),
+    command: (key, clientId, commandId, command, fingerprint, limit, strictLimit) =>
+      host.command(
+        key,
+        clientId,
+        commandId,
+        command,
+        fingerprint,
+        limit ? { limit, ...(strictLimit ? { strictLimit } : {}) } : undefined,
+      ),
     // The newest live session, as a send reaches it, through the receipts.
     async stop(key, commandId, fingerprint) {
       const live = liveSessions(key).sort((a, b) => b.createdAt - a.createdAt)[0]
@@ -307,7 +314,7 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
     },
     ...(deps.chatContainers ? { chatContainers: true } : {}),
     ...(deps.chatContainers?.watchSetup ? { watchContainerSetup: deps.chatContainers.watchSetup } : {}),
-    async create(request, launchCommandId, startedBy) {
+    async create(request, launchCommandId, startedBy, limit) {
       if (request.container) {
         if (!deps.chatContainers)
           return {
@@ -375,6 +382,7 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
         ...(request.permissionPreset ? { permissionPreset: request.permissionPreset } : {}),
         ...(request.permissionPreset && request.permissionMode ? { permissionMode: request.permissionMode } : {}),
         ...(request.allowedTools?.length ? { allowedTools: request.allowedTools } : {}),
+        ...(limit ? { limit } : {}),
         ...(request.openLayout ? { openLayout: request.openLayout } : {}),
         launchCommandId,
       })

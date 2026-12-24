@@ -593,6 +593,17 @@ export const STUDIO_CHAT_REST_SEEN_CAPABILITY = 'chat-rest-seen' as const
 export const STUDIO_CALLER_LIMIT_CAPABILITY = 'caller-limit' as const
 
 /**
+ * What a `limit` below full access holds goes further than `caller-limit`: a
+ * chat that is started or resumed under it is never started again on its
+ * CLI's own configuration when the CLI refuses the preset, a message that is
+ * held for the turn's end is held to the limit again when it goes, and the
+ * command methods take `strictLimit`, with which a chat on `none` is beyond
+ * the limit too. A desktop that lets the owner's bots work with a machine's
+ * chats sends their calls only to a Studio that says this.
+ */
+export const STUDIO_STRICT_CALLER_LIMIT_CAPABILITY = 'strict-caller-limit' as const
+
+/**
  * `conversation.move` (`chat-lifecycle.ts`): move a chat to another folder on
  * the Studio's machine, and so to the project that folder is in, as a chat's
  * agent does with `conversation.change_project`. The row menu's Move to
@@ -845,6 +856,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_NEW_CHAT_MODE_CAPABILITY,
   STUDIO_CHAT_REST_SEEN_CAPABILITY,
   STUDIO_CALLER_LIMIT_CAPABILITY,
+  STUDIO_STRICT_CALLER_LIMIT_CAPABILITY,
   STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_CHAT_TRANSFER_CAPABILITY,
   STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY,

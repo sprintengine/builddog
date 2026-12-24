@@ -33,9 +33,12 @@ test("the lane's send and the protocol's send are the same type", () => {
   // The lane carries the contract's request as `ConversationLaneSend` says.
   expectExact<LaneSend, ConversationLaneSend>(true)
   // The Studio protocol's `conversation.send` is the lane's own send,
-  // addressed and held to the caller's `limit`; its `uploadIds` name uploads
+  // addressed and held to the caller's `limit` and `strictLimit`; its `uploadIds` name uploads
   // staged on the same connection.
-  expectExact<Omit<StudioMethodParams<'conversation.send'>, 'key' | 'commandId' | 'limit'>, ConversationLaneSend>(true)
+  expectExact<
+    Omit<StudioMethodParams<'conversation.send'>, 'key' | 'commandId' | 'limit' | 'strictLimit'>,
+    ConversationLaneSend
+  >(true)
   expectExact<
     Pick<StudioMethodParams<'conversation.send'>, 'key' | 'commandId'>,
     { key: StudioConversationKey; commandId: string }

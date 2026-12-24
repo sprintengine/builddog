@@ -26,7 +26,14 @@ test("the runtime's input is the request with the session and what only Studio's
   expectExact<
     Omit<
       ConversationSendTurnInput,
-      'sessionId' | 'commandId' | 'commandFingerprint' | 'origin' | 'hookAs' | 'subagentMessage' | 'limit'
+      | 'sessionId'
+      | 'commandId'
+      | 'commandFingerprint'
+      | 'origin'
+      | 'hookAs'
+      | 'subagentMessage'
+      | 'limit'
+      | 'strictLimit'
     >,
     Omit<Request, 'queue'>
   >(true)
@@ -37,7 +44,14 @@ test("the runtime's input is the request with the session and what only Studio's
     Omit<StudioMethodParams<'session.send'>, 'commandId' | 'attachments' | 'fileUploadIds'>,
     Omit<
       ConversationSendTurnInput,
-      'commandId' | 'commandFingerprint' | 'origin' | 'hookAs' | 'subagentMessage' | 'attachments' | 'limit'
+      | 'commandId'
+      | 'commandFingerprint'
+      | 'origin'
+      | 'hookAs'
+      | 'subagentMessage'
+      | 'attachments'
+      | 'limit'
+      | 'strictLimit'
     >
   >(true)
 })

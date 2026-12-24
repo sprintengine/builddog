@@ -99,7 +99,9 @@ The `welcome`'s `grant` is what the connection may do:
   grant's ceiling and its `limit`, exactly as above, and a limit can only
   narrow. A Studio before `caller-limit` ignores the member, so the client
   runtime refuses a call carrying one to it (`ceiling_exceeded`) and sends
-  nothing.
+  nothing. A Studio that says `strict-caller-limit` also holds a chat's start and
+  a message that waits for the turn's end to the limit, and takes `strictLimit`
+  on a command method, with which a chat on `none` is beyond the limit too.
 - `environment:maintain` — update this BuildDog (`update.start`): download a
   new version, drain and restart into it; install or update an agent CLI on
   its machine (`cliRuntimes.install`, `.update`, `.updateAll`, and their

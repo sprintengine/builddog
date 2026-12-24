@@ -28,6 +28,24 @@ test('a routine needs a title, what to do and a schedule', () => {
   assert.equal(parseStudioMethodParams('residents.routine.save', { ...routine, schedule: {} }).ok, false)
 })
 
+test('a key is named, and a refusal never repeats its value', () => {
+  const save = { commandId: 'c1', id: 'a1', name: 'shop', value: 'sk-0123456789' }
+  assert.deepEqual(parseStudioMethodParams('residents.key.save', save), { ok: true, params: save })
+  for (const wrong of [{ name: '../x' }, { id: '' }, { value: 'sk-0123456789'.repeat(2_000) }]) {
+    const refused = parseStudioMethodParams('residents.key.save', { ...save, ...wrong })
+    assert.equal(refused.ok, false)
+    assert.ok(!JSON.stringify(refused).includes('sk-0123456789'))
+  }
+  assert.equal(parseStudioMethodParams('residents.key.forget', { commandId: 'c1', id: 'a1' }).ok, false)
+})
+
+test('a chat that a resident may write to is named by its whole address', () => {
+  const chat = '11111111-2222-3333-4444-555555555555:c1'
+  assert.equal(parseStudioMethodParams('residents.chat.allow', { commandId: 'c1', id: 'a1', chat }).ok, true)
+  assert.equal(parseStudioMethodParams('residents.chat.allow', { commandId: 'c1', id: 'a1', chat: 'c1' }).ok, false)
+  assert.equal(parseStudioMethodParams('residents.chat.forbid', { commandId: 'c1', chat }).ok, false)
+})
+
 test('a resident is a folder in the container, so its id cannot name another place', () => {
   const chat = { commandId: 'c1', id: 'a1', name: 'Biscuit' }
   assert.equal(parseStudioMethodParams('resident.chat', chat).ok, true)

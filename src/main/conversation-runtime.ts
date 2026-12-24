@@ -206,6 +206,7 @@ import { CONVERSATION_DEFAULT_MODEL_ID, cliForConversationProvider } from '../sh
 import { agentPolicyRefusal, withPolicyPermissionCap } from './agent-policy'
 import { machinePolicy } from '../server/policy/machine-policy'
 import { policyPermissionCap } from '../shared/policy/policy-limits'
+import { isBeyondLimit, type CallerLimit } from '../shared/permission-ceiling'
 import { workspaceStorePath } from './workspace-store'
 import { ConversationSecretStream } from './conversation-secret-stream'
 import type { SecretMask } from '../server/agent-secrets/secret-mask'
@@ -725,22 +726,26 @@ function sessionNotFound(): ConversationSessionActionResult {
  */
 function beyondLimit(
   session: RuntimeSession,
-  limit: ConversationPermissionPreset,
+  held: CallerLimit,
 ): Extract<ConversationSessionActionResult, { ok: false }> | null {
   const running: ConversationPermissionPreset = session.allowedTools?.length
     ? 'bypass'
     : (session.permissionPreset ?? 'none')
-  if (!isLooserCliPermissionPreset(running, limit)) return null
+  if (held.limit === undefined || !isBeyondLimit(running, held)) return null
   return {
     ok: false,
     code: 'ceiling_exceeded',
-    message: copy.server.callerLimit.chatRunsLooserThanLimit(running, limit),
+    message: copy.server.callerLimit.chatRunsLooserThanLimit(running, held.limit),
   }
 }
 
+const callerLimitOf = ({ limit, strictLimit }: CallerLimit): CallerLimit => ({
+  ...(limit ? { limit } : {}),
+  ...(strictLimit ? { strictLimit } : {}),
+})
+
 /** A turn held to a caller's limit, and what the hand-off to the agent refused it with, if it did. */
-type HeldToLimit = {
-  limit: ConversationPermissionPreset
+type HeldToLimit = CallerLimit & {
   refused: Extract<ConversationSessionActionResult, { ok: false }> | null
 }
 
@@ -1510,6 +1515,8 @@ export class ConversationRuntime {
           // Starting with no permission setting leaves the CLI to its own
           // configuration, which a managed policy's cap does not reach.
           policyPermissionCap(machinePolicy()) !== null ||
+          // Nor does a caller's limit.
+          isBeyondLimit('none', { limit: input.limit, strictLimit: true }) ||
           // Nor may a chat that just moved to this agent run looser than it did.
           movedFile !== undefined
         )
@@ -1959,7 +1966,7 @@ export class ConversationRuntime {
         ...(input.origin ? { origin: input.origin } : {}),
         ...(input.subagentMessage ? { subagentMessage: input.subagentMessage } : {}),
         ...composedAtOf(input),
-        ...(input.limit ? { limit: input.limit } : {}),
+        ...callerLimitOf(input),
         declining,
       })
 
@@ -2083,7 +2090,7 @@ export class ConversationRuntime {
         )
         // Held to the caller's limit where the turn is handed to the agent
         // (`turnWithoutFlagOnFailure`), which says here what it refused it with.
-        const held: HeldToLimit | undefined = input.limit ? { limit: input.limit, refused: null } : undefined
+        const held: HeldToLimit | undefined = input.limit ? { ...callerLimitOf(input), refused: null } : undefined
         // From here a steer can join this turn: the provider is being handed it.
         if (session.activeTurnId === turnId) session.providerTurn = providerTurn
         session.lastTurnRan = {
@@ -2205,7 +2212,7 @@ export class ConversationRuntime {
     // for, so a preset raised while the turn was prepared, or after, is
     // refused here, never run past. The message is in the chat already, so
     // the turn ends refused, saying why.
-    const beyond = held ? beyondLimit(session, held.limit) : null
+    const beyond = held ? beyondLimit(session, held) : null
     if (held && beyond) {
       held.refused = beyond
       yield this.eventForSession(session, 'turn_failed', {
@@ -2247,11 +2254,12 @@ export class ConversationRuntime {
     // A mode the person picked while the turn was starting is theirs: the
     // failure was under the old one, and neither No flag nor the old mode put
     // back after a failed retry may replace it. Nor is a turn held to a limit
-    // stricter than No flag handed to the agent again under it.
+    // below full access handed to the agent again under No flag, which leaves
+    // the agent to its own configuration.
     if (
       session.permissionPreset !== preset ||
       session.permissionMode !== mode ||
-      (held !== undefined && isLooserCliPermissionPreset('none', held.limit)) ||
+      isBeyondLimit('none', { limit: held?.limit, strictLimit: true }) ||
       policyPermissionCap(machinePolicy()) !== null
     ) {
       yield failure
@@ -2328,6 +2336,7 @@ export class ConversationRuntime {
       subagentMessage?: ConversationSendTurnInput['subagentMessage']
       composedAt?: number
       limit?: ConversationPermissionPreset
+      strictLimit?: true
       /** The request that the message declines, answered with it as its reason. */
       declining: string | null
     },
@@ -2348,7 +2357,7 @@ export class ConversationRuntime {
         // Checked again where the steer is handed to the agent, with nothing
         // awaited in between. Refused, nothing of it was written, so the same
         // command runs once the chat is lowered.
-        const beyond = input.limit ? beyondLimit(session, input.limit) : null
+        const beyond = beyondLimit(session, input)
         if (beyond) {
           if (input.command) input.command.unrecorded = true
           return beyond
@@ -2613,9 +2622,9 @@ export class ConversationRuntime {
 
     // Held to the caller's limit before anything of the answer is kept (a
     // rule it saves), and again where the agent is handed it.
-    const early = input.limit ? beyondLimit(session, input.limit) : null
+    const early = beyondLimit(session, input)
     if (early) return early
-    const held: HeldToLimit | undefined = input.limit ? { limit: input.limit, refused: null } : undefined
+    const held: HeldToLimit | undefined = input.limit ? { ...callerLimitOf(input), refused: null } : undefined
     let remembered: ConversationApprovalRule | null = null
     session.answeredApprovals.add(input.requestId)
     if (input.approved && (input.decision === 'conversation' || input.decision === 'always')) {
@@ -3012,7 +3021,7 @@ export class ConversationRuntime {
     }
     // Checked again where the switch is handed to the agent, after the model
     // changes queued before it.
-    const beyond = input.limit ? beyondLimit(session, input.limit) : null
+    const beyond = beyondLimit(session, input)
     if (beyond) return beyond
     const applied = await adapter.setModel({ ...session, nextModelId: modelId })
     if (!applied.ok) return { ok: false, message: applied.message }
@@ -4416,7 +4425,7 @@ export class ConversationRuntime {
    */
   private runCommand(
     sessionId: string,
-    input: { commandId?: string; commandFingerprint?: string; limit?: ConversationPermissionPreset },
+    input: { commandId?: string; commandFingerprint?: string } & CallerLimit,
     action: (command: CommandInFlight) => Promise<ConversationSessionActionResult>,
     /**
      * A refusal known before anything runs, asked once a retry of a command
@@ -4455,7 +4464,7 @@ export class ConversationRuntime {
       if (prior) return conflict(prior.fingerprint) ? commandIdConflict() : this.answerFromReceipt(session, prior)
       if (input.limit) {
         await this.permissionSettled(session)
-        const beyond = beyondLimit(session, input.limit)
+        const beyond = beyondLimit(session, input)
         if (beyond) return beyond
       }
       const refused = refuseEarly?.()
@@ -4525,7 +4534,7 @@ export class ConversationRuntime {
     held: HeldToLimit | undefined,
     start: () => ConversationProviderEventStream,
   ): AsyncIterable<ConversationEvent> {
-    const beyond = held ? beyondLimit(session, held.limit) : null
+    const beyond = held ? beyondLimit(session, held) : null
     if (held && beyond) {
       held.refused = beyond
       return

@@ -692,6 +692,34 @@ export const en = {
       meadow: 'Meadow',
       night: 'Night',
     },
+    // The keys for web APIs that a dog bot is given.
+    keyKept: (name: string, sites: readonly string[]) =>
+      `This stays on the computer that runs your dog bots until you remove it or delete ${name}. BuildDog sends it only to ${sites.length < 2 ? (sites[0] ?? '') : `${sites.slice(0, -1).join(', ')} and ${sites.at(-1)!}`}, and no dog bot sees it.`,
+    couldNotAnswer: "That didn't work. Try again.",
+    keys: 'Keys',
+    remove: 'Remove',
+    removeNamed: (title: string) => `Remove ${title}`,
+    couldNotRemove: (title: string) => `Couldn't remove ${title}`,
+    // The chats that have full access, or may have it, that a dog bot may write to.
+    mayWrite: (name: string, chat: string | null, machine: string | null) =>
+      `Let ${name} write to ${chat ? `“${chat}”` : 'one of your chats'}${machine ? ` on ${machine}` : ''}?`,
+    mayWriteWhat: (name: string, ownSettings: boolean) =>
+      ownSettings
+        ? `That chat runs on its agent's own settings, not on a permission level from BuildDog. Its agent may be able to do whatever ${name} asks on that computer without checking with you.`
+        : `That chat has full access, so its agent can do whatever ${name} asks on that computer without checking with you.`,
+    mayWriteUntil: (name: string) => `This holds until you take it back, where you change ${name}.`,
+    allow: 'Allow',
+    dontAllow: "Don't allow",
+    chats: 'Chats',
+    aChat: 'A chat',
+    mayBeWrittenTo: (machine: string | null, ownSettings: boolean) =>
+      ownSettings
+        ? machine
+          ? `On ${machine}, on its agent's own settings`
+          : "On its agent's own settings"
+        : machine
+          ? `On ${machine}, with full access`
+          : 'With full access',
     // The chat.
     change: (name: string) => `Change ${name}`,
     gettingReady: (name: string) => `Getting ${name}'s computer ready`,
@@ -11489,6 +11517,11 @@ export const en = {
       madeElsewhere: (computer: string) => `New ones are made on ${computer}. The ones here keep working.`,
       heldByPolicy: (organization: string) => `${organization} doesn't allow dog bots.`,
       heldByPolicyPlain: "Your organization doesn't allow dog bots.",
+      workWithChats: 'Let them work with your other chats',
+      workWithChatsHelp:
+        'They can read your chats on all your machines, write to them and start new ones. They also read the web, and a web page can trick one into misusing this. They ask you before writing to a chat that has full access, or that may have it because it runs on its agent’s own settings.',
+      workWithChatsHeld: (organization: string) => `${organization} doesn't allow this.`,
+      workWithChatsHeldPlain: "Your organization doesn't allow this.",
       model: 'Model',
       modelHelp:
         'A dog bot you already have changes the next time you open it. It keeps its model if you pick a different provider here.',
@@ -13663,6 +13696,8 @@ export const en = {
         longLivedAgents: 'Dog bots, each with a chat of its own that never ends, on a computer that they share.',
         longLivedAgentsEnabled:
           'Whether dog bots may be used. They also need limits.containers.enabled, because they run in a container.',
+        longLivedAgentsWorkWithChats:
+          'Whether dog bots may read, start and write to the person’s other chats, on every machine that this one reaches. When it is allowed, it is still off until the person turns it on.',
         browser: 'The browser pane and the browser tools that agents use.',
         browserEnabled: 'Whether the browser pane and the agents’ browser tools may be used.',
         catalogueImages:
@@ -15038,6 +15073,8 @@ export const en = {
       savedForSites: 'It is saved. Use it with secret.fetch. You are not given the value.',
       savedAsFile:
         'It is saved in the files that "files" names. Read a file only inside the command that needs it, and never print it.',
+      sitesAreKeys:
+        'Ask for the key of a web API with key.ask, and use it with key.fetch. secret.ask gives you a file that your commands read.',
       fetchNeedsUrl: '"url" is the https address that the request goes to.',
       fetchFailed: 'The request could not be made.',
       localOnly: (toolName: string) =>
@@ -15356,7 +15393,9 @@ export const en = {
     // src/main/conversation-runtime.ts and src/server/core/conversation-host.ts
     callerLimit: {
       chatRunsLooserThanLimit: (running: string, limit: string) =>
-        `This conversation runs on "${running}", looser than the "${limit}" this command may drive it at. Lower its preset first.`,
+        running === 'none'
+          ? `This conversation runs on its agent's own settings, which may allow more than the "${limit}" this command may drive it at. Choose a permission level for it first.`
+          : `This conversation runs on "${running}", looser than the "${limit}" this command may drive it at. Lower its preset first.`,
     },
     // src/server/rpc/studio-rpc-router.ts
     studioRpcRouter: {
@@ -17008,6 +17047,69 @@ export const en = {
       },
     },
     // src/server/residents: the desktop's end of the person's long-lived agents.
+    // src/server/residents/key-tools.ts: the keys that the person gives a dog bot. The first ones answer the bot.
+    residentKeys: {
+      onlyAnAgentsOwnChat: 'Only a dog bot can use the key tools, from its own chat.',
+      badAsk: '"sites" lists the https origins that the key is sent to, such as "https://api.example.com".',
+      alreadyHeld: (name: string, sites: readonly string[]) =>
+        `You already hold "${name}", for ${sites.join(' and ')}. Use it with key.fetch. If it no longer works or you need it for another site, ask for a new one under another name.`,
+      stillWaiting:
+        'The person has not answered yet. Their answer reaches you as your next message, so do not wait or ask again.',
+      tooMany: 'You have asked for as many keys as you can have at once. Wait for an answer, or do without this one.',
+      asked:
+        'The person sees a private card in this chat. Their answer reaches you as your next message, so do other work or end your turn, and say what you are waiting for. Do not ask for the key in the chat.',
+      noSuchKey: 'You hold no key with that name. The person may have removed it. key.list shows what you hold.',
+      couldNotOpen:
+        'The home computer could not open this key. Tell the person to remove it on your edit page, and then ask for it again.',
+      fetchFailed: 'The request could not be made.',
+      // These two are the person's own message in the chat. No punctuation touches an address, so that it links whole.
+      toldSaved: (title: string, name: string, sites: readonly string[]) =>
+        `I saved “${title}” as the key "${name}". You can use it on ${sites.join(' and ')} with key.fetch.`,
+      toldDeclined: (title: string, name: string) =>
+        `I don’t want to give you “${title}”, which you asked for as the key "${name}".`,
+      // What the person is told.
+      askGone: 'This key was removed.',
+      alreadyAnswered: 'This has already been answered.',
+      empty: 'Type something first.',
+      unsendable: 'This has a line break or a hidden character in it, so it can’t be sent to a website.',
+      couldNotKeep: 'Couldn’t save it. Try again.',
+    },
+    residentChats: {
+      // What a dog bot is told.
+      onlyAnAgentsOwnChat: 'Only a dog bot can use these tools, from its own chat.',
+      turnedOff:
+        'The person has not let their dog bots work with their other chats. If they want you to, tell them to open Settings, then Dog bots, and turn on “Let them work with your other chats”.',
+      policy: 'The person’s organisation does not allow dog bots to work with their other chats. Tell the person that.',
+      notAParameter: (tool: string, parameter: string) => `${tool} does not take "${parameter}" from a dog bot.`,
+      notTheirOwnComputer:
+        'That is the computer that you share with the other dog bots. These tools are for the person’s own machines.',
+      sayWhatToDo: '"prompt" must say what the agent in the new chat should do.',
+      customAgent:
+        'You cannot start a chat on an agent that the person added by hand, because BuildDog cannot keep it below full access.',
+      cannotBeHeld: (cli: string) =>
+        `You cannot start a chat on "${cli}", because it does not take the permission level that your chats start at, and BuildDog cannot keep it below full access without one.`,
+      notInstalled: (cli: string) => `"${cli}" is not installed on that machine.`,
+      canBeUsed: (clis: readonly string[] | null) =>
+        clis === null
+          ? 'Name another agent as "cli".'
+          : clis.length > 0
+            ? `On that machine, "cli" can be ${clis.map((cli) => `"${cli}"`).join(' or ')}.`
+            : 'No agent that you can use is installed on that machine. Tell the person that.',
+      noSuchChat: 'That chat was not found.',
+      asked:
+        'That chat runs with full access, so the person has to say yes before you can write to it. They see the question in this chat now. Their answer reaches you as your next message, and nothing was sent. Do other work or end your turn, and do not ask again.',
+      askedOwnSettings:
+        'That chat runs on its agent’s own settings, which may give it full access, so the person has to say yes before you can write to it. They see the question in this chat now. Their answer reaches you as your next message, and nothing was sent. Do other work or end your turn, and do not ask again.',
+      stillWaiting:
+        'The person has not answered yet whether you may write to that chat. Their answer reaches you as your next message, and nothing was sent.',
+      tooManyWaiting: 'The person still has to answer about other chats. Wait for that first. Nothing was sent.',
+      saidNo: 'The person does not want you to write to that chat. Nothing was sent. Do not try it another way.',
+      // These two are the person's own message in the chat.
+      toldYes: (chat: string) => `Yes, you may write to the chat ${chat}. Send your message again.`,
+      toldNo: (chat: string) => `No, don’t write to the chat ${chat}.`,
+      // What the person is told.
+      askGone: 'This question is no longer there.',
+    },
     residents: {
       off: 'Dog bots are turned off. Turn them on in Settings.',
       policy: 'Your organisation does not allow dog bots.',
@@ -17022,6 +17124,8 @@ export const en = {
       onlyAnAgentsOwnChat: 'Only a dog bot can use the routine tools, from its own chat.',
       routineNeeds: 'A routine needs a title, a prompt and a cron schedule.',
       pausedNeeds: 'Say whether the routine is paused: true or false.',
+      mayItWrite: (chat: string | null) => (chat ? `May it write to “${chat}”?` : 'May it write to one of your chats?'),
+      noOtherChatsHere: 'Dog bots can’t work with your other chats on this computer.',
     },
     desktop: {
       // src/server/desktop/desktop-server.ts

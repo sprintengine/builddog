@@ -10,7 +10,7 @@ import type { McpConnectionContext } from '../../shared/modules/mcp-tools'
 import { createSnapshotStorage } from '../db/snapshot-storage'
 import type { SecretCipher } from '../platform/secret-cipher'
 import { bindGatewayConversation } from '../tools/client-tool-gateway'
-import { createAgentSecretTools } from './agent-secret-tools'
+import { createAgentSecretTools, forFilesOnly } from './agent-secret-tools'
 import { createAgentSecrets, SECRET_KEPT_MS, type AgentSecrets } from './agent-secrets'
 import { createSecretMask } from './secret-mask'
 
@@ -336,4 +336,19 @@ test('a chat waits on the person until every ask is answered, while it is put aw
   assert.equal(next.secrets.waitingSince(CHAT), 1_000)
   await next.secrets.dismiss(CHAT, 'sudo', null)
   assert.deepEqual(next.waits, [true, false])
+})
+
+test('where a desktop keeps the keys itself, a chat’s own server takes none, and still takes a file', async () => {
+  const it = await fixture()
+  const tools = forFilesOnly([...it.tools.values()])
+  assert.deepEqual(
+    tools.map((tool) => tool.name),
+    ['secret.ask'],
+  )
+  assert.ok(!('sites' in (tools[0]!.inputSchema.properties as object)))
+  const ask = (args: Record<string, unknown>) => tools[0]!.handler(args, contextOf(CHAT))
+  const refused = await ask(site)
+  assert.ok(refused.isError)
+  assert.match(JSON.stringify(refused), /key\.ask/u)
+  assert.ok(!(await ask(file)).isError)
 })
