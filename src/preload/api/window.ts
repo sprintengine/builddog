@@ -1,209 +1,59 @@
-import { webFrame, type IpcRendererEvent } from 'electron'
-import { ipc as ipcRenderer } from '../ipc-router'
-import type { ChatLink } from '../../shared/deep-link'
+import { webFrame } from 'electron'
+import { ipc } from '../ipc-router'
+import type { ElectronApi } from '../../shared/electron-api'
+import { EXTENSION_LINK_OPEN_CHANNEL, EXTENSION_LINK_READY_CHANNEL } from '../../shared/extension-install-link'
 import { subscribeToChatLinks } from './chat-link-subscription'
-import {
-  EXTENSION_LINK_OPEN_CHANNEL,
-  EXTENSION_LINK_READY_CHANNEL,
-  type ExtensionInstallLink,
-} from '../../shared/extension-install-link'
-import type {
-  AuxWindowRetargetPayload,
-  CreateWorkspaceWindowInput,
-  CreateWorkspaceWindowResult,
-  DiffToChatInput,
-  DiffToChatPayload,
-  DiffToChatResult,
-  DockDiffToWorkspaceInput,
-  DockDiffToWorkspacePayload,
-  DockDiffToWorkspaceResult,
-  DockFileToWorkspaceInput,
-  ScreenPoint,
-  WindowAtPoint,
-  ElectronApi,
-  OpenAuxWindowInput,
-  OpenAuxWindowResult,
-  OpenExternalResult,
-  PanePopOutAction,
-  PanePopOutActionEvent,
-  PanePopOutClosedEvent,
-  PanePopOutOpenInput,
-  PanePopOutOpenResult,
-  PanePopOutSnapshot,
-  PanePopOutState,
-  PanePopOutStatePush,
-  WindowPlacement,
-  WindowState,
-} from '../../shared/electron-api'
+import { subscribe } from './subscribe'
 
 export const windowApi = {
-  windowMinimize: () => ipcRenderer.invoke('window:minimize'),
-  windowToggleMaximize: (): Promise<WindowState | null> => ipcRenderer.invoke('window:toggle-maximize'),
-  windowClose: () => ipcRenderer.invoke('window:close'),
-  getWindowState: (): Promise<WindowState | null> => ipcRenderer.invoke('window:get-state'),
-  getWindowPlacement: (): Promise<WindowPlacement | null> => ipcRenderer.invoke('window:get-placement'),
-  getWindowZoomFactor: (): number => webFrame.getZoomFactor(),
-  windowFitFirstRunSetup: (setup: boolean): Promise<void> => ipcRenderer.invoke('window:fit-first-run-setup', setup),
-  createWorkspaceWindow: (input: CreateWorkspaceWindowInput): Promise<CreateWorkspaceWindowResult> =>
-    ipcRenderer.invoke('window:create-workspace-window', input),
-  openAuxWindow: (input: OpenAuxWindowInput): Promise<OpenAuxWindowResult> =>
-    ipcRenderer.invoke('window:open-aux-window', input),
-  onAuxWindowRetarget: (cb: (payload: AuxWindowRetargetPayload) => void): (() => void) => {
-    const ch = 'aux:retarget'
-    const handler = (_: IpcRendererEvent, payload: AuxWindowRetargetPayload) => cb(payload)
-    ipcRenderer.on(ch, handler)
-    return () => ipcRenderer.removeListener(ch, handler)
-  },
-  windowAtPoint: (point: ScreenPoint): Promise<WindowAtPoint | null> => ipcRenderer.invoke('window:at-point', point),
-  reportTabDropTarget: (active: boolean): void => {
-    ipcRenderer.send('window:tab-drop-target', active === true)
-  },
-  dockFileToWorkspace: (input: DockFileToWorkspaceInput): Promise<void> =>
-    ipcRenderer.invoke('window:dock-file', input),
-  onDockFileToWorkspace: (cb: (input: DockFileToWorkspaceInput) => void): (() => void) => {
-    const ch = 'workspace:dock-file'
-    const handler = (_: IpcRendererEvent, input: DockFileToWorkspaceInput) => cb(input)
-    ipcRenderer.on(ch, handler)
-    return () => ipcRenderer.removeListener(ch, handler)
-  },
-  announcePathsRemoved: (paths: string[]): Promise<void> => ipcRenderer.invoke('window:paths-removed', paths),
-  onPathsRemoved: (cb: (paths: string[]) => void): (() => void) => {
-    const ch = 'workspace:paths-removed'
-    const handler = (_: IpcRendererEvent, paths: string[]) => cb(paths)
-    ipcRenderer.on(ch, handler)
-    return () => ipcRenderer.removeListener(ch, handler)
-  },
-  dockDiffToWorkspace: (input: DockDiffToWorkspaceInput): Promise<DockDiffToWorkspaceResult> =>
-    ipcRenderer.invoke('window:dock-diff', input),
-  onDockDiffToWorkspace: (cb: (input: DockDiffToWorkspacePayload) => void): (() => void) => {
-    const ch = 'workspace:dock-diff'
-    const handler = (_: IpcRendererEvent, input: DockDiffToWorkspacePayload) => cb(input)
-    ipcRenderer.on(ch, handler)
-    return () => ipcRenderer.removeListener(ch, handler)
-  },
+  windowMinimize: () => ipc.invoke('window:minimize'),
+  windowToggleMaximize: () => ipc.invoke('window:toggle-maximize'),
+  windowClose: () => ipc.invoke('window:close'),
+  getWindowState: () => ipc.invoke('window:get-state'),
+  getWindowPlacement: () => ipc.invoke('window:get-placement'),
+  getWindowZoomFactor: () => webFrame.getZoomFactor(),
+  windowFitFirstRunSetup: (setup) => ipc.invoke('window:fit-first-run-setup', setup),
+  createWorkspaceWindow: (input) => ipc.invoke('window:create-workspace-window', input),
+  openAuxWindow: (input) => ipc.invoke('window:open-aux-window', input),
+  onAuxWindowRetarget: (cb) => subscribe('aux:retarget', cb),
+  windowAtPoint: (point) => ipc.invoke('window:at-point', point),
+  reportTabDropTarget: (active) => ipc.send('window:tab-drop-target', active === true),
+  dockFileToWorkspace: (input) => ipc.invoke('window:dock-file', input),
+  onDockFileToWorkspace: (cb) => subscribe('workspace:dock-file', cb),
+  announcePathsRemoved: (paths) => ipc.invoke('window:paths-removed', paths),
+  onPathsRemoved: (cb) => subscribe('workspace:paths-removed', cb),
+  dockDiffToWorkspace: (input) => ipc.invoke('window:dock-diff', input),
+  onDockDiffToWorkspace: (cb) => subscribe('workspace:dock-diff', cb),
   // Fire-and-forget on purpose: main is already waiting on this and has its own
   // timeout, so there is nothing for the acking window to await.
-  ackDockDiffToWorkspace: (requestId: string): void => {
-    ipcRenderer.send('window:dock-diff-ack', requestId)
-  },
-  sendDiffToChat: (input: DiffToChatInput): Promise<DiffToChatResult> =>
-    ipcRenderer.invoke('window:diff-to-chat', input),
-  onDiffToChat: (cb: (input: DiffToChatPayload) => void): (() => void) => {
-    const ch = 'workspace:diff-to-chat'
-    const handler = (_: IpcRendererEvent, input: DiffToChatPayload) => cb(input)
-    ipcRenderer.on(ch, handler)
-    return () => ipcRenderer.removeListener(ch, handler)
-  },
-  ackDiffToChat: (requestId: string): void => {
-    ipcRenderer.send('window:diff-to-chat-ack', requestId)
-  },
-  confirmWindowClose: (): Promise<void> => ipcRenderer.invoke('window:confirm-close'),
-  openExternal: (url: string): Promise<OpenExternalResult> => ipcRenderer.invoke('window:open-external', url),
-  onWindowStateChanged: (cb: (state: WindowState) => void): (() => void) => {
-    const ch = 'window:state-changed'
-    const handler = (_: IpcRendererEvent, state: WindowState) => cb(state)
-    ipcRenderer.on(ch, handler)
-    return () => ipcRenderer.removeListener(ch, handler)
-  },
-  onWindowHiddenChanged: (cb: (hidden: boolean) => void): (() => void) => {
-    const ch = 'window:hidden-changed'
-    const handler = (_: IpcRendererEvent, hidden: boolean) => cb(hidden)
-    ipcRenderer.on(ch, handler)
-    return () => ipcRenderer.removeListener(ch, handler)
-  },
-  onWindowPlacementChanged: (cb: (placement: WindowPlacement) => void): (() => void) => {
-    const ch = 'window:placement-changed'
-    const handler = (_: IpcRendererEvent, placement: WindowPlacement) => cb(placement)
-    ipcRenderer.on(ch, handler)
-    return () => ipcRenderer.removeListener(ch, handler)
-  },
-  onWindowCloseRequested: (cb: () => void): (() => void) => {
-    const ch = 'window:close-requested'
-    const handler = () => cb()
-    ipcRenderer.on(ch, handler)
-    return () => ipcRenderer.removeListener(ch, handler)
-  },
+  ackDockDiffToWorkspace: (requestId) => ipc.send('window:dock-diff-ack', requestId),
+  sendDiffToChat: (input) => ipc.invoke('window:diff-to-chat', input),
+  onDiffToChat: (cb) => subscribe('workspace:diff-to-chat', cb),
+  ackDiffToChat: (requestId) => ipc.send('window:diff-to-chat-ack', requestId),
+  confirmWindowClose: () => ipc.invoke('window:confirm-close'),
+  openExternal: (url) => ipc.invoke('window:open-external', url),
+  onWindowStateChanged: (cb) => subscribe('window:state-changed', cb),
+  onWindowHiddenChanged: (cb) => subscribe('window:hidden-changed', cb),
+  onWindowPlacementChanged: (cb) => subscribe('window:placement-changed', cb),
+  onWindowCloseRequested: (cb) => subscribe('window:close-requested', () => cb()),
   // The handshake with main, and the acknowledgement that lets main stop
   // holding a link, are in chat-link-subscription.ts.
-  onChatLinkOpen: (cb: (link: ChatLink) => void): (() => void) => subscribeToChatLinks(ipcRenderer, cb),
+  onChatLinkOpen: (cb) => subscribeToChatLinks(ipc, cb),
   // Listening first, then the word to main, which hands over a link that launched the app.
-  onExtensionLinkOpen: (cb: (link: ExtensionInstallLink) => void): (() => void) => {
-    const handler = (_event: IpcRendererEvent, link: ExtensionInstallLink) => cb(link)
-    ipcRenderer.on(EXTENSION_LINK_OPEN_CHANNEL, handler)
-    ipcRenderer.send(EXTENSION_LINK_READY_CHANNEL)
-    return () => ipcRenderer.removeListener(EXTENSION_LINK_OPEN_CHANNEL, handler)
+  onExtensionLinkOpen: (cb) => {
+    const unsubscribe = subscribe(EXTENSION_LINK_OPEN_CHANNEL, cb)
+    ipc.send(EXTENSION_LINK_READY_CHANNEL)
+    return unsubscribe
   },
-  panePopOutOpen: (input: PanePopOutOpenInput): Promise<PanePopOutOpenResult> =>
-    ipcRenderer.invoke('pane-popout:open', input),
+  panePopOutOpen: (input) => ipc.invoke('pane-popout:open', input),
   // Sends rather than invokes: the owner pushes on every change to the tabs it
   // has out, and nothing waits on main having relayed one.
-  panePopOutPush: (popOutId: string, state: PanePopOutState): void => {
-    ipcRenderer.send('pane-popout:push', { popOutId, state })
-  },
-  panePopOutFocus: (popOutId: string): Promise<void> => ipcRenderer.invoke('pane-popout:focus', { popOutId }),
-  panePopOutClose: (popOutId: string): Promise<void> => ipcRenderer.invoke('pane-popout:close', { popOutId }),
-  onPanePopOutAction: (cb: (event: PanePopOutActionEvent) => void): (() => void) => {
-    const ch = 'pane-popout:action'
-    const handler = (_: IpcRendererEvent, event: PanePopOutActionEvent) => cb(event)
-    ipcRenderer.on(ch, handler)
-    return () => ipcRenderer.removeListener(ch, handler)
-  },
-  onPanePopOutClosed: (cb: (event: PanePopOutClosedEvent) => void): (() => void) => {
-    const ch = 'pane-popout:closed'
-    const handler = (_: IpcRendererEvent, event: PanePopOutClosedEvent) => cb(event)
-    ipcRenderer.on(ch, handler)
-    return () => ipcRenderer.removeListener(ch, handler)
-  },
-  panePopOutGetState: (popOutId: string): Promise<PanePopOutSnapshot | null> =>
-    ipcRenderer.invoke('pane-popout:get-state', { popOutId }),
-  onPanePopOutState: (cb: (push: PanePopOutStatePush) => void): (() => void) => {
-    const ch = 'pane-popout:state'
-    const handler = (_: IpcRendererEvent, push: PanePopOutStatePush) => cb(push)
-    ipcRenderer.on(ch, handler)
-    return () => ipcRenderer.removeListener(ch, handler)
-  },
-  panePopOutAct: (popOutId: string, action: PanePopOutAction): void => {
-    ipcRenderer.send('pane-popout:act', { popOutId, action })
-  },
-} satisfies Pick<
-  ElectronApi,
-  | 'windowMinimize'
-  | 'windowToggleMaximize'
-  | 'windowClose'
-  | 'getWindowState'
-  | 'getWindowPlacement'
-  | 'getWindowZoomFactor'
-  | 'windowFitFirstRunSetup'
-  | 'createWorkspaceWindow'
-  | 'openAuxWindow'
-  | 'onAuxWindowRetarget'
-  | 'windowAtPoint'
-  | 'reportTabDropTarget'
-  | 'dockFileToWorkspace'
-  | 'onDockFileToWorkspace'
-  | 'announcePathsRemoved'
-  | 'onPathsRemoved'
-  | 'dockDiffToWorkspace'
-  | 'onDockDiffToWorkspace'
-  | 'ackDockDiffToWorkspace'
-  | 'sendDiffToChat'
-  | 'onDiffToChat'
-  | 'ackDiffToChat'
-  | 'confirmWindowClose'
-  | 'openExternal'
-  | 'onWindowStateChanged'
-  | 'onWindowHiddenChanged'
-  | 'onWindowPlacementChanged'
-  | 'onWindowCloseRequested'
-  | 'onChatLinkOpen'
-  | 'onExtensionLinkOpen'
-  | 'panePopOutOpen'
-  | 'panePopOutPush'
-  | 'panePopOutFocus'
-  | 'panePopOutClose'
-  | 'onPanePopOutAction'
-  | 'onPanePopOutClosed'
-  | 'panePopOutGetState'
-  | 'onPanePopOutState'
-  | 'panePopOutAct'
->
+  panePopOutPush: (popOutId, state) => ipc.send('pane-popout:push', { popOutId, state }),
+  panePopOutFocus: (popOutId) => ipc.invoke('pane-popout:focus', { popOutId }),
+  panePopOutClose: (popOutId) => ipc.invoke('pane-popout:close', { popOutId }),
+  onPanePopOutAction: (cb) => subscribe('pane-popout:action', cb),
+  onPanePopOutClosed: (cb) => subscribe('pane-popout:closed', cb),
+  panePopOutGetState: (popOutId) => ipc.invoke('pane-popout:get-state', { popOutId }),
+  onPanePopOutState: (cb) => subscribe('pane-popout:state', cb),
+  panePopOutAct: (popOutId, action) => ipc.send('pane-popout:act', { popOutId, action }),
+} satisfies Partial<ElectronApi>

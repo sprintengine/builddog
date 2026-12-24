@@ -1,7 +1,7 @@
-import { ipc as ipcRenderer } from '../ipc-router'
-import { CHAT_EXPORT_CHANNEL, type ChatExportInput, type ChatExportResult } from '../../shared/chat-export'
+import { ipc } from '../ipc-router'
+import { CHAT_EXPORT_CHANNEL } from '../../shared/chat-export'
 import type { ElectronApi } from '../../shared/electron-api'
 
 export const chatExportApi = {
-  saveChatExport: (input: ChatExportInput): Promise<ChatExportResult> => ipcRenderer.invoke(CHAT_EXPORT_CHANNEL, input),
-} satisfies Pick<ElectronApi, 'saveChatExport'>
+  saveChatExport: (input) => ipc.invoke(CHAT_EXPORT_CHANNEL, input),
+} satisfies Partial<ElectronApi>
