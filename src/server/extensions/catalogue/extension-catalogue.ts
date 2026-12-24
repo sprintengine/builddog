@@ -552,11 +552,22 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     return refreshAllRunning
   }
 
-  const cached = (id: CatalogueId) => readCatalogueCacheSync(deps.dataDir)[id]
-  const findEntry = (id: CatalogueId, key: string): CatalogueEntry | null =>
-    cached(id)?.catalogue.extensions.find((entry) => entry.id === key) ?? null
-  const catalogueName = (id: CatalogueId): string =>
-    cached(id)?.catalogue.name ??
+  const readCache = () => readCatalogueCacheSync(deps.dataDir)
+  /**
+   * What a view of many extensions is drawn from, read from disk once for all
+   * of them: each file is read and parsed whole.
+   */
+  const readKept = () => ({
+    records: readInstallRecordsSync(deps.dataDir),
+    cache: readCache(),
+    known: catalogueIds(),
+    kills: killList.current(),
+  })
+  type Kept = ReturnType<typeof readKept>
+  const findEntry = (id: CatalogueId, key: string, cache = readCache()): CatalogueEntry | null =>
+    cache[id]?.catalogue.extensions.find((entry) => entry.id === key) ?? null
+  const catalogueName = (id: CatalogueId, cache = readCache()): string =>
+    cache[id]?.catalogue.name ??
     (id === OFFICIAL_CATALOGUE
       ? words.official
       : id === COMMUNITY_CATALOGUE
@@ -566,26 +577,26 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     id === OFFICIAL_CATALOGUE ? 'official' : id === COMMUNITY_CATALOGUE ? 'community' : 'added'
 
   /** The trust label, from the catalogue's address and never from the extension's own words. */
-  function trustLabel(id: CatalogueId, key: string): string {
+  function trustLabel(id: CatalogueId, key: string, cache: Kept['cache']): string {
     if (id === OFFICIAL_CATALOGUE) return words.official
     const publisher = parseExtensionInstallKey(key)?.publisher ?? key
     if (id === COMMUNITY_CATALOGUE) return `${words.community} · ${publisher}`
     const url = addedCatalogueUrl(id) ?? id
-    return `${catalogueName(id)} · ${ownerLabel(url)}`
+    return `${catalogueName(id, cache)} · ${ownerLabel(url)}`
   }
 
   function listing(
     id: CatalogueId,
     entry: CatalogueEntry,
     installed: ReadonlyMap<string, InstalledForCatalogue>,
-    records: Record<string, ExtensionInstallRecord>,
+    kept: Kept,
   ): StudioCatalogueListing | null {
     const chosen = selectCatalogueRelease(entry.releases, studioVersion)
     if (!chosen) return null
     const { release } = chosen
     const here = installed.get(entry.id)
-    const record = records[entry.id]
-    const killed = findKilled(killList.current(), entry.id, release.version)
+    const record = kept.records[entry.id]
+    const killed = findKilled(kept.kills, entry.id, release.version)
     return {
       id: entry.id,
       name: release.name ?? parseExtensionInstallKey(entry.id)?.id ?? entry.id,
@@ -598,7 +609,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       tier: release.tier,
       permissions: release.permissions,
       contributes: release.contributes,
-      label: trustLabel(id, entry.id),
+      label: trustLabel(id, entry.id, kept.cache),
       ...(release.images?.icon ? { icon: release.images.icon } : {}),
       ...(here && !here.development
         ? {
@@ -1132,6 +1143,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
   function newerRelease(
     key: string,
     installedVersion: string,
+    kept = readKept(),
   ): {
     record: ExtensionInstallRecord
     entry: CatalogueEntry
@@ -1139,16 +1151,16 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     catalogue: CatalogueId
     killed: KillListEntry | null
   } | null {
-    const record = readInstallRecordsSync(deps.dataDir)[key]
+    const record = kept.records[key]
     if (record?.origin.kind !== 'catalogue') return null
     const catalogue = record.origin.catalogue
-    if (!isKnownCatalogue(catalogue)) return null
-    const entry = findEntry(catalogue, key)
+    if (!kept.known.includes(catalogue)) return null
+    const entry = findEntry(catalogue, key, kept.cache)
     const chosen = entry ? selectCatalogueRelease(entry.releases, studioVersion) : null
     if (!entry || !chosen?.installable) return null
     const { release } = chosen
     if (compareBuildDogVersions(release.version, installedVersion) <= 0) return null
-    return { record, entry, release, catalogue, killed: findKilled(killList.current(), key, release.version) }
+    return { record, entry, release, catalogue, killed: findKilled(kept.kills, key, release.version) }
   }
 
   /**
@@ -1483,19 +1495,16 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
 
   // ── Views ─────────────────────────────────────────────────────────────────
 
-  function originOf(
-    key: string,
-    development: boolean,
-    record: ExtensionInstallRecord | undefined,
-  ): StudioExtensionOrigin {
+  function originOf(key: string, development: boolean, { records, cache }: Kept): StudioExtensionOrigin {
+    const record = records[key]
     if (development) return { kind: 'development', label: words.dev }
     if (record?.origin.kind === 'catalogue') {
       const id = record.origin.catalogue
       return {
         kind: id === OFFICIAL_CATALOGUE ? 'official' : id === COMMUNITY_CATALOGUE ? 'community' : 'catalogue',
-        label: trustLabel(id, key),
+        label: trustLabel(id, key, cache),
         catalogue: id,
-        catalogueName: catalogueName(id),
+        catalogueName: catalogueName(id, cache),
         source: record.origin.source,
         commit: record.commit,
       }
@@ -1516,20 +1525,19 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     if (refresh && now() - lastRefreshAll >= REFRESH_MIN_INTERVAL_MS) await refreshAll()
     else if (refresh && refreshAllRunning) await refreshAllRunning
     const installed = await installedMap()
-    const records = readInstallRecordsSync(deps.dataDir)
-    const cache = readCatalogueCacheSync(deps.dataDir)
-    return catalogueIds().map((id) => {
-      const copy = cache[id]
+    const kept = readKept()
+    return kept.known.map((id) => {
+      const copy = kept.cache[id]
       const error = refusals.get(id)?.message
       return {
         id,
         kind: catalogueKind(id),
-        name: catalogueName(id),
+        name: catalogueName(id, kept.cache),
         ...(addedCatalogueUrl(id) ? { url: addedCatalogueUrl(id)! } : {}),
         ...(copy ? { fetchedAt: copy.fetchedAt } : {}),
         ...(error ? { error } : !copy ? { error: words.notReadYet, unread: true as const } : {}),
         entries: (copy?.catalogue.extensions ?? []).flatMap((entry) => {
-          const view = listing(id, entry, installed, records)
+          const view = listing(id, entry, installed, kept)
           return view ? [view] : []
         }),
       }
@@ -1547,7 +1555,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       // the catalogue is read again first (unless it was a moment ago): a
       // release published since the last read is the one shown, not "up to
       // date". Offline, the last copy is shown.
-      const copy = cached(id)
+      const copy = readCache()[id]
       const from = readInstallRecordsSync(deps.dataDir)[key]?.origin
       const previewsUpdate = from?.kind === 'catalogue' && from.catalogue === id
       if (!copy || (previewsUpdate && now() - copy.fetchedAt >= REFRESH_MIN_INTERVAL_MS))
@@ -1559,15 +1567,14 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
           message: words.doesNotList(catalogueName(id), key),
         }
       const installed = await installedMap()
-      const records = readInstallRecordsSync(deps.dataDir)
-      const view = listing(id, entry, installed, records)
+      const kept = readKept()
+      const view = listing(id, entry, installed, kept)
       if (!view)
         return {
           ok: false,
           message: words.listsNoReleaseOfBuildDog(catalogueName(id), key),
         }
       const release = selectCatalogueRelease(entry.releases, studioVersion)!.release
-      const record = records[key]
       const here = installed.get(key)
       return {
         ok: true,
@@ -1597,11 +1604,11 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
             minimumStudio: item.minimumStudio,
             ...(item.updatedAt ? { updatedAt: item.updatedAt } : {}),
           })),
-          alsoListedBy: catalogueIds()
-            .filter((other) => other !== id && findEntry(other, key))
-            .map((other) => ({ id: other, name: catalogueName(other) })),
+          alsoListedBy: kept.known
+            .filter((other) => other !== id && findEntry(other, key, kept.cache))
+            .map((other) => ({ id: other, name: catalogueName(other, kept.cache) })),
           ...(here && !here.development && !view.installed?.fromHere
-            ? { installedFrom: originOf(key, false, record) }
+            ? { installedFrom: originOf(key, false, kept) }
             : {}),
         },
       }
@@ -1618,7 +1625,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       )
         return { ok: false, message: words.thatIsNotAnImage }
       // Only images a catalogue's own entries name.
-      const named = (cached(id)?.catalogue.extensions ?? []).some((entry) =>
+      const named = (readCache()[id]?.catalogue.extensions ?? []).some((entry) =>
         entry.releases.some((release) => {
           const images = release.images
           return [images?.icon, images?.cover, ...(images?.screenshots ?? [])].some(
@@ -1729,24 +1736,22 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     updateNow,
 
     annotate(views) {
-      const records = readInstallRecordsSync(deps.dataDir)
+      const kept = readKept()
       const held = readHeldUpdatesSync(deps.dataDir)
       return views.map((view) => {
         const key = view.manifest.id
-        const record = records[key]
-        const origin = originOf(key, view.development !== undefined, record)
+        const origin = originOf(key, view.development !== undefined, kept)
         let update: StudioExtensionUpdate | undefined
-        if (!view.development) {
+        const found = view.development ? null : newerRelease(key, view.extension.version, kept)
+        if (found && !found.killed) {
           const heldUpdate = held[key]
-          const listed = newerRelease(key, view.extension.version)
-          const found = listed?.killed ? null : listed
-          if (heldUpdate && found && heldUpdate.version === found.release.version)
+          if (heldUpdate?.version === found.release.version)
             update = {
               version: heldUpdate.version,
               held: heldUpdate.reason,
               ...(heldUpdate.growth ? { growth: heldUpdate.growth } : {}),
             }
-          else if (found) {
+          else {
             // An owner Studio cannot read now is not shown as a changed one.
             const paused = currentOwnerId(found.entry) !== undefined && ownerPause(found.record, found.entry)
             update = paused ? { version: found.release.version, held: 'owner' } : { version: found.release.version }
