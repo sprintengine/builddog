@@ -678,6 +678,8 @@ test('every method the server serves has its call in the SDK, under the same sco
     'residents.routine.delete': 'request',
     'residents.key.save': 'request',
     'residents.key.forget': 'request',
+    'residents.chat.allow': 'request',
+    'residents.chat.forbid': 'request',
     'residents.computer.delete': 'request',
     'resident.chat': 'request',
     'resident.forget': 'request',

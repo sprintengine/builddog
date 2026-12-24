@@ -168,15 +168,16 @@ BuildDog says why in its list of extensions.
 
 ### Remote control, containers, the browser and the spellchecker
 
-| Key                               | Type          | Default                      | What it does                                                                                                                                                                                                                   |
-| --------------------------------- | ------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `limits.remoteControl.enabled`    | true or false | true                         | Whether this machine may be reached from paired desktops, phones and browsers: the tailnet gateway, sharing over Tailscale Serve, sharing a dev server, and pairing. Turning it off also forgets the devices that were paired. |
-| `limits.containers.enabled`       | true or false | true                         | Whether chats may run inside a container on this machine.                                                                                                                                                                      |
-| `limits.longLivedAgents.enabled`  | true or false | true                         | Whether dog bots, the person's long-lived agents, may be used. They also need `limits.containers.enabled`, and have a browser only where `limits.browser.enabled` allows it.                                                   |
-| `limits.browser.enabled`          | true or false | true                         | Whether the browser pane and the browser tools that agents use may be used.                                                                                                                                                    |
-| `limits.catalogueImages.enabled`  | true or false | true                         | Whether BuildDog downloads the pictures that catalogues name on the web, such as a plugin's logo or the GitHub avatar of the account behind a skill source. When it is off, each entry wears its initials.                     |
-| `limits.spellcheck.enabled`       | true or false | true                         | Whether the windows, and the pages in the browser pane, check spelling as people type.                                                                                                                                         |
-| `limits.spellcheck.dictionaryUrl` | https link    | Electron's dictionary server | An internal copy of the spelling dictionaries to download them from.                                                                                                                                                           |
+| Key                                    | Type          | Default                      | What it does                                                                                                                                                                                                                   |
+| -------------------------------------- | ------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `limits.remoteControl.enabled`         | true or false | true                         | Whether this machine may be reached from paired desktops, phones and browsers: the tailnet gateway, sharing over Tailscale Serve, sharing a dev server, and pairing. Turning it off also forgets the devices that were paired. |
+| `limits.containers.enabled`            | true or false | true                         | Whether chats may run inside a container on this machine.                                                                                                                                                                      |
+| `limits.longLivedAgents.enabled`       | true or false | true                         | Whether dog bots, the person's long-lived agents, may be used. They also need `limits.containers.enabled`, and have a browser only where `limits.browser.enabled` allows it.                                                   |
+| `limits.longLivedAgents.workWithChats` | true or false | true                         | Whether dog bots may read, start and write to the person's other chats, on every machine that this one reaches. When it is allowed, it is still off until the person turns it on.                                              |
+| `limits.browser.enabled`               | true or false | true                         | Whether the browser pane and the browser tools that agents use may be used.                                                                                                                                                    |
+| `limits.catalogueImages.enabled`       | true or false | true                         | Whether BuildDog downloads the pictures that catalogues name on the web, such as a plugin's logo or the GitHub avatar of the account behind a skill source. When it is off, each entry wears its initials.                     |
+| `limits.spellcheck.enabled`            | true or false | true                         | Whether the windows, and the pages in the browser pane, check spelling as people type.                                                                                                                                         |
+| `limits.spellcheck.dictionaryUrl`      | https link    | Electron's dictionary server | An internal copy of the spelling dictionaries to download them from.                                                                                                                                                           |
 
 On Windows and Linux, the spellchecker downloads its dictionaries from a
 Google server the first time that it needs them. On macOS it uses the system's
@@ -321,7 +322,9 @@ policy of the machine that it runs on.
 - Dog bots are governed by the desktop's `limits.longLivedAgents.enabled`
   and `limits.containers.enabled`. When either is false, the desktop lists none,
   runs none of their routines and stops the container that they share. Nothing
-  is deleted.
+  is deleted. When `limits.longLivedAgents.workWithChats` is false, they keep
+  working, and that desktop refuses every call that they make about other chats.
+  It is the policy of the desktop that they live on that counts.
 - The policy is read when BuildDog starts. A policy that you change while
   BuildDog runs applies when it next starts, and `policy show` says whether
   the running app has it yet.

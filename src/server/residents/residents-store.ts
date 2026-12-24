@@ -11,6 +11,7 @@ import {
 import { isRecord } from '../../shared/records'
 import { RESIDENT_FIRST_LOOK } from '../../shared/residents'
 import { writeFileAtomic } from '../platform/atomic-file'
+import type { KeptChatLeave } from './chat-tools'
 import type { KeptResidentKey } from './key-tools'
 
 // The desktop's record of the person's long-lived agents: `residents.json` in
@@ -36,6 +37,8 @@ export type KeptResident = {
   seenAt: number
   /** The keys for web APIs that it asked for or holds, each value sealed (key-tools.ts). */
   keys: KeptResidentKey[]
+  /** The chats with full access that it asked to write to, and what the person said (chat-tools.ts). */
+  chats: KeptChatLeave[]
 }
 
 export type ResidentsRecord = {
@@ -85,6 +88,14 @@ function readKey(value: unknown): KeptResidentKey | null {
   }
 }
 
+function readChatLeave(value: unknown): KeptChatLeave | null {
+  if (!isRecord(value)) return null
+  const chat = text(value.chat)
+  const { state } = value
+  if (!chat || (state !== 'waiting' && state !== 'allowed' && state !== 'refused')) return null
+  return { chat, title: text(value.title), machine: text(value.machine), state, at: time(value.at) ?? 0 }
+}
+
 function readResident(value: unknown): KeptResident | null {
   if (!isRecord(value)) return null
   const id = text(value.id)
@@ -103,6 +114,7 @@ function readResident(value: unknown): KeptResident | null {
     lastAt: time(value.lastAt),
     seenAt: time(value.seenAt) ?? 0,
     keys: list(value.keys).flatMap((entry) => readKey(entry) ?? []),
+    chats: list(value.chats).flatMap((entry) => readChatLeave(entry) ?? []),
   }
 }
 

@@ -64,7 +64,7 @@ export const SecretAskCard = memo(function SecretAskCard({
   if (!ask)
     // While the call runs, the Studio may not have the ask yet.
     return followed.asks && tool.status === 'done' ? fallback : <div className="mb-3 min-h-8" aria-busy="true" />
-  // Its desktop keeps such a key and asks for it itself (residents/ResidentKeys.tsx), so nothing in the
+  // Its desktop keeps such a key and asks for it itself (residents/ResidentAsks.tsx), so nothing in the
   // container has a reason to ask, and what was typed here would go into it.
   if (ask.use.kind === 'site' && resident?.keepsKeys) return fallback
   const chatKey = { workspaceId, agentId, workspaceRoot } as ConversationKey
@@ -87,10 +87,14 @@ function settledLine(ask: StudioSecretAsk): string {
 
 type Answer = ReturnType<NonNullable<ConversationTransport['saveSecret']>>
 
-/** One ask: the card while it waits, and a line once it is answered. */
+/**
+ * One ask: the card while it waits, and a line once it is answered. An ask
+ * with no field to fill is a question for a yes, and `answers` names its buttons.
+ */
 export function SecretAskBody({
   ask,
   line,
+  answers = { save: t.save, decline: t.decline },
   canAnswer,
   onSave,
   onDismiss,
@@ -98,6 +102,7 @@ export function SecretAskBody({
   ask: StudioSecretAsk
   /** Where the value is kept and where it goes, in BuildDog's words. */
   line: string
+  answers?: { save: string; decline: string }
   canAnswer: boolean
   onSave: (values: Record<string, string>) => Answer
   onDismiss: () => Answer
@@ -219,10 +224,10 @@ export function SecretAskBody({
       {canAnswer ? (
         <div className="flex items-center gap-2">
           <PrimaryButton size="sm" disabled={!ready || sending} onClick={save}>
-            {t.save}
+            {answers.save}
           </PrimaryButton>
           <GhostButton size="sm" disabled={sending} onClick={dismiss}>
-            {t.decline}
+            {answers.decline}
           </GhostButton>
         </div>
       ) : (

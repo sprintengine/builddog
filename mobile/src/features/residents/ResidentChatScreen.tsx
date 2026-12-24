@@ -19,7 +19,7 @@ import { chatSessionOf, containerChatDeviceId } from "../conversations/container
 import { ConversationScreen } from "../conversations/ConversationScreen";
 import { computerStep } from "./residentLines";
 import { ResidentBrowserCard } from "./ResidentBrowserCard";
-import { ResidentKeyCards } from "./ResidentKeys";
+import { ResidentAskCards } from "./ResidentAsks";
 import { ResidentFigure } from "./ResidentFigure";
 import { ResidentPainting } from "./ResidentPainting";
 
@@ -137,7 +137,7 @@ export function ResidentChatScreen({
           keepsKeys: resident.keys !== undefined,
           foot: (
             <>
-              {desktop ? <ResidentKeyCards resident={resident} target={desktop} /> : null}
+              {desktop ? <ResidentAskCards resident={resident} target={desktop} /> : null}
               <ResidentBrowserCard onOpen={openBrowser} residentId={resident.id} target={studioTargetOf(session)} />
             </>
           ),

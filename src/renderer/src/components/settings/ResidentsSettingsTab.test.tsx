@@ -86,6 +86,23 @@ test('a policy that forbids them says so, and the switch cannot be turned', asyn
   expect(deletes()).toHaveLength(0)
 })
 
+test('working with other chats is a switch of its own, off at first, and not one that a policy or an older desktop has', async () => {
+  residents = { enabled: true, model: null, workWithChats: null }
+  const named = () => [...host.querySelectorAll<HTMLButtonElement>('[role="switch"]')][1]
+  await show()
+  expect(named()).toBeUndefined()
+  studio.answers['residents.list'] = () => snapshotOf({ workWithChats: 'policy' })
+  await act(async () => root.unmount())
+  root = createRoot(host)
+  await show()
+  await act(async () => studio.push?.('residents.changed', snapshotOf({ workWithChats: 'policy' })))
+  expect(named()!.disabled).toBe(true)
+  await act(async () => studio.push?.('residents.changed', snapshotOf({ workWithChats: 'off' })))
+  expect(named()!.getAttribute('aria-checked')).toBe('false')
+  await act(async () => named()!.click())
+  expect(updates()).toEqual([['local', { residents: { workWithChats: true } }]])
+})
+
 test('deleting their computer says what goes before it does', async () => {
   residents = { enabled: true, model: null }
   await show()

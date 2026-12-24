@@ -333,6 +333,10 @@ export const residentsApi = {
     change(desktop, 'residents.key.save', { id, name, value }),
   forgetKey: (desktop: EnvironmentTarget, id: string, name: string) =>
     change(desktop, 'residents.key.forget', { id, name }),
+  allowChat: (desktop: EnvironmentTarget, id: string, chat: string) =>
+    change(desktop, 'residents.chat.allow', { id, chat }),
+  forbidChat: (desktop: EnvironmentTarget, id: string, chat: string) =>
+    change(desktop, 'residents.chat.forbid', { id, chat }),
   saveSettings: (desktop: EnvironmentTarget, residents: Partial<ResidentsSettings>) =>
     change(desktop, 'launchSettings.update', { patch: { residents } }),
   deleteComputer: (desktop: EnvironmentTarget) => change(desktop, 'residents.computer.delete', {}, OPEN_TIMEOUT_MS),

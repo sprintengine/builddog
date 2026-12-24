@@ -91,6 +91,8 @@ beforeEach(() => {
       'residents.routine.run': () => ({}),
       'residents.key.save': () => ({}),
       'residents.key.forget': () => ({}),
+      'residents.chat.allow': () => ({}),
+      'residents.chat.forbid': () => ({}),
       'computer.take': () => viewOf({ control: 'you' }),
       'computer.handBack': () => viewOf(),
       'computer.input': () => ({}),
@@ -652,6 +654,24 @@ test('the keys that an agent holds are on its edit page, each with a way to take
   expect(host.textContent).toContain('Shop key')
   await press('Remove Shop key')
   expect(asked('residents.key.forget')).toMatchObject([{ params: { id: 'r-1', name: 'shop' } }])
+})
+
+const CHAT = { chat: '22222222-2222-3333-4444-555555555555:w-9', title: 'Deploys', machine: 'mac-mini' }
+
+test('a yes to write to a chat with full access is asked for under the chat, and taken back on the edit page', async () => {
+  const waiting = residentOf({ chats: [{ ...CHAT, state: 'waiting' }], state: 'needs-you' })
+  studio.answers['residents.list'] = () => snapshotOf({ residents: [waiting] })
+  await show()
+  expect(host.textContent).toContain('Let Biscuit write to “Deploys” on mac-mini?')
+  expect(host.textContent).toContain('That chat has full access')
+  await press('Allow')
+  expect(asked('residents.chat.allow')).toMatchObject([{ params: { id: 'r-1', chat: CHAT.chat } }])
+  await push('residents.changed', snapshotOf({ residents: [residentOf({ chats: [{ ...CHAT, state: 'allowed' }] })] }))
+  expect(host.textContent).not.toContain('Let Biscuit write')
+  await press('Change Biscuit')
+  expect(host.textContent).toContain('On mac-mini, with full access')
+  await press('Remove Deploys')
+  expect(asked('residents.chat.forbid')).toMatchObject([{ params: { id: 'r-1', chat: CHAT.chat } }])
 })
 
 test('a routine’s message is a line with its name, not the person’s bubble', async () => {

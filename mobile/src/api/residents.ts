@@ -226,6 +226,10 @@ export type ResidentsApi = {
   saveKey(id: string, name: string, value: string): Promise<ApiResult<unknown>>;
   /** Turn down a key that it waits for, or forget one that it holds. */
   forgetKey(id: string, name: string): Promise<ApiResult<unknown>>;
+  /** Let it write to a chat with full access that it asked about. */
+  allowChat(id: string, chat: string): Promise<ApiResult<unknown>>;
+  /** Say no to that, or take a yes back. */
+  forbidChat(id: string, chat: string): Promise<ApiResult<unknown>>;
 };
 
 /** What the phone asks of a desktop about its agents. */
@@ -249,6 +253,8 @@ export function createResidentsApi(target: DesktopTarget, options: DesktopStudio
     saveKey: (id, name, value) =>
       answered(async () => (await rpc())["residents.key.save"](command({ id, name, value }))),
     forgetKey: (id, name) => answered(async () => (await rpc())["residents.key.forget"](command({ id, name }))),
+    allowChat: (id, chat) => answered(async () => (await rpc())["residents.chat.allow"](command({ id, chat }))),
+    forbidChat: (id, chat) => answered(async () => (await rpc())["residents.chat.forbid"](command({ id, chat }))),
   };
 }
 

@@ -20,7 +20,7 @@ import { floatingControl, fontWeight, hitTargetMin, radius, raisedCard, raisedCo
 import { copy } from "../../../../src/shared/copy";
 import { RESIDENT_FIRST_LOOK, RESIDENT_PAINTINGS, residentPainting } from "../../../../src/shared/residents";
 import { randomResidentLook, RESIDENT_CHOICES, residentColour } from "../../../../src/shared/resident-drawing";
-import { ResidentHeldKeys } from "./ResidentKeys";
+import { ResidentHeld } from "./ResidentAsks";
 import { ResidentFigure } from "./ResidentFigure";
 import { ResidentPainting, residentPaintingSource } from "./ResidentPainting";
 
@@ -173,7 +173,7 @@ export function ResidentMakerScreen({
         )}
         {editing ? (
           session && !typing ? (
-            <ResidentHeldKeys resident={editing} target={session} />
+            <ResidentHeld resident={editing} target={session} />
           ) : null
         ) : (
           <TextInput

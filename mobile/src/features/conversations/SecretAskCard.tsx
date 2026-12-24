@@ -85,10 +85,13 @@ export function SecretAskCard({
 export function SecretAskBody({
   ask,
   goesTo,
+  labels = { save: t.save, decline: t.decline },
   answers,
 }: {
   ask: StudioSecretAsk;
   goesTo: string;
+  /** What the two buttons say. An ask with no field to fill is a question for a yes. */
+  labels?: { save: string; decline: string };
   answers: ChatSecretAsks["answers"];
 }) {
   const styles = useThemedStyles(createStyles);
@@ -191,8 +194,8 @@ export function SecretAskBody({
       {alert}
       {answers ? (
         <View style={styles.actions}>
-          <PrimaryButton label={t.save} disabled={!ready || sending} onPress={save} />
-          <PrimaryButton variant="ghost" label={t.decline} disabled={sending} onPress={dismiss} />
+          <PrimaryButton label={labels.save} disabled={!ready || sending} onPress={save} />
+          <PrimaryButton variant="ghost" label={labels.decline} disabled={sending} onPress={dismiss} />
         </View>
       ) : (
         <Text style={styles.quiet}>{t.waiting}</Text>

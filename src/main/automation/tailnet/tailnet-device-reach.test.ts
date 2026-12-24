@@ -745,6 +745,8 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'residents.routine.delete',
           'residents.key.save',
           'residents.key.forget',
+          'residents.chat.allow',
+          'residents.chat.forbid',
           'residents.computer.delete',
           'resident.chat',
           'resident.forget',

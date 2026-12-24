@@ -17,8 +17,10 @@ import {
 } from '../../../packages/studio-protocol/src/public'
 import { createAgentKeepAwake, STALE_AGENT_MS } from '../../main/agent-keep-awake'
 import { createScheduledMessages } from '../../main/scheduled-messages/scheduled-messages'
+import { dogBotOf } from '../../main/automation/launch-permission-cap'
 import type { AgentPhaseEvent } from '../../shared/agent-runtime'
 import type { ConversationEvent, ConversationSessionSummary } from '../../shared/conversation-runtime'
+import { toolError, toolSuccess } from '../../shared/modules/mcp-tools'
 import { readResidentRoutineMessage, RESIDENT_FIRST_LOOK } from '../../shared/residents'
 import type { ResidentsComputerPort } from './computer-port'
 import { createDataKeySecretCipher, type SecretCipher } from '../platform/secret-cipher'
@@ -235,13 +237,17 @@ async function setup(
     container?: Awaited<ReturnType<typeof fakeContainer>>
     cipher?: SecretCipher
     fetch?: ResidentsServiceDeps['fetch']
+    reach?: ResidentsServiceDeps['reach']
   } = {},
 ) {
   const dir = options.dir ?? mkdtempSync(join(tmpdir(), 'residents-'))
   if (!options.dir) dirs.push(dir)
   const container = options.container ?? (await fakeContainer())
   const clock = fakeClock(options.at ?? NINE)
-  const state = { availability: 'on' as ResidentsSnapshot['availability'] }
+  const state = {
+    availability: 'on' as ResidentsSnapshot['availability'],
+    workWithChats: 'on' as ResidentsSnapshot['availability'],
+  }
   const phases: AgentPhaseEvent[] = []
   const logs: string[] = []
   const path = join(dir, 'residents.json')
@@ -254,6 +260,8 @@ async function setup(
     log: (message) => logs.push(message),
     clock,
     cipher: options.cipher ?? KEYCHAIN,
+    workWithChats: () => state.workWithChats,
+    reach: options.reach ?? null,
     ...(options.fetch ? { fetch: options.fetch } : {}),
   })
   open.push(service)
@@ -857,4 +865,58 @@ test('a desktop with no protected storage keeps no key, and offers none of this'
     assert.deepEqual([...it.container.offered.keys()], ['routine'])
     assert.equal(it.service.snapshot().residents[0]!.keys, undefined)
   }
+})
+
+const FULL_ACCESS_CHAT = '22222222-2222-3333-4444-555555555555:ws-1'
+/** A desktop with one chat, which has full access. */
+const REACH: NonNullable<ResidentsServiceDeps['reach']> = {
+  tools: () => [
+    {
+      name: 'conversation.send',
+      description: 'Send.',
+      inputSchema: { type: 'object', properties: { chat: { type: 'string' }, message: { type: 'string' } } },
+      handler: async (_input, context) =>
+        dogBotOf(context)?.ceiling === 'bypass'
+          ? toolSuccess({ ok: true })
+          : toolError('permission_escalation', 'That chat runs looser.'),
+    },
+  ],
+  chatNamed: async () => ({ chat: FULL_ACCESS_CHAT, title: 'Deploys', machine: 'mac-mini' }),
+  ceiling: () => 'auto',
+  defaultCli: () => 'claude-code',
+  startsAt: () => 'auto',
+}
+
+test('a yes to write to a chat with full access is the person’s to give, and is kept until they take it back', async () => {
+  const it = await setup({ reach: REACH })
+  const id = await make(it)
+  const message = { chat: FULL_ACCESS_CHAT, message: 'Deploy it.' }
+  const send = () => caller(it, 'conversation', id)('send', message)
+  assert.equal((await send()).error.code, 'needs_the_person')
+  const leave = { chat: FULL_ACCESS_CHAT, title: 'Deploys', machine: 'mac-mini' }
+  const [asks] = it.service.snapshot().residents
+  assert.deepEqual([asks!.state, asks!.needs], ['needs-you', 'May it write to “Deploys”?'])
+  assert.deepEqual(asks!.chats, [{ ...leave, state: 'waiting' }])
+  // With the switch off there is nothing to decide, and the tools say so.
+  it.state.workWithChats = 'off'
+  assert.deepEqual(it.service.snapshot().residents[0]!.chats, [])
+  assert.equal(it.service.snapshot().workWithChats, 'off')
+  assert.equal((await send()).error.code, 'turned_off')
+  it.state.workWithChats = 'on'
+
+  assert.ok((await it.service.allowChat(id, FULL_ACCESS_CHAT)).ok)
+  await settle()
+  assert.match(it.container.turns.at(-1)!, /^Yes/u)
+  assert.equal((await send()).ok, true)
+  // The desktop started again, and the yes stands.
+  await it.service.close()
+  const again = await setup({ dir: it.dir, container: it.container, reach: REACH })
+  await again.service.open(id)
+  assert.deepEqual(again.service.snapshot().residents[0]!.chats, [{ ...leave, state: 'allowed' }])
+  assert.equal((await caller(again, 'conversation', id)('send', message)).ok, true)
+  assert.ok((await again.service.forbidChat(id, FULL_ACCESS_CHAT)).ok)
+  assert.equal((await caller(again, 'conversation', id)('send', message)).error.code, 'not_allowed')
+  // The yes was one agent's, and another has to ask for itself.
+  const other = await make(again, 'Waffle')
+  assert.equal((await caller(again, 'conversation', other)('send', message)).error.code, 'needs_the_person')
 })

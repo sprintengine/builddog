@@ -6,6 +6,7 @@ import {
   type StudioParsed,
   type StudioTopicTable,
 } from './contract.js'
+import { parseChatAddress } from './environment.js'
 import { STUDIO_RESIDENTS_CAPABILITY } from './handshake.js'
 import { isStudioSecretName, STUDIO_SECRET_LIMITS } from './agent-secrets.js'
 
@@ -38,6 +39,16 @@ export type ResidentKey = {
   state: 'waiting' | 'saved'
 }
 
+/** A chat with full access that a resident wants to write to, or that the person lets it write to. */
+export type ResidentChatLeave = {
+  /** The chat's address, `<environmentId>:<chatId>`. */
+  chat: string
+  /** The chat's name and its machine's, as the desktop knows them and never as the resident says them. */
+  title: string | null
+  machine: string | null
+  state: 'waiting' | 'allowed'
+}
+
 export type Resident = {
   id: string
   name: string
@@ -56,6 +67,8 @@ export type Resident = {
   chat: { environmentId: string; workspaceId: string; agentId: string } | null
   /** The keys that it asked for or holds. Absent from a desktop that has no protected place to keep one. */
   keys?: ResidentKey[]
+  /** The chats with full access that it asked to write to, or may. Absent from a desktop that offers it no other chats. */
+  chats?: ResidentChatLeave[]
 }
 
 export type ResidentSchedule = {
@@ -90,6 +103,11 @@ export type ResidentsSnapshot = {
   residents: Resident[]
   routines: ResidentRoutine[]
   computer: ResidentComputer
+  /**
+   * Whether they may work with the person's other chats: the person's switch
+   * and the policy. Absent from a desktop whose residents cannot.
+   */
+  workWithChats?: 'on' | 'off' | 'policy'
 }
 
 /** The settings of the person's long-lived agents. Each member is null until someone chooses. */
@@ -98,6 +116,8 @@ export type ResidentsSettings = {
   enabled: boolean | null
   /** The CLI and model that their chats run on; null for the default. An empty `model` is the CLI's own default. */
   model: { cli: string; model: string } | null
+  /** Whether they may see and work with the person's other chats, on every machine. Null reads as off. */
+  workWithChats: boolean | null
 }
 
 export const RESIDENT_NAME_MAX_CHARS = 40
@@ -152,6 +172,18 @@ export type StudioResidentsMethodMap = {
     result: Record<string, never>
     errors: Refusals
   }
+  /** Let the resident write to a chat with full access that it asked about. */
+  'residents.chat.allow': {
+    params: Command<{ id: string; chat: string }>
+    result: Record<string, never>
+    errors: Refusals
+  }
+  /** Say no to that, or take a yes back. */
+  'residents.chat.forbid': {
+    params: Command<{ id: string; chat: string }>
+    result: Record<string, never>
+    errors: Refusals
+  }
   /** Delete the container with every file and login in it. The residents stay and start afresh. */
   'residents.computer.delete': { params: Command<object>; result: Record<string, never>; errors: Refusals }
 }
@@ -197,6 +229,12 @@ function commanded<P extends object>(
 }
 
 const named = commanded((value) => (id(value.id) ? studioParams({ id: value.id }) : refuse('"id" must be given.')))
+
+const aboutChat = commanded((value) =>
+  id(value.id) && typeof value.chat === 'string' && parseChatAddress(value.chat)
+    ? studioParams({ id: value.id, chat: value.chat })
+    : refuse('"id" names the agent, and "chat" a chat by its address.'),
+)
 
 const RESIDENTS_OWNER =
   "The person's agents are signed in to the person's own accounts, so only the owner sees and runs them."
@@ -288,6 +326,8 @@ export const STUDIO_RESIDENTS_METHODS: StudioMethodTable<StudioResidentsMethodMa
       id(value.id) && isStudioSecretName(value.name) ? studioParams({ id: value.id, name: value.name }) : refuse(KEY),
     ),
   },
+  'residents.chat.allow': { ...operate, params: aboutChat },
+  'residents.chat.forbid': { ...operate, params: aboutChat },
   'residents.computer.delete': { ...operate, params: commanded(() => studioParams({})) },
 }
 

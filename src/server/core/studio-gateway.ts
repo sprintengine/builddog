@@ -5,6 +5,7 @@ import type { ConversationEvent, ConversationEventType } from '../../shared/conv
 import { createAutomationService } from '../../main/automation/automation-service'
 import { createConversationTools, type ConversationToolsDeps } from '../../main/automation/conversation-tools'
 import {
+  chatRefOf,
   createConversationChatTools,
   type ConversationChatControl,
   type FoundChat,
@@ -208,6 +209,13 @@ export type GatewayChatContainers = {
   start(machine: string): Promise<{ ok: true } | { ok: false; message: string }>
   /** The chats in them, as this desktop last read them (`container-chat-rows.ts`). */
   chats(): StudioContainerChat[]
+}
+
+/** The tools that the server on the long-lived agents' computer leaves to the person's home desktop (server/residents/chat-tools.ts). */
+function leftToTheirDesktop(tool: string): boolean {
+  const family = tool.split('.')[0]!
+  if (family === 'machine' || family === 'workspace') return true
+  return family.split('_')[0] === 'conversation' && tool !== 'conversation.compact'
 }
 
 /** The chats in this desktop's containers, each by the address that the conversation tools take. */
@@ -505,7 +513,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     }
   }
   // The gateway's own tools: what no client may offer under the same family.
-  const resolveGatewayTools = createStudioGatewayTools({
+  const resolveEveryGatewayTool = createStudioGatewayTools({
     resolveModuleTools: () => options.resolveModuleTools?.() ?? [],
     isModuleEnabled: (moduleId) => options.isModuleEnabled?.(moduleId) ?? false,
     // A module tool runs on its caller's behalf: an agent here is the person,
@@ -528,6 +536,14 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     appTools: options.appTools ? options.appTools(coreTools) : coreTools,
   })
 
+  // On the long-lived agents' computer the person's home desktop offers the
+  // tools for chats and projects, for every machine that it reaches. This
+  // server's own reach only the container, so it serves none of those families
+  // but the one tool with which an agent compacts its own chat.
+  const resolveGatewayTools = core.residentsComputer
+    ? () => resolveEveryGatewayTool().filter((tool) => !leftToTheirDesktop(tool.name))
+    : resolveEveryGatewayTool
+
   // Client toolsets: offered over the Studio RPC, listed to agents here. The
   // RPC that pairs apps links in each app's reach and who started a chat.
   const clientToolLinks: ClientToolLinks = {}
@@ -545,7 +561,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       new Set(
         resolveGatewayTools()
           .map((tool) => tool.name.split('.')[0]!)
-          .filter((family) => family !== 'editor'),
+          .filter((family) => family !== 'editor' && !(core.residentsComputer && family === 'conversation')),
       ),
     servedTools: () => resolveGatewayTools().map((tool) => tool.name),
     reservedNames: () =>
@@ -698,7 +714,27 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
      * The names of the core's own tools, without any a module contributes:
      * what the module host refuses a module tool name against.
      */
-    coreToolNames: (): ReadonlySet<string> => resolveGatewayTools.coreToolNames(),
+    coreToolNames: (): ReadonlySet<string> => resolveEveryGatewayTool.coreToolNames(),
+    /**
+     * The chat that a tool's arguments name, by its address and as the person
+     * knows it: what a long-lived agent's question to the person says, in this
+     * desktop's words and never in the agent's.
+     */
+    chatNamed: async (args: Record<string, unknown>) => {
+      const named = chatRefOf(args)
+      const found = named.ok ? await chats.find(named.ref) : null
+      if (!named.ok || !found?.ok) return null
+      const own = (ownEnvironmentId ??= readStudioEnvironmentId(core.platform.paths.dataDir()))
+      const environmentId = found.chat.route === null ? own : named.ref.environmentId
+      const address = { environmentId, chatId: found.chat.workspaceId }
+      if (!isChatAddress(address)) return null
+      const machines = found.chat.route === null ? [] : ((await options.environmentList?.().catch(() => [])) ?? [])
+      const machine =
+        found.chat.route === null
+          ? (core.selfMachine().name ?? null)
+          : (machines.find((entry) => entry.environmentId === environmentId)?.displayName ?? null)
+      return { chat: formatChatAddress(address), title: found.chat.title, machine }
+    },
     /** Hear that the chat or workspace list may read differently now (`conversations.changed`). */
     onListChanged: listChanges.listen,
     /**

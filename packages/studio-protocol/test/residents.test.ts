@@ -39,6 +39,13 @@ test('a key is named, and a refusal never repeats its value', () => {
   assert.equal(parseStudioMethodParams('residents.key.forget', { commandId: 'c1', id: 'a1' }).ok, false)
 })
 
+test('a chat that a resident may write to is named by its whole address', () => {
+  const chat = '11111111-2222-3333-4444-555555555555:c1'
+  assert.equal(parseStudioMethodParams('residents.chat.allow', { commandId: 'c1', id: 'a1', chat }).ok, true)
+  assert.equal(parseStudioMethodParams('residents.chat.allow', { commandId: 'c1', id: 'a1', chat: 'c1' }).ok, false)
+  assert.equal(parseStudioMethodParams('residents.chat.forbid', { commandId: 'c1', chat }).ok, false)
+})
+
 test('a resident is a folder in the container, so its id cannot name another place', () => {
   const chat = { commandId: 'c1', id: 'a1', name: 'Biscuit' }
   assert.equal(parseStudioMethodParams('resident.chat', chat).ok, true)

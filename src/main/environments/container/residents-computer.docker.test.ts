@@ -18,8 +18,11 @@ import { promisify } from 'node:util'
 import { afterAll, beforeAll, test } from 'vitest'
 
 import { createDataKeySecretCipher } from '../../../server/platform/secret-cipher'
+import { createMachineTools } from '../../../server/core/machine-tools'
 import { createResidentsService } from '../../../server/residents/residents-service'
+import { toolSuccess } from '../../../shared/modules/mcp-tools'
 import { RESIDENT_FIRST_LOOK } from '../../../shared/residents'
+import { dogBotOf } from '../../automation/launch-permission-cap'
 import { SshEnvironments } from '../ssh/ssh-environments'
 import { serverTreeDigest } from '../ssh/ssh-install'
 import { imageTag, type ContainerImage } from './container-image'
@@ -356,6 +359,24 @@ test.skipIf(!DOCKER_TESTS)(
       availability: () => 'on',
       model: () => ({ cli: 'claude-code', model: '' }),
       log: (message) => logged.push(message),
+      workWithChats: () => 'on',
+      // One of the desktop's real tools, and one that stands in for a chat there.
+      reach: {
+        tools: () => [
+          ...createMachineTools({ clients: null }),
+          {
+            name: 'conversation.send',
+            description: 'Send.',
+            inputSchema: { type: 'object', properties: { chat: { type: 'string' }, message: { type: 'string' } } },
+            handler: async (_input, context) =>
+              toolSuccess({ from: dogBotOf(context)?.name, at: dogBotOf(context)?.ceiling }),
+          },
+        ],
+        chatNamed: async () => null,
+        ceiling: () => 'auto',
+        defaultCli: () => 'claude-code',
+        startsAt: () => 'auto',
+      },
       // Stands in for the operating system's protection, which needs the desktop app.
       cipher: createDataKeySecretCipher(randomBytes(32)),
       // Stands in for the web API, and says back what it was sent.
@@ -411,6 +432,18 @@ test.skipIf(!DOCKER_TESTS)(
       )
       assert.ok(asked.tools.includes('key.fetch') && asked.tools.includes('secret.ask'), asked.tools.join(' '))
       assert.ok(!asked.tools.includes('secret.fetch'))
+      // The tools for chats and projects are the desktop's, and the server in the container has none of its own beside them.
+      const families = /^(?:machine|workspace|conversation)/u
+      assert.deepEqual(asked.tools.filter((name) => families.test(name)).sort(), [
+        'conversation.compact',
+        'conversation.send',
+        'machine.list',
+      ])
+      const [listed, sent] = (
+        await asAgent(['machine.list', {}], ['conversation.send', { chat: 'any', message: 'Hello.' }])
+      ).answers
+      assert.deepEqual(listed!.structuredContent.machines, [])
+      assert.deepEqual(sent!.structuredContent, { from: 'Biscuit', at: 'auto' })
       assert.equal(asked.answers[0]!.structuredContent.state, 'waiting', JSON.stringify(asked.answers))
       assert.ok(asked.answers[1]!.isError, 'the server in the container takes no key itself')
 
@@ -426,8 +459,8 @@ test.skipIf(!DOCKER_TESTS)(
       const after = await asAgent(request, ['key.list', {}])
       assert.equal(after.answers[0]!.structuredContent.status, 200, JSON.stringify(after))
       assert.equal(after.answers[1]!.structuredContent.keys[0].state, 'saved')
-      const sent = { url: 'https://api.example.com/orders', authorization: `Bearer ${VALUE}` }
-      assert.deepEqual(requests, [sent, sent])
+      const expected = { url: 'https://api.example.com/orders', authorization: `Bearer ${VALUE}` }
+      assert.deepEqual(requests, [expected, expected])
 
       assert.ok(!JSON.stringify([asked, before, after, logged]).includes(VALUE))
       assert.equal(placesOf(VALUE), '')

@@ -700,6 +700,17 @@ export const en = {
     remove: 'Remove',
     removeNamed: (title: string) => `Remove ${title}`,
     couldNotRemove: (title: string) => `Couldn't remove ${title}`,
+    // The chats with full access that a dog bot may write to.
+    mayWrite: (name: string, chat: string | null, machine: string | null) =>
+      `Let ${name} write to ${chat ? `“${chat}”` : 'one of your chats'}${machine ? ` on ${machine}` : ''}?`,
+    mayWriteWhat: (name: string) =>
+      `That chat has full access, so its agent can do whatever ${name} asks on that computer without checking with you.`,
+    mayWriteUntil: (name: string) => `This holds until you take it back, where you change ${name}.`,
+    allow: 'Allow',
+    dontAllow: "Don't allow",
+    chats: 'Chats',
+    aChat: 'A chat',
+    mayBeWrittenTo: (machine: string | null) => (machine ? `On ${machine}, with full access` : 'With full access'),
     // The chat.
     change: (name: string) => `Change ${name}`,
     gettingReady: (name: string) => `Getting ${name}'s computer ready`,
@@ -11490,6 +11501,11 @@ export const en = {
       madeElsewhere: (computer: string) => `New ones are made on ${computer}. The ones here keep working.`,
       heldByPolicy: (organization: string) => `${organization} doesn't allow dog bots.`,
       heldByPolicyPlain: "Your organization doesn't allow dog bots.",
+      workWithChats: 'Let them work with your other chats',
+      workWithChatsHelp:
+        'They can read your chats on all your machines, write to them and start new ones. They also read the web, and a web page can trick one into misusing this. They ask you before writing to a chat with full access.',
+      workWithChatsHeld: (organization: string) => `${organization} doesn't allow this.`,
+      workWithChatsHeldPlain: "Your organization doesn't allow this.",
       model: 'Model',
       modelHelp:
         'A dog bot you already have changes the next time you open it. It keeps its model if you pick a different provider here.',
@@ -13664,6 +13680,8 @@ export const en = {
         longLivedAgents: 'Dog bots, each with a chat of its own that never ends, on a computer that they share.',
         longLivedAgentsEnabled:
           'Whether dog bots may be used. They also need limits.containers.enabled, because they run in a container.',
+        longLivedAgentsWorkWithChats:
+          'Whether dog bots may read, start and write to the person’s other chats, on every machine that this one reaches. When it is allowed, it is still off until the person turns it on.',
         browser: 'The browser pane and the browser tools that agents use.',
         browserEnabled: 'Whether the browser pane and the agents’ browser tools may be used.',
         catalogueImages:
@@ -17038,6 +17056,31 @@ export const en = {
       unsendable: 'This has a line break or a hidden character in it, so it can’t be sent to a website.',
       couldNotKeep: 'Couldn’t save it. Try again.',
     },
+    residentChats: {
+      // What a dog bot is told.
+      onlyAnAgentsOwnChat: 'Only a dog bot can use these tools, from its own chat.',
+      turnedOff:
+        'The person has not let their dog bots work with their other chats. If they want you to, tell them to open Settings, then Dog bots, and turn on “Let them work with your other chats”.',
+      policy: 'The person’s organisation does not allow dog bots to work with their other chats. Tell the person that.',
+      notAParameter: (tool: string, parameter: string) => `${tool} does not take "${parameter}" from a dog bot.`,
+      notTheirOwnComputer:
+        'That is the computer that you share with the other dog bots. These tools are for the person’s own machines.',
+      sayWhatToDo: '"prompt" must say what the agent in the new chat should do.',
+      noCustomAgents:
+        'You cannot start a chat on an agent that the person added by hand, because BuildDog cannot keep it below full access. Leave "cli" out, or name another.',
+      noSuchChat: 'That chat was not found.',
+      asked:
+        'That chat runs with full access, so the person has to say yes before you can write to it. They see the question in this chat now. Their answer reaches you as your next message, and nothing was sent. Do other work or end your turn, and do not ask again.',
+      stillWaiting:
+        'The person has not answered yet whether you may write to that chat. Their answer reaches you as your next message, and nothing was sent.',
+      tooManyWaiting: 'The person still has to answer about other chats. Wait for that first. Nothing was sent.',
+      saidNo: 'The person does not want you to write to that chat. Nothing was sent. Do not try it another way.',
+      // These two are the person's own message in the chat.
+      toldYes: (chat: string) => `Yes, you may write to the chat ${chat}. Send your message again.`,
+      toldNo: (chat: string) => `No, don’t write to the chat ${chat}.`,
+      // What the person is told.
+      askGone: 'This question is no longer there.',
+    },
     residents: {
       off: 'Dog bots are turned off. Turn them on in Settings.',
       policy: 'Your organisation does not allow dog bots.',
@@ -17052,6 +17095,8 @@ export const en = {
       onlyAnAgentsOwnChat: 'Only a dog bot can use the routine tools, from its own chat.',
       routineNeeds: 'A routine needs a title, a prompt and a cron schedule.',
       pausedNeeds: 'Say whether the routine is paused: true or false.',
+      mayItWrite: (chat: string | null) => (chat ? `May it write to “${chat}”?` : 'May it write to one of your chats?'),
+      noOtherChatsHere: 'Dog bots can’t work with your other chats on this computer.',
     },
     desktop: {
       // src/server/desktop/desktop-server.ts

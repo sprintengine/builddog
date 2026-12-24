@@ -21,7 +21,7 @@ import type { ConversationCommand } from '../../../packages/conversation-protoco
 import type { ConversationGatewayCommandResult } from '../../server/core/conversation-host'
 import { parseChatLink } from '../../../packages/studio-protocol/src/chat-link'
 import { parseChatAddress } from '../../../packages/studio-protocol/src/environment'
-import { launchPermissionCeiling, type AgentPermissionResolver } from './launch-permission-cap'
+import { dogBotOf, launchPermissionCeiling, type AgentPermissionResolver } from './launch-permission-cap'
 import { beginGatewayWait } from '../../server/tools/client-tool-gateway'
 import { isMostPermissiveCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { copy } from '../../shared/copy'
@@ -655,6 +655,8 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
  * answer would go.
  */
 function headedMessage(chats: ConversationChatControl, context: McpConnectionContext | undefined, message: string) {
+  const bot = dogBotOf(context)
+  if (bot) return `${dogBotMark(bot.name)}\n\n${message}`
   const metadata = context?.metadata
   if (metadata?.kind !== 'studio-agent' || !metadata.agentId) return message
   const title = metadata.workspaceId ? chats.chatTitle(metadata.workspaceId) : undefined
@@ -665,4 +667,10 @@ function headedMessage(chats: ConversationChatControl, context: McpConnectionCon
   ].join(' ')
   // not-copy: this heads the message that the receiving agent takes as its input, so it is part of a prompt.
   return `[Sent by the agent in ${from} through BuildDog, not by the person.]\n\n${message}`
+}
+
+/** What marks a message or a first prompt as one of the person's dog bots' own. */
+export function dogBotMark(name: string): string {
+  // not-copy: this marks the message that the receiving agent takes as its input, so it is part of a prompt.
+  return `[Sent by the person's dog bot "${name.replace(/\s+/gu, ' ')}" through BuildDog, not by the person.]`
 }

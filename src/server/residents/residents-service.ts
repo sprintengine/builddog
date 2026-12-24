@@ -9,6 +9,7 @@ import {
 import type {
   ConversationThread,
   Resident,
+  ResidentChatLeave,
   ResidentRoutine,
   ResidentsSettings,
   ResidentsSnapshot,
@@ -21,6 +22,7 @@ import { residentRoutineMessage } from '../../shared/residents'
 import type { SecretCipher } from '../platform/secret-cipher'
 import type { ResidentAnswer, StudioResidents } from '../rpc/studio-residents'
 import type { ResidentsComputerPort } from './computer-port'
+import { chatLeavesView, createResidentChats, type ResidentReach } from './chat-tools'
 import { createResidentKeys, KEY_TOOLSET, residentKeyView, type ResidentKeysDeps } from './key-tools'
 import { followResidents, type ResidentsFollower } from './residents-follow'
 import { openResidentsStore, type KeptResident } from './residents-store'
@@ -52,6 +54,10 @@ export type ResidentsServiceDeps = {
   onPhase?(event: AgentPhaseEvent): void
   /** What seals the keys that the person gives them; null where there is nothing to seal with. */
   cipher: SecretCipher | null
+  /** Whether they may work with the person's other chats, by the switch and the policy, read at every call. */
+  workWithChats(): 'on' | 'off' | 'policy'
+  /** What this desktop's own tools reach; null where there is no gateway to ask. */
+  reach: ResidentReach | null
   /** The web, for the requests that are made with those keys. */
   fetch?: ResidentKeysDeps['fetch']
   log?(message: string): void
@@ -133,6 +139,15 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
     return known()
   }
 
+  /** Put the person's answer in an agent's chat. */
+  function tell(id: string, message: string): void {
+    void deliver(id, randomUUID(), () => message)
+      .catch(describe)
+      .then((problem) => {
+        if (problem) log(`An agent was not told what the person answered: ${problem}`)
+      })
+  }
+
   const keys = createResidentKeys({
     cipher: deps.cipher,
     residentOf: async (chat) => {
@@ -146,21 +161,45 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
       resident.keys = next
       saved()
     },
-    tell(id, message) {
-      void deliver(id, randomUUID(), () => message)
-        .catch(describe)
-        .then((problem) => {
-          if (problem) log(`An agent was not told about its key: ${problem}`)
-        })
-    },
+    tell,
     ...(deps.fetch ? { fetch: deps.fetch } : {}),
   })
+  const chats =
+    deps.reach &&
+    createResidentChats({
+      reach: deps.reach,
+      availability: deps.workWithChats,
+      residentOf: async (chat) => {
+        const id = await residentOf(chat)
+        return (isOn() && id !== null && residentBy(id)) || null
+      },
+      ownEnvironmentId: () => record.environmentId,
+      leavesOf: (id) => residentBy(id)?.chats ?? null,
+      setLeaves(id, next) {
+        const resident = residentBy(id)
+        if (!resident) return
+        resident.chats = next
+        saved()
+      },
+      tell,
+      now: clock.now,
+    })
 
   // ── What clients are told ─────────────────────────────────────────────────
 
-  /** What it needs the person for: what the server in the container says, or a key that waits here. */
-  const needsOf = (resident: KeptResident): string | null =>
-    followed?.follower.helpOf(resident.id) ?? resident.keys.find((key) => key.state === 'waiting')?.title ?? null
+  /** The chats that a client is told of. While the switch is off, a question about one has nothing to decide. */
+  const chatsOf = (resident: KeptResident): ResidentChatLeave[] =>
+    chatLeavesView(resident.chats).filter((leave) => leave.state === 'allowed' || deps.workWithChats() === 'on')
+
+  /** What it needs the person for: what the server in the container says, or a key or a yes that waits here. */
+  function needsOf(resident: KeptResident): string | null {
+    const help = followed?.follower.helpOf(resident.id) ?? null
+    if (help !== null) return help
+    const key = resident.keys.find((each) => each.state === 'waiting')
+    if (key) return key.title
+    const leave = chatsOf(resident).find((each) => each.state === 'waiting')
+    return leave ? words.mayItWrite(leave.title) : null
+  }
 
   function stateOf(resident: KeptResident): ResidentState {
     if (!resident.chat && failed.has(resident.id)) return 'failed'
@@ -169,13 +208,14 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
   }
 
   function viewOf(resident: KeptResident): Resident {
-    const { job: _job, seenAt, keys: held, ...kept } = resident
+    const { job: _job, seenAt, keys: held, chats: _chats, ...kept } = resident
     return {
       ...kept,
       state: stateOf(resident),
       needs: needsOf(resident),
       unread: resident.lastAt !== null && resident.lastAt > seenAt,
       ...(keys.available() ? { keys: held.map(residentKeyView) } : {}),
+      ...(chats ? { chats: chatsOf(resident) } : {}),
     }
   }
 
@@ -195,6 +235,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
       residents: record.residents.map(viewOf),
       routines: record.routines.map(routineView),
       computer: computer.state(),
+      ...(chats ? { workWithChats: deps.workWithChats() } : {}),
     }
   }
 
@@ -311,6 +352,8 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
           offered: Promise.all([
             offer(ROUTINE_TOOLSET, tools),
             ...(keys.available() ? [offer(KEY_TOOLSET, keys.tools)] : []),
+            // Offered while the switch is off too: a refusal then tells the agent where the person can turn it on.
+            ...[...(chats?.toolsets() ?? [])].map(([name, offered]) => offer(name, offered)),
           ]),
           follower: followResidents(open, { chats: readChats, help: changed, working: stillWorking, log }),
         }
@@ -532,6 +575,11 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
   const answeredKey = (answer: Awaited<ReturnType<typeof keys.save>>): ResidentAnswer<Record<string, never>> =>
     answer.ok ? done : refused(answer.code, answer.message)
 
+  const answeredChat = (
+    answer: { ok: true } | { ok: false; code: 'not_found'; message: string } | undefined,
+  ): ResidentAnswer<Record<string, never>> =>
+    !answer ? refused('unavailable', words.noOtherChatsHere) : answer.ok ? done : refused(answer.code, answer.message)
+
   const service: ResidentsService = {
     snapshot,
     onChanged(listener) {
@@ -553,6 +601,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
           lastAt: null,
           seenAt: now,
           keys: [],
+          chats: [],
         }
         record.residents.push(resident)
         saved()
@@ -650,6 +699,8 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
       }),
     saveKey: (id, name, value) => withResident(id, async () => answeredKey(await keys.save(id, name, value))),
     forgetKey: (id, name) => withResident(id, () => answeredKey(keys.forget(id, name))),
+    allowChat: (id, chat) => withResident(id, () => answeredChat(chats?.allow(id, chat))),
+    forbidChat: (id, chat) => withResident(id, () => answeredChat(chats?.forbid(id, chat))),
     deleteComputer: () =>
       whenOn(async () => {
         const answer = await computer

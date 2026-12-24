@@ -100,7 +100,12 @@ import { createMachineChatAttention } from './machine-chat-attention'
 import type { EnvironmentEntry } from '../../shared/environments'
 import { createShellComputerPort } from '../residents/shell-computer-port'
 import type { AgentPhaseEvent } from '../../shared/agent-runtime'
-import { residentsAvailability } from '../../shared/residents'
+import { residentsAvailability, residentsWorkWithChats } from '../../shared/residents'
+import type { CliPermissionPreset } from '../../shared/cli-permission-preset'
+import { residentsDefaultModel } from '../../shared/cli-model-catalog'
+import { resolveAgentSpawnPermissionPreset } from '../../shared/launch-settings'
+import { capPermissionPreset } from '../../shared/policy/policy-limits'
+import type { ResidentReach } from '../residents/chat-tools'
 import type { ResidentsComputerPort } from '../residents/computer-port'
 import { createResidentsService, type ResidentsService } from '../residents/residents-service'
 import { createContainerChatRows } from './container-chat-rows'
@@ -500,6 +505,11 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     settings: agentLaunchSettings,
     onPhase: (event) => rpc.emit(SERVER_EVENTS.attentionPhase, event),
     cipher,
+    // Read once the agents ask, by when the gateway below is there.
+    reach: {
+      tools: () => gateway?.ownTools() ?? [],
+      chatNamed: async (args) => (await gateway?.chatNamed(args)) ?? null,
+    },
   })
 
   // OS notifications for pairing and reachability, only while no window has
@@ -1073,9 +1083,11 @@ async function openDesktopResidents(
     settings: ReturnType<typeof createStudioCore>['agentLaunchSettings']
     onPhase: (event: AgentPhaseEvent) => void
     cipher: SecretCipher
+    reach: Pick<ResidentReach, 'tools' | 'chatNamed'>
   },
 ): Promise<ResidentsService> {
   const { settings } = input
+  const ceiling = (): CliPermissionPreset => capPermissionPreset(machinePolicy(), 'auto')
   const service = await createResidentsService({
     computer,
     storePath: input.storePath,
@@ -1083,6 +1095,18 @@ async function openDesktopResidents(
     model: () => settings.get().residents?.model ?? null,
     onPhase: input.onPhase,
     cipher: input.cipher,
+    workWithChats: () => residentsWorkWithChats(machinePolicy(), settings.get().residents),
+    reach: {
+      ...input.reach,
+      ceiling,
+      defaultCli: () => residentsDefaultModel({}).cli,
+      // The person's own choice for that CLI where it is stricter. One that leaves it to the CLI's configuration
+      // might be full access there, so it is held to asking.
+      startsAt(cli) {
+        const chosen = resolveAgentSpawnPermissionPreset(settings.get(), cli)
+        return chosen === 'manual' || chosen === 'none' ? 'manual' : ceiling()
+      },
+    },
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', source: 'agents', title: 'Long-lived agents', message })
     },
