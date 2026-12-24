@@ -50,6 +50,7 @@ import { FreeSpaceDialog } from './WorktreesFreeSpaceDialog'
 import {
   applyInstallChange,
   buildWorktreeProjects,
+  bytesOf,
   formatBytes,
   installAt,
   inventoryRootsOf,
@@ -143,6 +144,9 @@ let lastInventory: WorktreeInventory | null = null
 export function forgetWorktreeInventoryForTests(): void {
   lastInventory = null
 }
+
+/** Whether Remove takes a row: a ready slot, or a worktree of no pool that nothing holds. */
+const selectable = (row: WorktreeRow): boolean => row.removal === 'evict' || row.removal === 'remove'
 
 /** Sizes measured this recently are shown as they are; opening the page measures only older ones. */
 const SIZES_FRESH_MS = 15 * 60_000
@@ -306,7 +310,8 @@ export function WorktreesSettingsTab({
     for (const project of projects) for (const row of [...project.poolRows, ...project.otherRows]) map.set(row.key, row)
     return map
   }, [projects])
-  const selectedRows = [...selected].map((key) => rowsByKey.get(key)).filter((row): row is WorktreeRow => !!row)
+  // A ticked worktree that a chat has taken since is not one to remove.
+  const selectedRows = [...selected].flatMap((key) => rowsByKey.get(key) ?? []).filter(selectable)
 
   const updateSettings = async (patch: Partial<WorktreePoolSettings>) => {
     setSettings((current) => ({ ...current, ...patch }))
@@ -433,9 +438,8 @@ export function WorktreesSettingsTab({
   }
 
   const removeSelected = async () => {
-    const rows = selectedRows.filter((row) => row.removal === 'evict' || row.removal === 'remove')
-    if (rows.length === 0) return
-    const bytes = rows.reduce((sum, row) => sum + (row.bytes ?? 0), 0)
+    const rows = selectedRows
+    const bytes = bytesOf(rows)
     const confirmed = await dialog.confirm({
       title: appCopy.settings.worktreesSettingsTab.removeWorktree(rows.length),
       body: (
@@ -597,7 +601,7 @@ export function WorktreesSettingsTab({
       otherRows: project.otherRows.filter((row) => rowMatches(row, filter, query)),
     }))
     .filter(({ poolRows, otherRows }) => poolRows.length + otherRows.length > 0)
-  const selectedBytes = selectedRows.reduce((sum, row) => sum + (row.bytes ?? 0), 0)
+  const selectedBytes = bytesOf(selectedRows)
   const sizesNote = measuring
     ? appCopy.settings.worktreesSettingsTab.measuring
     : inventory?.measuredAt
@@ -1147,7 +1151,6 @@ function WorktreeTableRow({
   const isOpen = expanded.has(row.key)
   const install = installAt(installs, row.path)
   const isBusy = busy.has(row.key) || row.state === 'busy'
-  const selectable = row.removal === 'evict' || row.removal === 'remove'
   const menu: OverflowMenuItem[] = [
     ...(revealable(row.path)
       ? [
@@ -1217,7 +1220,6 @@ function WorktreeTableRow({
       },
     )
   }
-  const foreign = row.managedElsewhere
 
   return (
     <>
@@ -1230,7 +1232,7 @@ function WorktreeTableRow({
         }}
       >
         <Table.Cell className="pl-3">
-          {selectable && !foreign ? (
+          {selectable(row) ? (
             <Checkbox
               checked={selected.has(row.key)}
               onChange={() => onToggleSelected(row.key)}
@@ -1297,7 +1299,7 @@ function WorktreeTableRow({
               <OutlineButton size="xs" disabled={isBusy} onClick={() => actions.prune(row)}>
                 {appCopy.settings.worktreesSettingsTab.prune}
               </OutlineButton>
-            ) : selectable && !foreign ? (
+            ) : selectable(row) ? (
               <OutlineButton size="xs" disabled={isBusy} onClick={() => actions.remove(row)}>
                 {appCopy.settings.worktreesSettingsTab.remove2}
               </OutlineButton>
