@@ -46,8 +46,6 @@ export type HostRegistryDeps = {
   machine?: WslMachineAccess
 }
 
-export type HostListing = HostsListResult
-
 export type HostRegistry = {
   local(): ExecutionHost
   /** The host an id names. An unknown or invalid id, or any id off Windows, is `local`. */
@@ -55,7 +53,7 @@ export type HostRegistry = {
   /** The host a launch runs on; see `resolveLaunchHostId` for the order. */
   resolve(input: { bound?: string | null; requested?: string | null; folder?: string | null }): ExecutionHost
   /** Every machine, for Settings (`all`) or for the New chat picker (enabled ones only). */
-  list(options?: { refresh?: boolean; all?: boolean }): Promise<HostListing>
+  list(options?: { refresh?: boolean; all?: boolean }): Promise<HostsListResult>
   /** Tell subscribers the list may read differently (a setting moved, a refresh landed). */
   notifyChanged(): void
   subscribe(listener: () => void): () => void

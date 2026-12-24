@@ -91,7 +91,6 @@ export type SshServerConnection = {
    */
   owner: StudioClient
   environmentId: string | null
-  serverVersion: string | null
   /** A fresh, admitted Studio-server connection for `purpose`, over the same session. */
   open(purpose: 'studio' | 'ws'): Promise<Duplex>
   /** A TCP connection made from the machine (the pane's traffic, spec 6.8). */
@@ -886,7 +885,6 @@ export class SshEnvironment {
       label,
       owner,
       environmentId: server.environmentId,
-      serverVersion: server.version,
       open: (purpose) => endpoint.open({ kind: 'owner', purpose }),
       openTcp: (host, port) => endpoint.open({ kind: 'tcp', host, port }),
     }

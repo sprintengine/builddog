@@ -60,9 +60,6 @@ import {
 // the shell implementation's parsers return, so that a caller cannot tell the
 // two apart. Docker's words for the long commands (a container's run, the
 // helpers, the volumes) come from the same functions that the scripts spell.
-//
-// The steps that carry extensions into a container whose server predates
-// `extension-upload` are not here: a Windows place has no such container.
 
 /** How `docker.exe` is run. */
 export type DockerExe = {

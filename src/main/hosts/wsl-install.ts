@@ -33,7 +33,7 @@ import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { Readable } from 'node:stream'
-import { createGzip, gzipSync } from 'node:zlib'
+import { createGzip } from 'node:zlib'
 
 import {
   checkLines,
@@ -227,7 +227,6 @@ export function buildCommitScript(input: CommitInput): string {
 // ── The app payload ─────────────────────────────────────────────────────────
 
 export type PayloadSource = { dir: string; into: string; filter?: (relativePath: string) => boolean }
-export type AppPayload = { tarGz: Buffer; digest: string }
 /**
  * A payload that is mostly only checked: its digest, and its gzipped tar as a
  * stream for the rare install, compressed off the event loop then.
@@ -245,25 +244,20 @@ function walk(dir: string): string[] {
 }
 
 /**
- * The helper, hooks and bridge as one gzipped tar, and the digest of what it
- * holds. Built the same byte for byte from the same files (sorted, with fixed
- * owners and times), so the digest changes exactly when a file does, and a
- * distribution already holding this build's payload is never sent it again.
- */
-export function buildAppPayload(sources: readonly PayloadSource[]): AppPayload {
-  const tar = payloadTar(sources)
-  return { tarGz: gzipSync(tar, { level: 9 }), digest: payloadDigest(tar) }
-}
-
-/**
- * The same payload's digest alone: the digest is of the tar, not of its
- * gzip, so it is the one `buildAppPayload` gives without compressing anything.
+ * A payload's digest alone: the digest is of the tar, not of its gzip, so it
+ * is the one `streamedAppPayload` gives, without compressing anything.
  */
 export function appPayloadDigest(sources: readonly PayloadSource[]): string {
   return payloadDigest(payloadTar(sources))
 }
 
-/** The same payload, its digest now and its bytes gzipped as they are read, on zlib's own threads. */
+/**
+ * The files as one gzipped tar, and the digest of what it holds: the digest
+ * now, and the bytes gzipped as they are read, on zlib's own threads. Built
+ * the same byte for byte from the same files (sorted, with fixed owners and
+ * times), so the digest changes exactly when a file does, and a machine
+ * already holding this build's payload is never sent it again.
+ */
 export function streamedAppPayload(sources: readonly PayloadSource[]): StreamedPayload {
   const tar = payloadTar(sources)
   return { digest: payloadDigest(tar), body: () => Readable.from([tar]).pipe(createGzip({ level: 9 })) }

@@ -113,14 +113,14 @@ export function buildConnectScript(input: ConnectScriptInput): string {
     stageId: input.stageId,
     appVersion: input.appVersion,
     serverDigest: input.serverDigest,
-    nodeDigest: { shellVar: 'sum' },
+    nodeDigestVar: 'sum',
     keepServer: '$keep_server',
   })
   const installFetch = streamInstallLines({
     stageId: input.stageId,
     appVersion: input.appVersion,
     serverDigest: input.serverDigest,
-    nodeDigest: { shellVar: 'sum' },
+    nodeDigestVar: 'sum',
     keepServer: '$keep_server',
     beforeUnpack: fetchLines(),
   })
@@ -154,10 +154,7 @@ export function buildConnectScript(input: ConnectScriptInput): string {
     'elif ls /lib/ld-musl-* >/dev/null 2>&1; then libc=musl',
     'else v="$(getconf GNU_LIBC_VERSION 2>/dev/null)"; [ -n "$v" ] && libc="glibc-${v##* }"; fi',
     'probe libc "$libc"',
-    'probe uid "$(id -u)"',
     'probe user "$(id -un 2>/dev/null)"',
-    'probe home "$HOME"',
-    'probe shell "${SHELL:-}"',
     'probe hostname "$(uname -n 2>/dev/null)"',
     'b="$base"',
     'while [ ! -d "$b" ] && [ "$b" != / ]; do b="$(dirname "$b")"; done',
@@ -172,9 +169,6 @@ export function buildConnectScript(input: ConnectScriptInput): string {
     `if printf '#!/bin/sh\\nexit 0\\n' > "$t" 2>/dev/null && chmod 700 "$t" && "$t" 2>/dev/null; then e=1; fi`,
     'rm -f "$t"',
     'probe exec "$e"',
-    'for tool in tar gzip curl wget sha256sum shasum systemctl loginctl; do',
-    '  command -v "$tool" >/dev/null 2>&1 && probe has "$tool"',
-    'done',
     // The machine's GitHub CLI, for Settings: a chat here opens its pull
     // requests with it. Whether it holds a token is asked without reading the
     // token back (it goes to /dev/null here), and never asks anything itself.
@@ -195,7 +189,6 @@ export function buildConnectScript(input: ConnectScriptInput): string {
     '  probe gh_version "$("$gh_bin" --version </dev/null 2>/dev/null | head -n 1)"',
     '  if GH_PROMPT_DISABLED=1 "$gh_bin" auth token </dev/null >/dev/null 2>&1; then probe gh_auth 1; else probe gh_auth 0; fi',
     'fi',
-    'if command -v loginctl >/dev/null 2>&1; then probe linger "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)"; fi',
     'probe kill_user_processes "$(sed -n \'s/^KillUserProcesses=//p\' /etc/systemd/logind.conf 2>/dev/null | tail -n 1)"',
     'probe node_ready "$(cat "$rt/.ready" 2>/dev/null)"',
     'probe server_ready "$(cat "$app/.ready" 2>/dev/null)"',
@@ -216,7 +209,6 @@ export function buildConnectScript(input: ConnectScriptInput): string {
     '[ -n "$lock_boot" ] && [ -n "$boot_now" ] && [ "$lock_boot" != "$boot_now" ] && alive=0',
     'probe lock_pid "$pid"',
     'probe lock_alive "$alive"',
-    '[ -n "${HTTPS_PROXY:-${https_proxy:-}}" ] && probe proxy 1',
     'probe end 1',
     `printf '%s\\n' '${SEND_MARKER}'`,
     'IFS= read -r decision || exit 0',
@@ -270,10 +262,7 @@ export type Probe = {
   os: string
   machine: string
   libc: string
-  uid: string
   user: string
-  home: string
-  shell: string
   hostname: string
   base: string
   baseExisting: string
@@ -281,10 +270,8 @@ export type Probe = {
   freeKb: number | null
   fstype: string | null
   exec: boolean
-  tools: Set<string>
   /** The machine's GitHub CLI: installed, its version, and whether it holds a token. */
   gh: HostGhStatus
-  linger: string | null
   killUserProcesses: string | null
   nodeReady: string
   serverReady: string
@@ -292,13 +279,11 @@ export type Probe = {
   /** `run/update-failed.json`: the last update of this server that did not start, or null. */
   updateFailed: FailedUpdateRecord | null
   lock: { pid: number | null; alive: boolean; host: string | null }
-  proxy: boolean
 }
 
 /** The probe's lines, or null when it did not end (the script was cut off). */
 export function parseProbe(lines: readonly string[]): Probe | null {
   const fields = new Map<string, string>()
-  const tools = new Set<string>()
   let ended = false
   for (const line of lines) {
     if (!line.startsWith(`${MARK}PROBE `)) continue
@@ -307,8 +292,7 @@ export function parseProbe(lines: readonly string[]): Probe | null {
     if (eq <= 0) continue
     const key = body.slice(0, eq)
     const value = body.slice(eq + 1)
-    if (key === 'has') tools.add(value)
-    else if (key === 'end') ended = true
+    if (key === 'end') ended = true
     else if (!fields.has(key)) fields.set(key, value)
   }
   if (!ended) return null
@@ -328,10 +312,7 @@ export function parseProbe(lines: readonly string[]): Probe | null {
     os: text('os'),
     machine: text('machine'),
     libc: text('libc'),
-    uid: text('uid'),
     user: text('user'),
-    home: text('home'),
-    shell: text('shell'),
     hostname: text('hostname'),
     base: text('base'),
     baseExisting: text('base_existing'),
@@ -339,15 +320,14 @@ export function parseProbe(lines: readonly string[]): Probe | null {
     freeKb: text('free_kb') && Number.isFinite(free) ? free : null,
     fstype: fields.get('fstype') || null,
     exec: text('exec') === '1',
-    tools,
-    gh: tools.has('gh')
-      ? {
-          installed: true,
-          version: parseGhVersion(text('gh_version')),
-          signedIn: text('gh_auth') === '1' ? true : text('gh_auth') === '0' ? false : null,
-        }
-      : { installed: false, version: null, signedIn: null },
-    linger: fields.get('linger') || null,
+    gh:
+      fields.get('has') === 'gh'
+        ? {
+            installed: true,
+            version: parseGhVersion(text('gh_version')),
+            signedIn: text('gh_auth') === '1' ? true : text('gh_auth') === '0' ? false : null,
+          }
+        : { installed: false, version: null, signedIn: null },
     killUserProcesses: fields.get('kill_user_processes') || null,
     nodeReady: text('node_ready'),
     serverReady: text('server_ready'),
@@ -358,7 +338,6 @@ export function parseProbe(lines: readonly string[]): Probe | null {
       alive: text('lock_alive') === '1',
       host: fields.get('lock_host') || null,
     },
-    proxy: text('proxy') === '1',
   }
 }
 

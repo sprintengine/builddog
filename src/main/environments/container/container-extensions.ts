@@ -16,9 +16,7 @@ import {
   type StudioModulesMethodMap,
 } from '../../../../packages/studio-protocol/src/modules'
 import type { ThirdPartyModuleView } from '../../../../packages/studio-protocol/src/extensions-types'
-import type { ContainerHost } from '../../../shared/containers'
 import { packExtensionFolder } from '../../modules/extension-archive'
-import type { DockerDriver, DockerEngine } from './docker-driver'
 
 // A chat's own container has the extensions of the desktop that made it
 // (docs/design/container-chats.md): every installed extension that is
@@ -199,11 +197,9 @@ export type ContainerExtensionsDeps = {
   moduleRoot(): string
   machines: {
     get(id: string): {
-      container?: { host: ContainerHost; name: string; context?: string | null; carriedExtensions?: string[] }
+      container?: { name: string; carriedExtensions?: string[] }
     } | null
     updateContainer(id: string, patch: { carriedExtensions: string[] }): void
-    /** The steps that a container's host takes (docker-driver.ts); on Windows, `engine` names its Docker. */
-    docker(host: ContainerHost, engine?: DockerEngine | null): DockerDriver
     ownerClient(id: string, capability: typeof STUDIO_EXTENSION_HOST_CAPABILITY): Promise<Owner>
   }
   log?(message: string): void
