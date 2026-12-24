@@ -37,6 +37,11 @@ export function hasTurnChanges(available: boolean | undefined, summary: TurnChan
   return available === true && Boolean(summary && summary.files > 0)
 }
 
+const chatKeyOf = (context: ConversationLinkContext | null): ConversationKey | undefined =>
+  context?.agentId
+    ? { workspaceRoot: context.workspaceRoot, workspaceId: context.workspaceId, agentId: context.agentId }
+    : undefined
+
 type RevertTurnActionProps = {
   turnSeq: number
   running: boolean
@@ -68,9 +73,9 @@ function RevertTurnButton({
   const [pending, setPending] = useState(false)
   async function revert() {
     const revertTurn = transport.revert
-    if (!context?.agentId || running || pending || !revertTurn) return
+    const key = chatKeyOf(context)
+    if (!key || running || pending || !revertTurn) return
     setPending(true)
-    const key = { workspaceRoot: context.workspaceRoot, workspaceId: context.workspaceId, agentId: context.agentId }
     try {
       let preview = await revertTurn({ key, turnSeq, undo: reverted })
       let drift: string | undefined
@@ -514,9 +519,7 @@ export function ChangedFilesCard({
   const prefix = useId()
   const nodes = useMemo(() => changeTree(files ?? []), [files])
   const folders = useMemo(() => changeTreeFolders(nodes), [nodes])
-  const key = context?.agentId
-    ? { workspaceRoot: context.workspaceRoot, workspaceId: context.workspaceId, agentId: context.agentId }
-    : undefined
+  const key = useMemo(() => chatKeyOf(context), [context])
   // Both open this machine's files, so a conversation on another one offers neither.
   const localKey = reach.openDocument ? key : undefined
   // Opens in the app's diff viewer, which reads this machine's working tree —
@@ -548,15 +551,12 @@ export function ChangedFilesCard({
     }
   }
   useEffect(() => {
-    if (!open || !context?.agentId || files) return
+    if (!open || !key || files) return
     let cancelled = false
     setLoading(true)
     setError(undefined)
     void transport
-      .turnDiff({
-        key: { workspaceRoot: context.workspaceRoot, workspaceId: context.workspaceId, agentId: context.agentId },
-        turnSeq,
-      })
+      .turnDiff({ key, turnSeq })
       .then((result) => {
         if (!cancelled) {
           if (result.ok) setFiles(result.diff.files)
@@ -572,14 +572,14 @@ export function ChangedFilesCard({
     return () => {
       cancelled = true
     }
-  }, [open, context, files, turnSeq, retry, transport])
+  }, [open, key, files, turnSeq, retry, transport])
   async function select(path: string, file?: ConversationCheckpointFile) {
     setSelected(path)
     const generation = ++request.current
     setDetail(undefined)
     // Selecting is all a click does where the diff viewer can open the file;
     // the preview below is for a conversation on another machine only.
-    if (!file || !context?.agentId || openDiff) return
+    if (!file || !key || openDiff) return
     if (file.binary) {
       setLoading(false)
       setError(undefined)
@@ -589,11 +589,7 @@ export function ChangedFilesCard({
     setLoading(true)
     setError(undefined)
     try {
-      const result = await transport.turnDiff({
-        key: { workspaceRoot: context.workspaceRoot, workspaceId: context.workspaceId, agentId: context.agentId },
-        turnSeq,
-        path,
-      })
+      const result = await transport.turnDiff({ key, turnSeq, path })
       if (generation !== request.current) return
       if (result.ok) setDetail(result)
       else setError(result.message)

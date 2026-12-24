@@ -56,7 +56,7 @@ export function useDiagramDrawing(
   // Only a diagram listens for the appearance: every other block in a reply
   // goes through this hook too.
   const appearance = useSyncExternalStore(
-    isDiagramLanguage(language) ? subscribeAppearance : subscribeNothing,
+    diagram ? subscribeAppearance : subscribeNothing,
     appearanceKey,
     appearanceKey,
   )
