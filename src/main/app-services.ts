@@ -81,6 +81,7 @@ import { listedChatTitle } from '../server/rpc/studio-chat-attention'
 import type { ChatLink } from '../shared/deep-link'
 import { createKeepAwakeStore } from './keep-awake-store'
 import { createAgentKeepAwake, terminalAgentWorking } from './agent-keep-awake'
+import { createWorkingChats } from './working-chats'
 import { countWorkingTerminalAgents, createQuitConfirmation, type QuitStopping } from './quit-confirmation'
 import { askToQuitWhileWorking } from './quit-confirmation-electron'
 import { workspaceLastActiveAt } from '../shared/workspace-lifecycle'
@@ -729,23 +730,26 @@ export function createAppServices(
       void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
     },
   })
+  const ownEnvironmentId = readStudioEnvironmentId(app.getPath('userData'), {
+    log: (message) => void writeDiagnosticLog({ level: 'info', title: 'Environments', message, source: 'workspace' }),
+  })
+  // Only a chat the sidebar lists: a module's background host is found
+  // through its own door, and a banner would open somewhere the rail
+  // cannot take the person back from.
+  const ownChatTitle = (workspaceId: string): string | null =>
+    listedChatTitle(workspaceSyncService.getSnapshot().state.workspaces, workspaceId)
   const agentNotifier = createAgentNotifier({
     // A banner opens its chat by address: this desktop's environment for its
     // own chats and terminals. A chat on one of its WSL distributions, SSH
     // machines or containers comes with that server's environment id.
-    environmentId: readStudioEnvironmentId(app.getPath('userData'), {
-      log: (message) => void writeDiagnosticLog({ level: 'info', title: 'Environments', message, source: 'workspace' }),
-    }),
+    environmentId: ownEnvironmentId,
     mode: () => agentNotificationsStore.mode(),
     isAnyWindowFocused: () =>
       BrowserWindow.getAllWindows().some(
         (window) => !window.isDestroyed() && !isHiddenPageWindow(window) && window.isFocused(),
       ),
     chatLabel: (workspaceId) => {
-      // Only a chat the sidebar lists: a module's background host is found
-      // through its own door, and a banner would open somewhere the rail
-      // cannot take the person back from.
-      const title = listedChatTitle(workspaceSyncService.getSnapshot().state.workspaces, workspaceId)
+      const title = ownChatTitle(workspaceId)
       return title === null ? null : { title: title || copy.main.appServices.chat }
     },
     show: (notice) => shellBridge.notify(notice),
@@ -778,6 +782,13 @@ export function createAppServices(
         return terminal ? terminalAgentWorking(terminal) : undefined
       }
     },
+    onWorkingChanged: () => workingChats.changed(),
+  })
+  // What is working now, for the count in the menu bar and the tray's menu.
+  const workingChats = createWorkingChats({
+    environmentId: ownEnvironmentId,
+    agents: () => agentKeepAwake.working(),
+    chatTitle: ownChatTitle,
   })
 
   // One warning per distinct message per run: the same MCP config is synced
@@ -1335,6 +1346,7 @@ export function createAppServices(
       .list()
       .filter((session) => session.kind === 'agent' && session.processAlive && !session.suspended)
     return {
+      working: workingChats.list(),
       agentSessions: sessions.length,
       gateway: { running: server.isServing() },
     }
@@ -1477,6 +1489,7 @@ export function createAppServices(
     },
     keepAwakeStore,
     agentKeepAwake,
+    workingChats,
     readBackgroundStatus,
     /** What the shell reads of the terminals and asks of them (shell-terminals.ts). */
     shellTerminals,

@@ -13730,15 +13730,15 @@ export const en = {
     },
     // src/shared/background-mode.ts
     backgroundMode: {
-      buildDogIsRunningInThe: 'BuildDog is running in the background',
+      buildDogIsRunning: 'BuildDog is running',
+      agentsWorking: (count: number) => `${count} agent${count === 1 ? '' : 's'} working`,
       openBuildDog: 'Open BuildDog',
       quitBuildDog: 'Quit BuildDog',
       noAgentSessionsRunning: 'No agent sessions running',
       agentSessionsRunning: (count: number) => `${count} agent session${count === 1 ? '' : 's'} running`,
       gatewayListening: 'BuildDog gateway listening',
       gatewayNotListening: 'BuildDog gateway not listening',
-      runningInTheBackgroundTooltip: (sessions: string, gateway: string) =>
-        `BuildDog — running in the background · ${sessions} · ${gateway}`,
+      tooltip: (parts: readonly string[]) => ['BuildDog', ...parts].join(' · '),
     },
     // src/shared/browser-devices.ts
     browserDevices: {

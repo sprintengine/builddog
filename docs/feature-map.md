@@ -985,6 +985,19 @@ raise their own. Their "always allow" rules are listed and revoked in Settings â
 `src/renderer/src/components/settings/ConversationApprovalSettings.remote.test.tsx`, and the wsl row's approval in
 `tests/cross-client/wsl.ts`.
 
+**The menu bar icon and its count** (macOS: the icon is there while the app runs, with the number of chats and
+long-lived agents that are working beside it; Windows and Linux: the icon shows only while the app runs with no window
+open, and the count is in its tooltip; the menu lists what is working, and each opens its chat): the lines, the tooltip
+and the menu in `src/shared/background-mode.ts`, when the icon shows in `src/main/background-presence.ts`, Electron's
+side in `src/main/background-tray-electron.ts`. The macOS icon is `resources/menuBarTemplate.png` and its `@2x`, made by
+`scripts/generate-icons.js` from `resources/brand/menu-bar-hound.svg`. What is working is put together, each chat once, in
+`src/main/working-chats.ts`: this desktop's own and its WSL distributions', SSH machines' and containers' from the agents
+that `src/main/agent-keep-awake.ts` counts, with a window open or not, and paired desktops' from what each window's
+sidebar lists (`src/renderer/src/components/workspace/otherMachines/workingChatsReport.ts`,
+`src/main/ipc/working-chats-ipc.ts`), only while a window is open. Tests: `src/shared/background-mode.test.ts`,
+`src/main/background-presence.test.ts`, `src/main/working-chats.test.ts`, `src/main/agent-keep-awake.test.ts`,
+`src/renderer/src/components/workspace/otherMachines/workingChatsReport.test.ts`.
+
 **Environments** (another BuildDog's chats shown here): `src/main/environments/environment-registry.ts`,
 `src/server/environment/`. Tests: `tests/cross-client/`.
 

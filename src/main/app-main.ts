@@ -180,6 +180,7 @@ registerAppLifecycle({
   backgroundMode: {
     isEnabled: () => services.backgroundModeStore.isEnabled(),
     readStatus: () => services.readBackgroundStatus(),
+    onWorkingChanged: (listener) => services.workingChats.onChanged(listener),
   },
   quitConfirmation: services.quitConfirmation,
   agentKeepAwake: services.agentKeepAwake,

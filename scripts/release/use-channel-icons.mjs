@@ -1,7 +1,8 @@
 // Put the release channel's app icon in place before packaging.
 //
 // A nightly wears its own icon — the same mark on a night sky — so it can be
-// told apart from a stable install in the Dock, the taskbar and the tray.
+// told apart from a stable install in the Dock, the taskbar and the tray. (The
+// macOS menu bar's icon has one colour, and is the same for both.)
 // electron-builder reads `resources/icon.{icns,ico,png}` (package.json `build`,
 // per platform) and the tray reads the `icon.png` that extraResources copies,
 // so the cheapest wiring that reaches all of them is to copy the channel's set

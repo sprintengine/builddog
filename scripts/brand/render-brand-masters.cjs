@@ -11,7 +11,8 @@
  * colour for a light and for a dark ground, the lockups, the wordmark and the
  * two app icons. The mark is flat: three blocks and two eyes, with no gradient
  * and no bevel. The three app-icon-*.svg files beside the kit are the stable
- * icon cut up for the phone (see each file's comment).
+ * icon cut up for the phone (see each file's comment), and menu-bar-hound.svg
+ * is the one-colour mark redrawn for the macOS menu bar.
  *
  * Each SVG is drawn onto a canvas through an <img>, centred and scaled to fit,
  * so alpha survives (a window capture would flatten it onto the window).
@@ -38,6 +39,8 @@ const JOBS = [
   ['kit/hound-color.svg', path.join(masters, 'hound-1024.png'), 1024, 1024],
   ['kit/hound-mono-on-dark.svg', path.join(masters, 'hound-nightly-1024.png'), 1024, 1024],
   ['kit/hound-mono-on-light.svg', path.join(masters, 'hound-nightly-ink-1024.png'), 1024, 1024],
+  // The mark for the macOS menu bar, with its gaps opened up for that size.
+  ['menu-bar-hound.svg', path.join(masters, 'menu-bar-hound-1024.png'), 1024, 1024],
   // The README's heading draws these at 64px high; 3x for sharp screens.
   ['kit/lockup-color-on-light.svg', path.join(readme, 'logo-light.png'), 1237, 192],
   ['kit/lockup-color-on-dark.svg', path.join(readme, 'logo-dark.png'), 1237, 192],
