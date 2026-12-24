@@ -7,6 +7,7 @@ import { NEEDS_INSTALL_EXIT, parseNeedReport, WSL_DATA_REL, type NeedReport } fr
 import { WslSetupError } from '../../main/hosts/wsl-setup-error'
 import { SERVER_EXIT, type ServerBoot, type ServerBootstrapEnvelope, type ServerReady } from '../bootstrap/envelope'
 import { copy } from '../../shared/copy'
+import { createLineSplitter } from '../platform/line-splitter'
 import { errorMessage } from '../../shared/errors'
 
 // Starting one Studio server inside a WSL distribution (phase 7 spec, 3.3):
@@ -121,30 +122,24 @@ class Attempt {
   private stderrNote = ''
   exit: { code: number | null; signal: NodeJS.Signals | null } | null = null
   constructor(readonly process: WslStdioProcess) {
-    let buffer = ''
+    const take = createLineSplitter((line) => {
+      if (!line.trimStart().startsWith('{')) return
+      try {
+        this.frames.push(JSON.parse(line) as Frame)
+        // A running server answers a ping every fifteen seconds for as
+        // long as it lives; only the newest few are ever looked at.
+        if (this.frames.length > 64) this.frames.splice(0, this.frames.length - 64)
+      } catch {
+        // Not a frame.
+      }
+    })
     // Decoded across chunk edges: a home or a folder named in a non-ASCII
     // script can split between two reads, and the path built from it with it.
     const decoder = new StringDecoder('utf8')
     process.stdout.on('data', (chunk: Buffer) => {
       const text = decoder.write(chunk)
       if (this.stdoutText.length < 64 * 1024) this.stdoutText += text
-      buffer += text
-      let newline = buffer.indexOf('\n')
-      while (newline !== -1) {
-        const line = buffer.slice(0, newline).trim()
-        buffer = buffer.slice(newline + 1)
-        if (line.startsWith('{')) {
-          try {
-            this.frames.push(JSON.parse(line) as Frame)
-            // A running server answers a ping every fifteen seconds for as
-            // long as it lives; only the newest few are ever looked at.
-            if (this.frames.length > 64) this.frames.splice(0, this.frames.length - 64)
-          } catch {
-            // Not a frame.
-          }
-        }
-        newline = buffer.indexOf('\n')
-      }
+      take(text)
       this.wake()
     })
     process.stderr.on('data', (chunk: Buffer) => {

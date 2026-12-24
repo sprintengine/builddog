@@ -26,6 +26,7 @@ import {
   type FailedUpdateRecord,
 } from './server-record'
 import { writeFileAtomicSync } from '../platform/atomic-file'
+import { createLineSplitter } from '../platform/line-splitter'
 import { copy } from '../../shared/copy'
 import { inheritedNetworkFlags } from './node-network-flags'
 import { errorMessage } from '../../shared/errors'
@@ -255,33 +256,23 @@ function nextFrame(
   exited: () => boolean,
 ): Promise<Record<string, unknown> | null> {
   return new Promise((resolve) => {
-    let buffer = ''
     const done = (frame: Record<string, unknown> | null) => {
       clearTimeout(timer)
       clearInterval(poll)
       stream.off('data', onData)
       resolve(frame)
     }
-    const onData = (chunk: Buffer) => {
-      buffer += chunk.toString('utf8')
-      let newline = buffer.indexOf('\n')
-      while (newline !== -1) {
-        const line = buffer.slice(0, newline).trim()
-        buffer = buffer.slice(newline + 1)
-        if (line.startsWith('{')) {
-          try {
-            const frame = JSON.parse(line) as Record<string, unknown>
-            if (pick(frame)) {
-              done(frame)
-              return
-            }
-          } catch {
-            // Not a frame.
-          }
-        }
-        newline = buffer.indexOf('\n')
+    // `done` settles once: a frame after the one picked changes nothing.
+    const take = createLineSplitter((line) => {
+      if (!line.trimStart().startsWith('{')) return
+      try {
+        const frame = JSON.parse(line) as Record<string, unknown>
+        if (pick(frame)) done(frame)
+      } catch {
+        // Not a frame.
       }
-    }
+    })
+    const onData = (chunk: Buffer) => void take(chunk.toString('utf8'))
     const timer = setTimeout(() => done(null), timeoutMs)
     const poll = setInterval(() => exited() && done(null), 100)
     stream.on('data', onData)
