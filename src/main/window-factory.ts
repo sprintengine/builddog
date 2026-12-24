@@ -1,10 +1,17 @@
-import { BrowserWindow, screen, shell, type WebContents } from 'electron'
+import {
+  BrowserWindow,
+  screen,
+  shell,
+  type BrowserWindowConstructorOptions,
+  type WebContents,
+  type WebPreferences,
+} from 'electron'
 import { policyAllows } from '../shared/policy/policy-limits'
 import { machinePolicy } from '../server/policy/machine-policy'
 import { join } from 'path'
 import { guestPreloadPath } from './browser/browser-manager'
 import { applyGuestWebPreferences, isAllowedMachinePartition, type GuestWebPreferences } from './browser/guest-policy'
-import type { WindowAtPoint, WindowMaterial } from '../shared/electron-api'
+import type { AuxWindowKind, WindowAtPoint, WindowBounds, WindowMaterial } from '../shared/electron-api'
 import { sendWindowHidden, sendWindowPlacement, sendWindowState } from './ipc/window-ipc'
 import { getWindowCanvasColor, getWindowMaterial } from './window-material-store'
 import { appDocumentUrl, guardPrivilegedWindow } from './privileged-window-navigation'
@@ -23,15 +30,56 @@ import {
   readMainWindowPlacement,
 } from './main-window-placement'
 
+const RENDERER_FILE = join(__dirname, '../renderer/index.html')
+
 /** The one document every window made here may show; see privileged-window-navigation.ts. */
 function appDocument(): URL {
-  return appDocumentUrl(process.env['ELECTRON_RENDERER_URL'], join(__dirname, '../renderer/index.html'))
+  return appDocumentUrl(process.env['ELECTRON_RENDERER_URL'], RENDERER_FILE)
+}
+
+/** Load the renderer, from the dev server when there is one; `query` says what it mounts. */
+function loadRenderer(win: BrowserWindow, query: Record<string, string>): void {
+  const devUrl = process.env['ELECTRON_RENDERER_URL']
+  if (!devUrl) {
+    void win.loadFile(RENDERER_FILE, { query })
+    return
+  }
+  const url = new URL(devUrl)
+  for (const [name, value] of Object.entries(query)) url.searchParams.set(name, value)
+  void win.loadURL(url.toString())
+}
+
+/** What every window made here gives its page. */
+function appWebPreferences(): WebPreferences {
+  return {
+    preload: join(__dirname, '../preload/index.js'),
+    // The preload is one file that requires only electron
+    // (scripts/check-sandboxed-preloads.mjs checks it), so it needs nothing
+    // that the sandbox takes away.
+    sandbox: true,
+    // Off when the managed policy turns the spellchecker off (spellcheck-policy.ts).
+    spellcheck: spellcheckAllowed(),
+  }
+}
+
+/** The frame of a window that draws its own title strip (`AppTitleBar`). */
+function ownTitleBar(): BrowserWindowConstructorOptions {
+  if (process.platform !== 'darwin') return { frame: false, autoHideMenuBar: true }
+  return {
+    autoHideMenuBar: false,
+    // Keep the native traffic lights but hide the OS title bar so the renderer
+    // can draw its own draggable title strip (centered brand).
+    titleBarStyle: 'hiddenInset',
+    // Vertically center the traffic lights in the 36 px title strip so they
+    // line up with the centered brand.
+    trafficLightPosition: { x: 12, y: 11 },
+  }
 }
 
 type CreateMainWindowOptions = {
   diagnosticsEnabled: boolean
   windowId?: string
-  bounds?: { x: number; y: number; width: number; height: number } | null
+  bounds?: WindowBounds | null
   isMaximized?: boolean
   // Hold this window hidden past `ready-to-show`; the caller reveals it with
   // `revealMainWindow`. Set ONLY for the cold-start primary while the splash
@@ -87,8 +135,7 @@ function materialWindowOptions(
 // follows the theme, so a theme change re-pushes it.
 export function applyWindowMaterialToWorkspaceWindows(material: WindowMaterial, canvasColor: string): void {
   const options = materialWindowOptions(material, canvasColor)
-  for (const win of workspaceWindows) {
-    if (win.isDestroyed()) continue
+  for (const win of listWorkspaceWindows()) {
     if (process.platform === 'darwin') win.setVibrancy(options.vibrancy ?? null)
     win.setBackgroundColor(options.backgroundColor)
   }
@@ -104,21 +151,17 @@ export function workspaceWindowIdOf(win: BrowserWindow): string {
 // Whether a WebContents is one of the workspace windows — the windows that
 // show a workspace, own its pane, and answer its agents' reveal requests.
 export function isWorkspaceWindowWebContents(contents: WebContents): boolean {
-  for (const win of workspaceWindows) {
-    if (!win.isDestroyed() && win.webContents === contents) return true
-  }
-  return false
+  return listWorkspaceWindows().some((win) => win.webContents === contents)
 }
 
 // Whether a WebContents may host the embedded browser's guests
 // (browser-manager.register): a workspace window, or a pane popped out of one,
 // which mounts the same browser tabs. Nothing else is given `webviewTag`.
 export function isBrowserHostWebContents(contents: WebContents): boolean {
-  if (isWorkspaceWindowWebContents(contents)) return true
-  for (const win of panePopOutWindows) {
-    if (!win.isDestroyed() && win.webContents === contents) return true
-  }
-  return false
+  return (
+    isWorkspaceWindowWebContents(contents) ||
+    [...panePopOutWindows].some((win) => !win.isDestroyed() && win.webContents === contents)
+  )
 }
 
 // Every guest a browser host attaches is the embedded browser and nothing else
@@ -144,18 +187,35 @@ function allowOnlyEmbeddedBrowserGuests(win: BrowserWindow): void {
   })
 }
 
-// Show a window created with `deferShow`. Safe on a window that is already
-// visible or already gone: the boot reveal races a renderer signal against a
-// timeout, and the loser must be a no-op rather than a throw.
-/**
- * The app's own pages make no peer connections, and extension frames run in
- * them: no UDP that does not go through a proxy, so a frame that somehow got
- * a peer connection could neither gather candidates over UDP nor reach a STUN
- * or TURN server over it. (TURN over TCP is not stopped here; the frame's
- * bootstrap and policy keep the constructors out of reach.)
- */
-function keepOffPeerNetworks(win: BrowserWindow): void {
+/** What every window made here gets before it loads anything. */
+function prepareAppWindow(win: BrowserWindow): void {
+  // The app's own pages make no peer connections, and extension frames run in
+  // them: no UDP that does not go through a proxy, so a frame that somehow got
+  // a peer connection could neither gather candidates over UDP nor reach a STUN
+  // or TURN server over it. (TURN over TCP is not stopped here; the frame's
+  // bootstrap and policy keep the constructors out of reach.)
   win.webContents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
+  installAppWindowContextMenu(win)
+  guardPrivilegedWindow(win.webContents, appDocument(), (url) => shell.openExternal(url))
+}
+
+/**
+ * Tell a window that draws its own frame and hosts terminals how it stands:
+ * the traffic-light inset drops in full screen, the caption buttons swap
+ * Maximise for Restore, and a hidden window stops feeding its terminals, which
+ * the page cannot tell on its own (`sendWindowHidden`).
+ */
+function reportWindowState(win: BrowserWindow): void {
+  const state = () => sendWindowState(win)
+  win.on('maximize', state)
+  win.on('unmaximize', state)
+  win.on('enter-full-screen', state)
+  win.on('leave-full-screen', state)
+  const hidden = () => sendWindowHidden(win)
+  win.on('minimize', hidden)
+  win.on('restore', hidden)
+  win.on('hide', hidden)
+  win.on('show', hidden)
 }
 
 // Every window made here gets its page back when its renderer dies
@@ -170,6 +230,9 @@ function recoverFromRendererLoss(win: BrowserWindow, name: string, load: () => v
   })
 }
 
+// Show a window created with `deferShow`. Safe on a window that is already
+// visible or already gone: the boot reveal races a renderer signal against a
+// timeout, and the loser must be a no-op rather than a throw.
 export function revealMainWindow(win: BrowserWindow): void {
   if (win.isDestroyed()) return
   win.show()
@@ -216,28 +279,10 @@ export function createMainWindow({
     minWidth: MAIN_WINDOW_MIN_SIZE.width,
     minHeight: MAIN_WINDOW_MIN_SIZE.height,
     show: false,
-    ...(process.platform !== 'darwin'
-      ? {
-          frame: false,
-        }
-      : {
-          // Keep the native traffic lights but hide the OS title bar so the
-          // renderer can draw its own draggable title strip (centered brand).
-          titleBarStyle: 'hiddenInset' as const,
-          // Vertically center the traffic lights in the 36 px title strip
-          // (`AppTitleBar`) so they line up with the centered brand.
-          trafficLightPosition: { x: 12, y: 11 },
-        }),
-    autoHideMenuBar: process.platform !== 'darwin',
+    ...ownTitleBar(),
     ...materialOptions,
     webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
-      // Sandboxed, like every other window. The preload is one file that
-      // requires only electron (scripts/check-sandboxed-preloads.mjs checks
-      // it), so it needs nothing that the sandbox takes away.
-      sandbox: true,
-      // Off when the managed policy turns the spellchecker off (spellcheck-policy.ts).
-      spellcheck: spellcheckAllowed(),
+      ...appWebPreferences(),
       // Background throttling stays ON (Electron's default), deliberately.
       //
       // It was switched off when sprint auto-run was moved into main, because
@@ -285,8 +330,7 @@ export function createMainWindow({
     },
   })
 
-  keepOffPeerNetworks(win)
-  installAppWindowContextMenu(win)
+  prepareAppWindow(win)
   workspaceWindows.add(win)
   workspaceWindowIds.set(win, windowId)
   win.on('closed', () => {
@@ -307,25 +351,10 @@ export function createMainWindow({
     win.show()
     win.focus()
   })
-  win.on('maximize', () => {
-    sendWindowState(win)
-    sendWindowPlacement(win)
-  })
-  win.on('unmaximize', () => {
-    sendWindowState(win)
-    sendWindowPlacement(win)
-  })
-  win.on('enter-full-screen', () => sendWindowState(win))
-  win.on('leave-full-screen', () => sendWindowState(win))
-  // Out of sight or back: what lets a hidden window stop feeding its
-  // terminals where the page cannot tell it is hidden (sendWindowHidden).
-  win.on('minimize', () => sendWindowHidden(win))
-  win.on('restore', () => sendWindowHidden(win))
-  win.on('hide', () => sendWindowHidden(win))
-  win.on('show', () => sendWindowHidden(win))
-  const schedulePlacementUpdate = createPlacementUpdateScheduler(win)
-  win.on('move', schedulePlacementUpdate)
-  win.on('resize', schedulePlacementUpdate)
+  reportWindowState(win)
+  win.on('maximize', () => sendWindowPlacement(win))
+  win.on('unmaximize', () => sendWindowPlacement(win))
+  reportPlacementChanges(win)
   win.on('focus', () => sendWindowPlacement(win))
   zoomWithWheel(win.webContents)
   win.on('close', (event) => {
@@ -359,8 +388,6 @@ export function createMainWindow({
     })
   }
 
-  guardPrivilegedWindow(win.webContents, appDocument(), (url) => shell.openExternal(url))
-
   // Let the app's own page use the microphone, for dictation, and read the
   // installed font families; let a tab recording's display capture through to
   // its own handler; refuse the camera and everything else. Without these
@@ -383,18 +410,7 @@ export function createMainWindow({
     allowAppWindowPermissionCheck(permission, details, app),
   )
 
-  const load = (restore: boolean): void => {
-    if (process.env['ELECTRON_RENDERER_URL']) {
-      const url = new URL(process.env['ELECTRON_RENDERER_URL'])
-      url.searchParams.set('windowId', windowId)
-      url.searchParams.set('restoreDetached', restore ? '1' : '0')
-      void win.loadURL(url.toString())
-    } else {
-      void win.loadFile(join(__dirname, '../renderer/index.html'), {
-        query: { windowId, restoreDetached: restore ? '1' : '0' },
-      })
-    }
-  }
+  const load = (restore: boolean): void => loadRenderer(win, { windowId, restoreDetached: restore ? '1' : '0' })
   // The page loaded again after a crash never restores the detached windows:
   // they are still open, and restoring them would open each one twice.
   recoverFromRendererLoss(win, `workspace ${windowId}`, () => load(false))
@@ -425,19 +441,10 @@ export function createDiagnosticsWindow(): BrowserWindow {
     title: copy.main.windowFactory.diagnostics(STUDIO_PRODUCT_NAME),
     backgroundColor: getWindowCanvasColor(),
     autoHideMenuBar: true,
-    webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
-      // Sandboxed, like every other window. The preload is one file that
-      // requires only electron (scripts/check-sandboxed-preloads.mjs checks
-      // it), so it needs nothing that the sandbox takes away.
-      sandbox: true,
-      // Off when the managed policy turns the spellchecker off (spellcheck-policy.ts).
-      spellcheck: spellcheckAllowed(),
-    },
+    webPreferences: appWebPreferences(),
   })
   diagnosticsWindow = win
-  keepOffPeerNetworks(win)
-  installAppWindowContextMenu(win)
+  prepareAppWindow(win)
   recoverFromRendererLoss(win, 'diagnostics', () => win.webContents.reload())
 
   win.on('ready-to-show', () => {
@@ -448,17 +455,7 @@ export function createDiagnosticsWindow(): BrowserWindow {
     if (diagnosticsWindow === win) diagnosticsWindow = null
   })
 
-  guardPrivilegedWindow(win.webContents, appDocument(), (url) => shell.openExternal(url))
-
-  if (process.env['ELECTRON_RENDERER_URL']) {
-    const url = new URL(process.env['ELECTRON_RENDERER_URL'])
-    url.searchParams.set('view', 'diagnostics')
-    win.loadURL(url.toString())
-  } else {
-    win.loadFile(join(__dirname, '../renderer/index.html'), {
-      query: { view: 'diagnostics' },
-    })
-  }
+  loadRenderer(win, { view: 'diagnostics' })
 
   return win
 }
@@ -469,8 +466,6 @@ export function createDiagnosticsWindow(): BrowserWindow {
 // by `<kind>:<singletonKey>` so a repeat request reuses (retargets + focuses)
 // the existing window rather than spawning a duplicate.
 const auxWindows = new Map<string, BrowserWindow>()
-
-type AuxWindowKind = 'diff' | 'file' | 'pane'
 
 // The OS window's name. Set at construction so the window has one from the
 // instant it exists — in the taskbar, in the window switcher, in Mission
@@ -500,7 +495,7 @@ type CreateAuxWindowOptions = {
   kind: AuxWindowKind
   singletonKey: string
   params: Record<string, string>
-  bounds?: { x: number; y: number; width: number; height: number } | null
+  bounds?: WindowBounds | null
   /**
    * Whether the window may take the keyboard. True (the default) for the
    * person's own clicks: they asked for the window, so it comes forward. False
@@ -529,8 +524,7 @@ export function appWindowKindOf(win: BrowserWindow): WindowAtPoint {
  *  already here and the answer is a Map scan of at most a handful of entries,
  *  so the dock-diff hand-off can ask before it broadcasts anything. */
 export function isAuxWindow(win: BrowserWindow): boolean {
-  for (const candidate of auxWindows.values()) if (candidate === win) return true
-  return false
+  return [...auxWindows.values()].includes(win)
 }
 
 export function openAuxWindow({ kind, singletonKey, params, bounds = null, focus = true }: CreateAuxWindowOptions): {
@@ -558,25 +552,13 @@ export function openAuxWindow({ kind, singletonKey, params, bounds = null, focus
     minWidth: 700,
     minHeight: 480,
     show: false,
-    ...(process.platform !== 'darwin'
-      ? { frame: false }
-      : {
-          titleBarStyle: 'hiddenInset' as const,
-          trafficLightPosition: { x: 12, y: 11 },
-        }),
-    autoHideMenuBar: process.platform !== 'darwin',
+    ...ownTitleBar(),
     // The theme's own canvas (the workspace window's last push), so a light
     // theme does not open, or resize, on a dark ground before the page paints.
     // An aux window takes no vibrancy, whatever the material: always opaque.
     backgroundColor: getWindowCanvasColor(),
     webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
-      // Sandboxed, like every other window. The preload is one file that
-      // requires only electron (scripts/check-sandboxed-preloads.mjs checks
-      // it), so it needs nothing that the sandbox takes away.
-      sandbox: true,
-      // Off when the managed policy turns the spellchecker off (spellcheck-policy.ts).
-      spellcheck: spellcheckAllowed(),
+      ...appWebPreferences(),
       // A diff or editor window hosts no terminal and no background work, so it
       // has no reason to keep painting while hidden. See the workspace window
       // above for why throttling is on there too — and for why a pane window,
@@ -589,25 +571,13 @@ export function openAuxWindow({ kind, singletonKey, params, bounds = null, focus
     },
   })
   auxWindows.set(registryKey, win)
-  keepOffPeerNetworks(win)
-  installAppWindowContextMenu(win)
+  prepareAppWindow(win)
   recoverFromRendererLoss(win, kind, () => win.webContents.reload())
   if (hostsPane) {
     panePopOutWindows.add(win)
     win.on('closed', () => panePopOutWindows.delete(win))
     allowOnlyEmbeddedBrowserGuests(win)
-    // The window's chrome follows its state: the traffic-light inset drops
-    // in full screen, and the win/linux caption buttons swap Maximise for
-    // Restore. And a terminal tab stops being fed while the window is out of
-    // sight, which the page cannot tell on its own (sendWindowHidden).
-    win.on('enter-full-screen', () => sendWindowState(win))
-    win.on('leave-full-screen', () => sendWindowState(win))
-    win.on('maximize', () => sendWindowState(win))
-    win.on('unmaximize', () => sendWindowState(win))
-    win.on('minimize', () => sendWindowHidden(win))
-    win.on('restore', () => sendWindowHidden(win))
-    win.on('hide', () => sendWindowHidden(win))
-    win.on('show', () => sendWindowHidden(win))
+    reportWindowState(win)
   }
 
   win.on('ready-to-show', () => {
@@ -639,21 +609,8 @@ export function openAuxWindow({ kind, singletonKey, params, bounds = null, focus
     if (isRendererShellTitle(win.getTitle())) win.setTitle(AUX_WINDOW_TITLES[kind])
   })
 
-  const schedulePlacementUpdate = createPlacementUpdateScheduler(win)
-  win.on('move', schedulePlacementUpdate)
-  win.on('resize', schedulePlacementUpdate)
-
-  guardPrivilegedWindow(win.webContents, appDocument(), (url) => shell.openExternal(url))
-
-  const query: Record<string, string> = { aux: kind, ...params }
-  if (process.env['ELECTRON_RENDERER_URL']) {
-    const url = new URL(process.env['ELECTRON_RENDERER_URL'])
-    url.searchParams.set('aux', kind)
-    for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value)
-    win.loadURL(url.toString())
-  } else {
-    win.loadFile(join(__dirname, '../renderer/index.html'), { query })
-  }
+  reportPlacementChanges(win)
+  loadRenderer(win, { aux: kind, ...params })
 
   return { retargeted: false }
 }
@@ -667,7 +624,7 @@ export function openAuxWindow({ kind, singletonKey, params, bounds = null, focus
 export function openPanePopOutWindow(input: {
   popOutId: string
   workspaceId: string
-  bounds: { x: number; y: number; width: number; height: number } | null
+  bounds: WindowBounds | null
   focus?: boolean
 }): BrowserWindow {
   openAuxWindow({
@@ -682,20 +639,18 @@ export function openPanePopOutWindow(input: {
   return win
 }
 
-function createPlacementUpdateScheduler(win: BrowserWindow): () => void {
-  let timer: NodeJS.Timeout | null = null
-  return () => {
-    if (timer) clearTimeout(timer)
-    timer = setTimeout(() => {
-      timer = null
-      sendWindowPlacement(win)
-    }, 250)
+/** Moving and resizing fire for every frame of a drag; the window hears where it came to rest. */
+function reportPlacementChanges(win: BrowserWindow): void {
+  let timer: NodeJS.Timeout | undefined
+  const schedule = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => sendWindowPlacement(win), 250)
   }
+  win.on('move', schedule)
+  win.on('resize', schedule)
 }
 
-function normalizeWindowBounds(
-  bounds: { x: number; y: number; width: number; height: number } | null | undefined,
-): { x: number; y: number; width: number; height: number } | null {
+function normalizeWindowBounds(bounds: WindowBounds | null | undefined): WindowBounds | null {
   if (!bounds) return null
   const { x, y, width, height } = bounds
   if (![x, y, width, height].every(Number.isFinite)) return null
@@ -718,15 +673,13 @@ function normalizeWindowBounds(
   }
 }
 
-// Push a main→renderer event to every workspace window (the embedded browser's
-// open/viewport requests, which any window hosting the workspace may answer).
 /** The live workspace windows — never an aux window or the splash. */
 export function listWorkspaceWindows(): BrowserWindow[] {
   return [...workspaceWindows].filter((win) => !win.isDestroyed())
 }
 
+// Push a main→renderer event to every workspace window (the embedded browser's
+// open/viewport requests, which any window hosting the workspace may answer).
 export function broadcastToWorkspaceWindows(channel: string, payload: unknown): void {
-  for (const win of workspaceWindows) {
-    if (!win.isDestroyed()) win.webContents.send(channel, payload)
-  }
+  for (const win of listWorkspaceWindows()) win.webContents.send(channel, payload)
 }
