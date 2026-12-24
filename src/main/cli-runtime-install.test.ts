@@ -4,7 +4,6 @@ import {
   binaryVersionProbeFrom,
   buildExistsDescriptor,
   buildInstallDescriptor,
-  buildProbeDescriptor,
   buildUpdateDescriptor,
   createCliExecutableResolver,
   parseProbeOutput,
@@ -29,22 +28,6 @@ test('cli-runtime-install', async () => {
     // Unknown POSIX-like platforms fall back to linux.
     assert.equal(resolveInstallPlatform('freebsd' as NodeJS.Platform, null), 'linux')
 
-    // POSIX probe runs through a login bash and guards on `command -v`.
-    const posixProbe = buildProbeDescriptor({ binary: 'claude', versionArgs: ['--version'], target: 'linux' })
-    assert.equal(posixProbe.file, 'bash')
-    assert.deepEqual(posixProbe.args.slice(0, 1), ['-lc'])
-    assert.match(posixProbe.args[1], /command -v 'claude'/)
-    assert.match(posixProbe.args[1], /'claude' '--version' 2>&1 \|\| true/)
-    assert.match(posixProbe.args[1], /exit 3/)
-
-    // WSL probe is routed through wsl.exe, with the script on stdin for a
-    // login bash rather than on the command line wsl.exe re-quotes.
-    const wslProbe = buildProbeDescriptor({ binary: 'claude', versionArgs: ['--version'], target: 'wsl' })
-    assert.equal(wslProbe.file, 'wsl.exe')
-    assert.deepEqual(wslProbe.args.slice(-5), ['--cd', '~', '--exec', 'sh', '-s'])
-    assert.match(wslProbe.stdin ?? '', /^exec bash -l <</u)
-    assert.ok(wslProbe.stdin?.includes("command -v 'claude'"), wslProbe.stdin ?? '')
-
     // Exists descriptor never invokes the binary, only resolves it.
     const posixExists = buildExistsDescriptor({ binary: 'npm', target: 'linux' })
     assert.match(posixExists.args[1], /command -v 'npm' >\/dev\/null 2>&1 \|\| exit 3/)
@@ -62,7 +45,7 @@ test('cli-runtime-install', async () => {
     assert.equal(winInstall.args.at(-1), 'irm https://example/install.ps1 | iex')
 
     // Single quotes in a binary path are escaped for POSIX.
-    const quoted = buildProbeDescriptor({ binary: "/o'dd/claude", versionArgs: [], target: 'linux' })
+    const quoted = buildExistsDescriptor({ binary: "/o'dd/claude", target: 'linux' })
     assert.match(quoted.args[1], /'\/o'\\''dd\/claude'/)
 
     // parseProbeOutput: not-found exit short-circuits.
@@ -233,42 +216,3 @@ test("a command's set variables reach it on top of its environment, which is lef
   assert.match(outcome.stdout, /1$/u)
   assert.equal(env.GROK_DISABLE_AUTOUPDATER, '0')
 })
-
-// Antigravity's binary is `agy`, not its plugin id. Probed for real through the
-// same login-shell lookup every CLI gets, with a stand-in `agy` on PATH.
-test.skipIf(process.platform === 'win32')(
-  'Antigravity is found as `agy` on PATH with its version, and reads as missing when it is not there',
-  async () => {
-    const { mkdtemp, writeFile, chmod, readFile, rm } = await import('node:fs/promises')
-    const { spawnSync } = await import('node:child_process')
-    const { tmpdir } = await import('node:os')
-    const { join } = await import('node:path')
-    const manifest = JSON.parse(
-      await readFile(join(process.cwd(), 'resources', 'plugins', 'antigravity', 'plugin.json'), 'utf8'),
-    ) as { binary: string; detect: { versionArgs: string[] } }
-    assert.equal(manifest.binary, 'agy')
-    const bin = await mkdtemp(join(tmpdir(), 'agy-bin-'))
-    const home = await mkdtemp(join(tmpdir(), 'agy-home-'))
-    try {
-      await writeFile(join(bin, 'agy'), '#!/bin/sh\necho "agy 1.4.0"\n', 'utf8')
-      await chmod(join(bin, 'agy'), 0o755)
-      const probe = buildProbeDescriptor({
-        binary: manifest.binary,
-        versionArgs: manifest.detect.versionArgs,
-        target: process.platform === 'darwin' ? 'darwin' : 'linux',
-      })
-      const run = (path: string) => {
-        const outcome = spawnSync(probe.file, probe.args, { env: { PATH: path, HOME: home }, encoding: 'utf8' })
-        return parseProbeOutput(outcome.status ?? 1, outcome.stdout)
-      }
-      const found = run(`${bin}:/usr/bin:/bin`)
-      assert.equal(found.installed, true)
-      assert.equal(found.version, 'agy 1.4.0')
-      assert.ok(found.resolvedPath?.endsWith('/agy'), String(found.resolvedPath))
-      assert.equal(run('/usr/bin:/bin').installed, false)
-    } finally {
-      await rm(bin, { recursive: true, force: true })
-      await rm(home, { recursive: true, force: true })
-    }
-  },
-)

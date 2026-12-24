@@ -67,16 +67,17 @@ export type StudioMarketplace = {
   uninstall(input: MarketplacePluginUninstallInput): Promise<MarketplacePluginUninstallResult>
 }
 
-/** The registry client a Studio reads its marketplace through. */
+/**
+ * The registry client a Studio reads its marketplace through. Remote first: the
+ * index lives in the public releases repository and is edited there by pull
+ * request, so a fetch with ETag is how an added or updated plugin reaches every
+ * machine without an app release. The committed seed is the offline and
+ * first-boot fallback.
+ */
 export function createMarketplaceRegistryClient(dataDir: string): MarketplaceRegistryClient {
   return new MarketplaceRegistryClient({
     registryUrl: configuredMarketplaceRegistryUrl(),
     cachePath: defaultMarketplaceRegistryCachePath(dataDir),
-    // Remote first: the index lives in the public releases repository and is
-    // edited there by pull request, so a fetch with ETag is how an added or
-    // updated plugin reaches every machine without an app release. The
-    // committed seed is the offline and first-boot fallback.
-    preferBundledSeed: false,
   })
 }
 
@@ -116,7 +117,7 @@ export function createStudioMarketplace(deps: StudioMarketplaceDeps): StudioMark
       }),
     })
   // One registry reader for review, install and update detection, so all
-  // three share its cache and its bundled-first/override policy.
+  // three share its cache and its override policy.
   let registryReader: MarketplaceRegistryReader | undefined = deps.registryReader
   const registry = () => (registryReader ??= createMarketplaceRegistryClient(deps.dataDir()))
   const receiptStorePath = () => defaultMarketplacePluginInstallStorePath(deps.dataDir())

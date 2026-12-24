@@ -114,26 +114,6 @@ function shellDescriptorForScript(
   return { file: 'bash', args: ['-lc', script] }
 }
 
-// Builds a script that prints the resolved path and version, or exits
-// NOT_FOUND_EXIT when the binary is not on PATH. Windows needs no shell for it
-// (see runWindowsVersionProbe).
-export function buildProbeDescriptor(input: {
-  binary: string
-  versionArgs: string[]
-  target: PosixTarget
-  distro?: string | null
-}): SpawnDescriptor {
-  const { binary, versionArgs, target, distro } = input
-  const bin = posixSingleQuote(binary)
-  const versionPart = versionArgs.map(posixSingleQuote).join(' ')
-  const script = [
-    `command -v ${bin} >/dev/null 2>&1 || exit ${NOT_FOUND_EXIT}`,
-    `printf '${PATH_SENTINEL}%s\\n' "$(command -v ${bin})"`,
-    `${bin} ${versionPart} 2>&1 || true`,
-  ].join('\n')
-  return shellDescriptorForScript(target, script, distro)
-}
-
 // Builds a script that exits NOT_FOUND_EXIT when a prerequisite binary (npm,
 // brew, curl, …) is absent, without invoking it.
 export function buildExistsDescriptor(input: {
@@ -347,8 +327,6 @@ export function buildCommandDescriptor(input: {
   return shellDescriptorForScript(target, `exec ${[binary, ...args].map(posixSingleQuote).join(' ')}`, distro)
 }
 
-export type CliCommandOutcome = RunOutcome
-
 // Runs an installed CLI with fixed arguments the way detection found it, so
 // the command that was found is the command that runs. Model discovery is the
 // caller: `codex debug models` and siblings.
@@ -361,7 +339,7 @@ export async function runCliCommand(input: {
   env?: NodeJS.ProcessEnv
   /** Variables set on top of that environment, on whichever machine runs the command. */
   setEnv?: Readonly<Record<string, string>>
-}): Promise<CliCommandOutcome> {
+}): Promise<RunOutcome> {
   const target = resolveInstallPlatform(process.platform, input.hostId)
   const setEnv = Object.entries(input.setEnv ?? {})
   // A WSL machine runs it through its helper, with the person's login PATH;
@@ -566,13 +544,10 @@ export function cliProbeRequest(cli: AgentCli, runtime?: Partial<CliRuntimeSetti
   return { cli, binary: resolveBinary(manifest, runtime), versionArgs: manifest.detect?.versionArgs ?? ['--version'] }
 }
 
-/** One answer from a WSL distribution's `environment.detectClis`. */
-type CliProbeAnswer = StudioCliProbeAnswer
-
 /** A distribution's answer as a detection result, read by the same parser as every other probe. */
 export function detectResultFromProbe(
   probe: CliProbeRequest,
-  answer: CliProbeAnswer,
+  answer: StudioCliProbeAnswer,
   hostId: ExecutionHostId,
 ): CliDetectResult {
   if ('error' in answer) return detectResult(probe.cli, probe.binary, hostId, { error: answer.error })

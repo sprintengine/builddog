@@ -1247,8 +1247,6 @@ export const en = {
           `The files for skill “${name}” don't match the ones BuildDog shipped. ${message} Reinstall or update BuildDog to fix this.`,
         thisClaudeCodePluginBundles:
           'This Claude Code plugin has no skills. BuildDog installs only a plugin’s skills. Its commands run inside Claude Code.',
-        theBundledSkillContentChanged:
-          'This plugin’s skills changed since you reviewed them. Review and trust the plugin again.',
         notInstallableOfflineYet:
           'This plugin can’t be installed yet, because its skills don’t come with this version of BuildDog. A later update may add them.',
       },
@@ -2282,7 +2280,6 @@ export const en = {
         skillIsLargerThanBytes: (id: unknown, maxTotalBytes: unknown) =>
           `Skill "${id}" is larger than ${maxTotalBytes} bytes.`,
         isReachedThroughALinked: (path: unknown) => `${path} goes through a linked folder.`,
-        containsNoFilesToInstall: (dirName: unknown) => `${dirName} contains no files to install.`,
         isNotASkillDirectory: (dirName: unknown) => `"${dirName}" isn't a skill folder name.`,
       },
       // src/main/skills/local-source.ts

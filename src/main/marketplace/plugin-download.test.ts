@@ -221,41 +221,6 @@ test('plugin-download', async () => {
     })
   }
 
-  async function testClaudePluginRefOverridePinsBundledContent(): Promise<void> {
-    await withTempDir(async (temp) => {
-      const fixture = createBundledSkillFixture(temp)
-      const stagingRoot = join(temp, 'staging')
-      const first = await downloadClaudeCodePluginSource({
-        entry: fixture.entry,
-        stagingRoot,
-        packagedResourceResolver: fixture.resolver,
-      })
-      assert.equal(first.ok, true, JSON.stringify(first))
-      if (!first.ok) return
-      await rm(first.stagedPath, { recursive: true, force: true })
-
-      // The disclosed pin re-verifies byte-identical content.
-      const pinned = await downloadClaudeCodePluginSource({
-        entry: fixture.entry,
-        stagingRoot,
-        refOverride: first.resolvedRef,
-        packagedResourceResolver: fixture.resolver,
-      })
-      assert.equal(pinned.ok, true, JSON.stringify(pinned))
-      if (pinned.ok) await rm(pinned.stagedPath, { recursive: true, force: true })
-
-      // A stale pin (content changed under the prompt) refuses the install.
-      const stale = await downloadClaudeCodePluginSource({
-        entry: fixture.entry,
-        stagingRoot,
-        refOverride: 'bundled:0000000000000000',
-        packagedResourceResolver: fixture.resolver,
-      })
-      assert.equal(stale.ok, false)
-      if (!stale.ok) assert.match(stale.message, /changed since you reviewed them/)
-    })
-  }
-
   async function main(): Promise<void> {
     await testClaudePluginBundledContentStagesSkills()
     await testClaudePluginWithoutBundledContentRefusedHonestly()
@@ -263,7 +228,6 @@ test('plugin-download', async () => {
     await testClaudePluginOversizePayloadFailsWithoutReadingWhole()
     await testClaudePluginTamperedPayloadRefused()
     await testClaudePluginExtraPayloadFileRefused()
-    await testClaudePluginRefOverridePinsBundledContent()
     console.log('marketplace plugin download tests passed')
   }
 

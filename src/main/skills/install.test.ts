@@ -7,7 +7,6 @@ import { join } from 'node:path'
 import type { ScannedSkill, SkillFileRef } from '../../shared/skills'
 import {
   installSkill,
-  installSkillDirectory,
   planSkillInstall,
   readSkillProvenance,
   resolveSkillFilePath,
@@ -156,67 +155,17 @@ test('install', async () => {
     if (!result.ok) assert.match(result.message, /None of the agent CLIs on this machine can use workspace skills\./)
   }
 
-  // A skill that is already a directory on this machine — Studio's own
-  // plugin's skills — installs by the same copy, subdirectories and all.
-  async function installsALocalDirectory(): Promise<void> {
-    const temp = await mkdtemp(join(tmpdir(), 'builddog-skill-localdir-'))
-    const workspace = join(temp, 'ws')
-    const source = join(temp, 'bundle', 'my-skill')
-    await mkdir(workspace, { recursive: true })
-    await mkdir(join(source, 'scripts'), { recursive: true })
-    await writeFile(join(source, 'SKILL.md'), '---\nname: my-skill\n---\n')
-    await writeFile(join(source, 'scripts', 'run.sh'), 'echo hi\n')
-
-    const result = await installSkillDirectory({
-      workspaceRoot: workspace,
-      sourceDir: source,
-      dirName: 'my-skill',
-      harnesses: ['agents', 'claude'],
-      provenance: { sourceId: 'studio-plugin', skillId: 'my-skill', commitSha: '1.0.0' },
-    })
-    assert.equal(result.ok, true, result.ok ? '' : result.message)
-    if (!result.ok) return
-    assert.deepEqual(result.harnesses, ['agents', 'claude'])
-    assert.equal(result.fileCount, 2)
-    assert.ok(
-      existsSync(join(workspace, '.agents', 'skills', 'my-skill', 'scripts', 'run.sh')),
-      'subdirectories survive',
-    )
-    assert.ok(existsSync(join(workspace, '.claude', 'skills', 'my-skill', 'SKILL.md')), 'every harness gets a copy')
-
-    // The copy names who owns it — and the marker was written into the copy,
-    // never back into the directory the bytes were read from.
-    assert.deepEqual(await readSkillProvenance(join(workspace, '.agents', 'skills', 'my-skill')), {
-      sourceId: 'studio-plugin',
-      skillId: 'my-skill',
-      commitSha: '1.0.0',
-    })
-    assert.equal(await readSkillProvenance(source), null, 'the source directory is left exactly as it was')
-
-    const empty = await installSkillDirectory({
-      workspaceRoot: workspace,
-      sourceDir: join(temp, 'bundle', 'nothing-here'),
-      dirName: 'nothing-here',
-      harnesses: ['agents'],
-      provenance: { sourceId: 'studio-plugin', skillId: 'nothing-here', commitSha: '1.0.0' },
-    })
-    assert.equal(empty.ok, false, 'a directory with no files is refused, not silently installed')
-  }
-
   // Removal sweeps every harness that could hold a copy: one left behind is a
   // skill the user believes they removed and an agent still reads.
   async function uninstallSweepsEveryHarness(): Promise<void> {
     const temp = await mkdtemp(join(tmpdir(), 'builddog-skill-uninstall-'))
     const workspace = join(temp, 'ws')
-    const source = join(temp, 'my-skill')
     await mkdir(workspace, { recursive: true })
-    await mkdir(source, { recursive: true })
-    await writeFile(join(source, 'SKILL.md'), '---\nname: my-skill\n---\n')
-    await installSkillDirectory({
+    await installSkill({
       workspaceRoot: workspace,
-      sourceDir: source,
-      dirName: 'my-skill',
+      skill: skill(['SKILL.md'], 'my-skill'),
       harnesses: ['agents', 'claude'],
+      readFile: async (target) => CONTENT(target.path),
       provenance: { sourceId: 'studio-plugin', skillId: 'my-skill', commitSha: '1.0.0' },
     })
 
@@ -266,11 +215,11 @@ test('install', async () => {
     await writeFile(join(sourceRoot, 'writer', 'SKILL.md'), '---\nname: writer\ndescription: Writes.\n---\n')
 
     const before = await scanLocalSkillSource(sourceRoot)
-    await installSkillDirectory({
+    await installSkill({
       workspaceRoot: workspace,
-      sourceDir: join(sourceRoot, 'writer'),
-      dirName: 'writer',
+      skill: before.skills[0],
       harnesses: ['agents'],
+      readFile: (target) => readFile(join(sourceRoot, 'writer', target.path)),
       provenance: { sourceId: 'studio-plugin', skillId: 'writer', commitSha: '1.0.0' },
     })
     const after = await scanLocalSkillSource(sourceRoot)
@@ -316,7 +265,6 @@ test('install', async () => {
     await rejectsEscapingPaths()
     resolvesOnlyInsideTheSkill()
     await refusesWithoutAHarness()
-    await installsALocalDirectory()
     await theProvenanceMarkerStaysOutOfTheReadersFileList()
     await aLocalEntryWithNoDescriptionIsSkippedAndCounted()
     await uninstallSweepsEveryHarness()

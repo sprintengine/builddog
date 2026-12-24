@@ -16,7 +16,7 @@ import {
 import {
   createSkillSourceStore,
   isRemovableSkillSource,
-  parseSkillSourceState,
+  parseSkillSourceBytes,
   type SkillSourceLog,
 } from './source-store'
 import { test, vi } from 'vitest'
@@ -146,7 +146,7 @@ test('source-store', async () => {
       // one, or a hand-edit. It is dropped, and its scan must not survive it: an
       // orphan scan is a cache of a source nobody can open, and every later write
       // would copy it forward.
-      const state = parseSkillSourceState(
+      const { state } = parseSkillSourceBytes(
         JSON.stringify({
           sources: [FOLDER, { ...REPO, id: 'future:thing', kind: 'future' }],
           scans: {
@@ -164,7 +164,7 @@ test('source-store', async () => {
     })
 
     await run('a folder with no path is not a folder source', async () => {
-      const state = parseSkillSourceState(JSON.stringify({ sources: [{ ...FOLDER, path: '' }], scans: {} }))
+      const { state } = parseSkillSourceBytes(JSON.stringify({ sources: [{ ...FOLDER, path: '' }], scans: {} }))
       assert.deepEqual(state.sources, [], 'a path is the only identity it has')
     })
 
@@ -230,7 +230,7 @@ test('source-store', async () => {
       // source there — used to pass its fields straight through, and a
       // `commitSha` of undefined reaches a plugin's "Open on GitHub" as
       // `/tree/undefined/…`.
-      const wrongKind = parseSkillSourceState(
+      const { state: wrongKind } = parseSkillSourceBytes(
         JSON.stringify({
           sources: [{ id: OFFICIAL_PLUGINS_SKILL_SOURCE_ID, kind: 'local', name: 'x', path: '/tmp/x' }],
           scans: {},
@@ -270,7 +270,7 @@ test('source-store', async () => {
       // root this build no longer resolves — `isPersistableSource` accepts only
       // `github` and `local`, which is what makes "a profile that held Connectors
       // simply stops listing it" true rather than merely intended.
-      const state = parseSkillSourceState(
+      const { state } = parseSkillSourceBytes(
         JSON.stringify({
           sources: [{ id: 'connectors', kind: 'connectors', name: 'Connectors', repo: '' }],
           scans: { connectors: scanOf('stale') },
@@ -320,7 +320,7 @@ test('source-store', async () => {
       // The bundled seed is never written here (index.ts hands it straight to
       // the surface), and if one ever were, wearing `bundled` on the way back
       // out would make every later cache read claim the network was away.
-      const state = parseSkillSourceState(
+      const { state } = parseSkillSourceBytes(
         JSON.stringify({
           sources: [{ id: STUDIO_SKILL_SOURCE_ID, kind: 'github', name: 'x', repo: STUDIO_SKILL_SOURCE_REPO }],
           scans: { [STUDIO_SKILL_SOURCE_ID]: { ...scanOf('seeded'), bundled: true } },
@@ -334,7 +334,7 @@ test('source-store', async () => {
       // this filter left no trace anywhere, so nobody could tell a drop from a
       // write that never happened.
       const { log, lines } = recorder()
-      parseSkillSourceState(
+      parseSkillSourceBytes(
         JSON.stringify({
           sources: [
             FOLDER,

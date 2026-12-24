@@ -48,13 +48,6 @@ export type MarketplaceRegistryClientOptions = {
   now?: () => Date
   packagedSeedPath?: string | null
   usePackagedSeedFallback?: boolean
-  /**
-   * Serve the packaged seed directly (source 'bundled', state 'ok') instead
-   * of fetching — the default when no BUILDDOG_MARKETPLACE_REGISTRY_URL
-   * override is configured. Falls through to the remote path only if the
-   * packaged seed is missing or unreadable.
-   */
-  preferBundledSeed?: boolean
 }
 
 type RegistryCacheFile = {
@@ -77,7 +70,6 @@ export class MarketplaceRegistryClient {
   private readonly now: () => Date
   private readonly packagedSeedPath: string | null | undefined
   private readonly usePackagedSeedFallback: boolean
-  private readonly preferBundledSeed: boolean
   private seedCache:
     | {
         path: string
@@ -97,7 +89,6 @@ export class MarketplaceRegistryClient {
     this.now = options.now ?? (() => new Date())
     this.packagedSeedPath = options.packagedSeedPath
     this.usePackagedSeedFallback = options.usePackagedSeedFallback ?? true
-    this.preferBundledSeed = options.preferBundledSeed ?? false
   }
 
   async read(input: MarketplaceRegistryReadInput = {}): Promise<MarketplaceRegistryReadResult> {
@@ -113,12 +104,6 @@ export class MarketplaceRegistryClient {
           message: copy.main.marketplace.registryClient.switchedOffByPolicy,
         }
       )
-    }
-    if (this.preferBundledSeed) {
-      const bundled = await this.readBundledSeed()
-      if (bundled) return bundled
-      // A packaged build always carries the seed; if it is unreadable,
-      // degrade to the remote flow rather than failing outright.
     }
     const registryUrl = this.registryUrl.trim()
     const parsedUrl = parseHttpsUrl(registryUrl)
@@ -294,8 +279,8 @@ export class MarketplaceRegistryClient {
 
   /**
    * Read + validate the packaged seed, cached by file mtime: the seed is
-   * immutable in packaged builds (and rarely regenerated in dev), while the
-   * bundled-first default makes this a per-panel-open path — re-reading and
+   * immutable in packaged builds (and rarely regenerated in dev), while a
+   * managed policy or a machine that is offline reads it on every panel open —
    * re-validating 258 icon-laden entries every call is pure waste. The mtime
    * doubles as the honest "data as of" timestamp for bundled reads.
    */
@@ -332,12 +317,11 @@ export class MarketplaceRegistryClient {
   }
 
   /**
-   * The bundled-default read: the packaged seed IS the registry, served as a
-   * healthy result — never as an offline/degraded notice. `fetchedAt` is the
+   * The read under a policy that switched the marketplace off: the packaged
+   * seed IS the registry, served as a healthy result — never as an offline/degraded notice. `fetchedAt` is the
    * seed file's mtime, not now(): the data is as old as the build, and a
    * user-initiated refresh must not report frozen data as freshly fetched.
-   * Returns null when the seed is missing or unparseable so read() can fall
-   * through to the remote flow.
+   * Returns null when the seed is missing or unparseable.
    */
   private async readBundledSeed(): Promise<MarketplaceRegistryReadResult | null> {
     const seed = await this.loadPackagedSeed()

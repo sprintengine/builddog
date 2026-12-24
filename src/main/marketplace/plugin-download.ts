@@ -30,13 +30,6 @@ export type MarketplaceInstallLog = (event: string, detail?: Record<string, unkn
 export type ClaudeCodePluginDownloadOptions = {
   entry: MarketplacePluginEntry
   stagingRoot?: string
-  /**
-   * Refuse to stage when the bundled content identity differs from this pin.
-   * The install passes the identity the pre-trust verify disclosed, so the
-   * user can never trust listing A and install content B (an app/catalogue
-   * update swapping the bundled payload between the prompt and the install).
-   */
-  refOverride?: string
   /** Test seam for packaged resource resolution. */
   packagedResourceResolver?: MarketplaceResourceResolver
   log?: MarketplaceInstallLog
@@ -178,15 +171,6 @@ export async function downloadClaudeCodePluginSource(
     }
 
     const resolvedRef = bundledClaudeContentRef(contentDigests)
-    if (options.refOverride !== undefined && options.refOverride !== resolvedRef) {
-      log('claude-plugin:pin-mismatch', { entryId: entry.id, pinned: options.refOverride, actual: resolvedRef })
-      return {
-        ok: false,
-        sourceUrl,
-        message: copy.main.marketplace.pluginDownload.theBundledSkillContentChanged,
-      }
-    }
-
     // Skills the entry advertises but that shipped without content (a capture
     // cap) install nothing — name them so the caller can disclose the gap
     // instead of the storefront listing a skill the user never receives.
