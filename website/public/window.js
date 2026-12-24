@@ -1,6 +1,6 @@
 // The app's window, drawn for the homepage: its icons, its chat list, and the
-// clock that its scenes play by. extensions.js, terminals.js and devices.js
-// draw with it. A window is drawn at one size and scaled to its place: 1240 by
+// clock that its scenes play by. extensions.js, terminals.js, bots.js and
+// phones.js draw with it. A window is drawn at one size and scaled to its place: 1240 by
 // 775, or 430 by 780 on a phone, where it is `slim` and has no chat list.
 // The headings inside a window are part of the drawing, so they are marked as
 // presentation and stay out of the page's own outline.
