@@ -4,6 +4,7 @@ import { chatSourcesAvailable } from '../../../studio/environmentStudio'
 import { onFollowedEnvironmentChats } from '../../../studio/environmentChats'
 import { remoteProjectOfChat, type RemoteProject } from '../agentComposer/remoteProjects'
 import { environmentChatSourceViews } from './environmentChatsNow'
+import type { EnvironmentChatSourceView } from './remoteSessionsModel'
 import type { ChatLink } from '../../../../../shared/deep-link'
 import type { ChatView } from '../../../../../shared/chat-views'
 import type { ChatLayoutRow, Workspace } from '../../../../../shared/workspace'
@@ -21,9 +22,13 @@ export type ListedChatAgent = { agentId: string; name: string }
 
 const NONE: readonly ListedChatAgent[] = []
 
+function sourceOf(route: string): EnvironmentChatSourceView | undefined {
+  return environmentChatSourceViews().find((source) => source.route === route)
+}
+
 /** The agents `route`'s environment lists in chat `chatId` now, in its list's order. */
 export function listedAgentsOfChat(route: string, chatId: string): ListedChatAgent[] {
-  const source = environmentChatSourceViews().find((candidate) => candidate.route === route)
+  const source = sourceOf(route)
   const agents: ListedChatAgent[] = []
   for (const conversation of source?.entry.conversations ?? []) {
     if (conversation.workspaceId !== chatId || agents.some((agent) => agent.agentId === conversation.agentId)) continue
@@ -38,7 +43,7 @@ export function listedAgentsOfChat(route: string, chatId: string): ListedChatAge
  * listed the chat yet.
  */
 export function listedOpenLayoutOfChat(route: string, chatId: string): ChatLayoutRow | null {
-  const source = environmentChatSourceViews().find((candidate) => candidate.route === route)
+  const source = sourceOf(route)
   return source?.entry.browse?.workspaces.find((workspace) => workspace.id === chatId)?.row?.openLayout ?? null
 }
 
@@ -52,7 +57,7 @@ export function listedAgentEngine(
   conversation: { providerId: string; modelId: string }
   conversationReasoningEffort?: string
 } | null {
-  const source = environmentChatSourceViews().find((candidate) => candidate.route === route)
+  const source = sourceOf(route)
   const chat = (source?.entry.conversations ?? []).filter((conversation) => conversation.workspaceId === chatId)
   const agent = chat.find((conversation) => conversation.agentId === agentId) ?? chat[0]
   if (!agent) return null
@@ -76,7 +81,7 @@ const NO_TITLES: readonly ListedAgentTitle[] = []
 export function useListedAgentTitles(route: string | null, chatId: string): readonly ListedAgentTitle[] {
   const read = (): string => {
     if (!route || !chatSourcesAvailable()) return ''
-    const source = environmentChatSourceViews().find((candidate) => candidate.route === route)
+    const source = sourceOf(route)
     const titles: ListedAgentTitle[] = (source?.entry.conversations ?? [])
       .filter((conversation) => conversation.workspaceId === chatId)
       .map((conversation) => ({
@@ -102,7 +107,7 @@ export function useNewAgentPlaceIn(
 ): { allowed: boolean; project: RemoteProject } | null {
   const read = (): string => {
     if (!route || !chatId) return ''
-    const source = environmentChatSourceViews().find((candidate) => candidate.route === route)
+    const source = sourceOf(route)
     const workspace = source?.entry.browse?.workspaces.find((candidate) => candidate.id === chatId)
     return JSON.stringify({
       allowed: source?.entry.access === undefined || source.entry.access === 'operate',
@@ -170,7 +175,7 @@ export function useWorkingLayerIds(): readonly string[] {
 
 /** The title `route`'s environment lists chat `chatId` by now (its chat title, else its first agent's); null when it lists none. */
 export function listedChatTitleOf(route: string, chatId: string): string | null {
-  const source = environmentChatSourceViews().find((candidate) => candidate.route === route)
+  const source = sourceOf(route)
   const listed = source?.entry.conversations?.find((conversation) => conversation.workspaceId === chatId)
   return listed ? listed.chatTitle?.trim() || listed.title || null : null
 }

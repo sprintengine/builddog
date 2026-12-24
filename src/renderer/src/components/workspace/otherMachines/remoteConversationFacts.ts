@@ -1,16 +1,13 @@
 import { useSyncExternalStore } from 'react'
 
-import type {
-  ConversationWireChanges,
-  ConversationWireLocalServer,
-} from '../../../../../../packages/conversation-protocol/src/public'
+import type { ConversationWireChanges } from '../../../../../../packages/conversation-protocol/src/public'
 import { readableConversationPhase } from '../../../../../../packages/conversation-protocol/src/public'
 import type { StudioLocalServer } from '../../../../../../packages/studio-protocol/src/public'
 import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
 import { phaseWithBackgroundWork } from '../../../../../shared/conversation/phase'
 import { meshConversationSessionId, type MeshConversation } from '../../../../../shared/tailnet-mesh'
 import type { BranchPullRequest } from '../../../../../shared/git/pull-request'
-import { branchPullRequestsOfWire } from './remoteSessionsModel'
+import { branchPullRequestsOfWire, localServersOfWire } from './remoteSessionsModel'
 
 // What a paired machine last listed about each of its chats, for the surfaces
 // here that draw one without reading the machine themselves: the tab a remote
@@ -49,21 +46,6 @@ export type RemoteConversationFacts = {
   localServers: StudioLocalServer[]
   /** How many background subagents the chat still runs over there, as its machine's sidebar counts them. */
   backgroundAgents: number
-}
-
-const NO_SERVERS: StudioLocalServer[] = []
-
-/**
- * A paired machine's listed servers in the shape this computer's own record
- * hands the strip, under the chat's agent there. What a server needs to run
- * again (its command, its folder) is that machine's, and not listed.
- */
-export function localServersOfWire(
-  agentId: string,
-  servers: readonly ConversationWireLocalServer[] | undefined,
-): StudioLocalServer[] {
-  if (!servers?.length) return NO_SERVERS
-  return servers.map((server) => ({ ...server, agentId, linkedAt: 0, stateAt: 0 }))
 }
 
 type Snapshot = ReadonlyMap<string, RemoteConversationFacts>
