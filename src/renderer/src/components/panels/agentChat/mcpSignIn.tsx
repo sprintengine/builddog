@@ -5,6 +5,7 @@ import type {
   ConversationMcpServerActionResult,
 } from '../../../../../shared/conversation-runtime'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 import { Input, OutlineButton, Spinner } from '../../ui'
 import { useConversationTransport } from './conversationTransport'
 import { useShellReach } from './shellReach'
@@ -67,7 +68,7 @@ export function McpSignInFinish({
       if (result.ok) onFinished()
       else setError(result.message)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught))
+      setError(errorMessage(caught))
     } finally {
       setBusy(false)
     }
