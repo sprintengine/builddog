@@ -871,6 +871,8 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
             access: extensionAccess(target.extension, standing.verifiedFiles),
           })
           if (!written.ok) return { ok: false, message: written.message }
+          // The question is answered: a later update of the person's own is not asked over their window.
+          reviewAsked.delete(moduleId)
           await project()
           changed()
           return { ok: true }
