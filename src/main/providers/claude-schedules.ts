@@ -44,7 +44,7 @@ export function readClaudeSchedules(value: unknown): ClaudeSchedule[] {
   })
 }
 
-export type KeptSchedules = {
+type KeptSchedules = {
   /** The ones the process is kept for, as the chat lists them. */
   kept: ConversationBackgroundTask[]
   /** Ids of the ones too far off to keep the process for. */

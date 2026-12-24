@@ -4,7 +4,12 @@ import { AgentFailureError, agentFailureOf } from './agent-failure-error'
 import { answerMcpElicitation, type McpElicitation } from './mcp-elicitation'
 import { STUDIO_MCP_SERVER_ID, STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import { randomUUID } from 'node:crypto'
-import { handedExtensionServers, withdrawnExtensionServers, type HandedExtensionServers } from './extension-mcp-servers'
+import {
+  handedExtensionServers,
+  handedToSession,
+  withdrawnExtensionServers,
+  type HandedExtensionServers,
+} from './extension-mcp-servers'
 import type { ChatExtensionContributions } from '../../server/extensions/agent-contributions/projection'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -61,7 +66,7 @@ import {
 } from '../conversation-commands/codex'
 import type { ConversationCommand } from '../../shared/conversation/commands'
 import { CONVERSATION_GOAL_STATUS_WORDS } from '../../shared/conversation/goal'
-import { codexPlanInput, codexStdinWrite, codexTool, codexToolResult } from './codex-items'
+import { codexPlanInput, codexStdinWrite, codexTool, codexToolResult, record } from './codex-items'
 import { codexMcpEnv, codexMcpServerFields, tomlInlineTable } from '../codex-mcp-overrides'
 import { saveToolResultImages, type SaveToolResultImages } from './tool-result-images'
 import type {
@@ -78,16 +83,17 @@ import type { AskForApproval } from './codex-protocol/v2/AskForApproval'
 import { studioGatewayForChat, withStudioGateway, type StudioMcpServerResolver } from './studio-gateway-entry'
 import { GATEWAY_WORKTREE_LEASE_TOOLS, isInGitCheckout, worktreeLeaseInstruction } from './worktree-lease-guidance'
 import { SURFACES_INSTRUCTION, VISUALS_INSTRUCTION } from './visuals-guidance'
+import { PushStream } from './push-stream'
+import { answerWithin } from './answer-within'
+import { watchMcpSignIn } from './mcp-sign-in-watch'
 import { studioPlatform } from '../../server/platform/platform'
 import { usageLimitsStore } from '../usage-limits/store'
 import { codexBillingOf, codexRateLimitUpdates, isCodexUsageLimitError } from '../usage-limits/sources'
 import { CODEX_CHAT_REASONING_EFFORTS } from '../../shared/chat-reasoning-efforts'
 import { copy } from '../../shared/copy'
 
-export const CODEX_CONVERSATION_PROVIDER_ID = 'codex-agent'
+const CODEX_CONVERSATION_PROVIDER_ID = 'codex-agent'
 type RecordValue = Record<string, unknown>
-const record = (value: unknown): RecordValue =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as RecordValue) : {}
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
 // A count Codex reported, or nothing: a null window (a model Codex has no size
 // for) and a zero are both "no reading", never an empty window.
@@ -112,7 +118,7 @@ const CODEX_INITIALIZE = {
 }
 // How long the read of the account's usage limits at start may take before it
 // is let go. It never holds a turn up; the pushes that follow replace it.
-export const CODEX_RATE_LIMITS_READ_TIMEOUT_MS = 3_000
+const CODEX_RATE_LIMITS_READ_TIMEOUT_MS = 3_000
 // How long a stopped turn waits for Codex to confirm it with `turn/completed`.
 // An app-server that never does is closed, so a hung turn can neither keep the
 // process alive nor refuse every later message as "already running a turn".
@@ -132,34 +138,9 @@ const CODEX_GOAL_PAUSE_TIMEOUT_MS = 2_000
 // turn up to 10 s, not its full start timeout. Set for this process only, as
 // an override above the person's `config.toml`; a Codex that predates the key
 // ignores it.
-export const CODEX_MCP_STARTUP_GRACE_MS = 10_000
+const CODEX_MCP_STARTUP_GRACE_MS = 10_000
 const CODEX_MCP_STARTUP_GRACE_ARGS = ['-c', `mcp_optional_startup_grace_ms=${CODEX_MCP_STARTUP_GRACE_MS}`]
 
-class EventQueue implements AsyncIterable<ConversationEvent> {
-  private values: ConversationEvent[] = []
-  private wake?: () => void
-  private ended = false
-  push(event: ConversationEvent) {
-    if (!this.ended) {
-      this.values.push(event)
-      this.wake?.()
-    }
-  }
-  end() {
-    this.ended = true
-    this.wake?.()
-  }
-  async *[Symbol.asyncIterator]() {
-    while (!this.ended || this.values.length) {
-      const value = this.values.shift()
-      if (value) yield value
-      else
-        await new Promise<void>((resolve) => {
-          this.wake = resolve
-        })
-    }
-  }
-}
 type ActiveTurn = {
   id: string
   cancelled: boolean
@@ -172,7 +153,7 @@ type ActiveTurn = {
   ended: Promise<void>
   settle: () => void
   nativeId: string | null
-  queue: EventQueue
+  queue: PushStream<ConversationEvent>
   textItems: Set<string>
   // The message whose text was streamed last, until a tool comes between.
   textItem: string | null
@@ -380,6 +361,19 @@ const CODEX_NEVER_ASK: AskForApproval = {
 }
 
 /**
+ * Whether Codex turned a turn away because the organisation's managed
+ * requirements forbid the sandbox that the turn asked for. A company can
+ * allow only some permission profiles (`allowed_permission_profiles`) or
+ * sandbox modes (`allowed_sandbox_modes`). Codex then refuses Auto's
+ * workspace sandbox with "managed requirements do not allow `:workspace`".
+ * Marked as a refusal of the permission setting, the runtime retries the turn
+ * with no override, so Codex runs on the default that the organisation set.
+ */
+export function isManagedPermissionRefusal(message: string): boolean {
+  return /\brequirements do not allow\b|\bis not in the allowed set\b/iu.test(message)
+}
+
+/**
  * The approval and sandbox override for a preset, matching the terminal
  * launch. Codex takes both on every `turn/start`, so a change reaches the next
  * turn without restarting anything.
@@ -403,19 +397,6 @@ const CODEX_NEVER_ASK: AskForApproval = {
  * reviewer stays with the thread like its policy does, so a chat moved off
  * Auto would otherwise keep sending its requests to the reviewer.
  */
-/**
- * Whether Codex turned a turn away because the organisation's managed
- * requirements forbid the sandbox that the turn asked for. A company can
- * allow only some permission profiles (`allowed_permission_profiles`) or
- * sandbox modes (`allowed_sandbox_modes`). Codex then refuses Auto's
- * workspace sandbox with "managed requirements do not allow `:workspace`".
- * Marked as a refusal of the permission setting, the runtime retries the turn
- * with no override, so Codex runs on the default that the organisation set.
- */
-export function isManagedPermissionRefusal(message: string): boolean {
-  return /\brequirements do not allow\b|\bis not in the allowed set\b/iu.test(message)
-}
-
 export function codexPermissionPolicy(
   preset: ConversationPermissionPreset = 'none',
   mode?: string,
@@ -494,12 +475,10 @@ export function createCodexConversationProvider(
     state.draining = null
     for (const next of state.held.splice(0)) state.input.onSessionEvent?.(next)
   }
-  // A failure Codex reported as a configuration it could not load, with the
-  // file and the fault added (codex-config-failure.ts). Any other failure, or
-  // one whose cause cannot be found, is said as Codex said it.
-  // Codex could not load its configuration: the words with the cause in
-  // them, and the failure as `config_unreadable`, naming the file when Codex
-  // did, so a client can offer to open it.
+  // Codex could not load its configuration: the words with the file and the
+  // fault in them where they can be found (codex-config-failure.ts), and the
+  // failure as `config_unreadable`, naming the file when Codex did, so a
+  // client can offer to open it.
   async function explainFailure(state: Session, failure: string): Promise<{ message: string; kind: AgentFailure }> {
     const launch = state.launch
     const explained = await explainCodexConfigFailure({
@@ -590,7 +569,7 @@ export function createCodexConversationProvider(
       ended,
       settle,
       nativeId: null,
-      queue: new EventQueue(),
+      queue: new PushStream(),
       textItems: new Set(),
       textItem: null,
       thoughtPart: null,
@@ -697,16 +676,21 @@ export function createCodexConversationProvider(
     turn.textItem = null
     turn.thoughtPart = null
   }
-  // Closes the app-server so the next turn resumes the thread without the
-  // approval and sandbox override an earlier turn left on it.
-  function restartForPolicy(state: Session) {
-    state.resetPolicy = false
+  // Closes the app-server, if one runs, and with it what still ran there. Let
+  // go of first, so its end is not taken for one of its own (`onClose`).
+  function closeAppServer(state: Session, reason: string) {
     const transport = state.transport
     if (!transport) return
     state.transport = null
     state.spawnedAt = null
-    endWork(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenCodex)
+    endWork(state, reason)
     transport.close()
+  }
+  // Closes the app-server so the next turn resumes the thread without the
+  // approval and sandbox override an earlier turn left on it.
+  function restartForPolicy(state: Session) {
+    state.resetPolicy = false
+    closeAppServer(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenCodex)
   }
   // The extensions' servers ride the app-server's command line, which a
   // running one cannot drop: `config/mcpServer/reload` reads the config files
@@ -718,26 +702,20 @@ export function createCodexConversationProvider(
   // waits for the next start, which nothing needs to hurry.
   function followExtensionServers(state: Session) {
     const started = state.extensionServers
-    const transport = state.transport
-    if (!started || !transport) return
-    const now = handedExtensionServers(handedToCodexSession(state, options.extensionContributions?.().mcpServers ?? []))
+    if (!started || !state.transport) return
+    const now = handedExtensionServers(
+      handedToSession(state.input.mcpServers ?? [], options.extensionContributions?.().mcpServers ?? []),
+    )
     if (withdrawnExtensionServers(started, now).length === 0) return
-    state.transport = null
-    state.spawnedAt = null
     state.extensionServers = undefined
-    endWork(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenCodex2)
-    transport.close()
+    closeAppServer(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenCodex2)
   }
   // Ends the turn on this side and closes the app-server, whose thread the
   // next turn resumes. Used when a stopped turn cannot be confirmed by Codex.
   // Its subagents run in that process, so their lanes end with it.
   function abandonTurn(state: Session) {
-    const transport = state.transport
-    state.transport = null
-    state.spawnedAt = null
-    if (transport) endWork(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenIts)
+    closeAppServer(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenIts)
     finish(state, undefined, true)
-    transport?.close()
   }
   // What `account/read` says about billing, and for a subscription, where its
   // limits stand: read once as the app-server starts, in the background, and
@@ -749,14 +727,8 @@ export function createCodexConversationProvider(
     if (!billing) return
     usageLimitsStore().noteBilling('codex', billing.billing, billing.plan)
     if (billing.billing !== 'subscription') return
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const timeout = new Promise<null>((resolve) => {
-      timer = setTimeout(() => resolve(null), CODEX_RATE_LIMITS_READ_TIMEOUT_MS)
-      timer.unref?.()
-    })
     const read = transport.request('account/rateLimits/read', { excludeResetCreditDetails: true }).catch(() => null)
-    void Promise.race([read, timeout]).then((result) => {
-      clearTimeout(timer)
+    void answerWithin(read, CODEX_RATE_LIMITS_READ_TIMEOUT_MS, null).then((result) => {
       if (result && state.transport === transport && state.usageBilling === 'subscription')
         usageLimitsStore().noteWindows('codex', codexRateLimitUpdates(result))
     })
@@ -909,13 +881,8 @@ export function createCodexConversationProvider(
     const transport = state.transport
     if (!transport || !state.threadId) return
     const params: ThreadGoalSetParams = { threadId: state.threadId, origin: 'user', status: 'paused' }
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const timeout = new Promise<null>((resolve) => {
-      timer = setTimeout(() => resolve(null), CODEX_GOAL_PAUSE_TIMEOUT_MS)
-      timer.unref?.()
-    })
-    const answer = await Promise.race([transport.request('thread/goal/set', params).catch(() => null), timeout])
-    clearTimeout(timer)
+    const paused = transport.request('thread/goal/set', params).catch(() => null)
+    const answer = await answerWithin(paused, CODEX_GOAL_PAUSE_TIMEOUT_MS, null)
     const goal = record(answer).goal
     if (goal) noteGoal(state, goal as ThreadGoalSetResponse['goal'])
   }
@@ -1812,16 +1779,7 @@ export function createCodexConversationProvider(
   // still being asked (the first turn's is asked as the thread starts). A
   // listing slower than that leaves the turn's mentions as text.
   async function listedSkillsSoon(state: Session): Promise<CodexListedSkill[]> {
-    if (!state.skills) return []
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const late = new Promise<CodexListedSkill[]>((resolve) => {
-      timer = setTimeout(() => resolve([]), SKILLS_WAIT_MS)
-    })
-    try {
-      return await Promise.race([state.skills, late])
-    } finally {
-      clearTimeout(timer)
-    }
+    return state.skills ? answerWithin(state.skills, SKILLS_WAIT_MS, []) : []
   }
   // A `$name` Codex listed goes as the skill itself too, by its path; the text
   // keeps the mention as typed.
@@ -1865,24 +1823,17 @@ export function createCodexConversationProvider(
     })
   }
 
-  // A sign-in finishes in the browser; Codex says so with
-  // `mcpServer/oauthLogin/completed`, and until then the list is read again
-  // now and then for as long as a person takes to sign in.
+  // Codex says a sign-in is done with `mcpServer/oauthLogin/completed`; until
+  // then its list is read again now and then.
   function watchSignIn(state: Session, serverId: string): Promise<void> {
-    const startedAt = Date.now()
-    let settle = () => undefined as void
-    const signedIn = new Promise<void>((resolve) => (settle = resolve))
-    const check = async () => {
-      if (!state.transport || Date.now() - startedAt > MCP_SIGN_IN_WATCH_MS) return
-      await refreshMcpServers(state)
-      const known = state.input.workspaceRoot
-        ? mcpServerStatusFor('codex', state.input.workspaceRoot).get(serverId)
-        : null
-      if (known && known.status !== 'needs-auth' && known.status !== 'pending') return settle()
-      setTimeout(() => void check(), MCP_SIGN_IN_POLL_MS).unref?.()
-    }
-    setTimeout(() => void check(), MCP_SIGN_IN_POLL_MS).unref?.()
-    return signedIn
+    const cwd = state.input.workspaceRoot
+    return watchMcpSignIn(
+      () => state.transport !== null,
+      async () => {
+        await refreshMcpServers(state)
+        return cwd ? mcpServerStatusFor('codex', cwd).get(serverId)?.status : undefined
+      },
+    )
   }
 
   async function ensureConnected(state: Session) {
@@ -1908,7 +1859,10 @@ export function createCodexConversationProvider(
       // the same name. Codex reads every value as written (it expands no
       // `${NAME}` in its config, measured against codex-cli 0.161.0), so an
       // extension's values reach its servers as the manifest has them.
-      const extensionServers = handedToCodexSession(state, options.extensionContributions?.().mcpServers ?? [])
+      const extensionServers = handedToSession(
+        state.input.mcpServers ?? [],
+        options.extensionContributions?.().mcpServers ?? [],
+      )
       const mcpServers = withStudioGateway(
         gateway
           ? studioGatewayForChat(
@@ -2135,11 +2089,7 @@ export function createCodexConversationProvider(
       if (state.turn) return { ok: false, message: words.stopCodexBeforeYouEdit }
       const cursor = input.cursor
       if (cursor && !cursor.at) return { ok: false, message: words.codexDidNotSaveAPoint }
-      const transport = state.transport
-      state.transport = null
-      state.spawnedAt = null
-      endWork(state, words.theAgentStoppedWhenYouWentBack)
-      transport?.close()
+      closeAppServer(state, words.theAgentStoppedWhenYouWentBack)
       state.threadId = null
       state.forkFrom = cursor?.at ? { threadId: cursor.sessionId, lastTurnId: cursor.at } : null
       state.lastTurnId = null
@@ -2465,10 +2415,6 @@ export function createCodexConversationProvider(
       if (state.resetPolicy) restartForPolicy(state)
       return { ok: true }
     },
-    // Codex takes the model on every `turn/start`, and the runtime hands each
-    // turn the session's current model, so a switch needs no reconnect: it is
-    // recorded here for a thread resume and simply rides the next turn. The
-    // turn already running keeps the model it started with.
     // Codex reloads every server from its config on a reconnect; switching
     // one on or off is its `config.toml`'s, not a running thread's.
     async mcpServerAction(input) {
@@ -2512,6 +2458,10 @@ export function createCodexConversationProvider(
       state.input = { ...state.input, knowledgeBase: next.knowledgeBase, mcpServers: next.mcpServers }
       if (serversChanged) state.resetPolicy = true
     },
+    // Codex takes the model on every `turn/start`, and the runtime hands each
+    // turn the session's current model, so a switch needs no reconnect: it is
+    // recorded here for a thread resume and simply rides the next turn. The
+    // turn already running keeps the model it started with.
     async setModel(input) {
       const state = sessions.get(input.sessionId)
       if (!state)
@@ -2897,17 +2847,6 @@ function imageExtension(bytes: Buffer): string {
   return 'png'
 }
 
-/**
- * A session's MCP servers as `-c mcp_servers.<id>=<table>` overrides for the
- * app-server, each an inline TOML table with the fields the person's own
- * `config.toml` would carry (mcp-config-service.ts writes the same ones).
- * Codex reads an override's key as a dotted path, so an id with a dot in it
- * cannot be named and refuses the start.
- */
-// How long, and how often, a server's state is read again after a sign-in.
-const MCP_SIGN_IN_WATCH_MS = 5 * 60_000
-const MCP_SIGN_IN_POLL_MS = 3_000
-
 // A server's tools as Codex lists them, keyed by name, each with the MCP
 // annotations its server declared (`readOnlyHint`, `destructiveHint`). A
 // destructive hint counts only where the server set it: MCP reads a missing
@@ -2946,16 +2885,14 @@ const CODEX_MCP_STATUS: Readonly<Record<string, AgentMcpServerStatus>> = {
   failed: 'failed',
 }
 
-/** The extensions' servers a Codex session is handed: all but those of a name one of its own has. */
-function handedToCodexSession(
-  state: { input: { mcpServers?: readonly ConversationMcpServer[] } },
-  servers: readonly ConversationMcpServer[],
-): ConversationMcpServer[] {
-  return servers.filter((server) => !(state.input.mcpServers ?? []).some((own) => own.id === server.id))
-}
-
 /**
- * The servers as `-c` overrides, and what does not belong on a command line:
+ * A session's MCP servers as `-c mcp_servers.<id>=<table>` overrides for the
+ * app-server, each an inline TOML table with the fields the person's own
+ * `config.toml` would carry (mcp-config-service.ts writes the same ones).
+ * Codex reads an override's key as a dotted path, so an id with a dot in it
+ * cannot be named and refuses the start.
+ *
+ * With them, what does not belong on a command line:
  * `env` for the app-server's environment, and `config`, the values of the
  * servers for `thread/start`, `thread/resume` and `thread/fork`, which merge it
  * over the overrides (codex-cli 0.179.0).

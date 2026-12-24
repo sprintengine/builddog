@@ -5,6 +5,7 @@ import { studioPlatform } from '../../server/platform/platform'
 import type { ConversationKey } from '../../shared/conversation-runtime'
 import { copy } from '../../shared/copy'
 import { CONVERSATION_TOOL_IMAGES_DIRECTORY, ConversationAttachmentStore } from '../conversation-attachment-store'
+import { asRecord } from '../../shared/records'
 
 // The pictures a step returns, a browser screenshot most often: written to
 // disk under the app's data folder, in a folder of the conversation's own
@@ -35,10 +36,6 @@ export const MAX_TOOL_RESULT_IMAGE_BYTES = 10 * 1024 * 1024
 
 export type ToolResultImage = { mediaType: string; base64: string }
 
-function record(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
-}
-
 /** A base64 string's decoded size, without decoding it. */
 function decodedBytes(base64: string): number {
   const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0
@@ -57,9 +54,9 @@ export function toolResultImages(content: unknown): ToolResultImage[] {
   const images: ToolResultImage[] = []
   let bytes = 0
   for (const entry of content) {
-    const block = record(entry)
+    const block = asRecord(entry)
     if (block?.type !== 'image') continue
-    const source = record(block.source)
+    const source = asRecord(block.source)
     const mediaType = source ? source.media_type : block.mimeType
     const data = source ? (source.type === 'base64' ? source.data : undefined) : block.data
     if (typeof mediaType !== 'string' || !EXTENSION_OF[mediaType] || typeof data !== 'string' || !data) continue
@@ -80,7 +77,7 @@ export function toolResultImages(content: unknown): ToolResultImage[] {
  */
 export function toolImagesNotShown(content: unknown, kept: number): string {
   if (!Array.isArray(content) || kept === 0) return ''
-  const hidden = content.filter((entry) => record(entry)?.type === 'image').length - kept
+  const hidden = content.filter((entry) => asRecord(entry)?.type === 'image').length - kept
   return hidden > 0 ? copy.main.providers.toolResultImages.moreImagesNotShown(hidden) : ''
 }
 
@@ -90,7 +87,7 @@ export function toolImagesNotShown(content: unknown, kept: number): string {
  * has failed to be), and the step's `tool_output` waits for it, so a chat
  * that asks for a picture never finds its file missing.
  */
-export type ToolImageWrite = { paths: string[]; written: Promise<void> }
+type ToolImageWrite = { paths: string[]; written: Promise<void> }
 
 export type SaveToolResultImages = (input: {
   key: ConversationKey

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 
 import { claudeProjectDirName } from './claude-transcript-integrity'
+import { asRecord } from '../../shared/records'
 
 /**
  * A running Bash command's output in a Claude chat, as it is printed.
@@ -24,13 +25,13 @@ import { claudeProjectDirName } from './claude-transcript-integrity'
  * what streamed. Nothing here throws.
  */
 
-export const COMMAND_OUTPUT_POLL_MS = 250
+const COMMAND_OUTPUT_POLL_MS = 250
 // A command that prints faster than this is followed a tick behind, not read whole each time.
-export const COMMAND_OUTPUT_MAX_BYTES_PER_TICK = 64 * 1024
+const COMMAND_OUTPUT_MAX_BYTES_PER_TICK = 64 * 1024
 // Past this the step's preview is the tail anyway; the result brings the rest.
-export const COMMAND_OUTPUT_MAX_TOTAL_BYTES = 4 * 1024 * 1024
+const COMMAND_OUTPUT_MAX_TOTAL_BYTES = 4 * 1024 * 1024
 // Ticks spent looking for the file before giving up on a command.
-export const COMMAND_OUTPUT_LOCATE_ATTEMPTS = 8
+const COMMAND_OUTPUT_LOCATE_ATTEMPTS = 8
 // Project folders looked through when the cwd's own name does not hold the session.
 const MAX_PROJECT_DIRS_SCANNED = 512
 // The CLI caps a project folder's name and suffixes a hash past it; such a name is found by the scan.
@@ -56,7 +57,7 @@ export function claudeTaskOutputRoot(
 
 export type ClaudeCommandOutputChunk = { toolUseId: string; output: string; totalBytes: number }
 
-export type ClaudeCommandOutputOptions = {
+type ClaudeCommandOutputOptions = {
   /** `claudeTaskOutputRoot` for the child; null turns following off. */
   root: string | null
   /** The child's cwd, which names its project folder. */
@@ -92,10 +93,6 @@ type Tail = {
   // Its result is in: the last read, which no tick follows.
   ending: Promise<void> | null
   stopped: boolean
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 }
 
 async function isFile(path: string): Promise<boolean> {

@@ -18,7 +18,6 @@ import {
   acpQuestionRequest,
   acpRawOutputText,
   acpRememberedToolCall,
-  acpToolResultImages,
   acpSubagentLaneFields,
   acpTodoTool,
   acpToolKind,
@@ -1140,7 +1139,6 @@ test('an ACP raw output with a picture attachment and no text of its own keeps e
     ],
   })
   expect(acpRawOutputText({ output: 'plain' })).toBe('plain')
-  expect(acpToolResultImages([], raw)).toEqual([{ mediaType: 'image/png', base64: 'AAAA' }])
 })
 async function finishedStepOutput(message: string) {
   const f = await fixture()
