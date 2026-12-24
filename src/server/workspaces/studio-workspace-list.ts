@@ -125,8 +125,7 @@ function chatRowOf(workspace: Workspace, at: number): Partial<StudioWorkspace> {
 
 /**
  * How much a row's project is used for new chats here, so a phone lists its
- * projects in the order New chat here does. Additive: a phone that finds them
- * absent (an older desktop) orders by its own picks.
+ * projects in the order New chat here does.
  *
  * - `projectFrecency`: the project's score as of this listing, 0 for a project
  *   never used. Every row of one listing is scored at the same moment, so they

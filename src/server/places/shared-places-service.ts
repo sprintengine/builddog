@@ -262,7 +262,7 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
     if (!tailnetDeviceIsOwners(peer.scopes)) return
     try {
       const answer = await reach.ask(peer.id, async (client) =>
-        // A BuildDog from before the shared list knows nothing to share.
+        // A server that keeps no shared list knows nothing to share.
         client.supports(STUDIO_SHARED_PLACES_CAPABILITY) ? client.request('places.list', {}) : null,
       )
       if (answer) await hear(answer, peer.id)
