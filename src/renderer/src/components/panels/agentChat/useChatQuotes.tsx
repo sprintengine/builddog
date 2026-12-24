@@ -21,6 +21,7 @@ import type { ConversationTimelineRow } from './conversationTimeline'
 import { quoteSources } from './quoteAnchors'
 import { QuoteHighlights, type QuoteHighlightControl, type ShownQuote } from './quoteHighlights'
 import type { SelectionAnchor, SelectionCitation } from './quoteSelection'
+import { scrollLandingIntoView } from './useStickToBottom'
 import { copy } from '../../../../../shared/copy'
 
 // A chat's quotes, end to end: a passage cited from the transcript goes into
@@ -215,7 +216,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
       const token = fits(current)
       if (token === null) return current
       const placed = withTokenAt(current, token, caret)
-      ;(pendingCaretRef as { current: number | null }).current = placed.end
+      pendingCaretRef.current = placed.end
       return placed.text
     })
     return true
@@ -254,7 +255,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
     const quote = collectQuotes(draft).find((each) => each.token === token)
     if (!quote) return
     setDraft((current) => withoutQuote(current, token, spaces))
-    ;(latest.current.pendingCaretRef as { current: number | null }).current =
+    latest.current.pendingCaretRef.current =
       spaces.before && draft[quote.from - 1] === ' ' ? quote.from - 1 : quote.from
   }, [])
 
@@ -302,7 +303,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
       return
     }
     if (send) sendAfterSaveRef.current = true
-    else (latest.current.pendingCaretRef as { current: number | null }).current = caret
+    else latest.current.pendingCaretRef.current = caret
     setDraft(() => next)
   }, [])
 
@@ -364,19 +365,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
     })
   }, [seeking, rows, hasMore, loadingEarlier, goToSource])
 
-  const onLanding = useCallback((range: Range) => {
-    const list = latest.current.listRef.current
-    const scroller = list?.getScrollableNode()
-    if (!list || !scroller) return
-    const rect = range.getBoundingClientRect()
-    const view = scroller.getBoundingClientRect()
-    // Already comfortably on screen: left where it is. Otherwise brought to
-    // the upper third, where the eye starts, as a find's landing is.
-    const margin = Math.min(view.height / 6, 48)
-    if (rect.top >= view.top + margin && rect.bottom <= view.bottom - margin) return
-    const offset = scroller.scrollTop + rect.top - view.top - view.height / 3
-    void list.scrollToOffset({ offset: Math.max(0, offset), animated: false })
-  }, [])
+  const onLanding = useCallback((range: Range) => scrollLandingIntoView(latest.current.listRef.current, range), [])
 
   const highlights = (
     <QuoteHighlights
