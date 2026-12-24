@@ -193,7 +193,7 @@ import { wakeOnOpening } from './otherMachines/environmentChatWake'
 import { openChatInNewWindow } from './manager/chatInNewWindow'
 import { useListedChatTitle, useNewAgentPlaceIn, useWorkingLayerIds } from './otherMachines/listedChatAgents'
 import { environmentIdsOf } from '../../../../shared/environment-keys'
-import { currentEnvironments } from '../../hooks/useEnvironments'
+import { currentEnvironments, watchEnvironments } from '../../hooks/useEnvironments'
 import { setAppCommandRunner } from '../../commands/appCommandRunner'
 import { runCommandForWorker, runReplaceable } from '../../modules/extension-replacements'
 import {
@@ -4122,7 +4122,17 @@ export default function WorkspaceManager() {
     environmentChatsRef.current = chats
     workingChatsReport.chats(chats)
   })
-  useEffect(() => watchResidentDesktops(workingChatsReport.residents), [])
+  useEffect(() => {
+    // A desktop that goes away sends no new snapshot, so the connections are told as well.
+    const tellEnvironments = () => workingChatsReport.environments(currentEnvironments())
+    const stopEnvironments = watchEnvironments(tellEnvironments)
+    tellEnvironments()
+    const stopResidents = watchResidentDesktops(workingChatsReport.residents)
+    return () => {
+      stopEnvironments()
+      stopResidents()
+    }
+  }, [])
   const railChatsNow = useStableCallback(() => railChats(railWorkspaces, environmentChatsRef.current, Date.now()))
   // One chat of the sidebar brought to the front, whichever machine it is on, as a click on its row opens it.
   const openRailChat = useStableCallback((chat: RailChat) => {
