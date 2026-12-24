@@ -22,6 +22,7 @@ import type { ScheduledAgentFile, ScheduledAgentLastRun } from '../../shared/sch
 import type { ScheduledRunOutcomes } from './run-outcomes'
 import type { ScheduledAgentsStore, ScheduledRunRecord } from './store'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 /** What a repeating schedule's run says when the process stopped before its chat was made. */
 export const RUN_CUT_OFF = copy.main.scheduledAgents.runRecovery.buildDogStoppedBeforeThisRun
@@ -52,16 +53,15 @@ export type ScheduledRunRecoveryDeps = {
  * first message sent again has been answered.
  */
 export async function recoverScheduledRuns(deps: ScheduledRunRecoveryDeps): Promise<{ finishing: Promise<void> }> {
-  const describe = (error: unknown) => (error instanceof Error ? error.message : String(error))
   const sends: Promise<void>[] = []
   for (const [commandId, record] of Object.entries(deps.store.runs())) {
     try {
       const chat = record.chat ?? deps.findChat(commandId)
       if (!chat) await settleChatless(deps, commandId, record)
-      else sends.push((await finish(deps, commandId, record, chat, describe)).answered)
+      else sends.push((await finish(deps, commandId, record, chat)).answered)
     } catch (error) {
       // not-copy: This warning goes only to the server log, so no person reads it.
-      deps.warn(`A scheduled run cut off by the last stop could not be settled: ${describe(error)}`)
+      deps.warn(`A scheduled run cut off by the last stop could not be settled: ${errorMessage(error)}`)
     }
   }
   return { finishing: Promise.all(sends).then(() => undefined) }
@@ -89,7 +89,6 @@ async function finish(
   commandId: string,
   record: ScheduledRunRecord,
   chat: ScheduledRunChat,
-  describe: (error: unknown) => string,
 ): Promise<{ answered: Promise<void> }> {
   const agent = deps.store.get(record.scheduledAgentId)
   // A record that names no chat yet is a run whose start was never recorded:
@@ -106,7 +105,7 @@ async function finish(
       scheduledAgentId: record.scheduledAgentId,
       attachments: record.attachments ?? [],
     })
-    .catch((error: unknown) => ({ ok: false as const, message: describe(error) }))
+    .catch((error: unknown) => ({ ok: false as const, message: errorMessage(error) }))
     .then(async (sent) => {
       if (!sent.ok)
         deps.outcomes.firstSendFailed(
@@ -118,7 +117,7 @@ async function finish(
     })
     .catch((error: unknown) => {
       // not-copy: This warning goes only to the server log, so no person reads it.
-      deps.warn(`A scheduled run could not be finished: ${describe(error)}`)
+      deps.warn(`A scheduled run could not be finished: ${errorMessage(error)}`)
     })
   return { answered }
 }

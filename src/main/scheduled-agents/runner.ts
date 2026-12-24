@@ -23,6 +23,7 @@ import type { ScheduledAgent, ScheduledAgentLastRun } from '../../shared/schedul
 import type { WorkspaceWorktree } from '../../shared/workspace'
 import type { ScheduledRunAttachments } from './attachments'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 export type ScheduledAgentRunnerDeps = {
   launchConversation: (request: ConversationLaunchRequest) => Promise<ConversationLaunchResult>
@@ -145,7 +146,7 @@ export async function runScheduledAgent(
     .catch((error: unknown): ConversationLaunchResult => ({
       ok: false,
       code: 'launch_threw',
-      message: error instanceof Error ? error.message : String(error),
+      message: errorMessage(error),
     }))
   if (!launched.ok) {
     if (made) await deps.discardWorktree?.({ ...made, hostId: agent.hostId }).catch(() => undefined)

@@ -28,6 +28,7 @@ import type { ScheduledAgentStoreDraft, ScheduledAgentsStore } from './store'
 import { parseMachinePath } from '../../shared/machine-paths'
 import { wslRouteOfMachine } from '../../shared/environment-clients'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 /** Lowers a validated draft's preset before it is stored; the identity when absent. */
 type CapPreset = (preset: CliPermissionPreset | null) => CliPermissionPreset | null
@@ -170,9 +171,7 @@ export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): 
     }))
   const notKept = (error: unknown) => ({
     ok: false as const,
-    message: copy.main.scheduledAgents.service.thePicturesAndFilesCould(
-      error instanceof Error ? error.message : String(error),
-    ),
+    message: copy.main.scheduledAgents.service.thePicturesAndFilesCould(errorMessage(error)),
   })
   const changed = (): void => {
     deps.scheduler.refresh()
@@ -196,7 +195,7 @@ export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): 
   /** A write the store refused (its file could not be read), as the caller's answer rather than a throw. */
   const refused = (error: unknown) => ({
     ok: false as const,
-    message: error instanceof Error ? error.message : String(error),
+    message: errorMessage(error),
   })
 
   return {
