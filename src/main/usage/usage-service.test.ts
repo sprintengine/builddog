@@ -3,7 +3,7 @@ import { workspaceStorePath } from '../workspace-store'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, test } from 'vitest'
+import { afterEach, beforeEach, test, vi } from 'vitest'
 
 import { createUsageService, studioDirs, type UsageScanRunner, type UsageServiceDeps } from './usage-service'
 import { createPricing } from './usage-pricing'
@@ -39,7 +39,7 @@ const entry = (
   buckets: [[hour, 'm', '', input, 0, 0, 0, 1, 0]],
 })
 
-function service(runScan: UsageScanRunner, overrides: Partial<UsageServiceDeps> = {}) {
+function service(runScan: UsageScanRunner | undefined, overrides: Partial<UsageServiceDeps> = {}) {
   return createUsageService({
     dataDir: () => dir,
     getWorkspaces: () => [],
@@ -359,4 +359,32 @@ test('a scan is told where each recent session was read to; an old session loses
   await usage.refresh()
   assert.deepEqual(seen, [[], ['codex:recent']])
   await usage.dispose()
+})
+
+test('closing the app while a worker reads the logs does not start the read again on the main thread', async () => {
+  const projects = join(dir, 'home', '.builddog', 'agents', 'claude', 'projects', '-repo')
+  await mkdir(projects, { recursive: true })
+  await writeFile(
+    join(projects, 'aaaa.jsonl'),
+    `${JSON.stringify({
+      type: 'assistant',
+      sessionId: 'aaaa',
+      requestId: 'r1',
+      timestamp: new Date(H0).toISOString(),
+      message: { id: 'm1', model: 'claude-opus-4-1', usage: { input_tokens: 5, output_tokens: 1 } },
+    })}\n`,
+  )
+  const workerPath = join(dir, 'worker.js')
+  const started = join(dir, 'started')
+  await writeFile(
+    workerPath,
+    `require('node:fs').writeFileSync(${JSON.stringify(started)}, ''); setInterval(() => undefined, 1000)`,
+  )
+  const usage = service(undefined, { workerPath })
+  const reading = usage.refresh()
+  await vi.waitFor(() => readFile(started))
+  await usage.dispose()
+  await reading
+  const cache = JSON.parse(await readFile(join(dir, 'usage', 'scan-cache.json'), 'utf8')) as { entries: unknown[] }
+  assert.deepEqual(cache.entries, [])
 })

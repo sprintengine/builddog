@@ -213,17 +213,11 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
     deps.runScan ??
     ((scanRoots, previous, onEntry, known) => {
       const path = deps.workerPath
-      if (path && existsSync(path)) {
-        return runInWorkers(path, scanRoots, previous, onEntry, activeWorkers, known).catch(() =>
-          runUsageScan(scanRoots, previous, { onEntry, yieldEveryBytes: 2 << 20, known }),
-        )
-      }
-      return runUsageScan(scanRoots, previous, {
-        onEntry,
-        yieldEveryBytes: 2 << 20,
-        shouldStop: () => disposed,
-        known,
-      })
+      const inline = (): Promise<UsageScanResult> =>
+        runUsageScan(scanRoots, previous, { onEntry, yieldEveryBytes: 2 << 20, shouldStop: () => disposed, known })
+      return path && existsSync(path)
+        ? runInWorkers(path, scanRoots, previous, onEntry, activeWorkers, known).catch(inline)
+        : inline()
     })
 
   async function scanOnce(): Promise<void> {
