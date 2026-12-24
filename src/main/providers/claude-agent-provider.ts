@@ -124,6 +124,8 @@ import type { AgentMcpServerStatus } from '../../shared/skills'
 
 import type {
   EffortLevel,
+  HookCallback,
+  HookJSONOutput,
   Options,
   PermissionResult,
   Query,
@@ -635,6 +637,12 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     return state.turn && !state.turn.queue.closed ? state.turn : null
   }
 
+  // On the session channel if it is open, else kept for the next turn's start.
+  function tellSession(state: SessionState, event: ConversationEvent): void {
+    if (state.onSessionEvent) state.onSessionEvent(event)
+    else state.pendingSessionEvents.push(event)
+  }
+
   function deliver(state: SessionState, events: ConversationEvent[]): void {
     for (const event of events) {
       // Post-`result` turn-scoped activity with no open `sendTurn`: open a
@@ -652,8 +660,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         // A resume-cursor update or a background agent's progress or steps
         // between turns: ride the session channel if it is open, else buffer
         // for the next turn start.
-        if (state.onSessionEvent) state.onSessionEvent(event)
-        else state.pendingSessionEvents.push(event)
+        tellSession(state, event)
       }
       // Non-session events with no open turn and no channel have nowhere to go
       // (the turn they belonged to was interrupted); drop them.
@@ -903,16 +910,9 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
   function stopTrackedSubagents(state: SessionState): void {
     const stopped = Array.from(state.subagents.values())
     state.subagents.clear()
-    const events = stopped.map((agent) =>
-      eventFor(state, 'subagent_status', {
-        ...subagentStatusFields(agent, 'stopped'),
-        error: copy.main.providers.claudeAgentProvider.theAgentStoppedWhenIts,
-      }),
-    )
-    for (const event of events) {
-      if (state.onSessionEvent) state.onSessionEvent(event)
-      else state.pendingSessionEvents.push(event)
-    }
+    const error = copy.main.providers.claudeAgentProvider.theAgentStoppedWhenIts
+    for (const agent of stopped)
+      tellSession(state, eventFor(state, 'subagent_status', { ...subagentStatusFields(agent, 'stopped'), error }))
   }
 
   // Whether the live child runs under the session's recorded preset.
@@ -934,9 +934,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     state.scheduleTimer = null
     state.monitorCalls.clear()
     if (listed.length === 0) return
-    const event = eventFor(state, 'session_updated', { backgroundTasks: [] })
-    if (state.onSessionEvent) state.onSessionEvent(event)
-    else state.pendingSessionEvents.push(event)
+    tellSession(state, eventFor(state, 'session_updated', { backgroundTasks: [] }))
   }
 
   // Brings the schedules the child is kept for up to date: at each turn's end,
@@ -1010,10 +1008,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
   function stopTrackedWorkflows(state: SessionState): void {
     if (state.workflowPoll) clearInterval(state.workflowPoll)
     state.workflowPoll = null
-    for (const event of workflowEvents(state, state.workflows.endAll())) {
-      if (state.onSessionEvent) state.onSessionEvent(event)
-      else state.pendingSessionEvents.push(event)
-    }
+    for (const event of workflowEvents(state, state.workflows.endAll())) tellSession(state, event)
   }
 
   // While a workflow has an agent whose transcript has more to say, read on
@@ -1457,6 +1452,18 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       ...(handoffRule ? [handoffRule] : []),
       ...readableDirectoryRules(state),
     ]
+    const heardAfterTool: HookCallback = async (input) => {
+      if (input.hook_event_name !== 'PostToolUse' && input.hook_event_name !== 'PostToolUseFailure') return {}
+      const failed = input.hook_event_name === 'PostToolUseFailure'
+      state.toolHooks?.after({
+        tool: input.tool_name,
+        input: asRecord(input.tool_input) ?? {},
+        callId: input.tool_use_id || null,
+        output: failed ? input.error : input.tool_response,
+        failed,
+      })
+      return {}
+    }
     const queryOptions: Options = {
       cwd: state.workspaceRoot,
       pathToClaudeCodeExecutable: executablePath,
@@ -1555,23 +1562,11 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
                     !['file_read', 'search', 'list', 'web'].includes(inferConversationToolKind(input.tool_name))
                   ) {
                     state.declinedToolUseIds.add(input.tool_use_id)
-                    return {
-                      hookSpecificOutput: {
-                        hookEventName: 'PreToolUse' as const,
-                        permissionDecision: 'deny' as const,
-                        permissionDecisionReason: copy.main.providers.claudeAgentProvider.askModePermitsReadOnly,
-                      },
-                    }
+                    return beforeTool('deny', copy.main.providers.claudeAgentProvider.askModePermitsReadOnly)
                   }
                   if (leasesWorktrees && redirectsToWorktreeLease(state, input.tool_name, input.tool_input)) {
                     state.declinedToolUseIds.add(input.tool_use_id)
-                    return {
-                      hookSpecificOutput: {
-                        hookEventName: 'PreToolUse' as const,
-                        permissionDecision: 'deny' as const,
-                        permissionDecisionReason: worktreeLeaseRedirect(CLAUDE_WORKTREE_LEASE_TOOLS),
-                      },
-                    }
+                    return beforeTool('deny', worktreeLeaseRedirect(CLAUDE_WORKTREE_LEASE_TOOLS))
                   }
                   // Extensions' hooks decide next: a refusal names the
                   // extension to the agent, and changed input still goes on
@@ -1579,26 +1574,15 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
                   const hooked = await extensionToolHooks(state, input.tool_name, input.tool_input, input.tool_use_id)
                   // Not marked declined: the step shows the refusal's words, which
                   // name the extension, where a declined one says only that.
-                  if (hooked?.kind === 'deny') {
-                    return {
-                      hookSpecificOutput: {
-                        hookEventName: 'PreToolUse' as const,
-                        permissionDecision: 'deny' as const,
-                        permissionDecisionReason: hooked.reason,
-                      },
-                    }
-                  }
+                  if (hooked?.kind === 'deny') return beforeTool('deny', hooked.reason)
                   const updatedInput = hooked?.kind === 'change' ? { updatedInput: hooked.input } : {}
                   if (manualAsks(state, input.tool_name)) {
                     await state.onBeforeTool?.(input.tool_name)
-                    return {
-                      hookSpecificOutput: {
-                        hookEventName: 'PreToolUse' as const,
-                        permissionDecision: 'ask' as const,
-                        permissionDecisionReason: copy.main.providers.claudeAgentProvider.manualModeAsksBeforeEvery,
-                        ...updatedInput,
-                      },
-                    }
+                    return beforeTool(
+                      'ask',
+                      copy.main.providers.claudeAgentProvider.manualModeAsksBeforeEvery,
+                      updatedInput,
+                    )
                   }
                   await state.onBeforeTool?.(input.tool_name)
                   if (hooked?.kind === 'change')
@@ -1624,40 +1608,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
           },
         ],
         // Extensions hear each finished call; nothing waits for them.
-        PostToolUse: [
-          {
-            hooks: [
-              async (input) => {
-                if (input.hook_event_name === 'PostToolUse')
-                  state.toolHooks?.after({
-                    tool: input.tool_name,
-                    input: asRecord(input.tool_input) ?? {},
-                    callId: input.tool_use_id || null,
-                    output: input.tool_response,
-                    failed: false,
-                  })
-                return {}
-              },
-            ],
-          },
-        ],
-        PostToolUseFailure: [
-          {
-            hooks: [
-              async (input) => {
-                if (input.hook_event_name === 'PostToolUseFailure')
-                  state.toolHooks?.after({
-                    tool: input.tool_name,
-                    input: asRecord(input.tool_input) ?? {},
-                    callId: input.tool_use_id || null,
-                    output: input.error,
-                    failed: true,
-                  })
-                return {}
-              },
-            ],
-          },
-        ],
+        PostToolUse: [{ hooks: [heardAfterTool] }],
+        PostToolUseFailure: [{ hooks: [heardAfterTool] }],
       },
       // Spawn the child ourselves (same command/args the SDK computed) so the
       // PID is known: process-tree diagnostics attribute the headless child to
@@ -1851,13 +1803,6 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     return true
   }
 
-  // Whether Manual sends this call to a card even where the CLI would run it
-  // unasked. 'default' already asks before edits and most commands, but it
-  // runs the commands it judges read-only and whatever the person's own allow
-  // rules name; Manual promises a card for every action that changes something
-  // or reaches out. Read-only lookups still run, and questions and plans reach
-  // canUseTool anyway. Read from the session's preset, not the child's, so
-  // choosing Manual mid-reply holds the very next call.
   // A call the person asked for by writing to an agent: the messaging tool to
   // that agent, and the lookup that loads the tool, which the child keeps
   // deferred. Spent by the messaging call, so it answers for that one alone.
@@ -1886,6 +1831,13 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     return JSON.stringify(decided.input) === JSON.stringify(input) ? null : { kind: 'change', input: decided.input }
   }
 
+  // Whether Manual sends this call to a card even where the CLI would run it
+  // unasked. 'default' already asks before edits and most commands, but it
+  // runs the commands it judges read-only and whatever the person's own allow
+  // rules name; Manual promises a card for every action that changes something
+  // or reaches out. Read-only lookups still run, and questions and plans reach
+  // canUseTool anyway. Read from the session's preset, not the child's, so
+  // choosing Manual mid-reply holds the very next call.
   function manualAsks(state: SessionState, toolName: string): boolean {
     // Don't ask is at Manual's level and asks about nothing: what its rules do
     // not allow is refused, not carded.
@@ -2417,7 +2369,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       if (waiting.length > 0)
         turn.queue.push(
           eventFor(state, 'session_updated', {
-            notice: waitingNotice(waiting),
+            // "The new effort and the attached skills will apply …"
+            notice: copy.main.providers.claudeAgentProvider.willApplyOnceBackgroundWorkFinishes(waiting),
           }),
         )
 
@@ -2441,16 +2394,16 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       const leadingCommand = leadingCommandFor(input.message, { cli: CLAUDE_COMMANDS_CLI, cwd: state.workspaceRoot })
       const opensWithCommand = leadingCommand !== null
       state.clearing = leadingCommand !== null && CLEAR_COMMAND_NAMES.has(leadingCommand)
-      // Skills that wait for background work are not loaded yet, so the note
-      // does not name them.
-      const skillsLoaded = !skillsWaiting
       // A handoff's pointer goes ahead of the first message that is not a
       // command, once: a command is the CLI's to run, and read after the
       // pointer it would be prose. It waits for the next message instead.
-      const seed = state.handoff?.owed && !opensWithCommand ? (state.handoff.seed ?? handoffSeedText(state)) : null
+      const seed =
+        state.handoff?.owed && !opensWithCommand ? (state.handoff.seed ?? handoffSeedText(state.handoff.path)) : null
+      // Skills that wait for background work are not loaded yet, so the note
+      // does not name them.
       // not-copy: This is the message that the agent reads as its input.
       const message =
-        input.skills?.length && skillsLoaded && !opensWithCommand
+        input.skills?.length && !skillsWaiting && !opensWithCommand
           ? `Use the attached skills: ${input.skills.map(attachedSkillName).join(', ')}.\n\n${input.message}`
           : input.message
       if (!turn.queue.closed) {
@@ -2680,12 +2633,6 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       return { ok: true }
     },
 
-    // Live model switch. The model is recorded for every later turn and pushed
-    // into the running query (the SDK's `setModel`, which takes effect on the
-    // next message it reads). A query that refuses is replaced instead when no
-    // turn is running: the next turn respawns it with `resume` on the new
-    // model, so the conversation continues. Mid-turn the reply on screen
-    // finishes on the model it started with.
     // The child is started for it when the chat is resting: its servers are
     // its own, and only a running one can reconnect or sign in to one.
     async mcpServerAction(input) {
@@ -2739,6 +2686,12 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       return { ok: true }
     },
 
+    // Live model switch. The model is recorded for every later turn and pushed
+    // into the running query (the SDK's `setModel`, which takes effect on the
+    // next message it reads). A query that refuses is replaced instead when no
+    // turn is running: the next turn respawns it with `resume` on the new
+    // model, so the conversation continues. Mid-turn the reply on screen
+    // finishes on the model it started with.
     async setModel(input: MockAdapterModelInput): Promise<ConversationProviderPermissionResult> {
       const state = sessions.get(input.sessionId)
       if (!state)
@@ -2887,15 +2840,15 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       return true
     },
 
-    // The agent is stopped as a task, by the id the child reported it under.
-    // The child then reports it `stopped`, which ends its lane as any agent's
-    // end does (mapTaskMessage); a foreground one's call returns, and the turn
-    // that made it carries on without it. A refusal or no answer is no stop.
     expectSubagentMessage(sessionId: string, taskId: string): void {
       const state = sessions.get(sessionId)
       if (state) (state.expectedAgentMessages ??= new Set()).add(taskId)
     },
 
+    // The agent is stopped as a task, by the id the child reported it under.
+    // The child then reports it `stopped`, which ends its lane as any agent's
+    // end does (mapTaskMessage); a foreground one's call returns, and the turn
+    // that made it carries on without it. A refusal or no answer is no stop.
     async stopSubagent(sessionId: string, toolUseId: string): Promise<boolean> {
       const state = sessions.get(sessionId)
       const q = state?.query
@@ -3131,17 +3084,13 @@ export async function sweepStaleSkillPlugins(tempDir: string): Promise<void> {
   const staged = stagedPluginsDirectory(tempDir)
   for (const name of await readdir(staged)) {
     const owner = /^(\d+)-/.exec(name)?.[1]
-    if (!owner || isRunning(Number(owner))) continue
+    if (!owner || processIsRunning(Number(owner))) continue
     const path = join(staged, name)
     const info = await lstat(path).catch(() => null)
     if (!info?.isDirectory() || info.isSymbolicLink() || info.mtimeMs >= startedAt) continue
     if (uid !== undefined && info.uid !== uid) continue
     await rm(path, { recursive: true, force: true }).catch(() => undefined)
   }
-}
-
-function isRunning(pid: number): boolean {
-  return pid === process.pid || processIsRunning(pid)
 }
 
 // How long a child has to answer a control request — a permission-mode switch,
@@ -3183,12 +3132,6 @@ function toolDisplays(meta: unknown): Map<string, { displayTitle?: string; serve
   return displays
 }
 
-// "The new effort and the attached skills will apply …": what a turn left
-// waiting for the chat's background work, as the notice that says so.
-function waitingNotice(waiting: string[]): string {
-  return copy.main.providers.claudeAgentProvider.willApplyOnceBackgroundWorkFinishes(waiting)
-}
-
 // The SDK's `askSideQuestion`, which its typings do not declare yet: the
 // question, the side questions before it as `{ question, response }`, and an
 // abort signal; null when it was called off.
@@ -3227,6 +3170,17 @@ function answeredWithin(
     ms,
     false,
   )
+}
+
+/** The PreToolUse hook's answer about a call: refused, or asked about on a card. */
+function beforeTool(
+  permissionDecision: 'deny' | 'ask',
+  permissionDecisionReason: string,
+  changed: { updatedInput?: Record<string, unknown> } = {},
+): HookJSONOutput {
+  return {
+    hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision, permissionDecisionReason, ...changed },
+  }
 }
 
 /** Whether Claude Code runs as root here: it is spawned with this process's own user. */
@@ -3355,8 +3309,7 @@ export function buildUserMessageContent(
 ): SDKUserMessage['message']['content'] {
   if (!attachments || attachments.length === 0) return message
   const blocks: Exclude<SDKUserMessage['message']['content'], string> = []
-  const commandLast = opensWithCommand
-  if (message && !commandLast) blocks.push({ type: 'text', text: message })
+  if (message && !opensWithCommand) blocks.push({ type: 'text', text: message })
   for (const attachment of attachments) {
     blocks.push({
       type: 'image',
@@ -3369,7 +3322,7 @@ export function buildUserMessageContent(
       },
     })
   }
-  if (commandLast) blocks.push({ type: 'text', text: message })
+  if (opensWithCommand) blocks.push({ type: 'text', text: message })
   return blocks
 }
 
@@ -3884,7 +3837,7 @@ export function mapSdkMessage(
     }
     case 'system': {
       if (message.subtype === 'local_command_output') {
-        if (typeof message.content === 'string') commandOutput(stripLocalCommandTags(message.content), undefined)
+        if (typeof message.content === 'string') commandOutput(message.content, undefined)
         break
       }
       // A model call failed and the CLI will try it again after a wait. It
@@ -4007,19 +3960,11 @@ export function mapSdkMessage(
         // reading per request rather than per turn, because a turn of tool
         // rounds sends the conversation many times over and the sum of those
         // is not anything the window ever held.
-        const contextUsed = requestContextTokens(requestUsage)
-        if (contextUsed !== null) {
-          state.contextPromptTokens = contextUsed
+        if (promptCache) {
+          state.contextPromptTokens = promptCache.recacheTokens
           state.contextOutputTokens = 0
+          events.push(eventFor(state, 'usage_updated', { turnId, promptCache, contextUsed: promptCache.recacheTokens }))
         }
-        if (promptCache || contextUsed !== null)
-          events.push(
-            eventFor(state, 'usage_updated', {
-              turnId,
-              ...(promptCache ? { promptCache } : {}),
-              ...(contextUsed !== null ? { contextUsed } : {}),
-            }),
-          )
         break
       }
       // What the request wrote back joins the context too; the closing usage
@@ -4520,7 +4465,6 @@ function mapTaskMessage(
     for (const agent of subagents.values()) if (agent.taskId === taskId) return agent
     return undefined
   }
-  const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
 
   switch (message.subtype) {
     case 'task_started': {
@@ -4659,7 +4603,6 @@ function mapBackgroundTaskMessage(
 ): ConversationEvent[] {
   const tasks = state.tasks
   if (!tasks) return []
-  const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
   const before = JSON.stringify(backgroundWorkList(state))
   const taskId = text(message.task_id)
   switch (message.subtype) {
@@ -4764,6 +4707,11 @@ function unescapeMarkup(text: string): string {
   return text.replace(/&(lt|gt|quot|apos|#39|amp);/g, (_, name: string) => MARKUP_ENTITIES[name]!)
 }
 
+/** A string with something in it, trimmed. */
+function text(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined
+}
+
 function readString(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined
 }
@@ -4814,23 +4762,14 @@ function subagentLaneFields(
   return { subagentLane: true, ...(subagentType ? { subagentType } : {}) }
 }
 
-// Where the provider session stands as a turn ends, carried on that end so a
-// later rewind can go back to it (ConversationProviderCursor). Absent until
-// this process has seen an entry of the session: a point it cannot name is no
-// point to go back to.
-// The file a handoff saved.
-function handoffAgentPath(state: Pick<SessionState, 'handoff'>): string {
-  return state.handoff?.path ?? ''
-}
-
 /**
  * What a handed-off session's first message opens with, the person's words
  * following after a blank line. The wording is the person's choice (owner
  * ruling 2026-10-21) and nothing is added to it.
  */
-function handoffSeedText(state: Pick<SessionState, 'handoff'>): string {
+function handoffSeedText(path: string): string {
   // not-copy: this opens the first message that the agent receives as its input, so it is a prompt and not words that the app shows.
-  return `You're picking up a conversation from an earlier session, which was handed off to save cost. The text of that conversation (messages only, no tool calls) is at \`${handoffAgentPath(state)}\`. Read it to see where things stood.`
+  return `You're picking up a conversation from an earlier session, which was handed off to save cost. The text of that conversation (messages only, no tool calls) is at \`${path}\`. Read it to see where things stood.`
 }
 
 /**
@@ -4845,8 +4784,7 @@ function handoffSeedText(state: Pick<SessionState, 'handoff'>): string {
  * the read asks like any other.
  */
 function handoffReadRule(state: Pick<SessionState, 'handoff'>): string | null {
-  if (!state.handoff) return null
-  return absoluteReadRule(handoffAgentPath(state), '')
+  return state.handoff ? absoluteReadRule(state.handoff.path, '') : null
 }
 
 /** A `Read` allow rule for each folder the session may read outside its workspace, and everything in it. */
@@ -4874,6 +4812,10 @@ function absoluteReadRule(agentPath: string, suffix: string): string | null {
   return `Read(/${posix.startsWith('/') ? posix : `/${posix}`}${suffix})`
 }
 
+// Where the provider session stands as a turn ends, carried on that end so a
+// later rewind can go back to it (ConversationProviderCursor). Absent until
+// this process has seen an entry of the session: a point it cannot name is no
+// point to go back to.
 function providerCursorPayload(state: { providerSessionId: string | null; lastChainUuid?: string | null }): {
   providerCursor?: { sessionId: string; at: string }
 } {
@@ -4987,20 +4929,6 @@ function readRequestPromptCache(
   if (numberOr(writes?.ephemeral_1h_input_tokens, 0) > 0) state.promptCacheTtl = '1h'
   else if (numberOr(writes?.ephemeral_5m_input_tokens, 0) > 0) state.promptCacheTtl = '5m'
   return { ttl: state.promptCacheTtl ?? null, cached: written + read > 0, recacheTokens }
-}
-
-/**
- * How many tokens one request of the main chain sent: its fresh input, what it
- * wrote to the prompt cache and what it read from it. Null when the usage says
- * nothing, so an empty `message_start` is not a window emptied to zero.
- */
-function requestContextTokens(usage: Record<string, unknown> | null): number | null {
-  if (!usage) return null
-  const total =
-    numberOr(usage.input_tokens, 0) +
-    numberOr(usage.cache_creation_input_tokens, 0) +
-    numberOr(usage.cache_read_input_tokens, 0)
-  return total > 0 ? total : null
 }
 
 /**
