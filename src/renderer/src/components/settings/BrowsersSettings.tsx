@@ -9,10 +9,9 @@ import { SettingCard, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
 
-// Settings → Remote, in a web tab: the browsers paired with this server
-// (phase 9 spec, 6.2, 14.9). Every paired browser is listed with where it
-// paired from and when it was last seen, and is removed here; removing one
-// closes its connections at once. A browser asking to pair by approval waits
+// Settings → Remote, in a web tab: the browsers paired with this server.
+// Every paired browser is listed with where it paired from and when it was
+// last seen, and is removed here; removing one closes its connections at once. A browser asking to pair by approval waits
 // here until the owner types the six digits it shows. That is how another
 // browser, a phone's included, is paired from a tab: no tab is handed a
 // pairing link (a one-time credential), so a stolen session cannot mint one.

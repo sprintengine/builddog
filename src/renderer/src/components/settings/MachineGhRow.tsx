@@ -197,7 +197,7 @@ function GhSettingState({
 export function useWslGh(hostId: string | null, recheck: number): HostGhStatus | null | 'loading' {
   const [status, setStatus] = React.useState<HostGhStatus | null | 'loading'>('loading')
   React.useEffect(() => {
-    if (!hostId || typeof gitApi.probeHostGh !== 'function') {
+    if (!hostId) {
       setStatus(null)
       return
     }

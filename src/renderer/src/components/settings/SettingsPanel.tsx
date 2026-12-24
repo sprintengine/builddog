@@ -457,14 +457,6 @@ export function VersionControlSections({ githubToken }: { githubToken: React.Rea
   const platform = hostPlatform()
 
   const runProbe = useCallback(async () => {
-    if (typeof gitApi.probeVersionControlProviders !== 'function') {
-      // An older preload than this renderer. Named as the missing capability it
-      // is, rather than letting the call throw a TypeError whose message would
-      // reach the screen as "… is not a function".
-      setProbeStatus('error')
-      setProbeError(null)
-      return
-    }
     setChecking(true)
     try {
       const results = await gitApi.probeVersionControlProviders()
@@ -872,7 +864,6 @@ export default function SettingsPanel({
   }, [])
 
   useEffect(() => {
-    if (typeof agentSkillsApi.skillsListSources !== 'function') return
     let cancelled = false
     void agentSkillsApi
       .skillsListSources()
@@ -1076,7 +1067,6 @@ export default function SettingsPanel({
   // renders in the same order, so arrow keys move in visual order.
   const tabIndexById = new Map(visibleSettingsTabs.map((tab, index) => [tab.id, index] as const))
   // Module-contributed sections trail the built-in groups as one final group.
-  // (The built-in Extensions tab folded into the Connectors surface — T3.)
   const moduleSectionTabs = visibleSettingsTabs.filter((tab) => tab.moduleSection)
   const railGroups = [
     ...settingsTabGroups

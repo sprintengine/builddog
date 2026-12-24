@@ -23,7 +23,7 @@ import { isImeKey } from '../../utils/imeKey'
 import { copy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
 
-// An SSH machine's parts of Settings › Machines (phase 8): its row's own
+// An SSH machine's parts of Settings › Machines: its row's own
 // actions, its detail, and the dialog that adds one. The row itself is the
 // machine list's (`MachinesSettingsTab`), as every machine's is. One field adds
 // a machine: a host from the SSH config, picked from the list under the field,
@@ -428,9 +428,9 @@ function AddSshMachineForm({ api, onAdded }: { api: Api; onAdded: () => void }):
   const [active, setActive] = useState(-1)
 
   useEffect(() => {
-    if (typeof api.sshEnvironmentSuggestions !== 'function') return
-    void Promise.resolve(api.sshEnvironmentSuggestions())
-      .then((names) => setSuggestions(Array.isArray(names) ? names : []))
+    void api
+      .sshEnvironmentSuggestions()
+      .then(setSuggestions)
       .catch(() => undefined)
   }, [api])
 
