@@ -2813,6 +2813,7 @@ test('NewAgentPanel', async () => {
             folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo',
             projectOptions: [],
             onSelectProject: () => {},
+            launchesInBackground: true,
             onLaunchRemote: async (launch: Record<string, unknown>) => {
               remoteLaunches.push(launch)
             },
@@ -2830,6 +2831,12 @@ test('NewAgentPanel', async () => {
           await act(async () => {
             typeIntoComposer(field, 'hi')
           })
+          // A chat there opens as it starts, so the send offers no "keeps New chat open".
+          await act(async () => view.container.querySelector<HTMLElement>('[data-composer-send]')!.focus())
+          assert.equal(
+            dom.window.document.querySelector('[role="tooltip"]')?.textContent,
+            'Starts Claude Code as a chat',
+          )
           await act(async () => {
             field.dispatchEvent(
               new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),

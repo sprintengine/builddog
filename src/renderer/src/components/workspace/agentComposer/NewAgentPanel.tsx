@@ -3760,7 +3760,7 @@ export default function NewAgentPanel({
   // The second line of the send's tooltip, where the door can stay: the chord
   // as this platform spells it, for the person who starts several in a row.
   const launchInBackgroundLabel =
-    launchesInBackground && !extensionMode && !remoteTarget && launchInBackgroundKeys[0]
+    launchesInBackground && !extensionMode && carriesMode && launchInBackgroundKeys[0]
       ? renderKeybinding(launchInBackgroundKeys[0], keyPlatform)
       : null
   const launchInBackgroundHint = launchInBackgroundLabel
