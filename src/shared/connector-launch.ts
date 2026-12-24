@@ -33,15 +33,6 @@ type ResolvedConnectorLaunch = {
 export type ConnectorLaunchResolution =
   { ok: true; resolved: ResolvedConnectorLaunch } | { ok: false; title: string; message: string }
 
-/**
- * Can this connector be launched at all? Only an installed, enabled server —
- * the config carries the user's own env and header edits, and there is no
- * template left to launch a server nobody installed.
- */
-export function connectorCanLaunch(installed: boolean): boolean {
-  return installed
-}
-
 /** The isolated single-server MCP config a connector launch writes. */
 export function connectorMcpSettings(server: McpServerConfig): McpSettings {
   return { syncEnabled: true, servers: { [server.id]: server } }
@@ -53,9 +44,12 @@ export function resolveConnectorLaunchFrom(input: {
 }): ConnectorLaunchResolution {
   const { connectorId, installedServers } = input
   const installedEntry = installedServers?.[connectorId]
+  // Only an installed, enabled server launches: the config carries the user's
+  // own env and header edits, and there is no template left to launch a server
+  // nobody installed.
   const installed = installedEntry?.enabled ? installedEntry : undefined
 
-  if (!connectorCanLaunch(installed != null)) {
+  if (!installed) {
     const name = installedEntry?.name ?? connectorId
     if (installedEntry) {
       return {

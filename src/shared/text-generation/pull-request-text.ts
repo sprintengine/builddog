@@ -23,6 +23,7 @@ import {
   type TextGenerationWritingStyle,
 } from './writing-style'
 import { isRecord } from '../records'
+import { parsedJsonIn } from './json-output'
 
 /** How much of each input the model sees. The commits and the summary say what changed; the patch says how. */
 export const MAX_PULL_REQUEST_COMMITS_CHARS = 12_000
@@ -108,22 +109,12 @@ export function buildPullRequestTextPrompt(input: PullRequestTextInput): string 
  */
 export function readPullRequestTextOutput(output: unknown): PullRequestText | null {
   if (isRecord(output)) {
-    const { title, body } = output as { title?: unknown; body?: unknown }
+    const { title, body } = output
     return sanitizePullRequestText(typeof title === 'string' ? title : null, typeof body === 'string' ? body : '')
   }
   if (typeof output !== 'string') return null
-  const text = output.trim()
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text)?.[1]?.trim()
-  const start = text.indexOf('{')
-  const end = text.lastIndexOf('}')
-  for (const candidate of [text, fenced, start !== -1 && end > start ? text.slice(start, end + 1) : null]) {
-    if (!candidate) continue
-    try {
-      const parsed: unknown = JSON.parse(candidate)
-      if (parsed && typeof parsed === 'object') return readPullRequestTextOutput(parsed)
-    } catch {
-      // not JSON; try the next shape
-    }
+  for (const parsed of parsedJsonIn(output.trim())) {
+    if (isRecord(parsed)) return readPullRequestTextOutput(parsed)
   }
   return null
 }

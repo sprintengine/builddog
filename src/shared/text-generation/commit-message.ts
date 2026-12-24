@@ -24,6 +24,7 @@ import {
   type TextGenerationWritingStyle,
 } from './writing-style'
 import { isRecord } from '../records'
+import { parsedJsonIn } from './json-output'
 
 /** A drafted commit message, as the Studio protocol carries it (`commitMessage.draft`). */
 export type { CommitMessageText }
@@ -129,7 +130,7 @@ export function buildCommitMessagePrompt(input: CommitMessageInput): string {
  */
 export function readCommitMessageOutput(output: unknown, options: { conventional: boolean }): CommitMessageText | null {
   if (isRecord(output)) {
-    const { subject, body } = output as { subject?: unknown; body?: unknown }
+    const { subject, body } = output
     return sanitizeCommitMessage(
       typeof subject === 'string' ? subject : null,
       typeof body === 'string' ? body : '',
@@ -137,18 +138,8 @@ export function readCommitMessageOutput(output: unknown, options: { conventional
     )
   }
   if (typeof output !== 'string') return null
-  const text = output.trim()
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text)?.[1]?.trim()
-  const start = text.indexOf('{')
-  const end = text.lastIndexOf('}')
-  for (const candidate of [text, fenced, start !== -1 && end > start ? text.slice(start, end + 1) : null]) {
-    if (!candidate) continue
-    try {
-      const parsed: unknown = JSON.parse(candidate)
-      if (isRecord(parsed)) return readCommitMessageOutput(parsed, options)
-    } catch {
-      // not JSON; try the next shape
-    }
+  for (const parsed of parsedJsonIn(output.trim())) {
+    if (isRecord(parsed)) return readCommitMessageOutput(parsed, options)
   }
   return null
 }

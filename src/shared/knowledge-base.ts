@@ -22,6 +22,7 @@ export {
   parseGitHubRepository,
   shortenHome,
 } from '../../packages/studio-protocol/src/agent-setup'
+import { normalizeFolderKey } from './project-hue'
 import { isRecord } from './records'
 
 export type KnowledgeBaseKind = KnowledgeBaseSetting['kind']
@@ -86,14 +87,10 @@ export function normalizeProjectRootKey(value: string | null | undefined): strin
   return normalized || null
 }
 
-function pathKey(value: string): string {
-  return value.replace(/\\/g, '/').replace(/\/+$/u, '').toLowerCase()
-}
-
 /** Whether `child` is `parent` or inside it, by the path as written (either separator, any case). */
 export function isKnowledgePathInside(parent: string, child: string): boolean {
-  const a = pathKey(parent)
-  const b = pathKey(child)
+  const a = normalizeFolderKey(parent)
+  const b = normalizeFolderKey(child)
   return b === a || b.startsWith(`${a}/`)
 }
 

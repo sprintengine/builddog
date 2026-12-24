@@ -7,6 +7,7 @@ import type {
   WorkspaceWindowId,
   WorkspaceWindowState,
 } from './workspace'
+import { normalizeFolderKey } from './project-hue'
 import { workspaceProjectRootOf } from './worktree-paths'
 import {
   formatEnvironmentRoute,
@@ -1107,7 +1108,7 @@ function ensureWorkspaceWindow(
 
 function workspaceFolderKey(value: string | null | undefined): string | null {
   const trimmed = value?.trim()
-  return trimmed ? trimmed.replace(/\\/g, '/').replace(/\/+$/u, '').toLowerCase() : null
+  return trimmed ? normalizeFolderKey(trimmed) : null
 }
 
 /**

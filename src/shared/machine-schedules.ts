@@ -3,6 +3,7 @@ import { STUDIO_SCHEDULES_CAPABILITY } from '../../packages/studio-protocol/src/
 import type { StudioSchedule } from '../../packages/studio-protocol/src/schedules'
 import type { EnvironmentClients } from './environment-clients'
 import { copy } from './copy'
+import { errorMessage } from './errors'
 
 // The schedules of the machines this desktop owns (an SSH machine's, a WSL
 // distribution's), as the agents' `schedule.*` tools reach them: each read
@@ -28,8 +29,6 @@ export type MachineSchedules = {
   ): Promise<{ ok: true; schedule?: StudioSchedule; workspaceId?: string } | { ok: false; message: string }>
 }
 
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
-
 /** How long a machine is waited on before it is said to be unreachable: a machine away must not hold the tool. */
 const MACHINE_READ_MS = 10_000
 
@@ -53,7 +52,7 @@ export function createMachineSchedules(deps: {
     const reached = await deps.clients.clientFor(route, STUDIO_SCHEDULES_CAPABILITY).catch((error: unknown) => ({
       ok: false as const,
       code: 'unavailable',
-      message: messageOf(error),
+      message: errorMessage(error),
     }))
     return reached.ok ? reached : { ok: false, message: reached.message }
   }
@@ -69,7 +68,7 @@ export function createMachineSchedules(deps: {
               const listed = await reached.client.request('schedules.list', {})
               return { schedules: listed.schedules.map((schedule) => ({ route, machine: reached.name, schedule })) }
             } catch (error) {
-              return { error: `${reached.name}: ${messageOf(error)}` }
+              return { error: `${reached.name}: ${errorMessage(error)}` }
             }
           })(),
           deps.readTimeoutMs ?? MACHINE_READ_MS,
@@ -106,7 +105,7 @@ export function createMachineSchedules(deps: {
             return { ok: true }
         }
       } catch (error) {
-        return { ok: false, message: `${found.machine}: ${messageOf(error)}` }
+        return { ok: false, message: `${found.machine}: ${errorMessage(error)}` }
       }
     },
   }
