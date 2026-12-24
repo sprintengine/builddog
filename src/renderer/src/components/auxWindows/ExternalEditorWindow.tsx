@@ -754,7 +754,7 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
         ) : null}
         <div ref={contentRef} tabIndex={-1} className="relative min-h-0 min-w-0 flex-1 outline-none">
           {isMarkdown && activeTextBuffer ? (
-            <div className="absolute right-3 top-3 z-10">
+            <div className="absolute right-3 top-3 z-[var(--z-sticky)]">
               <Tooltip
                 content={
                   markdownPreviewTooLarge

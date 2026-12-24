@@ -274,6 +274,7 @@ export const en = {
         tours: 'Tours',
         noToursYet: 'No tours yet',
         closed: ' · closed',
+        steps: (count: number) => (count === 1 ? '1 step' : `${count} steps`),
         justNow: 'just now',
         minutesAgo: (minutes: number) => `${minutes} min ago`,
         hoursAgo: (hours: number) => `${hours} h ago`,

@@ -68,7 +68,7 @@ export function TourMenu({
             key={tour.id}
             checked={tour.id === currentTourId}
             selection="one-of"
-            hint={`${tour.stepCount} ${tour.stepCount === 1 ? 'step' : 'steps'}${tour.authorName ? ` · ${tour.authorName}` : ''} · ${ago(tour.updatedAt, now)}${tour.closed ? copy.auxWindows.tours.tourMenu.closed : ''}`}
+            hint={`${copy.auxWindows.tours.tourMenu.steps(tour.stepCount)}${tour.authorName ? ` · ${tour.authorName}` : ''} · ${ago(tour.updatedAt, now)}${tour.closed ? copy.auxWindows.tours.tourMenu.closed : ''}`}
             onClick={() => {
               setOpen(false)
               onOpen(tour.id)
