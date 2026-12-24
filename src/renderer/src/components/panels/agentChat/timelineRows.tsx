@@ -56,7 +56,7 @@ import { markdownClipboardHtml } from '../../../utils/markdownClipboardHtml'
 import { useMessageCopyMenu } from './messageCopyMenu'
 import { ReasoningBlock, ReasoningBox } from './reasoningBlock'
 import { SideQuestionMarker, type KeptSideQuestion } from './sideQuestion'
-import { CompactionDivider, HandoffDivider, TurnMeta } from './turnMeta'
+import { CompactionDivider, HandoffDivider, MESSAGE_ACTION_REVEAL, TurnMeta } from './turnMeta'
 import { CommandOutputRow } from './commandOutputRow'
 import { CheckGlyph, ChevronRightGlyph, ThoughtGlyph, ToolKindGlyph } from './toolRows/ToolKindGlyph'
 import { WorkflowRow } from './workflowBoard'
@@ -148,13 +148,6 @@ export type TimelineChrome = {
   // Compacts the conversation, for a turn that no longer fit its context window.
   onCompact?: () => void
 }
-
-// A message's actions (copy, clock, revert) rest hidden so a read-through is
-// text only. A pointer reveals them over the row, the keyboard reveals them as
-// focus enters the row, and a touch screen, which has no hover to ask with,
-// always shows them.
-const MESSAGE_ACTION_REVEAL =
-  'opacity-0 group-hover/conversation:opacity-100 group-focus-within/conversation:opacity-100 pointer-coarse:opacity-100'
 
 export const TimelineRow = React.memo(function TimelineRow({
   row,
@@ -1134,7 +1127,7 @@ export const SubagentLane = memo(function SubagentLane({ tool }: { tool: Transcr
             <IconButton
               size="xs"
               aria-label={appCopy.panels.agentChat.timelineRows.open(subagentLaneLabel(tool))}
-              className="shrink-0 opacity-0 focus-visible:opacity-100 group-hover/lane:opacity-100"
+              className="shrink-0 opacity-0 focus-visible:opacity-100 group-hover/lane:opacity-100 pointer-coarse:opacity-100"
               onClick={() => openAgents(tool.id, laneName(tool))}
             >
               <OpenInPaneGlyph />

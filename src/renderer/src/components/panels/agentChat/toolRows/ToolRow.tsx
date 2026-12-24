@@ -90,7 +90,7 @@ export function ToolPanel({
   return (
     <div className="group/tool-panel relative rounded-sm border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)]">
       {copyText ? (
-        <div className="absolute right-1 top-1 opacity-0 group-hover/tool-panel:opacity-100 focus-within:opacity-100">
+        <div className="absolute right-1 top-1 opacity-0 group-hover/tool-panel:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
           <CopyGlyphButton
             text={copyText}
             html={copyHtml}
@@ -217,13 +217,13 @@ function CommandPanel({
             text={command}
             label={appCopy.panels.agentChat.toolRows.toolRow.copyCommand}
             size="xs"
-            className="opacity-0 group-hover/tool-panel:opacity-100 focus-within:opacity-100"
+            className="opacity-0 group-hover/tool-panel:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100"
           />
         ) : null}
       </div>
       {output ? (
         <div className="group/tool-output relative border-t border-[color:var(--border-subtle)]">
-          <div className="absolute right-1 top-1 opacity-0 group-hover/tool-output:opacity-100 focus-within:opacity-100">
+          <div className="absolute right-1 top-1 opacity-0 group-hover/tool-output:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
             <CopyGlyphButton text={output} label={appCopy.panels.agentChat.toolRows.toolRow.copyOutput} size="xs" />
           </div>
           <div
