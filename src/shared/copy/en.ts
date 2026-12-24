@@ -18843,7 +18843,6 @@ export const en = {
       },
       // src/renderer/src/components/workspace/agentComposer/ProjectScopePicker.tsx
       projectScopePicker: {
-        couldNotCloneTheRepository: 'Couldn’t clone the repository.',
         cloned: (value: unknown) => `Cloned ${value}`,
         couldNotCreateTheProject: 'Couldn’t create the project.',
         created: (label: unknown) => `Created ${label}`,
