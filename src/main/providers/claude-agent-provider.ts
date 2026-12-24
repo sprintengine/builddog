@@ -1440,23 +1440,6 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     const installed = await installedCli(state.cliRuntimes).catch(() => null)
     await swept
     assertSpawnWanted(state, generation)
-    const skillPlugin = state.skillIds?.length
-      ? await stageAttachedSkills(tempDir, state.workspaceRoot, state.skillIds)
-      : null
-    // A project whose commands cannot be read starts its chat without them.
-    const projectCommands = await stageProjectCommands(tempDir, state.workspaceRoot).catch(() => null)
-    try {
-      assertSpawnWanted(state, generation)
-    } catch (error) {
-      if (skillPlugin) removeSkillPlugin(skillPlugin)
-      if (projectCommands) removeSkillPlugin(projectCommands.dir)
-      throw error
-    }
-    state.skillPluginDir = skillPlugin
-    state.projectCommands = projectCommands
-    const plugins = [skillPlugin, projectCommands?.dir, ...extensions.pluginDirs].filter((dir): dir is string =>
-      Boolean(dir),
-    )
     // A resume walks the session file back from its newest entry; a gap a
     // crash left in it would bring back only the messages after the gap.
     let savedCostUsd = 0
@@ -1490,27 +1473,38 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         const stored = await readStoredClaudeTasks(configDir, listId)
         if (stored && state.claudeTasks === undefined) state.claudeTasks = stored
       }
-      try {
-        assertSpawnWanted(state, generation)
-      } catch (error) {
-        if (skillPlugin) removeSkillPlugin(skillPlugin)
-        state.skillPluginDir = null
-        if (projectCommands) removeSkillPlugin(projectCommands.dir)
-        state.projectCommands = null
-        throw error
-      }
+      assertSpawnWanted(state, generation)
     }
-    const inputQueue = new PushStream<SDKUserMessage>()
-    const abort = new AbortController()
-    const permissionMode = nativePermissionMode(state, state.mode)
     // Claude Code refuses to start as root while bypass is allowed at all, the
     // opt-in included, and exits before the first message. A machine that
     // runs it as root (a container whose user is uid 0) gets no opt-in, and a
     // chat set to Bypass there says why it cannot run, instead of the CLI's
     // own message about a flag that the person never chose.
     const asRoot = runsAsRoot()
-    if (asRoot && permissionMode === 'bypassPermissions')
-      throw new Error(copy.main.providers.claudeAgentProvider.bypassCannotRunAsRoot)
+    const skillPlugin = state.skillIds?.length
+      ? await stageAttachedSkills(tempDir, state.workspaceRoot, state.skillIds)
+      : null
+    // A project whose commands cannot be read starts its chat without them.
+    const projectCommands = await stageProjectCommands(tempDir, state.workspaceRoot).catch(() => null)
+    const permissionMode = nativePermissionMode(state, state.mode)
+    // The last that can refuse the start. Nothing waits from here until the
+    // child has these folders, so one refused is one to remove them for.
+    try {
+      assertSpawnWanted(state, generation)
+      if (asRoot && permissionMode === 'bypassPermissions')
+        throw new Error(copy.main.providers.claudeAgentProvider.bypassCannotRunAsRoot)
+    } catch (error) {
+      if (skillPlugin) removeSkillPlugin(skillPlugin)
+      if (projectCommands) removeSkillPlugin(projectCommands.dir)
+      throw error
+    }
+    state.skillPluginDir = skillPlugin
+    state.projectCommands = projectCommands
+    const plugins = [skillPlugin, projectCommands?.dir, ...extensions.pluginDirs].filter((dir): dir is string =>
+      Boolean(dir),
+    )
+    const inputQueue = new PushStream<SDKUserMessage>()
+    const abort = new AbortController()
     const handoffRule = handoffReadRule(state)
     const allowedTools = [
       ...(state.allowedTools ?? []),
