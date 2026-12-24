@@ -117,7 +117,6 @@ export function claudeReceiptRoots(
   return roots
 }
 
-/** Discovery is independent of the catalogue and never installs anything. */
 /**
  * The artwork a skill in `path` wears: a skill a CLI plugin brings, by the
  * plugin's name; a copy the app installed, by the source and path its marker
@@ -311,14 +310,15 @@ export function createInstalledSkillsService(options: Options) {
     return roots
   }
 
-  async function fingerprint(path: string): Promise<string> {
+  async function fingerprint(path: string): Promise<{ stamp: string; content: Buffer; linked: boolean }> {
     const entry = await lstat(path)
     const content = await readFile(join(path, 'SKILL.md'))
-    return createHash('sha256')
+    const stamp = createHash('sha256')
       .update(`${entry.dev}:${entry.ino}:${entry.mtimeMs}:`)
       .update(await realpath(path))
       .update(content)
       .digest('hex')
+    return { stamp, content, linked: entry.isSymbolicLink() }
   }
 
   async function list(input: InstalledSkillsInput): Promise<InstalledSkillsResult> {
@@ -339,8 +339,12 @@ export function createInstalledSkillsService(options: Options) {
       await Promise.all(
         roots.map(async (root) => {
           let entries: string[]
+          let removable: boolean
           try {
             entries = await readdir(root.path)
+            // A symlinked parent is shared storage. Removing its child would
+            // mutate the shared target; only a leaf symlink is safe to unlink.
+            removable = !root.managed && (await realpath(root.path)) === root.path
           } catch (error) {
             if (!missing(error)) diagnostics.push(`${root.path}: ${message(error)}`)
             return
@@ -350,17 +354,11 @@ export function createInstalledSkillsService(options: Options) {
             const path = join(root.path, name)
             try {
               if (!(await stat(path)).isDirectory()) continue
-              const text = await readFile(join(path, 'SKILL.md'), 'utf8')
-              const metadata = parseSkillFrontmatter(text)
-              const entry = await lstat(path)
-              const stamp = await fingerprint(path)
+              const { stamp, content, linked } = await fingerprint(path)
+              const metadata = parseSkillFrontmatter(content.toString('utf8'))
               const id = createHash('sha256')
                 .update(`${contextKey(input)}:${path}:${stamp}`)
                 .digest('hex')
-              // A symlinked parent is shared storage. Removing its child would
-              // mutate the shared target; only a leaf symlink is safe to unlink.
-              const sharedParent = (await realpath(dirname(path))) !== resolve(dirname(path))
-              const removable = !root.managed && !sharedParent
               const pluginArtwork = await skillArtworkAt(path, root.plugin, artwork)
               skills.push({
                 id,
@@ -369,7 +367,7 @@ export function createInstalledSkillsService(options: Options) {
                 path,
                 scope: root.scope,
                 origin: root.origin,
-                linked: entry.isSymbolicLink(),
+                linked,
                 removable,
                 ...(pluginArtwork ? { pluginArtwork } : {}),
                 ...(!removable
@@ -408,7 +406,7 @@ export function createInstalledSkillsService(options: Options) {
       const current = await list(input)
       if (!current.ok) return current
       const skill = current.skills.find((row) => row.id === input.installationId)
-      if (!skill || (await fingerprint(seen.path)) !== seen.fingerprint)
+      if (!skill || (await fingerprint(seen.path)).stamp !== seen.fingerprint)
         return { ok: false, message: copy.main.installedSkillsService.thisInstallationChangedRefreshAnd }
       if (!skill.removable)
         return { ok: false, message: skill.removalNote || copy.main.installedSkillsService.thisSkillIsManaged }
