@@ -18,7 +18,7 @@ export type McpElicitation = {
   requestedSchema?: unknown
 }
 
-export type McpElicitationAnswer = {
+type McpElicitationAnswer = {
   action: 'accept' | 'decline' | 'cancel'
   content?: Record<string, string | number | boolean | string[]>
 }

@@ -87,7 +87,7 @@ export function toolImagesNotShown(content: unknown, kept: number): string {
  * has failed to be), and the step's `tool_output` waits for it, so a chat
  * that asks for a picture never finds its file missing.
  */
-export type ToolImageWrite = { paths: string[]; written: Promise<void> }
+type ToolImageWrite = { paths: string[]; written: Promise<void> }
 
 export type SaveToolResultImages = (input: {
   key: ConversationKey

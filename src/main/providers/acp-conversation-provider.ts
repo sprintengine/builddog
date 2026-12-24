@@ -1060,7 +1060,7 @@ const MAX_FRAME_BYTES = 16 * 1024 * 1024
 // `session/cancel`. The protocol has the prompt resolve as cancelled, and the
 // process is kept for the next turn; one that does not answer by then is
 // ended, so Stop always takes effect.
-export const ACP_CANCEL_GRACE_MS = 5_000
+const ACP_CANCEL_GRACE_MS = 5_000
 // How long an agent has to answer each request of its start. Reopening a long
 // conversation replays all of it, and starting its MCP servers can be slow.
 const ACP_STARTUP_REQUEST_MS = 90_000
@@ -3199,7 +3199,7 @@ type AcpEffort = AcpThinkingLevels & { own?: string }
 const THINKING_LEVELS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 
 /** The thinking levels among a session's config options. `default` is the agent's own choice rather than a level. */
-export function acpThinkingLevels(configOptions: readonly unknown[]): AcpThinkingLevels | undefined {
+function acpThinkingLevels(configOptions: readonly unknown[]): AcpThinkingLevels | undefined {
   const option = configOptions.find(
     (entry): entry is { id: string; currentValue?: unknown; options: unknown[] } =>
       isRecord(entry) &&

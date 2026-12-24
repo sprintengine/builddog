@@ -92,7 +92,7 @@ import { codexBillingOf, codexRateLimitUpdates, isCodexUsageLimitError } from '.
 import { CODEX_CHAT_REASONING_EFFORTS } from '../../shared/chat-reasoning-efforts'
 import { copy } from '../../shared/copy'
 
-export const CODEX_CONVERSATION_PROVIDER_ID = 'codex-agent'
+const CODEX_CONVERSATION_PROVIDER_ID = 'codex-agent'
 type RecordValue = Record<string, unknown>
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
 // A count Codex reported, or nothing: a null window (a model Codex has no size
@@ -118,7 +118,7 @@ const CODEX_INITIALIZE = {
 }
 // How long the read of the account's usage limits at start may take before it
 // is let go. It never holds a turn up; the pushes that follow replace it.
-export const CODEX_RATE_LIMITS_READ_TIMEOUT_MS = 3_000
+const CODEX_RATE_LIMITS_READ_TIMEOUT_MS = 3_000
 // How long a stopped turn waits for Codex to confirm it with `turn/completed`.
 // An app-server that never does is closed, so a hung turn can neither keep the
 // process alive nor refuse every later message as "already running a turn".
@@ -138,7 +138,7 @@ const CODEX_GOAL_PAUSE_TIMEOUT_MS = 2_000
 // turn up to 10 s, not its full start timeout. Set for this process only, as
 // an override above the person's `config.toml`; a Codex that predates the key
 // ignores it.
-export const CODEX_MCP_STARTUP_GRACE_MS = 10_000
+const CODEX_MCP_STARTUP_GRACE_MS = 10_000
 const CODEX_MCP_STARTUP_GRACE_ARGS = ['-c', `mcp_optional_startup_grace_ms=${CODEX_MCP_STARTUP_GRACE_MS}`]
 
 type ActiveTurn = {

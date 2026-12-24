@@ -101,7 +101,7 @@ function codexHomeFor(env: NodeJS.ProcessEnv): string {
  * of a folder on a disk that stopped answering never settles: past this, the
  * message goes out without the size.
  */
-export const CODEX_LOG_SIZE_DEADLINE_MS = 5_000
+const CODEX_LOG_SIZE_DEADLINE_MS = 5_000
 
 /** The error a start that timed out on `initialize` fails with. */
 export async function explainCodexInitializeTimeout(input: {

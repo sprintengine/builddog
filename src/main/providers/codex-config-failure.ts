@@ -24,7 +24,7 @@ import { spawnCliHostChild } from './cli-host-child'
 import { copy } from '../../shared/copy'
 
 /** How long the probe may run before the failure goes out without its cause. */
-export const CODEX_CONFIG_PROBE_TIMEOUT_MS = 5_000
+const CODEX_CONFIG_PROBE_TIMEOUT_MS = 5_000
 
 /** The most of the probe's output that is kept; the cause is in the first lines. */
 const PROBE_OUTPUT_LIMIT = 64 * 1024
@@ -48,7 +48,7 @@ export function isCodexConfigLoadFailure(message: string): boolean {
 }
 
 /** The file Codex could not read and why, from what Codex printed. */
-export type CodexConfigCause = {
+type CodexConfigCause = {
   path: string
   /** Codex's last word on it: `duplicate key`, `invalid type: ...`. */
   reason: string
@@ -84,7 +84,7 @@ export function parseCodexConfigError(output: string): CodexConfigCause | null {
 }
 
 /** One sentence naming the file and the fault, plus whose block is in it. */
-export function codexConfigCauseMessage(cause: CodexConfigCause, holdsAppBlock: boolean): string {
+function codexConfigCauseMessage(cause: CodexConfigCause, holdsAppBlock: boolean): string {
   const what = cause.source ? `${cause.reason} ${cause.source}` : cause.reason
   const lead = copy.main.providers.codexConfigFailure.codexCouldNotRead(cause.path, what, cause.line)
   if (!holdsAppBlock) return lead
@@ -147,7 +147,7 @@ async function readsAppBlock(path: string): Promise<boolean> {
  * `known` is Codex's own report already in hand (a `configWarning`, or the
  * failure itself when it carries the detail): the probe runs only without one.
  */
-export type CodexConfigFailureInput = {
+type CodexConfigFailureInput = {
   message: string
   known?: string | null
   command: string | null

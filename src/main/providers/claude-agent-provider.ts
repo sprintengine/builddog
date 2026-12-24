@@ -203,7 +203,7 @@ type SdkQueryFunction = typeof import('@anthropic-ai/claude-agent-sdk').query
 
 type InstalledClaude = Pick<CliAvailability, 'resolvedPath' | 'version'>
 
-export type ClaudeAgentProviderOptions = {
+type ClaudeAgentProviderOptions = {
   // What installed extensions hand the chat: their MCP servers beside the
   // session's own, and their skills as plugin folders. Read at each start.
   extensionContributions?: () => ChatExtensionContributions
@@ -3184,7 +3184,7 @@ function beforeTool(
 }
 
 /** Whether Claude Code runs as root here: it is spawned with this process's own user. */
-export function runsAsRoot(): boolean {
+function runsAsRoot(): boolean {
   return process.platform !== 'win32' && process.getuid?.() === 0
 }
 

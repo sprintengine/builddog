@@ -39,7 +39,7 @@ type PipedSpawnOptions = SpawnOptionsWithStdioTuple<StdioPipe, StdioPipe, StdioP
 }
 
 /** What `spawn` is called with for one CLI child. */
-export type CliHostSpawn = { file: string; args: string[]; options: PipedSpawnOptions }
+type CliHostSpawn = { file: string; args: string[]; options: PipedSpawnOptions }
 
 /**
  * How to start a CLI as a stdio child on this machine. `command` is the path

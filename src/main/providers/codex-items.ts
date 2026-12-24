@@ -5,8 +5,8 @@ import { copy } from '../../shared/copy'
 import { asRecord } from '../../shared/records'
 
 type RecordValue = Record<string, unknown>
-export type CodexTool = { name: string; kind: ConversationToolKind; input: RecordValue }
-export type CodexToolResult = {
+type CodexTool = { name: string; kind: ConversationToolKind; input: RecordValue }
+type CodexToolResult = {
   output: unknown
   status: 'ok' | 'error' | 'declined'
   exitCode?: number
