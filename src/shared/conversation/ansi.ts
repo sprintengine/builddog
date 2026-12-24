@@ -122,10 +122,12 @@ function sameStyle(a: Cell['style'], b: Cell['style']): boolean {
 function toLines(state: AnsiState): AnsiLine[] {
   return state.rows.map((row) => {
     const line: AnsiLine = []
+    let style: Cell['style'] | undefined
     for (const cell of row) {
-      const last = line.at(-1)
-      if (last && sameStyle(last, cell.style)) last.text += cell.text
+      // Cells written in one stretch share one style object, so most need no comparison.
+      if (style && (style === cell.style || sameStyle(style, cell.style))) line[line.length - 1].text += cell.text
       else line.push({ text: cell.text, ...cell.style })
+      style = cell.style
     }
     return line
   })
