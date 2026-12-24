@@ -3531,6 +3531,8 @@ function WorkspaceSidebar({
                         onChange={(event) => setRenamingRemote({ key: conversation.key, value: event.target.value })}
                         onBlur={commitRemoteRename}
                         onClick={(event) => event.stopPropagation()}
+                        // A double click selects a word here; on the row it starts the rename again.
+                        onDoubleClick={(event) => event.stopPropagation()}
                         onKeyDown={(event) => {
                           if (isImeKey(event)) return
                           if (event.key === 'Enter') commitRemoteRename()
@@ -5830,6 +5832,8 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
             onChange={(event) => setRenameValue(event.target.value)}
             onBlur={commitRename}
             onClick={(event) => event.stopPropagation()}
+            // A double click selects a word here; on the row it starts the rename again.
+            onDoubleClick={(event) => event.stopPropagation()}
             onKeyDown={(event) => {
               if (isImeKey(event)) return
               if (event.key === 'Enter') commitRename()

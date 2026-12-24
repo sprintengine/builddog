@@ -620,3 +620,18 @@ test("a double click renames another machine's chat, and a middle press settles 
   await middlePress('Build box chat')
   expect(asked()).toEqual(['settle u2'])
 })
+
+test('a double click in the rename field selects a word and keeps what was typed, on either kind of row', async () => {
+  await draw(LOCAL(), 'w1')
+  for (const name of ['Alpha', 'Ubuntu first']) {
+    act(() => void rowOf(name).dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
+    const field = renameField() ?? host.querySelector<HTMLInputElement>('[role="treeitem"] input')!
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'Typed so far')
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    act(() => void field.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
+    expect(field.value).toBe('Typed so far')
+    act(() => void field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  }
+})
