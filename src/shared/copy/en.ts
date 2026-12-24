@@ -284,10 +284,6 @@ export const en = {
         theQuestionWasNotSent: 'Your question wasn’t sent.',
         newTourReady: 'New tour ready →',
       },
-      // src/renderer/src/components/auxWindows/tours/useTourSession.ts
-      useTourSession: {
-        couldNotReadTheTour: 'Couldn’t open the tour.',
-      },
       // src/renderer/src/components/auxWindows/tours/tourModel.ts
       tourModel: {
         stepOf: (step: number, count: number) => `Step ${step} of ${count}`,

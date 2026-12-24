@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import type * as Monaco from 'monaco-editor'
 import type { DiffEditorHandle } from '../diffEditorHandle'
 
-import type { LiveTourStep, TourAsk } from '../../../../../shared/tours/tour-types'
+import type { LiveTour, LiveTourStep, TourAsk } from '../../../../../shared/tours/tour-types'
 import { tourStepLocation } from '../../../../../shared/tours/tour-ask'
 import { useGitTreeRevision } from '../../../hooks/useGitStatus'
 import { renderMarkdown } from '../../../utils/markdown'
@@ -105,8 +105,7 @@ export function useTourState({
   // tour's own repository's tree ticks are what re-read it.
   const [tourRepo, setTourRepo] = useState<string | null>(null)
   const tourTree = useGitTreeRevision(tourRepo)
-  const session = useTourSession(workspaceId, openTourId, tourTree)
-  const tour = session.tour
+  const tour = useTourSession(workspaceId, openTourId, tourTree)
   const liveRepo = tour && tour.revisions.head === 'worktree' ? tour.repoRoot : null
   useEffect(() => {
     setTourRepo(liveRepo)
@@ -148,7 +147,6 @@ export function useTourState({
     openTourId,
     setOpenTourId,
     tour,
-    error: session.error,
     started,
     setStarted,
     play,
@@ -425,38 +423,38 @@ export function useTourPlayer({
     },
     [active, goNext, goPrev],
   )
-  const stepByKeyRef = useRef<(direction: 'next' | 'prev') => void>(() => {})
-  stepByKeyRef.current = (direction) => (direction === 'next' ? goNext() : goPrev())
+  const stepByKey = (direction: 'next' | 'prev'): void => (direction === 'next' ? goNext() : goPrev())
 
   // ── Starting and leaving ───────────────────────────────────────────────
   // Whether the tour was already closed when the owner started it (replaying
   // one from the recent list). One the agent closes WHILE it plays ends the
   // playback; one that was closed to begin with plays like any other.
   const startedClosedRef = useRef(false)
+  // Playback begins at the step the tour was left on, or at the first.
+  const begin = useCallback(
+    (shown: LiveTour) => {
+      const resume = shown.steps.findIndex((entry) => entry.id === shown.playback.currentStepId)
+      setStarted(true)
+      setPlay((current) => visit(current, shown.steps, Math.max(resume, 0)))
+    },
+    [setStarted, setPlay],
+  )
   const start = useCallback(() => {
     if (!tour) return
     startedClosedRef.current = tour.closed
-    const resume = tour.playback.currentStepId
-      ? tour.steps.findIndex((entry) => entry.id === tour.playback.currentStepId)
-      : -1
-    setStarted(true)
-    setPlay((current) => visit(current, tour.steps, resume >= 0 ? resume : 0))
+    begin(tour)
     onTourSeen()
     // Start unmounts the button that had focus. The owner pressed it, so the
     // keyboard goes to the viewer it was pressed in — where `]` and `[` work —
     // rather than falling to the page.
     window.requestAnimationFrame(() => host?.closest<HTMLElement>('[tabindex="0"]')?.focus({ preventScroll: true }))
-  }, [tour, setStarted, setPlay, onTourSeen, host])
+  }, [tour, begin, onTourSeen, host])
   // A tour that was playing when the viewer last unmounted resumes by itself.
   useEffect(() => {
     if (!tour || started || state.resumeRef.current !== tour.id) return
     state.resumeRef.current = null
-    const resume = tour.playback.currentStepId
-      ? tour.steps.findIndex((entry) => entry.id === tour.playback.currentStepId)
-      : -1
-    setStarted(true)
-    setPlay((current) => visit(current, tour.steps, resume >= 0 ? resume : 0))
-  }, [tour, started, state.resumeRef, setStarted, setPlay])
+    begin(tour)
+  }, [tour, started, state.resumeRef, begin])
   useEffect(() => {
     onCurrentChange?.(openTourId ? { id: openTourId, playing: started } : null)
   }, [openTourId, started, onCurrentChange])
@@ -596,7 +594,7 @@ export function useTourPlayer({
     callout,
     fileCard,
     handleKey,
-    stepByKeyRef,
+    stepByKey,
     renamedFrom: active && currentItem && isTourItem(currentItem) ? (currentItem.originalRelativePath ?? null) : null,
   }
 }

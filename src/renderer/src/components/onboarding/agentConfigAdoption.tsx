@@ -48,10 +48,6 @@ export function planAgentConfigAdoption(input: {
   return { kind: 'adopt', workspaceRoot: root, mcpServerKeys: detected.mcpServerKeys, skillKeys: detected.skillKeys }
 }
 
-export function describeAdoptionCount(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`
-}
-
 // Honest read-out of the config adoption, surfaced as one line in
 // Settings → Agents. Renders nothing unless an adoption actually ran this
 // session: an in-flight line while the real adoptAgentConfig IPC writes, a

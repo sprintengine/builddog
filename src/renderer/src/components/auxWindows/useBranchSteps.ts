@@ -71,7 +71,7 @@ export function useBranchSteps(
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    if (farSource || !enabled || !repoRoot || typeof gitApi.getBranchSteps !== 'function') {
+    if (farSource || !enabled || !repoRoot) {
       setSnapshot(null)
       return
     }
@@ -96,18 +96,15 @@ export function useBranchSteps(
       }
     }
     void read()
-    const stopWatching =
-      typeof gitApi.watchGitCheckout === 'function'
-        ? gitApi.watchGitCheckout(repoRoot, (change) => {
-            if (change.kinds.includes('refs')) void read()
-          })
-        : null
+    const stopWatching = gitApi.watchGitCheckout(repoRoot, (change) => {
+      if (change.kinds.includes('refs')) void read()
+    })
     const stopVisibility = onWindowVisibilityChange((visible) => {
       if (visible && missed) void read()
     })
     return () => {
       cancelled = true
-      stopWatching?.()
+      stopWatching()
       stopVisibility()
     }
   }, [repoRoot, enabled, revision, farSource])
@@ -158,7 +155,7 @@ export function useBranchSteps(
   }, [enabled, snapshot, branchSelection])
 
   useEffect(() => {
-    if (!enabled || !repoRoot || (!farSource && typeof gitApi.getBranchStepDiff !== 'function')) {
+    if (!enabled || !repoRoot) {
       setDiff(null)
       return
     }

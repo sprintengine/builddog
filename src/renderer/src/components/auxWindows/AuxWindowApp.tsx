@@ -16,7 +16,7 @@ import { TabDropOutline } from '../workspace/TabDropOutline'
 // shell. Monaco itself is not behind this boundary: it is fetched after the
 // window's first paint (utils/monacoLoader.ts), and an editor holds its place
 // until it is there.
-const DiffViewerWindow = lazy(() => import('./DiffViewerWindow'))
+const DiffViewer = lazy(() => import('./DiffViewer').then((module) => ({ default: module.DiffViewer })))
 const EditDiffWindow = lazy(() => import('./SourceDiffWindows').then((module) => ({ default: module.EditDiffWindow })))
 const ExternalEditorWindow = lazy(() => import('./ExternalEditorWindow'))
 const PanePopOutWindow = lazy(() => import('../workspace/pane/popout/PanePopOutWindow'))
@@ -148,7 +148,7 @@ export default function AuxWindowApp() {
     }
     return (
       <Suspense fallback={<AuxLoading />}>
-        <DiffViewerWindow
+        <DiffViewer
           // Keyed on the REPOSITORY and the CHANGELIST. A retarget to another
           // file in the same repo flows in as props and the viewer walks its
           // own cursor there; keying on the file remounted Monaco under the
@@ -163,6 +163,7 @@ export default function AuxWindowApp() {
           // new list may not contain. The empty string is "no filter", which is
           // the key every diff opened before agent changelists carries.
           key={`${params.repoRoot}\n${params.changelistId ?? ''}`}
+          variant="window"
           repoRoot={params.repoRoot}
           focusPath={params.focusPath ?? null}
           focusKind={focusKind}

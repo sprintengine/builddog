@@ -1,3 +1,4 @@
+import { normalizePathKey } from '../../hooks/useGitStatus'
 import type { GitFileStatus, GitStatusSnapshot } from '../../../../shared/electron-api'
 import { normalizeChangelistPath, pathsOfChangelist, type Changelist } from '../../../../shared/git/changelists'
 
@@ -92,8 +93,8 @@ export function findDiffFocusIndex(
   focusKind: 'staged' | 'unstaged' | null,
 ): number {
   if (!focusPath) return items.length > 0 ? 0 : -1
-  const normalized = focusPath.replace(/\\/g, '/').toLowerCase()
-  const samePath = (item: DiffFileItem): boolean => item.path.replace(/\\/g, '/').toLowerCase() === normalized
+  const wanted = normalizePathKey(focusPath)
+  const samePath = (item: DiffFileItem): boolean => normalizePathKey(item.path) === wanted
   if (focusKind) {
     const exact = items.findIndex((item) => samePath(item) && item.kind === focusKind)
     if (exact >= 0) return exact

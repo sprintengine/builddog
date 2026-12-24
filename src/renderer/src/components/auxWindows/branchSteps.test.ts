@@ -4,6 +4,7 @@ import {
   branchItemsFrom,
   revsForSelection,
   sameSelection,
+  scopeIdOf,
   scopeNote,
   selectedEntry,
   stripEntriesFrom,
@@ -45,8 +46,8 @@ test('branchSteps', async () => {
   run('the strip is span, then the tail, then commits oldest first', () => {
     const entries = stripEntriesFrom(snapshot({ hasUncommitted: true }))
     assert.deepEqual(
-      entries.map((entry) => entry.key),
-      ['span', 'uncommitted', 'aaaaaa1', 'bbbbbb2'],
+      entries.map((entry) => scopeIdOf(entry.selection)),
+      ['span', 'uncommitted', 'commit:aaaaaa1', 'commit:bbbbbb2'],
     )
     assert.equal(entries[0].label, 'All commits')
     assert.equal(entries[0].hint, '2')
@@ -55,7 +56,7 @@ test('branchSteps', async () => {
   run('with no commits the span is still the one entry, and is operable', () => {
     const entries = stripEntriesFrom(snapshot({ steps: [], hasUncommitted: false }))
     assert.deepEqual(
-      entries.map((entry) => entry.key),
+      entries.map((entry) => scopeIdOf(entry.selection)),
       ['span'],
     )
     assert.equal(entries[0].label, 'All changes', 'not "All commits" over no commits')
@@ -66,14 +67,9 @@ test('branchSteps', async () => {
     assert.equal(entries[1].label, 'cccccc')
   })
 
-  run('a merge step is flagged so the strip can label it', () => {
-    const entries = stripEntriesFrom(snapshot({ steps: [step('ddddd44', 'Merge main', true)] }))
-    assert.equal(entries[1].isMerge, true)
-  })
-
   run('a null snapshot yields a usable strip rather than nothing', () => {
     assert.deepEqual(
-      stripEntriesFrom(null).map((entry) => entry.key),
+      stripEntriesFrom(null).map((entry) => scopeIdOf(entry.selection)),
       ['span'],
     )
   })
