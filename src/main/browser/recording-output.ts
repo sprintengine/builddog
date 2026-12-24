@@ -9,6 +9,7 @@ import { isMachinePath, parseMachinePath } from '../../shared/machine-paths'
 import { ensureWorkspaceStoreDir } from '../workspace-store'
 import type { RecordingFailure, RecordingOutput, RecordingOutputs } from './browser-recorder'
 import { webmDurationPatch } from './webm-duration'
+import { errorMessage } from '../../shared/errors'
 
 // Where a browser recording is saved: in the project's store in the person's
 // home, `~/.builddog/workspaces/<project>/browser/recordings/`
@@ -135,12 +136,7 @@ export function createWorkspaceRecordingOutputs(deps: WorkspaceRecordingOutputsD
           if (await fs.createNew(join(directory, candidate + PARTIAL_SUFFIX))) name = candidate
         }
       } catch (error) {
-        return fail(
-          'write_failed',
-          copy.main.browser.recordingOutput.theRecordingCouldNotBe(
-            error instanceof Error ? error.message : String(error),
-          ),
-        )
+        return fail('write_failed', copy.main.browser.recordingOutput.theRecordingCouldNotBe(errorMessage(error)))
       }
       if (name === null) return fail('write_failed', copy.main.browser.recordingOutput.theRecordingCouldNotBe2)
       const file = join(directory, name)

@@ -80,14 +80,13 @@ export function aggregateUsage(
   const all = [...entries]
   const cliSessions = new Set(all.filter((entry) => entry.src !== 'studio').map((entry) => entry.sessionId))
   const chats = new Map<string, { workspaceId: string; agentId: string; title: string | null }>()
+  const chatTitleOf = (entry: UsageCacheEntry, chat: { workspaceId: string; agentId: string }): string | null =>
+    entry.title ?? context.chatTitle?.(chat.workspaceId, chat.agentId) ?? null
   for (const entry of all) {
     if (!entry.studio) continue
-    const chat = {
-      workspaceId: entry.studio.workspaceId,
-      agentId: entry.studio.agentId,
-      title: entry.title ?? context.chatTitle?.(entry.studio.workspaceId, entry.studio.agentId) ?? null,
-    }
-    for (const link of entry.studio.links) chats.set(link, chat)
+    const { workspaceId, agentId, links } = entry.studio
+    const chat = { workspaceId, agentId, title: chatTitleOf(entry, entry.studio) }
+    for (const link of links) chats.set(link, chat)
   }
   const folders = context.workspaces
     .filter((workspace): workspace is { id: string; folderPath: string } => Boolean(workspace.folderPath))
@@ -109,48 +108,24 @@ export function aggregateUsage(
   const inWindow = (hour: number): boolean => hour >= query.from && hour < query.to
   const atoms: Atom[] = []
   for (const entry of all) {
-    if (entry.studio) {
-      const studio = entry.studio
-      const title = entry.title ?? context.chatTitle?.(studio.workspaceId, studio.agentId) ?? null
-      for (const bucket of entry.buckets) {
-        const [hour, model, link, input, output, cacheRead, cacheWrite, requests, costUsd, speed, hourLong, over] =
-          bucket
-        // Counted from the CLI's own log instead.
-        if (!inWindow(hour) || (link && cliSessions.has(link))) continue
-        if (input + output + cacheRead + cacheWrite === 0 && costUsd === 0) continue
-        atoms.push({
-          hour,
-          model,
-          providerId: entry.providerId,
-          workspaceId: studio.workspaceId,
-          sessionId: link || studio.agentId,
-          agentId: studio.agentId,
-          chatTitle: title,
-          input,
-          output,
-          cacheRead,
-          cacheWrite,
-          requests,
-          costUsd: costUsd > 0 ? costUsd : null,
-          ...(speed ? { speed } : {}),
-          cacheWrite1h: hourLong ?? 0,
-          over: over ?? 0,
-        })
-      }
-      continue
-    }
-    const chat = chats.get(entry.sessionId)
+    const { studio } = entry
+    const chat = studio ? { ...studio, title: chatTitleOf(entry, studio) } : chats.get(entry.sessionId)
     const workspaceId = chat?.workspaceId ?? workspaceFor([entry.repoRoot, entry.cwd])
     for (const bucket of entry.buckets) {
-      const [hour, model, , input, output, cacheRead, cacheWrite, requests, costUsd, speed, hourLong, over] = bucket
+      const [hour, model, link, input, output, cacheRead, cacheWrite, requests, costUsd, speed, hourLong, over] = bucket
       if (!inWindow(hour)) continue
+      if (studio) {
+        // Counted from the CLI's own log instead.
+        if (link && cliSessions.has(link)) continue
+        if (input + output + cacheRead + cacheWrite === 0 && costUsd === 0) continue
+      }
       atoms.push({
         hour,
         model,
         providerId: entry.providerId,
         workspaceId,
-        sessionId: entry.sessionId,
-        ...(chat ? { agentId: chat.agentId } : {}),
+        sessionId: studio ? link || studio.agentId : entry.sessionId,
+        agentId: chat?.agentId,
         chatTitle: chat?.title ?? entry.title,
         input,
         output,
@@ -158,7 +133,7 @@ export function aggregateUsage(
         cacheWrite,
         requests,
         costUsd: costUsd > 0 ? costUsd : null,
-        ...(speed ? { speed } : {}),
+        speed: speed ?? undefined,
         cacheWrite1h: hourLong ?? 0,
         over: over ?? 0,
       })

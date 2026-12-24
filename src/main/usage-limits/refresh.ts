@@ -8,6 +8,7 @@ import { isRecord } from '../../shared/records'
 import { USAGE_LIMIT_PROVIDERS, type UsageLimitProvider } from '../../shared/usage-limits'
 import { claudeStatusLineUpdates, codexRateLimitUpdates } from './sources'
 import type { UsageLimitsStore, UsageWindowUpdate } from './store'
+import { errorMessage } from '../../shared/errors'
 
 // A reading of the usage limits that nobody has to run a turn for. The agents
 // say where the limits stand as they work (store.ts), so after a break, or
@@ -39,13 +40,7 @@ export function createUsageLimitsRefresher(options: {
       void Promise.resolve()
         .then(options.read[provider])
         .then((updates) => options.store.noteWindows(provider, updates))
-        .catch((error: unknown) =>
-          console.warn(
-            '[usage-limits] could not be read:',
-            provider,
-            error instanceof Error ? error.message : String(error),
-          ),
-        )
+        .catch((error: unknown) => console.warn('[usage-limits] could not be read:', provider, errorMessage(error)))
     }
   }
 }

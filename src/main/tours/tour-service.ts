@@ -33,6 +33,7 @@ import { deferredPromptSubmitDelayMs, sanitizeTypedPrompt } from '../deferred-pr
 import type { TourChangedFile } from './tour-git'
 import type { TourStore } from './tour-store'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The diff-tour service: the one owner of every tour, whoever is touching it.
 //
@@ -139,13 +140,11 @@ export type TourStatus = {
   asks: Array<Pick<TourAsk, 'id' | 'stepId' | 'state' | 'text'>>
 }
 
-type Pending<T> = { settle: (value: T) => void; timer: unknown }
-
 export type TourService = ReturnType<typeof createTourService>
 
 export function createTourService(deps: TourServiceDeps) {
   const tours = new Map<string, Tour>()
-  const revealWaiters = new Map<string, Pending<boolean>>()
+  const revealWaiters = new Map<string, () => void>()
   const gotoWaiters = new Map<string, { answers: TourGotoAnswer[]; settle: (answer: TourGotoAnswer | null) => void }>()
 
   function changed(tour: Tour): void {
@@ -325,13 +324,10 @@ export function createTourService(deps: TourServiceDeps) {
         revealWaiters.delete(requestId)
         resolve(false)
       }, REVEAL_WAIT_MS)
-      revealWaiters.set(requestId, {
-        timer,
-        settle: (value) => {
-          deps.clearTimeout(timer)
-          revealWaiters.delete(requestId)
-          resolve(value)
-        },
+      revealWaiters.set(requestId, () => {
+        deps.clearTimeout(timer)
+        revealWaiters.delete(requestId)
+        resolve(true)
       })
       const request: TourRevealRequest = {
         requestId,
@@ -344,7 +340,7 @@ export function createTourService(deps: TourServiceDeps) {
   }
 
   function acknowledgeReveal(requestId: string): void {
-    revealWaiters.get(requestId)?.settle(true)
+    revealWaiters.get(requestId)?.()
   }
 
   /**
@@ -641,7 +637,7 @@ export function createTourService(deps: TourServiceDeps) {
     if (!hooked) return Promise.resolve(type(text))
     return hooked.then(
       (answer) => (answer.ok ? type(answer.text) : answer.message),
-      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+      (error: unknown) => errorMessage(error),
     )
   }
 
@@ -660,7 +656,11 @@ export function createTourService(deps: TourServiceDeps) {
     if (!session) return { ok: false, message: copy.main.tours.tourService.theAgentThatWroteThis, authorGone: true }
     const text = tourAskText({ tour, step: live.value.steps[index], index, of: live.value.steps.length, question })
     const entry: TourAsk = { id: deps.newId(), stepId, text, state: 'queued', at: deps.now() }
-    if (isReady(session) && !hasSentAsk(tour.workspaceId, session.agentId ?? '')) {
+    const sendsNow = isReady(session) && !hasSentAsk(tour.workspaceId, session.agentId ?? '')
+    // On record before it is typed: a prompt hook can take a while, and a
+    // question asked meanwhile has to see that this one is on its way.
+    tour.asks = [...tour.asks, entry].slice(-MAX_ASKS)
+    if (sendsNow) {
       entry.state = 'sent'
       const refused = await send(session, text)
       if (refused) {
@@ -668,7 +668,6 @@ export function createTourService(deps: TourServiceDeps) {
         entry.error = refused
       }
     }
-    tour.asks = [...tour.asks, entry].slice(-MAX_ASKS)
     await persist(tour)
     return { ok: true, value: entry }
   }

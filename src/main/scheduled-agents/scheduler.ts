@@ -62,6 +62,7 @@ import {
   type ScheduledAgentLastRun,
   type ScheduledAgentsPause,
 } from '../../shared/scheduled-agents'
+import { errorMessage } from '../../shared/errors'
 
 // A timer longer than this is re-armed rather than trusted: a changed clock or
 // a long sleep moves what "the soonest run" means, and setTimeout's own limit
@@ -157,7 +158,6 @@ export function createScheduledAgentsScheduler(deps: ScheduledAgentsSchedulerDep
   >()
   // Aborted by stop: a run on its way when the app quits starts no chat.
   let stopping = new AbortController()
-  const describe = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
   const dueFor = (agent: ScheduledAgent, after: number): number | null =>
     agent.schedule.once !== undefined ? scheduledAgentOnceDue(agent) : nextScheduledAgentRun(agent.schedule, after)
@@ -237,7 +237,7 @@ export function createScheduledAgentsScheduler(deps: ScheduledAgentsSchedulerDep
         ...(agent.attachments?.length ? { attachments: agent.attachments } : {}),
       })
       .catch((error: unknown) => {
-        deps.log?.(`A scheduled agent's run could not be written down as started: ${describe(error)}`)
+        deps.log?.(`A scheduled agent's run could not be written down as started: ${errorMessage(error)}`)
         return true
       })
     if (!begun) return { ok: false, refused: 'starting' }
@@ -245,13 +245,13 @@ export function createScheduledAgentsScheduler(deps: ScheduledAgentsSchedulerDep
     const run = await deps.run(agent, signal, commandId).catch((error: unknown): ScheduledAgentLastRun => ({
       at: now(),
       ok: false,
-      message: error instanceof Error ? error.message : String(error),
+      message: errorMessage(error),
     }))
     // Called off by the stop before its chat started: nothing was tried, so
     // nothing is recorded, and a one-time schedule runs at the next start.
     if (signal.aborted && !run.ok) {
       await deps.endRun(commandId).catch((error: unknown) => {
-        deps.log?.(`A scheduled agent's called-off run could not be let go of: ${describe(error)}`)
+        deps.log?.(`A scheduled agent's called-off run could not be let go of: ${errorMessage(error)}`)
       })
       return { ok: false, refused: 'stopped' }
     }
@@ -259,7 +259,7 @@ export function createScheduledAgentsScheduler(deps: ScheduledAgentsSchedulerDep
     // agent closed while its run was starting is gone; the store records
     // nothing against it, and keeps the run's own record to its end.
     await deps.recordRun(agent.id, run, commandId).catch((error: unknown) => {
-      deps.log?.(`A scheduled agent's run could not be recorded: ${describe(error)}`)
+      deps.log?.(`A scheduled agent's run could not be recorded: ${errorMessage(error)}`)
     })
     deps.onRan?.(agent, run)
     return { ok: true, run }
@@ -297,7 +297,7 @@ export function createScheduledAgentsScheduler(deps: ScheduledAgentsSchedulerDep
           if (once) waitOnEarlierRun(agent.id, entry)
           else deps.onSkipped?.(agent, fired.refused, fired.waiting)
         })
-        .catch((error: unknown) => deps.log?.(`A scheduled agent's run went wrong: ${describe(error)}`))
+        .catch((error: unknown) => deps.log?.(`A scheduled agent's run went wrong: ${errorMessage(error)}`))
     }
     arm()
   }

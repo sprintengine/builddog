@@ -40,6 +40,7 @@ import {
 import { readScheduledAgentFiles } from './attachments'
 import { copy } from '../../shared/copy'
 import { isRecord } from '../../shared/records'
+import { errorMessage } from '../../shared/errors'
 
 const FILE_VERSION = 1
 
@@ -146,8 +147,6 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
   let ready: Promise<void> | null = null
   let writing: Promise<void> = Promise.resolve()
 
-  const describe = (error: unknown) => (error instanceof Error ? error.message : String(error))
-
   async function read(): Promise<void> {
     unreadable = null
     let raw: string | null
@@ -156,7 +155,7 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
     } catch (error) {
       // A read that failed (the database busy or not yet there) is tried
       // again by the next load or change; until one reads, nothing is saved.
-      unreadable = copy.main.scheduledAgents.store.scheduledAgentsCouldNotBeRead(describe(error))
+      unreadable = copy.main.scheduledAgents.store.scheduledAgentsCouldNotBeRead(errorMessage(error))
       options.warn?.(unreadable)
       ready = null
       return
@@ -168,7 +167,7 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
     } catch (error) {
       parsed = null
       // not-copy: This warning goes only to the server log, so no person reads it.
-      options.warn?.(`Scheduled agents could not be read: ${describe(error)}`)
+      options.warn?.(`Scheduled agents could not be read: ${errorMessage(error)}`)
     }
     if (parsed) {
       agents = parsed.agents
@@ -338,18 +337,11 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
   }
 }
 
-// Each record is re-validated on the way in: a hand-edited or half-written
-// entry is held back with a warning rather than scheduled in a shape nothing
-// else would have written, and written back as it was. Null for a file whose
-// shape is not this store's at all.
 /** One scheduled agent as this store writes it, read back. */
 function readStoredScheduledAgent(
-  entry: unknown,
+  entry: Record<string, unknown> & { id: string },
   now: number,
 ): { ok: true; agent: ScheduledAgent } | { ok: false; message: string } {
-  if (!isRecord(entry) || typeof entry.id !== 'string' || !entry.id)
-    // not-copy: this reason only goes into the warning that the store logs when it skips an entry.
-    return { ok: false, message: 'A scheduled agent names its id.' }
   const validated = validateScheduledAgentDraft(entry, now, { stored: true })
   if (!validated.ok) return { ok: false, message: validated.message }
   const attachments = readScheduledAgentFiles(entry.attachments)
@@ -369,6 +361,10 @@ function readStoredScheduledAgent(
   }
 }
 
+// Each record is re-validated on the way in: a hand-edited or half-written
+// entry is held back with a warning rather than scheduled in a shape nothing
+// else would have written, and written back as it was. Null for a file whose
+// shape is not this store's at all.
 function parseStoreFile(
   input: unknown,
   now: number,
@@ -388,7 +384,7 @@ function parseStoreFile(
       heldBack.push(entry)
       continue
     }
-    const read = readStoredScheduledAgent(entry, now)
+    const read = readStoredScheduledAgent({ ...entry, id: entry.id }, now)
     if (!read.ok) {
       // not-copy: This warning goes only to the server log, so no person reads it.
       warn?.(`Scheduled agent "${entry.id}" was skipped: ${read.message}`)

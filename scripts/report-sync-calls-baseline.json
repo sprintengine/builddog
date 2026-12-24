@@ -287,10 +287,10 @@
     "fs": 4
   },
   "src/main/update-channel-store.ts": {
-    "fs": 4
+    "fs": 1
   },
   "src/main/update-install-note.ts": {
-    "fs": 4
+    "fs": 2
   },
   "src/main/upload-references.ts": {
     "fs": 2
