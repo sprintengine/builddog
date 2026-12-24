@@ -33,6 +33,7 @@ import { deferredPromptSubmitDelayMs, sanitizeTypedPrompt } from '../deferred-pr
 import type { TourChangedFile } from './tour-git'
 import type { TourStore } from './tour-store'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The diff-tour service: the one owner of every tour, whoever is touching it.
 //
@@ -139,13 +140,11 @@ export type TourStatus = {
   asks: Array<Pick<TourAsk, 'id' | 'stepId' | 'state' | 'text'>>
 }
 
-type Pending<T> = { settle: (value: T) => void; timer: unknown }
-
 export type TourService = ReturnType<typeof createTourService>
 
 export function createTourService(deps: TourServiceDeps) {
   const tours = new Map<string, Tour>()
-  const revealWaiters = new Map<string, Pending<boolean>>()
+  const revealWaiters = new Map<string, () => void>()
   const gotoWaiters = new Map<string, { answers: TourGotoAnswer[]; settle: (answer: TourGotoAnswer | null) => void }>()
 
   function changed(tour: Tour): void {
@@ -325,13 +324,10 @@ export function createTourService(deps: TourServiceDeps) {
         revealWaiters.delete(requestId)
         resolve(false)
       }, REVEAL_WAIT_MS)
-      revealWaiters.set(requestId, {
-        timer,
-        settle: (value) => {
-          deps.clearTimeout(timer)
-          revealWaiters.delete(requestId)
-          resolve(value)
-        },
+      revealWaiters.set(requestId, () => {
+        deps.clearTimeout(timer)
+        revealWaiters.delete(requestId)
+        resolve(true)
       })
       const request: TourRevealRequest = {
         requestId,
@@ -344,7 +340,7 @@ export function createTourService(deps: TourServiceDeps) {
   }
 
   function acknowledgeReveal(requestId: string): void {
-    revealWaiters.get(requestId)?.settle(true)
+    revealWaiters.get(requestId)?.()
   }
 
   /**
@@ -641,7 +637,7 @@ export function createTourService(deps: TourServiceDeps) {
     if (!hooked) return Promise.resolve(type(text))
     return hooked.then(
       (answer) => (answer.ok ? type(answer.text) : answer.message),
-      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+      (error: unknown) => errorMessage(error),
     )
   }
 
