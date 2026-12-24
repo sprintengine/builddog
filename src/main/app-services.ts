@@ -53,7 +53,6 @@ import {
   findBuiltinSkill,
   resolveSkillById,
 } from './builtin-skills'
-import { createMainDiagnostics } from './main-diagnostics'
 import { listKnownWorkspaceRoots, uniqueResolvedRoots } from './workspace-roots'
 import {
   getBundledAgentStateReporterPath,
@@ -143,7 +142,7 @@ import { SERVER_EVENTS, SERVER_METHODS, SHELL_METHODS } from '../server/desktop/
 import { noteMachineAgentSetup, setAgentSetupFolder } from '../server/platform/agent-setup-mode'
 import { isAgentSetupMode } from '../../packages/studio-protocol/src/agent-sync'
 import { isRecord } from '../shared/records'
-import { createRemoteCore, createRemoteGitHubTokenStore, type ShellServerLink } from './server-supervisor/remote-core'
+import { createRemoteCore, type ShellServerLink } from './server-supervisor/remote-core'
 import { anyWindowFocused, broadcastToAllWindows } from './window-broadcast'
 
 // How long the quit gives the session integrations' removal. What it does not
@@ -168,7 +167,6 @@ import {
 import { copy } from '../shared/copy'
 
 export function createAppServices(
-  diagnosticsEnabled: boolean,
   /**
    * The Studio server, in a process of its own. The shell builds no
    * server-owned store: it reaches the core through the mirror and the
@@ -179,9 +177,6 @@ export function createAppServices(
   // What the server-bound services below take from Electron, installed by the
   // entry. Read through it where a service is being moved off Electron.
   const platform = studioPlatform()
-  const { logMainPerfEvent, withIpcDiagnostics } = createMainDiagnostics({
-    enabled: diagnosticsEnabled,
-  })
   // What the server's code asks of the shell that is not an agent tool: the
   // keychain, OS notifications and where a click on one goes, the integrations
   // gate, and terminal launches for the internal service tokens. The shell
@@ -498,9 +493,9 @@ export function createAppServices(
     const report = await cleanRepositoriesAtBoot({
       ledger: integrationLedgerStore,
       listRoots: () =>
-        workspaceRegistry
-          .getState()
-          .workspaces.flatMap((workspace) =>
+        workspaceSyncService
+          .getSnapshot()
+          .state.workspaces.flatMap((workspace) =>
             workspace.folderPath &&
             !isMachinePath(workspace.folderPath) &&
             hostIdForPath(workspace.folderPath) === 'local'
@@ -697,7 +692,7 @@ export function createAppServices(
     },
   }
   const core = createRemoteCore(server)
-  const { agentLaunchSettings, hosts, workspaceRegistry, workspaceSyncService, conversationOwner, processes } = core
+  const { agentLaunchSettings, workspaceSyncService, processes } = core
   // The terminals and their agents are the server's (studio-agent-terminals.ts),
   // which the shell reads through `shellTerminals`.
   const shellTerminals: ShellTerminals = remoteShellTerminals(server.rpc)
@@ -814,9 +809,6 @@ export function createAppServices(
       update: (progress) => sendSplashProgress(progress),
     },
   })
-  const agentConfigImportService = agentServices.agentConfigImport
-  // The token is the server's; the shell's skills, cards and marketplace ask it for one.
-  const githubTokenStore = createRemoteGitHubTokenStore(server.rpc)
   // The embedded browser's main half (browser-pane epic): adopts the guests the
   // pane's browser tabs attach, drives them, and finds the dev servers this
   // workspace's terminals are running. The control layer is the agents' hands
@@ -1458,15 +1450,12 @@ export function createAppServices(
   return {
     /** SSH machines (phase 8) and containers. */
     ssh,
-    /** Every Studio this desktop knows, by environment id, with its routes. */
-    environments,
     shellBridge,
     /** The shell's client of its server: stopped first at quit, so the server's goodbye is not answered. */
     desktopShell,
     removeSessionIntegrations,
     startDeferredBootJobs,
     prepareWorkspacesAtBoot,
-    agentConfigImportService,
     agentStateService,
     browserManager,
     browserRecorder,
@@ -1483,7 +1472,6 @@ export function createAppServices(
     browserTabAutoClose,
     /** The built-in browser's tabs, which the server serves from the shell. */
     browserTabs,
-    browserTabSweep,
     setChatLinkOpener(open: (link: ChatLink) => void): void {
       chatLinkOpener = open
     },
@@ -1491,29 +1479,17 @@ export function createAppServices(
     agentKeepAwake,
     workingChats,
     readBackgroundStatus,
-    /** What the shell reads of the terminals and asks of them (shell-terminals.ts). */
-    shellTerminals,
     tourService,
     setTourAttention: tours.setAttention,
-    builtinSkillManager,
-    studioPluginService,
     studioPluginStatus,
-    conversationOwner,
     /** The server's live terminal and chat process roots. */
     processes,
-    githubTokenStore,
-    logMainPerfEvent,
-    mcpConfigService,
-    agentLaunchSettings,
-    hosts,
     editorRevealBroker,
     extensionOpenBroker,
     /** `extension.open`'s window half, for the shell to serve the server. */
     extensionOpener,
     updateService,
-    withIpcDiagnostics,
     workspaceSyncService,
-    workspaceRegistry,
   }
 }
 

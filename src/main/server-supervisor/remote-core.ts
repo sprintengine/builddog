@@ -1,13 +1,12 @@
 import type { StudioTransportFactory } from '../../../packages/client-runtime/src/public'
 import type { ControlRpc } from '../../server/bootstrap/control-rpc'
-import { SERVER_EVENTS, SERVER_METHODS } from '../../server/desktop/server-methods'
+import { SERVER_METHODS } from '../../server/desktop/server-methods'
 import { gitHostIdForPath } from '../../shared/execution-host'
 import { effectiveAgentLaunchSettings } from '../../shared/launch-settings'
 import { installGitHostResolver } from '../git-run'
-import { createHostRegistry, installHostRegistry, type HostRegistry } from '../hosts/host-registry'
+import { createHostRegistry, installHostRegistry } from '../hosts/host-registry'
 import { setWorktreeBranchPrefixReader } from '../worktree-branch-prefix'
 import type { TerminalRootInfo } from '../workspace-memory'
-import type { GitHubTokenStatus, GitHubTokenStore } from '../github-token-store'
 import type { ServerStateMirror } from './server-mirror'
 import type {
   StudioCliProbeAnswer,
@@ -44,8 +43,6 @@ export type ShellServerLink = {
 /** The slice of the core the shell reads, from the mirror and over the control channel. */
 export type ShellCore = {
   agentLaunchSettings: ServerStateMirror['launchSettings']
-  hosts: HostRegistry
-  workspaceRegistry: ServerStateMirror['registry']
   workspaceSyncService: ServerStateMirror['workspaceSync']
   processes: {
     /**
@@ -56,10 +53,6 @@ export type ShellCore = {
     lastRoots(): TerminalRootInfo[]
     /** The same, asked now: the browser's dev servers. */
     roots(): Promise<TerminalRootInfo[]>
-  }
-  conversationOwner: {
-    /** One idle setting governs terminals and chats; the chats' half is the server's. */
-    setIdleThresholdMs(value: number): void
   }
 }
 
@@ -160,29 +153,7 @@ export function createRemoteCore(link: ShellServerLink): ShellCore {
 
   return {
     agentLaunchSettings: mirror.launchSettings,
-    hosts,
-    workspaceRegistry: mirror.registry,
     workspaceSyncService: mirror.workspaceSync,
     processes: { lastRoots: readLastRoots, roots: askRoots },
-    conversationOwner: {
-      setIdleThresholdMs: (value) => rpc.emit(SERVER_EVENTS.conversationIdleThreshold, value),
-    },
-  }
-}
-
-/** The GitHub token, which the server keeps: the shell's skills, cards and marketplace ask for it. */
-export function createRemoteGitHubTokenStore(
-  rpc: Pick<ControlRpc, 'call'>,
-): Pick<GitHubTokenStore, 'getStatus' | 'resolveToken' | 'readToken' | 'writeToken' | 'clearToken'> {
-  const ask = <T>(op: string, extra: Record<string, unknown> = {}) =>
-    rpc.call<T>(SERVER_METHODS.githubToken, { op, ...extra })
-  return {
-    getStatus: () => ask<GitHubTokenStatus>('status'),
-    // A token is only ever a convenience to a read: with no server, there is none.
-    resolveToken: (explicit?: string | null) =>
-      ask<string>('resolve', explicit ? { explicit } : {}).catch(() => explicit?.trim() || ''),
-    readToken: () => ask<string | null>('read').catch(() => null),
-    writeToken: (token: string) => ask<GitHubTokenStatus>('write', { token }),
-    clearToken: () => ask<GitHubTokenStatus>('clear'),
   }
 }

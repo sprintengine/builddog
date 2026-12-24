@@ -64,7 +64,7 @@ const serverHost = createDesktopServerHost({
   version: app.getVersion(),
   channel: channelForVersion(app.getVersion()) === 'nightly' ? 'nightly' : 'latest',
 })
-const services = createAppServices(DIAGNOSTICS_ENABLED, serverHost.link)
+const services = createAppServices(serverHost.link)
 
 registerCoreIpc(ipcMain, services, DIAGNOSTICS_ENABLED, {
   server: { windowTickets: serverHost.windowTickets },
