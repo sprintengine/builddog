@@ -2344,10 +2344,18 @@ export default function NewAgentPanel({
     const ready = scheduleReady(text)
     if (!ready) return
     const picked = remoteTarget?.picked ?? null
+    if (isRemoteTypedFolder(picked) && folderProblem) {
+      warn(panelWords.chooseAProject, folderProblem)
+      return
+    }
     await saveSchedule(panelWords.notSaved, () => {
       const change = {
         id: agent.id,
-        ...(remoteProjectMoved(picked, agent.folderPath) ? { workspaceId: picked.workspaceId } : {}),
+        ...(isRemoteTypedFolder(picked)
+          ? { workspaceRoot: typedFolderSent }
+          : remoteProjectMoved(picked, agent.folderPath)
+            ? { workspaceId: picked.workspaceId }
+            : {}),
         ...remoteScheduleOf(ready),
       }
       return updatePairedScheduledAgent(

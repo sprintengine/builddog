@@ -220,7 +220,7 @@ export async function createPairedScheduledAgent(
 /** Save an edit to one of them there. What the editor shows is the whole of it. */
 export async function updatePairedScheduledAgent(
   machine: PairedMachine | EnvironmentTarget,
-  input: Partial<MeshUpdateScheduledAgentInput>,
+  input: Partial<MeshUpdateScheduledAgentInput> & { workspaceRoot?: string },
   /** The same for every try of one edit, so a retry after a lost answer saves it once. */
   commandId: string = environmentCommandId(),
   /** The pictures and files it still keeps and the new ones; absent, they stay as they are. */
@@ -234,9 +234,10 @@ export async function updatePairedScheduledAgent(
     return { ok: false, code: 'invalid_arguments', message: copy.studio.pairedSchedules.aScheduleNeedsAPrompt }
   }
   const workspaceId = text(input.workspaceId)
+  const workspaceRoot = text(input.workspaceRoot)
   const change = {
     id,
-    ...(workspaceId ? { workspaceId } : {}),
+    ...(workspaceId ? { workspaceId } : workspaceRoot ? { workspaceRoot } : {}),
     ...scheduleDraftOf(input, { prompt, cron, cli }),
     // A model, a worktree, a skill or a server taken off there is taken off, not kept.
     model: text(input.model) ?? '',
