@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { readFile, realpath, stat } from 'node:fs/promises'
 import { isAbsolute, resolve } from 'node:path'
@@ -306,6 +307,9 @@ export function createFileViews(deps: FileViewsDeps) {
         })
         const currentHash = current === null ? null : sha256(current)
         if (currentHash !== ifMatch) return { ok: true, written: { ok: false, code: 'conflict', currentHash } }
+        // Its other letters were lost when it was read as text, so saving that text would lose them on the disk too.
+        if (current && !isUtf8(current))
+          return { ok: false, code: 'unavailable', message: copy.server.files.studioFileSystem.olderTextEncoding }
         try {
           await writeFileAtomically(own.path, text)
         } catch (error) {

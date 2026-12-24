@@ -17263,6 +17263,8 @@ export const en = {
         cannotMoveAFileOr: 'Cannot move a file or folder into itself.',
         thisBuildDogCannotReachA: 'BuildDog can’t use the Trash on its machine. Delete the file there yourself.',
         thatFolderIsNotThere: 'That folder doesn’t exist.',
+        olderTextEncoding:
+          'This file uses an older text encoding. Saving it here would damage its accented letters, so nothing was changed. Convert it to UTF-8 to edit it here.',
       },
     },
     git: {
