@@ -16118,11 +16118,8 @@ export const en = {
             `${catalogue} changed ${key} ${version} while it waited for your review. Look at it again before you install it.`,
           waitsForYourReview: (name: unknown, version: unknown) => `${name} ${version} waits for your review`,
           reviewItInSettingsExtensions: (why: unknown) => `${why} Review it in Settings → Extensions.`,
-          itIsADevelopmentFolder: 'It is a development folder.',
           buildDogsKillListSwitchedThis: 'BuildDog blocked this version.',
           itWasNotInstalledFrom: 'It wasn’t installed from a catalogue. Install it again to update it.',
-          itIsSwitchedOff: 'It is switched off.',
-          itWaitsForApproval: 'It waits for approval.',
           itWaitsForThePersons: 'It’s waiting for approval in BuildDog’s window. Update it there.',
           itMovedToAnotherRepository: 'It moved to another repository or folder. Review it in BuildDog’s window.',
           listedLessThanHoursAgo: (catalogue: unknown, version: unknown, hours: unknown, left: unknown) =>

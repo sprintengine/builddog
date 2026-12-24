@@ -19,6 +19,7 @@ import {
   type CatalogueRelease,
   type CatalogueSource,
   type KillList,
+  type KillListEntry,
   type OwnerRecords,
   type ReleaseLock,
 } from '../../../../packages/extension-sdk/src/catalogue'
@@ -54,6 +55,7 @@ import {
   OFFICIAL_CATALOGUE,
   addedCatalogueId,
   addedCatalogueUrl,
+  forgetHeldUpdate,
   forgetLockedReleases,
   lockReleases,
   readAddedCataloguesSync,
@@ -346,8 +348,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     managedFeedIsOff('extensionCatalogue') ? Promise.reject(offByPolicy()) : fetchBytesAnyway(url, maxBytes)
   const now = deps.now ?? Date.now
   const studioVersion = deps.studioVersion ?? BUILDDOG_EXTENSION_VERSION
-  const errors = new Map<CatalogueId, string>()
-  /** Why each catalogue refused whole was refused, kept with its kind for an install by key. */
+  /** Why each catalogue could not be read, kept with its kind for an install by key. */
   const refusals = new Map<CatalogueId, CatalogueRefusal>()
   // The last copies, read from disk at start, so a restart without network
   // still knows who owns what (an owner check that cannot read fails closed).
@@ -493,13 +494,10 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
         const { catalogue, fetched } = await fetchCatalogue(id)
         await writeCatalogueCache(deps.dataDir, (cache) => ({ ...cache, [id]: { fetchedAt: now(), catalogue } }))
         await keepRepository(id, fetched)
-        errors.delete(id)
         refusals.delete(id)
       } catch (error) {
-        errors.set(id, (error as Error).message)
-        const refusal = (error as { refusal?: CatalogueRefusal }).refusal
-        if (refusal) refusals.set(id, refusal)
-        else refusals.delete(id)
+        const { message, refusal } = error as Error & { refusal?: CatalogueRefusal }
+        refusals.set(id, refusal ?? { message })
       }
     })().finally(() => refreshing.delete(id))
     refreshing.set(id, run)
@@ -887,12 +885,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
           ],
           now(),
         )
-      await writeHeldUpdates(deps.dataDir, (held) => {
-        if (!(key in held)) return null
-        const next = { ...held }
-        delete next[key]
-        return next
-      })
+      await forgetHeldUpdate(deps.dataDir, key)
       return { ...answer, strippedLinks: [...new Set([...answer.strippedLinks, ...checkedOut.strippedLinks])].sort() }
     } catch (error) {
       if (recorded) await writeInstallRecord(deps.dataDir, key, previous)
@@ -953,31 +946,29 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
   // not installed; the second is refused while the first runs, and the
   // check is made again in the lifecycle's queue as the copy lands.
   const installingUnattended = new Set<string>()
-  const inProgress = (key: string) => words.isBeingInstalledFromOutside(key)
-  /** Take `key` for an unattended install; null when another holds it. Returns the release. */
-  function reserveUnattended(key: string): (() => void) | null {
-    if (installingUnattended.has(key)) return null
+  /** Run `install` of `key`; from outside the window, only when nothing is installed there or being installed. */
+  async function guarded(
+    key: string,
+    options: UnattendedInstall,
+    install: () => Promise<InstallAnswer>,
+  ): Promise<InstallAnswer> {
+    if (!options.unattended) return install()
+    if (installingUnattended.has(key))
+      return { ok: false, code: 'install_in_progress', message: words.isBeingInstalledFromOutside(key) }
     installingUnattended.add(key)
-    return () => installingUnattended.delete(key)
+    try {
+      return (await installedAlready(key)) ?? (await install())
+    } finally {
+      installingUnattended.delete(key)
+    }
   }
 
-  async function installFromCatalogue(
+  const installFromCatalogue = (
     id: CatalogueId,
     key: string,
     checked?: CheckedRelease,
     options: UnattendedInstall = {},
-  ): Promise<InstallAnswer> {
-    if (!options.unattended) return installFromCatalogueNow(id, key, checked, options)
-    const release = reserveUnattended(key)
-    if (!release) return { ok: false, code: 'install_in_progress', message: inProgress(key) }
-    try {
-      const already = await installedAlready(key)
-      if (already) return already
-      return await installFromCatalogueNow(id, key, checked, options)
-    } finally {
-      release()
-    }
-  }
+  ): Promise<InstallAnswer> => guarded(key, options, () => installFromCatalogueNow(id, key, checked, options))
 
   async function installFromCatalogueNow(
     id: CatalogueId,
@@ -1085,21 +1076,19 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     }
   }
 
-  async function installFromGit(source: GitInstallSource, options: UnattendedInstall = {}) {
+  async function installFromGit(
+    source: GitInstallSource,
+    options: UnattendedInstall = {},
+  ): Promise<InstallAnswer & { leftOut?: string[]; ref?: string }> {
     const url = source.git.trim()
     const asked = source.ref?.trim() || undefined
     const folder = source.path?.trim().replace(/^\/+|\/+$/g, '') || undefined
     // A pull request's ref, or another no publisher released, never installs, whoever asks.
     const refProblem = asked === undefined || asked === 'HEAD' ? null : installRefProblem(asked)
-    if (refProblem) return { ok: false as const, code: 'invalid_arguments' as const, message: refProblem }
+    if (refProblem) return { ok: false, code: 'invalid_arguments', message: refProblem }
     const publisher = sourcePublisher(url)
-    if (!publisher)
-      return {
-        ok: false as const,
-        code: 'owner_unknown' as const,
-        message: words.buildDogCannotTellWhoOwns,
-      }
-    if (!isFetchableGitUrl(url, git)) return { ok: false as const, message: words.theGitURLMustUse }
+    if (!publisher) return { ok: false, code: 'owner_unknown', message: words.buildDogCannotTellWhoOwns }
+    if (!isFetchableGitUrl(url, git)) return { ok: false, message: words.theGitURLMustUse }
     const resolved = await resolveGitRef(url, asked, source.tree?.trim() || undefined, folder)
     if (!resolved.ok) return resolved
     const { ref, path } = resolved
@@ -1109,12 +1098,8 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     if (!checked.ok) return checked
     const { checkedOut } = checked
     const key = `${publisher}.${checkedOut.manifest.id}`
-    const refuse = async (message: string, code: InstallRefusal) => {
-      await checkedOut.dispose()
-      return { ok: false as const, message, code }
-    }
-    if (isReservedInstallKey(key)) return refuse(words.usesANameOnlyBuildDogs(key), 'reserved_name')
-    const install = async () => {
+    const refuse = (message: string, code: InstallRefusal) => ({ ok: false as const, message, code })
+    const install = async (): Promise<InstallAnswer> => {
       const killed = findKilled(list.list, key, checkedOut.manifest.version)
       if (killed)
         return refuse(words.buildDogsKillListRemoved2(key, checkedOut.manifest.version, killed.reason), 'killed')
@@ -1124,27 +1109,26 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       await refreshLists()
       const locked = lockProblem(key, checkedOut.manifest.version, { contentHash: checkedOut.contentHash }, 'git')
       if (locked) return refuse(locked, 'release_lock_mismatch')
+      return installPrepared(checkedOut, key, origin, undefined, options)
+    }
+    try {
+      if (isReservedInstallKey(key)) return refuse(words.usesANameOnlyBuildDogs(key), 'reserved_name')
+      const answer = await guarded(key, options, install)
       const leftOut = checkedOut.leftOut
-      const answer = await installPrepared(checkedOut, key, origin, undefined, options)
       // Which ref it installed: named, the newest release tag, or the default branch.
       return answer.ok ? { ...answer, ref, ...(leftOut.length > 0 ? { leftOut } : {}) } : answer
-    }
-    if (!options.unattended) return install()
-    // The key is this install's until it ends: another from outside the window is refused.
-    const release = reserveUnattended(key)
-    if (!release) return refuse(inProgress(key), 'install_in_progress')
-    try {
-      const already = await installedAlready(key)
-      if (already && !already.ok) return await refuse(already.message, 'already_installed')
-      return await install()
     } finally {
-      release()
+      await checkedOut.dispose()
     }
   }
 
   // ── Updates ───────────────────────────────────────────────────────────────
 
-  /** The newer release an install's own catalogue lists, or why there is none to install. */
+  /**
+   * The newer release an install's own catalogue lists, or null. `killed` says
+   * why Studio's kill list removed it, when it did: "no newer release" and
+   * "the newer one was refused" are not the same answer.
+   */
   function newerRelease(
     key: string,
     installedVersion: string,
@@ -1153,6 +1137,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     entry: CatalogueEntry
     release: CatalogueRelease
     catalogue: CatalogueId
+    killed: KillListEntry | null
   } | null {
     const record = readInstallRecordsSync(deps.dataDir)[key]
     if (record?.origin.kind !== 'catalogue') return null
@@ -1161,24 +1146,9 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     const entry = findEntry(catalogue, key)
     const chosen = entry ? selectCatalogueRelease(entry.releases, studioVersion) : null
     if (!entry || !chosen?.installable) return null
-    if (compareBuildDogVersions(chosen.release.version, installedVersion) <= 0) return null
-    if (findKilled(killList.current(), key, chosen.release.version)) return null
-    return { record, entry, release: chosen.release, catalogue }
-  }
-
-  /**
-   * The newer release an install's own catalogue lists that Studio's kill
-   * list removed, with why, or null: "no newer release" and "the newer one
-   * was refused" are not the same answer.
-   */
-  function killedNewerRelease(key: string, installedVersion: string): { version: string; reason: string } | null {
-    const record = readInstallRecordsSync(deps.dataDir)[key]
-    if (record?.origin.kind !== 'catalogue' || !isKnownCatalogue(record.origin.catalogue)) return null
-    const entry = findEntry(record.origin.catalogue, key)
-    const chosen = entry ? selectCatalogueRelease(entry.releases, studioVersion) : null
-    if (!chosen?.installable || compareBuildDogVersions(chosen.release.version, installedVersion) <= 0) return null
-    const killed = findKilled(killList.current(), key, chosen.release.version)
-    return killed ? { version: chosen.release.version, reason: killed.reason } : null
+    const { release } = chosen
+    if (compareBuildDogVersions(release.version, installedVersion) <= 0) return null
+    return { record, entry, release, catalogue, killed: findKilled(killList.current(), key, release.version) }
   }
 
   /**
@@ -1195,7 +1165,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     await refreshOne(record.origin.catalogue)
     await refreshLists()
     const found = newerRelease(key, module.manifest.version)
-    if (!found)
+    if (!found || found.killed)
       return {
         ok: false,
         message: words.listsNoNewerReleaseOf(catalogueName(record.origin.catalogue), key),
@@ -1253,23 +1223,11 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
    * the person's review (with a notice), and the running version keeps
    * running. Nobody is watching either way: a community or added
    * catalogue's release waits out the hold-back, so a takedown can land, and
-   * the kill list is read fresh. `automatic` is the periodic pass: it also
-   * skips an extension switched off or not approved. Without it the update
-   * was asked for now (`builddog-extension update`, which an agent may
-   * run).
+   * the kill list is read fresh.
    */
-  async function updateCore(
-    module: InstalledForCatalogue,
-    options: { automatic: boolean; startedAt: number },
-  ): Promise<UpdateRow> {
+  async function updateOne(module: InstalledForCatalogue, startedAt: number): Promise<UpdateRow> {
     const from = module.manifest.version
     const row = (rest: Omit<UpdateRow, 'key' | 'from'>): UpdateRow => ({ key: module.key, from, ...rest })
-    if (module.development)
-      return row({
-        status: 'refused',
-        code: 'not_updatable',
-        reason: words.itIsADevelopmentFolder,
-      })
     if (module.killed)
       return row({
         status: 'refused',
@@ -1283,39 +1241,23 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
         code: 'not_updatable',
         reason: words.itWasNotInstalledFrom,
       })
-    if (options.automatic) {
-      if (!module.enabled)
-        return row({
-          status: 'refused',
-          reason: words.itIsSwitchedOff,
-        })
-      // An extension waiting for approval, or never approved, is the person's to update.
-      if (module.approval !== 'approved' && module.approval !== 'not-needed')
-        return row({
-          status: 'refused',
-          code: 'approval_required',
-          reason: words.itWaitsForApproval,
-        })
-    } else if (module.approval === 'pending' || module.approval === 'unavailable')
+    if (module.approval === 'pending' || module.approval === 'unavailable')
       return row({
         status: 'refused',
         code: 'approval_required',
         reason: words.itWaitsForThePersons,
       })
     const found = newerRelease(module.key, from)
-    if (!found) {
-      const killed = killedNewerRelease(module.key, from)
-      return killed
-        ? row({
-            to: killed.version,
-            status: 'refused',
-            code: 'killed',
-            reason: words.buildDogsKillListRemoved(module.key, killed.version, killed.reason),
-          })
-        : row({ status: 'up_to_date' })
-    }
+    if (!found) return row({ status: 'up_to_date' })
     const { entry, release, catalogue } = found
     const to = release.version
+    if (found.killed)
+      return row({
+        to,
+        status: 'refused',
+        code: 'killed',
+        reason: words.buildDogsKillListRemoved(module.key, to, found.killed.reason),
+      })
     const exact = { version: release.version, commit: release.commit, contentHash: release.contentHash }
     if (record.ownerId !== undefined && currentOwnerId(entry) === undefined) {
       const reason = words.buildDogCannotReadWhoOwns2
@@ -1338,10 +1280,9 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       })
     }
     if (catalogue !== OFFICIAL_CATALOGUE) {
-      await lockReleases(deps.dataDir, [{ key: module.key, ...exact }], options.startedAt)
-      const firstSeen =
-        readReleaseLockSync(deps.dataDir)[module.key]?.[release.version]?.firstSeenAt ?? options.startedAt
-      const left = AUTO_UPDATE_HOLD_BACK_MS - (options.startedAt - firstSeen)
+      await lockReleases(deps.dataDir, [{ key: module.key, ...exact }], startedAt)
+      const firstSeen = readReleaseLockSync(deps.dataDir)[module.key]?.[release.version]?.firstSeenAt ?? startedAt
+      const left = AUTO_UPDATE_HOLD_BACK_MS - (startedAt - firstSeen)
       if (left > 0)
         return row({
           to,
@@ -1411,15 +1352,6 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     return row({ to: next.version, status: 'updated', ...(growth.length > 0 ? { growth } : {}) })
   }
 
-  async function updateOne(module: InstalledForCatalogue, startedAt: number): Promise<void> {
-    // The automatic pass leaves out what it would only say it skipped.
-    if (module.development || module.killed || !module.enabled) return
-    if (module.approval !== 'approved' && module.approval !== 'not-needed') return
-    const record = readInstallRecordsSync(deps.dataDir)[module.key]
-    if (record?.origin.kind !== 'catalogue') return
-    await updateCore(module, { automatic: true, startedAt })
-  }
-
   async function updateNow(key?: string): Promise<UpdateRow[]> {
     const modules = (await deps.installed()).filter((module) => !module.development)
     const records = readInstallRecordsSync(deps.dataDir)
@@ -1448,7 +1380,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     const startedAt = now()
     for (const module of chosen) {
       try {
-        rows.push(await updateCore(module, { automatic: false, startedAt }))
+        rows.push(await updateOne(module, startedAt))
       } catch (error) {
         rows.push({
           key: module.key,
@@ -1535,6 +1467,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       await refreshAll()
       await recordMissingOwners()
       for (const module of await deps.installed()) {
+        if (module.development || !module.enabled) continue
         try {
           await updateOne(module, startedAt)
         } catch (error) {
@@ -1587,7 +1520,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     const cache = readCatalogueCacheSync(deps.dataDir)
     return catalogueIds().map((id) => {
       const copy = cache[id]
-      const error = errors.get(id)
+      const error = refusals.get(id)?.message
       return {
         id,
         kind: catalogueKind(id),
@@ -1705,7 +1638,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
           if (!repository)
             return {
               ok: false,
-              message: errors.get(id) ?? words.theCatalogueCouldNotBe,
+              message: refusals.get(id)?.message ?? words.theCatalogueCouldNotBe,
             }
           bytes = await readFetchedFile(repository, path, IMAGE_MAX_BYTES, git)
         } else bytes = await fetchBytes(`${urls.base}/${path}`, IMAGE_MAX_BYTES)
@@ -1755,7 +1688,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
         [id]: { fetchedAt: now(), catalogue: read.catalogue },
       }))
       await keepRepository(id, read.fetched)
-      errors.delete(id)
+      refusals.delete(id)
       const view = (await catalogues()).find((candidate) => candidate.id === id)!
       return { ok: true, catalogue: view }
     },
@@ -1781,7 +1714,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
         return next
       })
       await keepRepository(id, undefined)
-      errors.delete(id)
+      refusals.delete(id)
       return { ok: true }
     },
 
@@ -1789,20 +1722,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     installFrom: (from, options) =>
       'git' in from
         ? installFromGit(from as GitInstallSource, options)
-        : installFromCatalogue(
-            from.catalogue,
-            from.id,
-            'version' in from
-              ? {
-                  version: from.version,
-                  commit: from.commit,
-                  contentHash: from.contentHash,
-                  source: from.source,
-                  ownerId: from.ownerId,
-                }
-              : undefined,
-            options,
-          ),
+        : installFromCatalogue(from.catalogue, from.id, 'version' in from ? from : undefined, options),
 
     update,
     installKey,
@@ -1818,7 +1738,8 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
         let update: StudioExtensionUpdate | undefined
         if (!view.development) {
           const heldUpdate = held[key]
-          const found = newerRelease(key, view.extension.version)
+          const listed = newerRelease(key, view.extension.version)
+          const found = listed?.killed ? null : listed
           if (heldUpdate && found && heldUpdate.version === found.release.version)
             update = {
               version: heldUpdate.version,
@@ -1839,12 +1760,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       await writeInstallRecord(deps.dataDir, key, null)
       // Its next install starts afresh: a version re-pointed since is not held against it.
       await forgetLockedReleases(deps.dataDir, key)
-      await writeHeldUpdates(deps.dataDir, (held) => {
-        if (!(key in held)) return null
-        const next = { ...held }
-        delete next[key]
-        return next
-      })
+      await forgetHeldUpdate(deps.dataDir, key)
     },
 
     runUpdates,
@@ -1868,9 +1784,6 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
   }
 }
 
-let noticeCount = 0
-
-/** A catalogue notice as a bell row, under the extension it is about. */
 /** "5 h 20 min", "40 min": how long a held-back release still waits. */
 function timeLeft(ms: number): string {
   const minutes = Math.max(1, Math.ceil(ms / 60_000))
@@ -1879,6 +1792,9 @@ function timeLeft(ms: number): string {
   return hours === 0 ? `${rest} min` : rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
 }
 
+let noticeCount = 0
+
+/** A catalogue notice as a bell row, under the extension it is about. */
 export function catalogueNotification(notice: CatalogueNotice): StudioModuleNotification {
   noticeCount += 1
   return {

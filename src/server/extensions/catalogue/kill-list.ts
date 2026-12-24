@@ -1,10 +1,4 @@
-import {
-  KILL_LIST_FUTURE_SKEW_MS,
-  findKilled,
-  readKillList,
-  type KillList,
-  type KillListEntry,
-} from '../../../../packages/extension-sdk/src/catalogue'
+import { KILL_LIST_FUTURE_SKEW_MS, readKillList, type KillList } from '../../../../packages/extension-sdk/src/catalogue'
 import { readKillListCacheSync, writeKillListCache } from './catalogue-files'
 import { copy } from '../../../shared/copy'
 
@@ -26,7 +20,6 @@ const RETRY_CAP_MS = 2 * 60 * 60 * 1000
 
 export type KillListService = {
   current(): KillList | null
-  find(key: string, version: string): KillListEntry | null
   /** Fetch it now; answers the list kept after. Rejects when the fetch or the list is refused. */
   refresh(): Promise<KillList | null>
   /** Refresh every interval, and sooner after a failure; returns the stopper. */
@@ -62,7 +55,6 @@ export function createKillListService(deps: {
   }
   return {
     current: () => readKillListCacheSync(deps.dataDir),
-    find: (key, version) => findKilled(readKillListCacheSync(deps.dataDir), key, version),
     refresh,
     startPeriodic() {
       let failures = 0
