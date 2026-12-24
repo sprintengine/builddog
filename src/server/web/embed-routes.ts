@@ -24,7 +24,7 @@ const PAGE = /^\/embed\/conversation\/([\w-]{1,64})\/?$/u
 export function createEmbedRoutes(options: {
   embeds: EmbedStore
   sessions: WebSessionStore
-  staticRoot: () => WebStaticRoot | null
+  staticRoot: WebStaticRoot | null
   mintKey: string
 }): WebExtraRoute {
   return async ({ request, response, url, origin }) => {
@@ -32,7 +32,7 @@ export function createEmbedRoutes(options: {
     const page = PAGE.exec(url.pathname)
     if (page && (method === 'GET' || method === 'HEAD')) {
       const embed = options.embeds.get(page[1])
-      const html = options.staticRoot()?.embedHtml() ?? null
+      const html = options.staticRoot?.embedHtml() ?? null
       if (!embed || !html) {
         sendText(response, 404, copy.server.web.embedRoutes.thisEmbedDoesNotExist)
         return true

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import type { StudioRpcService } from '../../main/studio-rpc/studio-rpc-service'
 import type { StudioCore } from '../core/studio-core'
 import type { StudioGateway } from '../core/studio-gateway'
-import { provideServerChat, type ServerChatHandles } from '../desktop/server-chat'
+import { provideServerChat } from '../desktop/server-chat'
 import { extensionFrameDocuments } from '../extensions/frames/frame-cache'
 import { createExtensionFrameRoute } from '../extensions/frames/frame-route'
 import { writeFileAtomicSync } from '../platform/atomic-file'
@@ -16,7 +16,7 @@ import { createPairRequests } from './web-pair-requests'
 import { browseFolders } from './folder-browser'
 import { createWebListener, type WebListener } from './web-listener'
 import { createWebSessionStore, type WebSessionStore } from './web-sessions'
-import { openWebStaticRoot, type WebStaticRoot } from './web-static'
+import { openWebStaticRoot } from './web-static'
 import { createEmbedRoutes } from './embed-routes'
 import { createMcpHttpRoutes } from './mcp-http-routes'
 import { createEmbedStore, gateEmbedFrames, type EmbedStore } from './embeds'
@@ -56,42 +56,36 @@ export type WebFrontDoor = {
   stop(): Promise<void>
 }
 
-/** The authenticator an embed's socket says hello under: its ticket was the proof, and the embed is read live. */
-export function embedAuthenticator(embeds: EmbedStore, embedId: string): StudioAuthenticator {
-  const clientId = `embed:${embedId}`
+/**
+ * The authenticator a session's or an embed's socket says hello under: the
+ * cookie or the ticket was the proof, at the upgrade, and the grant is read
+ * from its store live.
+ */
+function storeAuthenticator(
+  kind: 'web' | 'embed',
+  id: string,
+  store: Pick<WebSessionStore | EmbedStore, 'grantFor' | 'onRevoked'>,
+  gone: string,
+): StudioAuthenticator {
+  const clientId = `${kind}:${id}`
   return {
     authenticate() {
-      const grant = embeds.grantFor(embedId)
-      return grant ? { ok: true, grant } : { ok: false, message: copy.server.web.webFrontDoor.thisEmbedWasRevokedOr }
+      const grant = store.grantFor(id)
+      return grant ? { ok: true, grant } : { ok: false, message: gone }
     },
-    grantFor: (id) => (id === clientId ? embeds.grantFor(embedId) : null),
+    grantFor: (asked) => (asked === clientId ? store.grantFor(id) : null),
     onRevoked: (listener) =>
-      embeds.onRevoked((revoked) => {
-        if (revoked === embedId) listener(clientId)
+      store.onRevoked((revoked) => {
+        if (revoked === id) listener(clientId)
       }),
     onGrantChanged: () => () => undefined,
   }
 }
 
-/** The authenticator a session's socket says hello under: the cookie was the proof, at the upgrade. */
-export function sessionAuthenticator(sessions: WebSessionStore, sessionId: string): StudioAuthenticator {
-  const clientId = `web:${sessionId}`
-  return {
-    authenticate() {
-      const grant = sessions.grantFor(sessionId)
-      return grant
-        ? { ok: true, grant }
-        : { ok: false, message: copy.server.web.webFrontDoor.thisBrowsersPairingWasRemoved }
-    },
-    grantFor: (id) => (id === clientId ? sessions.grantFor(sessionId) : null),
-    onRevoked: (listener) =>
-      sessions.onRevoked((revoked) => {
-        if (revoked === sessionId) listener(clientId)
-      }),
-    onGrantChanged: () => () => undefined,
-    recordSeen: () => sessions.recordSeen(sessionId),
-  }
-}
+const sessionAuthenticator = (sessions: WebSessionStore, sessionId: string): StudioAuthenticator => ({
+  ...storeAuthenticator('web', sessionId, sessions, copy.server.web.webFrontDoor.thisBrowsersPairingWasRemoved),
+  recordSeen: () => sessions.recordSeen(sessionId),
+})
 
 export async function startWebFrontDoor(input: {
   core: StudioCore
@@ -110,8 +104,7 @@ export async function startWebFrontDoor(input: {
     log: input.log,
   })
 
-  let domains: ServerChatHandles | null = null
-  domains = provideServerChat({
+  const domains = provideServerChat({
     core,
     gateway,
     studioRpc: rpc,
@@ -120,10 +113,12 @@ export async function startWebFrontDoor(input: {
   })
 
   // Previews: an agent's dev server on an origin of its own, per session.
-  let listenerPort: number | null = null
   const previews = createPreviewService({
-    ownPorts: () => (listenerPort === null ? [] : [listenerPort]),
-    studioOrigins: () => (listenerPort === null ? [] : listener.origins()),
+    ownPorts: () => {
+      const port = listener.port()
+      return port === null ? [] : [port]
+    },
+    studioOrigins: () => listener.origins(),
     log: input.log,
   })
   // What only a web tab asks: the folder browser and previews, each as the
@@ -135,10 +130,6 @@ export async function startWebFrontDoor(input: {
   const sessionOfClient = (clientId: string): string | null =>
     clientId.startsWith('web:') ? clientId.slice('web:'.length) : null
   const onLoopback = (clientId: string): boolean => sessions.get(sessionOfClient(clientId) ?? '')?.route === 'loopback'
-  const previewsChanged = new Set<() => void>()
-  const stopPreviewPushes = previews.onChanged(() => {
-    for (const listener of [...previewsChanged]) listener()
-  })
   rpc.provideWebTab({
     browse: async (_clientId, request) => browseFolders(request),
     ports: async (clientId) => (onLoopback(clientId) ? previews.list() : { ports: [] }),
@@ -156,12 +147,7 @@ export async function startWebFrontDoor(input: {
       const sessionId = sessionOfClient(clientId)
       return sessionId ? previews.previewsOf(sessionId) : []
     },
-    onPreviewsChanged(listener) {
-      previewsChanged.add(listener)
-      return () => {
-        previewsChanged.delete(listener)
-      }
-    },
+    onPreviewsChanged: previews.onChanged,
   })
   // A removed browser's previews close with it.
   const stopPreviewRevocations = sessions.onRevoked((sessionId) => void previews.closeSession(sessionId))
@@ -171,41 +157,33 @@ export async function startWebFrontDoor(input: {
 
   // Devices: the browsers paired here, and the ones asking by approval.
   const pairRequests = createPairRequests({ sessions })
-  const devicesStatus = (current?: string): WebDevicesStatus => {
-    return {
-      devices: sessions.list().map((session) => ({
-        id: session.id,
-        name: session.name,
-        route: session.route,
-        createdAt: session.createdAt,
-        expiresAt: session.expiresAt,
-        lastSeenAt: session.lastSeenAt,
-        current: session.id === current,
-      })),
-      requests: pairRequests.pending(),
-      origins: listener.origins(),
-    }
-  }
+  const devicesStatus = (current: string | null): WebDevicesStatus => ({
+    devices: sessions.list().map((session) => ({
+      id: session.id,
+      name: session.name,
+      route: session.route,
+      createdAt: session.createdAt,
+      expiresAt: session.expiresAt,
+      lastSeenAt: session.lastSeenAt,
+      current: session.id === current,
+    })),
+    requests: pairRequests.pending(),
+    origins: listener.origins(),
+  })
   // Settings ▸ Browsers, over the Studio protocol (`webDevices.*`): every
   // owner connection follows its changes; a browser's own row is marked by
   // its grant (`web:<session id>`). A pairing link, a credential in the
   // answer, is not served to a tab: a new browser asks by approval, or is
   // paired with `studio-server pair` on this machine.
-  const devicesChanged = new Set<() => void>()
-  const announceDevices = () => {
-    for (const listener of [...devicesChanged]) listener()
-  }
-  const stopRequestPushes = pairRequests.onChanged(announceDevices)
-  const stopRevokePushes = sessions.onChanged(announceDevices)
   rpc.provideWebDevices({
-    status: (clientId) => devicesStatus(clientId.startsWith('web:') ? clientId.slice('web:'.length) : undefined),
+    status: (clientId) => devicesStatus(sessionOfClient(clientId)),
     revoke: (id) => sessions.revoke(id),
     approve: (requestId, code) => pairRequests.approve(requestId, code),
     decline: (requestId) => pairRequests.decline(requestId),
     onChanged(listener) {
-      devicesChanged.add(listener)
+      const stops = [pairRequests.onChanged(listener), sessions.onChanged(listener)]
       return () => {
-        devicesChanged.delete(listener)
+        for (const stop of stops) stop()
       }
     },
   })
@@ -225,13 +203,11 @@ export async function startWebFrontDoor(input: {
   expiry.unref()
 
   const mintKey = randomBytes(32).toString('base64url')
-  let staticRoot: WebStaticRoot | null = null
+  const { staticDir } = input.options
+  const staticRoot = staticDir && existsSync(staticDir) ? openWebStaticRoot(staticDir) : null
   const listener = createWebListener({
     sessions,
-    staticRoot: (staticRoot =
-      input.options.staticDir && existsSync(input.options.staticDir)
-        ? openWebStaticRoot(input.options.staticDir)
-        : null),
+    staticRoot,
     port: input.options.port,
     publicOrigins: input.options.publicOrigins,
     devOrigin: input.options.devOrigin ?? null,
@@ -262,7 +238,12 @@ export async function startWebFrontDoor(input: {
         }
         // Read-only by its grant, and held to its one conversation by the gate.
         rpc.connectWeb(gateEmbedFrames(stream, embed.conversation), {
-          authenticator: embedAuthenticator(embeds, embed.embedId),
+          authenticator: storeAuthenticator(
+            'embed',
+            embed.embedId,
+            embeds,
+            copy.server.web.webFrontDoor.thisEmbedWasRevokedOr,
+          ),
           ownWindow: false,
         })
       },
@@ -271,7 +252,7 @@ export async function startWebFrontDoor(input: {
       createEmbedRoutes({
         embeds,
         sessions,
-        staticRoot: () => staticRoot,
+        staticRoot,
         mintKey,
       }),
       // `studio-server mcp-token`: a token to the agents' loopback endpoint, made on the machine.
@@ -282,7 +263,6 @@ export async function startWebFrontDoor(input: {
     log: input.log,
   })
   const { port } = await listener.start()
-  listenerPort = port
   const url = `http://127.0.0.1:${port}`
 
   let tailnet: WebTailscaleServe | null = null
@@ -311,17 +291,13 @@ export async function startWebFrontDoor(input: {
     url,
     async stop() {
       clearInterval(expiry)
-      stopPreviewPushes()
       stopPreviewRevocations()
       stopUploadRevocations()
       stopEmbedRevocations()
-      stopRequestPushes()
-      stopRevokePushes()
       await tailnet?.stop().catch(() => undefined)
       await previews.stop()
       await listener.stop()
-      await domains?.conversationCommands.dispose().catch(() => undefined)
-      domains = null
+      await domains.conversationCommands.dispose().catch(() => undefined)
       // Only this run's file: another server may have written its own since.
       if (readWebRunFile(dataDir)?.pid === process.pid) {
         try {
