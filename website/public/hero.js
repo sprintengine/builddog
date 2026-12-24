@@ -1,4 +1,4 @@
-// The hero: a BuildDog cube drops into a painted field, extensions snap on to
+// The dog that is built from extensions: a BuildDog cube drops into a painted field, extensions snap on to
 // it, and it becomes a dog that walks about and watches the pointer. The dog is
 // a small three.js scene, drawn again on every frame as brush strokes over the
 // painted field.

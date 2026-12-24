@@ -12,17 +12,21 @@ it.
   cards.
   - `index.html` is the homepage, and `home.css` styles its sections. From the
     top they are:
-    - The hero (`hero.js`). A BuildDog cube drops into a painted field,
-      extensions snap on to it, and it becomes a dog that walks about. A click
-      on a part swaps it for another.
+    - The hero (`bots.js` and `bots.css`). Six dog bots stand behind the cards
+      of their routines, and a glass window above them plays what some of them
+      do. A click on a dog plays its own scene. It is plain HTML and CSS, so
+      the first view needs no WebGL.
+    - "Build your own engineering environment" (`hero.js`). A BuildDog cube
+      drops into a painted field, extensions snap on to it, and it becomes a
+      dog that walks about. A click on a part swaps it for another.
     - "Now make your whole setup yours" (`extensions.js`). The app's window
       shows five extensions. Each one starts as the chat that asked for it, is
       approved, and then opens and plays. An icon in the window's own rail
       opens its page without the chat.
-    - "Write it once" and "Change your tools from your phone" (`devices.js` and
-      `devices.css`). The first is one page on three devices, beside its code,
-      and a tick on one is a tick on all of them. The second is three phones
-      that play one story.
+    - "Control your bots from your phone" (`phones.js` and `phones.css`). Three
+      phones play one story: a bot needs the person, who takes control of its
+      page and hands it back. The screens copy the phone app's own, in
+      `mobile/src/features/residents`. When those change, change these too.
     - "Your remote machines feel local" (`terminals.js`): four terminals in the
       app's window.
     - The agents (`agents.js` and `agents.css`). Each one is a painted cube
@@ -30,6 +34,12 @@ it.
       nobody's logo is altered.
     - The jigsaw (`jigsaw.js` and `jigsaw.css`). Its pieces can be knocked off,
       and they go home by themselves.
+  - `dog-clips.js` moves the dog bots' faces, in the hero and on the phones.
+    The faces themselves are in `index.html`, once each, and the phones copy
+    them from there. Their shapes and colours come from
+    `resources/brand/mascot/dog-parts.json`, and the clips from `dog.json`
+    beside it. Both were copied by hand, so when the mascot changes there,
+    change them here too.
   - `how.html` is "How it works": one painted field that stays put while four
     short passages scroll by (`how.js` and `how.css`).
   - `bark.html` is the page for Bark, the dictation app from the same makers,
@@ -47,15 +57,18 @@ it.
       `brand/bark-color.svg` is the same mark as a file.
   - `404.html` is the page for anything that isn't found.
   - `paint.js` draws a three.js scene as brush strokes over a painting, on
-    every frame. Both heroes, the agents and "How it works" use it. It compiles
-    its shaders in the background, so that the page stays quick to respond.
-    It paints about 30 times a second, whatever the screen's own rate, so that
-    scrolling stays smooth.
+    every frame. The dog that is built from extensions, Bark's hero,
+    the agents and "How it works" use it. It compiles its shaders in the
+    background, so that the page stays quick to respond. It paints about 30 times a second, whatever the screen's own rate, so that
+    scrolling stays smooth. The homepage loads it, and three.js with it, only
+    when a painted scene comes near, so that the first view stays light.
     `dogkit.js` holds the dog and the extensions that fit on it.
   - Where the browser has no WebGL, or would run it without a graphics card,
     the paintings stand alone, the agents are flat tiles, and every word is
     still there. With reduced motion, each scene is a finished still.
   - `art/` holds the paintings, each in two sizes. A phone loads the small one.
+    The hero's painting has a third, `shore-phone.webp`, which is the middle
+    of the small one, because a narrow screen shows no more of it than that.
     The `-quiet` ones are faded copies for the sidebar of Bark's window.
   - `vendor/` holds three.js r180 with its licence, copied from the npm
     package. The import map in each page says where `three` is. It also holds
