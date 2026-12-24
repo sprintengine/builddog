@@ -547,9 +547,11 @@ function LaneComposer({
   const [sending, setSending] = useState(false)
   const fieldRef = useRef<ComposerFieldHandle | null>(null)
   const skips = skipQuestion !== null && draft.trim().length > 0
-  useEffect(() => {
-    laneDrafts.set(key, draft)
-  }, [key, draft])
+  // Kept with each change, and not by an effect: a message can land once this view is gone.
+  const write = (text: string) => {
+    laneDrafts.set(key, text)
+    setDraft(text)
+  }
   const send = async () => {
     const message = draft.trim()
     if (!message || sending) return
@@ -567,8 +569,10 @@ function LaneComposer({
       // refused says so itself, and the words stay in the box.
       if (skipQuestion && !(await skipQuestion())) return
       const result = await transport.messageSubagent!({ sessionId: session, toolUseId: lane.id, message })
-      if (result.ok) setDraft('')
-      else setRefusal(result.message)
+      if (!result.ok) return setRefusal(result.message)
+      // Only what went leaves the box: the person may have typed on meanwhile.
+      const now = laneDrafts.get(key) ?? ''
+      if (now.startsWith(draft)) write(now.slice(draft.length).trimStart())
     } catch (error) {
       setRefusal(error instanceof Error ? error.message : copy.panels.agentChat.laneChatView.theMessageDidNotGo)
     } finally {
@@ -588,7 +592,7 @@ function LaneComposer({
             contentAttributes={{ 'aria-label': copy.panels.agentChat.laneChatView.message(name) }}
             value={draft}
             historyScope={key}
-            onChange={(value) => setDraft(value)}
+            onChange={write}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing || event.key !== 'Enter' || event.shiftKey) return
               event.preventDefault()
