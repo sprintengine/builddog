@@ -7,6 +7,7 @@ import {
   EXTENSION_MANIFEST_SINCE,
   validateExtensionManifest,
 } from '../../../../packages/extension-sdk/src/extension-manifest'
+import { isRecord } from '../../../shared/records'
 import { copy } from '../../../shared/copy'
 
 const words = copy.server.extensions.catalogue.claudePluginExtension
@@ -47,9 +48,6 @@ const EXTENSION_PATH = '${extensionPath}'
 
 export type ClaudePluginConversion =
   { kind: 'not-a-plugin' } | { kind: 'converted'; leftOut: string[] } | { kind: 'refused'; message: string }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function slug(value: string, max: number): string {
   return value

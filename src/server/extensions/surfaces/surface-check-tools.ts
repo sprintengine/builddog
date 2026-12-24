@@ -1,3 +1,4 @@
+import { errorMessage } from '../../../shared/errors'
 import { randomUUID } from 'node:crypto'
 
 import type { ComponentNode } from '../../../../packages/extension-sdk/src/components/tree'
@@ -407,7 +408,7 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
           openFile: (file) => opened.push(`file ${file.workspaceId ? `${file.workspaceId} ` : ''}${file.path}`),
         })
       } catch (error) {
-        return toolError('unavailable', words.readerNotLoaded(error instanceof Error ? error.message : String(error)))
+        return toolError('unavailable', words.readerNotLoaded(errorMessage(error)))
       }
 
       const connectionId = `extension-dev-panel:${randomUUID()}`
@@ -557,7 +558,7 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
           try {
             await runStep(window.controls, step)
           } catch (error) {
-            errors.push(`steps[${at}] (${step.action}): ${error instanceof Error ? error.message : String(error)}`)
+            errors.push(`steps[${at}] (${step.action}): ${errorMessage(error)}`)
             break
           }
           if (viewer === null) {

@@ -1,3 +1,4 @@
+import { errorMessage } from '../../../shared/errors'
 import type { ControlRpc } from '../../bootstrap/control-rpc'
 import { SERVER_EVENTS, SHELL_METHODS } from '../../desktop/server-methods'
 import {
@@ -37,7 +38,7 @@ export function shellHiddenPagesOverControl(rpc: Pick<ControlRpc, 'call' | 'emit
           readHiddenPageShellAnswer(answer) ?? { ok: false, code: 'unavailable', message: words.shellAnsweredBadly }
         )
       } catch (error) {
-        const message = words.shellUnreachable(error instanceof Error ? error.message : String(error))
+        const message = words.shellUnreachable(errorMessage(error))
         return {
           ok: false,
           code: (error as { code?: unknown }).code === 'timeout' ? 'timeout' : 'unavailable',

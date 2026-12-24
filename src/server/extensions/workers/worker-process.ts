@@ -1,3 +1,4 @@
+import { errorMessage } from '../../../shared/errors'
 import { fork, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -360,7 +361,7 @@ export function startWorkerProcess(options: WorkerProcessOptions): Promise<Worke
                 t: 'host-answer',
                 id,
                 ok: false,
-                error: { message: error instanceof Error ? error.message : String(error) },
+                error: { message: errorMessage(error) },
               }),
           )
           return
