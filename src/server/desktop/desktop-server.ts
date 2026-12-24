@@ -102,7 +102,6 @@ import { createShellComputerPort } from '../residents/shell-computer-port'
 import type { AgentPhaseEvent } from '../../shared/agent-runtime'
 import { residentsAvailability, residentsWorkWithChats } from '../../shared/residents'
 import type { CliPermissionPreset } from '../../shared/cli-permission-preset'
-import { residentsDefaultModel } from '../../shared/cli-model-catalog'
 import { resolveAgentSpawnPermissionPreset } from '../../shared/launch-settings'
 import { capPermissionPreset } from '../../shared/policy/policy-limits'
 import type { ResidentReach } from '../residents/chat-tools'
@@ -509,6 +508,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     reach: {
       tools: () => gateway?.ownTools() ?? [],
       chatNamed: async (args) => (await gateway?.chatNamed(args)) ?? null,
+      installedClis: async (environmentId) => (await gateway?.installedClis(environmentId)) ?? null,
     },
   })
 
@@ -1083,7 +1083,7 @@ async function openDesktopResidents(
     settings: ReturnType<typeof createStudioCore>['agentLaunchSettings']
     onPhase: (event: AgentPhaseEvent) => void
     cipher: SecretCipher
-    reach: Pick<ResidentReach, 'tools' | 'chatNamed'>
+    reach: Pick<ResidentReach, 'tools' | 'chatNamed' | 'installedClis'>
   },
 ): Promise<ResidentsService> {
   const { settings } = input
@@ -1099,7 +1099,6 @@ async function openDesktopResidents(
     reach: {
       ...input.reach,
       ceiling,
-      defaultCli: () => residentsDefaultModel({}).cli,
       // The person's own choice for that CLI where it is stricter. One that leaves it to the CLI's configuration
       // might be full access there, so it is held to asking.
       startsAt(cli) {

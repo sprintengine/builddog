@@ -88,15 +88,15 @@ brings every agent back.
 
 ## Where things live
 
-| Thing                                           | Where                                                  |
-| ----------------------------------------------- | ------------------------------------------------------ |
-| The agent's record: name, face, painting, chat  | the desktop's server, `residents.json` in its data dir |
-| Its routines and when they last ran             | the desktop's server, in the same file                 |
-| Its chat and log                                | the server in the agents' container                    |
-| The keys that it was given, sealed              | the desktop's server, in the same file                 |
-| The chats with full access that it may write to | the desktop's server, in the same file                 |
-| Its folder and notes                            | `/home/node/agents/<id>/` in the container's home      |
-| The browser's profile and its logins            | `/home/node/browser/` in the container's home          |
+| Thing                                          | Where                                                  |
+| ---------------------------------------------- | ------------------------------------------------------ |
+| The agent's record: name, face, painting, chat | the desktop's server, `residents.json` in its data dir |
+| Its routines and when they last ran            | the desktop's server, in the same file                 |
+| Its chat and log                               | the server in the agents' container                    |
+| The keys that it was given, sealed             | the desktop's server, in the same file                 |
+| The chats that it needs a yes for              | the desktop's server, in the same file                 |
+| Its folder and notes                           | `/home/node/agents/<id>/` in the container's home      |
+| The browser's profile and its logins           | `/home/node/browser/` in the container's home          |
 
 The desktop keeps the records because the container sleeps, and a sleeping
 agent must still be listed and its routines must still fire. This widens the
@@ -276,9 +276,16 @@ container. The code is `src/server/residents/chat-tools.ts`.
   that tell the agent where the person can turn it on.
 - **A chat that it starts** is always a new one. It runs at the level that the
   person chose for that CLI on this desktop, and below full access at most, also
-  under the policy's cap. An agent that the person added by hand is refused,
-  because BuildDog cannot hold it below full access.
-- **A chat with full access** takes a message only with the person's yes. The
+  under the policy's cap. An agent that the person added by hand is refused, and
+  so is a CLI that does not take that level (Cursor and Kimi Code take no
+  Manual), because BuildDog cannot hold it below full access. The refusal names
+  the CLIs that are installed on that machine and can be used. When no CLI is
+  named, it is one that is installed there. A chat that is started or resumed
+  under an agent's limit never falls back to its CLI's own configuration: the
+  start fails.
+- **A chat with full access** takes a message only with the person's yes, and so
+  does one on No flag, which runs on its CLI's own configuration and so may have
+  full access. The card says which of the two it is. The
   chat's own server refuses the message, held to a limit as between any two
   chats. The desktop then asks the person, with a card at the foot of the
   agent's chat, as for a key. The card names the chat and its machine as the
@@ -287,6 +294,11 @@ container. The code is `src/server/residents/chat-tools.ts`.
   next message. A yes is for that agent and that chat, is kept, and is taken back
   on the agent's edit page. A no holds for a day. An agent can wait for three
   answers at a time.
+- **A message that waits** for a busy chat's turn to end keeps its limit, also
+  over a restart. If the person raised the chat meanwhile, it does not run, and
+  it stays in the chat's queue with the reason.
+- **Another machine** takes these calls only when its BuildDog holds the same
+  limits (`strict-caller-limit`). An older one has to be updated first.
 - **What it writes** starts with a line that says which dog bot it is from. The
   first prompt of a chat ends with that line, because the chat is named from its
   first words.
@@ -329,6 +341,8 @@ type ResidentChatLeave = {
   chat: string
   title: string | null
   machine: string | null
+  /** It runs on its agent's own settings, which may give it full access. */
+  ownSettings?: true
   state: 'waiting' | 'allowed'
 }
 type ResidentKey = {
@@ -478,7 +492,7 @@ Coordinates are in the page's own pixels, as `width` and `height` of the frame.
   the desktop reaches, and carry what it read away through its browser. It can
   ask a chat below full access for harm, and that chat's own approvals decide.
   It cannot run a command on a computer itself, start a chat with full access,
-  or write to one that the person did not say yes to.
+  or write to one that has it, or may have it, without the person's yes.
 - **A yes** is one agent's in the list. As with a key, that is no wall between
   agents that share one user.
 - **The person's typing** passes through the container's server, which an agent

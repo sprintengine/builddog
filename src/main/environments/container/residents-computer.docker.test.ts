@@ -374,7 +374,7 @@ test.skipIf(!DOCKER_TESTS)(
         ],
         chatNamed: async () => null,
         ceiling: () => 'auto',
-        defaultCli: () => 'claude-code',
+        installedClis: async () => ({ 'claude-code': true }),
         startsAt: () => 'auto',
       },
       // Stands in for the operating system's protection, which needs the desktop app.

@@ -674,6 +674,14 @@ test('a yes to write to a chat with full access is asked for under the chat, and
   expect(asked('residents.chat.forbid')).toMatchObject([{ params: { id: 'r-1', chat: CHAT.chat } }])
 })
 
+test('the card for a chat on its agent’s own settings says that, and not that it has full access', async () => {
+  const waiting = residentOf({ chats: [{ ...CHAT, ownSettings: true, state: 'waiting' }], state: 'needs-you' })
+  studio.answers['residents.list'] = () => snapshotOf({ residents: [waiting] })
+  await show()
+  expect(host.textContent).toContain("That chat runs on its agent's own settings")
+  expect(host.textContent).not.toContain('That chat has full access')
+})
+
 test('a routine’s message is a line with its name, not the person’s bubble', async () => {
   const text = '[Routine: Check the sites]\n\nSee that all four are up.'
   const row = { kind: 'user', id: 'u', entry: { kind: 'user', id: 'u', text } } as never

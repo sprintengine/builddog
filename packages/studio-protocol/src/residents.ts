@@ -39,13 +39,15 @@ export type ResidentKey = {
   state: 'waiting' | 'saved'
 }
 
-/** A chat with full access that a resident wants to write to, or that the person lets it write to. */
+/** A chat that has full access, or may have it, that a resident wants to write to, or that the person lets it write to. */
 export type ResidentChatLeave = {
   /** The chat's address, `<environmentId>:<chatId>`. */
   chat: string
   /** The chat's name and its machine's, as the desktop knows them and never as the resident says them. */
   title: string | null
   machine: string | null
+  /** The chat runs on its agent's own settings, which may give it full access; absent for one that has it. */
+  ownSettings?: true
   state: 'waiting' | 'allowed'
 }
 

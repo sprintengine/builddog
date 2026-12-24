@@ -93,7 +93,14 @@ function readChatLeave(value: unknown): KeptChatLeave | null {
   const chat = text(value.chat)
   const { state } = value
   if (!chat || (state !== 'waiting' && state !== 'allowed' && state !== 'refused')) return null
-  return { chat, title: text(value.title), machine: text(value.machine), state, at: time(value.at) ?? 0 }
+  return {
+    chat,
+    title: text(value.title),
+    machine: text(value.machine),
+    ...(value.ownSettings === true ? { ownSettings: true } : {}),
+    state,
+    at: time(value.at) ?? 0,
+  }
 }
 
 function readResident(value: unknown): KeptResident | null {

@@ -167,6 +167,14 @@ test("what an agent waits for is the chat's card, and what it was given is liste
     askLines.holdings(given).map((each) => [each.title, each.about]),
     [["Shop key", "api.example.com"], ["Fix login", "On mac-mini, with full access"]],
   );
+  // A chat that is left to its agent's own settings says so, and not that it has full access.
+  assert.match(forChat.ask.reason, /has full access/);
+  const own = { ...chat, ownSettings: true, state: "waiting" };
+  assert.match(askLines.waitingAsks(resident({ chats: [own] }))[0].ask.reason, /runs on its agent's own settings/);
+  assert.equal(
+    askLines.holdings(resident({ chats: [{ ...own, state: "allowed" }] }))[0].about,
+    "On mac-mini, on its agent's own settings",
+  );
   // A desktop that keeps no keys and offers no other chats says nothing of them.
   assert.deepEqual([askLines.waitingAsks(resident()), askLines.holdings(resident())], [[], []]);
 });

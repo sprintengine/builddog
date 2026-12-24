@@ -56,14 +56,14 @@ export function ResidentAskCards({
         ))}
       {(chats ?? [])
         .filter((leave) => leave.state === 'waiting')
-        .map(({ chat, title, machine }) => (
+        .map(({ chat, title, machine, ownSettings }) => (
           <SecretAskBody
             key={chat}
             // Nothing to type: only the yes or the no.
             ask={{
               name: chat,
               title: words.mayWrite(name, title, machine),
-              reason: words.mayWriteWhat(name),
+              reason: words.mayWriteWhat(name, ownSettings === true),
               state: 'waiting',
               use: { kind: 'site', sites: [] },
               fields: [],
@@ -130,10 +130,10 @@ export function ResidentHeld({
       )}
       {rows(
         words.chats,
-        chats.map(({ chat, title, machine }) => ({
+        chats.map(({ chat, title, machine, ownSettings }) => ({
           id: chat,
           title: title ?? words.aChat,
-          about: words.mayBeWrittenTo(machine),
+          about: words.mayBeWrittenTo(machine, ownSettings === true),
           remove: () => residentsApi.forbidChat(desktop, resident.id, chat),
         })),
       )}

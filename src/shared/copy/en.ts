@@ -700,17 +700,26 @@ export const en = {
     remove: 'Remove',
     removeNamed: (title: string) => `Remove ${title}`,
     couldNotRemove: (title: string) => `Couldn't remove ${title}`,
-    // The chats with full access that a dog bot may write to.
+    // The chats that have full access, or may have it, that a dog bot may write to.
     mayWrite: (name: string, chat: string | null, machine: string | null) =>
       `Let ${name} write to ${chat ? `“${chat}”` : 'one of your chats'}${machine ? ` on ${machine}` : ''}?`,
-    mayWriteWhat: (name: string) =>
-      `That chat has full access, so its agent can do whatever ${name} asks on that computer without checking with you.`,
+    mayWriteWhat: (name: string, ownSettings: boolean) =>
+      ownSettings
+        ? `That chat runs on its agent's own settings, not on a permission level from BuildDog. Its agent may be able to do whatever ${name} asks on that computer without checking with you.`
+        : `That chat has full access, so its agent can do whatever ${name} asks on that computer without checking with you.`,
     mayWriteUntil: (name: string) => `This holds until you take it back, where you change ${name}.`,
     allow: 'Allow',
     dontAllow: "Don't allow",
     chats: 'Chats',
     aChat: 'A chat',
-    mayBeWrittenTo: (machine: string | null) => (machine ? `On ${machine}, with full access` : 'With full access'),
+    mayBeWrittenTo: (machine: string | null, ownSettings: boolean) =>
+      ownSettings
+        ? machine
+          ? `On ${machine}, on its agent's own settings`
+          : "On its agent's own settings"
+        : machine
+          ? `On ${machine}, with full access`
+          : 'With full access',
     // The chat.
     change: (name: string) => `Change ${name}`,
     gettingReady: (name: string) => `Getting ${name}'s computer ready`,
@@ -11510,7 +11519,7 @@ export const en = {
       heldByPolicyPlain: "Your organization doesn't allow dog bots.",
       workWithChats: 'Let them work with your other chats',
       workWithChatsHelp:
-        'They can read your chats on all your machines, write to them and start new ones. They also read the web, and a web page can trick one into misusing this. They ask you before writing to a chat with full access.',
+        'They can read your chats on all your machines, write to them and start new ones. They also read the web, and a web page can trick one into misusing this. They ask you before writing to a chat that has full access, or that may have it because it runs on its agent’s own settings.',
       workWithChatsHeld: (organization: string) => `${organization} doesn't allow this.`,
       workWithChatsHeldPlain: "Your organization doesn't allow this.",
       model: 'Model',
@@ -15384,7 +15393,9 @@ export const en = {
     // src/main/conversation-runtime.ts and src/server/core/conversation-host.ts
     callerLimit: {
       chatRunsLooserThanLimit: (running: string, limit: string) =>
-        `This conversation runs on "${running}", looser than the "${limit}" this command may drive it at. Lower its preset first.`,
+        running === 'none'
+          ? `This conversation runs on its agent's own settings, which may allow more than the "${limit}" this command may drive it at. Choose a permission level for it first.`
+          : `This conversation runs on "${running}", looser than the "${limit}" this command may drive it at. Lower its preset first.`,
     },
     // src/server/rpc/studio-rpc-router.ts
     studioRpcRouter: {
@@ -17073,11 +17084,22 @@ export const en = {
       notTheirOwnComputer:
         'That is the computer that you share with the other dog bots. These tools are for the person’s own machines.',
       sayWhatToDo: '"prompt" must say what the agent in the new chat should do.',
-      noCustomAgents:
-        'You cannot start a chat on an agent that the person added by hand, because BuildDog cannot keep it below full access. Leave "cli" out, or name another.',
+      customAgent:
+        'You cannot start a chat on an agent that the person added by hand, because BuildDog cannot keep it below full access.',
+      cannotBeHeld: (cli: string) =>
+        `You cannot start a chat on "${cli}", because it does not take the permission level that your chats start at, and BuildDog cannot keep it below full access without one.`,
+      notInstalled: (cli: string) => `"${cli}" is not installed on that machine.`,
+      canBeUsed: (clis: readonly string[] | null) =>
+        clis === null
+          ? 'Name another agent as "cli".'
+          : clis.length > 0
+            ? `On that machine, "cli" can be ${clis.map((cli) => `"${cli}"`).join(' or ')}.`
+            : 'No agent that you can use is installed on that machine. Tell the person that.',
       noSuchChat: 'That chat was not found.',
       asked:
         'That chat runs with full access, so the person has to say yes before you can write to it. They see the question in this chat now. Their answer reaches you as your next message, and nothing was sent. Do other work or end your turn, and do not ask again.',
+      askedOwnSettings:
+        'That chat runs on its agent’s own settings, which may give it full access, so the person has to say yes before you can write to it. They see the question in this chat now. Their answer reaches you as your next message, and nothing was sent. Do other work or end your turn, and do not ask again.',
       stillWaiting:
         'The person has not answered yet whether you may write to that chat. Their answer reaches you as your next message, and nothing was sent.',
       tooManyWaiting: 'The person still has to answer about other chats. Wait for that first. Nothing was sent.',

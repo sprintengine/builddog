@@ -35,7 +35,7 @@ export function waitingAsks({ name, keys = [], chats = [] }: Resident): Resident
           ]
         : [],
     ),
-    ...chats.flatMap(({ state, chat, title, machine }): ResidentAsk[] =>
+    ...chats.flatMap(({ state, chat, title, machine, ownSettings }): ResidentAsk[] =>
       state === "waiting"
         ? [
             {
@@ -43,7 +43,7 @@ export function waitingAsks({ name, keys = [], chats = [] }: Resident): Resident
               ask: {
                 name: chat,
                 title: words.mayWrite(name, title, machine),
-                reason: words.mayWriteWhat(name),
+                reason: words.mayWriteWhat(name, ownSettings === true),
                 state,
                 use: { kind: "site", sites: [] },
                 fields: [],
@@ -64,9 +64,16 @@ export function holdings({ keys = [], chats = [] }: Resident): ResidentHolding[]
     ...keys.flatMap((key): ResidentHolding[] =>
       key.state === "saved" ? [{ kind: "key", id: key.name, title: key.title, about: hosts(key.sites).join(", ") }] : [],
     ),
-    ...chats.flatMap(({ state, chat, title, machine }): ResidentHolding[] =>
+    ...chats.flatMap(({ state, chat, title, machine, ownSettings }): ResidentHolding[] =>
       state === "allowed"
-        ? [{ kind: "chat", id: chat, title: title ?? words.aChat, about: words.mayBeWrittenTo(machine) }]
+        ? [
+            {
+              kind: "chat",
+              id: chat,
+              title: title ?? words.aChat,
+              about: words.mayBeWrittenTo(machine, ownSettings === true),
+            },
+          ]
         : [],
     ),
   ];

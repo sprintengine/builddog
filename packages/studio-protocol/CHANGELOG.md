@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added (a caller's limit that holds everywhere)
+
+- `STUDIO_STRICT_CALLER_LIMIT_CAPABILITY` (`strict-caller-limit`): a chat that is
+  started or resumed under a `limit` below full access never falls back to its
+  CLI's own configuration, and a message that is held for the turn's end is held
+  to its `limit` again when it goes.
+- `StudioCallerLimit.strictLimit` on the command methods: a chat on `none` is
+  beyond the limit too (`ceiling_exceeded`). Send it only to a Studio that says
+  the capability. An older one refuses the member or ignores it.
+- `ResidentChatLeave.ownSettings`: the chat runs on its agent's own settings,
+  which may give it full access.
+
 ### Added (the home machine of the person's settings)
 
 - One of the owner's desktops is the home machine, whose copy of the person's

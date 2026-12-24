@@ -9,7 +9,8 @@ import {
 } from '../../main/automation/conversation-chat-tools'
 import { createConversationTools } from '../../main/automation/conversation-tools'
 import type { ConversationLaunchRequest } from '../../main/conversation-launch-service'
-import { isLooserCliPermissionPreset, type CliPermissionPreset } from '../../shared/cli-permission-preset'
+import type { CliPermissionPreset } from '../../shared/cli-permission-preset'
+import { isBeyondLimit } from '../../shared/permission-ceiling'
 import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { createMachineTools } from '../core/machine-tools'
 import { createResidentChats, type KeptChatLeave } from './chat-tools'
@@ -29,6 +30,8 @@ function harness(runningAt: CliPermissionPreset = 'auto') {
     startsAt: 'auto' as CliPermissionPreset,
     now: 1_000,
     leaves: [] as KeptChatLeave[],
+    /** The agent CLIs on each machine, by its environment id. */
+    clis: { home: { 'claude-code': true, codex: true } } as Record<string, Record<string, boolean>>,
   }
   const launched: ConversationLaunchRequest[] = []
   const sent: Array<{ message: string; limit: string | undefined }> = []
@@ -47,8 +50,8 @@ function harness(runningAt: CliPermissionPreset = 'auto') {
     chatTitle: () => 'Fix login',
     session: () => undefined,
     // As the BuildDog that holds the chat answers a command that is held to a limit.
-    command: async (_target, _clientId, _commandId, command, limit) => {
-      if (limit && isLooserCliPermissionPreset(runningAt, limit))
+    command: async (_target, _clientId, _commandId, command, limit, strictLimit) => {
+      if (isBeyondLimit(runningAt, { limit, strictLimit }))
         return { ok: false, code: 'ceiling_exceeded', message: 'It runs looser.' }
       if (command.kind === 'send') sent.push({ message: command.message, limit })
       return { ok: true }
@@ -96,9 +99,10 @@ function harness(runningAt: CliPermissionPreset = 'auto') {
         chat: `${HOME}:${String(input.workspaceId ?? String(input.chat).split(':')[1])}`,
         title: 'Fix login',
         machine: 'mac-mini',
+        ...(runningAt === 'none' ? { ownSettings: true as const } : {}),
       }),
+      installedClis: async (environmentId) => state.clis[environmentId ?? 'home'] ?? null,
       ceiling: () => state.ceiling,
-      defaultCli: () => 'claude-code',
       startsAt: () => state.startsAt,
     },
     availability: () => state.availability,
@@ -218,6 +222,36 @@ test('a chat that it starts is a new one below full access, marked as from it', 
   assert.equal(launched.length, 2)
 })
 
+test('a chat runs on an agent that is installed on its machine and that can be held below full access', async () => {
+  const { call, launched, state } = harness()
+  const create = (input: object = {}) => call('conversation.create', { workspaceId: 'ws-1', prompt: 'Go.', ...input })
+  // Claude Code is not on this machine, and Codex is.
+  state.clis.home = { 'claude-code': false, codex: true, cursor: true }
+  await create()
+  assert.equal(launched[0]!.cli, 'codex')
+  // Neither of the two is, and Cursor takes the level.
+  state.clis.home = { cursor: true, antigravity: true }
+  await create()
+  assert.equal(launched[1]!.cli, 'cursor')
+  // Cursor and Kimi Code take no Manual, and would run on their own settings in its place.
+  state.startsAt = 'manual'
+  state.clis.home = { codex: true, cursor: true, 'kimi-code': true, grok: false }
+  for (const cli of ['cursor', 'kimi-code']) {
+    const { error } = await create({ cli })
+    assert.equal(error.code, 'not_allowed')
+    assert.match(error.message, /below full access.*"cli" can be "codex"\.$/u)
+  }
+  assert.match((await create({ cli: 'grok' })).error.message, /"grok" is not installed on that machine.*"codex"/u)
+  // Another machine has its own.
+  const there = '33333333-2222-3333-4444-555555555555'
+  state.clis[there] = { 'claude-code': false, grok: true }
+  const refused = await create({ environment: there, cli: 'claude-code' })
+  assert.match(refused.error.message, /"claude-code" is not installed.*"cli" can be "grok"\.$/u)
+  state.clis[there] = { cursor: true }
+  assert.match((await create({ environment: there })).error.message, /No agent that you can use is installed/u)
+  assert.equal(launched.length, 2)
+})
+
 test('the container that it lives in is no machine to work on', async () => {
   const { call } = harness()
   for (const [name, input] of [
@@ -259,6 +293,19 @@ test('a chat with full access takes a message only after the person said yes to 
   assert.deepEqual(residents.forbid('r1', chat), { ok: true })
   assert.equal((await send()).error.code, 'not_allowed')
   assert.equal(sent.length, 2)
+})
+
+test('a chat that is left to its agent’s own settings may have full access, so it needs the yes too', async () => {
+  const { call, sent, state, residents } = harness('none')
+  const send = () => call('conversation.send', { workspaceId: 'ws-1', message: 'Deploy it.' })
+  const { error } = await send()
+  assert.equal(error.code, 'needs_the_person')
+  assert.match(error.message, /own settings, which may give it full access/u)
+  assert.equal(state.leaves[0]!.ownSettings, true)
+  assert.equal(sent.length, 0)
+  assert.deepEqual(residents.allow('r1', `${HOME}:ws-1`), { ok: true })
+  assert.equal((await send()).ok, true)
+  assert.equal(sent.length, 1)
 })
 
 test('a no holds for a day, and an agent cannot pile up questions', async () => {

@@ -883,7 +883,7 @@ const REACH: NonNullable<ResidentsServiceDeps['reach']> = {
   ],
   chatNamed: async () => ({ chat: FULL_ACCESS_CHAT, title: 'Deploys', machine: 'mac-mini' }),
   ceiling: () => 'auto',
-  defaultCli: () => 'claude-code',
+  installedClis: async () => ({ 'claude-code': true }),
   startsAt: () => 'auto',
 }
 

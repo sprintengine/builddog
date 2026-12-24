@@ -26,9 +26,11 @@ one, so whatever they are given, such a page is given too.
 - **One switch for all of them, off at first,** in Settings, and a policy key,
   `limits.longLivedAgents.workWithChats`.
 - **A chat that they start never has full access.** It runs at the person's own
-  level for that agent, and one level below full access at most.
+  level for that agent, and one level below full access at most. An agent that
+  cannot be held to that level is refused.
 - **A chat that has full access takes a message only after the person said
-  yes** to that chat for that dog bot. The person's own client gives the yes to
+  yes** to that chat for that dog bot. So does a chat that is left to its
+  agent's own settings, because those may give it full access. The person's own client gives the yes to
   the home desktop, and it holds until they take it back.
 - **What they send says that a dog bot sent it.**
 

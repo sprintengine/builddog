@@ -6,6 +6,8 @@ import { dogBotContext } from '../../main/automation/launch-permission-cap'
 import type { CliPermissionPreset } from '../../shared/cli-permission-preset'
 import { dogBotMark } from '../../main/automation/conversation-chat-tools'
 import { copy } from '../../shared/copy'
+import { residentsDefaultModel } from '../../shared/cli-model-catalog'
+import { conversationPermissionPresetRefusals, conversationProviderForCli } from '../../shared/conversation-harness'
 import { isCustomAgentCli } from '../../shared/custom-agents'
 import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { runGatewayCall } from '../tools/client-tool-gateway'
@@ -22,7 +24,8 @@ import { runGatewayCall } from '../tools/client-tool-gateway'
 //     tool or a parameter that is added later is not offered until it is added here.
 //   - The person's switch and the policy are read at every call.
 //   - A chat that it starts, and one that it writes to, runs below full access.
-//     It writes to a chat with full access only after the person said yes to
+//     It writes to a chat with full access, or to one that is left to its CLI's
+//     own configuration and so may have it, only after the person said yes to
 //     that chat, from a client of their own.
 //   - What it writes says that it is from a dog bot and not from the person.
 
@@ -105,7 +108,7 @@ const OFFERED: Readonly<Record<string, Offered>> = {
     description:
       'Send a message to one of the person’s other chats, on any machine. `mode` "queue" (the default) sends it once ' +
       'the chat’s turn ends, and "steer" puts it into the running turn. The message is marked as coming from you. A ' +
-      'chat that runs with full access takes one only after the person said yes to that chat: the first try shows ' +
+      'chat that runs with full access, or on its agent’s own settings, takes one only after the person said yes to that chat: the first try shows ' +
       'them the question, and their answer reaches you as your next message. Answers `sentAt`, which ' +
       'conversation.wait takes as `since`.',
     params: { ...TARGET, message: null, mode: null },
@@ -151,11 +154,12 @@ export type ResidentReach = {
   /** The desktop's own tools, as they stand now. */
   tools(): McpToolRegistration[]
   /** The chat that a call names, by its address and as the person knows it; null when it is not found. */
-  chatNamed(input: Record<string, unknown>): Promise<Pick<ResidentChatLeave, 'chat' | 'title' | 'machine'> | null>
+  chatNamed(input: Record<string, unknown>): Promise<Omit<ResidentChatLeave, 'state'> | null>
+  /** Which agent CLIs are installed on a machine, by its environment id, or on this one for null; null when it does not say. */
+  installedClis(environmentId: string | null): Promise<Readonly<Record<string, boolean>> | null>
   /** The loosest level that an agent drives a chat at: below full access, and no looser than the policy allows. */
   ceiling(): CliPermissionPreset
-  /** The CLI that a chat starts on when none is named, and the level that a new chat of a CLI's starts at, never above the ceiling. */
-  defaultCli(): string
+  /** The level that a new chat of a CLI's starts at, never above the ceiling. */
   startsAt(cli: string): CliPermissionPreset
 }
 
@@ -224,7 +228,7 @@ export function createResidentChats(deps: ResidentChatsDeps) {
     return { ok: true }
   }
 
-  /** A chat with full access was written to: whether the person has said yes to it, or what the agent is told. */
+  /** A chat that has full access, or may have it, was written to: whether the person has said yes to it, or what the agent is told. */
   async function mayDrive(residentId: string, input: Record<string, unknown>) {
     const named = await reach.chatNamed(input)
     if (!named) return toolResult.error('not_found', words.noSuchChat)
@@ -235,7 +239,27 @@ export function createResidentChats(deps: ResidentChatsDeps) {
     const waiting = (deps.leavesOf(residentId) ?? []).filter((each) => each.state === 'waiting')
     if (waiting.length >= MAX_WAITING) return toolResult.error('needs_the_person', words.tooManyWaiting)
     put(residentId, { ...named, state: 'waiting', at: deps.now() })
-    return toolResult.error('needs_the_person', words.asked)
+    return toolResult.error('needs_the_person', named.ownSettings ? words.askedOwnSettings : words.asked)
+  }
+
+  /** The CLI that a new chat runs on, or why it cannot and which ones could, on the machine that it starts on. */
+  async function cliFor(input: Record<string, unknown>): Promise<{ cli: string } | { refused: string }> {
+    const asked = typeof input.cli === 'string' ? input.cli.trim() : ''
+    const installed = await reach.installedClis(environmentNamed(input.environment)).catch(() => null)
+    // BuildDog holds a chat below full access only where its CLI takes the level that it would start at.
+    const loose = (cli: string): string | undefined =>
+      isCustomAgentCli(cli)
+        ? words.customAgent
+        : conversationPermissionPresetRefusals(cli)[reach.startsAt(cli)] && words.cannotBeHeld(cli)
+    const usable = Object.keys(installed ?? {}).filter(
+      (cli) => installed?.[cli] && conversationProviderForCli(cli) !== null && !loose(cli),
+    )
+    const preferred = residentsDefaultModel(installed ?? {}).cli
+    const cli = asked || (usable.includes(preferred) ? preferred : (usable[0] ?? preferred))
+    const reason =
+      loose(cli) ??
+      (installed && (installed[cli] === false || (!asked && usable.length === 0)) ? words.notInstalled(cli) : undefined)
+    return reason === undefined ? { cli } : { refused: `${reason} ${words.canBeUsed(installed && usable)}` }
   }
 
   async function run(
@@ -265,9 +289,9 @@ export function createResidentChats(deps: ResidentChatsDeps) {
     if (name === 'conversation.create') {
       const { prompt } = input
       if (typeof prompt !== 'string' || !prompt.trim()) return toolResult.error('invalid_arguments', words.sayWhatToDo)
-      const cli = typeof input.cli === 'string' && input.cli.trim() ? input.cli.trim() : reach.defaultCli()
-      // BuildDog can hold no such agent below full access.
-      if (isCustomAgentCli(cli)) return toolResult.error('not_allowed', words.noCustomAgents)
+      const picked = await cliFor(input)
+      if ('refused' in picked) return toolResult.error('not_allowed', picked.refused)
+      const { cli } = picked
       return drive(
         // The mark comes last, because the chat is titled from the first words.
         {
