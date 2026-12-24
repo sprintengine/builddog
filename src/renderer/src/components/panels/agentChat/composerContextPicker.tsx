@@ -37,6 +37,7 @@ import { useRemoteExtensions, type RemoteExtensionsPlace } from '../../workspace
 import { type ComposerKeyEvent } from './ComposerField'
 import { isImeKey } from '../../../utils/imeKey'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 
 const words = copy.panels.agentChat.composerContextPicker
 
@@ -141,8 +142,7 @@ export function useFileMentionSearch(workspaceRoot: string | null, query: string
           )
         })
         .catch((error: unknown) => {
-          if (!cancelled)
-            setState({ rows: [], loading: false, error: error instanceof Error ? error.message : String(error) })
+          if (!cancelled) setState({ rows: [], loading: false, error: errorMessage(error) })
         })
     }, 120)
     return () => {

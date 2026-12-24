@@ -36,6 +36,7 @@ import type { ConversationMcpServerAction } from '../../../../../shared/conversa
 import type { AgentMcpServer } from '../../../../../shared/skills'
 import { STUDIO_MCP_SERVER_ID } from '../../../../../shared/product-identity'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 import { agentSkillsApi } from '../../../studio/agentSkills'
 import { environmentWorkspaceExtensions } from '../../../studio/environmentDiscovery'
 import BuildDogMark from '../../brand/BuildDogMark'
@@ -119,7 +120,7 @@ export function useChatMcpServers(place: ChatMcpPlace, refreshKey: unknown): Cha
     answer
       .catch((error: unknown) => ({
         ok: false as const,
-        message: error instanceof Error ? error.message : String(error),
+        message: errorMessage(error),
       }))
       .then((reply) => {
         if (cancelled) return
@@ -341,7 +342,7 @@ export function ChatMcpCard({
       }
       onChanged?.()
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : String(caught)
+      const message = errorMessage(caught)
       setNotes((current) => ({ ...current, [server.id]: { text: words.actionFailed(message), failed: true } }))
     } finally {
       setBusy(null)

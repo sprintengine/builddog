@@ -30,6 +30,7 @@ import { useConversationTransport } from './conversationTransport'
 import { useShellReach } from './shellReach'
 import { formatDiffCount } from '../../../utils/diffCount'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 
 export type TurnChangeSummary = { files: number; addedLines: number; removedLines: number }
 export function hasTurnChanges(available: boolean | undefined, summary: TurnChangeSummary | undefined): boolean {
@@ -143,9 +144,7 @@ function RevertTurnButton({
     } catch (error) {
       showToast({
         tone: 'error',
-        title: copy.panels.agentChat.changedFilesCard.couldnTRestoreFiles(
-          error instanceof Error ? error.message : String(error),
-        ),
+        title: copy.panels.agentChat.changedFilesCard.couldnTRestoreFiles(errorMessage(error)),
       })
     } finally {
       setPending(false)
@@ -472,9 +471,7 @@ async function openTurnInDiffViewer(
   } catch (failure) {
     showToast({
       tone: 'error',
-      title: copy.panels.agentChat.changedFilesCard.couldnTOpenDiff(
-        failure instanceof Error ? failure.message : String(failure),
-      ),
+      title: copy.panels.agentChat.changedFilesCard.couldnTOpenDiff(errorMessage(failure)),
     })
   }
 }
@@ -546,9 +543,7 @@ export function ChangedFilesCard({
     } catch (failure) {
       showToast({
         tone: 'error',
-        title: copy.panels.agentChat.changedFilesCard.couldnTOpenDiff(
-          failure instanceof Error ? failure.message : String(failure),
-        ),
+        title: copy.panels.agentChat.changedFilesCard.couldnTOpenDiff(errorMessage(failure)),
       })
     }
   }
@@ -569,7 +564,7 @@ export function ChangedFilesCard({
         }
       })
       .catch((failure: unknown) => {
-        if (!cancelled) setError(String(failure))
+        if (!cancelled) setError(errorMessage(failure))
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -603,7 +598,7 @@ export function ChangedFilesCard({
       if (result.ok) setDetail(result)
       else setError(result.message)
     } catch (failure) {
-      if (generation === request.current) setError(String(failure))
+      if (generation === request.current) setError(errorMessage(failure))
     } finally {
       if (generation === request.current) setLoading(false)
     }

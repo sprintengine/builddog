@@ -33,6 +33,7 @@ import {
 } from './contextBreakdownShape'
 import { ConversationFileLink } from './conversationLinks'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 
 // What fills the context window, opened from the composer strip's ring. The
 // ring says how full; this says with what — the system prompt, the tools, the
@@ -106,7 +107,7 @@ export function useContextBreakdown(
       .catch((error: unknown): ConversationContextBreakdownResult => ({
         ok: false,
         reason: 'failed',
-        message: error instanceof Error ? error.message : copy.panels.agentChat.contextBreakdown.theBreakdownCouldNotBe,
+        message: errorMessage(error, copy.panels.agentChat.contextBreakdown.theBreakdownCouldNotBe),
       }))
       .then((result) => {
         if (generation.current !== mine) return

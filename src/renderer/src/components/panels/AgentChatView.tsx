@@ -289,10 +289,11 @@ function openMacosPrivacySettings(): void {
       showToast({
         tone: 'error',
         title: appCopy.panels.agentChatView.systemSettingsDidNotOpen,
-        description: error instanceof Error ? error.message : String(error),
+        description: errorMessage(error),
       }),
     )
 }
+import { errorMessage } from '../../../../shared/errors'
 import { settleDisclosureResize, useStickToBottom } from './agentChat/useStickToBottom'
 import {
   END_FOLLOW_TRIGGERS,
@@ -1221,7 +1222,7 @@ function ConversationChatBodyAt({
         if (!cancelled)
           setReadiness({
             kind: 'error',
-            message: err instanceof Error ? err.message : appCopy.panels.agentChatView.providerCheckFailed,
+            message: errorMessage(err, appCopy.panels.agentChatView.providerCheckFailed),
           })
       }
     })()
@@ -1929,7 +1930,7 @@ function ConversationChatBodyAt({
     } catch (error) {
       return {
         ok: false,
-        message: error instanceof Error ? error.message : appCopy.panels.agentChatView.couldNotStartTheConversation,
+        message: errorMessage(error, appCopy.panels.agentChatView.couldNotStartTheConversation),
       }
     }
   }, [agentId, cliRuntimes, conversation, permissionMode, permissionPreset, workspaceId, workspaceRoot, transport])
@@ -2023,7 +2024,7 @@ function ConversationChatBodyAt({
         }
       } catch (err) {
         updateBinding(previous)
-        setActionError(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotChangeToolPermissions)
+        setActionError(errorMessage(err, appCopy.panels.agentChatView.couldNotChangeToolPermissions))
       } finally {
         setPermissionChanging(false)
       }
@@ -2228,7 +2229,7 @@ function ConversationChatBodyAt({
         }
         if (turnAttachments.length) setAttachments((current) => (current.length ? current : turnAttachments))
         setActionError({
-          message: err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotSendTheMessage,
+          message: errorMessage(err, appCopy.panels.agentChatView.couldNotSendTheMessage),
           retry: thisSend,
         })
         return false
@@ -2337,7 +2338,7 @@ function ConversationChatBodyAt({
         } catch (err) {
           return {
             ok: false,
-            message: err instanceof Error ? err.message : appCopy.panels.agentChatView.theMessageDidNotReach,
+            message: errorMessage(err, appCopy.panels.agentChatView.theMessageDidNotReach),
           }
         }
       })
@@ -2732,7 +2733,7 @@ function ConversationChatBodyAt({
             turnAttachments.push(await readImageAttachment(file, `att-${attachmentSeqRef.current}-${Date.now()}`))
           }
       } catch (err) {
-        failure = err instanceof Error ? err.message : appCopy.panels.agentChatView.thatImageCouldNotBe
+        failure = errorMessage(err, appCopy.panels.agentChatView.thatImageCouldNotBe)
       } finally {
         setAttachingCount((count) => Math.max(0, count - paths.length))
       }
@@ -2794,7 +2795,7 @@ function ConversationChatBodyAt({
           try {
             accepted.push(await readImageAttachment(file, `att-${attachmentSeqRef.current}-${Date.now()}`))
           } catch (err) {
-            firstError ??= err instanceof Error ? err.message : appCopy.panels.agentChatView.thatImageCouldNotBe
+            firstError ??= errorMessage(err, appCopy.panels.agentChatView.thatImageCouldNotBe)
           }
         }
       } finally {
@@ -2872,7 +2873,7 @@ function ConversationChatBodyAt({
           updateBinding({ conversationMode: 'default' })
         }
       } catch (err) {
-        setActionError(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotRecordTheApproval)
+        setActionError(errorMessage(err, appCopy.panels.agentChatView.couldNotRecordTheApproval))
       } finally {
         setRespondingRequestId(null)
       }
@@ -2897,7 +2898,7 @@ function ConversationChatBodyAt({
         if (result.ok) allowed = true
         else setActionError(forgetLostSession(result) ? LOST_REQUEST : result.message)
       } catch (err) {
-        setActionError(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotRecordTheApproval)
+        setActionError(errorMessage(err, appCopy.panels.agentChatView.couldNotRecordTheApproval))
       } finally {
         setRespondingRequestId(null)
       }
@@ -2914,7 +2915,7 @@ function ConversationChatBodyAt({
       // A session that is gone has nothing running to stop.
       if (!result.ok && !forgetLostSession(result)) setActionError(result.message)
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotInterruptTheTurn)
+      setActionError(errorMessage(err, appCopy.panels.agentChatView.couldNotInterruptTheTurn))
     } finally {
       setPending(null)
     }
@@ -2947,7 +2948,7 @@ function ConversationChatBodyAt({
               if (!result.ok && !forgetLostSession(result)) setActionError(result.message)
               return result.ok
             } catch (err) {
-              setActionError(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotStopTheAgent)
+              setActionError(errorMessage(err, appCopy.panels.agentChatView.couldNotStopTheAgent))
               return false
             }
           }
@@ -3107,7 +3108,7 @@ function ConversationChatBodyAt({
         setUserTurns((current) => current.filter((entry) => entry.id !== localTurnId))
       }
     } catch (err) {
-      requeue(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotSendTheMessage)
+      requeue(errorMessage(err, appCopy.panels.agentChatView.couldNotSendTheMessage))
     } finally {
       landedSteerIdsRef.current.delete(localTurnId)
       setSteeringTurnId((current) => (current === localTurnId ? null : current))
@@ -3142,7 +3143,7 @@ function ConversationChatBodyAt({
       if (!result.ok) setActionError(result.message)
       return result.ok
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : couldNot)
+      setActionError(errorMessage(err, couldNot))
       return false
     } finally {
       takingBackRef.current.delete(message.id)
@@ -3200,7 +3201,7 @@ function ConversationChatBodyAt({
       (result) => {
         if (!result.ok) setActionError(result.message)
       },
-      (err: unknown) => setActionError(err instanceof Error ? err.message : failed),
+      (err: unknown) => setActionError(errorMessage(err, failed)),
     )
   }
 
@@ -3706,9 +3707,7 @@ function ConversationChatBodyAt({
           setPermissionNotice(result.notice ?? null)
         })
         .catch((error: unknown) =>
-          setActionError(
-            error instanceof Error ? error.message : appCopy.panels.agentChatView.couldNotChangeTheReasoning,
-          ),
+          setActionError(errorMessage(error, appCopy.panels.agentChatView.couldNotChangeTheReasoning)),
         )
       return
     }
@@ -3731,9 +3730,7 @@ function ConversationChatBodyAt({
         updateBinding({ conversationFast: on ? true : undefined })
         setPermissionNotice(result.notice ?? null)
       })
-      .catch((error: unknown) =>
-        setActionError(error instanceof Error ? error.message : appCopy.panels.agentChatView.couldNotChangeFast),
-      )
+      .catch((error: unknown) => setActionError(errorMessage(error, appCopy.panels.agentChatView.couldNotChangeFast)))
   }
   const cycleEffortRef = useRef(() => {})
   cycleEffortRef.current = () => changeReasoningEffort(nextConversationEffort(chatEfforts, runsAtEffort))
@@ -3769,9 +3766,7 @@ function ConversationChatBodyAt({
       if (!sessionId && !(await ensureSession()) && workspaceRoot) return
       const result = await resumeChatInTerminal({ workspaceId, agentId })
       setActionError(result.ok ? null : result.message)
-    })().catch((error: unknown) =>
-      setActionError(error instanceof Error ? error.message : appCopy.panels.agentChatView.theChatCouldNotBe2),
-    )
+    })().catch((error: unknown) => setActionError(errorMessage(error, appCopy.panels.agentChatView.theChatCouldNotBe2)))
   }
   const keybindingSettings = useWorkspaceStore((s) => s.appSettings.keybindings)
   const sendAndNewKeys = getEffectiveKeybindings(SEND_AND_NEW_COMMAND, keybindingSettings)
@@ -3917,8 +3912,7 @@ function ConversationChatBodyAt({
         if (replayRunRef.current === run) setReplay({ status: 'ready', events: all })
       })
       .catch((error: unknown) => {
-        if (replayRunRef.current === run)
-          setReplay({ status: 'error', message: error instanceof Error ? error.message : String(error) })
+        if (replayRunRef.current === run) setReplay({ status: 'error', message: errorMessage(error) })
       })
   }
   const leaveReplay = useCallback(() => {
@@ -3978,7 +3972,7 @@ function ConversationChatBodyAt({
     }
     const result = await restart({ key: chatKey }).catch((error: unknown) => ({
       ok: false as const,
-      message: error instanceof Error ? error.message : String(error),
+      message: errorMessage(error),
     }))
     if (!result.ok) {
       showToast({
@@ -4198,7 +4192,7 @@ function ConversationChatBodyAt({
         setPermissionNotice(result.notice ?? null)
       })
       .catch((error: unknown) =>
-        setActionError(error instanceof Error ? error.message : appCopy.panels.agentChatView.couldNotChangeTheModel),
+        setActionError(errorMessage(error, appCopy.panels.agentChatView.couldNotChangeTheModel)),
       )
       .finally(() => setModelChanging(false))
   }
@@ -4226,7 +4220,7 @@ function ConversationChatBodyAt({
         setPermissionNotice(result.notice ?? null)
       })
       .catch((error: unknown) =>
-        setActionError(error instanceof Error ? error.message : appCopy.panels.agentChatView.couldNotChangeTheAgent),
+        setActionError(errorMessage(error, appCopy.panels.agentChatView.couldNotChangeTheAgent)),
       )
       .finally(() => setModelChanging(false))
   }
@@ -4730,7 +4724,7 @@ function ConversationChatBodyAt({
       showToast({
         tone: 'error',
         title: appCopy.panels.agentChatView.theChatWasNotHanded,
-        description: error instanceof Error ? error.message : String(error),
+        description: errorMessage(error),
       })
     } finally {
       handingOffRef.current = false
@@ -5299,7 +5293,7 @@ function ConversationChatBodyAt({
       } catch (err) {
         result = {
           ok: false,
-          message: err instanceof Error ? err.message : appCopy.panels.agentChatView.itDidNotAnswer,
+          message: errorMessage(err, appCopy.panels.agentChatView.itDidNotAnswer),
         }
       }
       if (!result.ok)
@@ -5359,7 +5353,7 @@ function ConversationChatBodyAt({
         ...(untilLimitReset ? { untilLimitReset } : {}),
       })) ?? { ok: false, message: appCopy.panels.agentChatView.itDoesNotScheduleMessages }
     } catch (err) {
-      kept = { ok: false, message: err instanceof Error ? err.message : appCopy.panels.agentChatView.itDidNotAnswer2 }
+      kept = { ok: false, message: errorMessage(err, appCopy.panels.agentChatView.itDidNotAnswer2) }
     }
     if (!kept.ok) {
       setActionError(
