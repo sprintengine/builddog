@@ -416,6 +416,9 @@
       // Labels as SVG text: the phone has no foreignObject to hold HTML in.
       htmlLabels: false,
       flowchart: { htmlLabels: false },
+      // Mermaid lays a Gantt chart out 1200 wide where it is told no width.
+      // Shrunk to a phone's column, its words are then too small to read.
+      gantt: { useWidth: 640 },
       // Settings a diagram's own `%%{init}%%` or front matter may not
       // change: Mermaid's own list (`secure` replaces it), then HTML labels,
       // and everything written into the diagram's stylesheet while it is

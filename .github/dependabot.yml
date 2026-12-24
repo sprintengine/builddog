@@ -65,6 +65,10 @@ updates:
         versions: ['13.16.2']
       - dependency-name: 'eslint-config-expo'
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # The React and import plugins that eslint-config-expo brings support
+      # ESLint up to 9, and stop the lint on 10. It stays on 9 until they do.
+      - dependency-name: 'eslint'
+        update-types: ['version-update:semver-major']
       # typescript-eslint reads TypeScript's JavaScript API, which TypeScript 7
       # does not have; lint stays on 5.x until typescript-eslint supports 7.
       - dependency-name: 'typescript'

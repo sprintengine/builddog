@@ -1,9 +1,8 @@
-// Mermaid 11.13.0 output, captured from the app's own renderer page
-// (`richRendererDocument.generated.ts`) in headless Chromium at 411 px, light
-// theme, as the renderer WebView posts it back and before the sanitiser reads
-// it. Recapture after `npm run build:renderer` changes the page: load the page,
-// call `window.__richRender` with each source as `ReplyBlocks.tsx` does, and
-// keep what it posts.
+// Mermaid 11.13.0 output, captured from the app's own renderer page in headless
+// Chromium at 411 px, light theme, as the renderer WebView posted it back and
+// before the sanitiser read it. It is kept as it was, because it holds the
+// markup that once stopped the Android app. What the page draws now is in
+// `mermaidKinds.fixture.js`.
 module.exports = {
   flowchart: {
     source: "flowchart LR\n  A[Phone] --> B{Paired?}\n  B -->|yes| C[Open chat]\n  B -- no --> D[Scan code]\n  C <--> E[(Desktop)]\n  D -.-> A\n  E ==> F((Done))\n  C --o G[Log]\n  C --x H[Drop]",

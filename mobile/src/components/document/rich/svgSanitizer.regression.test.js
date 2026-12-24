@@ -170,6 +170,7 @@ test("text outside text elements, and namespaces' xmlns, are dropped", () => {
 
 const { svgPathReads, svgTransform } = require(path.join(buildRoot, "src/components/document/rich/svgNativeValues.js"));
 const mermaid = require("./mermaidOutput.fixture.js");
+const mermaidKinds = require("./mermaidKinds.fixture.js");
 
 // `Double.valueOf` / `Double.parseDouble`: Java trims, and reads a decimal with
 // an optional exponent and type suffix, NaN and Infinity; anything else throws.
@@ -396,6 +397,17 @@ test("a flowchart label's line is one run of text, its spaces kept, centred wher
   assert.match(svg, /<tspan x="0" y="-1.4" dy="15.4" [^>]*>the desktop never hears of it, so<\/tspan><tspan x="0" y="14" dy="15.4" [^>]*>nothing is spent<\/tspan>/);
   // Every flowchart and the sequence diagram: no tspan is left inside a tspan.
   for (const [name, { svg: drawn }] of Object.entries(mermaid)) assert.doesNotMatch(sanitizeSvg(drawn).svg, /<tspan[^>]*>[^<]*<tspan/, name);
+});
+
+test("every kind of diagram that the page draws now reaches react-native-svg in a form it reads", () => {
+  for (const [name, { svg: raw }] of Object.entries(mermaidKinds)) {
+    const sanitized = sanitizeSvg(raw);
+    assert.ok(sanitized, name);
+    const elements = assertNativeReadable(sanitized.svg);
+    assert.ok(elements.some((element) => element.name === "text"), `${name} keeps its words`);
+    assert.doesNotMatch(sanitized.svg, /<tspan[^>]*>[^<]*<tspan/, name);
+    assert.doesNotMatch(sanitized.svg, /<(a|image|foreignObject|script)\b|javascript:|url\((?!#)/i, name);
+  }
 });
 
 test("an edge label sits on a solid box in the well's colour, which the edge's line does not show through", () => {
