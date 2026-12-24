@@ -1172,6 +1172,13 @@ function WorkspaceLayoutBody({
 
   const cleanupNode = useCallback(
     (node: TabNode) => {
+      // Every way to close a tab here comes through this, so Reopen closed tab
+      // has it; Primary+W remembers in closeActiveLayoutTab.
+      rememberClosedLayoutTab(workspaceId, {
+        component: node.getComponent(),
+        config: node.getConfig(),
+        name: node.getName(),
+      })
       const config = node.getConfig() as
         { agentId?: string; sessionId?: string; terminalId?: string; filePath?: string } | undefined
       if (node.getComponent() === 'file-editor') {
@@ -1253,12 +1260,6 @@ function WorkspaceLayoutBody({
         } else if (hideTabWithoutCleanupRef.current.has(nodeId)) {
           hideTabWithoutCleanupRef.current.delete(nodeId)
         } else if (node instanceof TabNode) {
-          // The strip's own close; Primary+W remembers in closeActiveLayoutTab.
-          rememberClosedLayoutTab(workspaceId, {
-            component: node.getComponent(),
-            config: node.getConfig(),
-            name: node.getName(),
-          })
           cleanupNode(node)
         }
       }
@@ -1340,37 +1341,6 @@ function WorkspaceLayoutBody({
     [closeTabWithCleanup],
   )
 
-  const findTabNodeFromElement = useCallback((element: Element): TabNode | null => {
-    const tabButton = element.closest<HTMLElement>('.flexlayout__tab_button')
-    const tabPath = tabButton?.getAttribute('data-layout-path')
-    const model = modelRef.current
-    if (!tabPath || !model) return null
-
-    let result: TabNode | null = null
-    model.visitNodes((node) => {
-      if (result || !(node instanceof TabNode)) return
-      if (node.getPath() === tabPath) result = node
-    })
-    return result
-  }, [])
-
-  const handleMouseDownCapture = useCallback(
-    (event: React.MouseEvent<HTMLDivElement>) => {
-      if (event.button !== 1) return
-      if (!(event.target instanceof Element)) return
-
-      const node = findTabNodeFromElement(event.target)
-      if (!node || !node.isEnableClose()) return
-      event.preventDefault()
-      event.stopPropagation()
-      closeTabWithCleanup(node)
-    },
-    [closeTabWithCleanup, findTabNodeFromElement],
-  )
-
-  // A middle-click closes a tab on its auxclick, after the button comes back
-  // up. Left alone, that release has Chromium on Linux paste the primary
-  // selection into the focused field (the composer) as the tab closes.
   // FlexLayout does nothing with a press on the tab already selected, so the
   // pill's own press is taken here, from anywhere on it.
   const handleClickCapture = useCallback(
@@ -1388,7 +1358,11 @@ function WorkspaceLayoutBody({
   // found it (bandStripPin.ts).
   const [bandStripPin] = useState(() => createBandStripPin())
   useEffect(() => () => bandStripPin.stop(), [bandStripPin])
-  const handleMouseUpCapture = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+  // A middle-click closes a tab on its auxclick, after the button comes back
+  // up. Left alone, that release has Chromium on Linux paste the primary
+  // selection into the focused field (the composer) as the tab closes.
+  // The press is cancelled with it, or Chromium on Windows starts a scroll.
+  const cancelMiddlePress = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
     if (event.button !== 1) return
     if (!(event.target instanceof Element) || !event.target.closest('.flexlayout__tab_button')) return
     event.preventDefault()
@@ -1399,7 +1373,8 @@ function WorkspaceLayoutBody({
       const parent = node.getParent()
       if (!(parent instanceof TabSetNode)) return
 
-      parent.getChildren().forEach((child) => {
+      // A copy: each close takes its tab out of the list the strip hands back.
+      ;[...parent.getChildren()].forEach((child) => {
         if (!(child instanceof TabNode) || child.getId() === node.getId() || !child.isEnableClose()) return
         closeTabWithCleanup(child)
       })
@@ -2502,8 +2477,8 @@ function WorkspaceLayoutBody({
       className="relative flex h-full flex-col"
       onDragStartCapture={handleTabDragStartCapture}
       onDragEndCapture={handleTabDragEndCapture}
-      onMouseDownCapture={handleMouseDownCapture}
-      onMouseUpCapture={handleMouseUpCapture}
+      onMouseDownCapture={cancelMiddlePress}
+      onMouseUpCapture={cancelMiddlePress}
       onClickCapture={handleClickCapture}
       onPointerOverCapture={(event) => bandStripPin.track(event.target)}
       onFocusCapture={(event) => bandStripPin.track(event.target)}
