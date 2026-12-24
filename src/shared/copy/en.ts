@@ -1276,7 +1276,6 @@ export const en = {
           `${installMessage} Undoing the failed install didn't work either: ${rollbackMessage}`,
         restoreOfPreviousMarketplaceInstall: (installMessage: unknown, restoreMessage: unknown) =>
           `${installMessage} Putting the previous version back didn't work either: ${restoreMessage}`,
-        marketplacePluginRegistryEntryIs: 'BuildDog can’t read this plugin’s marketplace entry.',
         marketplacePluginInstallReceiptStore: (error: unknown) =>
           `BuildDog can't read its record of installed plugins: ${error}`,
         schemaVersionMustBeAndPlugins: (schemaVersion: unknown) =>
