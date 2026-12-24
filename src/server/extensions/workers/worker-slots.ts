@@ -24,10 +24,6 @@ export class WorkerSlotPool {
     if (!Number.isInteger(capacity) || capacity <= 0) throw new Error('A worker pool holds at least one worker.')
   }
 
-  get inUse(): number {
-    return this.leased
-  }
-
   /** Whether a slot is free now, with nobody ahead in line. */
   hasRoom(): boolean {
     return this.leased < this.capacity && this.waiters.length === 0

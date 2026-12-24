@@ -40,11 +40,11 @@ import {
   type WorkerServiceShape,
 } from './worker-protocol'
 import { createWorkerSession, type WorkerSession } from './worker-session'
+import { errorMessage } from '../../../shared/errors'
 import { copy } from '../../../shared/copy'
 import { WorkerSlotPool, type WorkerSlot } from './worker-slots'
-import { copy as appCopy } from '../../../shared/copy'
 
-const words = appCopy.server.extensions.workers.workerManager
+const words = copy.server.extensions.workers.workerManager
 
 // Every worker extension of one Studio server, and its process.
 //
@@ -295,10 +295,6 @@ const SERVICE_SHAPES: Record<string, WorkerServiceShape> = Object.fromEntries(
 
 const stoppedMeanwhile = (moduleId: string): string => words.stoppedBeforeItCouldTakeTheCall(moduleId)
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -402,7 +398,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
     try {
       entry = await this.ensure(request.moduleId)
     } catch (error) {
-      return { ok: false, code: 'extension_unavailable', message: messageOf(error) }
+      return { ok: false, code: 'extension_unavailable', message: errorMessage(error) }
     }
     const access = entry.methods.get(request.method)
     if (!access)
@@ -651,7 +647,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
             await this.stop(entry, 'stopped', error.message)
             throw error
           }
-          const next = this.recordFailure(entry, words.itFailedToStart(messageOf(error)))
+          const next = this.recordFailure(entry, words.itFailedToStart(errorMessage(error)))
           if (next === null) throw new Error(entry.message)
           delay = next
         }
@@ -782,7 +778,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
       session?.close()
       slot.release()
       if (entry.slot === slot) entry.slot = null
-      entry.log(`[studio] worker did not start: ${messageOf(error)}`)
+      entry.log(`[studio] worker did not start: ${errorMessage(error)}`)
       throw error
     }
   }
@@ -804,7 +800,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
       dataDir = {
         ok: false,
         error: {
-          message: messageOf(error),
+          message: errorMessage(error),
           // not-copy: An error's class name, which code carries across the channel and no person reads.
           name: (error as Error).name ?? 'Error',
           ...((error as { code?: string }).code ? { code: (error as { code: string }).code } : {}),
@@ -1139,7 +1135,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
           else throw error
         }
       } catch (error) {
-        entry.log(`[studio] event ${event ?? 'state'} was not delivered: ${messageOf(error)}`)
+        entry.log(`[studio] event ${event ?? 'state'} was not delivered: ${errorMessage(error)}`)
       } finally {
         entry.eventsQueued -= 1
       }
@@ -1152,7 +1148,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
       try {
         entry = await this.ensure(moduleId)
       } catch (error) {
-        return toolError('extension_unavailable', messageOf(error))
+        return toolError('extension_unavailable', errorMessage(error))
       }
       if (!entry.tools.has(name)) return toolError('tool_unavailable', words.didNotRegisterTheTool(moduleId, name))
       // It may have stopped between starting and now.
@@ -1167,7 +1163,10 @@ export class ExtensionWorkers implements KernelWorkerPort {
           return toolError('tool_failed', words.answeredNotAToolResult(moduleId, name))
         return result
       } catch (error) {
-        return toolError(error instanceof WorkerCallError && error.code ? error.code : 'tool_failed', messageOf(error))
+        return toolError(
+          error instanceof WorkerCallError && error.code ? error.code : 'tool_failed',
+          errorMessage(error),
+        )
       }
     }
   }

@@ -101,7 +101,6 @@ export type WorkerProcessOptions = {
    */
   onSpawn?: (process: WorkerProcess) => void
   readyTimeoutMs?: number
-  callTimeoutMs?: number
   /** Stops a start still under way. */
   signal?: AbortSignal
   /** For tests: what runs the entry. */
@@ -118,13 +117,12 @@ export type WorkerProcess = {
    * Ask it to stop (its shutdown hooks run as `invocation`), and kill it after
    * the grace period. A call still in flight fails with `reason`.
    */
-  stop(invocation: string, reason?: string, graceMs?: number): Promise<void>
+  stop(invocation: string, reason: string): Promise<void>
   kill(): void
   /** A viewer of one of its surface panels went (`surface-leave`). */
   leaveSurface(panel: string, viewer: string): void
   /** Called once when it exits, with whether it was asked to. */
   onExit(listener: (exit: { code: number | null; signal: NodeJS.Signals | null; requested: boolean }) => void): void
-  exited(): boolean
 }
 
 /** A failure of a call into the worker, with the code the caller tells apart. */
@@ -166,7 +164,6 @@ function pipeLines(stream: Readable | null, write: (line: string) => void): void
 export function startWorkerProcess(options: WorkerProcessOptions): Promise<WorkerProcess> {
   const { extensionId } = options
   const readyTimeoutMs = options.readyTimeoutMs ?? WORKER_READY_TIMEOUT_MS
-  const callTimeoutMs = options.callTimeoutMs ?? WORKER_CALL_TIMEOUT_MS
   const child: ChildProcess = fork(options.entryPath, [], {
     execPath: options.execPath ?? process.execPath,
     // Studio's own inspector and loader flags must not run in third-party
@@ -221,7 +218,7 @@ export function startWorkerProcess(options: WorkerProcessOptions): Promise<Worke
     get pid() {
       return child.pid
     },
-    call(call, timeoutMs = callTimeoutMs) {
+    call(call, timeoutMs = WORKER_CALL_TIMEOUT_MS) {
       if (exited || requested) {
         return Promise.reject(new WorkerCallError({ message: words.isNotRunning(extensionId), code: 'worker_stopped' }))
       }
@@ -250,20 +247,20 @@ export function startWorkerProcess(options: WorkerProcessOptions): Promise<Worke
     },
     inFlight: () => pending.size,
     lastActivityAt: () => lastActivity,
-    async stop(invocation, reason, graceMs = WORKER_SHUTDOWN_GRACE_MS) {
+    async stop(invocation, reason) {
       if (exited) return
       if (requested) {
         await new Promise<void>((resolve) => (exited ? resolve() : exitListeners.push(() => resolve())))
         return
       }
       requested = true
-      rejectAll(reason ?? words.stoppedBeforeItAnswered(extensionId))
+      rejectAll(reason)
       await new Promise<void>((resolve) => {
         exitListeners.push(() => {
           clearTimeout(killTimer)
           resolve()
         })
-        const killTimer = setTimeout(() => child.kill('SIGKILL'), graceMs)
+        const killTimer = setTimeout(() => child.kill('SIGKILL'), WORKER_SHUTDOWN_GRACE_MS)
         try {
           sendToChild({ t: 'call', id: nextId++, invocation, kind: 'shutdown' })
         } catch {
@@ -286,7 +283,6 @@ export function startWorkerProcess(options: WorkerProcessOptions): Promise<Worke
       if (exited) listener({ ...exitInfo, requested })
       else exitListeners.push(listener)
     },
-    exited: () => exited,
   }
 
   options.onSpawn?.(handle)
