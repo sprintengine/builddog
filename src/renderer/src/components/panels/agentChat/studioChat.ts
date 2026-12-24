@@ -22,6 +22,7 @@ import {
 } from '../../../../../../packages/studio-protocol/src/public'
 import { uploadInPieces } from '../../../studio/uploadInPieces'
 import { mapWithLimit } from '../../../../../shared/concurrency'
+import { errorMessage } from '../../../../../shared/errors'
 import { randomId as commandId } from '../../../../../shared/random-id'
 import type {
   ConversationEvent,
@@ -69,9 +70,7 @@ const messageOf = (error: unknown): string =>
     ? CONNECTION_LOST
     : error instanceof StudioError
       ? presentStudioFailure(error).message
-      : error instanceof Error
-        ? error.message
-        : String(error)
+      : errorMessage(error)
 
 // How long a push stream first waits before following a client that replaced
 // one that closed, or retrying one that could not connect. Each failure in a
@@ -232,6 +231,40 @@ export function upload(
   return uploadInPieces((method, params) => ask(client, method, params), attachment, purpose)
 }
 
+/** Why a stored step or event could not be read, in the codes the view knows. */
+const readRefused = (read: { code: string; message: string }) => ({
+  ok: false as const,
+  code:
+    read.code === 'not_found'
+      ? ('not_found' as const)
+      : read.code === 'invalid_params'
+        ? ('invalid_input' as const)
+        : ('unavailable' as const),
+  message: read.message,
+})
+
+/** Follow something on the client once there is one, until told to stop; `failed` hears a client that never came. */
+function followOnClient(
+  client: ClientSource,
+  follow: (studio: StudioClient, following: () => boolean) => (() => void) | null,
+  failed: (error: unknown) => void,
+): () => void {
+  let stop: (() => void) | null = null
+  let stopped = false
+  void client().then(
+    (studio) => {
+      if (!stopped) stop = follow(studio, () => !stopped)
+    },
+    (error: unknown) => {
+      if (!stopped) failed(error)
+    },
+  )
+  return () => {
+    stopped = true
+    stop?.()
+  }
+}
+
 /** A message's pictures and files, sent up; `giveBack` is for a message that then does not go. */
 export type StagedUploads = { pictures: string[]; files: string[]; giveBack(): void }
 
@@ -326,7 +359,7 @@ function followPush<T extends 'conversation.commands' | 'conversation.events'>(
         const waitOut = (): void => {
           // A parked client (a refused ticket) is waited out without asking
           // for it, which would wake it only to be refused again.
-          if (connected.state === 'parked' || (connected.state !== 'closed' && connected.state !== 'open'))
+          if (connected.state !== 'closed' && connected.state !== 'open')
             timer = setTimeout(() => {
               timer = null
               if (!stopped) waitOut()
@@ -677,13 +710,11 @@ export function createStudioConversationParts(
     }
   }
   return {
-    subscribe(input, cb) {
-      let stop: (() => void) | null = null
-      let stopped = false
-      void client().then(
-        (connected) => {
-          if (stopped) return
-          stop = connected.conversations.follow(
+    subscribe: (input, cb) =>
+      followOnClient(
+        client,
+        (studio, following) =>
+          studio.conversations.follow(
             refOf(input.key),
             {
               ...(input.afterSeq === undefined ? {} : { afterSeq: input.afterSeq }),
@@ -694,20 +725,12 @@ export function createStudioConversationParts(
               resubscribe: false,
             },
             (frame) => {
-              if (!stopped) cb(sessionFrame(frame))
+              if (following()) cb(sessionFrame(frame))
             },
-          )
-        },
+          ),
         // As a subscription the runtime could not start: the view tries again.
-        (error: unknown) => {
-          if (!stopped) cb({ type: 'error', message: messageOf(error) })
-        },
-      )
-      return () => {
-        stopped = true
-        stop?.()
-      }
-    },
+        (error) => cb({ type: 'error', message: messageOf(error) }),
+      ),
     loadEarlier: (input) =>
       outcome(async () => {
         const page = await (
@@ -721,12 +744,7 @@ export function createStudioConversationParts(
       try {
         const read = await (await client()).conversations.toolDetail(refOf(input), input.toolUseId)
         if (read.ok) return { ok: true, detail: read.detail }
-        return {
-          ok: false,
-          code:
-            read.code === 'not_found' ? 'not_found' : read.code === 'invalid_params' ? 'invalid_input' : 'unavailable',
-          message: read.message,
-        }
+        return readRefused(read)
       } catch (error) {
         return { ok: false, code: 'unavailable', message: messageOf(error) }
       }
@@ -735,12 +753,7 @@ export function createStudioConversationParts(
       try {
         const read = await (await client()).conversations.event(refOf(input), input.seq, input.id)
         if (read.ok) return { ok: true, event: read.event as ConversationEvent }
-        return {
-          ok: false,
-          code:
-            read.code === 'not_found' ? 'not_found' : read.code === 'invalid_params' ? 'invalid_input' : 'unavailable',
-          message: read.message,
-        }
+        return readRefused(read)
       } catch (error) {
         return { ok: false, code: 'unavailable', message: messageOf(error) }
       }
@@ -749,15 +762,13 @@ export function createStudioConversationParts(
       outcome(async () => {
         const read = await (await client()).conversations.turnDiff(refOf(input.key), input.turnSeq, input.path)
         if (!read.ok) return { ok: false as const, message: read.message }
-        const { ok: _ok, ...diff } = read
-        return { ok: true as const, ...diff }
+        return read
       }),
     conversationDiff: (input) =>
       outcome(async () => {
         const read = await (await client()).conversations.conversationDiff(refOf(input.key), input.path)
         if (!read.ok) return { ok: false as const, message: read.message }
-        const { ok: _ok, ...diff } = read
-        return { ok: true as const, ...diff }
+        return read
       }),
     send: (input) => outcome(() => send(input)),
     interrupt: (input) =>
@@ -798,15 +809,14 @@ export function createStudioConversationParts(
         ask(client, 'conversation.setFastMode', { key: refOf(input.key), on: input.on, commandId: commandId() }),
       ),
     switchAgent: (input) =>
-      outcome(async () => {
-        const { notice } = await ask(client, 'conversation.setModel', {
+      commanded(() =>
+        ask(client, 'conversation.setModel', {
           key: refOf(input.key),
           commandId: commandId(),
           cli: input.cli,
           modelId: input.modelId,
-        })
-        return { ok: true as const, ...(notice ? { notice } : {}) }
-      }),
+        }),
+      ),
     attachment: (input) => outcome(() => ask(client, 'conversation.attachment', { ref: input.ref })),
     rewind: (input) =>
       outcome(() =>
@@ -1020,53 +1030,38 @@ export function createStudioConversationParts(
           : { ok: false as const, conflict: true as const, currentHash: written.currentHash }
       }),
     // A surface that the chat's agent drew, followed and pressed where the chat lives (`agentSurfaces.*`).
-    followAgentSurface: (input, follower) => {
-      let stopped = false
-      let stop: (() => void) | null = null
-      void client().then(
+    followAgentSurface: (input, follower) =>
+      followOnClient(
+        client,
         (studio) => {
-          if (stopped) return
           follower.onAccess(studioGrantAllows(studio.grant, 'agentSurfaces.act'))
-          stop = studio.subscribe(
+          return studio.subscribe(
             'agentSurfaces.surface',
             { key: refOf(input.key), surfaceId: input.surfaceId },
             { onPayload: follower.onPayload, onEnd: (error) => follower.onEnd(error?.message ?? null) },
           )
         },
-        (error: unknown) => {
-          if (!stopped) follower.onEnd(messageOf(error))
-        },
-      )
-      return () => {
-        stopped = true
-        stop?.()
-      }
-    },
+        (error) => follower.onEnd(messageOf(error)),
+      ),
     actOnAgentSurface: (input) => ask(client, 'agentSurfaces.act', input),
     // What the chat's agent asks for in secret, seen and answered where the chat lives (`agentSecrets.*`).
-    followSecretAsks: (input, follower) => {
-      let stopped = false
-      let stop: (() => void) | null = null
-      void client().then(
+    followSecretAsks: (input, follower) =>
+      followOnClient(
+        client,
         (studio) => {
-          if (stopped) return
-          if (!studio.supports(STUDIO_AGENT_SECRETS_CAPABILITY)) return follower.onEnd()
+          if (!studio.supports(STUDIO_AGENT_SECRETS_CAPABILITY)) {
+            follower.onEnd()
+            return null
+          }
           follower.onAccess(studioGrantAllows(studio.grant, 'agentSecrets.save'))
-          stop = studio.subscribe(
+          return studio.subscribe(
             'agentSecrets.asks',
             { key: refOf(input.key) },
             { onPayload: ({ asks }) => follower.onAsks(asks), onEnd: () => follower.onEnd() },
           )
         },
-        () => {
-          if (!stopped) follower.onEnd()
-        },
-      )
-      return () => {
-        stopped = true
-        stop?.()
-      }
-    },
+        () => follower.onEnd(),
+      ),
     saveSecret: ({ key, name, values }) =>
       commanded(() => ask(client, 'agentSecrets.save', { key: refOf(key), name, values, commandId: commandId() })),
     dismissSecret: ({ key, name }) =>
