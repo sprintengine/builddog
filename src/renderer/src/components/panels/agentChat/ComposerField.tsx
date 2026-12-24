@@ -11,6 +11,7 @@ import { Annotation, Compartment, EditorSelection, EditorState, Prec, Transactio
 import { EditorView, keymap, placeholder as placeholderExtension } from '@codemirror/view'
 import type { ChatQuoteToken } from '../../../../../shared/chat-quotes'
 import { markdownLivePreview } from './markdownLivePreview'
+import { pastedChatReference } from './pastedChatLink'
 import { composerQuoteChips, type QuoteChipHosts } from './composerQuoteChips'
 
 /**
@@ -265,7 +266,18 @@ export const ComposerField = forwardRef<ComposerFieldHandle, Props>(function Com
               },
               paste(event) {
                 propsRef.current.onPaste?.(event, field)
-                return event.defaultPrevented
+                if (event.defaultPrevented) return true
+                const reference = pastedChatReference(
+                  event.clipboardData?.getData('text/plain') ?? '',
+                  view.state.sliceDoc(0, view.state.selection.main.from),
+                )
+                if (!reference) return false
+                event.preventDefault()
+                view.dispatch(view.state.replaceSelection(reference), {
+                  userEvent: 'input.paste',
+                  scrollIntoView: true,
+                })
+                return true
               },
               contextmenu(event) {
                 const onContextMenu = propsRef.current.onContextMenu

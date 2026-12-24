@@ -125,6 +125,14 @@ test("an address written out in full is a link, without the full stop after it",
   assert.deepEqual(linked("[the pull request](https://example.com/pull/12)"), ["https://example.com/pull/12"]);
 });
 
+test("a chat's link standing bare is a link to that chat, whose words are its address", () => {
+  const href = "builddog://chat/0f3c-env/_V1St--GXR8_";
+  assert.deepEqual(linked(`See ${href}, then go on.`), [href]);
+  const [, open, words, close] = md.parseInline(`See ${href}`, {})[0].children;
+  assert.deepEqual([open.type, words.content, close.type], ["link_open", href, "link_close"]);
+  assert.deepEqual(linked("builddog://model/codex/x and builddog://auth/callback"), []);
+});
+
 test("a file name or a bare domain is not guessed to be a link", () => {
   assert.deepEqual(linked("Read README.md, package.json and example.com, or ask dev@example.com"), []);
   // Code is never linked.

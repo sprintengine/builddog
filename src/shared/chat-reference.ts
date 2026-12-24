@@ -164,13 +164,32 @@ export function messageReferences(text: string): MessageReference[] {
   return found
 }
 
+// A chat's link as "Copy link to chat" writes it, standing in a message by itself.
+const BARE_CHAT_LINK = /builddog:\/\/chat\/[\w-]+(?:\/[\w-]+)?(?:\?agent=[\w-]+)?/giu
+
+/**
+ * The references a sent message carries, in its order: `messageReferences`,
+ * and each chat link that stands bare. A bare one has no name of its own, so
+ * its `label` is empty and whoever draws it says the chat's title.
+ */
+export function sentReferences(text: string): MessageReference[] {
+  const named = messageReferences(text)
+  const bare = [...text.matchAll(BARE_CHAT_LINK)].flatMap((match): MessageReference[] => {
+    const from = match.index
+    const to = from + match[0].length
+    if (!parseChatLink(match[0]) || named.some((reference) => from < reference.to && to > reference.from)) return []
+    return [{ from, to, label: '', href: match[0] }]
+  })
+  return bare.length ? [...named, ...bare].sort((a, b) => a.from - b.from) : named
+}
+
 /**
  * What the agent is told of the references in a person's message, or null when
  * it carries none that need saying: how to read a chat, and that a model is
  * the one to hand the work to. A pull request's link says what it is by itself.
  */
 export function referencesForAgent(text: string): string | null {
-  const hrefs = messageReferences(text).map((reference) => reference.href)
+  const hrefs = sentReferences(text).map((reference) => reference.href)
   const models = new Map(
     hrefs.flatMap((href) => (parseModelLink(href) ? [[href, parseModelLink(href)!] as const] : [])),
   )

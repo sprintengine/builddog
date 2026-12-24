@@ -72,15 +72,20 @@ export const MARKDOWN_OPTIONS = { typographer: true, html: false, linkify: true 
 
 /** A markdown-it instance, as far as its link finder goes. */
 export type LinkFindingParser = {
-  linkify: { set(options: { fuzzyLink: boolean; fuzzyEmail: boolean }): unknown };
+  linkify: {
+    set(options: { fuzzyLink: boolean; fuzzyEmail: boolean }): unknown;
+    add(schema: string, rule: { validate: RegExp }): unknown;
+  };
 };
 
 /**
  * Only an address that names its scheme (`https://…`, `mailto:…`) becomes a
  * link. Guessing from a bare name would link every `README.md` and
  * `package.json` a reply mentions, since those end like web addresses do.
+ * A chat's own link (`builddog://chat/…`) names its scheme too.
  */
 export function linkOnlyWholeAddresses<Parser extends LinkFindingParser>(parser: Parser): Parser {
   parser.linkify.set({ fuzzyLink: false, fuzzyEmail: false });
+  parser.linkify.add("builddog:", { validate: /^\/\/chat\/[\w-]+(?:\/[\w-]+)?(?:\?agent=[\w-]+)?/i });
   return parser;
 }

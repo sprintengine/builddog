@@ -7278,6 +7278,8 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/conversationLinks.tsx
       conversationLinks: {
+        chat: 'Chat',
+        chatOn: (title: string, machine: string) => `${title}, on ${machine}`,
         open: (token: unknown) => `Open ${token}`,
         noExternalEditorIsAvailable: 'No external editor is available',
         fileNotFound: (path: unknown) => `File not found: ${path}`,

@@ -1643,6 +1643,13 @@ each is reached only from the desktop that holds it.
   that machine, since its agent asks its own Studio. The phone offers the chats
   of the chat's own desktop. Pull requests are those that the project's listed
   chats opened, the chat's own first. A sub-agent's chat is offered no models.
+  **A chat's link reads as the chat** (2026-12-24, `agentChat/ChatLinkText.tsx`
+  and the phone's `ChatLinkText.tsx`). It wears the chat mark, in a message and
+  in a reply, and a press opens the chat. A link with words keeps them. A bare
+  one, as Copy link to chat writes it, says the chat's title from the lists that
+  the window follows, or "Chat" where none has it. The agent is told how to read
+  a bare link as it is a named one (`sentReferences`). On the desktop, pasting
+  nothing but a chat's link types its titled reference (`pastedChatLink.ts`).
   **A paste of 32 KiB or more is attached as `pasted-text.txt`** (2026-12-23,
   `src/shared/long-paste.ts`). The desktop writes it beside the files that
   devices send (`attached-files:paste-text`), so it is kept and sent as any
