@@ -30,12 +30,7 @@ import {
 } from './layout-templates'
 import { applyResidentsSettingsPatch, normalizeResidentsSettings, normalizeResidentsSettingsPatch } from './residents'
 import { applySpeechSettingsPatch, normalizeSpeechSettings, normalizeSpeechSettingsPatch } from './speech/settings'
-import {
-  normalizeExecutionHostId,
-  normalizeExecutionHostSettings,
-  type ExecutionHostId,
-  type ExecutionHostSettings,
-} from './execution-host'
+import { normalizeExecutionHostId, normalizeExecutionHostSettings } from './execution-host'
 import { normalizeProjectUsageMap, withProjectUse } from './project-frecency'
 import { normalizeProjectKnowledgeValue, type ProjectKnowledgeValue } from './knowledge-base'
 import { effectiveWorktreeBranchPrefix, sanitizeWorktreeBranchPrefix } from './worktree-branch'
@@ -64,6 +59,8 @@ export type {
   AgentLaunchSettingsSnapshot,
   AgentLaunchSettingsWriteAck,
 } from '../../packages/studio-protocol/src/public'
+import { isRecord } from './records'
+import { stableJson } from './stable-json'
 
 /**
  * The CLI a launch runs on when the person never picked one. The window's
@@ -178,12 +175,8 @@ export function emptyAgentLaunchSettings(): AgentLaunchSettings {
   }
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
-
 function normalizeCliRuntime(value: unknown): AgentLaunchCliRuntimeSettings | null {
-  if (!isPlainObject(value) || typeof value.command !== 'string') return null
+  if (!isRecord(value) || typeof value.command !== 'string') return null
   return {
     command: value.command,
     ...(Array.isArray(value.models)
@@ -197,10 +190,10 @@ function normalizeCliRuntime(value: unknown): AgentLaunchCliRuntimeSettings | nu
 
 export function normalizeAgentLaunchHosts(value: unknown): AgentLaunchSettings['hosts'] {
   const hosts: AgentLaunchSettings['hosts'] = {}
-  if (!isPlainObject(value)) return hosts
+  if (!isRecord(value)) return hosts
   for (const [rawId, entry] of Object.entries(value)) {
     const id = normalizeExecutionHostId(rawId)
-    if (id && isPlainObject(entry)) hosts[id] = normalizeExecutionHostSettings(entry)
+    if (id && isRecord(entry)) hosts[id] = normalizeExecutionHostSettings(entry)
   }
   return hosts
 }
@@ -224,7 +217,7 @@ function normalizeWorktreeBranchPrefix(value: unknown): string | null {
  */
 export function normalizeCliPermissionPresets(value: unknown): Record<string, CliPermissionPreset> {
   const presets: Record<string, CliPermissionPreset> = {}
-  if (!isPlainObject(value)) return presets
+  if (!isRecord(value)) return presets
   for (const [cli, entry] of Object.entries(value)) {
     const preset = cli ? parseCliPermissionPreset(entry) : null
     if (preset) presets[cli] = preset
@@ -235,7 +228,7 @@ export function normalizeCliPermissionPresets(value: unknown): Record<string, Cl
 /** The per-CLI modes from a stored record; an id that is not one is dropped. */
 export function normalizeCliPermissionModes(value: unknown): Record<string, string> {
   const modes: Record<string, string> = {}
-  if (!isPlainObject(value)) return modes
+  if (!isRecord(value)) return modes
   for (const [cli, entry] of Object.entries(value)) {
     const mode = cli ? parseCliPermissionModeId(entry) : null
     if (mode) modes[cli] = mode
@@ -249,19 +242,19 @@ export function normalizeCliPermissionModes(value: unknown): Record<string, stri
  */
 export function normalizeAgentLaunchSettings(raw: unknown): AgentLaunchSettings {
   const empty = emptyAgentLaunchSettings()
-  if (!isPlainObject(raw)) return empty
+  if (!isRecord(raw)) return empty
   const cliRuntimes: AgentLaunchSettings['cliRuntimes'] = {}
-  if (isPlainObject(raw.cliRuntimes)) {
+  if (isRecord(raw.cliRuntimes)) {
     for (const [cli, value] of Object.entries(raw.cliRuntimes)) {
       const runtime = normalizeCliRuntime(value)
       if (runtime) cliRuntimes[cli] = runtime
     }
   }
-  const mcp = isPlainObject(raw.mcp) ? (raw.mcp as McpSettings) : empty.mcp
+  const mcp = isRecord(raw.mcp) ? (raw.mcp as McpSettings) : empty.mcp
   // A folder kept relative to the project (before the kinds) is read as it
   // was; a knowledge base of a kind this build does not know is dropped.
   const projectKnowledgeRoots: Record<string, ProjectKnowledgeValue | null> = {}
-  if (isPlainObject(raw.projectKnowledgeRoots)) {
+  if (isRecord(raw.projectKnowledgeRoots)) {
     for (const [key, value] of Object.entries(raw.projectKnowledgeRoots)) {
       if (value === null) projectKnowledgeRoots[key] = null
       else {
@@ -305,88 +298,65 @@ function speechOf(raw: unknown): Pick<AgentLaunchSettings, 'speech'> {
   return speech ? { speech } : {}
 }
 
+/** A patch's map, entry by entry: `null` (take it away) is kept, and an entry or a key that does not read is dropped. */
+function patchEntries<T, K extends string = string>(
+  raw: Record<string, unknown>,
+  read: (value: unknown) => T | null,
+  readKey: (key: string) => K | null = (key) => key as K,
+): Record<K, T | null> {
+  const entries = {} as Record<K, T | null>
+  for (const [rawKey, value] of Object.entries(raw)) {
+    const key = readKey(rawKey)
+    if (!key) continue
+    const entry = value === null ? null : read(value)
+    if (value === null || entry !== null) entries[key] = entry
+  }
+  return entries
+}
+
+/** `kept` with a patch's entries applied: `null` takes one away. */
+function withEntries<T>(kept: Record<string, T>, changes: Record<string, T | null> = {}): Record<string, T> {
+  const next = { ...kept }
+  for (const [key, value] of Object.entries(changes)) {
+    if (value === null) delete next[key]
+    else next[key] = value
+  }
+  return next
+}
+
 /**
  * Fail-soft parse of an `update` payload. A field of the wrong shape is
  * dropped rather than failing the whole patch, and an entry that is neither a
  * value nor `null` is dropped from its map. Never throws.
  */
 export function normalizeAgentLaunchSettingsPatch(raw: unknown): AgentLaunchSettingsPatch {
-  if (!isPlainObject(raw)) return {}
+  if (!isRecord(raw)) return {}
   const patch: AgentLaunchSettingsPatch = {}
-  if (isPlainObject(raw.cliRuntimes)) {
-    const cliRuntimes: Record<string, AgentLaunchCliRuntimeSettings | null> = {}
-    for (const [cli, value] of Object.entries(raw.cliRuntimes)) {
-      if (!cli) continue
-      if (value === null) {
-        cliRuntimes[cli] = null
-        continue
-      }
-      const runtime = normalizeCliRuntime(value)
-      if (runtime) cliRuntimes[cli] = runtime
-    }
-    patch.cliRuntimes = cliRuntimes
+  if (isRecord(raw.cliRuntimes)) patch.cliRuntimes = patchEntries(raw.cliRuntimes, normalizeCliRuntime)
+  if (isRecord(raw.hosts)) {
+    patch.hosts = patchEntries(
+      raw.hosts,
+      (value) => (isRecord(value) ? normalizeExecutionHostSettings(value) : null),
+      normalizeExecutionHostId,
+    )
   }
-  if (isPlainObject(raw.hosts)) {
-    const hosts: NonNullable<AgentLaunchSettingsPatch['hosts']> = {}
-    for (const [rawId, value] of Object.entries(raw.hosts)) {
-      const id = normalizeExecutionHostId(rawId)
-      if (!id) continue
-      if (value === null) hosts[id] = null
-      else if (isPlainObject(value)) hosts[id] = normalizeExecutionHostSettings(value)
-    }
-    patch.hosts = hosts
+  if (isRecord(raw.machineMarks)) patch.machineMarks = patchEntries(raw.machineMarks, normalizeMachineMarkSetting)
+  if (isRecord(raw.layoutTemplates)) {
+    patch.layoutTemplates = patchEntries(raw.layoutTemplates, normalizeLayoutTemplateSetting, (id) =>
+      isSavedLayoutTemplateId(id) ? id : null,
+    )
   }
-  if (isPlainObject(raw.machineMarks)) {
-    const marks: NonNullable<AgentLaunchSettingsPatch['machineMarks']> = {}
-    for (const [id, value] of Object.entries(raw.machineMarks)) {
-      if (!id) continue
-      if (value === null) {
-        marks[id] = null
-        continue
-      }
-      const mark = normalizeMachineMarkSetting(value)
-      if (mark) marks[id] = mark
+  if (isRecord(raw.mcp)) {
+    patch.mcp = {}
+    if (typeof raw.mcp.syncEnabled === 'boolean') patch.mcp.syncEnabled = raw.mcp.syncEnabled
+    if (isRecord(raw.mcp.servers)) {
+      patch.mcp.servers = patchEntries(raw.mcp.servers, (value) =>
+        isRecord(value) ? (value as McpServerConfig) : null,
+      )
     }
-    patch.machineMarks = marks
   }
-  if (isPlainObject(raw.layoutTemplates)) {
-    const templates: NonNullable<AgentLaunchSettingsPatch['layoutTemplates']> = {}
-    for (const [id, value] of Object.entries(raw.layoutTemplates)) {
-      if (!isSavedLayoutTemplateId(id)) continue
-      if (value === null) {
-        templates[id] = null
-        continue
-      }
-      const template = normalizeLayoutTemplateSetting(value)
-      if (template) templates[id] = template
-    }
-    patch.layoutTemplates = templates
-  }
-  if (isPlainObject(raw.mcp)) {
-    const mcp: NonNullable<AgentLaunchSettingsPatch['mcp']> = {}
-    if (typeof raw.mcp.syncEnabled === 'boolean') mcp.syncEnabled = raw.mcp.syncEnabled
-    if (isPlainObject(raw.mcp.servers)) {
-      const servers: Record<string, McpServerConfig | null> = {}
-      for (const [id, value] of Object.entries(raw.mcp.servers)) {
-        if (!id) continue
-        if (value === null) servers[id] = null
-        else if (isPlainObject(value)) servers[id] = value as McpServerConfig
-      }
-      mcp.servers = servers
-    }
-    patch.mcp = mcp
-  }
-  if (isPlainObject(raw.projectKnowledgeRoots)) {
-    const roots: Record<string, ProjectKnowledgeValue | null> = {}
-    for (const [key, value] of Object.entries(raw.projectKnowledgeRoots)) {
-      if (!key) continue
-      if (value === null) roots[key] = null
-      else {
-        const knowledge = normalizeProjectKnowledgeValue(value)
-        if (knowledge) roots[key] = knowledge
-      }
-    }
-    patch.projectKnowledgeRoots = roots
+  if (isRecord(raw.projectKnowledgeRoots)) {
+    patch.projectKnowledgeRoots = patchEntries(raw.projectKnowledgeRoots, normalizeProjectKnowledgeValue)
   }
   if (raw.lastSelectedCli === null || typeof raw.lastSelectedCli === 'string') {
     patch.lastSelectedCli = normalizeLastSelectedCli(raw.lastSelectedCli)
@@ -397,34 +367,14 @@ export function normalizeAgentLaunchSettingsPatch(raw: unknown): AgentLaunchSett
     const preset = parseCliPermissionPreset(raw.lastAgentSpawnPermissionPreset)
     if (preset) patch.lastAgentSpawnPermissionPreset = preset
   }
-  if (isPlainObject(raw.cliPermissionPresets)) {
-    const presets: Record<string, CliPermissionPreset | null> = {}
-    for (const [cli, value] of Object.entries(raw.cliPermissionPresets)) {
-      if (!cli) continue
-      if (value === null) {
-        presets[cli] = null
-        continue
-      }
-      const preset = parseCliPermissionPreset(value)
-      if (preset) presets[cli] = preset
-    }
-    patch.cliPermissionPresets = presets
+  if (isRecord(raw.cliPermissionPresets)) {
+    patch.cliPermissionPresets = patchEntries(raw.cliPermissionPresets, parseCliPermissionPreset)
   }
-  if (isPlainObject(raw.cliPermissionModes)) {
-    const modes: Record<string, string | null> = {}
-    for (const [cli, value] of Object.entries(raw.cliPermissionModes)) {
-      if (!cli) continue
-      if (value === null) {
-        modes[cli] = null
-        continue
-      }
-      const mode = parseCliPermissionModeId(value)
-      if (mode) modes[cli] = mode
-    }
-    patch.cliPermissionModes = modes
+  if (isRecord(raw.cliPermissionModes)) {
+    patch.cliPermissionModes = patchEntries(raw.cliPermissionModes, parseCliPermissionModeId)
   }
   if (
-    isPlainObject(raw.projectUse) &&
+    isRecord(raw.projectUse) &&
     typeof raw.projectUse.folderPath === 'string' &&
     raw.projectUse.folderPath.trim() &&
     typeof raw.projectUse.at === 'number' &&
@@ -467,36 +417,18 @@ export function applyAgentLaunchSettingsPatch(
 ): AgentLaunchSettings {
   const next: AgentLaunchSettings = {
     ...settings,
-    cliRuntimes: { ...settings.cliRuntimes },
-    hosts: { ...settings.hosts },
-    machineMarks: { ...settings.machineMarks },
+    cliRuntimes: withEntries(settings.cliRuntimes, patch.cliRuntimes),
+    hosts: withEntries(settings.hosts, patch.hosts),
+    machineMarks: withEntries(settings.machineMarks, patch.machineMarks),
     mcp: { ...settings.mcp, servers: { ...settings.mcp.servers } },
-    projectKnowledgeRoots: { ...settings.projectKnowledgeRoots },
-    cliPermissionPresets: { ...settings.cliPermissionPresets },
-    cliPermissionModes: { ...settings.cliPermissionModes },
+    projectKnowledgeRoots: withEntries(settings.projectKnowledgeRoots, patch.projectKnowledgeRoots),
+    cliPermissionPresets: withEntries(settings.cliPermissionPresets, patch.cliPermissionPresets),
+    cliPermissionModes: withEntries(settings.cliPermissionModes, patch.cliPermissionModes),
     projectUsage: { ...settings.projectUsage },
     projectNewChatWorktree: { ...settings.projectNewChatWorktree },
   }
-  for (const [cli, runtime] of Object.entries(patch.cliRuntimes ?? {})) {
-    if (runtime === null) delete next.cliRuntimes[cli]
-    else next.cliRuntimes[cli] = runtime
-  }
-  for (const [id, host] of Object.entries(patch.hosts ?? {}) as Array<
-    [ExecutionHostId, ExecutionHostSettings | null]
-  >) {
-    if (host === null) delete next.hosts[id]
-    else next.hosts[id] = host
-  }
-  for (const [id, mark] of Object.entries(patch.machineMarks ?? {})) {
-    if (mark === null) delete next.machineMarks[id]
-    else next.machineMarks[id] = mark
-  }
   if (patch.layoutTemplates) {
-    const templates = { ...settings.layoutTemplates }
-    for (const [id, template] of Object.entries(patch.layoutTemplates)) {
-      if (template === null) delete templates[id]
-      else templates[id] = template
-    }
+    const templates = withEntries(settings.layoutTemplates ?? {}, patch.layoutTemplates)
     if (Object.keys(templates).length > 0) next.layoutTemplates = templates
     else delete next.layoutTemplates
   }
@@ -505,22 +437,13 @@ export function applyAgentLaunchSettingsPatch(
     if (server === null) delete next.mcp.servers[id]
     else next.mcp.servers[id] = withSavedNames(server, settings.mcp.servers[id])
   }
-  for (const [key, root] of Object.entries(patch.projectKnowledgeRoots ?? {})) {
-    if (root === null) delete next.projectKnowledgeRoots[key]
-    else next.projectKnowledgeRoots[key] = root
-  }
   if (patch.lastSelectedCli !== undefined) next.lastSelectedCli = patch.lastSelectedCli
   if (patch.lastAgentSpawnPermissionPreset !== undefined) {
     next.lastAgentSpawnPermissionPreset = patch.lastAgentSpawnPermissionPreset
   }
-  for (const [cli, preset] of Object.entries(patch.cliPermissionPresets ?? {})) {
-    if (preset === null) delete next.cliPermissionPresets[cli]
-    else next.cliPermissionPresets[cli] = preset
-    if (!patch.cliPermissionModes || !Object.hasOwn(patch.cliPermissionModes, cli)) delete next.cliPermissionModes[cli]
-  }
-  for (const [cli, mode] of Object.entries(patch.cliPermissionModes ?? {})) {
-    if (mode === null) delete next.cliPermissionModes[cli]
-    else next.cliPermissionModes[cli] = mode
+  // A preset set on its own ends the CLI's mode, which stood at the old one.
+  for (const cli of Object.keys(patch.cliPermissionPresets ?? {})) {
+    if (!Object.hasOwn(patch.cliPermissionModes ?? {}, cli)) delete next.cliPermissionModes[cli]
   }
   if (patch.projectUse) {
     next.projectUsage = withProjectUse(next.projectUsage, patch.projectUse.folderPath, patch.projectUse.at)
@@ -546,11 +469,11 @@ export function applyAgentLaunchSettingsPatch(
  * crash.
  */
 export function parseAgentLaunchSettingsRecord(raw: unknown): AgentLaunchSettingsRecord | null {
-  if (!isPlainObject(raw)) return null
+  if (!isRecord(raw)) return null
   if (typeof raw.schemaVersion !== 'number' || raw.schemaVersion !== AGENT_LAUNCH_SETTINGS_SCHEMA_VERSION) return null
   const revision = raw.revision
   if (typeof revision !== 'number' || !Number.isInteger(revision) || revision < 1) return null
-  const rawWrite = isPlainObject(raw.lastWrite) ? raw.lastWrite : null
+  const rawWrite = isRecord(raw.lastWrite) ? raw.lastWrite : null
   return {
     schemaVersion: AGENT_LAUNCH_SETTINGS_SCHEMA_VERSION,
     revision,
@@ -585,19 +508,7 @@ export function nextAgentLaunchSettingsRecord(input: {
  * than the one it already held.
  */
 export function agentLaunchSettingsEqual(left: AgentLaunchSettings, right: AgentLaunchSettings): boolean {
-  return stableStringify(left) === stableStringify(right)
-}
-
-function stableStringify(value: unknown): string {
-  return JSON.stringify(value, (_key, item: unknown) =>
-    isPlainObject(item)
-      ? Object.fromEntries(
-          Object.keys(item)
-            .sort()
-            .map((key) => [key, item[key]]),
-        )
-      : item,
-  )
+  return stableJson(left) === stableJson(right)
 }
 
 export function serializeAgentLaunchSettingsRecord(record: AgentLaunchSettingsRecord): string {
