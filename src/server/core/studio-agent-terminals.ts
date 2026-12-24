@@ -477,7 +477,6 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
   async function stopAgentState(): Promise<void> {
     await agentState.stop()
   }
-  /** Every pty ends (its painted screen kept), and the prompts are written. */
   /**
    * A prompt Studio types to a terminal agent that nobody typed (a tour's),
    * through the extensions' `agent.prompt.before` first, where the terminal
@@ -496,6 +495,7 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
     )
   }
 
+  /** Every pty ends (its painted screen kept), and the prompts are written. */
   async function shutdown(): Promise<void> {
     for (const stop of stopFollowingPower.splice(0)) stop()
     stopFollowingChats()

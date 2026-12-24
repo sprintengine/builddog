@@ -1121,11 +1121,15 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     )
   }
 
+  // The ids that the person added to a CLI's models here, and the ones they removed.
+  const personModels = {
+    userModels: (cli: string) => agentLaunchSettings.get().cliRuntimes[cli]?.models,
+    removedModels: (cli: string) => agentLaunchSettings.get().cliRuntimes[cli]?.removedModels,
+  }
   const conversationModelCatalog = createConversationModelCatalog({
     listClis: () => listPluginRegistryEntries(),
     readDiscovered: () => readDiscoveredCliModelCatalogs(),
-    userModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.models,
-    removedModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.removedModels,
+    ...personModels,
     manifest: () => sharedModelManifest().current(),
   })
 
@@ -1137,18 +1141,13 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // discovery cache under this Studio's data, and the person's own ids.
     readCliModelSources: async () => ({
       discovered: await readDiscoveredCliModelCatalogs().catch(() => ({})),
-      userModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.models,
-      removedModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.removedModels,
+      ...personModels,
       manifest: sharedModelManifest().current(),
     }),
     namesOwnModels: (cli) =>
       conversationRuntime.getProviderCapabilities(conversationProviderForCli(cli) ?? '')?.models !== undefined,
   })
 
-  // Starting a chat for a caller with no window to start it in (a paired
-  // machine's New chat, `conversation.create`, a module). The record goes
-  // through the sequenced bus like any agent the core registers, so every
-  // client hears about the chat the moment it exists.
   // A launched chat's first message, written down until it is answered, and
   // sent at the next start when a stop cut it off (conversation-first-messages.ts).
   const firstMessages = createPendingFirstMessages({
@@ -1163,6 +1162,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       firstMessages,
       log: logUnder('Data folder'),
     })
+  // Starting a chat for a caller with no window to start it in (a paired
+  // machine's New chat, `conversation.create`, a module). The record goes
+  // through the sequenced bus like any agent the core registers, so every
+  // client hears about the chat the moment it exists.
   const conversationLaunchService = createConversationLaunchService({
     firstMessages,
     extensionHooks,
@@ -1431,11 +1434,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
   })
 
-  /**
-   * The conversation host every remote door wraps: the tailnet lane a paired
-   * device follows chats through, and the Studio RPC a local app does. One
-   * factory, so a chat lists, resumes and switches the same by either.
-   */
   // The machine a chat runs on and its pull requests, as a paired phone's
   // list shows them: read from the registry, the launch settings and the pull
   // request record, never from a machine or GitHub.
@@ -1677,6 +1675,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       // on what a paired machine and the phone read of a chat here.
       decorate: (catalog) => agents.skills.skillArtwork.decorate(catalog),
     }))
+  // The conversation host every remote door wraps: the tailnet lane a paired
+  // device follows chats through, and the Studio RPC a local app does. One
+  // factory, so a chat lists, resumes and switches the same by either.
   // `origin` is for Studio's own sends (a resume after a usage limit): they
   // are not the person writing, so each is recorded as Studio's and the chat
   // keeps its place in the lists ordered by when the person last did.
