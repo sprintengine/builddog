@@ -1999,6 +1999,16 @@ test('NewAgentPanel', async () => {
         await settle()
         assert.ok(machineTrigger(again)?.textContent?.includes('Air'), 'reopening keeps the session’s last machine')
         assert.ok(again.text().includes('Choose a project'), 'two projects → nobody picks for you')
+        useToastStore.setState({ toasts: [] })
+        const field = composerField(again.container)
+        await act(async () => typeIntoComposer(field, 'Fix it'))
+        await act(async () => {
+          field.dispatchEvent(
+            new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+          )
+        })
+        assert.equal(useToastStore.getState().toasts[0]?.title, 'Choose a project', 'and Enter says why nothing starts')
+        useToastStore.setState({ toasts: [] })
         await pickMachine(again, 'Mini')
         assert.ok(buttonWithText(again.container, 'solo'), 'the Mini’s one project, picked on its page')
         await pickMachine(again, 'This device')

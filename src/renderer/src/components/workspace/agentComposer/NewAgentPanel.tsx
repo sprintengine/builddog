@@ -2595,7 +2595,12 @@ export default function NewAgentPanel({
     }
     // A shell beside another machine's chat is the host's to open, on that machine.
     if (remoteTarget && selection.kind !== 'terminal') {
-      if (!remoteTarget.picked || !onLaunchRemote || remoteLaunching) return
+      if (!onLaunchRemote || remoteLaunching) return
+      if (!remoteTarget.picked) {
+        // While its projects are still being read, there is nothing to choose from yet.
+        if (remoteTarget.reached) warn(panelWords.chooseAProject)
+        return
+      }
       const confirm = buildLaunchConfirm(selection)
       if (confirm.kind !== 'conversation') return
       const picked = remoteTarget.picked
