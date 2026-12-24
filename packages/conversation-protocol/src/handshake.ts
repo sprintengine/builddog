@@ -65,7 +65,7 @@ export const CONVERSATION_SEND_SKILLS_CAPABILITY = 'conversation-send-skills' as
  */
 export const CONVERSATION_STEER_SENDS_CAPABILITY = 'conversation-steer-sends' as const
 /**
- * A message may decline the permission or the plan that the agent waits on:
+ * A message may decline the permission, the plan or the question that the agent waits on:
  * `send` takes `declines` beside `steer`. A desktop without it drops the
  * member, so the request goes on waiting and the message is held behind it;
  * a client then offers no such send.

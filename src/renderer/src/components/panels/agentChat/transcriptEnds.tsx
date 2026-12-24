@@ -92,8 +92,8 @@ export function rowsBesideDog<Row extends { kind: string }>(
   return dogShown && last?.kind === 'working' ? { rows: rows.slice(0, -1), status: last } : { rows, status: null }
 }
 
-/** The list's foot while Dog is shown: his row, then the gap and the room that the plain foot keeps. */
-export function TranscriptDogFoot({ children }: { children: React.ReactNode }): React.JSX.Element {
+/** The list's foot with something in it (a question, Dog's row), then the gap and the room that the plain foot keeps. */
+export function TranscriptFoot({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
     <div data-transcript-foot="" className="pb-[calc(var(--float-clearance,0px)+1rem)]">
       {children}

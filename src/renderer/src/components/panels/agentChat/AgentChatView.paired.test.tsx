@@ -27,11 +27,13 @@ vi.mock('@legendapp/list/react', () => ({
       renderItem,
       keyExtractor,
       className,
+      ListFooterComponent,
     }: {
       data: unknown[]
       renderItem: (props: { item: unknown; index: number }) => ReactNode
       keyExtractor: (item: unknown) => string
       className?: string
+      ListFooterComponent?: ReactNode
     },
     ref,
   ) {
@@ -48,6 +50,7 @@ vi.mock('@legendapp/list/react', () => ({
         {data.map((item, index) => (
           <Fragment key={keyExtractor(item)}>{renderItem({ item, index })}</Fragment>
         ))}
+        {ListFooterComponent}
       </div>
     )
   }),
@@ -1409,37 +1412,109 @@ async function openRunningAgent() {
   return chat
 }
 
-test('a running agent over there with a question waiting keeps its Stop, in its band', async () => {
+const colourQuestion = (more: Record<string, unknown>) => ({
+  turnId: 'a',
+  requestId: 'colour',
+  kind: 'question',
+  summary: 'Which colour?',
+  questions: [
+    {
+      question: 'Which colour?',
+      header: 'Colour',
+      options: [
+        { label: 'Blue', description: 'As the sea' },
+        { label: 'Red', description: '' },
+      ],
+      multiSelect: false,
+    },
+  ],
+  ...more,
+})
+
+test('a question over there is asked in the conversation, and words sent skip it', async () => {
+  const chat = await mountRemote({ access: 'operate', queuedSends: true })
+  try {
+    await chat.act(async () => {
+      chat.emit({
+        type: 'event',
+        event: event('approval_resolved', { turnId: 'a', requestId: 'approval-1', approved: true }),
+      })
+      chat.emit({ type: 'event', event: event('approval_requested', colourQuestion({})) })
+    })
+    const card = chat.host.querySelector('[role="log"] [data-transcript-question]')
+    expect(card?.textContent).toContain('Which colour?')
+    expect(chat.host.querySelector('[data-chat-composer]')?.className.split(' ')).not.toContain('hidden')
+    expect(chat.host.querySelector('button[aria-label="Stop responding"]')).not.toBeNull()
+    await chat.act(async () => chat.type('Neither, stop painting'))
+    await chat.act(async () => chat.button('Skip and send')!.click())
+    expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'Neither, stop painting', steer: true, declines: 'colour' }),
+    )
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('with two questions waiting, words skip the one that the card shows', async () => {
+  const chat = await mountRemote({ access: 'operate', queuedSends: true })
+  try {
+    await chat.act(async () => {
+      chat.emit({
+        type: 'event',
+        event: event('approval_resolved', { turnId: 'a', requestId: 'approval-1', approved: true }),
+      })
+      chat.emit({ type: 'event', event: event('approval_requested', colourQuestion({})) })
+      chat.emit({ type: 'event', event: event('approval_requested', colourQuestion({ requestId: 'second' })) })
+    })
+    await chat.act(async () =>
+      chat.host.querySelector<HTMLElement>('[data-transcript-question] [aria-label="Next request"]')!.click(),
+    )
+    await chat.act(async () => chat.type('Neither'))
+    await chat.act(async () => chat.button('Skip and send')!.click())
+    expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'Neither', steer: true, declines: 'second' }),
+    )
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a question that the agent did not wait for is not skipped by a message', async () => {
+  const chat = await mountRemote({ access: 'operate', queuedSends: true })
+  try {
+    await chat.act(async () => {
+      chat.emit({
+        type: 'event',
+        event: event('approval_resolved', { turnId: 'a', requestId: 'approval-1', approved: true }),
+      })
+      chat.emit({ type: 'event', event: event('approval_requested', colourQuestion({ blocking: false })) })
+    })
+    expect(chat.host.querySelector('[data-transcript-question]')).not.toBeNull()
+    await chat.act(async () => chat.type('Also check the docs'))
+    expect(chat.button('Skip and send')).toBeUndefined()
+    // A draft outlives its chat, so the next test would open with these words.
+    await chat.act(async () => chat.type(''))
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a running agent over there with a question waiting keeps its box and its Stop, and words skip the question', async () => {
   const { resetSubagentViews } = await import('./subagentViewStack')
   const chat = await openRunningAgent()
   await chat.act(async () =>
     chat.emit({
       type: 'event',
-      event: event('approval_requested', {
-        turnId: 'a',
-        requestId: 'agent-question',
-        kind: 'question',
-        originAgentId: 'task-1',
-        summary: 'Which colour?',
-        questions: [
-          {
-            question: 'Which colour?',
-            header: 'Colour',
-            options: [
-              { label: 'Blue', description: '' },
-              { label: 'Red', description: '' },
-            ],
-            multiSelect: false,
-          },
-        ],
-      }),
+      event: event('approval_requested', colourQuestion({ requestId: 'agent-question', originAgentId: 'task-1' })),
     }),
   )
   // An opened agent reads its chat a few times a second, not on every event.
   await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 450)))
   try {
-    expect(chat.host.querySelector('[data-lane-composer]')).toBeNull()
-    expect(chat.host.querySelector('[data-subagent-header] button[aria-label="Stop this agent"]')).not.toBeNull()
+    const box = chat.host.querySelector('[data-lane-composer]')
+    expect(box?.querySelector('button[aria-label="Stop this agent"]')).not.toBeNull()
+    expect(box?.textContent).toContain('Send a message to skip the question')
+    expect(chat.host.querySelector('[role="log"] [data-transcript-question]')?.textContent).toContain('Which colour?')
   } finally {
     await chat.act(async () => resetSubagentViews())
     await chat.unmount()

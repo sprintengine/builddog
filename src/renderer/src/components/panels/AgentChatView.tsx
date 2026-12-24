@@ -305,8 +305,8 @@ import {
   TRANSCRIPT_DOG_SIZE,
   TRANSCRIPT_FOOT,
   TRANSCRIPT_SCROLL_PADDING_CLASS,
-  TranscriptDogFoot,
   TranscriptDogRow,
+  TranscriptFoot,
   TranscriptHead,
 } from './agentChat/transcriptEnds'
 import { ConversationRowFrame } from './agentChat/conversationRowFrame'
@@ -333,10 +333,11 @@ import {
   readImageAttachment,
 } from './agentChat/imageAttachments'
 import {
+  askedInTranscript,
   ConversationPendingDock,
-  coversComposer,
   orderedPendingRequests,
   shownPendingRequest,
+  TranscriptQuestions,
   type ApprovalModeSwitch,
 } from './agentChat/pendingDock'
 import { studioSubagentsOf, SubagentStatusWords, useStudioSubagents } from './agentChat/chatSubagents'
@@ -4045,7 +4046,7 @@ function ConversationChatBodyAt({
   composerEditableRef.current = () => {
     if (composerInputDisabled || replay !== null) return null
     const editable = shellRef.current?.querySelector<HTMLElement>('[data-composer-field] .cm-content') ?? null
-    // Hidden while a question covers the composer: the answer goes there.
+    // Hidden while the chat moves to another machine or takes no messages.
     return editable && isEditableElement(editable) && !editable.closest('.hidden, [hidden]') ? editable : null
   }
   // On the shell through React rather than bound once at mount: the view
@@ -4694,15 +4695,19 @@ function ConversationChatBodyAt({
   })
 
   const pendingApprovalEntries = shape.pendingApprovals
-  // A question takes the composer's place, so no placeholder speaks for it;
-  // the tray's requests leave the field showing beneath them. A ready field
+  // A request leaves the field showing, and the field says what words do to it. A ready field
   // says the line New chat says (`CHAT_COMPOSER_PLACEHOLDER`): an empty box
   // with no words in it read as a panel rather than as a field, and the `/`
   // menu had no other mention on the box. Something in the way speaks instead.
   // Words sent while a permission or a plan waits decline it and go to the agent
-  // that asked. A command does not: it waits for its own turn.
+  // that asked, and words sent while a question waits skip it the same way. A
+  // command does not: it waits for its own turn. A question that the agent did
+  // not wait for stays open beside whatever is sent.
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null)
-  const requestShown = shownPendingRequest(orderedPendingRequests(pendingApprovalEntries), selectedRequestId)
+  const requestShown = shownPendingRequest(
+    orderedPendingRequests(pendingApprovalEntries.filter((entry) => entry.blocking !== false)),
+    selectedRequestId,
+  )
   const declinesWithWords = transport.capabilities.declineSends
   const declines =
     declinesWithWords &&
@@ -4710,7 +4715,6 @@ function ConversationChatBodyAt({
     operate &&
     ready &&
     sendAt === null &&
-    !pendingApprovalEntries.some(coversComposer) &&
     respondingRequestId === null &&
     leadingSlashCommand(draft, commandCatalog?.commands) === null
       ? requestShown.requestId
@@ -4720,7 +4724,9 @@ function ConversationChatBodyAt({
     requestShown && declinesWithWords
       ? requestShown.requestKind === 'plan'
         ? appCopy.panels.agentChatView.respondToThePlanAbove
-        : appCopy.panels.agentChatView.respondToTheRequestAbove
+        : requestShown.requestKind === 'question'
+          ? appCopy.panels.agentChatView.sendAMessageToSkipThe
+          : appCopy.panels.agentChatView.respondToTheRequestAbove
       : !ready && !startupHolding
         ? readinessLabel(readiness)
         : CHAT_COMPOSER_PLACEHOLDER
@@ -4911,6 +4917,37 @@ function ConversationChatBodyAt({
       dogBackgroundAgents,
     ],
   )
+  // The questions that wait on the person, after the last message and before
+  // Dog. In the foot rather than a row: the list lets go of a row that scrolls
+  // away, and what was picked or typed on the card so far would go with it.
+  const questionsRef = useRef<typeof pendingApprovalEntries>([])
+  const asked = pendingApprovalEntries.filter(askedInTranscript)
+  // The same list while the same ones wait: an agent that asked and works on
+  // streams beside its card, and the foot is not drawn again for each token.
+  if (asked.length !== questionsRef.current.length || asked.some((entry, at) => entry !== questionsRef.current[at]))
+    questionsRef.current = asked
+  const questions = questionsRef.current
+  const questionAsked = questions.length > 0
+  const answerQuestionRef = useRef(resolveApproval)
+  answerQuestionRef.current = resolveApproval
+  const answerQuestion = useCallback<typeof resolveApproval>((...answer) => answerQuestionRef.current(...answer), [])
+  const questionBusy = respondingRequestId !== null || !operate
+  const questionCard = useMemo(
+    () =>
+      questions.length > 0 ? (
+        <TranscriptQuestions
+          pendingApprovals={questions}
+          onApprove={answerQuestion}
+          // Read-only: the question is shown, not answerable.
+          busy={questionBusy}
+          inSight={() => atBottomRef.current}
+          // The box skips the question that the card shows.
+          selectedId={selectedRequestId}
+          onSelect={setSelectedRequestId}
+        />
+      ) : null,
+    [questions, answerQuestion, questionBusy, atBottomRef, selectedRequestId],
+  )
   // The list's foot: with Dog shown, his row with the turn's status line to
   // his right, drawn as the list would have drawn that row (Dog's own chat
   // says it in his words). An element kept while nothing in it changes, so
@@ -4918,7 +4955,8 @@ function ConversationChatBodyAt({
   const transcriptFoot = useMemo(
     () =>
       dogShown ? (
-        <TranscriptDogFoot>
+        <TranscriptFoot>
+          {questionCard}
           <TranscriptDogRow dog={chatDog}>
             {statusBesideDog === null ? null : dogThread ? (
               <DogThreadRow row={statusBesideDog} chrome={chrome} />
@@ -4927,11 +4965,13 @@ function ConversationChatBodyAt({
             )}
           </TranscriptDogRow>
           {resident?.foot}
-        </TranscriptDogFoot>
+        </TranscriptFoot>
+      ) : questionCard ? (
+        <TranscriptFoot>{questionCard}</TranscriptFoot>
       ) : (
         TRANSCRIPT_FOOT
       ),
-    [dogShown, chatDog, statusBesideDog, dogThread, chrome, resident?.foot],
+    [dogShown, chatDog, statusBesideDog, dogThread, chrome, resident?.foot, questionCard],
   )
 
   const latestCompletedTurnId = shape.latestCompletedTurnId ?? null
@@ -5135,28 +5175,18 @@ function ConversationChatBodyAt({
   const [dismissedNotices, setDismissedNotices] = useState<ReadonlySet<string>>(() => new Set())
   const dismissNotice = (notice: string) => setDismissedNotices((current) => new Set(current).add(notice))
   const billingNotice = apiKeyBillingNotice(projection.apiKeySource)
-  const requestPending = pendingApprovalEntries.length > 0
-  // A question waiting takes the composer's place. The composer stays mounted
-  // behind it, unseen, so the draft — its words, pasted images, files and
-  // mentions — is exactly as it was once the question is answered.
-  const questionCoversComposer = pendingApprovalEntries.some(
-    (entry) => entry.status === 'pending' && coversComposer(entry),
-  )
-  const draftHeld =
-    draft.trim().length > 0 ||
-    attachments.length > 0 ||
-    draftMetadata.files.length > 0 ||
-    draftMetadata.mentions.length > 0
-  // The card held focus and has gone with its answer: the keyboard returns to
-  // the field it came from, rather than to the page.
-  const questionCoveredRef = useRef(false)
+  // A request in the tray, whose other rows step aside for it.
+  const requestPending = pendingApprovalEntries.some((entry) => !askedInTranscript(entry))
+  // A question's card held focus and has gone with its answer: the keyboard
+  // goes to the field, rather than to the page.
+  const questionAskedRef = useRef(false)
   useEffect(() => {
-    const uncovered = questionCoveredRef.current && !questionCoversComposer
-    questionCoveredRef.current = questionCoversComposer
-    if (!uncovered) return
+    const answered = questionAskedRef.current && !questionAsked
+    questionAskedRef.current = questionAsked
+    if (!answered) return
     const active = document.activeElement
     if (!active || active === document.body) composerRef.current?.focus()
-  }, [questionCoversComposer])
+  }, [questionAsked])
 
   // The chat's permissions, on the engine picker's trailing row beside effort —
   // the same place a launch from New chat picks them — bound to this chat's
@@ -6024,7 +6054,7 @@ function ConversationChatBodyAt({
             >
               {/* Dog's thread can leave no rows from a page of turns in which he only
                   worked. The list stays then, so that its Load earlier stays. */}
-              {rowsWithStatus.length === 0 && !(dogThread && hasMore) ? (
+              {rowsWithStatus.length === 0 && !(dogThread && hasMore) && !questionAsked ? (
                 startupWaiting ? (
                   <PendingFirstMessage
                     text={startupPrompt ?? ''}
@@ -6175,10 +6205,11 @@ function ConversationChatBodyAt({
               transcript scrolls on beneath the pills and shows between them,
               down to the composer (transcriptEnds.tsx). */}
               <div ref={floatOverFootRef} data-float-over-foot="" className={FLOAT_OVER_FOOT_CLASS}>
-                {!atBottom && rowsWithStatus.length > 0 ? (
+                {!atBottom && (rowsWithStatus.length > 0 || questionAsked) ? (
                   <TranscriptJumpToLatest
                     transcriptRef={transcriptRef}
                     dogShown={dogShown}
+                    questionWaiting={questionAsked}
                     newReplies={newReplies}
                     onSeen={markLatestSeen}
                     onJump={jumpToLatest}
@@ -6534,29 +6565,13 @@ function ConversationChatBodyAt({
                 />
               ) : null}
               {transferring ? <ChatTransferBar chat={transferChat} title={label} transfer={transfer} /> : null}
-              {questionCoversComposer ? (
-                <div
-                  className={`relative overflow-hidden ${COMPOSER_SURFACE_CLASS} border-[color:var(--border-default)]`}
-                >
-                  <ConversationPendingDock
-                    placement="composer"
-                    pendingApprovals={pendingApprovalEntries}
-                    workspaceRoot={workspaceRoot ?? undefined}
-                    onApprove={resolveApproval}
-                    busy={respondingRequestId !== null || !operate}
-                    // Said only when something is waiting, so nobody retypes a
-                    // message they believe the card replaced.
-                    footnote={draftHeld ? appCopy.panels.agentChatView.yourDraftIsKeptFor : null}
-                  />
-                </div>
-              ) : null}
               <div
                 // The floating browser player parks clear of this box
                 // (FloatingPlayer.clearOfComposer).
                 data-chat-composer=""
                 className={`relative transition-colors ${COMPOSER_SURFACE_CLASS} ${FOCUS_RING_WITHIN_EDITOR_CLASS} ${
                   dropActive ? 'border-[color:var(--accent-primary)]' : 'border-[color:var(--border-default)]'
-                } ${questionCoversComposer || binding.subagent?.blocked || transferring ? 'hidden' : ''}`}
+                } ${binding.subagent?.blocked || transferring ? 'hidden' : ''}`}
               >
                 {dropActive ? <ComposerDropOverlay ground="surface" /> : null}
                 {contextPicker.picker}
@@ -6911,7 +6926,9 @@ function ConversationChatBodyAt({
                             aria-keyshortcuts="Enter"
                             className="shrink-0 px-3"
                           >
-                            {appCopy.panels.agentChatView.declineAndSend}
+                            {requestShown?.requestKind === 'question'
+                              ? appCopy.panels.agentChatView.skipAndSend
+                              : appCopy.panels.agentChatView.declineAndSend}
                           </SendButton>
                         ) : (
                           <FollowUpSendButton
