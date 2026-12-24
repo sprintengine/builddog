@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 
-import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../modules'
+import { getRendererHost, selectModuleEnabled } from '../../modules'
+import { useModuleRegistryGeneration } from '../../hooks/useModuleRegistryGeneration'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import type { RegisteredDoorBadge } from '../../modules/renderer-host'
 import { isExtensionsRowId, type ExtensionsRowId } from './extensionsPage'
@@ -26,11 +27,7 @@ function snapshotKey(counts: Readonly<Record<string, number>>): string {
 
 export function useDoorBadgeContributions(): readonly RegisteredDoorBadge[] {
   const moduleOverrides = useWorkspaceStore((s) => s.appSettings.modules)
-  // An installed module registers its badge when its renderer bundle loads,
-  // which can land after first render — the same race the page's door rows bump
-  // for — so the list is re-read then rather than at the next module toggle.
-  const [registryGeneration, setRegistryGeneration] = useState(0)
-  useEffect(() => onThirdPartyRendererModulesLoaded(() => setRegistryGeneration((n) => n + 1)), [])
+  const registryGeneration = useModuleRegistryGeneration()
   return useMemo(
     () => getRendererHost().getDoorBadges((moduleId) => selectModuleEnabled(moduleOverrides, moduleId)),
     // registryGeneration is the late-load signal, not an input the body reads.

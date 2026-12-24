@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 
-import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../modules'
-import type { SurfaceIconComponent } from '../../modules/renderer-host'
+import { useModuleRegistryGeneration } from '../../hooks/useModuleRegistryGeneration'
+import { getRendererHost, selectModuleEnabled } from '../../modules'
+import type { RegisteredGlobalSurface } from '../../modules/renderer-host'
 import { useWorkspaceStore } from '../../store/workspaceStore'
-import { extensionContributionRows } from './extensionContributionRows'
+import { doorLabelForSurfaceId } from './globalSurface/absentDoorSurface'
+import { EXTENSIONS_CATALOGUE_SURFACE_ID, EXTENSIONS_PAGE_SURFACE_ID } from './extensionsPage'
 
 // The rows under "Extensions" on the Extensions page: every
 // installed extension's door, resolved against the live registry
@@ -11,32 +13,57 @@ import { extensionContributionRows } from './extensionContributionRows'
 // module is off is simply not there, because every lookup goes through the
 // host's enablement filter.
 
+// The surfaces that are not an installed extension's door: the Extensions
+// page itself and the catalogue it browses.
+const NOT_CONTRIBUTIONS = new Set([EXTENSIONS_PAGE_SURFACE_ID, EXTENSIONS_CATALOGUE_SURFACE_ID])
+
 export type ExtensionDoorRow = {
   /** Stable and unique in the list; a React key. */
   key: string
   /**
-   * The name its count and news are filed under: an installed door's surface
-   * id. Null for a row that has no news of its own.
+   * The door's surface id, which is the one name that its module's door badge,
+   * its `notify` targets and the page's count share. A door with several views
+   * is still one row: the page lists extensions, and Open lands on the door's
+   * own first view.
    */
-  rowId: string | null
+  rowId: string
   /** The module that contributed the row. */
   moduleId: string
   label: string
-  /** What it is for, for the app's own parts; an installed door says nothing it did not declare. */
-  summary?: string
-  Icon?: SurfaceIconComponent
+  Icon?: RegisteredGlobalSurface['Icon']
   /** Open it in the main area. */
   open: () => void
+}
+
+export function extensionContributionRows({
+  surfaces,
+  openGlobalSurface,
+}: {
+  surfaces: readonly RegisteredGlobalSurface[]
+  openGlobalSurface: (surfaceId: string) => void
+}): ExtensionDoorRow[] {
+  return surfaces
+    .filter((surface) => !NOT_CONTRIBUTIONS.has(surface.id))
+    .map((surface) => ({
+      key: `contribution:${surface.id}`,
+      rowId: surface.id,
+      moduleId: surface.moduleId,
+      // A door that named itself only through a sidebar row of its own still
+      // needs a name here; the shell's fallback is its capitalised id.
+      label: doorLabelForSurfaceId(surface.id, surface.label),
+      ...(surface.Icon ? { Icon: surface.Icon } : {}),
+      open: () => {
+        // A plain open: the door discards any stale deep-link latch first.
+        surface.onOpen?.()
+        openGlobalSurface(surface.id)
+      },
+    }))
 }
 
 export function useExtensionDoorRows(): ExtensionDoorRow[] {
   const moduleOverrides = useWorkspaceStore((s) => s.appSettings.modules)
   const openGlobalSurface = useWorkspaceStore((s) => s.openGlobalSurface)
-  // Third-party renderer modules can finish loading after the first render.
-  // Without this bump their doors would stay off the page until an unrelated
-  // module toggle or a reload.
-  const [registryGeneration, setRegistryGeneration] = useState(0)
-  useEffect(() => onThirdPartyRendererModulesLoaded(() => setRegistryGeneration((n) => n + 1)), [])
+  const registryGeneration = useModuleRegistryGeneration()
   const globalSurfaces = useMemo(
     () => getRendererHost().getGlobalSurfaces((id) => selectModuleEnabled(moduleOverrides, id)),
     [moduleOverrides, registryGeneration],

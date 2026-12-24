@@ -266,7 +266,7 @@ function useExtensionRows(badges: ReturnType<typeof useExtensionsBadges>): PageR
         return {
           key: door.key,
           name: door.label,
-          words: [door.summary],
+          words: [],
           node: (
             <ConnectorRow
               surface="card"
@@ -277,9 +277,8 @@ function useExtensionRows(badges: ReturnType<typeof useExtensionsBadges>): PageR
                   {...(Icon ? { mark: <Icon className="icon-sm" /> } : {})}
                 />
               }
-              badge={door.rowId ? badges[door.rowId] : null}
+              badge={badges[door.rowId]}
               name={door.label}
-              summary={door.summary}
               actions={
                 <OutlineButton size="sm" onClick={door.open} aria-label={copy.openNamed(door.label)}>
                   {copy.open}
