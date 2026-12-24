@@ -363,6 +363,19 @@ const CODEX_NEVER_ASK: AskForApproval = {
 }
 
 /**
+ * Whether Codex turned a turn away because the organisation's managed
+ * requirements forbid the sandbox that the turn asked for. A company can
+ * allow only some permission profiles (`allowed_permission_profiles`) or
+ * sandbox modes (`allowed_sandbox_modes`). Codex then refuses Auto's
+ * workspace sandbox with "managed requirements do not allow `:workspace`".
+ * Marked as a refusal of the permission setting, the runtime retries the turn
+ * with no override, so Codex runs on the default that the organisation set.
+ */
+export function isManagedPermissionRefusal(message: string): boolean {
+  return /\brequirements do not allow\b|\bis not in the allowed set\b/iu.test(message)
+}
+
+/**
  * The approval and sandbox override for a preset, matching the terminal
  * launch. Codex takes both on every `turn/start`, so a change reaches the next
  * turn without restarting anything.
@@ -386,19 +399,6 @@ const CODEX_NEVER_ASK: AskForApproval = {
  * reviewer stays with the thread like its policy does, so a chat moved off
  * Auto would otherwise keep sending its requests to the reviewer.
  */
-/**
- * Whether Codex turned a turn away because the organisation's managed
- * requirements forbid the sandbox that the turn asked for. A company can
- * allow only some permission profiles (`allowed_permission_profiles`) or
- * sandbox modes (`allowed_sandbox_modes`). Codex then refuses Auto's
- * workspace sandbox with "managed requirements do not allow `:workspace`".
- * Marked as a refusal of the permission setting, the runtime retries the turn
- * with no override, so Codex runs on the default that the organisation set.
- */
-export function isManagedPermissionRefusal(message: string): boolean {
-  return /\brequirements do not allow\b|\bis not in the allowed set\b/iu.test(message)
-}
-
 export function codexPermissionPolicy(
   preset: ConversationPermissionPreset = 'none',
   mode?: string,
@@ -477,12 +477,10 @@ export function createCodexConversationProvider(
     state.draining = null
     for (const next of state.held.splice(0)) state.input.onSessionEvent?.(next)
   }
-  // A failure Codex reported as a configuration it could not load, with the
-  // file and the fault added (codex-config-failure.ts). Any other failure, or
-  // one whose cause cannot be found, is said as Codex said it.
-  // Codex could not load its configuration: the words with the cause in
-  // them, and the failure as `config_unreadable`, naming the file when Codex
-  // did, so a client can offer to open it.
+  // Codex could not load its configuration: the words with the file and the
+  // fault in them where they can be found (codex-config-failure.ts), and the
+  // failure as `config_unreadable`, naming the file when Codex did, so a
+  // client can offer to open it.
   async function explainFailure(state: Session, failure: string): Promise<{ message: string; kind: AgentFailure }> {
     const launch = state.launch
     const explained = await explainCodexConfigFailure({
@@ -680,16 +678,21 @@ export function createCodexConversationProvider(
     turn.textItem = null
     turn.thoughtPart = null
   }
-  // Closes the app-server so the next turn resumes the thread without the
-  // approval and sandbox override an earlier turn left on it.
-  function restartForPolicy(state: Session) {
-    state.resetPolicy = false
+  // Closes the app-server, if one runs, and with it what still ran there. Let
+  // go of first, so its end is not taken for one of its own (`onClose`).
+  function closeAppServer(state: Session, reason: string) {
     const transport = state.transport
     if (!transport) return
     state.transport = null
     state.spawnedAt = null
-    endWork(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenCodex)
+    endWork(state, reason)
     transport.close()
+  }
+  // Closes the app-server so the next turn resumes the thread without the
+  // approval and sandbox override an earlier turn left on it.
+  function restartForPolicy(state: Session) {
+    state.resetPolicy = false
+    closeAppServer(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenCodex)
   }
   // The extensions' servers ride the app-server's command line, which a
   // running one cannot drop: `config/mcpServer/reload` reads the config files
@@ -701,28 +704,20 @@ export function createCodexConversationProvider(
   // waits for the next start, which nothing needs to hurry.
   function followExtensionServers(state: Session) {
     const started = state.extensionServers
-    const transport = state.transport
-    if (!started || !transport) return
+    if (!started || !state.transport) return
     const now = handedExtensionServers(
       handedToSession(state.input.mcpServers ?? [], options.extensionContributions?.().mcpServers ?? []),
     )
     if (withdrawnExtensionServers(started, now).length === 0) return
-    state.transport = null
-    state.spawnedAt = null
     state.extensionServers = undefined
-    endWork(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenCodex2)
-    transport.close()
+    closeAppServer(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenCodex2)
   }
   // Ends the turn on this side and closes the app-server, whose thread the
   // next turn resumes. Used when a stopped turn cannot be confirmed by Codex.
   // Its subagents run in that process, so their lanes end with it.
   function abandonTurn(state: Session) {
-    const transport = state.transport
-    state.transport = null
-    state.spawnedAt = null
-    if (transport) endWork(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenIts)
+    closeAppServer(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenIts)
     finish(state, undefined, true)
-    transport?.close()
   }
   // What `account/read` says about billing, and for a subscription, where its
   // limits stand: read once as the app-server starts, in the background, and
@@ -2096,11 +2091,7 @@ export function createCodexConversationProvider(
       if (state.turn) return { ok: false, message: words.stopCodexBeforeYouEdit }
       const cursor = input.cursor
       if (cursor && !cursor.at) return { ok: false, message: words.codexDidNotSaveAPoint }
-      const transport = state.transport
-      state.transport = null
-      state.spawnedAt = null
-      endWork(state, words.theAgentStoppedWhenYouWentBack)
-      transport?.close()
+      closeAppServer(state, words.theAgentStoppedWhenYouWentBack)
       state.threadId = null
       state.forkFrom = cursor?.at ? { threadId: cursor.sessionId, lastTurnId: cursor.at } : null
       state.lastTurnId = null
@@ -2426,10 +2417,6 @@ export function createCodexConversationProvider(
       if (state.resetPolicy) restartForPolicy(state)
       return { ok: true }
     },
-    // Codex takes the model on every `turn/start`, and the runtime hands each
-    // turn the session's current model, so a switch needs no reconnect: it is
-    // recorded here for a thread resume and simply rides the next turn. The
-    // turn already running keeps the model it started with.
     // Codex reloads every server from its config on a reconnect; switching
     // one on or off is its `config.toml`'s, not a running thread's.
     async mcpServerAction(input) {
@@ -2473,6 +2460,10 @@ export function createCodexConversationProvider(
       state.input = { ...state.input, knowledgeBase: next.knowledgeBase, mcpServers: next.mcpServers }
       if (serversChanged) state.resetPolicy = true
     },
+    // Codex takes the model on every `turn/start`, and the runtime hands each
+    // turn the session's current model, so a switch needs no reconnect: it is
+    // recorded here for a thread resume and simply rides the next turn. The
+    // turn already running keeps the model it started with.
     async setModel(input) {
       const state = sessions.get(input.sessionId)
       if (!state)
