@@ -5,26 +5,6 @@ import type { ConversationPhase } from '../../../packages/conversation-protocol/
 
 export type { ConversationPhase }
 
-export type ConversationPhaseSignals = {
-  approvalPending?: boolean
-  inputPending?: boolean
-  failed?: boolean
-  running?: boolean
-  starting?: boolean
-  completed?: boolean
-}
-
-/** A pending human action outranks a process state when both are reported. */
-export function conversationPhaseOf(signals: ConversationPhaseSignals): ConversationPhase {
-  if (signals.approvalPending) return 'waiting_for_approval'
-  if (signals.inputPending) return 'waiting_for_input'
-  if (signals.failed) return 'failed'
-  if (signals.running) return 'running'
-  if (signals.starting) return 'starting'
-  if (signals.completed) return 'completed'
-  return 'idle'
-}
-
 /**
  * A turn's phase, counting what the chat still has working once the turn is
  * over. Background agents keep working after the turn that launched them
@@ -48,14 +28,16 @@ export function conversationPhaseWorking(phase: ConversationPhase): boolean {
   return phase === 'running' || phase === 'starting'
 }
 
-function statusPhase(summary: ConversationSessionSummary): ConversationPhase {
-  return conversationPhaseOf({
-    approvalPending: summary.status === 'awaiting_approval',
-    failed: summary.status === 'failed',
-    running: summary.status === 'active',
-    starting: summary.status === 'starting',
-    completed: summary.status === 'stopped',
-  })
+function statusPhase({ status }: ConversationSessionSummary): ConversationPhase {
+  if (status === 'awaiting_approval') return 'waiting_for_approval'
+  if (status === 'active') return 'running'
+  if (status === 'stopped') return 'completed'
+  return status === 'ready' ? 'idle' : status
+}
+
+/** A turn starting, running, or stopped on the person. */
+function phaseHoldsTurn(phase: ConversationPhase): boolean {
+  return conversationPhaseWorking(phase) || phase === 'waiting_for_approval' || phase === 'waiting_for_input'
 }
 
 /**
@@ -64,10 +46,7 @@ function statusPhase(summary: ConversationSessionSummary): ConversationPhase {
  * a quit asks about; a finished, failed or resting chat loses nothing.
  */
 export function conversationTurnInProgress(summary: ConversationSessionSummary): boolean {
-  const phase = conversationSummaryPhase(summary)
-  return (
-    phase === 'starting' || phase === 'running' || phase === 'waiting_for_approval' || phase === 'waiting_for_input'
-  )
+  return phaseHoldsTurn(conversationSummaryPhase(summary))
 }
 
 /**
@@ -84,9 +63,7 @@ export function conversationTurnOpen(summary: ConversationSessionSummary): boole
   const phase = summary.phase ?? statusPhase(summary)
   // A question that holds a turn up has the status `awaiting_approval`.
   if (phase === 'waiting_for_input' && summary.status === 'ready') return false
-  return (
-    phase === 'starting' || phase === 'running' || phase === 'waiting_for_approval' || phase === 'waiting_for_input'
-  )
+  return phaseHoldsTurn(phase)
 }
 
 /**

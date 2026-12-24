@@ -13,7 +13,7 @@ export type AnsiSpan = {
 export type AnsiLine = AnsiSpan[]
 
 type Cell = { text: string; style: Omit<AnsiSpan, 'text'> }
-export type AnsiState = {
+type AnsiState = {
   rows: Cell[][]
   cursor: number
   style: Omit<AnsiSpan, 'text'>
@@ -228,17 +228,10 @@ function consume(state: AnsiState, chunk: string): void {
   }
 }
 
-export function parseAnsi(text: string): AnsiLine[]
-export function parseAnsi(text: string, state: AnsiState): { lines: AnsiLine[]; state: AnsiState }
-export function parseAnsi(text: string, state?: AnsiState): AnsiLine[] | { lines: AnsiLine[]; state: AnsiState } {
-  const next = state ?? createState()
-  consume(next, text)
-  const lines = toLines(next)
-  return state ? { lines, state: next } : lines
-}
-
-export function createAnsiState(): AnsiState {
-  return createState()
+export function parseAnsi(text: string): AnsiLine[] {
+  const state = createState()
+  consume(state, text)
+  return toLines(state)
 }
 
 /**

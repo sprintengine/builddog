@@ -1,4 +1,4 @@
-export type MarkdownSegments = { frozen: string[]; tail: string }
+type MarkdownSegments = { frozen: string[]; tail: string }
 
 const BLOCK_HTML = new Set([
   'address',
@@ -243,11 +243,6 @@ export function createMarkdownSplitter(): (source: string) => MarkdownSegments {
     if (blocked) return { frozen: [], tail: source }
     return { frozen: frozen.slice(), tail: source.slice(segmentStart) }
   }
-}
-
-/** Split a whole message once. See `createMarkdownSplitter`. */
-export function splitMarkdownSegments(source: string): MarkdownSegments {
-  return createMarkdownSplitter()(source)
 }
 
 // ── A paragraph at a time ───────────────────────────────────────────────────
