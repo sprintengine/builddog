@@ -7,20 +7,19 @@ import {
   STUDIO_PROTOCOL_VERSION,
   authorizeStudioAccess,
 } from '../../../packages/studio-protocol/src/public'
-import { secretsMatch } from '../../main/automation/tailnet/secret-hash'
 import { WEB_HTTP_ACCESS, webSessionPrincipal } from '../../shared/web-http-access'
 import { gateWebRequest, normalizeOrigin, requestOrigin, type WebOriginPolicy } from './web-origins'
 import {
   AUTHENTICATED_HEADERS,
   cookieValues,
   pageHeaders,
-  readBody,
+  provesRunFile,
+  readJson,
   sendJson,
   sendText,
   serializeCookie,
 } from './web-http'
 import type { WebRoute, WebSession, WebSessionStore, WebTicketSubject } from './web-sessions'
-import { WEB_PAIRING_FAILED } from './web-sessions'
 import type { PairRequests } from './web-pair-requests'
 import {
   WEB_CLOSE_REVOKED,
@@ -55,8 +54,6 @@ import { errorMessage } from '../../shared/errors'
 // Every request names this listener in `Host`; every upgrade and every
 // request that is not a GET carries one of its origins exactly (web-origins).
 // No GET changes anything.
-
-const MAX_JSON_BODY_BYTES = 16 * 1024
 
 export type WebStudioAttach = {
   /** Serve a Studio protocol connection over this stream for a browser session or a ticket's subject. */
@@ -100,8 +97,6 @@ export type WebListener = {
   origins(): string[]
   /** Close every socket an embed's tickets opened, with 4401: it was revoked or ran out. */
   closeEmbedSockets(embedId: string): void
-  /** The page headers for a document this listener serves, framed only by `frameAncestors`. */
-  pageHeaders(origin: string, frameAncestors?: readonly string[]): Record<string, string>
   /** A pairing URL for a fresh code, on the given origin (loopback by default). */
   pairingUrl(origin?: string): { url: string; expiresAt: string }
   /**
@@ -187,22 +182,24 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     return options.sessions.authenticate(cookieValues(request, options.sessions.cookieName))
   }
 
-  function headersForPage(origin: string, frameAncestors?: readonly string[]): Record<string, string> {
-    return pageHeaders({ origin, frameAncestors })
-  }
-
   function sendPage(response: ServerResponse, html: string, origin: string): void {
     response.writeHead(200, {
-      ...headersForPage(origin),
+      ...pageHeaders({ origin }),
       'Content-Type': 'text/html; charset=utf-8',
       'Content-Length': String(Buffer.byteLength(html)),
     })
     response.end(html)
   }
 
-  function cookieIsSecure(origin: string): boolean {
+  /** The header that has the browser keep a session's cookie until the session ends, or forget it with no session. */
+  function sessionCookie(origin: string, held?: { secret: string; session: WebSession }): Record<string, string> {
     const url = new URL(origin)
-    return url.protocol === 'https:' || url.hostname === 'localhost'
+    return {
+      'Set-Cookie': serializeCookie(options.sessions.cookieName, held?.secret ?? '', {
+        secure: url.protocol === 'https:' || url.hostname === 'localhost',
+        maxAgeSeconds: held ? (Date.parse(held.session.expiresAt) - Date.now()) / 1000 : 0,
+      }),
+    }
   }
 
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -226,8 +223,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     const origin = requestOrigin(host, policy())
 
     if (minting && url.pathname === '/pair/mint') {
-      const presented = /^Bearer (.+)$/u.exec(request.headers.authorization ?? '')?.[1] ?? ''
-      if (originHeader !== undefined || !secretsMatch(presented, options.mintKey)) {
+      if (!provesRunFile(request, options.mintKey)) {
         sendJson(response, 403, { ok: false, message: copy.server.web.webListener.notAllowed })
         return
       }
@@ -248,15 +244,8 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     }
 
     if (url.pathname === '/pair/exchange' && method === 'POST') {
-      let code = ''
-      try {
-        const body = JSON.parse((await readBody(request, MAX_JSON_BODY_BYTES)).toString('utf8')) as { code?: unknown }
-        code = typeof body.code === 'string' ? body.code : ''
-      } catch {
-        sendJson(response, 400, { ok: false, message: WEB_PAIRING_FAILED })
-        return
-      }
-      const exchanged = options.sessions.exchange(code, {
+      const { code } = await readJson(request)
+      const exchanged = options.sessions.exchange(typeof code === 'string' ? code : '', {
         userAgent: request.headers['user-agent'] ?? null,
         route: webRouteOf(request.headers),
       })
@@ -264,28 +253,12 @@ export function createWebListener(options: WebListenerOptions): WebListener {
         sendJson(response, 400, { ok: false, message: exchanged.message })
         return
       }
-      const maxAge = (Date.parse(exchanged.session.expiresAt) - Date.now()) / 1000
-      sendJson(
-        response,
-        200,
-        { ok: true, session: exchanged.session },
-        {
-          'Set-Cookie': serializeCookie(options.sessions.cookieName, exchanged.secret, {
-            secure: cookieIsSecure(origin),
-            maxAgeSeconds: maxAge,
-          }),
-        },
-      )
+      sendJson(response, 200, { ok: true, session: exchanged.session }, sessionCookie(origin, exchanged))
       return
     }
 
     if (url.pathname === '/pair/request' && method === 'POST' && options.pairRequests) {
-      let name: unknown
-      try {
-        name = (JSON.parse((await readBody(request, MAX_JSON_BODY_BYTES)).toString('utf8')) as { name?: unknown }).name
-      } catch {
-        name = undefined
-      }
+      const { name } = await readJson(request)
       const created = options.pairRequests.create({
         name,
         userAgent: request.headers['user-agent'] ?? null,
@@ -296,32 +269,16 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     }
 
     if (url.pathname === '/pair/request/collect' && method === 'POST' && options.pairRequests) {
-      let body: { requestId?: unknown; collect?: unknown } = {}
-      try {
-        body = JSON.parse((await readBody(request, MAX_JSON_BODY_BYTES)).toString('utf8')) as typeof body
-      } catch {
-        // An empty answer below.
-      }
+      const { requestId, collect } = await readJson(request)
       const collected =
-        typeof body.requestId === 'string' && typeof body.collect === 'string'
-          ? options.pairRequests.collect(body.requestId, body.collect)
+        typeof requestId === 'string' && typeof collect === 'string'
+          ? options.pairRequests.collect(requestId, collect)
           : ({ status: 'expired' } as const)
       if (collected.status !== 'approved') {
         sendJson(response, 200, collected)
         return
       }
-      const maxAge = (Date.parse(collected.session.expiresAt) - Date.now()) / 1000
-      sendJson(
-        response,
-        200,
-        { status: 'approved', session: collected.session },
-        {
-          'Set-Cookie': serializeCookie(options.sessions.cookieName, collected.secret, {
-            secure: cookieIsSecure(origin),
-            maxAgeSeconds: maxAge,
-          }),
-        },
-      )
+      sendJson(response, 200, { status: 'approved', session: collected.session }, sessionCookie(origin, collected))
       return
     }
 
@@ -358,17 +315,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     if (url.pathname === '/api/logout' && method === 'POST') {
       const session = sessionOf(request)
       if (session) options.sessions.revoke(session.id)
-      sendJson(
-        response,
-        200,
-        { ok: true },
-        {
-          'Set-Cookie': serializeCookie(options.sessions.cookieName, '', {
-            secure: cookieIsSecure(origin),
-            maxAgeSeconds: 0,
-          }),
-        },
-      )
+      sendJson(response, 200, { ok: true }, sessionCookie(origin))
       return
     }
 
@@ -406,7 +353,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
         sendText(response, 503, copy.server.web.webListener.thisServerWasBuiltWithout2)
         return
       }
-      serveStaticFile(request, response, file, '/pair.html', headersForPage(origin))
+      serveStaticFile(request, response, file, '/pair.html', pageHeaders({ origin }))
       return
     }
 
@@ -419,7 +366,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
         response,
         file,
         url.pathname,
-        file.endsWith('.html') ? headersForPage(origin) : { 'Cross-Origin-Resource-Policy': 'same-origin' },
+        file.endsWith('.html') ? pageHeaders({ origin }) : { 'Cross-Origin-Resource-Policy': 'same-origin' },
       )
       return
     }
@@ -549,7 +496,6 @@ export function createWebListener(options: WebListenerOptions): WebListener {
         peer.close(WEB_CLOSE_REVOKED, copy.server.web.webListener.thisEmbedWasRevoked)
       socketsBySession.delete(key)
     },
-    pageHeaders: (origin, frameAncestors) => pageHeaders({ origin, frameAncestors }),
     origins: () => {
       const port = boundPort ?? options.port
       return [

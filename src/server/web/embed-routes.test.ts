@@ -46,7 +46,6 @@ beforeEach(async () => {
         embeds,
         sessions,
         staticRoot: () => staticRoot,
-        pageHeaders: (origin, ancestors) => listener.pageHeaders(origin, ancestors),
         mintKey: MINT_KEY,
       }),
     ],

@@ -134,7 +134,7 @@ export type WebSessionStore = {
   redeemTicket(ticket: string): WebTicketSubject | null
 }
 
-export const WEB_PAIRING_FAILED = copy.server.web.webSessions.thisPairingLinkWasUsed
+const WEB_PAIRING_FAILED = copy.server.web.webSessions.thisPairingLinkWasUsed
 
 /** The cookie name for an environment: `se_s_` and the first twelve hex digits of its id. */
 export function webSessionCookieName(environmentId: string): string {

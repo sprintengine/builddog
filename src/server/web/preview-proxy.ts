@@ -14,7 +14,7 @@ import { pipeline, type Duplex } from 'node:stream'
 
 import { hashSecret, secretsMatch } from '../../main/automation/tailnet/secret-hash'
 import { copy } from '../../shared/copy'
-import { parseCookies } from './web-http'
+import { cookieValues } from './web-http'
 
 // One preview: an agent's dev server on the server's loopback, passed through
 // to the browser on an origin of its own (phase 9 spec, 3.6; decision R77).
@@ -164,10 +164,9 @@ export function createPreviewProxy(options: PreviewProxyOptions): PreviewProxy {
   function hasPreviewCookie(request: IncomingMessage): boolean {
     // Every value is tried: a page on this host can set a same-named cookie on
     // a narrower path, which the browser then sends first.
-    const values = parseCookies(request.headers.cookie)
-      .filter(([key]) => key === name)
-      .map(([, value]) => hashSecret(value))
-    return values.some((value) => secrets.some((secret) => secretsMatch(secret, value)))
+    return cookieValues(request, name)
+      .map(hashSecret)
+      .some((value) => secrets.some((secret) => secretsMatch(secret, value)))
   }
 
   /** The request's headers as the dev server should see them. */

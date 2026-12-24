@@ -272,7 +272,6 @@ export async function startWebFrontDoor(input: {
         embeds,
         sessions,
         staticRoot: () => staticRoot,
-        pageHeaders: (origin, frameAncestors) => listener.pageHeaders(origin, frameAncestors),
         mintKey,
       }),
       // `studio-server mcp-token`: a token to the agents' loopback endpoint, made on the machine.
