@@ -83,8 +83,6 @@ export type StudioTerminalHost = {
   onCheckoutResolved?: (facts: ResolvedCheckoutFacts) => void
   /** Whether a window has focus: the reap sweep slows down while none has. */
   isAppFocused?: () => boolean
-  diagnosticsEnabled?: boolean
-  logMainPerfEvent?: TerminalRuntimeOptions['logMainPerfEvent']
   /** Whether a window may take over a running terminal's output (the pane pop-out guard). */
   mayAttach?: (windowKey: string, sessionId: string) => boolean | Promise<boolean>
 }
@@ -174,8 +172,8 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
 
   const prepare = host.launchPreparation
   const runtime = createTerminalRuntime({
-    diagnosticsEnabled: host.diagnosticsEnabled ?? false,
-    logMainPerfEvent: host.logMainPerfEvent ?? (() => undefined),
+    diagnosticsEnabled: false,
+    logMainPerfEvent: () => undefined,
     ...(deps.beforeAgentStart ? { beforeAgentStart: deps.beforeAgentStart } : {}),
     ...(host.isAppFocused ? { isAppFocused: host.isAppFocused } : {}),
     // Asked at every turn end and session start, which is when a checkout's

@@ -150,7 +150,6 @@ import {
   type ConversationCliRuntimeOverrides,
   type ConversationMessageOrigin,
   type ConversationPromptHookAs,
-  type ConversationSessionSummary,
 } from '../../shared/conversation-runtime'
 import { installedStudioPlatform, installStudioPlatform, type StudioPlatform } from '../platform/platform'
 import {
@@ -214,7 +213,7 @@ import { createShownChatsPush, type ShownChatsPush } from './shown-chats-push'
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
 import { createStudioSettlement } from './studio-settlement'
 import { createStudioWorktreePool, WORKTREE_QUIT_WAIT_MS } from './studio-worktree-pool'
-import { createStudioAgents, type StudioAgentServices } from './studio-agent-services'
+import { createStudioAgents } from './studio-agent-services'
 import type { StudioAgentSkillsDeps } from './studio-agent-skills'
 import {
   createStudioAgentTerminals,
@@ -296,13 +295,7 @@ export type StudioCoreOptions = {
    * reaches only the terminals it opened.
    */
   liveWorkspaceWindowIds?: () => ReadonlySet<string>
-  /**
-   * The services the agents are set up with, when the process around the core
-   * uses them too (the desktop's shell, in process): one of each. Absent, the
-   * core builds its own (studio-agent-services.ts).
-   */
-  agentServices?: StudioAgentServices
-  /** What the desktop's shell adds to the agents' skills and cards: its Trash and its window focus. */
+  /** What the desktop's shell adds to the agents' skills: its Trash and its GitHub token. */
   agentSkills?: StudioAgentSkillsDeps
   /**
    * What a desktop's Studio is extended with (`extensions`): given, the core
@@ -507,7 +500,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     : null
   const agents = createStudioAgents(platform, {
     agentLaunchSettings,
-    ...(options.agentServices ? { services: options.agentServices } : {}),
     ...(options.agentSkills ? { skills: options.agentSkills } : {}),
   })
 
@@ -893,13 +885,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       .catch((error: unknown) => {
         console.warn('[studio-core] open turns could not be closed:', error instanceof Error ? error.message : error)
       })
-  // What only the runtime's owner does with it: the idle threshold, hearing
-  // when one of this process's chats lets go of its turn, and the flush and
-  // shutdown at the end. Everything else goes through the backend.
+  // What only the runtime's owner does with it: the idle threshold, and the
+  // flush and shutdown at the end. Everything else goes through the backend.
   const conversationOwner = {
     setIdleThresholdMs: (value: unknown) => conversationRuntime.setIdleThresholdMs(value),
-    onSessionIdle: (listener: (summary: ConversationSessionSummary) => void) =>
-      conversationRuntime.onSessionIdle(listener),
     flushTranscripts: () => conversationRuntime.flushTranscripts(),
     // Each WSL server drains its own chats, within the quit's ten seconds,
     // beside this process's, once it has ended what this desktop's WSL
@@ -1725,9 +1714,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
   })
   settlement.start()
-  function stopSettlementSweep(): void {
-    settlement.dispose()
-  }
   // The usage limits, read again when somebody looks at them and the last
   // reading is old: a window's list, or a paired device that opens a chat.
   const refreshUsageLimits = createUsageLimitsRefresher({
@@ -1917,7 +1903,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   })
   // Read once: the person's settings wait on it, in either direction (below).
   const usageLimitResumesRead = usageLimitResumes.start()
-  void usageLimitResumesRead
 
   // A sub-agent that the app runs and that Studio resumes goes on as a new
   // round of its task, as `subagent.resume` sends one: its end is cleared, and
@@ -2495,35 +2480,18 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           },
         })
 
-  // Both of Studio's own sends stop before the chats do, listeners first, so
-  // none comes due on the way out and starts an agent the quit then has to
-  // stop (or, stopped already, would be recorded as sent). The desktop's quit
-  // runs these as legs of its own; `shutdown` below for a process that owns
-  // nothing else.
-  function stopUsageLimitResumes(): Promise<void> {
-    for (const stop of stopFollowingResumes.splice(0)) stop()
-    return usageLimitResumes.dispose()
-  }
-  function stopScheduledMessages(): Promise<void> {
-    for (const stop of stopFollowingScheduledMessages.splice(0)) stop()
-    return scheduledMessages.dispose()
-  }
   /** The modules a kernel loaded beside this core: an extension's schedules are held to them. */
   function attachModules(kernel: NonNullable<typeof moduleKernel>): void {
     moduleKernel = kernel
     scheduledAgents.setModulePermissions((moduleId) => kernel.permissions(moduleId))
     scheduledAgents.service.notifyChanged()
   }
-  function stopAutoCompact(): void {
-    for (const stop of stopFollowingAutoCompact.splice(0)) stop()
-    autoCompact.dispose()
-  }
 
   /**
    * The core's own end, for a process that owns nothing else: the registry
    * flushed around the chats' end, the machines' helpers told to stop, the
-   * data directory let go. The desktop runs the same steps as legs of its own
-   * quit (app-lifecycle.ts), interleaved with the shell's.
+   * data directory let go. The desktop's server stops with legs of its own
+   * (desktop/desktop-server.ts), interleaved with its modules' and its gateway's.
    *
    * The lock is let go last, once the chats' shutdown has closed every
    * transcript, so a process that takes the directory next never finds a log
@@ -2540,13 +2508,25 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       () => pullRequests.flush(),
       () => localServers.flush(),
       () => conversationRuntime.flushTranscripts(),
-      stopSettlementSweep,
+      () => settlement.dispose(),
       () => personSettingsPush?.dispose(),
       () => shownChatsPush?.dispose(),
-      stopUsageLimitResumes,
-      stopScheduledMessages,
+      // Both of Studio's own sends stop before the chats do, listeners first,
+      // so none comes due on the way out and starts an agent the quit then has
+      // to stop (or, stopped already, would be recorded as sent).
+      () => {
+        for (const stop of stopFollowingResumes.splice(0)) stop()
+        return usageLimitResumes.dispose()
+      },
+      () => {
+        for (const stop of stopFollowingScheduledMessages.splice(0)) stop()
+        return scheduledMessages.dispose()
+      },
       () => scheduledAgents.stop(),
-      stopAutoCompact,
+      () => {
+        for (const stop of stopFollowingAutoCompact.splice(0)) stop()
+        autoCompact.dispose()
+      },
       // An install the quit cuts short is not recorded, so its worktree
       // installs again at its next lease.
       () => worktrees.installer.shutdown({ waitMs: WORKTREE_QUIT_WAIT_MS }),
@@ -2704,7 +2684,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     settledChatsSettings,
     /** The rest sweep, for the module run states the windows push. */
     settlement,
-    stopSettlementSweep,
     pullRequests,
     localServers,
     processes,
@@ -2745,9 +2724,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     cliCatalogue: extensions ?? createStudioCliCatalogue(),
     /** The composer's `/` lists, which a window's IPC and a paired desktop's reads share. */
     conversationCommands,
-    stopUsageLimitResumes,
-    stopScheduledMessages,
-    stopAutoCompact,
     shutdown,
   }
 }

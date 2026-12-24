@@ -177,12 +177,6 @@ export type StudioGatewayOptions = Pick<
    */
   pairedDesktopClients?: EnvironmentClients
   /**
-   * A gateway tool to leave out of every list now: a family the person
-   * switched off (the agents' browser) while it is served here rather than
-   * offered by the shell. Asked per list, so the switch holds without a restart.
-   */
-  hideTool?: (name: string) => boolean
-  /**
    * Remember which agent started a chat through `conversation.create`, so it is
    * told when the chat's turn ends (agent-launch-notices.ts). The desktop in
    * process links; a server out of process cannot type into a terminal agent
@@ -603,11 +597,10 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   })
   // The order agents have always listed: the shell's toolsets in the slots
   // the browser tools held, Studio's own tools, then any app's.
-  const hideTool = options.hideTool
   // The dev loop's tools that run extension code are held to who calls them
   // (extension-dev-tools.ts), whether this process serves them or the shell does.
   const served = (context?: McpConnectionContext) => {
-    const tools = hideTool ? resolveGatewayTools().filter((tool) => !hideTool(tool.name)) : resolveGatewayTools()
+    const tools = resolveGatewayTools()
     if (!core.residentsComputer) return tools
     // Their desktop keeps the keys for web APIs, so this server takes none.
     const secrets = clientTools.definitionOf(KEY_TOOLSET, 'ask') ? forFilesOnly(tools) : tools

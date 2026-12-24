@@ -58,7 +58,6 @@ export type ConversationBackendMember =
   | 'planDocument'
   | 'listThreads'
   | 'searchThreads'
-  | 'renameThread'
   | 'deleteTranscript'
   | 'readTranscript'
   | 'readPeekTranscript'
