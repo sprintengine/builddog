@@ -31,27 +31,17 @@ export const WORKSPACE_LAYOUT_WARM_HIDDEN_LIMIT = 3
 
 export type WorkspaceLayoutRetentionReason = 'active' | 'busy' | 'recent-inactive'
 
-type WorkspaceLayoutRetentionDecision = {
-  workspaceId: string
-  reason: WorkspaceLayoutRetentionReason
-  busy: boolean
-  lastFocusedAt: number
-}
+type WorkspaceLayoutEvictionReason = 'not-visible' | 'inactive-limit' | 'busy-limit' | 'expired'
 
-type WorkspaceLayoutEvictionDecision = {
-  workspaceId: string
-  reason: 'not-visible' | 'inactive-limit' | 'busy-limit' | 'expired'
-  busy: boolean
-  lastFocusedAt: number
-}
+type Decision<Reason> = { workspaceId: string; reason: Reason; busy: boolean }
 
-export type WorkspaceLayoutRetentionResult = {
+type WorkspaceLayoutRetentionResult = {
   retainedWorkspaceIds: string[]
-  retained: WorkspaceLayoutRetentionDecision[]
-  evicted: WorkspaceLayoutEvictionDecision[]
+  retained: Decision<WorkspaceLayoutRetentionReason>[]
+  evicted: Decision<WorkspaceLayoutEvictionReason>[]
 }
 
-export type WorkspaceLayoutRetentionInput = {
+type WorkspaceLayoutRetentionInput = {
   visibleWorkspaceIds: string[]
   activeWorkspaceId: string | null
   mountedWorkspaceIds: string[]
@@ -68,137 +58,60 @@ export type WorkspaceLayoutRetentionInput = {
   idleChatLimit?: number
 }
 
-type Candidate = {
-  workspaceId: string
-  busy: boolean
-  lastFocusedAt: number
-  mountedIndex: number
-}
-
-function sortByRecentFocus(first: Candidate, second: Candidate): number {
-  if (second.lastFocusedAt !== first.lastFocusedAt) return second.lastFocusedAt - first.lastFocusedAt
-  return first.mountedIndex - second.mountedIndex
-}
-
-function candidateFor(workspaceId: string, mountedIndex: number, input: WorkspaceLayoutRetentionInput): Candidate {
-  return {
-    workspaceId,
-    busy: input.busyWorkspaceIds.has(workspaceId),
-    lastFocusedAt: input.lastFocusedAtByWorkspaceId[workspaceId] ?? 0,
-    mountedIndex,
-  }
-}
-
+/**
+ * Which mounted layouts stay mounted, and why each of the others goes: the
+ * active one always, then the busy ones up to their cap whatever their age,
+ * then the idle ones up to theirs until they expire. Each cap keeps the most
+ * recently focused.
+ */
 export function computeRetainedWorkspaceLayoutIds(
   input: WorkspaceLayoutRetentionInput,
 ): WorkspaceLayoutRetentionResult {
-  const visibleWorkspaceIds = new Set(input.visibleWorkspaceIds)
-  const activeWorkspaceId =
-    input.activeWorkspaceId && visibleWorkspaceIds.has(input.activeWorkspaceId) ? input.activeWorkspaceId : null
-  const retained: WorkspaceLayoutRetentionDecision[] = []
-  const evicted: WorkspaceLayoutEvictionDecision[] = []
-  const retainedIds = new Set<string>()
+  const visible = new Set(input.visibleWorkspaceIds)
+  const active = input.activeWorkspaceId && visible.has(input.activeWorkspaceId) ? input.activeWorkspaceId : null
+  const focusedAt = (workspaceId: string) => input.lastFocusedAtByWorkspaceId[workspaceId] ?? 0
+  const retained: WorkspaceLayoutRetentionResult['retained'] = []
+  const evicted: WorkspaceLayoutRetentionResult['evicted'] = []
+  const keep = (workspaceId: string, reason: WorkspaceLayoutRetentionReason) =>
+    retained.push({ workspaceId, reason, busy: input.busyWorkspaceIds.has(workspaceId) })
+  const evict = (workspaceId: string, reason: WorkspaceLayoutEvictionReason) =>
+    evicted.push({ workspaceId, reason, busy: input.busyWorkspaceIds.has(workspaceId) })
 
-  if (activeWorkspaceId) {
-    retainedIds.add(activeWorkspaceId)
-    retained.push({
-      workspaceId: activeWorkspaceId,
-      reason: 'active',
-      busy: input.busyWorkspaceIds.has(activeWorkspaceId),
-      lastFocusedAt: input.now,
-    })
-  }
+  if (active) keep(active, 'active')
 
-  const mountedCandidates = input.mountedWorkspaceIds
-    .filter((workspaceId) => workspaceId !== activeWorkspaceId)
-    .map((workspaceId, mountedIndex) => candidateFor(workspaceId, mountedIndex, input))
-
-  const visibleCandidates: Candidate[] = []
-  for (const candidate of mountedCandidates) {
-    if (!visibleWorkspaceIds.has(candidate.workspaceId)) {
-      evicted.push({
-        workspaceId: candidate.workspaceId,
-        reason: 'not-visible',
-        busy: candidate.busy,
-        lastFocusedAt: candidate.lastFocusedAt,
-      })
-      continue
+  // A layout that holds a terminal counts against both idle caps, a chat
+  // without one against the overall cap only.
+  const idleLimit = input.idleChatLimit ?? input.inactiveLimit
+  let busyKept = 0
+  let idleKept = 0
+  let terminalsKept = 0
+  const newestFirst = input.mountedWorkspaceIds
+    .filter((workspaceId) => workspaceId !== active)
+    .sort((first, second) => focusedAt(second) - focusedAt(first))
+  for (const workspaceId of newestFirst) {
+    if (!visible.has(workspaceId)) {
+      evict(workspaceId, 'not-visible')
+    } else if (input.busyWorkspaceIds.has(workspaceId)) {
+      if (busyKept >= input.busyLimit) evict(workspaceId, 'busy-limit')
+      else {
+        busyKept += 1
+        keep(workspaceId, 'busy')
+      }
+    } else if (input.now - focusedAt(workspaceId) >= input.idleUnloadMs) {
+      evict(workspaceId, 'expired')
+    } else {
+      const holdsTerminal = input.terminalWorkspaceIds?.has(workspaceId) ?? true
+      if (idleKept >= idleLimit || (holdsTerminal && terminalsKept >= input.inactiveLimit)) {
+        evict(workspaceId, 'inactive-limit')
+      } else {
+        idleKept += 1
+        if (holdsTerminal) terminalsKept += 1
+        keep(workspaceId, 'recent-inactive')
+      }
     }
-    visibleCandidates.push(candidate)
   }
 
-  const busyCandidates = visibleCandidates.filter((candidate) => candidate.busy).sort(sortByRecentFocus)
-  const retainedBusy = busyCandidates.slice(0, Math.max(0, input.busyLimit))
-  const retainedBusyIds = new Set(retainedBusy.map((candidate) => candidate.workspaceId))
-
-  for (const candidate of retainedBusy) {
-    retainedIds.add(candidate.workspaceId)
-    retained.push({
-      workspaceId: candidate.workspaceId,
-      reason: 'busy',
-      busy: true,
-      lastFocusedAt: candidate.lastFocusedAt,
-    })
-  }
-  for (const candidate of busyCandidates.slice(Math.max(0, input.busyLimit))) {
-    evicted.push({
-      workspaceId: candidate.workspaceId,
-      reason: 'busy-limit',
-      busy: true,
-      lastFocusedAt: candidate.lastFocusedAt,
-    })
-  }
-
-  const inactiveCandidates = visibleCandidates
-    .filter((candidate) => !candidate.busy && !retainedBusyIds.has(candidate.workspaceId))
-    .filter((candidate) => input.now - candidate.lastFocusedAt < input.idleUnloadMs)
-    .sort(sortByRecentFocus)
-  // Newest first: a layout that holds a terminal counts against both caps, a
-  // chat without one against the overall cap only.
-  const idleLimit = Math.max(0, input.idleChatLimit ?? input.inactiveLimit)
-  const terminalLimit = Math.max(0, input.inactiveLimit)
-  const retainedInactive: Candidate[] = []
-  let retainedTerminals = 0
-  for (const candidate of inactiveCandidates) {
-    if (retainedInactive.length >= idleLimit) break
-    const holdsTerminal = input.terminalWorkspaceIds?.has(candidate.workspaceId) ?? true
-    if (holdsTerminal && retainedTerminals >= terminalLimit) continue
-    if (holdsTerminal) retainedTerminals += 1
-    retainedInactive.push(candidate)
-  }
-  const retainedInactiveIds = new Set(retainedInactive.map((candidate) => candidate.workspaceId))
-
-  for (const candidate of retainedInactive) {
-    retainedIds.add(candidate.workspaceId)
-    retained.push({
-      workspaceId: candidate.workspaceId,
-      reason: 'recent-inactive',
-      busy: false,
-      lastFocusedAt: candidate.lastFocusedAt,
-    })
-  }
-  for (const candidate of inactiveCandidates) {
-    if (retainedInactiveIds.has(candidate.workspaceId)) continue
-    evicted.push({
-      workspaceId: candidate.workspaceId,
-      reason: 'inactive-limit',
-      busy: false,
-      lastFocusedAt: candidate.lastFocusedAt,
-    })
-  }
-
-  for (const candidate of visibleCandidates) {
-    if (candidate.busy) continue
-    if (retainedInactiveIds.has(candidate.workspaceId)) continue
-    if (input.now - candidate.lastFocusedAt < input.idleUnloadMs) continue
-    evicted.push({
-      workspaceId: candidate.workspaceId,
-      reason: 'expired',
-      busy: false,
-      lastFocusedAt: candidate.lastFocusedAt,
-    })
-  }
-
+  const retainedIds = new Set(retained.map((decision) => decision.workspaceId))
   return {
     retainedWorkspaceIds: input.visibleWorkspaceIds.filter((workspaceId) => retainedIds.has(workspaceId)),
     retained,
