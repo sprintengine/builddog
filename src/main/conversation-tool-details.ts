@@ -3,10 +3,13 @@ import { basename, dirname } from 'node:path'
 import { chatLogKey } from '../server/db/chat-logs'
 import type { StudioDatabase } from '../server/db/database'
 import type {
+  ConversationEvent,
   ConversationToolDetail,
   ConversationToolDetailResult,
   ConversationJsonValue,
+  ConversationToolStatus,
 } from '../shared/conversation-runtime'
+import { inferConversationToolKind } from '../shared/conversation/toolKind'
 import { normalizeApiKeySource } from '../shared/conversation/apiKeySource'
 import { copy as appCopy } from '../shared/copy'
 
@@ -380,4 +383,113 @@ export class ToolDetailWriteQueue {
   async flushAll(): Promise<void> {
     await Promise.all(Array.from(new Set([...this.waiting.keys(), ...this.writes.keys()]), (path) => this.flush(path)))
   }
+}
+
+export const emptyToolDetail = (): ConversationToolDetail => ({ input: {}, output: '', status: 'ok', clipped: false })
+
+/** Say what a call is and keep its whole input in `detail`; the event holds the input only while it is short. */
+export function setToolInput(payload: Record<string, unknown>, detail: ConversationToolDetail): void {
+  const name = typeof payload.name === 'string' ? payload.name : typeof payload.tool === 'string' ? payload.tool : ''
+  payload.name = name
+  payload.kind = payload.kind ?? inferConversationToolKind(name)
+  detail.input = (payload.input ?? {}) as ConversationJsonValue
+  if (Buffer.byteLength(JSON.stringify(detail.input)) <= 64 * 1024) return
+  payload.input = {}
+  payload.inputTruncated = true
+}
+
+export const isBinaryMime = (mime: string | undefined): boolean =>
+  mime !== undefined && !/^(text\/|application\/(json|xml))/.test(mime)
+
+export function toolStatus({ status, isError }: Record<string, unknown>): ConversationToolStatus {
+  if (status === 'declined' || status === 'stopped' || status === 'error') return status
+  return isError ? 'error' : 'ok'
+}
+
+/**
+ * An imported step's event as prepareToolEvent leaves a live one's: the call's
+ * input and its whole result go to the detail kept under `details`, and the
+ * transcript holds the opening of the result, as a one-shot result's preview
+ * is read.
+ */
+export function importedToolPayload(
+  type: ConversationEvent['type'],
+  source: Record<string, unknown>,
+  details: Map<string, ConversationToolDetail>,
+): Record<string, unknown> {
+  const toolUseId = typeof source.toolUseId === 'string' ? source.toolUseId : undefined
+  if ((type !== 'tool_started' && type !== 'tool_output') || !toolUseId) return source
+  const payload = { ...source }
+  const detail: ConversationToolDetail = details.get(toolUseId) ?? emptyToolDetail()
+  details.set(toolUseId, detail)
+  if (type === 'tool_started') {
+    setToolInput(payload, detail)
+    return payload
+  }
+  const output = (payload.output ?? '') as ConversationJsonValue
+  const text = typeof output === 'string' ? output : JSON.stringify(output)
+  const mime = typeof payload.mime === 'string' ? payload.mime : undefined
+  const binary = isBinaryMime(mime)
+  const status = toolStatus(payload)
+  payload.preview = binary ? '' : text.slice(0, TOOL_PREVIEW_CHARS)
+  payload.truncated = binary || text.length > TOOL_PREVIEW_CHARS
+  payload.totalBytes = Math.max(
+    Buffer.byteLength(text),
+    typeof payload.totalBytes === 'number' ? payload.totalBytes : 0,
+  )
+  payload.output = payload.preview
+  payload.status = status
+  detail.status = status
+  detail.totalBytes = payload.totalBytes as number
+  detail.output = binary ? '' : output
+  if (typeof payload.exitCode === 'number') detail.exitCode = payload.exitCode
+  if (mime !== undefined) detail.mime = mime
+  return payload
+}
+
+/**
+ * A tool event's payload, redacted. Redaction goes by key, so output that is
+ * only text (a string, or the list of text blocks some providers send) has
+ * nothing in it to redact; it is set aside and put back rather than taken
+ * through a JSON round trip, which a provider re-sending the whole output on
+ * every update would pay again for each one.
+ */
+export function redactToolPayload(payload: ConversationEvent['payload']): Record<string, unknown> {
+  const output = payload?.output
+  const plainText =
+    typeof output === 'string' || (Array.isArray(output) && output.every((entry) => typeof entry === 'string'))
+  if (!plainText) return redactConversationValue({ ...payload })
+  const redacted: Record<string, unknown> = redactConversationValue({ ...payload, output: '' })
+  redacted.output = output
+  return redacted
+}
+
+export function redactEvent(event: ConversationEvent): ConversationEvent {
+  return isPlainDelta(event) ? event : redactConversationValue(event)
+}
+
+const ENVELOPE_KEYS = new Set([
+  'id',
+  'seq',
+  'sessionId',
+  'workspaceId',
+  'agentId',
+  'providerId',
+  'modelId',
+  'type',
+  'createdAt',
+  'payload',
+])
+
+/**
+ * A reply or reasoning delta that is only its text: every token of a reply is
+ * one, and redaction goes by key, so none of its keys has anything to redact.
+ * Skipping it spares a JSON round trip per token. A delta carrying anything
+ * else is redacted like any event.
+ */
+function isPlainDelta(event: ConversationEvent): boolean {
+  if (event.type !== 'content_delta' && event.type !== 'reasoning_delta') return false
+  for (const key in event) if (!ENVELOPE_KEYS.has(key)) return false
+  for (const key in event.payload ?? {}) if (key !== 'text' && key !== 'turnId') return false
+  return true
 }
