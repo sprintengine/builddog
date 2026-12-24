@@ -156,6 +156,10 @@ test('remoteProjects', async () => {
     )
   })
 
+  check('the folder that Dog left on that machine is not a project', () => {
+    assert.deepEqual(remoteProjectsOf([chat('w1', 'Dog', '/Users/dev/.builddog/dog')]), [])
+  })
+
   check('trailing slashes, backslashes and case are one folder', () => {
     const projects = remoteProjectsOf([
       chat('w1', 'a', '/srv/app/'),

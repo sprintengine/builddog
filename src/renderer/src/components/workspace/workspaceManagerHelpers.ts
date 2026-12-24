@@ -5,6 +5,7 @@
 
 import { cliForConversationProvider } from '../../../../shared/conversation-harness'
 import { executionHostLabel, isWslHostId, type ExecutionHostId } from '../../../../shared/execution-host'
+import { isDogFolder } from '../../../../shared/dog-folder'
 import { projectFolderKey } from '../../../../shared/host-paths'
 import { isProjectlessChatsRoot, projectlessScopeOf } from '../../../../shared/projectless-chats'
 import { workspaceProjectRootOf } from '../../../../shared/worktree-paths'
@@ -529,7 +530,7 @@ export function newChatProjectOptionsOf(
   const byKey = new Map<string, { path: string; label: string; lastUsedAt: number }>()
   const offer = (folder: string | null | undefined, usedAt: number): void => {
     const path = folder?.trim()
-    if (!path || isProjectlessChatsRoot(path)) return
+    if (!path || isProjectlessChatsRoot(path) || isDogFolder(path)) return
     const key = projectFolderKey(path)
     const known = byKey.get(key)
     if (known) known.lastUsedAt = Math.max(known.lastUsedAt, usedAt)

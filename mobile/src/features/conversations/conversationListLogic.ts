@@ -8,6 +8,7 @@ import { DEFAULT_MODEL_ID, modelLabel, type ChatLink } from "./conversationLogic
 import { cliForChatProvider } from "./launchLogic";
 import { CONVERSATION_LOCAL_HOST_ID } from "./chatMarks";
 import { copy } from "../../../../src/shared/copy";
+import { isDogFolder } from "../../../../src/shared/dog-folder";
 import { formatTimestamp } from "../../components/formatTimestamp";
 import { projectFolderOf } from "../projects/worktreeProjectLogic";
 
@@ -388,6 +389,7 @@ export function pickableProjects(
     // A long-lived agent's own chat has no project either.
     if (!folderPath || workspace.projectless || workspace.resident) continue;
     const projectFolder = workspace.projectFolder?.trim() || folderPath;
+    if (isDogFolder(projectFolder)) continue;
     const worktree = workspace.worktree ?? null;
     const key = projectFolderKey(projectFolder);
     const existing = byFolder.get(key);

@@ -4397,7 +4397,7 @@ test('NewAgentPanel', async () => {
           ({
             appSettings: {
               ...state.appSettings,
-              recentWorkspaceFolders: ['/w/.builddog-worktrees/old-a/pool-01', '/old-b'],
+              recentWorkspaceFolders: ['/w/.builddog-worktrees/old-a/pool-01', '/w/.builddog/dog', '/old-b'],
               projectUsage: {
                 '/third': used(1, 0),
                 '/second': used(9, day),

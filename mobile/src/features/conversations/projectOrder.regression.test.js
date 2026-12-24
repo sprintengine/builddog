@@ -160,3 +160,8 @@ test("worktree chats file under the project that the desktop records, whatever t
   assert.deepEqual(names(projects), ["builddog", "memoria"]);
   assert.equal(projects[0].folderPath, "/Users/dev/builddog");
 });
+
+test("the folder that Dog's settled chat is in is no project on New", () => {
+  const projects = pickableProjects([row("ws-1", "/Users/dev/.builddog/dog"), row("ws-2", "/Users/dev/dog")]);
+  assert.deepEqual(projects.map((project) => project.folderPath), ["/Users/dev/dog"]);
+});

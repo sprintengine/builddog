@@ -545,6 +545,8 @@ test('New chat offers each project once, never a chat worktree folder, with its 
     chat('legacy', '/Users/dev/.builddog-worktrees/app/chat-k_iq', { lastUserMessageAt: 30 }),
     chat('other', '/Users/dev/toolbox', { lastUserMessageAt: 40 }),
     chat('pending', '', { worktree: { repoRoot: '/Users/dev/site' } }),
+    // The settled chat that Dog left is in the app's own folder.
+    chat('dog', '/Users/dev/.builddog/dog'),
   ])
   assert.deepEqual(options, [
     { path: '/Users/dev/app', label: 'app', lastUsedAt: 50 },
