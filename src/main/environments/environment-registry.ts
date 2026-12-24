@@ -19,6 +19,7 @@ import { UNKNOWN_CONNECTION, type EnvironmentConnection, type EnvironmentEntry }
 import { isRecord } from '../../shared/records'
 import { errorMessage } from '../../shared/errors'
 import { writeFileAtomicSync } from '../../server/platform/atomic-file'
+import { readProtocolWindow } from './protocol-window'
 
 // The environments this desktop knows (the desktop as a client): every Studio
 // it can reach, each with the routes it reaches it by, best first.
@@ -340,10 +341,11 @@ export function createEnvironmentRegistry(options: {
         const key = formatEnvironmentRoute(route)
         own.set(key, { ...connection })
         // A report with no window says nothing about it: what was heard stands.
-        if (!readWindow(window)) continue
-        heardByRoute.set(key, readWindow(window)!)
+        const heard = readProtocolWindow(window)
+        if (!heard) continue
+        heardByRoute.set(key, heard)
         const id = idOfRoute(key)
-        if (id && hear(id, window!)) heardNews = true
+        if (id && hear(id, heard)) heardNews = true
       }
       reported.set(kind, own)
       if (heardNews) persist()
@@ -405,21 +407,10 @@ function read(
       if (!isEnvironmentId(id) || !isRecord(entry)) continue
       const descriptor = readDescriptor(entry.descriptor)
       if (descriptor && descriptor.environmentId === id) stored.descriptors.set(id, descriptor)
-      const window = readWindow(entry.window)
+      const window = readProtocolWindow(entry.window)
       if (window) stored.windows.set(id, window)
     }
   return { stored, writable: true, malformed: false }
-}
-
-function readWindow(value: unknown): StudioProtocolWindow | null {
-  if (!isRecord(value)) return null
-  const { protocolVersion, minProtocolVersion } = value
-  return Number.isSafeInteger(protocolVersion) &&
-    Number.isSafeInteger(minProtocolVersion) &&
-    (protocolVersion as number) >= 1 &&
-    (minProtocolVersion as number) >= 1
-    ? { protocolVersion: protocolVersion as number, minProtocolVersion: minProtocolVersion as number }
-    : null
 }
 
 function readDescriptor(value: unknown): EnvironmentDescriptor | null {

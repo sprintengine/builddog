@@ -15,6 +15,7 @@ import type {
   SshMachineGh,
 } from '../../../shared/ssh-environments'
 import { errorMessage } from '../../../shared/errors'
+import { readProtocolWindow } from '../protocol-window'
 import type { StudioProtocolWindow } from '../../../../packages/studio-protocol/src/public'
 import type { RelayReady } from './relay-client'
 import { classifySshFailure, type SshFailure } from './ssh-command'
@@ -22,7 +23,6 @@ import {
   assessProbe,
   buildConnectScript,
   locateServer,
-  recordWindow,
   otherHostHolding,
   parseProbe,
   spaceFor,
@@ -594,7 +594,7 @@ export class SshEnvironment {
           )
           continue
         }
-        this.view.protocol = recordWindow(probe.serverRecord) ?? this.view.protocol
+        this.view.protocol = readProtocolWindow(probe.serverRecord) ?? this.view.protocol
         // The desktop's managed policy goes to every server that it starts,
         // and replaces the policy of the machine that the server runs on.
         const policy = this.deps.policy ? this.deps.policy() : policyInForce()
@@ -956,7 +956,7 @@ export class SshEnvironment {
         startedBy: live.server.startedBy,
       },
       // The server reached, not the one probed before a start or an upgrade replaced it.
-      protocol: recordWindow(live.server) ?? this.view.protocol,
+      protocol: readProtocolWindow(live.server) ?? this.view.protocol,
     })
     if (live.server.environmentId) this.deps.onEnvironmentId?.(live.server.environmentId)
     try {

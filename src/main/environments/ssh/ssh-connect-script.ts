@@ -24,6 +24,7 @@ import {
   type StudioProtocolWindow,
 } from '../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../shared/copy'
+import { readProtocolWindow } from '../protocol-window'
 import { NODE_NETWORK_FLAGS } from '../../../server/bootstrap/node-network-flags'
 
 // The one script every SSH session runs (phase 8 spec, 5.2): a probe of what
@@ -528,17 +529,6 @@ export function otherHostHolding(probe: Probe): string | null {
   return recordHost && recordHost.endsWith(probe.hostname) ? null : probe.lock.host
 }
 
-/** A server record's protocol window, or null for one written before records carried it. */
-export function recordWindow(record: Record<string, unknown> | null): StudioProtocolWindow | null {
-  const { protocolVersion, minProtocolVersion } = record ?? {}
-  return Number.isSafeInteger(protocolVersion) &&
-    Number.isSafeInteger(minProtocolVersion) &&
-    (protocolVersion as number) >= 1 &&
-    (minProtocolVersion as number) >= 1
-    ? { protocolVersion: protocolVersion as number, minProtocolVersion: minProtocolVersion as number }
-    : null
-}
-
 /** What the row says about an update that did not start, and what runs now. */
 function failedUpdateWords(failed: FailedUpdateRecord, label: string, running: string | null): string {
   return copy.main.environments.ssh.sshConnectScript.updatingTheServerFailed(
@@ -622,7 +612,7 @@ function locateByVersion(
     }
   const version = typeof record.version === 'string' ? record.version : '?'
   const origin = typeof record.origin === 'string' ? record.origin : 'bootstrap'
-  const compatibility = studioCompatibility(recordWindow(record), app.window ?? STUDIO_PROTOCOL_WINDOW)
+  const compatibility = studioCompatibility(readProtocolWindow(record), app.window ?? STUDIO_PROTOCOL_WINDOW)
   const order = compareVersions(version, app.version)
   const upgrade = (): Located => (failed ? retry(version) : { action: 'upgrade', from: version })
   if (compatibility === 'compatible')
