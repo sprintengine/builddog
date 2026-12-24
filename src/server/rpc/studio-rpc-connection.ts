@@ -55,6 +55,7 @@ import {
   type StudioRpcAnswer,
   type StudioRpcRouter,
 } from './studio-rpc-router'
+import { notServed } from './studio-rpc-answers'
 import type { ClientToolConnection, ClientToolRegistry } from '../tools/client-tool-registry'
 import type { StudioPullRequests } from '../pull-requests/pull-request-domain'
 import type { StudioLocalServers } from '../local-servers/local-server-domain'
@@ -870,8 +871,8 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     subscriptionFailed(subscription.id, code, message, retryAfterMs)
   }
 
-  function notServed(id: string, topic: StudioTopic): void {
-    subscriptionFailed(id, 'unavailable', copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe(topic))
+  function refuseUnserved(id: string, topic: StudioTopic): void {
+    subscriptionFailed(id, 'unavailable', notServed(topic))
   }
 
   /**
@@ -914,7 +915,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     frame: (said: Said, key: StudioChatRef) => StudioTopicPayload<T>,
   ): (id: string, params: { key: StudioConversationKey }) => void {
     return (id, params) => {
-      if (!watch) return notServed(id, topic)
+      if (!watch) return refuseUnserved(id, topic)
       const grant = liveGrant()
       const known = grant && chatNamed(id, params.key, grant)
       if (!known) return
@@ -956,7 +957,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
    */
   function subscribeStudioEvents(id: string, params: StudioTopicParams<'extension.studioEvents'>): void {
     const events = options.extensionEvents
-    if (!events) return notServed(id, 'extension.studioEvents')
+    if (!events) return refuseUnserved(id, 'extension.studioEvents')
     const { moduleId, event } = params
     if (!isExtensionEventName(event)) {
       subscriptionFailed(id, 'invalid_params', copy.server.rpc.studioRpcConnection.isNotOneOfBuildDogs(event))
@@ -1009,7 +1010,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       asking: { grant: StudioGrant; context: StudioRequestContext },
     ) => Promise<StudioTopicPayload<T>>,
   ): void {
-    if (!listen) return notServed(id, topic)
+    if (!listen) return refuseUnserved(id, topic)
     const subscription = open(id, topic)
     let queue: Promise<void> = Promise.resolve()
     const stop = listen((payload) => {
@@ -1042,7 +1043,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
    */
   function subscribeSurfacePanel(id: string, params: StudioTopicParams<'surfaces.panel'>): void {
     const surfaces = options.modules?.surfaces() ?? null
-    if (!surfaces) return notServed(id, 'surfaces.panel')
+    if (!surfaces) return refuseUnserved(id, 'surfaces.panel')
     const subscription = open(id, 'surfaces.panel')
     const opened = surfaces.open({
       connectionId: options.connectionId,
@@ -1082,7 +1083,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
    */
   function subscribeAgentSurface(id: string, params: StudioTopicParams<'agentSurfaces.surface'>): void {
     const surfaces = options.agentSurfaces
-    if (!surfaces) return notServed(id, 'agentSurfaces.surface')
+    if (!surfaces) return refuseUnserved(id, 'agentSurfaces.surface')
     const chat = resolved(id, params.key)
     if (!chat) return
     const subscription = open(id, 'agentSurfaces.surface')
@@ -1127,7 +1128,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
    */
   function subscribeTerminalOutput(id: string, params: StudioTopicParams<'terminal.output'>): void {
     const terminals = options.terminals
-    if (!terminals) return notServed(id, 'terminal.output')
+    if (!terminals) return refuseUnserved(id, 'terminal.output')
     const subscription = open(id, 'terminal.output')
     const current = () => holds(subscription)
     let follow: StudioTerminalFollow | null = null
@@ -1494,7 +1495,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     // What one chat's agent asks for in secret (agent-secrets.ts), as asks alone: nothing that is pushed holds a value.
     'agentSecrets.asks': (id, { key }) => {
       const { agentSecrets } = options
-      if (!agentSecrets) return notServed(id, 'agentSecrets.asks')
+      if (!agentSecrets) return refuseUnserved(id, 'agentSecrets.asks')
       const chat = resolved(id, key)
       if (chat)
         subscribeFeed(id, 'agentSecrets.asks', (deliver) =>

@@ -1,9 +1,4 @@
-import type {
-  StudioGrant,
-  StudioHandlerOf,
-  StudioSchedulesMethod,
-  StudioSchedulesMethodMap,
-} from '../../../packages/studio-protocol/src/public'
+import type { StudioErrorCode, StudioSchedulesMethodMap } from '../../../packages/studio-protocol/src/public'
 import type {
   StudioSchedulesAnswer,
   StudioSchedulesDomain,
@@ -11,8 +6,18 @@ import type {
 } from '../schedules/schedules-domain'
 import type { StudioScheduleFile } from '../../../packages/studio-protocol/src/schedules'
 import type { ScheduledAttachmentBytes } from '../../main/scheduled-agents/attachments'
-import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
 import { copy } from '../../shared/copy'
+import {
+  familyOf,
+  ok,
+  outcome,
+  refuse,
+  type Answered,
+  type FamilyHandlers,
+  type KeepAnswer,
+  type MayName,
+  type StudioAsking,
+} from './studio-rpc-answers'
 
 // The router's answers to `schedules.*`: each method's call on the Studio's
 // scheduled agents, once the router has held the grant to the method's scope.
@@ -24,27 +29,11 @@ import { copy } from '../../shared/copy'
 // Studio does not know, and Resume all, which starts every schedule not
 // paused on its own, is refused when one of them is beyond either.
 
-type Asking = { grant: StudioGrant; context: StudioRequestContext }
-
-export type StudioSchedulesHandlers<A extends Asking = Asking> = {
-  readonly [M in StudioSchedulesMethod]: StudioHandlerOf<StudioSchedulesMethodMap[M], A>
-}
-
-type Code = StudioSchedulesRefusal['code']
-type Answer<R, C extends Code = Code> = { ok: true; result: R } | { ok: false; error: { code: C; message: string } }
-
-export type StudioSchedulesHandlerOptions<A extends Asking = Asking> = {
+export type StudioSchedulesHandlerOptions = {
   /** The schedules; without them every method is answered `unavailable`. */
   schedules?: StudioSchedulesDomain
-  /** The first answer to a method's command id, for every retry of it; new work otherwise. */
-  kept<R, C extends Code>(
-    method: StudioSchedulesMethod,
-    asking: A,
-    commandId: string,
-    work: () => Promise<Answer<R, C>>,
-  ): Promise<Answer<R, C | 'unavailable'>>
-  /** Whether the asker may name this folder to read or write there: any, for an owner's own connection; otherwise one Studio knows for it. */
-  mayName(folder: string, asking: A, purpose: StudioPathPurpose): Promise<boolean>
+  kept: KeepAnswer
+  mayName: MayName
   /**
    * The asker's finished uploads (`uploads.*`) that a schedule keeps, spent
    * under its command id, and settled once the schedule is saved or not.
@@ -52,68 +41,64 @@ export type StudioSchedulesHandlerOptions<A extends Asking = Asking> = {
    */
   uploads?: {
     spend(
-      asking: A,
+      asking: StudioAsking,
       uploadIds: string[],
       commandId: string,
     ): { ok: true; files: ScheduledAttachmentBytes[] } | { ok: false; message: string }
-    settle(asking: A, commandId: string, kept: boolean): void
-    discard(asking: A, uploadIds: string[]): void
+    settle(asking: StudioAsking, commandId: string, kept: boolean): void
+    discard(asking: StudioAsking, uploadIds: string[]): void
   }
 }
-
-const unserved = (method: StudioSchedulesMethod) =>
-  ({
-    ok: false,
-    error: { code: 'unavailable', message: copy.server.rpc.studioSchedules.thisBuildDogDoesNotServe(method) },
-  }) as const
 
 const uploadIdsOf = (files: readonly StudioScheduleFile[] | undefined) =>
   (files ?? []).flatMap((file) => ('uploadId' in file ? [file.uploadId] : []))
 
-function answer<T, R, C extends Code>(outcome: StudioSchedulesAnswer<T, C>, shape: (value: T) => R): Answer<R, C> {
-  return outcome.ok
-    ? { ok: true, result: shape(outcome.value) }
-    : { ok: false, error: { code: outcome.code, message: outcome.message } }
-}
-
-export function createStudioSchedulesHandlers<A extends Asking>(
-  options: StudioSchedulesHandlerOptions<A>,
-): StudioSchedulesHandlers<A> {
+export function createStudioSchedulesHandlers(
+  options: StudioSchedulesHandlerOptions,
+): FamilyHandlers<StudioSchedulesMethodMap> {
   const { schedules } = options
-  const schedule = <T>(value: T) => ({ schedule: value })
-  const refusal = (message: string) => ({ ok: false as const, error: { code: 'invalid_params' as const, message } })
+  const { read, ask, change } = familyOf(() => schedules, options.kept)
+  const schedule = <T, C extends StudioSchedulesRefusal['code']>(done: StudioSchedulesAnswer<T, C>) => {
+    const answer = outcome(done)
+    return answer.ok ? ok({ schedule: answer.result }) : answer
+  }
   // A write that carries pictures or files: its uploads are spent as the work
   // runs, and settled by how it went. A retry answered from the first try's
   // answer never runs the work, and the uploads it carried are given back.
-  const withUploads = async <R, C extends Code>(
+  const withUploads = async <R, C extends StudioErrorCode>(
     method: 'schedules.create' | 'schedules.update',
-    asking: A,
+    asking: StudioAsking,
     commandId: string,
     uploadIds: string[],
-    work: (files: ScheduledAttachmentBytes[]) => Promise<Answer<R, C>>,
-  ): Promise<Answer<R, C | 'invalid_params' | 'unavailable'>> => {
+    work: (files: ScheduledAttachmentBytes[]) => Promise<Answered<R, C>>,
+  ) => {
     let ran = false
-    const answered = await options.kept<R, C | 'invalid_params'>(method, asking, commandId, async () => {
-      ran = true
-      if (uploadIds.length === 0) return work([])
-      const uploads = options.uploads
-      if (!uploads) return refusal(copy.server.rpc.studioSchedules.thisBuildDogCannotTake)
-      const spent = uploads.spend(asking, uploadIds, commandId)
-      if (!spent.ok) return refusal(spent.message)
-      let kept = false
-      try {
-        const done = await work(spent.files)
-        kept = done.ok
-        return done
-      } finally {
-        uploads.settle(asking, commandId, kept)
-      }
-    })
+    const answered = await options.kept(
+      method,
+      asking,
+      commandId,
+      async (): Promise<Answered<R, C | 'invalid_params'>> => {
+        ran = true
+        if (uploadIds.length === 0) return work([])
+        const uploads = options.uploads
+        if (!uploads) return refuse('invalid_params', copy.server.rpc.studioSchedules.thisBuildDogCannotTake)
+        const spent = uploads.spend(asking, uploadIds, commandId)
+        if (!spent.ok) return refuse('invalid_params', spent.message)
+        let kept = false
+        try {
+          const done = await work(spent.files)
+          kept = done.ok
+          return done
+        } finally {
+          uploads.settle(asking, commandId, kept)
+        }
+      },
+    )
     if (!ran && uploadIds.length > 0) options.uploads?.discard(asking, uploadIds)
     return answered
   }
   // The first of these schedules in a folder the asker may not name, as a refusal; null when there is none.
-  const beyondReach = async (ids: readonly string[] | 'running', asking: A) => {
+  const beyondReach = async (ids: readonly string[] | 'running', asking: StudioAsking) => {
     const all = schedules?.list().schedules ?? []
     const starting =
       ids === 'running'
@@ -121,92 +106,57 @@ export function createStudioSchedulesHandlers<A extends Asking>(
         : all.filter((agent) => ids.includes(agent.id))
     for (const agent of starting)
       if (!(await options.mayName(agent.folderPath, asking, 'write')))
-        return {
-          ok: false as const,
-          error: {
-            code: 'invalid_params' as const,
-            message: copy.server.rpc.studioSchedules.runsInAFolderThis(agent.name || agent.id),
-          },
-        }
+        return refuse('invalid_params', copy.server.rpc.studioSchedules.runsInAFolderThis(agent.name || agent.id))
     return null
   }
   return {
-    'schedules.list': () => (schedules ? { ok: true, result: schedules.list() } : unserved('schedules.list')),
-    'schedules.create': ({ commandId, attachments, ...draft }, asking) => {
-      if (!schedules) return unserved('schedules.create')
-      // A new schedule has nothing kept yet to name by id.
-      if (attachments?.some((file) => 'id' in file)) return refusal(copy.server.rpc.studioSchedules.aNewScheduleKeepsNo)
-      return withUploads('schedules.create', asking, commandId, uploadIdsOf(attachments), async (files) =>
-        answer(await schedules.create(draft, asking.grant.ceiling, files), schedule),
-      )
-    },
-    'schedules.update': ({ commandId, attachments, ...change }, asking) => {
-      if (!schedules) return unserved('schedules.update')
-      const keep = (attachments ?? []).flatMap((file) => ('id' in file ? [file.id] : []))
-      return withUploads('schedules.update', asking, commandId, uploadIdsOf(attachments), async (files) =>
-        answer(
-          await schedules.update(
-            change,
-            asking.grant.ceiling,
-            attachments === undefined ? undefined : { keep, add: files },
+    'schedules.list': () => read('schedules.list', (all) => all.list()),
+    'schedules.create': ({ commandId, attachments, ...draft }, asking) =>
+      ask('schedules.create', async (all) => {
+        // A new schedule has nothing kept yet to name by id.
+        if (attachments?.some((file) => 'id' in file))
+          return refuse('invalid_params', copy.server.rpc.studioSchedules.aNewScheduleKeepsNo)
+        return withUploads('schedules.create', asking, commandId, uploadIdsOf(attachments), async (files) =>
+          schedule(await all.create(draft, asking.grant.ceiling, files)),
+        )
+      }),
+    'schedules.update': ({ commandId, attachments, ...edit }, asking) =>
+      ask('schedules.update', (all) => {
+        const keep = (attachments ?? []).flatMap((file) => ('id' in file ? [file.id] : []))
+        return withUploads('schedules.update', asking, commandId, uploadIdsOf(attachments), async (files) =>
+          schedule(
+            await all.update(edit, asking.grant.ceiling, attachments === undefined ? undefined : { keep, add: files }),
           ),
-          schedule,
-        ),
-      )
-    },
+        )
+      }),
     'schedules.pause': ({ commandId, id }, asking) =>
-      schedules
-        ? options.kept('schedules.pause', asking, commandId, async () => answer(await schedules.pause(id), schedule))
-        : unserved('schedules.pause'),
+      change('schedules.pause', asking, commandId, async (all) => schedule(await all.pause(id))),
     'schedules.resume': ({ commandId, id }, asking) =>
-      schedules
-        ? options.kept(
-            'schedules.resume',
-            asking,
-            commandId,
-            async () =>
-              (await beyondReach([id], asking)) ?? answer(await schedules.resume(id, asking.grant.ceiling), schedule),
-          )
-        : unserved('schedules.resume'),
+      change(
+        'schedules.resume',
+        asking,
+        commandId,
+        async (all) => (await beyondReach([id], asking)) ?? schedule(await all.resume(id, asking.grant.ceiling)),
+      ),
     'schedules.runNow': ({ commandId, id }, asking) =>
-      schedules
-        ? options.kept(
-            'schedules.runNow',
-            asking,
-            commandId,
-            async () =>
-              (await beyondReach([id], asking)) ??
-              answer(await schedules.runNow(id, asking.grant.ceiling), (ran) => ran),
-          )
-        : unserved('schedules.runNow'),
+      change(
+        'schedules.runNow',
+        asking,
+        commandId,
+        async (all) => (await beyondReach([id], asking)) ?? outcome(await all.runNow(id, asking.grant.ceiling)),
+      ),
     'schedules.delete': ({ commandId, id }, asking) =>
-      schedules
-        ? options.kept('schedules.delete', asking, commandId, async () =>
-            answer(await schedules.remove(id), (gone) => gone),
-          )
-        : unserved('schedules.delete'),
+      change('schedules.delete', asking, commandId, async (all) => outcome(await all.remove(id))),
     'schedules.markSeen': ({ commandId, id }, asking) =>
-      schedules
-        ? options.kept('schedules.markSeen', asking, commandId, async () =>
-            answer(await schedules.markSeen(id), schedule),
-          )
-        : unserved('schedules.markSeen'),
+      change('schedules.markSeen', asking, commandId, async (all) => schedule(await all.markSeen(id))),
     'schedules.pauseAll': ({ commandId, until }, asking) =>
-      schedules
-        ? options.kept('schedules.pauseAll', asking, commandId, async () =>
-            answer(await schedules.pauseAll(until), (paused) => paused),
-          )
-        : unserved('schedules.pauseAll'),
+      change('schedules.pauseAll', asking, commandId, async (all) => outcome(await all.pauseAll(until))),
     'schedules.resumeAll': ({ commandId }, asking) =>
-      schedules
-        ? options.kept(
-            'schedules.resumeAll',
-            asking,
-            commandId,
-            async () =>
-              (await beyondReach('running', asking)) ??
-              answer(await schedules.resumeAll(asking.grant.ceiling), (resumed) => resumed),
-          )
-        : unserved('schedules.resumeAll'),
+      change(
+        'schedules.resumeAll',
+        asking,
+        commandId,
+        async (all) => (await beyondReach('running', asking)) ?? outcome(await all.resumeAll(asking.grant.ceiling)),
+      ),
   }
 }

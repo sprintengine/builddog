@@ -15298,7 +15298,6 @@ export const en = {
       unknownItem: 'BuildDog can’t sync that.',
       leadsOutside: (path: string) =>
         `${path} is really outside the agent's folder, because of a link, so BuildDog didn't sync it.`,
-      notServed: (method: string) => `This BuildDog does not serve ${method}.`,
       notSetups: 'That upload does not hold the agents’ setups.',
     },
     // src/server/home-machine/: why the home machine, or a desktop that syncs with it, could not do something.
@@ -16324,43 +16323,25 @@ export const en = {
     },
     rpc: {
       // src/server/rpc/studio-access.ts
-      studioAccess: {
-        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
-      },
       // src/server/rpc/studio-agent-settings.ts
-      studioAgentSettings: {
-        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
-        thatFolderIsNotOne: 'BuildDog doesn’t know that folder.',
-      },
       // src/server/rpc/studio-chat-lifecycle.ts
-      studioChatLifecycle: {
-        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
-      },
       // src/server/rpc/studio-chat-stores.ts
-      studioChatStores: {
-        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
-      },
       // src/server/rpc/studio-extensions.ts
       studioExtensions: {
-        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
-        thatFolderIsNotOne: 'BuildDog doesn’t know that folder.',
         anExtensionIsMadeOn:
           'You can only make an extension on the machine BuildDog runs on, not in a folder on an SSH machine.',
       },
       // src/server/rpc/studio-file-system.ts
       studioFileSystem: {
-        thisBuildDogDoesNotServe: 'This BuildDog does not serve files.watchPath.',
         thatPathIsOnAn: 'That path is on another machine: its own BuildDog answers for it.',
         thatFileChangedSinceIt: 'That file changed after it was opened, so it was not saved over.',
         aWorkspacesOwnFolderIs: 'You can’t rename, move or delete a workspace’s own folder here.',
-        thisBuildDogDoesNotServe2: (method: unknown) => `This BuildDog does not serve ${method}.`,
         thatPathIsNotIn: 'That path isn’t in a folder BuildDog knows.',
         thatFolderCannotBeRead: 'BuildDog can’t read that folder.',
       },
       // src/server/rpc/studio-file-views.ts
       studioFileViews: {
         theChatSEditorShowsNo: 'That file isn’t in a diff in this chat’s editor.',
-        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
       },
       // src/server/rpc/studio-frame-port.ts
       studioFramePort: {
@@ -16370,8 +16351,6 @@ export const en = {
       },
       // src/server/rpc/studio-git.ts
       studioGit: {
-        thisBuildDogDoesNotServe: 'This BuildDog does not serve git.checkoutChanged.',
-        thisBuildDogDoesNotServe2: (method: unknown) => `This BuildDog does not serve ${method}.`,
         thisBuildDogHoldsNoGitHub: 'This BuildDog has no GitHub account.',
       },
       // src/server/rpc/studio-modules.ts
@@ -16380,9 +16359,6 @@ export const en = {
           `Extension "${moduleId}" is not running on this BuildDog: its extensions have not loaded.`,
       },
       // src/server/rpc/studio-phone-reads.ts
-      studioPhoneReads: {
-        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
-      },
       // src/server/rpc/studio-rpc-connection.ts
       studioRpcConnection: {
         theAnswerIsOverThe: (megabytes: unknown) =>
@@ -16403,7 +16379,6 @@ export const en = {
         onlyBuildDogsOwnConnectionsMay: 'Only BuildDog’s own connections may name a conversation by its folder.',
         noConversationInWorkspaceHere: (agentId: unknown, workspaceId: unknown) =>
           `No conversation "${agentId}" in workspace "${workspaceId}" here.`,
-        thisBuildDogDoesNotServe: (topic: unknown) => `This BuildDog does not serve ${topic}.`,
         buildDogCouldNotWatchThat: 'BuildDog couldn’t watch that folder.',
         buildDogCouldNotFollowThat: 'BuildDog couldn’t watch that checkout.',
         isNotOneOfBuildDogs: (event: unknown) => `"${event}" is not one of BuildDog's events a BuildDog sends.`,
@@ -16436,16 +16411,12 @@ export const en = {
       },
       // src/server/rpc/studio-schedules.ts
       studioSchedules: {
-        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
         runsInAFolderThis: (agent: unknown) =>
           `${agent} runs in a folder you can't use from here. Start it on the machine it runs on.`,
         aNewScheduleKeepsNo: 'A new schedule keeps no pictures or files yet: send each one up as an upload.',
         thisBuildDogCannotTake: 'This BuildDog can’t add pictures or files to a schedule.',
       },
       // src/server/rpc/studio-tailnet.ts
-      studioTailnet: {
-        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
-      },
       // src/server/rpc/studio-uploads.ts
       studioUploads: {
         thatUploadIsNotHere: 'That upload is gone. It may have expired. Send the picture again.',
@@ -16485,19 +16456,12 @@ export const en = {
           'The desktop that connected this device to this container has ended the connection.',
       },
       // src/server/rpc/studio-workspace-sync.ts
-      studioWorkspaceSync: {
-        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
-      },
       // src/server/rpc/studio-agent-setup.ts
       studioAgentSetup: {
-        thatFolderIsNotOne: 'BuildDog doesn’t know that folder.',
         notAvailableForSSHMachines: (method: unknown) => `Not available for SSH machines yet (BuildDog's ${method}).`,
-        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
       },
       // src/server/rpc/studio-agent-skills.ts
       studioAgentSkills: {
-        thatFolderIsNotOne: 'BuildDog doesn’t know that folder.',
-        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
         notAvailableForSSHMachines: (method: unknown) => `Not available for SSH machines yet (BuildDog's ${method}).`,
       },
       // src/server/rpc/studio-browser-reach.ts
@@ -16510,7 +16474,6 @@ export const en = {
       },
       // src/server/rpc/studio-worktrees.ts
       studioWorktrees: {
-        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
         thatFolderIsOnAn: (method: unknown) =>
           `That folder is on an SSH machine. The BuildDog there makes and removes its worktrees, not this one (BuildDog's ${method}).`,
       },

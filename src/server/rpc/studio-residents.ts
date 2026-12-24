@@ -2,21 +2,17 @@ import type {
   Resident,
   ResidentRoutine,
   ResidentsSnapshot,
-  StudioGrant,
-  StudioHandlerOf,
   StudioResidentsMethod,
   StudioResidentsMethodMap,
 } from '../../../packages/studio-protocol/src/public'
-import { copy } from '../../shared/copy'
+import { familyOf, type Answered, type FamilyHandlers, type KeepAnswer } from './studio-rpc-answers'
 
 // The router's answers to `residents`: the person's long-lived agents, as the
 // desktop's server keeps them (docs/design/long-lived-agents.md). Each command
 // is carried out once per command id.
 
 /** A command's answer from what carries it out: the result, or why not in words that the person reads. */
-export type ResidentAnswer<R> =
-  | { ok: true; result: R }
-  | { ok: false; error: { code: 'not_found' | 'conflict' | 'unavailable' | 'invalid_params'; message: string } }
+export type ResidentAnswer<R> = Answered<R, 'not_found' | 'conflict' | 'unavailable' | 'invalid_params'>
 
 type Params<M extends StudioResidentsMethod> = Omit<StudioResidentsMethodMap[M]['params'], 'commandId'>
 type Nothing = Record<string, never>
@@ -50,70 +46,39 @@ export type StudioResidents = {
   deleteComputer(): Promise<ResidentAnswer<Nothing>>
 }
 
-type Asking = { grant: StudioGrant }
-
-export type StudioResidentsHandlers<A extends Asking = Asking> = {
-  readonly [M in StudioResidentsMethod]: StudioHandlerOf<StudioResidentsMethodMap[M], A>
-}
-
-export type StudioResidentsHandlerOptions<A extends Asking = Asking> = {
-  /** Without them every method is answered `unavailable`. */
-  residents?: StudioResidents
-  /** The first answer to a command id, for every retry of it; new work otherwise. */
-  kept<R>(
-    method: StudioResidentsMethod,
-    asking: A,
-    commandId: string,
-    work: () => Promise<ResidentAnswer<R>>,
-  ): Promise<ResidentAnswer<R>>
-}
-
-export function createStudioResidentsHandlers<A extends Asking>(
-  options: StudioResidentsHandlerOptions<A>,
-): StudioResidentsHandlers<A> {
-  const { residents } = options
-  const run = <R>(
-    method: StudioResidentsMethod,
-    asking: A,
-    commandId: string,
-    work: (residents: StudioResidents) => Promise<ResidentAnswer<R>>,
-  ): Promise<ResidentAnswer<R>> =>
-    residents
-      ? options.kept(method, asking, commandId, () => work(residents))
-      : Promise.resolve({ ok: false, error: unserved(method) })
+export function createStudioResidentsHandlers(
+  residents: StudioResidents | undefined,
+  kept: KeepAnswer,
+): FamilyHandlers<StudioResidentsMethodMap> {
+  const { read, change } = familyOf(() => residents, kept)
 
   return {
-    'residents.list': () =>
-      residents ? { ok: true, result: residents.snapshot() } : { ok: false, error: unserved('residents.list') },
+    'residents.list': () => read('residents.list', (all) => all.snapshot()),
     'residents.create': ({ commandId, ...params }, asking) =>
-      run('residents.create', asking, commandId, (all) => all.create(params)),
+      change('residents.create', asking, commandId, (all) => all.create(params)),
     'residents.update': ({ commandId, ...params }, asking) =>
-      run('residents.update', asking, commandId, (all) => all.update(params)),
+      change('residents.update', asking, commandId, (all) => all.update(params)),
     'residents.delete': ({ commandId, id }, asking) =>
-      run('residents.delete', asking, commandId, (all) => all.delete(id)),
-    'residents.open': ({ commandId, id }, asking) => run('residents.open', asking, commandId, (all) => all.open(id)),
-    'residents.seen': ({ commandId, id }, asking) => run('residents.seen', asking, commandId, (all) => all.seen(id)),
+      change('residents.delete', asking, commandId, (all) => all.delete(id)),
+    'residents.open': ({ commandId, id }, asking) => change('residents.open', asking, commandId, (all) => all.open(id)),
+    'residents.seen': ({ commandId, id }, asking) => change('residents.seen', asking, commandId, (all) => all.seen(id)),
     'residents.routine.save': ({ commandId, ...params }, asking) =>
-      run('residents.routine.save', asking, commandId, (all) => all.saveRoutine(params)),
+      change('residents.routine.save', asking, commandId, (all) => all.saveRoutine(params)),
     'residents.routine.pause': ({ commandId, id, paused }, asking) =>
-      run('residents.routine.pause', asking, commandId, (all) => all.pauseRoutine(id, paused)),
+      change('residents.routine.pause', asking, commandId, (all) => all.pauseRoutine(id, paused)),
     'residents.routine.run': ({ commandId, id }, asking) =>
-      run('residents.routine.run', asking, commandId, (all) => all.runRoutine(id)),
+      change('residents.routine.run', asking, commandId, (all) => all.runRoutine(id)),
     'residents.routine.delete': ({ commandId, id }, asking) =>
-      run('residents.routine.delete', asking, commandId, (all) => all.deleteRoutine(id)),
+      change('residents.routine.delete', asking, commandId, (all) => all.deleteRoutine(id)),
     'residents.key.save': ({ commandId, id, name, value }, asking) =>
-      run('residents.key.save', asking, commandId, (all) => all.saveKey(id, name, value)),
+      change('residents.key.save', asking, commandId, (all) => all.saveKey(id, name, value)),
     'residents.key.forget': ({ commandId, id, name }, asking) =>
-      run('residents.key.forget', asking, commandId, (all) => all.forgetKey(id, name)),
+      change('residents.key.forget', asking, commandId, (all) => all.forgetKey(id, name)),
     'residents.chat.allow': ({ commandId, id, chat }, asking) =>
-      run('residents.chat.allow', asking, commandId, (all) => all.allowChat(id, chat)),
+      change('residents.chat.allow', asking, commandId, (all) => all.allowChat(id, chat)),
     'residents.chat.forbid': ({ commandId, id, chat }, asking) =>
-      run('residents.chat.forbid', asking, commandId, (all) => all.forbidChat(id, chat)),
+      change('residents.chat.forbid', asking, commandId, (all) => all.forbidChat(id, chat)),
     'residents.computer.delete': ({ commandId }, asking) =>
-      run('residents.computer.delete', asking, commandId, (all) => all.deleteComputer()),
+      change('residents.computer.delete', asking, commandId, (all) => all.deleteComputer()),
   }
-}
-
-function unserved(method: StudioResidentsMethod): { code: 'unavailable'; message: string } {
-  return { code: 'unavailable', message: copy.server.rpc.studioFileViews.thisBuildDogDoesNotServe(method) }
 }

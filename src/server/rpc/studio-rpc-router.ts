@@ -10,11 +10,9 @@ import {
   type StudioChatMethod,
   type StudioCommandAnswer,
   type StudioCallerLimit,
-  type StudioCommonErrorCode,
   type StudioConversationKey,
   type StudioCreatedConversation,
   type StudioErrorBody,
-  type StudioErrorCode,
   type FileWatchEvent,
   type SkillSourceUpdateCheck,
   type HostsListResult,
@@ -24,7 +22,6 @@ import {
   type StudioMethodAnswer,
   type StudioMethodParams,
   type StudioMethodResult,
-  type StudioRuntimeRefusalCode,
   type StudioServerInfo,
   type StudioUpdateStatus,
   type ThirdPartyModuleListResult,
@@ -45,6 +42,23 @@ import { posix, win32 } from 'node:path'
 
 import { isLooserCliPermissionPreset, isMostPermissiveCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
+import {
+  familyOf,
+  ok,
+  refuse,
+  refused,
+  serve,
+  unknownFolder,
+  unserved,
+  type Answered,
+  type MayName,
+  type Refused,
+  type StableCode,
+  type StudioAsking,
+  type TakeUpload,
+  type Voice,
+} from './studio-rpc-answers'
 import { sanitizeEntryMessage } from '../../shared/modules/entry-messages'
 import { ceilingAllowsUnaskedTools, clampPresetToCeiling } from '../../shared/permission-ceiling'
 import type { ConversationEvent, ConversationImageAttachment, ConversationKey } from '../../shared/conversation-runtime'
@@ -72,7 +86,7 @@ import { createStudioAgentSkillsHandlers, skillSourceUpdatesShown } from './stud
 import { createStudioAgentSetupHandlers } from './studio-agent-setup'
 import type { ModuleLifecycle } from '../../main/modules/module-lifecycle'
 import type { StudioFileSystem, StudioFileSystemWatch } from '../files/studio-file-system'
-import { createStudioFileSystemHandlers } from './studio-file-system'
+import { createStudioFileSystemHandlers, namesAnyPath } from './studio-file-system'
 import type { StudioGit } from '../git/studio-git-types'
 import { createStudioGitHandlers } from './studio-git'
 import type { StudioWorktrees } from '../worktrees/studio-worktrees-types'
@@ -87,7 +101,7 @@ import { createStudioWebDevicesHandlers, type StudioWebDevicesDomain } from './s
 import { createStudioWebTabHandlers, type StudioWebTabDomain } from './studio-web-tab'
 import { createStudioTailnetHandlers, type StudioTailnetDomain } from './studio-tailnet'
 import { shareLinkedLocalServer } from '../local-servers/local-server-share'
-import type { StudioModuleCallOutcome, StudioModules } from './studio-modules'
+import type { StudioModules } from './studio-modules'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import { createStudioChatStoresHandlers } from './studio-chat-stores'
 import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
@@ -102,7 +116,7 @@ import { createStudioFileViewsHandlers } from './studio-file-views'
 import type { EditorStates } from '../editor-state/editor-state'
 import { createStudioResidentsHandlers, type StudioResidents } from './studio-residents'
 import { createStudioResidentComputerHandlers, type StudioResidentComputer } from './studio-resident-computer'
-import { createStudioAgentSyncHandlers, type TakeStudioUpload } from './studio-agent-sync'
+import { createStudioAgentSyncHandlers } from './studio-agent-sync'
 import { createStudioSpeechHandlers } from './studio-speech'
 import type { HomeMachineService } from '../home-machine/home-machine-service'
 import { createStudioHomeMachineHandlers } from './studio-home-machine'
@@ -367,28 +381,6 @@ const FOLDER_OWNER_ONLY = copy.server.studioRpcRouter.onlyBuildDogsOwnConnection
 const COMMAND_OWNER_ONLY = copy.server.studioRpcRouter.onlyBuildDogsOwnConnectionsMay2
 const NO_CONTEXT: StudioRequestContext = { connectionId: '', slot: 0, ownWindow: false }
 
-/** The codes a failure below the router is told in: each has one stable sentence. */
-type StableCode =
-  | Extract<StudioCommonErrorCode, 'unavailable' | 'invalid_params' | 'command_id_conflict' | 'busy'>
-  | StudioRuntimeRefusalCode
-
-/** A refusal with the code it names, so a handler's refusals are checked against its method's. */
-type Refused<C extends StudioErrorCode> = { ok: false; error: StudioErrorBody & { code: C } }
-
-/** How a request is answered: what its replies show, and in whose words a failure is told. */
-type Voice = {
-  redact<T>(value: T): T
-  /** A failure whose code is known here; one with no stable sentence is told as `unavailable`. */
-  failed<C extends StableCode>(code: C, detail: string | undefined, context: string): Refused<C | 'unavailable'>
-  /** A failure in a code from below, which may be any: told as the stable code it is, else `unavailable`. */
-  failedFrom(
-    code: string | undefined,
-    detail: string | undefined,
-    context: string,
-    retryAfterMs?: number,
-  ): Refused<StableCode>
-}
-
 /**
  * What a client is told when the work below the router refused or failed: one
  * stable sentence per code. The runtime's and the launch's own words can name
@@ -542,37 +534,24 @@ const EXPORTS_HELD_PER_CLIENT = 2
 /** About as much of an export as one page carries, measured as its JSON. */
 const EXPORT_PAGE_CHARS = 4 * 1024 * 1024
 
-function refuse<C extends StudioErrorCode>(code: C, message: string): Refused<C> {
-  return { ok: false, error: { code, message } }
-}
-
 /** A discovery read's answer as the method's: its value, or its refusal in the protocol's words. */
 function discovered<T>(
   answer: StudioDiscoveryAnswer<T>,
   voice: { redact<V>(value: V): V },
 ): { ok: true; result: T } | Refused<'not_found' | 'unavailable'> {
-  return answer.ok ? { ok: true, result: voice.redact(answer.value) } : refuse(answer.code, answer.message)
+  return answer.ok ? ok(voice.redact(answer.value)) : refused(answer)
 }
 
-/** A refusal from below whose code the protocol already names, carried as it is. */
-function refused<C extends StudioErrorCode>(outcome: { code: C; message: string; retryAfterMs?: number }): Refused<C> {
-  return {
-    ok: false,
-    error: {
-      code: outcome.code,
-      message: outcome.message,
-      ...(outcome.retryAfterMs === undefined ? {} : { retryAfterMs: outcome.retryAfterMs }),
-    },
+/** Work whose failure is told in its own words: the desktop that holds this Studio asked for it. */
+async function attempt<R, C extends 'unavailable' | 'invalid_params'>(
+  code: C,
+  work: () => R | Promise<R>,
+): Promise<Answered<R, C>> {
+  try {
+    return ok(await work())
+  } catch (error) {
+    return refuse(code, errorMessage(error))
   }
-}
-
-/** Who asked, and how they are answered: what every handler is given beside its params. */
-type Asking = {
-  grant: StudioGrant
-  context: StudioRequestContext
-  voice: Voice
-  /** What a mutation was, kept with its receipt; absent for a read. */
-  fingerprint: string | undefined
 }
 
 /** A conversation command's members, without the address and the caller's limit the method carries them under. */
@@ -771,7 +750,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
    * read here first: read here, a preset raised in between would pass.
    */
   async function command(
-    asking: Asking,
+    asking: StudioAsking,
     params: { key: StudioConversationKey; commandId: string } & StudioCallerLimit,
     command: ConversationCommand,
   ): Promise<
@@ -848,12 +827,11 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
   }
 
   /**
-   * A client sent a conversation a message, so it is the conversation's
-   * active client now. A desktop's own window, and a desktop that reaches the
-   * server over the shell port, are desktop clients. A browser tab never is.
+   * Whether the asking connection is a desktop client's, as the active client
+   * record tells them apart: a desktop's own window, and a desktop that reaches
+   * the server over the shell port, are. A browser tab never is.
    */
-  /** Whether the asking connection is a desktop client's, as the active client record tells them apart. */
-  function askingDesktop({ context }: Asking): boolean {
+  function askingDesktop({ context }: StudioAsking): boolean {
     return (
       context.browser !== true &&
       (context.ownWindow ||
@@ -862,9 +840,10 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     )
   }
 
+  /** A client sent a conversation a message, so it is the conversation's active client now. */
   function noteSender(
     conversation: { workspaceId: string; agentId: string },
-    asking: Asking,
+    asking: StudioAsking,
   ): (() => void) | undefined {
     const tools = options.tools
     if (!tools) return undefined
@@ -875,14 +854,14 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
   }
 
   /** Whether the asking client sent the conversation's latest message: the active client. */
-  function sentLatest(conversation: { workspaceId: string; agentId: string }, asking: Asking): boolean {
+  function sentLatest(conversation: { workspaceId: string; agentId: string }, asking: StudioAsking): boolean {
     const active = options.tools?.activeClientOf(conversation) ?? null
     return active !== null && active.clientId === asking.grant.clientId && active.desktop === askingDesktop(asking)
   }
 
   /** A command whose answer is the runtime's notice alone. */
   async function plainCommand(
-    asking: Asking,
+    asking: StudioAsking,
     params: { key: StudioConversationKey; commandId: string },
     carried: ConversationCommand,
   ): Promise<{ ok: true; result: StudioCommandAnswer } | CommandRefused> {
@@ -892,7 +871,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
 
   async function create(
     params: StudioMethodParams<'conversation.create'>,
-    asking: Asking,
+    asking: StudioAsking,
   ): Promise<StudioRpcAnswer<'conversation.create'>> {
     const { grant, voice, context } = asking
     const { commandId, limit, ...asked } = params
@@ -903,7 +882,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     // (an agent writes where it starts), never Studio's own stores.
     const request = asked.folder !== undefined ? { ...asked, folder: oneFolderPath(asked.folder) } : asked
     if (request.folder !== undefined && !(await mayName(request.folder, { grant, context }, 'write')))
-      return refuse('not_found', UNKNOWN_FOLDER)
+      return unknownFolder()
     if (request.allowedTools?.length && !ceilingAllowsUnaskedTools(ceiling))
       return refuse('ceiling_exceeded', copy.server.studioRpcRouter.lettingAChatUseTools)
     const permissionPreset = clampPresetToCeiling(request.permissionPreset, ceiling)
@@ -931,7 +910,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         .catch((error: unknown) => ({
           ok: false as const,
           code: 'conversation_start_failed',
-          message: error instanceof Error ? error.message : String(error),
+          message: errorMessage(error),
         }))
       creating.set(launchCommandId, pending)
       const settled = pending
@@ -962,7 +941,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     voice: Voice,
     method: string,
     /** Whether a settled answer may be tried again under its id: by default, work that could not be carried out at all. */
-    retryable: (settled: A | Refused<'unavailable'>) => boolean = (settled) =>
+    retryable: (settled: { ok: boolean; error?: StudioErrorBody }) => boolean = (settled) =>
       !settled.ok && settled.error?.code === 'unavailable',
   ): Promise<A | Refused<'unavailable'>> {
     const known = kept.get(id) as Promise<A | Refused<'unavailable'>> | undefined
@@ -972,7 +951,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       return known
     }
     const answer = work().catch((error: unknown): Refused<'unavailable'> =>
-      voice.failed('unavailable', error instanceof Error ? error.message : String(error), method),
+      voice.failed('unavailable', errorMessage(error), method),
     )
     kept.set(id, answer)
     while (kept.size > MAX_KEPT_ANSWERS) kept.delete(kept.keys().next().value!)
@@ -983,6 +962,16 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     return answer
   }
 
+  const keptId = (method: StudioMethod, grant: StudioGrant, id: string) =>
+    `${method}:${studioRuntimeCommandId(grant, id)}`
+  const keep = <A extends { ok: boolean; error?: StudioErrorBody }>(
+    method: StudioMethod,
+    { grant, voice }: StudioAsking,
+    commandId: string,
+    work: () => Promise<A>,
+    retryable?: (settled: { ok: boolean; error?: StudioErrorBody }) => boolean,
+  ) => once(keptId(method, grant, commandId), work, voice, method, retryable)
+
   const updates = options.updates ?? externalStudioUpdates('manual', MANUAL_UPDATE_WORDS)
   const updateStatus = () => {
     const info = options.info()
@@ -992,131 +981,125 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       minProtocolVersion: info.minProtocolVersion,
     })
   }
-  const unserved = (method: StudioMethod) =>
-    refuse('unavailable', copy.server.studioRpcRouter.thisBuildDogDoesNotServe(method))
   /**
    * Whether a request may name a folder for what it does there: any, for an
    * owner's own connection; otherwise one Studio knows, and to write there
    * (or start an agent or CLI there) one it may change.
    */
-  const mayName = async (path: string, asking: PathAsker, purpose: StudioPathPurpose): Promise<boolean> => {
+  const mayName: MayName = async (path, asking, purpose) => {
     if (namesAnyPath(asking)) return true
     const chat = options.chat?.()
     return chat ? folderAllowed(chat, asking, path, purpose) : false
   }
   const caller = (context: StudioRequestContext): StudioTerminalCaller => ({
     connectionId: context.connectionId,
-    ...(context.windowKey === undefined ? {} : { windowKey: context.windowKey }),
+    windowKey: context.windowKey,
   })
-  // A terminal call: answered `unavailable` where this Studio holds no terminal runtime.
-  function terminal<M extends StudioMethod, R>(
-    method: M,
-    work: (terminals: StudioTerminals) => R | Promise<R>,
-  ): Promise<{ ok: true; result: R } | Refused<'unavailable'>> | Refused<'unavailable'> {
-    const terminals = options.terminals
-    if (!terminals) return unserved(method)
-    return Promise.resolve(work(terminals)).then((result) => ({ ok: true as const, result }))
-  }
-  /**
-   * The connection, as an extension's host calls see whoever set them off:
-   * what its grant carries, and its ceiling for the chats the extension
-   * starts for it (extension-invocation.ts).
-   */
-  const extensionInvokerOf = extensionInvokerOfGrant
   /**
    * A module method's call, as the hub answers it. A refusal before the module
    * heard the call (not running here, no such method, params it refused) is
    * the protocol's; the module's own answer is the result, its refusals included.
    */
-  async function moduleCall(
+  const moduleCall = (
     method: 'extension.read' | 'extension.operate',
     params: { moduleId: string; method: string; params?: unknown },
-    grant: StudioGrant,
-    context: StudioRequestContext,
-    commandId: string | undefined,
-  ): Promise<StudioRpcAnswer<'extension.read'> | Refused<'unavailable'>> {
-    const modules = options.modules
-    if (!modules) return unserved(method)
-    const outcome: StudioModuleCallOutcome = await modules.call({
-      moduleId: params.moduleId,
-      method: params.method,
-      access: method === 'extension.operate' ? 'operate' : 'read',
-      params: params.params,
-      clientId: grant.clientId,
-      ...(commandId === undefined ? {} : { commandId }),
-      invoker: extensionInvokerOf(grant, context),
+    { grant, context }: StudioAsking,
+    commandId?: string,
+  ) =>
+    modules.ask(method, async (hub) => {
+      const outcome = await hub.call({
+        moduleId: params.moduleId,
+        method: params.method,
+        access: method === 'extension.operate' ? 'operate' : 'read',
+        params: params.params,
+        clientId: grant.clientId,
+        commandId,
+        invoker: extensionInvokerOfGrant(grant, context),
+      })
+      return outcome.ok ? ok(outcome.answer) : refused(outcome)
     })
-    return outcome.ok ? { ok: true, result: outcome.answer } : refuse(outcome.code, outcome.message)
-  }
-  // An operate that never reached the module's handler may be tried again under its id.
-  const moduleRefusedBefore = (settled: { ok: boolean; error?: StudioErrorBody }) =>
-    !settled.ok &&
-    ['unavailable', 'extension_unavailable', 'extension_method_unknown', 'invalid_params'].includes(
-      settled.error?.code ?? '',
-    )
-  // As `moduleRefusedBefore`, for a module's own method: `unavailable` there is
-  // a handler that threw (or answered what no client can read), after it may
-  // have sent to a chat, so only a Studio with no modules at all is tried again.
+  // An operate that never reached the module's handler may be tried again
+  // under its id. `unavailable` there is a handler that threw (or answered what
+  // no client can read), after it may have sent to a chat, so only a Studio
+  // with no modules at all is tried again.
   const operateRefusedBefore = (settled: { ok: boolean; error?: StudioErrorBody }) =>
-    moduleRefusedBefore(settled) && (settled.error?.code !== 'unavailable' || !options.modules)
+    !settled.ok &&
+    (['extension_unavailable', 'extension_method_unknown', 'invalid_params'].includes(settled.error?.code ?? '') ||
+      (settled.error?.code === 'unavailable' && !options.modules))
   /** A change to what runs here, carried out once under its id by the modules' lifecycle. */
-  function lifecycleCommand<
-    M extends
-      | 'extension.setEnabled'
-      | 'extension.install'
-      | 'extension.approve'
-      | 'extension.uninstall'
-      | 'extension.devLoad'
-      | 'extension.devUnload'
-      | 'extension.setSetting'
-      | 'extension.reportRegistry'
-      | 'extension.catalogueAdd'
-      | 'extension.catalogueRemove'
-      | 'extension.installFrom'
-      | 'extension.update',
-    R,
-  >(method: M, context: Asking, commandId: string, work: (lifecycle: ModuleLifecycle) => Promise<R>) {
-    const modules = options.modules
-    if (!modules) return unserved(method)
-    return once(
-      keptId(method, context.grant, commandId),
-      async (): Promise<{ ok: true; result: R } | Refused<'unavailable'>> => {
-        const lifecycle = modules.lifecycle()
-        if (!lifecycle) return refuse('unavailable', copy.server.studioRpcRouter.thisBuildDogsModulesHaveNot)
-        return { ok: true, result: await work(lifecycle) }
-      },
-      context.voice,
-      method,
-    )
-  }
-  const UNKNOWN_FOLDER = copy.server.studioRpcRouter.thatFolderIsNotOne
+  const lifecycleCommand = <R>(
+    method: StudioMethod,
+    asking: StudioAsking,
+    commandId: string,
+    work: (lifecycle: ModuleLifecycle) => Promise<R>,
+  ) =>
+    modules.change(method, asking, commandId, async (hub): Promise<Answered<R>> => {
+      const lifecycle = hub.lifecycle()
+      if (!lifecycle) return refuse('unavailable', copy.server.studioRpcRouter.thisBuildDogsModulesHaveNot)
+      return ok(await work(lifecycle))
+    })
 
-  /** The chat surface, or why this Studio does not serve one now. */
-  function chatOr(method: StudioMethod): StudioChatBackend | Refused<'unavailable'> {
-    return options.chat?.() ?? unserved(method)
-  }
-  const isRefusal = (value: StudioChatBackend | Refused<'unavailable'>): value is Refused<'unavailable'> =>
-    'ok' in value && value.ok === false
+  // The domains that this router answers from itself; the rest are its families' (`studio-*.ts`).
+  const chat = familyOf(() => options.chat?.(), keep)
+  const tools = familyOf(() => options.tools, keep)
+  const pullRequests = familyOf(() => options.pullRequests, keep)
+  const creation = familyOf(() => options.pullRequestCreation, keep)
+  const localServers = familyOf(() => options.localServers, keep)
+  const terminals = familyOf(() => options.terminals, keep)
+  const environment = familyOf(() => options.environmentAccess, keep)
+  const modules = familyOf(() => options.modules, keep)
+  const lifecycle = familyOf(() => options.modules?.lifecycle(), keep)
+  const surfaces = familyOf(() => options.modules?.surfaces(), keep)
+  const secrets = familyOf(() => options.agentSecrets, keep)
 
+  /** A read of the chat surface, as the asker is shown it. */
+  const chatRead = <R>(
+    method: StudioChatMethod,
+    { voice }: StudioAsking,
+    work: (chat: StudioChatBackend) => Promise<R>,
+  ) => chat.read(method, async (surface) => voice.redact(await work(surface)))
   /**
    * A chat-surface mutation the runtime keeps no receipt for, carried out
    * once under its id: a repeat is answered with the first answer.
    */
-  function sessionOnce<M extends StudioChatMethod, R>(
-    method: M,
-    grant: StudioGrant,
+  const chatOnce = <R>(
+    method: StudioChatMethod,
+    asking: StudioAsking,
     commandId: string,
-    voice: Voice,
     work: (chat: StudioChatBackend) => Promise<R>,
-  ): Promise<{ ok: true; result: R } | Refused<'unavailable'>> | Refused<'unavailable'> {
-    const chat = chatOr(method)
-    if (isRefusal(chat)) return chat
-    return once(
-      keptId(method, grant, commandId),
-      async () => ({ ok: true as const, result: voice.redact(await work(chat)) }),
-      voice,
-      method,
+  ) => chat.command(method, asking, commandId, async (surface) => asking.voice.redact(await work(surface)))
+  /** The same, on the conversation that it names. */
+  const conversationOnce = <R>(
+    method: StudioChatMethod,
+    asking: StudioAsking,
+    named: { key: StudioConversationKey; commandId: string },
+    work: (chat: StudioChatBackend, key: ConversationKey) => Promise<R>,
+  ) =>
+    chat.ask(method, () =>
+      withKey(named.key, asking, (key) => chatOnce(method, asking, named.commandId, (surface) => work(surface, key))),
     )
+  /**
+   * A command of a session, sent under the client's id as the runtime's receipt
+   * holds it. The receipt keeps what the command was, across a restart too.
+   */
+  const sessionCommand = <P extends { commandId: string }, R>(
+    method: StudioChatMethod,
+    params: P,
+    asking: StudioAsking,
+    work: (chat: StudioChatBackend, command: P & { commandFingerprint?: string }) => Promise<R>,
+  ) =>
+    chatRead(method, asking, (surface) =>
+      work(surface, { ...params, commandId: runtimeId(asking.grant, params.commandId), ...stamp(asking.fingerprint) }),
+    )
+
+  /** Answer about the conversation a request names, or that there is none here. */
+  async function withKey<A>(
+    wire: StudioConversationKey,
+    { grant }: StudioAsking,
+    work: (key: ConversationKey) => A | Promise<A>,
+  ): Promise<A | Refused<'not_found'>> {
+    const key = resolve(wire, grant)
+    return key ? work(key) : notFound(wire)
   }
 
   /**
@@ -1130,55 +1113,26 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
 
   /** A runtime id under the client's namespace, and the kept-answer id of one method's mutation. */
   const runtimeId = (grant: StudioGrant, id: string) => studioRuntimeCommandId(grant, id)
-  // The files on this machine by path, every server's: the router's one rule
-  // for them is who may name which path (`studio-file-system.ts`).
-  const fileSystem = createStudioFileSystemHandlers({
-    ...(options.fileSystem ? { fileSystem: options.fileSystem } : {}),
-    ...(options.editorSaveHooks ? { editorSaveHooks: options.editorSaveHooks } : {}),
-    once: (id, work, voice, method) => once(id, work, voice as Voice, method),
-    runtimeId,
-    takeCapture: ({ grant }, uploadId, commandId) => {
-      const id = `captures:${runtimeId(grant, commandId)}`
-      const spent = uploads.spend(grant.clientId, [uploadId], id, 'attachment')
-      if (!spent.ok)
-        return {
-          ok: false,
-          error: { code: spent.code === 'not_found' ? 'not_found' : 'invalid_params', message: spent.message },
-        }
-      return {
-        ok: true,
-        dataBase64: spent.pictures[0]!.bytes.toString('base64'),
-        settle: (kept) => uploads.settle(grant.clientId, id, kept),
-      }
-    },
-  })
-  const gitRouting = createStudioGitHandlers({
-    ...(options.git ? { git: options.git } : {}),
-    ...(options.fileSystem ? { fileSystem: options.fileSystem } : {}),
-    once: (id, work, voice, method) => once(id, work, voice as Voice, method),
-    runtimeId,
-  })
-  const worktreesHandlers = createStudioWorktreesHandlers({
-    ...(options.worktrees ? { worktrees: options.worktrees } : {}),
-    once: (id, work, voice, method) => once(id, work, voice as Voice, method),
-    runtimeId,
-  })
-  const keptId = (method: StudioMethod, grant: StudioGrant, id: string) => `${method}:${runtimeId(grant, id)}`
-  /** The bytes of an upload that the asking connection staged as a file, spent once by the command. */
-  const takeUpload: TakeStudioUpload<Asking> = ({ grant }, uploadId, commandId) => {
+  /** The bytes of an upload that the asking connection staged, spent once by the command. */
+  const takeUpload: TakeUpload = ({ grant }, uploadId, commandId, purpose) => {
     const id = runtimeId(grant, commandId)
-    const spent = uploads.spend(grant.clientId, [uploadId], id, 'file')
-    if (!spent.ok)
-      return {
-        ok: false,
-        error: { code: spent.code === 'not_found' ? 'not_found' : 'invalid_params', message: spent.message },
-      }
+    const spent = uploads.spend(grant.clientId, [uploadId], id, purpose)
+    if (!spent.ok) return refuse(spent.code === 'not_found' ? 'not_found' : 'invalid_params', spent.message)
     return {
       ok: true,
       bytes: spent.pictures[0]!.bytes,
-      settle: () => uploads.settle(grant.clientId, id, true),
+      settle: (kept) => uploads.settle(grant.clientId, id, kept),
     }
   }
+  // The files on this machine by path, every server's: the router's one rule
+  // for them is who may name which path (`studio-file-system.ts`).
+  const fileSystem = createStudioFileSystemHandlers({
+    fileSystem: options.fileSystem,
+    editorSaveHooks: options.editorSaveHooks,
+    kept: keep,
+    takeUpload,
+  })
+  const gitRouting = createStudioGitHandlers({ git: options.git, fileSystem: options.fileSystem, kept: keep })
 
   /**
    * Whether the person who asks is known to be at another machine: on a paired
@@ -1190,53 +1144,16 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     (options.info().environment.hostKind === 'ssh' && !clientId.startsWith('web:'))
   /** A step of a sign-in, answered once per command id: a retried start is the same login, not a second. */
   const signInOnce = <R>(
-    method: 'providers.signInStart' | 'providers.signInPaste' | 'providers.signInWait' | 'providers.signInCancel',
-    grant: StudioGrant,
+    method: StudioMethod,
+    asking: StudioAsking,
     commandId: string,
-    voice: Voice,
-    step: (table: SignIns) => Promise<R>,
-  ) => {
-    const signIns = options.signIns
-    if (!signIns) return unserved(method)
-    return once(
-      keptId(method, grant, commandId),
-      async () => ({ ok: true as const, result: await step(await signIns()) }),
-      voice,
-      method,
-    )
-  }
-  const extensionsRouting = createStudioExtensionsHandlers({
-    ...(options.extensions ? { extensions: options.extensions } : {}),
-    ...(options.cliCatalogue ? { cliCatalogue: options.cliCatalogue } : {}),
-    once: (id, work, voice, method) => once(id, work, voice as Voice, method),
-    runtimeId,
-    mayName,
-  })
-  const accessRouting = createStudioAccessHandlers({
-    ...(options.access ? { access: options.access } : {}),
-    once: (id, work, voice, method) => once(id, work, voice as Voice, method),
-    runtimeId,
-  })
-  const webDevicesRouting = createStudioWebDevicesHandlers({
-    webDevices: () => options.webDevices?.() ?? null,
-    once: (id, work, voice, method) => once(id, work, voice as Voice, method),
-    runtimeId,
-  })
-  const webTabRouting = createStudioWebTabHandlers({
-    webTab: () => options.webTab?.() ?? null,
-    once: (id, work, voice, method) => once(id, work, voice as Voice, method),
-    runtimeId,
-  })
-  const tailnetRouting = createStudioTailnetHandlers({
-    ...(options.tailnet ? { tailnet: options.tailnet } : {}),
-    once: (id, work, voice, method) => once(id, work, voice as Voice, method),
-    runtimeId,
-  })
-  // A session command's receipt keeps what it was, across a restart too.
+    step: (table: SignIns) => R | Promise<R>,
+  ) =>
+    familyOf(() => options.signIns, keep).command(method, asking, commandId, async (signIns) => step(await signIns()))
   const stamp = (fingerprint: string | undefined) => (fingerprint ? { commandFingerprint: fingerprint } : {})
   // An upload is the client's; its budget is this connection's. Staging needs
   // no chat: a board too large for one frame is staged the same way.
-  const holder = ({ grant, context }: Asking) => ({ client: grant.clientId, connection: context.connectionId })
+  const holder = ({ grant, context }: StudioAsking) => ({ client: grant.clientId, connection: context.connectionId })
 
   // A chat the core does not know is not found; any other refusal (no
   // checkout of it here) is the caller's to say.
@@ -1244,10 +1161,16 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     refusal.refused.code === 'unknown_workspace' || refusal.refused.code === 'unknown_conversation'
       ? voice.failed('not_found', refusal.refused.message, method)
       : null
+  /** What a step of "Create PR" made, or why it was refused, in the core's words. */
+  const pullRequestStep = <T extends object>(done: T | ChatPullRequestRefusal, voice: Voice, method: StudioMethod) =>
+    isChatPullRequestRefusal(done)
+      ? (refusedChat(done, voice, method) ?? voice.failed('unavailable', done.refused.message, method))
+      : ok(done)
 
   // ── Every method's handler ──────────────────────────────────────────────
 
   const followed = backend.followed ?? {}
+  const { terminalHost, machine } = options
 
   /**
    * A key for what reads or runs in the chat's folder, resolved as `resolve`
@@ -1257,7 +1180,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
    */
   async function resolveInFolder(
     wire: StudioConversationKey,
-    asking: Asking,
+    asking: StudioAsking,
     purpose: StudioPathPurpose,
   ): Promise<ConversationKey | null> {
     if (wire.workspaceRoot !== undefined && !namesAnyPath(asking)) {
@@ -1274,17 +1197,24 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     wire: StudioConversationKey,
     voice: Voice,
     method: StudioMethod,
-  ): { ok: true; result: T } | Refused<'not_found' | 'unavailable'> {
-    if (read.ok) return { ok: true, result: voice.redact(read.answer) }
+  ): Answered<T, 'not_found' | 'unavailable'> {
+    if (read.ok) return ok(voice.redact(read.answer))
     return read.code === 'unknown_conversation' ? notFound(wire) : voice.failed('unavailable', read.message, method)
   }
 
-  /** A changes read refused: a step or file the chat's changes do not hold is `not_found`, in its own words. */
-  function changesRefusal(
-    read: { code?: 'not_found'; message: string },
+  /** A read's code as the method's: a record that is not there, or a request it could not read. */
+  const readRefusal = (code: string | undefined) =>
+    code === 'not_found' ? 'not_found' : code === 'invalid_input' ? 'invalid_params' : 'unavailable'
+  /** A diff read, or why there is none: a step or file the chat's changes do not hold is `not_found`, in its own words. */
+  function diffAnswer<T extends object>(
+    read: ({ ok: true } & T) | { ok: false; code?: string; message: string },
     voice: Voice,
     method: StudioMethod,
-  ): Refused<'not_found' | 'unavailable'> {
+  ): Answered<Omit<{ ok: true } & T, 'ok'>, 'not_found' | 'unavailable'> {
+    if (read.ok) {
+      const { ok: _ok, ...diff } = read
+      return ok(voice.redact(diff))
+    }
     return read.code === 'not_found'
       ? refuse('not_found', read.message)
       : voice.failed('unavailable', read.message, method)
@@ -1322,7 +1252,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
   async function stagedFor(
     params: { key: StudioConversationKey; commandId: string },
     uploadIds: string[],
-    asking: Asking,
+    asking: StudioAsking,
   ): Promise<StagedSend> {
     const stage = followed.stageUploads
     if (!stage) return refuse('unavailable', copy.server.studioRpcRouter.thisBuildDogDoesNotTake)
@@ -1366,7 +1296,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     ).catch((error: unknown) => ({
       ok: false as const,
       code: 'invalid_params' as const,
-      message: error instanceof Error ? error.message : String(error),
+      message: errorMessage(error),
     }))
     // The host holds the bytes now, or nothing was made of them and the
     // uploads are this client's to send again.
@@ -1376,7 +1306,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     return { ok: true, ids: made.ids }
   }
 
-  const handlers: StudioHandlers<Asking> = {
+  const handlers: StudioHandlers<StudioAsking> = {
     'server.info': (_params, { grant }) => ({ ok: true, result: { ...options.info(), grant } }),
     'server.ping': () => ({ ok: true, result: { at: now() } }),
     'conversation.list': async () => ({ ok: true, result: { conversations: await backend.list() } }),
@@ -1496,44 +1426,28 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         },
       }
     },
-    'conversation.toolDetail': async ({ key: wire, toolUseId }, { grant, voice }) => {
-      const key = resolve(wire, grant)
-      if (!key) return notFound(wire)
-      const read = await backend.toolDetail(key, toolUseId)
-      if (read.ok) return { ok: true, result: { detail: voice.redact(read.detail) } }
-      return voice.failed(
-        read.code === 'not_found' ? 'not_found' : read.code === 'invalid_input' ? 'invalid_params' : 'unavailable',
-        read.message,
-        'conversation.toolDetail',
-      )
-    },
-    'conversation.event': async ({ key: wire, seq, id }, { grant, voice }) => {
-      const key = resolve(wire, grant)
-      if (!key) return notFound(wire)
-      const read = await backend.event(key, seq, id)
-      if (read.ok) return { ok: true, result: { event: studioClientEvent(grant, voice.redact(read.event)) } }
-      return voice.failed(
-        read.code === 'not_found' ? 'not_found' : read.code === 'invalid_input' ? 'invalid_params' : 'unavailable',
-        read.message,
-        'conversation.event',
-      )
-    },
-    'conversation.turnDiff': async ({ key: wire, turnSeq, path }, { grant, voice }) => {
-      const key = resolve(wire, grant)
-      if (!key) return notFound(wire)
-      const read = await backend.turnDiff(key, turnSeq, path)
-      if (!read.ok) return voice.failed('unavailable', read.message, 'conversation.turnDiff')
-      const { ok: _ok, ...diff } = read
-      return { ok: true, result: voice.redact(diff) }
-    },
-    'conversation.conversationDiff': async ({ key: wire, path }, { grant, voice }) => {
-      const key = resolve(wire, grant)
-      if (!key) return notFound(wire)
-      const read = await backend.conversationDiff(key, path)
-      if (!read.ok) return voice.failed('unavailable', read.message, 'conversation.conversationDiff')
-      const { ok: _ok, ...diff } = read
-      return { ok: true, result: voice.redact(diff) }
-    },
+    'conversation.toolDetail': ({ key: wire, toolUseId }, asking) =>
+      withKey(wire, asking, async (key) => {
+        const read = await backend.toolDetail(key, toolUseId)
+        return read.ok
+          ? ok({ detail: asking.voice.redact(read.detail) })
+          : asking.voice.failed(readRefusal(read.code), read.message, 'conversation.toolDetail')
+      }),
+    'conversation.event': ({ key: wire, seq, id }, asking) =>
+      withKey(wire, asking, async (key) => {
+        const read = await backend.event(key, seq, id)
+        return read.ok
+          ? ok({ event: studioClientEvent(asking.grant, asking.voice.redact(read.event)) })
+          : asking.voice.failed(readRefusal(read.code), read.message, 'conversation.event')
+      }),
+    'conversation.turnDiff': ({ key: wire, turnSeq, path }, asking) =>
+      withKey(wire, asking, async (key) =>
+        diffAnswer(await backend.turnDiff(key, turnSeq, path), asking.voice, 'conversation.turnDiff'),
+      ),
+    'conversation.conversationDiff': ({ key: wire, path }, asking) =>
+      withKey(wire, asking, async (key) =>
+        diffAnswer(await backend.conversationDiff(key, path), asking.voice, 'conversation.conversationDiff'),
+      ),
 
     // ── Beside a followed chat, by its key (`followed.ts`) ─────────────────
     // The conversation host's own, as the tailnet lane serves them.
@@ -1545,22 +1459,15 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       // The answer is an agent's, started in the chat's folder.
       const key = await resolveInFolder(wire, asking, 'write')
       if (!key) return notFound(wire)
-      return once(
-        keptId('conversation.askSideQuestion', grant, commandId),
-        async () => ({
-          ok: true as const,
-          result: voice.redact(await ask(key, grant.clientId, questionId, question, history ?? [])),
-        }),
-        voice,
-        'conversation.askSideQuestion',
+      return keep('conversation.askSideQuestion', asking, commandId, async () =>
+        ok(voice.redact(await ask(key, grant.clientId, questionId, question, history ?? []))),
       )
     },
-    'conversation.cancelSideQuestion': async ({ questionId }, { grant, voice }) => {
-      const cancel = followed.cancelSideQuestion
-      if (!cancel) return unserved('conversation.cancelSideQuestion')
+    'conversation.cancelSideQuestion': ({ questionId }, { grant, voice }) =>
       // Under this client's own id: another client's question is passed over.
-      return { ok: true, result: voice.redact(await cancel(grant.clientId, questionId)) }
-    },
+      serve('conversation.cancelSideQuestion', followed.cancelSideQuestion, async (cancel) =>
+        voice.redact(await cancel(grant.clientId, questionId)),
+      ),
     'conversation.picture': async ({ key: wire, ...which }, asking) => {
       const read = followed.picture
       if (!read) return unserved('conversation.picture')
@@ -1604,22 +1511,19 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       if (!key) return notFound(wire)
       return composerAnswer(await list(key, refresh === true), wire, voice, 'conversation.listCommands')
     },
-    'conversation.settle': async ({ workspaceId, commandId, settled, seen, lastInputAt }, { grant, voice }) => {
+    'conversation.settle': async ({ workspaceId, commandId, settled, seen, lastInputAt }, asking) => {
+      const { grant, voice } = asking
       const settle = followed.settle
       if (!settle) return unserved('conversation.settle')
       // A retry under its command id is answered with the first answer, not
       // written again over an un-settle that came in between.
-      return once(
-        keptId('conversation.settle', grant, commandId),
-        async () => {
-          const asked = { ...(seen ? { seen } : {}), ...(lastInputAt !== undefined ? { lastInputAt } : {}) }
-          const done = settle(workspaceId, settled !== false, grant.owner, asked)
-          if (done.ok) return { ok: true as const, result: { settledAt: done.settledAt } }
-          return settleRefusal(done, workspaceId, voice, 'conversation.settle')
-        },
-        voice,
-        'conversation.settle',
-      )
+      return keep('conversation.settle', asking, commandId, async () => {
+        const asked = { ...(seen ? { seen } : {}), ...(lastInputAt !== undefined ? { lastInputAt } : {}) }
+        const done = settle(workspaceId, settled !== false, grant.owner, asked)
+        return done.ok
+          ? ok({ settledAt: done.settledAt })
+          : settleRefusal(done, workspaceId, voice, 'conversation.settle')
+      })
     },
     'conversation.visit': async ({ workspaceId, visitedAt }, { grant, voice }) => {
       const visit = followed.visit
@@ -1630,45 +1534,30 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         ? noChat(workspaceId)
         : voice.failed('unavailable', done.message, 'conversation.visit')
     },
-    'conversation.changesDiff': async ({ key: wire, selection }, { grant, voice }) => {
+    'conversation.changesDiff': async ({ key: wire, selection }, asking) => {
       const read = followed.changesDiff
       if (!read) return unserved('conversation.changesDiff')
-      const key = resolve(wire, grant)
-      if (!key) return notFound(wire)
-      const answer = await read(ids(key), selection)
-      if (!answer.ok) return changesRefusal(answer, voice, 'conversation.changesDiff')
-      const { ok: _ok, ...diff } = answer
-      return { ok: true, result: voice.redact(diff) }
+      return withKey(wire, asking, async (key) =>
+        diffAnswer(await read(ids(key), selection), asking.voice, 'conversation.changesDiff'),
+      )
     },
-    'conversation.changedFile': async ({ key: wire, selection, path }, { grant, voice }) => {
+    'conversation.changedFile': async ({ key: wire, selection, path }, asking) => {
       const read = followed.changedFile
       if (!read) return unserved('conversation.changedFile')
-      const key = resolve(wire, grant)
-      if (!key) return notFound(wire)
-      const answer = await read(ids(key), selection, path)
-      if (!answer.ok) return changesRefusal(answer, voice, 'conversation.changedFile')
-      const { ok: _ok, ...sides } = answer
-      return { ok: true, result: voice.redact(sides) }
+      return withKey(wire, asking, async (key) =>
+        diffAnswer(await read(ids(key), selection, path), asking.voice, 'conversation.changedFile'),
+      )
     },
 
     // ── The chat surface ───────────────────────────────────────────────────
 
-    'session.start': (params, { grant, voice }) => {
-      const chat = chatOr('session.start')
-      if (isRefusal(chat)) return chat
-      const { commandId, ...input } = params
-      // What a CLI override names is checked where the backend checks the
-      // rest of the start, by the rules its IPC applies.
-      return once(
-        keptId('session.start', grant, commandId),
-        async () => ({ ok: true as const, result: voice.redact(await chat.startSession(input)) }),
-        voice,
-        'session.start',
-      )
-    },
+    // What a CLI override names is checked where the backend checks the
+    // rest of the start, by the rules its IPC applies.
+    'session.start': ({ commandId, ...input }, asking) =>
+      chatOnce('session.start', asking, commandId, (surface) => surface.startSession(input)),
     'session.send': async (params, asking) => {
-      const chat = chatOr('session.send')
-      if (isRefusal(chat)) return chat
+      const surface = options.chat?.()
+      if (!surface) return unserved('session.send')
       const { grant, voice, fingerprint } = asking
       const { commandId, attachments, fileUploadIds, ...input } = params
       // A file attached or mentioned by path is read by the agent: a client
@@ -1678,7 +1567,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         ...(input.files ?? []).map((file) => file.path),
         ...(input.mentions ?? []).map((mention) => mention.path),
       ])
-        if (!(await pathAllowed(chat, asking, path))) return refuse('not_found', UNKNOWN_FOLDER)
+        if (!(await pathAllowed(surface, asking, path))) return unknownFolder()
       const id = runtimeId(grant, commandId)
       let pictures: ConversationImageAttachment[] | undefined
       // A repeat of a send the runtime holds a receipt for is answered from
@@ -1691,7 +1580,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       // starts the chat again and sends once more under the same id, on a
       // session whose chat log has the receipt.
       const carries = Boolean(attachments?.length || fileUploadIds?.length)
-      const receipt = carries ? await chat.commandReceipt({ sessionId: input.sessionId, commandId: id }) : 'none'
+      const receipt = carries ? await surface.commandReceipt({ sessionId: input.sessionId, commandId: id }) : 'none'
       // The ones this attempt staged, given back: nothing is made of them.
       if (receipt !== 'none' && carries)
         uploads.discard(grant.clientId, [
@@ -1716,10 +1605,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         } catch (error) {
           unkeep()
           uploads.settle(grant.clientId, id, false)
-          return refuse(
-            'unavailable',
-            copy.server.studioRpcRouter.aFileSentWithThis(error instanceof Error ? error.message : String(error)),
-          )
+          return refuse('unavailable', copy.server.studioRpcRouter.aFileSentWithThis(errorMessage(error)))
         }
       }
       if (attachments?.length && receipt === 'none') {
@@ -1745,7 +1631,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
           }
         })
       }
-      const sent = await chat
+      const sent = await surface
         .sendTurn({
           ...input,
           ...(kept.length ? { files: [...(input.files ?? []), ...kept.map(({ path }) => ({ path }))] } : {}),
@@ -1759,36 +1645,20 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
           // not recorded, nothing ran, and a retry may carry them again.
           if (!pictures && !kept.length) return
           const recorded =
-            (await chat.commandReceipt({ sessionId: input.sessionId, commandId: id }).catch(() => 'none')) === 'kept'
+            (await surface.commandReceipt({ sessionId: input.sessionId, commandId: id }).catch(() => 'none')) === 'kept'
           uploads.settle(grant.clientId, id, recorded)
           if (!recorded) unkeep()
         })
       return { ok: true, result: voice.redact(sent) }
     },
-    'session.interrupt': async ({ commandId, ...input }, { grant, voice, fingerprint }) => {
-      const chat = chatOr('session.interrupt')
-      if (isRefusal(chat)) return chat
-      const sent = await chat.interrupt({ ...input, commandId: runtimeId(grant, commandId), ...stamp(fingerprint) })
-      return { ok: true, result: voice.redact(sent) }
-    },
-    'session.respond': async ({ commandId, ...input }, { grant, voice, fingerprint }) => {
-      const chat = chatOr('session.respond')
-      if (isRefusal(chat)) return chat
-      const sent = await chat.respond({ ...input, commandId: runtimeId(grant, commandId), ...stamp(fingerprint) })
-      return { ok: true, result: voice.redact(sent) }
-    },
-    'session.setPermission': async ({ commandId, ...input }, { grant, voice, fingerprint }) => {
-      const chat = chatOr('session.setPermission')
-      if (isRefusal(chat)) return chat
-      const sent = await chat.setPermission({ ...input, commandId: runtimeId(grant, commandId), ...stamp(fingerprint) })
-      return { ok: true, result: voice.redact(sent) }
-    },
-    'session.setModel': async ({ commandId, ...input }, { grant, voice, fingerprint }) => {
-      const chat = chatOr('session.setModel')
-      if (isRefusal(chat)) return chat
-      const sent = await chat.setModel({ ...input, commandId: runtimeId(grant, commandId), ...stamp(fingerprint) })
-      return { ok: true, result: voice.redact(sent) }
-    },
+    'session.interrupt': (params, asking) =>
+      sessionCommand('session.interrupt', params, asking, (surface, command) => surface.interrupt(command)),
+    'session.respond': (params, asking) =>
+      sessionCommand('session.respond', params, asking, (surface, command) => surface.respond(command)),
+    'session.setPermission': (params, asking) =>
+      sessionCommand('session.setPermission', params, asking, (surface, command) => surface.setPermission(command)),
+    'session.setModel': (params, asking) =>
+      sessionCommand('session.setModel', params, asking, (surface, command) => surface.setModel(command)),
     'uploads.begin': (input, asking) => {
       // A file's bytes are only ever spent by `agentSync.receiveSetups` and
       // `homeMachine.send`, which ask the same of a grant: staged only by a
@@ -1798,51 +1668,21 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       // An extension's archive is only ever spent by `extension.install`, which is an owner's.
       if (input.purpose === 'extension' && !asking.grant.owner) return refuse('owner_required', OWNER_ONLY)
       const begun = uploads.begin(holder(asking), input)
-      return begun.ok
-        ? { ok: true, result: { uploadId: begun.uploadId, chunkBytes: begun.chunkBytes } }
-        : refused(begun)
+      return begun.ok ? ok({ uploadId: begun.uploadId, chunkBytes: begun.chunkBytes }) : refused(begun)
     },
     'uploads.append': (input, asking) => {
       const appended = uploads.append(holder(asking), input)
       return appended.ok ? { ok: true, result: { received: appended.received } } : refused(appended)
     },
     'uploads.discard': ({ uploadIds }, { grant }) => ({ ok: true, result: uploads.discard(grant.clientId, uploadIds) }),
-    'conversation.revert': ({ commandId, key: wire, ...input }, { grant, voice }) => {
-      const chat = chatOr('conversation.revert')
-      if (isRefusal(chat)) return chat
-      const key = resolve(wire, grant)
-      if (!key) return notFound(wire)
-      return once(
-        keptId('conversation.revert', grant, commandId),
-        async () => ({ ok: true as const, result: voice.redact(await chat.revert({ ...input, key })) }),
-        voice,
-        'conversation.revert',
-      )
-    },
-    'conversation.rewind': ({ commandId, key: wire, turnSeq }, { grant, voice }) => {
-      const chat = chatOr('conversation.rewind')
-      if (isRefusal(chat)) return chat
-      const key = resolve(wire, grant)
-      if (!key) return notFound(wire)
-      return once(
-        keptId('conversation.rewind', grant, commandId),
-        async () => ({ ok: true as const, result: voice.redact(await chat.rewind({ key, turnSeq })) }),
-        voice,
-        'conversation.rewind',
-      )
-    },
-    'conversation.handoff': ({ commandId, key: wire }, { grant, voice }) => {
-      const chat = chatOr('conversation.handoff')
-      if (isRefusal(chat)) return chat
-      const key = resolve(wire, grant)
-      if (!key) return notFound(wire)
-      return once(
-        keptId('conversation.handoff', grant, commandId),
-        async () => ({ ok: true as const, result: voice.redact(await chat.handoff({ key })) }),
-        voice,
-        'conversation.handoff',
-      )
-    },
+    'conversation.revert': ({ commandId, key: wire, ...input }, asking) =>
+      conversationOnce('conversation.revert', asking, { key: wire, commandId }, (surface, key) =>
+        surface.revert({ ...input, key }),
+      ),
+    'conversation.rewind': ({ turnSeq, ...named }, asking) =>
+      conversationOnce('conversation.rewind', asking, named, (surface, key) => surface.rewind({ key, turnSeq })),
+    'conversation.handoff': (named, asking) =>
+      conversationOnce('conversation.handoff', asking, named, (surface, key) => surface.handoff({ key })),
     // The fork is the conversation host's, as the tailnet lane's is: written
     // beside the chat, joined to its workspace's records under the name the
     // host gives it, and held under the client's command id. The answer is
@@ -1870,29 +1710,24 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         },
       }
     },
-    'conversation.attachment': async ({ ref }, { voice }) => {
-      const chat = chatOr('conversation.attachment')
-      if (isRefusal(chat)) return chat
-      return { ok: true, result: voice.redact(await chat.attachment(ref)) }
-    },
-    'conversation.planDocument': async ({ key: wire, planFilePath, ...input }, { context, grant, voice }) => {
-      const chat = chatOr('conversation.planDocument')
-      if (isRefusal(chat)) return chat
-      const key = resolve(wire, grant)
-      if (!key) return notFound(wire)
-      // The agent's own plan file is read to see whether it still holds the
-      // plan: for a client that is not an owner, only inside the folders
-      // Studio knows. Elsewhere, Studio keeps a copy of its own instead.
-      const own =
-        planFilePath !== undefined && (await folderAllowed(chat, { context, grant }, planFilePath, 'read'))
-          ? { planFilePath }
-          : {}
-      return { ok: true, result: voice.redact(await chat.planDocument({ ...key, ...input, ...own })) }
-    },
+    'conversation.attachment': ({ ref }, asking) =>
+      chatRead('conversation.attachment', asking, (surface) => surface.attachment(ref)),
+    'conversation.planDocument': ({ key: wire, planFilePath, ...input }, asking) =>
+      chat.ask('conversation.planDocument', (surface) =>
+        withKey(wire, asking, async (key) => {
+          // The agent's own plan file is read to see whether it still holds the
+          // plan: for a client that is not an owner, only inside the folders
+          // Studio knows. Elsewhere, Studio keeps a copy of its own instead.
+          const own =
+            planFilePath !== undefined && (await folderAllowed(surface, asking, planFilePath, 'read'))
+              ? { planFilePath }
+              : {}
+          return ok(asking.voice.redact(await surface.planDocument({ ...key, ...input, ...own })))
+        }),
+      ),
     'conversation.exportPage': async ({ key: wire, exportId, offset }, { grant, voice, context }) => {
-      const chat = chatOr('conversation.exportPage')
-      if (isRefusal(chat)) return chat
-      if (!chat.exportSource) return unserved('conversation.exportPage')
+      const surface = options.chat?.()
+      if (!surface?.exportSource) return unserved('conversation.exportPage')
       const key = resolve(wire, grant)
       if (!key) return notFound(wire)
       // Held for this client and this chat: an export id names nothing of another's.
@@ -1901,7 +1736,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       letGoOfStaleExports(clock)
       let kept = exportsHeld.get(held)
       if (offset === 0) {
-        const read = await chat.exportSource({ workspaceId: key.workspaceId, agentId: key.agentId })
+        const read = await surface.exportSource(ids(key))
         if (!read.ok)
           return read.code === 'not_found'
             ? notFound(wire)
@@ -1920,30 +1755,18 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       if (page.nextOffset === null) exportsHeld.delete(held)
       return { ok: true, result: page }
     },
-    'conversation.commands': async (input, { context, grant, voice }) => {
-      const chat = chatOr('conversation.commands')
-      if (isRefusal(chat)) return chat
-      // Asking for a folder's list may run its CLI there (a probe): a client
-      // that is not an owner names only a folder Studio knows it may change.
-      if (!(await folderAllowed(chat, { context, grant }, input.cwd, 'write')))
-        return refuse('not_found', UNKNOWN_FOLDER)
-      return { ok: true, result: { catalog: voice.redact(await chat.commands(input)) } }
-    },
-    'providers.list': async (input, { voice }) => {
-      const chat = chatOr('providers.list')
-      if (isRefusal(chat)) return chat
-      return { ok: true, result: voice.redact(await chat.providers(input)) }
-    },
-    'providers.models': async (input, { voice }) => {
-      const chat = chatOr('providers.models')
-      if (isRefusal(chat)) return chat
-      return { ok: true, result: voice.redact(await chat.providerModels(input)) }
-    },
-    'providers.secretStatus': async (input, { voice }) => {
-      const chat = chatOr('providers.secretStatus')
-      if (isRefusal(chat)) return chat
-      return { ok: true, result: voice.redact(await chat.secretStatus(input)) }
-    },
+    'conversation.commands': (input, asking) =>
+      chat.ask('conversation.commands', async (surface) => {
+        // Asking for a folder's list may run its CLI there (a probe): a client
+        // that is not an owner names only a folder Studio knows it may change.
+        if (!(await folderAllowed(surface, asking, input.cwd, 'write'))) return unknownFolder()
+        return ok({ catalog: asking.voice.redact(await surface.commands(input)) })
+      }),
+    'providers.list': (input, asking) => chatRead('providers.list', asking, (surface) => surface.providers(input)),
+    'providers.models': (input, asking) =>
+      chatRead('providers.models', asking, (surface) => surface.providerModels(input)),
+    'providers.secretStatus': (input, asking) =>
+      chatRead('providers.secretStatus', asking, (surface) => surface.secretStatus(input)),
     'files.search': (search, asking) => fileSystem.byPath.search(search, asking),
     'files.cancelSearch': ({ channel }, { context }) => fileSystem.byPath.cancelSearch(channel, context),
     'files.stat': async ({ path }, asking) => {
@@ -1958,240 +1781,166 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       const read = await fileSystem.byPath.repoRoot(folderPath, hostId, asking)
       return read.ok ? { ok: true, result: { repoRoot: read.result } } : read
     },
-    'session.list': async (input, { voice }) => {
-      const chat = chatOr('session.list')
-      if (isRefusal(chat)) return chat
-      return { ok: true, result: voice.redact(await chat.listSessions(input)) }
-    },
-    'session.stop': async ({ commandId, ...input }, { grant, voice, fingerprint }) => {
-      const chat = chatOr('session.stop')
-      if (isRefusal(chat)) return chat
-      const sent = await chat.stopSession({ ...input, commandId: runtimeId(grant, commandId), ...stamp(fingerprint) })
-      return { ok: true, result: voice.redact(sent) }
-    },
+    'session.list': (input, asking) => chatRead('session.list', asking, (surface) => surface.listSessions(input)),
+    'session.stop': (params, asking) =>
+      sessionCommand('session.stop', params, asking, (surface, command) => surface.stopSession(command)),
     // The runtime keeps no receipt for these, so a repeat under the same id
     // is answered here with the first answer, as a checkpoint's is.
-    'session.suspend': ({ commandId, ...input }, { grant, voice }) =>
-      sessionOnce('session.suspend', grant, commandId, voice, (chat) => chat.suspendSession(input)),
-    'session.mcpServerAction': ({ commandId, ...input }, { grant, voice }) =>
-      sessionOnce('session.mcpServerAction', grant, commandId, voice, (chat) => chat.mcpServerAction(input)),
-    'session.stopSubagent': ({ commandId, ...input }, { grant, voice }) =>
-      sessionOnce('session.stopSubagent', grant, commandId, voice, (chat) => chat.stopSubagent(input)),
-    'session.messageSubagent': ({ commandId, ...input }, { grant, voice }) =>
-      sessionOnce('session.messageSubagent', grant, commandId, voice, (chat) => chat.messageSubagent(input)),
-    'session.askSideQuestion': ({ commandId, ...input }, { grant, voice }) =>
-      sessionOnce('session.askSideQuestion', grant, commandId, voice, (chat) => chat.askSideQuestion(input)),
-    'session.cancelSideQuestion': async (input, { voice }) => {
-      const chat = chatOr('session.cancelSideQuestion')
-      if (isRefusal(chat)) return chat
-      return { ok: true, result: voice.redact(await chat.cancelSideQuestion(input)) }
-    },
-    'session.contextBreakdown': async (input, { voice }) => {
-      const chat = chatOr('session.contextBreakdown')
-      if (isRefusal(chat)) return chat
-      return { ok: true, result: voice.redact(await chat.contextBreakdown(input)) }
-    },
-    'session.terminalHandoff': ({ commandId, ...input }, { grant, voice }) => {
-      const chat = chatOr('session.terminalHandoff')
-      if (isRefusal(chat)) return chat
-      const handoff = chat.terminalHandoff
+    'session.suspend': ({ commandId, ...input }, asking) =>
+      chatOnce('session.suspend', asking, commandId, (surface) => surface.suspendSession(input)),
+    'session.mcpServerAction': ({ commandId, ...input }, asking) =>
+      chatOnce('session.mcpServerAction', asking, commandId, (surface) => surface.mcpServerAction(input)),
+    'session.stopSubagent': ({ commandId, ...input }, asking) =>
+      chatOnce('session.stopSubagent', asking, commandId, (surface) => surface.stopSubagent(input)),
+    'session.messageSubagent': ({ commandId, ...input }, asking) =>
+      chatOnce('session.messageSubagent', asking, commandId, (surface) => surface.messageSubagent(input)),
+    'session.askSideQuestion': ({ commandId, ...input }, asking) =>
+      chatOnce('session.askSideQuestion', asking, commandId, (surface) => surface.askSideQuestion(input)),
+    'session.cancelSideQuestion': (input, asking) =>
+      chatRead('session.cancelSideQuestion', asking, (surface) => surface.cancelSideQuestion(input)),
+    'session.contextBreakdown': (input, asking) =>
+      chatRead('session.contextBreakdown', asking, (surface) => surface.contextBreakdown(input)),
+    'session.terminalHandoff': async ({ commandId, ...input }, asking) => {
+      const handoff = options.chat?.()?.terminalHandoff
       if (!handoff) return unserved('session.terminalHandoff')
-      return sessionOnce('session.terminalHandoff', grant, commandId, voice, () => handoff(input))
+      return chatOnce('session.terminalHandoff', asking, commandId, () => handoff(input))
     },
-    'conversation.threads': async ({ workspaceId, workspaceRoot }, { grant, voice }) => {
-      const chat = chatOr('conversation.threads')
-      if (isRefusal(chat)) return chat
-      const root = historyRoot(workspaceId, workspaceRoot, grant)
-      if (!root) return refuse('not_found', copy.server.studioRpcRouter.noWorkspaceHere(workspaceId))
-      return { ok: true, result: voice.redact(await chat.threads({ workspaceId, workspaceRoot: root })) }
-    },
-    'conversation.search': async ({ workspaceId, workspaceRoot, ...search }, { grant, context, voice }) => {
-      const chat = chatOr('conversation.search')
-      if (isRefusal(chat)) return chat
-      const root = historyRoot(workspaceId, workspaceRoot, grant)
-      if (!root) return refuse('not_found', copy.server.studioRpcRouter.noWorkspaceHere(workspaceId))
-      const found = await chat.searchHistory(context.slot, { ...search, workspaceId, workspaceRoot: root })
-      return { ok: true, result: voice.redact(found) }
-    },
-    'conversation.cancelSearch': ({ requestId }, { context }) => {
-      const chat = chatOr('conversation.cancelSearch')
-      if (isRefusal(chat)) return chat
-      chat.cancelHistorySearch(context.slot, requestId)
-      return { ok: true, result: { ok: true } }
-    },
-    'conversation.approvalRules': async (_params, { grant, voice }) => {
-      const chat = chatOr('conversation.approvalRules')
-      if (isRefusal(chat)) return chat
-      const listed = voice.redact(await chat.approvalRules())
-      return { ok: true, result: grant.owner || !listed.ok ? listed : approvalRulesByProject(listed) }
-    },
-    'conversation.revokeApprovalRule': ({ commandId, ruleId }, { grant, voice }) =>
-      sessionOnce('conversation.revokeApprovalRule', grant, commandId, voice, (chat) =>
-        chat.revokeApprovalRule(ruleId),
-      ),
-    'providers.signIn': async (input, { voice }) => {
-      const chat = chatOr('providers.signIn')
-      if (isRefusal(chat)) return chat
-      return { ok: true, result: voice.redact(await chat.signIn(input)) }
-    },
-    'providers.setSecret': ({ commandId, ...input }, { grant, voice }) =>
-      sessionOnce('providers.setSecret', grant, commandId, voice, (chat) => chat.setSecret(input)),
-    'providers.clearSecret': ({ commandId, ...input }, { grant, voice }) =>
-      sessionOnce('providers.clearSecret', grant, commandId, voice, (chat) => chat.clearSecret(input)),
+    'conversation.threads': ({ workspaceId, workspaceRoot }, { grant, voice }) =>
+      chat.ask('conversation.threads', async (surface) => {
+        const root = historyRoot(workspaceId, workspaceRoot, grant)
+        if (!root) return refuse('not_found', copy.server.studioRpcRouter.noWorkspaceHere(workspaceId))
+        return ok(voice.redact(await surface.threads({ workspaceId, workspaceRoot: root })))
+      }),
+    'conversation.search': ({ workspaceId, workspaceRoot, ...search }, { grant, context, voice }) =>
+      chat.ask('conversation.search', async (surface) => {
+        const root = historyRoot(workspaceId, workspaceRoot, grant)
+        if (!root) return refuse('not_found', copy.server.studioRpcRouter.noWorkspaceHere(workspaceId))
+        return ok(
+          voice.redact(await surface.searchHistory(context.slot, { ...search, workspaceId, workspaceRoot: root })),
+        )
+      }),
+    'conversation.cancelSearch': ({ requestId }, { context }) =>
+      chat.read('conversation.cancelSearch', (surface) => {
+        surface.cancelHistorySearch(context.slot, requestId)
+        return { ok: true }
+      }),
+    'conversation.approvalRules': (_params, { grant, voice }) =>
+      chat.read('conversation.approvalRules', async (surface) => {
+        const listed = voice.redact(await surface.approvalRules())
+        return grant.owner || !listed.ok ? listed : approvalRulesByProject(listed)
+      }),
+    'conversation.revokeApprovalRule': ({ commandId, ruleId }, asking) =>
+      chatOnce('conversation.revokeApprovalRule', asking, commandId, (surface) => surface.revokeApprovalRule(ruleId)),
+    'providers.signIn': (input, asking) => chatRead('providers.signIn', asking, (surface) => surface.signIn(input)),
+    'providers.setSecret': ({ commandId, ...input }, asking) =>
+      chatOnce('providers.setSecret', asking, commandId, (surface) => surface.setSecret(input)),
+    'providers.clearSecret': ({ commandId, ...input }, asking) =>
+      chatOnce('providers.clearSecret', asking, commandId, (surface) => surface.clearSecret(input)),
 
     // ── Client tools ───────────────────────────────────────────────────────
 
-    'tools.offer': ({ toolset, reach }, { context }) => {
-      if (!options.tools) return unserved('tools.offer')
-      const offered = options.tools.offer(context.connectionId, toolset, reach)
-      return offered.ok
-        ? { ok: true, result: { toolset: offered.toolset, wireNames: offered.wireNames, reach: offered.reach } }
-        : refused(offered)
-    },
-    'tools.withdraw': ({ toolset }, { context }) => {
-      if (!options.tools) return unserved('tools.withdraw')
-      const withdrawn = options.tools.withdraw(context.connectionId, toolset)
-      return withdrawn.ok ? { ok: true, result: { withdrawn: withdrawn.withdrawn } } : refused(withdrawn)
-    },
+    'tools.offer': ({ toolset, reach }, { context }) =>
+      tools.ask('tools.offer', (registry) => {
+        const offered = registry.offer(context.connectionId, toolset, reach)
+        return offered.ok
+          ? ok({ toolset: offered.toolset, wireNames: offered.wireNames, reach: offered.reach })
+          : refused(offered)
+      }),
+    'tools.withdraw': ({ toolset }, { context }) =>
+      tools.ask('tools.withdraw', (registry) => {
+        const withdrawn = registry.withdraw(context.connectionId, toolset)
+        return withdrawn.ok ? ok({ withdrawn: withdrawn.withdrawn }) : refused(withdrawn)
+      }),
     // A client's focus hint once ranked where a call went. Nothing reads it
     // now: it is taken and dropped, so that a client that still sends it is answered.
-    'tools.focus': () => {
-      if (!options.tools) return unserved('tools.focus')
-      return { ok: true, result: {} }
-    },
-    'tools.catalog': (_params, { grant }) => {
-      if (!options.tools) return unserved('tools.catalog')
-      return { ok: true, result: { toolsets: options.tools.catalog({ clientId: grant.clientId, owner: grant.owner }) } }
-    },
-    'tools.grants': ({ key: wire }, { grant }) => {
-      if (!options.tools) return unserved('tools.grants')
-      const key = resolve(wire, grant)
-      if (!key) return notFound(wire)
-      return {
-        ok: true,
-        result: { grants: options.tools.grantsOf({ workspaceId: key.workspaceId, agentId: key.agentId }) },
-      }
-    },
-    'tools.grant': ({ key: wire, toolset, granted }, { grant }) => {
-      if (!options.tools) return unserved('tools.grant')
-      const key = resolve(wire, grant)
-      if (!key) return notFound(wire)
-      const answer = options.tools.grant({ workspaceId: key.workspaceId, agentId: key.agentId }, toolset, granted)
-      return answer.ok ? { ok: true, result: { grants: answer.grants } } : refused(answer)
-    },
+    'tools.focus': () => tools.read('tools.focus', () => ({})),
+    'tools.catalog': (_params, { grant }) =>
+      tools.read('tools.catalog', (registry) => ({
+        toolsets: registry.catalog({ clientId: grant.clientId, owner: grant.owner }),
+      })),
+    'tools.grants': ({ key: wire }, asking) =>
+      tools.ask('tools.grants', (registry) =>
+        withKey(wire, asking, (key) => ok({ grants: registry.grantsOf(ids(key)) })),
+      ),
+    'tools.grant': ({ key: wire, toolset, granted }, asking) =>
+      tools.ask('tools.grant', (registry) =>
+        withKey(wire, asking, (key) => {
+          const answer = registry.grant(ids(key), toolset, granted)
+          return answer.ok ? ok({ grants: answer.grants }) : refused(answer)
+        }),
+      ),
 
     // ── Pull requests ──────────────────────────────────────────────────────
 
-    'pullRequests.list': async (target) =>
-      options.pullRequests
-        ? { ok: true, result: await options.pullRequests.list(target) }
-        : unserved('pullRequests.list'),
-    'pullRequests.refresh': async (target) =>
-      options.pullRequests
-        ? { ok: true, result: await options.pullRequests.refresh(target) }
-        : unserved('pullRequests.refresh'),
-    'pullRequests.noteWork': (note) => {
-      if (!options.pullRequests) return unserved('pullRequests.noteWork')
-      // Answered at once: what it changes reports through
-      // `pullRequests.changed`, and a turn end must not wait on GitHub.
-      void options.pullRequests.noteWork(note).catch((error: unknown) => {
-        options.log?.(`A pull request note failed: ${error instanceof Error ? error.message : String(error)}`)
-      })
-      return { ok: true, result: {} }
-    },
-    'pullRequests.link': async (link) => {
-      if (!options.pullRequests) return unserved('pullRequests.link')
-      const linked = await options.pullRequests.link(link)
-      if (!linked.ok) return refuse(linked.code === 'not_a_pull_request' ? 'invalid_params' : 'claimed', linked.message)
-      return { ok: true, result: { recorded: linked.recorded, pullRequest: linked.pullRequest } }
-    },
-    'pullRequests.unwatch': async (unwatch) => {
-      if (!options.pullRequests?.unwatch) return unserved('pullRequests.unwatch')
-      return { ok: true, result: await options.pullRequests.unwatch(unwatch) }
-    },
+    'pullRequests.list': (target) => pullRequests.read('pullRequests.list', (record) => record.list(target)),
+    'pullRequests.refresh': (target) => pullRequests.read('pullRequests.refresh', (record) => record.refresh(target)),
+    // Answered at once: what these two change reports through
+    // `pullRequests.changed`, and a turn end must not wait on GitHub.
+    'pullRequests.noteWork': (note) =>
+      pullRequests.read('pullRequests.noteWork', (record) => {
+        void record.noteWork(note).catch((error: unknown) => {
+          options.log?.(`A pull request note failed: ${errorMessage(error)}`)
+        })
+        return {}
+      }),
+    'pullRequests.noteToolCall': (call) =>
+      pullRequests.read('pullRequests.noteToolCall', (record) => {
+        void record.noteToolCall(call).catch((error: unknown) => {
+          options.log?.(`A tool call could not be read for a pull request: ${errorMessage(error)}`)
+        })
+        return {}
+      }),
+    'pullRequests.link': (link) =>
+      pullRequests.ask('pullRequests.link', async (record) => {
+        const linked = await record.link(link)
+        if (!linked.ok)
+          return refuse(linked.code === 'not_a_pull_request' ? 'invalid_params' : 'claimed', linked.message)
+        return ok({ recorded: linked.recorded, pullRequest: linked.pullRequest })
+      }),
+    'pullRequests.unwatch': (unwatch) =>
+      serve('pullRequests.unwatch', options.pullRequests?.unwatch && options.pullRequests, (record) =>
+        record.unwatch!(unwatch),
+      ),
     // A chat's "Create PR", every step in its checkout here, for a client that
     // may drive the chat (a paired desktop's window among them). A chat with
     // no checkout here has no state to show; a step asked of one anyway is
     // refused in the core's words. Only an owner is told where the checkout
     // is on this disk.
-    'pullRequests.createState': async ({ conversation }, { grant, voice }) => {
-      const creation = options.pullRequestCreation
-      if (!creation) return unserved('pullRequests.createState')
-      const read = await creation.state(conversation)
-      if (!isChatPullRequestRefusal(read))
-        return {
-          ok: true,
-          result: { state: read.state && !grant.owner ? { ...read.state, gitRoot: null } : read.state },
-        }
-      return refusedChat(read, voice, 'pullRequests.createState') ?? { ok: true, result: { state: null } }
-    },
-    'pullRequests.draft': async ({ conversation, draftId }, { grant, voice }) => {
-      const creation = options.pullRequestCreation
-      if (!creation) return unserved('pullRequests.draft')
-      const drafted = await creation.draft(conversation, `client:${grant.clientId}`, draftId)
-      if (!isChatPullRequestRefusal(drafted)) return { ok: true, result: drafted }
-      return (
-        refusedChat(drafted, voice, 'pullRequests.draft') ??
-        voice.failed('unavailable', drafted.refused.message, 'pullRequests.draft')
-      )
-    },
-    'pullRequests.draftCancel': ({ conversation, draftId }, { grant }) => {
-      if (!options.pullRequestCreation) return unserved('pullRequests.draftCancel')
-      options.pullRequestCreation.cancelDraft(conversation, `client:${grant.clientId}`, draftId)
-      return { ok: true, result: {} }
-    },
-    'pullRequests.push': ({ conversation, commandId, pin }, { grant, voice }) => {
-      const creation = options.pullRequestCreation
-      if (!creation) return unserved('pullRequests.push')
-      return once(
-        keptId('pullRequests.push', grant, commandId),
-        async () => {
-          const pushed = await creation.push(conversation, pin)
-          if (!isChatPullRequestRefusal(pushed)) return { ok: true as const, result: pushed }
-          return (
-            refusedChat(pushed, voice, 'pullRequests.push') ??
-            voice.failed('unavailable', pushed.refused.message, 'pullRequests.push')
-          )
-        },
-        voice,
-        'pullRequests.push',
-      )
-    },
-    'pullRequests.create': ({ conversation, commandId, title, body, pin }, { grant, voice }) => {
-      const creation = options.pullRequestCreation
-      if (!creation) return unserved('pullRequests.create')
-      return once(
-        keptId('pullRequests.create', grant, commandId),
-        async () => {
-          const created = await creation.create(conversation, { title, body }, pin)
-          if (!isChatPullRequestRefusal(created)) return { ok: true as const, result: created }
-          return (
-            refusedChat(created, voice, 'pullRequests.create') ??
-            voice.failed('unavailable', created.refused.message, 'pullRequests.create')
-          )
-        },
-        voice,
-        'pullRequests.create',
-      )
-    },
-    'pullRequests.noteToolCall': (call) => {
-      if (!options.pullRequests) return unserved('pullRequests.noteToolCall')
-      // Answered at once, like a note: what it records reports through
-      // `pullRequests.changed`.
-      void options.pullRequests.noteToolCall(call).catch((error: unknown) => {
-        options.log?.(
-          `A tool call could not be read for a pull request: ${error instanceof Error ? error.message : String(error)}`,
-        )
-      })
-      return { ok: true, result: {} }
-    },
+    'pullRequests.createState': ({ conversation }, { grant, voice }) =>
+      creation.ask('pullRequests.createState', async (chats) => {
+        const read = await chats.state(conversation)
+        if (isChatPullRequestRefusal(read))
+          return refusedChat(read, voice, 'pullRequests.createState') ?? ok({ state: null })
+        return ok({ state: read.state && !grant.owner ? { ...read.state, gitRoot: null } : read.state })
+      }),
+    'pullRequests.draft': ({ conversation, draftId }, { grant, voice }) =>
+      creation.ask('pullRequests.draft', async (chats) =>
+        pullRequestStep(
+          await chats.draft(conversation, `client:${grant.clientId}`, draftId),
+          voice,
+          'pullRequests.draft',
+        ),
+      ),
+    'pullRequests.draftCancel': ({ conversation, draftId }, { grant }) =>
+      creation.read('pullRequests.draftCancel', (chats) => {
+        chats.cancelDraft(conversation, `client:${grant.clientId}`, draftId)
+        return {}
+      }),
+    'pullRequests.push': ({ conversation, commandId, pin }, asking) =>
+      creation.change('pullRequests.push', asking, commandId, async (chats) =>
+        pullRequestStep(await chats.push(conversation, pin), asking.voice, 'pullRequests.push'),
+      ),
+    'pullRequests.create': ({ conversation, commandId, title, body, pin }, asking) =>
+      creation.change('pullRequests.create', asking, commandId, async (chats) =>
+        pullRequestStep(await chats.create(conversation, { title, body }, pin), asking.voice, 'pullRequests.create'),
+      ),
 
     // ── Local servers ──────────────────────────────────────────────────────
 
-    'workspaces.list': async (_params, { voice }) =>
-      options.discovery
-        ? { ok: true, result: { workspaces: voice.redact(await options.discovery.workspaces()) } }
-        : unserved('workspaces.list'),
+    'workspaces.list': (_params, { voice }) =>
+      serve('workspaces.list', options.discovery, async (discovery) => ({
+        workspaces: voice.redact(await discovery.workspaces()),
+      })),
     'cliRuntimes.list': async ({ cli }, { voice }) =>
       options.discovery ? discovered(await options.discovery.runtimes(cli), voice) : unserved('cliRuntimes.list'),
     'workspaces.checkout': async ({ workspaceId }, { voice }) =>
@@ -2209,28 +1958,21 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
             voice,
           )
         : unserved('workspaces.extensions'),
-    'hosts.list': async (asked) =>
-      options.hosts ? { ok: true, result: await options.hosts.list(asked) } : unserved('hosts.list'),
-    'localServers.list': async (target) =>
-      options.localServers
-        ? { ok: true, result: await options.localServers.list(target) }
-        : unserved('localServers.list'),
-    'localServers.run': async (server) => {
-      if (!options.localServers) return unserved('localServers.run')
-      // Answered once the run has started; its port opening reports through
-      // `localServers.changed`.
-      const started = await options.localServers.run(server)
-      return started.ok ? { ok: true, result: { started: true } } : refused(started)
-    },
-    'localServers.stop': async (server) => {
-      if (!options.localServers) return unserved('localServers.stop')
-      const stopped = await options.localServers.stop(server)
-      return stopped.ok ? { ok: true, result: { stopped: stopped.stopped } } : refused(stopped)
-    },
-    'localServers.remove': async (server) =>
-      options.localServers
-        ? { ok: true, result: await options.localServers.remove(server) }
-        : unserved('localServers.remove'),
+    'hosts.list': (asked) => serve('hosts.list', options.hosts, (hosts) => hosts.list(asked)),
+    'localServers.list': (target) => localServers.read('localServers.list', (servers) => servers.list(target)),
+    // Answered once the run has started; its port opening reports through
+    // `localServers.changed`.
+    'localServers.run': (server) =>
+      localServers.ask('localServers.run', async (servers) => {
+        const started = await servers.run(server)
+        return started.ok ? ok({ started: true }) : refused(started)
+      }),
+    'localServers.stop': (server) =>
+      localServers.ask('localServers.stop', async (servers) => {
+        const stopped = await servers.stop(server)
+        return stopped.ok ? ok({ stopped: stopped.stopped }) : refused(stopped)
+      }),
+    'localServers.remove': (server) => localServers.read('localServers.remove', (servers) => servers.remove(server)),
     // A linked server published on this machine's tailnet, for a person who
     // views its chat from a paired machine; the one local servers method a
     // paired device reaches (local-server-share.ts says why).
@@ -2240,46 +1982,27 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         { localServers: options.localServers, tailnet: options.tailnet },
         server,
       )
-      return answer.ok
-        ? { ok: true, result: { url: answer.url, shared: answer.shared, localPort: answer.localPort } }
-        : refused(answer)
+      return answer.ok ? ok({ url: answer.url, shared: answer.shared, localPort: answer.localPort }) : refused(answer)
     },
     // Read on each ask; a stop reads the machine again before it signals.
-    'processes.list': async () =>
-      options.processes ? { ok: true, result: await options.processes.list() } : unserved('processes.list'),
-    'processes.stop': async ({ ids }) =>
-      options.processes ? { ok: true, result: await options.processes.stop(ids) } : unserved('processes.stop'),
+    'processes.list': () => serve('processes.list', options.processes, (processes) => processes.list()),
+    'processes.stop': ({ ids }) => serve('processes.stop', options.processes, (processes) => processes.stop(ids)),
     // Titles as every read redacts them; addresses without their query,
     // fragment or userinfo for a connection that is not an owner's.
-    'browserTabs.list': async (_params, { grant, voice }) =>
-      options.browserTabs
-        ? {
-            ok: true,
-            result: {
-              tabs: tabsForReader(await options.browserTabs.list(), {
-                owner: grant.owner,
-                redact: (value) => voice.redact(value),
-              }),
-            },
-          }
-        : unserved('browserTabs.list'),
+    'browserTabs.list': (_params, { grant, voice }) =>
+      serve('browserTabs.list', options.browserTabs, async (tabs) => ({
+        tabs: tabsForReader(await tabs.list(), { owner: grant.owner, redact: (value) => voice.redact(value) }),
+      })),
+    'browserTabs.close': ({ tabId }) =>
+      serve('browserTabs.close', options.browserTabs, async (tabs) => ({ closed: await tabs.close(tabId) })),
     // A chat container's chats, as this desktop last read them: the workspace
     // only to a grant that may read workspaces, as that server would answer.
     'containerChats.list': (_params, { grant, voice }) =>
-      options.containerChats
-        ? {
-            ok: true,
-            result: voice.redact({
-              chats: options.containerChats.list({
-                workspaces: grant.owner || studioScopesGrant(grant.scopes, 'workspaces:read'),
-              }),
-            }),
-          }
-        : unserved('containerChats.list'),
-    'browserTabs.close': async ({ tabId }) =>
-      options.browserTabs
-        ? { ok: true, result: { closed: await options.browserTabs.close(tabId) } }
-        : unserved('browserTabs.close'),
+      serve('containerChats.list', options.containerChats, (chats) =>
+        voice.redact({
+          chats: chats.list({ workspaces: grant.owner || studioScopesGrant(grant.scopes, 'workspaces:read') }),
+        }),
+      ),
 
     // ── Terminals ──────────────────────────────────────────────────────────
     // An owner's only, a browser tab of the owner's included. An owner's connection other
@@ -2287,73 +2010,65 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     // person typed or a launch's MCP secrets.
 
     'terminal.list': (_params, { context }) =>
-      terminal('terminal.list', (terminals) => ({
-        sessions: context.ownWindow
-          ? terminals.list()
-          : terminals.list().map((session) => projectTerminalSession(session)),
+      terminals.read('terminal.list', (all) => ({
+        sessions: context.ownWindow ? all.list() : all.list().map((session) => projectTerminalSession(session)),
       })),
     'terminal.status': ({ sessionId }, { context }) =>
-      terminal('terminal.status', (terminals) => terminals.status(sessionId, caller(context))),
+      terminals.read('terminal.status', (all) => all.status(sessionId, caller(context))),
     'terminal.open': ({ commandId: _id, ...params }, { context }) =>
-      terminal('terminal.open', (terminals) => terminals.open(params, caller(context))),
+      terminals.read('terminal.open', (all) => all.open(params, caller(context))),
     'terminal.resume': ({ commandId: _id, ...params }, { context }) =>
-      terminal('terminal.resume', (terminals) => terminals.resume(params, caller(context))),
+      terminals.read('terminal.resume', (all) => all.resume(params, caller(context))),
     'terminal.write': (params, { grant }) =>
-      terminal('terminal.write', (terminals) => ({ written: terminals.write(params, grant.clientId) })),
+      terminals.read('terminal.write', (all) => ({ written: all.write(params, grant.clientId) })),
     'terminal.ack': ({ sessionId, units }, { context }) =>
-      terminal('terminal.ack', (terminals) => {
-        terminals.ack(sessionId, units, caller(context))
+      terminals.read('terminal.ack', (all) => {
+        all.ack(sessionId, units, caller(context))
         return {}
       }),
     'terminal.resize': ({ sessionId, cols, rows }) =>
-      terminal('terminal.resize', (terminals) => {
-        terminals.resize(sessionId, cols, rows)
+      terminals.read('terminal.resize', (all) => {
+        all.resize(sessionId, cols, rows)
         return {}
       }),
     'terminal.setVisible': ({ sessionId, visible, freshPane }, { context }) =>
-      terminal('terminal.setVisible', (terminals) => {
-        terminals.setVisible(sessionId, visible, freshPane === true, caller(context))
+      terminals.read('terminal.setVisible', (all) => {
+        all.setVisible(sessionId, visible, freshPane === true, caller(context))
         return {}
       }),
     'terminal.suspend': ({ sessionId }) =>
-      terminal('terminal.suspend', (terminals) => {
-        terminals.suspend(sessionId)
+      terminals.read('terminal.suspend', (all) => {
+        all.suspend(sessionId)
         return {}
       }),
     'terminal.close': ({ sessionId }) =>
-      terminal('terminal.close', (terminals) => {
-        terminals.close(sessionId)
+      terminals.read('terminal.close', (all) => {
+        all.close(sessionId)
         return {}
       }),
     'terminal.setReapExempt': ({ sessionId, exempt }) =>
-      terminal('terminal.setReapExempt', (terminals) => {
-        terminals.setReapExempt(sessionId, exempt)
+      terminals.read('terminal.setReapExempt', (all) => {
+        all.setReapExempt(sessionId, exempt)
         return {}
       }),
     'terminal.takeUndeliveredPrompts': () =>
-      terminal('terminal.takeUndeliveredPrompts', (terminals) => ({ prompts: terminals.takeUndeliveredPrompts() })),
+      terminals.read('terminal.takeUndeliveredPrompts', (all) => ({ prompts: all.takeUndeliveredPrompts() })),
     'terminal.configure': (policy) =>
-      terminal('terminal.configure', (terminals) => {
-        terminals.configure(policy)
+      terminals.read('terminal.configure', (all) => {
+        all.configure(policy)
         return {}
       }),
-    'terminal.peek': async ({ sessionId }) =>
-      options.terminalAgents
-        ? { ok: true, result: await options.terminalAgents.peek(sessionId) }
-        : unserved('terminal.peek'),
-    'terminal.refreshPullRequests': async ({ sessionId }) =>
-      options.terminalAgents
-        ? { ok: true, result: { asked: await options.terminalAgents.refreshPullRequests(sessionId) } }
-        : unserved('terminal.refreshPullRequests'),
+    'terminal.peek': ({ sessionId }) =>
+      serve('terminal.peek', options.terminalAgents, (agents) => agents.peek(sessionId)),
+    'terminal.refreshPullRequests': ({ sessionId }) =>
+      serve('terminal.refreshPullRequests', options.terminalAgents, async (agents) => ({
+        asked: await agents.refreshPullRequests(sessionId),
+      })),
 
     // ── Agent CLIs and launch settings ─────────────────────────────────────
 
-    ...createStudioAgentSettingsHandlers({
-      ...(options.runtimes ? { runtimes: options.runtimes } : {}),
-      ...(options.agentSettings ? { settings: options.agentSettings } : {}),
-      mayName,
-    }),
-    ...createStudioAgentSetupHandlers({ ...(options.agentSetup ? { setup: options.agentSetup } : {}), mayName }),
+    ...createStudioAgentSettingsHandlers(options.runtimes, options.agentSettings, mayName),
+    ...createStudioAgentSetupHandlers(options.agentSetup, mayName),
 
     // ── Files on this machine, by path ─────────────────────────────────────
 
@@ -2365,56 +2080,57 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
 
     // ── The worktrees its agents run in, and settled chats ─────────────────
 
-    ...worktreesHandlers,
+    ...createStudioWorktreesHandlers(options.worktrees, keep),
 
     // ── The desktop's own windows' workspace registry ──────────────────────
 
-    ...createStudioWorkspaceSyncHandlers({
-      ...(options.workspaceSync ? { sync: options.workspaceSync } : {}),
-      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
-    }),
+    ...createStudioWorkspaceSyncHandlers(options.workspaceSync, keep),
 
     // ── What the Studio is extended with ───────────────────────────────────
 
-    ...extensionsRouting,
+    ...createStudioExtensionsHandlers({
+      extensions: options.extensions,
+      cliCatalogue: options.cliCatalogue,
+      kept: keep,
+      mayName,
+    }),
 
     // ── Who may reach the agents from this machine ─────────────────────────
 
-    ...accessRouting,
+    ...createStudioAccessHandlers(options.access, keep),
+
     // ── The browsers paired with the web listener ──────────────────────────
 
-    ...webDevicesRouting,
+    ...createStudioWebDevicesHandlers(() => options.webDevices?.() ?? null, keep),
+
     // ── What a web tab asks of the Studio that served it ───────────────────
 
-    ...webTabRouting,
+    ...createStudioWebTabHandlers(() => options.webTab?.() ?? null, keep),
 
     // ── Who reaches this machine over the tailnet, and the machines it drives ──
 
-    ...tailnetRouting,
+    ...createStudioTailnetHandlers(options.tailnet, keep),
+
     // ── Readiness ──────────────────────────────────────────────────────────
 
     // What the machine has is a providers read; what waits names schedules
     // (from their prompts) and watched pull requests, which are the chats'
     // business, so a grant that cannot read chats is told none of it.
-    'environment.readiness': async (_params, { grant, voice }) => {
-      if (!options.readiness) return unserved('environment.readiness')
-      const read = await options.readiness()
-      const waiting = grant.owner || studioScopesGrant(grant.scopes, 'conversation:read') ? read.waiting : []
-      return { ok: true, result: voice.redact({ ...read, waiting }) }
-    },
+    'environment.readiness': (_params, { grant, voice }) =>
+      serve('environment.readiness', options.readiness, async (readiness) => {
+        const read = await readiness()
+        const waiting = grant.owner || studioScopesGrant(grant.scopes, 'conversation:read') ? read.waiting : []
+        return voice.redact({ ...read, waiting })
+      }),
 
     // ── For the desktop that holds this Studio ─────────────────────────────
 
     // Only the shell's own connection reaches here (the dispatch refuses
     // every other with `shell` in the table).
-    'environment.windowTicket': async (params) => {
-      if (!options.environmentAccess) return unserved('environment.windowTicket')
-      try {
-        return { ok: true, result: await options.environmentAccess.windowTicket(params) }
-      } catch (error) {
-        return refuse('unavailable', error instanceof Error ? error.message : String(error))
-      }
-    },
+    'environment.windowTicket': (params) =>
+      environment.ask('environment.windowTicket', (access) =>
+        attempt('unavailable', () => access.windowTicket(params)),
+      ),
     // The validator held the scopes to the carried ceiling, and the grant is an
     // owner's only where the desktop says that the device is the owner's own
     // there. A ticket names the Studio that the device asked the desktop for:
@@ -2425,101 +2141,56 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       if (!access?.deviceTicket) return unserved('environment.deviceTicket')
       if (environmentId !== options.info().environment.id)
         return refuse('not_found', copy.server.studioRpcRouter.notTheServerAsked)
-      try {
-        return {
-          ok: true,
-          result: await access.deviceTicket({
-            deviceId,
-            name,
-            scopes,
-            asOwner: owner === true,
-            owner: context.connectionId,
-          }),
-        }
-      } catch (error) {
-        return refuse('unavailable', error instanceof Error ? error.message : String(error))
-      }
+      return attempt('unavailable', () =>
+        access.deviceTicket!({ deviceId, name, scopes, asOwner: owner === true, owner: context.connectionId }),
+      )
     },
-    'environment.work': () => {
-      if (!options.work) return unserved('environment.work')
-      return { ok: true, result: options.work() }
-    },
-    'environment.launchFiles': (params) => {
-      if (!options.terminalHost) return unserved('environment.launchFiles')
-      try {
-        return { ok: true, result: options.terminalHost.launchFiles(params) }
-      } catch (error) {
-        return refuse('unavailable', error instanceof Error ? error.message : String(error))
-      }
-    },
-    'environment.terminalProcesses': async (params) => {
-      if (!options.terminalHost) return unserved('environment.terminalProcesses')
-      return { ok: true, result: await options.terminalHost.processes(params) }
-    },
-    'environment.pluginCopy': async () => {
-      if (!options.terminalHost) return unserved('environment.pluginCopy')
-      try {
-        return { ok: true, result: await options.terminalHost.pluginCopy() }
-      } catch (error) {
-        return refuse('unavailable', error instanceof Error ? error.message : String(error))
-      }
-    },
-    'environment.git': async (params) => {
-      if (!options.machine) return unserved('environment.git')
-      try {
-        return { ok: true, result: await options.machine.git(params) }
-      } catch (error) {
-        return refuse('invalid_params', error instanceof Error ? error.message : String(error))
-      }
-    },
-    'environment.home': () => {
-      if (!options.machine) return unserved('environment.home')
-      return { ok: true, result: options.machine.home() }
-    },
-    'environment.detectClis': async (params) => {
-      if (!options.machine) return unserved('environment.detectClis')
-      return {
-        ok: true,
-        result: { results: await options.machine.detectClis(params.requests, { force: params.force === true }) },
-      }
-    },
-    'environment.run': async (params) => {
-      if (!options.machine) return unserved('environment.run')
-      try {
-        return { ok: true, result: await options.machine.run(params) }
-      } catch (error) {
-        return refuse('invalid_params', error instanceof Error ? error.message : String(error))
-      }
-    },
-    'environment.launchTokens': (params) => {
-      if (!options.launchTokens) return unserved('environment.launchTokens')
-      return { ok: true, result: { held: options.launchTokens(params) } }
-    },
-    'environment.revokeWindow': async ({ windowKey }) => {
-      if (!options.environmentAccess) return unserved('environment.revokeWindow')
-      options.environmentAccess.revokeWindow(windowKey)
-      return { ok: true, result: { revoked: true } }
-    },
+    'environment.work': () => serve('environment.work', options.work, (work) => work()),
+    'environment.launchFiles': async (params) =>
+      terminalHost
+        ? attempt('unavailable', () => terminalHost.launchFiles(params))
+        : unserved('environment.launchFiles'),
+    'environment.terminalProcesses': (params) =>
+      serve('environment.terminalProcesses', terminalHost, (host) => host.processes(params)),
+    'environment.pluginCopy': async () =>
+      terminalHost ? attempt('unavailable', () => terminalHost.pluginCopy()) : unserved('environment.pluginCopy'),
+    'environment.git': async (params) =>
+      machine ? attempt('invalid_params', () => machine.git(params)) : unserved('environment.git'),
+    'environment.home': () => serve('environment.home', machine, (own) => own.home()),
+    'environment.detectClis': (params) =>
+      serve('environment.detectClis', machine, async (own) => ({
+        results: await own.detectClis(params.requests, { force: params.force === true }),
+      })),
+    'environment.run': async (params) =>
+      machine ? attempt('invalid_params', () => machine.run(params)) : unserved('environment.run'),
+    'environment.launchTokens': (params) =>
+      serve('environment.launchTokens', options.launchTokens, (hold) => ({ held: hold(params) })),
+    'environment.revokeWindow': ({ windowKey }) =>
+      environment.read('environment.revokeWindow', (access) => {
+        access.revokeWindow(windowKey)
+        return { revoked: true }
+      }),
     // A CLI's login here: the provider (a chat's, a CLI's own id, or GitHub's)
     // names a flow this server knows, never a command line.
     // A chat that it names signs in to the folder that its agent runs with.
-    'providers.signInStart': ({ commandId, providerId, workspaceId, agentId }, { grant, voice }) =>
-      signInOnce('providers.signInStart', grant, commandId, voice, async (table) => {
+    'providers.signInStart': ({ commandId, providerId, workspaceId, agentId }, asking) =>
+      signInOnce('providers.signInStart', asking, commandId, (table) => {
         const cli = signInCli(providerId)
         if (!cli) return { ok: false as const, message: copy.server.studioRpcRouter.thisChatHasNoCLI }
         const chat = workspaceId && agentId ? { workspaceId, agentId } : undefined
-        return table.start(cli, chat && chatAgentSetup(chat), chat, askedFromElsewhere(grant))
+        return table.start(cli, chat && chatAgentSetup(chat), chat, askedFromElsewhere(asking.grant))
       }),
-    'providers.signInPaste': ({ commandId, id, code }, { grant, voice }) =>
-      signInOnce('providers.signInPaste', grant, commandId, voice, async (table) => table.paste(id, code)),
-    'providers.signInWait': ({ commandId, id }, { grant, voice }) =>
-      signInOnce('providers.signInWait', grant, commandId, voice, (table) => table.wait(id)),
-    'providers.signInCancel': ({ commandId, id }, { grant, voice }) =>
-      signInOnce('providers.signInCancel', grant, commandId, voice, async (table) => {
+    'providers.signInPaste': ({ commandId, id, code }, asking) =>
+      signInOnce('providers.signInPaste', asking, commandId, (table) => table.paste(id, code)),
+    'providers.signInWait': ({ commandId, id }, asking) =>
+      signInOnce('providers.signInWait', asking, commandId, (table) => table.wait(id)),
+    'providers.signInCancel': ({ commandId, id }, asking) =>
+      signInOnce('providers.signInCancel', asking, commandId, (table) => {
         table.cancel(id)
         return { ok: true }
       }),
-    ...createStudioAgentSkillsHandlers({ ...(options.agentSkills ? { skills: options.agentSkills } : {}), mayName }),
+
+    ...createStudioAgentSkillsHandlers(options.agentSkills, mayName),
 
     // ── Modules ────────────────────────────────────────────────────────────
     // A module's declared methods. A read is answered each time; an operate
@@ -2527,13 +2198,13 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     // namespace, so a handler that sends to a chat is answered from the
     // chat's receipt on a retry rather than sending twice.
 
-    'extension.read': (params, { grant, context }) => moduleCall('extension.read', params, grant, context, undefined),
-    'extension.operate': ({ commandId, ...params }, { grant, context, voice }) =>
-      once(
-        keptId('extension.operate', grant, commandId),
-        () => moduleCall('extension.operate', params, grant, context, runtimeId(grant, commandId)),
-        voice,
+    'extension.read': (params, asking) => moduleCall('extension.read', params, asking),
+    'extension.operate': ({ commandId, ...params }, asking) =>
+      keep(
         'extension.operate',
+        asking,
+        commandId,
+        () => moduleCall('extension.operate', params, asking, runtimeId(asking.grant, commandId)),
         operateRefusedBefore,
       ),
 
@@ -2543,114 +2214,74 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     // An action is a mutation, audited under its command id. It is not kept in the answers that a resend is
     // matched on: a viewer belongs to one connection, so an action sent again on a new connection names a viewer
     // that is gone and is dropped, and kept panel actions would push out the receipts of chat commands.
-    'surfaces.act': ({ viewer, up }, { context }) => {
-      const surfaces = options.modules?.surfaces() ?? null
-      if (!surfaces) return unserved('surfaces.act')
-      surfaces.act(context.connectionId, viewer, up)
-      return { ok: true, result: {} }
-    },
+    'surfaces.act': ({ viewer, up }, { context }) =>
+      surfaces.read('surfaces.act', (hub) => {
+        hub.act(context.connectionId, viewer, up)
+        return {}
+      }),
     // What a person typed in a panel's SecretField, for the extension's own secrets: never for the panel's worker.
-    'surfaces.saveSecret': ({ viewer, secret, commandId }, { grant, context, voice }) => {
-      const surfaces = options.modules?.surfaces() ?? null
-      if (!surfaces) return unserved('surfaces.saveSecret')
-      return once(
-        keptId('surfaces.saveSecret', grant, commandId),
-        async () => {
-          const saved = await surfaces.saveSecret(
-            context.connectionId,
-            viewer,
-            secret,
-            extensionInvokerOfGrant(grant, context),
-          )
-          return saved.ok ? { ok: true as const, result: {} } : refuse('conflict', saved.message)
-        },
-        voice,
-        'surfaces.saveSecret',
-      )
-    },
-    'agentSurfaces.act': ({ viewer, up }, { context }) => {
-      const surfaces = options.agentSurfaces
-      if (!surfaces) return unserved('agentSurfaces.act')
-      surfaces.act(context.connectionId, viewer, up)
-      return { ok: true, result: {} }
-    },
+    'surfaces.saveSecret': ({ viewer, secret, commandId }, asking) =>
+      surfaces.change('surfaces.saveSecret', asking, commandId, async (hub) => {
+        const { grant, context } = asking
+        const invoker = extensionInvokerOfGrant(grant, context)
+        const saved = await hub.saveSecret(context.connectionId, viewer, secret, invoker)
+        return saved.ok ? ok({}) : refuse('conflict', saved.message)
+      }),
+    'surfaces.reopen': ({ viewer, args }, { grant, context }) =>
+      surfaces.read('surfaces.reopen', (hub) => {
+        hub.reopen(context.connectionId, viewer, args, {
+          surface: surfaceInvokerOfGrant(grant),
+          extension: extensionInvokerOfGrant(grant, context),
+        })
+        return {}
+      }),
+    'agentSurfaces.act': ({ viewer, up }, { context }) =>
+      serve('agentSurfaces.act', options.agentSurfaces, (drawn) => {
+        drawn.act(context.connectionId, viewer, up)
+        return {}
+      }),
     // A person's answer to an agent that asked for a secret. The value goes to the asks alone: the audit names the
     // chat and the outcome, and a refusal is one of their own sentences, never what was sent.
-    'agentSecrets.save': ({ key: asked, name, values, commandId }, { grant, voice }) => {
-      const secrets = options.agentSecrets
-      if (!secrets) return unserved('agentSecrets.save')
-      const key = resolve(asked, grant)
-      if (!key) return notFound(asked)
-      return once(
-        keptId('agentSecrets.save', grant, commandId),
-        async () => {
-          const saved = await secrets.answer(key, name, values, grant.owner ? null : grant.name)
-          return saved.ok ? { ok: true as const, result: {} } : refuse('conflict', saved.message)
-        },
-        voice,
-        'agentSecrets.save',
-      )
-    },
-    'agentSecrets.dismiss': ({ key: asked, name, commandId }, { grant, voice }) => {
-      const secrets = options.agentSecrets
-      if (!secrets) return unserved('agentSecrets.dismiss')
-      const key = resolve(asked, grant)
-      if (!key) return notFound(asked)
-      return once(
-        keptId('agentSecrets.dismiss', grant, commandId),
-        async () => {
-          const done = await secrets.dismiss(key, name, grant.owner ? null : grant.name)
-          return done.ok ? { ok: true as const, result: {} } : refuse('conflict', done.message)
-        },
-        voice,
-        'agentSecrets.dismiss',
-      )
-    },
-    'surfaces.reopen': ({ viewer, args }, { grant, context }) => {
-      const surfaces = options.modules?.surfaces() ?? null
-      if (!surfaces) return unserved('surfaces.reopen')
-      surfaces.reopen(context.connectionId, viewer, args, {
-        surface: surfaceInvokerOfGrant(grant),
-        extension: extensionInvokerOfGrant(grant, context),
-      })
-      return { ok: true, result: {} }
-    },
+    'agentSecrets.save': ({ key: wire, name, values, commandId }, asking) =>
+      secrets.ask('agentSecrets.save', (asks) =>
+        withKey(wire, asking, (key) =>
+          keep('agentSecrets.save', asking, commandId, async () => {
+            const saved = await asks.answer(key, name, values, asking.grant.owner ? null : asking.grant.name)
+            return saved.ok ? ok({}) : refuse('conflict', saved.message)
+          }),
+        ),
+      ),
+    'agentSecrets.dismiss': ({ key: wire, name, commandId }, asking) =>
+      secrets.ask('agentSecrets.dismiss', (asks) =>
+        withKey(wire, asking, (key) =>
+          keep('agentSecrets.dismiss', asking, commandId, async () => {
+            const done = await asks.dismiss(key, name, asking.grant.owner ? null : asking.grant.name)
+            return done.ok ? ok({}) : refuse('conflict', done.message)
+          }),
+        ),
+      ),
 
     // ── What the Studio keeps beside its chats ───────────────────────────────
 
-    ...createStudioChatStoresHandlers({
-      ...(options.chatStores ? { stores: options.chatStores } : {}),
-      commandIdOf: runtimeId,
-      kept: (method, { grant, voice }, commandId, work) =>
-        once(
-          keptId(method, grant, commandId),
-          async () => ({ ok: true as const, result: await work() }),
-          voice,
-          method,
-        ),
-    }),
+    ...createStudioChatStoresHandlers(options.chatStores, keep),
 
     // What runs here: listed to any client with extensions:read, changed only by
     // an owner, each change once per command id.
-    'extension.list': () => {
-      const modules = options.modules
-      if (!modules) return unserved('extension.list')
-      return { ok: true, result: { modules: modules.lifecycle()?.list() ?? [] } }
-    },
-    'extension.setEnabled': ({ moduleId, enabled, commandId }, context) =>
-      lifecycleCommand('extension.setEnabled', context, commandId, (lifecycle) =>
+    'extension.list': () => modules.read('extension.list', (hub) => ({ modules: hub.lifecycle()?.list() ?? [] })),
+    'extension.setEnabled': ({ moduleId, enabled, commandId }, asking) =>
+      lifecycleCommand('extension.setEnabled', asking, commandId, (lifecycle) =>
         lifecycle.setEnabled(moduleId, enabled),
       ),
     // A folder on this machine, or (`extension-upload`) one that the owner sent
     // as an archive: its bytes are spent by this command, and let go of once
     // it is answered, since a repeat is answered with the first answer.
-    'extension.install': (params, context) => {
+    'extension.install': (params, asking) => {
       const { commandId } = params
       if ('path' in params)
-        return lifecycleCommand('extension.install', context, commandId, (lifecycle) => lifecycle.install(params.path))
-      const owner = context.grant.clientId
-      const id = runtimeId(context.grant, commandId)
-      return lifecycleCommand('extension.install', context, commandId, async (lifecycle) => {
+        return lifecycleCommand('extension.install', asking, commandId, (lifecycle) => lifecycle.install(params.path))
+      const owner = asking.grant.clientId
+      const id = runtimeId(asking.grant, commandId)
+      return lifecycleCommand('extension.install', asking, commandId, async (lifecycle) => {
         const taken = uploads.spend(owner, [params.uploadId], id, 'extension')
         if (!taken.ok) return { ok: false as const, message: taken.message }
         try {
@@ -2660,68 +2291,52 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         }
       })
     },
-    'extension.approve': ({ moduleId, fingerprint, commandId }, context) =>
-      lifecycleCommand('extension.approve', context, commandId, (lifecycle) =>
-        lifecycle.approve(moduleId, fingerprint),
-      ),
-    'extension.uninstall': ({ moduleId, commandId }, context) =>
-      lifecycleCommand('extension.uninstall', context, commandId, (lifecycle) => lifecycle.uninstall(moduleId)),
+    'extension.approve': ({ moduleId, fingerprint, commandId }, asking) =>
+      lifecycleCommand('extension.approve', asking, commandId, (lifecycle) => lifecycle.approve(moduleId, fingerprint)),
+    'extension.uninstall': ({ moduleId, commandId }, asking) =>
+      lifecycleCommand('extension.uninstall', asking, commandId, (lifecycle) => lifecycle.uninstall(moduleId)),
     // The catalogues: read by any client that reads the extensions; adding
     // one, and installing or updating from one, an owner's, once per command id.
-    'extension.catalogues': async ({ refresh }) => {
-      const lifecycle = options.modules?.lifecycle()
-      if (!lifecycle) return unserved('extension.catalogues')
-      return { ok: true, result: { catalogues: await lifecycle.catalogue.catalogues(refresh === true) } }
-    },
-    'extension.catalogueEntry': async ({ catalogue, id }) => {
-      const lifecycle = options.modules?.lifecycle()
-      if (!lifecycle) return unserved('extension.catalogueEntry')
-      return { ok: true, result: await lifecycle.catalogue.entry(catalogue, id) }
-    },
-    'extension.catalogueImage': async ({ catalogue, path, sha256 }) => {
-      const lifecycle = options.modules?.lifecycle()
-      if (!lifecycle) return unserved('extension.catalogueImage')
-      return { ok: true, result: await lifecycle.catalogue.image(catalogue, path, sha256) }
-    },
+    'extension.catalogues': ({ refresh }) =>
+      lifecycle.read('extension.catalogues', async (own) => ({
+        catalogues: await own.catalogue.catalogues(refresh === true),
+      })),
+    'extension.catalogueEntry': ({ catalogue, id }) =>
+      lifecycle.read('extension.catalogueEntry', (own) => own.catalogue.entry(catalogue, id)),
+    'extension.catalogueImage': ({ catalogue, path, sha256 }) =>
+      lifecycle.read('extension.catalogueImage', (own) => own.catalogue.image(catalogue, path, sha256)),
     'extension.artwork': async ({ url }) => ({ ok: true, result: await artwork.image(url) }),
-    'extension.catalogueAdd': ({ url, commandId }, context) =>
-      lifecycleCommand('extension.catalogueAdd', context, commandId, (lifecycle) => lifecycle.catalogue.add(url)),
-    'extension.catalogueRemove': ({ url, commandId }, context) =>
-      lifecycleCommand('extension.catalogueRemove', context, commandId, (lifecycle) => lifecycle.catalogue.remove(url)),
-    'extension.installFrom': ({ from, commandId }, context) =>
-      lifecycleCommand('extension.installFrom', context, commandId, (lifecycle) =>
+    'extension.catalogueAdd': ({ url, commandId }, asking) =>
+      lifecycleCommand('extension.catalogueAdd', asking, commandId, (lifecycle) => lifecycle.catalogue.add(url)),
+    'extension.catalogueRemove': ({ url, commandId }, asking) =>
+      lifecycleCommand('extension.catalogueRemove', asking, commandId, (lifecycle) => lifecycle.catalogue.remove(url)),
+    'extension.installFrom': ({ from, commandId }, asking) =>
+      lifecycleCommand('extension.installFrom', asking, commandId, (lifecycle) =>
         lifecycle.catalogue.installFrom(from),
       ),
-    'extension.update': ({ moduleId, version, commandId }, context) =>
-      lifecycleCommand('extension.update', context, commandId, (lifecycle) =>
+    'extension.update': ({ moduleId, version, commandId }, asking) =>
+      lifecycleCommand('extension.update', asking, commandId, (lifecycle) =>
         lifecycle.catalogue.update(moduleId, version),
       ),
     // Development folders: the owner's, by their place on this disk.
-    'extension.devFolders': async () => {
-      const lifecycle = options.modules?.lifecycle()
-      if (!lifecycle) return unserved('extension.devFolders')
-      return { ok: true, result: { folders: await lifecycle.devFolders() } }
-    },
-    'extension.devLoad': ({ path, commandId }, context) =>
-      lifecycleCommand('extension.devLoad', context, commandId, (lifecycle) => lifecycle.devLoad(path)),
-    'extension.devUnload': ({ path, commandId }, context) =>
-      lifecycleCommand('extension.devUnload', context, commandId, (lifecycle) => lifecycle.devUnload({ path })),
+    'extension.devFolders': () =>
+      lifecycle.read('extension.devFolders', async (own) => ({ folders: await own.devFolders() })),
+    'extension.devLoad': ({ path, commandId }, asking) =>
+      lifecycleCommand('extension.devLoad', asking, commandId, (lifecycle) => lifecycle.devLoad(path)),
+    'extension.devUnload': ({ path, commandId }, asking) =>
+      lifecycleCommand('extension.devUnload', asking, commandId, (lifecycle) => lifecycle.devUnload({ path })),
     // The installed extensions and what they add to a client, read now; the
     // registry a window resolved, kept here.
-    'extension.installed': async (_params, asking) => {
-      const lifecycle = options.modules?.lifecycle()
-      if (!lifecycle) return unserved('extension.installed')
-      const installed = await lifecycle.installed()
-      // Where a folder is on this disk is told only to a connection that may
-      // name any path; anyone else is told the folder by its name.
-      return { ok: true, result: namesAnyPath(asking) ? installed : withFolderNamesOnly(installed) }
-    },
-    'extension.contributions': async () => {
-      const lifecycle = options.modules?.lifecycle()
-      return lifecycle ? { ok: true, result: await lifecycle.contributions() } : unserved('extension.contributions')
-    },
-    'extension.reportRegistry': ({ snapshot, commandId }, context) =>
-      lifecycleCommand('extension.reportRegistry', context, commandId, async (lifecycle) =>
+    'extension.installed': (_params, asking) =>
+      lifecycle.read('extension.installed', async (own) => {
+        const installed = await own.installed()
+        // Where a folder is on this disk is told only to a connection that may
+        // name any path; anyone else is told the folder by its name.
+        return namesAnyPath(asking) ? installed : withFolderNamesOnly(installed)
+      }),
+    'extension.contributions': () => lifecycle.read('extension.contributions', (own) => own.contributions()),
+    'extension.reportRegistry': ({ snapshot, commandId }, asking) =>
+      lifecycleCommand('extension.reportRegistry', asking, commandId, async (lifecycle) =>
         lifecycle.reportRegistry(snapshot),
       ),
 
@@ -2729,61 +2344,46 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     // from, built for a connection that may read the extensions, and each host
     // call a frame makes, held by the host's gate to the extension's approval
     // and to this connection's grant, carried out once per command id.
-    'extension.frame': async (params) => {
-      const lifecycle = options.modules?.lifecycle()
-      if (!lifecycle) return unserved('extension.frame')
-      const built = await lifecycle.frame(params)
-      return built.ok
-        ? { ok: true, result: { hash: built.hash, html: built.html } }
-        : refuse('extension_unavailable', built.message)
-    },
+    'extension.frame': (params) =>
+      lifecycle.ask('extension.frame', async (own) => {
+        const built = await own.frame(params)
+        return built.ok ? ok({ hash: built.hash, html: built.html }) : refuse('extension_unavailable', built.message)
+      }),
     // What a content extension adds, read and checked here, served as data;
     // and the values of the settings an extension declares.
-    'extension.content': async (params) => {
-      const lifecycle = options.modules?.lifecycle()
-      if (!lifecycle) return unserved('extension.content')
-      const answer = await lifecycle.content(params)
-      return answer.ok ? { ok: true, result: answer.content } : refuse('extension_unavailable', answer.message)
-    },
-    'extension.settings': async ({ moduleId }) => {
-      const lifecycle = options.modules?.lifecycle()
-      if (!lifecycle) return unserved('extension.settings')
-      const answer = await lifecycle.settings(moduleId)
-      return answer.ok
-        ? { ok: true, result: { values: answer.values } }
-        : refuse('extension_unavailable', answer.message)
-    },
-    'extension.setSetting': ({ moduleId, key, value, commandId }, context) =>
-      lifecycleCommand('extension.setSetting', context, commandId, (lifecycle) =>
+    'extension.content': (params) =>
+      lifecycle.ask('extension.content', async (own) => {
+        const answer = await own.content(params)
+        return answer.ok ? ok(answer.content) : refuse('extension_unavailable', answer.message)
+      }),
+    'extension.settings': ({ moduleId }) =>
+      lifecycle.ask('extension.settings', async (own) => {
+        const answer = await own.settings(moduleId)
+        return answer.ok ? ok({ values: answer.values }) : refuse('extension_unavailable', answer.message)
+      }),
+    'extension.setSetting': ({ moduleId, key, value, commandId }, asking) =>
+      lifecycleCommand('extension.setSetting', asking, commandId, (lifecycle) =>
         lifecycle.setSetting(moduleId, key, value),
       ),
-    'extension.call': ({ commandId, ...params }, { grant, context, voice }) => {
-      const modules = options.modules
-      if (!modules) return unserved('extension.call')
-      return once(
-        keptId('extension.call', grant, commandId),
-        async () => ({
-          ok: true as const,
-          result: await modules.frameCall({
-            moduleId: params.moduleId,
-            frame: params.frame,
-            method: params.method,
-            params: params.params,
-            clientId: grant.clientId,
-            commandId: runtimeId(grant, commandId),
-            invoker: extensionInvokerOf(grant, context),
-          }),
+    'extension.call': ({ commandId, ...params }, asking) =>
+      modules.command('extension.call', asking, commandId, (hub) =>
+        hub.frameCall({
+          moduleId: params.moduleId,
+          frame: params.frame,
+          method: params.method,
+          params: params.params,
+          clientId: asking.grant.clientId,
+          commandId: runtimeId(asking.grant, commandId),
+          invoker: extensionInvokerOfGrant(asking.grant, asking.context),
         }),
-        voice,
-        'extension.call',
-      )
-    },
+      ),
+
     // ── Scheduled agents ───────────────────────────────────────────────────
 
     ...createStudioSchedulesHandlers({
-      ...(options.schedules ? { schedules: options.schedules } : {}),
-      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
-      mayName: (folder, asking, purpose) => mayName(folder, asking, purpose),
+      schedules: options.schedules,
+      kept: keep,
+      mayName,
       // The pictures and files a schedule keeps come up as a send's do, and
       // are spent under the schedule's command id.
       uploads: {
@@ -2807,99 +2407,64 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
 
     // ── Shares, pull request reads ─────────────────────────────────────────
 
-    ...createStudioPhoneReadsHandlers({ ...(options.phoneReads ? { reads: options.phoneReads } : {}) }),
+    ...createStudioPhoneReadsHandlers(options.phoneReads),
 
     // ── A chat's record beyond its rest ────────────────────────────────────
     // By its workspace, as a settle; each change once per command id.
 
-    ...createStudioChatLifecycleHandlers({
-      ...(options.chatLifecycle ? { lifecycle: options.chatLifecycle } : {}),
-      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
-    }),
+    ...createStudioChatLifecycleHandlers(options.chatLifecycle, keep),
 
     // ── A chat that goes on on another machine ─────────────────────────────
 
-    ...createStudioChatTransferHandlers(options.chatTransfers ? { transfers: options.chatTransfers } : {}),
+    ...createStudioChatTransferHandlers(options.chatTransfers),
 
     // ── Files a chat's agent showed ────────────────────────────────────────
     // Through the chat that showed them; each save once per command id.
 
     ...createStudioFileViewsHandlers({
-      ...(options.fileViews ? { views: options.fileViews } : {}),
-      ...(options.editorStates ? { editorStates: options.editorStates } : {}),
+      views: options.fileViews,
+      editorStates: options.editorStates,
       sentLatest,
-      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
+      kept: keep,
     }),
 
     // ── The person's long-lived agents, and the computer they share ────────
 
-    ...createStudioResidentsHandlers({
-      ...(options.residents ? { residents: options.residents } : {}),
-      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
-    }),
-    ...createStudioResidentComputerHandlers({
-      ...(options.residentComputer ? { computer: options.residentComputer } : {}),
-      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
-    }),
+    ...createStudioResidentsHandlers(options.residents, keep),
+    ...createStudioResidentComputerHandlers(options.residentComputer, keep),
 
     // ── The home machine of the person's settings ──────────────────────────
     // The owner's own connections', each command once per command id.
 
-    ...createStudioHomeMachineHandlers({
-      ...(options.homeMachine ? { home: options.homeMachine } : {}),
-      takeUpload,
-      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
-    }),
+    ...createStudioHomeMachineHandlers(options.homeMachine, keep, takeUpload),
 
     // ── The setup that the agents here read ────────────────────────────────
     // Anyone who reads the workspaces reads which one it is; only an owner changes it, once per command id.
 
     ...createStudioAgentSyncHandlers({
-      ...(options.agentSetupMode ? { setup: options.agentSetupMode } : {}),
-      ...(options.agentSetupImport ? { importer: options.agentSetupImport } : {}),
-      ...(options.containerSetups ? { containerSetups: options.containerSetups } : {}),
-      // A container's setups arrive as a file's bytes, staged by the desktop's owner connection.
+      setup: options.agentSetupMode,
+      importer: options.agentSetupImport,
+      containerSetups: options.containerSetups,
       takeUpload,
-      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
+      kept: keep,
     }),
 
     // ── The places that the owner's machines share ─────────────────────────
     // The owner's own connections'. An introduction is the owner's own
     // devices', once per command id.
 
-    ...createStudioSharedPlacesHandlers({
-      ...(options.sharedPlaces ? { places: options.sharedPlaces } : {}),
-      ...(options.sharedPlaces?.introductions ? { introductions: options.sharedPlaces.introductions } : {}),
-      // An introduction's answer holds a token, so it is kept for the asking device alone: another of the
-      // owner's connections that sends the same command id is checked afresh, never handed the first answer.
-      kept: (method, { grant, voice }, commandId, work) =>
-        once(`${keptId(method, grant, commandId)}:${grant.clientId}`, work, voice, method),
-    }),
+    // An introduction's answer holds a token, so it is kept for the asking device alone: another of the
+    // owner's connections that sends the same command id is checked afresh, never handed the first answer.
+    ...createStudioSharedPlacesHandlers(options.sharedPlaces, (method, { grant, voice }, commandId, work) =>
+      once(`${keptId(method, grant, commandId)}:${grant.clientId}`, work, voice, method),
+    ),
 
     // ── Dictation ──────────────────────────────────────────────────────────
     // The speech providers that this Studio's extensions contribute. A
     // recording is staged with `uploads.*` and spent by `speech.transcribe`,
     // once per command id, as the asking connection.
 
-    ...createStudioSpeechHandlers({
-      speech: () => options.modules?.speech() ?? null,
-      invokerOf: ({ grant, context }) => extensionInvokerOf(grant, context),
-      takeRecording: ({ grant }, uploadId, commandId) => {
-        const id = runtimeId(grant, commandId)
-        const spent = uploads.spend(grant.clientId, [uploadId], id, 'audio')
-        if (!spent.ok)
-          return {
-            ok: false,
-            error: { code: spent.code === 'not_found' ? 'not_found' : 'invalid_params', message: spent.message },
-          }
-        return {
-          ok: true,
-          bytes: spent.pictures[0]!.bytes,
-          settle: (transcribed) => uploads.settle(grant.clientId, id, transcribed),
-        }
-      },
-      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
-    }),
+    ...createStudioSpeechHandlers(() => options.modules?.speech(), keep, takeUpload),
 
     // ── Updates ────────────────────────────────────────────────────────────
     // Served on every connection, and on one kept open only for them (an
@@ -2909,12 +2474,9 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     'update.start': async (params) => {
       const status = updates.status()
       if (status.method !== 'self') return refuse('update_unavailable', status.manual ?? MANUAL_UPDATE_WORDS)
-      const started = await updates.start({
-        commandId: params.commandId,
-        ...(params.targetVersion === undefined ? {} : { targetVersion: params.targetVersion }),
-      })
+      const started = await updates.start(params)
       return started.ok
-        ? { ok: true, result: { accepted: true, method: 'self', targetVersion: started.targetVersion } }
+        ? ok({ accepted: true, method: 'self', targetVersion: started.targetVersion })
         : refuse('update_unavailable', started.message)
     },
   }
@@ -2923,9 +2485,9 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
   async function run<M extends StudioMethod>(
     method: M,
     params: StudioMethodParams<M>,
-    asking: Asking,
+    asking: StudioAsking,
   ): Promise<StudioRpcAnswer<M>> {
-    const handler: StudioHandlers<Asking>[M] = handlers[method]
+    const handler: StudioHandlers<StudioAsking>[M] = handlers[method]
     return handler(params, asking)
   }
 
@@ -2962,7 +2524,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     worktrees: options.worktrees ?? null,
     workspaceSync: options.workspaceSync ?? null,
     hosts: options.hosts ?? null,
-    onCliPathsChanged: options.machine ? (listener) => options.machine!.onPathsChanged(listener) : null,
+    onCliPathsChanged: machine ? (listener) => machine.onPathsChanged(listener) : null,
     close: () => {
       if (exportSweep) clearTimeout(exportSweep)
       exportSweep = null
@@ -3018,8 +2580,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
             while (fingerprints.size > MAX_FINGERPRINTS) fingerprints.delete(fingerprints.keys().next().value!)
           }
           answer = await run(method, parsed.params, { grant, context, voice, fingerprint }).catch(
-            (error: unknown): StudioRpcAnswer =>
-              voice.failedFrom('unavailable', error instanceof Error ? error.message : String(error), method),
+            (error: unknown): StudioRpcAnswer => voice.failedFrom('unavailable', errorMessage(error), method),
           )
         }
       }
@@ -3056,8 +2617,6 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     },
   }
 }
-
-type PathAsker = { context: StudioRequestContext; grant: { owner: boolean } }
 
 /**
  * The installed extensions with each unreadable folder named, not placed: its
@@ -3106,18 +2665,13 @@ function oneFolderPath(folder: string): string {
   return normal.length > 1 && /[\\/]$/u.test(normal) && !/^[A-Za-z]:[\\/]$/u.test(normal) ? normal.slice(0, -1) : normal
 }
 
-/** Whether a connection names any path on this disk: an owner's grant does, wherever it connects from. */
-function namesAnyPath(asking: PathAsker): boolean {
-  return asking.grant.owner
-}
-
 /**
  * Whether a connection may name this path for `purpose`: any, if
  * `namesAnyPath`; otherwise only inside the folders Studio knows for it.
  */
 async function folderAllowed(
   chat: StudioChatBackend,
-  asking: PathAsker,
+  asking: Pick<StudioAsking, 'grant'>,
   path: string,
   purpose: StudioPathPurpose,
 ): Promise<boolean> {
@@ -3126,7 +2680,11 @@ async function folderAllowed(
 }
 
 /** As `folderAllowed`, for a path a send names for the agent to read: a relative one is the chat's own, unless it climbs out. */
-async function pathAllowed(chat: StudioChatBackend, asking: PathAsker, path: string): Promise<boolean> {
+async function pathAllowed(
+  chat: StudioChatBackend,
+  asking: Pick<StudioAsking, 'grant'>,
+  path: string,
+): Promise<boolean> {
   const absolute = path.startsWith('/') || path.startsWith('\\') || /^[A-Za-z]:[\\/]/u.test(path)
   if (absolute) return folderAllowed(chat, asking, path, 'read')
   return namesAnyPath(asking) || !path.split(/[\\/]/u).includes('..')

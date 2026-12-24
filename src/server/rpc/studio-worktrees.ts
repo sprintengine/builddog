@@ -1,14 +1,12 @@
 import {
   STUDIO_METHODS,
-  type StudioErrorBody,
-  type StudioGrant,
-  type StudioHandlerOf,
   type StudioWorktreesMethod,
   type StudioWorktreesMethodMap,
 } from '../../../packages/studio-protocol/src/public'
 import { isMachinePath } from '../../shared/machine-paths'
 import type { StudioWorktrees } from '../worktrees/studio-worktrees-types'
 import { copy } from '../../shared/copy'
+import { ok, refuse, unserved, type FamilyHandlers, type KeepAnswer, type StudioAsking } from './studio-rpc-answers'
 
 // The router's answers to `worktrees.*` and `settledChats.*`. The method
 // table holds who may run what: the pool and the agents' worktrees are an
@@ -29,26 +27,6 @@ const STEPS: ReadonlySet<StudioWorktreesMethod> = new Set([
   'worktrees.cleanupAgents',
 ])
 
-type Asking = { grant: StudioGrant; voice: unknown }
-
-export type StudioWorktreesHandlers = {
-  readonly [M in StudioWorktreesMethod]: StudioHandlerOf<StudioWorktreesMethodMap[M], Asking>
-}
-
-type Refused<C extends string> = { ok: false; error: StudioErrorBody & { code: C } }
-type Kept = <A extends { ok: boolean; error?: StudioErrorBody }>(
-  id: string,
-  work: () => Promise<A>,
-  voice: unknown,
-  method: string,
-) => Promise<A | Refused<'unavailable'>>
-
-export type StudioWorktreesHandlerOptions = {
-  worktrees?: StudioWorktrees
-  once: Kept
-  runtimeId(grant: StudioGrant, commandId: string): string
-}
-
 /** Whether anything in these params names a folder on an SSH machine: a member, or an entry of a list. */
 function namesMachine(params: Record<string, unknown>, depth = 0): boolean {
   for (const value of Object.values(params)) {
@@ -60,14 +38,12 @@ function namesMachine(params: Record<string, unknown>, depth = 0): boolean {
   return false
 }
 
-const ok = <T>(result: T): { ok: true; result: T } => ({ ok: true, result })
-const refuse = <C extends string>(code: C, message: string): Refused<C> => ({ ok: false, error: { code, message } })
-
-export function createStudioWorktreesHandlers(options: StudioWorktreesHandlerOptions): StudioWorktreesHandlers {
-  const { worktrees } = options
-
-  async function answer(method: StudioWorktreesMethod, raw: Record<string, unknown>, asking: Asking) {
-    if (!worktrees) return refuse('unavailable', copy.server.rpc.studioWorktrees.thisBuildDogDoesNotServe(method))
+export function createStudioWorktreesHandlers(
+  worktrees: StudioWorktrees | undefined,
+  kept: KeepAnswer,
+): FamilyHandlers<StudioWorktreesMethodMap> {
+  async function answer(method: StudioWorktreesMethod, raw: Record<string, unknown>, asking: StudioAsking) {
+    if (!worktrees) return unserved(method)
     const { commandId: _commandId, ...asked } = raw
     let params: Record<string, unknown> = asked
     if (STEPS.has(method) && namesMachine(params))
@@ -86,15 +62,10 @@ export function createStudioWorktreesHandlers(options: StudioWorktreesHandlerOpt
       .filter((method) => /^(worktrees|settledChats)\./u.test(method))
       .map((method) => [
         method,
-        (params: Record<string, unknown>, asking: Asking) =>
+        (params: Record<string, unknown>, asking: StudioAsking) =>
           STUDIO_METHODS[method].mutation
-            ? options.once(
-                `${method}:${options.runtimeId(asking.grant, params.commandId as string)}`,
-                () => answer(method, params, asking),
-                asking.voice,
-                method,
-              )
+            ? kept(method, asking, params.commandId as string, () => answer(method, params, asking))
             : answer(method, params, asking),
       ]),
-  ) as unknown as StudioWorktreesHandlers
+  ) as unknown as FamilyHandlers<StudioWorktreesMethodMap>
 }

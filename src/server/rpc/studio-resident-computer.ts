@@ -3,12 +3,9 @@ import type {
   ComputerFrame,
   ComputerInput,
   ComputerView,
-  StudioGrant,
-  StudioHandlerOf,
-  StudioResidentComputerMethod,
   StudioResidentComputerMethodMap,
 } from '../../../packages/studio-protocol/src/public'
-import { copy } from '../../shared/copy'
+import { familyOf, type FamilyHandlers, type KeepAnswer, type StudioAsking } from './studio-rpc-answers'
 import type { ResidentAnswer } from './studio-residents'
 
 // The router's answers to `resident-computer`, on the server in the long-lived
@@ -45,62 +42,33 @@ export type StudioResidentComputer = {
   connectionClosed(connectionId: string): void
 }
 
-type Asking = { grant: StudioGrant; context: { connectionId: string } }
-
-export type StudioResidentComputerHandlers<A extends Asking = Asking> = {
-  readonly [M in StudioResidentComputerMethod]: StudioHandlerOf<StudioResidentComputerMethodMap[M], A>
-}
-
-export type StudioResidentComputerHandlerOptions<A extends Asking = Asking> = {
-  /** Without it every method is answered `unavailable`. */
-  computer?: StudioResidentComputer
-  /** The first answer to a command id, for every retry of it; new work otherwise. */
-  kept<R>(
-    method: StudioResidentComputerMethod,
-    asking: A,
-    commandId: string,
-    work: () => Promise<ResidentAnswer<R>>,
-  ): Promise<ResidentAnswer<R>>
-}
-
-export function createStudioResidentComputerHandlers<A extends Asking>(
-  options: StudioResidentComputerHandlerOptions<A>,
-): StudioResidentComputerHandlers<A> {
-  const run = async <R>(
-    method: StudioResidentComputerMethod,
-    work: (computer: StudioResidentComputer) => Promise<ResidentAnswer<R>>,
-  ): Promise<ResidentAnswer<R>> =>
-    options.computer
-      ? work(options.computer)
-      : {
-          ok: false,
-          error: { code: 'unavailable', message: copy.server.rpc.studioFileViews.thisBuildDogDoesNotServe(method) },
-        }
-  const watcher = ({ context }: A): ComputerWatcher => ({ connectionId: context.connectionId })
+export function createStudioResidentComputerHandlers(
+  computer: StudioResidentComputer | undefined,
+  kept: KeepAnswer,
+): FamilyHandlers<StudioResidentComputerMethodMap> {
+  const { ask, change, read } = familyOf(() => computer, kept)
+  const watcher = ({ context }: StudioAsking): ComputerWatcher => ({ connectionId: context.connectionId })
 
   return {
     'resident.chat': ({ commandId, ...params }, asking) =>
-      run('resident.chat', (computer) => options.kept('resident.chat', asking, commandId, () => computer.chat(params))),
+      change('resident.chat', asking, commandId, (shared) => shared.chat(params)),
     'resident.forget': ({ commandId, id }, asking) =>
-      run('resident.forget', (computer) =>
-        options.kept('resident.forget', asking, commandId, () => computer.forget(id)),
-      ),
+      change('resident.forget', asking, commandId, (shared) => shared.forget(id)),
     'computer.state': ({ resident }, asking) =>
-      run('computer.state', (computer) => computer.view(resident, watcher(asking))),
-    'computer.take': ({ resident }, asking) =>
-      run('computer.take', (computer) => computer.take(resident, watcher(asking))),
+      ask('computer.state', (shared) => shared.view(resident, watcher(asking))),
+    'computer.take': ({ resident }, asking) => ask('computer.take', (shared) => shared.take(resident, watcher(asking))),
     'computer.handBack': ({ resident }, asking) =>
-      run('computer.handBack', (computer) => computer.handBack(resident, watcher(asking))),
+      ask('computer.handBack', (shared) => shared.handBack(resident, watcher(asking))),
     'computer.input': ({ resident, events }, asking) =>
-      run('computer.input', (computer) => computer.input(resident, events, watcher(asking))),
+      ask('computer.input', (shared) => shared.input(resident, events, watcher(asking))),
     'computer.navigate': ({ resident, to }, asking) =>
-      run('computer.navigate', (computer) => computer.navigate(resident, to, watcher(asking))),
+      ask('computer.navigate', (shared) => shared.navigate(resident, to, watcher(asking))),
     'computer.frameSeen': ({ resident, seq }, asking) =>
-      run('computer.frameSeen', async (computer) => {
-        computer.frameSeen(resident, seq, watcher(asking))
-        return { ok: true, result: {} }
+      read('computer.frameSeen', (shared) => {
+        shared.frameSeen(resident, seq, watcher(asking))
+        return {}
       }),
     'computer.close': ({ commandId }, asking) =>
-      run('computer.close', (computer) => options.kept('computer.close', asking, commandId, () => computer.close())),
+      change('computer.close', asking, commandId, (shared) => shared.close()),
   }
 }
