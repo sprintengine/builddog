@@ -254,12 +254,9 @@ test('accessibility-contracts', async () => {
     'Overflow menu trigger reports expanded state',
   )
   expectIncludes(overflowMenu, 'popupRole="menu"', 'Overflow menu delegates menu role to Popover')
-  expectIncludes(overflowMenu, 'role="menuitem"', 'Overflow menu actions use menuitem role')
+  expectIncludes(overflowMenu, '<MenuItem', 'Overflow menu actions are the shared menu items')
   expectIncludes(overflowMenu, '<Popover', 'Overflow menu uses the shared Popover primitive')
-  expectIncludes(overflowMenu, "event.key === 'ArrowDown'", 'Overflow menu supports ArrowDown navigation')
-  expectIncludes(overflowMenu, "event.key === 'ArrowUp'", 'Overflow menu supports ArrowUp navigation')
-  expectIncludes(overflowMenu, "event.key === 'Home'", 'Overflow menu supports Home navigation')
-  expectIncludes(overflowMenu, "event.key === 'End'", 'Overflow menu supports End navigation')
+  expectIncludes(overflowMenu, 'roveMenuFocus(', 'Overflow menu walks its items with the shared arrow-key handler')
   expectIncludes(overflowMenu, 'aria-label={ariaLabel}', 'Overflow menu requires an accessible trigger name')
 
   expectIncludes(tabs, 'role="tablist"', 'Tabs expose tablist role')

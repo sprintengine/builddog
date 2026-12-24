@@ -40,7 +40,7 @@
 import React from 'react'
 import { Popover } from './Popover'
 import { Tooltip } from './Tooltip'
-import { MenuItem, roveMenuFocus } from './ContextMenu'
+import { MenuItem, menuItemsOf, roveMenuFocus } from './ContextMenu'
 import { MENU_GROUP_LABEL_CLASS, MENU_LIST_CLASS } from './menuClasses'
 import { FOCUS_RING_INSET_CLASS } from './tokens'
 
@@ -207,16 +207,9 @@ export function SplitButton({
   const [open, setOpen] = React.useState(false)
   const surfaceRef = React.useRef<HTMLElement | null>(null)
 
-  // Focus the first row on the next frame, not in this one: Popover keeps its
-  // surface `visibility: hidden` until it has measured itself, and a
-  // visibility-hidden element cannot take focus — focusing synchronously here
-  // silently leaves focus on the trigger, which makes the arrow keys inert
-  // (verified in the built app).
   const focusFirstItem = React.useCallback((surface: HTMLElement) => {
     surfaceRef.current = surface
-    requestAnimationFrame(() => {
-      surface.querySelector<HTMLButtonElement>('[data-menu-item="true"]:not([disabled])')?.focus()
-    })
+    menuItemsOf(surface)[0]?.focus()
   }, [])
 
   // ArrowDown/ArrowUp on the menu half open it and land on a row, the standard

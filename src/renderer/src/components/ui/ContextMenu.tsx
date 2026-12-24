@@ -132,7 +132,7 @@ export function useClampedMenuPosition(
 // Enabled items belonging directly to `surface` — items inside an open nested
 // flyout have a nearer role="menu" ancestor and are excluded, so each surface
 // roves only its own level.
-function menuItemsOf(surface: HTMLElement): HTMLElement[] {
+export function menuItemsOf(surface: HTMLElement): HTMLElement[] {
   return Array.from(surface.querySelectorAll<HTMLElement>('[data-menu-item="true"]:not([disabled])')).filter(
     (el) => el.closest('[role="menu"]') === surface,
   )
