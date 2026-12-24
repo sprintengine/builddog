@@ -268,12 +268,7 @@ export function SideQuestionDrawer({
             </p>
             {entry.answer !== undefined ? (
               <div className="flex min-w-0 flex-col gap-2" data-side-question-answer="true">
-                <ConversationMarkdown text={entry.answer} size="compact" />
-                {entry.truncated ? (
-                  <p className="text-meta text-[color:var(--text-muted)]">
-                    {copy.panels.agentChat.sideQuestion.answerTooLongToKeep}
-                  </p>
-                ) : null}
+                <AnswerText text={entry.answer} truncated={entry.truncated} />
               </div>
             ) : entry.error !== undefined ? (
               <InlineNotice tone="error" title={entry.error} />
@@ -338,6 +333,20 @@ export function SideQuestionDrawer({
   )
 }
 
+/** An answer, and that it is cut short where the chat kept only its beginning. */
+function AnswerText({ text, truncated }: { text: string; truncated?: boolean }): React.JSX.Element {
+  return (
+    <>
+      <ConversationMarkdown text={text} size="compact" />
+      {truncated ? (
+        <p className="text-meta text-[color:var(--text-muted)]">
+          {copy.panels.agentChat.sideQuestion.answerTooLongToKeep}
+        </p>
+      ) : null}
+    </>
+  )
+}
+
 /**
  * Where a kept side question was asked, in the transcript: a quiet line with
  * the question's opening words, which opens the question and its answer in
@@ -375,7 +384,7 @@ export function SideQuestionMarker({
           <p className="whitespace-pre-wrap break-words text-body font-medium text-[color:var(--text-strong)]">
             {entry.question}
           </p>
-          <ConversationMarkdown text={entry.answer} size="compact" />
+          <AnswerText text={entry.answer} truncated={entry.truncated} />
         </div>
       ) : null}
     </div>
