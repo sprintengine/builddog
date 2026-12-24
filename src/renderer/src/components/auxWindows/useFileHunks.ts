@@ -32,14 +32,15 @@ import {
 } from './hunkGutterModel'
 import { gitApi } from '../../studio/git'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 export type FileHunksState = {
   hunks: GitHunkView[]
   summary: HunkInclusionSummary | null
   /** The pending click, if any. `hunkBoxes` folds it into what is drawn. */
   override: HunkOverride | null
-  /** git's own words when a toggle — or a read — was refused; null once one
-   *  succeeds. */
+  /** git's own words when a toggle or a read was refused; null once the same
+   *  thing succeeds. */
   error: string | null
   /** Keyed by `hunkKey`, not by index: the union interleaves two diffs and a
    *  toggle renumbers both. */
@@ -63,7 +64,10 @@ export function useFileHunks({
   const [hunks, setHunks] = useState<GitHunkView[]>(EMPTY)
   const [summary, setSummary] = useState<HunkInclusionSummary | null>(null)
   const [override, setOverride] = useState<HunkOverride | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  // Two errors, because every toggle is followed by a re-read: a read that
+  // lands says nothing about the toggle git refused just before it.
+  const [readError, setReadError] = useState<string | null>(null)
+  const [toggleError, setToggleError] = useState<string | null>(null)
 
   const key = hunkFileKey(item)
   const supported = hasHunkGutter(item)
@@ -119,11 +123,11 @@ export function useFileHunks({
           // the window simply lost its boxes with no word about it.
           setHunks(EMPTY)
           setSummary(null)
-          setError(result.message)
+          setReadError(result.message)
         } else {
           setHunks(result.hunks)
           setSummary(result.summary)
-          setError(null)
+          setReadError(null)
         }
         setOverride((current) => settleOverride(current, key, landed))
       })
@@ -134,7 +138,7 @@ export function useFileHunks({
         setRevision(landed)
         setHunks(EMPTY)
         setSummary(null)
-        setError(failure instanceof Error ? failure.message : copy.auxWindows.useFileHunks.couldNotReadThisFiles)
+        setReadError(errorMessage(failure, copy.auxWindows.useFileHunks.couldNotReadThisFiles))
         setOverride((current) => settleOverride(current, key, landed))
       })
     // `key` is `<kind>:<path>`, which is what makes the same file's staged and
@@ -149,7 +153,8 @@ export function useFileHunks({
     setHunks(EMPTY)
     setSummary(null)
     setOverride((current) => (current && current.fileKey !== key ? null : current))
-    setError(null)
+    setReadError(null)
+    setToggleError(null)
   }, [key])
 
   const toggle = useCallback(
@@ -162,6 +167,7 @@ export function useFileHunks({
       if (!fileKey) return
 
       busyRef.current = true
+      setToggleError(null)
       setOverride({
         fileKey,
         hunkKey: key,
@@ -189,16 +195,14 @@ export function useFileHunks({
           if (!result.ok) {
             // Let the real state win rather than leaving a box that lies.
             setOverride(null)
-            setError(result.message ?? result.stderr ?? copy.auxWindows.useFileHunks.couldNotChangeWhatIs)
-          } else {
-            setError(null)
+            setToggleError(result.message ?? result.stderr ?? copy.auxWindows.useFileHunks.couldNotChangeWhatIs)
           }
           // The file list, the file's own box and every other reader of the
           // status hook learn about this the same way they learn about a stage.
           await refreshGitStatus()
         } catch (failure) {
           setOverride(null)
-          setError(failure instanceof Error ? failure.message : copy.auxWindows.useFileHunks.couldNotChangeWhatIs)
+          setToggleError(errorMessage(failure, copy.auxWindows.useFileHunks.couldNotChangeWhatIs))
         } finally {
           busyRef.current = false
           // git has answered; from here the next completed read supersedes the
@@ -230,7 +234,7 @@ export function useFileHunks({
     // that is already showing it.
     summary: supported ? predictedSummary(summary, settled, key) : null,
     override: settled,
-    error,
+    error: toggleError ?? readError,
     toggle,
   }
 }
