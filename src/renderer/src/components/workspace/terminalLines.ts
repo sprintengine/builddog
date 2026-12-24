@@ -85,8 +85,7 @@ function pullRequestDiffScope(pullRequests: ReadonlyArray<BranchPullRequest>): '
  * be stated in a test in three lines.
  *
  * - No summary at all (an unresolved checkout, a path git could not be asked
- *   about) → zeros, `folder` scope, and NO file counts: exactly what the line
- *   drew before, and the row draws no chip for zeros anyway.
+ *   about) → `folder` scope and NO file counts, so the row draws no chip.
  * - The primary pull request (`primaryPullRequest`, decision 5 — the most
  *   recent one still OPEN, else the newest of all) is `merged` AND the summary
  *   carries `uncommitted` → the uncommitted numbers, `landed` scope.
@@ -97,7 +96,7 @@ function pullRequestDiffScope(pullRequests: ReadonlyArray<BranchPullRequest>): '
  *   it. Never a confident zero: an unreadable reading degrades to the previous
  *   scope, not to 0.
  *
- * `files` rides beside the line counts and is what the line actually DRAWS
+ * `files` is what the line DRAWS
  * (owner decision 2026-09-09, decision 1): the summary numbers are files, and
  * lines survive only where a single file is in view — the hover card's per-file
  * rows and the diff viewer. It is null whenever the reading it belongs to
@@ -110,13 +109,10 @@ export function lineDiffOf(
   summary: WorkspaceChangeSummary | undefined,
   pullRequests: ReadonlyArray<BranchPullRequest>,
 ): {
-  additions: number
-  deletions: number
-  changedFiles: number
   files: ChangedFileCounts | null
   scope: TerminalDiffScope
 } {
-  if (!summary) return { additions: 0, deletions: 0, changedFiles: 0, files: null, scope: 'folder' }
+  if (!summary) return { files: null, scope: 'folder' }
   // Only a pull request ON THIS CHECKOUT'S BRANCH may say the branch landed.
   // The session's list is a union that also carries pull requests on branches
   // the agent worked on in other repositories; the server stamps
@@ -124,27 +120,10 @@ export function lineDiffOf(
   // elsewhere must not read this branch as landed.
   const ownBranch = pullRequests.filter((pr) => pr.onSessionBranch === true)
   const scope = pullRequestDiffScope(ownBranch)
-  const uncommitted = summary.uncommitted
-  if (scope && uncommitted) {
-    return {
-      additions: uncommitted.additions,
-      deletions: uncommitted.deletions,
-      changedFiles: uncommitted.changedFiles,
-      // The line reads the UNCOMMITTED breakdown, never the span's: the span
-      // is the whole feature (which a squash merge leaves behind), and pairing
-      // its file counts with the uncommitted line counts would invent a
-      // reading neither git call took.
-      files: uncommitted.files ?? null,
-      scope,
-    }
-  }
-  return {
-    additions: summary.additions,
-    deletions: summary.deletions,
-    changedFiles: summary.changedFiles,
-    files: summary.files ?? null,
-    scope: summary.scope,
-  }
+  // The UNCOMMITTED breakdown when the pull request holds the rest, never the
+  // span's: the span is the whole feature, which a squash merge leaves behind.
+  if (scope && summary.uncommitted) return { files: summary.uncommitted.files ?? null, scope }
+  return { files: summary.files ?? null, scope: summary.scope }
 }
 
 /**
@@ -155,11 +134,6 @@ export function lineDiffOf(
  */
 export function changedFileMarks(files: ChangedFileCounts): { plus: number; minus: number } {
   return { plus: files.added + files.updated, minus: files.removed }
-}
-
-/** How many files the breakdown covers — the summary's `changedFiles`, recomputed where only the breakdown is at hand. */
-export function changedFilesTotal(files: ChangedFileCounts): number {
-  return files.added + files.updated + files.removed
 }
 
 /**
@@ -272,14 +246,6 @@ export type TerminalLine = {
   cwd: string | null
   /** The observed directory no longer exists (a worktree pruned under the agent). */
   removed: boolean
-  additions: number
-  deletions: number
-  /**
-   * How many files the numbers cover, as the git summary counted them — the
-   * span's files, or the uncommitted ones on a `landed` line. A line with no
-   * summary to read, and a remote row whose wire shape carries no count, say 0.
-   */
-  changedFiles: number
   /**
    * What HAPPENED to those files — added, updated (a rename or a conflict is an
    * update), removed. This is what the line draws: `+{added + updated}` green,
@@ -293,12 +259,6 @@ export type TerminalLine = {
    */
   files: ChangedFileCounts | null
   diffScope: TerminalDiffScope
-  /**
-   * Subagents this session has running (`activeSubagents` on the snapshot).
-   * Exposed for the renderer that will say "3 running"; nothing draws it yet,
-   * so it is 0 for every line that is not a local agent session.
-   */
-  activeSubagents: number
   /**
    * The pull requests this conversation has, newest first — the union main
    * already resolves (`TerminalSessionSnapshot.pullRequests`): the ones on its observed repo and branch
@@ -423,12 +383,8 @@ function lineOfSession(
     worktree: checkout?.kind === 'worktree',
     cwd: checkout?.cwd ?? null,
     removed: checkout?.kind === 'missing',
-    additions: diff.additions,
-    deletions: diff.deletions,
-    changedFiles: diff.changedFiles,
     files: diff.files,
     diffScope: diff.scope,
-    activeSubagents: isAgent ? (session.activeSubagents ?? 0) : 0,
     // Straight off the snapshot: main owns which pull requests a session has
     // and how they were learned, and the line only draws what it is handed.
     // Absent on a fixture-built snapshot, and an absent answer is not an empty
@@ -457,12 +413,8 @@ function lineOfMeshPane(pane: { tabId: string; machineName: string; cli?: string
     worktree: false,
     cwd: null,
     removed: false,
-    additions: 0,
-    deletions: 0,
-    changedFiles: 0,
     files: null,
     diffScope: 'folder',
-    activeSubagents: 0,
     // The pane's checkout is on another machine's disk and its pull requests
     // are that machine's to look up; this side has never asked.
     pullRequests: [],
@@ -475,15 +427,6 @@ function lineOfMeshPane(pane: { tabId: string; machineName: string; cli?: string
   }
 }
 
-/**
- * One chat agent on a paired machine, as the line of its conversation's row.
- *
- * The name rides the line's mark tooltip, exactly as a local agent's does,
- * and the line says what a local chat's line says: its branch and pull
- * requests, then the wait, else the opening of the agent's last reply. The
- * conversation list carries no diff and no file breakdown, so a remote line
- * draws none rather than a confident zero.
- */
 /**
  * A paired machine's count of a chat's files, read as `lineDiffOf` reads a
  * summary here: once the chat's own pull request is open or merged, what is
@@ -506,6 +449,15 @@ export function remoteFileCountsOf(
   return { files, scope: scope ?? 'branch' }
 }
 
+/**
+ * One chat agent on a paired machine, as the line of its conversation's row.
+ *
+ * The name rides the line's mark tooltip, exactly as a local agent's does,
+ * and the line says what a local chat's line says: its branch and pull
+ * requests, then the wait, else the opening of the agent's last reply. A
+ * machine that lists no file counts leaves the line drawing none, rather than
+ * a confident zero.
+ */
 export function lineOfRemoteRow(row: RemoteSessionRow): TerminalLine {
   const counted = remoteFileCountsOf(row.changes ?? null, row.pullRequests ?? [])
   return {
@@ -522,14 +474,8 @@ export function lineOfRemoteRow(row: RemoteSessionRow): TerminalLine {
     worktree: row.worktree === true,
     cwd: null,
     removed: false,
-    // Files, never lines: the machine counts what happened to each file, as
-    // the line here draws them, and lists no line counts.
-    additions: 0,
-    deletions: 0,
-    changedFiles: counted ? changedFilesTotal(counted.files) : 0,
     files: counted?.files ?? null,
     diffScope: counted?.scope ?? 'folder',
-    activeSubagents: 0,
     // The ones its machine's record holds: the lookup runs where the checkout
     // is, and that is the other machine, which names them in its list.
     pullRequests: row.pullRequests ?? [],
