@@ -2178,12 +2178,6 @@ export const en = {
         declaresAnMCPServerThat: (name: unknown, origin: unknown) =>
           `${name} has an MCP server that runs from the plugin's own folder, and BuildDog couldn't read that folder from ${origin}.`,
         noSkillCouldBeCopied: 'Couldn’t copy any of the skills.',
-        couldNotBeRead: (settingsPath: unknown, error: unknown) => `Couldn't read ${settingsPath}: ${error}`,
-        isNotAJSONObject: (settingsPath: unknown) =>
-          `${settingsPath} isn't a JSON object, so BuildDog didn't change it.`,
-        isNotValidJSONSo: (settingsPath: unknown, error: unknown) =>
-          `${settingsPath} isn't valid JSON, so BuildDog didn't change it: ${error}`,
-        couldNotBeWritten: (settingsPath: unknown, error: unknown) => `Couldn't save ${settingsPath}: ${error}`,
         runsWhichIsNotOn: (name: unknown, command: unknown) =>
           `${name} needs \`${command}\`, which isn't on this machine's PATH. It won't start until you install that.`,
         itsRepository: 'its repository',
