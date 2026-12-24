@@ -477,19 +477,6 @@ export function applyWorkspaceSyncEvent(
   return { status: 'applied', state: next, event }
 }
 
-export function applyWorkspaceSyncSnapshot(
-  state: WorkspaceSyncState,
-  snapshot: WorkspaceSyncSnapshot,
-): WorkspaceSyncState {
-  if (snapshot.sequence <= state.lastAppliedWorkspaceSyncSequence) return state
-  return {
-    ...cloneSyncState({
-      ...snapshot.state,
-      lastAppliedWorkspaceSyncSequence: snapshot.sequence,
-    }),
-  }
-}
-
 function applyWorkspaceSyncEventInPlace(state: WorkspaceSyncState, event: WorkspaceSyncEvent): void {
   switch (event.type) {
     case 'workspace_window.active_changed':

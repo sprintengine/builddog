@@ -200,8 +200,7 @@ export type WorkspaceSyncClientDependencies = {
   applyChatViewClosed: (apply: ChatViewClosedApply) => void
   /**
    * Adopt main's full registry wholesale. Used to seed the mirror at start and
-   * to recover from a sequence gap the bounded replay log can no longer bridge —
-   * the resync `applyWorkspaceSyncSnapshot` exists for.
+   * to recover from a sequence gap the bounded replay log can no longer bridge.
    */
   applyRegistrySnapshot: (snapshot: WorkspaceSyncSnapshot) => void
   logDiagnostic?: (diagnostic: WorkspaceSyncDiagnostic) => void

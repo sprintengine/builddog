@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import type { Workspace } from './workspace'
 import {
-  WORKSPACE_AUTO_SETTLE_AFTER_MS,
+  DEFAULT_AUTO_SETTLE_AFTER_DAYS,
   normalizeAutoSettleAfterDays,
   decideWorkspaceSettlement,
   shouldAutoSettleWorkspace,
@@ -14,6 +14,8 @@ import {
 } from './workspace-lifecycle'
 import { isSnoozedWorkspace } from './workspace-snooze'
 import { test } from 'vitest'
+
+const WORKSPACE_AUTO_SETTLE_AFTER_MS = DEFAULT_AUTO_SETTLE_AFTER_DAYS * 24 * 60 * 60 * 1000
 
 test('workspaceSettle', async () => {
   const NOW = 1_000_000_000_000

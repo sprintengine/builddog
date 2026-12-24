@@ -9,7 +9,6 @@ import {
   parseWorkspaceRegistryFile,
   parseWorkspaceRegistryRecord,
   pruneWorkspaceRegistryTombstones,
-  serializeWorkspaceRegistryContent,
   shouldApplyFieldEdit,
   toWorkspaceRegistryRecord,
   WORKSPACE_REGISTRY_SCHEMA_VERSION,
@@ -118,32 +117,6 @@ test('per-record validation names the field that failed', () => {
     const parsed = parseWorkspaceRegistryRecord({ ...toWorkspaceRegistryRecord(workspace(), 1), ...override })
     assert.deepEqual(parsed, { reason: field }, `a bad ${field} is reported as ${field}`)
   }
-})
-
-test('content equality ignores the revision so an unchanged write is a no-op', () => {
-  const base: WorkspaceRegistryFile = {
-    ...emptyWorkspaceRegistryFile(1_000),
-    revision: 3,
-    workspaces: [toWorkspaceRegistryRecord(workspace(), 3)],
-  }
-  const bumped: WorkspaceRegistryFile = {
-    ...base,
-    revision: 4,
-    changedAt: 9_999,
-    lastWrite: { actor: 'gateway', at: 'later' },
-    workspaces: [toWorkspaceRegistryRecord(workspace(), 4)],
-  }
-  assert.equal(
-    serializeWorkspaceRegistryContent(base) === serializeWorkspaceRegistryContent(bumped),
-    true,
-    'same content, newer revision, no write',
-  )
-
-  const changed: WorkspaceRegistryFile = {
-    ...base,
-    workspaces: [toWorkspaceRegistryRecord(workspace({ name: 'Renamed' }), 3)],
-  }
-  assert.equal(serializeWorkspaceRegistryContent(base) === serializeWorkspaceRegistryContent(changed), false)
 })
 
 test('durability normalization strips the arrangement a window keeps, and live agent noise', () => {
