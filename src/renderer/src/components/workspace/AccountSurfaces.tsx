@@ -150,12 +150,10 @@ export function useAccountSurfaces({
       ? {
           meta:
             remoteState.requestCount > 0
-              ? `${remoteState.requestCount} waiting`
-              : remoteState.answering === 1
-                ? '1 machine'
-                : remoteState.answering > 1
-                  ? `${remoteState.answering} machines`
-                  : null,
+              ? copy.workspace.accountSurfaces.requestsWaiting(remoteState.requestCount)
+              : remoteState.answering > 0
+                ? copy.workspace.accountSurfaces.machines(remoteState.answering)
+                : null,
           tooltip: remoteGlyphTooltip(remoteState),
           toneClass: remoteGlyphToneClass(remoteState),
           content: <RemotePage presence={presence} onLeave={closeMenu} />,

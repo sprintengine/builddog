@@ -423,6 +423,7 @@ import { extensionsApi } from '../../studio/extensions'
 import { workspaceSyncApi } from '../../studio/workspaceSync'
 import { APP_MENU_BAR_IDS, type AppMenuBarId } from '../../../../shared/app-menu-bar'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // The pre-creation New Chat panel — agent + engine chooser that creates nothing
 // until the user starts the chat. Code-split out of the eager boot chunk;
@@ -1614,7 +1615,7 @@ export default function WorkspaceManager() {
           } catch (error) {
             setAgentConfigAdoptionResult({
               status: 'failed',
-              message: error instanceof Error ? error.message : String(error),
+              message: errorMessage(error),
             })
             return
           }
@@ -1654,7 +1655,7 @@ export default function WorkspaceManager() {
           } catch (error) {
             setAgentConfigAdoptionResult({
               status: 'failed',
-              message: error instanceof Error ? error.message : String(error),
+              message: errorMessage(error),
             })
           }
         } finally {
@@ -2579,7 +2580,7 @@ export default function WorkspaceManager() {
       } catch (error) {
         result = {
           ok: false,
-          message: error instanceof Error ? error.message : String(error),
+          message: errorMessage(error),
         }
       }
       if (!result.ok) {
@@ -3464,7 +3465,7 @@ export default function WorkspaceManager() {
       showToast({
         tone: 'error',
         title: appCopy.workspace.workspaceManager.couldNotStartWithoutA,
-        description: caught instanceof Error ? caught.message : String(caught),
+        description: errorMessage(caught),
       })
       return null
     }
@@ -3499,7 +3500,7 @@ export default function WorkspaceManager() {
   const cloneNewChatProject = useCallback(async (input: RepositoryCloneInput): Promise<RepositoryCloneResult> => {
     const cloned = await gitApi.cloneRepository(input).catch((caught: unknown): RepositoryCloneResult => ({
       ok: false,
-      message: caught instanceof Error ? caught.message : appCopy.workspace.workspaceManager.couldNotCloneTheRepository,
+      message: errorMessage(caught, appCopy.workspace.workspaceManager.couldNotCloneTheRepository),
     }))
     if (!cloned.ok) return cloned
     // The clone is a project from now on, whether or not a chat is started in
@@ -3566,8 +3567,7 @@ export default function WorkspaceManager() {
               })
               .catch((caught: unknown) => ({
                 ok: false as const,
-                message:
-                  caught instanceof Error ? caught.message : appCopy.workspace.workspaceManager.theProjectCouldNotBe,
+                message: errorMessage(caught, appCopy.workspace.workspaceManager.theProjectCouldNotBe),
               }))
             if (made.ok) return made.folder
             showToast({
@@ -3587,8 +3587,7 @@ export default function WorkspaceManager() {
               showToast({
                 tone: 'error',
                 title: appCopy.workspace.workspaceManager.theChatWasNotStarted,
-                description:
-                  caught instanceof Error ? caught.message : appCopy.workspace.workspaceManager.itsFolderCouldNotBe,
+                description: errorMessage(caught, appCopy.workspace.workspaceManager.itsFolderCouldNotBe),
               })
               return null
             }
@@ -5277,7 +5276,9 @@ export default function WorkspaceManager() {
                                   description: [
                                     words,
                                     agent.nextRunAt
-                                      ? `next ${formatRunTimes([agent.nextRunAt], agent.schedule.timezone, Date.now())[0]}`
+                                      ? appCopy.workspace.workspaceManager.nextRun(
+                                          formatRunTimes([agent.nextRunAt], agent.schedule.timezone, Date.now())[0],
+                                        )
                                       : null,
                                   ]
                                     .filter(Boolean)

@@ -18550,6 +18550,8 @@ export const en = {
     // src/renderer/src/components/workspace/AccountSurfaces.tsx
     accountSurfaces: {
       n1PairRequest: '1 pair request',
+      requestsWaiting: (count: number) => `${count} waiting`,
+      machines: (count: number) => (count === 1 ? '1 machine' : `${count} machines`),
       pairRequests: (requestCount: unknown) => `${requestCount} pair requests`,
       // The Sessions row's meta: what runs, and apart from it what failed.
       sessionsMeta: (running: number, failed: number) =>
@@ -19792,6 +19794,10 @@ export const en = {
         itsFirstInstall: 'its first install',
         theLockfileChanged: 'the lockfile changed',
         itsDependenciesWereGone: 'its dependencies were gone',
+        commandIn: (command: string, worktreeName: string) => `${command} in ${worktreeName}`,
+        duration: (seconds: number) =>
+          seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`,
+        finishedAfter: (where: string, duration: string) => `${where}, ${duration}.`,
         wasStoppedAfter: (where: string, duration: string) => `${where} was stopped after ${duration}.`,
       },
       // src/renderer/src/components/workspace/manager/chatInNewWindow.ts
@@ -20818,6 +20824,7 @@ export const en = {
     },
     // src/renderer/src/components/workspace/WorkspaceManager.tsx
     workspaceManager: {
+      nextRun: (time: string) => `next ${time}`,
       settings: 'Settings',
       usage: 'Usage',
       extensions: 'Extensions',

@@ -24,6 +24,7 @@ import { useNotificationStore } from '../../../store/notificationStore'
 import { showToast, useToastStore } from '../../../store/toastStore'
 import { copy } from '../../../../../shared/copy'
 import { formatTimeOfDay } from '../../../utils/clockFormat'
+import { errorMessage } from '../../../../../shared/errors'
 
 export const APP_UPDATE_TOAST_ID = 'app-update:ready'
 // How the last update went: its own toast, so it never replaces another the
@@ -87,7 +88,7 @@ export async function downloadAppUpdate(version: string | null): Promise<void> {
     if (result.ok) return
     showDownloadFailed(version, result.message)
   } catch (error) {
-    showDownloadFailed(version, error instanceof Error ? error.message : String(error))
+    showDownloadFailed(version, errorMessage(error))
   }
 }
 
@@ -166,7 +167,7 @@ export async function restartToUpdateFromToast(
     if (result.ok) return
     showRestartRefused(result.message)
   } catch (error) {
-    showRestartRefused(error instanceof Error ? error.message : String(error))
+    showRestartRefused(errorMessage(error))
   }
 }
 

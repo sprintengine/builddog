@@ -19,8 +19,9 @@ const REASON: Record<WorktreeDependencyInstallView['reason'], string> = {
 }
 
 function seconds(view: WorktreeDependencyInstallView): string {
-  const elapsed = Math.max(0, Math.round(((view.endedAt ?? view.startedAt) - view.startedAt) / 1000))
-  return elapsed < 60 ? `${elapsed} s` : `${Math.floor(elapsed / 60)} min ${elapsed % 60} s`
+  return copy.workspace.manager.worktreeInstallToast.duration(
+    Math.max(0, Math.round(((view.endedAt ?? view.startedAt) - view.startedAt) / 1000)),
+  )
 }
 
 /** The ids already announced as running, so progress does not re-show a toast the person dismissed. */
@@ -35,7 +36,7 @@ export function showWorktreeInstallToast(view: WorktreeDependencyInstallView, op
   // here only if it did not succeed: that outlives the chat's setup.
   if (view.quiet && (view.state === 'running' || view.state === 'succeeded' || view.state === 'cancelled')) return
   const id = `worktree-install:${view.id}`
-  const where = `${view.command} in ${basename(view.path)}`
+  const where = copy.workspace.manager.worktreeInstallToast.commandIn(view.command, basename(view.path))
   if (view.state === 'running') {
     if (announced.has(view.id)) return
     announced.add(view.id)
@@ -54,7 +55,7 @@ export function showWorktreeInstallToast(view: WorktreeDependencyInstallView, op
       id,
       tone: 'good',
       title: copy.workspace.manager.worktreeInstallToast.dependenciesInstalled,
-      description: `${where}, ${seconds(view)}.`,
+      description: copy.workspace.manager.worktreeInstallToast.finishedAfter(where, seconds(view)),
     })
     return
   }

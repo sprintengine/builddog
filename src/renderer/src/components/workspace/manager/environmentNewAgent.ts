@@ -7,6 +7,7 @@ import type { PendingComposerSend } from '../../panels/agentChat/draftStore'
 import { keptPictures } from '../../panels/agentChat/useComposerDraft'
 import type { RemoteNewChatLaunch } from '../agentComposer/NewAgentPanel'
 import { rememberLaunchedSetup } from '../agentComposer/recentSetups'
+import { errorMessage } from '../../../../../shared/errors'
 
 // "+" ▸ New agent beside a chat that another machine holds. The agent is made
 // there, by that machine's Studio, in the chat it was asked beside
@@ -52,7 +53,7 @@ export async function startEnvironmentNewAgent(
   // An ask that threw is a refusal too.
   const created = await asked.catch((error: unknown) => ({
     ok: false as const,
-    message: error instanceof Error ? error.message : String(error),
+    message: errorMessage(error),
   }))
   const words = appCopy.workspace.workspaceManager
   if (!created.ok) {

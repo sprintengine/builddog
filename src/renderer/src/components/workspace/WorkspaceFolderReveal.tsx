@@ -8,6 +8,7 @@ import { PANEL_COMMAND_EVENT } from '../../utils/panelCommands'
 import { followedCheckoutOf } from './followedCheckout'
 import { availableFolderOpenTargets, folderOpenTargetLabel, resolveFolderOpenPrimary } from './openInEditorTargets'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // The card that says the workspace folder could not be revealed. It exists
 // only after a reveal has failed, which is never at first paint, so the card
@@ -75,12 +76,7 @@ export function WorkspaceFolderReveal({
       } catch (error) {
         // The channel itself failed, which is not one of the typed outcomes;
         // it still has to reach the person who pressed the keys.
-        setFailure(
-          copy.workspace.workspaceFolderReveal.couldNotOpen(
-            label,
-            error instanceof Error ? error.message : String(error),
-          ),
-        )
+        setFailure(copy.workspace.workspaceFolderReveal.couldNotOpen(label, errorMessage(error)))
       }
     }
     const onPanelCommand = (event: Event) => {
