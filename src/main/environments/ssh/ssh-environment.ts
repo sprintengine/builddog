@@ -205,7 +205,6 @@ export function serverNotAnsweringWords(label: string): string {
   return copy.main.environments.ssh.sshEnvironment.theBuildDogServerOnIs2(label)
 }
 
-/** Any failure as a step's: what the bootstrap threw, or a loss's reason, in words. */
 /**
  * A server under another policy that this desktop has already replaced once
  * (`restartedForPolicy`). It waits for the person: trying again in the
@@ -213,6 +212,7 @@ export function serverNotAnsweringWords(label: string): string {
  */
 class PolicyRestartRefused extends StepError {}
 
+/** Any failure as a step's: what the bootstrap threw, or a loss's reason, in words. */
 function asStep(error: unknown): StepError {
   return error instanceof StepError ? error : new StepError('failed', errorMessage(error ?? ''))
 }
@@ -542,17 +542,7 @@ export class SshEnvironment {
         // Given up on between steps: no new ssh.
         if (!attempt.current())
           throw new StepError('failed', copy.main.environments.ssh.sshEnvironment.thisAttemptWasGivenUp)
-        const current = RemoteSession.start(
-          () => this.deps.spawn({ interactive }),
-          buildConnectScript({
-            appVersion: this.deps.app.version,
-            serverDigest: this.deps.serverTree()?.digest ?? '0'.repeat(64),
-            stageId: `s${randomBytes(6).toString('hex')}`,
-            installDir: this.deps.settings().installDir,
-            dataName: this.deps.dataName,
-            channel: this.deps.app.channel,
-          }),
-        )
+        const current = this.startSession(interactive)
         session = current
         const probe = await timed('probe', () => this.probe(current, interactive, label, shows, diagnostics))
         diagnostics.probe = probe
@@ -603,10 +593,15 @@ export class SshEnvironment {
           { version: this.deps.app.version, policy: policy?.fingerprint ?? null },
           label,
         )
-        let decision: string
+        let decision = 'attach'
         let deadline = this.timing.relayMs
-        const idle = this.deps.settings().keepRunning ? 'keep' : String(IDLE_MS)
-        const by = Buffer.from(this.deps.startedBy, 'utf8').toString('base64url')
+        /** The server starts, in place of the one running for `upgrade`, and the row says so. */
+        const starts = (how: 'start' | 'upgrade', stateText: string): void => {
+          if (shows()) this.set({ state: how === 'start' ? 'starting' : 'upgrading', stateText, working: true })
+          const idle = this.deps.settings().keepRunning ? 'keep' : String(IDLE_MS)
+          decision = `${how} ${idle} ${Buffer.from(this.deps.startedBy, 'utf8').toString('base64url')}`
+          deadline = how === 'start' ? this.timing.startMs : this.timing.upgradeMs
+        }
         if (located.action === 'blocked') {
           if (!(located.offerUpgrade && this.upgradeAsked)) {
             current.kill()
@@ -619,27 +614,16 @@ export class SshEnvironment {
             )
           }
           this.upgradeAsked = false
-          if (shows())
-            this.set({
-              state: 'upgrading',
-              stateText: copy.main.environments.ssh.sshEnvironment.updatingTheBuildDogServerOn(label),
-              working: true,
-            })
-          decision = `upgrade ${idle} ${by}`
-          deadline = this.timing.upgradeMs
+          starts('upgrade', copy.main.environments.ssh.sshEnvironment.updatingTheBuildDogServerOn(label))
         } else if (located.action === 'upgrade') {
-          if (shows())
-            this.set({
-              state: 'upgrading',
-              stateText: copy.main.environments.ssh.sshEnvironment.updatingTheBuildDogServerOn2(
-                label,
-                located.from,
-                this.deps.app.version,
-              ),
-              working: true,
-            })
-          decision = `upgrade ${idle} ${by}`
-          deadline = this.timing.upgradeMs
+          starts(
+            'upgrade',
+            copy.main.environments.ssh.sshEnvironment.updatingTheBuildDogServerOn2(
+              label,
+              located.from,
+              this.deps.app.version,
+            ),
+          )
         } else if (located.action === 'restart') {
           if (this.restartedForPolicy && !interactive) {
             current.kill()
@@ -649,24 +633,10 @@ export class SshEnvironment {
             )
           }
           this.restartedForPolicy = true
-          if (shows())
-            this.set({
-              state: 'upgrading',
-              stateText: copy.main.environments.ssh.sshEnvironment.restartingForThePolicy(label),
-              working: true,
-            })
-          decision = `upgrade ${idle} ${by}`
-          deadline = this.timing.upgradeMs
+          starts('upgrade', copy.main.environments.ssh.sshEnvironment.restartingForThePolicy(label))
         } else if (located.action === 'start') {
-          if (shows())
-            this.set({
-              state: 'starting',
-              stateText: copy.main.environments.ssh.sshEnvironment.startingTheBuildDogServerOn(label),
-              working: true,
-            })
-          decision = `start ${idle} ${by}`
-          deadline = this.timing.startMs
-        } else decision = 'attach'
+          starts('start', copy.main.environments.ssh.sshEnvironment.startingTheBuildDogServerOn(label))
+        }
         // A server started or upgraded is a new one: what the last said no longer holds.
         if (decision !== 'attach') this.notAnswering = null
         // The probe's end and SEND can come in two reads: wait for SEND itself.
@@ -700,6 +670,21 @@ export class SshEnvironment {
     } finally {
       if (this.quietAttempt === attempt) this.quietAttempt = null
     }
+  }
+
+  /** One ssh, running the connect script (ssh-connect-script.ts). */
+  private startSession(interactive: boolean): RemoteSession {
+    return RemoteSession.start(
+      () => this.deps.spawn({ interactive }),
+      buildConnectScript({
+        appVersion: this.deps.app.version,
+        serverDigest: this.deps.serverTree()?.digest ?? '0'.repeat(64),
+        stageId: `s${randomBytes(6).toString('hex')}`,
+        installDir: this.deps.settings().installDir,
+        dataName: this.deps.dataName,
+        channel: this.deps.app.channel,
+      }),
+    )
   }
 
   private reconnectingText(label: string): string {
@@ -1039,17 +1024,7 @@ export class SshEnvironment {
       stateText: copy.main.environments.ssh.sshEnvironment.stoppingTheBuildDogServerOn(label),
       working: true,
     })
-    const session = RemoteSession.start(
-      () => this.deps.spawn({ interactive: true }),
-      buildConnectScript({
-        appVersion: this.deps.app.version,
-        serverDigest: this.deps.serverTree()?.digest ?? '0'.repeat(64),
-        stageId: `s${randomBytes(6).toString('hex')}`,
-        installDir: this.deps.settings().installDir,
-        dataName: this.deps.dataName,
-        channel: this.deps.app.channel,
-      }),
-    )
+    const session = this.startSession(true)
     try {
       const probe = await this.probe(session, true, label)
       // The pid in a lock another machine holds is no process here: stopping

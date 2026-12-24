@@ -129,14 +129,19 @@ export class RemoteSession {
       const left = deadline - Date.now()
       if (left <= 0)
         throw new SessionClosedError(copy.main.environments.ssh.sshSession.timedOutWaitingFor(what), null, this.stderr)
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, left)
-        this.waiters.push(() => {
-          clearTimeout(timer)
-          resolve()
-        })
-      })
+      await this.news(left)
     }
+  }
+
+  /** Resolves at the session's next line, hand-over or end, or after `ms`. */
+  private news(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, ms)
+      this.waiters.push(() => {
+        clearTimeout(timer)
+        resolve()
+      })
+    })
   }
 
   /** The script has asked for the client's line: the one moment writing is allowed. */
@@ -176,13 +181,7 @@ export class RemoteSession {
       const left = deadline - Date.now()
       if (left <= 0)
         throw new SessionClosedError(copy.main.environments.ssh.sshSession.theRelayDidNotStart, null, this.stderr)
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, left)
-        this.waiters.push(() => {
-          clearTimeout(timer)
-          resolve()
-        })
-      })
+      await this.news(left)
     }
     return attachRelay(this.process.stdout, this.process.stdin, { timeoutMs: Math.max(1_000, deadline - Date.now()) })
   }
