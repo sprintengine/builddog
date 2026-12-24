@@ -9,6 +9,7 @@ import type {
 import type { StudioWebDevicesDomain } from '../../server/rpc/studio-web-devices'
 import type { StudioWebTabDomain } from '../../server/rpc/studio-web-tab'
 import type { AppIdentity } from '../../server/platform/app-identity'
+import type { SharedPlacesService } from '../../server/places/shared-places-service'
 import type { StudioAccessDomain } from '../../server/rpc/studio-access'
 import { studioPlatform } from '../../server/platform/platform'
 import { readStudioEnvironmentId } from '../../server/environment/environment-id'
@@ -163,6 +164,8 @@ export type StudioRpcServiceOptions = Omit<StudioRpcServerOptions, ServiceOwnOpt
    * the family is not offered.
    */
   gatewayAccess?: Omit<StudioAccessDomain, 'localApps'>
+  /** The whole service, not only what the server reads of it: this service stops it with the server. */
+  sharedPlaces?: SharedPlacesService
   /** Built on first start: the conversation host it wraps is constructed late in the app's composition. */
   backend: () => StudioConversationBackend
   /** The gateway's audit, so one file records every listener's mutations. */
