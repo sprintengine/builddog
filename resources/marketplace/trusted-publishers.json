@@ -14,6 +14,13 @@
       "publicKey": "MCowBQYDK2VwAyEAptxscrkw0So+0D3Pm2FupKpxqOyaNmpUR909RrGSuX0=",
       "fingerprint": "1f1aaa3251ae217ad6259eacde381bb21dff17466d2fa0593adba9dc31010a00",
       "scope": "First-party extracted capability modules (github.com/sprintengine/reviews)"
+    },
+    {
+      "name": "BuildDog Labs",
+      "verified": true,
+      "publicKey": "MCowBQYDK2VwAyEAKJtUXc/t3D0WJDPdEVkh3AOXK3fadgwd8N4+hFUnQoE=",
+      "fingerprint": "56803984923d54e0c4ec121226d43a5ac0a24bad67b1e301b42ddf6ba2271e07",
+      "scope": "BuildDog's own extensions, signed by the release workflow of github.com/sprintengine/builddog-extensions"
     }
   ]
 }
