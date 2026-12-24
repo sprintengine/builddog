@@ -3,7 +3,7 @@
  * `background-presence.ts` deliberately does not import, so the last-window-
  * close decision stays testable without a display.
  */
-import { app, Menu, nativeImage, Tray } from 'electron'
+import { app, Menu, nativeImage, Tray, type NativeImage } from 'electron'
 import { existsSync } from 'fs'
 import { join } from 'path'
 
@@ -11,8 +11,8 @@ import { runBackgroundTrayAction, type BackgroundTrayActions, type BackgroundTra
 import type { BackgroundTrayHandle } from './background-presence'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 
-// Menu-bar / notification-area icons render at 16 px (32 px @2x); the shipped
-// app icon is a 1024 px PNG, so it is resized here rather than at paint time.
+// Notification-area icons render at 16 px; the shipped app icon is a 512 px
+// PNG, so it is resized here rather than at paint time.
 const TRAY_ICON_SIZE = 16
 
 /**
@@ -20,17 +20,34 @@ const TRAY_ICON_SIZE = 16
  * Packaged builds get it via the `resources/icon.png` extraResources entry.
  */
 export function resolveTrayIconPath(): string | null {
+  return resolveResource('icon.png')
+}
+
+function resolveResource(name: string): string | null {
   if (app.isPackaged) {
-    const packaged = join(process.resourcesPath, 'icon.png')
+    const packaged = join(process.resourcesPath, name)
     return existsSync(packaged) ? packaged : null
   }
   const candidates = [
-    join(process.cwd(), 'resources', 'icon.png'),
-    join(app.getAppPath(), 'resources', 'icon.png'),
-    join(__dirname, '..', '..', 'resources', 'icon.png'),
-    join(__dirname, '..', '..', '..', 'resources', 'icon.png'),
+    join(process.cwd(), 'resources', name),
+    join(app.getAppPath(), 'resources', name),
+    join(__dirname, '..', '..', 'resources', name),
+    join(__dirname, '..', '..', '..', 'resources', name),
   ]
   return candidates.find((candidate) => existsSync(candidate)) ?? null
+}
+
+/**
+ * The hound alone on macOS, which the system colours to suit the menu bar: the
+ * file's name makes it a template image, and its `@2x` is found beside it. The
+ * colour app icon elsewhere. Both are drawn by scripts/generate-icons.js.
+ */
+function trayImage(): NativeImage {
+  const mac = process.platform === 'darwin'
+  const path = mac ? resolveResource('menuBarTemplate.png') : resolveTrayIconPath()
+  if (!path) return nativeImage.createEmpty()
+  const image = nativeImage.createFromPath(path)
+  return mac ? image : image.resize({ width: TRAY_ICON_SIZE, height: TRAY_ICON_SIZE })
 }
 
 /**
@@ -39,10 +56,7 @@ export function resolveTrayIconPath(): string | null {
  * never as "do not stay running".
  */
 export function createElectronBackgroundTray(): BackgroundTrayHandle | null {
-  const iconPath = resolveTrayIconPath()
-  const image = iconPath
-    ? nativeImage.createFromPath(iconPath).resize({ width: TRAY_ICON_SIZE, height: TRAY_ICON_SIZE })
-    : nativeImage.createEmpty()
+  const image = trayImage()
   let tray: Tray
   try {
     tray = new Tray(image)
@@ -68,12 +82,17 @@ export function createElectronBackgroundTray(): BackgroundTrayHandle | null {
   }
 }
 
-/** Render the pure item list into an Electron menu. */
+/**
+ * Render the pure item list into an Electron menu, which says when it opens and
+ * closes. Not on Linux, where the desktop draws the menu itself, and a close
+ * that it never reported would leave the menu as it was for good.
+ */
 export function buildElectronBackgroundMenu(
   items: readonly BackgroundTrayItem[],
   actions: BackgroundTrayActions,
+  onOpenChange: (open: boolean) => void,
 ): Menu {
-  return Menu.buildFromTemplate(
+  const menu = Menu.buildFromTemplate(
     items.map((item) => {
       if (item.kind === 'separator') return { type: 'separator' as const }
       if (item.kind === 'info') return { label: item.label ?? '', enabled: false }
@@ -84,4 +103,11 @@ export function buildElectronBackgroundMenu(
       }
     }),
   )
+  if (process.platform !== 'linux') {
+    menu.on('menu-will-show', () => onOpenChange(true))
+    // A turn later: the click on an item comes just after the menu closes, and
+    // it needs the menu that it was made in.
+    menu.on('menu-will-close', () => setTimeout(() => onOpenChange(false), 0))
+  }
+  return menu
 }

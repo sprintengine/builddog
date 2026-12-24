@@ -49,6 +49,7 @@ type Harness = {
   cleared: number
   setStatus(next: BackgroundStatus): void
   setEnabled(next: boolean): void
+  setMenuOpen(open: boolean): void
   failTray(): void
   failStatus(next: boolean): void
   diagnostics: string[]
@@ -67,6 +68,7 @@ function harness(platform: string, enabled: boolean): Harness {
     quits: 0,
     cleared: 0,
   }
+  let menuOpenChanged: (open: boolean) => void = () => {}
   const presence = createBackgroundPresence({
     platform,
     isBackgroundModeEnabled: () => backgroundMode,
@@ -82,7 +84,10 @@ function harness(platform: string, enabled: boolean): Harness {
     },
     // The pure item list travels through untouched so assertions can read the
     // labels the real Menu would have been built from.
-    buildMenu: (items) => items,
+    buildMenu: (items, _actions, onOpenChange) => {
+      menuOpenChanged = onOpenChange
+      return items
+    },
     actions: {
       open: () => {
         state.opened += 1
@@ -120,6 +125,7 @@ function harness(platform: string, enabled: boolean): Harness {
     setStatus: (next) => {
       status = next
     },
+    setMenuOpen: (open) => menuOpenChanged(open),
     setEnabled: (next) => {
       backgroundMode = next
     },
@@ -342,4 +348,21 @@ test('on Windows and Linux the icon still waits for the last window, and the cou
     assert.match(tray.tooltips.at(-1)!, /1 agent working/)
     assert.equal(labels(tray)[0], 'Rex')
   }
+})
+
+test('an open menu is left alone, and the newest one is there once it closes', () => {
+  const h = harness('darwin', false)
+  h.presence.onAppReady()
+  const tray = h.trays[0]!
+  h.setMenuOpen(true)
+  const menus = tray.menus.length
+  h.setStatus(working('Fix the login'))
+  h.presence.refresh()
+  h.setStatus(working('Fix the login', 'Rex'))
+  h.presence.refresh()
+  assert.equal(tray.menus.length, menus)
+  assert.equal(tray.titles.at(-1), '2', 'the number still moves')
+  h.setMenuOpen(false)
+  assert.equal(tray.menus.length, menus + 1, 'set once, not once for each change')
+  assert.deepEqual(labels(tray).slice(0, 2), ['Fix the login', 'Rex'])
 })

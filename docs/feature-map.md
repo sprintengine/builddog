@@ -989,7 +989,8 @@ raise their own. Their "always allow" rules are listed and revoked in Settings â
 long-lived agents that are working beside it; Windows and Linux: the icon shows only while the app runs with no window
 open, and the count is in its tooltip; the menu lists what is working, and each opens its chat): the lines, the tooltip
 and the menu in `src/shared/background-mode.ts`, when the icon shows in `src/main/background-presence.ts`, Electron's
-side in `src/main/background-tray-electron.ts`. What is working is put together, each chat once, in
+side in `src/main/background-tray-electron.ts`. The macOS icon is `resources/menuBarTemplate.png` and its `@2x`, made by
+`scripts/generate-icons.js` from `resources/brand/menu-bar-hound.svg`. What is working is put together, each chat once, in
 `src/main/working-chats.ts`: this desktop's own and its WSL distributions', SSH machines' and containers' from the agents
 that `src/main/agent-keep-awake.ts` counts, with a window open or not, and paired desktops' from what each window's
 sidebar lists (`src/renderer/src/components/workspace/otherMachines/workingChatsReport.ts`,

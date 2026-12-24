@@ -17,7 +17,8 @@
  *
  * Output: resources/icon.png (512px), resources/icon.ico (16…256px),
  *         resources/icon.icns (16…1024px), and the same three again as
- *         resources/icon-nightly.*. Also the masters the phone's icons are cut
+ *         resources/icon-nightly.*, and resources/menuBarTemplate.png with its
+ *         @2x for the macOS menu bar. Also the masters the phone's icons are cut
  *         from, and the hound the in-app marks draw (see the outputs listed
  *         under Main).
  */
@@ -161,6 +162,7 @@ const MASTER = {
   hound: path.join(masters, 'hound-1024.png'),
   houndNightly: path.join(masters, 'hound-nightly-1024.png'),
   houndNightlyInk: path.join(masters, 'hound-nightly-ink-1024.png'),
+  menuBar: path.join(masters, 'menu-bar-hound-1024.png'),
 }
 const phoneBrand = path.join(root, 'mobile', 'scripts', 'brand')
 // The phone's icons are cut from these (mobile/scripts/generate-brand-icons.mjs):
@@ -249,6 +251,16 @@ for (const [master, name] of [
   const file = path.join(root, 'src', 'renderer', 'src', 'assets', 'brand', name)
   fs.writeFileSync(file, resample(readMaster(master), 128))
   process.stdout.write(`  ✓ ${path.relative(root, file)}  (128×128)\n`)
+}
+
+// The macOS menu bar's icon, 18 points square. macOS reads "Template" at the end
+// of the name as a template image, and "@2x" as the one for a Retina display.
+for (const [name, size] of [
+  ['menuBarTemplate.png', 18],
+  ['menuBarTemplate@2x.png', 36],
+]) {
+  fs.writeFileSync(path.join(outDir, name), resample(readMaster(MASTER.menuBar), size))
+  process.stdout.write(`  ✓ resources/${name}  (${size}×${size})\n`)
 }
 
 process.stdout.write('Done.\n')

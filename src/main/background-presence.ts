@@ -43,7 +43,12 @@ export type BackgroundPresenceDeps = {
   readStatus: () => BackgroundStatus
   /** Null when no tray could be created (no display, unsupported desktop). */
   createTray: () => BackgroundTrayHandle | null
-  buildMenu: (items: readonly BackgroundTrayItem[], actions: BackgroundTrayActions) => unknown
+  buildMenu: (
+    items: readonly BackgroundTrayItem[],
+    actions: BackgroundTrayActions,
+    /** The menu opened or closed. An open one is not replaced. */
+    onOpenChange: (open: boolean) => void,
+  ) => unknown
   actions: BackgroundTrayActions
   logDiagnostic?: (input: { level: 'info' | 'warning'; title: string; message: string }) => void
   timers?: {
@@ -72,9 +77,11 @@ export function createBackgroundPresence(deps: BackgroundPresenceDeps) {
   let quitting = false
   // One warning per failure run, not one every ten seconds.
   let renderFailureReported = false
-  // The menu as it was last built. An unchanged one is not set again, so that
-  // an event does not replace a menu that may be open.
+  // The menu as it was last built, so that an unchanged one is not set again.
   let shownMenu: string | null = null
+  // While the person has the menu open it stays as it is, and the newest one is
+  // set once it closes. The count beside the icon still moves.
+  let menuOpen = false
 
   function render(): void {
     if (!tray) return
@@ -89,8 +96,8 @@ export function createBackgroundPresence(deps: BackgroundPresenceDeps) {
       if (deps.platform === 'darwin') tray.setTitle(describeWorkingCount(status))
       const items = buildBackgroundTrayItems(status)
       const menu = JSON.stringify(items)
-      if (menu !== shownMenu) {
-        tray.setContextMenu(deps.buildMenu(items, deps.actions))
+      if (menu !== shownMenu && !menuOpen) {
+        tray.setContextMenu(deps.buildMenu(items, deps.actions, onMenuOpenChange))
         shownMenu = menu
       }
       renderFailureReported = false
@@ -105,6 +112,11 @@ export function createBackgroundPresence(deps: BackgroundPresenceDeps) {
         ),
       })
     }
+  }
+
+  function onMenuOpenChange(open: boolean): void {
+    menuOpen = open
+    if (!open) render()
   }
 
   function showTray(): void {
@@ -142,6 +154,7 @@ export function createBackgroundPresence(deps: BackgroundPresenceDeps) {
     tray.destroy()
     tray = null
     shownMenu = null
+    menuOpen = false
   }
 
   return {
