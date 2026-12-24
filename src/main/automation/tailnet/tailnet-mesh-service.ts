@@ -1120,11 +1120,6 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
   }
 }
 
-/**
- * The name an image goes up under. The upload route takes none without one,
- * and an image pasted from the clipboard has none of its own, so it is named
- * by its place in the message and its type.
- */
 function endpointOf(connection: StoredMeshConnection): { host: string; port: number } {
   const parsed = parseTailnetEndpoint(connection.endpoint)
   // Unreadable endpoints never reach the store (the reader drops them), so this

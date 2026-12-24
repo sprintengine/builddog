@@ -751,7 +751,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       // The upgrade carries its credential in the query string, where it lands
       // in proxy logs and browser history — so what it carries is a 30-second
       // single-use ticket, never the long-lived device token.
-      const body = await readOptionalJsonBody(request, response, MAX_CONTROL_BODY_BYTES)
+      const body = await readJsonBody(request, response, MAX_CONTROL_BODY_BYTES, { empty: {} })
       if (body === undefined) return
       // A desktop window's Studio socket says the window's origin, as any
       // browser socket must; the ticket names it, and only it opens with it.
@@ -1901,17 +1901,10 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
    * Read and parse a JSON body, answering the client on failure.
    *
    * Returns `undefined` when it already wrote the response — callers must
-   * return immediately on that, and must not treat it as a valid body.
+   * return immediately on that, and must not treat it as a valid body. With
+   * `empty`, a body may be empty and reads as that: a ticket asked for with
+   * nothing to say.
    */
-  /** A body that may be empty, which reads as `{}`: a ticket asked for with nothing to say. */
-  function readOptionalJsonBody(
-    request: IncomingMessage,
-    response: ServerResponse,
-    maxBytes: number,
-  ): Promise<unknown | undefined> {
-    return readJsonBody(request, response, maxBytes, { empty: {} })
-  }
-
   async function readJsonBody(
     request: IncomingMessage,
     response: ServerResponse,
@@ -2209,7 +2202,7 @@ function writeJsonText(response: ServerResponse, status: number, body: string): 
   response.end(body)
 }
 
-function rejectUpgrade(socket: Duplex, status: number, code: string, message?: string): void {
+function rejectUpgrade(socket: Duplex, status: number, code: string): void {
   // not-copy: the standard reason phrase of an HTTP status line, which the client's code parses.
   const reason =
     status === 401
@@ -2218,20 +2211,12 @@ function rejectUpgrade(socket: Duplex, status: number, code: string, message?: s
         ? 'Forbidden'
         : status === 404
           ? 'Not Found'
-          : status === 426
-            ? 'Upgrade Required'
-            : status === 503
-              ? 'Service Unavailable'
-              : 'Bad Request'
+          : status === 503
+            ? 'Service Unavailable'
+            : 'Bad Request'
   if (!socket.destroyed) {
-    // A sentence for a person goes as the body, as on the HTTP routes.
-    const body = message ? JSON.stringify({ error: { code, message } }) : ''
-    // not-copy: HTTP headers, which the client's code parses.
-    const typed = body
-      ? `Content-Type: application/json; charset=utf-8\r\nContent-Length: ${Buffer.byteLength(body)}\r\n`
-      : ''
-    // not-copy: an HTTP status line and headers, which the client's code parses. The sentence for a person is in the body.
-    socket.write(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\nX-Tailnet-Error: ${code}\r\n${typed}\r\n${body}`)
+    // not-copy: an HTTP status line and headers, which the client's code parses.
+    socket.write(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\nX-Tailnet-Error: ${code}\r\n\r\n`)
   }
   socket.destroy()
 }

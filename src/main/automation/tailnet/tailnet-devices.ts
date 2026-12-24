@@ -385,6 +385,7 @@ export function createTailnetDeviceStore(options: {
 
   // Saved behind the change in hand; in memory it holds at once, so a
   // revoked device is refused from this moment whatever the disk is doing.
+  // A save that fails is logged by the table, never thrown.
   function persist(): void {
     void table.save(devices.map((device) => ({ id: device.id, body: JSON.stringify(device) })))
   }
@@ -562,13 +563,8 @@ export function createTailnetDeviceStore(options: {
       // can name binds it for good.
       if (!presented) return { ok: true }
       device.node = bindingFor(peer, now())
-      try {
-        persist()
-      } catch (error) {
-        // Held in memory for this run regardless. A binding that did not reach
-        // disk is made again on the next launch's first call.
-        options.log?.(`Tailnet device binding write failed: ${errorMessage(error)}`)
-      }
+      // A binding that does not reach disk is made again on the next launch's first call.
+      persist()
       return { ok: true }
     },
 
@@ -596,9 +592,6 @@ export function createTailnetDeviceStore(options: {
       // the same grant twice, and a widened device compares equal to a freshly
       // minted one holding the same set.
       device.scopes = normalizeTailnetScopes(scopes)
-      // Unlike last-seen, this is authorization: a widen that does not survive
-      // a restart would silently narrow again, so the write must reach the
-      // caller if it fails.
       persist()
       const updated = publicDevice(device)
       // A socket opened under the old grant must not keep it.
@@ -632,15 +625,9 @@ export function createTailnetDeviceStore(options: {
       device.lastPeerNode = peerNode
       // In-memory is always current; the FILE is not rewritten per request.
       // Last-seen is a diagnostic to the nearest minute, and a busy remote
-      // client would otherwise mean one synchronous disk write per tool call.
+      // client would otherwise mean one disk write per tool call.
       if (!peerChanged && Number.isFinite(previousMs) && seenAtMs - previousMs < LAST_SEEN_PERSIST_INTERVAL_MS) return
-      try {
-        persist()
-      } catch (error) {
-        // Diagnostics, not authorization: a failed write must not fail the
-        // request the device is making.
-        options.log?.(`Tailnet device last-seen write failed: ${errorMessage(error)}`)
-      }
+      persist()
     },
 
     requestPairing(input): TailnetPairRequestResult {
@@ -897,11 +884,7 @@ export function createTailnetDeviceStore(options: {
         // The ask could not be named by whois; the machine collecting the token
         // is the one that will present it.
         device.node = bindingFor(peer ?? null, now())
-        try {
-          persist()
-        } catch (error) {
-          options.log?.(`Tailnet device binding write failed: ${errorMessage(error)}`)
-        }
+        persist()
       }
       pairRequests.delete(id)
       return {

@@ -52,8 +52,7 @@ export type TailnetMeshStore = {
     scopes: TailnetScope[]
     pairedVia: MeshConnection['pairedVia']
   }): MeshConnection
-  /** Record what the remote says our grants are now; they can narrow without us being told. */
-  /** Answers whether the scopes changed. */
+  /** Record what the remote says our grants are now (they can narrow without us being told); true when they changed. */
   updateScopes(connectionId: string, scopes: TailnetScope[]): boolean
   markConnected(connectionId: string): void
   /**
