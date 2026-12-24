@@ -71,6 +71,7 @@ import { ExtensionEditorView } from '../extensions/ExtensionEditorView'
 import { EditorViewPicker } from '../extensions/EditorViewPicker'
 import { gitApi } from '../../studio/git'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import { plainPathOf } from '../../../../shared/machine-paths'
 import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
 import { usePaneFolder } from './agentChat/paneFolder'
@@ -300,7 +301,7 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
         if (cancelled) return
         setContentLoadError({
           path: filePath,
-          message: error instanceof Error ? error.message : String(error),
+          message: errorMessage(error),
         })
       } finally {
         if (!cancelled) {
@@ -454,7 +455,7 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
         if (cancelled) return
         setContentLoadError({
           path: activeFilePath,
-          message: error instanceof Error ? error.message : String(error),
+          message: errorMessage(error),
         })
       }
     }
@@ -577,7 +578,7 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
         if (cancelled) return
         setContentLoadError({
           path: activeFilePath,
-          message: error instanceof Error ? error.message : String(error),
+          message: errorMessage(error),
         })
       }
     }

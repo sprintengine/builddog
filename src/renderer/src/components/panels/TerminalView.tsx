@@ -82,6 +82,7 @@ import {
 import { agentSetupApi } from '../../studio/agentSetup'
 import { filesApi } from '../../studio/files'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 interface Props {
   workspaceId: string
@@ -160,7 +161,7 @@ async function resolveKnowledgeLaunchContext(
       ok: false,
       status: 'inaccessible',
       relativeRoot: configuredRoot,
-      message: error instanceof Error ? error.message : appCopy.panels.terminalView.unableToResolveWorkspaceKnowledge,
+      message: errorMessage(error, appCopy.panels.terminalView.unableToResolveWorkspaceKnowledge),
     }))
 
   // Resolved through `shared/project-knowledge` for the pair the spawn payload
@@ -1376,7 +1377,7 @@ function TerminalViewOnThisComputer({
       ).catch((error): TerminalSpawnResult => ({
         ok: false,
         sessionId,
-        message: error instanceof Error ? error.message : appCopy.panels.terminalView.failedToStartTerminal,
+        message: errorMessage(error, appCopy.panels.terminalView.failedToStartTerminal),
         exitCode: 1,
       }))
       replayGate.finishReplayWait()
@@ -1587,7 +1588,7 @@ function TerminalViewOnThisComputer({
         sessionId,
       }).catch((error): { ok: false; message: string } => ({
         ok: false,
-        message: error instanceof Error ? error.message : appCopy.panels.terminalView.couldNotDropTheCommit,
+        message: errorMessage(error, appCopy.panels.terminalView.couldNotDropTheCommit),
       }))
       if (!commitResult.ok) showDropError(commitResult.message)
       return
@@ -1599,7 +1600,7 @@ function TerminalViewOnThisComputer({
       workspaceId,
     }).catch((error): { ok: false; message: string } => ({
       ok: false,
-      message: error instanceof Error ? error.message : appCopy.panels.terminalView.couldNotDropTheFile,
+      message: errorMessage(error, appCopy.panels.terminalView.couldNotDropTheFile),
     }))
 
     if (!result.ok) showDropError(result.message)

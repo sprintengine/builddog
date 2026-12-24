@@ -42,6 +42,7 @@ import type { TerminalLinkTarget } from '../../utils/terminalLinkActions'
 import { hostPlatform } from '../../clientCapabilities'
 import { filesApi } from '../../studio/files'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 interface Props {
   workspaceId: string
@@ -558,7 +559,7 @@ function PlainTerminalPanelOnItsMachine({
               level: 'error',
               source: 'terminal',
               title: appCopy.panels.plainTerminalPanel.terminalWasNotStarted,
-              message: error instanceof Error ? error.message : appCopy.panels.plainTerminalPanel.failedToStartTerminal,
+              message: errorMessage(error, appCopy.panels.plainTerminalPanel.failedToStartTerminal),
               details: `Session: ${sessionId}`,
               workspaceId,
               workspaceName: workspaceNameRef.current,
@@ -663,7 +664,7 @@ function PlainTerminalPanelOnItsMachine({
         terminals,
       }).catch((error): { ok: false; message: string } => ({
         ok: false,
-        message: error instanceof Error ? error.message : appCopy.panels.plainTerminalPanel.couldNotDropTheCommit,
+        message: errorMessage(error, appCopy.panels.plainTerminalPanel.couldNotDropTheCommit),
       }))
       if (!commitResult.ok) showDropError(commitResult.message)
       return
@@ -681,7 +682,7 @@ function PlainTerminalPanelOnItsMachine({
       workspaceId,
     }).catch((error): { ok: false; message: string } => ({
       ok: false,
-      message: error instanceof Error ? error.message : appCopy.panels.plainTerminalPanel.couldNotDropTheFile,
+      message: errorMessage(error, appCopy.panels.plainTerminalPanel.couldNotDropTheFile),
     }))
 
     if (!result.ok) showDropError(result.message)

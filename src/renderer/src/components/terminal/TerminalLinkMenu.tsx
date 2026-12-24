@@ -12,6 +12,7 @@ import { isImageFile } from '../../utils/files'
 import { terminalLinkActions, type TerminalLinkAction, type TerminalLinkTarget } from '../../utils/terminalLinkActions'
 import { filesApi } from '../../studio/files'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // The chooser a terminal link click opens. Clicking a link used to fire
 // one hard-wired action; now it asks. `terminalLinkActions` decides WHAT is on
@@ -133,7 +134,7 @@ export function TerminalLinkMenu({
             }
           }
         } catch (error) {
-          onError(error instanceof Error ? error.message : appCopy.terminal.terminalLinkMenu.couldNotOpenThisLink)
+          onError(errorMessage(error, appCopy.terminal.terminalLinkMenu.couldNotOpenThisLink))
         }
       })()
     },

@@ -42,6 +42,7 @@ import { lockedAgainstPerson } from '../../utils/worktreeLock'
 import { worktreesApi } from '../../studio/worktrees'
 import { agentDisplayTitle } from '../../../../shared/agent-state'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 type WorktreeMessage = {
   tone: 'neutral' | 'error' | 'success'
@@ -374,7 +375,7 @@ export default function WorktreeManager({
     try {
       await action()
     } catch (error) {
-      setMessage({ tone: 'error', text: error instanceof Error ? error.message : String(error) })
+      setMessage({ tone: 'error', text: errorMessage(error) })
     } finally {
       setBusy(null)
     }
