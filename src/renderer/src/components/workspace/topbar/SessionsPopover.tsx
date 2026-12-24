@@ -9,6 +9,7 @@ import { getWorkspaceAccentHex, isStarred } from '../../../utils/highlight'
 import { formatRelativeMs, formatRelativeMsAgo } from '../../../utils/relativeTime'
 import { TerminalSessionIcon } from '../agentComposer/agentSpawnShared'
 import { groupSessionItems } from '../workspaceManagerHelpers'
+import { StopIcon } from './StopIcon'
 import { copy } from '../../../../../shared/copy'
 
 // Every running session in this window, by workspace: the account menu's
@@ -59,14 +60,6 @@ function SessionAgentIcon({ item, className }: { item: SessionItem; className?: 
     return <TerminalSessionIcon className={className} />
   }
   return <CliIcon cli={item.cli} className={className} />
-}
-
-function StopIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <rect x="4.25" y="4.25" width="7.5" height="7.5" rx="1.2" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  )
 }
 
 function PauseIcon({ className }: { className?: string }) {
