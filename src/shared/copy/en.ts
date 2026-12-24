@@ -4220,18 +4220,9 @@ export const en = {
       // src/main/automation/automation-service.ts
       automationService: {
         theHTTPEndpointDidNot: 'The HTTP endpoint did not start.',
-        couldNotPersistTheAutomation: (error: unknown) => `Couldn't save the automation setting: ${error}`,
         automationServerFailedToStart: (error: unknown) => `The automation server couldn't start: ${error}`,
         theHTTPEndpointDidNot2: (error: unknown) => `The HTTP endpoint did not start: ${error}`,
         automationServerFailedToStop: (error: unknown) => `The automation server didn't stop properly: ${error}`,
-      },
-      // src/main/automation/automation-settings.ts
-      automationSettings: {
-        couldNotRead: (fileName: unknown, reason: unknown) => `Could not read ${fileName}: ${reason}`,
-        isMalformedExpectedEnabledBoolean: (fileName: unknown) =>
-          `${fileName} is malformed (expected {"enabled": boolean}); the BuildDog MCP remains on.`,
-        isNotValidJSONThe: (fileName: unknown, reason: unknown) =>
-          `${fileName} is not valid JSON (${reason}); the BuildDog MCP remains on.`,
       },
       // src/main/automation/automation-tools.ts
       automationTools: {

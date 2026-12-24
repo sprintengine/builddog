@@ -32,9 +32,6 @@
   "src/main/automation/automation-service.ts": {
     "fs": 4
   },
-  "src/main/automation/automation-settings.ts": {
-    "fs": 2
-  },
   "src/main/automation/mcp-http-tokens.ts": {
     "fs": 1
   },

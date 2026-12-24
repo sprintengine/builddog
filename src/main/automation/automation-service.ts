@@ -16,7 +16,6 @@ import type {
 import type { MeshEvent, TailnetForgetMachineResult } from '../../shared/tailnet-mesh'
 import type { TailnetApprovePairRequestResult } from './tailnet/tailnet-service'
 import type { TailnetPeerScan } from '../../shared/tailnet-peers'
-import { readAutomationSettings, writeAutomationSettings } from './automation-settings'
 import { createGatewayAuditStore, isAuditedCall, type GatewayAuditStore } from './gateway-audit'
 import { createMcpSocketServer, type McpSocketServerOptions } from './mcp-socket-server'
 import { createMcpHttpServer, MCP_HTTP_PATH, type McpHttpServer } from './mcp-http-server'
@@ -29,8 +28,7 @@ import type { TailnetContainerRelay, TailnetStudioHost } from './tailnet/tailnet
 import { copy } from '../../shared/copy'
 
 // Owns the always-on Studio MCP gateway lifecycle, local socket endpoint, and
-// discovery files external clients read to find it. The old enabled setting is
-// retained only as a compatibility API; it can no longer stop the gateway.
+// discovery files external clients read to find it. Nothing turns the gateway off.
 //
 // It also owns the OPT-IN tailnet listener, which serves the same
 // tool surface to paired devices on the Tailscale network. The two are
@@ -117,8 +115,6 @@ export function createAutomationService(options: AutomationServiceOptions) {
   let lastError: string | null = null
   let server: ReturnType<typeof createMcpSocketServer> | null = null
   let socketPath: string | null = null
-  let enabled = true
-  let settingsLoaded = false
   // Both transports write the SAME audit file, so a mutation is one record
   // whichever door it came through — the connection identity is what differs.
   let audit: GatewayAuditStore | null = null
@@ -137,24 +133,9 @@ export function createAutomationService(options: AutomationServiceOptions) {
   let httpServer: McpHttpServer | null = null
   let httpError: string | null = null
 
-  function loadSettings(): void {
-    if (settingsLoaded) return
-    settingsLoaded = true
-    const read = readAutomationSettings(options.resolveUserDataDir())
-    // The compatibility setting is read only for diagnostics. The
-    // Studio gateway is infrastructure and is always enabled.
-    enabled = true
-    if (read.error) {
-      lastError = read.error
-      // not-copy: this warning goes only to the diagnostics log file, which no window shows.
-      warn('Automation settings unreadable', read.error)
-    }
-  }
-
   function getStatus(): AutomationServerStatus {
-    loadSettings()
     return {
-      enabled,
+      enabled: true,
       running: server?.isRunning() ?? false,
       socketPath: server?.isRunning() ? socketPath : null,
       lastError,
@@ -170,7 +151,6 @@ export function createAutomationService(options: AutomationServiceOptions) {
 
   /** Start the instance-global Studio MCP gateway with the app. */
   async function initialize(): Promise<AutomationServerStatus> {
-    loadSettings()
     gatewayStarted = startServer()
     await gatewayStarted
     await syncHttpEndpoint()
@@ -181,23 +161,6 @@ export function createAutomationService(options: AutomationServiceOptions) {
     // and on a timer from here on, so the chrome knows which machines answer
     // without a pane having to be opened on one.
     meshService().start()
-    return getStatus()
-  }
-
-  async function setEnabled(_next: boolean): Promise<AutomationServerStatus> {
-    loadSettings()
-    enabled = true
-    try {
-      // Compatibility API: old renderers may still call this toggle. Persist
-      // the new invariant and keep the gateway running instead of allowing a
-      // stale UI to disable every Studio agent's MCP contract.
-      writeAutomationSettings(options.resolveUserDataDir(), { enabled: true })
-    } catch (error) {
-      lastError = copy.main.automation.automationService.couldNotPersistTheAutomation(message(error))
-      // not-copy: this warning goes only to the diagnostics log file, which no window shows.
-      warn('Automation setting write failed', lastError)
-    }
-    await startServer()
     return getStatus()
   }
 
@@ -471,7 +434,6 @@ export function createAutomationService(options: AutomationServiceOptions) {
     /** The one mutation audit, shared with every other listener (the Studio RPC's owner socket). */
     gatewayAudit: (): GatewayAuditStore => auditStore(),
     getStatus,
-    setEnabled,
     shutdown,
     getMcpHttpStatus,
     createMcpHttpClient,

@@ -6,7 +6,6 @@ import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 
-import { readAutomationSettings, writeAutomationSettings } from './automation-settings'
 import { BUILDDOG_MCP_SERVER_INFO_FILENAME, createAutomationService, resolveSocketPath } from './automation-service'
 import { projectHue } from '../../shared/project-hue'
 import { createMcpSocketServer, type McpConnectionContext, type McpToolRegistration } from './mcp-socket-server'
@@ -252,30 +251,9 @@ test('automation', async () => {
     return { metadata: { kind: 'studio-agent', workspaceId } }
   }
 
-  async function testSettingsDefaultOnAndRoundTrip(): Promise<void> {
-    const dir = mkdtempSync(join(tmpdir(), 'se-automation-settings-'))
-    try {
-      const missing = readAutomationSettings(dir)
-      assert.equal(missing.settings.enabled, true, 'missing settings file means the Studio MCP is enabled')
-      assert.equal(missing.error, null)
-
-      writeAutomationSettings(dir, { enabled: true })
-      const enabled = readAutomationSettings(dir)
-      assert.equal(enabled.settings.enabled, true)
-
-      writeFileSync(join(dir, 'automation-settings.json'), 'not json')
-      const malformed = readAutomationSettings(dir)
-      assert.equal(malformed.settings.enabled, true, 'malformed legacy settings cannot disable the Studio MCP')
-      assert.match(malformed.error ?? '', /not valid JSON/)
-    } finally {
-      await removeTestFolder(dir)
-    }
-  }
-
-  async function testStudioGatewayStartsDespiteLegacyDisabledSetting(): Promise<void> {
+  async function testStudioGatewayStartsAndStops(): Promise<void> {
     const dir = mkdtempSync(join(tmpdir(), 'se-studio-mcp-service-'))
     try {
-      writeAutomationSettings(dir, { enabled: false })
       const service = createAutomationService({
         resolveUserDataDir: () => dir,
         database: testDatabaseAt(dir),
@@ -295,9 +273,6 @@ test('automation', async () => {
       assert.equal(started.running, true)
       assert.equal(existsSync(join(dir, BUILDDOG_MCP_SERVER_INFO_FILENAME)), true)
 
-      const compatibilityDisable = await service.setEnabled(false)
-      assert.equal(compatibilityDisable.enabled, true)
-      assert.equal(compatibilityDisable.running, true, 'legacy toggle cannot disable the agent MCP contract')
       await service.shutdown()
       assert.equal(existsSync(join(dir, BUILDDOG_MCP_SERVER_INFO_FILENAME)), false)
     } finally {
@@ -3360,8 +3335,7 @@ test('automation', async () => {
   }
 
   const tests = [
-    testSettingsDefaultOnAndRoundTrip,
-    testStudioGatewayStartsDespiteLegacyDisabledSetting,
+    testStudioGatewayStartsAndStops,
     testStudioGatewayEndpointContractAcrossPlatforms,
     testToolListNamesTheToolSurface,
     testTerminalListReportsAttachableSessions,
