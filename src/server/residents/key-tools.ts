@@ -1,4 +1,4 @@
-import { toolResult, type ToolCall, type ToolDefinition } from '../../../packages/client-runtime/src/public'
+import { toolResult, type ToolDefinition } from '../../../packages/client-runtime/src/public'
 import type { ResidentKey } from '../../../packages/studio-protocol/src/public'
 import type { BrokerFetch } from '../../main/module-host/broker-http'
 import {
@@ -16,6 +16,7 @@ import {
 } from '../agent-secrets/agent-secret-tools'
 import { SECRET_RESPONSE_LIMIT_BYTES } from '../agent-secrets/agent-secrets'
 import { openSecret, sealSecret, type SecretCipher } from '../platform/secret-cipher'
+import { forOwnAgent, success, type ResidentOf } from './own-tools'
 
 // The keys for web APIs that the person gives a long-lived agent
 // (docs/design/long-lived-agents.md). The desktop keeps them, sealed with the
@@ -49,7 +50,7 @@ const MAX_KEYS = 50
 export type ResidentKeysDeps = {
   cipher: SecretCipher | null
   /** The agent whose chat this is, or null for any other chat, and while the agents are off. */
-  residentOf(chat: NonNullable<ToolCall['conversation']>): Promise<string | null>
+  residentOf: ResidentOf
   /** An agent's keys, as the record holds them; null once it is deleted. */
   keysOf(residentId: string): KeptResidentKey[] | null
   /** An agent's keys are these from now on. */
@@ -108,13 +109,7 @@ export function createResidentKeys(deps: ResidentKeysDeps) {
     return { ok: true }
   }
 
-  const success = (value: Record<string, unknown>) => toolResult.text(JSON.stringify(value, null, 2), value)
-  const own =
-    (run: (residentId: string, input: Record<string, unknown>) => ReturnType<ToolDefinition['handler']>) =>
-    async (input: Record<string, unknown>, call: ToolCall) => {
-      const residentId = call.conversation ? await deps.residentOf(call.conversation) : null
-      return residentId ? run(residentId, input) : toolResult.error('not_allowed', words.onlyAnAgentsOwnChat)
-    }
+  const own = forOwnAgent(deps.residentOf, words.onlyAnAgentsOwnChat)
 
   const { name, title, reason, url, sites } = SECRET_ASK_PROPERTIES
   const tools: ToolDefinition[] = [

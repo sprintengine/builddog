@@ -128,12 +128,14 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
   const residentBy = (id: string) => record.residents.find((resident) => resident.id === id)
   const routineBy = (id: string) => record.routines.find((routine) => routine.id === id)
 
+  const residentOfChat = (chat: { workspaceId: string | null; agentId: string }) =>
+    record.residents.find(
+      (resident) => resident.chat?.workspaceId === chat.workspaceId && resident.chat.agentId === chat.agentId,
+    )
+
   /** The agent whose chat a call came from, as the container's server proved it; null for any other chat. */
   async function residentOf(chat: NonNullable<ToolCall['conversation']>): Promise<string | null> {
-    const known = (): string | null =>
-      record.residents.find(
-        (resident) => resident.chat?.workspaceId === chat.workspaceId && resident.chat.agentId === chat.agentId,
-      )?.id ?? null
+    const known = (): string | null => residentOfChat(chat)?.id ?? null
     // A new agent may call before this desktop has heard which chat is its own.
     if (!known()) await Promise.all(ensuring.values())
     return known()
@@ -292,9 +294,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
    * while (`STALE_AGENT_MS`). One that waits for the person is left as waiting.
    */
   function stillWorking(chat: { workspaceId: string | null; agentId: string }): void {
-    const resident = record.residents.find(
-      (each) => each.chat?.workspaceId === chat.workspaceId && each.chat.agentId === chat.agentId,
-    )
+    const resident = residentOfChat(chat)
     if (resident?.chat && phases.get(resident.id) === 'thinking')
       tellPhase(resident.name, resident.chat, 'thinking', 'thinking')
   }

@@ -1,4 +1,4 @@
-import { toolResult, type ToolCall, type ToolDefinition } from '../../../packages/client-runtime/src/public'
+import { toolResult, type ToolDefinition } from '../../../packages/client-runtime/src/public'
 import {
   RESIDENT_ROUTINE_PROMPT_MAX_CHARS,
   RESIDENT_ROUTINE_TITLE_MAX_CHARS,
@@ -6,6 +6,7 @@ import {
 } from '../../../packages/studio-protocol/src/public'
 import { copy } from '../../shared/copy'
 import type { ResidentAnswer, StudioResidents } from '../rpc/studio-residents'
+import { forOwnAgent, success, type ResidentOf } from './own-tools'
 
 // The tools that a long-lived agent keeps its own routines with. The desktop
 // defines and runs them, because it holds the routines and the clock, and
@@ -19,7 +20,7 @@ export const ROUTINE_TOOLSET = 'routine'
 
 export type RoutineToolsDeps = Pick<StudioResidents, 'saveRoutine' | 'pauseRoutine' | 'deleteRoutine'> & {
   /** The agent whose chat this is, or null for any other chat. */
-  residentOf(chat: NonNullable<ToolCall['conversation']>): Promise<string | null>
+  residentOf: ResidentOf
   routinesOf(residentId: string): ResidentRoutine[]
 }
 
@@ -32,7 +33,6 @@ const said = (routine: ResidentRoutine) => ({
   nextRun: routine.nextAt === null ? null : new Date(routine.nextAt).toISOString(),
   lastRun: routine.lastRun && { ...routine.lastRun, at: new Date(routine.lastRun.at).toISOString() },
 })
-const success = (value: Record<string, unknown>) => toolResult.text(JSON.stringify(value, null, 2), value)
 const line = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.trim().length > 0 && value.length <= max
 
@@ -40,12 +40,7 @@ const ID = { type: 'string', description: 'The routine, by the id that routine.l
 
 export function routineTools(deps: RoutineToolsDeps): ToolDefinition[] {
   const words = copy.server.residents
-  const own =
-    (run: (residentId: string, input: Record<string, unknown>) => Promise<ReturnType<typeof success>>) =>
-    async (input: Record<string, unknown>, call: ToolCall) => {
-      const residentId = call.conversation ? await deps.residentOf(call.conversation) : null
-      return residentId ? run(residentId, input) : toolResult.error('not_allowed', words.onlyAnAgentsOwnChat)
-    }
+  const own = forOwnAgent(deps.residentOf, words.onlyAnAgentsOwnChat)
   /** Do something to the routine that `id` names, when it is the caller's. */
   const onOwn = (
     act: (routine: ResidentRoutine, input: Record<string, unknown>) => Promise<ReturnType<typeof success>>,
