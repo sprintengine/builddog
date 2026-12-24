@@ -13,7 +13,6 @@ import { windowCatalogueLifecycle, type ModuleLifecycleClient } from '../../stud
 // where this window's grant there holds it.
 
 export function useExtensionCatalogues(
-  active: boolean,
   far: { api: ExtensionCatalogueApi; lifecycle: ModuleLifecycleClient | null } | null = null,
 ) {
   const [catalogues, setCatalogues] = useState<StudioCatalogueView[]>([])
@@ -43,11 +42,11 @@ export function useExtensionCatalogues(
   )
 
   useEffect(() => {
-    if (!active || fetchedFor.current === api) return
+    if (fetchedFor.current === api) return
     fetchedFor.current = api
     setCatalogues([])
     void load(false).then(() => load(true))
-  }, [active, api, load])
+  }, [api, load])
 
   const add = useCallback(
     async (url: string): Promise<{ ok: true; id: string } | { ok: false; message: string }> => {

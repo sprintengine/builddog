@@ -51,7 +51,7 @@ async function installChoice(choice: SetupExtensionChoice): Promise<string | nul
 }
 
 function ExtensionsBody() {
-  const catalogues = useExtensionCatalogues(true)
+  const catalogues = useExtensionCatalogues()
   const choices = useMemo(() => setupExtensionChoices(catalogues.catalogues), [catalogues.catalogues])
   const [ticked, setTicked] = useSetupState<string[]>('extensions.ticked', [])
   const [failures, setFailures] = useState<string[]>([])
