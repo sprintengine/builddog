@@ -18,6 +18,7 @@ import { copyConfinedDirectory, realFolderPath, writeConfinedFile } from './conf
 import { isPathInsideOrEqual } from './path-containment'
 import { studioPlatform } from '../server/platform/platform'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 // The marker a managed copy carries. Exported because the attach path
 // (src/main/agent-skill-installer.ts) reads and writes the same file, and two
@@ -639,7 +640,7 @@ export async function ensureSkillInstalled(
     return {
       ok: false,
       status: 'install-failed',
-      message: error instanceof Error ? error.message : String(error),
+      message: errorMessage(error),
     }
   }
 }
@@ -674,7 +675,7 @@ export async function getSkillStatus(
     return {
       ok: false,
       status: 'install-failed',
-      message: error instanceof Error ? error.message : String(error),
+      message: errorMessage(error),
     }
   }
 }

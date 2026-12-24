@@ -26,6 +26,7 @@ import {
 import { isWslDriveMountPath, wslToWindowsPath } from '../shared/host-paths'
 import type { WslHome } from './wsl-home'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 /** `plugin` is the name of the CLI plugin that brings the folder, which picks its skills' artwork. */
 type Root = { path: string; scope: InstalledSkill['scope']; origin: string; managed?: boolean; plugin?: string }
@@ -47,7 +48,6 @@ type Options = {
   probeWsl?: (distro?: string | null) => Promise<WslHome | null>
 }
 
-const message = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 const missing = (error: unknown): boolean => (error as NodeJS.ErrnoException).code === 'ENOENT'
 
 /**
@@ -231,7 +231,7 @@ export function createInstalledSkillsService(options: Options) {
             add(join(folder, directory, name, 'skills'), scope, copy.main.installedSkillsService.plugin(name), true)
           }
         } catch (error) {
-          if (!missing(error)) diagnostics.push(`${folder}: ${message(error)}`)
+          if (!missing(error)) diagnostics.push(`${folder}: ${errorMessage(error)}`)
         }
       }
     }
@@ -245,7 +245,7 @@ export function createInstalledSkillsService(options: Options) {
               add(hostPath(path), 'global', copy.main.installedSkillsService.configuredSkillsFolder)
           }
       } catch (error) {
-        if (!missing(error)) diagnostics.push(`${cliHome}/config.toml: ${message(error)}`)
+        if (!missing(error)) diagnostics.push(`${cliHome}/config.toml: ${errorMessage(error)}`)
       }
     }
     if (harness === 'codex') {
@@ -286,15 +286,15 @@ export function createInstalledSkillsService(options: Options) {
                       name,
                     )
                 } catch (error) {
-                  if (!missing(error)) diagnostics.push(`${installed}: ${message(error)}`)
+                  if (!missing(error)) diagnostics.push(`${installed}: ${errorMessage(error)}`)
                 }
               }
             } catch (error) {
-              if (!missing(error)) diagnostics.push(`${cache}: ${message(error)}`)
+              if (!missing(error)) diagnostics.push(`${cache}: ${errorMessage(error)}`)
             }
           }
         } catch (error) {
-          if (!missing(error)) diagnostics.push(`${config}: ${message(error)}`)
+          if (!missing(error)) diagnostics.push(`${config}: ${errorMessage(error)}`)
         }
       }
     }
@@ -305,7 +305,7 @@ export function createInstalledSkillsService(options: Options) {
         add(root.path, root.scope, root.origin, true, root.plugin)
     } catch (error) {
       if (!missing(error))
-        diagnostics.push(copy.main.installedSkillsService.cannotReadPluginInstallations(message(error)))
+        diagnostics.push(copy.main.installedSkillsService.cannotReadPluginInstallations(errorMessage(error)))
     }
     return roots
   }
@@ -346,7 +346,7 @@ export function createInstalledSkillsService(options: Options) {
             // mutate the shared target; only a leaf symlink is safe to unlink.
             removable = !root.managed && (await realpath(root.path)) === root.path
           } catch (error) {
-            if (!missing(error)) diagnostics.push(`${root.path}: ${message(error)}`)
+            if (!missing(error)) diagnostics.push(`${root.path}: ${errorMessage(error)}`)
             return
           }
           for (const name of entries.sort()) {
@@ -381,7 +381,7 @@ export function createInstalledSkillsService(options: Options) {
               observed.set(id, { path, fingerprint: stamp, context: contextKey(input) })
               if (observed.size > 10000) observed.delete(observed.keys().next().value!)
             } catch (error) {
-              if (!missing(error)) diagnostics.push(`${path}: ${message(error)}`)
+              if (!missing(error)) diagnostics.push(`${path}: ${errorMessage(error)}`)
             }
           }
         }),
@@ -394,7 +394,7 @@ export function createInstalledSkillsService(options: Options) {
         diagnostics,
       }
     } catch (error) {
-      return { ok: false, message: message(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   }
 
@@ -414,7 +414,7 @@ export function createInstalledSkillsService(options: Options) {
       observed.delete(input.installationId)
       return { ok: true }
     } catch (error) {
-      return { ok: false, message: message(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   }
   return { list, remove }

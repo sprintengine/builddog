@@ -9,6 +9,7 @@ import {
   sourcesFeedSeedCandidates,
 } from './sources-feed-client'
 import { managedFeedIsOff } from '../../server/policy/feed-policy'
+import { errorMessage } from '../../shared/errors'
 
 // The hosted feed a Studio holds: the recommended skill sources, one client
 // per Studio, so a scheduled refresh and a client's read share the client's
@@ -69,6 +70,6 @@ export function sourcesFeedFailure(error: unknown): HostedSourcesFeedReadResult 
     ok: false,
     state: 'fetch-error',
     feedUrl: configuredSourcesFeedUrl(),
-    message: error instanceof Error ? error.message : String(error),
+    message: errorMessage(error),
   }
 }

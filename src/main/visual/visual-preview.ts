@@ -12,6 +12,7 @@ import {
   type VisualTheme,
 } from '../../shared/visual-document'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // An agent's look at a ```visual block before it posts it: the block is built
 // into the same sealed document the chat builds (`sealed-visual-document.ts`),
@@ -243,7 +244,7 @@ export async function previewVisual(
     return {
       ok: false,
       code: 'render_failed',
-      message: copy.main.visual.visualPreview.thePreviewFailed(error instanceof Error ? error.message : String(error)),
+      message: copy.main.visual.visualPreview.thePreviewFailed(errorMessage(error)),
     }
   } finally {
     finished = true

@@ -8,6 +8,7 @@ import { isRecord } from '../../shared/modules/mcp-tools'
 import { copy } from '../../shared/copy'
 import type { ExtensionShotInput, ExtensionShotResult } from '../automation/extension-shot-tool'
 import { openSealedOffscreenWindow } from '../visual/sealed-offscreen-window'
+import { errorMessage } from '../../shared/errors'
 
 // `visual.extension_shot`: a picture of one of an extension's surfaces (a
 // panel, a door, a settings section) as Studio draws it, for its author and
@@ -111,7 +112,7 @@ export async function shootExtensionSurface(
       answer({
         kind: 'res',
         id,
-        error: { code: 'unavailable', message: error instanceof Error ? error.message : String(error) },
+        error: { code: 'unavailable', message: errorMessage(error) },
       })
     } finally {
       pending -= 1

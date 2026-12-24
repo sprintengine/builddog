@@ -20,6 +20,7 @@ import type { PluginManifest, PluginRegistryListEntry } from '../shared/plugin-m
 import type { AgentCapabilitiesInvalidation, CapabilityDiagnostic } from '../shared/skills'
 import { resolveMcpConfigPath } from './mcp-config-service'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 /**
  * The paths one invalidation group covers. A group is a harness (its skills
@@ -469,7 +470,7 @@ function isMissingPath(error: unknown): boolean {
 }
 
 function formatError(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error)
+  const message = errorMessage(error)
   return message.endsWith('.') ? message : `${message}.`
 }
 

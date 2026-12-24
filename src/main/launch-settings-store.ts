@@ -39,6 +39,7 @@ import {
   type AgentLaunchSettingsSnapshot,
 } from '../shared/launch-settings'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 const FILE_NAME = 'agent-launch-settings.json'
 
@@ -119,7 +120,7 @@ export function createAgentLaunchSettingsStore(deps: AgentLaunchSettingsStoreDep
           level: 'warning',
           title: copy.main.launchSettingsStore.agentLaunchSettingsNotPersisted,
           message: copy.main.launchSettingsStore.theLaunchSettingsCouldNot,
-          details: error instanceof Error ? error.message : String(error),
+          details: errorMessage(error),
         })
         return false
       }

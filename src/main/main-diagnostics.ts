@@ -1,3 +1,5 @@
+import { errorMessage } from '../shared/errors'
+
 const DIAGNOSTIC_SLOW_IPC_MS = 250
 
 type MainDiagnosticsOptions = {
@@ -33,7 +35,7 @@ export function createMainDiagnostics({ enabled }: MainDiagnosticsOptions) {
         ...payload,
         elapsedMs: Date.now() - startedAt,
         ok: false,
-        message: error instanceof Error ? error.message : String(error),
+        message: errorMessage(error),
       })
       throw error
     }

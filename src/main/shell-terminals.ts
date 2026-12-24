@@ -4,6 +4,7 @@ import type { AgentLaunchRequest, AgentLaunchResult } from '../shared/agent-laun
 import type { TerminalSessionSnapshot } from '../shared/electron-api'
 import type { ConversationPromptHookAs } from '../shared/conversation-runtime'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 // What the desktop's shell reads of the terminals and asks of them, which are
 // the Studio server's (src/server/core/studio-agent-terminals.ts): its tours
@@ -37,8 +38,7 @@ export function remoteShellTerminals(rpc: Pick<ControlRpc, 'on' | 'call'>): Shel
   rpc.on(SERVER_EVENTS.terminalSessions, (payload) => {
     if (Array.isArray(payload)) sessions = payload as TerminalSessionSnapshot[]
   })
-  const unanswered = (error: unknown): string =>
-    copy.main.shellTerminals.theBuildDogServerDidNot(error instanceof Error ? error.message : String(error))
+  const unanswered = (error: unknown): string => copy.main.shellTerminals.theBuildDogServerDidNot(errorMessage(error))
   return {
     list: () => sessions,
     write: (sessionId, data) => {
