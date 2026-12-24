@@ -1782,8 +1782,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
   // Asks the agent which models it offers in a folder without opening the
   // chat's session: a bare session of its own, as a check, on no model in
   // particular (applying the chat's would change Cursor's global default),
-  // deleted where the agent can delete one and closed with its process. As
-  // the reference's provider probe asks. No folder asks in an empty one.
+  // deleted where the agent can delete one and closed with its process. No
+  // folder asks in an empty one.
   const discoverModels = (
     cwd: string | undefined,
     setup: AgentSetupMode,
