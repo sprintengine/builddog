@@ -4941,9 +4941,12 @@ function ConversationChatBodyAt({
           // Read-only: the question is shown, not answerable.
           busy={questionBusy}
           inSight={() => atBottomRef.current}
+          // The box skips the question that the card shows.
+          selectedId={selectedRequestId}
+          onSelect={setSelectedRequestId}
         />
       ) : null,
-    [questions, answerQuestion, questionBusy, atBottomRef],
+    [questions, answerQuestion, questionBusy, atBottomRef, selectedRequestId],
   )
   // The list's foot: with Dog shown, his row with the turn's status line to
   // his right, drawn as the list would have drawn that row (Dog's own chat

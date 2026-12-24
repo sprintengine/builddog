@@ -364,7 +364,7 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
 export function TranscriptQuestions(
   props: Pick<
     React.ComponentProps<typeof ConversationPendingDock>,
-    'pendingApprovals' | 'onApprove' | 'busy' | 'inSight'
+    'pendingApprovals' | 'onApprove' | 'busy' | 'inSight' | 'selectedId' | 'onSelect'
   >,
 ) {
   return (

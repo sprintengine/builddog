@@ -14,7 +14,13 @@ import { useConversationSearchJump } from './conversationSearchJump'
 import { setConversationDisclosures } from './conversationViewState'
 import { laneJumpAgent, usePendingConversationJump } from '../../../utils/conversationHistoryNavigation'
 import { ConversationRowFrame } from './conversationRowFrame'
-import { askedInTranscript, ConversationPendingDock, TranscriptQuestions } from './pendingDock'
+import {
+  askedInTranscript,
+  ConversationPendingDock,
+  orderedPendingRequests,
+  shownPendingRequest,
+  TranscriptQuestions,
+} from './pendingDock'
 import { TranscriptJumpToLatest } from './TranscriptJumpToLatest'
 import { ComposerField, type ComposerFieldHandle } from './ComposerField'
 import { ComposerTray, ComposerTrayRow } from './composerTray'
@@ -321,7 +327,10 @@ function LaneConversation({
   const questions = pending.filter(askedInTranscript)
   const questionAsked = questions.length > 0
   // The one that the agent stands still for, which a message skips.
-  const skips = questions.find((entry) => entry.blocking !== false)?.requestId ?? null
+  const [selectedQuestion, setSelectedQuestion] = useState<string | null>(null)
+  const skips =
+    shownPendingRequest(orderedPendingRequests(questions.filter((entry) => entry.blocking !== false)), selectedQuestion)
+      ?.requestId ?? null
   // What the box below said back when a message did not go: lifted here so it
   // and an answer that did not go share the tray's one warning area.
   const [sendRefusal, setSendRefusal] = useLaneSendRefusal(lane.id)
@@ -385,6 +394,8 @@ function LaneConversation({
               onApprove={(...answer) => void respond(...answer)}
               busy={responding || !transport.capabilities.operate}
               inSight={scroller.isFollowing}
+              selectedId={selectedQuestion}
+              onSelect={setSelectedQuestion}
             />
           ) : null}
         </div>

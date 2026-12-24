@@ -1455,6 +1455,30 @@ test('a question over there is asked in the conversation, and words sent skip it
   }
 })
 
+test('with two questions waiting, words skip the one that the card shows', async () => {
+  const chat = await mountRemote({ access: 'operate', queuedSends: true })
+  try {
+    await chat.act(async () => {
+      chat.emit({
+        type: 'event',
+        event: event('approval_resolved', { turnId: 'a', requestId: 'approval-1', approved: true }),
+      })
+      chat.emit({ type: 'event', event: event('approval_requested', colourQuestion({})) })
+      chat.emit({ type: 'event', event: event('approval_requested', colourQuestion({ requestId: 'second' })) })
+    })
+    await chat.act(async () =>
+      chat.host.querySelector<HTMLElement>('[data-transcript-question] [aria-label="Next request"]')!.click(),
+    )
+    await chat.act(async () => chat.type('Neither'))
+    await chat.act(async () => chat.button('Skip and send')!.click())
+    expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'Neither', steer: true, declines: 'second' }),
+    )
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('a question that the agent did not wait for is not skipped by a message', async () => {
   const chat = await mountRemote({ access: 'operate', queuedSends: true })
   try {
