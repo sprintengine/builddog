@@ -8,7 +8,7 @@ import type { DiffFileItem } from './diffFileList'
 import { useFileHunks, type FileHunksState } from './useFileHunks'
 
 const HUNK = { side: 'unstaged', index: 0, fingerprint: 'f1', included: false } as unknown as GitHunkView
-const ITEM = { path: '/Users/dev/app/a.ts', relativePath: 'a.ts', kind: 'unstaged', status: 'M' } as DiffFileItem
+const ITEM: DiffFileItem = { path: '/Users/dev/app/a.ts', relativePath: 'a.ts', kind: 'unstaged', status: 'modified' }
 
 let state: FileHunksState
 let rerender: (revision: number) => void

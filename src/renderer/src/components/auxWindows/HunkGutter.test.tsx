@@ -104,7 +104,6 @@ test('HunkGutter', async () => {
           fingerprint: `h${index}`,
           included,
         })),
-        key: 'unstaged:/repo/a.ts',
         override: override
           ? {
               fileKey: 'unstaged:/repo/a.ts',
