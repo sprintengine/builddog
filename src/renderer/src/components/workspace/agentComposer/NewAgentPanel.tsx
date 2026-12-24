@@ -616,6 +616,8 @@ function scheduledSkill(skill: { id: string; name: string }): WorkspaceSkill {
   return { id: skill.id, name: skill.name, source: 'custom', harnesses: [], installState: 'installed' }
 }
 
+type ConversationConfirm = Extract<AgentComposerConfirm, { kind: 'conversation' }>
+
 const NO_SCHEDULED_RUNS: readonly ScheduledRunEntry[] = []
 const NO_SETUPS: readonly ChatSetup[] = []
 
@@ -944,16 +946,15 @@ export default function NewAgentPanel({
     : hostAvailability
       ? { map: hostAvailability.map, status: hostAvailability.status }
       : null
+  const hereMachineName = hereEnvironments.find((entry) => environmentRouteOf(entry) === hostId)?.displayName
+  // A WSL distribution's name, while it is the machine picked.
+  const distributionName = hereMachineName ?? executionHostLabel(hostId, 'win32')
   // Where the chat would start, for an agent that names its own models: the
   // machine picked (another environment's Studio, or a WSL one on this
   // computer, by its route) and the folder there. New chat asks that machine,
   // in that folder, and asks again when either changes.
   const modelMachineRoute = remoteTarget?.target.route ?? (hostId !== LOCAL_HOST_ID ? hostId : null)
-  const modelMachineName =
-    remoteTarget?.target.name ??
-    hereEnvironments.find((entry) => environmentRouteOf(entry) === modelMachineRoute)?.displayName ??
-    modelMachineRoute ??
-    ''
+  const modelMachineName = remoteTarget?.target.name ?? hereMachineName ?? modelMachineRoute ?? ''
   const modelFolder = remoteTarget ? (remoteTarget.picked?.folderPath ?? null) : (workspaceRoot ?? null)
   const modelScope = React.useMemo(
     () =>
@@ -2228,9 +2229,6 @@ export default function NewAgentPanel({
     if (remoteCommandRef.current?.draft !== key) remoteCommandRef.current = { draft: key, id: environmentCommandId() }
     return remoteCommandRef.current.id
   }
-  const remoteCommandDone = () => {
-    remoteCommandRef.current = null
-  }
 
   // The pictures and files a schedule keeps, as this composer holds them: the
   // new ones it sends up, and (for an edit) the ones it still keeps.
@@ -2251,230 +2249,114 @@ export default function NewAgentPanel({
   // What tells one try of a schedule's pictures and files from another, for its command id.
   const scheduleFilesKey = () => [...images.map((image) => image.id), ...files, ...keptFiles.map((file) => file.id)]
 
+  const warn = (title: string, description?: string) => showToast({ tone: 'warn', title, description })
+
+  // What every schedule needs before it is saved, whichever machine keeps it:
+  // something to do, a time still ahead, and a chat agent to do it. What is
+  // missing is said here, and the answer is then null.
+  const scheduleReady = (text: string): { prompt: string; confirm: ConversationConfirm & { cli: AgentCli } } | null => {
+    // The pictures and files go with it as attachments, never typed into its words.
+    const body = text.trim()
+    if (!body) {
+      warn(panelWords.sayWhatItShouldDo, panelWords.eachRunStartsFromThis)
+      promptRef.current?.focus()
+      return null
+    }
+    if (once !== null && once <= Date.now()) {
+      warn(panelWords.pickATimeAhead, panelWords.thatTimeHasAlreadyPassed)
+      return null
+    }
+    const confirm = buildLaunchConfirm(selection)
+    if (confirm.kind !== 'conversation' || !confirm.cli) return null
+    return { prompt: body, confirm: { ...confirm, cli: confirm.cli } }
+  }
+
+  const saveSchedule = async (
+    failed: string,
+    save: () => Promise<{ ok: true; agent: ScheduledAgentView } | { ok: false; message: string }>,
+  ) => {
+    setScheduleBusy(true)
+    try {
+      const result = await save()
+      if (!result.ok) {
+        showToast({ tone: 'error', title: failed, description: result.message })
+        return
+      }
+      remoteCommandRef.current = null
+      if (once === null) rememberSchedule(cron)
+      onScheduled?.(result.agent)
+    } catch (error) {
+      showToast({ tone: 'error', title: failed, description: errorMessage(error) })
+    } finally {
+      setScheduleBusy(false)
+    }
+  }
+
+  // A schedule as another machine's server takes it. Its skills and MCP
+  // servers are that machine's own, picked from its lists.
+  const remoteScheduleOf = ({ prompt, confirm }: NonNullable<ReturnType<typeof scheduleReady>>) => ({
+    prompt,
+    cron,
+    timezone: scheduleTimezone,
+    ...(once !== null ? { once } : {}),
+    cli: confirm.cli,
+    model: confirm.model ?? null,
+    permissionPreset: effectivePreset,
+    worktreeName: confirm.worktree ? confirm.worktree.name : null,
+    skills: (confirm.skills ?? []).map((skill) => skill.id),
+    mcpServers: composer.mcpServers.map((server) => server.id),
+    ...scheduleLayoutTemplateMember,
+  })
+
+  // Its pictures and files are sent up to that machine, which keeps them.
+  const createScheduleOn = (target: EnvironmentTarget, draft: Parameters<typeof createPairedScheduledAgent>[1]) =>
+    createPairedScheduledAgent(
+      target,
+      draft,
+      remoteCommandId(target.route, { ...draft, files: scheduleFilesKey() }),
+      scheduleFileSources(),
+    )
+
   // A scheduled agent on another machine: its project there (or a folder
   // there, as that machine spells it), and its scheduler, which starts each
   // run whether or not this computer is awake. Saved there, it is that
   // machine's from the first, never in this desktop's store; a machine not
   // reached now refuses it in words, and nothing is made there on its return.
-  const scheduleOnEnvironment = async (text: string, on: RemoteTargetState) => {
-    const machineName = on.target.name
-    const picked = on.picked
+  const scheduleOnEnvironment = async (text: string, { target, picked }: RemoteTargetState) => {
     const folder = isRemoteTypedFolder(picked) ? typedFolderSent : null
     if (!picked || isRemoteNoProject(picked) || (folder !== null && folderProblem)) {
-      showToast({
-        tone: 'warn',
-        title: panelWords.chooseAProject,
-        description: folderProblem ?? panelWords.schedulesOnRunInA(machineName),
-      })
+      warn(panelWords.chooseAProject, folderProblem ?? panelWords.schedulesOnRunInA(target.name))
       return
     }
-    const body = text.trim()
-    if (!body) {
-      showToast({
-        tone: 'warn',
-        title: panelWords.sayWhatItShouldDo,
-        description: panelWords.eachRunStartsFromThis,
-      })
-      promptRef.current?.focus()
-      return
-    }
-    if (once !== null && once <= Date.now()) {
-      showToast({
-        tone: 'warn',
-        title: panelWords.pickATimeAhead,
-        description: panelWords.thatTimeHasAlreadyPassed,
-      })
-      return
-    }
-    const confirm = buildLaunchConfirm(selection)
-    if (confirm.kind !== 'conversation' || !confirm.cli) return
-    setScheduleBusy(true)
-    try {
-      const draft = {
-        ...(folder !== null ? { workspaceRoot: folder } : { workspaceId: picked.workspaceId }),
-        prompt: body,
-        cron,
-        timezone: scheduleTimezone,
-        ...(once !== null ? { once } : {}),
-        cli: confirm.cli,
-        model: confirm.model ?? null,
-        permissionPreset: effectivePreset,
-        worktreeName: confirm.worktree ? confirm.worktree.name : null,
-        skills: (confirm.skills ?? []).map((skill) => skill.id),
-        mcpServers: composer.mcpServers.map((server) => server.id),
-        ...scheduleLayoutTemplateMember,
-      }
-      // Its pictures and files are sent up to that machine, which keeps them.
-      const result = await createPairedScheduledAgent(
-        on.target,
-        draft,
-        remoteCommandId(on.target.route, { ...draft, files: scheduleFilesKey() }),
-        scheduleFileSources(),
-      )
-      if (!result.ok) {
-        showToast({
-          tone: 'error',
-          title: panelWords.notScheduled,
-          description: result.message,
-        })
-        return
-      }
-      remoteCommandDone()
-      if (folder !== null) lastTypedFolders.set(on.target.route, folder)
-      if (once === null) rememberSchedule(cron)
-      onScheduled?.(result.agent)
-    } catch (error) {
-      showToast({
-        tone: 'error',
-        title: panelWords.notScheduled,
-        description: errorMessage(error),
-      })
-    } finally {
-      setScheduleBusy(false)
-    }
+    const ready = scheduleReady(text)
+    if (!ready) return
+    await saveSchedule(panelWords.notScheduled, async () => {
+      const place = folder !== null ? { workspaceRoot: folder } : { workspaceId: picked.workspaceId }
+      const result = await createScheduleOn(target, { ...place, ...remoteScheduleOf(ready) })
+      if (result.ok && folder !== null) lastTypedFolders.set(target.route, folder)
+      return result
+    })
   }
 
   // A paired machine's scheduled agent, saved there: what is on screen, on
   // the machine it runs on. Its project there stays unless another is picked.
   const saveRemoteEdit = async (text: string, agent: ScheduledAgentView, on: NonNullable<typeof editingRemote>) => {
-    const machineName = on.machineName
-    const body = text.trim()
-    if (!body) {
-      showToast({
-        tone: 'warn',
-        title: panelWords.sayWhatItShouldDo,
-        description: panelWords.eachRunStartsFromThis,
-      })
-      promptRef.current?.focus()
-      return
-    }
-    if (once !== null && once <= Date.now()) {
-      showToast({
-        tone: 'warn',
-        title: panelWords.pickATimeAhead,
-        description: panelWords.thatTimeHasAlreadyPassed,
-      })
-      return
-    }
-    const confirm = buildLaunchConfirm(selection)
-    if (confirm.kind !== 'conversation' || !confirm.cli) return
+    const ready = scheduleReady(text)
+    if (!ready) return
     const picked = remoteTarget?.picked ?? null
-    setScheduleBusy(true)
-    try {
+    await saveSchedule(panelWords.notSaved, () => {
       const change = {
         id: agent.id,
         ...(remoteProjectMoved(picked, agent.folderPath) ? { workspaceId: picked.workspaceId } : {}),
-        prompt: body,
-        cron,
-        timezone: scheduleTimezone,
-        ...(once !== null ? { once } : {}),
-        cli: confirm.cli,
-        model: confirm.model ?? null,
-        permissionPreset: effectivePreset,
-        worktreeName: confirm.worktree ? confirm.worktree.name : null,
-        skills: (confirm.skills ?? []).map((skill) => skill.id),
-        mcpServers: composer.mcpServers.map((server) => server.id),
-        ...scheduleLayoutTemplateMember,
+        ...remoteScheduleOf(ready),
       }
-      const result = await updatePairedScheduledAgent(
-        on.connectionId ? { id: on.connectionId, machineName } : { route: on.route, name: machineName },
+      return updatePairedScheduledAgent(
+        editingTarget!,
         change,
         remoteCommandId(on.route, { ...change, files: scheduleFilesKey() }),
         scheduleFilesEditOf(),
       )
-      if (!result.ok) {
-        showToast({
-          tone: 'error',
-          title: panelWords.notSaved,
-          description: result.message,
-        })
-        return
-      }
-      remoteCommandDone()
-      if (once === null) rememberSchedule(cron)
-      onScheduled?.(result.agent)
-    } catch (error) {
-      showToast({
-        tone: 'error',
-        title: panelWords.notSaved,
-        description: errorMessage(error),
-      })
-    } finally {
-      setScheduleBusy(false)
-    }
-  }
-
-  // A scheduled chat agent in a WSL distribution on this computer: saved by
-  // the distribution's own BuildDog server, by its folder there, and run by
-  // its scheduler, as an SSH machine's is. The folder is named as this
-  // computer spells it, and this window's client of that server respells it
-  // as the distribution does. It is never in this desktop's store, whose
-  // runtime would refuse a chat agent there at every run.
-  const scheduleInDistribution = async (
-    text: string,
-    folder: string,
-    route: ExecutionHostId,
-    confirm: Extract<AgentComposerConfirm, { kind: 'conversation' }> & { cli: AgentCli },
-  ) => {
-    // By the name that the owner gave the distribution, as the rest of the window names it.
-    const machineName = nameMachine(
-      { kind: 'wsl', hostId: route },
-      hereEnvironments.find((entry) => environmentRouteOf(entry) === route)?.displayName ??
-        executionHostLabel(route, 'win32'),
-    )
-    if (projectless) {
-      showToast({
-        tone: 'warn',
-        title: panelWords.chooseAProject,
-        description: panelWords.schedulesOnRunInA(machineName),
-      })
-      return
-    }
-    setScheduleBusy(true)
-    try {
-      const target = { route, name: machineName }
-      // Its skills and MCP servers are the distribution's own, picked from its
-      // lists, and its pictures and files are sent up to it, which keeps them.
-      const draft = {
-        workspaceRoot: folder,
-        prompt: text.trim(),
-        cron,
-        timezone: scheduleTimezone,
-        ...(once !== null ? { once } : {}),
-        cli: confirm.cli,
-        model: confirm.model ?? null,
-        permissionPreset: effectivePreset,
-        worktreeName: confirm.worktree ? confirm.worktree.name : null,
-        skills: (confirm.skills ?? []).map((skill) => skill.id),
-        mcpServers: composer.mcpServers.map((server) => server.id),
-        ...scheduleLayoutTemplateMember,
-      }
-      const result = await createPairedScheduledAgent(
-        target,
-        draft,
-        remoteCommandId(route, { ...draft, files: scheduleFilesKey() }),
-        scheduleFileSources(),
-      )
-      if (!result.ok) {
-        showToast({
-          tone: 'error',
-          title: panelWords.notScheduled,
-          description: result.message,
-        })
-        return
-      }
-      remoteCommandDone()
-      if (once === null) rememberSchedule(cron)
-      onScheduled?.(result.agent)
-    } catch (error) {
-      showToast({
-        tone: 'error',
-        title: panelWords.notScheduled,
-        description: errorMessage(error),
-      })
-    } finally {
-      setScheduleBusy(false)
-    }
+    })
   }
 
   const schedule = async (text: string) => {
@@ -2489,43 +2371,30 @@ export default function NewAgentPanel({
     }
     const folder = workspaceRoot?.trim()
     if (!folder) {
-      showToast({
-        tone: 'warn',
-        title: panelWords.chooseAProject,
-        description: panelWords.aScheduledAgentStartsIts,
-      })
+      warn(panelWords.chooseAProject, panelWords.aScheduledAgentStartsIts)
       return
     }
-    // The pictures and files go with it as attachments, never typed into its words.
-    const body = text.trim()
-    if (!body) {
-      showToast({
-        tone: 'warn',
-        title: panelWords.sayWhatItShouldDo,
-        description: panelWords.eachRunStartsFromThis,
-      })
-      promptRef.current?.focus()
-      return
-    }
-    if (once !== null && once <= Date.now()) {
-      showToast({
-        tone: 'warn',
-        title: panelWords.pickATimeAhead,
-        description: panelWords.thatTimeHasAlreadyPassed,
-      })
-      return
-    }
-    const confirm = buildLaunchConfirm(selection)
-    if (confirm.kind !== 'conversation' || !confirm.cli) return
+    const ready = scheduleReady(text)
+    if (!ready) return
     // A chat agent in a WSL distribution is that distribution's own chat, so
-    // its schedule is that distribution's too: saved by its BuildDog server,
-    // which runs it at its times, as a launch now is started there.
+    // its schedule is that distribution's too: saved by its BuildDog server, by
+    // its folder there, and run by its scheduler, as an SSH machine's is. The
+    // folder is named as this computer spells it, and this window's client of
+    // that server respells it. It is never in this desktop's store, whose
+    // runtime would refuse a chat agent there at every run.
     if (!editing && isWslHostId(hostId)) {
-      await scheduleInDistribution(text, folder, hostId, { ...confirm, cli: confirm.cli })
+      // By the name that the owner gave the distribution, as the rest of the window names it.
+      const target = { route: hostId, name: nameMachine({ kind: 'wsl', hostId }, distributionName) }
+      if (projectless) warn(panelWords.chooseAProject, panelWords.schedulesOnRunInA(target.name))
+      else
+        await saveSchedule(panelWords.notScheduled, () =>
+          createScheduleOn(target, { workspaceRoot: folder, ...remoteScheduleOf(ready) }),
+        )
       return
     }
+    const { prompt, confirm } = ready
     const draftRecord: ScheduledAgentDraft = {
-      prompt: body,
+      prompt,
       schedule: { cron, timezone: scheduleTimezone, ...(once !== null ? { once } : {}) },
       folderPath: folder,
       // This PC is kept only where the folder would say otherwise.
@@ -2540,30 +2409,11 @@ export default function NewAgentPanel({
       worktree: confirm.worktree ? { name: confirm.worktree.name } : null,
       ...scheduleLayoutTemplateMember,
     }
-    setScheduleBusy(true)
-    try {
-      const result = editing
-        ? await schedulesApi.updateScheduledAgent(editing.id, draftRecord, scheduleFilesEditOf())
-        : await schedulesApi.createScheduledAgent(draftRecord, scheduleFileSources())
-      if (!result.ok) {
-        showToast({
-          tone: 'error',
-          title: editing ? panelWords.notSaved : panelWords.notScheduled,
-          description: result.message,
-        })
-        return
-      }
-      if (once === null) rememberSchedule(cron)
-      onScheduled?.(result.agent)
-    } catch (error) {
-      showToast({
-        tone: 'error',
-        title: editing ? panelWords.notSaved : panelWords.notScheduled,
-        description: errorMessage(error),
-      })
-    } finally {
-      setScheduleBusy(false)
-    }
+    await saveSchedule(editing ? panelWords.notSaved : panelWords.notScheduled, () =>
+      editing
+        ? schedulesApi.updateScheduledAgent(editing.id, draftRecord, scheduleFilesEditOf())
+        : schedulesApi.createScheduledAgent(draftRecord, scheduleFileSources()),
+    )
   }
 
   // Run now starts what is saved, not what is on screen: an unsaved edit is
@@ -2658,6 +2508,33 @@ export default function NewAgentPanel({
     })
   }
 
+  // What a chat started by another machine's server carries, whichever machine
+  // it is. Pictures travel as bytes with the launch, and files are read off this
+  // disk and sent up with the first message, which that machine keeps. Skills
+  // are that machine's own, picked from its list: it installs and runs them.
+  const remoteLaunchOf = (text: string, confirm: ConversationConfirm) => ({
+    ...(launchOpenLayout ? { openLayout: launchOpenLayout } : {}),
+    prompt: text.trim(),
+    cli: confirm.cli,
+    cliModel: confirm.model ?? null,
+    permissionPreset: effectivePreset,
+    ...(confirm.reasoning ? { effort: confirm.reasoning } : {}),
+    ...(confirm.fast ? { fast: true as const } : {}),
+    // Cut from the default branch on origin, by its name.
+    ...(confirm.worktree ? { worktree: { kind: 'new' as const, name: confirm.worktree.name.trim() } } : {}),
+    ...(images.length > 0 ? { images: images.map(remoteImage) } : {}),
+    ...(files.length > 0 ? { files } : {}),
+    ...(confirm.skills?.length ? { skills: confirm.skills.map((skill) => skill.id) } : {}),
+  })
+  const launchRemotely = async (launch: RemoteNewChatLaunch) => {
+    setRemoteLaunching(true)
+    try {
+      await onLaunchRemote?.(launch)
+    } finally {
+      setRemoteLaunching(false)
+    }
+  }
+
   const chatHasMessage = (text: string) => !isChatLaunch || text.trim() !== '' || images.length > 0 || files.length > 0
   const launch = (text: string, options: { stay?: boolean } = {}) => {
     if (!canLaunch || !extensionReady) return
@@ -2679,33 +2556,25 @@ export default function NewAgentPanel({
       const confirm = buildLaunchConfirm(selection)
       const words = appCopy.workspace.agentComposer.containerMenu
       if (confirm.kind !== 'conversation') {
-        showToast({
-          tone: 'warn',
-          title: words.onlyAChatRunsInAFreshContainer,
-          description: words.pickAChatOrThisComputer,
-        })
+        warn(words.onlyAChatRunsInAFreshContainer, words.pickAChatOrThisComputer)
         return
       }
       if (!onLaunchRemote || remoteLaunching) return
       // The files, pictures and skills attached here are this computer's; the
       // container has a clone of the project and nothing else from this disk.
       if (files.length > 0 || images.length > 0 || confirm.skills?.length) {
-        showToast({
-          tone: 'warn',
-          title: panelWords.thatChatCannotTravelYet,
-          description: words.removeTheAttachedFilesPicturesAndSkills,
-        })
+        warn(panelWords.thatChatCannotTravelYet, words.removeTheAttachedFilesPicturesAndSkills)
         return
       }
       const folder = workspaceRoot && !projectless ? workspaceRoot : null
-      setRemoteLaunching(true)
       // Said at once, so that the Enter is seen to have started it; the machine's own steps follow.
       const first = words.settingUpAFreshContainerOn(fresh.where)
       setContainerSetup({ steps: [first], failed: null })
       // Asked of this computer's own server, which asks the shell to make the
       // container, clone the project there and start the chat in it.
-      onLaunchRemote({
-        ...(launchOpenLayout ? { openLayout: launchOpenLayout } : {}),
+      launchRemotely({
+        // A container has a clone of its own, so a worktree is not cut in it.
+        ...remoteLaunchOf(text, { ...confirm, worktree: undefined }),
         route: WINDOW_STUDIO_ROUTE,
         machineName: words.aFreshContainerOn(fresh.where),
         container: { place: fresh.place },
@@ -2719,17 +2588,9 @@ export default function NewAgentPanel({
         remoteWorkspaceId: '',
         remoteWorkspaceName: folder !== null ? basename(folder) : fresh.where,
         remoteWorkspaceRoot: null,
-        prompt: text.trim(),
-        cli: confirm.cli,
-        cliModel: confirm.model ?? null,
-        permissionPreset: effectivePreset,
-        ...(confirm.reasoning ? { effort: confirm.reasoning } : {}),
-        ...(confirm.fast ? { fast: true as const } : {}),
         branch: null,
         remoteRepository: null,
-      })
-        .finally(() => setRemoteLaunching(false))
-        .catch(() => {})
+      }).catch(() => {})
       return
     }
     // A shell beside another machine's chat is the host's to open, on that machine.
@@ -2748,23 +2609,14 @@ export default function NewAgentPanel({
           ? picked.folderPath
           : null
       if (folder !== null && folderProblem) {
-        showToast({
-          tone: 'warn',
-          title: panelWords.whichFolder,
-          description: folderProblem,
-        })
+        warn(panelWords.whichFolder, folderProblem)
         return
       }
-      // Pictures travel as bytes with the launch, and files are read off this
-      // disk and sent up with the first message, which that machine keeps.
-      // Skills are that machine's own, picked from its list: it installs and
-      // runs them, and refuses them in words if it is too old to.
-      setRemoteLaunching(true)
       const launchedOn = remoteTarget.target
       if (tabId) holdTabLaunch(workspaceId, tabId, tabDraft())
       if (folder !== null) lastTypedFolders.set(remoteTarget.target.route, folder)
-      onLaunchRemote({
-        ...(launchOpenLayout ? { openLayout: launchOpenLayout } : {}),
+      launchRemotely({
+        ...remoteLaunchOf(text, confirm),
         route: remoteTarget.target.route,
         machineName: remoteTarget.target.name,
         ...(isRemoteNoProject(remoteTarget.picked) ? { noProject: true as const } : {}),
@@ -2772,22 +2624,10 @@ export default function NewAgentPanel({
         remoteWorkspaceId: remoteTarget.picked.workspaceId,
         remoteWorkspaceName: folder ?? remoteTarget.picked.name,
         remoteWorkspaceRoot: folder ?? (remoteTarget.picked.folderPath || null),
-        prompt: text.trim(),
-        cli: confirm.cli,
-        cliModel: confirm.model ?? null,
-        permissionPreset: effectivePreset,
-        ...(confirm.reasoning ? { effort: confirm.reasoning } : {}),
-        ...(confirm.fast ? { fast: true as const } : {}),
         // The seat's checkout is a worktree's, not the project's, when the project is named by its folder.
         branch: folder !== null || projectFolder !== null ? null : (remoteTarget.checkout?.branch ?? null),
-        // A worktree cut for it from the default branch on origin, by its name.
-        ...(confirm.worktree ? { worktree: { kind: 'new' as const, name: confirm.worktree.name.trim() } } : {}),
         remoteRepository: remoteTarget.picked.repository,
-        ...(images.length > 0 ? { images: images.map(remoteImage) } : {}),
-        ...(files.length > 0 ? { files } : {}),
-        ...(confirm.skills?.length ? { skills: confirm.skills.map((skill) => skill.id) } : {}),
       })
-        .finally(() => setRemoteLaunching(false))
         // The chat just started is one of that machine's chats now: its list
         // is read again, so that a New chat from that chat opens on its
         // project at once.
@@ -2805,47 +2645,23 @@ export default function NewAgentPanel({
     // from this computer, through `wsl.exe`. Never a chat of this computer's
     // whose chat agent the runtime would refuse.
     if (hostChoosable && isWslHostId(hostId) && confirm.kind === 'conversation' && !extensionMode) {
-      const machineName =
-        hereEnvironments.find((entry) => environmentRouteOf(entry) === hostId)?.displayName ??
-        executionHostLabel(hostId, 'win32')
-      const refuse = (description: string) =>
-        showToast({
-          tone: 'warn',
-          title: panelWords.chatNotStartedIn(machineName),
-          description,
-        })
       if (!onLaunchRemote) {
-        refuse(panelWords.aChatThereStartsOnItsServer)
+        warn(panelWords.chatNotStartedIn(distributionName), panelWords.aChatThereStartsOnItsServer)
         return
       }
       if (remoteLaunching) return
       const folder = workspaceRoot && !projectless ? workspaceRoot : null
-      setRemoteLaunching(true)
-      onLaunchRemote({
-        ...(launchOpenLayout ? { openLayout: launchOpenLayout } : {}),
+      launchRemotely({
+        ...remoteLaunchOf(text, confirm),
         route: hostId,
-        machineName,
+        machineName: distributionName,
         ...(folder !== null ? { folder } : { noProject: true as const }),
         remoteWorkspaceId: '',
-        remoteWorkspaceName: folder !== null ? basename(folder) : machineName,
+        remoteWorkspaceName: folder !== null ? basename(folder) : distributionName,
         remoteWorkspaceRoot: folder,
-        prompt: text.trim(),
-        cli: confirm.cli,
-        cliModel: confirm.model ?? null,
-        permissionPreset: effectivePreset,
-        ...(confirm.reasoning ? { effort: confirm.reasoning } : {}),
-        ...(confirm.fast ? { fast: true as const } : {}),
         branch: null,
-        ...(confirm.worktree ? { worktree: { kind: 'new' as const, name: confirm.worktree.name.trim() } } : {}),
         remoteRepository: null,
-        ...(images.length > 0 ? { images: images.map(remoteImage) } : {}),
-        // Files on this computer, sent up with the first message and kept there.
-        ...(files.length > 0 ? { files } : {}),
-        // The distribution's own skills, picked from its list: it installs and runs them.
-        ...(confirm.skills?.length ? { skills: confirm.skills.map((skill) => skill.id) } : {}),
-      })
-        .finally(() => setRemoteLaunching(false))
-        .catch(() => {})
+      }).catch(() => {})
       return
     }
     // A chat sends the attached images as images with its first message. A
@@ -3286,10 +3102,7 @@ export default function NewAgentPanel({
   const wslSkillsRoute =
     hostChoosable && isWslHostId(hostId) && selection.kind === 'conversation' && !extensionMode ? hostId : null
   const wslSkillsFolder = wslSkillsRoute && workspaceRoot && !projectless ? workspaceRoot : null
-  const wslMachineName = wslSkillsRoute
-    ? (hereEnvironments.find((entry) => environmentRouteOf(entry) === wslSkillsRoute)?.displayName ??
-      executionHostLabel(wslSkillsRoute, 'win32'))
-    : null
+  const wslMachineName = wslSkillsRoute ? distributionName : null
   const remoteSkillsSource = React.useMemo<RemoteExtensionsPlace | null>(
     () =>
       remotePickedRoute && remotePickedWorkspace
@@ -3424,9 +3237,6 @@ export default function NewAgentPanel({
   // (`dictationReach.ts`). Its text goes into the window's New chat draft,
   // which keeps it should the door close while the recording is still being
   // turned into text.
-  const distributionName =
-    hereEnvironments.find((entry) => environmentRouteOf(entry) === hostId)?.displayName ??
-    executionHostLabel(hostId, 'win32')
   const dictationTarget = newChatDictationTarget({
     freshContainer: Boolean(containerMenu?.fresh.selected),
     machine: remoteTarget?.target ?? null,
