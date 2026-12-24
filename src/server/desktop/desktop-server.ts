@@ -125,6 +125,7 @@ import {
 } from '../../shared/containers'
 import { readStudioEnv } from '../../shared/studio-env'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The desktop's own Studio server, in a process of its own (phase 6 spec): the
 // core, its gateway and owner socket, its window listener, and the module kernel with every module's server half, composed in a utility
@@ -287,7 +288,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
           level: 'info',
           source: 'workspace',
           title: 'Chat attention',
-          message: `The chats on ${route} were not followed: ${error instanceof Error ? error.message : String(error)}`,
+          message: `The chats on ${route} were not followed: ${errorMessage(error)}`,
         })
       },
     )
@@ -329,9 +330,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       )
       .catch((error: unknown) => ({
         ok: false as const,
-        message: copy.server.desktop.containerRelay.couldNotStart(
-          error instanceof Error ? error.message : String(error),
-        ),
+        message: copy.server.desktop.containerRelay.couldNotStart(errorMessage(error)),
       }))
   // The container that the person's long-lived agents share, which the shell makes, starts and stops.
   const residentsComputer = createShellComputerPort({
@@ -482,7 +481,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
             level: 'info',
             source: 'agents',
             title: 'Settings on other machines',
-            message: `${route}: ${error instanceof Error ? error.message : String(error)}`,
+            message: `${route}: ${errorMessage(error)}`,
           })
         },
       )
@@ -675,7 +674,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
         level: 'info',
         source: 'workspace',
         title: 'SSH machine',
-        message: `A paired device was not carried to ${route}: ${error instanceof Error ? error.message : String(error)}`,
+        message: `A paired device was not carried to ${route}: ${errorMessage(error)}`,
       })
       return null
     }
@@ -728,7 +727,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
               level: 'info',
               source: 'workspace',
               title: 'SSH machine',
-              message: `The desktop's tools could not be offered to ${route}: ${error instanceof Error ? error.message : String(error)}`,
+              message: `The desktop's tools could not be offered to ${route}: ${errorMessage(error)}`,
             })
           },
         )
@@ -743,9 +742,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   const desktopUpdates = mirroredStudioUpdates(async (input) => {
     const started = await rpc.call<StudioUpdateStart>(SHELL_METHODS.updateStart, input).catch((error: unknown) => ({
       ok: false as const,
-      message: copy.server.desktop.desktopServer.theUpdateCouldNotBe(
-        error instanceof Error ? error.message : String(error),
-      ),
+      message: copy.server.desktop.desktopServer.theUpdateCouldNotBe(errorMessage(error)),
     }))
     return started && typeof started === 'object' && 'ok' in started
       ? started

@@ -33,6 +33,7 @@ import {
 import { resolveStaticFile, serveStaticFile, type WebStaticRoot } from './web-static'
 import type { WebUploads } from './web-uploads'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The web listener: the Studio server's HTTP door for browsers (phase 9 spec,
 // 3.1, 6.2 to 6.4). Off unless the owner turns it on; bound to loopback only.
@@ -496,7 +497,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
       if (server) return { port: boundPort ?? options.port }
       const next = createServer((request, response) => {
         void handle(request, response).catch((error: unknown) => {
-          options.log?.(`web listener: ${error instanceof Error ? error.message : String(error)}`)
+          options.log?.(`web listener: ${errorMessage(error)}`)
           if (!response.headersSent) sendText(response, 500, 'internal_error')
           else response.destroy()
         })
@@ -505,7 +506,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
         try {
           handleUpgrade(request, socket, head)
         } catch (error) {
-          options.log?.(`web listener upgrade: ${error instanceof Error ? error.message : String(error)}`)
+          options.log?.(`web listener upgrade: ${errorMessage(error)}`)
           refuseUpgrade(socket, 400, 'internal_error')
         }
       })

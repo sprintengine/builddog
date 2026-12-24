@@ -10,6 +10,7 @@ import { hashSecret, secretsMatch } from '../../main/automation/tailnet/secret-h
 import type { StudioDatabase } from '../db/database'
 import { createRecordTable } from '../db/record-table'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The browsers paired with this server, and how each proves it (phase 9 spec,
 // 6.2 and 6.3; decisions R14, R15 and R18).
@@ -284,7 +285,7 @@ export function createWebSessionStore(options: {
       try {
         listener(sessionId)
       } catch (error) {
-        options.log?.(`a revocation listener threw: ${error instanceof Error ? error.message : String(error)}`)
+        options.log?.(`a revocation listener threw: ${errorMessage(error)}`)
       }
     }
   }
@@ -421,9 +422,7 @@ export function createWebSessionStore(options: {
       try {
         save()
       } catch (error) {
-        options.log?.(
-          `A browser's last-seen time was not saved: ${error instanceof Error ? error.message : String(error)}`,
-        )
+        options.log?.(`A browser's last-seen time was not saved: ${errorMessage(error)}`)
       }
     },
 

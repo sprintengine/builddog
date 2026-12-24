@@ -6,6 +6,7 @@ import { STUDIO_DEVICE_TICKETS_CAPABILITY } from '../../../packages/studio-proto
 import type { TailnetContainerRelay } from '../../main/automation/tailnet/tailnet-studio-endpoint'
 import type { ChatContainerEntry } from '../../shared/containers'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // How this desktop carries a paired device to a server that it holds: a chat
 // container or a container made by hand that it made, or one of its WSL
@@ -95,10 +96,6 @@ const routeOf = (machine: string) => `ssh:${machine}`
 /** Where an id leads: one of this desktop's containers, or one of its distributions or SSH machines. */
 type Carried = { kind: 'container'; entry: ChatContainerEntry } | { kind: 'machine'; machine: CarriedMachine }
 
-function failure(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 export function createContainerRelay(deps: ContainerRelayDeps): TailnetContainerRelay {
   const words = copy.server.desktop.containerRelay
   // A container is looked for first: its route is an `ssh:` one too, and it
@@ -138,7 +135,7 @@ export function createContainerRelay(deps: ContainerRelayDeps): TailnetContainer
         try {
           client = (await deps.owner(routeOf(entry.machine))).client
         } catch (error) {
-          return { ok: false, code: 'unavailable', message: words.didNotAnswer(failure(error)) }
+          return { ok: false, code: 'unavailable', message: words.didNotAnswer(errorMessage(error)) }
         }
       }
       // A container made again, or another server on the same route, has another id: the device was not paired with it.
@@ -166,7 +163,7 @@ export function createContainerRelay(deps: ContainerRelayDeps): TailnetContainer
         ])
         return { ok: true, token: grant.token, path: grant.path }
       } catch (error) {
-        return { ok: false, code: 'unavailable', message: words.didNotAnswer(failure(error)) }
+        return { ok: false, code: 'unavailable', message: words.didNotAnswer(errorMessage(error)) }
       } finally {
         clearTimeout(timer)
       }

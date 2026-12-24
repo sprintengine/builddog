@@ -7,6 +7,7 @@ import type { StudioDatabase } from '../db/database'
 import { createRecordTable } from '../db/record-table'
 import { normalizeOrigin } from './web-origins'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // Embeds (phase 9 spec, 5.4; decisions R58 and R59): another page shows one
 // Studio conversation, read-only, in an iframe the server serves.
@@ -135,7 +136,7 @@ export function createEmbedStore(options: {
       try {
         listener(embedId)
       } catch (error) {
-        options.log?.(`an embed revocation listener threw: ${error instanceof Error ? error.message : String(error)}`)
+        options.log?.(`an embed revocation listener threw: ${errorMessage(error)}`)
       }
     }
   }

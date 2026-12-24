@@ -1,6 +1,7 @@
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
 import type { ResidentComputer } from '../../../packages/studio-protocol/src/public'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 import {
   SERVER_EVENTS,
   SHELL_METHODS,
@@ -44,7 +45,6 @@ export function createShellComputerPort(deps: ShellComputerPortDeps): ShellCompu
   const say = (): void => {
     for (const listener of [...listeners]) listener(told.computer)
   }
-  const describe = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
   function hear(next: ResidentsComputerTold): void {
     if (JSON.stringify(next) === JSON.stringify(told)) return
@@ -74,7 +74,7 @@ export function createShellComputerPort(deps: ShellComputerPortDeps): ShellCompu
       say()
       return opened
     } catch (error) {
-      deps.log?.(`The agents' computer was not reached: ${describe(error)}`)
+      deps.log?.(`The agents' computer was not reached: ${errorMessage(error)}`)
       return null
     }
   }
@@ -92,13 +92,13 @@ export function createShellComputerPort(deps: ShellComputerPortDeps): ShellCompu
       const next = readTold(payload)
       if (next) hear(next)
     },
-    (error: unknown) => deps.log?.(`The agents' computer could not be asked for: ${describe(error)}`),
+    (error: unknown) => deps.log?.(`The agents' computer could not be asked for: ${errorMessage(error)}`),
   )
 
   const ask = <T>(method: string): Promise<T | { ok: false; message: string }> =>
     deps.rpc
       .call<T>(method, {}, { timeoutMs: LONG_MS })
-      .catch((error: unknown) => ({ ok: false as const, message: words.notAsked(describe(error)) }))
+      .catch((error: unknown) => ({ ok: false as const, message: words.notAsked(errorMessage(error)) }))
 
   async function wake(): ReturnType<ResidentsComputerPort['wake']> {
     const woken = await ask<ResidentsWakeAnswer>(SHELL_METHODS.residentsEnsure)

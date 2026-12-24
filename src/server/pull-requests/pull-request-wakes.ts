@@ -6,6 +6,7 @@ import type {
   PullRequestUntoldSource,
   PullRequestWatchNewsEvent,
 } from './pull-request-record'
+import { errorMessage } from '../../shared/errors'
 
 // Waking a chat about the pull request its agent asked Studio to watch.
 //
@@ -194,10 +195,7 @@ export function createPullRequestWakes(deps: PullRequestWakesDeps): PullRequestW
     } catch (error) {
       // Its id could not be written: nothing goes until it can be.
       entry.sending = false
-      if (!entry.stalled)
-        deps.log?.(
-          `A pull request wake waits for its record to be written: ${error instanceof Error ? error.message : error}`,
-        )
+      if (!entry.stalled) deps.log?.(`A pull request wake waits for its record to be written: ${errorMessage(error)}`)
       entry.stalled = true
       if (!disposed) lookAgainIn(entry, BUSY_RETRY_MS)
       return
@@ -208,7 +206,7 @@ export function createPullRequestWakes(deps: PullRequestWakesDeps): PullRequestW
           ? await deps.send(entry.key, composePullRequestWake(message.wakes), message.commandId)
           : { ok: true }
     } catch (error) {
-      result = { ok: false, message: error instanceof Error ? error.message : String(error) }
+      result = { ok: false, message: errorMessage(error) }
     } finally {
       entry.sending = false
     }

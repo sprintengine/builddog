@@ -7,6 +7,7 @@ import type { StudioContainerChat } from '../../../packages/studio-protocol/src/
 import type { ConversationThread } from '../../../packages/studio-protocol/src/conversation'
 import type { StudioWorkspace } from '../../../packages/studio-protocol/src/workspaces'
 import type { ChatContainerEntry } from '../../shared/containers'
+import { errorMessage } from '../../shared/errors'
 
 // The chats of this desktop's own chat containers, as the desktop lists them to
 // its paired devices (`containerChats.list`, docs/design/container-chats.md).
@@ -112,9 +113,7 @@ export function createContainerChatRows(deps: ContainerChatRowsDeps): ContainerC
         await rename(staged, deps.storePath)
       })
       .catch((error: unknown) => {
-        deps.log?.(
-          `The rows of the chat containers were not kept: ${error instanceof Error ? error.message : String(error)}`,
-        )
+        deps.log?.(`The rows of the chat containers were not kept: ${errorMessage(error)}`)
       })
   }
 
@@ -167,13 +166,13 @@ export function createContainerChatRows(deps: ContainerChatRowsDeps): ContainerC
       client = (await deps.owner(routeOf(machine))).client
     } catch (error) {
       stop()
-      deps.log?.(`The chat in ${machine} was not read: ${error instanceof Error ? error.message : String(error)}`)
+      deps.log?.(`The chat in ${machine} was not read: ${errorMessage(error)}`)
       return
     }
     if (stopped) return
     const readNow = (): void =>
       void read(machine, client).catch((error: unknown) =>
-        deps.log?.(`The chat in ${machine} was not read: ${error instanceof Error ? error.message : String(error)}`),
+        deps.log?.(`The chat in ${machine} was not read: ${errorMessage(error)}`),
       )
     if (client.supports(STUDIO_CONVERSATIONS_CAPABILITY))
       unsubscribe = client.subscribe(
