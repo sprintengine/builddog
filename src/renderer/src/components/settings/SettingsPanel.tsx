@@ -1,6 +1,5 @@
 import { selectActiveWorkspace } from '../../store/windowChatViews'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { VersionControlProviderId, VersionControlProviderProbe } from '../../../../shared/version-control'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { forceCliModelRefresh } from '../../store/cliModelDiscovery'
 import { DEFAULT_CHECK_CLI_VERSIONS, type ChatListView } from '../../store/slices/settingsSlice'
@@ -11,6 +10,8 @@ import { AgentBrowserSettings } from './AgentBrowserSettings'
 import { AgentNotificationsSetting } from './AgentNotificationsSetting'
 import { AutomationServerSettings, McpGatewaySocketSettings } from './AutomationServerSettings'
 import { UpdateEverythingCard } from './UpdateEverythingCard'
+import { VersionControlSections } from './VersionControlSections'
+import { GitHubTokenRow } from './GitHubTokenRow'
 import { BrowsersSettings } from './BrowsersSettings'
 import { LocalAppsSettings } from './LocalAppsSettings'
 import { WslGhSection } from './MachineGhRow'
@@ -29,22 +30,7 @@ import { formatRelativeMsAgo } from '../../utils/relativeTime'
 import { useRelativeNowFor } from '../../hooks/useRelativeNow'
 import { ScrollArea } from '../ui/ScrollArea'
 import { WorkspacePanel } from '../ui/WorkspacePanel'
-import {
-  Badge,
-  GhostButton,
-  IconButton,
-  InlineNotice,
-  Input,
-  OutlineButton,
-  PrimaryButton,
-  ProviderRow,
-  ProviderStateId,
-  RefreshIcon,
-  RowButton,
-  SegmentedControl,
-  Spinner,
-  Tooltip,
-} from '../ui'
+import { Badge, GhostButton, IconButton, RefreshIcon, RowButton, SegmentedControl, Spinner, Tooltip } from '../ui'
 import { KeyboardShortcutsTab } from './KeyboardShortcutsTab'
 import { RemoteTailnetSettingsTab } from './RemoteTailnetSettingsTab'
 import { CommitStyleRows, TextGenerationSettingsSection } from './TextGenerationSettingsSection'
@@ -80,12 +66,6 @@ import {
   SettingToggle,
   CommittedNumberInput,
 } from './SettingsAtoms'
-import {
-  resolveVersionControlRow,
-  versionControlSections,
-  type VersionControlProbeStatus,
-  type VersionControlRowView,
-} from './versionControlProviders'
 import { ProjectKnowledgeList } from './ProjectKnowledgeList'
 import {
   MODULE_SECTION_TAB_PREFIX,
@@ -127,15 +107,11 @@ import { AppVersionRow } from './AppVersionRow'
 import { useSettingsUpdateBadges } from './useSettingsUpdateBadges'
 import { subscribeAppUpdateState, useAppUpdateStore } from '../../store/appUpdateStore'
 import type { SettingsUpdateBadge } from '../../utils/settingsUpdateBadges'
-import { sourceUpdateCadenceLine, type SkillRepoTransport } from '../../../../shared/skills'
 import { clientSupports, hostPlatform } from '../../clientCapabilities'
 import { ResidentsSettingsTab } from './ResidentsSettingsTab'
 import { DictationSettingsTab } from './DictationSettingsTab'
 import { DogGlyph } from '../dog/DogGlyph'
-import { agentSkillsApi } from '../../studio/agentSkills'
-import { gitApi } from '../../studio/git'
 import { copy as appCopy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
 import { policedSetting, useManagedPolicy } from '../../studio/managedPolicy'
 
 interface Props {
@@ -162,8 +138,6 @@ interface Props {
    */
   chrome?: 'panel' | 'door'
 }
-
-type GitHubTokenUiStatus = Awaited<ReturnType<typeof gitApi.getGitHubTokenStatus>>
 
 const EMPTY_PROJECT_KNOWLEDGE_ROOTS: Record<string, string | null> = {}
 const NO_UPDATE_BADGE_CLIS: ReadonlySet<string> = new Set()
@@ -277,12 +251,6 @@ function isSettingsTabId(value: unknown): value is SettingsTabId {
   return (SETTINGS_TAB_IDS as readonly unknown[]).includes(value)
 }
 
-// `font-mono` because the token field holds an identifier rather than prose.
-// Row controls are sized to their expected content, never stretched to the panel
-// — 240px is the standard row measure. Passed with `fullWidth={false}` because
-// Tailwind resolves two width utilities by stylesheet order, not string order.
-const ROW_FIELD = 'w-60 max-w-full font-mono'
-
 // Terminal memory, read as one sentence: "Pause idle terminals after 30
 // minutes, except the 3 most recent". The count of recent terminals that are
 // never paused was a row of its own until Settings was regrouped (owner,
@@ -359,222 +327,6 @@ function AgentCliRecheck({
         </IconButton>
       </Tooltip>
     </span>
-  )
-}
-
-// The mono mark for a version-control provider. The repo ships no brand logo for
-// either of these — `git` and `gh` are command-line binaries whose identity IS
-// their name — so the mark is the binary's name in the same 22px monogram box
-// the tracker connections list uses, sized by ProviderRow's slot.
-function VersionControlMark({ monogram }: { monogram: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="flex size-icon-lg items-center justify-center rounded-[var(--radius-xs)] border border-[color:var(--border-subtle)] bg-[color:var(--bg-app)] font-mono text-micro font-semibold text-[color:var(--text-muted)]"
-    >
-      {monogram}
-    </span>
-  )
-}
-
-// The state line for one provider row: the words from the view model, with the
-// identifiers inside them mono. Every branch is a state the probe can actually
-// report — there is no "unknown version" placeholder and no caption explaining
-// what the provider is for.
-//
-// The install and auth lines are the only sentences on this page that carry more
-// than a state, and they earn it: the one command that fixes the row is a
-// consequence the screen cannot otherwise show.
-function VersionControlStateLine({ view }: { view: VersionControlRowView }) {
-  switch (view.kind) {
-    case 'checking':
-      return <>{appCopy.settings.settingsPanel.checking}</>
-    case 'available':
-      return <>{appCopy.settings.settingsPanel.available}</>
-    case 'authenticated':
-      return (
-        <>
-          {appCopy.settings.settingsPanel.authenticatedAs(<ProviderStateId key="login">{view.login}</ProviderStateId>)}
-        </>
-      )
-    case 'unauthenticated':
-      return (
-        <>
-          {appCopy.settings.settingsPanel.notAuthenticatedRun(
-            <ProviderStateId key="command">{view.command}</ProviderStateId>,
-          )}
-        </>
-      )
-    case 'not-installed':
-      return view.command ? (
-        <>
-          {appCopy.settings.settingsPanel.notInstalledRun(
-            <ProviderStateId key="command">{view.command}</ProviderStateId>,
-            Boolean(view.thenAuthenticate),
-          )}
-        </>
-      ) : (
-        <>
-          {appCopy.settings.settingsPanel.notInstalledNoBinaryOnPath(
-            <ProviderStateId key="binary">{view.binary}</ProviderStateId>,
-          )}
-        </>
-      )
-    case 'probe-failed':
-      return <>{appCopy.settings.settingsPanel.availabilityUnknownTheCheckDid}</>
-  }
-}
-
-// The version-control tab body: two spaced sections of provider rows over the
-// read-only probe, and the GitHub access token behind the GitHub row's own
-// disclosure.
-//
-// Its own component so the probe runs when the tab mounts, not when the Settings
-// dialog opens: the channel spawns a login shell per provider plus `gh auth
-// status` and has no cache in front of it, so it is called on mount and on an
-// explicit re-check, never per render.
-//
-// **No enablement switch, deliberately.** The mockup draws one per row, but this
-// product has no git or GitHub enablement to write to: git's backend is
-// foundational (always registered, because editor and explorer decorations call
-// it unconditionally), the `git` module override governs the Git *panel* — a
-// different fact, already owned by the Modules tab — and GitHub has no module at
-// all. ProviderRow's contract is explicit that a host with no real enablement
-// state passes no switch rather than rendering a dead one, and a switch that
-// only looks like it does something is worse than the absence of one. The dot
-// and the state line carry health; nothing here pretends to carry enablement.
-export function VersionControlSections({ githubToken }: { githubToken: React.ReactNode }) {
-  const [probes, setProbes] = useState<Partial<Record<VersionControlProviderId, VersionControlProviderProbe>>>({})
-  // Git on the other machines of this computer (the WSL machines turned on in
-  // Settings ▸ Machines), each its own row: a WSL workspace's git is its
-  // distribution's (owner decision 2026-09-24). Empty on macOS and Linux.
-  const [machineProbes, setMachineProbes] = useState<VersionControlProviderProbe[]>([])
-  const [probeStatus, setProbeStatus] = useState<VersionControlProbeStatus>('loading')
-  const [probeError, setProbeError] = useState<string | null>(null)
-  const [checking, setChecking] = useState(false)
-  const [expandedId, setExpandedId] = useState<VersionControlProviderId | null>(null)
-  const sections = useMemo(() => versionControlSections(), [])
-  const platform = hostPlatform()
-
-  const runProbe = useCallback(async () => {
-    setChecking(true)
-    try {
-      const results = await gitApi.probeVersionControlProviders()
-      // Replace rather than merge: a re-check is a fresh reading of the machine,
-      // so a provider that disappeared must not keep its old version line.
-      setProbes(Object.fromEntries(results.filter((result) => !result.machine).map((result) => [result.id, result])))
-      setMachineProbes(results.filter((result) => result.machine))
-      setProbeStatus('ready')
-      setProbeError(null)
-    } catch (error) {
-      // The whole round-trip failed, which is one fact about the list — stated
-      // once under the first band rather than repeated down every row. The rows
-      // keep whatever they had already resolved; only the ones with no answer
-      // read as unknown.
-      setProbeStatus('error')
-      setProbeError(errorMessage(error))
-    } finally {
-      setChecking(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    void runProbe()
-  }, [runProbe])
-
-  return (
-    <div>
-      {/* Both sections read from the same round-trip, so the control that
-          refreshes it sits on the first section's band, beside what it checks
-          (owner, 2026-12-17: a page's controls sit in the page, not in the bar). */}
-      <SettingsPageHeader title={appCopy.settings.settingsPanel.gitAndIssues} />
-      <div className="space-y-6">
-        {sections.map((section, index) => (
-          <section key={section.id} aria-labelledby={`version-control-${section.id}`} className="space-y-2">
-            <SettingsSectionTitle
-              id={`version-control-${section.id}`}
-              action={
-                index === 0 ? (
-                  <Tooltip content={appCopy.settings.settingsPanel.reCheckNow}>
-                    <IconButton
-                      aria-label={appCopy.settings.settingsPanel.reCheckNow}
-                      disabled={checking}
-                      onClick={() => void runProbe()}
-                    >
-                      {checking ? <Spinner className="icon-sm" /> : <RefreshIcon />}
-                    </IconButton>
-                  </Tooltip>
-                ) : undefined
-              }
-            >
-              {section.title}
-            </SettingsSectionTitle>
-
-            {/* The app's one error card, not a tone-bar: a 1px hairline, the soft
-              tint, and the tone glyph, with the raw message behind "Show
-              details" rather than inline. No action of its own — the re-check
-              control that would retry it sits on the band above. */}
-            {index === 0 && probeStatus === 'error' ? (
-              <InlineNotice
-                tone="warn"
-                title={appCopy.settings.settingsPanel.versionControlCouldNotBe}
-                detail={probeError ?? undefined}
-              />
-            ) : null}
-
-            {/* The list card (setting-row → The list card, 2026-09-15): the band
-              above names the group, the card is its one edge, and the rows sit
-              full-bleed inside it — as the Remote tab's machines do. */}
-            <SettingCard as="ul" ariaLabel={section.title}>
-              {section.providers.map((spec) => {
-                const view = resolveVersionControlRow(spec, probes[spec.id], probeStatus, platform)
-                // Only GitHub has per-instance configuration to reveal (the app's own
-                // access token). ProviderRow draws no chevron for a row with nothing
-                // behind it, so git renders as a plain row rather than an empty
-                // disclosure.
-                const detail = spec.id === 'gh' ? githubToken : null
-                // One row per machine for git: this one, then each WSL machine.
-                const others = spec.id === 'git' ? machineProbes : []
-                return (
-                  <React.Fragment key={spec.id}>
-                    <ProviderRow
-                      as="li"
-                      surface="card"
-                      icon={<VersionControlMark monogram={spec.monogram} />}
-                      health={view.tone}
-                      name={others.length > 0 ? `${spec.label} — This PC (Windows)` : spec.label}
-                      version={view.version}
-                      stateLine={<VersionControlStateLine view={view} />}
-                      expanded={expandedId === spec.id}
-                      onExpandedChange={(next) => setExpandedId(next ? spec.id : null)}
-                    >
-                      {detail}
-                    </ProviderRow>
-                    {others.map((probe) => {
-                      // A distribution has no install command this app can name
-                      // (apt, dnf, pacman…), so a missing git names the binary.
-                      const machineView = resolveVersionControlRow(spec, probe, probeStatus, 'linux')
-                      return (
-                        <ProviderRow
-                          key={`${spec.id}:${probe.machine?.hostId}`}
-                          as="li"
-                          surface="card"
-                          icon={<VersionControlMark monogram={spec.monogram} />}
-                          health={machineView.tone}
-                          name={`${spec.label} — ${probe.machine?.label ?? ''}`}
-                          version={machineView.version}
-                          stateLine={<VersionControlStateLine view={machineView} />}
-                        />
-                      )
-                    })}
-                  </React.Fragment>
-                )
-              })}
-            </SettingCard>
-          </section>
-        ))}
-      </div>
-    </div>
   )
 }
 
@@ -701,19 +453,6 @@ export default function SettingsPanel({
   const setUpdateState = useAppUpdateStore((s) => s.setState)
   const updateBadges = useSettingsUpdateBadges()
   const [updateActionPending, setUpdateActionPending] = useState(false)
-  const [githubTokenStatus, setGithubTokenStatus] = useState<GitHubTokenUiStatus | null>(null)
-  // Which transport the skills service reads repositories over, because the
-  // cadence line below is a different sentence on each (git-transport ruling,
-  // owner 2026-09-08). Null until the answer lands: guessing 'api' told a
-  // machine with git that it checks once a day, which was simply false
-  // (review, 2026-09-09) — the line waits for the fact instead.
-  const [skillRepoTransport, setSkillRepoTransport] = useState<SkillRepoTransport | null>(null)
-  const [githubTokenDraft, setGithubTokenDraft] = useState('')
-  const [githubTokenMessage, setGithubTokenMessage] = useState('')
-  const [githubTokenPending, setGithubTokenPending] = useState(false)
-  // True while the user is replacing an already-saved token; the write-only
-  // input only renders when there is nothing saved or a replace is underway.
-  const [githubTokenEditing, setGithubTokenEditing] = useState(false)
   // Built-in tab ids plus `module-section:<id>` for contributed sections. An
   // initialTab may name either; unknown values fall back to the default tab.
   // (Deep-links to the folded MCPs / Skill packs / Extensions tabs are routed to
@@ -853,29 +592,6 @@ export default function SettingsPanel({
   const autoCheckStartedRef = useRef(false)
   const lastUpdateRequestIdRef = useRef<number | null>(null)
 
-  useEffect(() => {
-    let cancelled = false
-    void gitApi.getGitHubTokenStatus().then((status) => {
-      if (!cancelled) setGithubTokenStatus(status)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  useEffect(() => {
-    let cancelled = false
-    void agentSkillsApi
-      .skillsListSources()
-      .then((result) => {
-        if (!cancelled && result.ok) setSkillRepoTransport(result.transport ?? 'api')
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
   // The window's shell keeps the store current too; subscribing here as well is
   // what a panel mounted on its own (tests, the door chrome) needs.
   useEffect(() => subscribeAppUpdateState(), [])
@@ -936,55 +652,6 @@ export default function SettingsPanel({
     },
     [setUpdateState],
   )
-
-  const saveGitHubToken = useCallback(async () => {
-    const token = githubTokenDraft.trim()
-    if (!token) {
-      setGithubTokenMessage(appCopy.settings.settingsPanel.pasteATokenBeforeSaving)
-      return
-    }
-
-    setGithubTokenPending(true)
-    setGithubTokenMessage('')
-    try {
-      const status = await gitApi.setGitHubToken(token)
-      setGithubTokenStatus(status)
-      setGithubTokenDraft('')
-      setGithubTokenEditing(false)
-      setGithubTokenMessage(appCopy.settings.settingsPanel.savedBuildDogCanNowRead)
-    } catch (error) {
-      setGithubTokenMessage(errorMessage(error, appCopy.settings.settingsPanel.couldNotSaveTheGitHub))
-    } finally {
-      setGithubTokenPending(false)
-    }
-  }, [githubTokenDraft])
-
-  const clearGitHubToken = useCallback(async () => {
-    setGithubTokenPending(true)
-    setGithubTokenMessage('')
-    try {
-      const status = await gitApi.clearGitHubToken()
-      setGithubTokenStatus(status)
-      setGithubTokenDraft('')
-      setGithubTokenEditing(false)
-      setGithubTokenMessage(
-        status.configured && status.source === 'environment'
-          ? appCopy.settings.settingsPanel.savedTokenClearedGitHubImports
-          : appCopy.settings.settingsPanel.gitHubTokenCleared,
-      )
-    } catch (error) {
-      setGithubTokenMessage(errorMessage(error, appCopy.settings.settingsPanel.couldNotClearTheGitHub))
-    } finally {
-      setGithubTokenPending(false)
-    }
-  }, [])
-
-  // Write-only token entry: render the input only when nothing is saved or the
-  // user is replacing; a saved token reads as meta text plus Replace/Clear.
-  const githubTokenInputVisible = githubTokenStatus !== null && (githubTokenEditing || !githubTokenStatus.configured)
-  const cadenceLine = skillRepoTransport
-    ? sourceUpdateCadenceLine(githubTokenStatus?.configured === true, skillRepoTransport)
-    : null
 
   const activeTab = visibleSettingsTabs.find((tab) => tab.id === activeSettingsTab) ?? visibleSettingsTabs[0]
   // Search over the settings (settingsSearch.ts), shown by contrast (owner,
@@ -1335,102 +1002,7 @@ export default function SettingsPanel({
 
       {activeSettingsTab === 'git' ? (
         <div role="tabpanel" id="settings-panel-git" aria-labelledby="settings-tab-git" className="space-y-6">
-          <VersionControlSections
-            githubToken={
-              <div className="space-y-2">
-                <SettingsRow
-                  label={appCopy.settings.settingsPanel.accessToken}
-                  // No caption: the row above already names the provider and its
-                  // state, and what a GitHub token is needs no explaining. The
-                  // one line that survives is a consequence the screen cannot
-                  // show — that without secure storage the token does not
-                  // outlive the session — and it appears only when true.
-                  help={
-                    githubTokenStatus && !githubTokenStatus.encryptionAvailable
-                      ? appCopy.settings.settingsPanel.secureStorageIsUnavailableSo
-                      : undefined
-                  }
-                  htmlFor={githubTokenInputVisible ? 'github-token-input' : undefined}
-                >
-                  {githubTokenInputVisible ? (
-                    <>
-                      <Input
-                        id="github-token-input"
-                        type="password"
-                        value={githubTokenDraft}
-                        onChange={(event) => setGithubTokenDraft(event.target.value)}
-                        placeholder={appCopy.settings.settingsPanel.fineGrainedGitHubToken}
-                        autoComplete="off"
-                        size="md"
-                        fullWidth={false}
-                        className={ROW_FIELD}
-                      />
-                      {/* Cancel before Save — the shared order every other
-                          dialog and editor in the app uses (`Modal.Footer`,
-                          `ConfirmDialog`). This row was
-                          the one place that flipped it, so the confirming
-                          button moved under the pointer depending on which
-                          surface you were on. */}
-                      {githubTokenStatus?.configured ? (
-                        <GhostButton
-                          size="md"
-                          onClick={() => {
-                            setGithubTokenEditing(false)
-                            setGithubTokenDraft('')
-                          }}
-                        >
-                          {appCopy.settings.settingsPanel.cancel}
-                        </GhostButton>
-                      ) : null}
-                      <PrimaryButton
-                        size="md"
-                        onClick={() => void saveGitHubToken()}
-                        disabled={githubTokenPending || !githubTokenDraft.trim()}
-                      >
-                        {appCopy.settings.settingsPanel.save}
-                      </PrimaryButton>
-                    </>
-                  ) : (
-                    <>
-                      <span className="text-body font-medium text-[color:var(--text-default)]">
-                        {formatGitHubTokenStatus(githubTokenStatus)}
-                      </span>
-                      <OutlineButton
-                        size="md"
-                        onClick={() => setGithubTokenEditing(true)}
-                        disabled={githubTokenStatus === null}
-                      >
-                        {appCopy.settings.settingsPanel.replace}
-                      </OutlineButton>
-                      <OutlineButton
-                        size="md"
-                        onClick={() => void clearGitHubToken()}
-                        disabled={githubTokenPending || githubTokenStatus?.source !== 'settings'}
-                      >
-                        {appCopy.settings.settingsPanel.clear}
-                      </OutlineButton>
-                    </>
-                  )}
-                </SettingsRow>
-
-                {githubTokenMessage ? (
-                  <p role="status" className="text-body leading-5 text-[color:var(--text-muted)]">
-                    {githubTokenMessage}
-                  </p>
-                ) : null}
-
-                {/* The cadence, said where the token that decides it lives, and
-                    only when it is slower than hourly: on the API fallback,
-                    without a token, plugin sources are checked once a day. Over
-                    git the check is hourly whatever this field says (owner
-                    ruling, 2026-09-08) — a person who finds updates slow to
-                    appear should read why here, not guess. */}
-                {cadenceLine ? (
-                  <p className="text-meta leading-4 text-[color:var(--text-subtle)]">{cadenceLine}</p>
-                ) : null}
-              </div>
-            }
-          />
+          <VersionControlSections githubToken={<GitHubTokenRow />} />
           {/* How the agents' work is named in git: the style of its commit
               messages and pull requests, and the prefix of its branches. */}
           <SettingCard>
@@ -1728,10 +1300,3 @@ const SettingsTabButton = React.forwardRef<
     </RowButton>
   )
 })
-
-function formatGitHubTokenStatus(status: GitHubTokenUiStatus | null): string {
-  if (!status) return appCopy.settings.settingsPanel.checking2
-  if (status.source === 'settings') return appCopy.settings.settingsPanel.saved
-  if (status.source === 'environment') return appCopy.settings.settingsPanel.environment
-  return appCopy.settings.settingsPanel.notSet
-}

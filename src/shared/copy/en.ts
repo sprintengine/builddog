@@ -12632,6 +12632,7 @@ export const en = {
     },
     // src/renderer/src/components/settings/SettingsPanel.tsx
     settingsPanel: {
+      onThisPc: (tool: string) => `${tool} — This PC (Windows)`,
       general: 'General',
       appearance: 'Appearance',
       shortcuts: 'Shortcuts',
@@ -12700,7 +12701,6 @@ export const en = {
           ? (['Not installed — ', command, ', then sign in'] as const)
           : (['Not installed — ', command] as const),
       notInstalledNoBinaryOnPath: <T>(binary: T) => ['Not installed — no ', binary, ' on PATH'] as const,
-      pasteATokenBeforeSaving: 'Paste a token before saving.',
       savedBuildDogCanNowRead: 'Saved. BuildDog can now read private GitHub repositories.',
       couldNotSaveTheGitHub: 'Couldn’t save the GitHub token.',
       savedTokenClearedGitHubImports:
