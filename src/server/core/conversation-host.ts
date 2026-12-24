@@ -534,12 +534,11 @@ const SEND_BUSY_RETRY_MS = 1_000
  * desktop already keeps, so listing never starts a process or asks GitHub.
  */
 export type ConversationListMarks = {
-  /** The machine a workspace's chats run on; null when it cannot be named yet. */
-  machineOf?: (workspaceId: string) => ConversationWireHost | null
   /**
-   * The same, as a reader made once per list: what every workspace's machine
-   * is named against (this machine's host name, the launch settings) is read
-   * once for the list rather than once per workspace. Preferred to `machineOf`.
+   * The machine a workspace's chats run on, null when it cannot be named yet,
+   * as a reader made once per list: what every workspace's machine is named
+   * against (this machine's host name, the launch settings) is read once for
+   * the list rather than once per workspace.
    */
   machineReader?: () => (workspaceId: string) => ConversationWireHost | null
   /** The pull requests the record holds for these chats, keyed `workspaceId:agentId`. */
@@ -863,6 +862,27 @@ type ChatOf = { workspaceId: string; agentId: string }
 
 /** A key without its folder, for what is told or recorded of the chat alone. */
 const chatOf = ({ workspaceId, agentId }: ChatOf): ChatOf => ({ workspaceId, agentId })
+
+/** A chat's place in the maps a list is built from, and the key its marks are read back by. */
+const chatId = (key: ChatOf): string => `${key.workspaceId}:${key.agentId}`
+
+function orNull<T>(read: () => T | undefined): T | null {
+  try {
+    return read() ?? null
+  } catch {
+    return null
+  }
+}
+
+/** `read`, asked once per id, with null for one that could not be read. */
+function oncePerId<T>(read: (id: string) => T | null): (id: string) => T | null {
+  const answers = new Map<string, T | null>()
+  return (id) => {
+    let answer = answers.get(id)
+    if (answer === undefined) answers.set(id, (answer = orNull(() => read(id))))
+    return answer
+  }
+}
 
 /** The session a chat ran last, of those listed for it. */
 const newestOf = (sessions: readonly ConversationSessionSummary[]): ConversationSessionSummary | undefined =>
@@ -1803,80 +1823,36 @@ export function createConversationGatewayHost(
         : {}),
     }
   }
-  // The machine once per workspace, and the pull requests in one read of the
-  // record for the whole list. A failed read leaves the rows without them, as
-  // from a desktop that never listed them: the list itself still answers.
+  // The machine once per workspace, and every other mark in one read of its
+  // record for the whole list, all of them at once. A failed read leaves the
+  // rows without it, as from a desktop that never listed them: the list itself
+  // still answers.
   const withMarks = async (listed: ConversationThread[]): Promise<ConversationThread[]> => {
-    if (
-      !marks.machineOf &&
-      !marks.machineReader &&
-      !marks.pullRequestsOf &&
-      !marks.localServersOf &&
-      !marks.branchesOf &&
-      !marks.checkoutsOf &&
-      !marks.manageOf
-    )
-      return listed
-    const machines = new Map<string, ConversationWireHost | null>()
-    let read: ((workspaceId: string) => ConversationWireHost | null) | undefined
-    try {
-      read = marks.machineReader?.() ?? marks.machineOf
-    } catch {
-      read = undefined
-    }
-    const machineOf = (workspaceId: string): ConversationWireHost | null => {
-      if (!read) return null
-      if (!machines.has(workspaceId)) {
-        let found: ConversationWireHost | null = null
-        try {
-          found = read(workspaceId)
-        } catch {
-          found = null
-        }
-        machines.set(workspaceId, found)
+    if (listed.length === 0) return listed
+    const readMachine = orNull(() => marks.machineReader?.())
+    const machineOf = oncePerId((workspaceId) => readMachine?.(workspaceId) ?? null)
+    const keys = listed.map(chatOf)
+    const mark = async <T>(read: () => Promise<T> | T | undefined): Promise<T | null> => {
+      try {
+        return (await read()) ?? null
+      } catch {
+        return null
       }
-      return machines.get(workspaceId) ?? null
     }
-    let pullRequests: Map<string, ConversationWirePullRequest[]> | null = null
-    if (marks.pullRequestsOf && listed.length > 0) {
-      pullRequests = await marks
-        .pullRequestsOf(listed.map((thread) => ({ workspaceId: thread.workspaceId, agentId: thread.agentId })))
-        .catch(() => null)
-    }
-    let localServers: Map<string, ConversationWireLocalServer[]> | null = null
-    if (marks.localServersOf && listed.length > 0) {
-      localServers = await marks
-        .localServersOf(listed.map((thread) => ({ workspaceId: thread.workspaceId, agentId: thread.agentId })))
-        .catch(() => null)
-    }
-    let branches: Map<string, string> | null = null
-    if (marks.branchesOf && listed.length > 0) {
-      branches = await marks.branchesOf([...new Set(listed.map((thread) => thread.workspaceId))]).catch(() => null)
-    }
-    let checkouts: Map<string, Pick<ConversationThread, 'changes' | 'worktree'>> | null = null
-    if (marks.checkoutsOf && listed.length > 0) {
-      checkouts = await marks
-        .checkoutsOf(
-          listed.map((thread) => ({
-            workspaceId: thread.workspaceId,
-            agentId: thread.agentId,
-            live: Boolean(thread.sessionId),
-          })),
-        )
-        .catch(() => null)
-    }
-    let manage: Map<string, ConversationListManage> | null = null
-    if (marks.manageOf && listed.length > 0) {
-      manage = await Promise.resolve(
-        marks.manageOf(listed.map((thread) => ({ workspaceId: thread.workspaceId, agentId: thread.agentId }))),
-      ).catch(() => null)
-    }
+    const [pullRequests, localServers, branches, checkouts, manage] = await Promise.all([
+      mark(() => marks.pullRequestsOf?.(keys)),
+      mark(() => marks.localServersOf?.(keys)),
+      mark(() => marks.branchesOf?.([...new Set(keys.map((key) => key.workspaceId))])),
+      mark(() => marks.checkoutsOf?.(listed.map((thread) => ({ ...chatOf(thread), live: Boolean(thread.sessionId) })))),
+      mark(() => marks.manageOf?.(keys)),
+    ])
     return listed.map((thread) => {
       const host = machineOf(thread.workspaceId)
       const branch = branches?.get(thread.workspaceId)
-      const checkout = checkouts?.get(`${thread.workspaceId}:${thread.agentId}`)
-      const servers = localServers?.get(`${thread.workspaceId}:${thread.agentId}`)
-      const managed = manage?.get(`${thread.workspaceId}:${thread.agentId}`)
+      const id = chatId(thread)
+      const checkout = checkouts?.get(id)
+      const servers = localServers?.get(id)
+      const managed = manage?.get(id)
       return {
         ...managed,
         ...thread,
@@ -1884,29 +1860,14 @@ export function createConversationGatewayHost(
         ...(branch ? { branch } : {}),
         ...(checkout?.changes ? { changes: checkout.changes } : {}),
         ...(checkout?.worktree ? { worktree: true } : {}),
-        ...(pullRequests ? { pullRequests: pullRequests.get(`${thread.workspaceId}:${thread.agentId}`) ?? [] } : {}),
+        ...(pullRequests ? { pullRequests: pullRequests.get(id) ?? [] } : {}),
         ...(servers?.length ? { localServers: servers } : {}),
       }
     })
   }
   // The record a chat belongs to, once per workspace per list. A failed read
   // lists the chat with no lifecycle members, and nothing left out.
-  const recordsFor = () => {
-    const records = new Map<string, ConversationListWorkspace | null>()
-    return (workspaceId: string): ConversationListWorkspace | null => {
-      if (!registry.workspaceOf) return null
-      if (!records.has(workspaceId)) {
-        let found: ConversationListWorkspace | null = null
-        try {
-          found = registry.workspaceOf(workspaceId)
-        } catch {
-          found = null
-        }
-        records.set(workspaceId, found)
-      }
-      return records.get(workspaceId) ?? null
-    }
-  }
+  const recordsFor = () => oncePerId((workspaceId) => registry.workspaceOf?.(workspaceId) ?? null)
   return {
     async list() {
       const now = Date.now()
@@ -1915,30 +1876,27 @@ export function createConversationGatewayHost(
       const live = all.filter((session) => session.status !== 'stopped').sort((a, b) => b.updatedAt - a.updatedAt)
       // Each chat's sessions, and its newest live one, found once for the
       // whole list rather than searched for again for every thread.
-      const chatId = (key: { workspaceId: string; agentId: string }) => `${key.workspaceId}:${key.agentId}`
-      const sessionsOf = new Map<string, ConversationSessionSummary[]>()
-      for (const session of all) {
-        const id = chatId(session)
-        const held = sessionsOf.get(id)
-        if (held) held.push(session)
-        else sessionsOf.set(id, [session])
-      }
+      const sessionsById = Map.groupBy(all, chatId)
       const liveOf = new Map<string, ConversationSessionSummary>()
       for (const session of live) if (!liveOf.has(chatId(session))) liveOf.set(chatId(session), session)
-      const NO_SESSIONS: ConversationSessionSummary[] = []
       // One catalog read per provider for the whole list.
       const catalogs = new Map<string, Promise<ConversationModelCatalog | null>>()
       const byId = new Map<string, ConversationThread>()
       const recordOf = recordsFor()
+      // Neither is listed. A settled chat is not drawn in the desktop's own
+      // sidebar, so no list a paired device reads draws it either. A sub-agent
+      // belongs to its parent: a device that wants a chat's own asks where it
+      // follows that chat (`watchSubagents`).
+      const isResting = (workspaceId: string) => registry.lifecycleList && restingRecord(recordOf(workspaceId))
+      const isSubagent = (chat: ChatOf) => isSubagentRecord(recordOf(chat.workspaceId)?.agents?.[chat.agentId])
       for (const workspace of listWorkspaces()) {
-        // A settled chat is not drawn in the desktop's own sidebar, so no list
-        // a paired device reads draws it either.
-        if (registry.lifecycleList && restingRecord(recordOf(workspace.workspaceId))) continue
+        if (isResting(workspace.workspaceId)) continue
         const indexed = await runtime.listThreads(workspace)
         if (!indexed.ok) continue
         for (const thread of indexed.threads) {
           const key = { workspaceId: workspace.workspaceId, agentId: thread.agentId }
-          const sessions = sessionsOf.get(chatId(key)) ?? NO_SESSIONS
+          if (isSubagent(key)) continue
+          const sessions = sessionsById.get(chatId(key)) ?? []
           const summary = liveOf.get(chatId(key))
           const models = await modelsFor(thread.providerId, summary, catalogs, workspace.workspaceRoot)
           byId.set(chatId(key), {
@@ -1977,9 +1935,8 @@ export function createConversationGatewayHost(
       }
       for (const summary of live) {
         const id = chatId(summary)
-        if (byId.has(id)) continue
-        const sessions = sessionsOf.get(id) ?? NO_SESSIONS
-        if (registry.lifecycleList && restingRecord(recordOf(summary.workspaceId))) continue
+        if (byId.has(id) || isResting(summary.workspaceId) || isSubagent(summary)) continue
+        const sessions = sessionsById.get(id) ?? []
         const models = await modelsFor(summary.providerId, summary, catalogs)
         byId.set(id, {
           workspaceId: summary.workspaceId,
@@ -2009,45 +1966,34 @@ export function createConversationGatewayHost(
           ...replyPreviewOf(sessions),
         })
       }
-      // In the order the desktop's sidebar draws them: by when the person last
-      // wrote to each, most recent first, never by what an agent is doing.
-      // A door without the capability keeps the order it always had.
-      const orderOf = (thread: ConversationThread): number => {
-        const record = recordOf(thread.workspaceId)
-        return record ? workspaceLastUserMessageAt(record) : thread.updatedAt
-      }
-      // And the key itself, on each chat the sidebar here keeps a record of,
-      // so a device that interleaves these rows with its own puts each where
-      // it sits here, not by a fallback of its own.
-      const listed = [...byId.values()]
-        // A sub-agent belongs to its parent, and no list of chats draws it:
-        // not a paired device's sidebar, and not a phone's. A device that wants
-        // a chat's own asks where it follows that chat (`watchSubagents`).
-        .filter((thread) => !isSubagentRecord(recordOf(thread.workspaceId)?.agents?.[thread.agentId]))
-        .map(wholeNumbers)
-      // A chat's first agent is listed by the chat's title, and each later
-      // one by its own thread's title (its first message), so that no two of
-      // a chat's rows say the same thing (`chatAgentTitle`).
+      const listed = [...byId.values()].map(wholeNumbers)
+      const agentsOf = Map.groupBy(listed, (thread) => thread.workspaceId)
       const rows = listed
         .map((thread) => {
-          const chat = listed.filter((other) => other.workspaceId === thread.workspaceId)
-          const title = isFirstChatAgent(thread.agentId, chat) ? (titleFor(thread) ?? thread.title) : thread.title
-          return { ...thread, title, agentTitle: title }
-        })
-        .map((thread) => {
+          // A chat's first agent is listed by the chat's title, and each later
+          // one by its own thread's title (its first message), so that no two of
+          // a chat's rows say the same thing (`chatAgentTitle`).
+          const isFirst = isFirstChatAgent(thread.agentId, agentsOf.get(thread.workspaceId) ?? [])
+          const title = isFirst ? (titleFor(thread) ?? thread.title) : thread.title
           const record = registry.lifecycleList ? recordOf(thread.workspaceId) : null
+          // The key this list is ordered by, on each chat the sidebar here keeps
+          // a record of, so a device that interleaves these rows with its own
+          // puts each where it sits here, not by a fallback of its own.
           const recencyAt = record ? workspaceLastUserMessageAt(record) : null
           // What a settle or snooze from this thread's row sends back as `seen` (`chat-rest-seen`).
           const activityAt = record ? workspaceLastActiveAt(record) : null
           return {
             ...thread,
+            title,
+            agentTitle: title,
             ...(epoch(recencyAt) ? { recencyAt: Math.trunc(recencyAt) } : {}),
             ...(epoch(activityAt) ? { activityAt: Math.trunc(activityAt) } : {}),
           }
         })
-        .sort((a, b) =>
-          registry.lifecycleList ? orderOf(b) - orderOf(a) || b.updatedAt - a.updatedAt : b.updatedAt - a.updatedAt,
-        )
+        // In the order the desktop's sidebar draws them: by when the person last
+        // wrote to each, most recent first, never by what an agent is doing.
+        // A door without the capability lists by `updatedAt`.
+        .sort((a, b) => (b.recencyAt ?? b.updatedAt) - (a.recencyAt ?? a.updatedAt) || b.updatedAt - a.updatedAt)
       return withMarks(rows)
     },
     ...(marks.selfMachine ? { machine: () => marks.selfMachine?.() ?? null } : {}),

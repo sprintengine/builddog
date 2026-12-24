@@ -160,7 +160,7 @@ test('each listed chat names its machine and its pull requests, read once for th
   const machineReads: string[] = []
   const prReads: number[] = []
   const f = await listFixture({
-    machineOf: (workspaceId) => {
+    machineReader: () => (workspaceId) => {
       machineReads.push(workspaceId)
       return { id: 'wsl:Ubuntu', kind: 'wsl', label: 'WSL: Ubuntu', color: 'teal' }
     },
@@ -293,14 +293,13 @@ test('a branch read names only the folders on a branch, and a failed read names 
   assert.deepEqual([...branches], [['onBranch', 'main']])
 })
 
-test('a per-list machine reader is made once for each list, and preferred to `machineOf`', async () => {
+test('a per-list machine reader is made once for each list', async () => {
   let readers = 0
   const f = await listFixture({
     machineReader: () => {
       readers += 1
       return () => ({ id: 'local', kind: 'desktop', label: 'build-box', color: 'orange' })
     },
-    machineOf: () => assert.fail('the reader answers'),
   })
   try {
     const listed = await f.host.list()
@@ -315,7 +314,7 @@ test('a per-list machine reader is made once for each list, and preferred to `ma
 
 test('a failed read leaves the rows without the field, and the list still answers', async () => {
   const f = await listFixture({
-    machineOf: () => {
+    machineReader: () => () => {
       throw new Error('registry unavailable')
     },
     pullRequestsOf: async () => {
@@ -400,7 +399,7 @@ function olderPhoneReadsRow(value: unknown): boolean {
 
 test('an older phone reads every row of the new list as it read the old one', async () => {
   const f = await listFixture({
-    machineOf: () => ({ id: 'local', kind: 'desktop', label: 'build-box', color: 'orange' }),
+    machineReader: () => () => ({ id: 'local', kind: 'desktop', label: 'build-box', color: 'orange' }),
     pullRequestsOf: async () => new Map([['workspace:agent', conversationPullRequestsOf([pullRequest(1)])]]),
   })
   try {
