@@ -12,7 +12,7 @@
 
 ### Bring the agents you already use
 
-Claude Code, Codex, Cursor, Grok Build, Kimi Code, Muse Code and OpenCode, side by side.
+Claude Code, Codex, Cursor, Antigravity, Grok Build, Kimi Code, Muse Code and OpenCode, side by side.
 
 <p align="center"><img alt="New chat in the dark theme, with the picker open to choose an agent and a model" src="docs/images/readme/new-chat.webp"></p>
 
@@ -33,4 +33,4 @@ npm ci
 npm run dev
 ```
 
-[Contributing](CONTRIBUTING.md) · [Phone app](mobile/README.md) · [Uninstalling](docs/data-folder.md#uninstalling) · [Security](SECURITY.md) · [MIT License](LICENSE)
+[Contributing](CONTRIBUTING.md) · [Phone app](mobile/README.md) · [Security](SECURITY.md) · [MIT License](LICENSE)

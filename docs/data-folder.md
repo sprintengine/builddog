@@ -235,11 +235,3 @@ downloaded again and its server's data was not found.
 
 Where BuildDog writes its own entry into another tool's config (the MCP
 server, the agent-state hooks), it names the launcher in the new folder.
-
-## Uninstalling
-
-You can simply delete the app. While it runs, BuildDog adds hooks and an MCP
-server entry to the repositories that you open, and it takes them out again
-every time it quits. It leaves its own files in `~/.builddog` and in the
-desktop's data folder, which the table above lists for each system. Delete
-those too if you want nothing left.
