@@ -1,4 +1,3 @@
-import { basename, dirname, isAbsolute, resolve } from 'path'
 import type { GitWorktreeEntry } from '../../shared/ipc/git'
 import type {
   WorktreeDiskUsage,
@@ -26,8 +25,10 @@ import { isNetworkSharePath } from './pool-store'
 import {
   commitIsReachable,
   defaultSlotGitRunner,
+  mainCheckoutOf,
   readSlotStatus,
   resolvePoolBaseRef,
+  revParseCommit,
   type SlotGitRunner,
 } from './slot-git'
 import type { WorktreePoolService } from './worktree-pool-service'
@@ -75,6 +76,18 @@ function parsePorcelainZ(stdout: string): Array<{ code: string; path: string }> 
   return out
 }
 
+/** How many commits `head` and `base` each have that the other lacks; nulls when git cannot say. */
+async function countEachWay(
+  git: SlotGitRunner,
+  cwd: string,
+  head: string,
+  base: string,
+): Promise<[number, number] | [null, null]> {
+  const counted = await git(cwd, ['rev-list', '--left-right', '--count', `${head}...${base}`])
+  const match = counted.ok ? /^(\d+)\s+(\d+)/u.exec(counted.stdout) : null
+  return match ? [Number(match[1]), Number(match[2])] : [null, null]
+}
+
 export function createWorktreeInventory(deps: WorktreeInventoryDeps) {
   const git = deps.git ?? defaultSlotGitRunner
   const measureSize = deps.measure ?? measureDiskUsage
@@ -98,12 +111,7 @@ export function createWorktreeInventory(deps: WorktreeInventoryDeps) {
   async function mainCheckout(folder: string): Promise<string | null> {
     if (isWslHostId(hostIdForFolder(folder)) || isNetworkSharePath(folder)) return null
     if (!(await pathExists(folder))) return null
-    const result = await git(folder, ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir'])
-    if (!result.ok) return null
-    const [toplevel, common] = result.stdout.split(/\r?\n/u).map((line) => line.trim())
-    if (!toplevel || !common) return null
-    const commonDir = isAbsolute(common) ? common : resolve(toplevel, common)
-    return basename(commonDir) === '.git' ? dirname(commonDir) : null
+    return (await mainCheckoutOf(git, folder))?.repoRoot ?? null
   }
 
   async function describe(
@@ -144,12 +152,7 @@ export function createWorktreeInventory(deps: WorktreeInventoryDeps) {
     const known = standingKey ? standing.get(standingKey) : undefined
     if (known) return { ...described, ...known }
     if (defaultRef && entry.head) {
-      const ahead = await git(entry.path, ['rev-list', '--count', `${defaultRef}..${entry.head}`])
-      const behind = await git(entry.path, ['rev-list', '--count', `${entry.head}..${defaultRef}`])
-      const unique = ahead.ok ? Number.parseInt(ahead.stdout.trim(), 10) : Number.NaN
-      described.uniqueCommits = Number.isFinite(unique) ? unique : null
-      const lacking = behind.ok ? Number.parseInt(behind.stdout.trim(), 10) : Number.NaN
-      described.behindCommits = Number.isFinite(lacking) ? lacking : null
+      ;[described.uniqueCommits, described.behindCommits] = await countEachWay(git, entry.path, entry.head, defaultRef)
       if (described.uniqueCommits !== null) {
         described.merged =
           described.uniqueCommits === 0 || (await changesAlreadyIn(entry.path, defaultRef, entry.head, git))
@@ -191,10 +194,7 @@ export function createWorktreeInventory(deps: WorktreeInventoryDeps) {
           }
         }
         const defaultRef = await resolvePoolBaseRef(git, repoRoot)
-        const resolved = defaultRef
-          ? await git(repoRoot, ['rev-parse', '--verify', '--quiet', `${defaultRef}^{commit}`])
-          : null
-        const defaultSha = resolved?.ok ? resolved.stdout.trim() || null : null
+        const defaultSha = defaultRef ? await revParseCommit(git, repoRoot, defaultRef) : null
         const others = listed.filter((entry) => !entry.bare && comparablePath(entry.path) !== comparablePath(repoRoot))
         const worktrees = await mapWithLimit(others, CONCURRENCY, (entry) => {
           const slot = pool?.slots.find((candidate) => comparablePath(candidate.path) === comparablePath(entry.path))

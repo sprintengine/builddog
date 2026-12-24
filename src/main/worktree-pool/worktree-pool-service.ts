@@ -1,5 +1,4 @@
 import { randomUUID } from 'crypto'
-import { basename, dirname, isAbsolute, resolve } from 'path'
 import type {
   WorktreePoolActionInput,
   WorktreePoolActionResult,
@@ -25,7 +24,7 @@ import {
   type PoolStore,
   type SlotRecord,
 } from './pool-store'
-import { defaultSlotGitRunner, type SlotGitRunner } from './slot-git'
+import { defaultSlotGitRunner, mainCheckoutOf, type SlotGitRunner } from './slot-git'
 import { messageOf, type PoolContext, type PoolRuntime, type ResolvedRepo } from './pool-context'
 import { clearIgnored, enforceDiskLimit, evictOverLimit, evictSlot, measure } from './pool-eviction'
 import { heldAction } from './pool-held-actions'
@@ -428,22 +427,7 @@ export function createWorktreePoolService(deps: WorktreePoolServiceDeps) {
     const key = comparablePath(repoRoot)
     let pending = resolvedRepos.get(key)
     if (!pending) {
-      pending = (async () => {
-        const result = await git(repoRoot, [
-          'rev-parse',
-          '--path-format=absolute',
-          '--show-toplevel',
-          '--git-common-dir',
-        ])
-        if (!result.ok) return null
-        const [toplevel, common] = result.stdout.split(/\r?\n/u).map((line) => line.trim())
-        if (!toplevel || !common) return null
-        const commonDir = isAbsolute(common) ? common : resolve(toplevel, common)
-        // The main checkout is the one whose `.git` IS the common dir. A bare
-        // repository has no main checkout to hang a container off.
-        if (basename(commonDir) !== '.git') return null
-        return { repoRoot: dirname(commonDir), commonDir }
-      })()
+      pending = mainCheckoutOf(git, repoRoot)
       resolvedRepos.set(key, pending)
       void pending.then((value) => {
         if (!value) resolvedRepos.delete(key)
@@ -604,9 +588,7 @@ export function createWorktreePoolService(deps: WorktreePoolServiceDeps) {
         stored = await deps.store.readAll()
       } catch (error) {
         // Read as none: each pool's slots are adopted as held on next use, as an unreadable record's are.
-        log(
-          `pool records unreadable (${error instanceof Error ? error.message : String(error)}); slots are adopted as held on next use`,
-        )
+        log(`pool records unreadable (${messageOf(error)}); slots are adopted as held on next use`)
       }
       for (const { poolId, record } of stored) {
         if (!record || record.poolId !== poolId) {

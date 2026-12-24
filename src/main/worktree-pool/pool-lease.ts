@@ -11,7 +11,7 @@ import { pathExists } from '../git-utils'
 import { GIT_NETWORK_TIMEOUT_MS } from '../git-run'
 import type { WorktreeHold } from '../worktree-leases'
 import { withWorktreeRegistryLock } from '../worktree-registry-lock'
-import { isNetworkSharePath, type SlotRecord } from './pool-store'
+import { isNetworkSharePath, newSlotRecord, type SlotLease, type SlotRecord } from './pool-store'
 import {
   branchBlockedBy,
   branchBlockedMessage,
@@ -377,24 +377,10 @@ async function createSlot(
     if (pool.record.slots.length >= Math.min(maxSlots, POOL_MAX_SLOTS)) return null
     const target = await nextSlotPath(pool)
     if (!target) return null
-    const created: SlotRecord = {
-      id: target.id,
-      path: target.path,
-      state: 'creating',
-      baseRef: base.ref,
-      baseSha: base.sha,
-      error: null,
-      lease: null,
-      held: null,
-      lastUsedAt: null,
-      createdAt: ctx.now(),
-      op: { kind: 'create', startedAt: ctx.now(), pid: process.pid },
-      uses: 0,
-      lastBranch: null,
-      size: null,
-      kept: null,
-      parked: null,
-    }
+    const created = newSlotRecord({ ...target, state: 'creating', createdAt: ctx.now() })
+    created.baseRef = base.ref
+    created.baseSha = base.sha
+    created.op = { kind: 'create', startedAt: ctx.now(), pid: process.pid }
     pool.record.slots.push(created)
     pool.busy.add(created.id)
     await ctx.persist(pool)
@@ -425,6 +411,58 @@ async function createSlot(
     await ctx.persist(pool)
   })
   return slot
+}
+
+/** Check out a slot's submodules, if it has any: why that failed, or null. */
+async function updateSubmodules(ctx: PoolContext, slotPath: string): Promise<string | null> {
+  if (!(await hasFile(slotPath, '.gitmodules'))) return null
+  const modules = await ctx.git(slotPath, ['submodule', 'update', '--init', '--recursive'], {
+    timeoutMs: GIT_NETWORK_TIMEOUT_MS,
+  })
+  return modules.ok ? null : (tail(modules.message) ?? '')
+}
+
+/**
+ * What a checkout needs beyond git's own files: its submodules, its LFS files
+ * and the `.worktreeinclude` set. The first two talk to a remote, and the chat
+ * waits on them: each has the network deadline, and one that runs out is the
+ * note this answers with (the agent can run it again), not a failed lease.
+ */
+async function finishCheckout(
+  ctx: PoolContext,
+  pool: PoolRuntime,
+  slot: SlotRecord,
+  copyIncludedFiles: boolean | undefined,
+): Promise<string | null> {
+  const notes: string[] = []
+  const modules = await updateSubmodules(ctx, slot.path)
+  if (modules !== null) notes.push(`submodules: ${modules}`)
+  if (await usesLfs(slot.path)) {
+    const lfs = await ctx.git(slot.path, ['lfs', 'pull'], { timeoutMs: GIT_NETWORK_TIMEOUT_MS })
+    if (!lfs.ok) notes.push(`lfs: ${tail(lfs.message)}`)
+  }
+  // `.worktreeinclude` names ignored files (an `.env`) the tree needs; a
+  // reused slot still has the last copy, but the checkout's may have
+  // changed since.
+  if (copyIncludedFiles && ctx.deps.seedIncludedFiles) {
+    const seeded = await ctx.deps.seedIncludedFiles(pool.record.repoRoot, slot.path).then(failureOf, messageOf)
+    if (seeded !== null)
+      ctx.log(`${slot.path}: could not copy the .worktreeinclude files (${tail(seeded)}); leasing anyway`)
+  }
+  return notes.length > 0 ? notes.join('; ') : null
+}
+
+/** The lease a chat gets on its own worktree's slot when it comes back to it. */
+function chatLease(ctx: PoolContext, branch: string, owner: string): SlotLease {
+  return {
+    leaseId: randomUUID(),
+    branch,
+    owner,
+    agentId: null,
+    workspaceId: null,
+    leasedAt: ctx.now(),
+    claimed: false,
+  }
 }
 
 async function branchExists(ctx: PoolContext, repoRoot: string, branch: string): Promise<boolean> {
@@ -599,31 +637,7 @@ export async function lease(ctx: PoolContext, input: WorktreePoolLeaseInput): Pr
           return { ok: false, reason: 'error', message: copy.main.worktreePool.poolLease.couldNotMoveANew, base }
         continue
       }
-      // Both talk to a remote, and the new chat waits on them: each has the
-      // network deadline, and one that runs out is a note on the slot (the
-      // agent can run it again), not a failed lease.
-      const notes: string[] = []
-      if (await hasFile(slot.path, '.gitmodules')) {
-        const modules = await ctx.git(slot.path, ['submodule', 'update', '--init', '--recursive'], {
-          timeoutMs: GIT_NETWORK_TIMEOUT_MS,
-        })
-        if (!modules.ok) notes.push(`submodules: ${tail(modules.message)}`)
-      }
-      if (await usesLfs(slot.path)) {
-        const lfs = await ctx.git(slot.path, ['lfs', 'pull'], { timeoutMs: GIT_NETWORK_TIMEOUT_MS })
-        if (!lfs.ok) notes.push(`lfs: ${tail(lfs.message)}`)
-      }
-      // `.worktreeinclude` names ignored files (an `.env`) the tree needs; a
-      // reused slot still has the last copy, but the checkout's may have
-      // changed since.
-      if (input.copyIncludedFiles && ctx.deps.seedIncludedFiles) {
-        const seeded = await ctx.deps.seedIncludedFiles(pool.record.repoRoot, slot.path).then(
-          (result) => failureOf(result),
-          (error: unknown) => messageOf(error),
-        )
-        if (seeded !== null)
-          ctx.log(`${slot.path}: could not copy the .worktreeinclude files (${tail(seeded)}); leasing anyway`)
-      }
+      const note = await finishCheckout(ctx, pool, slot, input.copyIncludedFiles)
       // Locked BEFORE the branch exists: from the moment the slot is on an
       // agent's branch, nothing else may remove it.
       const locked = await lockAgentWorktree(pool.record.repoRoot, slot.path, owner, ctx.git)
@@ -651,7 +665,7 @@ export async function lease(ctx: PoolContext, input: WorktreePoolLeaseInput): Pr
         slot!.state = 'leased'
         slot!.op = null
         slot!.held = null
-        slot!.error = notes.length ? notes.join('; ') : null
+        slot!.error = note
         slot!.baseRef = base.ref
         slot!.baseSha = base.sha
         slot!.lease = {
@@ -768,12 +782,8 @@ async function catchUpHolding(
         kind: 'failed',
         message: merged.message ?? copy.main.worktreePool.poolLease.couldNotFastForwardTo(base.ref),
       }
-    if (await hasFile(slot.path, '.gitmodules')) {
-      const modules = await ctx.git(slot.path, ['submodule', 'update', '--init', '--recursive'], {
-        timeoutMs: GIT_NETWORK_TIMEOUT_MS,
-      })
-      if (!modules.ok) ctx.log(`${slot.path}: submodules after catching up: ${tail(modules.message)}`)
-    }
+    const modules = await updateSubmodules(ctx, slot.path)
+    if (modules !== null) ctx.log(`${slot.path}: submodules after catching up: ${modules}`)
     await ctx.withPool(pool, async () => {
       slot.baseRef = base.ref
       slot.baseSha = base.sha
@@ -882,15 +892,7 @@ export async function reclaim(
               other.op = null
               other.held = null
               other.error = null
-              other.lease = {
-                leaseId: randomUUID(),
-                branch,
-                owner: input.owner,
-                agentId: null,
-                workspaceId: null,
-                leasedAt: ctx.now(),
-                claimed: false,
-              }
+              other.lease = chatLease(ctx, branch, input.owner)
               other.lastUsedAt = ctx.now()
               await ctx.persist(pool)
             })
@@ -989,15 +991,7 @@ export async function reclaim(
       slot.state = 'leased'
       slot.op = null
       slot.parked = null
-      slot.lease = {
-        leaseId: randomUUID(),
-        branch,
-        owner: input.owner,
-        agentId: null,
-        workspaceId: null,
-        leasedAt: ctx.now(),
-        claimed: false,
-      }
+      slot.lease = chatLease(ctx, branch, input.owner)
       slot.lastUsedAt = ctx.now()
       await ctx.persist(pool)
     })
@@ -1047,24 +1041,8 @@ async function recreateAtReservedPath(
         return 'taken' as const
       }
       if (pool.record.slots.length >= Math.min(maxSlots, POOL_MAX_SLOTS)) return 'full' as const
-      const created: SlotRecord = {
-        id,
-        path: input.path,
-        state: 'creating',
-        baseRef: null,
-        baseSha: null,
-        error: null,
-        lease: null,
-        held: null,
-        lastUsedAt: null,
-        createdAt: ctx.now(),
-        op: { kind: 'create', startedAt: ctx.now(), pid: process.pid },
-        uses: 0,
-        lastBranch: null,
-        size: null,
-        kept: null,
-        parked: null,
-      }
+      const created = newSlotRecord({ id, path: input.path, state: 'creating', createdAt: ctx.now() })
+      created.op = { kind: 'create', startedAt: ctx.now(), pid: process.pid }
       pool.record.slots.push(created)
       pool.busy.add(created.id)
       await ctx.persist(pool)
@@ -1092,40 +1070,15 @@ async function recreateAtReservedPath(
     // Locked BEFORE anything else runs in it, as a lease locks its slot.
     const locked = await lockAgentWorktree(pool.record.repoRoot, made.path, input.owner, ctx.git)
     if (!locked.ok) ctx.log(`${made.path}: could not lock (${tail(locked.message)}); reclaiming anyway`)
-    const notes: string[] = []
-    if (await hasFile(made.path, '.gitmodules')) {
-      const modules = await ctx.git(made.path, ['submodule', 'update', '--init', '--recursive'], {
-        timeoutMs: GIT_NETWORK_TIMEOUT_MS,
-      })
-      if (!modules.ok) notes.push(`submodules: ${tail(modules.message)}`)
-    }
-    if (await usesLfs(made.path)) {
-      const lfs = await ctx.git(made.path, ['lfs', 'pull'], { timeoutMs: GIT_NETWORK_TIMEOUT_MS })
-      if (!lfs.ok) notes.push(`lfs: ${tail(lfs.message)}`)
-    }
-    if (input.copyIncludedFiles && ctx.deps.seedIncludedFiles) {
-      const seeded = await ctx.deps.seedIncludedFiles(pool.record.repoRoot, made.path).then(
-        (result) => failureOf(result),
-        (error: unknown) => messageOf(error),
-      )
-      if (seeded !== null) ctx.log(`${made.path}: could not copy the .worktreeinclude files (${tail(seeded)})`)
-    }
+    const note = await finishCheckout(ctx, pool, made, input.copyIncludedFiles)
     const head = await revParseCommit(ctx.git, made.path, 'HEAD')
     await ctx.withPool(pool, async () => {
       made.state = 'leased'
       made.op = null
-      made.error = notes.length ? notes.join('; ') : null
+      made.error = note
       made.baseRef = pool.record.defaultRef
       made.baseSha = head
-      made.lease = {
-        leaseId: randomUUID(),
-        branch,
-        owner: input.owner,
-        agentId: null,
-        workspaceId: null,
-        leasedAt: ctx.now(),
-        claimed: false,
-      }
+      made.lease = chatLease(ctx, branch, input.owner)
       made.lastUsedAt = ctx.now()
       made.uses = 1
       pool.record.reservedPaths = pool.record.reservedPaths.filter(
