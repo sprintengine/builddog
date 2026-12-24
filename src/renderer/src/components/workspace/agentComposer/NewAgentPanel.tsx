@@ -1100,12 +1100,16 @@ export default function NewAgentPanel({
   // distribution, whose lists are its own: a change of machine clears them too.
   const pickedPlace = `${isWslHostId(hostId) ? hostId : LOCAL_HOST_ID}\u0000${workspaceRoot ?? ''}`
   const pickedForRoot = React.useRef(pickedPlace)
+  const { setSkills, setMcpServers } = composer
+  const dropPicks = React.useCallback(() => {
+    setSkills([])
+    setMcpServers([])
+  }, [setSkills, setMcpServers])
   React.useEffect(() => {
     if (pickedForRoot.current === pickedPlace) return
     pickedForRoot.current = pickedPlace
-    composer.setSkills([])
-    composer.setMcpServers([])
-  }, [composer, pickedPlace])
+    dropPicks()
+  }, [dropPicks, pickedPlace])
   // The PROJECT, not the workspace: a solo-chat workspace is called things like
   // "new chat panel", which says nothing about where the agent will run. The
   // folder it opens in is the fact worth showing, so a wrong-project spawn is
@@ -1259,7 +1263,7 @@ export default function NewAgentPanel({
     rememberedApplied.current = true
     const remembered = far(rememberedEnvironment.route)
     if (seeded) pickRemoteMachineRef.current(targetOf(seeded), undefined, false)
-    else if (remembered) pickRemoteMachineRef.current(targetOf(remembered))
+    else if (remembered) pickRemoteMachineRef.current(targetOf(remembered), undefined, false)
   }, [remoteCapable, chatAvailable, remoteSelectable, chatOnly, remoteSchedulable, environments])
   // "+" ▸ Container (docs/design/container-chats.md): another way to pick the
   // machine, offered wherever this computer makes containers.
@@ -1346,13 +1350,17 @@ export default function NewAgentPanel({
   const pickRemoteMachine = (
     target: EnvironmentTarget | null,
     keep: RepositoryIdentity | null = activeIdentity,
-    // Opening a schedule on its machine is not choosing where the next chat goes.
+    // Only a machine the person picks here is remembered; one the door opens on by itself is not.
     remember = true,
     // A project or a typed folder chosen on the machine's page of the machine
     // chip: the machine and where on it, in one pick.
     choice: { picked: RemoteProject; folder?: string } | null = null,
   ): void => {
-    if (remember) rememberedEnvironment.route = target?.route ?? null
+    if (remember) {
+      rememberedEnvironment.route = target?.route ?? null
+      // Another machine's skills and MCP servers are its own, so picks made for the last one go.
+      if (target?.route !== remoteTarget?.target.route) dropPicks()
+    }
     if (!target) {
       // Back to This device with a project in hand: keep it when a local clone
       // of the same repository is open here (changing the machine keeps the
@@ -3285,7 +3293,7 @@ export default function NewAgentPanel({
   }, [])
   // What the launch reads skills and MCP servers through: nothing for a plain shell.
   const skillsOffered = selection.kind !== 'terminal'
-  const { skills: pickedSkills, setSkills, mcpServers: pickedMcpServers, setMcpServers } = composer
+  const { skills: pickedSkills, mcpServers: pickedMcpServers } = composer
   const remotePickedRoute = remoteTarget?.picked ? remoteTarget.target.route : null
   const remotePickedWorkspace = remoteTarget?.picked?.workspaceId || null
   // A chat agent in a WSL distribution is that distribution's own chat, as

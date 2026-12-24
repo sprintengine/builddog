@@ -3681,6 +3681,51 @@ test('NewAgentPanel', async () => {
       resetNewChatDraftsForTests()
     })
 
+    await check('picking another machine drops the skills picked from the last one', async () => {
+      const { readNewChatDraft, writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
+      seedStore()
+      resetRememberedMachineForTests()
+      resetNewChatDraftsForTests()
+      const skill = {
+        id: 'triage',
+        name: 'triage',
+        source: 'custom',
+        harnesses: [],
+        installState: 'installed',
+      } as const
+      const park = () => writeNewChatDraft('win-skills', { prompt: 'fix it', skills: [skill as never] })
+      const kept = () => readNewChatDraft('win-skills')?.skills.map((entry) => entry.id)
+      meshConnections = [machine('m1', 'Air'), machine('m2', 'Mini')]
+      machineBrowse = (id) => ({
+        connectionId: id,
+        reachable: true,
+        unreachableReason: null,
+        unauthorized: false,
+        scopes: [],
+        workspaces: [workspace(`w-${id}`, `alpha-${id}`, '/srv/alpha')],
+        gaps: [],
+      })
+      const open = () => remoteRender({ initialSelection: { kind: 'conversation' }, draftKey: 'win-skills' })
+      park()
+      let view = await open()
+      await settle()
+      await pickMachine(view, 'Air')
+      assert.deepEqual(kept(), [], 'picked here, not sent to Air')
+      view.unmount()
+
+      // The machine that New chat opens on by itself keeps the draft's picks.
+      park()
+      view = await open()
+      await settle()
+      assert.ok(machineTrigger(view)?.textContent?.includes('Air'))
+      assert.deepEqual(kept(), ['triage'])
+      await pickMachine(view, 'Mini')
+      assert.deepEqual(kept(), [], 'picked on Air, not sent to Mini')
+      view.unmount()
+      resetRememberedMachineForTests()
+      resetNewChatDraftsForTests()
+    })
+
     await check('a paired machine offers No project, even with no project open', async () => {
       {
         seedStore()
