@@ -328,12 +328,7 @@ export function createSkillSourceStore(userDataDir: string, options: SkillSource
  * A malformed or partly-unreadable store degrades to "no user sources" rather
  * than throwing: the always-present sources still list, and re-adding a
  * repository is one paste.
- */
-export function parseSkillSourceState(raw: string, log: SkillSourceLog = skillSourceLog): PersistedState {
-  return parseSkillSourceBytes(raw, log).state
-}
-
-/**
+ *
  * The parse, plus whether the bytes were JSON at all — which only a caller
  * about to WRITE needs, to tell "there was nothing here" from "there was
  * something here and it is now unreadable". The store's own write path asks
@@ -341,7 +336,7 @@ export function parseSkillSourceState(raw: string, log: SkillSourceLog = skillSo
  */
 export function parseSkillSourceBytes(
   raw: string,
-  log: SkillSourceLog,
+  log: SkillSourceLog = skillSourceLog,
 ): { state: PersistedState; unparsable: boolean } {
   let parsed: unknown
   try {

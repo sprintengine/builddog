@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, stat, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -1042,6 +1042,24 @@ const CODEX_MCP_BLOCK = [
   'enabled = true',
   '# <<< builddog mcp managed',
 ].join('\n')
+
+test('forgetting a server creates no config in a project that has none', async () => {
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-mcp-forget-'))
+  const registry = createPluginRegistry({ bundledRoot: join(process.cwd(), 'resources', 'plugins') })
+  registry.loadSync()
+  const service = createMcpConfigService({
+    lookupPlugin: (id) => registry.get(id) as ReturnType<PluginLookup>,
+    homeDir: () => join(workspaceRoot, 'never-made'),
+  })
+  const result = await service.sync({
+    workspaceRoot,
+    clients: ['claude-code', 'codex', 'opencode'],
+    settings: { syncEnabled: true, servers: {} },
+    forgetServerIds: ['context7'],
+  })
+  assert.ok(result.ok, JSON.stringify(result))
+  assert.deepEqual(await readdir(workspaceRoot), [])
+})
 
 test('removing servers from the managed block keeps the rest, and the block goes when it is empty', () => {
   const some = removeCodexManagedServers(`model = "x"\n\n${CODEX_MCP_BLOCK}\n`, ['railway'])

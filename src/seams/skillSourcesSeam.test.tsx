@@ -9,7 +9,7 @@ import type { WorkspaceSkill } from '../shared/electron-api'
 import type { SkillTreeEntry } from '../main/skills/scan'
 import { STUDIO_SKILL_SOURCE_ID, type ScanResult } from '../shared/skills'
 import { STUDIO_MARKETPLACE_RESOURCE_DIR } from '../main/skills/studio-plugin'
-import { installSkillDirectory } from '../main/skills/install'
+import { installSkill } from '../main/skills/install'
 import { installJsdomEnvironment, withInertPreloadFallback } from './jsdomEnvironment'
 import { test, vi } from 'vitest'
 
@@ -941,11 +941,20 @@ test('skillSourcesSeam', async () => {
     // way that install left it, because what this proves is about the copy, not
     // about what the studio still ships: another source's sync must not claim it.
     const shippedRoot = join(FIXTURES, 'studio-prototype')
-    await installSkillDirectory({
+    const shippedFiles = filesUnder(shippedRoot)
+    await installSkill({
       workspaceRoot,
-      sourceDir: shippedRoot,
-      dirName: 'prototype',
+      skill: {
+        id: 'prototype',
+        name: 'prototype',
+        description: '',
+        group: '',
+        files: shippedFiles.map((path) => ({ path, size: 0, blobSha: '', isEntry: path === 'SKILL.md' })),
+        allowedTools: [],
+        hasExecutables: false,
+      },
       harnesses: ['claude', 'agents'],
+      readFile: async (file) => readFileSync(join(shippedRoot, ...file.path.split('/'))),
       provenance: { sourceId: STUDIO_SKILL_SOURCE_ID, skillId: 'studio-skills/skills/prototype', commitSha: '' },
     })
     /**
@@ -955,7 +964,6 @@ test('skillSourcesSeam', async () => {
      * prototype ships files the studio's does not, so a partial overwrite shows up
      * as an extra file even when SKILL.md happens to match.
      */
-    const shippedFiles = filesUnder(shippedRoot)
     assert.ok(shippedFiles.length > 1, 'the shipped prototype is more than one file, so a partial copy is visible')
     const assertHoldsShippedPrototype = (harness: string, when: string): void => {
       assert.deepEqual(

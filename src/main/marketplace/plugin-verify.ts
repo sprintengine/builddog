@@ -98,7 +98,8 @@ async function verifyMarketplacePlugin(
   }
 }
 
-function validateRegistryEntry(
+/** One registry entry, held to the schema that the whole index is held to. */
+export function validateRegistryEntry(
   entry: MarketplacePluginEntry,
 ): { ok: true; entry: MarketplacePluginEntry } | { ok: false; message: string; issues: MarketplaceManifestIssue[] } {
   const result = validateMarketplaceIndex({ schemaVersion: 1, plugins: [entry] })
@@ -109,16 +110,7 @@ function validateRegistryEntry(
       issues: result.issues,
     }
   }
-  const validated = result.marketplace.plugins[0]
-  if (!validated) {
-    return {
-      ok: false,
-      message: copy.main.marketplace.pluginVerify.marketplacePluginRegistryEntryIs,
-      // not-copy: A validated index of one entry always holds that entry, so only a programming mistake reaches this.
-      issues: [{ path: 'entry', message: 'entry is required.' }],
-    }
-  }
-  return { ok: true, entry: validated }
+  return { ok: true, entry: result.marketplace.plugins[0] }
 }
 
 function sourceUrlFromEntry(entry: MarketplacePluginEntry): string {

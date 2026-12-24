@@ -7,7 +7,11 @@ import { dirname, join } from 'node:path'
 
 import type { SkillHarness } from '../../shared/electron-api'
 import type { MarketplacePluginEntry } from '../../shared/marketplace'
-import { createMarketplacePluginLifecycleService, type MarketplacePluginLifecycleServices } from './plugin-lifecycle'
+import {
+  createMarketplacePluginLifecycleService,
+  readMarketplacePluginInstallReceipts,
+  type MarketplacePluginLifecycleServices,
+} from './plugin-lifecycle'
 import { createMarketplacePluginVerifier } from './plugin-verify'
 import type { TrustGrant } from './trust-tokens'
 import { MarketplaceRegistryClient, configuredMarketplaceRegistryUrl } from './registry-client'
@@ -238,6 +242,24 @@ test('plugin-lifecycle', async () => {
           `alpha preserved in ${dir} after probe hiccup`,
         )
       }
+    })
+  }
+
+  async function testTwoInstallsAtOnceKeepBothReceipts(): Promise<void> {
+    await withTempDir(async (temp) => {
+      const { services, workspaceRoot, receiptStorePath } = await createServices(temp)
+      const payload = await installClaudePayload(temp)
+      services.packagedResourceResolver = () => payload('skills/acme-skills')
+      const lifecycle = createMarketplacePluginLifecycleService(services)
+      const alpha = { ...CLAUDE_LIFECYCLE_ENTRY, id: 'acme-alpha', skills: CLAUDE_LIFECYCLE_ENTRY.skills?.slice(0, 1) }
+      const beta = { ...CLAUDE_LIFECYCLE_ENTRY, id: 'acme-beta', skills: CLAUDE_LIFECYCLE_ENTRY.skills?.slice(1) }
+      const grants = [await approve(services, alpha), await approve(services, beta)]
+      const results = await Promise.all(
+        [alpha, beta].map((entry, index) => lifecycle.install({ entry, workspaceRoot, grant: grants[index] })),
+      )
+      for (const result of results) assert.equal(result.ok, true, JSON.stringify(result))
+      const read = await readMarketplacePluginInstallReceipts(receiptStorePath)
+      assert.deepEqual(read.ok && read.receipts.map((receipt) => receipt.id).sort(), ['acme-alpha', 'acme-beta'])
     })
   }
 
@@ -723,6 +745,7 @@ test('plugin-lifecycle', async () => {
     await testClaudePluginInstallsSkillsIntoClaudeHarnessAndUninstalls()
     await testClaudePluginDefaultFanOutUsesResolvedHarnesses()
     await testClaudePluginAutoResolveUpdateNeverDeletesOnProbeHiccup()
+    await testTwoInstallsAtOnceKeepBothReceipts()
     await testClaudePluginExplicitHarnessNarrowingStillRemoves()
     await testClaudePluginResolverFailureFallsBackToClaude()
     await testClaudePluginRefusesForeignSkillDirCollision()

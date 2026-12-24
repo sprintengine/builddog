@@ -4,7 +4,6 @@ import {
   binaryVersionProbeFrom,
   buildExistsDescriptor,
   buildInstallDescriptor,
-  buildProbeDescriptor,
   buildUpdateDescriptor,
   createCliExecutableResolver,
   parseProbeOutput,
@@ -15,8 +14,8 @@ import {
 import { test } from 'vitest'
 
 test('cli-runtime-install', async () => {
-  // The exit code the probe scripts use for "binary not found on PATH".
-  const NOT_FOUND_CODE = 3
+  // What a lookup that found nothing answers.
+  const ABSENT = { installed: false, version: null, resolvedPath: null }
 
   function main(): void {
     // resolveInstallPlatform: WSL only on Windows, for a WSL machine.
@@ -28,22 +27,6 @@ test('cli-runtime-install', async () => {
     assert.equal(resolveInstallPlatform('darwin', 'wsl:Ubuntu'), 'darwin')
     // Unknown POSIX-like platforms fall back to linux.
     assert.equal(resolveInstallPlatform('freebsd' as NodeJS.Platform, null), 'linux')
-
-    // POSIX probe runs through a login bash and guards on `command -v`.
-    const posixProbe = buildProbeDescriptor({ binary: 'claude', versionArgs: ['--version'], target: 'linux' })
-    assert.equal(posixProbe.file, 'bash')
-    assert.deepEqual(posixProbe.args.slice(0, 1), ['-lc'])
-    assert.match(posixProbe.args[1], /command -v 'claude'/)
-    assert.match(posixProbe.args[1], /'claude' '--version' 2>&1 \|\| true/)
-    assert.match(posixProbe.args[1], /exit 3/)
-
-    // WSL probe is routed through wsl.exe, with the script on stdin for a
-    // login bash rather than on the command line wsl.exe re-quotes.
-    const wslProbe = buildProbeDescriptor({ binary: 'claude', versionArgs: ['--version'], target: 'wsl' })
-    assert.equal(wslProbe.file, 'wsl.exe')
-    assert.deepEqual(wslProbe.args.slice(-5), ['--cd', '~', '--exec', 'sh', '-s'])
-    assert.match(wslProbe.stdin ?? '', /^exec bash -l <</u)
-    assert.ok(wslProbe.stdin?.includes("command -v 'claude'"), wslProbe.stdin ?? '')
 
     // Exists descriptor never invokes the binary, only resolves it.
     const posixExists = buildExistsDescriptor({ binary: 'npm', target: 'linux' })
@@ -62,20 +45,17 @@ test('cli-runtime-install', async () => {
     assert.equal(winInstall.args.at(-1), 'irm https://example/install.ps1 | iex')
 
     // Single quotes in a binary path are escaped for POSIX.
-    const quoted = buildProbeDescriptor({ binary: "/o'dd/claude", versionArgs: [], target: 'linux' })
+    const quoted = buildExistsDescriptor({ binary: "/o'dd/claude", target: 'linux' })
     assert.match(quoted.args[1], /'\/o'\\''dd\/claude'/)
 
-    // parseProbeOutput: not-found exit short-circuits.
-    assert.deepEqual(parseProbeOutput(3, ''), { installed: false, version: null, resolvedPath: null })
-
     // parseProbeOutput pulls the path sentinel and the first version-looking line.
-    const parsed = parseProbeOutput(0, 'BUILDDOG_PATH:/usr/local/bin/claude\nclaude 1.4.2 (build 99)\n')
+    const parsed = parseProbeOutput('BUILDDOG_PATH:/usr/local/bin/claude\nclaude 1.4.2 (build 99)\n')
     assert.equal(parsed.installed, true)
     assert.equal(parsed.resolvedPath, '/usr/local/bin/claude')
     assert.equal(parsed.version, 'claude 1.4.2 (build 99)')
 
     // Installed but version line missing a number still counts as installed.
-    const noVersion = parseProbeOutput(0, 'BUILDDOG_PATH:/usr/local/bin/codex\n')
+    const noVersion = parseProbeOutput('BUILDDOG_PATH:/usr/local/bin/codex\n')
     assert.equal(noVersion.installed, true)
     assert.equal(noVersion.resolvedPath, '/usr/local/bin/codex')
     assert.equal(noVersion.version, null)
@@ -101,23 +81,23 @@ test('cli-runtime-install', async () => {
     // below are synthetic fixtures; real ones only ever come from a real probe.
     assert.deepEqual(
       binaryVersionProbeFrom({
-        parsed: parseProbeOutput(0, 'BUILDDOG_PATH:/usr/bin/git\ngit version 0.0.0-fixture\n'),
+        parsed: parseProbeOutput('BUILDDOG_PATH:/usr/bin/git\ngit version 0.0.0-fixture\n'),
         inconclusive: false,
       }),
       { outcome: 'resolved', version: 'git version 0.0.0-fixture', resolvedPath: '/usr/bin/git' },
     )
     // A binary that is genuinely absent: a definitive verdict.
-    assert.deepEqual(binaryVersionProbeFrom({ parsed: parseProbeOutput(NOT_FOUND_CODE, ''), inconclusive: false }), {
+    assert.deepEqual(binaryVersionProbeFrom({ parsed: ABSENT, inconclusive: false }), {
       outcome: 'not_installed',
     })
     // A probe killed at its deadline parses as absent, but that is a non-answer:
     // it must never read as a missing binary.
-    assert.deepEqual(binaryVersionProbeFrom({ parsed: parseProbeOutput(NOT_FOUND_CODE, ''), inconclusive: true }), {
+    assert.deepEqual(binaryVersionProbeFrom({ parsed: ABSENT, inconclusive: true }), {
       outcome: 'probe_failed',
     })
     // Resolves on PATH but prints no version line: ran, told us nothing usable.
     assert.deepEqual(
-      binaryVersionProbeFrom({ parsed: parseProbeOutput(0, 'BUILDDOG_PATH:/usr/bin/true\n'), inconclusive: false }),
+      binaryVersionProbeFrom({ parsed: parseProbeOutput('BUILDDOG_PATH:/usr/bin/true\n'), inconclusive: false }),
       { outcome: 'probe_failed' },
     )
 
@@ -233,42 +213,3 @@ test("a command's set variables reach it on top of its environment, which is lef
   assert.match(outcome.stdout, /1$/u)
   assert.equal(env.GROK_DISABLE_AUTOUPDATER, '0')
 })
-
-// Antigravity's binary is `agy`, not its plugin id. Probed for real through the
-// same login-shell lookup every CLI gets, with a stand-in `agy` on PATH.
-test.skipIf(process.platform === 'win32')(
-  'Antigravity is found as `agy` on PATH with its version, and reads as missing when it is not there',
-  async () => {
-    const { mkdtemp, writeFile, chmod, readFile, rm } = await import('node:fs/promises')
-    const { spawnSync } = await import('node:child_process')
-    const { tmpdir } = await import('node:os')
-    const { join } = await import('node:path')
-    const manifest = JSON.parse(
-      await readFile(join(process.cwd(), 'resources', 'plugins', 'antigravity', 'plugin.json'), 'utf8'),
-    ) as { binary: string; detect: { versionArgs: string[] } }
-    assert.equal(manifest.binary, 'agy')
-    const bin = await mkdtemp(join(tmpdir(), 'agy-bin-'))
-    const home = await mkdtemp(join(tmpdir(), 'agy-home-'))
-    try {
-      await writeFile(join(bin, 'agy'), '#!/bin/sh\necho "agy 1.4.0"\n', 'utf8')
-      await chmod(join(bin, 'agy'), 0o755)
-      const probe = buildProbeDescriptor({
-        binary: manifest.binary,
-        versionArgs: manifest.detect.versionArgs,
-        target: process.platform === 'darwin' ? 'darwin' : 'linux',
-      })
-      const run = (path: string) => {
-        const outcome = spawnSync(probe.file, probe.args, { env: { PATH: path, HOME: home }, encoding: 'utf8' })
-        return parseProbeOutput(outcome.status ?? 1, outcome.stdout)
-      }
-      const found = run(`${bin}:/usr/bin:/bin`)
-      assert.equal(found.installed, true)
-      assert.equal(found.version, 'agy 1.4.0')
-      assert.ok(found.resolvedPath?.endsWith('/agy'), String(found.resolvedPath))
-      assert.equal(run('/usr/bin:/bin').installed, false)
-    } finally {
-      await rm(bin, { recursive: true, force: true })
-      await rm(home, { recursive: true, force: true })
-    }
-  },
-)

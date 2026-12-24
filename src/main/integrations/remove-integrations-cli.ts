@@ -21,6 +21,7 @@ import { readServedPortsOrNull, unshareServePort } from '../automation/tailnet/t
 import { createIntegrationLedger, hostIdForPath, INTEGRATION_LEDGER_FILE } from './ledger'
 import { removeIntegrations, type IntegrationRemovalDeps } from './remove-integrations'
 import { readRegistryRoots, wslHomesFromLedger } from './removal-sources'
+import { errorMessage } from '../../shared/errors'
 
 const DEFAULT_TIMEOUT_MS = 60_000
 const MAX_TIMEOUT_MS = 10 * 60_000
@@ -78,7 +79,7 @@ export async function runRemovalCommand(input: RemovalCommandInput): Promise<num
     return removalExitCode(report)
   } catch (error) {
     // not-copy: This is tab-separated output that the uninstaller parses, and it also goes to the removal log.
-    write(`failed\tremoval\t${error instanceof Error ? error.message : String(error)}\n`)
+    write(`failed\tremoval\t${errorMessage(error)}\n`)
     return removalExitCode(null)
   }
 }

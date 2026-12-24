@@ -1247,8 +1247,6 @@ export const en = {
           `The files for skill “${name}” don't match the ones BuildDog shipped. ${message} Reinstall or update BuildDog to fix this.`,
         thisClaudeCodePluginBundles:
           'This Claude Code plugin has no skills. BuildDog installs only a plugin’s skills. Its commands run inside Claude Code.',
-        theBundledSkillContentChanged:
-          'This plugin’s skills changed since you reviewed them. Review and trust the plugin again.',
         notInstallableOfflineYet:
           'This plugin can’t be installed yet, because its skills don’t come with this version of BuildDog. A later update may add them.',
       },
@@ -1278,7 +1276,6 @@ export const en = {
           `${installMessage} Undoing the failed install didn't work either: ${rollbackMessage}`,
         restoreOfPreviousMarketplaceInstall: (installMessage: unknown, restoreMessage: unknown) =>
           `${installMessage} Putting the previous version back didn't work either: ${restoreMessage}`,
-        marketplacePluginRegistryEntryIs: 'BuildDog can’t read this plugin’s marketplace entry.',
         marketplacePluginInstallReceiptStore: (error: unknown) =>
           `BuildDog can't read its record of installed plugins: ${error}`,
         schemaVersionMustBeAndPlugins: (schemaVersion: unknown) =>
@@ -2181,12 +2178,6 @@ export const en = {
         declaresAnMCPServerThat: (name: unknown, origin: unknown) =>
           `${name} has an MCP server that runs from the plugin's own folder, and BuildDog couldn't read that folder from ${origin}.`,
         noSkillCouldBeCopied: 'Couldn’t copy any of the skills.',
-        couldNotBeRead: (settingsPath: unknown, error: unknown) => `Couldn't read ${settingsPath}: ${error}`,
-        isNotAJSONObject: (settingsPath: unknown) =>
-          `${settingsPath} isn't a JSON object, so BuildDog didn't change it.`,
-        isNotValidJSONSo: (settingsPath: unknown, error: unknown) =>
-          `${settingsPath} isn't valid JSON, so BuildDog didn't change it: ${error}`,
-        couldNotBeWritten: (settingsPath: unknown, error: unknown) => `Couldn't save ${settingsPath}: ${error}`,
         runsWhichIsNotOn: (name: unknown, command: unknown) =>
           `${name} needs \`${command}\`, which isn't on this machine's PATH. It won't start until you install that.`,
         itsRepository: 'its repository',
@@ -2282,7 +2273,6 @@ export const en = {
         skillIsLargerThanBytes: (id: unknown, maxTotalBytes: unknown) =>
           `Skill "${id}" is larger than ${maxTotalBytes} bytes.`,
         isReachedThroughALinked: (path: unknown) => `${path} goes through a linked folder.`,
-        containsNoFilesToInstall: (dirName: unknown) => `${dirName} contains no files to install.`,
         isNotASkillDirectory: (dirName: unknown) => `"${dirName}" isn't a skill folder name.`,
       },
       // src/main/skills/local-source.ts

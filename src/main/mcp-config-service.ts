@@ -33,6 +33,8 @@ import { getPluginById } from './plugin-registry-instance'
 import { STUDIO_MCP_SERVER_ID } from '../shared/product-identity'
 import { studioHomeDir } from './studio-home'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
+import { isRecord } from '../shared/records'
 
 export { normalizeMcpClients, normalizeMcpServerConfig }
 
@@ -156,7 +158,7 @@ async function syncMcpConfig(input: McpSyncInput, base: SyncContext): Promise<Mc
       continue
     }
 
-    const formatTargets = await syncForFormat({
+    const synced = await syncForFormat({
       client,
       plugin: plugin.manifest,
       workspaceRoot: input.workspaceRoot,
@@ -166,8 +168,8 @@ async function syncMcpConfig(input: McpSyncInput, base: SyncContext): Promise<Mc
       write: input.write === true,
       context,
     })
-    targets.push(...formatTargets.targets)
-    issues.push(...formatTargets.issues)
+    if (synced.target) targets.push(synced.target)
+    issues.push(...synced.issues)
   }
 
   const syncBlocking = issues.find((issue) => issue.level === 'error')
@@ -266,12 +268,11 @@ export function resolveMcpConfigPath(
     if (!runtime) return null
     folder = agentConfigDir(runtime, localAgentConfigContext(homeDir(), process.env, setup))
   }
-  const substituted = template
+  return template
     .replace(/\{\{\s*workspaceRoot\s*\}\}/g, workspaceRoot)
     .replace(/\{\{\s*home\s*\}\}/g, homeDir())
     .replace(/\{\{\s*agentConfigDir\s*\}\}/g, folder ?? '')
     .replace(/^~(?=\/|$)/, homeDir())
-  return substituted
 }
 
 type SyncForFormatInput = {
@@ -287,79 +288,84 @@ type SyncForFormatInput = {
   context: SyncContext
 }
 
-async function syncForFormat(input: SyncForFormatInput): Promise<{
-  targets: McpSyncTarget[]
-  issues: McpValidationIssue[]
-}> {
-  const format = input.plugin.mcpConfig!.format
-  switch (format) {
-    case 'codex': {
-      const result = await syncCodex(input)
-      return { targets: [result.target], issues: result.issues }
-    }
-    case 'claude-code': {
-      const result = await syncClaude(input)
-      return { targets: [result.target], issues: result.issues }
-    }
-    case 'opencode': {
-      const result = await syncOpencode(input)
-      return { targets: [result.target], issues: result.issues }
-    }
-    case 'generic': {
-      const hasRequired = input.servers.some((server) => server.required)
-      return {
-        targets: [],
-        issues: [
-          {
-            level: hasRequired ? 'error' : 'warning',
-            client: input.client,
-            message: hasRequired
-              ? copy.main.mcpConfigService.mCPSyncWriterForFormat(format, input.plugin.id)
-              : copy.main.mcpConfigService.mCPSyncWriterForFormat2(format, input.plugin.id),
-          },
-        ],
-      }
-    }
-  }
+const CONFIG_WRITERS = {
+  codex: writeCodexConfig,
+  'claude-code': writeClaudeConfig,
+  opencode: writeOpencodeConfig,
 }
 
-async function syncCodex(input: SyncForFormatInput): Promise<{
-  target: McpSyncTarget
+async function syncForFormat(input: SyncForFormatInput): Promise<{
+  target: McpSyncTarget | null
   issues: McpValidationIssue[]
 }> {
-  const { plugin, servers, knownServerIds, workspaceRoot, write, context, client } = input
+  const { client, plugin, knownServerIds, context } = input
+  const { format } = plugin.mcpConfig!
+  if (format === 'generic') {
+    const hasRequired = input.servers.some((server) => server.required)
+    const message = hasRequired
+      ? copy.main.mcpConfigService.mCPSyncWriterForFormat(format, plugin.id)
+      : copy.main.mcpConfigService.mCPSyncWriterForFormat2(format, plugin.id)
+    return { target: null, issues: [{ level: hasRequired ? 'error' : 'warning', client, message }] }
+  }
+
+  const { servers, issues } = writableServers(input, format)
   const scope: McpScope = servers.some((server) => server.scope === 'user') ? 'user' : 'workspace'
-  const resolved = resolveMcpConfigPath(
+  const path = resolveMcpConfigPath(
     plugin.mcpConfig!,
     scope,
-    workspaceRoot,
+    input.workspaceRoot,
     context.homeDir,
     plugin.id,
     context.agentSetup,
   )
-  const serverIds = servers.map((server) => server.id)
-  if (!resolved) {
-    return { target: { client, path: '', serverIds }, issues: [] }
+  const target = { client, path: path ?? '', serverIds: servers.map((server) => server.id) }
+  if (!path || issues.some((issue) => issue.level === 'error')) return { target, issues }
+  // Servers to add, or a file that may hold ones to take out: an empty config
+  // is never created.
+  if (input.write && (servers.length > 0 || (knownServerIds.length > 0 && (await pathExists(path))))) {
+    // The lock is held across the whole write. For Claude Code that takes in
+    // the read-back and the approval, so no other sync of this `.mcp.json`
+    // lands between writing the entry and verifying it.
+    issues.push(...(await withConfigFileLock(path, () => CONFIG_WRITERS[format]({ ...input, servers }, path))))
   }
-  const target = { client, path: resolved, serverIds }
-  if (write && (servers.length > 0 || knownServerIds.length > 0)) {
-    return withConfigFileLock(resolved, () => writeCodexConfig(input, resolved, target))
-  }
-  return { target, issues: [] }
+  return { target, issues }
 }
 
-async function writeCodexConfig(
-  input: SyncForFormatInput,
-  resolved: string,
-  target: McpSyncTarget,
-): Promise<{ target: McpSyncTarget; issues: McpValidationIssue[] }> {
+/** The servers a format's file takes, and what is said about the ones it cannot. */
+function writableServers(
+  { client, servers }: SyncForFormatInput,
+  format: keyof typeof CONFIG_WRITERS,
+): { servers: McpServerConfig[]; issues: McpValidationIssue[] } {
+  // A server for every project is not written to Claude's own settings: the
+  // app hands it to each Claude chat as the chat starts and at each turn
+  // (conversation-runtime.ts, userMcpServers).
+  if (format === 'claude-code') {
+    return { servers: servers.filter((server) => server.scope === 'workspace'), issues: [] }
+  }
+  if (format === 'codex') return { servers, issues: [] }
+  // OpenCode's `mcp` schema expresses local (stdio) and remote (HTTP) servers
+  // only. Surface anything it cannot represent instead of writing a fake entry.
+  return {
+    servers: servers.filter((server) => server.transport !== 'sse'),
+    issues: servers
+      .filter((server) => server.transport === 'sse')
+      .map((server) => ({
+        level: server.required ? ('error' as const) : ('warning' as const),
+        client,
+        serverId: server.id,
+        message: copy.main.mcpConfigService.openCodeMCPConfigSupportsLocal(server.name),
+      })),
+  }
+}
+
+async function writeCodexConfig(input: SyncForFormatInput, path: string): Promise<McpValidationIssue[]> {
   const { servers, knownServerIds, client } = input
   // Pruning is for a connector worktree's own copy. A CLI whose config lives in
   // the home (Grok's `~/.grok/config.toml`) holds the person's own servers
   // there, which no connector launch may strip.
-  const pruneUnlisted = input.pruneUnlisted && isPathInside(input.workspaceRoot, resolved)
-  const prepared = await prepareWritableConfigFile(resolved, client)
-  if (!prepared.ok) return { target, issues: [prepared.issue] }
+  const pruneUnlisted = input.pruneUnlisted && isPathInside(input.workspaceRoot, path)
+  const prepared = await prepareWritableConfigFile(path, client)
+  if (!prepared.ok) return [prepared.issue]
   // Connector-scoped write: drop every [mcp_servers.*] table the repo committed
   // outside our managed block (renderCodexManagedBlock only rewrites the managed
   // block, which is the sole source of truth for the connector set). Keep none —
@@ -368,108 +374,54 @@ async function writeCodexConfig(
   const base = pruneUnlisted
     ? removeCommittedCodexMcpServers(replaceManagedBlock(prepared.previous, ''))
     : prepared.previous
-  const written = await writeIfChanged(
-    resolved,
+  const issue = await writeIfChanged(
+    path,
     prepared,
     servers.length
       ? replaceManagedBlock(base, renderCodexManagedBlock(servers))
       : removeCodexManagedServers(base, knownServerIds),
     client,
   )
-  if (!written) recordGatewayWrite(input, resolved, CODEX_GATEWAY_MARKER, servers, prepared.existed)
-  return { target, issues: written ? [written] : [] }
+  if (issue) return [issue]
+  recordGatewayWrite(input, path, CODEX_GATEWAY_MARKER, prepared.existed)
+  return []
 }
 
-async function syncClaude(input: SyncForFormatInput): Promise<{
-  target: McpSyncTarget
-  issues: McpValidationIssue[]
-}> {
-  const { plugin, servers, knownServerIds, workspaceRoot, write, context, client } = input
-  // A server for every project is not written to Claude's own settings: the
-  // app hands it to each Claude chat as the chat starts and at each turn
-  // (conversation-runtime.ts, userMcpServers).
-  const workspaceServers = servers.filter((server) => server.scope === 'workspace')
-  const issues: McpValidationIssue[] = []
-  const path = resolveMcpConfigPath(
-    plugin.mcpConfig!,
-    'workspace',
-    workspaceRoot,
-    context.homeDir,
-    plugin.id,
-    context.agentSetup,
-  )
-  if (!path) {
-    return {
-      target: { client, path: '', serverIds: workspaceServers.map((server) => server.id) },
-      issues,
-    }
-  }
-  const target = { client, path, serverIds: workspaceServers.map((server) => server.id) }
-  if (write && (workspaceServers.length > 0 || knownServerIds.length > 0)) {
-    // Held across the write, the read-back and the approval so no other sync of
-    // this `.mcp.json` lands between writing the entry and verifying it.
-    const writeIssues = await withConfigFileLock(path, () => writeClaudeConfig(input, path, workspaceServers))
-    issues.push(...writeIssues)
-  }
-  return { target, issues }
-}
-
-async function writeClaudeConfig(
-  input: SyncForFormatInput,
-  path: string,
-  workspaceServers: McpServerConfig[],
-): Promise<McpValidationIssue[]> {
-  const { plugin, knownServerIds, pruneUnlisted, workspaceRoot, client } = input
-  const prepared = await prepareWritableConfigFile(path, client)
+async function writeClaudeConfig(input: SyncForFormatInput, path: string): Promise<McpValidationIssue[]> {
+  const { plugin, servers, workspaceRoot, client } = input
+  const prepared = await prepareJsonConfigFile(path, client, copy.main.mcpConfigService.isNotValidJSONFix)
   if (!prepared.ok) return [prepared.issue]
-  let existing: Record<string, unknown> = {}
-  if (prepared.existed) {
-    const parsed = parseJsonObject(prepared.previous)
-    if (!parsed) {
-      return [
-        {
-          level: 'error',
-          client,
-          message: copy.main.mcpConfigService.isNotValidJSONFix(path),
-        },
-      ]
-    }
-    existing = parsed
-  }
-  const currentServers =
-    existing.mcpServers && typeof existing.mcpServers === 'object'
-      ? (existing.mcpServers as Record<string, unknown>)
-      : {}
-  // Connector-scoped write starts empty so any server the repo committed into
-  // the worktree .mcp.json is dropped, not merged; the normal path preserves
-  // the user's other servers and only replaces the ones we manage.
-  const nextServers: Record<string, unknown> = pruneUnlisted ? {} : { ...currentServers }
-  if (!pruneUnlisted) {
-    for (const serverId of knownServerIds) {
-      delete nextServers[serverId]
-    }
-  }
-  for (const server of workspaceServers) {
-    nextServers[server.id] = toClaudeServer(server)
-  }
-  const writeIssue = await writeIfChanged(
-    path,
-    prepared,
-    `${JSON.stringify({ ...existing, mcpServers: nextServers }, null, 2)}\n`,
-    client,
-  )
+  const mcpServers = mergedServers(input, prepared.value.mcpServers, toClaudeServer)
+  const writeIssue = await writeIfChanged(path, prepared, jsonText({ ...prepared.value, mcpServers }), client)
   if (writeIssue) return [writeIssue]
-  recordGatewayWrite(input, path, CLAUDE_GATEWAY_MARKER, workspaceServers, prepared.existed)
-  if (plugin.binary === 'claude' && workspaceServers.some((server) => server.id === STUDIO_MCP_SERVER_ID)) {
+  recordGatewayWrite(input, path, CLAUDE_GATEWAY_MARKER, prepared.existed)
+  if (plugin.binary === 'claude' && servers.some((server) => server.id === STUDIO_MCP_SERVER_ID)) {
     const approvalIssue = await enableStudioMcpForClaudeWorkspace(
       workspaceRoot,
       client,
       path,
-      nextServers[STUDIO_MCP_SERVER_ID],
+      mcpServers[STUDIO_MCP_SERVER_ID],
     )
     if (approvalIssue) return [approvalIssue]
   }
   return []
+}
+
+/**
+ * The servers a JSON config holds after this write. The normal write keeps the
+ * person's other servers and replaces only the ones this app manages; a
+ * connector-scoped one starts empty, so a server the repository committed into
+ * the worktree is dropped, not merged.
+ */
+function mergedServers(
+  { servers, knownServerIds, pruneUnlisted }: SyncForFormatInput,
+  current: unknown,
+  render: (server: McpServerConfig) => Record<string, unknown>,
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = !pruneUnlisted && isRecord(current) ? { ...current } : {}
+  for (const id of knownServerIds) delete merged[id]
+  for (const server of servers) merged[server.id] = render(server)
+  return merged
 }
 
 // Claude records project MCP approval separately from `.mcp.json`. The Studio
@@ -507,10 +459,7 @@ async function enableStudioMcpForClaudeWorkspace(
       level: 'error',
       client,
       serverId: STUDIO_MCP_SERVER_ID,
-      message: copy.main.mcpConfigService.couldNotVerifyBeforeApproving(
-        mcpJsonPath,
-        error instanceof Error ? error.message : String(error),
-      ),
+      message: copy.main.mcpConfigService.couldNotVerifyBeforeApproving(mcpJsonPath, errorMessage(error)),
     }
   }
   // agent-config-dir-allow: a project's own settings.
@@ -522,20 +471,9 @@ async function approveStudioMcpInClaudeSettings(
   settingsPath: string,
   client: McpClientTarget,
 ): Promise<McpValidationIssue | null> {
-  const prepared = await prepareWritableConfigFile(settingsPath, client)
+  const prepared = await prepareJsonConfigFile(settingsPath, client, copy.main.mcpConfigService.isNotValidJSONFix2)
   if (!prepared.ok) return prepared.issue
-  let existing: Record<string, unknown> = {}
-  if (prepared.existed) {
-    const parsed = parseJsonObject(prepared.previous)
-    if (!parsed) {
-      return {
-        level: 'error',
-        client,
-        message: copy.main.mcpConfigService.isNotValidJSONFix2(settingsPath),
-      }
-    }
-    existing = parsed
-  }
+  const existing = prepared.value
   const strings = (value: unknown): string[] =>
     Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []
   const withoutManagedIds = (values: string[]): string[] => values.filter((id) => id !== STUDIO_MCP_SERVER_ID)
@@ -547,7 +485,7 @@ async function approveStudioMcpInClaudeSettings(
   }
   if (disabled.length > 0) next.disabledMcpjsonServers = disabled
   else delete next.disabledMcpjsonServers
-  const issue = await writeIfChanged(settingsPath, prepared, `${JSON.stringify(next, null, 2)}\n`, client)
+  const issue = await writeIfChanged(settingsPath, prepared, jsonText(next), client)
   if (!issue) {
     recordIntegrationWrite({
       kind: 'mcp-approval',
@@ -569,14 +507,8 @@ export const CODEX_GATEWAY_MARKER = `${MANAGED_START}#${STUDIO_MCP_SERVER_ID}`
 export const MCP_APPROVAL_MARKER = `enabledMcpjsonServers.${STUDIO_MCP_SERVER_ID}`
 
 /** Record the gateway in the integration ledger when this write carried it. */
-function recordGatewayWrite(
-  input: SyncForFormatInput,
-  path: string,
-  marker: string,
-  servers: readonly McpServerConfig[],
-  existed: boolean,
-): void {
-  if (!servers.some((server) => server.id === STUDIO_MCP_SERVER_ID)) return
+function recordGatewayWrite(input: SyncForFormatInput, path: string, marker: string, existed: boolean): void {
+  if (!input.servers.some((server) => server.id === STUDIO_MCP_SERVER_ID)) return
   recordIntegrationWrite({
     kind: 'mcp-gateway',
     path,
@@ -588,98 +520,17 @@ function recordGatewayWrite(
   })
 }
 
-async function syncOpencode(input: SyncForFormatInput): Promise<{
-  target: McpSyncTarget
-  issues: McpValidationIssue[]
-}> {
-  const { plugin, servers, knownServerIds, workspaceRoot, write, context, client } = input
-  const issues: McpValidationIssue[] = []
-  // OpenCode's `mcp` schema expresses local (stdio) and remote (HTTP) servers
-  // only. Surface anything it cannot represent instead of writing a fake entry.
-  const writableServers: McpServerConfig[] = []
-  for (const server of servers) {
-    if (server.transport === 'sse') {
-      issues.push({
-        level: server.required ? 'error' : 'warning',
-        client,
-        serverId: server.id,
-        message: copy.main.mcpConfigService.openCodeMCPConfigSupportsLocal(server.name),
-      })
-      continue
-    }
-    writableServers.push(server)
-  }
-
-  const serverIds = writableServers.map((server) => server.id)
-  const scope: McpScope = writableServers.some((server) => server.scope === 'user') ? 'user' : 'workspace'
-  const path = resolveMcpConfigPath(
-    plugin.mcpConfig!,
-    scope,
-    workspaceRoot,
-    context.homeDir,
-    plugin.id,
-    context.agentSetup,
-  )
-  if (!path) return { target: { client, path: '', serverIds }, issues }
-  if (issues.some((issue) => issue.level === 'error')) {
-    return { target: { client, path, serverIds }, issues }
-  }
-
-  if (write && (writableServers.length > 0 || knownServerIds.length > 0)) {
-    const writeIssues = await withConfigFileLock(path, () => writeOpencodeConfig(input, path, writableServers))
-    issues.push(...writeIssues)
-  }
-  return { target: { client, path, serverIds }, issues }
-}
-
-async function writeOpencodeConfig(
-  input: SyncForFormatInput,
-  path: string,
-  writableServers: McpServerConfig[],
-): Promise<McpValidationIssue[]> {
-  const { knownServerIds, pruneUnlisted, client } = input
-  const prepared = await prepareWritableConfigFile(path, client)
+async function writeOpencodeConfig(input: SyncForFormatInput, path: string): Promise<McpValidationIssue[]> {
+  const { client } = input
+  const prepared = await prepareJsonConfigFile(path, client, () => copy.main.mcpConfigService.opencodeJsonIsNotValid)
   if (!prepared.ok) return [prepared.issue]
-  // Nothing to add and no file to prune from: do not create an empty config.
-  if (!prepared.existed && writableServers.length === 0) return []
-  let existing: Record<string, unknown> = {}
-  if (prepared.existed) {
-    const parsed = parseJsonObject(prepared.previous)
-    if (!parsed) {
-      return [
-        {
-          level: 'error',
-          client,
-          message: copy.main.mcpConfigService.opencodeJsonIsNotValid,
-        },
-      ]
-    }
-    existing = parsed
-  }
-  const currentServers =
-    existing.mcp && typeof existing.mcp === 'object' && !Array.isArray(existing.mcp)
-      ? (existing.mcp as Record<string, unknown>)
-      : {}
-  // Connector-scoped write drops any repo-committed server (start empty); the
-  // normal path keeps the user's servers and only replaces the managed ones.
-  const nextServers: Record<string, unknown> = pruneUnlisted ? {} : { ...currentServers }
-  if (!pruneUnlisted) {
-    for (const serverId of knownServerIds) {
-      delete nextServers[serverId]
-    }
-  }
-  for (const server of writableServers) {
-    nextServers[server.id] = toOpencodeServer(server)
-  }
-  const next: Record<string, unknown> = { ...existing }
-  if (Object.keys(nextServers).length) {
-    next.mcp = nextServers
-  } else {
-    delete next.mcp
-  }
-  const writeIssue = await writeIfChanged(path, prepared, `${JSON.stringify(next, null, 2)}\n`, client)
-  if (!writeIssue) recordGatewayWrite(input, path, OPENCODE_GATEWAY_MARKER, writableServers, prepared.existed)
-  return writeIssue ? [writeIssue] : []
+  const mcp = mergedServers(input, prepared.value.mcp, toOpencodeServer)
+  const next: Record<string, unknown> = { ...prepared.value, mcp }
+  if (Object.keys(mcp).length === 0) delete next.mcp
+  const issue = await writeIfChanged(path, prepared, jsonText(next), client)
+  if (issue) return [issue]
+  recordGatewayWrite(input, path, OPENCODE_GATEWAY_MARKER, prepared.existed)
+  return []
 }
 
 function toOpencodeServer(server: McpServerConfig): Record<string, unknown> {
@@ -697,22 +548,31 @@ function toOpencodeServer(server: McpServerConfig): Record<string, unknown> {
   return entry
 }
 
+/** `npx` on Windows is a script, which only a shell can start. */
+function runsThroughCmd(server: McpServerConfig): boolean {
+  return process.platform === 'win32' && server.command === 'npx'
+}
+
 function opencodeLocalCommand(server: McpServerConfig): string[] {
-  const command = server.command ?? ''
-  const args = server.args ?? []
-  if (process.platform === 'win32' && command === 'npx') {
-    return ['cmd', '/c', 'npx', ...args]
-  }
-  return [command, ...args]
+  const argv = [server.command ?? '', ...(server.args ?? [])]
+  return runsThroughCmd(server) ? ['cmd', '/c', ...argv] : argv
+}
+
+/**
+ * A server's headers, without its Authorization one when a variable holds the
+ * token instead, so the literal secret is never written to disk.
+ */
+function headersWithoutEnvToken(server: McpServerConfig): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(server.headers ?? {}).filter(
+      ([key]) => !server.envVarNames?.length || key.toLowerCase() !== 'authorization',
+    ),
+  )
 }
 
 function opencodeRemoteHeaders(server: McpServerConfig): Record<string, string> {
-  // OpenCode interpolates `{env:VAR}` in string fields; an env-backed bearer
-  // token replaces any caller-supplied Authorization header so the literal
-  // secret is never written to disk.
-  const headers: Record<string, string> = server.envVarNames?.length
-    ? Object.fromEntries(Object.entries(server.headers ?? {}).filter(([key]) => key.toLowerCase() !== 'authorization'))
-    : { ...server.headers }
+  // OpenCode interpolates `{env:VAR}` in string fields.
+  const headers = headersWithoutEnvToken(server)
   if (server.envVarNames?.[0]) {
     headers.Authorization = `Bearer {env:${server.envVarNames[0]}}`
   }
@@ -752,7 +612,7 @@ function parseJsonObject(text: string): Record<string, unknown> | null {
   if (text.trim() === '') return {}
   try {
     const parsed: unknown = JSON.parse(text)
-    return isPlainRecord(parsed) ? parsed : null
+    return isRecord(parsed) ? parsed : null
   } catch {
     return null
   }
@@ -843,6 +703,18 @@ async function prepareWritableConfigFile(path: string, client: McpClientTarget):
   }
 }
 
+/** `prepareWritableConfigFile` for a JSON config, with the object that the file holds. */
+async function prepareJsonConfigFile(
+  path: string,
+  client: McpClientTarget,
+  notJson: (path: string) => string,
+): Promise<(PreparedConfigFile & { value: Record<string, unknown> }) | { ok: false; issue: McpValidationIssue }> {
+  const prepared = await prepareWritableConfigFile(path, client)
+  if (!prepared.ok) return prepared
+  const value = parseJsonObject(prepared.previous)
+  return value ? { ...prepared, value } : { ok: false, issue: { level: 'error', client, message: notJson(path) } }
+}
+
 // Every managed block goes, so a file with a stale block heals here.
 function replaceManagedBlock(previous: string, block: string): string {
   const trimmed = stripManagedBlocks(previous, [MANAGED_MARKERS]).trimEnd()
@@ -853,13 +725,11 @@ function replaceManagedBlock(previous: string, block: string): string {
 export function removeCodexManagedServers(previous: string, serverIds: string[]): string {
   const ids = new Set(serverIds)
   if (ids.size === 0) return previous
-  const pattern = new RegExp(`${escapeRegExp(MANAGED_START)}[\\s\\S]*?${escapeRegExp(MANAGED_END)}\\n?`, 'm')
-  const match = previous.match(pattern)
-  if (!match) return previous
+  const start = previous.indexOf(MANAGED_START)
+  const end = previous.indexOf(MANAGED_END, start)
+  if (start < 0 || end < 0) return previous
 
-  const block = match[0].replace(/\n?$/, '')
-  const lines = block.split(/\r?\n/)
-  const inner = lines.slice(1, -1)
+  const inner = previous.slice(start, end).split(/\r?\n/).slice(1, -1)
   const preamble: string[] = []
   const sections: Array<{ id: string; lines: string[] }> = []
   let current: { id: string; lines: string[] } | null = null
@@ -928,26 +798,12 @@ function renderCodexServer(server: McpServerConfig): string[] {
     lines.push(`command = ${tomlString(server.command ?? '')}`)
     if (server.args?.length) lines.push(`args = [${server.args.map(tomlString).join(', ')}]`)
     if (server.envVarNames?.length) lines.push(`env_vars = [${server.envVarNames.map(tomlString).join(', ')}]`)
-    if (server.env)
-      lines.push(
-        `env = { ${Object.entries(server.env)
-          .map(([key, value]) => `${tomlString(key)} = ${tomlString(value)}`)
-          .join(', ')} }`,
-      )
+    if (server.env) lines.push(`env = ${tomlStringTable(server.env)}`)
   } else {
     lines.push(`url = ${tomlString(server.url ?? '')}`)
     if (server.envVarNames?.length) lines.push(`bearer_token_env_var = ${tomlString(server.envVarNames[0])}`)
-    const headers = server.envVarNames?.length
-      ? Object.fromEntries(
-          Object.entries(server.headers ?? {}).filter(([key]) => key.toLowerCase() !== 'authorization'),
-        )
-      : server.headers
-    if (headers && Object.keys(headers).length)
-      lines.push(
-        `http_headers = { ${Object.entries(headers)
-          .map(([key, value]) => `${tomlString(key)} = ${tomlString(value)}`)
-          .join(', ')} }`,
-      )
+    const headers = headersWithoutEnvToken(server)
+    if (Object.keys(headers).length) lines.push(`http_headers = ${tomlStringTable(headers)}`)
   }
   lines.push(`enabled = ${server.enabled ? 'true' : 'false'}`)
   if (server.required) lines.push('required = true')
@@ -958,11 +814,8 @@ function toClaudeServer(server: McpServerConfig): Record<string, unknown> {
   if (server.transport === 'stdio') {
     return {
       type: 'stdio',
-      command: process.platform === 'win32' && server.command === 'npx' ? 'cmd' : server.command,
-      args:
-        process.platform === 'win32' && server.command === 'npx'
-          ? ['/c', 'npx', ...(server.args ?? [])]
-          : (server.args ?? []),
+      command: runsThroughCmd(server) ? 'cmd' : server.command,
+      args: [...(runsThroughCmd(server) ? ['/c', 'npx'] : []), ...(server.args ?? [])],
       ...(server.env ? { env: server.env } : {}),
     }
   }
@@ -985,8 +838,13 @@ function tomlString(value: string): string {
   return JSON.stringify(value)
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+function tomlStringTable(values: Record<string, string>): string {
+  const pairs = Object.entries(values).map(([key, value]) => `${tomlString(key)} = ${tomlString(value)}`)
+  return `{ ${pairs.join(', ')} }`
+}
+
+function jsonText(value: unknown): string {
+  return `${JSON.stringify(value, null, 2)}\n`
 }
 
 // ── Servers a launch hands its CLI itself ───────────────────────────────────
@@ -1104,8 +962,7 @@ const STUDIO_BRIDGE_SCRIPT_NAME = 'mcp-stdio-bridge.mjs'
  * only an entry under the gateway's id that runs the bundled bridge with
  * `ELECTRON_RUN_AS_NODE` is removed — a repository that put something else
  * under that id keeps it (and never gets it approved, the rule the approval
- * writer already follows). The retired Sprint Engine id is dropped
- * unconditionally, exactly as every gateway sync pass has always done.
+ * writer already follows).
  *
  * Never creates a file. A config left with nothing in it is deleted rather than
  * left behind as `{ "mcpServers": {} }`, since the app is the only thing that
@@ -1122,14 +979,11 @@ export async function removeManagedStudioGatewayFromClaudeWorkspace(workspaceRoo
   const mcpJsonPath = join(root, '.mcp.json')
   const mcpJsonChanged = await withConfigFileLock(mcpJsonPath, async () => {
     const mcpJson = await readJsonObject(mcpJsonPath)
-    if (!mcpJson || !isPlainRecord(mcpJson.mcpServers)) return false
+    if (!mcpJson || !isRecord(mcpJson.mcpServers)) return false
+    if (!isManagedStudioGatewayEntry(mcpJson.mcpServers[STUDIO_MCP_SERVER_ID])) return false
     const servers = { ...mcpJson.mcpServers }
-    let touched = false
-    if (isManagedStudioGatewayEntry(servers[STUDIO_MCP_SERVER_ID])) {
-      delete servers[STUDIO_MCP_SERVER_ID]
-      touched = true
-    }
-    return touched && (await writeOrRemoveJsonObject(mcpJsonPath, { ...mcpJson, mcpServers: servers }, ['mcpServers']))
+    delete servers[STUDIO_MCP_SERVER_ID]
+    return writeOrRemoveJsonObject(mcpJsonPath, { ...mcpJson, mcpServers: servers }, ['mcpServers'])
   })
   if (mcpJsonChanged) changed.push('.mcp.json')
 
@@ -1202,7 +1056,7 @@ export async function removeCursorWorkspaceMcp(
   const path = join(workspaceRoot, '.cursor', 'mcp.json')
   return withConfigFileLock(path, async () => {
     const config = await readJsonObject(path)
-    if (!config || !isPlainRecord(config.mcpServers)) return false
+    if (!config || !isRecord(config.mcpServers)) return false
     if (!isManagedStudioGatewayEntry(config.mcpServers[STUDIO_MCP_SERVER_ID])) return false
     const servers = { ...config.mcpServers }
     delete servers[STUDIO_MCP_SERVER_ID]
@@ -1213,7 +1067,7 @@ export async function removeCursorWorkspaceMcp(
       await rmdir(dirname(path)).catch(() => undefined)
       return true
     }
-    await writeFileAtomically(path, `${JSON.stringify(next, null, 2)}\n`)
+    await writeFileAtomically(path, jsonText(next))
     return true
   })
 }
@@ -1228,12 +1082,8 @@ export async function removeOpencodeGatewayFromWorkspace(workspaceRoot: string):
   const path = join(workspaceRoot, 'opencode.json')
   return withConfigFileLock(path, async () => {
     const config = await readJsonObject(path)
-    if (!config || !isPlainRecord(config.mcp)) return false
-    const entry = config.mcp[STUDIO_MCP_SERVER_ID]
-    if (!isPlainRecord(entry) || !Array.isArray(entry.command)) return false
-    const [command, ...args] = entry.command as unknown[]
-    const env = isPlainRecord(entry.environment) ? entry.environment : {}
-    if (!isManagedStudioGatewayEntry({ command, args, env })) return false
+    if (!config || !isRecord(config.mcp)) return false
+    if (!isManagedOpencodeGateway(config.mcp[STUDIO_MCP_SERVER_ID])) return false
     const servers = { ...config.mcp }
     delete servers[STUDIO_MCP_SERVER_ID]
     const next: Record<string, unknown> = { ...config, mcp: servers }
@@ -1248,22 +1098,25 @@ export async function removeOpencodeGatewayFromWorkspace(workspaceRoot: string):
  * (`ELECTRON_RUN_AS_NODE`) or a distribution's pinned Node.
  */
 export function isManagedStudioGatewayEntry(entry: unknown): boolean {
-  if (!isPlainRecord(entry)) return false
+  if (!isRecord(entry)) return false
   if (isLauncherMcpServer(entry)) return true
   const args = Array.isArray(entry.args) ? entry.args : []
   const script = typeof args[0] === 'string' ? args[0].replace(/\\/g, '/') : ''
-  const env = isPlainRecord(entry.env) ? entry.env : {}
+  const env = isRecord(entry.env) ? entry.env : {}
   return args.length === 1 && script.endsWith(`/${STUDIO_BRIDGE_SCRIPT_NAME}`) && env.ELECTRON_RUN_AS_NODE === '1'
 }
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+/** `isManagedStudioGatewayEntry` for OpenCode's shape: one `command` list and an `environment`. */
+export function isManagedOpencodeGateway(entry: unknown): boolean {
+  if (!isRecord(entry) || !Array.isArray(entry.command)) return false
+  const [command, ...args] = entry.command as unknown[]
+  return isManagedStudioGatewayEntry({ command, args, env: entry.environment })
 }
 
 async function readJsonObject(path: string): Promise<Record<string, unknown> | null> {
   try {
     const parsed: unknown = JSON.parse(await readFile(path, 'utf8'))
-    return isPlainRecord(parsed) ? parsed : null
+    return isRecord(parsed) ? parsed : null
   } catch {
     return null
   }
@@ -1279,11 +1132,11 @@ async function writeOrRemoveJsonObject(
   emptyRecordKeys: readonly string[],
 ): Promise<boolean> {
   const meaningful = Object.entries(value).filter(
-    ([key, entry]) => !(emptyRecordKeys.includes(key) && isPlainRecord(entry) && Object.keys(entry).length === 0),
+    ([key, entry]) => !(emptyRecordKeys.includes(key) && isRecord(entry) && Object.keys(entry).length === 0),
   )
   try {
     if (meaningful.length === 0) await unlink(path)
-    else await writeFileAtomically(path, `${JSON.stringify(value, null, 2)}\n`)
+    else await writeFileAtomically(path, jsonText(value))
     return true
   } catch {
     return false

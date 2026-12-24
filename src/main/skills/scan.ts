@@ -101,8 +101,7 @@ function findSkillDirs(files: readonly SkillTreeEntry[]): string[] {
     const base = cut === -1 ? file.path : file.path.slice(cut + 1)
     if (base === SKILL_ENTRY_FILE) dirs.add(cut === -1 ? '' : file.path.slice(0, cut))
   }
-  const all = [...dirs].sort(comparePaths)
-  return all.filter((dir) => !all.some((other) => other !== dir && isUnder(dir, other)))
+  return [...dirs].filter((dir) => dir === '' || ownerSkillDir(dir, dirs) === null).sort(comparePaths)
 }
 
 /**
@@ -160,8 +159,8 @@ function compareCanonical(a: string, b: string): number {
 }
 
 /**
- * The skill directory a file belongs to, or null when it belongs to none.
- * Walks the file's own parents rather than scanning every skill, so a source
+ * The nearest skill directory above a path, or null when there is none.
+ * Walks the path's own parents rather than scanning every skill, so a source
  * with thousands of skills stays linear in the size of the tree.
  */
 function ownerSkillDir(path: string, skillDirs: ReadonlySet<string>): string | null {
@@ -201,10 +200,11 @@ type Grouping = Pick<ScanResult, 'skills' | 'groups' | 'groupingSignal' | 'fileC
 function group(skills: readonly ScannedSkill[], manifest: string | null): Grouping {
   const listed = parseManifestSkills(manifest)
   if (listed !== null) {
+    const byId = new Map(skills.map((skill) => [skill.id, skill]))
     const grouped: ScannedSkill[] = []
     const groups: string[] = []
     for (const [path, name] of listed) {
-      const skill = skills.find((candidate) => candidate.id === path)
+      const skill = byId.get(path)
       if (!skill) continue
       grouped.push({ ...skill, group: name })
       if (!groups.includes(name)) groups.push(name)
@@ -279,10 +279,6 @@ function folderGroup(skillId: string): string {
 
 function countFiles(skills: readonly ScannedSkill[]): number {
   return skills.reduce((total, skill) => total + skill.files.length, 0)
-}
-
-function isUnder(path: string, dir: string): boolean {
-  return dir === '' ? path.length > 0 : path.startsWith(`${dir}/`)
 }
 
 function comparePaths(a: string, b: string): number {

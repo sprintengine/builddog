@@ -17,18 +17,12 @@ import { dirname, isAbsolute, join, resolve } from 'node:path'
 
 import { SKILL_HARNESS_DIR } from '../../shared/skill-harnesses'
 import { skillHarnessFolder } from '../../server/platform/agent-config-dirs'
-import {
-  SKILL_ENTRY_FILE,
-  skillDirName,
-  type ScannedSkill,
-  type SkillFileRef,
-  type SkillHarness,
-} from '../../shared/skills'
-import { listLocalTree } from './local-source'
+import { skillDirName, type ScannedSkill, type SkillFileRef, type SkillHarness } from '../../shared/skills'
 import { isPathStrictlyInside } from '../path-containment'
 import { skillDirStaysInRoot } from './skill-dir-containment'
 import { copyConfinedDirectory, realFolderPath } from '../confined-file'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 /** Reads one file's bytes from whichever source the skill came from. */
 type SkillFileReader = (file: SkillFileRef) => Promise<Buffer>
@@ -291,55 +285,10 @@ export async function installSkill(options: InstallSkillOptions): Promise<SkillI
       fileCount: plan.files.length,
     }
   } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : String(error) }
+    return { ok: false, message: errorMessage(error) }
   } finally {
     if (stage) await rm(stage, { recursive: true, force: true }).catch(() => undefined)
   }
-}
-
-/**
- * Install a skill that is already a directory on this machine — Studio's own
- * plugin's skills. It goes through the same plan/stage/copy path as a
- * repository skill so a directory cannot reach outside itself either; only
- * where the bytes are read from differs.
- */
-export async function installSkillDirectory(options: {
-  workspaceRoot: string
-  sourceDir: string
-  dirName: string
-  harnesses: readonly SkillHarness[]
-  /**
-   * Who owns the copy. A plugin the app itself ships and refreshes names
-   * itself, so a later sync can tell an app-shipped copy from someone's own
-   * edit.
-   */
-  provenance: SkillInstallProvenance
-}): Promise<SkillInstallResult> {
-  const entries = await listLocalTree(options.sourceDir)
-  if (entries.length === 0) {
-    return { ok: false, message: copy.main.skills.install.containsNoFilesToInstall(options.dirName) }
-  }
-  const skill: ScannedSkill = {
-    id: options.dirName,
-    name: options.dirName,
-    description: '',
-    group: '',
-    files: entries.map((entry) => ({
-      path: entry.path,
-      size: entry.size ?? 0,
-      blobSha: '',
-      isEntry: entry.path === SKILL_ENTRY_FILE,
-    })),
-    allowedTools: [],
-    hasExecutables: false,
-  }
-  return installSkill({
-    workspaceRoot: options.workspaceRoot,
-    skill,
-    harnesses: options.harnesses,
-    readFile: (file) => readFile(join(options.sourceDir, ...file.path.split('/'))),
-    provenance: options.provenance,
-  })
 }
 
 export type SkillUninstallResult =
@@ -385,7 +334,7 @@ export async function uninstallSkill(options: {
       removedPaths.push(path)
     } catch (error) {
       if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') continue
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   }
   return { ok: true, dirName, removedPaths }

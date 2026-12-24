@@ -25,6 +25,7 @@ import {
 import type { SkillTreeEntry } from './scan'
 import { readStudioEnv } from '../../shared/studio-env'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 export type SkillFetch = (url: string, init: RequestInit) => Promise<Response>
 
@@ -371,7 +372,7 @@ async function fetchBytes(
   limit?: FetchLimit,
 ): Promise<Buffer> {
   const parsed = parseAllowedUrl(url)
-  const fetcher = options.fetcher ?? defaultFetch
+  const fetcher = options.fetcher ?? fetch
   const maxBytes = limit?.maxBytes ?? options.maxFileBytes ?? DEFAULT_SKILL_MAX_FILE_BYTES
   const describeOverflow =
     limit?.describeOverflow ?? ((bytes: number) => copy.main.skills.githubTree.aFileInThisRepository(bytes))
@@ -388,9 +389,7 @@ async function fetchBytes(
         signal: controller.signal,
       })
     } catch (error) {
-      throw new SkillFetchError(
-        copy.main.skills.githubTree.couldNotReachGitHub(error instanceof Error ? error.message : String(error)),
-      )
+      throw new SkillFetchError(copy.main.skills.githubTree.couldNotReachGitHub(errorMessage(error)))
     }
     if (!response.ok) {
       const hint = readRateLimitHint(response)
@@ -475,10 +474,4 @@ function parseAllowedUrl(value: string): URL {
     throw new SkillFetchError(copy.main.skills.githubTree.skillSourceHostIsNot(url.hostname))
   }
   return url
-}
-
-async function defaultFetch(url: string, init: RequestInit): Promise<Response> {
-  // not-copy: Electron always provides fetch, so only a broken runtime could raise this.
-  if (typeof globalThis.fetch !== 'function') throw new SkillFetchError('fetch is not available.')
-  return globalThis.fetch(url, init)
 }
