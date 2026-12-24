@@ -384,7 +384,7 @@ function FileViewEditor({
   }
 
   return (
-    <div className="file-view-editor" aria-label={t.file(file.path)}>
+    <div className="file-view-editor">
       <MonacoEditor
         height={height}
         beforeMount={configureMonacoLanguages}
@@ -398,6 +398,7 @@ function FileViewEditor({
           if (value !== undefined) onChange(value)
         }}
         options={{
+          ariaLabel: t.file(file.path),
           readOnly,
           fontSize: 12,
           lineHeight: LINE_HEIGHT,
