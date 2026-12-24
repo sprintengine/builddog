@@ -14,7 +14,7 @@ import { useReplyStreaming } from '../../../utils/replyStreaming'
 import { ConversationCodeBlock, ConversationReplyCodeBlock } from './ConversationCodeBlock'
 import { ConversationImage } from './ConversationImage'
 import { ConversationMedia } from './ConversationMedia'
-import { WebLink } from './WebLink'
+import { linkWords, WebLink } from './WebLink'
 import { renderMarkdown } from '../../../utils/markdown'
 import { useConversationTransport } from './conversationTransport'
 import { chatFileToOpen, chatMachineKey, useShellReach, type ShellReach } from './shellReach'
@@ -22,7 +22,7 @@ import { hostPlatform } from '../../../clientCapabilities'
 import { revealLabel } from '../../../utils/revealLabel'
 import { parseModelLink } from '../../../../../shared/chat-reference'
 import { parseChatLink } from '../../../../../../packages/studio-protocol/src/chat-link'
-import { requestChatLinkOpen } from '../../workspace/otherMachines/environmentChatOpenRequest'
+import { ChatLinkText } from './ChatLinkText'
 import { chatMediaSource } from '../../../../../shared/links/imageSource'
 import { parseQuoteHref } from '../../../../../shared/chat-quotes'
 import { SentQuoteChip } from './chatQuotes'
@@ -413,6 +413,9 @@ export function splitConversationText(text: string): ProsePiece[] {
 
 export function conversationText(text: string, source: 'text' | 'inlineCode' = 'text'): React.ReactNode {
   if (source === 'inlineCode') {
+    // Code is shown as written, and still opens.
+    const chat = parseChatLink(text)
+    if (chat) return <ChatLinkText link={chat}>{text}</ChatLinkText>
     const spaced = spacedPathIn(text)
     return spaced ? (
       <ConversationFileLink token={spaced} source={source} label={text} />
@@ -420,23 +423,22 @@ export function conversationText(text: string, source: 'text' | 'inlineCode' = '
       <ConversationFileLink token={text} source={source} />
     )
   }
-  return splitConversationText(text).map((piece, index) =>
-    typeof piece === 'string' ? (
-      piece
+  return splitConversationText(text).map((piece, index) => {
+    if (typeof piece === 'string') return piece
+    const chat = parseChatLink(piece.token)
+    return chat ? (
+      <ChatLinkText key={index} link={chat} />
     ) : (
       <ConversationFileLink key={index} token={piece.token} source={source} label={piece.label} />
-    ),
-  )
+    )
+  })
 }
 
 const renderLink = (href: string, label: React.ReactNode) => {
   const chat = parseChatLink(href)
   if (chat)
-    return (
-      <LinkButton ink="accent" underline="hover" size="inherit" onClick={() => requestChatLinkOpen(chat)}>
-        {label}
-      </LinkButton>
-    )
+    // `<builddog://…>` is a link whose words are its own address.
+    return <ChatLinkText link={chat}>{linkWords(label) === href ? undefined : label}</ChatLinkText>
   // A model named for a sub-agent is its name: there is nowhere for a press to lead.
   if (parseModelLink(href)) return <strong>{label}</strong>
   return <ConversationFileLink token={href} source="href" label={label} />

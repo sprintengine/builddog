@@ -12,6 +12,7 @@ import {
   pullRequestReferenceRows,
   referencesForAgent,
   referenceTrigger,
+  sentReferences,
   setChatReferenceDragData,
 } from './chat-reference'
 
@@ -115,4 +116,16 @@ test('a pick in such a field puts the link where the name was typed', () => {
   )
   expect(referenceTrigger(draft, 6)).toBeNull()
   expect(draftWithReference('@lo', referenceTrigger('@lo', 3)!, 'X')).toBe('X ')
+})
+
+test('a chat link pasted by itself is a reference with no name, and its agent is told how to read it', () => {
+  const link = chatLinkFor(at('ws-1'))!
+  const text = `See ${link}, then ${chatMarkdown('Docs', 'ws-2')}.`
+  expect(sentReferences(text).map(({ from, to, label }) => [text.slice(from, to), label])).toEqual([
+    [link, ''],
+    [chatMarkdown('Docs', 'ws-2'), 'Docs'],
+  ])
+  expect(referencesForAgent(`Read ${link}.`)).toContain('conversation_read')
+  // The grammar with its placeholders is not a link.
+  expect(sentReferences('builddog://chat/<environmentId>/<chatId>')).toEqual([])
 })

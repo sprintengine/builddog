@@ -19,8 +19,10 @@ import {
   typography,
   type Theme,
 } from "../../theme/tokens";
-import { messageReferences, parseModelLink } from "../../../../src/shared/chat-reference";
+import { parseModelLink, sentReferences } from "../../../../src/shared/chat-reference";
 import { quoteLabel, type ChatQuote, type ChatQuoteToken } from "../../../../src/shared/chat-quotes";
+import { parseChatLink } from "../../../../packages/studio-protocol/src/chat-link";
+import { ChatLinkText } from "./ChatLinkText";
 import { messageParts } from "./quoteLogic";
 import { copy } from "../../../../src/shared/copy";
 
@@ -102,7 +104,7 @@ export function QuotedWords({
 /** Words with each chat, pull request or model that they name drawn as its name; a press opens a chat or a pull request. */
 function WordsWithReferences({ text }: { text: string }) {
   const styles = useThemedStyles(createStyles);
-  const references = messageReferences(text);
+  const references = sentReferences(text);
   if (!references.length) return <>{text}</>;
   let at = 0;
   return (
@@ -110,10 +112,13 @@ function WordsWithReferences({ text }: { text: string }) {
       {references.map(({ from, to, label, href }) => {
         const before = text.slice(at, from);
         at = to;
+        const chat = parseChatLink(href);
         return (
           <Fragment key={from}>
             {before}
-            {parseModelLink(href) ? (
+            {chat ? (
+              <ChatLinkText link={chat} href={href} label={label} style={[styles.referenceName, styles.referenceLink]} />
+            ) : parseModelLink(href) ? (
               <Text style={styles.referenceName}>{label}</Text>
             ) : (
               <Text

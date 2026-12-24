@@ -144,6 +144,7 @@ import {
   syncConversationProjection,
 } from './agentChat/incrementalConversationProjection'
 import { ConversationLinkProvider } from './agentChat/conversationLinks'
+import { pastedChatReference } from './agentChat/pastedChatLink'
 import { useChatEditorShown } from './agentChat/chatEditorShown'
 import { SubagentStopProvider, SubagentTypesProvider } from './agentChat/subagentStatus'
 import { usePublishChatWorkflows, useOpenWorkflowBoard } from './agentChat/workflowBoard'
@@ -6955,7 +6956,10 @@ function ConversationChatBodyAt({
                     }}
                     onPaste={() => {
                       if (!attachLongPaste(composerMenu.clipboardText, composerMenu))
-                        replaceComposerSelection(composerMenu, composerMenu.clipboardText)
+                        replaceComposerSelection(
+                          composerMenu,
+                          pastedChatReference(composerMenu.clipboardText) ?? composerMenu.clipboardText,
+                        )
                     }}
                     onSelectAll={() => {
                       const field = composerRef.current

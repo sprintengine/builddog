@@ -4,6 +4,7 @@ import { chatSourcesAvailable } from '../../../studio/environmentStudio'
 import { onFollowedEnvironmentChats } from '../../../studio/environmentChats'
 import { remoteProjectOfChat, type RemoteProject } from '../agentComposer/remoteProjects'
 import { environmentChatSourceViews } from './environmentChatsNow'
+import type { ChatLink } from '../../../../../shared/deep-link'
 import type { ChatView } from '../../../../../shared/chat-views'
 import type { ChatLayoutRow, Workspace } from '../../../../../shared/workspace'
 import { meshConversationPresence } from '../../../../../shared/tailnet-mesh'
@@ -180,4 +181,32 @@ export function useListedChatTitle(route: string | null, chatId: string | null):
     route && chatId && chatSourcesAvailable() ? onFollowedEnvironmentChats : noSubscription,
     () => (route && chatId && chatSourcesAvailable() ? listedChatTitleOf(route, chatId) : null),
   )
+}
+
+/** A chat that a link names, as its machine lists it now. */
+export type LinkedChat = { title: string; machineName: string }
+
+/**
+ * The chat at a link's address, settled or not, as its row in the sidebar is
+ * titled; null while no machine that this window follows lists it.
+ */
+export function linkedChatOf(link: Pick<ChatLink, 'environmentId' | 'chatId'>): LinkedChat | null {
+  if (!chatSourcesAvailable()) return null
+  for (const source of environmentChatSourceViews()) {
+    if (link.environmentId !== null && source.environmentId !== link.environmentId) continue
+    const { conversations, browse } = source.entry
+    const listed = conversations?.find((conversation) => conversation.workspaceId === link.chatId)
+    const workspace = browse?.workspaces.find((candidate) => candidate.id === link.chatId)
+    const title = listed?.chatTitle?.trim() || workspace?.name.trim() || listed?.title.trim()
+    if (title) return { title, machineName: source.machineName }
+  }
+  return null
+}
+
+/** `linkedChatOf`, followed as the lists move, so a renamed chat's link says its new name. */
+export function useLinkedChat(link: Pick<ChatLink, 'environmentId' | 'chatId'>): LinkedChat | null {
+  const key = useSyncExternalStore(chatSourcesAvailable() ? onFollowedEnvironmentChats : noSubscription, () =>
+    JSON.stringify(linkedChatOf(link)),
+  )
+  return useMemo(() => JSON.parse(key) as LinkedChat | null, [key])
 }

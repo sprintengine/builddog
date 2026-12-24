@@ -14,6 +14,8 @@ import { installReplyTags, type FoldingMarkdownIt } from "./rich/replyFolds";
 import { installReplyMarkup, type ReplyMarkdownIt } from "./rich/replyMarkup";
 import { installMarkdownMarks, type CoreMarkdownIt } from "./markdownMarks";
 import { ReplyFilesContext, type ReplyFiles } from "./replyFiles";
+import { ChatLinkText } from "../../features/conversations/ChatLinkText";
+import { parseChatLink } from "../../../../packages/studio-protocol/src/chat-link";
 import { sayWhereItGoes, SiteMark } from "./SiteMark";
 import { SourceBlock } from "./SourceBlock";
 import { AlertGlyph, CheckIcon, iconSize } from "../glyphs";
@@ -594,6 +596,12 @@ const createChatMarkdown = (theme: Theme) => {
     // words are underlined on their own, so the line does not run under it.
     link: (node, children, _parent, styles, onLinkPress?: (url: string) => boolean) => {
       const href = readAttribute(node, "href");
+      // Its words are its own address where it stands bare.
+      const chat = parseChatLink(href);
+      if (chat) {
+        const bare = node.children.length === 1 && node.children[0].content === href;
+        return <ChatLinkText key={node.key} link={chat} href={href} label={bare ? null : children} style={styles.link} />;
+      }
       const open = () => {
         if (href && onLinkPress?.(href) === true) void Linking.openURL(href).catch(() => undefined);
       };

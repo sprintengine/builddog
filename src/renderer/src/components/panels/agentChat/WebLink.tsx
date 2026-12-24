@@ -22,11 +22,11 @@ export function SiteMark({ href, className = '' }: { href: string; className?: s
   )
 }
 
-function words(node: ReactNode): string {
+export function linkWords(node: ReactNode): string {
   return Children.toArray(node)
     .map((child) => {
       if (typeof child === 'string' || typeof child === 'number') return String(child)
-      return isValidElement<{ children?: ReactNode }>(child) ? words(child.props.children) : ''
+      return isValidElement<{ children?: ReactNode }>(child) ? linkWords(child.props.children) : ''
     })
     .join('')
 }
@@ -67,7 +67,7 @@ export function WebLink({ href, children }: { href: string; children: ReactNode 
       {children}
     </a>
   )
-  const said = saysItsAddress(words(children), href)
+  const said = saysItsAddress(linkWords(children), href)
   const pullRequest = classifyPullRequestUrl(href)?.url
   if (said && !pullRequest) return link
   const known = () => {
