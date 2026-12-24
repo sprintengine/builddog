@@ -12,6 +12,7 @@ import {
   type SupervisorToServer,
 } from './envelope'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // A server's life on a control channel, whichever carrier it is: read the
 // envelope, start, say `ready`, answer pings, and stop when told to or when the
@@ -156,7 +157,7 @@ export async function serveOnChannel(channel: ServerControlChannel, options: Ser
       .then(
         () => finish(SERVER_EXIT.ok),
         (error: unknown) => {
-          options.log(`stop failed: ${error instanceof Error ? error.message : String(error)}`)
+          options.log(`stop failed: ${errorMessage(error)}`)
           finish(SERVER_EXIT.ok)
         },
       )
@@ -237,7 +238,7 @@ export async function serveOnChannel(channel: ServerControlChannel, options: Ser
     loopDelay.disable()
     rpc.close(copy.server.bootstrap.serve.theBuildDogServerDidNot)
     const code = isExitCoded(error) ? error.exitCode : SERVER_EXIT.failed
-    return fatal(code, error instanceof Error ? error.message : String(error))
+    return fatal(code, errorMessage(error))
   }
   state = 'serving'
   for (const [attach, port] of pendingAttaches.splice(0)) running.attachClient?.(attach, port)

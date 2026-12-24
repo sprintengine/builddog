@@ -91,7 +91,6 @@ test('the desktop server composes, serves a window over its listener and the she
   const fromServer: Array<Record<string, any>> = []
   const shellRpc = createControlRpc((frame) => setImmediate(() => hub.dispatch(frame, [])))
   const channel: ServerControlChannel = {
-    carriesPorts: true,
     send(frame) {
       const recorded = frame as Record<string, any>
       fromServer.push(recorded)

@@ -57,7 +57,6 @@ test("a server's log is owner-only, and a logs directory that cannot be made cos
 
 test('a channel already closed before the envelope is a bootstrap error, said as one', async () => {
   const closed: ServerControlChannel = {
-    carriesPorts: false,
     send: () => undefined,
     onMessage: () => () => undefined,
     onClose: (listener) => {

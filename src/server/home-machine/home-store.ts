@@ -6,6 +6,7 @@ import {
   readHomeMachineChoice,
   type HomeMachineChoice,
 } from '../../../packages/studio-protocol/src/public'
+import { isRecord } from '../../shared/records'
 import { writeFileAtomic } from '../platform/atomic-file'
 import type { Base, Checksum } from './compare'
 
@@ -73,9 +74,6 @@ export function createHomeMachineStore(dataDir: () => string, log?: (message: st
     },
   }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isChecksum = (value: unknown): value is Checksum => value === null || typeof value === 'string'
 

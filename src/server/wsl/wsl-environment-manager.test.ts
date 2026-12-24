@@ -762,7 +762,7 @@ test('a server whose wire is being reconnected is not stopped for being idle onc
   const second = await wsl.connect('Ubuntu')
   assert.notEqual(second, first)
   // Used right away: the idle clock starts again, and nothing stops it under the chat.
-  wsl.touch('Ubuntu')
+  assert.equal(await wsl.connect('Ubuntu'), second)
   await new Promise((resolve) => setTimeout(resolve, 500))
   assert.equal(wsl.status('Ubuntu').state, 'ready')
   assert.equal(readServerPid(home), pid)

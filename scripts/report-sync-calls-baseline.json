@@ -367,9 +367,6 @@
   "src/server/environment/environment-readiness.ts": {
     "fs": 1
   },
-  "src/server/environment/known-machines.ts": {
-    "fs": 1
-  },
   "src/server/environment/route-environment-ids.ts": {
     "fs": 1
   },

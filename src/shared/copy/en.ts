@@ -16844,7 +16844,6 @@ export const en = {
         pathsAppExecPathMustBeAn: 'paths.appExecPath must be an absolute path.',
         pathsMustBeAnAbsolute: (key: unknown) => `paths.${key} must be an absolute path or null.`,
         anInstalledBuildNamesIts: 'an installed build names its resources directory.',
-        pathsHelperExecPathMustBeAn: 'paths.helperExecPath must be an absolute path.',
         appVersionIsMissing: 'app.version is missing.',
         appBuildStampIsMissing: 'app.buildStamp is missing.',
         appChannelIsUnknown: 'app.channel is unknown.',

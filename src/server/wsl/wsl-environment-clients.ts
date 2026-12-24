@@ -4,6 +4,7 @@ import { machineSpellingOf, type MachineSpelling } from '../../shared/machine-sp
 import { machineStudioClient } from '../../shared/machine-studio-client'
 import type { WslEnvironmentManager, WslServerConnection } from './wsl-environment-manager'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The desktop core's clients of its WSL distributions' own Studios,
 // for every caller here that acts on a chat a
@@ -49,7 +50,7 @@ export function createWslEnvironmentClients(deps: {
       try {
         connection = await deps.manager.connect(parsed.distro)
       } catch (error) {
-        return { ok: false, code: 'unavailable', message: error instanceof Error ? error.message : String(error) }
+        return { ok: false, code: 'unavailable', message: errorMessage(error) }
       }
       const owner = connection.owner
       if (capability && !owner.supports(capability))

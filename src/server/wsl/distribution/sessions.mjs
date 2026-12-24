@@ -19,13 +19,7 @@
 import { chmodSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-/** A relative path of plain segments: nothing absolute, no `..`, no backslash or NUL. */
-function checkTreePath(path) {
-  if (typeof path !== 'string' || path === '' || path.startsWith('/') || path.includes('\\') || path.includes('\0')) {
-    return false
-  }
-  return path.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..')
-}
+import { checkTreePath } from './files.mjs'
 
 const ENTRY = /^[A-Za-z0-9._-]{1,200}$/u
 export const MAX_SESSION_WRITE_BYTES = 16 * 1024 * 1024

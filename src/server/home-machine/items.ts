@@ -29,6 +29,7 @@ import {
   type SetupFileCache,
 } from '../agent-sync/setup-files'
 import type { AgentConfigContext } from '../platform/agent-config-dirs'
+import { errorMessage } from '../../shared/errors'
 
 // What this machine has of everything that the home machine syncs, item by
 // item, and how an item that arrives is put in place
@@ -292,8 +293,7 @@ export function createMachineItems(options: MachineItemsOptions): MachineItems {
         const root = syncedFolder(entry, context)
         if (!root) continue
         const failures = await applySetupFiles({ entry, root, context, from: fromHome, files }).catch(
-          (error: unknown) =>
-            new Map([...files.keys()].map((path) => [path, error instanceof Error ? error.message : String(error)])),
+          (error: unknown) => new Map([...files.keys()].map((path) => [path, errorMessage(error)])),
         )
         for (const [path, message] of failures) failed.set(setupPrefix(entry) + path, message)
       }

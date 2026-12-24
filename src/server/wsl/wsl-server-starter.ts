@@ -7,6 +7,8 @@ import { NEEDS_INSTALL_EXIT, parseNeedReport, WSL_DATA_REL, type NeedReport } fr
 import { WslSetupError } from '../../main/hosts/wsl-setup-error'
 import { SERVER_EXIT, type ServerBoot, type ServerBootstrapEnvelope, type ServerReady } from '../bootstrap/envelope'
 import { copy } from '../../shared/copy'
+import { createLineSplitter } from '../platform/line-splitter'
+import { errorMessage } from '../../shared/errors'
 
 // Starting one Studio server inside a WSL distribution (phase 7 spec, 3.3):
 //
@@ -69,9 +71,6 @@ export type WslServerExit = {
 export type RunningWslServer = {
   boot: ServerBoot
   ready: ServerReady
-  envelope: ServerBootstrapEnvelope
-  /** The lease: a heartbeat, so a sleeping PC's missed beat is noticed. */
-  ping(): void
   /** Ask the server to drain and leave; resolves once the process has gone (killed after `budgetMs` and a grace). */
   stop(options: { drain: boolean; budgetMs: number }): Promise<void>
   /** Kill it now, without a drain. */
@@ -85,7 +84,6 @@ export type RunningWslServer = {
   exited(): boolean
   /** Fires once, when the process has exited for any reason. */
   onExit(listener: (exit: WslServerExit) => void): void
-  stderrTail(): string
 }
 
 // A cold VM start is several seconds; a first start that also installs has
@@ -124,30 +122,24 @@ class Attempt {
   private stderrNote = ''
   exit: { code: number | null; signal: NodeJS.Signals | null } | null = null
   constructor(readonly process: WslStdioProcess) {
-    let buffer = ''
+    const take = createLineSplitter((line) => {
+      if (!line.trimStart().startsWith('{')) return
+      try {
+        this.frames.push(JSON.parse(line) as Frame)
+        // A running server answers a ping every fifteen seconds for as
+        // long as it lives; only the newest few are ever looked at.
+        if (this.frames.length > 64) this.frames.splice(0, this.frames.length - 64)
+      } catch {
+        // Not a frame.
+      }
+    })
     // Decoded across chunk edges: a home or a folder named in a non-ASCII
     // script can split between two reads, and the path built from it with it.
     const decoder = new StringDecoder('utf8')
     process.stdout.on('data', (chunk: Buffer) => {
       const text = decoder.write(chunk)
       if (this.stdoutText.length < 64 * 1024) this.stdoutText += text
-      buffer += text
-      let newline = buffer.indexOf('\n')
-      while (newline !== -1) {
-        const line = buffer.slice(0, newline).trim()
-        buffer = buffer.slice(newline + 1)
-        if (line.startsWith('{')) {
-          try {
-            this.frames.push(JSON.parse(line) as Frame)
-            // A running server answers a ping every fifteen seconds for as
-            // long as it lives; only the newest few are ever looked at.
-            if (this.frames.length > 64) this.frames.splice(0, this.frames.length - 64)
-          } catch {
-            // Not a frame.
-          }
-        }
-        newline = buffer.indexOf('\n')
-      }
+      take(text)
       this.wake()
     })
     process.stderr.on('data', (chunk: Buffer) => {
@@ -282,10 +274,7 @@ export async function startWslServer(deps: WslServerStartDeps): Promise<RunningW
         continue
       }
       throw new WslSetupError(
-        copy.server.wsl.wslServerStarter.theBuildDogServerInStarted(
-          deps.distro,
-          error instanceof Error ? error.message : String(error),
-        ),
+        copy.server.wsl.wslServerStarter.theBuildDogServerInStarted(deps.distro, errorMessage(error)),
         { fatal: true, code: 'start' },
       )
     }
@@ -325,7 +314,7 @@ export async function startWslServer(deps: WslServerStartDeps): Promise<RunningW
       if (lastError.fatal) throw lastError
       continue
     }
-    return running(attempt, bootFrame, ready as unknown as ServerReady, envelope, deps)
+    return running(attempt, bootFrame, ready as unknown as ServerReady, deps)
   }
   throw (
     lastError ??
@@ -347,7 +336,6 @@ function running(
   attempt: Attempt,
   boot: ServerBoot,
   ready: ServerReady,
-  envelope: ServerBootstrapEnvelope,
   deps: Pick<WslServerStartDeps, 'killInDistro'>,
 ): RunningWslServer {
   // `wsl.exe` killed, and the Linux server it ran with it, in case it outlived it.
@@ -379,10 +367,6 @@ function running(
   return {
     boot,
     ready,
-    envelope,
-    ping() {
-      write(attempt.process, { t: 'ping', seq: ++seq })
-    },
     async alive(timeoutMs) {
       if (attempt.exit) return false
       const probe = ++seq
@@ -408,7 +392,6 @@ function running(
       if (fired) listener(exitOf())
       else exitListeners.push(listener)
     },
-    stderrTail: () => attempt.stderr,
   }
 }
 
@@ -450,10 +433,6 @@ const ENDING_SIGNALS: ReadonlyMap<number, string> = new Map([
   [15, 'SIGTERM'],
 ])
 
-function endingSignal(number: number): string | null {
-  return ENDING_SIGNALS.get(number) ?? null
-}
-
 /**
  * How a server that was running ended, in words for its status: killed (by
  * a signal, as Node reports it or as the exit code carries it), or its exit
@@ -462,10 +441,7 @@ function endingSignal(number: number): string | null {
  */
 export function describeServerExit(exit: Pick<WslServerExit, 'code' | 'signal' | 'stderrTail'>): string {
   const code = exit.code
-  const signal =
-    exit.signal ??
-    (code !== null && code > 128 ? endingSignal(code - 128) : null) ??
-    (code !== null && code < 32 ? endingSignal(code) : null)
+  const signal = exit.signal ?? (code === null ? undefined : ENDING_SIGNALS.get(code > 128 ? code - 128 : code))
   if (signal) return copy.server.wsl.wslServerStarter.killedBy(signal)
   const said = lastErrorLine(exit.stderrTail)
   const spoken = copy.server.wsl.wslServerStarter.exitCode(code)

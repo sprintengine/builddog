@@ -3,6 +3,7 @@ import { basename, dirname, join, relative, sep } from 'node:path'
 
 import { flushFolderSync, writeFileAtomicSync } from '../platform/atomic-file'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The format a data folder is written in, and what a start does with a folder
 // in another one.
@@ -125,7 +126,7 @@ export function prepareDataFolder(dataDir: string, options: PrepareDataFolderOpt
   try {
     mkdirSync(target, { recursive: true, mode: 0o700 })
   } catch (error) {
-    throw byHand(copy.server.environment.dataFormat.couldNotBeMade(target, messageOf(error)))
+    throw byHand(copy.server.environment.dataFormat.couldNotBeMade(target, errorMessage(error)))
   }
   // The note first, durably: from here a crash is finished by the next start.
   const noted = { to: target, format: STUDIO_DATA_FORMAT, writtenBy: options.version }
@@ -138,7 +139,9 @@ export function prepareDataFolder(dataDir: string, options: PrepareDataFolderOpt
       renameSync(join(dataDir, name), freeName(target, name))
     } catch (error) {
       // What moved stays moved: the note finishes the move at the next start.
-      throw byHand(copy.server.environment.dataFormat.couldNotBeMovedTo(join(dataDir, name), target, messageOf(error)))
+      throw byHand(
+        copy.server.environment.dataFormat.couldNotBeMovedTo(join(dataDir, name), target, errorMessage(error)),
+      )
     }
   }
   flushFolderSync(target)
@@ -165,7 +168,7 @@ function readFormat(dataDir: string): FoundFormat {
     // Not read now (no permission, a disk error, a folder in its place): the
     // data may be fine, so nothing moves and the start is refused, naming it.
     throw new StudioDataFolderUnreadableError(
-      copy.server.environment.dataFormat.couldNotBeReadSo(join(dataDir, DATA_FORMAT_FILENAME), messageOf(error)),
+      copy.server.environment.dataFormat.couldNotBeReadSo(join(dataDir, DATA_FORMAT_FILENAME), errorMessage(error)),
     )
   }
   try {
@@ -214,7 +217,7 @@ function readSetAsideNote(
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
     throw new StudioDataFolderUnreadableError(
-      copy.server.environment.dataFormat.couldNotBeReadSo2(path, messageOf(error)),
+      copy.server.environment.dataFormat.couldNotBeReadSo2(path, errorMessage(error)),
     )
   }
   try {
@@ -484,8 +487,4 @@ export const DESKTOP_LEFT_IN_PLACE = new Set([
 /** Whether an entry of the desktop's `userData` is BuildDog's to move: never one of Chromium's. */
 export function isDesktopStudioEntry(name: string): boolean {
   return DESKTOP_STUDIO_ENTRIES.has(name)
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
