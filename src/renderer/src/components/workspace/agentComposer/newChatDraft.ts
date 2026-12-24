@@ -189,7 +189,7 @@ function load(from: { storage: DraftStorage | null; vault: PromptStashImageVault
     void restoreImages(from.vault, entry.id, entry.draft.images)
   }
   for (const [key, id] of Object.entries(stored.current))
-    if (typeof id === 'string' && entries.has(id)) current.set(key, id)
+    if (typeof id === 'string' && entries.has(id)) resumable.set(key, id)
   refreshList()
 }
 
