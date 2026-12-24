@@ -45,9 +45,8 @@ import { markStartup } from '../startup-timeline'
 
 // The shell's half of the Studio server, in its own process, put together: the
 // supervisor that forks and watches it, the log its output goes to, the port
-// the mirror of what the shell
-// reads synchronously, the shell bridge and the two caches the server asks
-// about, and the hints the shell sends (power, focus, visibility).
+// the mirror of what the shell reads synchronously, the shell bridge and the
+// two caches the server asks about, and the hints the shell sends (power, focus, visibility).
 //
 // Built at boot, before any window; forked at `ready`, which is the earliest a
 // utility process can start.

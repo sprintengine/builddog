@@ -64,6 +64,8 @@ const NO_DEADLINE_MS = 24 * 60 * 60_000
 
 export function createRemoteCore(link: ShellServerLink): ShellCore {
   const { mirror, rpc } = link
+  const askMachine = <T>(ask: { distro: string; method: string; ask?: unknown }, timeoutMs = SERVER_START_MS) =>
+    rpc.call<T>(SERVER_METHODS.wslMachine, ask, { timeoutMs })
   // The machines this computer offers, for the shell's terminal launches: one
   // registry in each process, over the same settings.
   const hosts = createHostRegistry({
@@ -75,29 +77,15 @@ export function createRemoteCore(link: ShellServerLink): ShellCore {
     // control channel's usual seconds; a git with no deadline has none here.
     machine: {
       git: (distro, ask) =>
-        rpc.call<StudioEnvironmentRunOutcome>(
-          SERVER_METHODS.wslMachine,
+        askMachine<StudioEnvironmentRunOutcome>(
           { distro, method: 'git', ask },
-          { timeoutMs: ask.timeoutMs === null ? NO_DEADLINE_MS : ask.timeoutMs + SERVER_START_MS },
+          ask.timeoutMs === null ? NO_DEADLINE_MS : ask.timeoutMs + SERVER_START_MS,
         ),
-      home: (distro) =>
-        rpc.call<StudioEnvironmentHome>(
-          SERVER_METHODS.wslMachine,
-          { distro, method: 'home' },
-          { timeoutMs: SERVER_START_MS },
-        ),
+      home: (distro) => askMachine<StudioEnvironmentHome>({ distro, method: 'home' }),
       detectClis: (distro, requests, force) =>
-        rpc.call<StudioCliProbeAnswer[]>(
-          SERVER_METHODS.wslMachine,
-          { distro, method: 'detectClis', ask: { requests, force } },
-          { timeoutMs: SERVER_START_MS },
-        ),
+        askMachine<StudioCliProbeAnswer[]>({ distro, method: 'detectClis', ask: { requests, force } }),
       run: (distro, ask) =>
-        rpc.call<StudioEnvironmentRunOutcome>(
-          SERVER_METHODS.wslMachine,
-          { distro, method: 'run', ask },
-          { timeoutMs: ask.timeoutMs + SERVER_START_MS },
-        ),
+        askMachine<StudioEnvironmentRunOutcome>({ distro, method: 'run', ask }, ask.timeoutMs + SERVER_START_MS),
     },
   })
   installHostRegistry(hosts)
