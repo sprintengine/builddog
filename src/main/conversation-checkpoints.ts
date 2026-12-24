@@ -105,6 +105,8 @@ class CheckpointGitTimeout extends Error {}
 
 type CaptureTrouble = { failures: number; pauses: number; pausedUntil: number }
 
+const DIFF = ['diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--ignore-submodules=all']
+
 /** Hidden git objects use an isolated index; only an explicit revert alters files. */
 export class ConversationCheckpoints {
   // Per repository root, in memory: a restart tries every repository afresh.
@@ -215,41 +217,11 @@ export class ConversationCheckpoints {
       const before = this.ref(input.key, input.turnSeq, 'pre')
       const after = this.ref(input.key, input.turnSeq, 'post')
       const diff = await this.diff(root, before, after, (await this.authoredPaths(root, before, after)) ?? undefined)
-      if (input.path !== undefined && !diff.files.some((file) => file.path === input.path))
-        return { ok: false, message: copy.main.conversationCheckpoints.fileIsNotPartOf }
-      if (input.path !== undefined) {
-        const file = diff.files.find((file) => file.path === input.path)!
-        if (file.binary) return { ok: false, message: copy.main.conversationCheckpoints.binaryCheckpointFilesCannotBe }
-        const original = file.status === 'added' ? '' : await this.readText(root, before, input.path)
-        const modified = file.status === 'deleted' ? '' : await this.readText(root, after, input.path)
-        const patch = await this.git(root, [
-          'diff',
-          '--no-ext-diff',
-          '--no-textconv',
-          '--no-renames',
-          '--ignore-submodules=all',
-          before,
-          after,
-          '--',
-          `:(literal)${input.path}`,
-        ])
-        return { ok: true, diff, patch, original, modified }
-      }
-      const patch =
-        input.path === undefined
-          ? undefined
-          : await this.git(root, [
-              'diff',
-              '--no-ext-diff',
-              '--no-textconv',
-              '--no-renames',
-              '--ignore-submodules=all',
-              before,
-              after,
-              '--',
-              `:(literal)${input.path}`,
-            ])
-      return { ok: true, diff, ...(patch !== undefined ? { patch } : {}) }
+      if (input.path === undefined) return { ok: true, diff }
+      const sides = await this.fileSides(root, diff.files, input.path, before, after)
+      if (!sides.ok) return sides
+      const patch = await this.git(root, [...DIFF, before, after, '--', `:(literal)${input.path}`])
+      return { ...sides, diff, patch }
     } catch (error) {
       return { ok: false, message: errorMessage(error, CHECKPOINT_FAILED) }
     }
@@ -279,14 +251,28 @@ export class ConversationCheckpoints {
       const after = this.ref(input.key, last.turnSeq, 'post')
       const diff = await this.diff(root, before, after, [...paths].sort())
       if (input.path === undefined) return { ok: true, turns, diff }
-      const file = diff.files.find((each) => each.path === input.path)
-      if (!file) return { ok: false, message: copy.main.conversationCheckpoints.fileIsNotPartOf }
-      if (file.binary) return { ok: false, message: copy.main.conversationCheckpoints.binaryCheckpointFilesCannotBe }
-      const original = file.status === 'added' ? '' : await this.readText(root, before, input.path)
-      const modified = file.status === 'deleted' ? '' : await this.readText(root, after, input.path)
-      return { ok: true, turns, diff, original, modified }
+      const sides = await this.fileSides(root, diff.files, input.path, before, after)
+      return sides.ok ? { ...sides, turns, diff } : sides
     } catch (error) {
       return { ok: false, message: errorMessage(error, CHECKPOINT_FAILED) }
+    }
+  }
+
+  /** One changed file's text on each side of a diff. */
+  private async fileSides(
+    root: string,
+    files: readonly ConversationCheckpointFile[],
+    path: string,
+    before: string,
+    after: string,
+  ): Promise<{ ok: true; original: string; modified: string } | { ok: false; message: string }> {
+    const file = files.find((each) => each.path === path)
+    if (!file) return { ok: false, message: copy.main.conversationCheckpoints.fileIsNotPartOf }
+    if (file.binary) return { ok: false, message: copy.main.conversationCheckpoints.binaryCheckpointFilesCannotBe }
+    return {
+      ok: true,
+      original: file.status === 'added' ? '' : await this.readText(root, before, path),
+      modified: file.status === 'deleted' ? '' : await this.readText(root, after, path),
     }
   }
 
@@ -825,12 +811,11 @@ export class ConversationCheckpoints {
     after: string,
     pathspecs: string[],
   ): Promise<ConversationCheckpointFile[]> {
-    const base = ['diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--ignore-submodules=all']
     const limit = pathspecs.length ? ['--', ...pathspecs] : []
-    const stats = (await this.git(root, [...base, '--numstat', '-z', before, after, ...limit]))
+    const stats = (await this.git(root, [...DIFF, '--numstat', '-z', before, after, ...limit]))
       .split('\0')
       .filter(Boolean)
-    const statuses = (await this.git(root, [...base, '--name-status', '-z', before, after, ...limit])).split('\0')
+    const statuses = (await this.git(root, [...DIFF, '--name-status', '-z', before, after, ...limit])).split('\0')
     const status = new Map<string, ConversationCheckpointFile['status']>()
     for (let i = 0; i + 1 < statuses.length; i += 2)
       status.set(statuses[i + 1], statuses[i] === 'A' ? 'added' : statuses[i] === 'D' ? 'deleted' : 'modified')

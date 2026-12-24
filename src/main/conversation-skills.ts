@@ -69,94 +69,78 @@ export function createConversationSkillsResolver(
   return async ({ workspaceRoot, skills, mode, cli, invoked }) => {
     if (skills.length === 0) return { ids: [] }
     if (mode === 'none') throw new Error(copy.main.conversationSkills.thisConversationProviderDoesNot)
-    const invocation = mode === 'context' && cli ? CLI_SKILL_INVOCATION[cli] : undefined
-    if (invocation) {
-      const ids: string[] = []
-      const readable = async (id: string) => {
-        for (const dir of invocation.dirs)
-          if (await isFile(join(workspaceRoot, dir, 'skills', id, 'SKILL.md'))) return true
-        return false
-      }
-      for (const skill of skills) {
-        if (!/^[\w.-]+(?::[\w.-]+)?$/.test(skill.id) || skill.id === '.' || skill.id === '..')
-          throw new Error(copy.main.conversationSkills.attachedSkillIdentityIsInvalid)
-        if (ids.includes(skill.id)) continue
-        if (!(await readable(skill.id))) {
-          const attached = await installer.attach({ workspaceRoot, skillId: skill.id })
-          if (!attached.ok) throw new Error(copy.main.conversationSkills.couldNotAttach(skill.id, attached.message))
-          if (!(await readable(skill.id)))
-            throw new Error(copy.main.conversationSkills.skillCouldNotBeInstalled(skill.id, cli))
-        }
-        ids.push(skill.id)
-      }
-      const fresh = ids.filter((id) => !invoked?.has(id))
-      return { ids, ...(fresh.length ? { invocation: invocation.render(fresh) } : {}) }
-    }
-    const listed = await inventory.listWorkspaceSkills({ workspaceRoot })
-    if (!listed.ok) throw new Error(listed.message)
-    const ids: string[] = []
-    const sections: string[] = []
-    let totalBytes = 0
+    const attached = new Map<string, ConversationSkillRef>()
     for (const skill of skills) {
       if (!/^[\w.-]+(?::[\w.-]+)?$/.test(skill.id) || skill.id === '.' || skill.id === '..')
         throw new Error(copy.main.conversationSkills.attachedSkillIdentityIsInvalid)
-      if (ids.includes(skill.id)) continue
-      const known = listed.skills.find((entry) => entry.id === skill.id)
-      if (mode === 'native') {
-        // agent-config-dir-allow: a skill installed in the project.
-        const installed = join(workspaceRoot, '.claude', 'skills', skill.id, 'SKILL.md')
-        if (!(await isFile(installed))) {
-          const attached = await installer.attach({ workspaceRoot, skillId: skill.id })
-          if (!attached.ok) throw new Error(copy.main.conversationSkills.couldNotAttach(skill.id, attached.message))
-          if (!(await isFile(installed)))
-            throw new Error(copy.main.conversationSkills.skillCouldNotBeInstalled2(skill.id))
-        }
-      } else {
-        if (!known || known.installState === 'available')
-          throw new Error(copy.main.conversationSkills.skillMustBeInstalledBefore(skill.id))
-        const installedPaths: string[] = []
-        for (const harness of SKILL_PACK_HARNESSES) {
-          const candidate = join(workspaceRoot, SKILL_HARNESS_DIR[harness], 'skills', skill.id, 'SKILL.md')
-          if (await isFile(candidate)) installedPaths.push(await realpath(candidate))
-        }
-        let source: string | undefined
-        if (skill.sourcePath) {
-          const candidate = resolve(workspaceRoot, skill.sourcePath)
-          source = basename(candidate) === 'SKILL.md' ? candidate : join(candidate, 'SKILL.md')
-        } else if (known) {
-          for (const harness of SKILL_PACK_HARNESSES) {
-            const candidate = join(workspaceRoot, SKILL_HARNESS_DIR[harness], 'skills', skill.id, 'SKILL.md')
-            if (await isFile(candidate)) {
-              source = candidate
-              break
-            }
-          }
-        }
-        // Studio's own copy of a skill it ships is the one read, whatever a
-        // project folder of the same name holds.
-        const shipped = await shippedSkillEntry(skill.id)
-        if (shipped) source = shipped
-        if (!source || !(await isFile(source)))
-          throw new Error(copy.main.conversationSkills.skillIsNotAvailableIn(skill.id))
-        if (!shipped) {
-          // The SKILL.md must be the project's own file, in a folder really
-          // inside the project: a link would put another file's text here.
-          if (!(await isOwnSkillEntry(source)) || !(await skillDirStaysInRoot(workspaceRoot, dirname(source))))
-            throw new Error(copy.main.conversationSkills.skillIsReachedThroughA(skill.id))
-          source = await realpath(source)
-          if (!installedPaths.includes(source))
-            throw new Error(copy.main.conversationSkills.skillSourceIsNotAn(skill.id))
-        }
-        const size = (await stat(source)).size
-        if (size > 24 * 1024) throw new Error(copy.main.conversationSkills.skillExceedsThe24KB(skill.id))
-        // Only the frontmatter keys a project command keeps travel with it.
-        const body = skillWithoutPermissionKeys(await readFile(source, 'utf8'))
-        totalBytes += Buffer.byteLength(body)
-        if (totalBytes > 64 * 1024) throw new Error(copy.main.conversationSkills.skillExceedsThe64KB(skill.id))
-        // not-copy: this is added to the agent's copy of the message, which it takes as its input, so it is part of a prompt.
-        sections.push(`Attached skill: ${skill.id}\nSource directory: ${dirname(source)}\n${body}`)
+      if (!attached.has(skill.id)) attached.set(skill.id, skill)
+    }
+    const ids = [...attached.keys()]
+    // Installs each skill that none of the CLI's own folders (`dirs`) holds yet.
+    const install = async (dirs: readonly string[], notInstalled: (id: string) => string) => {
+      const present = async (id: string) => {
+        for (const dir of dirs) if (await isFile(join(workspaceRoot, dir, 'skills', id, 'SKILL.md'))) return true
+        return false
       }
-      ids.push(skill.id)
+      for (const id of ids) {
+        if (await present(id)) continue
+        const result = await installer.attach({ workspaceRoot, skillId: id })
+        if (!result.ok) throw new Error(copy.main.conversationSkills.couldNotAttach(id, result.message))
+        if (!(await present(id))) throw new Error(notInstalled(id))
+      }
+    }
+    const invocation = mode === 'context' && cli ? CLI_SKILL_INVOCATION[cli] : undefined
+    if (invocation) {
+      await install(invocation.dirs, (id) => copy.main.conversationSkills.skillCouldNotBeInstalled(id, cli!))
+      const fresh = ids.filter((id) => !invoked?.has(id))
+      return { ids, ...(fresh.length ? { invocation: invocation.render(fresh) } : {}) }
+    }
+    if (mode === 'native') {
+      // agent-config-dir-allow: a skill installed in the project.
+      await install(['.claude'], copy.main.conversationSkills.skillCouldNotBeInstalled2)
+      return { ids }
+    }
+    const listed = await inventory.listWorkspaceSkills({ workspaceRoot })
+    if (!listed.ok) throw new Error(listed.message)
+    const sections: string[] = []
+    let totalBytes = 0
+    for (const skill of attached.values()) {
+      const known = listed.skills.find((entry) => entry.id === skill.id)
+      if (!known || known.installState === 'available')
+        throw new Error(copy.main.conversationSkills.skillMustBeInstalledBefore(skill.id))
+      const installed: string[] = []
+      for (const harness of SKILL_PACK_HARNESSES) {
+        const candidate = join(workspaceRoot, SKILL_HARNESS_DIR[harness], 'skills', skill.id, 'SKILL.md')
+        if (await isFile(candidate)) installed.push(candidate)
+      }
+      let source = installed[0]
+      if (skill.sourcePath) {
+        const candidate = resolve(workspaceRoot, skill.sourcePath)
+        source = basename(candidate) === 'SKILL.md' ? candidate : join(candidate, 'SKILL.md')
+      }
+      // Studio's own copy of a skill it ships is the one read, whatever a
+      // project folder of the same name holds.
+      const shipped = await shippedSkillEntry(skill.id)
+      if (shipped) source = shipped
+      if (!source || !(await isFile(source)))
+        throw new Error(copy.main.conversationSkills.skillIsNotAvailableIn(skill.id))
+      if (!shipped) {
+        // The SKILL.md must be the project's own file, in a folder really
+        // inside the project: a link would put another file's text here.
+        if (!(await isOwnSkillEntry(source)) || !(await skillDirStaysInRoot(workspaceRoot, dirname(source))))
+          throw new Error(copy.main.conversationSkills.skillIsReachedThroughA(skill.id))
+        source = await realpath(source)
+        const realInstalled = await Promise.all(installed.map((path) => realpath(path)))
+        if (!realInstalled.includes(source)) throw new Error(copy.main.conversationSkills.skillSourceIsNotAn(skill.id))
+      }
+      const size = (await stat(source)).size
+      if (size > 24 * 1024) throw new Error(copy.main.conversationSkills.skillExceedsThe24KB(skill.id))
+      // Only the frontmatter keys a project command keeps travel with it.
+      const body = skillWithoutPermissionKeys(await readFile(source, 'utf8'))
+      totalBytes += Buffer.byteLength(body)
+      if (totalBytes > 64 * 1024) throw new Error(copy.main.conversationSkills.skillExceedsThe64KB(skill.id))
+      // not-copy: this is added to the agent's copy of the message, which it takes as its input, so it is part of a prompt.
+      sections.push(`Attached skill: ${skill.id}\nSource directory: ${dirname(source)}\n${body}`)
     }
     return { ids, ...(sections.length ? { context: sections.join('\n\n') } : {}) }
   }
