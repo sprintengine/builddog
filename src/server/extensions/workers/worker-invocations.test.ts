@@ -104,6 +104,8 @@ function call(method: string, invoker: ExtensionInvoker): Promise<ModuleMethodCa
 test('a worker serving two invokers at once cannot borrow, forge, omit or replay an invocation id', async () => {
   harness = startWorkerHarness([{ id: 'adversary', main: ADVERSARY, permissions: ['workspace:read'] }])
 
+  // A first call starts the worker: two that wait for its start arrive together.
+  await call('lateAnswer', ownerInvoker())
   // The person's call starts first and is still running when the device's arrives.
   const held = call('hold', ownerInvoker())
   await new Promise((resolve) => setTimeout(resolve, 200))

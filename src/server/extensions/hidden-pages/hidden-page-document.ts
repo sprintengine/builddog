@@ -13,19 +13,20 @@
 // Content-addressed, as a frame's document is: its hash is sha256 of its
 // bytes, and a change to the extension's code is another document.
 
-import { createHash } from 'node:crypto'
-
 import {
   HIDDEN_PAGE_METHOD_MAX_CHARS,
   type HiddenPageErrorCode,
 } from '../../../../packages/extension-sdk/src/hidden-pages'
 import { HIDDEN_PAGE_PORT_TOKEN } from '../../../shared/hidden-pages'
-import { FRAME_PRELUDE, FRAME_ROOT_ID, inlineJson } from '../frames/frame-bootstrap'
+import {
+  EXTENSION_CODE_SCRIPT,
+  FRAME_LOG_LIMIT,
+  FRAME_LOG_WINDOW_MS,
+  FRAME_PRELUDE,
+  FRAME_ROOT_ID,
+  inlineJson,
+} from '../frames/frame-bootstrap'
 import { frameDocumentCsp } from '../frames/frame-document'
-
-/** The most lines a page logs in one window of `HIDDEN_PAGE_LOG_WINDOW_MS`; past it, one notice. */
-export const HIDDEN_PAGE_LOG_LIMIT = 20
-export const HIDDEN_PAGE_LOG_WINDOW_MS = 10_000
 
 export type HiddenPageDocumentInput = {
   /** The page's id in extension.json. */
@@ -56,20 +57,13 @@ export function hiddenPageBootstrapScript(input: HiddenPageDocumentInput): strin
     methodMaxChars: HIDDEN_PAGE_METHOD_MAX_CHARS,
     unknownMethod: UNKNOWN_METHOD,
     failed: FAILED,
-    logLimit: HIDDEN_PAGE_LOG_LIMIT,
-    logWindowMs: HIDDEN_PAGE_LOG_WINDOW_MS,
+    logLimit: FRAME_LOG_LIMIT,
+    logWindowMs: FRAME_LOG_WINDOW_MS,
   })
   return `${FRAME_PRELUDE};(function (C) {
   var port = null
   var handlers = new Map()
-  // Where the extension's code is: each module's blob URL, by the file it came from.
-  var sources = {}
-  function located(text) {
-    var out = String(text)
-    Object.keys(sources).forEach(function (url) { out = out.split(url).join(sources[url]) })
-    return out
-  }
-  function describe(value) {
+${EXTENSION_CODE_SCRIPT}  function describe(value) {
     if (value instanceof Error) return located(String(value.stack || value.message || value))
     if (typeof value === 'string') return value
     try { return JSON.stringify(value) } catch (_) { return String(value) }
@@ -78,41 +72,11 @@ export function hiddenPageBootstrapScript(input: HiddenPageDocumentInput): strin
     if (!port) return
     try { port.postMessage(message) } catch (_) {}
   }
-  // What the page prints reaches the extension's log, at most C.logLimit lines
-  // in each C.logWindowMs, and the same line once a window.
-  var logged = 0
-  var logWindow = 0
-  var seen = {}
-  var noticed = false
-  function log(level, message) {
-    var now = Date.now()
-    if (now - logWindow > C.logWindowMs) { logWindow = now; logged = 0; seen = {}; noticed = false }
-    var line = located(message).slice(0, 2000)
-    if (seen[line]) return
-    seen[line] = true
-    if (logged >= C.logLimit) {
-      if (noticed) return
-      noticed = true
-      line = 'More lines were dropped: a hidden page logs at most ' + C.logLimit + ' every ' + (C.logWindowMs / 1000) + ' s.'
-    }
-    logged++
-    post({ kind: 'log', level: level, message: line })
-  }
-  ;['error', 'warn'].forEach(function (level) {
-    var original = console[level]
-    console[level] = function () {
-      var args = Array.prototype.slice.call(arguments)
-      try { log(level, args.map(describe).join(' ')) } catch (_) {}
-      return original.apply(console, args)
-    }
-  })
+  function sendLog(level, line) { post({ kind: 'log', level: level, message: line }) }
   window.addEventListener('error', function (event) {
     var file = event.filename && sources[event.filename]
     var place = file ? file + ':' + event.lineno + ':' + event.colno + ' ' : ''
     log('error', place + String(event.message || (event.error && event.error.message) || 'An error was thrown.'))
-  })
-  window.addEventListener('unhandledrejection', function (event) {
-    log('error', 'Unhandled rejection: ' + describe(event.reason))
   })
   var studio = Object.freeze({
     api: Object.freeze({ version: 1 }),
@@ -159,20 +123,7 @@ export function hiddenPageBootstrapScript(input: HiddenPageDocumentInput): strin
   }
   function start() {
     if (C.problem) return fail(C.problem)
-    // Each module after the ones it imports: their tokens become their URLs.
-    var urls = []
-    // The token is letters, digits and dashes (source-modules.ts): nothing to escape.
-    var pattern = new RegExp(C.token + '([0-9]+)', 'g')
-    C.modules.forEach(function (module, index) {
-      var code = module.code.replace(pattern, function (_, n) { return urls[Number(n)] || '' })
-      var url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
-      urls[index] = url
-      sources[url] = module.path
-    })
-    import(urls[urls.length - 1]).then(function (entry) {
-      if (!entry || typeof entry.mount !== 'function') throw new Error(C.entryPath + ' must export mount(root, studio).')
-      return entry.mount(document.getElementById(C.rootId), studio)
-    }).then(function () {
+    mountEntry(studio).then(function () {
       post({ kind: 'ready' })
     }).catch(fail)
   }
@@ -208,9 +159,4 @@ export function buildHiddenPageDocument(input: HiddenPageDocumentInput): string 
     '</html>',
     '',
   ].join('\n')
-}
-
-/** A document's hash: sha256 of its UTF-8 bytes, hex. */
-export function hiddenPageHash(html: string): string {
-  return createHash('sha256').update(html, 'utf8').digest('hex')
 }

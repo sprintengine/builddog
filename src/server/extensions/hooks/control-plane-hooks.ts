@@ -1,6 +1,7 @@
 import type { ControlPlaneHooks, ControlPlaneSession } from '../../../main/agent-control-plane'
 import { activeInvoker, ownerInvoker, type ExtensionInvoker } from '../../../main/module-host/extension-invocation'
 import { extensionHookRefusal, type ExtensionHooks } from './extension-hooks'
+import { hookTerminalPrompt } from './launch-hooks'
 
 // Extensions' hooks on the agent control plane: the one way Studio, an
 // extension or a tool hands a live agent a message or types into a terminal
@@ -33,25 +34,7 @@ export function controlPlaneHooks(
     chatPrompt: () => sender(),
     prompt(session, text) {
       if (!hooks.wants('agent.prompt.before')) return null
-      return hooks
-        .run(
-          'agent.prompt.before',
-          {
-            agent: session.cli ?? null,
-            where: 'terminal',
-            workspaceId: session.workspaceId ?? null,
-            agentId: session.agentId ?? null,
-            terminalId: session.sessionId,
-            ...sender(),
-            prompt: text,
-          },
-          invokerOf(session),
-        )
-        .then((outcome) =>
-          outcome.kind === 'deny'
-            ? { ok: false as const, message: extensionHookRefusal(outcome) }
-            : { ok: true as const, text: outcome.event.prompt },
-        )
+      return hookTerminalPrompt(hooks, session, text, sender(), () => invokerOf(session))
     },
     write(session, text, enter) {
       if (!hooks.wants('terminal.write.before')) return null

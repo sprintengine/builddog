@@ -3,6 +3,9 @@ import { isIP } from 'node:net'
 import { copy } from '../../../shared/copy'
 import { policyAllows } from '../../../shared/policy/policy-limits'
 import { machinePolicy } from '../../policy/machine-policy'
+import { readCappedBody } from './catalogue-fetch'
+
+const words = copy.server.extensions.catalogue.remoteArtwork
 
 // The pictures that catalogues name at an https address: a plugin's logo, a
 // marketplace entry's icon, and the GitHub avatar of the account that
@@ -80,31 +83,14 @@ export function createRemoteArtwork(deps: { fetch?: typeof fetch; now?: () => nu
         if (response.status >= 300 && response.status < 400) {
           const next = response.headers.get('location')
           const target = next && hop < MAX_REDIRECTS ? artworkAddressAllowed(new URL(next, url).toString()) : null
-          if (!target) throw new Error(copy.server.extensions.catalogue.remoteArtwork.notAnImageAddress)
+          if (!target) throw new Error(words.notAnImageAddress)
           url = target
           continue
         }
-        if (!response.ok) throw new Error(copy.server.extensions.catalogue.remoteArtwork.answered(response.status))
+        if (!response.ok) throw new Error(words.answered(response.status))
         const mime = (response.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
-        if (!IMAGE_TYPES.has(mime)) throw new Error(copy.server.extensions.catalogue.remoteArtwork.notAnImage)
-        const declared = Number(response.headers.get('content-length') ?? '0')
-        if (Number.isFinite(declared) && declared > MAX_BYTES)
-          throw new Error(copy.server.extensions.catalogue.remoteArtwork.tooLarge)
-        const reader = response.body?.getReader()
-        const chunks: Uint8Array[] = []
-        let total = 0
-        for (;;) {
-          if (!reader) break
-          const { done, value } = await reader.read()
-          if (done) break
-          total += value.byteLength
-          if (total > MAX_BYTES) {
-            await reader.cancel().catch(() => undefined)
-            throw new Error(copy.server.extensions.catalogue.remoteArtwork.tooLarge)
-          }
-          chunks.push(value)
-        }
-        return { mime, bytes: Buffer.concat(chunks) }
+        if (!IMAGE_TYPES.has(mime)) throw new Error(words.notAnImage)
+        return { mime, bytes: await readCappedBody(response, MAX_BYTES, words.tooLarge) }
       }
     } finally {
       clearTimeout(timer)
@@ -127,10 +113,9 @@ export function createRemoteArtwork(deps: { fetch?: typeof fetch; now?: () => nu
       // The managed policy may switch these downloads off, and then each
       // entry wears its initials (docs/managed-policy.md).
       if (!policyAllows(machinePolicy(), 'catalogueImages'))
-        return Promise.resolve({ ok: false, message: copy.server.extensions.catalogue.remoteArtwork.switchedOff })
+        return Promise.resolve({ ok: false, message: words.switchedOff })
       const parsed = artworkAddressAllowed(url)
-      if (!parsed)
-        return Promise.resolve({ ok: false, message: copy.server.extensions.catalogue.remoteArtwork.notAnImageAddress })
+      if (!parsed) return Promise.resolve({ ok: false, message: words.notAnImageAddress })
       const key = parsed.toString()
       const hit = kept.get(key)
       if (hit) return Promise.resolve({ ok: true, mime: hit.mime, base64: hit.bytes.toString('base64') })
@@ -145,10 +130,7 @@ export function createRemoteArtwork(deps: { fetch?: typeof fetch; now?: () => nu
           return { ok: true, mime: image.mime, base64: image.bytes.toString('base64') }
         })
         .catch((error: unknown): RemoteArtworkAnswer => {
-          const message =
-            error instanceof Error && error.name !== 'AbortError'
-              ? error.message
-              : copy.server.extensions.catalogue.remoteArtwork.couldNotRead
+          const message = error instanceof Error && error.name !== 'AbortError' ? error.message : words.couldNotRead
           failed.set(key, { at: now(), message })
           return { ok: false, message }
         })

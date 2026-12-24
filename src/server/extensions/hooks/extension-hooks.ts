@@ -6,6 +6,7 @@ import {
   type ExtensionHookPoint,
 } from '../../../../packages/extension-sdk/src/hooks'
 import type { ExtensionInvoker } from '../../../main/module-host/extension-invocation'
+import { errorMessage } from '../../../shared/errors'
 import { WORKER_READY_TIMEOUT_MS } from '../workers/worker-protocol'
 import { copy } from '../../../shared/copy'
 import type { WorkerHookParticipant } from '../workers/worker-manager'
@@ -106,15 +107,6 @@ export type ExtensionHooks = {
   bind(source: ExtensionHookSource | null): void
 }
 
-export type ExtensionHooksOptions = {
-  /** One line for the extension's log: which hook, how long, what happened. */
-  log?: (extensionId: string, line: string) => void
-  now?: () => number
-  /** For tests. */
-  timeLimitMs?: number
-  startTimeoutMs?: number
-}
-
 function within<T>(work: Promise<T>, ms: number, late: (seconds: number) => string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_resolve, reject) => {
@@ -123,19 +115,12 @@ function within<T>(work: Promise<T>, ms: number, late: (seconds: number) => stri
   return Promise.race([work, timeout]).finally(() => clearTimeout(timer))
 }
 
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
-
 const words = copy.server.extensions.hooks.extensionHooks
 
-export function createExtensionHooks(options: ExtensionHooksOptions = {}): ExtensionHooks {
+export function createExtensionHooks(): ExtensionHooks {
   let source: ExtensionHookSource | null = null
-  const now = options.now ?? (() => performance.now())
-  const log = (extensionId: string, line: string): void => {
-    if (source?.logHook) source.logHook(extensionId, line)
-    else options.log?.(extensionId, line)
-  }
-  const timeLimitMs = options.timeLimitMs ?? EXTENSION_HOOK_TIME_LIMIT_MS
-  const startTimeoutMs = options.startTimeoutMs ?? WORKER_READY_TIMEOUT_MS
+  const now = () => performance.now()
+  const log = (extensionId: string, line: string): void => source?.logHook?.(extensionId, line)
 
   async function runChain<P extends ExtensionHookPoint>(
     point: P,
@@ -184,8 +169,12 @@ export function createExtensionHooks(options: ExtensionHooksOptions = {}): Exten
       let answer: unknown
       try {
         // Its start is the worker's own wait (the supervisor's ready limit), not the hook's.
-        await within(workers.startForHook(extensionId), Math.min(startTimeoutMs, left), words.workerDidNotStartWithin)
-        const limit = Math.min(timeLimitMs, Math.max(1, deadline - now()))
+        await within(
+          workers.startForHook(extensionId),
+          Math.min(WORKER_READY_TIMEOUT_MS, left),
+          words.workerDidNotStartWithin,
+        )
+        const limit = Math.min(EXTENSION_HOOK_TIME_LIMIT_MS, Math.max(1, deadline - now()))
         const hookStartedAt = now()
         answer = await within(
           workers.runHook(extensionId, point, structuredClone(current), invoker, limit),
@@ -196,7 +185,7 @@ export function createExtensionHooks(options: ExtensionHooksOptions = {}): Exten
         if (!workers.stillServes(extensionId, participant.fingerprint)) throw new Error(words.answeredAfterItLeft)
         log(extensionId, `hook ${point} answered in ${Math.round(now() - hookStartedAt)}ms`)
       } catch (error) {
-        const outcome = failed(messageOf(error))
+        const outcome = failed(errorMessage(error))
         if (outcome) return outcome
         continue
       }
@@ -234,11 +223,11 @@ export function createExtensionHooks(options: ExtensionHooksOptions = {}): Exten
     try {
       participants = source?.hookParticipants(point) ?? []
     } catch (error) {
-      log('studio', `hook ${point}: its extensions could not be listed: ${messageOf(error)}`)
+      log('studio', `hook ${point}: its extensions could not be listed: ${errorMessage(error)}`)
     }
     return runChain(point, event, invoker, options.budgetMs, participants).catch((error: unknown) => {
       // Should the chain itself throw, a guard that refuses when it fails still does.
-      log('studio', `hook ${point} chain failed: ${messageOf(error)}`)
+      log('studio', `hook ${point} chain failed: ${errorMessage(error)}`)
       const closed = EXTENSION_HOOK_SPECS[point].decides
         ? participants.find((participant) => participant.onError === 'deny')
         : undefined
@@ -247,7 +236,7 @@ export function createExtensionHooks(options: ExtensionHooksOptions = {}): Exten
             kind: 'deny' as const,
             extensionId: closed.extensionId,
             displayName: closed.displayName,
-            reason: words.hookCouldNotBeRunAndItRefuses(messageOf(error)),
+            reason: words.hookCouldNotBeRunAndItRefuses(errorMessage(error)),
             failed: true,
           }
         : { kind: 'continue' as const, event }

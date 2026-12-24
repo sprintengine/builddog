@@ -60,6 +60,8 @@ export type StudioEventSources = {
 
 type WorkspaceView = ExtensionEventPayloads['workspace.changed']['workspace']
 
+const withoutTerminals = ({ terminals: _terminals, ...workspace }: WorkspaceView): ExtensionEventWorkspace => workspace
+
 function workspaceOf(record: StudioEventWorkspaceRecord): ExtensionEventWorkspace {
   return {
     workspaceId: record.id,
@@ -212,27 +214,23 @@ export function followStudioEvents(events: ExtensionEvents, sources: StudioEvent
   }
   // What was last seen, kept whether or not anything listens (a few small
   // records per workspace), so the first listener hears the first change.
-  let seen = new Map<string, string>()
-  let seenViews = new Map<string, WorkspaceView>()
+  let seen = new Map<string, { view: WorkspaceView; key: string }>()
   let started = false
   const compare = () => {
-    const views = snapshot()
-    const keys = new Map([...views].map(([id, view]) => [id, JSON.stringify(view)]))
+    const next = new Map([...snapshot()].map(([id, view]) => [id, { view, key: JSON.stringify(view) }]))
     if (started) {
-      for (const [id, view] of views) {
+      for (const [id, { view, key }] of next) {
         const before = seen.get(id)
-        if (before === undefined) {
-          if (events.wants('workspace.created')) events.emit('workspace.created', workspaceOf(viewRecord(view)))
-        } else if (before !== keys.get(id) && events.wants('workspace.changed'))
+        if (!before) {
+          if (events.wants('workspace.created')) events.emit('workspace.created', withoutTerminals(view))
+        } else if (before.key !== key && events.wants('workspace.changed'))
           events.emit('workspace.changed', { workspace: view })
       }
-      for (const [id, view] of seenViews)
-        if (!views.has(id) && events.wants('workspace.removed'))
-          events.emit('workspace.removed', workspaceOf(viewRecord(view)))
+      for (const [id, { view }] of seen)
+        if (!next.has(id) && events.wants('workspace.removed')) events.emit('workspace.removed', withoutTerminals(view))
     }
     started = true
-    seen = keys
-    seenViews = views
+    seen = next
   }
   // What a new listener hears first: every workspace as it is now.
   events.provide('workspace.changed', () => [...snapshot().values()].map((workspace) => ({ workspace })))
@@ -283,14 +281,5 @@ export function followStudioEvents(events: ExtensionEvents, sources: StudioEvent
 
   return () => {
     for (const stop of stops.splice(0)) stop()
-  }
-}
-
-function viewRecord(view: WorkspaceView): StudioEventWorkspaceRecord {
-  return {
-    id: view.workspaceId,
-    name: view.name,
-    folderPath: view.folderPath,
-    worktree: view.kind === 'worktree' ? { branch: view.branch } : null,
   }
 }

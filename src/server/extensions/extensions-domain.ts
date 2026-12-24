@@ -7,6 +7,7 @@ import type {
   PluginRegistryListResult,
   StudioPluginStatus,
 } from '../../../packages/studio-protocol/src/public'
+import { errorMessage } from '../../shared/errors'
 import { renderAgentLaunchPreview } from '../../main/agent-launch-render'
 import { detectAgentCliAvailability } from '../../main/cli-availability'
 import { createExtensionScaffoldHandlers } from '../../main/extension-scaffold'
@@ -110,7 +111,7 @@ export type StudioExtensionsDeps = {
 
 const failed = (error: unknown) => ({
   ok: false as const,
-  message: error instanceof Error ? error.message : String(error),
+  message: errorMessage(error),
 })
 
 export function createStudioExtensions(deps: StudioExtensionsDeps): StudioExtensions {

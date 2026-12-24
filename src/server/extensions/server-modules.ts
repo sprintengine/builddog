@@ -226,13 +226,15 @@ export function createServerModules(deps: {
     log: (message) => deps.log(`[extensions] ${message}`),
   })
   hub.serveSurfacesFrom(surfaces)
+  const providerRuns = (extensionId: string): boolean =>
+    enabled.has(extensionId) && workers.status(extensionId)?.state !== 'stopped'
   // Dictation's speech providers: those of the extensions that are switched
   // on here, whose worker may run, and whose approval holds `speech:provide`
   // as it stands now.
   const speechSource = createExtensionSpeechSource({
     plan: () => plan,
     kernel: () => load?.kernel ?? null,
-    running: (extensionId) => enabled.has(extensionId) && workers.status(extensionId)?.state !== 'stopped',
+    running: providerRuns,
   })
   const speech = createSpeechService({
     source: speechSource,
@@ -248,7 +250,7 @@ export function createServerModules(deps: {
   const usageLimits = createExtensionUsageLimits({
     plan: () => plan,
     kernel: () => load?.kernel ?? null,
-    running: (extensionId) => enabled.has(extensionId) && workers.status(extensionId)?.state !== 'stopped',
+    running: providerRuns,
     store: usageLimitsStore(),
     log: (message) => deps.log(`[usage-limits] ${message}`),
   })
@@ -304,7 +306,6 @@ export function createServerModules(deps: {
   let moduleRootsById: Record<string, string> = {}
   // Keeps what the kernel loaded the extensions as in step with the disk while Studio runs.
   let reloader: ExtensionReloader | null = null
-  const discoverNow = () => discovery.current()
   // Every save in a development folder: read that folder again, and load what changed.
   const devWatch = watchDevFolders((folder) => {
     discovery.folderChanged(folder)
@@ -475,7 +476,7 @@ export function createServerModules(deps: {
     load(nextGateway) {
       gateway = nextGateway
       const overrides = readOverrides()
-      const planned = planInstalledExtensions(discoverNow(), () => workers, policyBlocksInstalled(dataDir))
+      const planned = planInstalledExtensions(discovery.current(), () => workers, policyBlocksInstalled(dataDir))
       plan = planned
       ineligible = planned.ineligible
       moduleRootsById = planned.moduleRoots
@@ -488,11 +489,12 @@ export function createServerModules(deps: {
           (moduleId): readonly string[] | undefined => byId.get(moduleId)?.permissions,
         ),
       ]
-      const byId = new Map<string, CapabilityManifest>(
-        [AGENT_RUNTIME_MANIFEST, ...bundled.map((m) => m.manifest), ...planned.modules.map((m) => m.manifest)].map(
-          (manifest) => [manifest.id, manifest],
-        ),
-      )
+      const manifestsNow = (): CapabilityManifest[] => [
+        AGENT_RUNTIME_MANIFEST,
+        ...bundled.map((module) => module.manifest),
+        ...planned.modules.map((module) => module.manifest),
+      ]
+      const byId = new Map(manifestsNow().map((manifest) => [manifest.id, manifest]))
       const agentRuntime = createAgentRuntimeModule(
         {
           agentLaunchSettings: core.agentLaunchSettings,
@@ -547,7 +549,8 @@ export function createServerModules(deps: {
         hiddenPages,
         // A frame door's list, set by its worker, kept for every client that shows the door.
         publishDoorNav: ({ moduleId, doorId, nav }) => {
-          const door = discoverNow()
+          const door = discovery
+            .current()
             .modules.find((module) => module.key === moduleId)
             ?.extension.contributes.doors.find((each) => each.id === doorId)
           if (!door || door.ui === 'surface' || door.sidebarFromWorker !== true)
@@ -566,7 +569,7 @@ export function createServerModules(deps: {
         // at registration, naming the tool it collides with.
         coreMcpToolNames: () => nextGateway.coreToolNames(),
       })
-      manifests = [agentRuntime.manifest, ...bundled.map((m) => m.manifest), ...planned.modules.map((m) => m.manifest)]
+      manifests = manifestsNow()
       recompute(overrides)
       // An extension's schedules are held to its permissions, and wait while it is not here.
       core.attachModules({
@@ -577,18 +580,14 @@ export function createServerModules(deps: {
       reloader = createExtensionReloader({
         plan: planned,
         blockedByPolicy: policyBlocksInstalled(dataDir),
-        discover: discoverNow,
+        discover: () => discovery.current(),
         workers: () => workers,
         load: () => load,
         overrides: readOverrides,
         reloaded: ({ removed }) => {
           for (const key of removed) byId.delete(key)
           for (const module of planned.modules) byId.set(module.manifest.id, module.manifest)
-          manifests = [
-            agentRuntime.manifest,
-            ...bundled.map((m) => m.manifest),
-            ...planned.modules.map((m) => m.manifest),
-          ]
+          manifests = manifestsNow()
           recompute(readOverrides())
           gateway?.notifyToolsListChanged()
           hub.deliverChanged()
