@@ -1259,14 +1259,15 @@ export function DiffSourceViewer({
   // width at which Monaco's own diff editor gave up on two columns (its
   // `renderSideBySideInlineBreakpoint`), the diff is shown unified, as it was
   // before the ribbon editor.
-  const [hostWidth, setHostWidth] = useState<number | null>(null)
+  const [roomForTwoColumns, setRoomForTwoColumns] = useState(true)
   useEffect(() => {
     if (!tourHostNode || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(([entry]) => setHostWidth(entry.contentRect.width))
+    const observer = new ResizeObserver(([entry]) =>
+      setRoomForTwoColumns(entry.contentRect.width >= SIDE_BY_SIDE_MIN_WIDTH),
+    )
     observer.observe(tourHostNode)
     return () => observer.disconnect()
   }, [tourHostNode])
-  const roomForTwoColumns = hostWidth === null || hostWidth >= SIDE_BY_SIDE_MIN_WIDTH
   const bodyView: DiffViewMode =
     tour.layout ?? (diffView === 'side-by-side' && roomForTwoColumns ? 'side-by-side' : 'unified')
 
@@ -1637,7 +1638,9 @@ export function DiffSourceViewer({
       const left = editor.getOriginalEditor().getDomNode()?.getBoundingClientRect()
       const right = editor.getModifiedEditor().getDomNode()?.getBoundingClientRect()
       if (!left || !right) return
-      setTitleWidths({ left: Math.round(left.width), gap: Math.max(0, Math.round(right.left - left.right)) })
+      const next = { left: Math.round(left.width), gap: Math.max(0, Math.round(right.left - left.right)) }
+      // Both editors report each layout, and most leave the widths as they were.
+      setTitleWidths((last) => (last?.left === next.left && last.gap === next.gap ? last : next))
     }
     measure()
     const listeners = [
