@@ -1844,7 +1844,13 @@ export class ConversationRuntime {
     // lands (`steerRunningTurn`). Any other is refused here, and the message
     // then goes as every steer does.
     let declining = input.steer && input.declines && declinable(session, input.declines) ? input.declines : null
-    if (declining && (!adapter.declineWith || attachments.length > 0 || steerRefusal(session, adapter, declining))) {
+    if (
+      declining &&
+      (!adapter.declineWith ||
+        adapter.hearsRefusal?.({ sessionId: session.sessionId, requestId: declining }) === false ||
+        attachments.length > 0 ||
+        steerRefusal(session, adapter, declining))
+    ) {
       await this.respondNow({ sessionId: session.sessionId, requestId: declining, approved: false, decision: 'deny' })
       declining = null
     }
@@ -7092,13 +7098,13 @@ function steerRefusal(
   return null
 }
 
-/** Whether `requestId` is a permission or a plan that still waits on the person. A question is answered, never declined with words. */
+/**
+ * Whether `requestId` is a request that the agent still waits on. A question
+ * is skipped by the words as a permission is declined. One that the agent asked
+ * without waiting is not here (`openQuestions`): a message leaves it open.
+ */
 function declinable(session: RuntimeSession, requestId: string): boolean {
-  return (
-    session.pendingApprovalRequestIds.has(requestId) &&
-    !session.answeredApprovals.has(requestId) &&
-    session.approvalRequests.get(requestId)?.requestKind !== 'question'
-  )
+  return session.pendingApprovalRequestIds.has(requestId) && !session.answeredApprovals.has(requestId)
 }
 
 /** Decline a request with the message as its reason: how a message that declines one reaches the agent. */

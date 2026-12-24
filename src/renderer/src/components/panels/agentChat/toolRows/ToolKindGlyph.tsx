@@ -36,3 +36,18 @@ export function ThoughtGlyph({ className }: { className?: string }): JSX.Element
 export function CompactGlyph({ className }: { className?: string }): JSX.Element {
   return <TurnGlyph className={className} d="M2.5 8h11M8 2.5V6M6 4l2 2 2-2M8 13.5V10M6 12l2-2 2 2" />
 }
+
+export function CheckGlyph({ className, label }: { className?: string; label?: string }) {
+  const a11y = label ? ({ role: 'img', 'aria-label': label } as const) : ({ 'aria-hidden': true } as const)
+  return (
+    <svg className={className} viewBox="0 0 12 12" fill="none" {...a11y}>
+      <path
+        d="M2.5 6.5L5 9l4.5-5.5"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}

@@ -42,6 +42,7 @@ afterEach(() => {
 test('the button waits until the end of the latest reply is off screen, and a reply that was on screen is not new', () => {
   const transcript = createRef<HTMLDivElement>()
   let unseen = 1
+  let questionWaiting = false
   const draw = () =>
     act(() =>
       root.render(
@@ -50,6 +51,7 @@ test('the button waits until the end of the latest reply is off screen, and a re
           <TranscriptJumpToLatest
             transcriptRef={transcript}
             dogShown={false}
+            questionWaiting={questionWaiting}
             newReplies={() => unseen}
             onSeen={() => {
               unseen = 0
@@ -74,6 +76,11 @@ test('the button waits until the end of the latest reply is off screen, and a re
   unseen = 1
   draw()
   expect(host.querySelector('button')?.textContent).toBe('1 new reply')
+  // A question the agent waits on is said first.
+  questionWaiting = true
+  draw()
+  say!(false)
+  expect(host.querySelector('button')?.textContent).toBe('Question waiting')
   say!(true)
   expect(host.querySelector('button')).toBeNull()
 })

@@ -1,6 +1,6 @@
 // The dock that holds what the agent is waiting on: permission requests and
 // plans to approve sit in the tray above the composer, and a question to
-// answer covers the composer itself.
+// answer sits at the end of the conversation (owner ruling 2026-12-24).
 
 import React, { useRef, useEffect, useState } from 'react'
 import { markdownClipboardHtml } from '../../../utils/markdownClipboardHtml'
@@ -69,13 +69,13 @@ export function shownPendingRequest<Entry extends ApprovalEntry>(
 }
 
 /**
- * Whether a request is answered in the composer's place rather than above it.
- * A question is: while it waits nothing can be sent, so the card takes the box
- * the reply would have gone in, and the draft waits behind it untouched. A
- * permission or a plan stays in the tray, read beside the box. A question that
- * arrived without its questions renders as a permission card, so it stays too.
+ * Whether a request is asked at the end of the conversation rather than in the
+ * tray above the composer. A question is: it is part of what was said, and the
+ * box stays free to write something else in or to stop the agent from. A
+ * permission or a plan stays in the tray. A question that arrived without its
+ * questions renders as a permission card, so it stays too.
  */
-export function coversComposer(entry: ApprovalEntry): boolean {
+export function askedInTranscript(entry: ApprovalEntry): boolean {
   return entry.requestKind === 'question' && Boolean(entry.questions?.length)
 }
 
@@ -138,10 +138,8 @@ const NON_TEXT_INPUTS = new Set(['button', 'checkbox', 'radio', 'range', 'color'
  * that case return the sentence to announce politely instead. Re-runs when
  * `key` changes (a question card's next question).
  *
- * A card that covers the composer takes focus even then: the field being typed
- * into has just gone inert under it, and focus left there is focus nowhere.
- * `onTookTyping` is told, so the card can let the keys already on their way
- * land on nothing rather than on its shortcuts.
+ * A card in the conversation may arrive out of sight, below what is being read.
+ * `inSight` says whether it did not: a card nobody can see takes no keys.
  */
 function useArrivalFocus(
   active: boolean,
@@ -149,17 +147,15 @@ function useArrivalFocus(
   target: () => HTMLElement | null,
   message: string,
   key?: unknown,
-  covering?: { onTookTyping: () => void },
+  inSight?: () => boolean,
 ): string {
   const [announcement, setAnnouncement] = useState('')
   useEffect(() => {
     if (!active) return
-    const typing = isTypingOutside(containerRef.current)
-    if (typing && !covering) setAnnouncement(message)
+    if (isTypingOutside(containerRef.current) || inSight?.() === false) setAnnouncement(message)
     else {
       setAnnouncement('')
-      if (typing) covering?.onTookTyping()
-      target()?.focus()
+      target()?.focus({ preventScroll: true })
     }
     // Only an arrival (or the next question) moves focus; a re-render must not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -179,12 +175,6 @@ function ArrivalAnnouncement({ text }: { text: string }) {
 
 const DOCK_TONE_STATE = { warn: 'needs_input', error: 'failed', accent: 'in_progress' } as const
 
-// How long a card that took focus from a sentence being typed ignores its own
-// shortcuts: long enough for the keys already in flight — a digit, the Enter
-// that was meant to send — to fall on nothing, short enough to be over before
-// anyone has read the question.
-const TYPING_GRACE_MS = 600
-
 // The shared card shell docked above the composer: eyebrow row led by the
 // lifecycle glyph of what is being asked, content, then a footer of actions. Question,
 // permission and plan requests all render inside it so pending asks read as
@@ -196,7 +186,7 @@ export function DockShell({
   onKeyDown,
   containerRef,
   ariaLabel,
-  footnote,
+  fullHeight = false,
   children,
 }: {
   tone: 'warn' | 'error' | 'accent'
@@ -215,8 +205,8 @@ export function DockShell({
   onKeyDown?: (event: React.KeyboardEvent) => void
   containerRef?: React.Ref<HTMLDivElement>
   ariaLabel: string
-  /** A quiet line at the start of the footer, across from the actions. */
-  footnote?: React.ReactNode
+  /** In the conversation, which scrolls, so the card does not scroll within itself. */
+  fullHeight?: boolean
   children: React.ReactNode
 }) {
   return (
@@ -227,7 +217,7 @@ export function DockShell({
       tabIndex={-1}
       onKeyDown={onKeyDown}
       // A row of the composer tray, which draws the surface around it.
-      className="max-h-[60vh] overflow-y-auto outline-none"
+      className={fullHeight ? 'outline-none' : 'max-h-[60vh] overflow-y-auto outline-none'}
     >
       <div className="flex items-center gap-2 px-3 pt-2.5">
         {/* Decorative: the eyebrow beside it is the same string, so a labelled
@@ -243,9 +233,6 @@ export function DockShell({
           card cost a row of height in a dock that is already the tallest
           thing above the composer, to tell a regular what they know. */}
       <div className="flex items-center gap-2.5 px-3 pb-2.5 pt-2">
-        {footnote ? (
-          <span className="min-w-0 truncate text-meta text-[color:var(--text-subtle)]">{footnote}</span>
-        ) : null}
         <div className="ml-auto flex shrink-0 gap-2">{actions}</div>
       </div>
     </div>
@@ -283,7 +270,7 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
   onApproveAndSwitch,
   busy,
   placement,
-  footnote,
+  inSight,
   selectedId: heldSelectedId,
   onSelect,
 }: {
@@ -297,17 +284,17 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
   busy: boolean
   /**
    * Which requests this dock holds: the tray's (permissions and plans) or the
-   * composer's (questions, see `coversComposer`). Unset, it holds them all.
+   * conversation's (questions, see `askedInTranscript`). Unset, it holds them all.
    */
-  placement?: 'tray' | 'composer'
-  /** Passed to a question card's footer. */
-  footnote?: React.ReactNode
+  placement?: 'tray' | 'transcript'
+  /** Whether the end of the conversation, where a question arrives, is on screen. */
+  inSight?: () => boolean
   /** The request that the person paged to, held by a view that acts on it too; without it the dock holds its own. */
   selectedId?: string | null
   onSelect?: (requestId: string | null) => void
 }) {
   const entries = orderedPendingRequests(pendingApprovals ?? (pendingApproval ? [pendingApproval] : [])).filter(
-    (entry) => !placement || coversComposer(entry) === (placement === 'composer'),
+    (entry) => !placement || askedInTranscript(entry) === (placement === 'transcript'),
   )
   const [ownSelectedId, setOwnSelectedId] = useState<string | null>(null)
   const selectedId = heldSelectedId === undefined ? ownSelectedId : heldSelectedId
@@ -352,8 +339,8 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
               onAnswer={onApprove}
               busy={busy}
               active={index === selectedIndex}
-              coversComposer={placement === 'composer'}
-              footnote={footnote}
+              inTranscript={placement === 'transcript'}
+              {...(inSight ? { inSight } : {})}
             />
           ) : entry.requestKind === 'plan' ? (
             <ConversationPlanCard entry={entry} onApprove={onApprove} busy={busy} active={index === selectedIndex} />
@@ -372,6 +359,23 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
     </div>
   )
 })
+
+/** The questions that wait on the person, as a card at the end of the conversation. */
+export function TranscriptQuestions(
+  props: Pick<
+    React.ComponentProps<typeof ConversationPendingDock>,
+    'pendingApprovals' | 'onApprove' | 'busy' | 'inSight' | 'selectedId' | 'onSelect'
+  >,
+) {
+  return (
+    <div
+      data-transcript-question=""
+      className="mb-3 overflow-hidden rounded-lg border border-[color:var(--border-default)] bg-[color:var(--bg-surface-raised)]"
+    >
+      <ConversationPendingDock placement="transcript" {...props} />
+    </div>
+  )
+}
 
 // Permission request: lead with WHAT (the literal command in a terminal block
 // for Bash, the summary otherwise) and WHERE (the workspace), not tool jargon.
@@ -676,17 +680,17 @@ export function ConversationQuestionCard({
   onAnswer,
   busy,
   active = true,
-  coversComposer = false,
-  footnote,
+  inTranscript = false,
+  inSight,
 }: {
   requestId: string
   questions: ConversationQuestion[]
   onAnswer: (requestId: string, approved: boolean, answers?: Record<string, string>) => void
   busy: boolean
   active?: boolean
-  /** The card sits in the composer's place, so it takes focus from the field. */
-  coversComposer?: boolean
-  footnote?: React.ReactNode
+  /** The card sits at the end of the conversation rather than in the tray. */
+  inTranscript?: boolean
+  inSight?: () => boolean
 }) {
   const [stepIndex, setStepIndex] = useState(0)
   const [selected, setSelected] = useState<Record<string, string[]>>({})
@@ -697,14 +701,13 @@ export function ConversationQuestionCard({
   // Set when "Something else" is picked, so the field it opens takes the caret
   // once it has rendered.
   const focusOtherInput = useRef(false)
-  const quietUntil = useRef(0)
   const announcement = useArrivalFocus(
     active,
     containerRef,
     () => containerRef.current,
     copy.panels.agentChat.pendingDock.theAgentAskedAQuestion,
     stepIndex,
-    coversComposer ? { onTookTyping: () => (quietUntil.current = performance.now() + TYPING_GRACE_MS) } : undefined,
+    inSight,
   )
 
   const question = questions[Math.min(stepIndex, questions.length - 1)]
@@ -773,7 +776,6 @@ export function ConversationQuestionCard({
 
   const handleKeyDown = (event: React.KeyboardEvent): void => {
     if (busy || event.defaultPrevented || event.nativeEvent.isComposing) return
-    if (performance.now() < quietUntil.current) return
     if (event.key === 'Enter' && event.target !== event.currentTarget) return
     if (event.key >= '1' && event.key <= '9') {
       const index = Number(event.key) - 1
@@ -808,7 +810,7 @@ export function ConversationQuestionCard({
       containerRef={containerRef}
       onKeyDown={handleKeyDown}
       ariaLabel={copy.panels.agentChat.pendingDock.questionFromTheAgent}
-      footnote={footnote}
+      fullHeight={inTranscript}
       actions={
         <>
           <GhostButton onClick={() => onAnswer(requestId, false)} disabled={busy}>

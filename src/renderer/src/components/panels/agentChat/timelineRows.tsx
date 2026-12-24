@@ -39,6 +39,7 @@ import { splitKnowledgeRuns, usesKnowledge } from './knowledgeRuns'
 import { useConversationDisclosure } from './conversationViewState'
 import { UserMessageFold } from './userMessageFold'
 import { AgentNoticeRows } from './agentNoticeRow'
+import { AnsweredQuestion } from './answeredQuestion'
 import { CHAT_FIND_SEGMENT_ATTRIBUTE, chatFindSegmentKey } from './chatFindSegment'
 import { presentToolItem, summarizeToolGroup } from '../../../../../shared/conversation/presentation'
 import { lineCountedStep, stepsLineCounts } from '../../../../../../packages/conversation-timeline/src/editLineCounts'
@@ -57,7 +58,7 @@ import { ReasoningBlock, ReasoningBox } from './reasoningBlock'
 import { SideQuestionMarker, type KeptSideQuestion } from './sideQuestion'
 import { CompactionDivider, HandoffDivider, TurnMeta } from './turnMeta'
 import { CommandOutputRow } from './commandOutputRow'
-import { ChevronRightGlyph, ThoughtGlyph, ToolKindGlyph } from './toolRows/ToolKindGlyph'
+import { CheckGlyph, ChevronRightGlyph, ThoughtGlyph, ToolKindGlyph } from './toolRows/ToolKindGlyph'
 import { WorkflowRow } from './workflowBoard'
 import { ChangedFilesCard, hasTurnChanges, RevertTurnAction } from './changedFilesCard'
 import { EditFromHereAction, type EditFromHereDraft } from './editFromHere'
@@ -1411,8 +1412,8 @@ export function ResolvedDecisionGroupRow({
   )
 }
 
-// Resolved requests stay in the transcript as quote-style decision records —
-// the question muted, the chosen answer strong with an accent check.
+// Resolved requests stay in the transcript: a permission or a plan as a
+// quote-style decision record, a question as the card it was asked on.
 export function ResolvedDecisionRow({ entry }: { entry: Extract<TranscriptEntry, { kind: 'approval' }> }) {
   const answerLine = (text: string, good: boolean): React.ReactNode => (
     <div className="mt-0.5 flex items-center gap-1.5 text-body font-medium text-[color:var(--text-strong)]">
@@ -1427,66 +1428,68 @@ export function ResolvedDecisionRow({ entry }: { entry: Extract<TranscriptEntry,
       {text}
     </div>
   )
+  // A question is a card of its own, as it was while it waited.
+  if (entry.requestKind === 'question' && entry.questions?.length)
+    return (
+      <div className="mb-2 flex flex-col gap-2">
+        {entry.questions.map((question, index) => {
+          const answer = entry.status === 'approved' ? entry.answers?.[question.question] : undefined
+          return (
+            <AnsweredQuestion
+              key={question.question}
+              id={`${entry.requestId}:${index}`}
+              question={question}
+              {...(answer ? { answer } : {})}
+              {...(entry.status === 'denied'
+                ? { outcome: appCopy.panels.agentChat.timelineRows.dismissedWithoutAnswering }
+                : entry.status === 'cancelled'
+                  ? { outcome: appCopy.panels.agentChat.timelineRows.cancelledWithTheTurn }
+                  : {})}
+            />
+          )
+        })}
+      </div>
+    )
   // A plan card spans the conversation column like a reply does; the reading
   // measure is for the one-line records, and a plan held to it sat in the left
   // half of a wide chat.
   const measure = entry.requestKind === 'plan' && entry.plan?.trim() ? '' : 'max-w-[68ch] '
   return (
     <div className={`${measure}border-l-2 border-[color:var(--border-default)] py-0.5 pl-4`}>
-      {entry.requestKind === 'question' && entry.questions?.length ? (
-        <div className="space-y-2">
-          {entry.questions.map((question) => {
-            const answer = entry.answers?.[question.question]
-            return (
-              <div key={question.question}>
-                <div className="text-meta leading-5 text-[color:var(--text-muted)]">{question.question}</div>
-                {entry.status === 'approved' && answer ? (
-                  answerLine(answer, true)
-                ) : entry.status === 'denied' ? (
-                  <div className="mt-0.5 text-meta italic text-[color:var(--text-subtle)]">
-                    {appCopy.panels.agentChat.timelineRows.dismissedWithoutAnswering}
-                  </div>
-                ) : null}
-              </div>
-            )
-          })}
-        </div>
-      ) : (
-        <div>
-          {entry.requestKind === 'plan' && entry.plan?.trim() ? (
-            <ResolvedPlanCard
-              plan={entry.plan}
-              planFilePath={entry.planFilePath}
-              findSegment={chatFindSegmentKey.plan(entry.requestId)}
-            />
-          ) : (
-            <div className="text-meta leading-5 text-[color:var(--text-muted)]">
-              {entry.requestKind === 'plan' ? appCopy.panels.agentChat.timelineRows.proposedAPlan : entry.summary}
-            </div>
-          )}
-          {entry.status === 'approved' ? (
-            answerLine(
-              entry.autoApproved
-                ? appCopy.panels.agentChat.timelineRows.autoApproved(entry.ruleLabel)
-                : entry.requestKind === 'plan'
-                  ? appCopy.panels.agentChat.timelineRows.planApproved
-                  : appCopy.panels.agentChat.timelineRows.approved,
-              true,
-            )
-          ) : entry.status === 'denied' ? (
-            answerLine(
-              entry.requestKind === 'plan'
-                ? appCopy.panels.agentChat.timelineRows.sentBackForMorePlanning
-                : appCopy.panels.agentChat.timelineRows.denied,
-              false,
-            )
-          ) : (
-            <div className="mt-0.5 text-meta italic text-[color:var(--text-subtle)]">
-              {appCopy.panels.agentChat.timelineRows.cancelledWithTheTurn}
-            </div>
-          )}
-        </div>
-      )}
+      <div>
+        {entry.requestKind === 'plan' && entry.plan?.trim() ? (
+          <ResolvedPlanCard
+            plan={entry.plan}
+            planFilePath={entry.planFilePath}
+            findSegment={chatFindSegmentKey.plan(entry.requestId)}
+          />
+        ) : (
+          <div className="text-meta leading-5 text-[color:var(--text-muted)]">
+            {entry.requestKind === 'plan' ? appCopy.panels.agentChat.timelineRows.proposedAPlan : entry.summary}
+          </div>
+        )}
+        {entry.status === 'approved' ? (
+          answerLine(
+            entry.autoApproved
+              ? appCopy.panels.agentChat.timelineRows.autoApproved(entry.ruleLabel)
+              : entry.requestKind === 'plan'
+                ? appCopy.panels.agentChat.timelineRows.planApproved
+                : appCopy.panels.agentChat.timelineRows.approved,
+            true,
+          )
+        ) : entry.status === 'denied' ? (
+          answerLine(
+            entry.requestKind === 'plan'
+              ? appCopy.panels.agentChat.timelineRows.sentBackForMorePlanning
+              : appCopy.panels.agentChat.timelineRows.denied,
+            false,
+          )
+        ) : (
+          <div className="mt-0.5 text-meta italic text-[color:var(--text-subtle)]">
+            {appCopy.panels.agentChat.timelineRows.cancelledWithTheTurn}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
@@ -1694,20 +1697,6 @@ export function CrossGlyph({ className, label }: { className?: string; label?: s
   return (
     <svg className={className} viewBox="0 0 12 12" fill="none" {...a11y}>
       <path d="M3.5 3.5l5 5M8.5 3.5l-5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-export function CheckGlyph({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 12 12" fill="none" aria-hidden="true">
-      <path
-        d="M2.5 6.5L5 9l4.5-5.5"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
     </svg>
   )
 }

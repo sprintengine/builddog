@@ -7485,7 +7485,7 @@ export const en = {
         remember: 'Remember',
         changePermissions: 'Change permissions',
         aPlanIsReadyFor: 'A plan is ready for review. Shift+Tab from the message box to review it.',
-        theAgentAskedAQuestion: 'The agent asked a question. Shift+Tab from the message box to answer it.',
+        theAgentAskedAQuestion: 'The agent asked a question. It is at the end of the conversation.',
         questionOf: (header: string | undefined, step: number, total: number) =>
           `Question${header ? ` · ${header}` : ''} · ${step} of ${total}`,
         permissionEyebrow: (action: string, origin: string | null | undefined) =>
@@ -7942,7 +7942,8 @@ export const en = {
         retry: 'Retry',
         copyErrorDetails: 'Copy error details',
         denied: 'Denied',
-        dismissedWithoutAnswering: 'Dismissed without answering',
+        dismissedWithoutAnswering: 'Skipped',
+        yourAnswer: 'Your answer',
         cancelledWithTheTurn: 'Cancelled with the turn',
         hideWhatItIsDoing: 'Hide what it is doing',
         showWhatItIsDoing: 'Show what it is doing',
@@ -8366,6 +8367,9 @@ export const en = {
       respondToThePlanAbove: 'Say what to change. Sending this declines the plan',
       respondToTheRequestAbove: 'Say what to do instead. Sending this declines the request',
       declineAndSend: 'Decline and send',
+      skipAndSend: 'Skip and send',
+      sendAMessageToSkipThe: 'Send a message to skip the question',
+      questionWaiting: 'Question waiting',
       availableOnceTheChatsTurn: 'Available once the chat’s turn ends',
       aScheduledMessageCarriesText: 'Scheduled messages can only have text. Remove the pictures and files first',
       thatTimeHasPassedPick: 'That time has passed. Pick a later one, or send it now.',
@@ -8383,7 +8387,6 @@ export const en = {
       thisChat: 'this chat',
       queuing: 'Queuing',
       couldntSend: (failure: unknown) => `Couldn't send: ${failure}`,
-      yourDraftIsKeptFor: 'Your draft will still be here after you answer',
     },
     // src/renderer/src/components/panels/AgentPanel.tsx
     agentPanel: {
@@ -9994,6 +9997,9 @@ export const en = {
         message: 'Message',
         reply: 'Reply…',
         declineAndSend: 'Decline and send',
+        skipAndSend: 'Skip and send',
+        sendingSkipsTheQuestion: 'Send a message to skip the question',
+        skipped: 'Skipped',
         sendingDeclinesThePlan: 'Sending this declines the plan',
         sendingDeclinesTheRequest: 'Sending this declines the request',
         toReachThisSubagentSpeak: (parent: string) => `To message this subagent, use ${parent}.`,
@@ -10158,6 +10164,7 @@ export const en = {
       // mobile/src/features/conversations/jumpToLatest.ts
       jumpToLatest: {
         jumpToLatest: 'Jump to latest',
+        questionWaiting: 'Question waiting',
         jumpToLatest2: (label: unknown) => `${label}, jump to latest`,
       },
       // mobile/src/features/conversations/launchLogic.ts

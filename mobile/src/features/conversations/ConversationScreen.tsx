@@ -27,6 +27,7 @@ import { BottomSheet } from "../../components/BottomSheet";
 import { CircleButton } from "../../components/CircleButton";
 import { CopyButton } from "../../components/CopyButton";
 import {
+  CheckIcon,
   ChevronIcon,
   ScheduleIcon,
   iconSize,
@@ -107,7 +108,7 @@ import { phoneChatActivity } from "./chatActivity";
 import { rememberSentPhoto, sentPhotoUri } from "./sentPhotos";
 import { AttachedFileCards } from "./AttachedFileCards";
 import { STUDIO_NAME } from "./studioNotice";
-import { declinedWithWords, questionAnswers, questionDismissable, questionStep } from "./questionStepLogic";
+import { askedInTranscript, declinedWithWords, questionAnswers, questionStep } from "./questionStepLogic";
 import {
   cliModelLabel,
   compactionLabel,
@@ -241,6 +242,7 @@ import {
   chatActionCommands,
   commandIntoDraft,
   mcpServersReportedBy,
+  readAnsweredQuestion,
 } from "../../../../packages/conversation-timeline/src/public";
 import { skillIntoDraft, skillsPillCount, type SkillsRead } from "./chatSkillsLogic";
 import { rememberSkillUse } from "../../storage/skillUses";
@@ -883,11 +885,18 @@ export function ConversationScreen({
     if (!result.ok) setControlNote({ text: result.message, alert: true });
     else if (result.notice) setControlNote({ text: result.notice, alert: false });
   };
+  // Permissions and plans are asked above the composer, and questions at the
+  // end of the conversation, where they stay once they are answered.
+  const docked = chat.pending.filter((item) => !askedInTranscript(item));
+  const questions = chat.pending.filter(askedInTranscript);
   const requestIndex = Math.max(
     0,
-    chat.pending.findIndex((item) => item.id === requestId),
+    docked.findIndex((item) => item.id === requestId),
   );
-  const pending = chat.pending[requestIndex];
+  const pending = docked[requestIndex];
+  // What words sent now answer: the request on show, else the question that
+  // the agent waits on.
+  const wordsAnswer = pending ?? questions.find(declinedWithWords);
   // The dock shows the composer only while nothing else needs the person: a
   // request to answer, a lost link or grant takes its place. The microphone
   // goes off with it, keeping what it heard, rather than listening on behind
@@ -899,7 +908,7 @@ export function ConversationScreen({
   const composerShown =
     canOperate &&
     !transferring &&
-    (!pending || (chat.takesDeclines && declinedWithWords(pending))) &&
+    (!pending || chat.takesDeclines) &&
     chat.state !== "revoked" && chat.state !== "blocked" && chat.state !== "unavailable";
   const stopDictation = dictation.stop;
   useEffect(() => {
@@ -918,7 +927,10 @@ export function ConversationScreen({
   };
   // The request that words sent now decline. A command declines none: it waits for a turn of its own.
   const declines =
-    composerShown && pending && sendAt === null && leadingSlashCommand(text.trim()) === null ? pending.id : undefined;
+    composerShown && chat.takesDeclines && wordsAnswer && sendAt === null && leadingSlashCommand(text.trim()) === null
+      ? wordsAnswer.id
+      : undefined;
+  const skipsQuestion = declines !== undefined && wordsAnswer?.entry.requestKind === "question";
   const queue = async (message: string, uploadIds: string[], steer = false, declining?: string) => {
     await chat.queueSend(message, uploadIds, { steer, ...(declining ? { declines: declining } : {}) });
     follow(true);
@@ -1735,7 +1747,7 @@ export function ConversationScreen({
     () => (jumpFrom ? newRepliesSince(chat.rows, jumpFrom, liveTurn, chat.turnBusy) : 0),
     [jumpFrom, chat.rows, liveTurn, chat.turnBusy],
   );
-  const jump = jumpToLatest({ away, landed, scrollable, newReplies });
+  const jump = jumpToLatest({ away, landed, scrollable, newReplies, questionWaiting: questions.length > 0 });
   // A turn's footer copies its reply from the rows as they are when pressed:
   // read through a ref, the footer's handler never changes, and a delta to
   // the reply above it does not draw the footer again.
@@ -2077,6 +2089,8 @@ export function ConversationScreen({
             if (atEnd !== following.current) follow(atEnd);
           }}
           scrollEventThrottle={32}
+          // A question is answered in the list: a tap on it counts while the keyboard is up.
+          keyboardShouldPersistTaps="handled"
           onContentSizeChange={(_, height) => {
             // A frame later: the size reaches JS before the native scroll view
             // has it, and a scroll sent at once is clamped to the old end —
@@ -2198,6 +2212,17 @@ export function ConversationScreen({
                     </View>
                   );
                 })}
+              {questions.map((item) => (
+                <PendingCard
+                  key={item.id}
+                  pending={item}
+                  command={command}
+                  enabled={canAct && !chat.pendingActionIds.has(item.id)}
+                  agentName={agentName}
+                  error={chat.actionErrors[item.id]}
+                  plans={chat.offers.plans}
+                />
+              ))}
               {resident?.foot}
               {resident ? (
                 // The agent sits at the bottom left, after the last message, with the
@@ -2423,7 +2448,7 @@ export function ConversationScreen({
           />
         ) : pending || canOperate ? (
           <>
-            {chat.pending.map((item) => (
+            {docked.map((item) => (
               <View
                 key={item.id}
                 style={item.id === pending?.id ? undefined : styles.hidden}
@@ -2432,16 +2457,15 @@ export function ConversationScreen({
                   pending={item}
                   command={command}
                   enabled={canAct && !chat.pendingActionIds.has(item.id)}
-                  dismissable={questionDismissable(item, canOperate)}
                   agentName={agentName}
                   error={chat.actionErrors[item.id]}
                   onOpenPlan={onOpenPlan ? () => onOpenPlan(item.id) : undefined}
                   pager={
-                    chat.pending.length > 1
+                    docked.length > 1
                       ? {
                           index: requestIndex,
-                          count: chat.pending.length,
-                          onGo: (index) => setRequestId(chat.pending[index].id),
+                          count: docked.length,
+                          onGo: (index) => setRequestId(docked[index].id),
                         }
                       : undefined
                   }
@@ -2544,7 +2568,7 @@ export function ConversationScreen({
                   // What a Stop held back goes on, where the send would stand idle.
                   spelled={
                     declines && hasText
-                      ? { label: appCopy.phone.conversations.conversationScreen.declineAndSend, disabled: !canAct || uploading || sending, onPress: () => void send() }
+                      ? { label: skipsQuestion ? appCopy.phone.conversations.conversationScreen.skipAndSend : appCopy.phone.conversations.conversationScreen.declineAndSend, disabled: !canAct || uploading || sending, onPress: () => void send() }
                       :
                     canResume && !hasText && !uploads.length && !sending && sendAt === null && dictation.state === "idle"
                       ? { label: appCopy.phone.conversations.conversationScreen.resume, disabled: !canAct, onPress: () => actOnDesktop(chat.resumeHeld()) }
@@ -2585,6 +2609,8 @@ export function ConversationScreen({
                       dictation.placeholder ??
                       (!declines
                         ? appCopy.phone.conversations.conversationScreen.reply
+                        : skipsQuestion
+                          ? appCopy.phone.conversations.conversationScreen.sendingSkipsTheQuestion
                         : pending?.entry.requestKind === "plan"
                           ? appCopy.phone.conversations.conversationScreen.sendingDeclinesThePlan
                           : appCopy.phone.conversations.conversationScreen.sendingDeclinesTheRequest),
@@ -3200,6 +3226,7 @@ const ConversationItem = memo(function ConversationItem({
       line
     );
   }
+  if (row.kind === "question") return <AnsweredQuestions row={row} />;
   if (row.kind === "plan")
     return <PlanCard row={row} onOpen={onOpenPlan ? () => onOpenPlan(row.requestId) : undefined} />;
   // A turn that changed files: how many, and the lines in and out, when the
@@ -3461,6 +3488,63 @@ function PlanCard({
   );
 }
 
+/**
+ * A settled question where it was asked: what was asked and what was picked. A
+ * tap shows every option that was offered, as on the desktop.
+ */
+function AnsweredQuestions({ row }: { row: Extract<ConversationRow, { kind: "question" }> }) {
+  const styles = useThemedStyles(createStyles);
+  const [open, setOpen] = useState<Record<number, boolean>>({});
+  const outcome =
+    row.status === "denied"
+      ? appCopy.phone.conversations.conversationScreen.skipped
+      : row.status === "cancelled"
+        ? appCopy.phone.conversations.conversationScreen.notAnswered
+        : null;
+  return (
+    <View style={styles.message}>
+      {row.questions.map((question, index) => {
+        const answer = row.answers?.[question.question];
+        const { picked, words } = answer ? readAnsweredQuestion(question, answer) : { picked: [], words: "" };
+        const shown = open[index] ? question.options : picked;
+        return (
+          <Pressable
+            key={question.question}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open[index] === true }}
+            disabled={question.options.length === 0}
+            onPress={() => setOpen((current) => ({ ...current, [index]: !current[index] }))}
+            style={styles.answered}
+          >
+            <View style={styles.answeredLine}>
+              <Text style={[styles.requestText, styles.grow]}>{question.question}</Text>
+              {question.options.length ? (
+                <ChevronIcon direction={open[index] ? "down" : "right"} size={iconSize.xs} tone="textSubtle" />
+              ) : null}
+            </View>
+            {shown.map((option) => (
+              <View key={option.label} style={styles.answeredLine}>
+                <View style={styles.grow}>
+                  <Text style={picked.includes(option) ? styles.answeredPick : styles.meta}>{option.label}</Text>
+                  {open[index] && option.description ? <Text style={styles.meta}>{option.description}</Text> : null}
+                </View>
+                {picked.includes(option) ? <CheckIcon size={iconSize.sm} tone="accentPrimary" /> : null}
+              </View>
+            ))}
+            {words ? (
+              <View style={styles.answeredLine}>
+                <Text style={[styles.answeredPick, styles.grow]}>{words}</Text>
+                <CheckIcon size={iconSize.sm} tone="accentPrimary" />
+              </View>
+            ) : null}
+            {!answer && outcome ? <Text style={styles.meta}>{outcome}</Text> : null}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 type RequestPager = { index: number; count: number; onGo: (index: number) => void };
 
 /** A request card's head: what is asked for, and the steps between several requests. */
@@ -3500,7 +3584,6 @@ function PendingCard({
   pending,
   command,
   enabled,
-  dismissable,
   agentName,
   error,
   plans,
@@ -3511,8 +3594,6 @@ function PendingCard({
   pending: PendingRequest;
   command: (input: ConversationCommand) => boolean;
   enabled: boolean;
-  /** A question that can be put away without an answer. */
-  dismissable: boolean;
   agentName: string;
   /** Why the desktop refused the last answer to this request. */
   error?: string;
@@ -3599,8 +3680,12 @@ function PendingCard({
             : appCopy.phone.conversations.conversationScreen.permissionNeeded
         }
       />
-      {/* What is asked scrolls; the answers under it are always in sight. */}
-      <ScrollView ref={scroll} style={styles.requestBody} contentContainerStyle={styles.requestBodyContent} keyboardShouldPersistTaps="handled">
+      {/* What is asked scrolls; the answers under it are always in sight. A
+          question is part of the conversation, which scrolls for it. */}
+      <ScrollView
+        ref={scroll}
+        scrollEnabled={p.requestKind !== "question"}
+        style={p.requestKind === "question" ? null : styles.requestBody} contentContainerStyle={styles.requestBodyContent} keyboardShouldPersistTaps="handled">
       {/* A question's summary is one of its questions, which the part below
           already says; above a later part it named the first part instead. */}
       {p.requestKind === "question" ? null : (
@@ -3710,14 +3795,12 @@ function PendingCard({
                 onPress={() => goToPart(step.index - 1)}
               />
             ) : null}
-            {dismissable ? (
-              <PrimaryButton
-                label={appCopy.phone.conversations.conversationScreen.dismiss}
-                variant="ghost"
-                disabled={!enabled}
-                onPress={() => resolve("deny")}
-              />
-            ) : null}
+            <PrimaryButton
+              label={appCopy.phone.conversations.conversationScreen.dismiss}
+              variant="ghost"
+              disabled={!enabled}
+              onPress={() => resolve("deny")}
+            />
             <View style={styles.grow}>
               <PrimaryButton
                 label={step.label}
@@ -4051,6 +4134,9 @@ const createStyles = (theme: Theme) => {
     requestPair: { flexDirection: "row", gap: space.sm },
     planInline: { maxHeight: 240 },
     hidden: { display: "none" },
+    answered: { gap: space.sm, padding: space.lg, ...raisedCard(theme) },
+    answeredLine: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
+    answeredPick: { ...typography.body, fontWeight: fontWeight.emphasis, color: colors.textPrimary },
     option: {
       padding: space.md,
       ...raisedControl(theme),
