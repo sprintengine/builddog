@@ -43,6 +43,7 @@ const renames: string[] = []
 installStudioLoopback(window as never)
 
 const { FileExplorerTree } = await import('./FileExplorer')
+const { normalizePathKey } = await import('../../hooks/useGitStatus')
 const { ConfirmDialogProvider } = await import('../ui/ConfirmDialog')
 
 let root: Root
@@ -54,11 +55,7 @@ async function settle(): Promise<void> {
   })
 }
 
-beforeEach(async () => {
-  renames.length = 0
-  host = document.createElement('div')
-  document.body.appendChild(host)
-  root = createRoot(host)
+async function render(gitStatus: GitStatusSnapshot | null): Promise<void> {
   await act(async () =>
     root.render(
       <ConfirmDialogProvider>
@@ -66,7 +63,7 @@ beforeEach(async () => {
           workspaceId={null}
           rootPath={ROOT}
           persistence="local"
-          gitStatus={null}
+          gitStatus={gitStatus}
           directoryStatus={{}}
           refreshGitStatus={async () => {}}
           onOpenFile={() => {}}
@@ -76,6 +73,14 @@ beforeEach(async () => {
     ),
   )
   await settle()
+}
+
+beforeEach(async () => {
+  renames.length = 0
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+  await render(null)
 })
 
 afterEach(async () => {
@@ -105,13 +110,15 @@ const selectedNames = () =>
     (item) => item.textContent ?? '',
   )
 
-test('Escape leaves a rename without renaming the file', async () => {
+async function menuItems(name: string): Promise<HTMLElement[]> {
   await act(async () => {
-    row('README.md').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 10, clientY: 10 }))
+    row(name).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 10, clientY: 10 }))
   })
-  const rename = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
-    (item) => item.textContent?.trim() === 'Rename',
-  )
+  return Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+}
+
+test('Escape leaves a rename without renaming the file', async () => {
+  const rename = (await menuItems('README.md')).find((item) => item.textContent?.trim() === 'Rename')
   await act(async () => rename?.click())
   await settle()
   const input = host.querySelector<HTMLInputElement>('input')
@@ -137,4 +144,24 @@ test('the arrows into and out of a folder move the selection with the cursor', a
   await press(tree(), 'ArrowLeft')
   assert.deepEqual(selectedNames().length, 1)
   assert.match(selectedNames()[0], /src/)
+})
+
+test('a file git says is deleted has a plain Delete that is switched off', async () => {
+  await render({
+    repoRoot: ROOT,
+    updatedAt: 1,
+    operation: null,
+    files: {
+      [normalizePathKey(`${ROOT}/gone.ts`)]: {
+        path: `${ROOT}/gone.ts`,
+        relativePath: 'gone.ts',
+        status: 'deleted',
+        staged: false,
+        unstaged: true,
+      },
+    },
+  } as unknown as GitStatusSnapshot)
+  const item = (await menuItems('gone.ts')).find((candidate) => candidate.textContent?.includes('Delete'))
+  assert.equal(item?.textContent?.trim(), 'Delete')
+  assert.ok(item?.hasAttribute('disabled') || item?.getAttribute('aria-disabled') === 'true')
 })

@@ -8593,14 +8593,10 @@ export const en = {
       openFolder: 'Open folder',
       collapse: 'Collapse',
       expand: 'Expand',
-      deleteSupportIsNotLoaded: 'Delete isn’t ready yet. Restart BuildDog and try again.',
       cannotMoveIntoItself: (name: unknown) => `Can’t move "${name}" into itself.`,
       couldNotMoveTheSelected: 'Couldn’t move the selected file.',
-      copyingFilesIntoTheExplorer: 'This version of BuildDog can’t copy files in here.',
       deleteItems: (contextSelectionCount: unknown) => `Delete ${contextSelectionCount} items`,
-      deleteItemsRestartApp: 'Delete items (restart app)',
       delete: 'Delete',
-      deleteRestartApp: 'Delete (restart app)',
     },
     git: {
       // src/renderer/src/components/panels/git/changeRowMenu.tsx

@@ -1114,11 +1114,6 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     const deletableEntries = entries.filter((entry) => !entry.gitDeleted)
     if (!deletableEntries.length) return
 
-    if (typeof filesApi.deletePath !== 'function') {
-      showError(appCopy.panels.fileExplorer.deleteSupportIsNotLoaded)
-      return
-    }
-
     const topLevelEntries = deletableEntries.filter(
       (entry) =>
         !deletableEntries.some(
@@ -1305,10 +1300,6 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
   // tree. Each copy is independent so one name collision does not abort the rest.
   const copyExternalFilesIntoDirectory = async (sourcePaths: string[], targetDir: string) => {
     if (!sourcePaths.length) return
-    if (typeof filesApi.copyPathInto !== 'function') {
-      showError(appCopy.panels.fileExplorer.copyingFilesIntoTheExplorer)
-      return
-    }
 
     const copiedPaths: string[] = []
     const errors: string[] = []
@@ -1481,7 +1472,6 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       latestGitStatusRef.current?.repoRoot &&
       (gitDiffEntry || entry.gitDeleted),
     )
-    const canDeletePath = canUsePathCommands && typeof filesApi.deletePath === 'function'
     // A module's action is asked about a workspace, so a tree that knows none
     // offers none rather than handing a module an empty id.
     const fileActions = workspaceId
@@ -1498,12 +1488,8 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       : []
     const deleteLabel =
       contextSelection.length > 1
-        ? canDeletePath
-          ? appCopy.panels.fileExplorer.deleteItems(contextSelection.length)
-          : appCopy.panels.fileExplorer.deleteItemsRestartApp
-        : canDeletePath
-          ? appCopy.panels.fileExplorer.delete
-          : appCopy.panels.fileExplorer.deleteRestartApp
+        ? appCopy.panels.fileExplorer.deleteItems(contextSelection.length)
+        : appCopy.panels.fileExplorer.delete
 
     setContextMenu({
       x: event.clientX,
@@ -1530,7 +1516,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
           : null,
       canUseSinglePathCommands: Boolean(isSingleSelection && entry && canUsePathCommands),
       canPaste: Boolean(clipboard) && !isSearching,
-      canDeletePath,
+      canDeletePath: canUsePathCommands,
       deleteLabel,
       namesOnly: false,
     })
