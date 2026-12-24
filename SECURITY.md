@@ -49,7 +49,6 @@ Out of scope:
   maintainers.
 - Modules, plugins and automations written by users or third parties, unless
   the flaw is in the SDK or host that is supposed to contain them.
-- The sprintengine.ai website and any hosted service, which are not in this
-  repository.
+- The builddog.dev website and any hosted service.
 - Findings that need an attacker who already has local access to an unlocked
   machine and the user's account.
