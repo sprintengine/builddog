@@ -160,7 +160,8 @@ export function PreviewTab({ active }: { active: boolean }): React.JSX.Element {
             <IconButton
               aria-label={copy.workspace.pane.browser.previewTab.reload}
               size="xs"
-              onClick={() => setFrameKey((key) => key + 1)}
+              // By path: the entry address the frame opened on spent its one-time code.
+              onClick={() => go(path)}
             >
               <RefreshIcon />
             </IconButton>
