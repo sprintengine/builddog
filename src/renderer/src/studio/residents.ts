@@ -329,6 +329,10 @@ export const residentsApi = {
   runRoutine: (desktop: EnvironmentTarget, id: string) =>
     change(desktop, 'residents.routine.run', { id }, OPEN_TIMEOUT_MS),
   removeRoutine: (desktop: EnvironmentTarget, id: string) => change(desktop, 'residents.routine.delete', { id }),
+  saveKey: (desktop: EnvironmentTarget, id: string, name: string, value: string) =>
+    change(desktop, 'residents.key.save', { id, name, value }),
+  forgetKey: (desktop: EnvironmentTarget, id: string, name: string) =>
+    change(desktop, 'residents.key.forget', { id, name }),
   saveSettings: (desktop: EnvironmentTarget, residents: Partial<ResidentsSettings>) =>
     change(desktop, 'launchSettings.update', { patch: { residents } }),
   deleteComputer: (desktop: EnvironmentTarget) => change(desktop, 'residents.computer.delete', {}, OPEN_TIMEOUT_MS),

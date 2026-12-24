@@ -115,6 +115,8 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'residents.routine.pause',
   'residents.routine.run',
   'residents.routine.delete',
+  'residents.key.save',
+  'residents.key.forget',
   'residents.computer.delete',
   'resident.chat',
   'resident.forget',

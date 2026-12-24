@@ -33,6 +33,81 @@ const NAME_SCHEMA = {
   pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$',
 }
 
+/** What `secret.ask` takes. A long-lived agent's `key.ask` takes some of it (residents/key-tools.ts). */
+export const SECRET_ASK_PROPERTIES = {
+  name: {
+    ...NAME_SCHEMA,
+    description: 'Your own name for it, used once in this chat, such as "stripe-test-key".',
+  },
+  title: {
+    type: 'string',
+    maxLength: STUDIO_SECRET_LIMITS.titleChars,
+    description: 'What you need, as the person knows it, such as "Stripe test key".',
+  },
+  reason: {
+    type: 'string',
+    maxLength: STUDIO_SECRET_LIMITS.reasonChars,
+    description: 'What you will do with it, in one sentence. The card says where it goes by itself.',
+  },
+  url: { type: 'string', description: 'The https page where the person can make or find it.' },
+  sites: {
+    type: 'array',
+    minItems: 1,
+    maxItems: STUDIO_SECRET_LIMITS.sites,
+    items: { type: 'string' },
+    description: 'The https origins that it is sent to, such as "https://api.example.com".',
+  },
+  file: { type: 'boolean', description: 'True for a private file that your commands read.' },
+  fields: {
+    type: 'array',
+    minItems: 1,
+    maxItems: STUDIO_SECRET_LIMITS.fields,
+    description: 'With `file`, more than one value, such as a user name and a password. Leave out for one.',
+    items: {
+      type: 'object',
+      properties: {
+        name: NAME_SCHEMA,
+        label: { type: 'string', maxLength: STUDIO_SECRET_LIMITS.titleChars },
+        hidden: { type: 'boolean', description: 'False for a value that is not secret, such as a user name.' },
+        optional: { type: 'boolean' },
+      },
+      required: ['name', 'label'],
+      additionalProperties: false,
+    },
+  },
+} as const
+
+/** What `secret.fetch` and a long-lived agent's `key.fetch` take. */
+export const SECRET_FETCH_SCHEMA = {
+  type: 'object',
+  properties: {
+    name: { ...NAME_SCHEMA, description: 'The name that you asked with.' },
+    url: { type: 'string', description: 'The https address, without the secret.' },
+    method: { type: 'string', enum: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'] },
+    headers: { type: 'object', additionalProperties: { type: 'string' } },
+    body: { type: 'string' },
+    placement: {
+      type: 'object',
+      description:
+        'Where the secret goes: `{ "header": "Authorization", "scheme": "Bearer" }`, a header with no scheme ' +
+        'such as `{ "header": "X-Api-Key" }`, or `{ "query": "api_key" }`.',
+      properties: {
+        header: { type: 'string' },
+        // not-copy: the names of HTTP's own schemes, which go in a header as they are.
+        scheme: { type: 'string', enum: ['Bearer', 'token', 'Basic', ''] },
+        query: { type: 'string' },
+      },
+      additionalProperties: false,
+    },
+  },
+  required: ['name', 'url', 'placement'],
+  additionalProperties: false,
+}
+
+/** The request that a call describes, as it came: what sends it checks it. */
+export const secretFetchInit = ({ method, headers, body, placement }: Record<string, unknown>): ModuleSecretFetchInit =>
+  ({ method, headers, body, placement }) as ModuleSecretFetchInit
+
 const words = (value: unknown, max: number): string | null =>
   typeof value === 'string' && value.trim() && value.trim().length <= max ? value.trim() : null
 
@@ -50,7 +125,7 @@ function fieldsOf(value: unknown): StudioSecretField[] | null {
 }
 
 /** An ask as a call gives it, or what is wrong with it. */
-function draftOf(args: Record<string, unknown>): AgentSecretDraft | string {
+export function readSecretAsk(args: Record<string, unknown>): AgentSecretDraft | string {
   const said = copy.server.agentSecrets
   if (!isStudioSecretName(args.name)) return said.badName
   const title = words(args.title, STUDIO_SECRET_LIMITS.titleChars)
@@ -127,48 +202,7 @@ export function createAgentSecretTools(deps: {
         'stands.',
       inputSchema: {
         type: 'object',
-        properties: {
-          name: {
-            ...NAME_SCHEMA,
-            description: 'Your own name for it, used once in this chat, such as "stripe-test-key".',
-          },
-          title: {
-            type: 'string',
-            maxLength: STUDIO_SECRET_LIMITS.titleChars,
-            description: 'What you need, as the person knows it, such as "Stripe test key".',
-          },
-          reason: {
-            type: 'string',
-            maxLength: STUDIO_SECRET_LIMITS.reasonChars,
-            description: 'What you will do with it, in one sentence. The card says where it goes by itself.',
-          },
-          url: { type: 'string', description: 'The https page where the person can make or find it.' },
-          sites: {
-            type: 'array',
-            minItems: 1,
-            maxItems: STUDIO_SECRET_LIMITS.sites,
-            items: { type: 'string' },
-            description: 'The https origins that it is sent to, such as "https://api.example.com".',
-          },
-          file: { type: 'boolean', description: 'True for a private file that your commands read.' },
-          fields: {
-            type: 'array',
-            minItems: 1,
-            maxItems: STUDIO_SECRET_LIMITS.fields,
-            description: 'With `file`, more than one value, such as a user name and a password. Leave out for one.',
-            items: {
-              type: 'object',
-              properties: {
-                name: NAME_SCHEMA,
-                label: { type: 'string', maxLength: STUDIO_SECRET_LIMITS.titleChars },
-                hidden: { type: 'boolean', description: 'False for a value that is not secret, such as a user name.' },
-                optional: { type: 'boolean' },
-              },
-              required: ['name', 'label'],
-              additionalProperties: false,
-            },
-          },
-        },
+        properties: SECRET_ASK_PROPERTIES,
         required: ['name'],
         additionalProperties: false,
       },
@@ -181,7 +215,7 @@ export function createAgentSecretTools(deps: {
           const status = await deps.secrets.status(chat, args.name)
           return status ? answered(args.name, status) : toolError('not_found', said.noSuchAsk(args.name))
         }
-        const draft = draftOf(args)
+        const draft = readSecretAsk(args)
         if (typeof draft === 'string') return toolError('invalid_arguments', draft)
         const asked = await deps.secrets.ask(chat, draft)
         if (!asked.ok) return toolError(asked.code, asked.message)
@@ -195,44 +229,15 @@ export function createAgentSecretTools(deps: {
         'where `placement` says and sends the request itself, only to the sites that the person saw. You get the ' +
         'status, the headers and the body, with the secret taken out. Redirects are refused, and so is an answer over ' +
         '256 KB: ask the service for a page at a time.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          name: { ...NAME_SCHEMA, description: 'The name that you asked with.' },
-          url: { type: 'string', description: 'The https address, without the secret.' },
-          method: { type: 'string', enum: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'] },
-          headers: { type: 'object', additionalProperties: { type: 'string' } },
-          body: { type: 'string' },
-          placement: {
-            type: 'object',
-            description:
-              'Where the secret goes: `{ "header": "Authorization", "scheme": "Bearer" }`, a header with no scheme ' +
-              'such as `{ "header": "X-Api-Key" }`, or `{ "query": "api_key" }`.',
-            properties: {
-              header: { type: 'string' },
-              scheme: { type: 'string', enum: ['Bearer', 'token', 'Basic', ''] },
-              query: { type: 'string' },
-            },
-            additionalProperties: false,
-          },
-        },
-        required: ['name', 'url', 'placement'],
-        additionalProperties: false,
-      },
+      inputSchema: SECRET_FETCH_SCHEMA,
       mutates: true,
       handler: async (args, context) => {
         const chat = chatOf(context)
         if (!('agentId' in chat)) return chat
         if (!isStudioSecretName(args.name)) return toolError('invalid_arguments', said.badName)
         if (typeof args.url !== 'string') return toolError('invalid_arguments', said.fetchNeedsUrl)
-        const { method, headers, body, placement } = args
         try {
-          const answer = await deps.secrets.fetch(chat, args.name, args.url, {
-            method,
-            headers,
-            body,
-            placement,
-          } as ModuleSecretFetchInit)
+          const answer = await deps.secrets.fetch(chat, args.name, args.url, secretFetchInit(args))
           if (!answer.ok) return toolError(answer.code, answer.message)
           return toolSuccess({ ok: true, status: answer.status, headers: answer.headers, body: answer.body })
         } catch (error) {
@@ -242,4 +247,35 @@ export function createAgentSecretTools(deps: {
       },
     },
   ]
+}
+
+/**
+ * The secret tools for the long-lived agents, whose desktop keeps the keys for
+ * web APIs itself (residents/key-tools.ts): what is left here is a file
+ * for a command. A value for a site is not taken here, so that it never comes
+ * into the agents' container.
+ */
+export function forFilesOnly(tools: McpToolRegistration[]): McpToolRegistration[] {
+  return tools.flatMap((tool) => {
+    if (tool.name === 'secret.fetch') return []
+    if (tool.name !== 'secret.ask') return [tool]
+    const { sites: _sites, ...properties } = SECRET_ASK_PROPERTIES
+    return [
+      {
+        ...tool,
+        description:
+          'Ask the person for a password or another secret that a command of yours has to read, with a private card in ' +
+          'this chat. For the key of a web API use key.ask instead, which keeps it out of your computer. Give ' +
+          '`file: true`: you get the path of a private file, one for each field, to read inside the command, such as ' +
+          '`KEY="$(cat "$path")" cmd`. Never print the file, copy its value into another file, or put its value in a ' +
+          'message or a command’s text. It lasts 24 hours at most. The call returns at once, and the answer reaches ' +
+          'you as your next message, so never poll. Give only `name` to see where an ask stands.',
+        inputSchema: { ...tool.inputSchema, properties },
+        handler: async (args, context) =>
+          args.sites === undefined
+            ? tool.handler(args, context)
+            : toolError('invalid_arguments', copy.server.agentSecrets.sitesAreKeys),
+      },
+    ]
+  })
 }

@@ -53,7 +53,8 @@ import { createLocalServerTools } from '../local-servers/local-server-tools'
 import { createFileViewTools } from '../file-views/file-view-tools'
 import { createEditorShowTools } from '../../main/automation/editor-tools'
 import { createEditorShowBackends } from '../../main/editor-reveal/editor-tool-backends'
-import { createAgentSecretTools } from '../agent-secrets/agent-secret-tools'
+import { KEY_TOOLSET } from '../residents/key-tools'
+import { createAgentSecretTools, forFilesOnly } from '../agent-secrets/agent-secret-tools'
 import { createAgentSurfaceTools } from '../agent-surfaces/agent-surface-tools'
 import { createWorkspaceTools, type ContainerChatListing } from '../workspaces/workspace-tools'
 import { createWorkspaceWithHooks } from '../extensions/hooks/workspace-hooks'
@@ -589,8 +590,11 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   // (extension-dev-tools.ts), whether this process serves them or the shell does.
   const served = (context?: McpConnectionContext) => {
     const tools = hideTool ? resolveGatewayTools().filter((tool) => !hideTool(tool.name)) : resolveGatewayTools()
+    if (!core.residentsComputer) return tools
+    // Their desktop keeps the keys for web APIs, so this server takes none.
+    const secrets = clientTools.definitionOf(KEY_TOOLSET, 'ask') ? forFilesOnly(tools) : tools
     // A long-lived agent's own tools are offered in its own chat alone.
-    return core.residentsComputer?.offered(tools, context) ?? tools
+    return core.residentsComputer.offered(secrets, context)
   }
   const resolveTools = (context?: McpConnectionContext) =>
     bindDevToolsToCaller(

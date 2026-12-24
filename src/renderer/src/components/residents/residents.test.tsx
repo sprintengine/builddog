@@ -89,6 +89,8 @@ beforeEach(() => {
       'residents.routine.save': () => ({ routine: {} }),
       'residents.routine.pause': () => ({ routine: {} }),
       'residents.routine.run': () => ({}),
+      'residents.key.save': () => ({}),
+      'residents.key.forget': () => ({}),
       'computer.take': () => viewOf({ control: 'you' }),
       'computer.handBack': () => viewOf(),
       'computer.input': () => ({}),
@@ -623,11 +625,40 @@ test('a routine is added on a schedule, paused and run', async () => {
   })
 })
 
+const KEY = { name: 'shop', title: 'Shop key', reason: 'To read your orders.', sites: ['https://api.example.com'] }
+
+test('a key that an agent waits for is typed under its chat, and goes to its desktop alone', async () => {
+  const waiting = residentOf({ keys: [{ ...KEY, state: 'waiting' }], state: 'needs-you', needs: 'Shop key' })
+  studio.answers['residents.list'] = () => snapshotOf({ residents: [waiting] })
+  await show()
+  expect(host.textContent).toContain('To read your orders.')
+  expect(host.textContent).toContain('until you remove it or delete Biscuit')
+  expect(host.textContent).toContain('api.example.com')
+  await type('Shop key', 'sk-live-0123456789')
+  await press('Save')
+  expect(asked('residents.key.save')).toMatchObject([
+    { params: { id: 'r-1', name: 'shop', value: 'sk-live-0123456789' } },
+  ])
+  await push('residents.changed', snapshotOf({ residents: [residentOf({ keys: [{ ...KEY, state: 'saved' }] })] }))
+  expect(named('Shop key')).toEqual([])
+  expect(host.textContent).not.toContain('To read your orders.')
+})
+
+test('the keys that an agent holds are on its edit page, each with a way to take it back', async () => {
+  studio.answers['residents.list'] = () =>
+    snapshotOf({ residents: [residentOf({ keys: [{ ...KEY, state: 'saved' }] })] })
+  await show()
+  await press('Change Biscuit')
+  expect(host.textContent).toContain('Shop key')
+  await press('Remove Shop key')
+  expect(asked('residents.key.forget')).toMatchObject([{ params: { id: 'r-1', name: 'shop' } }])
+})
+
 test('a routine’s message is a line with its name, not the person’s bubble', async () => {
   const text = '[Routine: Check the sites]\n\nSee that all four are up.'
   const row = { kind: 'user', id: 'u', entry: { kind: 'user', id: 'u', text } } as never
   await show(
-    <ResidentChatContext.Provider value={{ face: { name: 'Biscuit', look: LOOK }, foot: null }}>
+    <ResidentChatContext.Provider value={{ face: { name: 'Biscuit', look: LOOK }, foot: null, keepsKeys: false }}>
       <ResidentThreadRow row={row} chrome={{} as never} />
     </ResidentChatContext.Provider>,
   )

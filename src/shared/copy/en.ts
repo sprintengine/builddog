@@ -692,6 +692,14 @@ export const en = {
       meadow: 'Meadow',
       night: 'Night',
     },
+    // The keys for web APIs that a dog bot is given.
+    keyKept: (name: string, sites: readonly string[]) =>
+      `This stays on the computer that runs your dog bots until you remove it or delete ${name}. BuildDog sends it only to ${sites.length < 2 ? (sites[0] ?? '') : `${sites.slice(0, -1).join(', ')} and ${sites.at(-1)!}`}, and no dog bot sees it.`,
+    couldNotAnswer: "That didn't work. Try again.",
+    keys: 'Keys',
+    remove: 'Remove',
+    removeNamed: (title: string) => `Remove ${title}`,
+    couldNotRemove: (title: string) => `Couldn't remove ${title}`,
     // The chat.
     change: (name: string) => `Change ${name}`,
     gettingReady: (name: string) => `Getting ${name}'s computer ready`,
@@ -15031,6 +15039,8 @@ export const en = {
       savedForSites: 'It is saved. Use it with secret.fetch. You are not given the value.',
       savedAsFile:
         'It is saved in the files that "files" names. Read a file only inside the command that needs it, and never print it.',
+      sitesAreKeys:
+        'Ask for the key of a web API with key.ask, and use it with key.fetch. secret.ask gives you a file that your commands read.',
       fetchNeedsUrl: '"url" is the https address that the request goes to.',
       fetchFailed: 'The request could not be made.',
       localOnly: (toolName: string) =>
@@ -17001,6 +17011,33 @@ export const en = {
       },
     },
     // src/server/residents: the desktop's end of the person's long-lived agents.
+    // src/server/residents/key-tools.ts: the keys that the person gives a dog bot. The first ones answer the bot.
+    residentKeys: {
+      onlyAnAgentsOwnChat: 'Only a dog bot can use the key tools, from its own chat.',
+      badAsk: '"sites" lists the https origins that the key is sent to, such as "https://api.example.com".',
+      alreadyHeld: (name: string, sites: readonly string[]) =>
+        `You already hold "${name}", for ${sites.join(' and ')}. Use it with key.fetch. If it no longer works or you need it for another site, ask for a new one under another name.`,
+      stillWaiting:
+        'The person has not answered yet. Their answer reaches you as your next message, so do not wait or ask again.',
+      tooMany: 'You have asked for as many keys as you can have at once. Wait for an answer, or do without this one.',
+      asked:
+        'The person sees a private card in this chat. Their answer reaches you as your next message, so do other work or end your turn, and say what you are waiting for. Do not ask for the key in the chat.',
+      noSuchKey: 'You hold no key with that name. The person may have removed it. key.list shows what you hold.',
+      couldNotOpen:
+        'The home computer could not open this key. Tell the person to remove it on your edit page, and then ask for it again.',
+      fetchFailed: 'The request could not be made.',
+      // These two are the person's own message in the chat. No punctuation touches an address, so that it links whole.
+      toldSaved: (title: string, name: string, sites: readonly string[]) =>
+        `I saved “${title}” as the key "${name}". You can use it on ${sites.join(' and ')} with key.fetch.`,
+      toldDeclined: (title: string, name: string) =>
+        `I don’t want to give you “${title}”, which you asked for as the key "${name}".`,
+      // What the person is told.
+      askGone: 'This key was removed.',
+      alreadyAnswered: 'This has already been answered.',
+      empty: 'Type something first.',
+      unsendable: 'This has a line break or a hidden character in it, so it can’t be sent to a website.',
+      couldNotKeep: 'Couldn’t save it. Try again.',
+    },
     residents: {
       off: 'Dog bots are turned off. Turn them on in Settings.',
       policy: 'Your organisation does not allow dog bots.',

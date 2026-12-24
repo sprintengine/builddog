@@ -39,6 +39,10 @@ export type StudioResidents = {
   pauseRoutine(id: string, paused: boolean): Promise<ResidentAnswer<{ routine: ResidentRoutine }>>
   runRoutine(id: string): Promise<ResidentAnswer<Nothing>>
   deleteRoutine(id: string): Promise<ResidentAnswer<Nothing>>
+  /** What the person typed for a key that it waits for. */
+  saveKey(id: string, name: string, value: string): Promise<ResidentAnswer<Nothing>>
+  /** Turn down a key that it waits for, or forget one that it holds. */
+  forgetKey(id: string, name: string): Promise<ResidentAnswer<Nothing>>
   deleteComputer(): Promise<ResidentAnswer<Nothing>>
 }
 
@@ -93,6 +97,10 @@ export function createStudioResidentsHandlers<A extends Asking>(
       run('residents.routine.run', asking, commandId, (all) => all.runRoutine(id)),
     'residents.routine.delete': ({ commandId, id }, asking) =>
       run('residents.routine.delete', asking, commandId, (all) => all.deleteRoutine(id)),
+    'residents.key.save': ({ commandId, id, name, value }, asking) =>
+      run('residents.key.save', asking, commandId, (all) => all.saveKey(id, name, value)),
+    'residents.key.forget': ({ commandId, id, name }, asking) =>
+      run('residents.key.forget', asking, commandId, (all) => all.forgetKey(id, name)),
     'residents.computer.delete': ({ commandId }, asking) =>
       run('residents.computer.delete', asking, commandId, (all) => all.deleteComputer()),
   }

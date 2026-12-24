@@ -51,6 +51,7 @@
     "src/api/chatOffers.ts",
     "src/api/residents.ts",
     "src/features/residents/residentLines.ts",
+    "src/features/residents/residentKeyLines.ts",
     "src/features/residents/routineLines.ts",
     "src/features/residents/touch.ts",
     "src/features/residents/typing.ts",

@@ -17,6 +17,7 @@ import { GhostButton, IconButton, OutlineButton, Popover, Spinner, Tooltip } fro
 import { ResidentBrowser, residentProblem } from './ResidentBrowser'
 import { ResidentFigure, residentClip } from './ResidentFigure'
 import { ResidentGround } from './ResidentGround'
+import { ResidentKeyCards } from './ResidentKeys'
 import { ResidentPicture } from './ResidentPicture'
 import { ResidentRoutines } from './ResidentRoutines'
 import { ResidentChatContext } from './residentChat'
@@ -88,23 +89,28 @@ export function ResidentView({
       .then(setView, (error: unknown) => residentProblem(words.couldNotTakeControl, error))
   }, [environment, id, setView])
 
-  const { look } = resident
+  const { look, keys } = resident
   const inChat = useMemo(
     () => ({
       face: { name, look },
-      foot:
-        environment && view ? (
-          <ResidentPicture
-            target={environment}
-            resident={id}
-            name={name}
-            view={view}
-            onOpen={() => setWatching(true)}
-            onTake={takeControl}
-          />
-        ) : null,
+      keepsKeys: keys !== undefined,
+      foot: (
+        <>
+          <ResidentKeyCards desktop={target} resident={id} name={name} keys={keys} />
+          {environment && view ? (
+            <ResidentPicture
+              target={environment}
+              resident={id}
+              name={name}
+              view={view}
+              onOpen={() => setWatching(true)}
+              onTake={takeControl}
+            />
+          ) : null}
+        </>
+      ),
     }),
-    [name, look, environment, id, view, takeControl],
+    [name, look, target, keys, environment, id, view, takeControl],
   )
 
   const showsChat = (ready || shown) && chat !== null && environment !== null

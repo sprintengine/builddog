@@ -7,6 +7,7 @@ const { test } = require("node:test");
 
 const root = path.resolve(__dirname, "../../../.mobile-test-build/mobile/src/features");
 const lines = require(path.join(root, "residents/residentLines.js"));
+const keyLines = require(path.join(root, "residents/residentKeyLines.js"));
 const { routineLine } = require(path.join(root, "residents/routineLines.js"));
 const { buildNotices, splitNotices } = require(path.join(root, "notices/noticesLogic.js"));
 
@@ -148,4 +149,16 @@ test("an agent that needs the person is on the bell, and leads to its chat", () 
   assert.equal(needsYou.length, 1);
   assert.deepEqual([needsYou[0].title, needsYou[0].message, needsYou[0].at], ["Biscuit needs you", "sign in", 5]);
   assert.deepEqual(needsYou[0].target, { deviceId: "mini", residentId: "r1" });
+});
+
+test("a key that an agent waits for is the chat's card, and one that it holds is listed", () => {
+  const key = { name: "shop", title: "Shop key", reason: "To read orders.", sites: ["https://api.example.com"] };
+  const biscuit = resident({ keys: [{ ...key, state: "waiting" }, { ...key, name: "bank", state: "saved" }] });
+  const [{ ask, goesTo }, ...rest] = keyLines.waitingKeyAsks(biscuit);
+  assert.equal(rest.length, 0);
+  assert.deepEqual([ask.name, ask.state, ask.use, ask.fields[0].hidden], ["shop", "waiting", { kind: "site", sites: key.sites }, true]);
+  assert.match(goesTo, /until you remove it or delete Biscuit.*only to api\.example\.com/);
+  assert.deepEqual(keyLines.heldKeys(biscuit).map((each) => each.name), ["bank"]);
+  // A desktop that keeps no keys says nothing of them.
+  assert.deepEqual(keyLines.waitingKeyAsks(resident()), []);
 });

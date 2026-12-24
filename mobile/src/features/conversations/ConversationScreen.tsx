@@ -320,7 +320,9 @@ export type ConversationResident = {
   backdrop: ReactNode;
   /** Beside the title: the way to its routines. */
   actions: ReactNode;
-  /** After its last message: its browser, live. */
+  /** Whether its desktop keeps the keys that it is given, so that none is typed into its container. */
+  keepsKeys: boolean;
+  /** After its last message: the keys that it waits for, and its browser, live. */
   foot: ReactNode;
 };
 
@@ -454,7 +456,7 @@ export function ConversationScreen({
   const sentImages = useSentImages(chat.offers, chat.api, thread);
   // The files the chat's agent showed, where the desktop serves them here.
   const fileViews = useChatFileViews(chat.offers, chat.api, thread);
-  const secretAsks = useChatSecretAsks(chat.offers, chat.api, thread);
+  const secretAsks = useChatSecretAsks(chat.offers, chat.api, thread, !resident?.keepsKeys);
   // The files and pictures that its replies name, relative ones in the chat's folder.
   const [replyFolder, setReplyFolder] = useState<string | null>(null);
   const files = useReplyFiles(chat.offers, chat.api, toolDetailChat(deviceId, thread.workspaceId, thread.agentId), replyFolder, onOpenFile);

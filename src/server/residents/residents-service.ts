@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto'
 
-import { StudioError, type StudioClient, type ToolCall } from '../../../packages/client-runtime/src/public'
+import {
+  StudioError,
+  type StudioClient,
+  type ToolCall,
+  type ToolDefinition,
+} from '../../../packages/client-runtime/src/public'
 import type {
   ConversationThread,
   Resident,
@@ -13,8 +18,10 @@ import type { AgentPhaseEvent } from '../../shared/agent-runtime'
 import { replyPreviewText } from '../../shared/conversation/replyPreview'
 import { copy } from '../../shared/copy'
 import { residentRoutineMessage } from '../../shared/residents'
+import type { SecretCipher } from '../platform/secret-cipher'
 import type { ResidentAnswer, StudioResidents } from '../rpc/studio-residents'
 import type { ResidentsComputerPort } from './computer-port'
+import { createResidentKeys, KEY_TOOLSET, residentKeyView, type ResidentKeysDeps } from './key-tools'
 import { followResidents, type ResidentsFollower } from './residents-follow'
 import { openResidentsStore, type KeptResident } from './residents-store'
 import { checkRoutineSchedule, createRoutineTimer, nextRoutineRun, type RoutineTimerClock } from './routine-schedule'
@@ -43,6 +50,10 @@ export type ResidentsServiceDeps = {
    * person does.
    */
   onPhase?(event: AgentPhaseEvent): void
+  /** What seals the keys that the person gives them; null where there is nothing to seal with. */
+  cipher: SecretCipher | null
+  /** The web, for the requests that are made with those keys. */
+  fetch?: ResidentKeysDeps['fetch']
   log?(message: string): void
   clock?: RoutineTimerClock
 }
@@ -95,7 +106,8 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
   /** Whether the agents are on, as last acted on; null before the start. */
   let active: boolean | null = null
   let closed = false
-  let followed: { client: StudioClient; follower: ResidentsFollower } | null = null
+  /** `offered` settles once the server in the container has this desktop's tools, or has refused them. */
+  let followed: { client: StudioClient; follower: ResidentsFollower; offered: Promise<unknown> } | null = null
   /** How each chat is doing, by resident, while the container runs. */
   const states = new Map<string, ResidentState>()
   /** The agents whose chat is being made or found now. */
@@ -110,21 +122,60 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
   const residentBy = (id: string) => record.residents.find((resident) => resident.id === id)
   const routineBy = (id: string) => record.routines.find((routine) => routine.id === id)
 
+  /** The agent whose chat a call came from, as the container's server proved it; null for any other chat. */
+  async function residentOf(chat: NonNullable<ToolCall['conversation']>): Promise<string | null> {
+    const known = (): string | null =>
+      record.residents.find(
+        (resident) => resident.chat?.workspaceId === chat.workspaceId && resident.chat.agentId === chat.agentId,
+      )?.id ?? null
+    // A new agent may call before this desktop has heard which chat is its own.
+    if (!known()) await Promise.all(ensuring.values())
+    return known()
+  }
+
+  const keys = createResidentKeys({
+    cipher: deps.cipher,
+    residentOf: async (chat) => {
+      const id = await residentOf(chat)
+      return isOn() ? id : null
+    },
+    keysOf: (id) => residentBy(id)?.keys ?? null,
+    setKeys(id, next) {
+      const resident = residentBy(id)
+      if (!resident) return
+      resident.keys = next
+      saved()
+    },
+    tell(id, message) {
+      void deliver(id, randomUUID(), () => message)
+        .catch(describe)
+        .then((problem) => {
+          if (problem) log(`An agent was not told about its key: ${problem}`)
+        })
+    },
+    ...(deps.fetch ? { fetch: deps.fetch } : {}),
+  })
+
   // ── What clients are told ─────────────────────────────────────────────────
+
+  /** What it needs the person for: what the server in the container says, or a key that waits here. */
+  const needsOf = (resident: KeptResident): string | null =>
+    followed?.follower.helpOf(resident.id) ?? resident.keys.find((key) => key.state === 'waiting')?.title ?? null
 
   function stateOf(resident: KeptResident): ResidentState {
     if (!resident.chat && failed.has(resident.id)) return 'failed'
-    if (!followed) return 'asleep'
-    return followed.follower.helpOf(resident.id) !== null ? 'needs-you' : (states.get(resident.id) ?? 'idle')
+    if (needsOf(resident) !== null) return 'needs-you'
+    return followed ? (states.get(resident.id) ?? 'idle') : 'asleep'
   }
 
   function viewOf(resident: KeptResident): Resident {
-    const { job: _job, seenAt, ...kept } = resident
+    const { job: _job, seenAt, keys: held, ...kept } = resident
     return {
       ...kept,
       state: stateOf(resident),
-      needs: followed?.follower.helpOf(resident.id) ?? null,
+      needs: needsOf(resident),
       unread: resident.lastAt !== null && resident.lastAt > seenAt,
+      ...(keys.available() ? { keys: held.map(residentKeyView) } : {}),
     }
   }
 
@@ -250,8 +301,17 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
     if (open !== (followed?.client ?? null)) {
       disconnect()
       if (open) {
+        // Every chat there may see them. The tools tell the agents apart.
+        const offer = (name: string, tools: ToolDefinition[]) =>
+          open.tools
+            .offer({ name, reach: 'all', tools })
+            .catch((error: unknown) => log(`The ${name} tools were not offered: ${describe(error)}`))
         followed = {
           client: open,
+          offered: Promise.all([
+            offer(ROUTINE_TOOLSET, tools),
+            ...(keys.available() ? [offer(KEY_TOOLSET, keys.tools)] : []),
+          ]),
           follower: followResidents(open, { chats: readChats, help: changed, working: stillWorking, log }),
         }
         followChats()
@@ -261,10 +321,6 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
           changed()
         }
         open.closed.then(ended, ended)
-        void open.tools
-          // Every chat there may see them. The tools tell the agents apart.
-          .offer({ name: ROUTINE_TOOLSET, reach: 'all', tools })
-          .catch((error: unknown) => log(`The routine tools were not offered: ${describe(error)}`))
         void forgetDeleted()
       }
     }
@@ -301,6 +357,8 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
     if (!woken.ok) return refused('unavailable', woken.message)
     record.environmentId = woken.environmentId
     connect()
+    // Before the chat starts, so that it is not first offered to take a key into the container.
+    await followed?.offered
     const client = followed?.client
     if (!client) return refused('unavailable', words.computerDidNotAnswer)
     const resident = residentBy(id)
@@ -364,15 +422,18 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
     changed()
   }
 
-  /** Put the instruction in the agent's chat. Null once it is there, or why not; undefined when it was called off. */
+  /**
+   * Put a message in an agent's chat, once its container is awake. Null once it
+   * is there, or why not; undefined when it is no longer wanted by then.
+   */
   async function deliver(
-    routine: ResidentRoutine,
+    residentId: string,
     commandId: string,
-    asked: boolean,
+    messageNow: () => string | undefined,
   ): Promise<string | null | undefined> {
-    const opened = await ensureChat(routine.residentId)
-    const current = routineBy(routine.id)
-    if (!isOn() || !current || (!asked && current.pausedAt !== null)) return undefined
+    const opened = await ensureChat(residentId)
+    const message = messageNow()
+    if (!isOn() || message === undefined) return undefined
     if (!opened.ok) return opened.error.message
     const client = followed?.client
     const chat = opened.result.resident.chat
@@ -384,7 +445,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
       await client.request('conversation.send', {
         key: { workspaceId: chat.workspaceId, agentId: chat.agentId },
         commandId,
-        message: residentRoutineMessage(current.title, current.prompt),
+        message,
         queue: true,
       })
       return null
@@ -396,7 +457,12 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
   async function run(routine: ResidentRoutine, commandId: string, asked: boolean): Promise<void> {
     running.add(routine.id)
     const at = clock.now()
-    const problem = await deliver(routine, commandId, asked).catch(describe)
+    const problem = await deliver(routine.residentId, commandId, () => {
+      const current = routineBy(routine.id)
+      return current && (asked || current.pausedAt === null)
+        ? residentRoutineMessage(current.title, current.prompt)
+        : undefined
+    }).catch(describe)
     running.delete(routine.id)
     // A quit in the middle records nothing, so the run is still due at the next start.
     if (closed) return
@@ -463,6 +529,9 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
     })
   const done = { ok: true as const, result: {} as Record<string, never> }
 
+  const answeredKey = (answer: Awaited<ReturnType<typeof keys.save>>): ResidentAnswer<Record<string, never>> =>
+    answer.ok ? done : refused(answer.code, answer.message)
+
   const service: ResidentsService = {
     snapshot,
     onChanged(listener) {
@@ -483,6 +552,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
           lastLine: null,
           lastAt: null,
           seenAt: now,
+          keys: [],
         }
         record.residents.push(resident)
         saved()
@@ -578,6 +648,8 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
         arm()
         return done
       }),
+    saveKey: (id, name, value) => withResident(id, async () => answeredKey(await keys.save(id, name, value))),
+    forgetKey: (id, name) => withResident(id, () => answeredKey(keys.forget(id, name))),
     deleteComputer: () =>
       whenOn(async () => {
         const answer = await computer
@@ -612,22 +684,12 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
     },
   }
 
-  const residentOf = (chat: NonNullable<ToolCall['conversation']>): string | null =>
-    record.residents.find(
-      (resident) => resident.chat?.workspaceId === chat.workspaceId && resident.chat.agentId === chat.agentId,
-    )?.id ?? null
   const tools = routineTools({
     saveRoutine: service.saveRoutine,
     pauseRoutine: service.pauseRoutine,
     deleteRoutine: service.deleteRoutine,
     routinesOf: (id) => (isOn() ? record.routines.filter((routine) => routine.residentId === id).map(routineView) : []),
-    async residentOf(chat) {
-      const known = residentOf(chat)
-      if (known || ensuring.size === 0) return known
-      // A new agent may call before this desktop has heard which chat is its own.
-      await Promise.all(ensuring.values())
-      return residentOf(chat)
-    },
+    residentOf,
   })
   const stopHearing = computer.onChanged(() => {
     if (active !== null) connect()

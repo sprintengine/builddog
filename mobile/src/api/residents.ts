@@ -222,6 +222,10 @@ export type ResidentsApi = {
   pauseRoutine(id: string, paused: boolean): Promise<ApiResult<ResidentRoutine>>;
   runRoutine(id: string): Promise<ApiResult<unknown>>;
   deleteRoutine(id: string): Promise<ApiResult<unknown>>;
+  /** What the person typed for a key that it waits for: it goes to the desktop and nowhere else. */
+  saveKey(id: string, name: string, value: string): Promise<ApiResult<unknown>>;
+  /** Turn down a key that it waits for, or forget one that it holds. */
+  forgetKey(id: string, name: string): Promise<ApiResult<unknown>>;
 };
 
 /** What the phone asks of a desktop about its agents. */
@@ -242,6 +246,9 @@ export function createResidentsApi(target: DesktopTarget, options: DesktopStudio
       answered(async () => (await (await rpc())["residents.routine.pause"](command({ id, paused }))).routine),
     runRoutine: (id) => answered(async () => (await rpc())["residents.routine.run"](command({ id }))),
     deleteRoutine: (id) => answered(async () => (await rpc())["residents.routine.delete"](command({ id }))),
+    saveKey: (id, name, value) =>
+      answered(async () => (await rpc())["residents.key.save"](command({ id, name, value }))),
+    forgetKey: (id, name) => answered(async () => (await rpc())["residents.key.forget"](command({ id, name }))),
   };
 }
 

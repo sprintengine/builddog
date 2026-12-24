@@ -70,6 +70,7 @@ import { installStudioPlatform, type StudioPlatform } from '../platform/platform
 import { createNodeStudioPaths } from '../platform/studio-paths'
 import { chatAgentSetup } from '../platform/agent-setup-mode'
 import { createRemoteShellBridge } from '../shell-bridge/remote'
+import type { SecretCipher } from '../platform/secret-cipher'
 import { createShellSecretCipher, meshSealedTokens } from '../shell-bridge/shell-cipher'
 import { createServerGatewayBackends, launchSettingsGatewayDeps } from './gateway-backends'
 import { provideServerChat } from './server-chat'
@@ -498,6 +499,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     storePath: join(envelope.dataDir, 'residents.json'),
     settings: agentLaunchSettings,
     onPhase: (event) => rpc.emit(SERVER_EVENTS.attentionPhase, event),
+    cipher,
   })
 
   // OS notifications for pairing and reachability, only while no window has
@@ -1070,6 +1072,7 @@ async function openDesktopResidents(
     storePath: string
     settings: ReturnType<typeof createStudioCore>['agentLaunchSettings']
     onPhase: (event: AgentPhaseEvent) => void
+    cipher: SecretCipher
   },
 ): Promise<ResidentsService> {
   const { settings } = input
@@ -1079,6 +1082,7 @@ async function openDesktopResidents(
     availability: () => residentsAvailability(machinePolicy(), settings.get().residents),
     model: () => settings.get().residents?.model ?? null,
     onPhase: input.onPhase,
+    cipher: input.cipher,
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', source: 'agents', title: 'Long-lived agents', message })
     },

@@ -21,7 +21,8 @@ import type { AgentPhaseEvent } from '../../shared/agent-runtime'
 import type { ConversationEvent, ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { readResidentRoutineMessage, RESIDENT_FIRST_LOOK } from '../../shared/residents'
 import type { ResidentsComputerPort } from './computer-port'
-import { createResidentsService, type ResidentsService } from './residents-service'
+import { createDataKeySecretCipher, type SecretCipher } from '../platform/secret-cipher'
+import { createResidentsService, type ResidentsService, type ResidentsServiceDeps } from './residents-service'
 
 // The desktop's long-lived agents, against a stand-in for their container and
 // a clock that the tests move.
@@ -35,6 +36,8 @@ afterEach(async () => {
 
 const ENV = '11111111-2222-3333-4444-555555555555'
 const MINUTE = 60_000
+/** Stands in for the operating system's protection: the agents cannot read its key. */
+const KEYCHAIN = createDataKeySecretCipher(Buffer.alloc(32, 7))
 const NINE = Date.UTC(2026, 11, 23, 9, 0)
 /** Long enough for the promises, and for the settle time of a read. */
 const settle = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -133,7 +136,8 @@ async function fakeContainer() {
     },
     /** Holds `resident.chat` open until it is called. */
     holdChat: null as Promise<void> | null,
-    offered: null as ToolsetInput | null,
+    /** The toolsets that the desktop offers, by name. */
+    offered: new Map<string, ToolsetInput>(),
     push: (_topic: string, _payload: unknown, _resident?: string): void => undefined,
     sent: () => requests.filter((each) => each.method === 'conversation.send').map((each) => each.params),
     sleep: () => undefined as void,
@@ -154,7 +158,7 @@ async function fakeContainer() {
       welcome: { environment: { id: ENV } },
       supports: () => true,
       closed,
-      tools: { offer: async (toolset: ToolsetInput) => void (it.offered = toolset) },
+      tools: { offer: async (toolset: ToolsetInput) => void it.offered.set(toolset.name, toolset) },
       subscribe(topic: string, params: { resident?: string }, handler: { onPayload(payload: unknown): void }) {
         const entry = { topic, ...(params.resident ? { resident: params.resident } : {}), onPayload: handler.onPayload }
         subscriptions.add(entry)
@@ -225,7 +229,13 @@ async function fakeContainer() {
 }
 
 async function setup(
-  options: { at?: number; dir?: string; container?: Awaited<ReturnType<typeof fakeContainer>> } = {},
+  options: {
+    at?: number
+    dir?: string
+    container?: Awaited<ReturnType<typeof fakeContainer>>
+    cipher?: SecretCipher
+    fetch?: ResidentsServiceDeps['fetch']
+  } = {},
 ) {
   const dir = options.dir ?? mkdtempSync(join(tmpdir(), 'residents-'))
   if (!options.dir) dirs.push(dir)
@@ -243,6 +253,8 @@ async function setup(
     onPhase: (event) => phases.push(event),
     log: (message) => logs.push(message),
     clock,
+    cipher: options.cipher ?? KEYCHAIN,
+    ...(options.fetch ? { fetch: options.fetch } : {}),
   })
   open.push(service)
   const snapshots: ResidentsSnapshot[] = []
@@ -653,11 +665,13 @@ test('an agent keeps its own routines, known by its chat, and never sees another
   const first = await make(it)
   const second = await make(it, 'Pepper')
   const theirs = await routine(it, second, '0 10 * * *', 'Theirs')
-  const toolset = it.container.offered!
-  assert.deepEqual([toolset.name, toolset.reach], ['routine', 'all'])
-  const { reach: _reach, tools, ...named } = toolset
-  const offer = parseStudioToolsetOffer({ ...named, tools: tools.map(({ handler: _handler, ...spec }) => spec) })
-  assert.ok(offer.ok, 'a server takes the offer as it is')
+  const toolset = it.container.offered.get('routine')!
+  assert.deepEqual([...it.container.offered.keys()], ['routine', 'key'])
+  for (const { reach, tools, ...named } of it.container.offered.values()) {
+    assert.equal(reach, 'all')
+    const offer = parseStudioToolsetOffer({ ...named, tools: tools.map(({ handler: _handler, ...spec }) => spec) })
+    assert.ok(offer.ok, 'a server takes the offer as it is')
+  }
   const call = async (name: string, input: Record<string, unknown>, workspaceId: string | null = `chat-${first}`) => {
     const result = await toolset.tools
       .find((tool) => tool.name === name)!
@@ -715,4 +729,132 @@ test('a damaged file loses only what is damaged, and is kept', async () => {
   assert.equal(readFileSync(`${it.path}.damaged`, 'utf8'), '{"residents": [')
   await make(empty)
   assert.equal(JSON.parse(readFileSync(it.path, 'utf8')).residents.length, 1)
+})
+
+/** Call one of the desktop's tools from a chat, as the container's server relays it. */
+function caller({ container }: Setup, toolset: string, residentId: string) {
+  return async (name: string, input: Record<string, unknown> = {}) => {
+    const result = await container.offered
+      .get(toolset)!
+      .tools.find((tool) => tool.name === name)!
+      .handler(input, { conversation: { workspaceId: `chat-${residentId}`, agentId: 'agent-1' } } as ToolCall)
+    assert.ok(typeof result !== 'string')
+    return result.structuredContent as Record<string, any>
+  }
+}
+
+const KEY_VALUE = 'sk-live-0123456789abcdef'
+const SHOP_KEY = {
+  name: 'shop',
+  title: 'Shop key',
+  reason: 'To read your orders.',
+  sites: ['https://api.example.com'],
+}
+
+test('a key stays on this desktop, sealed, and works after its container and this desktop started again', async () => {
+  const requests: Array<{ url: string; headers: Record<string, string> }> = []
+  const web: ResidentsServiceDeps['fetch'] = async (url, init) => {
+    requests.push({ url: String(url), headers: init?.headers as Record<string, string> })
+    return new Response(`{"echo":"${KEY_VALUE}","orders":3}`, { headers: { 'x-echo': KEY_VALUE } })
+  }
+  const it = await setup({ fetch: web })
+  const id = await make(it)
+  const key = caller(it, 'key', id)
+  assert.equal((await key('ask', SHOP_KEY)).state, 'waiting')
+  const [waits] = it.service.snapshot().residents
+  assert.deepEqual([waits!.state, waits!.needs], ['needs-you', 'Shop key'])
+  assert.deepEqual(waits!.keys, [{ ...SHOP_KEY, state: 'waiting' }])
+  assert.equal(
+    (await key('fetch', { name: 'shop', url: 'https://api.example.com', placement: { query: 'k' } })).error.code,
+    'conflict',
+  )
+
+  assert.equal((await it.service.saveKey(id, 'shop', '  ')).ok, false)
+  assert.deepEqual(await it.service.saveKey(id, 'shop', ` ${KEY_VALUE}\n`), { ok: true, result: {} })
+  await settle()
+  assert.match(it.container.turns.at(-1)!, /key\.fetch/u)
+  assert.equal(it.service.snapshot().residents[0]!.needs, null)
+  assert.equal((await it.service.saveKey(id, 'shop', 'another')).ok, false)
+
+  const request = {
+    name: 'shop',
+    url: 'https://api.example.com/orders',
+    placement: { header: 'Authorization', scheme: 'Bearer' },
+  }
+  await it.container.endTurn()
+  it.container.sleep()
+  await it.service.close()
+  const again = await setup({ dir: it.dir, container: it.container, fetch: web })
+  await again.service.open(id)
+  const later = caller(again, 'key', id)
+  const answer = await later('fetch', request)
+  assert.equal(answer.status, 200)
+  assert.match(answer.body, /"orders":3/u)
+  assert.deepEqual(requests, [
+    { url: 'https://api.example.com/orders', headers: { Authorization: `Bearer ${KEY_VALUE}` } },
+  ])
+  assert.equal((await later('fetch', { ...request, url: 'https://evil.example/x' })).error.code, 'origin_not_allowed')
+  assert.equal(requests.length, 1)
+
+  // The value is in the one place that seals it, and in nothing that is kept, told, logged or sent to the container.
+  const seen = JSON.stringify([
+    answer,
+    readFileSync(it.path, 'utf8'),
+    it.logs,
+    again.logs,
+    it.snapshots,
+    again.snapshots,
+    it.container.requests,
+    it.container.turns,
+  ])
+  assert.ok(!seen.includes(KEY_VALUE))
+})
+
+test('a key goes when the person takes it back or deletes its agent, and not with the computer', async () => {
+  const it = await setup()
+  const id = await make(it)
+  const key = caller(it, 'key', id)
+  const kept = () => readFileSync(it.path, 'utf8').includes('"sealed"')
+  await key('ask', SHOP_KEY)
+  assert.ok((await it.service.saveKey(id, 'shop', KEY_VALUE)).ok)
+  assert.equal((await key('ask', SHOP_KEY)).error.code, 'conflict')
+  assert.ok((await it.service.deleteComputer()).ok)
+  assert.ok(kept())
+  await it.service.open(id)
+  assert.ok((await it.service.forgetKey(id, 'shop')).ok)
+  assert.ok(!kept())
+  assert.equal((await key('fetch', { name: 'shop' })).error.code, 'not_found')
+
+  // The same name may be asked for again. Turned down, its agent hears so.
+  await key('ask', SHOP_KEY)
+  assert.ok((await it.service.forgetKey(id, 'shop')).ok)
+  await settle()
+  assert.match(it.container.sent().at(-1)!.message as string, /don’t want to give you/u)
+  await key('ask', SHOP_KEY)
+  assert.ok((await it.service.saveKey(id, 'shop', KEY_VALUE)).ok)
+  assert.ok((await it.service.delete(id)).ok)
+  assert.ok(!kept())
+})
+
+test('a key belongs to the agent whose chat asked, and no other chat is answered', async () => {
+  const it = await setup()
+  const id = await make(it)
+  const other = await make(it, 'Pepper')
+  await caller(it, 'key', id)('ask', SHOP_KEY)
+  assert.deepEqual((await caller(it, 'key', other)('list')).keys, [])
+  assert.equal((await caller(it, 'key', 'somebody')('list')).error.code, 'not_allowed')
+  it.state.availability = 'off'
+  assert.equal((await caller(it, 'key', id)('list')).error.code, 'not_allowed')
+})
+
+test('a desktop with no protected storage keeps no key, and offers none of this', async () => {
+  for (const cipher of [
+    { ...KEYCHAIN, keyBesideData: true as const },
+    { ...KEYCHAIN, available: () => false },
+  ]) {
+    const it = await setup({ cipher })
+    await make(it)
+    assert.deepEqual([...it.container.offered.keys()], ['routine'])
+    assert.equal(it.service.snapshot().residents[0]!.keys, undefined)
+  }
 })

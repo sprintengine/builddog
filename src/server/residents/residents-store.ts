@@ -2,6 +2,7 @@ import { copyFile, mkdir, readFile, rename } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 import {
+  isStudioSecretName,
   parseResidentLook,
   type Resident,
   type ResidentLook,
@@ -10,6 +11,7 @@ import {
 import { isRecord } from '../../shared/records'
 import { RESIDENT_FIRST_LOOK } from '../../shared/residents'
 import { writeFileAtomic } from '../platform/atomic-file'
+import type { KeptResidentKey } from './key-tools'
 
 // The desktop's record of the person's long-lived agents: `residents.json` in
 // the server's data directory (docs/design/long-lived-agents.md). The desktop
@@ -32,6 +34,8 @@ export type KeptResident = {
   lastAt: number | null
   /** When a person last looked at its chat. */
   seenAt: number
+  /** The keys for web APIs that it asked for or holds, each value sealed (key-tools.ts). */
+  keys: KeptResidentKey[]
 }
 
 export type ResidentsRecord = {
@@ -64,6 +68,23 @@ function readChat(value: unknown): Resident['chat'] {
   return environmentId && workspaceId && agentId ? { environmentId, workspaceId, agentId } : null
 }
 
+function readKey(value: unknown): KeptResidentKey | null {
+  if (!isRecord(value) || !isStudioSecretName(value.name)) return null
+  const title = text(value.title)
+  const sites = list(value.sites).flatMap((entry) => text(entry) ?? [])
+  const url = text(value.url)
+  const sealed = text(value.sealed)
+  if (!title || sites.length === 0 || (value.state === 'saved' && !sealed)) return null
+  return {
+    name: value.name,
+    title,
+    reason: text(value.reason) ?? '',
+    ...(url ? { url } : {}),
+    sites,
+    ...(value.state === 'saved' && sealed ? { state: 'saved', sealed } : { state: 'waiting' }),
+  }
+}
+
 function readResident(value: unknown): KeptResident | null {
   if (!isRecord(value)) return null
   const id = text(value.id)
@@ -81,6 +102,7 @@ function readResident(value: unknown): KeptResident | null {
     lastLine: text(value.lastLine),
     lastAt: time(value.lastAt),
     seenAt: time(value.seenAt) ?? 0,
+    keys: list(value.keys).flatMap((entry) => readKey(entry) ?? []),
   }
 }
 

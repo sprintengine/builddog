@@ -1683,7 +1683,7 @@ test.each([false, true])(
   async (bot) => {
     const chat = await mountRemote({
       access: 'operate',
-      resident: bot ? { face: { name: 'Biscuit', look: LOOK }, foot: null } : null,
+      resident: bot ? { face: { name: 'Biscuit', look: LOOK }, foot: null, keepsKeys: false } : null,
       sendSkills: true,
       agentReads: allAgentReads,
       capabilities: ableChat,

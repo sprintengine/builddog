@@ -498,6 +498,8 @@ the masking of a saved value in what a chat records in `src/server/agent-secrets
 `mobile/src/features/conversations/SecretAskCard.tsx`. Wire: `agentSecrets.*` (capability `agent-secrets`,
 `packages/studio-protocol/src/agent-secrets.ts`). An extension's own box is the catalogue's SecretField
 (`src/renderer/src/components/extensions/components/componentsSecret.tsx`), saved with `surfaces.saveSecret`.
+A dog bot's keys for web APIs are kept by its desktop instead (`src/server/residents/key-tools.ts`), and
+`forFilesOnly` in `agent-secret-tools.ts` leaves its own server the `file` kind.
 While an ask waits, the chat's phase is `waiting_for_input`, as with an open question: `waitingSince` in
 `agent-secrets.ts`, read by `src/main/conversation-runtime.ts` (`personAwaitedSince`) and wired in
 `src/server/core/studio-core.ts`, which also gives such a chat its session again after a restart.
@@ -1307,14 +1309,15 @@ works out where in `residentHomeOf` (`src/renderer/src/studio/residents.ts`), an
 What the desktop's server does is in `src/server/residents/`:
 `residents-service.ts` (the commands, the switch, and running a routine), `residents-store.ts` (`residents.json`),
 `residents-follow.ts` (how each one is doing, read from the container's server), `routine-schedule.ts` (which schedules
-are taken, and the timer) and `routine-tools.ts` (the agents' `routine.*` tools). It uses the container through
+are taken, and the timer), `routine-tools.ts` (the agents' `routine.*` tools) and `key-tools.ts` (the keys for web
+APIs that they are given: `key.*`, sealed on the desktop, which makes the requests). It uses the container through
 `computer-port.ts`, and `src/server/desktop/desktop-server.ts` wires it up. Tests:
 `src/server/residents/residents-service.test.ts`.
 The window's client of them is `src/renderer/src/studio/residents.ts` (every desktop's agents, their commands, and the
 browser's page and pictures) and `computerInput.ts` (the person's mouse, keys and paste). The screens are in
 `src/renderer/src/components/residents/`: `ResidentsRailButton.tsx`, `ResidentsPage.tsx` with `ResidentsList.tsx`,
 `ResidentMaker.tsx`, `ResidentView.tsx` (the chat on its painting), `ResidentPicture.tsx` and `ResidentBrowser.tsx`,
-`ResidentRoutines.tsx`, and `ResidentFigure.tsx` (the face, moved by the dog's clips through
+`ResidentRoutines.tsx`, `ResidentKeys.tsx` (the card for a key, and the keys on the edit page), and `ResidentFigure.tsx` (the face, moved by the dog's clips through
 `src/renderer/src/components/dog/useDogClip.ts`). The chat is drawn as a text-message thread: the person's
 messages and the agent's words are bubbles, with none of its steps or its thinking, and while it works one line under
 the last bubble says what it is doing in a dog's words (`src/renderer/src/components/panels/agentChat/residentThread.ts`,
@@ -1328,7 +1331,7 @@ On the phone:
 `mobile/src/api/residents.ts` (its client, and the shared feed of each desktop's agents) and
 `mobile/src/features/residents/`: `AgentsButton.tsx` (in the chat list's top bar), `ResidentsScreen.tsx` (the list),
 `ResidentMakerScreen.tsx`, `ResidentChatScreen.tsx` (around `mobile/src/features/conversations/ConversationScreen.tsx`),
-`ResidentRoutinesScreen.tsx`, `ResidentRoutineScreen.tsx` and `ResidentBrowserScreen.tsx`, with `touch.ts` for what
+`ResidentRoutinesScreen.tsx`, `ResidentRoutineScreen.tsx`, `ResidentKeys.tsx` and `ResidentBrowserScreen.tsx`, with `touch.ts` for what
 fingers on the page's picture mean, `ResidentInChat.tsx` for the one who sits at the foot of the chat, and
 `ResidentFigure.tsx` for the face, which moves through
 `mobile/src/features/dog/clipMotion.tsx`. An agent that needs the person is on the bell through

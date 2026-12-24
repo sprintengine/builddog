@@ -22,6 +22,8 @@ const t = copy.panels.agentChat.secretAsk;
 /** One chat's asks, and the person's answers to them. */
 export type ChatSecretAsks = {
   follow(onAsks: (asks: readonly StudioSecretAsk[]) => void): () => void;
+  /** Whether a key for a website is asked for here. A dog bot's own desktop asks for those. */
+  takesKeys: boolean;
   /** Null for a pairing that may follow the chat and not act in it. */
   answers: {
     save(name: string, values: Record<string, string>): Promise<SecretAnswered>;
@@ -34,6 +36,7 @@ export function useChatSecretAsks(
   offers: Pick<PhoneChatOffers, "secretAsks" | "answerSecrets">,
   api: ConversationApi | null | undefined,
   key: { workspaceId: string; agentId: string },
+  takesKeys: boolean,
 ): ChatSecretAsks | null {
   const { secretAsks: served, answerSecrets } = offers;
   const { workspaceId, agentId } = key;
@@ -41,6 +44,7 @@ export function useChatSecretAsks(
     if (!served || !api) return null;
     const ref = { workspaceId, agentId };
     return {
+      takesKeys,
       follow: (onAsks) => api.secretAsks.follow(ref, onAsks),
       answers: answerSecrets
         ? {
@@ -49,7 +53,7 @@ export function useChatSecretAsks(
           }
         : null,
     };
-  }, [served, answerSecrets, api, workspaceId, agentId]);
+  }, [served, answerSecrets, api, workspaceId, agentId, takesKeys]);
 }
 
 export function SecretAskCard({
@@ -72,10 +76,21 @@ export function SecretAskCard({
   }, [asks]);
   const ask = heard?.find((each) => each.name === name);
   if (!ask) return heard && !running ? <>{fallback}</> : null;
-  return <SecretAskBody ask={ask} answers={asks.answers} />;
+  // A dog bot's desktop keeps such a key and asks for it itself, so what was typed here would go into the bots' container.
+  if (ask.use.kind === "site" && !asks.takesKeys) return <>{fallback}</>;
+  return <SecretAskBody ask={ask} goesTo={secretAskGoesTo(ask)} answers={asks.answers} />;
 }
 
-function SecretAskBody({ ask, answers }: { ask: StudioSecretAsk; answers: ChatSecretAsks["answers"] }) {
+/** One ask: the card while it waits, and a line once it is answered. `goesTo` says where the value is kept and sent. */
+export function SecretAskBody({
+  ask,
+  goesTo,
+  answers,
+}: {
+  ask: StudioSecretAsk;
+  goesTo: string;
+  answers: ChatSecretAsks["answers"];
+}) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [typed, setTyped] = useState<Record<string, string>>({});
@@ -128,7 +143,6 @@ function SecretAskBody({ ask, answers }: { ask: StudioSecretAsk; answers: ChatSe
   const save = () => {
     if (ready && answers) void answer(() => answers.save(ask.name, typed));
   };
-  const goesTo = secretAskGoesTo(ask);
   const only = ask.fields.length === 1;
   const host = secretPageHost(ask.url);
   return (

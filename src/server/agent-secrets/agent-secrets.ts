@@ -59,7 +59,7 @@ const MAX_ASKS = 500
 /** The most asks that wait on the person in one chat, so that one chat cannot take the room of the others. */
 const MAX_WAITING_IN_CHAT = 10
 /** The most of an answer that `secret.fetch` hands an agent. */
-const RESPONSE_LIMIT_BYTES = 256 * 1024
+export const SECRET_RESPONSE_LIMIT_BYTES = 256 * 1024
 const RECORD_VERSION = 1
 
 export type AgentSecretChat = { workspaceId: string; agentId: string }
@@ -426,7 +426,7 @@ export function createAgentSecrets(deps: AgentSecretsDeps) {
         return value === undefined ? said.notSaved(name, record.state) : { value, allowedOrigins: record.use.sites }
       })
       if (typeof found === 'string') return { ok: false as const, code: 'not_set', message: found }
-      return sendWithSecret(fetchImpl, { name, ...found }, target, request, RESPONSE_LIMIT_BYTES)
+      return sendWithSecret(fetchImpl, { name, ...found }, target, request, SECRET_RESPONSE_LIMIT_BYTES)
     },
 
     /** The person's answer. The refusals are sentences for them. */

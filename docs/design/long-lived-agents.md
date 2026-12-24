@@ -26,6 +26,8 @@ Codex and the rest. In code the feature is `residents` and one of them is a
 - The phone has the whole feature.
 - The feature has a switch, and a managed policy can turn it off.
 - Each agent has its own painting.
+- The desktop keeps the keys for web APIs that a person gives an agent, and
+  makes the requests with them (2026-12-24, see "Keys").
 - New ones live on the home machine, and every one is in one list (2026-12-24,
   `docs/decisions/0004-new-dog-bots-live-on-the-home-machine.md`).
 
@@ -87,6 +89,7 @@ brings every agent back.
 | The agent's record: name, face, painting, chat | the desktop's server, `residents.json` in its data dir |
 | Its routines and when they last ran            | the desktop's server, in the same file                 |
 | Its chat and log                               | the server in the agents' container                    |
+| The keys that it was given, sealed             | the desktop's server, in the same file                 |
 | Its folder and notes                           | `/home/node/agents/<id>/` in the container's home      |
 | The browser's profile and its logins           | `/home/node/browser/` in the container's home          |
 
@@ -208,6 +211,43 @@ The desktop tells its shell when an agent works, needs the person or rests, as
 it does for a chat on an SSH machine. So one that needs the person raises the
 same notification, and one that finishes raises none.
 
+## Keys
+
+An agent that needs a key for a web API asks for it with `key.ask`, and names
+the https sites that the key is for. The person types it into a card at the foot
+of the agent's chat, in a window, in a paired desktop's window or on the phone.
+The client sends it straight to the desktop that keeps the agent
+(`residents.key.save`). That desktop seals it with the operating system's own
+protection (Electron's `safeStorage`) and keeps it with the agent's record. When
+the agent calls `key.fetch`, the desktop makes the web request itself, only to
+the sites that the card named, refuses redirects, and takes the key out of the
+answer. The code is `src/server/residents/key-tools.ts`, on the same request
+code as `secret.fetch`.
+
+- **The key never enters the container**, neither when it is typed nor when it
+  is used. Sealing it in there would protect nothing, because the agents' own
+  user could read whatever opens it.
+- **It is kept until the person removes it or deletes the agent.** It outlives a
+  rest, an update and a deletion of the container, so a routine can use it weeks
+  later. The agent's edit page lists the keys that it holds, with a button that
+  removes each one.
+- **The tools are the desktop's**, offered to the server in the container as the
+  `routine.*` tools are. Which agent asks comes from the calling chat, which
+  that server proves. That keeps one agent's keys apart from another's in the
+  list. It is not a wall: the agents share one user, so one that was tricked
+  could act in another's name.
+- **A key that waits for the person** makes the agent `needs-you`, also while
+  the container sleeps. The answer reaches the agent as its next message.
+- **In the container, `secret.ask` keeps only its `file` kind**, and there is no
+  `secret.fetch`. A file has to reach the container, because a command there
+  reads it, so the agents can read it as well. The card says so, and the file
+  goes after 24 hours at most. The instructions tell an agent to prefer a key. A
+  client also does not draw a card for a site's key that the container asks for.
+- **Where the desktop has no protected storage**, such as a Linux desktop with
+  no keyring, `key.*` is not offered and `Resident.keys` is absent. `secret.ask`
+  and `secret.fetch` then work in the container as in any chat: the value is in
+  memory, for 24 hours at most.
+
 ## Protocol
 
 Every client uses the BuildDog protocol, so a desktop window, a paired desktop,
@@ -234,6 +274,17 @@ type Resident = {
   unread: boolean
   /** Null until its chat was first made. */
   chat: { environmentId: string; workspaceId: string; agentId: string } | null
+  /** Never with a value. Absent from a desktop that has no protected storage. */
+  keys?: ResidentKey[]
+}
+type ResidentKey = {
+  name: string
+  title: string
+  reason: string
+  url?: string
+  /** The https origins that the desktop sends it to. */
+  sites: string[]
+  state: 'waiting' | 'saved'
 }
 type ResidentRoutine = {
   id: string
@@ -271,6 +322,8 @@ type ResidentsSnapshot = {
 | `residents.routine.pause`   | `id, paused`                                          | `{ routine }`         |
 | `residents.routine.run`     | `id`                                                  | `{}`                  |
 | `residents.routine.delete`  | `id`                                                  | `{}`                  |
+| `residents.key.save`        | `id, name, value`                                     | `{}`                  |
+| `residents.key.forget`      | `id, name`                                            | `{}`                  |
 | `residents.computer.delete` | none                                                  | `{}`                  |
 
 Every method but `residents.list` also takes a `commandId`, and is carried out
@@ -358,8 +411,13 @@ Coordinates are in the page's own pixels, as `width` and `height` of the frame.
   files, notes and website logins. A web page that tricks one agent reaches
   what all of them are signed in to.
 - **Kept out:** the desktop's folders, credentials and other containers' logins.
+- **A key for a web API** stays on the desktop. A tricked agent can still use it,
+  on the sites that the person saw and for whatever the key allows there, and it
+  can read the answers. It cannot take the key away. A person who wants less
+  gives a key that may do less.
 - **The person's typing** passes through the container's server, which an agent
-  there could in principle read, since both run as one user.
+  there could in principle read, since both run as one user. A key for a web API
+  is not typed there.
 - **A device** may watch and control only when it is the owner's own.
 
 ## Left for later
