@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, type Dirent } from 'node:fs'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
@@ -23,7 +23,7 @@ const MAX_ENTRIES = 1000
 /** Names that are almost never a project of their own, marked so the dialog can say so. */
 const NOT_A_PROJECT = new Set(['node_modules', '__pycache__', 'target', 'dist', 'build', 'out', 'vendor'])
 
-export type FolderBrowserInput = { path?: unknown; showHidden?: unknown }
+type FolderBrowserInput = { path?: unknown; showHidden?: unknown }
 
 export async function browseFolders(
   input: FolderBrowserInput,
@@ -48,28 +48,23 @@ export async function browseFolders(
   } catch {
     return { ok: false, message: copy.server.web.folderBrowser.doesNotExistOrBuildDog(asked) }
   }
-  let names: string[]
+  let found: Dirent[]
   try {
-    names = (await readdir(path, { withFileTypes: true }))
-      .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
-      .map((entry) => entry.name)
+    found = await readdir(path, { withFileTypes: true })
   } catch {
     return { ok: false, message: copy.server.web.folderBrowser.buildDogCannotList(path) }
   }
   const showHidden = input.showHidden === true
-  const visible = names
-    .filter((name) => showHidden || !name.startsWith('.'))
-    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }))
+  const visible = found
+    .filter((entry) => (entry.isDirectory() || entry.isSymbolicLink()) && (showHidden || !entry.name.startsWith('.')))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }))
   const entries: FolderBrowserEntry[] = []
   let truncated = false
-  for (const name of visible) {
+  for (const entry of visible) {
+    const { name } = entry
     const full = join(path, name)
-    try {
-      // A link is listed only when it leads to a folder.
-      if (!(await stat(full)).isDirectory()) continue
-    } catch {
-      continue
-    }
+    // A link is listed only when it leads to a folder.
+    if (entry.isSymbolicLink() && !(await stat(full).catch(() => null))?.isDirectory()) continue
     if (entries.length >= MAX_ENTRIES) {
       truncated = true
       break
