@@ -62,6 +62,7 @@ import {
 import { sanitizeEntryMessage } from '../../shared/modules/entry-messages'
 import { ceilingAllowsUnaskedTools, clampPresetToCeiling } from '../../shared/permission-ceiling'
 import type { ConversationEvent, ConversationImageAttachment, ConversationKey } from '../../shared/conversation-runtime'
+import { createChatExports } from './studio-chat-exports'
 import { createStudioUploads, type StudioUploads } from './studio-uploads'
 import { refusedOutsideWindow, WINDOW_ONLY } from './studio-browser-reach'
 import { boundConversationPage } from '../conversation-stream-shaping'
@@ -144,7 +145,6 @@ import type {
   StudioPathPurpose,
   StudioConversationBackend,
   StudioRequestContext,
-  StudioChatExportRead,
   StudioEnvironmentAccess,
   StudioContainerChats,
 } from './studio-rpc-types'
@@ -520,20 +520,6 @@ function approvalRulesByProject(
   }
 }
 
-/** How long a chat's export read for its first page is held for the pages after it, from its last read. */
-const EXPORT_HELD_MS = 5 * 60_000
-/**
- * How long an export is still held once the connection that last read it
- * closed: a client sends every unanswered request again on the connection it
- * reconnects with, so a dropped export's next page is asked for there. Past
- * this, nobody is coming back for it.
- */
-const EXPORT_HELD_AFTER_CLOSE_MS = 60_000
-/** The exports one client may have held at once; a newer one lets go of the oldest. */
-const EXPORTS_HELD_PER_CLIENT = 2
-/** About as much of an export as one page carries, measured as its JSON. */
-const EXPORT_PAGE_CHARS = 4 * 1024 * 1024
-
 /** A discovery read's answer as the method's: its value, or its refusal in the protocol's words. */
 function discovered<T>(
   answer: StudioDiscoveryAnswer<T>,
@@ -610,50 +596,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
   // restart, and this covers the rest (a create, a revert, a fork, a stop).
   const fingerprints = new Map<string, string>()
   const stopsDone = new Set<string>()
-  // A chat's export, read once for its first page and cut into the rest: by
-  // client and export id, each with the time it was last read and the
-  // connection that last read it; once that one closes, when it closed.
-  const exportsHeld = new Map<
-    string,
-    { read: Extract<StudioChatExportRead, { ok: true }>; at: number; connectionId: string; closedAt?: number }
-  >()
-  const letGoOfStaleExports = (clock: number) => {
-    for (const [id, kept] of exportsHeld)
-      if (
-        clock - kept.at > EXPORT_HELD_MS ||
-        (kept.closedAt !== undefined && clock - kept.closedAt >= EXPORT_HELD_AFTER_CLOSE_MS)
-      )
-        exportsHeld.delete(id)
-  }
-  // The one sweep a close arms, so a dropped export is let go of though no
-  // other export is asked for.
-  let exportSweep: ReturnType<typeof setTimeout> | null = null
-  const exportPage = (
-    read: Extract<StudioChatExportRead, { ok: true }>,
-    offset: number,
-  ): StudioMethodResult<'conversation.exportPage'> => {
-    // The events, then the pictures, as one run of items a page is cut from.
-    const pictures = Object.entries(read.attachments)
-    const total = read.events.length + pictures.length
-    const events: ConversationEvent[] = []
-    const attachments: Record<string, { mediaType: string; dataBase64: string }> = {}
-    let at = offset
-    let size = 0
-    while (at < total) {
-      const item = at < read.events.length ? read.events[at]! : pictures[at - read.events.length]!
-      const itemSize = JSON.stringify(item).length
-      // Every page carries at least one item, however big.
-      if (at > offset && size + itemSize > EXPORT_PAGE_CHARS) break
-      if (at < read.events.length) events.push(item as ConversationEvent)
-      else {
-        const [ref, picture] = item as [string, { mediaType: string; dataBase64: string }]
-        attachments[ref] = picture
-      }
-      size += itemSize
-      at++
-    }
-    return { chat: read.chat, events, attachments, nextOffset: at < total ? at : null }
-  }
+  const exports = createChatExports(now)
   // Creates still starting, by namespaced id: a retry that arrives while the
   // first attempt is launching shares it, so one id makes one chat. A create
   // that made a chat its own container stays here once it is done (below).
@@ -1730,30 +1673,20 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       if (!surface?.exportSource) return unserved('conversation.exportPage')
       const key = resolve(wire, grant)
       if (!key) return notFound(wire)
-      // Held for this client and this chat: an export id names nothing of another's.
-      const held = [grant.clientId, key.workspaceId, key.agentId, exportId].join('\u0000')
-      const clock = now()
-      letGoOfStaleExports(clock)
-      let kept = exportsHeld.get(held)
-      if (offset === 0) {
-        const read = await surface.exportSource(ids(key))
-        if (!read.ok)
-          return read.code === 'not_found'
-            ? notFound(wire)
-            : voice.failed('unavailable', read.message, 'conversation.exportPage')
-        kept = { read: voice.redact(read), at: clock, connectionId: context.connectionId }
-        exportsHeld.delete(held)
-        exportsHeld.set(held, kept)
-        const own = [...exportsHeld.keys()].filter((id) => id.startsWith(`${grant.clientId}\u0000`))
-        for (const id of own.slice(0, Math.max(0, own.length - EXPORTS_HELD_PER_CLIENT))) exportsHeld.delete(id)
-      }
-      if (!kept) return refuse('not_found', copy.server.studioRpcRouter.thatExportIsNoLonger)
-      kept.at = clock
-      kept.connectionId = context.connectionId
-      delete kept.closedAt
-      const page = exportPage(kept.read, offset)
-      if (page.nextOffset === null) exportsHeld.delete(held)
-      return { ok: true, result: page }
+      const page = await exports.page(
+        // Held for this client and this chat: an export id names nothing of another's.
+        { client: grant.clientId, chat: ids(key), exportId, connectionId: context.connectionId },
+        offset,
+        async () => {
+          const read = await surface.exportSource!(ids(key))
+          return read.ok ? voice.redact(read) : read
+        },
+      )
+      if (!page) return refuse('not_found', copy.server.studioRpcRouter.thatExportIsNoLonger)
+      if (page.ok) return ok(page.page)
+      return page.code === 'not_found'
+        ? notFound(wire)
+        : voice.failed('unavailable', page.message, 'conversation.exportPage')
     },
     'conversation.commands': (input, asking) =>
       chat.ask('conversation.commands', async (surface) => {
@@ -2497,22 +2430,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       uploads.release(connectionId)
       // The devices the desktop carried here on this connection go with it.
       options.environmentAccess?.ownerClosed?.(connectionId)
-      // An export is read page by page on one connection. With it gone, its
-      // pages wait only for the reconnect that asks for the next one again.
-      let orphaned = false
-      for (const held of exportsHeld.values())
-        if (held.connectionId === connectionId && held.closedAt === undefined) {
-          held.closedAt = now()
-          orphaned = true
-        }
-      if (orphaned) {
-        if (exportSweep) clearTimeout(exportSweep)
-        exportSweep = setTimeout(() => {
-          exportSweep = null
-          letGoOfStaleExports(now())
-        }, EXPORT_HELD_AFTER_CLOSE_MS)
-        exportSweep.unref?.()
-      }
+      exports.connectionClosed(connectionId)
       if (slot !== undefined) options.fileSystem?.releaseSlot(slot)
       options.residentComputer?.connectionClosed(connectionId)
     },
@@ -2526,9 +2444,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     hosts: options.hosts ?? null,
     onCliPathsChanged: machine ? (listener) => machine.onPathsChanged(listener) : null,
     close: () => {
-      if (exportSweep) clearTimeout(exportSweep)
-      exportSweep = null
-      exportsHeld.clear()
+      exports.close()
       uploads.close()
       // And what the conversation host holds for this Studio's clients.
       options.backend.dispose?.()

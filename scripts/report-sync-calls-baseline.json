@@ -429,7 +429,7 @@
     "spawn": 1
   },
   "src/server/rpc/studio-rpc-listener.ts": {
-    "fs": 15
+    "fs": 14
   },
   "src/server/rpc/studio-uploads.ts": {
     "setInterval": 1
