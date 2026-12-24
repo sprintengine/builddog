@@ -901,9 +901,10 @@ export async function applySetup(input: {
   for (const [path, file] of arrived) if (await applyFile(target, path, file)) written.push(path)
 
   if (!local.ok) return written
+  const sent = new Set(input.files.map((file) => file.path))
   for (const file of local.files) {
     const part = partOf(entry, file.path)
-    if (!part || (part.kind === 'file' && part.shape) || input.files.some((other) => other.path === file.path)) continue
+    if (!part || (part.kind === 'file' && part.shape) || sent.has(file.path)) continue
     // The sender sent nothing under a link of its own, which says nothing about the files here.
     if (isUnder(file.path, linked)) continue
     await applyFile(target, file.path, null)
