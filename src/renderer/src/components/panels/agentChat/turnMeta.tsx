@@ -39,8 +39,14 @@ export function turnMetaParts(entry: AssistantEntry): TurnMetaParts {
     // The cached share, where the provider reports one: most of a long turn's
     // input is the conversation re-read from the prompt cache at a fraction of
     // the price, and "11.3M in" alone reads as 11.3M tokens paid in full.
-    const cached = entry.cachedInputTokens ? ` · ${formatTokenCount(entry.cachedInputTokens)} cached` : ''
-    parts.tokens = `${formatTokenCount(entry.inputTokens ?? 0)} in${cached} · ${formatTokenCount(entry.outputTokens ?? 0)} out`
+    const words = copy.panels.agentChat.turnMeta
+    parts.tokens = [
+      words.tokensIn(formatTokenCount(entry.inputTokens ?? 0)),
+      entry.cachedInputTokens ? words.tokensCached(formatTokenCount(entry.cachedInputTokens)) : undefined,
+      words.tokensOut(formatTokenCount(entry.outputTokens ?? 0)),
+    ]
+      .filter(Boolean)
+      .join(' · ')
   }
   if (entry.costUsd !== undefined && entry.costUsd > 0 && apiKeyBillingNotice(entry.apiKeySource) !== null) {
     parts.cost = entry.costUsd < 0.01 ? '<$0.01' : `$${entry.costUsd.toFixed(2)}`
