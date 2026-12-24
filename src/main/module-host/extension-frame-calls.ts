@@ -38,6 +38,7 @@ import { moduleEventPayloadProblem } from '../../shared/modules/events'
 import { extensionDevEvents } from '../../server/extensions/dev/dev-events'
 import { FRAME_LOG_LIMIT, FRAME_LOG_WINDOW_MS } from '../../server/extensions/frames/frame-bootstrap'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 /** One frame call, as the router hands it over. */
 export type ExtensionFrameCallRequest = {
@@ -70,8 +71,6 @@ export type ExtensionFrameCallDeps = {
   appState(): Pick<ModuleAppStateMirror, 'get' | 'setValue'> | undefined
   /** Folders no `files.*` call may reach even inside a workspace. */
   fileExclusions(): readonly string[]
-  /** A line in the extension's log file (`log.write`), beside its worker's. */
-  frameLog?: (moduleId: string, line: string) => void
   /**
    * The extensions' `editor.save.before` hooks on a person's save of text,
    * run as the connection that saved: null at once when none hooks the
@@ -294,7 +293,7 @@ export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
       try {
         deps.emitNotification(request.moduleId, params as ModuleNotifyInput)
       } catch (error) {
-        throw invalid(error instanceof Error ? error.message : String(error))
+        throw invalid(errorMessage(error))
       }
       return { ok: true }
     },
@@ -318,7 +317,6 @@ export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
       // Held per extension too: a frame that ignores its own bound is cut off here.
       if (!frameLogAdmits(request.moduleId)) return { ok: true }
       extensionDevEvents.add({ key: request.moduleId, kind: 'log', source: 'frame', level, message })
-      deps.frameLog?.(request.moduleId, `[frame] ${message}`)
       return { ok: true }
     },
   }
@@ -379,17 +377,10 @@ export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
   }
 
   return async function callFrameMethod(request: ExtensionFrameCallRequest): Promise<StudioExtensionCallAnswer> {
-    const requirement = extensionFrameMethod(request.method)
-    if (!requirement)
-      return {
-        ok: false,
-        code: 'unknown_method',
-        message: copy.main.moduleHost.extensionFrameCalls.isNotAHostMethod(request.method),
-      }
     const refusal = admission(request)
     if (refusal) return { ok: false, ...refusal }
     // Admitted: the window that drew the frame carries a client method out.
-    if (requirement.runs === 'client') return { ok: true, result: null }
+    if (extensionFrameMethod(request.method)?.runs === 'client') return { ok: true, result: null }
     try {
       const params = record(request.params)
       const serve = served[request.method as keyof typeof served]
@@ -398,11 +389,7 @@ export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
     } catch (error) {
       if (error instanceof CallRefusal || error instanceof ExtensionFileRefusal)
         return { ok: false, code: error.code, message: error.message }
-      return {
-        ok: false,
-        code: 'action_failed',
-        message: error instanceof Error ? error.message : String(error),
-      }
+      return { ok: false, code: 'action_failed', message: errorMessage(error) }
     }
   }
 }
