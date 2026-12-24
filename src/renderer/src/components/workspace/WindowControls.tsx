@@ -14,16 +14,7 @@ import { copy } from '../../../../shared/copy'
 // bar to give them a seat — so the column that is under them has to leave this
 // much of its own top row empty, or its right-hand controls sit under Close.
 // Keep in step with the `w-10` on the buttons below.
-const WINDOW_CONTROLS_WIDTH = 120
-
-/**
- * The room a top strip leaves for the floating caption buttons on win/linux.
- * Zero on macOS, where the native traffic lights sit on the LEFT and the
- * right corner is free. Pass the result to `WindowCaptionReserve`.
- */
-export function windowCaptionReserve(isMac: boolean): number {
-  return isMac ? 0 : WINDOW_CONTROLS_WIDTH
-}
+export const WINDOW_CONTROLS_WIDTH = 120
 
 /**
  * The empty slot a top strip renders at its trailing end so its own controls

@@ -9,16 +9,13 @@
 import type { WorktreeDependencyInstallView } from '../../../../../shared/electron-api'
 import { showToast } from '../../../store/toastStore'
 import { publishDiagnosticSync } from '../../../utils/diagnostics'
+import { basename } from '../../../utils/paths'
 import { copy } from '../../../../../shared/copy'
 
 const REASON: Record<WorktreeDependencyInstallView['reason'], string> = {
   first: copy.workspace.manager.worktreeInstallToast.itsFirstInstall,
   changed: copy.workspace.manager.worktreeInstallToast.theLockfileChanged,
   missing: copy.workspace.manager.worktreeInstallToast.itsDependenciesWereGone,
-}
-
-function worktreeName(path: string): string {
-  return path.split(/[\\/]/u).filter(Boolean).pop() ?? path
 }
 
 function seconds(view: WorktreeDependencyInstallView): string {
@@ -38,7 +35,7 @@ export function showWorktreeInstallToast(view: WorktreeDependencyInstallView, op
   // here only if it did not succeed: that outlives the chat's setup.
   if (view.quiet && (view.state === 'running' || view.state === 'succeeded' || view.state === 'cancelled')) return
   const id = `worktree-install:${view.id}`
-  const where = `${view.command} in ${worktreeName(view.path)}`
+  const where = `${view.command} in ${basename(view.path)}`
   if (view.state === 'running') {
     if (announced.has(view.id)) return
     announced.add(view.id)
@@ -66,7 +63,7 @@ export function showWorktreeInstallToast(view: WorktreeDependencyInstallView, op
       id,
       tone: 'neutral',
       title: copy.workspace.manager.worktreeInstallToast.dependencyInstallCancelled,
-      description: copy.workspace.manager.worktreeInstallToast.theAgentStartedWithoutIt(worktreeName(view.path)),
+      description: copy.workspace.manager.worktreeInstallToast.theAgentStartedWithoutIt(basename(view.path)),
     })
     return
   }

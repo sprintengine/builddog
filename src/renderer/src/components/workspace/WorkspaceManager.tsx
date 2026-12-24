@@ -68,7 +68,8 @@ import { startCliModelDiscovery } from '../../store/cliModelDiscovery'
 import { focusedChatEngine } from './agentComposer/focusedChatEngine'
 import { subscribeCliVersionAdvisoryChanges } from '../../store/slices/cliVersionAdvisorySlice'
 import { discoveredModelAdditions, newModelsNotice, sourceUpdatesNotice } from '../../utils/feedNotifications'
-import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../modules'
+import { getRendererHost, selectModuleEnabled } from '../../modules'
+import { useModuleRegistryGeneration } from '../../hooks/useModuleRegistryGeneration'
 import { canOpenAnyFile, openAnyFile } from '../../utils/openAnyFile'
 import {
   deriveWorkspaceIdleSince,
@@ -102,6 +103,7 @@ import type {
   WorkspaceId,
   WorkspaceMode,
   WorkspaceWindowId,
+  WorkspaceWindowState,
 } from '../../../../shared/workspace'
 import { useCliModelManifest } from '../../store/cliModelManifestStore'
 import { agentWorktreePaths, workspaceProjectRoot, worktreeIdFromPath } from '../../utils/workspaceWorktree'
@@ -305,7 +307,7 @@ import { nextThemeInCycle } from '../../../../shared/app-theme'
 import { reopenLastClosedTab } from './manager/reopenClosedTab'
 import { terminateWorkspaceTerminals } from './workspaceTerminalTermination'
 import { clientSupports } from '../../clientCapabilities'
-import { WindowControls, windowCaptionReserve } from './WindowControls'
+import { WindowControls, WINDOW_CONTROLS_WIDTH } from './WindowControls'
 import { WorkspaceFolderReveal } from './WorkspaceFolderReveal'
 import { BandActions } from './BandActions'
 import { useAccountSurfaces } from './AccountSurfaces'
@@ -362,6 +364,7 @@ import { getElectronAccelerator } from '../../commands/effectiveKeybindings'
 import { type KeybindingPlatform } from '../../commands/keybindings'
 import type { CommandAvailabilityContext } from '../../commands/availability'
 import type { CommandScope, ModuleCommandContext } from '../../commands/types'
+import { basename } from '../../utils/paths'
 import { dispatchPanelCommandEvent } from '../../utils/panelCommands'
 import {
   closeTerminal,
@@ -505,10 +508,6 @@ const CORE_RESIDENTS_SURFACE = {
   railPlacement: 'sidebar',
   Component: ResidentsSurface,
 } as const
-// The Diff popout — the pane's Diff tab floated in a workbench modal — was a
-// third host for one viewer and is gone. A
-// diff opens in its own OS window or in the pane's tab; the `diff` modal
-// surface id is unclaimed again.
 // The Extensions page (owner, 2026-12-03 and 2026-12-04): what the rail's
 // Extensions glyph opens, in the main area, with the chats beside it. It is
 // shaped like a registered global surface so the mount path is the same as
@@ -566,12 +565,8 @@ function paneOpenOf(workspaceId: string): () => boolean {
 // Display name for a New Chat project scope: the folder's last path segment.
 function newChatFolderLabel(path: string): string {
   if (isProjectlessChatsRoot(path)) return PROJECTLESS_CHATS_LABEL
-  return path.split(/[\\/]/).filter(Boolean).pop() ?? path
+  return basename(path)
 }
-
-// Automations is a content-area destination (not a modal): it renders inside the
-// workspace card in place of workspace content, like the New chat door.
-// Lazy so the control center + schema-driven editor stay out of the boot chunk.
 
 // A shell with no app menu (a browser tab) draws no menu button at all.
 const NO_MENUBAR_ITEMS: readonly AppMenuBarId[] = []
@@ -582,7 +577,6 @@ const NO_STARTING_CHATS: readonly string[] = []
 const NEW_CHAT_STARTED_TOAST_ID = 'new-chat-started-in-background'
 const SOLO_CHAT_TEMPLATE = LAYOUT_TEMPLATES.find((template) => template.id === 'solo') ?? null
 
-/** What New chat's door confirms: the launch, the machine it picked, and the layout template it picked. */
 const MENU_ACCELERATOR_COMMAND_IDS = [
   'app.settings.open',
   'pane.toggle',
@@ -731,7 +725,6 @@ export default function WorkspaceManager() {
   // it which workspace it is acting on.
   const activeModalSurfaceWorkspaceId = useWorkspaceStore((s) => s.activeModalSurfaceWorkspaceId)
   const closeModalSurface = useWorkspaceStore((s) => s.closeModalSurface)
-  const openModalSurface = useWorkspaceStore((s) => s.openModalSurface)
   // The door-routed full-page surface for this window (global-surfaces epic 1704):
   // its registered id, or null when a workspace owns the card region.
   const activeGlobalSurface = useWorkspaceStore((s) => s.activeGlobalSurface)
@@ -757,7 +750,10 @@ export default function WorkspaceManager() {
   const cliAvailabilityStatus = useWorkspaceStore((s) => s.cliAvailabilityStatus)
   const lastNewChatAgent = useWorkspaceStore((s) => s.appSettings.lastNewChatAgent)
   const setLastNewChatAgent = useWorkspaceStore((s) => s.setLastNewChatAgent)
-  const lastAgentSpawnPermissionPreset = useWorkspaceStore(
+  // The app-wide default preset: what a CLI nobody has set resolves to. A
+  // preset is remembered per CLI (ui/cliPermissionPresets), so no spawn surface
+  // writes this one; Settings is where it is changed.
+  const agentSpawnPermissionPreset = useWorkspaceStore(
     (s) => s.appSettings.lastAgentSpawnPermissionPreset ?? DEFAULT_AGENT_SPAWN_PERMISSION_PRESET,
   )
   const lastSelectedAgentModel = useWorkspaceStore((s) => s.appSettings.lastSelectedAgentModel ?? null)
@@ -785,23 +781,12 @@ export default function WorkspaceManager() {
   // The records behind the views this window holds, and behind its active
   // view: read by key off the store (`windowChatViews.ts`), compared by value so
   // a layout write elsewhere re-renders nothing here.
+  const ownWindowState = ({ workspaceWindows: windows }: { workspaceWindows: WorkspaceWindowState[] }) =>
+    windows.find((candidate) => candidate.id === workspaceWindowId) ??
+    windows.find((candidate) => candidate.id === primaryWorkspaceWindowId)
   const windowWorkspaceIdsOf = useMemo(() => memoizedWorkspaceIdsOfWindow(), [])
-  const currentWindowWorkspaceIds = useWorkspaceStore(
-    useShallow((s) =>
-      windowWorkspaceIdsOf(
-        s,
-        s.workspaceWindows.find((candidate) => candidate.id === workspaceWindowId) ??
-          s.workspaceWindows.find((candidate) => candidate.id === primaryWorkspaceWindowId),
-      ),
-    ),
-  )
-  const currentWindowActiveWorkspaceId = useWorkspaceStore((s) =>
-    activeWorkspaceIdOfWindow(
-      s,
-      s.workspaceWindows.find((candidate) => candidate.id === workspaceWindowId) ??
-        s.workspaceWindows.find((candidate) => candidate.id === primaryWorkspaceWindowId),
-    ),
-  )
+  const currentWindowWorkspaceIds = useWorkspaceStore(useShallow((s) => windowWorkspaceIdsOf(s, ownWindowState(s))))
+  const currentWindowActiveWorkspaceId = useWorkspaceStore((s) => activeWorkspaceIdOfWindow(s, ownWindowState(s)))
   const visibleWorkspaceIdSet = useMemo(
     () => new Set(currentWindowWorkspaceIds ?? workspaces.map((workspace) => workspace.id)),
     [currentWindowWorkspaceIds, workspaces],
@@ -957,14 +942,7 @@ export default function WorkspaceManager() {
   const [paletteTarget, setPaletteTarget] = useState<PaletteAgentTarget | null>(null)
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false)
   const [usageLimitsOpen, setUsageLimitsOpen] = useState(false)
-  // The app-wide default preset, straight from settings. It used to be mirrored
-  // into local state so a spawn surface could edit it; a preset is remembered
-  // per CLI now (ui/cliPermissionPresets), so nothing on a spawn surface writes
-  // this any more — it is the fallback a CLI nobody has set resolves to, and
-  // Settings is where it is changed.
-  const agentSpawnPermissionPreset = lastAgentSpawnPermissionPreset
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
-  const [viewMenuTick, setViewMenuTick] = useState(0)
   const [accountOpen, setAccountOpen] = useState(false)
   const [terminalSessions, setTerminalSessions] = useState<TerminalSessionSnapshot[]>([])
   // Conversation (chat) agents live outside the terminal runtime; their
@@ -980,7 +958,6 @@ export default function WorkspaceManager() {
     isMaximized: false,
     isFullScreen: false,
   })
-  const viewMenuRef = useRef<HTMLDivElement>(null)
   const reportedTerminalLastInputRef = useRef<Map<string, number>>(new Map())
   const reportedUserMessageRef = useRef<Map<string, number>>(new Map())
   const reportedTurnEndRef = useRef<Map<string, number>>(new Map())
@@ -1038,12 +1015,7 @@ export default function WorkspaceManager() {
         .map(([commandId]) => commandId),
     )
   }, [keybindingSettings?.disabled])
-  // Third-party renderer modules normally finish loading before the React
-  // root renders, but the boot has a timeout race — when a slow load lands
-  // after first render, this generation bump recomputes the registry-derived
-  // memos so late-registered types still activate scopes and commands.
-  const [moduleRegistryGeneration, setModuleRegistryGeneration] = useState(0)
-  useEffect(() => onThirdPartyRendererModulesLoaded(() => setModuleRegistryGeneration((n) => n + 1)), [])
+  const moduleRegistryGeneration = useModuleRegistryGeneration()
   const activeCommandScopes = useMemo((): CommandScope[] => {
     const scopes: CommandScope[] = ['global']
     if (!workspaceActionsEnabled) return scopes
@@ -1053,15 +1025,15 @@ export default function WorkspaceManager() {
     // commands gate on "my workspace is active" without a shell enum arm per
     // module.
     const owningModule = getRendererHost().getWorkspaceTypeModule(activeLayer.mode)
-    if (owningModule && selectModuleEnabled(moduleEnablement, owningModule)) {
+    if (owningModule && moduleEnabled(owningModule)) {
       scopes.push(`panel:${owningModule}`)
     }
     return scopes
     // moduleRegistryGeneration: a late third-party load re-derives the
     // registry-backed panel scope for the already-active workspace.
-    // moduleEnablement: a live module toggle must drop its panel scope
+    // moduleEnabled: a live module toggle must drop its panel scope
     // without a reload.
-  }, [activeLayer, workspaceActionsEnabled, moduleRegistryGeneration, moduleEnablement])
+  }, [activeLayer, workspaceActionsEnabled, moduleRegistryGeneration, moduleEnabled])
   // The published context view module availability predicates evaluate
   // against — shared by the dispatcher and the palette so both agree.
   const moduleCommandContext = useMemo(
@@ -1097,7 +1069,7 @@ export default function WorkspaceManager() {
     const pane = commandView?.paneState
     if (
       windowActiveWorkspaceId &&
-      selectModuleEnabled(moduleEnablement, 'git') &&
+      moduleEnabled('git') &&
       pane?.tabs.some((tab) => tab.kind === 'git' && isPaneTabOnScreen(windowActiveWorkspaceId, tab.id))
     ) {
       context.gitPanelActive = true
@@ -1107,7 +1079,7 @@ export default function WorkspaceManager() {
   }, [
     workspaceActionsEnabled,
     activeWorkspace,
-    moduleEnablement,
+    moduleEnabled,
     activeCommandScopes,
     windowActiveWorkspaceId,
     activeChatShells,
@@ -1130,11 +1102,6 @@ export default function WorkspaceManager() {
     accountOpen,
     setAccountOpen,
   })
-  const closeTopPopovers = useCallback(() => {
-    setAccountOpen(false)
-  }, [])
-  const settingsOpen = settingsOverlayOpen
-  const ownsGlobalSupervisors = isPrimaryWorkspaceWindow
   // Opening a chat whose worktree that cleanup gave back starts bringing it
   // back at once, not when the first of its panels asks for the folder
   // (chatWorktreeRestore.ts); every panel then waits on the same restore. A
@@ -1164,15 +1131,15 @@ export default function WorkspaceManager() {
     warmLimit: WORKSPACE_LAYOUT_WARM_HIDDEN_LIMIT,
   })
   const workspaceTypeSupervisors = useMemo(
-    () => collectWorkspaceTypeSupervisors(getRendererHost().getWorkspaceTypes(moduleEnabled), ownsGlobalSupervisors),
-    [moduleEnabled, ownsGlobalSupervisors, moduleRegistryGeneration],
+    () => collectWorkspaceTypeSupervisors(getRendererHost().getWorkspaceTypes(moduleEnabled), isPrimaryWorkspaceWindow),
+    [moduleEnabled, isPrimaryWorkspaceWindow, moduleRegistryGeneration],
   )
   // The merge point output for keyboard dispatch: shell registry + enabled
   // module commands. Recomputed when enablement changes, so toggling a module
   // adds/removes its keybindings without a reload.
   const commandContributions = useMemo(
-    () => getRendererHost().getCommandContributions((moduleId) => selectModuleEnabled(moduleEnablement, moduleId)),
-    [moduleEnablement, moduleRegistryGeneration],
+    () => getRendererHost().getCommandContributions(moduleEnabled),
+    [moduleEnabled, moduleRegistryGeneration],
   )
   // Resolve the active door-routed full-page surface (global-surfaces epic 1704)
   // to its registered component, gated on the owning module's live enablement.
@@ -1198,10 +1165,10 @@ export default function WorkspaceManager() {
     return resolveActiveDoorSurface(
       activeGlobalSurface,
       (id) => getRendererHost().getGlobalSurface(id),
-      (moduleId) => selectModuleEnabled(moduleEnablement, moduleId),
+      moduleEnabled,
       (target) => openExtensionsSurface(target),
     )
-  }, [activeGlobalSurface, moduleEnablement, moduleRegistryGeneration, openExtensionsSurface])
+  }, [activeGlobalSurface, moduleEnabled, moduleRegistryGeneration, openExtensionsSurface])
   // The starting chat shows while nothing else has the card: New chat opened
   // again lets it go, and a door covers it until the door closes.
   const startingShown =
@@ -1277,10 +1244,10 @@ export default function WorkspaceManager() {
     return resolveActiveModalSurface(
       activeModalSurface,
       (id) => getRendererHost().getModalSurface(id),
-      (moduleId) => selectModuleEnabled(moduleEnablement, moduleId),
+      moduleEnabled,
       (target) => openExtensionsSurface(target),
     )
-  }, [activeModalSurface, moduleEnablement, moduleRegistryGeneration, openExtensionsSurface])
+  }, [activeModalSurface, moduleEnabled, moduleRegistryGeneration, openExtensionsSurface])
 
   // The first-run "you have no agent CLI" card. Two halves:
   //   - shouldShowFirstRunCliCard is the honest answer to "does this machine
@@ -1446,15 +1413,15 @@ export default function WorkspaceManager() {
   // list, in rail order. Same registry, same gating and same late-loader bump
   // as the Extensions drawer's rows.
   const railSurfaces = useMemo(
-    () => railSurfacesOf(getRendererHost().getGlobalSurfaces((id) => selectModuleEnabled(moduleEnablement, id))),
-    [moduleEnablement, moduleRegistryGeneration],
+    () => railSurfacesOf(getRendererHost().getGlobalSurfaces(moduleEnabled)),
+    [moduleEnabled, moduleRegistryGeneration],
   )
   // The extensions' doors that stand on the rail below the app's own glyphs: every door that
   // names a `railIcon`, from the same registry and gating, so a switched-off
   // or removed extension takes its glyph with it.
   const railDoors = useMemo(
-    () => railDoorsOf(getRendererHost().getGlobalSurfaces((id) => selectModuleEnabled(moduleEnablement, id))),
-    [moduleEnablement, moduleRegistryGeneration],
+    () => railDoorsOf(getRendererHost().getGlobalSurfaces(moduleEnabled)),
+    [moduleEnabled, moduleRegistryGeneration],
   )
   const openRailSurface = useCallback(
     (surface: RailSurface) => {
@@ -1594,15 +1561,6 @@ export default function WorkspaceManager() {
       cliModelManifest,
     ],
   )
-  // The CLI a new spawn should launch: the remembered one when it is installed,
-  // otherwise the first installed entry — and `null` when this machine has no
-  // agent CLI at all. The old rescue answered with the remembered id
-  // in that case, seeding an agent against a binary that is not here; a spawn
-  // that gets `null` opens the install surface instead.
-  const launchableSpawnCli = (cli: AgentCli): AgentCli | null => resolveLaunchableAgentCli(cli, agentCliCatalog)
-  const routeToCliInstall = (): void => {
-    openSettingsOverlay({ initialTab: AGENTS_SETTINGS_TAB })
-  }
 
   // Conversation spawn is offered only in standard workspaces; a module-owned
   // agents stay terminal/MCP-owned (AgentPanel enforces this too).
@@ -1875,11 +1833,6 @@ export default function WorkspaceManager() {
     registerWorkspaceWindow(workspaceWindowId, isPrimaryWorkspaceWindow ? 'primary' : 'detached')
   }, [isPrimaryWorkspaceWindow, registerWorkspaceWindow, workspaceWindowId])
 
-  // The plugin catalog loads once at startup (workspaceStore) and on explicit
-  // Settings retry. Re-sync it when this window regains focus / becomes visible
-  // so plugins installed or removed while the user was away show up without an
-  // app reload. Background mode avoids a loading flicker; refreshPluginCatalog
-  // dedups concurrent calls during rapid focus changes.
   // Plugin sources: the hourly check says which repositories moved past the commit
   // they were scanned at. Only drift the check DISCOVERED is news — a source
   // already marked stays marked on its rail row and is not announced again.
@@ -2045,6 +1998,11 @@ export default function WorkspaceManager() {
     [],
   )
 
+  // The plugin catalog loads once at startup (workspaceStore) and on explicit
+  // Settings retry. Re-sync it when this window regains focus / becomes visible
+  // so plugins installed or removed while the user was away show up without an
+  // app reload. Background mode avoids a loading flicker; refreshPluginCatalog
+  // dedups concurrent calls during rapid focus changes.
   useEffect(
     () =>
       subscribePluginCatalogRefreshOnFocus(() => {
@@ -2113,7 +2071,7 @@ export default function WorkspaceManager() {
   )
   useEffect(() => {
     const windowName = activeWorkspace?.name?.trim() || listedActiveTitle?.trim()
-    const projectName = activeWorkspace?.folderPath ? folderName(activeWorkspace.folderPath) : null
+    const projectName = activeWorkspace?.folderPath ? basename(activeWorkspace.folderPath) : null
     document.title = [windowName, projectName, 'BuildDog'].filter(Boolean).join(' - ')
   }, [activeWorkspace?.folderPath, activeWorkspace?.name, listedActiveTitle])
 
@@ -2318,35 +2276,26 @@ export default function WorkspaceManager() {
       idleChatLimit: WORKSPACE_LAYOUT_RETAINED_IDLE_CHAT_LIMIT,
     })
 
+    const previousReasons = workspaceLayoutRetentionReasonsRef.current
     const nextReasons: Record<string, WorkspaceLayoutRetentionReason> = {}
+    const logDecision = (event: string, decision: { workspaceId: string; reason: string; busy: boolean }) =>
+      logPerfEvent('WorkspaceManager', event, {
+        workspaceId: decision.workspaceId,
+        activeWorkspaceId: windowActiveWorkspaceId,
+        reason: decision.reason,
+        busy: decision.busy,
+        mountedCount: retention.retainedWorkspaceIds.length,
+        visibleWorkspaceCount: visibleWorkspaceIds.length,
+        inactiveLimit: WORKSPACE_LAYOUT_RETAINED_INACTIVE_LIMIT,
+        busyLimit: WORKSPACE_LAYOUT_BUSY_RETAINED_LIMIT,
+        idleUnloadMs: WORKSPACE_LAYOUT_IDLE_UNLOAD_MS,
+      })
     for (const retained of retention.retained) {
       nextReasons[retained.workspaceId] = retained.reason
-      if (workspaceLayoutRetentionReasonsRef.current[retained.workspaceId] === retained.reason) continue
-      logPerfEvent('WorkspaceManager', 'workspace-layout-retained', {
-        workspaceId: retained.workspaceId,
-        activeWorkspaceId: windowActiveWorkspaceId,
-        reason: retained.reason,
-        busy: retained.busy,
-        mountedCount: retention.retainedWorkspaceIds.length,
-        visibleWorkspaceCount: visibleWorkspaceIds.length,
-        inactiveLimit: WORKSPACE_LAYOUT_RETAINED_INACTIVE_LIMIT,
-        busyLimit: WORKSPACE_LAYOUT_BUSY_RETAINED_LIMIT,
-        idleUnloadMs: WORKSPACE_LAYOUT_IDLE_UNLOAD_MS,
-      })
+      if (previousReasons[retained.workspaceId] !== retained.reason) logDecision('workspace-layout-retained', retained)
     }
     for (const evicted of retention.evicted) {
-      if (workspaceLayoutRetentionReasonsRef.current[evicted.workspaceId] === undefined) continue
-      logPerfEvent('WorkspaceManager', 'workspace-layout-evicted', {
-        workspaceId: evicted.workspaceId,
-        activeWorkspaceId: windowActiveWorkspaceId,
-        reason: evicted.reason,
-        busy: evicted.busy,
-        mountedCount: retention.retainedWorkspaceIds.length,
-        visibleWorkspaceCount: visibleWorkspaceIds.length,
-        inactiveLimit: WORKSPACE_LAYOUT_RETAINED_INACTIVE_LIMIT,
-        busyLimit: WORKSPACE_LAYOUT_BUSY_RETAINED_LIMIT,
-        idleUnloadMs: WORKSPACE_LAYOUT_IDLE_UNLOAD_MS,
-      })
+      if (previousReasons[evicted.workspaceId] !== undefined) logDecision('workspace-layout-evicted', evicted)
     }
     workspaceLayoutRetentionReasonsRef.current = nextReasons
 
@@ -2443,66 +2392,44 @@ export default function WorkspaceManager() {
       // check, so a session that did not move has nothing new to say.
       const changed = change.upserted
 
+      // Report each workspace's latest `atOf`, once per value.
+      const reportLatest = (
+        reported: Map<string, number>,
+        atOf: (session: TerminalSessionSnapshot) => number | null | undefined,
+        record: (workspaceId: string, at: number) => void,
+      ) => {
+        const latest = new Map<string, number>()
+        for (const session of changed) {
+          const at = atOf(session)
+          if (typeof session.workspaceId !== 'string' || typeof at !== 'number') continue
+          latest.set(session.workspaceId, Math.max(at, latest.get(session.workspaceId) ?? at))
+        }
+        for (const [workspaceId, at] of latest) {
+          if (at <= (reported.get(workspaceId) ?? Number.NEGATIVE_INFINITY)) continue
+          reported.set(workspaceId, at)
+          record(workspaceId, at)
+        }
+      }
+
       // Persist "last typed" recency from lastInputAt, not lastOutputAt: opening a
       // workspace replays scrollback / triggers a TUI repaint, and counting that
       // output made every reopened workspace jump to "now". Only genuine input moves it.
-      const lastInputByWorkspace = new Map<string, number>()
-      for (const session of changed) {
-        if (typeof session.workspaceId !== 'string') continue
-        if (typeof session.lastInputAt !== 'number') continue
-        const current = lastInputByWorkspace.get(session.workspaceId)
-        if (current === undefined || session.lastInputAt > current) {
-          lastInputByWorkspace.set(session.workspaceId, session.lastInputAt)
-        }
-      }
-      for (const [workspaceId, lastInputAt] of lastInputByWorkspace) {
-        const lastReported = reportedTerminalLastInputRef.current.get(workspaceId)
-        if (lastReported !== undefined && lastReported >= lastInputAt) continue
-        reportedTerminalLastInputRef.current.set(workspaceId, lastInputAt)
-        recordWorkspaceTerminalActivity(workspaceId, lastInputAt)
-      }
-
+      reportLatest(
+        reportedTerminalLastInputRef.current,
+        (session) => session.lastInputAt,
+        recordWorkspaceTerminalActivity,
+      )
       // Persist "last message the person sent" the same way, from the
       // `UserPromptSubmit` prompt each session carries. This is what the
       // sidebar orders by: keystrokes above answer "did the person touch this
       // terminal", which reordered the list when someone pressed an arrow key,
       // and a message answers "did the person say something here", which is
       // the event they mean when they expect a chat to move.
-      const userMessageByWorkspace = new Map<string, number>()
-      for (const session of changed) {
-        if (typeof session.workspaceId !== 'string') continue
-        const at = session.lastPrompt?.at
-        if (typeof at !== 'number') continue
-        const current = userMessageByWorkspace.get(session.workspaceId)
-        if (current === undefined || at > current) {
-          userMessageByWorkspace.set(session.workspaceId, at)
-        }
-      }
-      for (const [workspaceId, at] of userMessageByWorkspace) {
-        const lastReported = reportedUserMessageRef.current.get(workspaceId)
-        if (lastReported !== undefined && lastReported >= at) continue
-        reportedUserMessageRef.current.set(workspaceId, at)
-        recordWorkspaceUserMessage(workspaceId, at)
-      }
-
+      reportLatest(reportedUserMessageRef.current, (session) => session.lastPrompt?.at, recordWorkspaceUserMessage)
       // Persist "last finished" the same way, from the hook-reported turn end
       // each session carries, so a parked chat still knows when its agent
       // stopped after the session is gone (owner, 2026-09-05).
-      const turnEndByWorkspace = new Map<string, number>()
-      for (const session of changed) {
-        if (typeof session.workspaceId !== 'string') continue
-        if (typeof session.lastTurnEndedAt !== 'number') continue
-        const current = turnEndByWorkspace.get(session.workspaceId)
-        if (current === undefined || session.lastTurnEndedAt > current) {
-          turnEndByWorkspace.set(session.workspaceId, session.lastTurnEndedAt)
-        }
-      }
-      for (const [workspaceId, at] of turnEndByWorkspace) {
-        const lastReported = reportedTurnEndRef.current.get(workspaceId)
-        if (lastReported !== undefined && lastReported >= at) continue
-        reportedTurnEndRef.current.set(workspaceId, at)
-        recordWorkspaceTurnEnd(workspaceId, at)
-      }
+      reportLatest(reportedTurnEndRef.current, (session) => session.lastTurnEndedAt, recordWorkspaceTurnEnd)
 
       // Name a new chat after the first real prompt sent inside it, so a sidebar
       // of them says what each was for instead of "Chat 44". The requester
@@ -2543,7 +2470,7 @@ export default function WorkspaceManager() {
           // A launch into a standard workspace is something the operator asked
           // for and gets the view; a launch into a rail-hidden host (Automations,
           // a module's background host) gets its tab without moving anyone into it.
-          { activateWorkspace: !host || !isHiddenFromRail(host, moduleEnablement) },
+          { activateWorkspace: !host || !isHiddenFromRail(host, useWorkspaceStore.getState().appSettings.modules) },
         )
       }
       for (const projected of projectLaunchedAgentSessions(sessions)) {
@@ -2616,14 +2543,6 @@ export default function WorkspaceManager() {
     }
   }, [])
 
-  // Outside-click and Escape for the top-bar menus (sessions, view,
-  // account) are owned by the Popover primitive: its surface
-  // is portaled to <body>, so a manual `menuRef.contains(target)` guard here would
-  // read every click inside the portaled surface as "outside" and close the menu
-  // before the row's click lands — which silently broke agent spawning. Each
-  // Popover's onOpenChange already drives these open-states, so no handler is
-  // needed (mirrors the account menu, which never had one).
-
   const handleForgetFolder = useCallback(
     (folderPath: string) => {
       const normalize = (value: string) => value.replace(/\\/g, '/').replace(/\/+$/u, '').toLowerCase()
@@ -2694,10 +2613,6 @@ export default function WorkspaceManager() {
       workspaceWindowId,
     ],
   )
-
-  const handleRevealFolder = useCallback((folderPath: string) => {
-    void window.api.showItemInFolder(folderPath)
-  }, [])
 
   // Each workspace's chats, grouped once. A workspace whose chats did not move
   // keeps its array (the store keeps each unchanged session's object), so the
@@ -2983,9 +2898,12 @@ export default function WorkspaceManager() {
     const activeWorkspace = useWorkspaceStore
       .getState()
       .workspaces.find((workspace) => workspace.id === windowActiveWorkspaceId)
-    const spawnCli = launchableSpawnCli(cli)
+    // The remembered CLI when it is installed, otherwise the first installed one.
+    // Null when this machine has no agent CLI at all: a spawn then opens the
+    // install surface, never an agent on a binary that is not here.
+    const spawnCli = resolveLaunchableAgentCli(cli, agentCliCatalog)
     if (!spawnCli) {
-      routeToCliInstall()
+      openSettingsOverlay({ initialTab: AGENTS_SETTINGS_TAB })
       return
     }
     // The clamp above answers with SOME installed runtime — the first in the
@@ -3920,14 +3838,9 @@ export default function WorkspaceManager() {
     [closeNewChatPanel, openEnvironmentChatAt, recordProjectUse, showNewChatPanel, workspaceWindowId],
   )
 
-  // Optional workspaceId targets a single workspace's panel. The mode-scoped
-  // panels ignore it, but the Git panel (which can be mounted in several
-  // background workspaces at once) uses it so a destructive command like commit
-  // only runs in the active workspace's repo, never a stale background one.
-  const dispatchPanelCommand = useCallback((id: string, workspaceId?: string) => {
-    dispatchPanelCommandEvent(id, workspaceId)
-  }, [])
-
+  // A panel command sent with a workspace id reaches that workspace's panel only.
+  // The Git panel can be mounted in several background workspaces at once, so a
+  // destructive command like commit runs only in the active workspace's repo.
   const runCommand = useCallback(
     (commandId: string): boolean => {
       if (commandId === 'app.settings.open') {
@@ -4020,7 +3933,7 @@ export default function WorkspaceManager() {
         // The chat on screen, which the sidebar settles or renames the way its
         // row would: it owns the hand-off to the next chat and the remote ask.
         if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
-        dispatchPanelCommand(commandId, windowActiveWorkspaceId)
+        dispatchPanelCommandEvent(commandId, windowActiveWorkspaceId)
         return true
       }
       if (commandId === 'workspace.history.back' || commandId === 'workspace.history.forward') {
@@ -4037,11 +3950,7 @@ export default function WorkspaceManager() {
             // and resolves from the app (CORE_EXTENSIONS_PAGE_SURFACE), so a
             // registry-only predicate found nothing and Back/Forward stepped
             // straight past the one door the rail's own glyph opens.
-            return surfaceEntryReachable(
-              candidate.id,
-              (id) => getRendererHost().getGlobalSurface(id),
-              (moduleId) => selectModuleEnabled(moduleEnablement, moduleId),
-            )
+            return surfaceEntryReachable(candidate.id, (id) => getRendererHost().getGlobalSurface(id), moduleEnabled)
           }
           // The New chat door is a place:
           // reachable while it is not the one showing AND something is parked
@@ -4187,7 +4096,7 @@ export default function WorkspaceManager() {
         if (!showChatStrip(windowActiveWorkspaceId)) return false
         const workspaceId = windowActiveWorkspaceId
         window.requestAnimationFrame(() =>
-          window.requestAnimationFrame(() => dispatchPanelCommand(commandId, workspaceId)),
+          window.requestAnimationFrame(() => dispatchPanelCommandEvent(commandId, workspaceId)),
         )
         return true
       }
@@ -4267,7 +4176,7 @@ export default function WorkspaceManager() {
         // worktree resolution and the failure surface. Handling it here instead
         // would be a second path to the same IPC with its own idea of which
         // folder the workspace is checked out in.
-        dispatchPanelCommand(commandId, windowActiveWorkspaceId)
+        dispatchPanelCommandEvent(commandId, windowActiveWorkspaceId)
         return true
       }
       if (commandId === 'git.refresh' || commandId === 'git.fetch' || commandId === 'git.commit') {
@@ -4275,7 +4184,7 @@ export default function WorkspaceManager() {
         // Routed to the active workspace's mounted Git panel; availability
         // (gitPanelActive) keeps this reachable only while that panel is open, and
         // the workspace target prevents firing in a background repo.
-        dispatchPanelCommand(commandId, windowActiveWorkspaceId)
+        dispatchPanelCommandEvent(commandId, windowActiveWorkspaceId)
         return true
       }
       // Module-contributed commands carry their handler callback directly; an
@@ -4284,7 +4193,7 @@ export default function WorkspaceManager() {
       // command whose module was just toggled off.
       const moduleCommand = getRendererHost().getModuleCommand(commandId)
       if (moduleCommand) {
-        if (!selectModuleEnabled(moduleEnablement, moduleCommand.moduleId)) return false
+        if (!moduleEnabled(moduleCommand.moduleId)) return false
         // The handler hears the context its availability was judged on: which
         // workspace "this" is, in this window.
         void moduleCommand.run(moduleCommandContext)
@@ -4295,7 +4204,7 @@ export default function WorkspaceManager() {
       // ids and the chat view's model-picker toggle alike); module-contributed
       // ids were handled above.
       if (getCommandDefinition(commandId)?.handlerPath.kind === 'panel-event') {
-        dispatchPanelCommand(commandId)
+        dispatchPanelCommandEvent(commandId)
         return true
       }
       return false
@@ -4311,18 +4220,15 @@ export default function WorkspaceManager() {
       settingsOverlayOpen,
       windowActiveWorkspaceId,
       activeGlobalSurface,
-      openModalSurface,
       railChatsNow,
       openRailChat,
       visibleWorkspaceIdSet,
-      setActiveWorkspaceForWindow,
       stepNavigation,
       workspaceWindowId,
       terminalSessions,
       activeChatShells,
-      moduleEnablement,
+      moduleEnabled,
       moduleCommandContext,
-      dispatchPanelCommand,
       activityByWorkspaceId,
       conversationSessions,
       dialog,
@@ -4884,7 +4790,6 @@ export default function WorkspaceManager() {
         moveHere: (chatId, fromWindowId) => moveWorkspaceToWindow(chatId, workspaceWindowId, fromWindowId),
         select: sidebarSelectWorkspace,
         heldHere: (chatId) => openWorkspaceInWindow(workspaceWindowId, chatId),
-        // A view a window here holds at the address opens even while its machine is away.
         // A view a window here holds at the address opens by that address,
         // as its row would (its snooze spent), even while its machine is away.
         openHeld: (address, agentId) => {
@@ -4974,7 +4879,7 @@ export default function WorkspaceManager() {
   const captionButtons = window.api.platform !== 'darwin' && clientSupports('window-controls')
   const menubarItems =
     window.api.platform !== 'darwin' && clientSupports('app-menu') ? APP_MENU_BAR_IDS : NO_MENUBAR_ITEMS
-  const sidebarRevealFolder = useStableCallback(handleRevealFolder)
+  const sidebarRevealFolder = useStableCallback((folderPath: string) => void window.api.showItemInFolder(folderPath))
   const sidebarOpenRemoteSession = useStableCallback(openRemoteSession)
   const openNewChatFromLayer = useStableCallback(() => openNewChatPanel())
   const isFullScreen = windowState.isFullScreen
@@ -5089,7 +4994,7 @@ export default function WorkspaceManager() {
                 openAt={accountSurfaces.openAt}
                 accountInBand={!railHoldsAccount}
                 openSettings={openSettings}
-                settingsOpen={settingsOpen}
+                settingsOpen={settingsOverlayOpen}
                 settingsBadge={settingsUpdateBadges.rail}
                 updateButton={<AppUpdateRailButton />}
                 openUsage={openUsageDashboard}
@@ -5545,7 +5450,7 @@ export default function WorkspaceManager() {
             <WorkspaceBand
               activeWorkspaceId={windowActiveWorkspaceId}
               isMac={nativeMacChrome}
-              captionReserve={!captionButtons ? 0 : windowCaptionReserve(nativeMacChrome)}
+              captionReserve={captionButtons ? WINDOW_CONTROLS_WIDTH : 0}
               isFullScreen={windowState.isFullScreen}
               sidebarCollapsed={narrowViewport || sidebarCollapsed}
               besideRail={!narrowViewport}
@@ -5574,12 +5479,9 @@ export default function WorkspaceManager() {
                 <BandActions
                   activeWorkspace={activeLayer}
                   workspaceActionsEnabled={workspaceActionsEnabled}
-                  viewMenuRef={viewMenuRef}
                   viewMenuOpen={viewMenuOpen}
                   setViewMenuOpen={setViewMenuOpen}
-                  viewMenuTick={viewMenuTick}
-                  setViewMenuTick={setViewMenuTick}
-                  onViewMenuOpened={closeTopPopovers}
+                  onViewMenuOpened={() => setAccountOpen(false)}
                 />
               }
             />
@@ -5640,9 +5542,6 @@ export default function WorkspaceManager() {
   )
 }
 
-// New chat opens on the General agent, the only agent a plain spawn has. A
-// module constant, so the launch surface's props hold still between renders.
-
 function getWorkspaceWindowIdFromLocation(): WorkspaceWindowId {
   try {
     const value = new URL(window.location.href).searchParams.get('windowId')?.trim()
@@ -5650,12 +5549,6 @@ function getWorkspaceWindowIdFromLocation(): WorkspaceWindowId {
   } catch {
     return PRIMARY_WORKSPACE_WINDOW_ID
   }
-}
-
-function folderName(folderPath: string): string {
-  const normalized = folderPath.replace(/\\/g, '/').replace(/\/+$/u, '')
-  const slash = normalized.lastIndexOf('/')
-  return slash >= 0 ? normalized.slice(slash + 1) || normalized : normalized
 }
 
 // The kit's EmptyState. This shipped in `--text-disabled` ink with a
