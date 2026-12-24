@@ -46,16 +46,7 @@ import { useOpenRemoteSettings } from '../topbar/remoteGlyph'
 //
 // `trailing` sits after the fold, outside it: a control about the shelf's rows
 // (the Scheduled section's pause), never part of the button that folds them.
-export function ShelfFoldRow({
-  label,
-  count,
-  expanded,
-  controlsId,
-  onToggle,
-  flush = false,
-  trailing = null,
-  icon = null,
-}: {
+type ShelfFoldRowProps = {
   label: string
   count: number
   expanded: boolean
@@ -66,7 +57,18 @@ export function ShelfFoldRow({
   trailing?: React.ReactNode
   /** A mark before the label: the machine's glyph on a By connection fold. */
   icon?: React.ReactNode
-}) {
+}
+
+function ShelfFoldRow({
+  label,
+  count,
+  expanded,
+  controlsId,
+  onToggle,
+  flush = false,
+  trailing = null,
+  icon = null,
+}: ShelfFoldRowProps) {
   return (
     <div className="mx-1.5 my-0.5 flex items-center gap-1">
       {/* The kit's nav row. Only the alignment inset stays with the caller —
@@ -112,6 +114,30 @@ export function ShelfFoldRow({
   )
 }
 
+type ShelfFoldProps = Omit<ShelfFoldRowProps, 'controlsId'> & {
+  /** The rows' own element, which the fold row says it opens. */
+  id: string
+  /** The rows' group in words, where the fold's label alone does not say it. */
+  rowsLabel?: string
+  /** A line under the fold row that stays while it is folded. */
+  notice?: React.ReactNode
+  /** The rows, asked for only while the fold is open. */
+  children: () => React.ReactNode
+}
+
+/** A fold and the rows under it. The rows' element stays, empty and hidden, so the fold row always names a real one. */
+export function ShelfFold({ id, rowsLabel, notice, children, ...row }: ShelfFoldProps) {
+  return (
+    <>
+      <ShelfFoldRow {...row} controlsId={id} />
+      {notice}
+      <div id={id} role="group" aria-label={rowsLabel} hidden={!row.expanded}>
+        {row.expanded ? children() : null}
+      </div>
+    </>
+  )
+}
+
 /**
  * The one-shot flash a row plays when it STARTS needing you (`warn`), or when
  * a turn on it has just finished while you were elsewhere (`good`).
@@ -150,19 +176,6 @@ export function AttentionPulse({
   )
 }
 
-/**
- * How long the turn in flight has been running, beside the working mark (owner
- * direction 2026-09-04): the dots say work
- * is ongoing, this says for how long. The word is dropped — the dots already
- * carry it and the aria-label spells it out — because a 276px rail has no room
- * to repeat itself.
- *
- * It owns its own tick rather than riding the sidebar's shared `useRelativeNow`:
- * that runs at 30s and so cannot count seconds, and dropping IT to 1s would
- * re-render the whole tree once a second. Here one text node re-renders, and the
- * tick relaxes to 30s once the turn is past a minute and the seconds stop
- * mattering.
- */
 /** A machine other than this one, as a row knows it: who it is, and what to call it. */
 export type RowMachine = { ref: MachineRef | null; name: string }
 
@@ -544,21 +557,14 @@ export const ChatJumpHint = React.memo(function ChatJumpHint({ rowKey }: { rowKe
  * a row, so its fold wears the plain desktop glyph in the label's ink, and
  * every other machine wears its own glyph in its own colour, as its rows do.
  */
-export function ConnectionFoldRow({
+export function ConnectionFold({
   machine,
   machineName,
-  count,
-  expanded,
-  controlsId,
-  onToggle,
-}: {
+  ...fold
+}: Omit<ShelfFoldProps, 'label' | 'icon' | 'flush'> & {
   machine: MachineRef
   /** The machine's own name; null for this computer. */
   machineName: string | null
-  count: number
-  expanded: boolean
-  controlsId: string
-  onToggle: () => void
 }) {
   const identity = useMachineIdentity(machine.kind === 'local' ? null : machine)
   const name = useMachineName(
@@ -566,13 +572,10 @@ export function ConnectionFoldRow({
     machineName === null ? copy.workspace.sidebar.rowParts.thisComputer : shortMachineName(machineName),
   )
   return (
-    <ShelfFoldRow
+    <ShelfFold
+      {...fold}
       label={name}
-      count={count}
-      expanded={expanded}
       flush
-      controlsId={controlsId}
-      onToggle={onToggle}
       icon={
         identity ? (
           <MachineGlyph identity={identity} />

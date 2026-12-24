@@ -123,7 +123,6 @@ import { chatMachineName, useChatMachineRef, useMachineNamer } from '../../hooks
 import { shortMachineName } from '../remote/machineRowModel'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { useRemoteSessions } from './otherMachines/useRemoteSessions'
-import { workspaceLastUserMessageAt } from '../../utils/workspaceRecency'
 import { useEnvironments } from '../../hooks/useEnvironments'
 import { chatTransferMachines, moveChatToMachine, type ChatTransferMachine } from './otherMachines/chatTransfers'
 import { useEnvironmentChatRows } from './otherMachines/useEnvironmentChatRows'
@@ -172,7 +171,7 @@ import { workspaceRowEmphasis } from '../../utils/workspaceRowEmphasis'
 import { useScheduledAgents, useScheduledAgentsPause } from '../../store/scheduledAgentsStore'
 import { showToast } from '../../store/toastStore'
 import { inWorkingSection } from './sidebar/workingSection'
-import { CHAT_DATE_SECTION_LABEL, sectionChatsByDate, type ChatDateSection } from './sidebar/dateSections'
+import { CHAT_DATE_SECTION_LABEL, sectionChatsByDate } from './sidebar/dateSections'
 import { BULK_SELECTED_ROW_CLASS, useSidebarBulkSelection } from './sidebar/sidebarBulkSelection'
 import { BulkChatContextMenu, type BulkChatAction, type BulkChatReach } from './sidebar/BulkChatContextMenu'
 import { ScheduledAgentRow } from './sidebar/ScheduledAgentRow'
@@ -245,12 +244,12 @@ import {
   AttentionPulse,
   ChatJumpHint,
   ProjectLine,
-  ConnectionFoldRow,
+  ConnectionFold,
   RemoteLastKnownMark,
   RowPieces,
   ScheduledRunGlyph,
   SETTLE_TICK_GLYPH,
-  ShelfFoldRow,
+  ShelfFold,
   WAKE_ALARM_GLYPH,
   WorkingSeatMark,
   type FlatProjectLine,
@@ -416,9 +415,8 @@ type WorkspaceSidebarProps = {
 // key no folder can produce.
 const ALL_CHATS_SNOOZE_SHELF_KEY = '__all_chats_snoozed__'
 const ALL_CHATS_SNOOZE_SHELF_ID = 'ws-snoozed-all-chats'
-// The By date list's sections, one fold each, keyed in the same map.
-const dateSectionShelfKey = (section: ChatDateSection) => `__date_${section}__`
-const dateSectionShelfId = (section: ChatDateSection) => `ws-chats-${section}`
+/** A project's or a connection's key as part of an element's id. */
+const idSlug = (key: string) => key.replace(/[^a-z0-9]+/giu, '-')
 // The Scheduled section's fold, keyed beside the Snoozed shelves' in the same state.
 const SCHEDULED_SHELF_KEY = '__scheduled__'
 const SCHEDULED_SHELF_ID = 'ws-scheduled-agents'
@@ -1640,8 +1638,6 @@ function WorkspaceSidebar({
   )
   // What each row says its agents are doing, and which finished a turn nobody
   // has seen: this window's own chats, which are its records.
-  const rowActivityByWorkspaceId = activityByWorkspaceId
-  const rowUnseenDoneIds = unseenDoneIds
   const railWorkspaceById = useMemo(
     () => new Map(localRailWorkspaces.map((workspace) => [workspace.id, workspace])),
     [localRailWorkspaces],
@@ -1714,8 +1710,6 @@ function WorkspaceSidebar({
     onEnvironmentChatsWantingChange?.({ needsInput, failed, finished })
   }, [needsInput, failed, finished, onEnvironmentChatsWantingChange])
   // When each of this window's own chats was last written to.
-  const chatRecency = workspaceLastUserMessageAt
-  const rowRecencyByWorkspaceId = terminalRecencyByWorkspaceId
   // The environment a chat is on, as its calls name it.
   const targetOfConversation = (conversation: Pick<RemoteConversation, 'route' | 'machineName'>) => ({
     route: conversation.route,
@@ -2092,10 +2086,7 @@ function WorkspaceSidebar({
     [drawnRemote, now],
   )
   const sleepingRemote = useMemo(
-    () =>
-      drawnRemote
-        .filter((conversation) => remoteConversationAsleep(conversation, now))
-        .sort((a, b) => (a.snoozedUntil ?? 0) - (b.snoozedUntil ?? 0)),
+    () => drawnRemote.filter((conversation) => remoteConversationAsleep(conversation, now)),
     [drawnRemote, now],
   )
   const streamRemote = useMemo(
@@ -2389,10 +2380,6 @@ function WorkspaceSidebar({
     },
     [groupByKey, projectColorOf],
   )
-  const flatProjectOfScheduled = useCallback(
-    (agent: ScheduledAgentView): FlatProjectLine => flatProjectOfFolder(agent.folderPath),
-    [flatProjectOfFolder],
-  )
 
   // The row you are in always has a row: a settled chat you selected (or
   // settled from its own menu) keeps its place in the active list until you
@@ -2481,9 +2468,8 @@ function WorkspaceSidebar({
         localRailWorkspaces.filter(
           (workspace) => isStarred(workspace.highlight) && !isSettledWorkspace(workspace) && !isAsleep(workspace),
         ),
-        chatRecency,
       ),
-    [localRailWorkspaces, isAsleep, chatRecency],
+    [localRailWorkspaces, isAsleep],
   )
   const starredWorkspaceIds = useMemo(
     () => new Set(starredWorkspaces.map((workspace) => workspace.id)),
@@ -2510,7 +2496,7 @@ function WorkspaceSidebar({
       if (isShelved(workspace) || isAsleep(workspace)) continue
       const chat = { starred: starredWorkspaceIds.has(workspace.id) }
       const sources = {
-        activity: rowActivityByWorkspaceId[workspace.id] ?? 'idle',
+        activity: activityByWorkspaceId[workspace.id] ?? 'idle',
         conversations: conversationsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATIONS,
         terminals: sessionsByWorkspaceId.get(workspace.id) ?? NO_SESSIONS,
       }
@@ -2523,7 +2509,7 @@ function WorkspaceSidebar({
     isShelved,
     isAsleep,
     starredWorkspaceIds,
-    rowActivityByWorkspaceId,
+    activityByWorkspaceId,
     conversationsByWorkspaceId,
     sessionsByWorkspaceId,
   ])
@@ -3187,25 +3173,24 @@ function WorkspaceSidebar({
   // and not the whole list. The handlers ride one object that never changes
   // identity (`rowHandlers`).
   //
-  // The flat stream's options carry a project line built afresh on every
-  // render. A row keeps the options object it was last handed while what it
-  // says is the same, so an equal copy is not a new prop.
-  // Each render records the options it handed out, and the committed render's
-  // record replaces the last one, so a row no longer drawn is forgotten.
-  const rowOptionsRef = useRef(new Map<string, WorkspaceRowOptions>())
-  const rowOptionsThisRender = new Map<string, WorkspaceRowOptions>()
+  // A row's options are built afresh on every render, project line and all. A
+  // row keeps the options object it was last handed while what it says is the
+  // same, so an equal copy is not a new prop. Each render records the options
+  // it handed out, and the committed render's record replaces the last one, so
+  // a row no longer drawn is forgotten.
+  const rowOptionsRef = useRef(new Map<string, ChatRowOptions>())
+  const rowOptionsThisRender = new Map<string, ChatRowOptions>()
   useEffect(() => {
     rowOptionsRef.current = rowOptionsThisRender
   })
-  const stableRowOptions = (rowKey: string, options: WorkspaceRowOptions | undefined) => {
-    if (!options?.flatProject) return options
+  const stableRowOptions = (rowKey: string, options: ChatRowOptions) => {
     const prior = rowOptionsRef.current.get(rowKey)
     const kept = prior && rowOptionsEqual(prior, options) ? prior : options
     rowOptionsThisRender.set(rowKey, kept)
     return kept
   }
-  const renderWorkspaceRow = (workspace: Workspace, fKey: string, options?: WorkspaceRowOptions) => {
-    const rowKey = `${options?.keyPrefix ?? ''}${workspace.id}`
+  const renderWorkspaceRow = (workspace: Workspace, fKey: string, options: ChatRowOptions) => {
+    const rowKey = `${options.keyPrefix ?? ''}${workspace.id}`
     return (
       <WorkspaceRow
         key={rowKey}
@@ -3217,10 +3202,10 @@ function WorkspaceSidebar({
         // selection, so a highlighted project row here would be a second,
         // conflicting selected state.
         active={!globalSurfaceActive && workspace.id === activeWorkspaceId}
-        activity={rowActivityByWorkspaceId[workspace.id] ?? 'idle'}
-        recency={rowRecencyByWorkspaceId[workspace.id]}
+        activity={activityByWorkspaceId[workspace.id] ?? 'idle'}
+        recency={terminalRecencyByWorkspaceId[workspace.id]}
         wokeAt={wokeAtOf(workspace)}
-        unseenDoneMark={rowUnseenDoneIds.has(workspace.id)}
+        unseenDoneMark={unseenDoneIds.has(workspace.id)}
         resident={residentWorkspaceIds.has(workspace.id)}
         dropMark={
           dropIndicator?.kind === 'workspace' && dropIndicator.targetId === workspace.id ? dropIndicator.position : null
@@ -3267,11 +3252,8 @@ function WorkspaceSidebar({
   // Its star, colour and sleep are the chat's on its machine, drawn as a local
   // row draws its own: the star beside the title, the colour's tint, and, in
   // the Snoozed shelf, when it wakes where the idle time would be.
-  const renderRemoteConversationRow = (
-    conversation: RemoteConversation,
-    options?: { flatProject?: FlatProjectLine; snoozed?: boolean; keyPrefix?: string; inConnectionFold?: boolean },
-  ) => {
-    const rowKey = `${options?.keyPrefix ?? ''}remote-session-${conversation.key}`
+  const renderRemoteConversationRow = (conversation: RemoteConversation, options: ChatRowOptions) => {
+    const rowKey = `${options.keyPrefix ?? ''}remote-session-${conversation.key}`
     const open = () => onOpenRemoteSession?.(openSpecOfConversation(conversation))
     // The record here that holds the chat is the window's chat in front: the row is the current one.
     const active = !globalSurfaceActive && conversation.layerId !== null && conversation.layerId === activeWorkspaceId
@@ -3279,10 +3261,10 @@ function WorkspaceSidebar({
     const unseenDone = !needsAttention && !active && remoteRowFinishUnseen(conversation, now)
     const scheduledAgentId = conversation.scheduledAgentId
     const working = conversation.activity === 'working'
-    const flatProject = options?.flatProject ?? null
+    const flatProject = options.flatProject ?? null
     const starred = conversation.highlight?.starred === true
     const highlighted = hasHighlightOverride(conversation.highlight)
-    const asleepUntil = options?.snoozed ? conversation.snoozedUntil : null
+    const asleepUntil = options.snoozed ? conversation.snoozedUntil : null
     const surface = needsAttention
       ? attentionRowClass(active)
       : unseenDone
@@ -3303,7 +3285,7 @@ function WorkspaceSidebar({
     // The lines the person's layout draws, as a local row works them out
     // (`WorkspaceRow`). This chat is always on another machine, so its mark
     // shows wherever no By connection fold already names the machine.
-    const pieceLines = rowLinesOf(resolvedRowLayout, { tree: !flatProject, machine: !options?.inConnectionFold })
+    const pieceLines = rowLinesOf(resolvedRowLayout, { tree: !flatProject, machine: !options.inConnectionFold })
     const placed = placeRowPieces(pieceLines, flatProject !== null)
     // A last-known row has no live agent status to put on its agent lines,
     // so its seat stays on the row, where it says that the machine is offline.
@@ -3596,14 +3578,37 @@ function WorkspaceSidebar({
   // Sleeping rows order by WAKE TIME, soonest first — the one question a person
   // opening that shelf is asking. The active list's last-message order would
   // rank them by a past nobody is looking at.
-  const sortByWake = (rows: Workspace[]): Workspace[] =>
-    [...rows].sort((a, b) => (a.snoozedUntil ?? 0) - (b.snoozedUntil ?? 0))
-  // …with a paired machine's sleeping chats among them, by the same clock.
-  const sleepingByWake = (local: Workspace[], remote: readonly RemoteConversation[]) =>
+  // A paired machine's sleeping chats sort among this computer's by the same clock.
+  const sleepingByWake = (local: Workspace[], remote: readonly RemoteConversation[]): ChatListEntry[] =>
     [
-      ...local.map((workspace) => ({ kind: 'local' as const, workspace, at: workspace.snoozedUntil ?? 0 })),
-      ...remote.map((conversation) => ({ kind: 'remote' as const, conversation, at: conversation.snoozedUntil ?? 0 })),
-    ].sort((a, b) => a.at - b.at)
+      ...local.map((workspace) => ({ kind: 'local' as const, workspace, recencyAt: workspace.snoozedUntil ?? 0 })),
+      ...remote.map((conversation) => ({
+        kind: 'remote' as const,
+        conversation,
+        recencyAt: conversation.snoozedUntil ?? 0,
+      })),
+    ].sort((a, b) => a.recencyAt - b.recencyAt)
+
+  // One chat's row, whichever machine it is on. `flat` where no folder header
+  // above it says its project, so the row grows a line for it.
+  const renderEntry = (entry: ChatListEntry, { flat, ...options }: ChatRowOptions & { flat?: boolean } = {}) =>
+    entry.kind === 'local'
+      ? renderWorkspaceRow(
+          entry.workspace,
+          keyOf(entry.workspace),
+          flat ? { ...options, flatProject: flatProjectOf(entry.workspace) } : options,
+        )
+      : renderRemoteConversationRow(
+          entry.conversation,
+          flat ? { ...options, flatProject: flatProjectOfRemote(entry.conversation) } : options,
+        )
+
+  // What a fold of the list needs to know of its state: one map remembers
+  // every fold, by a key no two share.
+  const shelf = (key: string, openAtFirst = true) => {
+    const expanded = expandedShelves[key] ?? openAtFirst
+    return { expanded, onToggle: () => setExpandedShelves((prev) => ({ ...prev, [key]: !expanded })) }
+  }
 
   // Renders a folder's workspace rows: the active rows, most recently messaged
   // first, then — only when the folder has any — its Snoozed shelf: one fold
@@ -3630,7 +3635,7 @@ function WorkspaceSidebar({
 
     // Rest outranks sleep: a settled row that also carries a stale snooze is
     // off the rail, not in the Snoozed shelf.
-    const snoozedRows = sortByWake(visibleWorkspaces.filter((w) => !isShelved(w) && isAsleep(w)))
+    const snoozedRows = visibleWorkspaces.filter((w) => !isShelved(w) && isAsleep(w))
     const activeRows = visibleWorkspaces.filter(
       (workspace) => !isShelved(workspace) && !isAsleep(workspace) && !workingIds.has(workspace.id),
     )
@@ -3638,46 +3643,23 @@ function WorkspaceSidebar({
     // The project's conversations on paired machines among its local ones,
     // by when each was last written to (`interleaveChats`).
     const activeRemote = group.remoteRows.filter((conversation) => !workingRemoteKeys.has(conversation.key))
-    const rows = interleaveChats(activeRows, activeRemote, chatRecency).map((entry) =>
-      entry.kind === 'local'
-        ? renderWorkspaceRow(entry.workspace, group.key)
-        : renderRemoteConversationRow(entry.conversation),
-    )
+    const rows = interleaveChats(activeRows, activeRemote).map((entry) => renderEntry(entry))
     const sleeping = sleepingByWake(snoozedRows, group.remoteSleepingRows ?? [])
-
-    if (sleeping.length === 0) {
-      return <div id={folderBodyId}>{rows}</div>
-    }
-
-    const slug = group.key.replace(/[^a-z0-9]+/giu, '-')
-    const snoozeKey = `__snoozed__:${group.key}`
-    const snoozeExpanded = expandedShelves[snoozeKey] === true
-    const snoozeShelfId = `ws-snoozed-${slug}`
 
     return (
       <div id={folderBodyId}>
         {rows}
-        <ShelfFoldRow
-          label={appCopy.workspace.workspaceSidebar.snoozed2}
-          count={sleeping.length}
-          expanded={snoozeExpanded}
-          controlsId={snoozeShelfId}
-          onToggle={() => setExpandedShelves((prev) => ({ ...prev, [snoozeKey]: !snoozeExpanded }))}
-        />
-        <div
-          id={snoozeShelfId}
-          role="group"
-          aria-label={appCopy.workspace.workspaceSidebar.snoozedChatsIn(group.displayName)}
-          hidden={!snoozeExpanded}
-        >
-          {snoozeExpanded
-            ? sleeping.map((entry) =>
-                entry.kind === 'local'
-                  ? renderWorkspaceRow(entry.workspace, group.key, SNOOZED_ROW)
-                  : renderRemoteConversationRow(entry.conversation, { snoozed: true }),
-              )
-            : null}
-        </div>
+        {sleeping.length > 0 ? (
+          <ShelfFold
+            id={`ws-snoozed-${idSlug(group.key)}`}
+            label={appCopy.workspace.workspaceSidebar.snoozed2}
+            rowsLabel={appCopy.workspace.workspaceSidebar.snoozedChatsIn(group.displayName)}
+            count={sleeping.length}
+            {...shelf(`__snoozed__:${group.key}`, false)}
+          >
+            {() => sleeping.map((entry) => renderEntry(entry, { snoozed: true }))}
+          </ShelfFold>
+        ) : null}
       </div>
     )
   }
@@ -3716,11 +3698,9 @@ function WorkspaceSidebar({
   // (`sidebar/DraftsSection.tsx`). Its fold lives beside the shelves'.
   const renderDraftsSection = () => {
     if (!onOpenDraft) return null
-    const expanded = expandedShelves[DRAFTS_SHELF_KEY] !== false
     return (
       <DraftsSection
-        expanded={expanded}
-        onToggle={() => setExpandedShelves((prev) => ({ ...prev, [DRAFTS_SHELF_KEY]: !expanded }))}
+        {...shelf(DRAFTS_SHELF_KEY)}
         projectOf={flatProjectOfFolder}
         openDraftId={openDraftId}
         onOpen={onOpenDraft}
@@ -3731,32 +3711,26 @@ function WorkspaceSidebar({
   const renderScheduledSection = () => {
     const remoteCount = remoteScheduled.machines.reduce((count, machine) => count + machine.agents.length, 0)
     if (scheduledAgents.length === 0 && remoteCount === 0) return null
-    const expanded = expandedShelves[SCHEDULED_SHELF_KEY] !== false
     return (
       <section role="group" className="relative pt-1" aria-label={appCopy.workspace.workspaceSidebar.scheduledAgents}>
-        <ShelfFoldRow
-          label={appCopy.workspace.workspaceSidebar.scheduled}
-          count={scheduledAgents.length + remoteCount}
-          expanded={expanded}
-          flush
-          controlsId={SCHEDULED_SHELF_ID}
-          onToggle={() => setExpandedShelves((prev) => ({ ...prev, [SCHEDULED_SHELF_KEY]: !expanded }))}
-          trailing={<PauseAllScheduledAgentsControl pause={scheduledPausedAll} />}
-        />
-        {scheduledPausedAll ? <ScheduledAgentsPausedNotice pause={scheduledPausedAll} now={now} /> : null}
-        <div
+        <ShelfFold
           id={SCHEDULED_SHELF_ID}
-          role="group"
-          aria-label={appCopy.workspace.workspaceSidebar.scheduledAgents}
-          hidden={!expanded}
+          label={appCopy.workspace.workspaceSidebar.scheduled}
+          rowsLabel={appCopy.workspace.workspaceSidebar.scheduledAgents}
+          count={scheduledAgents.length + remoteCount}
+          flush
+          trailing={<PauseAllScheduledAgentsControl pause={scheduledPausedAll} />}
+          notice={scheduledPausedAll ? <ScheduledAgentsPausedNotice pause={scheduledPausedAll} now={now} /> : null}
+          {...shelf(SCHEDULED_SHELF_KEY)}
         >
-          {expanded
-            ? scheduledAgents.map((agent) => (
+          {() => (
+            <>
+              {scheduledAgents.map((agent) => (
                 <ScheduledAgentRow
                   key={`scheduled-${agent.id}`}
                   agent={agent}
                   now={now}
-                  project={flatProjectOfScheduled(agent)}
+                  project={flatProjectOfFolder(agent.folderPath)}
                   runInProgress={scheduledAgentRunInProgress(agent, activityByWorkspaceId)}
                   selected={openScheduledAgent?.route === null && openScheduledAgent.id === agent.id}
                   pausedAll={scheduledPausedAll !== null}
@@ -3765,14 +3739,12 @@ function WorkspaceSidebar({
                   onTogglePause={() => void setScheduledAgentPaused(agent, agent.pausedAt === undefined)}
                   onRunNow={() => runScheduledAgentNow(agent)}
                 />
-              ))
-            : null}
-          {/* A paired machine's, after this computer's: the same row with that
+              ))}
+              {/* A paired machine's, after this computer's: the same row with that
               machine's mark, driven over there. It opens in the same editor
               this computer's open in, and saves there. The pause of them all
               is that machine's, said on each of its rows. */}
-          {expanded
-            ? remoteScheduled.machines.flatMap((machine) =>
+              {remoteScheduled.machines.flatMap((machine) =>
                 machine.agents.map((agent) => (
                   <ScheduledAgentRow
                     key={`scheduled-${machine.route}-${agent.id}`}
@@ -3803,9 +3775,10 @@ function WorkspaceSidebar({
                       : {})}
                   />
                 )),
-              )
-            : null}
-        </div>
+              )}
+            </>
+          )}
+        </ShelfFold>
       </section>
     )
   }
@@ -3818,50 +3791,42 @@ function WorkspaceSidebar({
   // machine's starred chats sit among this computer's, by when each was last
   // written to.
   const renderStarredSection = () => {
-    const rows = interleaveChats(starredWorkspaces, starredRemote, chatRecency)
+    const rows = interleaveChats(starredWorkspaces, starredRemote)
     if (rows.length === 0) return null
-    const expanded = expandedShelves[STARRED_SHELF_KEY] !== false
     return (
       <section role="group" className="relative pt-1" aria-label={appCopy.workspace.workspaceSidebar.starredWorkspaces}>
-        <ShelfFoldRow
+        <ShelfFold
+          id={STARRED_SHELF_ID}
           label={appCopy.workspace.workspaceSidebar.starred}
           count={rows.length}
-          expanded={expanded}
           flush
-          controlsId={STARRED_SHELF_ID}
-          onToggle={() => setExpandedShelves((prev) => ({ ...prev, [STARRED_SHELF_KEY]: !expanded }))}
-        />
-        <div id={STARRED_SHELF_ID} role="group" hidden={!expanded}>
-          {expanded
-            ? rows.map((entry) =>
-                entry.kind === 'local'
-                  ? renderWorkspaceRow(entry.workspace, keyOf(entry.workspace), {
-                      keyPrefix: 'starred-',
-                      flatProject: flatProjectOf(entry.workspace),
-                    })
-                  : renderRemoteConversationRow(entry.conversation, {
-                      keyPrefix: 'starred-',
-                      flatProject: flatProjectOfRemote(entry.conversation),
-                    }),
-              )
-            : null}
-        </div>
+          {...shelf(STARRED_SHELF_KEY)}
+        >
+          {() => rows.map((entry) => renderEntry(entry, { flat: true, keyPrefix: 'starred-' }))}
+        </ShelfFold>
       </section>
     )
   }
 
-  // A row of the Working section or shelf, with the project line it does not
-  // otherwise have there.
-  const renderWorkingRow = (entry: ChatListEntry) =>
-    entry.kind === 'local'
-      ? renderWorkspaceRow(entry.workspace, keyOf(entry.workspace), {
-          keyPrefix: 'working-',
-          flatProject: flatProjectOf(entry.workspace),
-        })
-      : renderRemoteConversationRow(entry.conversation, {
-          keyPrefix: 'working-',
-          flatProject: flatProjectOfRemote(entry.conversation),
-        })
+  // The chats folded into the Working section or shelf, each with the project
+  // line it does not otherwise have there. Null while none is working.
+  const renderWorkingFold = (id: string, fold: ReturnType<typeof shelf>) => {
+    const local = localRailWorkspaces.filter((w) => workingIds.has(w.id))
+    const rows = interleaveChats(local, workingRemote)
+    if (rows.length === 0) return null
+    return (
+      <ShelfFold
+        id={id}
+        label={appCopy.workspace.workspaceSidebar.working}
+        rowsLabel={appCopy.workspace.workspaceSidebar.chatsWorking}
+        count={rows.length}
+        flush
+        {...fold}
+      >
+        {() => rows.map((entry) => renderEntry(entry, { flat: true, keyPrefix: 'working-' }))}
+      </ShelfFold>
+    )
+  }
 
   // The Working section: one fold, open unless the person closed it, over the
   // chats whose agent is at work, each with the project line that says where
@@ -3869,31 +3834,12 @@ function WorkspaceSidebar({
   // A paired machine's working chats sit among this computer's, as they do in
   // the By status list's shelf below.
   const renderWorkingSection = () => {
-    if (chatListView === 'status') return null
-    const local = sortWorkspacesByUserMessage(localRailWorkspaces.filter((w) => workingIds.has(w.id)))
-    const rows = interleaveChats(local, workingRemote, chatRecency)
-    if (rows.length === 0) return null
-    const expanded = expandedShelves[WORKING_SHELF_KEY] !== false
-    return (
+    const fold = chatListView === 'status' ? null : renderWorkingFold(WORKING_SHELF_ID, shelf(WORKING_SHELF_KEY))
+    return fold ? (
       <section role="group" className="relative pt-1" aria-label={appCopy.workspace.workspaceSidebar.working}>
-        <ShelfFoldRow
-          label={appCopy.workspace.workspaceSidebar.working}
-          count={rows.length}
-          expanded={expanded}
-          flush
-          controlsId={WORKING_SHELF_ID}
-          onToggle={() => setExpandedShelves((prev) => ({ ...prev, [WORKING_SHELF_KEY]: !expanded }))}
-        />
-        <div
-          id={WORKING_SHELF_ID}
-          role="group"
-          aria-label={appCopy.workspace.workspaceSidebar.chatsWorking}
-          hidden={!expanded}
-        >
-          {expanded ? rows.map(renderWorkingRow) : null}
-        </div>
+        {fold}
       </section>
-    )
+    ) : null
   }
 
   // The By status list's Working shelf: the chats whose agent is at work,
@@ -3906,34 +3852,11 @@ function WorkspaceSidebar({
   // for it until the person folds it themselves: a row must not vanish from
   // under the person reading it.
   const renderStatusWorkingShelf = () => {
-    const local = sortWorkspacesByUserMessage(localRailWorkspaces.filter((w) => workingIds.has(w.id)))
-    const rows = interleaveChats(local, workingRemote, chatRecency)
-    if (rows.length === 0) return null
     const holdsFront =
       frontWorkspaceId !== null &&
       (workingIds.has(frontWorkspaceId) ||
         workingRemote.some((conversation) => conversation.layerId === frontWorkspaceId))
-    const expanded = expandedShelves[STATUS_WORKING_SHELF_KEY] ?? holdsFront
-    return (
-      <>
-        <ShelfFoldRow
-          label={appCopy.workspace.workspaceSidebar.working}
-          count={rows.length}
-          expanded={expanded}
-          flush
-          controlsId={STATUS_WORKING_SHELF_ID}
-          onToggle={() => setExpandedShelves((prev) => ({ ...prev, [STATUS_WORKING_SHELF_KEY]: !expanded }))}
-        />
-        <div
-          id={STATUS_WORKING_SHELF_ID}
-          role="group"
-          aria-label={appCopy.workspace.workspaceSidebar.chatsWorking}
-          hidden={!expanded}
-        >
-          {expanded ? rows.map(renderWorkingRow) : null}
-        </div>
-      </>
-    )
+    return renderWorkingFold(STATUS_WORKING_SHELF_ID, shelf(STATUS_WORKING_SHELF_KEY, holdsFront))
   }
 
   // Where a row of the By status list sits (`statusOrder.ts`): by the marks
@@ -3949,8 +3872,8 @@ function WorkspaceSidebar({
       })
     }
     return chatStatusRank({
-      activity: rowActivityByWorkspaceId[entry.workspace.id],
-      unseenDone: rowUnseenDoneIds.has(entry.workspace.id),
+      activity: activityByWorkspaceId[entry.workspace.id],
+      unseenDone: unseenDoneIds.has(entry.workspace.id),
     })
   }
 
@@ -3962,30 +3885,18 @@ function WorkspaceSidebar({
   // until they close it.
   const renderChatStream = (view: 'status' | 'date' | 'machines' | 'all') => {
     const byStatus = view === 'status'
-    const snoozedRows = sortByWake(localRailWorkspaces.filter((w) => !isShelved(w) && isAsleep(w)))
-    const streamRows = sortWorkspacesByUserMessage(
-      localRailWorkspaces.filter(
-        (w) => !isShelved(w) && !isAsleep(w) && !starredWorkspaceIds.has(w.id) && !workingIds.has(w.id),
-      ),
+    const snoozedRows = localRailWorkspaces.filter((w) => !isShelved(w) && isAsleep(w))
+    const streamRows = localRailWorkspaces.filter(
+      (w) => !isShelved(w) && !isAsleep(w) && !starredWorkspaceIds.has(w.id) && !workingIds.has(w.id),
     )
     const remoteStream = streamRemote.filter((conversation) => !workingRemoteKeys.has(conversation.key))
     const sleeping = sleepingByWake(snoozedRows, sleepingRemote)
-    const snoozeExpanded = expandedShelves[ALL_CHATS_SNOOZE_SHELF_KEY] === true
-    const stream = interleaveChats(streamRows, remoteStream, chatRecency)
+    const stream = interleaveChats(streamRows, remoteStream)
     // Under a By connection fold the fold names the machine, so a row does
     // not say it again.
     const inConnectionFold = view === 'machines'
     const renderStreamRow = (entry: ChatListEntry) =>
-      entry.kind === 'local'
-        ? renderWorkspaceRow(entry.workspace, keyOf(entry.workspace), {
-            keyPrefix: 'all-',
-            flatProject: flatProjectOf(entry.workspace),
-            inConnectionFold,
-          })
-        : renderRemoteConversationRow(entry.conversation, {
-            flatProject: flatProjectOfRemote(entry.conversation),
-            inConnectionFold,
-          })
+      renderEntry(entry, { flat: true, keyPrefix: 'all-', inConnectionFold })
     return (
       <section
         role="group"
@@ -4003,50 +3914,35 @@ function WorkspaceSidebar({
         {view === 'machines'
           ? sectionChatsByConnection(stream).map(({ connection, entries }) => {
               const shelfKey = `connection:${connection.key}`
-              const shelfId = `ws-connection-${connection.key.replace(/[^a-z0-9]+/giu, '-')}`
-              const expanded = expandedShelves[shelfKey] !== false
               return (
-                <React.Fragment key={shelfKey}>
-                  <ConnectionFoldRow
-                    machine={connection.machine}
-                    machineName={connection.name}
-                    count={entries.length}
-                    expanded={expanded}
-                    controlsId={shelfId}
-                    onToggle={() => setExpandedShelves((prev) => ({ ...prev, [shelfKey]: !expanded }))}
-                  />
-                  <div id={shelfId} role="group" hidden={!expanded}>
-                    {expanded ? entries.map(renderStreamRow) : null}
-                  </div>
-                </React.Fragment>
+                <ConnectionFold
+                  key={shelfKey}
+                  id={`ws-connection-${idSlug(connection.key)}`}
+                  machine={connection.machine}
+                  machineName={connection.name}
+                  count={entries.length}
+                  {...shelf(shelfKey)}
+                >
+                  {() => entries.map(renderStreamRow)}
+                </ConnectionFold>
               )
             })
           : null}
         {view === 'date'
           ? sectionChatsByDate(stream, now).map(({ section, entries }) => {
-              const expanded = expandedShelves[dateSectionShelfKey(section)] !== false
               const label = CHAT_DATE_SECTION_LABEL[section]
               return (
-                <React.Fragment key={section}>
-                  <ShelfFoldRow
-                    label={label}
-                    count={entries.length}
-                    expanded={expanded}
-                    flush
-                    controlsId={dateSectionShelfId(section)}
-                    onToggle={() =>
-                      setExpandedShelves((prev) => ({ ...prev, [dateSectionShelfKey(section)]: !expanded }))
-                    }
-                  />
-                  <div
-                    id={dateSectionShelfId(section)}
-                    role="group"
-                    aria-label={appCopy.workspace.workspaceSidebar.chatsFrom(label.toLowerCase())}
-                    hidden={!expanded}
-                  >
-                    {expanded ? entries.map(renderStreamRow) : null}
-                  </div>
-                </React.Fragment>
+                <ShelfFold
+                  key={section}
+                  id={`ws-chats-${section}`}
+                  label={label}
+                  rowsLabel={appCopy.workspace.workspaceSidebar.chatsFrom(label.toLowerCase())}
+                  count={entries.length}
+                  flush
+                  {...shelf(`__date_${section}__`)}
+                >
+                  {() => entries.map(renderStreamRow)}
+                </ShelfFold>
               )
             })
           : view === 'machines'
@@ -4054,42 +3950,16 @@ function WorkspaceSidebar({
             : (byStatus ? orderByStatus(stream, statusRankOf) : stream).map(renderStreamRow)}
         {byStatus ? renderStatusWorkingShelf() : null}
         {sleeping.length > 0 ? (
-          <>
-            <ShelfFoldRow
-              label={appCopy.workspace.workspaceSidebar.snoozed2}
-              count={sleeping.length}
-              expanded={snoozeExpanded}
-              flush
-              controlsId={ALL_CHATS_SNOOZE_SHELF_ID}
-              onToggle={() =>
-                setExpandedShelves((prev) => ({
-                  ...prev,
-                  [ALL_CHATS_SNOOZE_SHELF_KEY]: !snoozeExpanded,
-                }))
-              }
-            />
-            <div
-              id={ALL_CHATS_SNOOZE_SHELF_ID}
-              role="group"
-              aria-label={appCopy.workspace.workspaceSidebar.snoozedChats}
-              hidden={!snoozeExpanded}
-            >
-              {snoozeExpanded
-                ? sleeping.map((entry) =>
-                    entry.kind === 'local'
-                      ? renderWorkspaceRow(entry.workspace, keyOf(entry.workspace), {
-                          keyPrefix: 'all-',
-                          snoozed: true,
-                          flatProject: flatProjectOf(entry.workspace),
-                        })
-                      : renderRemoteConversationRow(entry.conversation, {
-                          snoozed: true,
-                          flatProject: flatProjectOfRemote(entry.conversation),
-                        }),
-                  )
-                : null}
-            </div>
-          </>
+          <ShelfFold
+            id={ALL_CHATS_SNOOZE_SHELF_ID}
+            label={appCopy.workspace.workspaceSidebar.snoozed2}
+            rowsLabel={appCopy.workspace.workspaceSidebar.snoozedChats}
+            count={sleeping.length}
+            flush
+            {...shelf(ALL_CHATS_SNOOZE_SHELF_KEY, false)}
+          >
+            {() => sleeping.map((entry) => renderEntry(entry, { flat: true, keyPrefix: 'all-', snoozed: true }))}
+          </ShelfFold>
         ) : null}
       </section>
     )
@@ -4106,7 +3976,7 @@ function WorkspaceSidebar({
     const visibleWorkspaces = sortWorkspacesByUserMessage(
       group.workspaces.filter((workspace) => !starredWorkspaceIds.has(workspace.id)),
     )
-    const folderBodyId = `ws-folder-body-${group.key.replace(/[^a-z0-9]+/giu, '-')}`
+    const folderBodyId = `ws-folder-body-${idSlug(group.key)}`
     // Folded, the header says how many of the rows it hides are waiting on
     // the person (`projectWaiting.ts`): the rows a fold would draw, so a
     // resting or sleeping chat is not counted, and the paired machine's too.
@@ -4115,7 +3985,7 @@ function WorkspaceSidebar({
           waitingChatCount([
             ...visibleWorkspaces
               .filter((workspace) => !isShelved(workspace) && !isAsleep(workspace))
-              .map((workspace) => rowActivityByWorkspaceId[workspace.id]),
+              .map((workspace) => activityByWorkspaceId[workspace.id]),
             ...group.remoteRows.map((conversation) => remoteRowActivity(conversation)),
           ]),
         )
@@ -5014,7 +4884,7 @@ function WorkspaceSidebar({
   )
 }
 
-type WorkspaceRowOptions = {
+type ChatRowOptions = {
   keyPrefix?: string
   /** A row in its folder's Snoozed shelf: the same compact row, wearing the countdown to its wake. */
   snoozed?: boolean
@@ -5048,11 +4918,7 @@ function latestFinishOf(
 }
 const EMPTY_PULL_REQUESTS: readonly BranchPullRequest[] = []
 
-// A row's options, as constants: a fresh `{ snoozed: true }` on every sidebar
-// render was a new prop for a memoized row, which re-rendered it every time.
-const SNOOZED_ROW: WorkspaceRowOptions = { snoozed: true }
-
-function rowOptionsEqual(left: WorkspaceRowOptions, right: WorkspaceRowOptions): boolean {
+function rowOptionsEqual(left: ChatRowOptions, right: ChatRowOptions): boolean {
   const a = left.flatProject
   const b = right.flatProject
   return (
@@ -5105,7 +4971,7 @@ type WorkspaceRowHandlers = {
 type WorkspaceRowProps = {
   workspace: Workspace
   fKey: string
-  options?: WorkspaceRowOptions
+  options: ChatRowOptions
   active: boolean
   activity: Activity
   recency: TerminalRecency | undefined
@@ -5210,7 +5076,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   const autoCompactByDefault = useWorkspaceStore((s) => s.appSettings.autoCompactChats)
   const compactsByItself = (session: ConversationSessionSummary) =>
     chatCompactsByItself(workspace, session.providerId, autoCompactByDefault)
-  const flatProject = options?.flatProject ?? null
+  const flatProject = options.flatProject ?? null
   // The machine the row runs on, for its mark (owner ruling 2026-10-04). A
   // row here is this computer's chat (another environment's is its address
   // row), so the one it wears is the WSL distribution its terminals run in.
@@ -5227,7 +5093,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   // peek that opens on hover, which carries what they said.
   const pieceLines = rowLinesOf(pieceLayout, {
     tree: !flatProject,
-    machine: rowMachine !== null && !options?.inConnectionFold,
+    machine: rowMachine !== null && !options.inConnectionFold,
   })
   const placed = placeRowPieces(pieceLines, flatProject !== null)
   // A chat whose agent has Studio watching a pull request reads as working
@@ -5260,7 +5126,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   // The countdown a sleeping row wears in the shelf, and the mark a woken one
   // wears in the active list until it is opened. Mutually exclusive by
   // construction: `workspaceWokeAt` is null while the row is still asleep.
-  const asleepUntil = options?.snoozed ? (workspace.snoozedUntil ?? null) : null
+  const asleepUntil = options.snoozed ? (workspace.snoozedUntil ?? null) : null
   // A resting row only draws while it is the row you are in (`isShelved`), so
   // this is the settled chat you just settled or just opened. Settling it used
   // to look like nothing at all: the row stays put, and its seat went on
@@ -5290,7 +5156,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
     !!idleRecencyText &&
     // The wake countdown and the Woke mark each take this seat when they
     // apply: two numbers in one 44px slot is a row saying nothing twice.
-    !options?.snoozed &&
+    !options.snoozed &&
     wokeAt === null
   // The row that wants you: it wears the gold treatment instead of a dot.
   const needsAttention = activity === 'needs-input'
@@ -5301,7 +5167,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   // person has just declined to give it; a chat whose terminals are suspended
   // is not finishing anything anyway. The wash is waiting for them when the
   // row wakes, which is when it is news again.
-  const unseenDone = !needsAttention && !options?.snoozed && unseenDoneMark && !rowWatchedPullRequest
+  const unseenDone = !needsAttention && !options.snoozed && unseenDoneMark && !rowWatchedPullRequest
   // A chat whose worktree the cleanup gave back (`worktree.reclaimedAt`) has
   // no folder on disk, and that is expected, not broken: opening it checks the
   // worktree out again (chatWorktreeRestore.ts). So it never wears the
@@ -5325,7 +5191,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
     wantsYou: needsAttention || unseenDone,
   })
   const highlighted = hasHighlightOverride(workspace.highlight)
-  const rowKey = `${options?.keyPrefix ?? ''}${workspace.id}`
+  const rowKey = `${options.keyPrefix ?? ''}${workspace.id}`
   // The row's lines: one per open terminal —
   // the local live sessions AND the mesh panes the layout mounts from
   // other machines.
@@ -5347,7 +5213,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   // A sleeping row is the one-liner by construction: it is waiting on a
   // clock, and a checkout's branch and ±lines are not facts about that.
   const rowLines =
-    rowIsLive && !options?.snoozed
+    rowIsLive && !options.snoozed
       ? terminalLinesOf({
           workspace,
           sessions: liveSessions,
@@ -5384,7 +5250,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
     () => conversationsWithTabs(conversationSessions, rowLayout),
     [conversationSessions, rowLayout],
   )
-  const visibleConversations = rowIsLive && !options?.snoozed ? tabbedConversations : NO_CONVERSATIONS
+  const visibleConversations = rowIsLive && !options.snoozed ? tabbedConversations : NO_CONVERSATIONS
   // A chat's pull requests sit on its chat's line, just after the agent's
   // mark, as a terminal line's do: the ones THAT chat's agent opened, which
   // the record files under its conversation. What the row holds besides
@@ -5490,7 +5356,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
               </svg>
             </IconButton>
           </Tooltip>
-        ) : options?.snoozed ? (
+        ) : options.snoozed ? (
           /* The one-click seat on a sleeping row is Wake. Settle is wrong
              here — the row is not asking to be called finished, it is
              waiting on a clock — and an undo arrow would be saying "put
@@ -5755,7 +5621,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
       {revealPending ? (
         <span className="sr-only">{appCopy.workspace.workspaceSidebar.anAgentOpenedSomethingFor}</span>
       ) : null}
-      {options?.snoozed ? <span className="sr-only">{appCopy.workspace.workspaceSidebar.snoozed}</span> : null}
+      {options.snoozed ? <span className="sr-only">{appCopy.workspace.workspaceSidebar.snoozed}</span> : null}
       {settled ? <span className="sr-only">{appCopy.workspace.workspaceSidebar.settled}</span> : null}
     </>
   )

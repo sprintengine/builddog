@@ -3,7 +3,7 @@ import { IconButton, Tooltip } from '../../ui'
 import { FOCUS_RING_CLASS } from '../../ui/tokens'
 import { NewChatIcon } from '../../AppIcons'
 import { listNewChatDrafts, newChatDraftTitle, subscribeNewChatDrafts } from '../agentComposer/newChatDraft'
-import { ProjectLine, ShelfFoldRow, type FlatProjectLine } from './rowParts'
+import { ProjectLine, ShelfFold, type FlatProjectLine } from './rowParts'
 import { SELECTED_ROW_ACCENT, SELECTION_EDGE_CLASS } from './rowStyle'
 import { copy } from '../../../../../shared/copy'
 
@@ -36,43 +36,38 @@ export function DraftsSection({
   if (drafts.length === 0) return null
   return (
     <section role="group" className="relative pt-1" aria-label={copy.workspace.sidebar.draftsSection.drafts}>
-      <ShelfFoldRow
+      <ShelfFold
+        id={DRAFTS_SHELF_ID}
         label={copy.workspace.sidebar.draftsSection.drafts}
+        rowsLabel={copy.workspace.sidebar.draftsSection.drafts}
         count={drafts.length}
         expanded={expanded}
         flush
-        controlsId={DRAFTS_SHELF_ID}
         onToggle={onToggle}
-      />
-      <div
-        id={DRAFTS_SHELF_ID}
-        role="group"
-        aria-label={copy.workspace.sidebar.draftsSection.drafts}
-        hidden={!expanded}
       >
-        {expanded
-          ? drafts.map((entry) => (
-              <DraftRow
-                key={entry.id}
-                id={entry.id}
-                title={newChatDraftTitle(entry.draft)}
-                project={
-                  entry.draft.folderPath
-                    ? projectOf(entry.draft.folderPath)
-                    : {
-                        name: copy.workspace.sidebar.draftsSection.noProject,
-                        folderPath: null,
-                        color: null,
-                        unfiled: false,
-                      }
-                }
-                selected={openDraftId === entry.id}
-                onOpen={() => onOpen(entry.id)}
-                onDelete={() => onDelete(entry.id)}
-              />
-            ))
-          : null}
-      </div>
+        {() =>
+          drafts.map((entry) => (
+            <DraftRow
+              key={entry.id}
+              id={entry.id}
+              title={newChatDraftTitle(entry.draft)}
+              project={
+                entry.draft.folderPath
+                  ? projectOf(entry.draft.folderPath)
+                  : {
+                      name: copy.workspace.sidebar.draftsSection.noProject,
+                      folderPath: null,
+                      color: null,
+                      unfiled: false,
+                    }
+              }
+              selected={openDraftId === entry.id}
+              onOpen={() => onOpen(entry.id)}
+              onDelete={() => onDelete(entry.id)}
+            />
+          ))
+        }
+      </ShelfFold>
     </section>
   )
 }
