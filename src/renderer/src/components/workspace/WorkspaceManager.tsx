@@ -4431,7 +4431,7 @@ export default function WorkspaceManager() {
       updateAgent,
       resumeCapabilities: (cli) => resumeCapabilitiesForCli(cli, pluginCatalogEntries),
       showWorkspace: (workspaceId) => {
-        setActiveWorkspaceForWindow(workspaceWindowId, workspaceId)
+        sidebarSelectWorkspace(workspaceId)
         setAccountOpen(false)
       },
       focusAgentTab: focusOrAddAgentTab,
