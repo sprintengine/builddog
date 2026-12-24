@@ -111,18 +111,19 @@ test("a mark whose reply has left the transcript calls nothing new", () => {
 });
 
 test("the control is offered only while away from the end of a transcript long enough to leave", () => {
-  assert.equal(jumpToLatest({ away: false, landed: true, scrollable: true, newReplies: 3 }), null, "following");
-  assert.equal(jumpToLatest({ away: true, landed: false, scrollable: true, newReplies: 0 }), null, "still landing");
-  assert.equal(jumpToLatest({ away: true, landed: true, scrollable: false, newReplies: 0 }), null, "short list");
-  assert.deepEqual(jumpToLatest({ away: true, landed: true, scrollable: true, newReplies: 0 }), {
+  assert.equal(jumpToLatest({ away: false, landed: true, scrollable: true, newReplies: 3, questionWaiting: false }), null, "following");
+  assert.equal(jumpToLatest({ away: true, landed: false, scrollable: true, newReplies: 0, questionWaiting: false }), null, "still landing");
+  assert.equal(jumpToLatest({ away: true, landed: true, scrollable: false, newReplies: 0, questionWaiting: false }), null, "short list");
+  assert.deepEqual(jumpToLatest({ away: true, landed: true, scrollable: true, newReplies: 0, questionWaiting: false }), {
     label: "Jump to latest",
     accessibilityLabel: "Jump to latest",
   });
-  assert.deepEqual(jumpToLatest({ away: true, landed: true, scrollable: true, newReplies: 1 }), {
+  assert.deepEqual(jumpToLatest({ away: true, landed: true, scrollable: true, newReplies: 1, questionWaiting: false }), {
     label: "1 new reply",
     accessibilityLabel: "1 new reply, jump to latest",
   });
-  assert.equal(jumpToLatest({ away: true, landed: true, scrollable: true, newReplies: 2 }).label, "2 new replies");
+  assert.equal(jumpToLatest({ away: true, landed: true, scrollable: true, newReplies: 2, questionWaiting: false }).label, "2 new replies");
+  assert.equal(jumpToLatest({ away: true, landed: true, scrollable: true, newReplies: 2, questionWaiting: true }).label, "Question waiting");
 });
 
 test("a transcript is scrollable only once it runs past the screen by more than the end's slack", () => {

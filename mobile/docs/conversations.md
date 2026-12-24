@@ -900,9 +900,9 @@ Stop, on the phone or anywhere else, holds what waits on the desktop (`onHold` i
 the list). With the box empty, Resume takes the send's place and lets it go on
 (`resumeQueued`). Send now sends one and leaves the rest, and a new message goes
 straight in, with the held ones after it.
-While a question that the agent did not wait for has the composer's place,
-Resume is not shown. Answering the question lets the queue go on, and dismissing
-it brings the composer back, with Resume in it.
+A question is asked at the end of the conversation, and the composer stays below
+it, with Resume in it when the queue is held. When the agent is waiting on the
+question, a message that you send skips it, and the agent reads your words.
 
 Not every message goes to the desktop (`queuedSends.ts`):
 

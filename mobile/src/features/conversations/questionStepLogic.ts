@@ -21,22 +21,18 @@ export function questionAnswers(
   return Object.fromEntries(labels.map((label) => [label, questionAnswer(picks[label], freeText[label])]));
 }
 
-/**
- * Whether the card offers Dismiss: only for a question that the agent does not
- * wait for, whose card would otherwise keep the composer away until it is
- * answered, and only where this phone may operate the chat.
- */
-export function questionDismissable(request: PendingRequest, canOperate: boolean): boolean {
-  return canOperate && request.entry.requestKind === "question" && request.entry.blocking === false;
+/** Whether a request is asked at the end of the conversation: a question. A permission or a plan is asked above the composer. */
+export function askedInTranscript(request: PendingRequest): boolean {
+  return request.entry.requestKind === "question";
 }
 
 /**
- * Whether words sent while this request waits decline it: a permission or a
- * plan. The composer then stays under its card. A question is answered on its
- * own card, which takes the composer's place.
+ * Whether words sent while this request waits decline it: a permission, a plan
+ * or a question that the agent waits on. A question that it did not wait for
+ * stays open beside whatever is sent.
  */
-export function declinedWithWords(request: PendingRequest | undefined): boolean {
-  return request !== undefined && request.entry.requestKind !== "question";
+export function declinedWithWords(request: PendingRequest | undefined): request is PendingRequest {
+  return request !== undefined && request.entry.blocking !== false;
 }
 
 export type QuestionStep = {
