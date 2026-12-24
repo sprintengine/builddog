@@ -5,15 +5,14 @@ import { excludeFromWorktree } from './integrations/worktree-exclude'
 import { cloneTree } from './clone-tree'
 import { isPathInsideOrEqual } from './path-containment'
 import {
+  gitRefusal,
   getRelativeGitPath,
   isInsideRepo,
   normalizeComparablePath,
   pathExists,
   runGit,
   runGitCommand,
-  toAbsolutePath,
   toFilesystemPath,
-  toPosixPath,
   toRepoAbsolutePath,
 } from './git-utils'
 import { GIT_NETWORK_TIMEOUT_MS } from './git-run'
@@ -35,7 +34,7 @@ import { removeLinkedWorktree } from './worktree-removal'
 import { blockedMessage, worktreeLeases } from './worktree-leases'
 import { withWorktreeRegistryLock } from './worktree-registry-lock'
 import { repoRootFromWorktreePath, WORKTREE_CONTAINER_DIR, worktreeContainerPath } from '../shared/worktree-paths'
-import { dependencyInstallSettingFor, type WorktreeDependencyInstallView } from '../shared/ipc/worktree-pool'
+import { dependencyInstallSettingFor } from '../shared/ipc/worktree-pool'
 import {
   resolveRepoRoot,
   resolveWorktreeDestination,
@@ -44,8 +43,24 @@ import {
   validateBranchName,
 } from './git-worktree-validation'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
+import type {
+  GitCommandResult as ProtocolGitCommandResult,
+  GitConflictFileContent,
+  GitFileBaseResult,
+  GitFileStage,
+  GitFileStageResult,
+  GitWorktreeCreated,
+  GitWorktreeCreateInput as ProtocolGitWorktreeCreateInput,
+  GitWorktreeEntry,
+  GitWorktreeOperationResult,
+  GitWorktreeRemoveInput,
+  GitWorktreeRestoreInput,
+  GitWorktreeRestoreResult,
+} from '../../packages/studio-protocol/src/public'
 
 export { listGitWorktrees } from './git-worktree-list'
+export { getGitRepoRoot } from './git-worktree-validation'
 export { getGitStatus } from './git-status'
 export { getGitBranches, getGitCommitGraph } from './git-read-models'
 export { applyGitStash, dropGitStash, listGitStashes, pushGitStash } from './git-stash'
@@ -70,183 +85,36 @@ export {
   switchGitBranch,
 } from './git-branch-actions'
 
-export type GitFileStatus = 'new' | 'modified' | 'deleted' | 'renamed' | 'conflicted'
+export type {
+  GitBranchSnapshot,
+  GitFileStatus,
+  GitGraphCommit,
+  GitGraphOptions,
+  GitGraphSnapshot,
+  GitRef,
+  GitRepoOperation,
+  GitResetMode,
+  GitStashEntry,
+  GitStashListSnapshot,
+  GitStatusEntry,
+  GitStatusSnapshot,
+  GitWorktreeEntry,
+  GitWorktreeListSnapshot,
+  GitWorktreeOperationResult,
+} from '../../packages/studio-protocol/src/public'
 
-export type GitStatusEntry = {
-  path: string
-  relativePath: string
-  status: GitFileStatus
-  staged: boolean
-  unstaged: boolean
-}
-
-/** A multi-step operation parked in the repo, awaiting continue or abort. */
-export type GitRepoOperation = 'merge' | 'rebase' | 'cherry-pick' | 'revert'
-
-export type GitResetMode = 'soft' | 'mixed' | 'hard'
-
-export type GitStatusSnapshot = {
-  repoRoot: string
-  files: Record<string, GitStatusEntry>
-  operation: GitRepoOperation | null
-  updatedAt: number
-}
-
-export type GitStashEntry = {
-  /** Git's selector for the entry, e.g. `stash@{0}`. */
-  ref: string
-  /** The stash commit hash — the entry's stable identity; selectors renumber. */
-  hash: string
-  index: number
-  branch: string | null
-  message: string
-  createdAt: number
-}
-
-export type GitStashListSnapshot = {
-  repoRoot: string
-  stashes: GitStashEntry[]
-  updatedAt: number
-}
-
-export type GitFileBaseResult = { ok: true; content: string } | { ok: false; message: string }
-
-// Which stored version of a file to read for the diff viewer. `head` is the
-// committed version (`git show HEAD:<p>`); `index` is the staged version
-// (`git show :0:<p>`). Worktree content is read off disk via the fs IPC.
-export type GitFileStage = 'head' | 'index'
-
-export type GitFileStageResult =
-  { ok: true; exists: boolean; content: string; binary: boolean; tooLarge: boolean } | { ok: false; message: string }
-
-type GitBranch = {
-  name: string
-  current: boolean
-  upstream: string | null
-}
-
-export type GitBranchSnapshot = {
-  current: string | null
-  branches: GitBranch[]
-  ahead: number
-  behind: number
-}
-
-type GitCommit = {
-  hash: string
-  shortHash: string
-  author: string
-  date: string
-  refs: string[]
-  subject: string
-  commitWebUrl: string | null
-}
-
-export type GitGraphCommit = GitCommit & {
-  parents: string[]
-}
-
-export type GitGraphSnapshot = {
-  commits: GitGraphCommit[]
-  refs: GitRef[]
-  headHash: string | null
-  detached: boolean
-  totalCount: number
-  hasMore: boolean
-  updatedAt: number
-}
-
-export type GitGraphOptions = {
-  limit?: number
-  skip?: number
-}
-
-export type GitRef = {
-  name: string
-  hash: string
-  type: 'head' | 'remote' | 'tag' | 'other'
-}
-
-export type GitCommandResult = {
-  ok: boolean
-  stdout: string
-  stderr: string
-  message: string | null
-  pushedCommitCount?: number
+export type GitCommandResult = ProtocolGitCommandResult & {
   /** Set when git was stopped at its deadline rather than failing on its own. */
   timedOut?: true
-  /** A merge-like operation stopped on conflicts (see the protocol's GitCommandResult). */
-  stoppedOnConflicts?: boolean
 }
 
-export type GitWorktreeEntry = {
-  path: string
-  head: string | null
-  branch: string | null
-  branchRef: string | null
-  detached: boolean
-  bare: boolean
-  locked: boolean
-  lockedReason: string | null
-  /**
-   * Set when the lock is the in-use mark the app places on an agent worktree
-   * (agent-worktree-lock.ts): this profile's, which it releases itself, or
-   * another Studio profile's, which it never touches.
-   */
-  agentLock?: 'this-profile' | 'other-profile'
-  prunable: boolean
-  prunableReason: string | null
-}
-
-export type GitWorktreeListSnapshot = {
-  repoRoot: string
-  worktrees: GitWorktreeEntry[]
-  updatedAt: number
-}
-
-type GitWorktreeCopyIncludedResult = {
-  copied: string[]
-  skipped: { path: string; reason: string }[]
-}
-
-export type GitWorktreeOperationResult<T> =
-  | { ok: true; data: T; message: string | null; stdout?: string; stderr?: string }
-  | { ok: false; message: string; stdout?: string; stderr?: string }
-
-export type GitWorktreeCreateInput = {
-  repoRoot: string
-  containerPath: string
-  destinationPath: string
-  branchName: string
-  baseRef: string
-  copyIncludedFiles?: boolean
-  /**
-   * Lock the new worktree as in use by an agent (agent-worktree-lock.ts),
-   * naming this owner: the agent's id, or the branch when the agent does not
-   * exist yet. The agent worktree cleanup never removes a worktree another
-   * profile has locked, and this profile releases its own lock once its
-   * records no longer use the worktree. The branch of such a worktree is one
-   * Studio named, and is written down as one it made (worktree-branch-ledger.ts),
-   * which is what lets the cleanup delete it once its work is merged.
-   */
-  agentLockOwner?: string
-  /**
-   * An agent's worktree, forked from the default branch: leased from the
-   * worktree pool when this process has one (its path is then a pool slot's,
-   * not `destinationPath`), otherwise created fresh at `destinationPath` from
-   * `origin/<default>` as fetched now. `baseRef` is used only when the
-   * repository has no default branch at all. `branchName` is the one
-   * `agentWorktreePaths` named, under the person's branch prefix.
-   */
-  fromPool?: boolean
+export type GitWorktreeCreateInput = ProtocolGitWorktreeCreateInput & {
   /**
    * With `fromPool`: fork from `baseRef` as named (an extension's hook named
    * it), not the default branch. A pool slot, always on the default branch,
    * is not leased for it.
    */
   baseRefNamed?: boolean
-  /** The machine whose git makes it (a WSL machine's); absent resolves from the folder. */
-  hostId?: string
   /**
    * With `fromPool`, how the project's dependency install is waited for
    * (worktree-pool/dependency-install.ts): `wait`, the default, answers once
@@ -257,67 +125,17 @@ export type GitWorktreeCreateInput = {
    * long before an install ends. A window's own launch always waits.
    */
   dependencyInstall?: 'wait' | 'start'
-  /** Its caller shows the install (New chat's chat): marked `quiet`, so no window toasts it unless it fails. */
-  quietInstall?: boolean
 }
 
-/** A created worktree, and what it was forked from. */
-export type GitWorktreeCreated = GitWorktreeEntry & {
-  /** The ref it was forked from, as the caller should record it (`origin/main`, `HEAD`). */
-  baseRef: string
-  /** Set when the worktree is a pool slot: the lease to give back if the launch fails. */
-  leaseId: string | null
-  /**
-   * The dependency install the agent worktree ran before it was handed out,
-   * when it ran one: how it ended, or, asked to only `start` it, the install
-   * still running.
-   */
-  dependencyInstall?: WorktreeDependencyInstallView | null
+type GitWorktreeCopyIncludedResult = {
+  copied: string[]
+  skipped: { path: string; reason: string }[]
 }
 
-/**
- * Check a worktree out again, at the path it had, on the branch it kept: the
- * way back to a chat whose worktree the agent worktree cleanup gave back.
- */
-export type GitWorktreeRestoreInput = {
-  repoRoot: string
-  path: string
-  branchName: string
-  copyIncludedFiles?: boolean
-  /** As on {@link GitWorktreeCreateInput}: the restored worktree is locked again, for this owner. */
-  agentLockOwner?: string
-}
-
-/**
- * A restore's answer. A refusal marked `definitive` is one no retry changes
- * (the branch was deleted, the path is not one of the app's worktrees); any
- * other may succeed next time (the volume is back, the branch was freed).
- */
-export type GitWorktreeRestoreResult =
-  GitWorktreeOperationResult<GitWorktreeEntry> | { ok: false; message: string; definitive: true }
-
-export type GitWorktreeRemoveInput = {
-  repoRoot: string
-  path: string
-  force?: boolean
-}
-
-export type GitConflictFileContent = {
-  path: string
-  relativePath: string
-  base: string | null
-  ours: string | null
-  theirs: string | null
-  result: string
-}
-
-export async function getGitRepoRoot(folderPath: string): Promise<string | null> {
-  try {
-    const stdout = await runGit(folderPath, ['rev-parse', '--show-toplevel'])
-    return stdout.trim() || null
-  } catch {
-    return null
-  }
+/** The worktree at a path, however either side spells it. */
+function worktreeAt(worktrees: readonly GitWorktreeEntry[], path: string): GitWorktreeEntry | undefined {
+  const comparable = normalizeComparablePath(path)
+  return worktrees.find((worktree) => normalizeComparablePath(worktree.path) === comparable)
 }
 
 /**
@@ -469,8 +287,7 @@ export async function seedWorktreeIncludedFiles(
       await cloneTree(toFilesystemPath(sourcePath), destinationFsPath)
       result.copied.push(entry)
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      result.skipped.push({ path: entry, reason: message })
+      result.skipped.push({ path: entry, reason: errorMessage(error) })
     }
   }
 
@@ -607,9 +424,7 @@ async function finishAddedWorktree(
   const nextWorktrees = await listGitWorktrees(repoRoot, { resolvedRoot: true })
   if (!nextWorktrees.ok) return nextWorktrees
 
-  const createdWorktree = nextWorktrees.data.worktrees.find(
-    (worktree) => normalizeComparablePath(worktree.path) === normalizeComparablePath(worktreePath),
-  )
+  const createdWorktree = worktreeAt(nextWorktrees.data.worktrees, worktreePath)
 
   if (!createdWorktree) {
     return {
@@ -666,7 +481,7 @@ async function createAgentWorktreeFromPool(
       .catch((error: unknown): WorktreePoolLeaseResult => ({
         ok: false,
         reason: 'error',
-        message: error instanceof Error ? error.message : String(error),
+        message: errorMessage(error),
       }))
     if (leased.ok) {
       // The entry is what the lease just made, not a listing read back: the
@@ -824,9 +639,7 @@ async function restoreGitWorktreeOnce(input: GitWorktreeRestoreInput): Promise<G
       if (reclaimed?.ok) {
         const back = await listGitWorktrees(root.data, { resolvedRoot: true })
         if (!back.ok) return back
-        const entry = back.data.worktrees.find(
-          (worktree) => normalizeComparablePath(worktree.path) === normalizeComparablePath(worktreePath),
-        )
+        const entry = worktreeAt(back.data.worktrees, worktreePath)
         if (entry) return { ok: true, data: entry, message: null }
       }
     }
@@ -834,9 +647,7 @@ async function restoreGitWorktreeOnce(input: GitWorktreeRestoreInput): Promise<G
 
   let listed = await listGitWorktrees(root.data, { resolvedRoot: true })
   if (!listed.ok) return listed
-  const listedAt = (worktrees: GitWorktreeEntry[]): GitWorktreeEntry | undefined =>
-    worktrees.find((worktree) => normalizeComparablePath(worktree.path) === normalizeComparablePath(worktreePath))
-  let atPath = listedAt(listed.data.worktrees)
+  let atPath = worktreeAt(listed.data.worktrees, worktreePath)
   if (atPath && (await pathExists(worktreePath))) {
     if (atPath.branch === branch.data) return { ok: true, data: atPath, message: null }
     return {
@@ -858,7 +669,7 @@ async function restoreGitWorktreeOnce(input: GitWorktreeRestoreInput): Promise<G
     if (cleared) {
       listed = await listGitWorktrees(root.data, { resolvedRoot: true })
       if (!listed.ok) return listed
-      atPath = listedAt(listed.data.worktrees)
+      atPath = worktreeAt(listed.data.worktrees, worktreePath)
     }
     if (atPath) {
       return {
@@ -909,7 +720,7 @@ async function restoreGitWorktreeOnce(input: GitWorktreeRestoreInput): Promise<G
     // what git lists now is the answer. Not seeded again over whatever is
     // there, but locked if nothing locked it.
     const after = await listGitWorktrees(root.data, { resolvedRoot: true })
-    const back = after.ok ? listedAt(after.data.worktrees) : undefined
+    const back = after.ok ? worktreeAt(after.data.worktrees, worktreePath) : undefined
     if (back?.branch === branch.data && (await pathExists(worktreePath))) {
       if (back.locked || !input.agentLockOwner) return { ok: true, data: back, message: null }
       return finishAddedWorktree(root.data, worktreePath, { agentLockOwner: input.agentLockOwner }, addResult)
@@ -963,9 +774,7 @@ export async function removeGitWorktree(
   const worktrees = await listGitWorktrees(root.data, { resolvedRoot: true })
   if (!worktrees.ok) return worktrees
 
-  const registeredWorktree = worktrees.data.worktrees.find(
-    (worktree) => normalizeComparablePath(worktree.path) === normalizeComparablePath(worktreePath),
-  )
+  const registeredWorktree = worktreeAt(worktrees.data.worktrees, worktreePath)
   if (!registeredWorktree) {
     return {
       ok: false,
@@ -1071,9 +880,7 @@ export async function unlockAgentGitWorktree(
   if (!root.ok) return root
   const listed = await listGitWorktrees(root.data, { resolvedRoot: true })
   if (!listed.ok) return listed
-  const worktree = listed.data.worktrees.find(
-    (candidate) => normalizeComparablePath(candidate.path) === normalizeComparablePath(worktreePath),
-  )
+  const worktree = worktreeAt(listed.data.worktrees, worktreePath)
   if (!worktree?.locked) return { ok: false, message: copy.main.git.worktreeIsNotLocked(worktreePath) }
   if (!worktree.agentLock) {
     return {
@@ -1085,19 +892,21 @@ export async function unlockAgentGitWorktree(
   return toWorktreeResult(result, result)
 }
 
-export async function getGitFileBase(repoRoot: string, filePath: string): Promise<GitFileBaseResult> {
+/** A file of the repository, as an absolute and as a git path; null when it is outside. */
+function repoFile(repoRoot: string, filePath: string): { absolutePath: string; relativePath: string } | null {
   const absolutePath = toRepoAbsolutePath(repoRoot, filePath)
-  if (!isInsideRepo(repoRoot, absolutePath) && dirname(absolutePath) !== repoRoot) {
-    return { ok: false, message: copy.main.git.fileIsOutsideTheGit }
-  }
+  if (!isInsideRepo(repoRoot, absolutePath)) return null
+  return { absolutePath, relativePath: getRelativeGitPath(repoRoot, absolutePath) }
+}
+
+export async function getGitFileBase(repoRoot: string, filePath: string): Promise<GitFileBaseResult> {
+  const file = repoFile(repoRoot, filePath)
+  if (!file) return { ok: false, message: copy.main.git.fileIsOutsideTheGit }
 
   try {
-    const relativePath = getRelativeGitPath(repoRoot, absolutePath)
-    const content = await runGit(repoRoot, ['show', `HEAD:${relativePath}`])
-    return { ok: true, content }
+    return { ok: true, content: await runGit(repoRoot, ['show', `HEAD:${file.relativePath}`]) }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    return { ok: false, message }
+    return { ok: false, message: errorMessage(error) }
   }
 }
 
@@ -1115,13 +924,10 @@ export async function getGitFileAtStage(
   filePath: string,
   stage: GitFileStage,
 ): Promise<GitFileStageResult> {
-  const absolutePath = toRepoAbsolutePath(repoRoot, filePath)
-  if (!isInsideRepo(repoRoot, absolutePath) && dirname(absolutePath) !== repoRoot) {
-    return { ok: false, message: copy.main.git.fileIsOutsideTheGit }
-  }
+  const file = repoFile(repoRoot, filePath)
+  if (!file) return { ok: false, message: copy.main.git.fileIsOutsideTheGit }
 
-  const relativePath = getRelativeGitPath(repoRoot, absolutePath)
-  const ref = stage === 'head' ? `HEAD:${relativePath}` : `:0:${relativePath}`
+  const ref = `${stage === 'head' ? 'HEAD' : ':0'}:${file.relativePath}`
 
   // `cat-file -s` resolves both existence and size in one cheap call: it fails
   // when the object is absent at this stage, and prints the byte size when present.
@@ -1139,21 +945,7 @@ export async function getGitFileAtStage(
     const binary = content.includes('\u0000')
     return { ok: true, exists: true, content: binary ? '' : content, binary, tooLarge: false }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    return { ok: false, message }
-  }
-}
-
-function normalizeConflictFilePath(
-  repoRoot: string,
-  filePath: string,
-): { absolutePath: string; relativePath: string } | null {
-  const absolutePath = isAbsolute(filePath) ? filePath : toAbsolutePath(repoRoot, toPosixPath(filePath))
-  if (!isInsideRepo(repoRoot, absolutePath) && dirname(absolutePath) !== repoRoot) return null
-
-  return {
-    absolutePath,
-    relativePath: getRelativeGitPath(repoRoot, absolutePath),
+    return { ok: false, message: errorMessage(error) }
   }
 }
 
@@ -1163,25 +955,25 @@ async function getGitConflictStage(repoRoot: string, stage: 1 | 2 | 3, relativeP
 }
 
 export async function getGitConflictFile(repoRoot: string, filePath: string): Promise<GitConflictFileContent | null> {
-  const normalized = normalizeConflictFilePath(repoRoot, filePath)
-  if (!normalized) return null
+  const file = repoFile(repoRoot, filePath)
+  if (!file) return null
 
   const [base, ours, theirs] = await Promise.all([
-    getGitConflictStage(repoRoot, 1, normalized.relativePath),
-    getGitConflictStage(repoRoot, 2, normalized.relativePath),
-    getGitConflictStage(repoRoot, 3, normalized.relativePath),
+    getGitConflictStage(repoRoot, 1, file.relativePath),
+    getGitConflictStage(repoRoot, 2, file.relativePath),
+    getGitConflictStage(repoRoot, 3, file.relativePath),
   ])
 
   let result = ''
   try {
-    result = await readFile(toFilesystemPath(normalized.absolutePath), 'utf8')
+    result = await readFile(toFilesystemPath(file.absolutePath), 'utf8')
   } catch {
     result = ''
   }
 
   return {
-    path: normalized.absolutePath,
-    relativePath: normalized.relativePath,
+    path: file.absolutePath,
+    relativePath: file.relativePath,
     base,
     ours,
     theirs,
@@ -1194,13 +986,13 @@ export async function resolveGitConflict(
   filePath: string,
   content: string,
 ): Promise<GitCommandResult> {
-  const normalized = normalizeConflictFilePath(repoRoot, filePath)
-  if (!normalized) {
-    return { ok: false, stdout: '', stderr: '', message: copy.main.git.fileIsOutsideTheGit }
+  const file = repoFile(repoRoot, filePath)
+  if (!file) {
+    return gitRefusal(copy.main.git.fileIsOutsideTheGit)
   }
 
-  await writeFile(toFilesystemPath(normalized.absolutePath), content, 'utf8')
-  return runGitCommand(repoRoot, ['add', '--', normalized.relativePath])
+  await writeFile(toFilesystemPath(file.absolutePath), content, 'utf8')
+  return runGitCommand(repoRoot, ['add', '--', file.relativePath])
 }
 
 // The two managed MCP-config files a per-spawn sync writes into a worktree root:

@@ -1,8 +1,8 @@
 import type { GitCommandResult, GitRepoOperation, GitResetMode } from './git'
 import { gitPushTarget, originDefaultBranch } from './git-push-target'
 import { getGitBranches } from './git-read-models'
-import { runGitCommand } from './git-utils'
-import { branchNameFromHeadRef, HEAD_BRANCH_REF_ARGS } from './git-head-branch'
+import { gitRefusal, runGitCommand } from './git-utils'
+import { readBranchName } from './git-branch-span'
 import { copy } from '../shared/copy'
 
 // Continue/finish steps invoke git's commit-message editor by default; a hung
@@ -11,10 +11,6 @@ import { copy } from '../shared/copy'
 // GIT_EDITOR env var — it outranks an inherited GIT_EDITOR from the launching
 // shell, which a `-c core.editor` flag does not.
 const NO_EDITOR_ENV = { GIT_EDITOR: 'true' }
-
-function fail(message: string): GitCommandResult {
-  return { ok: false, stdout: '', stderr: '', message }
-}
 
 type CurrentBranchGuard = { branch: string; error: null } | { branch: null; error: GitCommandResult }
 
@@ -28,12 +24,12 @@ async function requireCleanCurrentBranch(
   repoRoot: string,
   operation: GitRepoOperation | 'reset',
 ): Promise<CurrentBranchGuard> {
-  const branch = await getCurrentBranchName(repoRoot)
+  const branch = await readBranchName(repoRoot)
   if (!branch) {
-    return { branch: null, error: fail(copy.main.gitBranchActions.cannotWhileHeadIsDetached(operation)) }
+    return { branch: null, error: gitRefusal(copy.main.gitBranchActions.cannotWhileHeadIsDetached(operation)) }
   }
   if (operation !== 'reset' && (await hasUncommittedTrackedChanges(repoRoot))) {
-    return { branch: null, error: fail(copy.main.gitBranchActions.commitStashOrDiscardBefore(operation)) }
+    return { branch: null, error: gitRefusal(copy.main.gitBranchActions.commitStashOrDiscardBefore(operation)) }
   }
   return { branch, error: null }
 }
@@ -42,18 +38,13 @@ async function requireCleanCurrentBranch(
 async function resolveTargetCommit(repoRoot: string, target: string): Promise<GitCommandResult | null> {
   const resolved = await runGitCommand(repoRoot, ['rev-parse', '--verify', '--quiet', `${target}^{commit}`])
   if (resolved.ok) return null
-  return {
-    ok: false,
-    stdout: resolved.stdout,
-    stderr: resolved.stderr,
-    message: copy.main.gitBranchActions.cannotFindBranchOrCommit(target),
-  }
+  return { ...resolved, message: copy.main.gitBranchActions.cannotFindBranchOrCommit(target) }
 }
 
 export async function commitGitChanges(repoRoot: string, message: string): Promise<GitCommandResult> {
   const trimmedMessage = message.trim()
   if (!trimmedMessage) {
-    return { ok: false, stdout: '', stderr: '', message: copy.main.gitBranchActions.enterACommitMessage }
+    return gitRefusal(copy.main.gitBranchActions.enterACommitMessage)
   }
 
   return runGitCommand(repoRoot, ['commit', '-m', trimmedMessage])
@@ -64,12 +55,7 @@ export async function pushGitBranch(repoRoot: string): Promise<GitCommandResult>
   const currentBranch = branchSnapshot.current
 
   if (!currentBranch) {
-    return {
-      ok: false,
-      stdout: '',
-      stderr: '',
-      message: copy.main.gitBranchActions.cannotPushWhileHEADIs,
-    }
+    return gitRefusal(copy.main.gitBranchActions.cannotPushWhileHEADIs)
   }
 
   const branch = branchSnapshot.branches.find((candidate) => candidate.current)
@@ -91,7 +77,7 @@ export async function pushGitBranch(repoRoot: string): Promise<GitCommandResult>
     if (merge !== `refs/heads/${currentBranch}`) {
       const defaultBranch = await originDefaultBranch(out, repoRoot, originHead)
       const target = await gitPushTarget(out, repoRoot, currentBranch, defaultBranch)
-      if (!target.ok) return fail(target.message)
+      if (!target.ok) return gitRefusal(target.message)
       const followsUpstream = (pushDefault === 'upstream' || pushDefault === 'tracking') && !target.setUpstream
       if (!followsUpstream) {
         // What the push remote has of the branch already, else what the
@@ -118,12 +104,7 @@ export async function pushGitBranch(repoRoot: string): Promise<GitCommandResult>
     return result.ok ? { ...result, pushedCommitCount } : result
   }
 
-  return {
-    ok: false,
-    stdout: '',
-    stderr: '',
-    message: copy.main.gitBranchActions.branchHasNoUpstreamSet(currentBranch),
-  }
+  return gitRefusal(copy.main.gitBranchActions.branchHasNoUpstreamSet(currentBranch))
 }
 
 async function countCommitsToPush(repoRoot: string, upstream: string): Promise<number> {
@@ -202,7 +183,7 @@ export async function pullGitBranchWithStash(repoRoot: string): Promise<GitComma
 export async function switchGitBranch(repoRoot: string, branchName: string): Promise<GitCommandResult> {
   const trimmedBranch = branchName.trim()
   if (!trimmedBranch) {
-    return { ok: false, stdout: '', stderr: '', message: copy.main.gitBranchActions.chooseABranch }
+    return gitRefusal(copy.main.gitBranchActions.chooseABranch)
   }
   // The name arrives over IPC and goes to git as an argument; a dash-led one
   // would be read as an option, as it would for the other branch actions.
@@ -215,28 +196,23 @@ export async function switchGitBranch(repoRoot: string, branchName: string): Pro
 const COMMIT_HASH_PATTERN = /^[0-9a-f]{7,40}$/i
 
 function invalidCommit(): GitCommandResult {
-  return { ok: false, stdout: '', stderr: '', message: copy.main.gitBranchActions.invalidCommitHash }
+  return gitRefusal(copy.main.gitBranchActions.invalidCommitHash)
 }
 
 function validateRefName(name: string, kind: 'branch' | 'tag'): GitCommandResult | null {
   const trimmed = name.trim()
-  if (!trimmed) return { ok: false, stdout: '', stderr: '', message: copy.main.gitBranchActions.enterAName(kind) }
+  if (!trimmed) return gitRefusal(copy.main.gitBranchActions.enterAName(kind))
   if (trimmed.startsWith('-')) {
-    return {
-      ok: false,
-      stdout: '',
-      stderr: '',
-      message: copy.main.gitBranchActions.refNamesCannotStartWithDash(kind),
-    }
+    return gitRefusal(copy.main.gitBranchActions.refNamesCannotStartWithDash(kind))
   }
   return null
 }
 
 function validateMergeTarget(ref: string): GitCommandResult | null {
   const trimmed = ref.trim()
-  if (!trimmed) return { ok: false, stdout: '', stderr: '', message: copy.main.gitBranchActions.chooseABranchOrCommit }
+  if (!trimmed) return gitRefusal(copy.main.gitBranchActions.chooseABranchOrCommit)
   if (trimmed.startsWith('-')) {
-    return { ok: false, stdout: '', stderr: '', message: copy.main.gitBranchActions.mergeTargetsCannotStartWith }
+    return gitRefusal(copy.main.gitBranchActions.mergeTargetsCannotStartWith)
   }
   return null
 }
@@ -245,11 +221,6 @@ function validateMergeTarget(ref: string): GitCommandResult | null {
 async function hasUncommittedTrackedChanges(repoRoot: string): Promise<boolean> {
   const result = await runGitCommand(repoRoot, ['status', '--porcelain=v1', '--untracked-files=no'])
   return result.ok && result.stdout.trim().length > 0
-}
-
-async function getCurrentBranchName(repoRoot: string): Promise<string | null> {
-  const result = await runGitCommand(repoRoot, [...HEAD_BRANCH_REF_ARGS])
-  return result.ok ? branchNameFromHeadRef(result.stdout) : null
 }
 
 /**
@@ -283,7 +254,7 @@ export async function mergeGitRef(repoRoot: string, ref: string): Promise<GitCom
   if (guard.error) return guard.error
 
   if (target === guard.branch || target === `refs/heads/${guard.branch}`) {
-    return fail(copy.main.gitBranchActions.chooseADifferentBranchToMerge)
+    return gitRefusal(copy.main.gitBranchActions.chooseADifferentBranchToMerge)
   }
 
   const unresolved = await resolveTargetCommit(repoRoot, target)
@@ -301,7 +272,7 @@ export async function rebaseGitBranch(repoRoot: string, ontoRef: string): Promis
   if (guard.error) return guard.error
 
   if (target === guard.branch || target === `refs/heads/${guard.branch}`) {
-    return fail(copy.main.gitBranchActions.chooseADifferentBranchToRebaseOnto)
+    return gitRefusal(copy.main.gitBranchActions.chooseADifferentBranchToRebaseOnto)
   }
 
   const unresolved = await resolveTargetCommit(repoRoot, target)
@@ -323,7 +294,7 @@ export async function cherryPickGitCommit(repoRoot: string, commitHash: string):
   if (guard.error) return guard.error
 
   if (await isMergeCommit(repoRoot, hash)) {
-    return fail(copy.main.gitBranchActions.cherryPickingAMergeCommit)
+    return gitRefusal(copy.main.gitBranchActions.cherryPickingAMergeCommit)
   }
 
   return explainConflictStop(
@@ -341,7 +312,7 @@ export async function revertGitCommit(repoRoot: string, commitHash: string): Pro
   if (guard.error) return guard.error
 
   if (await isMergeCommit(repoRoot, hash)) {
-    return fail(copy.main.gitBranchActions.revertingAMergeCommit)
+    return gitRefusal(copy.main.gitBranchActions.revertingAMergeCommit)
   }
 
   return explainConflictStop(
@@ -361,7 +332,7 @@ export async function resetGitBranchToCommit(
   const hash = commitHash.trim()
   if (!COMMIT_HASH_PATTERN.test(hash)) return invalidCommit()
   if (!GIT_RESET_MODES.includes(mode)) {
-    return fail(copy.main.gitBranchActions.chooseAResetMode)
+    return gitRefusal(copy.main.gitBranchActions.chooseAResetMode)
   }
 
   // Moving uncommitted changes around is the point of soft/mixed, so only the
@@ -377,9 +348,9 @@ export async function deleteGitBranch(repoRoot: string, branchName: string, forc
   if (invalid) return invalid
 
   const name = branchName.trim()
-  const currentBranch = await getCurrentBranchName(repoRoot)
+  const currentBranch = await readBranchName(repoRoot)
   if (currentBranch && name === currentBranch) {
-    return fail(copy.main.gitBranchActions.cannotDeleteTheBranchYouAreOn)
+    return gitRefusal(copy.main.gitBranchActions.cannotDeleteTheBranchYouAreOn)
   }
 
   return runGitCommand(repoRoot, ['branch', force ? '-D' : '-d', name])
@@ -404,14 +375,14 @@ const GIT_OPERATIONS: readonly GitRepoOperation[] = ['merge', 'rebase', 'cherry-
 
 export async function continueGitOperation(repoRoot: string, operation: GitRepoOperation): Promise<GitCommandResult> {
   if (!GIT_OPERATIONS.includes(operation)) {
-    return fail(copy.main.gitBranchActions.noContinuableOperation)
+    return gitRefusal(copy.main.gitBranchActions.noContinuableOperation)
   }
   return runGitCommand(repoRoot, [operation, '--continue'], NO_EDITOR_ENV)
 }
 
 export async function abortGitOperation(repoRoot: string, operation: GitRepoOperation): Promise<GitCommandResult> {
   if (!GIT_OPERATIONS.includes(operation)) {
-    return fail(copy.main.gitBranchActions.noAbortableOperation)
+    return gitRefusal(copy.main.gitBranchActions.noAbortableOperation)
   }
   return runGitCommand(repoRoot, [operation, '--abort'])
 }
@@ -420,12 +391,7 @@ export async function checkoutGitCommit(repoRoot: string, commitHash: string): P
   const hash = commitHash.trim()
   if (!COMMIT_HASH_PATTERN.test(hash)) return invalidCommit()
   if (await hasUncommittedTrackedChanges(repoRoot)) {
-    return {
-      ok: false,
-      stdout: '',
-      stderr: '',
-      message: copy.main.gitBranchActions.commitStashOrDiscardYour,
-    }
+    return gitRefusal(copy.main.gitBranchActions.commitStashOrDiscardYour)
   }
   return runGitCommand(repoRoot, ['checkout', hash])
 }
@@ -440,12 +406,7 @@ export async function checkoutGitCommitAsBranch(
   const invalid = validateRefName(branchName, 'branch')
   if (invalid) return invalid
   if (await hasUncommittedTrackedChanges(repoRoot)) {
-    return {
-      ok: false,
-      stdout: '',
-      stderr: '',
-      message: copy.main.gitBranchActions.commitStashOrDiscardYour2,
-    }
+    return gitRefusal(copy.main.gitBranchActions.commitStashOrDiscardYour2)
   }
   return runGitCommand(repoRoot, ['checkout', '-b', branchName.trim(), hash])
 }
