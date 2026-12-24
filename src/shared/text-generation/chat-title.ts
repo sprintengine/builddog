@@ -17,6 +17,7 @@
 import { sliceWhole } from '../slice-whole'
 import { MAX_WORKSPACE_TITLE_LENGTH } from '../workspace-title'
 import { quotesToPlainText } from '../chat-quotes'
+import { isRecord } from '../records'
 
 /**
  * How much of the first prompt the model sees. A title needs the request,
@@ -89,7 +90,7 @@ export function buildChatTitlePrompt(message: string): string {
  * string title.
  */
 export function readChatTitleOutput(output: unknown): string | null {
-  if (output && typeof output === 'object' && !Array.isArray(output)) {
+  if (isRecord(output)) {
     const title = (output as { title?: unknown }).title
     return typeof title === 'string' ? title : null
   }

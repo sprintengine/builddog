@@ -8,6 +8,7 @@
 import type { ResidentLook, ResidentsSettings } from '../../packages/studio-protocol/src/public'
 import type { ManagedPolicy } from './policy/policy-schema'
 import { policyAllows } from './policy/policy-limits'
+import { isRecord } from './records'
 
 export type { ResidentsSettings }
 
@@ -86,9 +87,6 @@ export function residentsWorkWithChats(
 export function residentsBrowserAllowed(policy: ManagedPolicy | null): boolean {
   return policyAllows(policy, 'browser')
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function modelOf(value: unknown): ResidentsSettings['model'] | undefined {
   if (value === null) return null

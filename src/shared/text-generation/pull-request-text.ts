@@ -22,6 +22,7 @@ import {
   writingStyleRule,
   type TextGenerationWritingStyle,
 } from './writing-style'
+import { isRecord } from '../records'
 
 /** How much of each input the model sees. The commits and the summary say what changed; the patch says how. */
 export const MAX_PULL_REQUEST_COMMITS_CHARS = 12_000
@@ -106,7 +107,7 @@ export function buildPullRequestTextPrompt(input: PullRequestTextInput): string 
  * fenced. Null when there is no usable title.
  */
 export function readPullRequestTextOutput(output: unknown): PullRequestText | null {
-  if (output && typeof output === 'object' && !Array.isArray(output)) {
+  if (isRecord(output)) {
     const { title, body } = output as { title?: unknown; body?: unknown }
     return sanitizePullRequestText(typeof title === 'string' ? title : null, typeof body === 'string' ? body : '')
   }

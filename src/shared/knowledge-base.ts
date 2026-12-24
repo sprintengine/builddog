@@ -22,6 +22,7 @@ export {
   parseGitHubRepository,
   shortenHome,
 } from '../../packages/studio-protocol/src/agent-setup'
+import { isRecord } from './records'
 
 export type KnowledgeBaseKind = KnowledgeBaseSetting['kind']
 
@@ -46,8 +47,8 @@ export function normalizeRelativeKnowledgeFolder(value: unknown): string | null 
 /** One value of `projectKnowledgeRoots`, well formed, or null for one that is not. */
 export function normalizeProjectKnowledgeValue(value: unknown): ProjectKnowledgeValue | null {
   if (typeof value === 'string') return normalizeRelativeKnowledgeFolder(value)
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  const raw = value as Record<string, unknown>
+  if (!isRecord(value)) return null
+  const raw = value
   if (raw.kind === 'folder') {
     const path = cleanPath(raw.path)
     return path && isAbsoluteFilePath(path) ? { kind: 'folder', path } : null
@@ -70,8 +71,8 @@ export function normalizeProjectKnowledgeValue(value: unknown): ProjectKnowledge
 /** Every well-formed value of a `projectKnowledgeRoots` record, under its key; malformed ones are dropped. */
 export function normalizeProjectKnowledgeRoots(roots: unknown): Record<string, ProjectKnowledgeValue> {
   const normalized: Record<string, ProjectKnowledgeValue> = {}
-  if (!roots || typeof roots !== 'object' || Array.isArray(roots)) return normalized
-  for (const [projectRoot, value] of Object.entries(roots as Record<string, unknown>)) {
+  if (!isRecord(roots)) return normalized
+  for (const [projectRoot, value] of Object.entries(roots)) {
     const key = normalizeProjectRootKey(projectRoot)
     const knowledge = normalizeProjectKnowledgeValue(value)
     if (key && knowledge) normalized[key] = knowledge

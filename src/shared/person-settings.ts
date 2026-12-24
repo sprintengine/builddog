@@ -40,6 +40,7 @@ import type {
 import { parseEnvironmentRoute } from '../../packages/studio-protocol/src/environment'
 import { LOCAL_HOST_ID, wslHostId, type ExecutionHostSettings } from './execution-host'
 import type { SettledChatsSettings } from './workspace-settlement'
+import { isRecord } from './records'
 
 export type SettingReach = 'person' | 'machine' | 'distribution' | 'pending'
 
@@ -213,9 +214,6 @@ function settledChatsOf(settings: SettledChatsSettings): PersonSettledChatsSetti
     autoSettleAfterDays: settings.autoSettleAfterDays,
   }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
 
 const stringList = (value: unknown): string[] | undefined =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : undefined

@@ -8,6 +8,7 @@
 
 import { panelOpenArgsProblem } from '../../packages/extension-sdk/src/panels'
 import type { JsonValue } from '../../packages/extension-sdk/src/json-value'
+import { isRecord } from './records'
 
 /** What to show: a panel by its id (the first panel when neither is named), or a file in a custom editor. */
 export type ExtensionOpenRequest = {
@@ -57,7 +58,7 @@ export type ExtensionOpener = (request: ExtensionOpenRequest) => Promise<Extensi
 
 /** Whether `value` is a request a window may act on. */
 export function isExtensionOpenRequest(value: unknown): value is ExtensionOpenRequest {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  if (!isRecord(value)) return false
   const { moduleId, panel, file, editor, title, workspaceId, args, background, personAsked } = value as Record<
     string,
     unknown

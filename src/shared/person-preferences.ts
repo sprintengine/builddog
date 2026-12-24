@@ -5,6 +5,7 @@ import { DESKTOP_LAUNCH_FIELDS, replacedEntries, type PersonSettingsSources } fr
 import { applySpeechSettingsPatch } from './speech/settings'
 import { normalizeTextGenerationSettings, type TextGenerationSettings } from './text-generation/contract'
 import { normalizeSettledChatsSettings, type SettledChatsSettings } from './workspace-settlement'
+import { isRecord } from './records'
 
 // The person's settings, one by one, as the home machine keeps them the same
 // on the owner's desktops (docs/design/home-machine.md). Which settings are
@@ -63,9 +64,7 @@ export function isPersonPreference(field: string): boolean {
 /** A value as JSON with every record's keys in order, so that the same value always reads the same. */
 export function stableJson(value: unknown): string {
   return JSON.stringify(value, (_key, each: unknown) =>
-    each && typeof each === 'object' && !Array.isArray(each)
-      ? Object.fromEntries(Object.entries(each).sort(([a], [b]) => (a < b ? -1 : 1)))
-      : each,
+    isRecord(each) ? Object.fromEntries(Object.entries(each).sort(([a], [b]) => (a < b ? -1 : 1))) : each,
   )
 }
 

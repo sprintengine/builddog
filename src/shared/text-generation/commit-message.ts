@@ -23,6 +23,7 @@ import {
   writingStyleRule,
   type TextGenerationWritingStyle,
 } from './writing-style'
+import { isRecord } from '../records'
 
 /** A drafted commit message, as the Studio protocol carries it (`commitMessage.draft`). */
 export type { CommitMessageText }
@@ -127,7 +128,7 @@ export function buildCommitMessagePrompt(input: CommitMessageInput): string {
  * a Conventional Commit, includes a subject that is not one.
  */
 export function readCommitMessageOutput(output: unknown, options: { conventional: boolean }): CommitMessageText | null {
-  if (output && typeof output === 'object' && !Array.isArray(output)) {
+  if (isRecord(output)) {
     const { subject, body } = output as { subject?: unknown; body?: unknown }
     return sanitizeCommitMessage(
       typeof subject === 'string' ? subject : null,
@@ -144,8 +145,7 @@ export function readCommitMessageOutput(output: unknown, options: { conventional
     if (!candidate) continue
     try {
       const parsed: unknown = JSON.parse(candidate)
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed))
-        return readCommitMessageOutput(parsed, options)
+      if (isRecord(parsed)) return readCommitMessageOutput(parsed, options)
     } catch {
       // not JSON; try the next shape
     }
