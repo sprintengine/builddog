@@ -2,11 +2,12 @@ import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } 
 import type { DiffOnMount } from '@monaco-editor/react'
 import { DiffEditor } from '../editor/MonacoEditor'
 import type { DiffEditorHandle } from './diffEditorHandle'
-import { RibbonDiffEditor, type RibbonDiffEditorHandle } from './RibbonDiffEditor'
+import { RibbonDiffEditor } from './RibbonDiffEditor'
 import type * as Monaco from 'monaco-editor'
 import type { GitRepoState } from '../../hooks/useGitStatus'
 import { hunkKey, type GitHunkView } from '../../../../shared/git/hunks'
 import { hunkOwnerId, normalizeChangelistPath, type Changelist } from '../../../../shared/git/changelists'
+import { basename } from '../../../../shared/paths'
 import { detectLanguage, isImageFile } from '../../utils/files'
 import { DiffScopeFilter, DiffScopeNote } from './DiffScopeFilter'
 import { DiffWindowChromeContext, type DiffWindowChrome } from './diffWindowChrome'
@@ -31,7 +32,6 @@ import { navigateFile, nextDiffPosition, resolveEdgeHunkIndex, takesNavigationKe
 import {
   Checkbox,
   EmptyState,
-  IconButton,
   GearGlyph,
   InlineNotice,
   LinkButton,
@@ -74,7 +74,7 @@ import type { DiffScopeSelection } from '../../../../shared/workspace'
 import { isTurnItem, turnSpanKeyOf, type TurnCheckpointReader } from './turnScopes'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { writeAuxWindowSetting } from './auxSettingsWrite'
-import { getGitEntry } from '../../hooks/useGitStatus'
+import { getGitEntry, normalizePathKey } from '../../hooks/useGitStatus'
 import type { DiffViewMode } from '../../store/slices/settingsSlice'
 import { hunkGutterLine } from '../../../../shared/git/hunks'
 import { HunkGutter, GLYPH_MARGIN_LANE_CENTER, type GlyphMarginHost } from './HunkGutter'
@@ -94,7 +94,8 @@ import {
   type DiffEditorPrefs,
   type IncludeBoxState,
 } from './diffToolbarModel'
-import { DiffFileTree, DiffFileTreeColumn, FilesColumnGlyph } from './DiffFileTree'
+import { DiffFileTree } from './DiffFileTree'
+import { FilesColumn, FilesColumnToggle } from './FilesColumn'
 import {
   DEFAULT_EDITOR_TREE_PREFS,
   DIFF_PANE_TREE_PREFS_KEY,
@@ -107,7 +108,7 @@ import { copy as appCopy } from '../../../../shared/copy'
 
 // The diff viewer: the changed-file list, a read-only Monaco DiffEditor, and
 // hunk navigation that flows across files. Two hosts render it — the
-// standalone aux window (DiffViewerWindow) and the workspace pane's Diff tab
+// standalone aux window (AuxWindowApp) and the workspace pane's Diff tab
 // (browser-pane epic) — and the only thing that differs is the band above it:
 // the window draws a title bar with the traffic-light inset and closes on
 // Escape; the pane draws a panel-header band with an "Open in separate
@@ -383,7 +384,7 @@ export function DiffBody({
   /** The view on screen, which is the person's choice unless a tour or a narrow window decides it. */
   view: DiffViewMode
   onMount: DiffOnMount
-  onRibbonMount: (editor: RibbonDiffEditorHandle, monaco: typeof Monaco) => void
+  onRibbonMount: (editor: DiffEditorHandle, monaco: typeof Monaco) => void
   monacoTheme: 'vs' | 'vs-dark'
   /** The construction options, already carrying the current preferences. */
   options: Monaco.editor.IStandaloneDiffEditorConstructionOptions
@@ -703,6 +704,21 @@ export function DiffSourceViewer({
   const askedFocusKeyRef = useRef(askedFocusKey)
   askedFocusKeyRef.current = askedFocusKey
   const focusKeyRef = useRef(askedFocusKey)
+  // Puts the cursor on a file. `edge` is the hunk to land on once its diff is
+  // drawn; without one, the first is revealed as the diff is.
+  const moveTo = useCallback(
+    (index: number, edge: 'first' | 'last' | null = null) => {
+      const item = items[index]
+      if (!item) return
+      focusKeyRef.current = askedFocusKeyRef.current
+      pendingEdgeRef.current = edge
+      hunkIndexRef.current = 0
+      currentPathKeyRef.current = keyFor(item)
+      currentPathRef.current = item.path
+      setCurrentIndex(index)
+    },
+    [items],
+  )
   const scoped = Boolean(source.scopes)
   const scopeLoading = Boolean(source.scopes?.loading)
   useEffect(() => {
@@ -715,13 +731,8 @@ export function DiffSourceViewer({
     // would silently move the cursor to an unrelated one. Stay put instead.
     if (scoped && focusPath && items[index]?.path !== focusPath) return
     focusKeyRef.current = askedFocusKey
-    if (index < 0) return
-    hunkIndexRef.current = 0
-    pendingEdgeRef.current = null
-    currentPathKeyRef.current = keyFor(items[index])
-    currentPathRef.current = items[index]?.path ?? null
-    setCurrentIndex(index)
-  }, [askedFocusKey, focusPath, focusKind, items, scoped, scopeLoading])
+    moveTo(index)
+  }, [askedFocusKey, focusPath, focusKind, items, scoped, scopeLoading, moveTo])
 
   // One token for every read in flight, target change and live re-read alike:
   // whoever started last is the only one allowed to land.
@@ -864,7 +875,7 @@ export function DiffSourceViewer({
     const editor = diffEditorRef.current
     const item = currentItemRef.current
     if (!pending || !editor || !item) return
-    if (item.path.replace(/\\/g, '/').toLowerCase() !== pending.path.replace(/\\/g, '/').toLowerCase()) return
+    if (normalizePathKey(item.path) !== normalizePathKey(pending.path)) return
     pendingRangeRef.current = null
     const side = pending.side === 'original' ? editor.getOriginalEditor() : editor.getModifiedEditor()
     window.requestAnimationFrame(() => {
@@ -995,7 +1006,7 @@ export function DiffSourceViewer({
 
   // The ribbon editor, side by side. It keeps its own models and its fonts.
   const handleRibbonMount = useCallback(
-    (editor: RibbonDiffEditorHandle, monaco: typeof Monaco) => attachEditor(editor, monaco, 'side-by-side'),
+    (editor: DiffEditorHandle, monaco: typeof Monaco) => attachEditor(editor, monaco, 'side-by-side'),
     [attachEditor],
   )
 
@@ -1014,14 +1025,9 @@ export function DiffSourceViewer({
         return
       }
       // Cross into another file; the edge resolves once its diff recomputes.
-      focusKeyRef.current = askedFocusKeyRef.current
-      pendingEdgeRef.current = move.edge
-      hunkIndexRef.current = 0
-      currentPathKeyRef.current = keyFor(items[move.fileIndex])
-      currentPathRef.current = items[move.fileIndex]?.path ?? null
-      setCurrentIndex(move.fileIndex)
+      moveTo(move.fileIndex, move.edge)
     },
-    [items, currentIndex, revealHunk],
+    [currentIndex, items.length, moveTo, revealHunk],
   )
 
   // Land on a file by index — the toolbar's `‹ 2/27 files ›` stepper and
@@ -1030,15 +1036,9 @@ export function DiffSourceViewer({
   // arrived at and shown rather than stepped over.
   const goToFileIndex = useCallback(
     (fileIndex: number) => {
-      if (fileIndex < 0 || fileIndex >= items.length || fileIndex === currentIndex) return
-      focusKeyRef.current = askedFocusKeyRef.current
-      pendingEdgeRef.current = 'first'
-      hunkIndexRef.current = 0
-      currentPathKeyRef.current = keyFor(items[fileIndex])
-      currentPathRef.current = items[fileIndex]?.path ?? null
-      setCurrentIndex(fileIndex)
+      if (fileIndex !== currentIndex) moveTo(fileIndex, 'first')
     },
-    [items, currentIndex],
+    [currentIndex, moveTo],
   )
 
   const navigateWholeFile = useCallback(
@@ -1210,24 +1210,11 @@ export function DiffSourceViewer({
 
   // ── The tour, played ────────────────────────────────────────────────────
   const [tourHostNode, setTourHostNode] = useState<HTMLElement | null>(null)
-  const selectItem = useCallback(
-    (index: number) => {
-      const item = items[index]
-      if (!item) return
-      focusKeyRef.current = askedFocusKeyRef.current
-      pendingEdgeRef.current = null
-      hunkIndexRef.current = 0
-      currentPathKeyRef.current = keyFor(item)
-      currentPathRef.current = item.path
-      setCurrentIndex(index)
-    },
-    [items],
-  )
   const tour = useTourPlayer({
     state: tourState,
     currentItem,
     currentIndex,
-    selectItem,
+    selectItem: moveTo,
     contentState: content.state,
     diffState,
     editor: mountedEditor?.editor ?? null,
@@ -1240,7 +1227,7 @@ export function DiffSourceViewer({
   })
   tourActiveRef.current = tour.active
   tourHandleKeyRef.current = tour.handleKey
-  tourKeyRef.current = (direction) => tour.stepByKeyRef.current(direction)
+  tourKeyRef.current = tour.stepByKey
   useEffect(() => {
     for (const key of tourPlayingKeysRef.current) key.set(tour.active)
   }, [tour.active, mountedEditor])
@@ -1468,17 +1455,16 @@ export function DiffSourceViewer({
   // "where do files open" preference. The WINDOW cannot: it has no pane to add
   // a tab to and writing that preference from here is the hazard T3 named, so
   // it opens the external editor window — the aux window's own sibling.
-  const openInEditor = useCallback(() => {
-    const item = currentItem
-    if (!item) return
-    const name = item.relativePath.split('/').filter(Boolean).pop() ?? item.relativePath
-    if (variant === 'window') {
-      void openExternalFileWindow({ workspaceId: workspaceId ?? '', path: item.path, name })
-      return
-    }
-    if (!workspaceId) return
-    openFileSurface({ workspaceId, path: item.path, name })
-  }, [currentItem, variant, workspaceId])
+  const openInEditor = useCallback(
+    (path: string, name: string) => {
+      if (variant === 'window') {
+        void openExternalFileWindow({ workspaceId: workspaceId ?? '', path, name })
+        return
+      }
+      if (workspaceId) openFileSurface({ workspaceId, path, name })
+    },
+    [variant, workspaceId],
+  )
 
   // ── The file tree ───────────────────────────────────────────────────────
   // The files this diff holds, as the Files tree with a filter applied
@@ -1507,18 +1493,6 @@ export function DiffSourceViewer({
   // A tour may read another checkout (a worktree agent's); its files are
   // rooted where they were written.
   const treeRoot = isTourItem(items[0]) ? items[0].repoRoot : source.root
-  // The tree's Open: any file, not only the one on screen — routed as the
-  // band's "Open in editor" is.
-  const openPathInEditor = useCallback(
-    (path: string, name: string) => {
-      if (variant === 'window') {
-        void openExternalFileWindow({ workspaceId: workspaceId ?? '', path, name })
-        return
-      }
-      if (workspaceId) openFileSurface({ workspaceId, path, name })
-    },
-    [variant, workspaceId],
-  )
 
   // ── The counter ─────────────────────────────────────────────────────────
   // Monaco's count, mirrored from the ref it writes into a callback so the
@@ -1591,21 +1565,13 @@ export function DiffSourceViewer({
   // The files column's switch: first in the band over the column it opens, the
   // same mark and place as the editor window's. With the column hidden it
   // leads the band over the diff instead.
-  const filesToggleLabel = treePrefs.visible
-    ? appCopy.auxWindows.diffViewer.hideChangedFiles
-    : appCopy.auxWindows.diffViewer.showChangedFiles
   const filesToggle = (
-    <Tooltip content={filesToggleLabel} placement="bottom">
-      <IconButton
-        tone={treePrefs.visible ? 'strong' : 'subtle'}
-        onClick={() => updateTreePrefs({ ...treePrefs, visible: !treePrefs.visible })}
-        aria-label={filesToggleLabel}
-        aria-pressed={treePrefs.visible}
-        className="app-no-drag shrink-0"
-      >
-        <FilesColumnGlyph />
-      </IconButton>
-    </Tooltip>
+    <FilesColumnToggle
+      prefs={treePrefs}
+      onPrefsChange={updateTreePrefs}
+      showLabel={appCopy.auxWindows.diffViewer.showChangedFiles}
+      hideLabel={appCopy.auxWindows.diffViewer.hideChangedFiles}
+    />
   )
 
   // What the files are chosen from: what is compared, and whose changes. They
@@ -1720,7 +1686,12 @@ export function DiffSourceViewer({
       }
     >
       {treePrefs.visible ? (
-        <DiffFileTreeColumn prefs={treePrefs} onPrefsChange={updateTreePrefs}>
+        <FilesColumn
+          prefs={treePrefs}
+          onPrefsChange={updateTreePrefs}
+          label={appCopy.auxWindows.diffFileTree.changedFiles}
+          resizeLabel={appCopy.auxWindows.diffFileTree.resizeChangedFiles}
+        >
           <DiffFileTree
             items={treeItems}
             currentIndex={treeIndices ? treeIndices.indexOf(currentIndex) : currentIndex}
@@ -1734,7 +1705,7 @@ export function DiffSourceViewer({
             directoryStatus={include?.directoryStatus ?? NO_DIRECTORY_STATUS}
             refreshGitStatus={include?.refresh ?? NO_REFRESH}
             onSelectIndex={selectTreeIndex}
-            onOpenFile={openPathInEditor}
+            onOpenFile={openInEditor}
             onEscape={() => diffEditorRef.current?.getModifiedEditor().focus()}
             emptyTitle={treeIndices ? appCopy.auxWindows.diffViewer.noFilesMatch : undefined}
             bandClassName={`${TITLE_BAR_HEIGHT} pr-1.5 ${dragClass} ${chrome?.trafficLights ? TRAFFIC_LIGHT_INSET : 'pl-2'}`}
@@ -1755,7 +1726,7 @@ export function DiffSourceViewer({
               </div>
             }
           />
-        </DiffFileTreeColumn>
+        </FilesColumn>
       ) : null}
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -1835,7 +1806,7 @@ export function DiffSourceViewer({
                 <ToolbarButton
                   ariaLabel={appCopy.auxWindows.diffViewer.openInEditor}
                   disabled={!currentItem || (variant === 'pane' && !workspaceId)}
-                  onClick={openInEditor}
+                  onClick={() => currentItem && openInEditor(currentItem.path, basename(currentItem.relativePath))}
                 >
                   <OpenInEditorGlyph />
                 </ToolbarButton>

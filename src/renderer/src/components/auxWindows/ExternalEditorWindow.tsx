@@ -42,16 +42,8 @@ import {
 import { EditorFileTree } from './EditorFileTree'
 import { useAgentFileTrail } from '../panels/useAgentFileTrail'
 import { normalizePathKey } from '../../hooks/useGitStatus'
-import {
-  EDITOR_TREE_DEFAULT_WIDTH,
-  EDITOR_TREE_MAX_WIDTH,
-  EDITOR_TREE_MIN_WIDTH,
-  clampEditorTreeWidth,
-  readEditorTreePrefs,
-  writeEditorTreePrefs,
-  type EditorTreePrefs,
-} from './editorTreePrefs'
-import { startColumnResizeDrag } from '../workspace/columnResizeDrag'
+import { readEditorTreePrefs, writeEditorTreePrefs, type EditorTreePrefs } from './editorTreePrefs'
+import { FilesColumn, FilesColumnToggle } from './FilesColumn'
 import { movedTreePath, splitTreePath } from '../../utils/fileTreeEntries'
 import { isLetterKey } from '../../utils/keyboard'
 import {
@@ -128,14 +120,13 @@ function useTreeRoot(tab: FileTab | null): string | null {
     if (!path || given || resolved[path]) return
     let cancelled = false
     const folder = splitTreePath(path).directory || path
-    const lookup =
-      typeof gitApi.getGitRepoRoot === 'function'
-        ? gitApi.getGitRepoRoot(folder).catch(() => null)
-        : Promise.resolve(null)
-    void lookup.then((repoRoot) => {
-      if (cancelled) return
-      setResolved((current) => ({ ...current, [path]: repoRoot || folder }))
-    })
+    void gitApi
+      .getGitRepoRoot(folder)
+      .catch(() => null)
+      .then((repoRoot) => {
+        if (cancelled) return
+        setResolved((current) => ({ ...current, [path]: repoRoot || folder }))
+      })
     return () => {
       cancelled = true
     }
@@ -158,9 +149,6 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
   // The tree column: shown, and how wide. The window's own, in its own
   // localStorage key — never the shared settings (see editorTreePrefs.ts).
   const [treePrefs, setTreePrefs] = useState<EditorTreePrefs>(readEditorTreePrefs)
-  const [treeResizing, setTreeResizing] = useState(false)
-  const treeColumnRef = useRef<HTMLElement>(null)
-  const treeDragWidthRef = useRef<number | null>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const tabsRef = useRef<FileTab[]>([])
   tabsRef.current = tabs
@@ -361,47 +349,6 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
     contentRef.current?.focus()
   }, [])
 
-  const handleTreeResizePointerDown = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      if (event.button !== 0) return
-      const startX = event.clientX
-      const startWidth = treeDragWidthRef.current ?? treePrefs.width
-      treeDragWidthRef.current = startWidth
-      setTreeResizing(true)
-      // The column is left-docked, so dragging its right edge RIGHT widens it.
-      startColumnResizeDrag(event, {
-        onDrag: (clientX) => {
-          const next = clampEditorTreeWidth(startWidth + (clientX - startX))
-          treeDragWidthRef.current = next
-          if (treeColumnRef.current) treeColumnRef.current.style.width = `${next}px`
-        },
-        onDragEnd: () => {
-          setTreeResizing(false)
-          const finalWidth = treeDragWidthRef.current
-          treeDragWidthRef.current = null
-          if (finalWidth !== null) updateTreePrefs({ ...treePrefs, width: finalWidth })
-        },
-      })
-    },
-    [treePrefs, updateTreePrefs],
-  )
-
-  const handleTreeResizeKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLDivElement>) => {
-      const STEP = 16
-      if (event.key === 'ArrowRight') {
-        event.preventDefault()
-        updateTreePrefs({ ...treePrefs, width: clampEditorTreeWidth(treePrefs.width + STEP) })
-      } else if (event.key === 'ArrowLeft') {
-        event.preventDefault()
-        updateTreePrefs({ ...treePrefs, width: clampEditorTreeWidth(treePrefs.width - STEP) })
-      } else if (event.key === 'Home') {
-        event.preventDefault()
-        updateTreePrefs({ ...treePrefs, width: EDITOR_TREE_DEFAULT_WIDTH })
-      }
-    },
-    [treePrefs, updateTreePrefs],
-  )
   const activeBuffer = activePath ? buffers[activePath] : undefined
   const activeTextBuffer = activeBuffer && !activeBuffer.loading && activeBuffer.kind === 'text' ? activeBuffer : null
   const isMarkdown = activeTab ? detectLanguage(activeTab.name) === 'markdown' : false
@@ -599,32 +546,13 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
   // mark and the same place as the app sidebar's. With the column hidden it
   // leads the tab strip instead.
   const filesToggle = (
-    <Tooltip
-      content={
-        treePrefs.visible
-          ? appCopy.auxWindows.externalEditorWindow.hideFiles
-          : appCopy.auxWindows.externalEditorWindow.showFiles
-      }
-      placement="bottom"
-    >
-      <IconButton
-        tone={treePrefs.visible ? 'strong' : 'subtle'}
-        onClick={() => updateTreePrefs({ ...treePrefs, visible: !treePrefs.visible })}
-        aria-label={
-          treePrefs.visible
-            ? appCopy.auxWindows.externalEditorWindow.hideFiles
-            : appCopy.auxWindows.externalEditorWindow.showFiles
-        }
-        aria-pressed={treePrefs.visible}
-        aria-controls={treePrefs.visible ? 'editor-window-files' : undefined}
-        className="app-no-drag shrink-0"
-      >
-        <svg viewBox="0 0 16 16" fill="none" className="icon-sm" aria-hidden="true">
-          <rect x="2.5" y="3" width="11" height="10" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
-          <path d="M6 3V13" stroke="currentColor" strokeWidth="1.5" />
-        </svg>
-      </IconButton>
-    </Tooltip>
+    <FilesColumnToggle
+      prefs={treePrefs}
+      onPrefsChange={updateTreePrefs}
+      showLabel={appCopy.auxWindows.externalEditorWindow.showFiles}
+      hideLabel={appCopy.auxWindows.externalEditorWindow.hideFiles}
+      columnId="editor-window-files"
+    />
   )
 
   // Open file…: any one file on this computer, from its open dialog, as a tab
@@ -691,18 +619,17 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
   return (
     <div className="flex h-screen w-screen bg-[color:var(--bg-surface)] text-[color:var(--text-default)]">
       {treePrefs.visible ? (
-        <aside
-          ref={treeColumnRef}
+        <FilesColumn
+          prefs={treePrefs}
+          onPrefsChange={updateTreePrefs}
           id="editor-window-files"
-          aria-label={appCopy.auxWindows.externalEditorWindow.files}
+          label={appCopy.auxWindows.externalEditorWindow.files}
+          resizeLabel={appCopy.auxWindows.externalEditorWindow.resizeFiles}
           onKeyDown={(event) => {
             if (event.key !== 'Escape' || event.defaultPrevented) return
             event.preventDefault()
             returnFocusToEditor()
           }}
-          // Never more than half the window: the file is the point.
-          className="relative flex max-w-[50%] shrink-0 flex-col border-r border-[color:var(--border-subtle)]"
-          style={{ width: clampEditorTreeWidth(treeDragWidthRef.current ?? treePrefs.width) }}
         >
           {/* The window's top band over this column: it drags the window,
                 and on macOS leaves the traffic lights their corner. */}
@@ -745,29 +672,7 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
               setActivePath((current) => (current ? move(current) : current))
             }}
           />
-          {/* Drag the right edge to resize — the side-pane's resizable
-                variant, with the workspace columns' drag underneath. */}
-          <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label={appCopy.auxWindows.externalEditorWindow.resizeFiles}
-            aria-valuemin={EDITOR_TREE_MIN_WIDTH}
-            aria-valuemax={EDITOR_TREE_MAX_WIDTH}
-            aria-valuenow={treePrefs.width}
-            tabIndex={0}
-            onPointerDown={handleTreeResizePointerDown}
-            onKeyDown={handleTreeResizeKeyDown}
-            onDoubleClick={() => updateTreePrefs({ ...treePrefs, width: EDITOR_TREE_DEFAULT_WIDTH })}
-            className="group absolute right-0 top-0 z-[var(--z-pane)] h-full w-1.5 translate-x-1/2 cursor-col-resize focus-visible:focus-ring"
-          >
-            <span
-              aria-hidden="true"
-              className={`absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-[color:var(--accent-primary)] transition-opacity ${
-                treeResizing ? 'opacity-100' : 'opacity-0 group-hover:opacity-60 group-focus-visible:opacity-100'
-              }`}
-            />
-          </div>
-        </aside>
+        </FilesColumn>
       ) : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div
