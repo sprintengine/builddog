@@ -8,6 +8,8 @@ import {
 import { readKillListCacheSync, writeKillListCache } from './catalogue-files'
 import { copy } from '../../../shared/copy'
 
+const words = copy.server.extensions.catalogue.killList
+
 // The kill list: extensions, or versions of them, that turned out harmful.
 // Studio reads it periodically, keeps the last copy in its data folder, and
 // every standing judged from then on holds a killed version back
@@ -45,12 +47,11 @@ export function createKillListService(deps: {
     const run = chain.then(async () => {
       const previous = readKillListCacheSync(deps.dataDir)
       const read = readKillList(await deps.fetch())
-      if (!read.ok) throw new Error(copy.server.extensions.catalogue.killList.theKillListWasRefused(read.message))
+      if (!read.ok) throw new Error(words.theKillListWasRefused(read.message))
       const next = read.list
-      if (Date.parse(next.generatedAt) > now() + KILL_LIST_FUTURE_SKEW_MS)
-        throw new Error(copy.server.extensions.catalogue.killList.theKillListIsDated)
+      if (Date.parse(next.generatedAt) > now() + KILL_LIST_FUTURE_SKEW_MS) throw new Error(words.theKillListIsDated)
       if (previous && Date.parse(next.generatedAt) < Date.parse(previous.generatedAt))
-        throw new Error(copy.server.extensions.catalogue.killList.theKillListIsOlder)
+        throw new Error(words.theKillListIsOlder)
       if (previous && JSON.stringify(previous) === JSON.stringify(next)) return previous
       await writeKillListCache(deps.dataDir, next)
       await deps.changed(previous, next)

@@ -5,6 +5,8 @@
 
 import { copy } from '../../../shared/copy'
 
+const words = copy.server.extensions.workers.workerSlots
+
 export type WorkerSlot = { release(): void }
 
 export class WorkerSlotPool {
@@ -32,10 +34,8 @@ export class WorkerSlotPool {
   }
 
   acquire(signal: AbortSignal): Promise<WorkerSlot> {
-    if (this.closed)
-      return Promise.reject(new Error(copy.server.extensions.workers.workerSlots.extensionWorkersAreShutDown))
-    if (signal.aborted)
-      return Promise.reject(new Error(copy.server.extensions.workers.workerSlots.theWorkerWasStoppedWhile))
+    if (this.closed) return Promise.reject(new Error(words.extensionWorkersAreShutDown))
+    if (signal.aborted) return Promise.reject(new Error(words.theWorkerWasStoppedWhile))
     if (this.hasRoom()) {
       this.leased += 1
       return Promise.resolve(this.slot())
@@ -48,7 +48,7 @@ export class WorkerSlotPool {
         onAbort: () => {
           const at = this.waiters.indexOf(waiter)
           if (at >= 0) this.waiters.splice(at, 1)
-          reject(new Error(copy.server.extensions.workers.workerSlots.theWorkerWasStoppedWhile))
+          reject(new Error(words.theWorkerWasStoppedWhile))
           this.drain()
         },
       }
@@ -61,7 +61,7 @@ export class WorkerSlotPool {
     this.closed = true
     for (const waiter of this.waiters.splice(0)) {
       waiter.signal.removeEventListener('abort', waiter.onAbort)
-      waiter.reject(new Error(copy.server.extensions.workers.workerSlots.extensionWorkersAreShutDown))
+      waiter.reject(new Error(words.extensionWorkersAreShutDown))
     }
   }
 
