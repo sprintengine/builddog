@@ -4,7 +4,7 @@ import type * as XtermUnicode11 from '@xterm/addon-unicode11'
 
 import { TERMINAL_RECENT_SCROLLBACK_LINES } from '../shared/terminal-history'
 import { TERMINAL_CELL_GEOMETRY_OPTIONS, TERMINAL_UNICODE_VERSION } from '../shared/terminal-options'
-import { resyncTerminalReplayHead } from './terminal-session'
+import { getTerminalSize, resyncTerminalReplayHead } from './terminal-session'
 
 // The headless terminal and its addons, loaded the first time a screen is
 // rendered rather than when this file is: the Studio server runs the
@@ -91,11 +91,10 @@ export const SNAPSHOT_RENDER_TAIL_UNITS = 512 * 1024
 
 export async function buildReplaySnapshot(data: string, cols: number, rows: number): Promise<string | null> {
   if (!data) return null
-  const safeCols = Math.max(Number.isFinite(cols) ? Math.floor(cols) : 80, 20)
-  const safeRows = Math.max(Number.isFinite(rows) ? Math.floor(rows) : 24, 8)
+  const size = getTerminalSize(cols, rows)
   try {
     const text = endsOnAlternateScreen(data) ? snapshotRenderTail(data).text : data
-    return await renderAndSerialize(text, safeCols, safeRows)
+    return await renderAndSerialize(text, size.cols, size.rows)
   } catch {
     // Headless render / serialize failed — let the caller use the raw replay.
     return null

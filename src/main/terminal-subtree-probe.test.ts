@@ -4,7 +4,6 @@ import {
   parseListeningPids,
   parsePsTree,
   probeSubtreesForLiveWork,
-  subtreeHasLiveProcess,
   subtreeLiveReason,
   type ProcRow,
 } from './terminal-subtree-probe'
@@ -67,12 +66,10 @@ test('terminal-subtree-probe', async () => {
     })
 
     await run('a listening descendant marks the subtree live', () => {
-      assert.equal(subtreeHasLiveProcess(100, PROCS, new Set([103])), true)
       assert.equal(subtreeLiveReason(100, PROCS, new Set([103])), 'listening_port')
     })
 
     await run('a busy descendant (build) marks the subtree live', () => {
-      assert.equal(subtreeHasLiveProcess(300, PROCS, new Set()), true)
       assert.equal(subtreeLiveReason(300, PROCS, new Set()), 'busy_cpu')
     })
 
@@ -83,7 +80,6 @@ test('terminal-subtree-probe', async () => {
     })
 
     await run('only idle stdio helpers → subtree is NOT live (MCP must not block reaping)', () => {
-      assert.equal(subtreeHasLiveProcess(200, PROCS, new Set()), false)
       assert.equal(subtreeLiveReason(200, PROCS, new Set()), null)
     })
 
@@ -92,8 +88,8 @@ test('terminal-subtree-probe', async () => {
       // has a listening descendant (103) so it's true — prove the root-exclusion
       // with a lone shell holding a port and no children.
       assert.equal(
-        subtreeHasLiveProcess(999, [{ pid: 999, ppid: 1, cpuPercent: 0, command: '/bin/zsh -l' }], new Set([999])),
-        false,
+        subtreeLiveReason(999, [{ pid: 999, ppid: 1, cpuPercent: 0, command: '/bin/zsh -l' }], new Set([999])),
+        null,
       )
     })
 
