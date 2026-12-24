@@ -170,22 +170,14 @@ const PRESET_ROW_SELECTOR = '[data-preset-option="true"]'
  * Land focus on the checked preset row when a host opens the menu — the
  * surface is portaled to <body>, so Tab from the trigger would never reach the
  * rows. Shared by the chat composer's pill and the launch panel's pill through
- * `Popover`'s `onOpenAutoFocus`. Popover paints its surface `visibility:
- * hidden` until measured and a hidden element cannot take focus, so the call
- * retries on the next frame once the surface is visible (only jsdom focuses a
- * hidden element, which is why a passing unit test could not see this).
+ * `Popover`'s `onOpenAutoFocus`, which runs once the surface is visible.
  */
 export function focusActivePresetRow(surface: HTMLElement): void {
   const rows = Array.from(surface.querySelectorAll<HTMLButtonElement>(PRESET_ROW_SELECTOR))
   const target =
     rows.find((row) => row.getAttribute('aria-checked') === 'true' && !row.disabled) ??
     rows.find((row) => !row.disabled)
-  if (!target) return
-  target.focus()
-  if (document.activeElement === target) return
-  requestAnimationFrame(() => {
-    if (surface.isConnected) target.focus()
-  })
+  target?.focus()
 }
 
 /**

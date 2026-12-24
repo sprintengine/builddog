@@ -11,6 +11,8 @@ import {
   CloneStep,
   GitLinkGlyph,
   NewProjectGlyph,
+  PAGE_GLYPH,
+  SOURCE_GLYPH,
   useCloneDraft,
   type CloneDraft,
   type ProjectCloneRequest,
@@ -27,8 +29,6 @@ import { copy } from '../../../../../shared/copy'
 
 const words = copy.workspace.agentComposer.projectSourceMenu
 const toastWords = copy.workspace.agentComposer.projectScopePicker
-const SOURCE_GLYPH = 'icon-xs shrink-0 text-[color:var(--text-muted)]'
-const PAGE_GLYPH = 'icon-sm shrink-0 text-[color:var(--text-muted)]'
 
 /** A machine's clone and new project, each handing the folder it made to the host. */
 export type MachineProjectSources = {

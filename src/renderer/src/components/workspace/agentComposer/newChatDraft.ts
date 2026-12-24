@@ -3,6 +3,7 @@ import type { ConversationImageAttachment } from '../../../../../shared/conversa
 import type { AgentCli } from '../../../../../shared/workspace'
 import type { AgentComposerConnector, AgentComposerSelection } from './useAgentComposer'
 import { indexedDbImageVault, memoryImageVault, type PromptStashImageVault } from '../../panels/agentChat/promptStash'
+import { projectFolderKey } from '../../../../../shared/host-paths'
 import { copy } from '../../../../../shared/copy'
 
 // The New chat door's drafts (2026-09-04, and the Drafts list after it).
@@ -528,12 +529,7 @@ export function mergeDraftConnectors(
 }
 
 function sameFolder(a: string | null, b: string | null): boolean {
-  if (a === null || b === null) return a === b
-  return normalizeFolder(a) === normalizeFolder(b)
-}
-
-function normalizeFolder(path: string): string {
-  return path.replace(/\\/g, '/').replace(/\/+$/u, '').toLowerCase()
+  return a === null || b === null ? a === b : projectFolderKey(a) === projectFolderKey(b)
 }
 
 /**

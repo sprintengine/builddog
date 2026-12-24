@@ -68,23 +68,6 @@ function nextCloneId(): string {
   return `project-source-${Date.now().toString(36)}-${cloneSeq}`
 }
 
-/**
- * The hosting popover's open-focus for a project list that leads with its
- * search field: focus goes to the field. `autoFocus` alone lands nowhere — the
- * surface is still hidden while it is first measured, and a hidden field
- * takes no focus — so a miss is tried again on the next frame, once it shows.
- */
-export function focusProjectSearch(surface: HTMLElement): void {
-  const field = surface.querySelector<HTMLInputElement>('input[aria-label^="Search projects"]')
-  if (!field) return
-  field.focus()
-  if (document.activeElement !== field) {
-    requestAnimationFrame(() => {
-      if (field.isConnected) field.focus()
-    })
-  }
-}
-
 export function ProjectSourceMenu({
   options,
   selectedPath,
@@ -742,8 +725,8 @@ export const PROJECT_ROWS_SHOWN = 8
 
 const GIT_PAGE = 'project:git'
 const NEW_PAGE = 'project:new'
-const SOURCE_GLYPH = 'icon-xs shrink-0 text-[color:var(--text-muted)]'
-const PAGE_GLYPH = 'icon-sm shrink-0 text-[color:var(--text-muted)]'
+export const SOURCE_GLYPH = 'icon-xs shrink-0 text-[color:var(--text-muted)]'
+export const PAGE_GLYPH = 'icon-sm shrink-0 text-[color:var(--text-muted)]'
 
 export function GitLinkGlyph({ className }: { className?: string }) {
   return (

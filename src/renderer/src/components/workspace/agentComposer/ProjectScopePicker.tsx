@@ -9,7 +9,7 @@ import { basename } from '../../../utils/paths'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { useProjectColors } from '../../../hooks/useProjectColors'
 import { projectColorKey, resolveProjectColor, type ProjectColor } from '../../../utils/projectColor'
-import { ChipButton, Popover } from '../../ui'
+import { ChipButton, focusSlidingMenu, Popover } from '../../ui'
 import { FolderIdentityIcon } from '../FolderIdentityIcon'
 import {
   folderIdentityKey,
@@ -18,7 +18,6 @@ import {
 } from '../useFolderRepositoryIdentities'
 import { resolveDefaultParentPath } from '../newWorkspace/folderCreation'
 import {
-  focusProjectSearch,
   ProjectSourceMenu,
   type ProjectCloneRequest,
   type ProjectCloneResult,
@@ -207,7 +206,7 @@ export function ProjectScopePicker({
       ariaLabel={words.projectThisAgentRunsIn}
       popupRole="menu"
       placement="bottom-start"
-      onOpenAutoFocus={focusProjectSearch}
+      onOpenAutoFocus={focusSlidingMenu}
       // A long project name gives way before the controls beside it do: the
       // chip may shrink, and its name truncates rather than pushing the
       // Worktree switch off the end of a narrow strip.
