@@ -44,7 +44,7 @@ import {
 import { isDevOnlyModule } from '../../shared/modules/dev-only'
 import type { ModuleRegistryEntry, ModuleRegistrySnapshot } from '../../shared/modules/registry-snapshot'
 import type { McpConnectionContext, McpToolRegistration, McpToolResult } from './mcp-socket-server'
-import { isGuestDevice } from '../../shared/modules/mcp-tools'
+import { isGuestDevice, toolSuccess } from '../../shared/modules/mcp-tools'
 import { getWorkspaceChangeSummary } from '../workspace-change-summary'
 import {
   capLaunchPermissionPreset,
@@ -65,6 +65,7 @@ import { terminalPlainText } from './terminal-plain-text'
 import type { MachineSchedule, MachineScheduleAction, MachineSchedules } from '../../shared/machine-schedules'
 import { copy } from '../../shared/copy'
 import { errorMessage } from '../../shared/errors'
+import { failure } from './tool-results'
 
 // The automation tool surface: agent.launch / agent.status, the terminals,
 // scheduled agents and the extensions this desktop runs. (The
@@ -874,7 +875,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       if ('deferred' in launched) {
         // Answered now, the agent to come: the caller is linked to it when it
         // starts, if it can be, and until then reads agent.status.
-        return success({
+        return toolSuccess({
           agent: deferredAgentProjection(launched.record),
           worktreePath: launched.record.worktree.path,
           worktreeBranch: launched.record.worktree.branch,
@@ -884,7 +885,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
         })
       }
       const linked = link(launched)
-      return success({
+      return toolSuccess({
         agent: agentProjection(launched.workspace, launched.agentId),
         ...(launched.worktreePath ? { worktreePath: launched.worktreePath } : {}),
         ...(launched.worktreeBranch ? { worktreeBranch: launched.worktreeBranch } : {}),
@@ -926,12 +927,12 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       // or it is waiting on its worktree's dependency install to start.
       const deferred = deferredLaunches.get(deferredKey(workspaceId, agentId))
       if (!workspace.agents[agentId] && !agentTerminalSession(workspaceId, agentId)) {
-        if (deferred) return success({ agent: deferredAgentProjection(deferred) })
+        if (deferred) return toolSuccess({ agent: deferredAgentProjection(deferred) })
         return failure('unknown_agent', copy.main.automation.automationTools.agentIsNotKnownIn(agentId, workspaceId))
       }
       // Started after an install: how the install ended stays on the answer,
       // so a caller learns that the agent runs without its dependencies.
-      return success({
+      return toolSuccess({
         agent: { ...agentProjection(workspace, agentId), ...(deferred ? deferredLaunchFields(deferred) : {}) },
         ...(deferred?.outcome?.started && deferred.outcome.notifyParent
           ? { notifyParent: deferred.outcome.notifyParent.linked }
@@ -999,7 +1000,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       }
       // A caller that is not an agent of this app sees no terminals at all.
       const caller = launchCallerOf(context)
-      if (!caller) return success({ terminals: [] })
+      if (!caller) return toolSuccess({ terminals: [] })
       const sessions = await Promise.all(
         backends
           .listTerminalSessions()
@@ -1028,7 +1029,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
             snoozedUntil: (session.workspaceId ? workspaceRows.get(session.workspaceId)?.snoozedUntil : null) || null,
           })),
       )
-      return success({ terminals: sessions })
+      return toolSuccess({ terminals: sessions })
     },
   }
 
@@ -1119,7 +1120,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
         maxChars: TERMINAL_READ_MAX_CHARS,
       })
       const ended = session.activity.kind === 'exited' || session.activity.kind === 'failed' ? session.activity : null
-      return success({
+      return toolSuccess({
         sessionId,
         kind: session.kind,
         workspaceId: session.workspaceId ?? null,
@@ -1275,7 +1276,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
         startedBy: gatewayCallerStarter(context, backends.resolveAgentPermissionPreset, backends.agentStarterOf),
       })
       if (!('agentId' in launched)) return launched
-      return success({
+      return toolSuccess({
         sessionId: launched.session.sessionId,
         workspaceId: launched.workspace.id,
         agentId: launched.agentId,
@@ -1345,7 +1346,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       const matched = all
         .filter((plugin) => provides === undefined || plugin.provides.includes(provides))
         .filter((plugin) => query === undefined || marketplaceEntryMatches(plugin, query))
-      return success({
+      return toolSuccess({
         registryUrl: read.registryUrl,
         state: read.state,
         source: read.source,
@@ -1431,9 +1432,9 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     const done = await backends.machineSchedules.act(found, action)
     if (!done.ok)
       return failure(action === 'run' ? 'scheduled_agent_run_failed' : 'scheduled_agent_invalid', done.message)
-    if (action === 'run') return success({ workspaceId: done.workspaceId, machine: found.machine })
-    if (action === 'delete') return success({ removed: id, machine: found.machine })
-    return success({
+    if (action === 'run') return toolSuccess({ workspaceId: done.workspaceId, machine: found.machine })
+    if (action === 'delete') return toolSuccess({ removed: id, machine: found.machine })
+    return toolSuccess({
       scheduledAgent: machineScheduleForCaller({ ...found, schedule: done.schedule ?? found.schedule }),
     })
   }
@@ -1528,7 +1529,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       if (!('list' in service)) return service
       const pause = service.pausedAll()
       const machines = await backends.machineSchedules?.list()
-      return success({
+      return toolSuccess({
         scheduledAgents: [
           ...service.list().map(scheduledAgentForCaller),
           ...(machines?.schedules ?? []).map(machineScheduleForCaller),
@@ -1614,7 +1615,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       if (!draft.ok) return scheduleRequestFailure(draft)
       const created = await service.create(draft.value)
       if (!created.ok) return failure('scheduled_agent_invalid', created.message)
-      return success({ scheduledAgent: scheduledAgentForCaller(created.agent) })
+      return toolSuccess({ scheduledAgent: scheduledAgentForCaller(created.agent) })
     },
   }
 
@@ -1699,7 +1700,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       if (!change.ok) return scheduleRequestFailure(change)
       const updated = await service.update(id, change.value)
       if (!updated.ok) return failure('scheduled_agent_invalid', updated.message)
-      return success({ scheduledAgent: scheduledAgentForCaller(updated.agent) })
+      return toolSuccess({ scheduledAgent: scheduledAgentForCaller(updated.agent) })
     },
   }
 
@@ -1718,7 +1719,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       const here = await scheduleHere(args, 'delete', context)
       if ('content' in here) return here
       const removed = await here.service.remove(here.id)
-      return removed.ok ? success({ removed: here.id }) : failure('unknown_scheduled_agent', removed.message)
+      return removed.ok ? toolSuccess({ removed: here.id }) : failure('unknown_scheduled_agent', removed.message)
     },
   }
 
@@ -1741,7 +1742,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       const ran = await here.service.runNow(here.id)
       if (!ran.ok) return failure('scheduled_agent_run_failed', ran.message)
       if (!ran.run.ok) return failure('scheduled_agent_run_failed', ran.run.message)
-      return success({ workspaceId: ran.run.workspaceId })
+      return toolSuccess({ workspaceId: ran.run.workspaceId })
     },
   }
 
@@ -1761,7 +1762,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       if ('content' in here) return here
       const paused = await here.service.pause(here.id)
       if (!paused.ok) return failure('scheduled_agent_invalid', paused.message)
-      return success({ scheduledAgent: scheduledAgentForCaller(paused.agent) })
+      return toolSuccess({ scheduledAgent: scheduledAgentForCaller(paused.agent) })
     },
   }
 
@@ -1783,7 +1784,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       if ('content' in here) return here
       const resumed = await here.service.resume(here.id)
       if (!resumed.ok) return failure('scheduled_agent_invalid', resumed.message)
-      return success({ scheduledAgent: scheduledAgentForCaller(resumed.agent) })
+      return toolSuccess({ scheduledAgent: scheduledAgentForCaller(resumed.agent) })
     },
   }
 
@@ -1914,7 +1915,7 @@ export function createExtensionReadTools(backends: ExtensionReadBackends): McpTo
         .filter((record) => args.source === undefined || record.source === args.source)
         .filter((record) => args.enabled === undefined || record.enabled === args.enabled)
         .map((record) => record.report)
-      return success({
+      return toolSuccess({
         channel: collected.snapshot.channel,
         capturedAt: new Date(collected.snapshot.capturedAt).toISOString(),
         modules,
@@ -1957,7 +1958,7 @@ export function createExtensionReadTools(backends: ExtensionReadBackends): McpTo
         .listModuleContributedTools()
         .filter((tool) => tool.moduleId === id)
         .map((tool) => tool.toolName)
-      return success({
+      return toolSuccess({
         channel: collected.snapshot.channel,
         capturedAt: new Date(collected.snapshot.capturedAt).toISOString(),
         module: {
@@ -1976,12 +1977,6 @@ export function createExtensionReadTools(backends: ExtensionReadBackends): McpTo
   return [moduleList, moduleStatus]
 }
 
-// One terminal session as terminal.list reports it: enough to choose one and
-// say what it is doing, and nothing about its contents.
-//
-// `processAlive` and `suspended` are separate on purpose: a paused agent is not
-// running (its pty was killed to reclaim memory) but is not gone either, and a
-// caller that collapsed the two would treat a parked agent as finished.
 /**
  * The checkout a terminal works in, summarised the way the sidebar row is:
  * branch, `+n −n`, and the scope that says whose changes they are (`worktree` —
@@ -2018,6 +2013,12 @@ async function terminalGitSummary(session: TerminalSessionSnapshot): Promise<{
   }
 }
 
+// One terminal session as terminal.list reports it: enough to choose one and
+// say what it is doing, and nothing about its contents.
+//
+// `processAlive` and `suspended` are separate on purpose: a paused agent is not
+// running (its pty was killed to reclaim memory) but is not gone either, and a
+// caller that collapsed the two would treat a parked agent as finished.
 function terminalSessionProjection(session: TerminalSessionSnapshot): Record<string, unknown> {
   return {
     sessionId: session.sessionId,
@@ -2190,22 +2191,6 @@ function marketplaceEntryProjection(plugin: MarketplacePluginEntry): Record<stri
     // deliberately absent rather than guessed.
     signed: Boolean(plugin.signature),
     ...(plugin.source ? { bundleSource: plugin.source } : {}),
-  }
-}
-
-function success(structured: Record<string, unknown>): McpToolResult {
-  return {
-    content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
-    structuredContent: structured,
-  }
-}
-
-function failure(code: string, message: string): McpToolResult {
-  const structured = { error: { code, message } }
-  return {
-    content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
-    structuredContent: structured,
-    isError: true,
   }
 }
 

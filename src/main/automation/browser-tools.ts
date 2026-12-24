@@ -12,6 +12,7 @@ import type { McpConnectionContext, McpToolRegistration, McpToolResult } from '.
 import type { ActionEntry, BrowserControl, BrowserControlError } from '../browser/browser-control'
 import type { BrowserRecorder, FinishedRecording } from '../browser/browser-recorder'
 import { copy } from '../../shared/copy'
+import { failure } from './tool-results'
 
 // The `browser.*` gateway tools (browser-pane epic, child 6): an agent's view
 // of the workspace pane's browser tabs — the SAME tabs the person sees, not a
@@ -100,15 +101,6 @@ function success(structured: Record<string, unknown>, image?: { data: string; mi
       ...(image ? [{ type: 'image' as const, data: image.data, mimeType: image.mimeType }] : []),
     ],
     structuredContent: structured,
-  }
-}
-
-function failure(code: string, message: string): McpToolResult {
-  const structured = { error: { code, message } }
-  return {
-    content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
-    structuredContent: structured,
-    isError: true,
   }
 }
 
