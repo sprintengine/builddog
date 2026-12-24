@@ -10,7 +10,7 @@ import {
   type ServerResponse,
 } from 'node:http'
 import { connect, type Socket } from 'node:net'
-import type { Duplex } from 'node:stream'
+import { pipeline, type Duplex } from 'node:stream'
 
 import { hashSecret, secretsMatch } from '../../main/automation/tailnet/secret-hash'
 import { copy } from '../../shared/copy'
@@ -304,7 +304,8 @@ export function createPreviewProxy(options: PreviewProxyOptions): PreviewProxy {
             response.writeHead(answer.statusCode ?? 502, answer.statusMessage, returnedHeaders(answer, request))
             // Server-sent events and streamed pages go out as they arrive.
             response.flushHeaders()
-            answer.pipe(response)
+            // A dev server that goes in the middle ends the browser's side too, so that a page's stream connects again.
+            pipeline(answer, response, () => undefined)
           },
         )
         upstream.on('error', (error) => {

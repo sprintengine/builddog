@@ -27,6 +27,12 @@ beforeEach(async () => {
       response.end('no policy')
       return
     }
+    if (request.url === '/events') {
+      devSockets.push(request.socket)
+      response.writeHead(200, { 'Content-Type': 'text/event-stream' })
+      response.write('data: hello\n\n')
+      return
+    }
     if (request.url === '/redirect') {
       response.writeHead(302, { Location: `http://localhost:${devPort}/next?x=1` })
       response.end()
@@ -263,4 +269,22 @@ test('a tab on localhost enters its preview on localhost, and redirects stay the
   const cookie = (entered.headers['set-cookie']?.[0] ?? '').split(';')[0]
   const redirected = await ask('/redirect', { Cookie: cookie, Host: `localhost:${proxy.port()}` })
   expect(redirected.headers.location).toBe(`http://localhost:${proxy.port()}/next?x=1`)
+})
+
+test('a stream ends for the browser when the dev server goes, so that its page connects again', async () => {
+  const cookie = await enter()
+  await new Promise<void>((resolve, reject) => {
+    const req = httpRequest(
+      { host: '127.0.0.1', port: proxy.port() ?? 0, path: '/events', headers: { cookie } },
+      (res) => {
+        res.once('data', () => {
+          for (const socket of devSockets) socket.destroy()
+        })
+        res.on('error', () => undefined)
+        res.on('close', resolve)
+      },
+    )
+    req.on('error', reject)
+    req.end()
+  })
 })
