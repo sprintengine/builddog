@@ -5,6 +5,7 @@ import { copy } from '../../../../shared/copy'
 import type { EnvironmentEntry } from '../../../../shared/environments'
 import type { MachineKind } from '../../../../shared/machine-identity'
 import { addedByWords, placeSentence, placeViews, type PlaceView } from '../../../../shared/place-states'
+import { errorMessage } from '../../../../shared/errors'
 import { clientSupports } from '../../clientCapabilities'
 import { useMachineNamer } from '../../hooks/useMachineIdentity'
 import { useSharedPlaces } from '../../hooks/useSharedPlaces'
@@ -112,9 +113,7 @@ export function useOpenLearnedPlace(): {
       .then((opened) => {
         if (!opened.ok) setScreen({ place, reason: opened.reason, canRetry: true })
       })
-      .catch((error: unknown) =>
-        setScreen({ place, reason: error instanceof Error ? error.message : String(error), canRetry: true }),
-      )
+      .catch((error: unknown) => setScreen({ place, reason: errorMessage(error), canRetry: true }))
       .finally(() => mark(place.id, false))
   }, [])
   return {

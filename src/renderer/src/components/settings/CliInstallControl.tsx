@@ -6,6 +6,7 @@ import { useAnsiPlainText } from '../../hooks/useAnsiPlainText'
 import { GhostButton, InlineNotice, LifecycleGlyph, PrimaryButton, Select, Spinner, type SelectItem } from '../ui'
 import { agentSettingsApi } from '../../studio/agentSettings'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 export type CliInstallControlProps = {
   cli: string
@@ -252,7 +253,7 @@ export function CliInstallControl({
       }
     } catch (error) {
       if (mountedRef.current) {
-        setInstallError(error instanceof Error ? error.message : String(error))
+        setInstallError(errorMessage(error))
       }
     } finally {
       unsubscribe()

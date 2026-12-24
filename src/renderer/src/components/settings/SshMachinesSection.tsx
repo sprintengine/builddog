@@ -21,6 +21,7 @@ import { SettingsRow, SettingToggle } from './SettingsAtoms'
 import { showToast } from '../../store/toastStore'
 import { isImeKey } from '../../utils/imeKey'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // An SSH machine's parts of Settings › Machines (phase 8): its row's own
 // actions, its detail, and the dialog that adds one. The row itself is the
@@ -225,7 +226,7 @@ export function useSshMachineMenu(
         destructive: true,
         onSelect: () =>
           void forgetSshMachine(machine, machines, api, confirmDialog).then(report, (error: unknown) =>
-            report(error instanceof Error ? error.message : String(error)),
+            report(errorMessage(error)),
           ),
       },
     ]
@@ -253,7 +254,7 @@ function SshDiagnosticsDialog({
       .sshEnvironmentDiagnostics(machine.id)
       .then(
         (read) => read,
-        (error: unknown) => ({ ok: false as const, message: error instanceof Error ? error.message : String(error) }),
+        (error: unknown) => ({ ok: false as const, message: errorMessage(error) }),
       )
       .then((read) => {
         if (current) setResult(read)
@@ -491,7 +492,7 @@ function AddSshMachineForm({ api, onAdded }: { api: Api; onAdded: () => void }):
       // The person's own press, so ssh may ask them (a new host key, a password) in this app's dialogs.
       if (result.id) void api.sshEnvironmentConnect(result.id).catch(() => undefined)
     } catch (thrown) {
-      setError(thrown instanceof Error ? thrown.message : String(thrown))
+      setError(errorMessage(thrown))
     } finally {
       setBusy(false)
     }

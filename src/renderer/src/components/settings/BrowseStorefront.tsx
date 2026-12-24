@@ -26,6 +26,7 @@ import {
 import { extensionsApi, windowHasStudio } from '../../studio/extensions'
 import { useArtworkSrc } from '../../studio/remoteArtwork'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // The registry plugin detail panel + trust-gate install flow, rendered by the
 // Connectors surface next to its browse rows. The detail data comes from the
@@ -97,7 +98,7 @@ export function PluginDetailPanel({
       } catch (error) {
         setFlow({
           status: 'error',
-          message: error instanceof Error ? error.message : appCopy.settings.browseStorefront.theInstallCouldNotBe,
+          message: errorMessage(error, appCopy.settings.browseStorefront.theInstallCouldNotBe),
         })
       }
     },
@@ -116,7 +117,7 @@ export function PluginDetailPanel({
     } catch (error) {
       setFlow({
         status: 'error',
-        message: error instanceof Error ? error.message : appCopy.settings.browseStorefront.couldNotVerifyThisExtension,
+        message: errorMessage(error, appCopy.settings.browseStorefront.couldNotVerifyThisExtension),
       })
       return
     }

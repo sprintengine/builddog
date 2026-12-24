@@ -136,6 +136,7 @@ import { DogGlyph } from '../dog/DogGlyph'
 import { agentSkillsApi } from '../../studio/agentSkills'
 import { gitApi } from '../../studio/git'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import { policedSetting, useManagedPolicy } from '../../studio/managedPolicy'
 
 interface Props {
@@ -560,7 +561,7 @@ export function VersionControlSections({ githubToken }: { githubToken: React.Rea
       // keep whatever they had already resolved; only the ones with no answer
       // read as unknown.
       setProbeStatus('error')
-      setProbeError(error instanceof Error ? error.message : String(error))
+      setProbeError(errorMessage(error))
     } finally {
       setChecking(false)
     }
@@ -1042,9 +1043,7 @@ export default function SettingsPanel({
       setGithubTokenEditing(false)
       setGithubTokenMessage(appCopy.settings.settingsPanel.savedBuildDogCanNowRead)
     } catch (error) {
-      setGithubTokenMessage(
-        error instanceof Error ? error.message : appCopy.settings.settingsPanel.couldNotSaveTheGitHub,
-      )
+      setGithubTokenMessage(errorMessage(error, appCopy.settings.settingsPanel.couldNotSaveTheGitHub))
     } finally {
       setGithubTokenPending(false)
     }
@@ -1064,9 +1063,7 @@ export default function SettingsPanel({
           : appCopy.settings.settingsPanel.gitHubTokenCleared,
       )
     } catch (error) {
-      setGithubTokenMessage(
-        error instanceof Error ? error.message : appCopy.settings.settingsPanel.couldNotClearTheGitHub,
-      )
+      setGithubTokenMessage(errorMessage(error, appCopy.settings.settingsPanel.couldNotClearTheGitHub))
     } finally {
       setGithubTokenPending(false)
     }

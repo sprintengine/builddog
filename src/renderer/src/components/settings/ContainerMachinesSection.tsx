@@ -5,6 +5,7 @@ import type { SshEnvironmentSummary } from '../../../../shared/ssh-environments'
 import { GhostButton, InlineNotice, OutlineButton, useConfirmDialog } from '../ui'
 import { SettingsRow } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // Containers in Settings › Machines (docs/design/container-chats.md). A
 // container that a person made by hand, before containers were made only for
@@ -146,7 +147,7 @@ export async function deleteContainer(
 ): Promise<{ deleted: boolean; message: string | null }> {
   const work = await api.containerUnpushed(machine.id).catch((error: unknown): ContainerUnpushed => ({
     ok: false,
-    message: error instanceof Error ? error.message : String(error),
+    message: errorMessage(error),
   }))
   const yes = await askFirst({
     title: copy.settings.containerMachinesSection.delete(machine.label),

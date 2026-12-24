@@ -45,6 +45,7 @@ import { agentSettingsApi } from '../../studio/agentSettings'
 import { windowChatServices } from '../panels/agentChat/windowChat'
 import type { ConversationSecretStatusResult } from '../../../../shared/electron-api'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // The bare shell runtime is the machine's own `sh`, not a CLI this app
 // installs or updates. Asked `--version`, bash answers with its whole banner
@@ -177,7 +178,7 @@ export function useAgentCliRuns(): AgentCliRuns {
           }
         }
       } catch (error) {
-        outcome = { error: error instanceof Error ? error.message : String(error), at: Date.now() }
+        outcome = { error: errorMessage(error), at: Date.now() }
       }
       setModelRefresh((current) => {
         const running = { ...current.running }
@@ -230,7 +231,7 @@ export function useAgentCliRuns(): AgentCliRuns {
       try {
         result = await api.cliUpdate(cli, runtime)
       } catch (caught) {
-        error = caught instanceof Error ? caught.message : String(caught)
+        error = errorMessage(caught)
       } finally {
         unsubscribe()
         if (timer) clearTimeout(timer)

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import type { StudioCatalogueView } from '../../../../../packages/studio-protocol/src/public'
 import { extensionCatalogueApi, type ExtensionCatalogueApi } from '../../studio/extensionCatalogue'
 import { windowCatalogueLifecycle, type ModuleLifecycleClient } from '../../studio/moduleLifecycle'
@@ -33,7 +34,7 @@ export function useExtensionCatalogues(
         setCatalogues(listed)
         setError(null)
       } catch (caught) {
-        if (fetchedFor.current === api) setError(caught instanceof Error ? caught.message : String(caught))
+        if (fetchedFor.current === api) setError(errorMessage(caught))
       } finally {
         setLoading(false)
       }

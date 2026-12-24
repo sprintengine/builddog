@@ -21,6 +21,7 @@ import { useStableCallback } from '../../hooks/useStableCallback'
 import { useDeleteSettledChats } from '../../hooks/useDeleteSettledChats'
 import { settleEnvironmentChat } from '../../studio/environmentChatRecords'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 const SETTLED_PAGE = 100
 
@@ -135,7 +136,7 @@ export function SettledChatsSection({
           if (answer.ok) refresh(where.route)
           else refused(answer.message)
         })
-        .catch((error: unknown) => refused(error instanceof Error ? error.message : String(error)))
+        .catch((error: unknown) => refused(errorMessage(error)))
     },
     [setWorkspaceSettled, refresh],
   )

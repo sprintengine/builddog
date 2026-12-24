@@ -68,6 +68,7 @@ import { windowStudioIsAnotherMachine } from '../../studio/windowStudioClient'
 import { machineRouteOfPath } from '../../../../shared/machine-spelling'
 import { isMachinePath } from '../../../../shared/machine-paths'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import { useSizeAttributes, type SizeAttributes } from '../../hooks/useSizeAttributes'
 
 /**
@@ -230,7 +231,7 @@ export function WorktreesSettingsTab({
         setNow(Date.now())
       } catch (error) {
         if (mounted.current && sequence >= appliedRead.current) {
-          setLoadError(error instanceof Error ? error.message : String(error))
+          setLoadError(errorMessage(error))
         }
       } finally {
         if (measure) measuringNow.current -= 1
@@ -257,9 +258,7 @@ export function WorktreesSettingsTab({
           mounted.current &&
           setResult({
             tone: 'error',
-            text: appCopy.settings.worktreesSettingsTab.couldNotReadThePoolsSettings(
-              error instanceof Error ? error.message : String(error),
-            ),
+            text: appCopy.settings.worktreesSettingsTab.couldNotReadThePoolsSettings(errorMessage(error)),
           }),
       )
     let timer: ReturnType<typeof setTimeout> | null = null
@@ -316,7 +315,7 @@ export function WorktreesSettingsTab({
       // A lower limit removes worktrees at once.
       void read(false)
     } catch (error) {
-      setResult({ tone: 'error', text: error instanceof Error ? error.message : String(error) })
+      setResult({ tone: 'error', text: errorMessage(error) })
     }
   }
 
@@ -363,9 +362,7 @@ export function WorktreesSettingsTab({
       .then((saved) => {
         if (mounted.current) setMachineSettings((current) => new Map(current).set(route, saved))
       })
-      .catch((error: unknown) =>
-        setResult({ tone: 'error', text: error instanceof Error ? error.message : String(error) }),
-      )
+      .catch((error: unknown) => setResult({ tone: 'error', text: errorMessage(error) }))
   }
 
   const cancelInstall = async (install: WorktreeDependencyInstallView) => {
@@ -393,7 +390,7 @@ export function WorktreesSettingsTab({
       )
       return outcome.ok
     } catch (error) {
-      setResult({ tone: 'error', text: error instanceof Error ? error.message : String(error) })
+      setResult({ tone: 'error', text: errorMessage(error) })
       return false
     } finally {
       if (mounted.current) {

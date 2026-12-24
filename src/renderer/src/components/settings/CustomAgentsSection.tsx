@@ -8,6 +8,7 @@ import type {
 } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
 import { policyAllowsCustomAgents } from '../../../../shared/policy/policy-limits'
+import { errorMessage } from '../../../../shared/errors'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { agentSettingsApi } from '../../studio/agentSettings'
 import { useManagedPolicy } from '../../studio/managedPolicy'
@@ -41,8 +42,6 @@ import { SettingCard, SettingsSectionTitle } from './SettingsAtoms'
 const words = copy.settings.customAgentsSection
 const NEW = 'new'
 const REGISTRY = 'registry'
-
-const said = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 type Installable = { id: string; name: string; version: string }
 
@@ -82,7 +81,7 @@ export function useCustomAgentInstall() {
         await refreshNewChat()
       } else setNotInstalled({ name: agent.name, message: result.message, output: result.output })
     } catch (error) {
-      setNotInstalled({ name: agent.name, message: said(error) })
+      setNotInstalled({ name: agent.name, message: errorMessage(error) })
     }
     setInstalling(null)
     setEnded((count) => count + 1)
@@ -114,7 +113,7 @@ export function CustomAgentsSection({
       setAgents(await agentSettingsApi.customAgentsList())
       setProblem(null)
     } catch (error) {
-      setProblem(said(error))
+      setProblem(errorMessage(error))
     }
   }, [])
   // An agent's version in the registry may be another one after a failure, too.
@@ -131,7 +130,7 @@ export function CustomAgentsSection({
       if (!saved.ok) return { message: saved.message, output: saved.output }
       run.saved(saved)
     } catch (error) {
-      return { message: said(error) }
+      return { message: errorMessage(error) }
     }
     await changed()
     return null
@@ -157,7 +156,7 @@ export function CustomAgentsSection({
     try {
       await agentSettingsApi.customAgentsRemove(agent.id)
     } catch (error) {
-      return { message: said(error) }
+      return { message: errorMessage(error) }
     }
     run.clear()
     await changed()

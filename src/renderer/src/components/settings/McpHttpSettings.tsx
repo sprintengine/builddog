@@ -8,6 +8,7 @@ import { formatRelativeMsAgo } from '../../utils/relativeTime'
 import { Field, GhostButton, InlineNotice, Input, OutlineButton, PrimaryButton, useConfirmDialog } from '../ui'
 import { SettingCard, SettingsRow } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // Settings → MCPs: the gateway over loopback HTTP, for an MCP client that
 // takes a URL. Each client gets a token of its own, named for it here, and
@@ -60,7 +61,7 @@ export function McpHttpSettings({ rows }: { rows?: ReactNode }) {
       setCopied(made.client.name)
       setName(null)
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : copy.settings.mcpHttpSettings.theTokenCouldNotBe)
+      setError(errorMessage(failure, copy.settings.mcpHttpSettings.theTokenCouldNotBe))
     }
   }
 
