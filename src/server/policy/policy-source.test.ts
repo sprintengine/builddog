@@ -146,7 +146,7 @@ const regOutput = [
 
 test('the registry is read into the policy by the types that the schema gives each key', () => {
   const tree = parseRegQuery(regOutput, 'HKLM\\SOFTWARE\\Policies\\BuildDog')
-  assert.deepEqual(registryToPolicy(tree, MANAGED_POLICY_SCHEMA, ''), {
+  assert.deepEqual(registryToPolicy(tree, MANAGED_POLICY_SCHEMA), {
     version: 1,
     organization: 'Acme Corp',
     limits: {

@@ -1,8 +1,9 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type { StudioManagedPolicy } from '../../../packages/studio-protocol/src/public'
 import type { ManagedPolicy } from '../../shared/policy/policy-schema'
+import { writeFileAtomic } from '../platform/atomic-file'
 import {
   deliveredPolicy,
   nodePolicySourceDeps,
@@ -81,11 +82,9 @@ export async function recordLoadedPolicy(dataDir: string): Promise<void> {
     fingerprint: current.state === 'managed' ? current.fingerprint : null,
     ...(current.state === 'managed' && current.source.kind === 'delivered' ? { delivered: true } : {}),
   }
-  const target = join(dataDir, LOADED_POLICY_FILE)
   try {
     await mkdir(join(dataDir, 'run'), { recursive: true, mode: 0o700 })
-    await writeFile(`${target}.tmp`, `${JSON.stringify(record)}\n`, { mode: 0o600 })
-    await rename(`${target}.tmp`, target)
+    await writeFileAtomic(join(dataDir, LOADED_POLICY_FILE), `${JSON.stringify(record)}\n`, { mode: 0o600 })
   } catch {
     // Only `policy show` reads it, and it says that it cannot tell.
   }

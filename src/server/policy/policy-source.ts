@@ -190,6 +190,13 @@ export async function readMachinePolicy(deps: PolicySourceDeps): Promise<Machine
   }
 }
 
+/** Refuse a policy that is not a plain file which root owns and nobody else can change. */
+function mustBeRootsFile(facts: FileFacts, location: string): void {
+  if (facts.isSymbolicLink || !facts.isFile) refuse(location, copy.server.policy.notAPlainFile)
+  if (facts.uid !== 0) refuse(location, copy.server.policy.notOwnedByRoot)
+  if ((facts.mode & 0o022) !== 0) refuse(location, copy.server.policy.writableByOthers)
+}
+
 // --- macOS ---------------------------------------------------------------
 
 async function readMacProfile(deps: PolicySourceDeps): Promise<MachinePolicy> {
@@ -203,9 +210,7 @@ async function readMacProfile(deps: PolicySourceDeps): Promise<MachinePolicy> {
     // The system writes managed preferences as root. A file there that root
     // did not write, or that someone else can change, was not put there by
     // the device's management.
-    if (facts.isSymbolicLink || !facts.isFile) refuse(location, copy.server.policy.notAPlainFile)
-    if (facts.uid !== 0) refuse(location, copy.server.policy.notOwnedByRoot)
-    if ((facts.mode & 0o022) !== 0) refuse(location, copy.server.policy.writableByOthers)
+    mustBeRootsFile(facts, location)
     const converted = await deps.run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '--', location])
     if (converted.code !== 0) refuse(location, copy.server.policy.unreadable(converted.stdout.trim()))
     const document = parseJson(converted.stdout, location)
@@ -233,9 +238,7 @@ async function readLinuxFile(deps: PolicySourceDeps): Promise<MachinePolicy> {
   const location = POLICY_LINUX_FILE
   const facts = await deps.inspect(location)
   if (!facts) return { state: 'unmanaged' }
-  if (facts.isSymbolicLink || !facts.isFile) refuse(location, copy.server.policy.notAPlainFile)
-  if (facts.uid !== 0) refuse(location, copy.server.policy.notOwnedByRoot)
-  if ((facts.mode & 0o022) !== 0) refuse(location, copy.server.policy.writableByOthers)
+  mustBeRootsFile(facts, location)
   // The folder must be root's too, or someone else could swap the file.
   const folder = await deps.inspect(dirname(location))
   if (!folder || folder.isSymbolicLink || folder.uid !== 0 || (folder.mode & 0o022) !== 0)
@@ -263,7 +266,7 @@ async function readWindowsRegistry(deps: PolicySourceDeps): Promise<MachinePolic
     refuse(location, copy.server.policy.unreadable(queried.stdout.trim()))
   }
   const tree = parseRegQuery(queried.stdout, location)
-  return managed(registryToPolicy(tree, MANAGED_POLICY_SCHEMA, ''), { kind: 'windows-registry', location })
+  return managed(registryToPolicy(tree, MANAGED_POLICY_SCHEMA), { kind: 'windows-registry', location })
 }
 
 /** A registry key as `reg query /s` prints it: its values, and its subkeys by name. */
@@ -322,21 +325,19 @@ export function parseRegQuery(output: string, rootPath: string): RegistryKey {
  * that the schema does not expect is passed on as text, so that the check
  * that follows names it.
  */
-export function registryToPolicy(key: RegistryKey, field: PolicyField, path: string): unknown {
-  if (field.kind === 'object' || field.kind === 'record' || field.kind === 'map') {
-    const document: Record<string, unknown> = {}
-    for (const [name, value] of key.values) {
-      const child = childField(field, name)
-      document[name] = child ? registryValue(value, child) : value.data
-    }
-    for (const [name, sub] of key.keys) {
-      const child = childField(field, name)
-      if (child?.kind === 'list') document[name] = listFromKey(sub)
-      else document[name] = registryToPolicy(sub, child ?? { kind: 'object', doc: '', fields: {} }, `${path}\\${name}`)
-    }
-    return document
+export function registryToPolicy(key: RegistryKey, field: PolicyField): unknown {
+  if (field.kind !== 'object' && field.kind !== 'record' && field.kind !== 'map') return undefined
+  const document: Record<string, unknown> = {}
+  for (const [name, value] of key.values) {
+    const child = childField(field, name)
+    document[name] = child ? registryValue(value, child) : value.data
   }
-  return undefined
+  for (const [name, sub] of key.keys) {
+    const child = childField(field, name)
+    if (child?.kind === 'list') document[name] = listFromKey(sub)
+    else document[name] = registryToPolicy(sub, child ?? { kind: 'object', doc: '', fields: {} })
+  }
+  return document
 }
 
 function childField(field: PolicyField, name: string): PolicyField | undefined {
