@@ -17,6 +17,7 @@ import type { MeshEvent, TailnetForgetMachineResult } from '../../shared/tailnet
 import type { TailnetApprovePairRequestResult } from './tailnet/tailnet-service'
 import type { TailnetPeerScan } from '../../shared/tailnet-peers'
 import { createGatewayAuditStore, isAuditedCall, type GatewayAuditStore } from './gateway-audit'
+import type { McpToolCallEvent } from './mcp-dispatch'
 import { createMcpSocketServer, type McpSocketServerOptions } from './mcp-socket-server'
 import { createMcpHttpServer, MCP_HTTP_PATH, type McpHttpServer } from './mcp-http-server'
 import { createMcpHttpTokenStore, MCP_HTTP_FILE, type McpHttpTokenStore } from './mcp-http-tokens'
@@ -171,6 +172,23 @@ export function createAutomationService(options: AutomationServiceOptions) {
     return audit
   }
 
+  /**
+   * Keep one call, from whichever door it came through, if it is one the audit
+   * keeps. A client tool is classified by its own offer, which the calling
+   * connection was listed; a token refused at the tailnet's door is kept too,
+   * though nothing ran.
+   */
+  function auditCall({ context, tool, ...call }: McpToolCallEvent): void {
+    if (
+      !isAuditedCall(
+        tool,
+        isStudioGatewayMutation(tool, () => options.resolveGatewayTools(context)),
+      )
+    )
+      return
+    auditStore().record({ connection: context.metadata, tool, ...call })
+  }
+
   function tailnetService(): TailnetRemoteService {
     tailnet ??= createTailnetRemoteService({
       resolveUserDataDir: options.resolveUserDataDir,
@@ -191,17 +209,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
       ...(options.tailnetBindAddress === undefined
         ? {}
         : { resolveBindAddress: () => options.tailnetBindAddress ?? null }),
-      onToolCall: ({ context, tool, args, durationMs, result, error, servedBy }) => {
-        // A token refused at the door is kept too, though nothing ran.
-        if (
-          !isAuditedCall(
-            tool,
-            isStudioGatewayMutation(tool, () => options.resolveGatewayTools(context)),
-          )
-        )
-          return
-        auditStore().record({ connection: context.metadata, tool, args, durationMs, result, error, servedBy })
-      },
+      onToolCall: auditCall,
       onEvent: (payload) => announce(tailnetListeners, payload, options.onTailnetEvent),
       // The reverse half of a both-ways pairing lands in the mesh: the
       // machine that just asked to drive this one can now be driven back.
@@ -245,24 +253,13 @@ export function createAutomationService(options: AutomationServiceOptions) {
     if (server?.isRunning()) return
     const userDataDir = options.resolveUserDataDir()
     socketPath = resolveSocketPath(userDataDir)
-    const audit = auditStore()
     const next = createMcpSocketServer({
       socketPath,
       serverName: STUDIO_MCP_SERVER_ID,
       serverVersion: options.appVersion,
       resolveTools: options.resolveGatewayTools,
       ...(options.clientTools ? { clientTools: options.clientTools } : {}),
-      onToolCall: ({ context, tool, args, durationMs, result, error, servedBy }) => {
-        // A client tool is classified by its own offer, which this connection was listed.
-        if (
-          !isAuditedCall(
-            tool,
-            isStudioGatewayMutation(tool, () => options.resolveGatewayTools(context)),
-          )
-        )
-          return
-        audit.record({ connection: context.metadata, tool, args, durationMs, result, error, servedBy })
-      },
+      onToolCall: auditCall,
       // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       log: (text) => warn('Automation server', text),
       ...(options.holdsDataDir ? { mayRemoveStaleSocket: options.holdsDataDir } : {}),
@@ -300,16 +297,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
       resolveTools: options.resolveGatewayTools,
       ...(options.clientTools ? { clientTools: options.clientTools } : {}),
       authenticate: (token) => httpTokenStore().authenticate(token),
-      onToolCall: ({ context, tool, args, durationMs, result, error, servedBy }) => {
-        if (
-          !isAuditedCall(
-            tool,
-            isStudioGatewayMutation(tool, () => options.resolveGatewayTools(context)),
-          )
-        )
-          return
-        auditStore().record({ connection: context.metadata, tool, args, durationMs, result, error, servedBy })
-      },
+      onToolCall: auditCall,
       // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       log: (text) => warn('BuildDog MCP over HTTP', text),
     })
