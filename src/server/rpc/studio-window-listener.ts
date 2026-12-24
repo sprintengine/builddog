@@ -10,6 +10,7 @@ import type { StudioRpcConnection } from './studio-rpc-connection'
 import type { StudioAuthenticator } from './studio-rpc-types'
 import type { StudioGrant, StudioScope } from '../../../packages/studio-protocol/src/public'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // Studio's own windows reach their server here: a WebSocket on 127.0.0.1, the
 // Studio protocol on `/ws` and nothing else. A loopback port is open to every
@@ -112,9 +113,6 @@ export type StudioWindowListener = {
 /** How long a carried device waits before it connects again, once the desktop that carried it has gone. */
 const OWNER_GONE_RETRY_MS = 1_000
 
-type Outstanding = { windowKey: string; origin: string; mintedAt: number }
-type OutstandingDevice = StudioDeviceTicketRequest & { mintedAt: number }
-
 /** The path a carried device's socket is served on. */
 const DEVICE_SOCKET_PATH = '/device'
 
@@ -132,19 +130,39 @@ function hostName(host: string | undefined): string | null {
   }
 }
 
-/**
- * The socket comes from the document the ticket was minted for. A page loaded
- * from a file says `file://` (checked with this repository's Electron); `null`
- * is any opaque origin (a sandboxed frame, a `data:` page), so it is refused.
- */
-function originMatches(presented: string | undefined, expected: string): boolean {
-  return presented !== undefined && presented === expected
+/** Tickets waiting for their socket, each good once and held by its hash alone. */
+function createTicketBook<Entry>(now: () => number) {
+  const waiting = new Map<string, { entry: Entry; mintedAt: number }>()
+  const prune = () => {
+    const cutoff = now() - WINDOW_TICKET_TTL_MS
+    for (const [hash, { mintedAt }] of waiting) if (mintedAt < cutoff) waiting.delete(hash)
+    while (waiting.size > MAX_OUTSTANDING_TICKETS) waiting.delete(waiting.keys().next().value!)
+  }
+  return {
+    mint(entry: Entry): string {
+      prune()
+      const ticket = mintStudioTicket()
+      waiting.set(hashTicket(ticket), { entry, mintedAt: now() })
+      return ticket
+    },
+    /** What the ticket was minted for. It is spent by being presented, whatever happens next. */
+    spend(ticket: string): Entry | null {
+      prune()
+      const hash = hashTicket(ticket)
+      const held = waiting.get(hash)
+      waiting.delete(hash)
+      return held?.entry ?? null
+    },
+    void(which: (entry: Entry) => boolean): void {
+      for (const [hash, { entry }] of waiting) if (which(entry)) waiting.delete(hash)
+    },
+  }
 }
 
 export function createStudioWindowListener(options: StudioWindowListenerOptions): StudioWindowListener {
   const now = options.now ?? Date.now
-  const outstanding = new Map<string, Outstanding>()
-  const devices = new Map<string, OutstandingDevice>()
+  const windows = createTicketBook<StudioWindowTicketRequest>(now)
+  const devices = createTicketBook<StudioDeviceTicketRequest>(now)
   const connections = new Map<string, StudioRpcConnection[]>()
   // A carried device's connections, by the desktop's connection that asked for them.
   const carried = new Map<string, StudioRpcConnection[]>()
@@ -153,29 +171,12 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
   let listening: Promise<number> | null = null
   let stopped = false
 
-  function prune(): void {
-    const cutoff = now() - WINDOW_TICKET_TTL_MS
-    for (const [hash, entry] of outstanding) if (entry.mintedAt < cutoff) outstanding.delete(hash)
-    for (const [hash, entry] of devices) if (entry.mintedAt < cutoff) devices.delete(hash)
-    while (devices.size > MAX_OUTSTANDING_TICKETS) {
-      const oldest = devices.keys().next().value
-      if (oldest === undefined) break
-      devices.delete(oldest)
-    }
-    while (outstanding.size > MAX_OUTSTANDING_TICKETS) {
-      const oldest = outstanding.keys().next().value
-      if (oldest === undefined) break
-      outstanding.delete(oldest)
-    }
-  }
-
-  function admit(windowKey: string, connection: StudioRpcConnection): void {
-    const held = (connections.get(windowKey) ?? []).filter((entry) => !entry.isClosed())
-    held.push(connection)
-    while (held.length > MAX_CONNECTIONS_PER_WINDOW) {
-      held.shift()?.bye('revoked', copy.server.rpc.studioWindowListener.thisWindowOpenedANewer)
-    }
-    connections.set(windowKey, held)
+  /** Hold a connection under who it goes with; answers all of theirs that are still open. */
+  function admit(held: Map<string, StudioRpcConnection[]>, key: string, connection: StudioRpcConnection) {
+    if (connection.isClosed()) return []
+    const theirs = [...(held.get(key) ?? []).filter((entry) => !entry.isClosed()), connection]
+    held.set(key, theirs)
+    return theirs
   }
 
   /** Refuse an upgrade, and say why in the log: the code, never the ticket. */
@@ -186,8 +187,8 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
 
   function handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): void {
     const url = new URL(request.url ?? '/', 'ws://127.0.0.1')
-    if (url.pathname === DEVICE_SOCKET_PATH && options.attachDevice) return handleDevice(url, request, socket, head)
-    if (url.pathname !== WINDOW_SOCKET_PATH) return refuse(socket, 404, 'not_found')
+    const device = url.pathname === DEVICE_SOCKET_PATH && options.attachDevice !== undefined
+    if (!device && url.pathname !== WINDOW_SOCKET_PATH) return refuse(socket, 404, 'not_found')
     // Named by its address, never by a name: a page whose own host name a DNS
     // server rebinds to 127.0.0.1 still says that name here.
     if (hostName(request.headers.host) !== '127.0.0.1') return refuse(socket, 403, 'wrong_host')
@@ -195,36 +196,27 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
     if (!key.ok) return refuse(socket, 400, key.code)
     const ticket = url.searchParams.get('ticket')
     if (!ticket) return refuse(socket, 401, 'ticket_required')
-    prune()
-    const hash = hashTicket(ticket)
-    const entry = outstanding.get(hash)
-    // Spent by being presented, whatever happens next.
-    outstanding.delete(hash)
+    if (device) return admitDevice(ticket, key.key, request, socket, head)
+    const entry = windows.spend(ticket)
     if (!entry) return refuse(socket, 401, 'ticket_spent_or_expired')
-    if (!originMatches(request.headers.origin, entry.origin)) {
+    // The socket comes from the document the ticket was minted for. A page
+    // loaded from a file says `file://` (checked with this repository's
+    // Electron); `null` is any opaque origin (a sandboxed frame, a `data:`
+    // page), so it is refused.
+    if (request.headers.origin !== entry.origin) {
       options.log?.(`window listener expected origin ${entry.origin}, heard ${request.headers.origin ?? 'none'}`)
       return refuse(socket, 403, 'origin_refused')
     }
-    const peer = acceptWebSocket(socket, key.key, head)
-    const connection = options.attach(
-      webSocketStream(peer),
-      createTicketAuthenticator(ticket, { now }),
-      entry.windowKey,
-    )
-    if (!connection.isClosed()) admit(entry.windowKey, connection)
+    const stream = webSocketStream(acceptWebSocket(socket, key.key, head))
+    const connection = options.attach(stream, createTicketAuthenticator(ticket, { now }), entry.windowKey)
+    const held = admit(connections, entry.windowKey, connection)
+    while (held.length > MAX_CONNECTIONS_PER_WINDOW)
+      held.shift()?.bye('revoked', copy.server.rpc.studioWindowListener.thisWindowOpenedANewer)
   }
 
   /** A carried device's socket: the ticket the shell asked for it, no origin at all, and the grant the shell named. */
-  function handleDevice(url: URL, request: IncomingMessage, socket: Duplex, head: Buffer): void {
-    if (hostName(request.headers.host) !== '127.0.0.1') return refuse(socket, 403, 'wrong_host')
-    const key = webSocketKeyOf(request)
-    if (!key.ok) return refuse(socket, 400, key.code)
-    const ticket = url.searchParams.get('ticket')
-    if (!ticket) return refuse(socket, 401, 'ticket_required')
-    prune()
-    const hash = hashTicket(ticket)
-    const entry = devices.get(hash)
-    devices.delete(hash)
+  function admitDevice(ticket: string, key: string, request: IncomingMessage, socket: Duplex, head: Buffer): void {
+    const entry = devices.spend(ticket)
     if (!entry) return refuse(socket, 401, 'ticket_spent_or_expired')
     // A browser always says where its page came from; the desktop that carries a device says nothing.
     if (request.headers.origin !== undefined) return refuse(socket, 403, 'origin_refused')
@@ -236,13 +228,9 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
       // As a device paired with the desktop: the person who paired it let it drive that desktop's chats.
       ceiling: 'bypass',
     }
-    const peer = acceptWebSocket(socket, key.key, head)
-    const connection = options.attachDevice!(
-      webSocketStream(peer),
-      createTicketAuthenticator(ticket, { now, grant: () => grant }),
-    )
-    if (connection.isClosed()) return
-    carried.set(entry.owner, [...(carried.get(entry.owner) ?? []).filter((held) => !held.isClosed()), connection])
+    const stream = webSocketStream(acceptWebSocket(socket, key, head))
+    const connection = options.attachDevice!(stream, createTicketAuthenticator(ticket, { now, grant: () => grant }))
+    admit(carried, entry.owner, connection)
   }
 
   function listen(): Promise<number> {
@@ -255,7 +243,7 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
         try {
           handleUpgrade(request, socket, head)
         } catch (error) {
-          options.log?.(`window listener upgrade: ${error instanceof Error ? error.message : String(error)}`)
+          options.log?.(`window listener upgrade: ${errorMessage(error)}`)
           refuseUpgrade(socket, 400, 'bad_request')
         }
       })
@@ -273,21 +261,19 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
     return listening
   }
 
+  /** Mint a ticket for one connection on `path`, listening first if this is the first. */
+  async function mint<Entry>(path: string, book: { mint(entry: Entry): string }, entry: Entry) {
+    // A server on its way out mints nothing: the window asks again, and finds its successor.
+    if (stopped) throw new Error(copy.server.rpc.studioWindowListener.buildDogIsClosingSoThis)
+    const listeningOn = await listen()
+    // Stopped while it started listening: no ticket for a listener that is gone.
+    if (stopped) throw new Error(copy.server.rpc.studioWindowListener.buildDogIsClosingSoThis)
+    const token = book.mint(entry)
+    return { url: `ws://127.0.0.1:${listeningOn}${path}?ticket=${encodeURIComponent(token)}`, token }
+  }
+
   return {
-    async ticket(request) {
-      // A server on its way out mints nothing: the window asks again, and finds its successor.
-      if (stopped) throw new Error(copy.server.rpc.studioWindowListener.buildDogIsClosingSoThis)
-      const listeningOn = await listen()
-      // Stopped while it started listening: no ticket for a listener that is gone.
-      if (stopped) throw new Error(copy.server.rpc.studioWindowListener.buildDogIsClosingSoThis)
-      prune()
-      const ticket = mintStudioTicket()
-      outstanding.set(hashTicket(ticket), { windowKey: request.windowKey, origin: request.origin, mintedAt: now() })
-      return {
-        url: `ws://127.0.0.1:${listeningOn}${WINDOW_SOCKET_PATH}?ticket=${encodeURIComponent(ticket)}`,
-        token: ticket,
-      }
-    },
+    ticket: ({ windowKey, origin }) => mint(WINDOW_SOCKET_PATH, windows, { windowKey, origin }),
     accept(stream) {
       if (stopped) {
         stream.destroy()
@@ -304,19 +290,10 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
     },
     async deviceTicket(request) {
       if (!options.attachDevice) throw new Error(copy.server.rpc.studioWindowListener.admitsNoDevice)
-      if (stopped) throw new Error(copy.server.rpc.studioWindowListener.buildDogIsClosingSoThis)
-      const listeningOn = await listen()
-      if (stopped) throw new Error(copy.server.rpc.studioWindowListener.buildDogIsClosingSoThis)
-      prune()
-      const ticket = mintStudioTicket()
-      devices.set(hashTicket(ticket), { ...request, scopes: [...request.scopes], mintedAt: now() })
-      return {
-        url: `ws://127.0.0.1:${listeningOn}${DEVICE_SOCKET_PATH}?ticket=${encodeURIComponent(ticket)}`,
-        token: ticket,
-      }
+      return mint(DEVICE_SOCKET_PATH, devices, { ...request, scopes: [...request.scopes] })
     },
     revokeOwner(owner) {
-      for (const [hash, entry] of devices) if (entry.owner === owner) devices.delete(hash)
+      devices.void((entry) => entry.owner === owner)
       // Not a revoke: the device's client connects again, through the desktop's next connection here.
       for (const connection of carried.get(owner) ?? [])
         connection.bye(
@@ -328,7 +305,7 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
     },
     revokeWindow(windowKey) {
       // Main names each document afresh, so a key once revoked is never asked for again.
-      for (const [hash, entry] of outstanding) if (entry.windowKey === windowKey) outstanding.delete(hash)
+      windows.void((entry) => entry.windowKey === windowKey)
       for (const connection of connections.get(windowKey) ?? [])
         connection.bye('revoked', copy.server.rpc.studioWindowListener.thisWindowHasClosedIts)
       connections.delete(windowKey)
@@ -340,8 +317,8 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
       server = null
       port = null
       listening = null
-      outstanding.clear()
-      devices.clear()
+      windows.void(() => true)
+      devices.void(() => true)
       connections.clear()
       carried.clear()
       if (!closing) return
