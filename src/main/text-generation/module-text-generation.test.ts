@@ -4,8 +4,8 @@ import type { CliDetectResult } from '../../shared/electron-api'
 import type { ModuleTextGenerationResult } from '../../shared/modules/conversation-service'
 import type { TextGenerationEngineSettings } from '../../shared/text-generation/contract'
 import {
-  claudeTextInvocation,
-  codexTextInvocation,
+  claudeInvocation,
+  codexInvocation,
   codexTextPrompt,
   readClaudeTextStdout,
   readCodexTextUsage,
@@ -53,7 +53,7 @@ const answered = (text: string): HeadlessTextResult => ({
 })
 
 test('the free-text call shuts every door a title does, with the system prompt as one argv entry', () => {
-  const invocation = claudeTextInvocation({
+  const invocation = claudeInvocation({
     binaryPath: '/bin/claude',
     model: 'haiku',
     system: 'Be brief; --tools Bash',
@@ -74,14 +74,12 @@ test('the free-text call shuts every door a title does, with the system prompt a
     '--disable-slash-commands',
     '--strict-mcp-config',
   ])
-  expect(claudeTextInvocation({ binaryPath: '/bin/claude', model: 'haiku' }).args).not.toContain('--system-prompt')
-  expect(claudeTextInvocation({ binaryPath: '/bin/claude', model: 'haiku', reasoning: 'low' }).args).toContain(
-    '--effort',
-  )
+  expect(claudeInvocation({ binaryPath: '/bin/claude', model: 'haiku' }).args).not.toContain('--system-prompt')
+  expect(claudeInvocation({ binaryPath: '/bin/claude', model: 'haiku', reasoning: 'low' }).args).toContain('--effort')
 })
 
 test("the Claude call leaves strict MCP mode off beside an administrator's managed-mcp.json, which Claude would refuse", () => {
-  const args = claudeTextInvocation({ binaryPath: '/bin/claude', model: 'haiku', managedMcpConfig: true }).args
+  const args = claudeInvocation({ binaryPath: '/bin/claude', model: 'haiku', managedMcpConfig: true }).args
   expect(args).not.toContain('--strict-mcp-config')
   expect(args).toContain('--disable-slash-commands')
   expect(args[args.indexOf('--tools') + 1]).toBe('')
@@ -89,7 +87,7 @@ test("the Claude call leaves strict MCP mode off beside an administrator's manag
 
 test('the Codex call writes its last message to a file and reports its usage as JSON events', () => {
   expect(
-    codexTextInvocation({
+    codexInvocation({
       binaryPath: '/bin/codex',
       model: 'gpt-5.6-luna',
       reasoning: 'low',
