@@ -127,8 +127,6 @@ function readRunLock(runDir: string): LockHolder | null {
   }
 }
 
-const readRecord = readServerRecordFile
-
 /** The start lock: a directory, so it is atomic on any file system; reclaimed from a dead or stuck starter. */
 async function takeStartLock(
   runDir: string,
@@ -322,7 +320,7 @@ export async function startDetached(options: DetachedStartOptions): Promise<numb
       // Another machine on a home shared over NFS: its machine id and its
       // host name both differ (a Mac's host name alone moves with the
       // network). Its pid means nothing here, so it is never signalled.
-      const record = readRecord(runDir)
+      const record = readServerRecordFile(runDir)
       if (record && record.hostId !== readHostId() && holder.hostname !== hostname())
         return fail('other-host', copy.server.bootstrap.detachedStart.aBuildDogServerIsAlready(holder.hostname))
       // A lock from before this container (or machine) last started names a
@@ -331,11 +329,11 @@ export async function startDetached(options: DetachedStartOptions): Promise<numb
       const stale = Boolean(holder.boot && boot && holder.boot !== boot && holder.hostname === hostname())
       if (!stale && isRunning(holder.pid)) {
         if (!options.replace) {
-          options.print(`${READY_MARKER} ${JSON.stringify({ attached: true, record: readRecord(runDir) })}`)
+          options.print(`${READY_MARKER} ${JSON.stringify({ attached: true, record: readServerRecordFile(runDir) })}`)
           return 0
         }
         // Read before it goes: the server removes its record as it stops.
-        const before = readRecord(runDir)?.version
+        const before = readServerRecordFile(runDir)?.version
         await replaceServer(holder.pid, isRunning, sleep)
         replaced = typeof before === 'string' && before ? before : null
       }
@@ -347,7 +345,7 @@ export async function startDetached(options: DetachedStartOptions): Promise<numb
     const started = await launch({ entry: options.entry, appDir: options.appDir, version: options.version })
     if (started.ok) {
       rmSync(join(runDir, FAILED_UPDATE_FILENAME), { force: true })
-      options.print(`${READY_MARKER} ${JSON.stringify({ attached: false, record: readRecord(runDir) })}`)
+      options.print(`${READY_MARKER} ${JSON.stringify({ attached: false, record: readServerRecordFile(runDir) })}`)
       return 0
     }
     if (!replaced || replaced === options.version) return fail('start', started.message)

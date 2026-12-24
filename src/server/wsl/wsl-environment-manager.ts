@@ -160,8 +160,6 @@ export type WslEnvironmentManager = {
   current(distro: string): WslServerConnection | null
   status(distro: string): WslServerStatus
   statuses(): WslServerStatus[]
-  /** Something used this distribution's chats: the idle clock starts again. */
-  touch(distro: string): void
   /**
    * A WSL terminal of this desktop's runs in the distribution: its agent
    * reports, and reaches Studio's tools, through the server, so the server is
@@ -944,10 +942,6 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
       return (await Promise.all(asked)).flat()
     },
     statuses: () => [...handles.values()].map((handle) => handle.status),
-    touch(distro) {
-      const handle = handles.get(distro)
-      if (handle?.server) armIdle(handle)
-    },
     hold(distro, key) {
       const handle = handleOf(distro)
       handle.holds.add(key)

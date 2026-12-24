@@ -6,5 +6,5 @@ export function ensureTree(options: {
   base: string
   name: string
   digest: string
-  files?: Array<{ path: string; b64: string; executable?: boolean }>
+  files?: Array<{ path: string; b64: string }>
 }): { root: string; current: boolean }

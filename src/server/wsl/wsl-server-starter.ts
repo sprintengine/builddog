@@ -70,9 +70,6 @@ export type WslServerExit = {
 export type RunningWslServer = {
   boot: ServerBoot
   ready: ServerReady
-  envelope: ServerBootstrapEnvelope
-  /** The lease: a heartbeat, so a sleeping PC's missed beat is noticed. */
-  ping(): void
   /** Ask the server to drain and leave; resolves once the process has gone (killed after `budgetMs` and a grace). */
   stop(options: { drain: boolean; budgetMs: number }): Promise<void>
   /** Kill it now, without a drain. */
@@ -86,7 +83,6 @@ export type RunningWslServer = {
   exited(): boolean
   /** Fires once, when the process has exited for any reason. */
   onExit(listener: (exit: WslServerExit) => void): void
-  stderrTail(): string
 }
 
 // A cold VM start is several seconds; a first start that also installs has
@@ -323,7 +319,7 @@ export async function startWslServer(deps: WslServerStartDeps): Promise<RunningW
       if (lastError.fatal) throw lastError
       continue
     }
-    return running(attempt, bootFrame, ready as unknown as ServerReady, envelope, deps)
+    return running(attempt, bootFrame, ready as unknown as ServerReady, deps)
   }
   throw (
     lastError ??
@@ -345,7 +341,6 @@ function running(
   attempt: Attempt,
   boot: ServerBoot,
   ready: ServerReady,
-  envelope: ServerBootstrapEnvelope,
   deps: Pick<WslServerStartDeps, 'killInDistro'>,
 ): RunningWslServer {
   // `wsl.exe` killed, and the Linux server it ran with it, in case it outlived it.
@@ -377,10 +372,6 @@ function running(
   return {
     boot,
     ready,
-    envelope,
-    ping() {
-      write(attempt.process, { t: 'ping', seq: ++seq })
-    },
     async alive(timeoutMs) {
       if (attempt.exit) return false
       const probe = ++seq
@@ -406,7 +397,6 @@ function running(
       if (fired) listener(exitOf())
       else exitListeners.push(listener)
     },
-    stderrTail: () => attempt.stderr,
   }
 }
 
@@ -448,10 +438,6 @@ const ENDING_SIGNALS: ReadonlyMap<number, string> = new Map([
   [15, 'SIGTERM'],
 ])
 
-function endingSignal(number: number): string | null {
-  return ENDING_SIGNALS.get(number) ?? null
-}
-
 /**
  * How a server that was running ended, in words for its status: killed (by
  * a signal, as Node reports it or as the exit code carries it), or its exit
@@ -460,10 +446,7 @@ function endingSignal(number: number): string | null {
  */
 export function describeServerExit(exit: Pick<WslServerExit, 'code' | 'signal' | 'stderrTail'>): string {
   const code = exit.code
-  const signal =
-    exit.signal ??
-    (code !== null && code > 128 ? endingSignal(code - 128) : null) ??
-    (code !== null && code < 32 ? endingSignal(code) : null)
+  const signal = exit.signal ?? (code === null ? undefined : ENDING_SIGNALS.get(code > 128 ? code - 128 : code))
   if (signal) return copy.server.wsl.wslServerStarter.killedBy(signal)
   const said = lastErrorLine(exit.stderrTail)
   const spoken = copy.server.wsl.wslServerStarter.exitCode(code)

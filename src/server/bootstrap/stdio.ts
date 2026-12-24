@@ -40,7 +40,6 @@ export function stdioChannel(input: Readable, output: Writable): ServerControlCh
   // A parent that went away mid-write: the next write fails, and is the same news as stdin ending.
   output.on('error', () => undefined)
   return {
-    carriesPorts: false,
     send(frame) {
       // stdin may end before stdout: the last progress and the exit still go out.
       if (output.destroyed || !output.writable) return

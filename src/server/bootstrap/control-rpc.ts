@@ -52,7 +52,7 @@ const DEFAULT_TIMEOUT_MS = 30_000
 
 export function createControlRpc(
   send: ((frame: ControlRpcFrame) => void) | null,
-  options: { defaultTimeoutMs?: number; log?: (message: string) => void } = {},
+  options: { log?: (message: string) => void } = {},
 ): ControlRpc {
   let post = send
   let closedReason = send ? null : copy.server.bootstrap.controlRpc.theOtherEndOfThe
@@ -106,7 +106,7 @@ export function createControlRpc(
       if (closedReason !== null) return Promise.reject(new ControlRpcError('unavailable', closedReason))
       const id = nextId++
       return new Promise<T>((resolve, reject) => {
-        const timeoutMs = callOptions.timeoutMs ?? options.defaultTimeoutMs ?? DEFAULT_TIMEOUT_MS
+        const timeoutMs = callOptions.timeoutMs ?? DEFAULT_TIMEOUT_MS
         const timer = setTimeout(() => {
           if (settle(id))
             reject(

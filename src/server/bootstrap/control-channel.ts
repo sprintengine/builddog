@@ -17,8 +17,6 @@ export type ServerControlChannel = {
   onMessage(listener: (message: unknown, ports: readonly unknown[]) => void): () => void
   /** The supervisor is gone: stdin ended. A parent port never says so; the process dies with its parent. */
   onClose(listener: () => void): () => void
-  /** Whether ports can travel on this channel (a parent port), so windows can be attached. */
-  readonly carriesPorts: boolean
 }
 
 export type ServerBootstrap = { envelope: ServerBootstrapEnvelope; channel: ServerControlChannel }

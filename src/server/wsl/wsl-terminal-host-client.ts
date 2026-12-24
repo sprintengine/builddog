@@ -16,9 +16,7 @@ export function terminalHostOf(connection: Pick<WslServerConnection, 'owner'>): 
   return {
     launchFiles: (params) => connection.owner.request('environment.launchFiles', params),
     processes: (ask) => connection.owner.request('environment.terminalProcesses', ask),
-    // An older distribution's Studio requires the list of area skills; an empty
-    // one has it build a copy without any.
-    pluginCopy: () => connection.owner.request('environment.pluginCopy', { enabledSkills: [] }),
+    pluginCopy: () => connection.owner.request('environment.pluginCopy', {}),
   }
 }
 
