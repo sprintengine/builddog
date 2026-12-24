@@ -6958,7 +6958,10 @@ function ConversationChatBodyAt({
                       if (!attachLongPaste(composerMenu.clipboardText, composerMenu))
                         replaceComposerSelection(
                           composerMenu,
-                          pastedChatReference(composerMenu.clipboardText) ?? composerMenu.clipboardText,
+                          pastedChatReference(
+                            composerMenu.clipboardText,
+                            draft.slice(0, composerMenu.selectionStart),
+                          ) ?? composerMenu.clipboardText,
                         )
                     }}
                     onSelectAll={() => {

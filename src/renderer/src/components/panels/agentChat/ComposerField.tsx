@@ -267,11 +267,10 @@ export const ComposerField = forwardRef<ComposerFieldHandle, Props>(function Com
               paste(event) {
                 propsRef.current.onPaste?.(event, field)
                 if (event.defaultPrevented) return true
-                // Inside a link's `(…)` or code the address is what is wanted.
-                const before = view.state.sliceDoc(0, view.state.selection.main.from).slice(-1)
-                const reference = /[(<`]/u.test(before)
-                  ? null
-                  : pastedChatReference(event.clipboardData?.getData('text/plain') ?? '')
+                const reference = pastedChatReference(
+                  event.clipboardData?.getData('text/plain') ?? '',
+                  view.state.sliceDoc(0, view.state.selection.main.from),
+                )
                 if (!reference) return false
                 event.preventDefault()
                 view.dispatch(view.state.replaceSelection(reference), {

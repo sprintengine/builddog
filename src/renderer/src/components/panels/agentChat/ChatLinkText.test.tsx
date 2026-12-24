@@ -18,6 +18,7 @@ vi.mock('../../workspace/otherMachines/environmentChatsNow', async (original) =>
 import { subscribeChatLinkOpenRequest } from '../../workspace/otherMachines/environmentChatOpenRequest'
 import { ComposerField } from './ComposerField'
 import { ConversationMarkdown } from './conversationLinks'
+import { pastedChatReference } from './pastedChatLink'
 
 const source = (environmentId: string, machineName: string, chats: Record<string, string>) =>
   ({
@@ -89,4 +90,9 @@ test('pasting only a chat link types its titled reference; any other paste, or o
   expect(await paste('[it](', THERE)).not.toContain('Fix the login')
   expect(await paste('', `look at ${THERE}`)).not.toContain('Fix the login')
   expect(await paste('', 'builddog://chat/env-gone/ws-9')).not.toContain('](')
+})
+
+test('the menu’s Paste, which hands over the draft before it, leaves an address inside a link alone too', () => {
+  expect(pastedChatReference(THERE, 'see ')).toBe(`[Fix the login](${THERE})`)
+  expect(pastedChatReference(THERE, '[it](')).toBeNull()
 })
