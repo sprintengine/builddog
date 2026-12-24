@@ -505,6 +505,28 @@ test('an agent that works for long keeps the computer awake, and one that waits 
   assert.equal(it.phases.at(-1)!.phase, 'awaiting_input')
 })
 
+test('an agent that is deleted while it works is told as idle, so that it is not counted any more', async () => {
+  const it = await setup()
+  const id = await make(it)
+  Object.assign(it.container.threads[0]!, { phase: 'running' })
+  it.container.push('conversation.attention', {
+    workspaceId: `chat-${id}`,
+    agentId: 'agent-1',
+    phase: 'thinking',
+    previousPhase: 'idle',
+    turnEnd: false,
+    turnFailure: false,
+    ts: NINE,
+  })
+  await settle(350)
+  assert.equal(it.phases.at(-1)!.phase, 'thinking')
+  await it.service.delete(id)
+  await settle()
+  const last = it.phases.at(-1)!
+  assert.deepEqual([last.phase, last.previousPhase, last.workspaceId], ['idle', 'thinking', `chat-${id}`])
+  assert.equal(last.turnEnd, false, 'it raises no notice')
+})
+
 test('times missed while the desktop was off, or asleep, run once', async () => {
   const it = await setup()
   await routine(it, await make(it), '0 * * * *')
