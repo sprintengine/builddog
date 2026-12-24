@@ -1049,7 +1049,11 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
 
   const cancelRename = () => {
     setRenameDraft(null)
+    // Focusing the tree blurs the field at once, and a blur commits what was
+    // typed: hold that commit off while the focus moves.
+    committingRenameRef.current = true
     focusTree()
+    committingRenameRef.current = false
   }
 
   const commitRename = async () => {
@@ -2072,9 +2076,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       }
       if (currentEntry.isDir && isExpandedEntry(currentEntry)) {
         const nextRow = activeRows[currentIndex + 1]
-        if (nextRow?.entry.parentPath === currentEntry.path) {
-          setSelectedPath(rowKeyOf(nextRow.entry))
-        }
+        if (nextRow?.entry.parentPath === currentEntry.path) moveSelection(currentIndex + 1)
       }
       return
     }
@@ -2086,10 +2088,8 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
         else setExpandedPaths((current) => ({ ...current, [currentEntry.path]: false }))
         return
       }
-      const parentRow = activeRows.find((row) => row.entry.isDir && row.entry.path === currentEntry.parentPath)
-      if (parentRow) {
-        setSelectedPath(rowKeyOf(parentRow.entry))
-      }
+      const parentIndex = activeRows.findIndex((row) => row.entry.isDir && row.entry.path === currentEntry.parentPath)
+      if (parentIndex >= 0) moveSelection(parentIndex)
       return
     }
 
