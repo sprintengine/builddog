@@ -4,7 +4,12 @@ import { AgentFailureError, agentFailureOf } from './agent-failure-error'
 import { answerMcpElicitation, type McpElicitation } from './mcp-elicitation'
 import { STUDIO_MCP_SERVER_ID, STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import { randomUUID } from 'node:crypto'
-import { handedExtensionServers, withdrawnExtensionServers, type HandedExtensionServers } from './extension-mcp-servers'
+import {
+  handedExtensionServers,
+  handedToSession,
+  withdrawnExtensionServers,
+  type HandedExtensionServers,
+} from './extension-mcp-servers'
 import type { ChatExtensionContributions } from '../../server/extensions/agent-contributions/projection'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -78,6 +83,9 @@ import type { AskForApproval } from './codex-protocol/v2/AskForApproval'
 import { studioGatewayForChat, withStudioGateway, type StudioMcpServerResolver } from './studio-gateway-entry'
 import { GATEWAY_WORKTREE_LEASE_TOOLS, isInGitCheckout, worktreeLeaseInstruction } from './worktree-lease-guidance'
 import { SURFACES_INSTRUCTION, VISUALS_INSTRUCTION } from './visuals-guidance'
+import { PushStream } from './push-stream'
+import { answerWithin } from './answer-within'
+import { watchMcpSignIn } from './mcp-sign-in-watch'
 import { studioPlatform } from '../../server/platform/platform'
 import { usageLimitsStore } from '../usage-limits/store'
 import { codexBillingOf, codexRateLimitUpdates, isCodexUsageLimitError } from '../usage-limits/sources'
@@ -135,31 +143,6 @@ const CODEX_GOAL_PAUSE_TIMEOUT_MS = 2_000
 export const CODEX_MCP_STARTUP_GRACE_MS = 10_000
 const CODEX_MCP_STARTUP_GRACE_ARGS = ['-c', `mcp_optional_startup_grace_ms=${CODEX_MCP_STARTUP_GRACE_MS}`]
 
-class EventQueue implements AsyncIterable<ConversationEvent> {
-  private values: ConversationEvent[] = []
-  private wake?: () => void
-  private ended = false
-  push(event: ConversationEvent) {
-    if (!this.ended) {
-      this.values.push(event)
-      this.wake?.()
-    }
-  }
-  end() {
-    this.ended = true
-    this.wake?.()
-  }
-  async *[Symbol.asyncIterator]() {
-    while (!this.ended || this.values.length) {
-      const value = this.values.shift()
-      if (value) yield value
-      else
-        await new Promise<void>((resolve) => {
-          this.wake = resolve
-        })
-    }
-  }
-}
 type ActiveTurn = {
   id: string
   cancelled: boolean
@@ -172,7 +155,7 @@ type ActiveTurn = {
   ended: Promise<void>
   settle: () => void
   nativeId: string | null
-  queue: EventQueue
+  queue: PushStream<ConversationEvent>
   textItems: Set<string>
   // The message whose text was streamed last, until a tool comes between.
   textItem: string | null
@@ -590,7 +573,7 @@ export function createCodexConversationProvider(
       ended,
       settle,
       nativeId: null,
-      queue: new EventQueue(),
+      queue: new PushStream(),
       textItems: new Set(),
       textItem: null,
       thoughtPart: null,
@@ -720,7 +703,9 @@ export function createCodexConversationProvider(
     const started = state.extensionServers
     const transport = state.transport
     if (!started || !transport) return
-    const now = handedExtensionServers(handedToCodexSession(state, options.extensionContributions?.().mcpServers ?? []))
+    const now = handedExtensionServers(
+      handedToSession(state.input.mcpServers ?? [], options.extensionContributions?.().mcpServers ?? []),
+    )
     if (withdrawnExtensionServers(started, now).length === 0) return
     state.transport = null
     state.spawnedAt = null
@@ -749,14 +734,8 @@ export function createCodexConversationProvider(
     if (!billing) return
     usageLimitsStore().noteBilling('codex', billing.billing, billing.plan)
     if (billing.billing !== 'subscription') return
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const timeout = new Promise<null>((resolve) => {
-      timer = setTimeout(() => resolve(null), CODEX_RATE_LIMITS_READ_TIMEOUT_MS)
-      timer.unref?.()
-    })
     const read = transport.request('account/rateLimits/read', { excludeResetCreditDetails: true }).catch(() => null)
-    void Promise.race([read, timeout]).then((result) => {
-      clearTimeout(timer)
+    void answerWithin(read, CODEX_RATE_LIMITS_READ_TIMEOUT_MS, null).then((result) => {
       if (result && state.transport === transport && state.usageBilling === 'subscription')
         usageLimitsStore().noteWindows('codex', codexRateLimitUpdates(result))
     })
@@ -909,13 +888,8 @@ export function createCodexConversationProvider(
     const transport = state.transport
     if (!transport || !state.threadId) return
     const params: ThreadGoalSetParams = { threadId: state.threadId, origin: 'user', status: 'paused' }
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const timeout = new Promise<null>((resolve) => {
-      timer = setTimeout(() => resolve(null), CODEX_GOAL_PAUSE_TIMEOUT_MS)
-      timer.unref?.()
-    })
-    const answer = await Promise.race([transport.request('thread/goal/set', params).catch(() => null), timeout])
-    clearTimeout(timer)
+    const paused = transport.request('thread/goal/set', params).catch(() => null)
+    const answer = await answerWithin(paused, CODEX_GOAL_PAUSE_TIMEOUT_MS, null)
     const goal = record(answer).goal
     if (goal) noteGoal(state, goal as ThreadGoalSetResponse['goal'])
   }
@@ -1812,16 +1786,7 @@ export function createCodexConversationProvider(
   // still being asked (the first turn's is asked as the thread starts). A
   // listing slower than that leaves the turn's mentions as text.
   async function listedSkillsSoon(state: Session): Promise<CodexListedSkill[]> {
-    if (!state.skills) return []
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const late = new Promise<CodexListedSkill[]>((resolve) => {
-      timer = setTimeout(() => resolve([]), SKILLS_WAIT_MS)
-    })
-    try {
-      return await Promise.race([state.skills, late])
-    } finally {
-      clearTimeout(timer)
-    }
+    return state.skills ? answerWithin(state.skills, SKILLS_WAIT_MS, []) : []
   }
   // A `$name` Codex listed goes as the skill itself too, by its path; the text
   // keeps the mention as typed.
@@ -1865,24 +1830,17 @@ export function createCodexConversationProvider(
     })
   }
 
-  // A sign-in finishes in the browser; Codex says so with
-  // `mcpServer/oauthLogin/completed`, and until then the list is read again
-  // now and then for as long as a person takes to sign in.
+  // Codex says a sign-in is done with `mcpServer/oauthLogin/completed`; until
+  // then its list is read again now and then.
   function watchSignIn(state: Session, serverId: string): Promise<void> {
-    const startedAt = Date.now()
-    let settle = () => undefined as void
-    const signedIn = new Promise<void>((resolve) => (settle = resolve))
-    const check = async () => {
-      if (!state.transport || Date.now() - startedAt > MCP_SIGN_IN_WATCH_MS) return
-      await refreshMcpServers(state)
-      const known = state.input.workspaceRoot
-        ? mcpServerStatusFor('codex', state.input.workspaceRoot).get(serverId)
-        : null
-      if (known && known.status !== 'needs-auth' && known.status !== 'pending') return settle()
-      setTimeout(() => void check(), MCP_SIGN_IN_POLL_MS).unref?.()
-    }
-    setTimeout(() => void check(), MCP_SIGN_IN_POLL_MS).unref?.()
-    return signedIn
+    const cwd = state.input.workspaceRoot
+    return watchMcpSignIn(
+      () => state.transport !== null,
+      async () => {
+        await refreshMcpServers(state)
+        return cwd ? mcpServerStatusFor('codex', cwd).get(serverId)?.status : undefined
+      },
+    )
   }
 
   async function ensureConnected(state: Session) {
@@ -1908,7 +1866,10 @@ export function createCodexConversationProvider(
       // the same name. Codex reads every value as written (it expands no
       // `${NAME}` in its config, measured against codex-cli 0.161.0), so an
       // extension's values reach its servers as the manifest has them.
-      const extensionServers = handedToCodexSession(state, options.extensionContributions?.().mcpServers ?? [])
+      const extensionServers = handedToSession(
+        state.input.mcpServers ?? [],
+        options.extensionContributions?.().mcpServers ?? [],
+      )
       const mcpServers = withStudioGateway(
         gateway
           ? studioGatewayForChat(
@@ -2897,17 +2858,6 @@ function imageExtension(bytes: Buffer): string {
   return 'png'
 }
 
-/**
- * A session's MCP servers as `-c mcp_servers.<id>=<table>` overrides for the
- * app-server, each an inline TOML table with the fields the person's own
- * `config.toml` would carry (mcp-config-service.ts writes the same ones).
- * Codex reads an override's key as a dotted path, so an id with a dot in it
- * cannot be named and refuses the start.
- */
-// How long, and how often, a server's state is read again after a sign-in.
-const MCP_SIGN_IN_WATCH_MS = 5 * 60_000
-const MCP_SIGN_IN_POLL_MS = 3_000
-
 // A server's tools as Codex lists them, keyed by name, each with the MCP
 // annotations its server declared (`readOnlyHint`, `destructiveHint`). A
 // destructive hint counts only where the server set it: MCP reads a missing
@@ -2946,16 +2896,14 @@ const CODEX_MCP_STATUS: Readonly<Record<string, AgentMcpServerStatus>> = {
   failed: 'failed',
 }
 
-/** The extensions' servers a Codex session is handed: all but those of a name one of its own has. */
-function handedToCodexSession(
-  state: { input: { mcpServers?: readonly ConversationMcpServer[] } },
-  servers: readonly ConversationMcpServer[],
-): ConversationMcpServer[] {
-  return servers.filter((server) => !(state.input.mcpServers ?? []).some((own) => own.id === server.id))
-}
-
 /**
- * The servers as `-c` overrides, and what does not belong on a command line:
+ * A session's MCP servers as `-c mcp_servers.<id>=<table>` overrides for the
+ * app-server, each an inline TOML table with the fields the person's own
+ * `config.toml` would carry (mcp-config-service.ts writes the same ones).
+ * Codex reads an override's key as a dotted path, so an id with a dot in it
+ * cannot be named and refuses the start.
+ *
+ * With them, what does not belong on a command line:
  * `env` for the app-server's environment, and `config`, the values of the
  * servers for `thread/start`, `thread/resume` and `thread/fork`, which merge it
  * over the overrides (codex-cli 0.179.0).

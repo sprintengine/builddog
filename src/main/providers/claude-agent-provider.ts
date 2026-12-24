@@ -14,6 +14,7 @@
 // import on first use.
 import {
   handedExtensionServers,
+  handedToSession,
   restartedExtensionServers,
   withdrawnExtensionServers,
   type HandedExtensionServers,
@@ -36,6 +37,9 @@ import {
 } from './claude-task-list'
 import type { ChildProcess } from 'child_process'
 import { spawnClaudeLocalProcess } from './claude-local-process'
+import { PushStream } from './push-stream'
+import { answerWithin } from './answer-within'
+import { watchMcpSignIn } from './mcp-sign-in-watch'
 import { randomUUID } from 'node:crypto'
 import { cp, lstat, mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
@@ -600,47 +604,6 @@ function ridesSessionChannel(event: ConversationEvent): boolean {
 // callback, because the agent is then waiting on the person.
 function opensContinuationTurn(event: ConversationEvent): boolean {
   return !isSessionScopedEvent(event) && !isSubagentStep(event)
-}
-
-// Minimal push-based async iterable: producers push/end, one consumer drains.
-class PushStream<T> implements AsyncIterable<T> {
-  private readonly queue: T[] = []
-  private readonly resolvers: Array<(result: IteratorResult<T>) => void> = []
-  private ended = false
-
-  push(value: T): void {
-    if (this.ended) return
-    const resolve = this.resolvers.shift()
-    if (resolve) resolve({ value, done: false })
-    else this.queue.push(value)
-  }
-
-  get closed(): boolean {
-    return this.ended
-  }
-
-  end(): void {
-    if (this.ended) return
-    this.ended = true
-    for (const resolve of this.resolvers.splice(0)) {
-      resolve({ value: undefined as never, done: true })
-    }
-  }
-
-  [Symbol.asyncIterator](): AsyncIterator<T> {
-    return {
-      next: (): Promise<IteratorResult<T>> => {
-        const value = this.queue.shift()
-        if (value !== undefined) return Promise.resolve({ value, done: false })
-        if (this.ended) return Promise.resolve({ value: undefined as never, done: true })
-        return new Promise((resolve) => this.resolvers.push(resolve))
-      },
-      return: (): Promise<IteratorResult<T>> => {
-        this.end()
-        return Promise.resolve({ value: undefined as never, done: true })
-      },
-    }
-  }
 }
 
 export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = {}): ClaudeAgentProviderAdapter {
@@ -1311,11 +1274,12 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     void refreshMcpServers(state)
   }
 
-  async function refreshMcpServers(state: SessionState): Promise<AgentMcpServerStatus[]> {
+  // The state of each server the child lists, by name, published for the picker.
+  async function refreshMcpServers(state: SessionState): Promise<Map<string, AgentMcpServerStatus>> {
     const q = state.query
-    if (!q || !state.workspaceRoot || typeof q.mcpServerStatus !== 'function') return []
+    if (!q || !state.workspaceRoot || typeof q.mcpServerStatus !== 'function') return new Map()
     const listed = await q.mcpServerStatus().catch(() => null)
-    if (!listed || state.query !== q) return []
+    if (!listed || state.query !== q) return new Map()
     publishMcpServerStatus({
       cli: CLAUDE_COMMANDS_CLI,
       cwd: state.workspaceRoot,
@@ -1345,27 +1309,9 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
           : [],
       ),
     })
-    return listed.flatMap((server) => (isMcpServerStatus(server.status) ? [server.status] : []))
-  }
-
-  // A sign-in finishes in the browser and the child reconnects the server
-  // itself; its state is read again every few seconds until it has, for as
-  // long as a person takes to sign in, so the picker shows it connected.
-  function watchSignIn(state: SessionState, serverId: string): Promise<void> {
-    const startedAt = now()
-    let settle = () => undefined as void
-    const signedIn = new Promise<void>((resolve) => (settle = resolve))
-    const check = async () => {
-      const q = state.query
-      if (!q || now() - startedAt > MCP_SIGN_IN_WATCH_MS) return
-      const listed = await q.mcpServerStatus().catch(() => null)
-      await refreshMcpServers(state)
-      const server = listed?.find((entry) => entry.name === serverId)
-      if (server && server.status !== 'needs-auth' && server.status !== 'pending') return settle()
-      setTimeout(() => void check(), MCP_SIGN_IN_POLL_MS).unref?.()
-    }
-    setTimeout(() => void check(), MCP_SIGN_IN_POLL_MS).unref?.()
-    return signedIn
+    return new Map(
+      listed.flatMap((server) => (isMcpServerStatus(server.status) ? [[server.name, server.status] as const] : [])),
+    )
   }
 
   function ensureQuery(state: SessionState): Promise<void> {
@@ -2773,7 +2719,11 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
               message: copy.main.providers.claudeAgentProvider.thisClaudeCodeCannotSign,
             }
           const answer = (await authenticate.call(q, input.serverId)) as { authUrl?: unknown } | null
-          const signedIn = watchSignIn(state, input.serverId)
+          const signedIn = watchMcpSignIn(
+            () => state.query !== null,
+            async () => (await refreshMcpServers(state)).get(input.serverId),
+            now,
+          )
           const authUrl =
             typeof answer?.authUrl === 'string' && /^https?:\/\//u.test(answer.authUrl) ? answer.authUrl : null
           return { ok: true, signedIn, ...(authUrl ? { authUrl } : {}) }
@@ -3037,7 +2987,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         return { ok: false, reason: 'unsupported', message: CONTEXT_BREAKDOWN_UNSUPPORTED }
       let answer: unknown
       try {
-        answer = await answerWithin(q.getContextUsage({ detail: 'summary' }), CONTEXT_READING_TIMEOUT_MS)
+        answer = await answerWithin(q.getContextUsage({ detail: 'summary' }), CONTEXT_READING_TIMEOUT_MS, null)
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         if (/unsupported|not supported|unknown (control )?request/iu.test(message))
@@ -3048,7 +2998,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
           message: copy.main.providers.claudeAgentProvider.claudeCodeCouldNotRead(message),
         }
       }
-      if (answer === TIMED_OUT)
+      if (answer === null)
         return { ok: false, reason: 'failed', message: copy.main.providers.claudeAgentProvider.claudeCodeDidNotReport }
       const breakdown = contextBreakdownFromSdk(answer, { estimated: true, measuredAt: now() })
       if (!breakdown)
@@ -3203,9 +3153,6 @@ const UNRESPONSIVE_CHILD_MS = 5_000
 // (30 s a server unless MCP_TIMEOUT says otherwise); this only bounds a child
 // that never answers.
 const MCP_REGISTRATION_TIMEOUT_MS = 90_000
-// How long, and how often, a server's state is read again after a sign-in.
-const MCP_SIGN_IN_WATCH_MS = 5 * 60_000
-const MCP_SIGN_IN_POLL_MS = 3_000
 
 // The titles Claude Code gives an assistant message's tool calls
 // (`tool_use_meta`, beside the message, never in it: an MCP tool's
@@ -3262,27 +3209,6 @@ const CONTEXT_BREAKDOWN_UNSUPPORTED = copy.main.providers.claudeAgentProvider.th
 // longer than a stop or a mode switch.
 const CONTEXT_READING_TIMEOUT_MS = 15_000
 
-// not-copy: a symbol's description, which only code compares.
-const TIMED_OUT = Symbol('timed out')
-
-/** `promise`'s answer, or `TIMED_OUT` when it has none within `ms`; a rejection is thrown. */
-function answerWithin<T>(promise: Promise<T>, ms: number): Promise<T | typeof TIMED_OUT> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => resolve(TIMED_OUT), ms)
-    timer.unref?.()
-    promise.then(
-      (value) => {
-        clearTimeout(timer)
-        resolve(value)
-      },
-      (error: unknown) => {
-        clearTimeout(timer)
-        reject(error)
-      },
-    )
-  })
-}
-
 /**
  * Whether `promise` settled within `ms`. A rejection counts as an answer
  * unless `rejectAsUnanswered` — for a request whose refusal means the same as
@@ -3293,20 +3219,14 @@ function answeredWithin(
   ms: number,
   options: { rejectAsUnanswered?: boolean } = {},
 ): Promise<boolean> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(false), ms)
-    timer.unref?.()
+  return answerWithin(
     promise.then(
-      () => {
-        clearTimeout(timer)
-        resolve(true)
-      },
-      () => {
-        clearTimeout(timer)
-        resolve(!options.rejectAsUnanswered)
-      },
-    )
-  })
+      () => true,
+      () => !options.rejectAsUnanswered,
+    ),
+    ms,
+    false,
+  )
 }
 
 /** Whether Claude Code runs as root here: it is spawned with this process's own user. */
@@ -5182,8 +5102,7 @@ export function claudeMcpLaunch(
   const commandLine = claudeMcpServers(gateway ? [gateway] : [])
   const control: NonNullable<Options['mcpServers']> = {}
   const env: Record<string, string> = {}
-  const sessionIds = new Set(sessionServers.map((server) => server.id))
-  const handed = extensionServers.filter((server) => !sessionIds.has(server.id))
+  const handed = handedToSession(sessionServers, extensionServers)
   // Every value of an extension's server is kept literal. A server that the
   // person added for every project rides with them, and its `${NAME}`
   // references are the person's own, so the CLI expands them.
@@ -5200,15 +5119,6 @@ export function claudeMcpLaunch(
     if (byReference) commandLine[id] = byReference
   }
   return { commandLine, control, env }
-}
-
-/** The extensions' servers a session is handed: all but those of a name one of its own has. */
-function handedToSession(
-  sessionServers: readonly ConversationMcpServer[],
-  extensionServers: readonly ConversationMcpServer[],
-): ConversationMcpServer[] {
-  const own = new Set(sessionServers.map((server) => server.id))
-  return extensionServers.filter((server) => !own.has(server.id))
 }
 
 /**
