@@ -32,12 +32,6 @@ import { WorkingEdge } from '../ui/WorkingEdge'
 import { bindTerminalClipboardHandlers, claudeImagePasteKey } from '../../utils/terminalClipboard'
 import { windowActivity } from '../../utils/windowActivity'
 import { clearPaneAttachedHidden, notePaneAttachedHidden } from '../../utils/terminalPaneVisibility'
-import {
-  hasCommitDropData,
-  hasFileDropData,
-  pasteDroppedCommitIntoTerminal,
-  pasteDroppedFilesIntoTerminal,
-} from '../../utils/terminalDrop'
 import { resolveProjectKnowledgeConfig } from '../../utils/projectKnowledge'
 import { workspaceProjectRootOf } from '../../../../shared/worktree-paths'
 import { knowledgeLaunchContext, type KnowledgeLaunchContext } from '../../../../shared/project-knowledge'
@@ -60,10 +54,8 @@ import {
   wasAgentSessionMintedThisAppSession,
 } from '../../utils/terminalColdLoad'
 import type { McpSettings } from '../../../../shared/workspace'
-import { CursorErrorPopover } from '../ui/CursorErrorPopover'
 import { TerminalMount } from '../terminal/TerminalMount'
-import { TerminalLinkMenu } from '../terminal/TerminalLinkMenu'
-import type { TerminalLinkTarget } from '../../utils/terminalLinkActions'
+import { inspectLinkedPath, useTerminalPaneOverlays } from '../terminal/useTerminalPaneOverlays'
 import { workspaceSyncClient } from '../../store/workspaceSyncClient'
 import { hostPlatform } from '../../clientCapabilities'
 import {
@@ -217,19 +209,6 @@ function TerminalViewOnThisComputer({
     studioTerminalRef.current?.terminal.scrollToBottom()
     focusTerminalRef.current()
   }
-  const [isFileDragOver, setIsFileDragOver] = useState(false)
-  // A failed file-link click or file drop, anchored to the pointer that raised
-  // it so the error surfaces next to the cursor instead of a corner toast.
-  const [clickError, setClickError] = useState<{ message: string; x: number; y: number } | null>(null)
-  // A clicked link awaiting a destination. Both link kinds — file
-  // paths and http(s) URLs — route here instead of firing one hard-wired action.
-  const [linkMenu, setLinkMenu] = useState<{
-    target: TerminalLinkTarget
-    x: number
-    y: number
-    line?: number
-    column?: number
-  } | null>(null)
   const agent = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.agents[agentId])
   const workspaceName = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.name)
   // Freeze-the-view resume: when this terminal's session is suspended (agent
@@ -239,6 +218,16 @@ function TerminalViewOnThisComputer({
   // captured resume thunk WITHOUT re-running the launch effect (which would
   // dispose the painted term).
   const effectiveSessionId = attachedSessionId ?? agent?.cliSessionId
+  const { linkHandlers, dropHandlers, overlays } = useTerminalPaneOverlays(workspaceId, (kind) => {
+    focusTerminalRef.current()
+    if (effectiveSessionId) return { sessionId: effectiveSessionId }
+    return {
+      refused:
+        kind === 'commit'
+          ? appCopy.panels.terminalView.startThisAgentTerminalBefore
+          : appCopy.panels.terminalView.startThisAgentTerminalBefore3,
+    }
+  })
   const suspendedSession = useSession(
     useCallback((s) => Boolean(effectiveSessionId) && s.sessionId === effectiveSessionId, [effectiveSessionId]),
   )
@@ -468,44 +457,14 @@ function TerminalViewOnThisComputer({
       workspaceRoot: folderReadyPath ?? currentContext().savedFolderPath ?? null,
       executionRoot: linkExecutionRoot.cwd ?? null,
     }
-    // statPath rejects for a path that is gone or unreadable; that routes to the
-    // error popover, so a dead link never opens a menu of actions that would all
-    // fail. Shared by the OSC 8 handler and the heuristic provider below.
-    const inspectPath = async (path: string): Promise<{ exists: boolean; isDirectory: boolean }> => {
-      try {
-        const stat = await filesApi.statPath(path)
-        return { exists: true, isDirectory: stat.isDirectory }
-      } catch {
-        return { exists: false, isDirectory: false }
-      }
-    }
+    const links = linkHandlers(terminalSurface.workspaceRoot)
     const studioTerminal = createStudioTerminal({
       surface: terminalSurface,
       // OSC 8: a real hyperlink the CLI emitted, which carries its own absolute
       // target and needs no guessing. It rides the same chooser as everything
       // else — the click still asks rather than deciding.
-      oscLinks: {
-        inspectPath,
-        onActivateFile: ({ resolvedPath, isDirectory }, anchor) => {
-          setLinkMenu({
-            target: {
-              kind: 'file',
-              resolvedPath,
-              isDirectory,
-              workspaceRoot: terminalSurface.workspaceRoot,
-            },
-            x: anchor.x,
-            y: anchor.y,
-          })
-        },
-        onActivateUrl: (url, anchor) => {
-          setLinkMenu({ target: { kind: 'url', url }, x: anchor.x, y: anchor.y })
-        },
-        onOpenError: (message, anchor) => setClickError({ message, x: anchor.x, y: anchor.y }),
-      },
-      onWebLink: (event, uri) => {
-        setLinkMenu({ target: { kind: 'url', url: uri }, x: event.clientX, y: event.clientY })
-      },
+      oscLinks: { inspectPath: inspectLinkedPath, ...links },
+      onWebLink: (event, uri) => links.onActivateUrl(uri, { x: event.clientX, y: event.clientY }),
       onScrolledAwayChange: setScrolledAway,
     })
     studioTerminalRef.current = studioTerminal
@@ -608,18 +567,10 @@ function TerminalViewOnThisComputer({
             hostId: currentContext().hostId, // chat-locality-allow: where the terminal runs
             roots: [launchExecutionRoot, linkRoots.workspaceRoot],
           }),
-        inspectPath,
-        // The click no longer decides anything — it opens the chooser.
-        onActivate: ({ resolvedPath, isDirectory, line, column }, anchor) => {
-          setLinkMenu({
-            target: { kind: 'file', resolvedPath, isDirectory, workspaceRoot: linkRoots.workspaceRoot },
-            x: anchor.x,
-            y: anchor.y,
-            line,
-            column,
-          })
-        },
-        onOpenError: (message, anchor) => setClickError({ message, x: anchor.x, y: anchor.y }),
+        inspectPath: inspectLinkedPath,
+        // The click decides nothing — it opens the chooser.
+        onActivate: links.onActivateFile,
+        onOpenError: links.onOpenError,
         // A matched path that never became a link leaves no trace on screen, so
         // count it. Both roots are null for a workspace with no configured folder
         // — the case this effect deliberately runs for — and every relative path
@@ -1243,10 +1194,53 @@ function TerminalViewOnThisComputer({
             displayName: finalAgent.name ?? agentId,
           }
 
+      // What main is told about this agent, for its launch and for a relaunch
+      // from suspended alike.
+      const spawnMetadata = (visible: boolean) =>
+        ({
+          kind: 'agent',
+          workspaceId,
+          ...(finalContext.hostId ? { hostId: finalContext.hostId } : {}),
+          agentId,
+          agentName: finalAgent.name,
+          // The agent's own CLI/harness session id, used as the resume token so
+          // non-Claude CLIs (e.g. Codex) reattach the right conversation. Read
+          // live at call time — the resume thunk outlives this closure, and the
+          // harness id is learned from the hook AFTER launch, so the captured
+          // `finalAgent` may not have it yet. For Claude this coincides with the
+          // terminal id, so main's fallback keeps `--resume <id>` identical.
+          cliSessionId: currentContext().agent?.harnessSessionId ?? finalAgent.harnessSessionId,
+          executionMode: executionRoot.mode,
+          worktreeId: executionRoot.worktreeId,
+          worktreePath: executionRoot.worktreePath,
+          cliPermissionPreset: finalContext.cliPermissionPreset,
+          // The CLI's own mode rides beside the preset it was chosen at.
+          ...(finalContext.cliPermissionPreset && finalAgent.cliPermissionMode
+            ? { cliPermissionMode: finalAgent.cliPermissionMode }
+            : {}),
+          cliModel: finalAgent.cliModel,
+          cliReasoning: finalAgent.cliReasoning,
+          knowledgeRootPath: knowledgeContext.rootPath,
+          knowledgeRelativeRoot: knowledgeContext.relativeRoot,
+          // A connector chat forwards its own connector-only MCP settings so the
+          // spawn syncs that server into the worktree .mcp.json — never the
+          // global appSettings.mcp. Ordinary agents fall through to the
+          // workspace's MCP.
+          mcpSettings: finalAgent.connectorMcpSettings ?? finalContext.mcpSettings,
+          connectorLaunch: finalAgent.connectorMcpSettings != null,
+          spawnSkillId: finalAgent.spawnSkillId,
+          visible,
+          ...(agentSession ? { agentSession } : {}),
+        }) as TerminalSpawnMetadata & {
+          executionMode: AgentExecutionMode
+          worktreeId?: string
+          worktreePath?: string
+        }
+
       // Capture how to relaunch THIS agent under the same session id with
-      // --resume (a suspended agent resumes on a keystroke). Mirrors the spawn payload
-      // below but forces resume and sends no fresh prompt; reads the live term
-      // size at call time.
+      // --resume (a suspended agent resumes on a keystroke): the launch below,
+      // with resume forced and no fresh prompt. Reads the live term size at
+      // call time.
       resumeThunkRef.current = () =>
         resumeTerminal(
           sessionId,
@@ -1258,45 +1252,7 @@ function TerminalViewOnThisComputer({
           undefined,
           finalContext.cliRuntimes,
           false,
-          {
-            kind: 'agent',
-            workspaceId,
-            ...(finalContext.hostId ? { hostId: finalContext.hostId } : {}),
-            agentId,
-            agentName: finalAgent.name,
-            // The agent's own CLI/harness session id, used as the resume token so
-            // non-Claude CLIs (e.g. Codex) reattach the right conversation. Read
-            // live at call time — the resume thunk outlives this closure, and the
-            // harness id is learned from the hook AFTER launch, so the captured
-            // `finalAgent` may not have it yet. For Claude this coincides with the
-            // terminal id, so main's fallback keeps `--resume <id>` identical.
-            cliSessionId: currentContext().agent?.harnessSessionId ?? finalAgent.harnessSessionId,
-            executionMode: executionRoot.mode,
-            worktreeId: executionRoot.worktreeId,
-            worktreePath: executionRoot.worktreePath,
-            cliPermissionPreset: finalContext.cliPermissionPreset,
-            // The CLI's own mode rides beside the preset it was chosen at.
-            ...(finalContext.cliPermissionPreset && finalAgent.cliPermissionMode
-              ? { cliPermissionMode: finalAgent.cliPermissionMode }
-              : {}),
-            cliModel: finalAgent.cliModel,
-            cliReasoning: finalAgent.cliReasoning,
-            knowledgeRootPath: knowledgeContext.rootPath,
-            knowledgeRelativeRoot: knowledgeContext.relativeRoot,
-            // A connector chat forwards its own connector-only MCP settings so the
-            // spawn syncs that server into the worktree .mcp.json — never the
-            // global appSettings.mcp. Ordinary agents fall through to the
-            // workspace's MCP.
-            mcpSettings: finalAgent.connectorMcpSettings ?? finalContext.mcpSettings,
-            connectorLaunch: finalAgent.connectorMcpSettings != null,
-            spawnSkillId: finalAgent.spawnSkillId,
-            visible: paneIsPainted(),
-            ...(agentSession ? { agentSession } : {}),
-          } as TerminalSpawnMetadata & {
-            executionMode: AgentExecutionMode
-            worktreeId?: string
-            worktreePath?: string
-          },
+          spawnMetadata(paneIsPainted()),
         )
 
       if (pauseInsteadOfLaunch) {
@@ -1335,45 +1291,7 @@ function TerminalViewOnThisComputer({
         launchInitialPrompt,
         finalContext.cliRuntimes,
         false,
-        {
-          kind: 'agent',
-          workspaceId,
-          ...(finalContext.hostId ? { hostId: finalContext.hostId } : {}),
-          agentId,
-          agentName: finalAgent.name,
-          // The agent's own CLI/harness session id, used as the resume token so
-          // non-Claude CLIs (e.g. Codex) reattach the right conversation. Read
-          // live at call time — the resume thunk outlives this closure, and the
-          // harness id is learned from the hook AFTER launch, so the captured
-          // `finalAgent` may not have it yet. For Claude this coincides with the
-          // terminal id, so main's fallback keeps `--resume <id>` identical.
-          cliSessionId: currentContext().agent?.harnessSessionId ?? finalAgent.harnessSessionId,
-          executionMode: executionRoot.mode,
-          worktreeId: executionRoot.worktreeId,
-          worktreePath: executionRoot.worktreePath,
-          cliPermissionPreset: finalContext.cliPermissionPreset,
-          // The CLI's own mode rides beside the preset it was chosen at.
-          ...(finalContext.cliPermissionPreset && finalAgent.cliPermissionMode
-            ? { cliPermissionMode: finalAgent.cliPermissionMode }
-            : {}),
-          cliModel: finalAgent.cliModel,
-          cliReasoning: finalAgent.cliReasoning,
-          knowledgeRootPath: knowledgeContext.rootPath,
-          knowledgeRelativeRoot: knowledgeContext.relativeRoot,
-          // A connector chat forwards its own connector-only MCP settings so the
-          // spawn syncs that server into the worktree .mcp.json — never the
-          // global appSettings.mcp. Ordinary agents fall through to the
-          // workspace's MCP.
-          mcpSettings: finalAgent.connectorMcpSettings ?? finalContext.mcpSettings,
-          connectorLaunch: finalAgent.connectorMcpSettings != null,
-          spawnSkillId: finalAgent.spawnSkillId,
-          visible: spawnPainted,
-          ...(agentSession ? { agentSession } : {}),
-        } as TerminalSpawnMetadata & {
-          executionMode: AgentExecutionMode
-          worktreeId?: string
-          worktreePath?: string
-        },
+        spawnMetadata(spawnPainted),
       ).catch((error): TerminalSpawnResult => ({
         ok: false,
         sessionId,
@@ -1470,10 +1388,10 @@ function TerminalViewOnThisComputer({
       // the stamp and could overwrite a resume-capable agent with false during
       // startup. Only the prompt flag remains as a launch-state follow-up.
       void workspaceSyncClient.dispatchAssignTerminalSession(workspaceId, agentId, sessionId, finalCli)
-      const launchState: Parameters<typeof workspaceSyncClient.dispatchUpdateTerminalLaunchState>[2] = {}
-      if (launchInitialPrompt) launchState.cliOnboardingPromptSent = true
-      if (Object.keys(launchState).length > 0) {
-        void workspaceSyncClient.dispatchUpdateTerminalLaunchState(workspaceId, agentId, launchState)
+      if (launchInitialPrompt) {
+        void workspaceSyncClient.dispatchUpdateTerminalLaunchState(workspaceId, agentId, {
+          cliOnboardingPromptSent: true,
+        })
       }
     }
 
@@ -1544,75 +1462,18 @@ function TerminalViewOnThisComputer({
     agent?.execution.worktreeId,
     agent?.execution.cwd,
     folderReadyPath,
+    linkHandlers,
     workspaceWorktreeGitRoot,
     shouldKillOnUnmount,
   ])
 
   const folderBlocked = Boolean(savedFolderPath && !folderReadyPath)
-  const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
-    if (!hasFileDropData(event.dataTransfer) && !hasCommitDropData(event.dataTransfer)) return
-    event.preventDefault()
-    event.dataTransfer.dropEffect = 'copy'
-    setIsFileDragOver(true)
-  }
-
-  const handleDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
-    const nextTarget = event.relatedTarget
-    if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) return
-    setIsFileDragOver(false)
-  }
-
-  const handleDrop = async (event: React.DragEvent<HTMLDivElement>) => {
-    const isCommitDrop = hasCommitDropData(event.dataTransfer)
-    if (!hasFileDropData(event.dataTransfer) && !isCommitDrop) return
-    event.preventDefault()
-    setIsFileDragOver(false)
-    focusTerminalRef.current()
-
-    const dropAnchor = { x: event.clientX, y: event.clientY }
-    const showDropError = (message: string) => setClickError({ message, x: dropAnchor.x, y: dropAnchor.y })
-
-    const sessionId = attachedSessionId ?? agent?.cliSessionId
-    if (!sessionId) {
-      showDropError(
-        isCommitDrop
-          ? appCopy.panels.terminalView.startThisAgentTerminalBefore
-          : appCopy.panels.terminalView.startThisAgentTerminalBefore3,
-      )
-      return
-    }
-
-    if (isCommitDrop) {
-      const commitResult = await pasteDroppedCommitIntoTerminal({
-        dataTransfer: event.dataTransfer,
-        sessionId,
-      }).catch((error): { ok: false; message: string } => ({
-        ok: false,
-        message: errorMessage(error, appCopy.panels.terminalView.couldNotDropTheCommit),
-      }))
-      if (!commitResult.ok) showDropError(commitResult.message)
-      return
-    }
-
-    const result = await pasteDroppedFilesIntoTerminal({
-      dataTransfer: event.dataTransfer,
-      sessionId,
-      workspaceId,
-    }).catch((error): { ok: false; message: string } => ({
-      ok: false,
-      message: errorMessage(error, appCopy.panels.terminalView.couldNotDropTheFile),
-    }))
-
-    if (!result.ok) showDropError(result.message)
-  }
 
   return (
     <div
       ref={containerRef}
       tabIndex={0}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={(event) => void handleDrop(event)}
+      {...dropHandlers}
       className="terminal-pane absolute inset-0 overflow-hidden bg-[color:var(--terminal-bg)] p-2 cursor-text"
       // Marks this as a terminal surface, so a ⌘F pressed anywhere in it —
       // including in the find bar — activates the `terminal` command scope.
@@ -1629,31 +1490,7 @@ function TerminalViewOnThisComputer({
       {/* A paused agent resuming: the frozen view stays readable and the edge
           says the click was heard, until the CLI's first frame replaces it. */}
       {isResuming ? <WorkingEdge label={appCopy.panels.terminalView.resumingAgent} /> : null}
-      {isFileDragOver ? (
-        <div className="pointer-events-none absolute inset-2 z-10 rounded-md border border-[color:var(--accent-primary)] bg-[color:var(--accent-primary-soft)]" />
-      ) : null}
-      {clickError ? (
-        <CursorErrorPopover
-          key={`${clickError.x},${clickError.y},${clickError.message}`}
-          message={clickError.message}
-          anchor={{ x: clickError.x, y: clickError.y }}
-          onDismiss={() => setClickError(null)}
-        />
-      ) : null}
-      {linkMenu ? (
-        <TerminalLinkMenu
-          workspaceId={workspaceId}
-          target={linkMenu.target}
-          x={linkMenu.x}
-          y={linkMenu.y}
-          line={linkMenu.line}
-          column={linkMenu.column}
-          onClose={() => setLinkMenu(null)}
-          // A failed destination reports through the same pointer-anchored error
-          // surface the link click already used, at the original click point.
-          onError={(message) => setClickError({ message, x: linkMenu.x, y: linkMenu.y })}
-        />
-      ) : null}
+      {overlays}
       {folderBlocked && folderMissing ? (
         <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-meta text-[color:var(--text-muted)]">
           {folderStatusMessage ?? appCopy.panels.terminalView.savedWorkspaceFolderIsMissing}

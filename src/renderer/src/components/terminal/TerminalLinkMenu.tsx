@@ -40,14 +40,6 @@ export type TerminalLinkMenuProps = {
   revealInSystemLabel?: string
 }
 
-// The caret hint, including its mount-tick retry, now lives in
-// `utils/editorFocus.ts` — this file had the event name as a second string
-// literal, so a grep for the constant did not find this sender at all. One
-// definition, one dispatch helper, both senders on it.
-function dispatchEditorFocus(workspaceId: string, filePath: string, line?: number, column?: number): void {
-  dispatchEditorFocusEvent({ workspaceId, filePath, line, column })
-}
-
 function targetLabel(target: TerminalLinkTarget): string {
   return target.kind === 'url' ? target.url : target.resolvedPath
 }
@@ -129,7 +121,7 @@ export function TerminalLinkMenu({
               const content = isImageFile(target.resolvedPath) ? '' : await filesApi.readfile(target.resolvedPath)
               useWorkspaceStore.getState().openFile(workspaceId, target.resolvedPath, name, content)
               focusOrAddFileTab(workspaceId, target.resolvedPath, name)
-              dispatchEditorFocus(workspaceId, target.resolvedPath, line, column)
+              dispatchEditorFocusEvent({ workspaceId, filePath: target.resolvedPath, line, column })
               return
             }
           }

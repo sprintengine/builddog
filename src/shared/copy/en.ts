@@ -9039,12 +9039,10 @@ export const en = {
       terminalFailedToStart: 'Terminal failed to start',
       terminalWasNotStarted: 'Terminal wasn’t started',
       failedToStartTerminal: 'Failed to start terminal.',
-      couldNotDropTheCommit: 'Couldn’t drop the commit into the terminal.',
       fileDropOnOtherMachine: (machine: string) =>
         `This terminal runs on ${machine}, so you can’t drop a file from this computer into it.`,
       folderNotListedThere: (machine: string) =>
         `${machine} doesn't let this computer read its chats' folders, so the terminal can't start there.`,
-      couldNotDropTheFile: 'Couldn’t drop the file into the terminal.',
       savedWorkspaceFolderIsMissing:
         'This project’s folder is missing. Relink it from the Files pane before you start this terminal.',
       terminalExitedBanner: (code: unknown) => `[Terminal exited with code ${code}]`,
