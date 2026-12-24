@@ -201,7 +201,10 @@ function lookedUpPaths(request: PermissionModeRequest, workspaceRoot: string): s
       paths.push(path)
     }
   }
-  if (paths.length === 0 && (hasText(input.pattern) || hasText(input.query))) paths.push(workspaceRoot)
+  if (paths.length === 0 && (hasText(input.pattern) || hasText(input.query))) {
+    const root = approvalFilePath({ action: request.action, input: { path: workspaceRoot } }, workspaceRoot)
+    return root ? [root] : null
+  }
   return paths
 }
 
