@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, type Dirent } from 'node:fs'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
@@ -15,15 +15,15 @@ import { copy } from '../../shared/copy'
 // symbolic links before they are listed, so a link loop is one directory
 // reached by its real name, not a walk without end.
 //
-// Only an owner's web tab reaches it, over its IPC tunnel (the cookie is the
-// check at the upgrade).
+// Only an owner's web tab reaches it, over its socket (the cookie is the check
+// at the upgrade).
 
 const MAX_ENTRIES = 1000
 
 /** Names that are almost never a project of their own, marked so the dialog can say so. */
 const NOT_A_PROJECT = new Set(['node_modules', '__pycache__', 'target', 'dist', 'build', 'out', 'vendor'])
 
-export type FolderBrowserInput = { path?: unknown; showHidden?: unknown }
+type FolderBrowserInput = { path?: unknown; showHidden?: unknown }
 
 export async function browseFolders(
   input: FolderBrowserInput,
@@ -48,27 +48,26 @@ export async function browseFolders(
   } catch {
     return { ok: false, message: copy.server.web.folderBrowser.doesNotExistOrBuildDog(asked) }
   }
-  let names: string[]
+  let found: Dirent[]
   try {
-    names = (await readdir(path, { withFileTypes: true }))
-      .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
-      .map((entry) => entry.name)
+    found = await readdir(path, { withFileTypes: true })
   } catch {
     return { ok: false, message: copy.server.web.folderBrowser.buildDogCannotList(path) }
   }
   const showHidden = input.showHidden === true
-  const visible = names
-    .filter((name) => showHidden || !name.startsWith('.'))
-    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }))
+  const visible = found
+    .filter((entry) => (entry.isDirectory() || entry.isSymbolicLink()) && (showHidden || !entry.name.startsWith('.')))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }))
   const entries: FolderBrowserEntry[] = []
-  for (const name of visible) {
-    if (entries.length >= MAX_ENTRIES) break
+  let truncated = false
+  for (const entry of visible) {
+    const { name } = entry
     const full = join(path, name)
-    try {
-      // A link is listed only when it leads to a folder.
-      if (!(await stat(full)).isDirectory()) continue
-    } catch {
-      continue
+    // A link is listed only when it leads to a folder.
+    if (entry.isSymbolicLink() && !(await stat(full).catch(() => null))?.isDirectory()) continue
+    if (entries.length >= MAX_ENTRIES) {
+      truncated = true
+      break
     }
     entries.push({
       name,
@@ -78,5 +77,5 @@ export async function browseFolders(
     })
   }
   const parent = dirname(path) === path ? null : dirname(path)
-  return { ok: true, path, parent, home, entries, truncated: visible.length > entries.length }
+  return { ok: true, path, parent, home, entries, truncated }
 }

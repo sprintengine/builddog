@@ -6,6 +6,7 @@ import {
   type ConversationThread,
 } from '../../../packages/studio-protocol/src/public'
 import { machineChatMovesList, machineChatPhase } from '../desktop/machine-chat-attention'
+import { errorMessage } from '../../shared/errors'
 
 // How the long-lived agents are doing, read from the server in their container
 // while it runs: each one's chat, as that server lists it, and what it asked
@@ -60,8 +61,7 @@ export function followResidents(
         heard.chats(conversations)
       } while (again)
     } catch (error) {
-      if (!stopped)
-        heard.log(`The agents' chats were not read: ${error instanceof Error ? error.message : String(error)}`)
+      if (!stopped) heard.log(`The agents' chats were not read: ${errorMessage(error)}`)
     } finally {
       reading = false
     }

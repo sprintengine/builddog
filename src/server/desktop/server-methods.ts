@@ -348,7 +348,6 @@ export const SERVER_EVENTS = {
    */
   hintVisibility: 'hint.visibility',
   hintFocus: 'hint.focus',
-  hintOnline: 'hint.online',
 } as const
 
 /** How the long-lived agents' container stands, and the saved machine that it is; null before it is made. */

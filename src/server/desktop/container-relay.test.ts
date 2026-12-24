@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
-import { carriedMachineOfRoutes, createContainerRelay } from './container-relay'
+import { carriedMachineOfRoutes, containerNamed, createContainerRelay } from './container-relay'
 
 // The desktop's side of carrying a device to a server that it holds, on its
 // own: what it does when the server there does not answer, and which of its
@@ -51,4 +51,13 @@ test("an id's routes name this desktop's distribution or SSH machine, and never 
   assert.equal(carriedMachineOfRoutes(['ssh:chat0123456789ab'], new Set(['chat0123456789ab'])), null)
   // This desktop itself, an unknown id, or a route that does not parse, is no place to carry a device to.
   for (const routes of [['local'], [], ['not a route'], [42]]) assert.equal(carriedMachineOfRoutes(routes, none), null)
+})
+
+test('an environment id that two containers both report names neither of them', () => {
+  const container = { machine: 'chat0123456789ab', environmentId: ENV, workspaceId: 'w', stopped: false, place: null }
+  assert.equal(containerNamed([container], ENV), container)
+  assert.equal(containerNamed([container], '99999999-2222-3333-4444-555555555555'), null)
+  assert.equal(containerNamed([], ENV), null)
+  // An agent in the other container made its server say this one's id.
+  assert.equal(containerNamed([container, { ...container, machine: 'fedcba9876543210' }], ENV), null)
 })

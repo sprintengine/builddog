@@ -5,6 +5,7 @@ import type { ConversationLaunchRequest, ConversationLaunchResult } from '../../
 import type { AgentState } from '../../../shared/agent-state'
 import type { CliPermissionPreset } from '../../../shared/cli-permission-preset'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 import { residentsDefaultModel } from '../../../shared/cli-model-catalog'
 import { CONVERSATION_DEFAULT_MODEL_ID, cliForConversationProvider } from '../../../shared/conversation-harness'
 import {
@@ -133,7 +134,7 @@ export function createResidentChats(deps: ResidentChatsDeps): ResidentChats {
         ok: false,
         error: {
           code: 'unavailable',
-          message: words.couldNotMakeItsFolder(error instanceof Error ? error.message : String(error)),
+          message: words.couldNotMakeItsFolder(errorMessage(error)),
         },
       }
     }
@@ -200,7 +201,7 @@ export function createResidentChats(deps: ResidentChatsDeps): ResidentChats {
             ok: false,
             error: {
               code: 'unavailable',
-              message: words.couldNotDeleteItsFolder(error instanceof Error ? error.message : String(error)),
+              message: words.couldNotDeleteItsFolder(errorMessage(error)),
             },
           }
         }

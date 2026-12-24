@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 import { MCP_CHANNEL_TOKEN_ENV } from '../../../shared/studio-env'
 
 // The `agent-browser` that an agent runs. It is a small script of ours, first
@@ -202,7 +203,7 @@ export async function installAgentBrowserCommand(input: {
           socket.write(`${JSON.stringify(result.answer)}\n`)
         },
         (error: unknown) => {
-          const message = words.browserDidNotStart(error instanceof Error ? error.message : String(error))
+          const message = words.browserDidNotStart(errorMessage(error))
           if (!gone) socket.write(`${JSON.stringify({ ok: false, message })}\n`)
         },
       )

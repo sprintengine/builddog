@@ -1,8 +1,5 @@
-import type { IncomingMessage } from 'node:http'
-
-import { secretsMatch } from '../../main/automation/tailnet/secret-hash'
 import type { EmbedStore } from './embeds'
-import { readBody, sendJson, sendText } from './web-http'
+import { pageHeaders, provesRunFile, readJson, sendJson, sendText } from './web-http'
 import type { WebExtraRoute } from './web-listener'
 import type { WebSessionStore } from './web-sessions'
 import type { WebStaticRoot } from './web-static'
@@ -22,31 +19,20 @@ import { copy } from '../../shared/copy'
 // next load. The token travels in the page's fragment, which no server or
 // Referer sees; the page trades it here for a ticket and opens `/ws` with it.
 
-const MAX_BODY_BYTES = 16 * 1024
 const PAGE = /^\/embed\/conversation\/([\w-]{1,64})\/?$/u
 
 export function createEmbedRoutes(options: {
   embeds: EmbedStore
   sessions: WebSessionStore
-  staticRoot: () => WebStaticRoot | null
-  pageHeaders: (origin: string, frameAncestors: readonly string[]) => Record<string, string>
+  staticRoot: WebStaticRoot | null
   mintKey: string
 }): WebExtraRoute {
-  async function json(request: IncomingMessage): Promise<Record<string, unknown> | null> {
-    try {
-      const value = JSON.parse((await readBody(request, MAX_BODY_BYTES)).toString('utf8')) as unknown
-      return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
-    } catch {
-      return null
-    }
-  }
-
   return async ({ request, response, url, origin }) => {
     const method = request.method ?? 'GET'
     const page = PAGE.exec(url.pathname)
     if (page && (method === 'GET' || method === 'HEAD')) {
       const embed = options.embeds.get(page[1])
-      const html = options.staticRoot()?.embedHtml() ?? null
+      const html = options.staticRoot?.embedHtml() ?? null
       if (!embed || !html) {
         sendText(response, 404, copy.server.web.embedRoutes.thisEmbedDoesNotExist)
         return true
@@ -58,7 +44,7 @@ export function createEmbedRoutes(options: {
         .replaceAll('"./fonts/', '"../../fonts/')
         .replace('<head>', `<head>\n    <meta name="builddog-embed-origins" content="${embed.origins.join(' ')}" />`)
       response.writeHead(200, {
-        ...options.pageHeaders(origin, embed.origins),
+        ...pageHeaders({ origin, frameAncestors: embed.origins }),
         'Content-Type': 'text/html; charset=utf-8',
         'Content-Length': String(Buffer.byteLength(body)),
       })
@@ -67,9 +53,9 @@ export function createEmbedRoutes(options: {
     }
 
     if (url.pathname === '/embed/session' && method === 'POST') {
-      const body = await json(request)
-      const embedId = typeof body?.embedId === 'string' ? body.embedId : ''
-      const token = typeof body?.token === 'string' ? body.token : ''
+      const body = await readJson(request)
+      const embedId = typeof body.embedId === 'string' ? body.embedId : ''
+      const token = typeof body.token === 'string' ? body.token : ''
       const embed = embedId && token ? options.embeds.authenticate(embedId, token) : null
       if (!embed) {
         sendJson(response, 401, {
@@ -89,8 +75,7 @@ export function createEmbedRoutes(options: {
       // `studio-server embed`, like `pair`: a program that read the run file,
       // sending no Origin. The listener let it through the Origin rule for
       // that reason only; a request with an Origin is a page, and is refused.
-      const presented = /^Bearer (.+)$/u.exec(request.headers.authorization ?? '')?.[1] ?? ''
-      if (request.headers.origin !== undefined || !secretsMatch(presented, options.mintKey)) {
+      if (!provesRunFile(request, options.mintKey)) {
         sendJson(response, 403, { ok: false, message: copy.server.web.embedRoutes.notAllowed })
         return true
       }
@@ -98,9 +83,9 @@ export function createEmbedRoutes(options: {
         sendJson(response, 200, { ok: true, embeds: options.embeds.list() })
         return true
       }
-      const body = await json(request)
+      const body = await readJson(request)
       if (command === 'revoke') {
-        const embedId = typeof body?.embedId === 'string' ? body.embedId : ''
+        const embedId = typeof body.embedId === 'string' ? body.embedId : ''
         const revoked = embedId !== '' && options.embeds.revoke(embedId)
         sendJson(
           response,
@@ -110,10 +95,10 @@ export function createEmbedRoutes(options: {
         return true
       }
       const created = options.embeds.create({
-        conversation: { workspaceId: body?.workspaceId, agentId: body?.agentId },
-        origins: body?.origins,
-        ttlMs: body?.ttlMs,
-        live: body?.live,
+        conversation: { workspaceId: body.workspaceId, agentId: body.agentId },
+        origins: body.origins,
+        ttlMs: body.ttlMs,
+        live: body.live,
       })
       if (!created.ok) {
         sendJson(response, 400, created)

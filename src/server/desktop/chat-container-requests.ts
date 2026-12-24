@@ -8,6 +8,7 @@ import type {
 } from '../../../packages/studio-protocol/src/public'
 import type { ChatContainerAnswer, ChatContainerChat, ChatContainerRequest } from '../../shared/containers'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // A chat that asked for a fresh container (`conversation.create`'s
 // `container`), as the desktop's server hands it to its shell
@@ -147,9 +148,7 @@ export function createChatContainerRequests(deps: {
         return {
           ok: false,
           code: 'conversation_start_failed',
-          message: copy.server.desktop.chatContainerRequests.theContainerWasNotMade(
-            error instanceof Error ? error.message : String(error),
-          ),
+          message: copy.server.desktop.chatContainerRequests.theContainerWasNotMade(errorMessage(error)),
         }
       } finally {
         if (first) steps.delete(commandId)

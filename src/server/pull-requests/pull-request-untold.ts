@@ -56,6 +56,18 @@ export function createPullRequestUntoldWakes(): PullRequestUntoldWakes {
   const byUrl = new Map<string, PullRequestUntoldWake[]>()
 
   const all = () => [...byUrl.values()].flat()
+  /** Let go of the news that `gone` names. Whether there was any. */
+  const remove = (gone: (item: PullRequestUntoldWake) => boolean): boolean => {
+    let changed = false
+    for (const [url, list] of byUrl) {
+      const kept = list.filter((item) => !gone(item))
+      if (kept.length === list.length) continue
+      changed = true
+      if (kept.length > 0) byUrl.set(url, kept)
+      else byUrl.delete(url)
+    }
+    return changed
+  }
 
   return {
     add(conversation, wake) {
@@ -87,28 +99,9 @@ export function createPullRequestUntoldWakes(): PullRequestUntoldWakes {
       for (const item of theirs) item.commandId = commandId
       return { commandId, wakes: theirs.map((item) => item.wake), stamped: true }
     },
-    told(conversation, commandId) {
-      let changed = false
-      for (const [url, list] of byUrl) {
-        const kept = list.filter((item) => !(item.commandId === commandId && sameChat(item.conversation, conversation)))
-        if (kept.length === list.length) continue
-        changed = true
-        if (kept.length > 0) byUrl.set(url, kept)
-        else byUrl.delete(url)
-      }
-      return changed
-    },
-    forget(conversation) {
-      let changed = false
-      for (const [url, list] of byUrl) {
-        const kept = list.filter((item) => !sameChat(item.conversation, conversation))
-        if (kept.length === list.length) continue
-        changed = true
-        if (kept.length > 0) byUrl.set(url, kept)
-        else byUrl.delete(url)
-      }
-      return changed
-    },
+    told: (conversation, commandId) =>
+      remove((item) => item.commandId === commandId && sameChat(item.conversation, conversation)),
+    forget: (conversation) => remove((item) => sameChat(item.conversation, conversation)),
     of(url) {
       return byUrl.get(url) ?? []
     },

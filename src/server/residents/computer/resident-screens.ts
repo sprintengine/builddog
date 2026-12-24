@@ -1,5 +1,6 @@
 import type { ComputerDestination, ComputerFrame, ComputerView } from '../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 import type { ResidentAnswer } from '../../rpc/studio-residents'
 import type { StudioResidentComputer } from '../../rpc/studio-resident-computer'
 import type { CommandGate } from './agent-browser-command'
@@ -105,7 +106,6 @@ const refused = (
   code: 'not_found' | 'conflict' | 'unavailable',
   message: string,
 ): { ok: false; error: { code: typeof code; message: string } } => ({ ok: false, error: { code, message } })
-const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 export function createResidentScreens(deps: ResidentScreensDeps): Screens {
   const now = deps.now ?? Date.now
@@ -208,7 +208,7 @@ export function createResidentScreens(deps: ResidentScreensDeps): Screens {
       await browser.settled()
     } catch (error) {
       if (frames.page === page) frames.page = null
-      deps.log?.(`A page could not be shown: ${reasonOf(error)}`)
+      deps.log?.(`A page could not be shown: ${errorMessage(error)}`)
     }
   }
 
@@ -281,7 +281,7 @@ export function createResidentScreens(deps: ResidentScreensDeps): Screens {
         if (screen.control && screen.page === page.openerId) {
           owners.set(page.id, resident)
           moveTo(resident, page.id).catch((error: unknown) =>
-            deps.log?.(`A new page was not followed: ${reasonOf(error)}`),
+            deps.log?.(`A new page was not followed: ${errorMessage(error)}`),
           )
         }
     },
@@ -298,7 +298,7 @@ export function createResidentScreens(deps: ResidentScreensDeps): Screens {
       showPage(owner, null)
       if (screen.control && page.openerId && owners.get(page.openerId) === owner)
         moveTo(owner, page.openerId).catch((error: unknown) =>
-          deps.log?.(`A page was not gone back to: ${reasonOf(error)}`),
+          deps.log?.(`A page was not gone back to: ${errorMessage(error)}`),
         )
     },
     ended() {
@@ -437,7 +437,7 @@ export function createResidentScreens(deps: ResidentScreensDeps): Screens {
     try {
       return await work()
     } catch (error) {
-      return refused('unavailable', words.browserDidNotStart(reasonOf(error)))
+      return refused('unavailable', words.browserDidNotStart(errorMessage(error)))
     }
   }
   const viewed = (resident: string, connectionId: string): ResidentAnswer<ComputerView> => ({

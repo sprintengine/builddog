@@ -17,8 +17,7 @@ import { copy } from '../../shared/copy'
 
 // One browser WebSocket on the web listener, over the app's own RFC 6455
 // codec (the tailnet lane's; the app ships no WebSocket dependency), and the
-// two shapes the server reads it as: a Studio connection's stream, and a
-// window's IPC tunnel port.
+// stream that a Studio connection reads it as.
 //
 // Heartbeats are protocol pings, which a browser answers by itself however
 // hard it throttles a background tab's timers: one every 25 seconds, and a
@@ -46,7 +45,6 @@ export type WebSocketPeer = {
   /** Fires once, when the socket is gone for any reason. */
   onClose(listener: () => void): void
   close(code?: number, reason?: string): void
-  isOpen(): boolean
 }
 
 /** Whether an upgrade is a WebSocket upgrade this codec can accept; the error names what is wrong. */
@@ -181,7 +179,6 @@ export function acceptWebSocket(
       else queueMicrotask(listener)
     },
     close,
-    isOpen: () => open,
   }
 }
 
