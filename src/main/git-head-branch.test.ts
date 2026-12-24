@@ -6,6 +6,8 @@ import { afterEach, test } from 'vitest'
 
 import { readBranchName } from './git-branch-span'
 import { branchNameFromHeadRef } from './git-head-branch'
+import { copy } from '../shared/copy'
+import { pushGitBranch } from './git-branch-actions'
 import { getGitBranches, getGitCommitGraph } from './git-read-models'
 import { getGitRowSummary } from './git-status'
 import { runGitCommand } from './git-utils'
@@ -54,4 +56,31 @@ test('a branch that shares its name with a tag is read as the branch, not heads/
     graph.refs.filter((ref) => ref.type !== 'other').map((ref) => `${ref.type}:${ref.name}`),
     ['head:release', 'tag:release'],
   )
+})
+
+test('a detached HEAD is on no branch, and is not listed as one', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'git-head-branch-')))
+  roots.push(root)
+  await git(root, 'init', '--quiet', '--initial-branch=main')
+  await git(
+    root,
+    '-c',
+    'user.name=Developer',
+    '-c',
+    'user.email=dev@example.com',
+    'commit',
+    '--quiet',
+    '--allow-empty',
+    '-m',
+    'first',
+  )
+  await git(root, 'switch', '--quiet', '--detach')
+
+  assert.deepEqual(await getGitBranches(root), {
+    current: null,
+    branches: [{ name: 'main', current: false, upstream: null }],
+    ahead: 0,
+    behind: 0,
+  })
+  assert.equal((await pushGitBranch(root)).message, copy.main.gitBranchActions.cannotPushWhileHEADIs)
 })

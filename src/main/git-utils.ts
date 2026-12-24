@@ -1,10 +1,16 @@
 import { stat } from 'fs/promises'
 import { isAbsolute, join, relative, resolve } from 'path'
 import { comparablePath, wslToWindowsPath } from '../shared/host-paths'
+import type { GitCommandResult } from './git'
 
 // The runner lives in its own module (deadlines, lock policy, environment);
 // every caller that already imports it from here keeps doing so.
 export { runGit, runGitCommand } from './git-run'
+
+/** A git action refused before git ran, answered as a failed git command is. */
+export function gitRefusal(message: string): GitCommandResult {
+  return { ok: false, stdout: '', stderr: '', message }
+}
 
 export function toPosixPath(pathValue: string): string {
   return pathValue.replace(/\\/g, '/')

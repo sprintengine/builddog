@@ -112,6 +112,24 @@ test('case 1: a rename in B and a layout drag in A, the window holding the chat,
   }
 })
 
+test('a snooze that arrives late does not undo a newer one', async () => {
+  const h = harness()
+  try {
+    const { workspaceId } = seed(h)
+    const snooze = (snoozedUntil: number | null, editedAt: number, window: string) =>
+      h.dispatch(
+        { type: 'workspace.update_fields', payload: { workspaceId, patch: { snoozedUntil }, editedAt } },
+        window,
+      )
+    assert.equal(snooze(null, 9_000, WINDOW_B).ok, true)
+    const late = snooze(50_000, 8_000, WINDOW_A)
+    assert.equal(late.ok === false && late.reason, 'stale_edit')
+    assert.equal(h.registry.getRecord(workspaceId)!.snoozedUntil ?? null, null)
+  } finally {
+    await h.cleanup()
+  }
+})
+
 test('case 2: two renames resolve by stamp regardless of arrival order', async () => {
   const h = harness()
   try {

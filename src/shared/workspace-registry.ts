@@ -55,7 +55,7 @@ export type WorkspaceRegistryFieldStamps = {
   snoozedUntil: number
 }
 
-const WORKSPACE_REGISTRY_STAMPED_FIELDS = [
+export const WORKSPACE_REGISTRY_STAMPED_FIELDS = [
   'name',
   'folderPath',
   'settledAt',

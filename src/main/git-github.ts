@@ -45,14 +45,5 @@ export function githubRepoFromRemote(remoteUrl: string): GitHubRepoRef | null {
   const slug = githubRepositoryOf(remoteUrl)
   if (!slug) return null
   const [owner = '', repo = ''] = slug.split('/')
-  return buildGitHubRepoRef(owner, repo)
-}
-
-function buildGitHubRepoRef(owner: string, repo: string): GitHubRepoRef {
-  const cleanRepo = repo.replace(/\.git$/u, '')
-  return {
-    owner,
-    repo: cleanRepo,
-    webUrl: `https://github.com/${owner}/${cleanRepo}`,
-  }
+  return { owner, repo, webUrl: `https://github.com/${owner}/${repo}` }
 }

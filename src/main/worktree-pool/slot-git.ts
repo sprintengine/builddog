@@ -1,6 +1,6 @@
 import { lstat, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'fs/promises'
 import { tmpdir } from 'os'
-import { dirname, join } from 'path'
+import { basename, dirname, join, resolve } from 'path'
 import type { GitCommandResult } from '../git'
 import { runGitCommand, type GitRunOptions } from '../git-run'
 import { branchNamespaceParents, isReservedFirstComponent, remoteShadowedBy } from '../../shared/worktree-branch'
@@ -96,6 +96,24 @@ export async function readSlotStatus(
   return { ok: true, status: parseSlotStatus(result.stdout) }
 }
 
+/**
+ * The main checkout of the repository a folder is in, and its common git
+ * directory; null when git finds none, or the repository is bare.
+ */
+export async function mainCheckoutOf(
+  run: SlotGitRunner,
+  folder: string,
+): Promise<{ repoRoot: string; commonDir: string } | null> {
+  const result = await run(folder, ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir'])
+  if (!result.ok) return null
+  const [toplevel, common] = result.stdout.split(/\r?\n/u).map((line) => line.trim())
+  if (!toplevel || !common) return null
+  const commonDir = resolve(toplevel, common)
+  // The main checkout is the one whose `.git` IS the common dir. A bare
+  // repository has no main checkout to hang a container off.
+  return basename(commonDir) === '.git' ? { repoRoot: dirname(commonDir), commonDir } : null
+}
+
 /** The slot's own gitdir (`<common>/worktrees/<name>`), where its HEAD, index and locks live. */
 export async function readSlotGitDir(run: SlotGitRunner, slotPath: string): Promise<string | null> {
   const result = await run(slotPath, ['rev-parse', '--absolute-git-dir'])
@@ -125,10 +143,7 @@ export async function removeSlotMarker(run: SlotGitRunner, slotPath: string): Pr
 export async function hasSlotMarker(run: SlotGitRunner, slotPath: string): Promise<boolean> {
   const gitDir = await readSlotGitDir(run, slotPath)
   if (!gitDir) return false
-  return stat(join(gitDir, SLOT_MARKER)).then(
-    () => true,
-    () => false,
-  )
+  return hasFile(gitDir, SLOT_MARKER)
 }
 
 const OPERATION_MARKERS: Array<[string, string]> = [
@@ -143,13 +158,7 @@ const OPERATION_MARKERS: Array<[string, string]> = [
 /** The multi-step operation parked in a slot, if any. A slot mid-rebase is never recycled. */
 export async function operationInProgress(gitDir: string): Promise<string | null> {
   for (const [marker, name] of OPERATION_MARKERS) {
-    if (
-      await stat(join(gitDir, marker)).then(
-        () => true,
-        () => false,
-      )
-    )
-      return name
+    if (await hasFile(gitDir, marker)) return name
   }
   return null
 }
@@ -193,8 +202,7 @@ export async function resolvePoolBaseRef(run: SlotGitRunner, repoRoot: string): 
   const named = originHead.ok ? originHead.stdout.trim().replace(/^refs\/remotes\//u, '') : ''
   const candidates = [...(named ? [named] : []), 'origin/main', 'origin/master', 'main', 'master']
   for (const candidate of candidates) {
-    const verified = await run(repoRoot, ['rev-parse', '--verify', '--quiet', `${candidate}^{commit}`])
-    if (verified.ok && verified.stdout.trim()) return candidate
+    if (await revParseCommit(run, repoRoot, candidate)) return candidate
   }
   return null
 }
@@ -571,8 +579,7 @@ export async function buildLeftovers(
   if (candidates.length === 0) return []
   // The base is read once: a base that does not resolve makes every folder
   // look absent, so then nothing is a leftover.
-  const resolved = await run(slotPath, ['rev-parse', '--verify', '--quiet', `${base}^{commit}`])
-  if (!resolved.ok || !resolved.stdout.trim()) return []
+  if (!(await revParseCommit(run, slotPath, base))) return []
   const known = new Map<string, boolean>()
   const leftovers: string[] = []
   for (const path of candidates) {

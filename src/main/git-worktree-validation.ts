@@ -117,7 +117,7 @@ export function toWorktreeResult<T>(
   }
 }
 
-async function getGitRepoRoot(folderPath: string): Promise<string | null> {
+export async function getGitRepoRoot(folderPath: string): Promise<string | null> {
   try {
     const stdout = await runGit(folderPath, ['rev-parse', '--show-toplevel'])
     return stdout.trim() || null
