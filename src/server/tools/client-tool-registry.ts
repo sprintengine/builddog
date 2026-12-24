@@ -23,6 +23,7 @@ import {
 import { toolError, type McpConnectionMetadata } from '../../shared/modules/mcp-tools'
 import type { ClientToolsetStore, ConversationRef } from './client-toolset-store'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The server's half of client tools: who offers what, who may see it, which
 // client a call goes to, and what happens to a call when its client goes
@@ -248,7 +249,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
       try {
         listener()
       } catch (error) {
-        options.log?.(`A client tools listener threw: ${error instanceof Error ? error.message : String(error)}`)
+        options.log?.(`A client tools listener threw: ${errorMessage(error)}`)
       }
     }
   }
@@ -379,7 +380,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     try {
       connection.send(frame)
     } catch (error) {
-      options.log?.(`A client tool frame could not be sent: ${error instanceof Error ? error.message : String(error)}`)
+      options.log?.(`A client tool frame could not be sent: ${errorMessage(error)}`)
     }
   }
 
@@ -473,7 +474,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
       try {
         options.store.bind(name, instance.clientId, title)
       } catch (error) {
-        options.log?.(`A toolset name could not be bound: ${error instanceof Error ? error.message : String(error)}`)
+        options.log?.(`A toolset name could not be bound: ${errorMessage(error)}`)
         return refuse('unavailable', copy.server.tools.clientToolRegistry.buildDogCouldNotRecordThat2)
       }
     }
@@ -504,7 +505,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
           tools: toolset.tools.length,
         })
       } catch (error) {
-        options.log?.(`A first-offer listener threw: ${error instanceof Error ? error.message : String(error)}`)
+        options.log?.(`A first-offer listener threw: ${errorMessage(error)}`)
       }
     changed()
     return {
@@ -958,7 +959,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     try {
       options.store.setGranted(toolset, conversation, granted)
     } catch (error) {
-      options.log?.(`A toolset grant could not be saved: ${error instanceof Error ? error.message : String(error)}`)
+      options.log?.(`A toolset grant could not be saved: ${errorMessage(error)}`)
       return {
         ok: false,
         code: 'unavailable',
@@ -992,9 +993,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     try {
       names = options.store.forgetClient(clientId)
     } catch (error) {
-      options.log?.(
-        `A revoked app's toolset names could not be released: ${error instanceof Error ? error.message : String(error)}`,
-      )
+      options.log?.(`A revoked app's toolset names could not be released: ${errorMessage(error)}`)
     }
     for (const name of names) {
       definitions.delete(name)

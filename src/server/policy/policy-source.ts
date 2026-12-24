@@ -12,6 +12,7 @@ import {
   type PolicyIssue,
 } from '../../shared/policy/policy-validate'
 import { MANAGED_POLICY_SCHEMA, type ManagedPolicy, type PolicyField } from '../../shared/policy/policy-schema'
+import { errorMessage } from '../../shared/errors'
 
 // Where this machine's managed policy comes from, and reading it.
 //
@@ -185,7 +186,7 @@ export async function readMachinePolicy(deps: PolicySourceDeps): Promise<Machine
     // Anything that goes wrong while the source is looked at, such as a file
     // that cannot be inspected, stops the app as a bad policy does.
     if (error instanceof ManagedPolicyError) throw error
-    return refuse(location, copy.server.policy.unreadable(error instanceof Error ? error.message : String(error)))
+    return refuse(location, copy.server.policy.unreadable(errorMessage(error)))
   }
 }
 

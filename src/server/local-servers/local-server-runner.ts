@@ -6,6 +6,7 @@ import { AGENT_IDENTITY_ENV_KEYS, MCP_CHANNEL_TOKEN_ENV, withoutStudioEnv } from
 import { withoutInheritedSessionEnv } from '../../main/inherited-session-env'
 import { searchDirectories, sharedLoginShellPath } from '../../main/login-shell-path'
 import { killProcessTree } from '../../main/process-tree-kill'
+import { errorMessage } from '../../shared/errors'
 
 // Running a linked server's command again, as a process the Studio owns: what
 // "Run again" does. The command is the agent's, run the way the person's own
@@ -126,7 +127,7 @@ export function createLocalServerRunner(options: LocalServerRunnerOptions = {}):
         } catch (error) {
           // Refused before any process exists (a NUL in the command): it ended
           // now, or the run would read as running for good.
-          append(`${error instanceof Error ? error.message : String(error)}\n`)
+          append(`${errorMessage(error)}\n`)
           finish({ code: null })
           return
         }

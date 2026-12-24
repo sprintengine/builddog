@@ -28,6 +28,8 @@ import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import type { AgentConfigContext } from '../platform/agent-config-dirs'
 import { writeFileAtomic } from '../platform/atomic-file'
 import { onDisk, partOf, type SetupFileShape, type SetupPart, type SyncRuntime } from './runtime-setups'
+import { errorMessage } from '../../shared/errors'
+import { isRecord } from '../../shared/records'
 
 // A runtime's setup as files: read from its folder in BuildDog's setup,
 // offered to another machine or to a chat's container, and written back.
@@ -79,11 +81,8 @@ function textOf(bytes: Uint8Array): string | null {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function parseObject(text: string | null): Record<string, unknown> | null {
+/** The JSON object a file's text holds, or null for anything else. */
+export function parseObject(text: string | null): Record<string, unknown> | null {
   if (text === null) return null
   try {
     const parsed: unknown = JSON.parse(text)
@@ -851,7 +850,7 @@ export async function applySetupFiles(input: {
         },
       )
     } catch (error) {
-      failed.set(path, error instanceof Error ? error.message : String(error))
+      failed.set(path, errorMessage(error))
     }
   return failed
 }

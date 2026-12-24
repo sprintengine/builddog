@@ -17,6 +17,7 @@ import type {
   SettledChatWorktreePlan,
 } from '../../shared/ipc/settled-chats'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // A chat's record beyond its rest, as the protocol serves it
 // (`chat-lifecycle`): its marks, name and Auto compact written by the core's
@@ -194,7 +195,7 @@ export function createStudioChatLifecycleDomain(deps: StudioChatLifecycleDeps): 
           },
         }
       } catch (error) {
-        return refused('unavailable', error instanceof Error ? error.message : String(error))
+        return refused('unavailable', errorMessage(error))
       }
     },
     async delete(workspaceId, byOwner) {
@@ -204,7 +205,7 @@ export function createStudioChatLifecycleDomain(deps: StudioChatLifecycleDeps): 
       try {
         ;[outcome] = await deletion(byOwner).delete([workspaceId])
       } catch (error) {
-        return refused('unavailable', error instanceof Error ? error.message : String(error))
+        return refused('unavailable', errorMessage(error))
       }
       if (!outcome?.ok)
         return refused(
@@ -235,7 +236,7 @@ function regenerateWith(
     try {
       written = await writeTitle(workspaceId)
     } catch (error) {
-      return refused('unavailable', error instanceof Error ? error.message : String(error))
+      return refused('unavailable', errorMessage(error))
     }
     if (!written.ok) return refused(written.code, written.message)
     const named = deps.lifecycle.rename(workspaceId, written.title, actor(byOwner))
@@ -257,7 +258,7 @@ function moveWith(
     try {
       moved = await deps.move(workspaceId, folder, actor(byOwner))
     } catch (error) {
-      return refused('unavailable', error instanceof Error ? error.message : String(error))
+      return refused('unavailable', errorMessage(error))
     }
     if (moved.ok) return { ok: true, value: { folderPath: moved.folderPath, project: moved.project } }
     switch (moved.code) {
