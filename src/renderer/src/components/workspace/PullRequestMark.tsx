@@ -85,6 +85,16 @@ function spokenNumber(pr: BranchPullRequest, spans: boolean): string {
     : appCopy.workspace.pullRequestMark.pullRequestNumber(pr.number)
 }
 
+/**
+ * A pull request as a sentence: its number, its state, and its title. A pull
+ * request recorded from its URL alone has no title until GitHub answers, and
+ * the colon clause goes with it.
+ */
+function spokenPullRequest(pr: BranchPullRequest, spans: boolean): string {
+  const title = pr.title.trim() ? `: ${pr.title}` : ''
+  return `${spokenNumber(pr, spans)}, ${pullRequestStateLabel(pr)}${title}.`
+}
+
 // Shared with main, whose rest sweep leaves a chat with a watched pull request alone.
 export { watchedPullRequest }
 
@@ -128,13 +138,7 @@ export function peekMarkCopy(list: readonly BranchPullRequest[], now: number): P
       ...watchLines(primary),
       pullRequestOpenLabel(primary),
     ],
-    ariaLabel: [
-      titled
-        ? `${spokenNumber(primary, spans)}, ${state}: ${primary.title}.`
-        : `${spokenNumber(primary, spans)}, ${state}.`,
-      ...watchLines(primary),
-      pullRequestOpenLabel(primary),
-    ].join(' '),
+    ariaLabel: [spokenPullRequest(primary, spans), ...watchLines(primary), pullRequestOpenLabel(primary)].join(' '),
   }
 }
 
@@ -169,19 +173,13 @@ export function pullRequestMenuGroups(list: readonly BranchPullRequest[], now: n
   const spans = pullRequestsSpanRepositories(list)
   const grouped = groupPullRequests(list)
   const rowOf = (pr: BranchPullRequest): PullRequestMenuRow => {
-    // Same rule as the tooltip above: a captured pull request has no title
-    // until GitHub answers, and the row is then the number alone rather than a
-    // number followed by a gap. Spoken, the colon clause goes with it.
-    const titled = pr.title.trim().length > 0
     return {
       url: pr.url,
       number: writtenNumber(pr, spans),
-      title: titled ? pr.title : '',
+      title: pr.title.trim() ? pr.title : '',
       age: pr.openedAt > 0 ? formatRelativeMs(pr.openedAt, now) : '',
       state: pr.state,
-      ariaLabel: titled
-        ? `${spokenNumber(pr, spans)}, ${pullRequestStateLabel(pr)}: ${pr.title}. ${pullRequestOpenLabel(pr)}`
-        : `${spokenNumber(pr, spans)}, ${pullRequestStateLabel(pr)}. ${pullRequestOpenLabel(pr)}`,
+      ariaLabel: `${spokenPullRequest(pr, spans)} ${pullRequestOpenLabel(pr)}`,
     }
   }
   return (
@@ -295,13 +293,9 @@ export function resetPullRequestRefreshes(): void {
   askedAt.clear()
 }
 
-function openPullRequest(url: string): void {
-  void window.api?.openExternal?.(url)
-}
-
-/** A pull request on its forge, in the system browser: what a row of the chat's card opens. */
+/** A pull request on its forge, in the system browser. */
 export function openPullRequestExternally(url: string): void {
-  openPullRequest(url)
+  void window.api?.openExternal?.(url)
 }
 
 /**
@@ -394,7 +388,7 @@ export function RowPullRequestMark({
         className="shrink-0 whitespace-nowrap"
         onClick={(event) => {
           event.stopPropagation()
-          openPullRequest(pr.url)
+          openPullRequestExternally(pr.url)
         }}
       >
         <span className="inline-flex" style={{ color: PULL_REQUEST_TONE_VAR[pullRequestTone(pr.state)] }}>
@@ -493,7 +487,7 @@ function pullRequestMenuItems(pullRequests: readonly BranchPullRequest[], now: n
         </span>
       ),
       hint: row.age || undefined,
-      onSelect: () => openPullRequest(row.url),
+      onSelect: () => openPullRequestExternally(row.url),
     })),
   )
 }
@@ -523,7 +517,7 @@ export function stripPullRequestCopy(
   const pr = primaryPullRequest(shown)
   const tooltip = peekMarkCopy(shown, now)
   if (!pr || !tooltip) return null
-  const number = pullRequestsSpanRepositories(shown) ? `${pr.repoName} #${pr.number}` : `#${pr.number}`
+  const number = writtenNumber(pr, pullRequestsSpanRepositories(shown))
   const text = pr.forge
     ? appCopy.workspace.pullRequestMark.openedPR(number)
     : pr.state === 'merged'
@@ -608,7 +602,7 @@ export function PullRequestPanelButton({
               : appCopy.workspace.pullRequestMark.allPullRequestsInThis(pullRequests.length)
           }
           items={items}
-          onPrimary={() => openPullRequest(pr.url)}
+          onPrimary={() => openPullRequestExternally(pr.url)}
         />
       </span>
     </Tooltip>
