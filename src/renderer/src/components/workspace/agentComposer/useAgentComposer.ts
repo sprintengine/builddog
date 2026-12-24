@@ -91,21 +91,17 @@ export function selectionForRow(row: ComposerRow): AgentComposerSelection {
 // at all — a row that cannot run must not be reachable by click or Enter, and
 // the surfaces render the install route instead.
 export function composerRosterRows({
-  showTerminal,
-  conversationAvailable,
   noAgentCliInstalled,
   terminals = true,
 }: {
-  showTerminal: boolean
-  conversationAvailable: boolean
   noAgentCliInstalled: boolean
   /** Whether this shell has terminals at all. Without them only the chat row is offered. */
   terminals?: boolean
 }): ComposerRow[] {
   const rows: ComposerRow[] = []
-  if (showTerminal && terminals) rows.push({ key: 'terminal', kind: 'terminal' })
+  if (terminals) rows.push({ key: 'terminal', kind: 'terminal' })
   if (!noAgentCliInstalled && terminals) rows.push({ key: 'general', kind: 'general' })
-  if (conversationAvailable) rows.push({ key: 'conversation', kind: 'conversation' })
+  rows.push({ key: 'conversation', kind: 'conversation' })
   return rows
 }
 
@@ -147,16 +143,11 @@ export function engineNames(
 }
 
 type UseAgentComposerOptions = {
-  // Whether the Terminal quick row is offered.
-  showTerminal: boolean
   /**
    * The machine and folder a chat would start in, for an agent that names its
    * own models (`useAgentReportedModels`). Absent: this window's machine.
    */
   modelScope?: AgentModelScope
-  // Whether the Conversation quick row is offered (bound to the active standard
-  // workspace's provider load).
-  conversationAvailable: boolean
   // The remembered agent, preselected on open. Absent → the General row.
   initialSelection: AgentComposerSelection
   // MCP servers to open with already picked (the connector "New chat" entry
@@ -307,8 +298,6 @@ export function useLaunchableCliOptions(availability?: {
 // the engine controls always reflect the selected agent's remembered pair and
 // persist edits as that agent's default.
 export function useAgentComposer({
-  showTerminal,
-  conversationAvailable,
   initialSelection,
   initialMcpServers,
   initialSkills,
@@ -323,7 +312,6 @@ export function useAgentComposer({
   const setLastSelectedAgentModel = useWorkspaceStore((s) => s.setLastSelectedAgentModel)
   const setLastSelectedAgentReasoning = useWorkspaceStore((s) => s.setLastSelectedAgentReasoning)
   const pluginCatalogStatus = useWorkspaceStore((s) => s.pluginCatalogStatus)
-  const pluginCatalogError = useWorkspaceStore((s) => s.pluginCatalogError)
   // What a launch can start. A running chat reads the whole catalog instead, so
   // one whose key has since gone keeps its model list and labels.
   const { agents: agentCliOptions, chats: chatClis } = useLaunchableCliOptions(availability)
@@ -335,14 +323,8 @@ export function useAgentComposer({
   const noAgentCliInstalled = pluginCatalogStatus === 'ready' && agentCliOptions.length === 0 && chatClis.length === 0
 
   const allRows = React.useMemo<ComposerRow[]>(
-    () =>
-      composerRosterRows({
-        showTerminal,
-        conversationAvailable,
-        noAgentCliInstalled,
-        terminals: clientSupports('terminals'),
-      }),
-    [showTerminal, conversationAvailable, noAgentCliInstalled],
+    () => composerRosterRows({ noAgentCliInstalled, terminals: clientSupports('terminals') }),
+    [noAgentCliInstalled],
   )
 
   const [selection, setSelection] = React.useState<AgentComposerSelection>(() =>
@@ -444,12 +426,10 @@ export function useAgentComposer({
       if (openingEngine?.cli === cli) return openingEngine.reasoning ?? undefined
       return resolveCliReasoning(cli, lastSelectedAgentModel ?? undefined)
     },
-    [lastSelectedAgentModel, openingEngine, resolvePickerCli],
+    [lastSelectedAgentModel, openingEngine],
   )
 
-  // The confirm names the runtime the surface is standing on. `engine` is the
-  // same-event override for a click that picks a row and launches in one
-  // gesture. Without it the confirm still carries the resolved model and
+  // The confirm names the runtime the surface is standing on, with its model and
   // effort — a spawn that omitted them used to re-read the remembered
   // defaults, and a write and a read in the same turn can miss, so Codex
   // launched its own default (Astra) instead of the chip the person chose.
@@ -468,7 +448,7 @@ export function useAgentComposer({
   )
 
   const buildConfirm = React.useCallback(
-    (target: AgentComposerSelection, engine?: { cli: AgentCli; model: string | null }): AgentComposerConfirm => {
+    (target: AgentComposerSelection): AgentComposerConfirm => {
       const picked = skills.length > 0 ? { skills } : {}
       // A worktree is where the agent works, terminal or chat: the chat starts
       // in it the way a terminal agent does. A plain shell has none.
@@ -477,14 +457,14 @@ export function useAgentComposer({
       // the General confirm carries the picks.
       const servers = mcpServers.length > 0 ? { mcpServers } : {}
       if (target.kind === 'terminal') return { kind: 'terminal' }
-      const cli = engine?.cli ?? cliForSelection(target)
-      const model = engine ? engine.model : (modelForSelection(target, cli) ?? null)
+      const cli = cliForSelection(target)
+      const model = modelForSelection(target, cli) ?? null
       const reasoning = reasoningForSelection(target, cli) ?? null
       // A chat carries the same engine and worktree a terminal launch would,
       // and reads MCP servers from the workspace config it runs in, as the CLI
       // does.
       if (target.kind === 'conversation') {
-        const fast = !engine && fastForSelection(target, cli) ? { fast: true as const } : {}
+        const fast = fastForSelection(target, cli) ? { fast: true as const } : {}
         return { kind: 'conversation', cli, model, reasoning, ...fast, ...picked, ...worktree }
       }
       return { kind: 'general', cli, model, reasoning, ...picked, ...worktree, ...servers }
@@ -497,7 +477,7 @@ export function useAgentComposer({
   // unset, the review guide, a module asking for the default CLI, and an
   // `agent_launch` over MCP that names none. A pick here is what writes it.
   const setEngineCli = React.useCallback(
-    (_target: AgentComposerSelection, cli: AgentCli) => {
+    (cli: AgentCli) => {
       setLastSelectedCli(cli)
       setOpeningEngine(null)
       setFastPicked(false)
@@ -505,7 +485,7 @@ export function useAgentComposer({
     [setLastSelectedCli],
   )
   const setEngineModel = React.useCallback(
-    (_target: AgentComposerSelection, cli: AgentCli, model: string | null) => {
+    (cli: AgentCli, model: string | null) => {
       // A null model is the CLI's own default model, not "forget this CLI", so
       // it is written as an empty model rather than a cleared selection — the
       // setter then keeps a reasoning-effort level already chosen for this CLI.
@@ -522,7 +502,7 @@ export function useAgentComposer({
   // keeps the model already chosen for that CLI, so clearing effort never
   // silently changes which model launches.
   const setEngineReasoning = React.useCallback(
-    (_target: AgentComposerSelection, cli: AgentCli, reasoning: string | null) => {
+    (cli: AgentCli, reasoning: string | null) => {
       setLastSelectedCli(cli)
       setLastSelectedAgentReasoning(cli, reasoning)
       // Effort is an axis OF the opening engine, not a replacement for it: a
@@ -544,7 +524,6 @@ export function useAgentComposer({
     selection,
     setSelection,
     selectionCli,
-    cliForSelection,
     modelForSelection,
     engineNamesFor,
     reasoningForSelection,
@@ -557,10 +536,6 @@ export function useAgentComposer({
     // The engine this surface opened on and has not been overruled on yet, so a
     // host parking its state can park that too rather than lose it.
     openingEngine,
-    agentCliOptions,
-    // The CLIs a chat agent can run on, for the picker's rail while Chat agent
-    // is chosen (see `optionsFor`).
-    chatCliOptions,
     optionsFor,
     // True when this machine has no agent CLI installed: the surfaces render
     // the install route in place of the agent rows the hook withheld.
@@ -568,6 +543,5 @@ export function useAgentComposer({
     // Catalog load state, so pickers can say "loading" / "no plugins" instead
     // of rendering a silently thin roster.
     catalogStatus: pluginCatalogStatus,
-    catalogError: pluginCatalogError,
   }
 }

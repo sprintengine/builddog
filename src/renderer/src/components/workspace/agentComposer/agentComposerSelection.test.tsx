@@ -126,8 +126,6 @@ test('agentComposerSelection', async () => {
 
   run('with no CLI installed the roster keeps only what needs no CLI', () => {
     const rows = composerRosterRows({
-      showTerminal: true,
-      conversationAvailable: true,
       noAgentCliInstalled: true,
     })
     assert.deepEqual(
@@ -142,23 +140,9 @@ test('agentComposerSelection', async () => {
     )
   })
 
-  run('a select-mode picker with no CLI installed offers no agent at all', () => {
-    assert.deepEqual(
-      composerRosterRows({
-        showTerminal: false,
-        conversationAvailable: false,
-        noAgentCliInstalled: true,
-      }),
-      [],
-      'the picker empties rather than persisting an agent that cannot run',
-    )
-  })
-
   run('an installed CLI leaves the roster exactly as it was', () => {
     assert.deepEqual(
       composerRosterRows({
-        showTerminal: true,
-        conversationAvailable: true,
         noAgentCliInstalled: false,
       }).map((row) => row.key),
       ['terminal', 'general', 'conversation'],
@@ -167,8 +151,7 @@ test('agentComposerSelection', async () => {
   })
 
   run("setup's New chat opens on Conversation, whether or not an agent is installed", () => {
-    const roster = (noAgentCliInstalled: boolean) =>
-      composerRosterRows({ showTerminal: true, conversationAvailable: true, noAgentCliInstalled })
+    const roster = (noAgentCliInstalled: boolean) => composerRosterRows({ noAgentCliInstalled })
     // With no agent, Conversation stays chosen and the panel shows how to
     // install one, rather than opening on Terminal agent or Terminal.
     assert.deepEqual(resolveInitialSelection(roster(false), AFTER_SETUP_NEW_CHAT_AGENT), { kind: 'conversation' })

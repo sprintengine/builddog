@@ -46,7 +46,7 @@ import type { AgentCliAvailabilityMap } from '../../../../../shared/electron-api
 import { useFileDropTarget } from '../../../hooks/useFileDropTarget'
 import { FolderIdentityIcon } from '../FolderIdentityIcon'
 import { useProjectColor } from '../../../hooks/useProjectColors'
-import { projectColorKey } from '../../../utils/projectColor'
+import { projectColorKey, type ProjectColor } from '../../../utils/projectColor'
 import { resolveSkillMentionPrefix } from '../../../../../shared/skill-invocation'
 import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../../shared/projectless-chats'
 import { workspaceProjectRootOf } from '../../../../../shared/worktree-paths'
@@ -342,10 +342,6 @@ export function slowFolderHint(hostId: ExecutionHostId, folder: string | null | 
   }
   return null
 }
-
-// The machine helpers moved to ./newChatMachines; these stay importable from
-// the panel for the tests that reach them through it.
-export { defaultNewChatHostId, hostRefusesFolder, resetRememberedMachineForTests } from './newChatMachines'
 
 /** One choosable project scope: a folder some open workspace lives in. */
 export type NewAgentProjectOption = {
@@ -983,11 +979,22 @@ export default function NewAgentPanel({
     }),
     [modelMachineRoute, modelMachineName],
   )
-  // A folder typed for another machine, once that machine says it is a
-  // repository there (set further down, where the typing is read): the
+  const remoteRoute = remoteTarget?.target.route ?? null
+  const remoteMachineName = remoteTarget?.target.name ?? ''
+  // The folder typed for the machine aimed at, when no project of its own is picked.
+  const [typedFolder, setTypedFolder] = React.useState(() => opening?.typedFolder ?? '')
+  // The folder typed for the machine aimed at, as it is sent: no trailing slash.
+  const typingFolder = remoteTarget !== null && isRemoteTypedFolder(remoteTarget.picked)
+  const typedFolderSent = typedFolder.trim().replace(/(.)[\\/]+$/u, '$1')
+  const folderProblem = typingFolder ? typedFolderProblem(typedFolder, remoteMachineName) : null
+  // Whether that folder is a git repository there, asked of that machine once the typing pauses.
+  const [typedFolderGit, setTypedFolderGit] = React.useState<{ key: string; git: boolean } | null>(null)
+  const typedFolderKey = typingFolder && !folderProblem && remoteRoute ? `${remoteRoute}\u0000${typedFolderSent}` : null
+  const typedFolderAnswer = typedFolderKey !== null && typedFolderGit?.key === typedFolderKey ? typedFolderGit : null
+  // The typed folder, once its machine says it is a repository there, is the
   // project the memory is about when no project of its own was picked.
-  const [settledTypedFolder, setSettledTypedFolder] = React.useState<string | null>(null)
-  const memoryFolder = modelFolder || settledTypedFolder
+  const typedRepository = typedFolderAnswer?.git ? typedFolderSent : null
+  const memoryFolder = modelFolder || typedRepository
   // Where the switch was last left in this project, on the machine the chat
   // will run on (owner ruling 2026-12-03): on unless it was turned off there.
   const worktreeMemoryPlace = React.useMemo(
@@ -1015,8 +1022,6 @@ export default function NewAgentPanel({
   const composer = useAgentComposer({
     modelScope,
     ...(shownAvailability ? { availability: shownAvailability } : {}),
-    showTerminal: true,
-    conversationAvailable: true,
     // A scheduled agent's runs are chats: a terminal needs someone at it. An
     // extension is built in a chat too.
     // Another machine runs chat agents only, so opening on one opens on a chat.
@@ -1147,8 +1152,6 @@ export default function NewAgentPanel({
   // only. Picking a machine turns the launch into a chat; picking Agent or
   // Terminal after that returns it to This device rather than lying about
   // where it would run.
-  // The folder typed for the machine aimed at, when no project of its own is picked.
-  const [typedFolder, setTypedFolder] = React.useState(() => opening?.typedFolder ?? '')
   // What each paired machine holds, read once per machine per door open:
   // the machine dropdown says which machines
   // have the project in hand, and a pick that keeps the project reads its
@@ -1496,8 +1499,6 @@ export default function NewAgentPanel({
   // the machine and the project, so a re-pick re-reads and a browse settling
   // does not. A refusal (a read-only pairing, a machine gone quiet) leaves the
   // branch unnamed rather than guessed.
-  const remoteRoute = remoteTarget?.target.route ?? null
-  const remoteMachineName = remoteTarget?.target.name ?? ''
   // `workspace.checkout` is keyed by workspace id, and a project's seat is one
   // of the chats standing in it — every chat in a folder answers for the folder.
   const remotePickedId = remoteTarget?.picked?.workspaceId || null
@@ -1518,20 +1519,6 @@ export default function NewAgentPanel({
       cancelled = true
     }
   }, [remoteRoute, remoteMachineName, remotePickedId])
-  // The folder typed for the machine aimed at, as it is sent: no trailing slash.
-  const typingFolder = remoteTarget !== null && isRemoteTypedFolder(remoteTarget.picked)
-  const typedFolderSent = typedFolder.trim().replace(/(.)[\\/]+$/u, '$1')
-  const folderProblem = typingFolder ? typedFolderProblem(typedFolder, remoteMachineName) : null
-  // Whether that folder is a git repository there, asked of that machine once the typing pauses.
-  const [typedFolderGit, setTypedFolderGit] = React.useState<{ key: string; git: boolean } | null>(null)
-  const typedFolderKey = typingFolder && !folderProblem && remoteRoute ? `${remoteRoute}\u0000${typedFolderSent}` : null
-  // The typed folder, once its machine says it is a repository there, is the
-  // project whose Worktree memory New chat follows.
-  const typedRepository =
-    typedFolderKey !== null && typedFolderGit?.key === typedFolderKey && typedFolderGit.git ? typedFolderSent : null
-  React.useEffect(() => {
-    setSettledTypedFolder(typedRepository)
-  }, [typedRepository])
   React.useEffect(() => {
     if (!typedFolderKey || !remoteRoute) return
     let cancelled = false
@@ -1626,7 +1613,7 @@ export default function NewAgentPanel({
   // is saved to a temp file first. Either way the box shows the image, not the
   // path: the thumbnail is the attachment.
   const [attachNote, setAttachNote] = React.useState<string | null>(null)
-  const [images, setImages] = React.useState<PromptImage[]>(() => draft?.images ?? [])
+  const [images, setImages] = React.useState<NewChatDraftImage[]>(() => draft?.images ?? [])
   // Files attached by path: cards in the box. A chat on this computer sends
   // them as its first message's `files`, beside the words. A chat on another
   // machine or in a WSL distribution, and a schedule anywhere, sends them up
@@ -2250,6 +2237,7 @@ export default function NewAgentPanel({
   const scheduleFilesKey = () => [...images.map((image) => image.id), ...files, ...keptFiles.map((file) => file.id)]
 
   const warn = (title: string, description?: string) => showToast({ tone: 'warn', title, description })
+  const fail = (title: string, description: string) => showToast({ tone: 'error', title, description })
 
   // What every schedule needs before it is saved, whichever machine keeps it:
   // something to do, a time still ahead, and a chat agent to do it. What is
@@ -2279,14 +2267,14 @@ export default function NewAgentPanel({
     try {
       const result = await save()
       if (!result.ok) {
-        showToast({ tone: 'error', title: failed, description: result.message })
+        fail(failed, result.message)
         return
       }
       remoteCommandRef.current = null
       if (once === null) rememberSchedule(cron)
       onScheduled?.(result.agent)
     } catch (error) {
-      showToast({ tone: 'error', title: failed, description: errorMessage(error) })
+      fail(failed, errorMessage(error))
     } finally {
       setScheduleBusy(false)
     }
@@ -2446,11 +2434,7 @@ export default function NewAgentPanel({
       message: errorMessage(error),
     }))
     if (!result.ok) {
-      showToast({
-        tone: 'error',
-        title: panelWords.didNotRun,
-        description: result.message,
-      })
+      fail(panelWords.didNotRun, result.message)
     } else if (!result.run.ok) {
       setLastRunFailure(result.run.message)
     } else {
@@ -2498,7 +2482,7 @@ export default function NewAgentPanel({
   // A worktree NAME belongs to the chat it was typed for: the next one asking
   // for the same name would collide with it. The chip stays on, made up at
   // start, until the person names the next one.
-  const keepOnNewChat = (started: void | Promise<boolean>, sentPrompt: string, sentImages: PromptImage[]) => {
+  const keepOnNewChat = (started: void | Promise<boolean>, sentPrompt: string, sentImages: NewChatDraftImage[]) => {
     const sentFiles = files
     const sentWorktreeName = composer.worktreeName
     const setWorktreeName = composer.setWorktreeName
@@ -2830,7 +2814,7 @@ export default function NewAgentPanel({
       setAttachNote(null)
     },
     restore: async ({ prompt: stashed, images: stashedImages }) => {
-      let restoredImages: PromptImage[]
+      let restoredImages: NewChatDraftImage[]
       try {
         restoredImages = await Promise.all(
           stashedImages.map(async (image) => ({
@@ -3137,8 +3121,7 @@ export default function NewAgentPanel({
   // Unlike the worktree, a knowledge base needs no repository, so a folder
   // that is not one has its knowledge base too; that machine resolves the
   // folder to its project.
-  const typedFolderPaused = typedFolderKey !== null && typedFolderGit?.key === typedFolderKey ? typedFolderSent : null
-  const knowledgeFolder = modelFolder || typedFolderPaused
+  const knowledgeFolder = modelFolder || (typedFolderAnswer ? typedFolderSent : null)
   const knowledge = useKnowledgeBase(
     knowledgeFolder && !extensionMode ? { target: chatMachineTarget, folder: knowledgeFolder } : null,
     { eager: true },
@@ -3228,8 +3211,8 @@ export default function NewAgentPanel({
   const applyRecentSetup = (key: string) => {
     const setup = recentRows.find((row) => row.key === key)?.setup
     if (!setup) return
-    composer.setEngineModel(selection, setup.cli, setup.model)
-    composer.setEngineReasoning(selection, setup.cli, setup.reasoning)
+    composer.setEngineModel(setup.cli, setup.model)
+    composer.setEngineReasoning(setup.cli, setup.reasoning)
     composer.setFast(setup.fast)
     setCliPermissionPreset(setup.cli, setup.preset, setup.mode)
   }
@@ -3439,25 +3422,15 @@ export default function NewAgentPanel({
   ) : editingRemote && editing && !remoteTarget ? (
     // A paired machine's schedule, before that machine has been reached: its
     // project by name, as the line will read once it is.
-    <span
-      data-project-line="true"
-      className="inline-flex h-control-xs min-w-0 items-center gap-1.5 px-2 text-meta text-[color:var(--text-subtle)]"
-    >
-      <FolderIdentityIcon folderPath={null} className="icon-xs shrink-0" color={null} />
-      <span className="min-w-0 truncate">
-        {remoteProjectOfFolder([], editing.folderPath)?.name ?? panelWords.project}
-      </span>
-    </span>
+    <ProjectLine
+      folderPath={null}
+      color={null}
+      name={remoteProjectOfFolder([], editing.folderPath)?.name ?? panelWords.project}
+    />
   ) : inChatProject ? (
     // Beside another machine's chat: its project, as beside a chat here.
     inChatProject.name ? (
-      <span
-        data-project-line="true"
-        className="inline-flex h-control-xs min-w-0 items-center gap-1.5 px-2 text-meta text-[color:var(--text-subtle)]"
-      >
-        <FolderIdentityIcon folderPath={null} className="icon-xs shrink-0" color={scopeProjectColor} />
-        <span className="min-w-0 truncate">{inChatProject.name}</span>
-      </span>
+      <ProjectLine folderPath={null} color={scopeProjectColor} name={inChatProject.name} />
     ) : null
   ) : remoteTarget ? (
     <RemoteProjectPicker
@@ -3484,8 +3457,6 @@ export default function NewAgentPanel({
     <>
       <ProjectScopePicker
         label={projectLabel ?? panelWords.chooseAProject}
-        // The branch has its own place on the strip.
-        branch={null}
         options={projectOptions ?? []}
         selectedPath={workspaceRoot}
         onSelect={(path) => onSelectProject?.(path)}
@@ -3498,7 +3469,6 @@ export default function NewAgentPanel({
         // this panel already asked main for rather than a second round of the
         // same IPC.
         color={scopeProjectColor}
-        unfiled={!workspaceRoot?.trim()}
         identities={localIdentities}
       />
       {/* Nothing chosen yet: the other answer, one click away beside the
@@ -3524,13 +3494,7 @@ export default function NewAgentPanel({
     // is a line and not a control — but it is the same line, and it wears the
     // same glyph in the same hue. Every state of the strip carries the colour,
     // or the colour stops being how you tell one project from another.
-    <span
-      data-project-line="true"
-      className="inline-flex h-control-xs min-w-0 items-center gap-1.5 px-2 text-meta text-[color:var(--text-subtle)]"
-    >
-      <FolderIdentityIcon folderPath={workspaceRoot} className="icon-xs shrink-0" color={scopeProjectColor} />
-      <span className="min-w-0 truncate">{projectLabel}</span>
-    </span>
+    <ProjectLine folderPath={workspaceRoot} color={scopeProjectColor} name={projectLabel} />
   ) : null
   // The layout the chat opens with, wherever it runs: a chat that another
   // machine, a fresh container or a WSL distribution starts is laid out here
@@ -3980,9 +3944,9 @@ export default function NewAgentPanel({
                 reasoning={reasoning}
                 open={enginePopoverOpen}
                 onOpenChange={setEnginePopoverOpen}
-                onSelectCli={(cli) => composer.setEngineCli(selection, cli)}
-                onSelectModel={(cli, next) => composer.setEngineModel(selection, cli, next)}
-                onSelectReasoning={(cli, next) => composer.setEngineReasoning(selection, cli, next)}
+                onSelectCli={composer.setEngineCli}
+                onSelectModel={(cli, next) => composer.setEngineModel(cli, next)}
+                onSelectReasoning={(cli, next) => composer.setEngineReasoning(cli, next)}
                 effortOffered={effortOffered}
                 {...(isChatLaunch && !scheduled
                   ? { fast: { on: composer.fastForSelection(selection, launchCli), onChange: composer.setFast } }
@@ -4282,7 +4246,23 @@ const GREETING_SIZES: SizeAttributes = {
 // The extension ideas take two columns from 520px of the box's width.
 const IDEAS_SIZES: SizeAttributes = { 'data-columns': ({ width }) => (width >= 520 ? '2' : '1') }
 
-// An image staged on the prompt: the chat composer's attachment shape (so the
-// shared strip renders it) plus the file path that stands in for it once the
-// prompt becomes text.
-type PromptImage = NewChatDraftImage
+/** The project as a fact on the strip, not a control: its glyph in its hue, and its name. */
+function ProjectLine({
+  folderPath,
+  color,
+  name,
+}: {
+  folderPath: string | null
+  color: ProjectColor | null
+  name: string
+}): React.JSX.Element {
+  return (
+    <span
+      data-project-line="true"
+      className="inline-flex h-control-xs min-w-0 items-center gap-1.5 px-2 text-meta text-[color:var(--text-subtle)]"
+    >
+      <FolderIdentityIcon folderPath={folderPath} className="icon-xs shrink-0" color={color} />
+      <span className="min-w-0 truncate">{name}</span>
+    </span>
+  )
+}

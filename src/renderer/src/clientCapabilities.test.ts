@@ -25,8 +25,6 @@ test('a browser tab answers from what it declared', () => {
 
 test('with no terminals only the chat row is offered', () => {
   const rows = composerRosterRows({
-    showTerminal: true,
-    conversationAvailable: true,
     noAgentCliInstalled: false,
     terminals: false,
   })

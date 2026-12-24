@@ -37,6 +37,25 @@ export type MachineProjectSources = {
   createProject(request: NewProjectRequest): Promise<NewProjectResult>
 }
 
+/** Says that a new project was made, and hands its folder to the host. */
+export function adoptNewProject(
+  made: Extract<NewProjectResult, { ok: true }>,
+  adopt: (path: string) => void,
+): NewProjectResult {
+  const label = basename(made.path) || made.path
+  showToast(
+    made.warning
+      ? { tone: 'warn', title: toastWords.created(label), description: made.warning }
+      : {
+          tone: 'good',
+          title: made.repository ? toastWords.createdAndPublishedIt(label) : toastWords.created(label),
+          description: made.repository ? made.repository.htmlUrl : made.path,
+        },
+  )
+  adopt(made.path)
+  return made
+}
+
 /**
  * Runs clones and new projects on `target` and hands each folder made to
  * `adopt`. The host holds this rather than the menu, because the menu can
@@ -63,19 +82,7 @@ export function machineProjectSources(
     },
     createProject: async (request) => {
       const made = await sources.createProject(request)
-      if (!made.ok) return made
-      const label = basename(made.path) || made.path
-      showToast(
-        made.warning
-          ? { tone: 'warn', title: toastWords.created(label), description: made.warning }
-          : {
-              tone: 'good',
-              title: made.repository ? toastWords.createdAndPublishedIt(label) : toastWords.created(label),
-              description: made.repository ? made.repository.htmlUrl : made.path,
-            },
-      )
-      adopt(made.path)
-      return made
+      return made.ok ? adoptNewProject(made, adopt) : made
     },
   }
 }

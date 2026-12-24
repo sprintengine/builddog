@@ -228,7 +228,7 @@ test('NewAgentPanel launch paths', async () => {
     const { act } = await import('react')
     const { createRoot } = await import('react-dom/client')
     const NewAgentPanel = (await import('./NewAgentPanel')).default
-    const { resetRememberedMachineForTests: resetMachine } = await import('./NewAgentPanel')
+    const { resetRememberedMachineForTests: resetMachine } = await import('./newChatMachines')
     const { forgetPlaceAnswer } = await import('./ContainerMenu')
     const { resetEnvironmentsForTests } = await import('../../../hooks/useEnvironments')
     const resetRememberedMachineForTests = () => {

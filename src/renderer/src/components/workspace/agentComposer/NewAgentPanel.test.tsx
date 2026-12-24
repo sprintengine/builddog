@@ -288,7 +288,7 @@ test('NewAgentPanel', async () => {
     const { act } = await import('react')
     const { createRoot } = await import('react-dom/client')
     const NewAgentPanel = (await import('./NewAgentPanel')).default
-    const { resetRememberedMachineForTests: resetMachine } = await import('./NewAgentPanel')
+    const { resetRememberedMachineForTests: resetMachine } = await import('./newChatMachines')
     const { resetEnvironmentsForTests } = await import('../../../hooks/useEnvironments')
     const resetRememberedMachineForTests = () => {
       resetMachine()
@@ -4407,10 +4407,7 @@ test('NewAgentPanel', async () => {
       },
     )
 
-    // The chip and its menu were lifted out of this file into ProjectScopePicker
-    // so the Design door can ask the same question with the same control. New chat
-    // must be unchanged by the move: the chip is still here, and it still offers
-    // BOTH sources — Open a folder… and Import from Git.
+    // The chip offers both sources: Open a folder… and Import from Git.
     await check('the lifted project chip still opens New chat’s own sources', async () => {
       seedStore()
       resetRememberedMachineForTests()
@@ -4422,6 +4419,7 @@ test('NewAgentPanel', async () => {
           { path: '/other', label: 'other' },
         ],
         onSelectProject: () => {},
+        onCloneProject: async () => ({ ok: false, message: 'not here' }),
         onBrowseProject: () => {},
       })
       await settle()
