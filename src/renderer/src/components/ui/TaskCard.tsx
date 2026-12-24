@@ -1,24 +1,20 @@
 import React, { useId, useState } from 'react'
-import { StatusDot } from './StatusDot'
-import { FOCUS_RING_CLASS, type Tone } from './tokens'
+import { FOCUS_RING_CLASS } from './tokens'
 
 /**
  * TaskCard — the canonical primitive for board-card and inbox-row task surfaces
  * (design-system/components/task-card).
  *
- * Two documented variants for the same anatomy. Both consume identical tokens
- * (StatusDot size, identifier font and color, title font weight) so every
- * worklist reads as one family even when its layout differs:
+ * Two documented variants for the same anatomy, so every worklist reads as one
+ * family even when its layout differs:
  *
- * - `variant="row"` — single line; identifier and title share a baseline; title
- *   truncates to one line. A footer sits at the end of that line.
- * - `variant="card"` — the board card. The title clamps to two lines by
- *   default (pass `clampTitle={false}` to wrap fully), an optional supporting
- *   line clamps to two, and an optional footer row never wraps: its marks keep
+ * - `variant="row"` — single line; the title truncates to one line. A footer
+ *   sits at the end of that line.
+ * - `variant="card"` — the board card. The title clamps to two lines, an
+ *   optional supporting line clamps to two, and an optional footer row never wraps: its marks keep
  *   their width and its text (`TaskCardFooterText`) takes the room that is left
  *   and truncates, so whatever follows the text sits at the end of the row.
- *   An identifier, where the board has one, sits above the title. Everything
- *   aligns to the start.
+ *   Everything aligns to the start.
  *
  * An icon in the footer is never a control and never a tab stop: the card is
  * the one target. It may show a tooltip on pointer hover, and its words reach
@@ -26,8 +22,6 @@ import { FOCUS_RING_CLASS, type Tone } from './tokens'
  * supporting line and the footer (task-card/component.md, Usage).
  *
  * Family-resemblance contract:
- *   - StatusDot leading at 6 px.
- *   - Identifier: `font-mono tabular-nums text-meta text-[color:var(--text-subtle)]`.
  *   - Title: `text-body font-medium`.
  *   - Selected state: neutral `--bg-selected` fill + title ink at
  *     `--text-strong`. No left bar, no border box, no accent.
@@ -36,35 +30,19 @@ import { FOCUS_RING_CLASS, type Tone } from './tokens'
 type TaskCardVariant = 'row' | 'card'
 
 export type TaskCardProps = {
-  /** The tone of the default leading StatusDot; unused when `leading` is given. */
-  tone?: Tone
-  /** Streaming pulse on the dot — use only for live-running indicators. */
-  pulse?: boolean
-  /** Leading status mark. `undefined` keeps the default 6px StatusDot (tone +
-   *  pulse). Pass a node (e.g. a LifecycleGlyph) to replace it, or `null` to
-   *  render no leading mark — used on board cards where the lane already
-   *  states the status. */
-  leading?: React.ReactNode
-  /** The task's identifier, where the board has one. */
-  identifier?: React.ReactNode
+  /** Leading status mark (e.g. a LifecycleGlyph), or `null` for a card whose
+   *  lane already states the status. */
+  leading: React.ReactNode
   title: React.ReactNode
   supporting?: React.ReactNode
   /** The footer: a row under a card, the end of the line in a row. Display-only marks and short text;
    *  wrap the words that should truncate in `TaskCardFooterText`. */
   footer?: React.ReactNode
-  /** Trailing slot (priority icon, role glyph). Display-only — must not host
-   *  interactive elements; the card itself is the interactive surface. */
-  trailing?: React.ReactNode
   selected?: boolean
   /** The card's machine is away: it is drawn faded, as what was last seen there. */
   dimmed?: boolean
   /** Variant of the card layout. Defaults to `row`. */
   variant?: TaskCardVariant
-  /** `card` variant only: clamp the title to two lines. Defaults to `true`.
-   *  Pass `false` to let the title wrap to as many lines as it needs — used by
-   *  a board whose thin equal-width lanes would otherwise
-   *  truncate descriptive titles. */
-  clampTitle?: boolean
   /** A press, with the card's element (a pop-out anchors to it). */
   onSelect?: (element: HTMLLIElement) => void
   onContextMenu?: (event: React.MouseEvent<HTMLLIElement>) => void
@@ -83,10 +61,6 @@ export type TaskCardProps = {
   onDragEnd?: (event: React.DragEvent<HTMLLIElement>) => void
   /** FLIP reorder key for `useFlipReorder`. */
   flipKey?: string
-  /** Apply the just-moved highlight keyframe. Pass the desired class:
-   *  A drag-reordered board uses `card-just-moved`; a board whose cards move
-   *  on their own uses `card-just-moved-gold`. */
-  justMovedClassName?: string
   ariaLabel?: string
   /** `data-*` attributes for the caller's own queries and tests. */
   data?: Record<`data-${string}`, string | undefined>
@@ -102,17 +76,12 @@ export function TaskCardFooterText({ children }: { children: React.ReactNode }) 
 }
 
 export function TaskCard({
-  tone = 'neutral',
-  pulse,
   leading,
-  identifier,
   title,
   supporting,
   footer,
-  trailing,
   selected = false,
   variant = 'row',
-  clampTitle = true,
   onSelect,
   onContextMenu,
   onKeyDown,
@@ -123,7 +92,6 @@ export function TaskCard({
   onDragStart,
   onDragEnd,
   flipKey,
-  justMovedClassName,
   dimmed = false,
   ariaLabel,
   data,
@@ -156,7 +124,6 @@ export function TaskCard({
     isCard ? 'w-full rounded-md px-3 py-2' : 'rounded-sm px-2.5 py-1.5',
     FOCUS_RING_CLASS,
     draggable ? (dragging ? 'cursor-grabbing opacity-60' : 'cursor-grab') : onSelect ? 'cursor-pointer' : '',
-    justMovedClassName ?? '',
     dimmed ? 'opacity-50' : '',
     // Selection is the neutral fill plus the ink lift — no left bar, no accent
     // (`design-system/components/task-card/component.md`). aria-pressed below
@@ -202,28 +169,11 @@ export function TaskCard({
       className={className}
       style={style}
     >
-      {leading === undefined ? (
-        <StatusDot tone={tone} pulse={pulse} className="mt-1" />
-      ) : leading ? (
-        <span className={`shrink-0 ${isCard ? 'mt-0.5' : 'mt-[2px]'}`}>{leading}</span>
-      ) : null}
+      {leading ? <span className={`shrink-0 ${isCard ? 'mt-0.5' : 'mt-[2px]'}`}>{leading}</span> : null}
       <div className="flex min-w-0 flex-1 flex-col">
         {isCard ? (
           <>
-            {/* `meta` in `text.subtle`, per design-system/components/task-card.
-               The identifier shipped at `micro` and — only on this
-                variant — in `text.muted`, so the same identifier read at a
-                different weight of ink depending on which variant showed it. */}
-            {identifier ? (
-              <div className="mb-0.5 font-mono tabular-nums text-meta text-[color:var(--text-subtle)]">
-                {identifier}
-              </div>
-            ) : null}
-            <div
-              className={`text-body font-medium leading-[1.25] text-[color:var(--text-strong)] [overflow-wrap:anywhere] ${
-                clampTitle ? 'line-clamp-2' : 'break-words'
-              }`}
-            >
+            <div className="line-clamp-2 text-body font-medium leading-[1.25] text-[color:var(--text-strong)] [overflow-wrap:anywhere]">
               {title}
             </div>
             {supporting ? (
@@ -246,9 +196,6 @@ export function TaskCard({
           </>
         ) : (
           <div className="flex items-baseline gap-2">
-            {identifier ? (
-              <span className="font-mono tabular-nums text-meta text-[color:var(--text-subtle)]">{identifier}</span>
-            ) : null}
             <span className="min-w-0 flex-1 truncate text-body font-medium leading-[1.4]">{title}</span>
             {footer ? (
               <span
@@ -267,7 +214,6 @@ export function TaskCard({
           </div>
         ) : null}
       </div>
-      {trailing ? <div className="shrink-0">{trailing}</div> : null}
     </li>
   )
 }

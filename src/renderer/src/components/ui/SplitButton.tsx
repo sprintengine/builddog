@@ -112,10 +112,6 @@ export type SplitButtonProps = {
    */
   menuKind?: 'targets' | 'alternatives'
   onPrimary: () => void
-  /** Menu open/close, e.g. to re-probe which targets still resolve. */
-  onMenuOpenChange?: (open: boolean) => void
-  /** Forwarded to the primary half — for anchoring feedback to the control. */
-  primaryRef?: React.Ref<HTMLButtonElement>
   /**
    * The `ds-split-button--quiet` variant: no outer border, no raised ground,
    * and the hit-target floor (24px) instead of the sm control step, for a split
@@ -130,12 +126,6 @@ export type SplitButtonProps = {
    * focus ring are unchanged — quiet is a chrome level, not a lower bar.
    */
   quiet?: boolean
-  /**
-   * Which layer the MENU sits on. `menu` for a split button hosted inside an
-   * already-open popover-tier surface — a card, a peek — where the default
-   * popover tier would paint the menu under the surface that opened it.
-   */
-  layer?: 'popover' | 'menu'
   /**
    * A `data-*` marker for the PRIMARY half — how the surface that hosts this
    * control finds its own control in the DOM (the pull request mark's
@@ -153,7 +143,6 @@ export type SplitButtonProps = {
    */
   primaryTooltip?: React.ReactNode
   disabled?: boolean
-  className?: string
 }
 
 // No `.interactive`: its press scale would shrink one half inside the group's
@@ -210,25 +199,13 @@ export function SplitButton({
   items,
   menuKind = 'targets',
   onPrimary,
-  onMenuOpenChange,
-  primaryRef,
   primaryData,
   primaryTooltip,
   quiet = false,
-  layer = 'popover',
   disabled = false,
-  className,
 }: SplitButtonProps) {
   const [open, setOpen] = React.useState(false)
   const surfaceRef = React.useRef<HTMLElement | null>(null)
-
-  const setOpenState = React.useCallback(
-    (next: boolean) => {
-      setOpen(next)
-      onMenuOpenChange?.(next)
-    },
-    [onMenuOpenChange],
-  )
 
   // Focus the first row on the next frame, not in this one: Popover keeps its
   // surface `visibility: hidden` until it has measured itself, and a
@@ -249,12 +226,12 @@ export function SplitButton({
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
       event.preventDefault()
       if (!open) {
-        setOpenState(true)
+        setOpen(true)
         return
       }
       roveMenuFocus(event, surfaceRef.current)
     },
-    [open, setOpenState],
+    [open],
   )
 
   // The group's chrome and the primary half, spelled once and worn by both
@@ -276,7 +253,6 @@ export function SplitButton({
 
   const primaryButton = (
     <button
-      ref={primaryRef}
       type="button"
       onClick={onPrimary}
       disabled={disabled}
@@ -289,7 +265,7 @@ export function SplitButton({
     </button>
   )
   const primaryHalf = primaryTooltip ? (
-    <Tooltip content={primaryTooltip} multiline placement="top" layer={layer} wrapperClassName="flex">
+    <Tooltip content={primaryTooltip} multiline placement="top" wrapperClassName="flex">
       {primaryButton}
     </Tooltip>
   ) : (
@@ -303,23 +279,21 @@ export function SplitButton({
   // An EMPTY menu has no exemption either way — a chevron over nothing is a
   // control that opens to say nothing, which is the defect the floor exists for.
   if (items.length === 0 || (items.length < 2 && menuKind === 'targets')) {
-    return <span className={[groupClass, className ?? ''].join(' ')}>{primaryHalf}</span>
+    return <span className={groupClass}>{primaryHalf}</span>
   }
 
   return (
     <Popover
       open={open}
-      onOpenChange={setOpenState}
+      onOpenChange={setOpen}
       ariaLabel={menuAriaLabel}
       popupRole="menu"
       placement="bottom-end"
-      layer={layer}
       // The shared list layer. This surface carried `p-1` — horizontal padding,
       // which insets the rows and is exactly what makes a full-bleed `MenuItem`
       // look like a card inside a card. Vertical only, like every other menu.
       surfaceClassName={`min-w-[200px] ${MENU_LIST_CLASS}`}
       onOpenAutoFocus={focusFirstItem}
-      className={className}
       renderTrigger={({ ref, togglePopover, triggerProps }) => (
         <span className={groupClass}>
           {primaryHalf}
@@ -380,7 +354,7 @@ export function SplitButton({
             }
             onClick={() => {
               item.onSelect()
-              setOpenState(false)
+              setOpen(false)
             }}
             onKeyDown={(event) => roveMenuFocus(event, surfaceRef.current)}
           >

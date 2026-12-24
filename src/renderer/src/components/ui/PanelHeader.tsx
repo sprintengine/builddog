@@ -2,106 +2,35 @@ import React from 'react'
 import { useInOverlaySurface } from './overlaySurface'
 import { TruncatedText } from './TruncatedText'
 
-type ProgressIndicator = {
-  /** Completed units, capped to `total` for layout safety. */
-  value: number
-  /** Total units. When 0 or missing the indicator is hidden. */
-  total: number
-  /** Optional second-tone segment (e.g. blocked) drawn after the accent fill. */
-  warnValue?: number
-  /** Accessible label, e.g. "3 of 7 milestones accepted". */
-  ariaLabel?: string
-}
-
-type PanelHeaderBaseProps = {
+type PanelHeaderProps = {
   title: string
-  /** A navigation control BEFORE the title — a Back affordance on a drill-in
-   *  shell. Only for getting out of the surface the row names: an action ON the
-   *  surface is `primaryAction`, and the difference is why this sits on the far
-   *  side of the name rather than in the cluster with them. */
-  leading?: React.ReactNode
+  /** Scope as plain text. Use sentence case; omit when the title is self-evident. */
+  subtitle?: string
   /** Optional canonical count rendered next to the title. */
   count?: number | string
   titleId?: string
-  /** At most one. Move secondary controls into overflow. */
+  /** At most one. */
   primaryAction?: React.ReactNode
-  overflow?: React.ReactNode
-  /** Optional 2px progress hairline overlaid on the header's bottom border.
-   *  Use when the panel has a canonical completion metric (accepted/total) so
-   *  the indicator earns its place; do not use as decoration. */
-  progress?: ProgressIndicator
-  /**
-   * What separates the header from the body under it.
-   *
-   *  - `rule` — one `border.subtle` hairline. The default in a PANE, where the
-   *    header shares a ground with the body and with the panes beside it.
-   *  - `none` — space alone. The default inside an OVERLAY (a dialog, popover
-   *    or drawer — see `OverlaySurfaceContext`): the shell draws its own edge,
-   *    and a rule under the title cuts a small surface into strips. Also the
-   *    answer in a pane when a search row follows: one divider per panel, and
-   *    it belongs under the search.
-   *  - `scroll` — no rule; the body beneath is a `ScrollArea`, whose top fade
-   *    marks the edge only while content is scrolled under the header.
-   */
-  edge?: 'rule' | 'none' | 'scroll'
-  /** The published spelling of `edge="none"` (module SDK). `false` drops the
-   *  rule; `true` is the default. New code says `edge`. */
-  divider?: boolean
 }
 
-// The scope beside the title, in one of its two forms — and the union is how
-// "one of" is enforced. Passing both is a type error rather than a silent
-// preference for one of them: two scopes on one title is exactly the ambiguity
-// this row exists to remove, and a header that quietly dropped the caller's
-// subtitle would hide the mistake instead of naming it.
-//
-// `scope` earns a slot because the alternative is worse. The composer and the
-// create surfaces both open on "which project?", so each hand-rolled the whole band
-// rather than lose the control (2112) — and the only slots left were
-// `primaryAction`, which is the row's one action, and `overflow`, which is the
-// menu's. A scope belongs beside the name it scopes, not in the action cluster
-// on the far side of the row.
-type PanelHeaderScopeProps =
-  /** Scope as plain text. Use sentence case; omit when the title is self-evident. */
-  | { subtitle?: string; scope?: never }
-  /** The same idea as a NODE: a project picker, a state line with a glyph in it. */
-  | { subtitle?: never; scope?: React.ReactNode }
-
-type PanelHeaderProps = PanelHeaderBaseProps & PanelHeaderScopeProps
-
-export function PanelHeader({
-  title,
-  subtitle,
-  scope,
-  leading,
-  count,
-  titleId,
-  primaryAction,
-  overflow,
-  progress,
-  edge,
-  divider,
-}: PanelHeaderProps) {
+/**
+ * In a pane one `border.subtle` hairline separates the header from the body,
+ * which shares its ground. Inside an overlay (a dialog, popover or drawer, see
+ * `OverlaySurfaceContext`) space alone does: the shell draws its own edge, and
+ * a rule under the title cuts a small surface into strips.
+ */
+export function PanelHeader({ title, subtitle, count, titleId, primaryAction }: PanelHeaderProps) {
   const inOverlay = useInOverlaySurface()
-  const resolvedEdge = edge ?? (divider === false ? 'none' : divider === true ? 'rule' : inOverlay ? 'none' : 'rule')
-  const acceptedPct =
-    progress && progress.total > 0 ? Math.min(Math.max(progress.value, 0), progress.total) / progress.total : 0
-  const warnPct =
-    progress && progress.total > 0 && progress.warnValue
-      ? Math.min(Math.max(progress.warnValue, 0), progress.total) / progress.total
-      : 0
   return (
     <header
-      data-edge={resolvedEdge}
       className={`relative flex items-center justify-between gap-3 px-3 py-2 ${
         // No ground of its own in an overlay: the shell's is the one surface,
         // and a header painting `bg.surface` over a raised popover is a band
         // a shade off the card it sits in.
-        inOverlay ? '' : 'bg-[color:var(--bg-surface)]'
-      } ${resolvedEdge === 'rule' ? 'border-b border-[color:var(--border-subtle)]' : ''}`}
+        inOverlay ? '' : 'border-b border-[color:var(--border-subtle)] bg-[color:var(--bg-surface)]'
+      }`}
     >
       <div className="flex min-w-0 items-center gap-2">
-        {leading ? <span className="flex shrink-0 items-center">{leading}</span> : null}
         <TruncatedText
           as="h2"
           id={titleId}
@@ -125,40 +54,8 @@ export function PanelHeader({
             {subtitle}
           </span>
         ) : null}
-        {scope ? (
-          // Yields its space the way the subtitle does — a scope shrinks before
-          // the panel's own name does. Spaced by the row's own `gap-2` and
-          // carrying no `·`: a chip or a glyph draws its own leading edge, so
-          // the separator a run of plain text needs would only sit a second
-          // mark beside one.
-          <span className="flex min-w-0 shrink-[100] items-center">{scope}</span>
-        ) : null}
       </div>
-      <div className="flex shrink-0 items-center gap-1">
-        {primaryAction}
-        {overflow}
-      </div>
-      {progress && progress.total > 0 ? (
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-[-1px] h-[2px]"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={progress.total}
-          aria-valuenow={progress.value}
-          aria-label={progress.ariaLabel}
-        >
-          <div
-            className="absolute inset-y-0 left-0 bg-[color:var(--accent-primary)] transition-[width] duration-200"
-            style={{ width: `${acceptedPct * 100}%` }}
-          />
-          {warnPct > 0 ? (
-            <div
-              className="absolute inset-y-0 bg-[color:var(--tone-warn)] transition-[width,left] duration-200"
-              style={{ left: `${acceptedPct * 100}%`, width: `${warnPct * 100}%` }}
-            />
-          ) : null}
-        </div>
-      ) : null}
+      <div className="flex shrink-0 items-center gap-1">{primaryAction}</div>
     </header>
   )
 }

@@ -57,7 +57,6 @@ test('accessibility-contracts', async () => {
   const toast = read('src/renderer/src/components/ui/Toast.tsx')
   const tooltip = read('src/renderer/src/components/ui/Tooltip.tsx')
   const taskCard = read('src/renderer/src/components/ui/TaskCard.tsx')
-  const panelHeader = read('src/renderer/src/components/ui/PanelHeader.tsx')
   const kbdChord = read('src/renderer/src/components/ui/KbdChord.tsx')
   const rendererCss = read('src/renderer/src/assets/index.css')
   const settingsPanel = read('src/renderer/src/components/settings/SettingsPanel.tsx')
@@ -456,39 +455,10 @@ test('accessibility-contracts', async () => {
     'TaskCard activates on Enter and Space and prevents default scroll',
   )
   expectIncludes(taskCard, 'FOCUS_RING_CLASS', 'TaskCard applies the shared focus ring class for visible focus')
-  // Card variant: identifier above title, title clamps to 2 lines.
+  // Card variant: title clamps to 2 lines.
   expectIncludes(taskCard, 'line-clamp-2', 'TaskCard card variant clamps title to two lines for scanability')
-  // Row variant: identifier inline with title, single-line truncate.
+  // Row variant: single-line truncate.
   expectIncludes(taskCard, 'truncate', 'TaskCard row variant truncates the title to a single line')
-  // Identifier semantics — mono + tabular-nums so IDs align in a column.
-  expectIncludes(taskCard, 'font-mono tabular-nums', 'TaskCard identifier uses mono + tabular-nums for ID columns')
-
-  // PanelHeader.progress — 2px hairline overlay. It is a presentational ARIA
-  // progressbar; it must not steal pointer or keyboard focus, and it is only
-  // rendered when the panel has a real completion metric.
-  expectIncludes(panelHeader, 'role="progressbar"', 'PanelHeader.progress exposes the progressbar role')
-  expectIncludes(panelHeader, 'aria-valuemin={0}', 'PanelHeader.progress declares the progressbar minimum')
-  expectIncludes(
-    panelHeader,
-    'aria-valuemax={progress.total}',
-    'PanelHeader.progress declares the progressbar maximum from total',
-  )
-  expectIncludes(panelHeader, 'aria-valuenow={progress.value}', 'PanelHeader.progress publishes the current value')
-  expectIncludes(
-    panelHeader,
-    'aria-label={progress.ariaLabel}',
-    'PanelHeader.progress accepts an accessible name from the caller',
-  )
-  expectIncludes(panelHeader, 'pointer-events-none', 'PanelHeader.progress hairline does not capture pointer events')
-  expectIncludes(
-    panelHeader,
-    'progress && progress.total > 0',
-    'PanelHeader.progress only renders when the panel has a real completion metric',
-  )
-  assert.ok(
-    !/progress[\s\S]*tabIndex=/.test(panelHeader),
-    'PanelHeader.progress does not assign a tabIndex (must not steal keyboard focus)',
-  )
 
   // KbdChord — purely presentational. Each key is a real <kbd> element wearing
   // the mono token; the wrapper is role="img" with an accessible name so screen
