@@ -309,6 +309,8 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
     <div
       onKeyDownCapture={(event) => {
         if (!event.altKey || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return
+        // In a typed answer, Option and an arrow move the caret by a word.
+        if ((event.target as Element).tagName === 'INPUT') return
         event.preventDefault()
         event.stopPropagation()
         navigate(event.key === 'ArrowLeft' ? -1 : 1)
