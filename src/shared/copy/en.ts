@@ -4739,6 +4739,13 @@ export const en = {
         agent: 'Agent',
         date: 'Date',
         exportedFromOn: (generator: string, time: string) => `Exported from ${generator} on ${time}`,
+        alerts: {
+          note: 'Note',
+          tip: 'Tip',
+          important: 'Important',
+          warning: 'Warning',
+          caution: 'Caution',
+        },
       },
       // src/main/chat-export/chat-export-document.ts
       chatExportDocument: {
@@ -4791,11 +4798,6 @@ export const en = {
         exportMeta: 'Export Meta',
         step: 'Step',
         quoteBlock: 'Quote Block',
-        note: 'Note',
-        tip: 'Tip',
-        important: 'Important',
-        warning: 'Warning',
-        caution: 'Caution',
         attachedImageNotShown: (name: unknown) => `Attached image not shown: ${name}`,
       },
       // src/main/chat-export/chat-export-filename.ts
@@ -4807,22 +4809,6 @@ export const en = {
         image: (name: string) => `[image: ${name}]`,
         attachedImageNotAvailable: (name: string) => `*Attached image not available: ${name}*`,
         attachedFiles: (files: string) => `Attached files: ${files}`,
-      },
-      // src/main/chat-export/chat-export-clipboard.ts
-      chatExportClipboard: {
-        note: 'Note',
-        tip: 'Tip',
-        important: 'Important',
-        warning: 'Warning',
-        caution: 'Caution',
-      },
-      // src/main/chat-export/chat-export-html.ts
-      chatExportHtml: {
-        note: 'Note',
-        tip: 'Tip',
-        important: 'Important',
-        warning: 'Warning',
-        caution: 'Caution',
       },
     },
     ipc: {
