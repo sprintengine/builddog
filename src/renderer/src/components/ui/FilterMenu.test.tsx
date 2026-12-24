@@ -100,7 +100,7 @@ test('a flyout is bounded to the window and scrolls, so a long list of commits s
   act(() => trigger().click())
   act(() => flyoutRow().click())
   const commits = document.querySelector<HTMLElement>('[role="menu"][aria-label="Commits"]')!
-  expect(commits.style.maxHeight).toBe('calc(100vh - 12px)')
+  expect(commits.style.maxHeight).toBe('calc(-12px + 100vh)')
   expect(commits.style.overflowY).toBe('auto')
 })
 

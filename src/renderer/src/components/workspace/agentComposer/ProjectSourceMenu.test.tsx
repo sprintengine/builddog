@@ -385,11 +385,15 @@ test('ProjectSourceMenu', async () => {
           assert.ok(buttonWithText(surface()!, 'Cloning…'), 'progress reads on the button')
           // The selector closes before the clone lands: Escape goes back a
           // page, then closes the menu.
+          // The key is pressed on the page in view: the field that had focus is
+          // disabled while the clone runs, so focus leaves it a frame later.
           const escape = async () => {
             await act(async () => {
-              ;(dom.window.document.activeElement ?? dom.window.document).dispatchEvent(
-                new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
-              )
+              surface()!
+                .querySelector('[data-sliding-menu-page][data-active="true"]')!
+                .dispatchEvent(
+                  new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+                )
             })
             await settle()
           }
