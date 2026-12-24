@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import type { ConversationCheckpointFile, ConversationTurnCheckpoint } from '../../../../shared/conversation-runtime'
-import type { DiffTurnSelection } from '../../../../shared/workspace'
+import type { DiffScopeSelection, DiffTurnSelection } from '../../../../shared/workspace'
+import { branchStepScopes, UNCOMMITTED_STEP, type BranchDiffItem } from './branchSteps'
+import type { DiffSourceScopes } from './diffSource'
+import type { BranchStepsState } from './useBranchSteps'
 import { turnItemsFrom, turnSpanKeyOf, turnSpanOf, type TurnCheckpointReader, type TurnDiffItem } from './turnScopes'
 
-export type TurnScopesState = {
+type TurnScopesState = {
   /** The chat's turns that changed files, oldest first. None for a chat without checkpoints. */
   turns: ConversationTurnCheckpoint[]
   /** The chosen turn scope has nothing to read: the turns were read, and it is not among them. */
@@ -24,7 +27,7 @@ const NO_ITEMS: TurnDiffItem[] = []
  * that is not a repository, a machine that does not offer them) has no turns,
  * and its diff offers none.
  */
-export function useTurnScopes(
+function useTurnScopes(
   reader: TurnCheckpointReader | null,
   root: string,
   revision: unknown,
@@ -94,4 +97,41 @@ export function useTurnScopes(
 
   const loading = selection !== null && (listing === null || (span?.kind === 'turn' && turnFiles?.key !== spanKey))
   return { turns, gone: listing !== null && selection !== null && span === null, files, loading }
+}
+
+/**
+ * What a checkout's diff may be compared over, here or on another machine: the
+ * branch's steps, and the turns of the chat that the checkout belongs to.
+ * `turnFiles` are the files of the turn that is shown, or null while a step is.
+ */
+export function useCheckoutScopes(input: {
+  steps: BranchStepsState
+  branchSteps: boolean
+  /** The files of the step that is chosen, before any narrowing. */
+  stepItems: readonly BranchDiffItem[]
+  turnReader: TurnCheckpointReader | null
+  root: string
+  revision: unknown
+  /** The step or turn that the viewer was opened on, if one was asked for. */
+  opened: DiffScopeSelection | null
+}): { turnFiles: TurnDiffItem[] | null; scopes: DiffSourceScopes | undefined } {
+  const { steps, branchSteps, stepItems, turnReader } = input
+  const { turn, select } = steps
+  const chatTurns = useTurnScopes(turnReader, input.root, input.revision, branchSteps ? turn : null)
+  // A turn that was asked for goes back to Uncommitted when the chat has no
+  // such turn, or when the diff belongs to no chat.
+  const turnGone = turn !== null && (!turnReader || chatTurns.gone)
+  useEffect(() => {
+    if (turnGone) select(UNCOMMITTED_STEP)
+  }, [turnGone, select])
+  if (!branchSteps) return { turnFiles: null, scopes: undefined }
+  return {
+    turnFiles: turn !== null && !turnGone ? chatTurns.files : null,
+    scopes: branchStepScopes(
+      steps,
+      input.opened ?? UNCOMMITTED_STEP,
+      stepItems.some((item) => item.modifiedRev === 'worktree'),
+      { list: chatTurns.turns, loading: chatTurns.loading },
+    ),
+  }
 }
