@@ -148,6 +148,8 @@ import {
 import WorkspaceLayout from './WorkspaceLayout'
 import WorkspaceSidebar from './WorkspaceSidebar'
 import { goToResidentOfLink } from '../residents/residentsPlace'
+import { watchResidentDesktops } from '../../studio/residents'
+import { workingChatsReport } from './otherMachines/workingChatsReport'
 import { ResidentsRailButton } from '../residents/ResidentsRailButton'
 import { AppRail, railDoorsOf, railSurfacesOf, type RailSection, type RailSurface } from './AppRail'
 import { useRailBadges } from './useRailBadges'
@@ -4127,7 +4129,9 @@ export default function WorkspaceManager() {
   const environmentChatsRef = useRef<readonly RemoteConversation[]>([])
   const noteEnvironmentChats = useStableCallback((chats: readonly RemoteConversation[]) => {
     environmentChatsRef.current = chats
+    workingChatsReport.chats(chats)
   })
+  useEffect(() => watchResidentDesktops(workingChatsReport.residents), [])
   const railChatsNow = useStableCallback(() => railChats(railWorkspaces, environmentChatsRef.current, Date.now()))
   // One chat of the sidebar brought to the front, whichever machine it is on, as a click on its row opens it.
   const openRailChat = useStableCallback((chat: RailChat) => {

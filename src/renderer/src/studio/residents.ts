@@ -149,6 +149,14 @@ export function useResidentDesktops(): readonly ResidentDesktop[] {
   return useSyncExternalStore(subscribe, () => desktops)
 }
 
+/** Hear of the agents each time that a desktop says how they are, and at once with what is known. */
+export function watchResidentDesktops(listener: (desktops: readonly ResidentDesktop[]) => void): () => void {
+  const hear = (): void => listener(desktops)
+  const stop = subscribe(hear)
+  hear()
+  return stop
+}
+
 /** The agent that this window shows whose chat is at this address, as a notice or a link names it; null for any other. */
 export function residentOfChat(address: {
   environmentId: string | null

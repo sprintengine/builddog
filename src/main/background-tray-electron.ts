@@ -1,5 +1,5 @@
 /**
- * The Electron half of the background-mode tray — everything
+ * The Electron half of the tray — everything
  * `background-presence.ts` deliberately does not import, so the last-window-
  * close decision stays testable without a display.
  */
@@ -7,8 +7,8 @@ import { app, Menu, nativeImage, Tray } from 'electron'
 import { existsSync } from 'fs'
 import { join } from 'path'
 
-import { runBackgroundTrayAction, type BackgroundTrayItem } from '../shared/background-mode'
-import type { BackgroundTrayActions, BackgroundTrayHandle } from './background-presence'
+import { runBackgroundTrayAction, type BackgroundTrayActions, type BackgroundTrayItem } from '../shared/background-mode'
+import type { BackgroundTrayHandle } from './background-presence'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 
 // Menu-bar / notification-area icons render at 16 px (32 px @2x); the shipped
@@ -52,8 +52,10 @@ export function createElectronBackgroundTray(): BackgroundTrayHandle | null {
   // An empty image is an invisible menu-bar item — a presence the user cannot
   // find is the same as no presence. macOS renders a text title beside (or in
   // place of) the icon, so fall back to one rather than shipping a ghost.
-  if (image.isEmpty() && process.platform === 'darwin') tray.setTitle(STUDIO_PRODUCT_NAME)
+  const nameless = image.isEmpty() ? STUDIO_PRODUCT_NAME : ''
   return {
+    // Digits of one width, so that the icons beside it do not shift as the count moves.
+    setTitle: (text) => tray.setTitle([nameless, text].filter(Boolean).join(' '), { fontType: 'monospacedDigit' }),
     setToolTip: (text) => tray.setToolTip(text),
     setContextMenu: (menu) => tray.setContextMenu(menu as Menu),
     on: (event, listener) => {
@@ -76,8 +78,9 @@ export function buildElectronBackgroundMenu(
       if (item.kind === 'separator') return { type: 'separator' as const }
       if (item.kind === 'info') return { label: item.label ?? '', enabled: false }
       return {
-        label: item.label ?? '',
-        click: () => runBackgroundTrayAction(item.id, actions),
+        // A single `&` in a menu's label marks a shortcut key and is not drawn.
+        label: (item.label ?? '').replaceAll('&', '&&'),
+        click: () => runBackgroundTrayAction(item, actions),
       }
     }),
   )

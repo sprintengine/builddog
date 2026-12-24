@@ -53,10 +53,15 @@ export type AgentKeepAwakeDeps = {
   isEnabled(): boolean
   /** The runtime's live reading of its agents, asked on each check. */
   liveWorking?(): LiveWorkingLookup
+  /** An agent began or stopped counting as working, whatever the setting. */
+  onWorkingChanged?(): void
   now?(): number
   setInterval?(callback: () => void, ms: number): unknown
   clearInterval?(handle: unknown): void
 }
+
+/** One agent that counts as working; `machineChat` names the server that holds its chat, when that is another one. */
+export type WorkingAgent = Pick<AgentPhaseEvent, 'workspaceId' | 'agentId' | 'machineChat'>
 
 export type AgentKeepAwake = {
   onAgentPhase(event: AgentPhaseEvent): void
@@ -66,6 +71,8 @@ export type AgentKeepAwake = {
   refresh(): void
   /** The app is quitting: forget every agent and release the blocker. */
   dispose(): void
+  /** The agents that count as working, whatever the setting, for the count in the menu bar (working-chats.ts). */
+  working(): WorkingAgent[]
   /** How many agents count as working. Exposed for tests. */
   workingCount(): number
   /** Whether the blocker is held. Exposed for tests. */
@@ -104,7 +111,7 @@ function agentKey(workspaceId: string | null | undefined, agentId: string, envir
   return `${environmentId ?? ''}\0${workspaceId ?? ''}\0${agentId}`
 }
 
-type Tracked = { workspaceId: string | null; agentId: string; seenAt: number; elsewhere: boolean }
+type Tracked = WorkingAgent & { seenAt: number }
 
 export function createAgentKeepAwake(deps: AgentKeepAwakeDeps): AgentKeepAwake {
   const now = deps.now ?? Date.now
@@ -113,8 +120,14 @@ export function createAgentKeepAwake(deps: AgentKeepAwakeDeps): AgentKeepAwake {
   const working = new Map<string, Tracked>()
   let blockerId: number | null = null
   let timer: unknown = null
+  let toldKeys = ''
 
   function sync(): void {
+    const keys = [...working.keys()].join('\n')
+    if (keys !== toldKeys) {
+      toldKeys = keys
+      deps.onWorkingChanged?.()
+    }
     const want = working.size > 0 && deps.isEnabled()
     if (want && blockerId === null) {
       try {
@@ -145,7 +158,7 @@ export function createAgentKeepAwake(deps: AgentKeepAwakeDeps): AgentKeepAwake {
       const cutoff = now() - STALE_AGENT_MS
       for (const [key, agent] of working) {
         // The live state is of this desktop's own terminals: a chat on another server is never one.
-        const verdict = agent.elsewhere ? undefined : live?.(agent.workspaceId, agent.agentId)
+        const verdict = agent.machineChat ? undefined : live?.(agent.workspaceId ?? null, agent.agentId)
         if (verdict === false || (verdict === undefined && agent.seenAt < cutoff)) working.delete(key)
       }
     }
@@ -156,10 +169,10 @@ export function createAgentKeepAwake(deps: AgentKeepAwakeDeps): AgentKeepAwake {
     const key = agentKey(event.workspaceId, event.agentId, event.machineChat?.environmentId)
     if (WORKING_PHASES.has(event.phase) && event.event !== 'session_closed') {
       working.set(key, {
-        workspaceId: event.workspaceId ?? null,
+        workspaceId: event.workspaceId,
         agentId: event.agentId,
         seenAt: now(),
-        elsewhere: event.machineChat !== undefined,
+        machineChat: event.machineChat,
       })
     } else working.delete(key)
     sync()
@@ -181,6 +194,7 @@ export function createAgentKeepAwake(deps: AgentKeepAwakeDeps): AgentKeepAwake {
     refresh: sync,
     dispose,
     check,
+    working: () => [...working.values()],
     workingCount: () => working.size,
     isHolding: () => blockerId !== null,
   }

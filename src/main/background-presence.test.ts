@@ -13,126 +13,130 @@ import { createBackgroundPresence, type BackgroundTrayHandle } from './backgroun
 import type { BackgroundStatus, BackgroundTrayItem } from '../shared/background-mode'
 import { test } from 'vitest'
 
+type FakeTray = BackgroundTrayHandle & {
+  destroyed: number
+  tooltips: string[]
+  titles: string[]
+  menus: Array<readonly BackgroundTrayItem[]>
+  listeners: Map<string, () => void>
+}
+
+function fakeTray(): FakeTray {
+  const listeners = new Map<string, () => void>()
+  const tray: FakeTray = {
+    destroyed: 0,
+    tooltips: [],
+    titles: [],
+    menus: [],
+    listeners,
+    setToolTip: (text) => tray.tooltips.push(text),
+    setTitle: (text) => tray.titles.push(text),
+    setContextMenu: (menu) => tray.menus.push(menu as readonly BackgroundTrayItem[]),
+    on: (event, listener) => listeners.set(event, listener),
+    destroy: () => {
+      tray.destroyed += 1
+    },
+  }
+  return tray
+}
+
+type Harness = {
+  presence: ReturnType<typeof createBackgroundPresence>
+  trays: FakeTray[]
+  opened: number
+  quits: number
+  intervals: Array<() => void>
+  cleared: number
+  setStatus(next: BackgroundStatus): void
+  setEnabled(next: boolean): void
+  failTray(): void
+  failStatus(next: boolean): void
+  diagnostics: string[]
+}
+
+function harness(platform: string, enabled: boolean): Harness {
+  const trays: FakeTray[] = []
+  const intervals: Array<() => void> = []
+  const diagnostics: string[] = []
+  let status: BackgroundStatus = { working: [], agentSessions: 0, gateway: { running: true } }
+  let backgroundMode = enabled
+  let trayAvailable = true
+  let statusThrows = false
+  const state = {
+    opened: 0,
+    quits: 0,
+    cleared: 0,
+  }
+  const presence = createBackgroundPresence({
+    platform,
+    isBackgroundModeEnabled: () => backgroundMode,
+    readStatus: () => {
+      if (statusThrows) throw new Error('scheduler unavailable')
+      return status
+    },
+    createTray: () => {
+      if (!trayAvailable) return null
+      const tray = fakeTray()
+      trays.push(tray)
+      return tray
+    },
+    // The pure item list travels through untouched so assertions can read the
+    // labels the real Menu would have been built from.
+    buildMenu: (items) => items,
+    actions: {
+      open: () => {
+        state.opened += 1
+      },
+      openChat: () => {},
+      quit: () => {
+        state.quits += 1
+      },
+    },
+    logDiagnostic: (input) => diagnostics.push(input.title),
+    timers: {
+      setInterval: (handler) => {
+        intervals.push(handler)
+        return intervals.length
+      },
+      clearInterval: () => {
+        state.cleared += 1
+      },
+    },
+  })
+  return {
+    presence,
+    trays,
+    intervals,
+    diagnostics,
+    get opened() {
+      return state.opened
+    },
+    get quits() {
+      return state.quits
+    },
+    get cleared() {
+      return state.cleared
+    },
+    setStatus: (next) => {
+      status = next
+    },
+    setEnabled: (next) => {
+      backgroundMode = next
+    },
+    failTray: () => {
+      trayAvailable = false
+    },
+    failStatus: (next) => {
+      statusThrows = next
+    },
+  }
+}
+
+function labels(tray: FakeTray, index = tray.menus.length - 1): string[] {
+  return (tray.menus[index] ?? []).map((item) => item.label ?? '—')
+}
+
 test('background-presence', async () => {
-  type FakeTray = BackgroundTrayHandle & {
-    destroyed: number
-    tooltips: string[]
-    menus: Array<readonly BackgroundTrayItem[]>
-    listeners: Map<string, () => void>
-  }
-
-  function fakeTray(): FakeTray {
-    const listeners = new Map<string, () => void>()
-    const tray: FakeTray = {
-      destroyed: 0,
-      tooltips: [],
-      menus: [],
-      listeners,
-      setToolTip: (text) => tray.tooltips.push(text),
-      setContextMenu: (menu) => tray.menus.push(menu as readonly BackgroundTrayItem[]),
-      on: (event, listener) => listeners.set(event, listener),
-      destroy: () => {
-        tray.destroyed += 1
-      },
-    }
-    return tray
-  }
-
-  type Harness = {
-    presence: ReturnType<typeof createBackgroundPresence>
-    trays: FakeTray[]
-    opened: number
-    quits: number
-    intervals: Array<() => void>
-    cleared: number
-    setStatus(next: BackgroundStatus): void
-    setEnabled(next: boolean): void
-    failTray(): void
-    failStatus(next: boolean): void
-    diagnostics: string[]
-  }
-
-  function harness(platform: string, enabled: boolean): Harness {
-    const trays: FakeTray[] = []
-    const intervals: Array<() => void> = []
-    const diagnostics: string[] = []
-    let status: BackgroundStatus = { agentSessions: 0, gateway: { running: true } }
-    let backgroundMode = enabled
-    let trayAvailable = true
-    let statusThrows = false
-    const state = {
-      opened: 0,
-      quits: 0,
-      cleared: 0,
-    }
-    const presence = createBackgroundPresence({
-      platform,
-      isBackgroundModeEnabled: () => backgroundMode,
-      readStatus: () => {
-        if (statusThrows) throw new Error('scheduler unavailable')
-        return status
-      },
-      createTray: () => {
-        if (!trayAvailable) return null
-        const tray = fakeTray()
-        trays.push(tray)
-        return tray
-      },
-      // The pure item list travels through untouched so assertions can read the
-      // labels the real Menu would have been built from.
-      buildMenu: (items) => items,
-      actions: {
-        open: () => {
-          state.opened += 1
-        },
-        quit: () => {
-          state.quits += 1
-        },
-      },
-      logDiagnostic: (input) => diagnostics.push(input.title),
-      timers: {
-        setInterval: (handler) => {
-          intervals.push(handler)
-          return intervals.length
-        },
-        clearInterval: () => {
-          state.cleared += 1
-        },
-      },
-    })
-    return {
-      presence,
-      trays,
-      intervals,
-      diagnostics,
-      get opened() {
-        return state.opened
-      },
-      get quits() {
-        return state.quits
-      },
-      get cleared() {
-        return state.cleared
-      },
-      setStatus: (next) => {
-        status = next
-      },
-      setEnabled: (next) => {
-        backgroundMode = next
-      },
-      failTray: () => {
-        trayAvailable = false
-      },
-      failStatus: (next) => {
-        statusThrows = next
-      },
-    }
-  }
-
-  function labels(tray: FakeTray, index = tray.menus.length - 1): string[] {
-    return (tray.menus[index] ?? []).map((item) => item.label ?? '—')
-  }
-
   // background mode OFF: today's rule, unchanged, and no tray anywhere
   for (const platform of ['win32', 'linux']) {
     const h = harness(platform, false)
@@ -142,13 +146,13 @@ test('background-presence', async () => {
   {
     const h = harness('darwin', false)
     assert.equal(h.presence.onWindowAllClosed(), 'stay', 'macOS has always outlived its windows')
-    assert.equal(h.trays.length, 0, 'no tray without the setting: the affordance is part of the opt-in')
+    assert.equal(h.trays.length, 0, 'closing the last window adds no icon: macOS has had one since the start')
   }
 
   // background mode ON: the process stays up on every platform, tray and all
   for (const platform of ['win32', 'linux', 'darwin']) {
     const h = harness(platform, true)
-    h.setStatus({ agentSessions: 2, gateway: { running: true } })
+    h.setStatus({ working: [], agentSessions: 2, gateway: { running: true } })
     assert.equal(h.presence.onWindowAllClosed(), 'stay', `${platform} keeps running with the setting on`)
     assert.equal(h.trays.length, 1)
     assert.equal(h.presence.isTrayVisible(), true)
@@ -160,15 +164,15 @@ test('background-presence', async () => {
 
   // the menu is rebuilt from live state, not from a snapshot taken at close time
   {
-    const h = harness('darwin', true)
+    const h = harness('linux', true)
     h.presence.onWindowAllClosed()
     const tray = h.trays[0]!
-    h.setStatus({ agentSessions: 0, gateway: { running: false } })
+    h.setStatus({ working: [], agentSessions: 0, gateway: { running: false } })
     tray.listeners.get('click')?.()
     assert.ok(labels(tray).includes('No agent sessions running'))
     assert.ok(labels(tray).includes('BuildDog gateway not listening'))
     // and the slow tick refreshes it where click events never arrive (Linux)
-    h.setStatus({ agentSessions: 4, gateway: { running: true } })
+    h.setStatus({ working: [], agentSessions: 4, gateway: { running: true } })
     h.intervals[0]?.()
     assert.ok(labels(tray).includes('4 agent sessions running'))
   }
@@ -200,6 +204,7 @@ test('background-presence', async () => {
   {
     const h = harness('win32', true)
     h.presence.onWindowAllClosed()
+    h.setStatus({ working: [], agentSessions: 1, gateway: { running: true } })
     h.presence.onWindowAllClosed()
     assert.equal(h.trays.length, 1)
     assert.equal(h.trays[0]!.menus.length, 2, 'the existing tray re-renders instead')
@@ -249,7 +254,7 @@ test('background-presence', async () => {
     )
     // and it recovers on its own once the reader comes back
     h.failStatus(false)
-    h.setStatus({ agentSessions: 7, gateway: { running: true } })
+    h.setStatus({ working: [], agentSessions: 7, gateway: { running: true } })
     h.intervals[0]?.()
     assert.ok(labels(tray).includes('7 agent sessions running'))
   }
@@ -286,4 +291,55 @@ test('background-presence', async () => {
   }
 
   console.log('background-presence tests passed')
+})
+
+const working = (...names: string[]): BackgroundStatus => ({
+  working: names.map((name) => ({ name, environmentId: 'env-here', chatId: name })),
+  agentSessions: 0,
+  gateway: { running: true },
+})
+
+test('on macOS the icon is there from the start, whatever the setting, and stays while windows come and go', () => {
+  const h = harness('darwin', false)
+  h.presence.onAppReady()
+  assert.equal(h.presence.isTrayVisible(), true)
+  h.presence.onWindowAllClosed()
+  h.presence.onWindowOpened()
+  assert.equal(h.trays.length, 1)
+  assert.equal(h.trays[0]!.destroyed, 0)
+  assert.equal(h.intervals.length, 0, 'nothing polls')
+  h.presence.onBeforeQuit()
+  assert.equal(h.trays[0]!.destroyed, 1)
+})
+
+test('on macOS the number beside the icon follows what is working, and goes at zero', () => {
+  const h = harness('darwin', false)
+  h.presence.onAppReady()
+  const tray = h.trays[0]!
+  assert.equal(tray.titles.at(-1), '')
+  h.setStatus(working('Fix the login', 'Rex'))
+  h.presence.refresh()
+  assert.equal(tray.titles.at(-1), '2')
+  assert.deepEqual(labels(tray).slice(0, 2), ['Fix the login', 'Rex'])
+  const menus = tray.menus.length
+  h.presence.refresh()
+  assert.equal(tray.menus.length, menus, 'an unchanged menu is left alone')
+  h.setStatus(working())
+  h.presence.refresh()
+  assert.equal(tray.titles.at(-1), '')
+})
+
+test('on Windows and Linux the icon still waits for the last window, and the count is in the tooltip', () => {
+  for (const platform of ['win32', 'linux']) {
+    const h = harness(platform, true)
+    h.setStatus(working('Rex'))
+    h.presence.onAppReady()
+    h.presence.refresh()
+    assert.equal(h.trays.length, 0)
+    h.presence.onWindowAllClosed()
+    const tray = h.trays[0]!
+    assert.deepEqual(tray.titles, [])
+    assert.match(tray.tooltips.at(-1)!, /1 agent working/)
+    assert.equal(labels(tray)[0], 'Rex')
+  }
 })
