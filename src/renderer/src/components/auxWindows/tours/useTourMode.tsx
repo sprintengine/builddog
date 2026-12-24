@@ -292,12 +292,9 @@ export function useTourPlayer({
   const optionOverrides = useMemo<Monaco.editor.IDiffEditorOptions>(
     () => ({
       smoothScrolling: active && !reducedMotion,
-      ...(layout
-        ? { renderSideBySide: layout === 'side-by-side', useInlineViewWhenSpaceIsLimited: layout !== 'side-by-side' }
-        : { useInlineViewWhenSpaceIsLimited: true }),
       ...(collapsedHere ? { hideUnchangedRegions: { enabled: false } } : {}),
     }),
-    [active, reducedMotion, layout, collapsedHere],
+    [active, reducedMotion, collapsedHere],
   )
 
   // ── Play ───────────────────────────────────────────────────────────────

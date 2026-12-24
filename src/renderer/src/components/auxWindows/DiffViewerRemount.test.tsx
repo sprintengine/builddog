@@ -53,7 +53,7 @@ test('DiffViewerRemount', async () => {
       onMount: () => {},
       onRibbonMount: () => {},
       monacoTheme: 'vs',
-      options: diffEditorOptions({ diffView, ...DEFAULT_DIFF_EDITOR_PREFS, hideUnchanged, ...prefs }, 'mono'),
+      options: diffEditorOptions({ ...DEFAULT_DIFF_EDITOR_PREFS, hideUnchanged, ...prefs }, 'mono'),
     })
     assert.ok(React.isValidElement(element), 'a ready diff renders an element')
     return element as React.ReactElement
@@ -113,7 +113,7 @@ test('DiffViewerRemount', async () => {
       onMount: () => {},
       onRibbonMount: () => {},
       monacoTheme: 'vs',
-      options: diffEditorOptions({ diffView: 'side-by-side', ...DEFAULT_DIFF_EDITOR_PREFS }, 'mono'),
+      options: diffEditorOptions(DEFAULT_DIFF_EDITOR_PREFS, 'mono'),
     })
     assert.ok(React.isValidElement(loading))
     assert.notEqual((loading as React.ReactElement).type, bodyFor('side-by-side').type)
@@ -137,7 +137,7 @@ test('DiffViewerRemount', async () => {
       onMount: () => {},
       onRibbonMount: () => {},
       monacoTheme: 'vs',
-      options: diffEditorOptions({ diffView: 'side-by-side', ...DEFAULT_DIFF_EDITOR_PREFS }, 'mono'),
+      options: diffEditorOptions(DEFAULT_DIFF_EDITOR_PREFS, 'mono'),
     }) as React.ReactElement
     assert.equal(after.type, before.type, 'the same component type — anything else is a remount')
     assert.equal(after.key, null)

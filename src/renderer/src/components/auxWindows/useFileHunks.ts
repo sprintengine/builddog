@@ -21,8 +21,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GitHunkView, HunkInclusionSummary } from '../../../../shared/git/hunks'
 import { hunkKey, hunkToggleScope } from '../../../../shared/git/hunks'
 import type { DiffFileItem } from './diffFileList'
+import { isIncludable } from './diffToolbarModel'
 import {
-  hasHunkGutter,
   hunkFileKey,
   OVERRIDE_PENDING_WRITE,
   pinOverride,
@@ -70,7 +70,7 @@ export function useFileHunks({
   const [toggleError, setToggleError] = useState<string | null>(null)
 
   const key = hunkFileKey(item)
-  const supported = hasHunkGutter(item)
+  const supported = isIncludable(item)
   // The two facts the read is made of, as primitives: `item` is a fresh object
   // on every status snapshot, and depending on it would re-read the diff on
   // every tick of the watcher twice over.
@@ -111,34 +111,22 @@ export function useFileHunks({
     const scope = kind === 'staged' ? 'staged' : 'unstaged'
     void gitApi
       .getGitFileHunks(repoRoot, path, scope)
+      .catch((failure: unknown) => ({
+        ok: false as const,
+        message: errorMessage(failure, copy.auxWindows.useFileHunks.couldNotReadThisFiles),
+      }))
       .then((result) => {
         if (loadSeqRef.current !== token) return
         const landed = revisionRef.current + 1
         revisionRef.current = landed
         setRevision(landed)
-        if (!result.ok) {
-          // A diff that could not be read is not a file with no changes: keep
-          // the counter silent rather than claiming a zero — and SAY why. git's
-          // message was dropped here, so a repository that had gone away under
-          // the window simply lost its boxes with no word about it.
-          setHunks(EMPTY)
-          setSummary(null)
-          setReadError(result.message)
-        } else {
-          setHunks(result.hunks)
-          setSummary(result.summary)
-          setReadError(null)
-        }
-        setOverride((current) => settleOverride(current, key, landed))
-      })
-      .catch((failure: unknown) => {
-        if (loadSeqRef.current !== token) return
-        const landed = revisionRef.current + 1
-        revisionRef.current = landed
-        setRevision(landed)
-        setHunks(EMPTY)
-        setSummary(null)
-        setReadError(errorMessage(failure, copy.auxWindows.useFileHunks.couldNotReadThisFiles))
+        // A diff that could not be read is not a file with no changes: keep the
+        // counter silent rather than claiming a zero — and SAY why, or a
+        // repository that went away under the window would lose its boxes with
+        // no word about it.
+        setHunks(result.ok ? result.hunks : EMPTY)
+        setSummary(result.ok ? result.summary : null)
+        setReadError(result.ok ? null : result.message)
         setOverride((current) => settleOverride(current, key, landed))
       })
     // `key` is `<kind>:<path>`, which is what makes the same file's staged and
@@ -232,7 +220,7 @@ export function useFileHunks({
     hunks: supported ? hunks : EMPTY,
     // The counter carries the pending click too, or it would contradict the box
     // that is already showing it.
-    summary: supported ? predictedSummary(summary, settled, key) : null,
+    summary: supported ? predictedSummary(summary, settled) : null,
     override: settled,
     error: toggleError ?? readError,
     toggle,

@@ -3,9 +3,8 @@ import assert from 'node:assert/strict'
 import {
   DEFAULT_DIFF_EDITOR_PREFS,
   differenceCounterLabel,
-  differenceTotal,
   diffEditorOptions,
-  headerStripModel,
+  diffSideNames,
   includeAction,
   includeBoxState,
   includedHunkCount,
@@ -38,7 +37,7 @@ test('diffToolbarModel', async () => {
   }
 
   function prefs(patch: Partial<DiffEditorPrefs> = {}): DiffEditorPrefs {
-    return { diffView: 'side-by-side', ...DEFAULT_DIFF_EDITOR_PREFS, ...patch }
+    return { ...DEFAULT_DIFF_EDITOR_PREFS, ...patch }
   }
 
   function working(patch: Partial<DiffFileItem> = {}): DiffFileItem {
@@ -69,10 +68,7 @@ test('diffToolbarModel', async () => {
 
   run('every preference is applied through updateOptions, so none needs a remount', () => {
     const a = diffEditorOptions(prefs(), 'mono')
-    const b = diffEditorOptions(
-      prefs({ diffView: 'unified', hideUnchanged: true, wordWrap: true, ignoreTrimWhitespace: false }),
-      'mono',
-    )
+    const b = diffEditorOptions(prefs({ hideUnchanged: false, wordWrap: true, ignoreTrimWhitespace: false }), 'mono')
     const live = new Set(Object.keys(liveDiffEditorOptions(prefs())))
     const changed = Object.keys(a).filter(
       (key) =>
@@ -88,9 +84,9 @@ test('diffToolbarModel', async () => {
   })
 
   run('the construction options start from the preference values, not from Monaco defaults', () => {
-    const unified = diffEditorOptions(prefs({ diffView: 'unified' }), 'mono')
-    assert.equal(unified.renderSideBySide, false, 'a window opened on unified opens unified')
-    assert.equal(diffEditorOptions(prefs(), 'mono').renderSideBySide, true)
+    const options = diffEditorOptions(prefs({ wordWrap: true }), 'mono')
+    assert.equal(options.wordWrap, 'on', 'a diff that opens wrapped opens wrapped')
+    assert.equal(options.renderSideBySide, false, 'side by side is the ribbon editor, never this one')
   })
 
   run('collapse unchanged, word wrap and whitespace map to their Monaco options', () => {
@@ -176,8 +172,8 @@ test('diffToolbarModel', async () => {
       '1 difference, 1 included',
     )
     assert.equal(
-      differenceTotal({ item, differenceCount: 9, fileInclude: empty, hunkSummary: { total: 2, included: 1 } }),
-      2,
+      differenceCounterLabel({ item, differenceCount: 9, fileInclude: empty, hunkSummary: { total: 2, included: 1 } }),
+      '2 differences, 1 included',
     )
   })
 
@@ -247,64 +243,36 @@ test('diffToolbarModel', async () => {
 
   run('the glyph margin is on, because that is where the hunk boxes hang', () => {
     assert.equal(diffEditorOptions(prefs(), 'mono').glyphMargin, true)
-    assert.equal(
-      diffEditorOptions(prefs({ diffView: 'unified' }), 'mono').glyphMargin,
-      true,
-      'both views draw the margin',
-    )
   })
 
-  /* ── The header strip ─────────────────────────────────────────────────────── */
+  /* ── The two sides' names ─────────────────────────────────────────────────── */
 
-  run('the strip names the two revisions the loader actually read', () => {
-    assert.deepEqual(headerStripModel(working({ kind: 'staged' })), {
-      base: { text: 'HEAD', mono: true },
-      current: { text: 'Staged version', mono: false },
-      includable: true,
+  run('the sides are named by the revisions the loader actually read', () => {
+    assert.deepEqual(diffSideNames(working({ kind: 'staged' })), { base: 'HEAD', current: 'Staged version' })
+    assert.deepEqual(diffSideNames(working({ kind: 'unstaged' })), {
+      base: 'Staged version',
+      current: 'Current version',
     })
-    assert.deepEqual(headerStripModel(working({ kind: 'unstaged' })), {
-      base: { text: 'Staged version', mono: false },
-      current: { text: 'Current version', mono: false },
-      includable: true,
-    })
-    assert.equal(headerStripModel(null), null)
   })
 
   run('a side that was never there is said in words, not given a revision', () => {
-    assert.deepEqual(headerStripModel(working({ kind: 'staged', status: 'new' }))?.base, {
-      text: 'New file',
-      mono: false,
-    })
-    assert.deepEqual(headerStripModel(working({ kind: 'staged', status: 'deleted' }))?.current, {
-      text: 'Deleted',
-      mono: false,
-    })
-    assert.deepEqual(headerStripModel(working({ kind: 'unstaged', status: 'new' }))?.base, {
-      text: 'New file',
-      mono: false,
-    })
-    assert.deepEqual(headerStripModel(branch({ originalRev: null, status: 'new' }))?.base, {
-      text: 'New file',
-      mono: false,
-    })
-    assert.deepEqual(headerStripModel(branch({ modifiedRev: null, status: 'deleted' }))?.current, {
-      text: 'Deleted',
-      mono: false,
-    })
+    assert.equal(diffSideNames(working({ kind: 'staged', status: 'new' })).base, 'New file')
+    assert.equal(diffSideNames(working({ kind: 'staged', status: 'deleted' })).current, 'Deleted')
+    assert.equal(diffSideNames(working({ kind: 'unstaged', status: 'new' })).base, 'New file')
+    assert.equal(diffSideNames(working({ kind: 'unstaged', status: 'deleted' })).current, 'Deleted')
+    assert.equal(diffSideNames(branch({ originalRev: null, status: 'new' })).base, 'New file')
+    assert.equal(diffSideNames(branch({ modifiedRev: null, status: 'deleted' })).current, 'Deleted')
   })
 
   run('a branch step shows its own two revisions, short', () => {
-    const model = headerStripModel(
-      branch({ originalRev: 'cccccccccccccccccccc3^', modifiedRev: 'cccccccccccccccccccc3' }),
+    assert.deepEqual(
+      diffSideNames(branch({ originalRev: 'cccccccccccccccccccc3^', modifiedRev: 'cccccccccccccccccccc3' })),
+      { base: 'cccccccc^', current: 'cccccccc' },
     )
-    assert.deepEqual(model?.base, { text: 'cccccccc^', mono: true })
-    assert.deepEqual(model?.current, { text: 'cccccccc', mono: true })
-    assert.equal(model?.includable, false)
     // The uncommitted tail's modified side IS the working tree.
-    assert.deepEqual(headerStripModel(branch({ originalRev: 'HEAD', modifiedRev: 'worktree' })), {
-      base: { text: 'HEAD', mono: true },
-      current: { text: 'Current version', mono: false },
-      includable: false,
+    assert.deepEqual(diffSideNames(branch({ originalRev: 'HEAD', modifiedRev: 'worktree' })), {
+      base: 'HEAD',
+      current: 'Current version',
     })
   })
 

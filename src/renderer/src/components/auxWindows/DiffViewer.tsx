@@ -78,7 +78,7 @@ import { getGitEntry } from '../../hooks/useGitStatus'
 import type { DiffViewMode } from '../../store/slices/settingsSlice'
 import { hunkGutterLine } from '../../../../shared/git/hunks'
 import { HunkGutter, GLYPH_MARGIN_LANE_CENTER, type GlyphMarginHost } from './HunkGutter'
-import { hunkBoxes, hunkFileKey } from './hunkGutterModel'
+import { hunkBoxes } from './hunkGutterModel'
 import { useFileHunks } from './useFileHunks'
 import { isTourItem } from './tours/tourModel'
 import { TourMenu } from './tours/TourMenu'
@@ -1192,27 +1192,21 @@ export function DiffSourceViewer({
   }, [currentItem, items, handBack])
 
   // ── How the diff is drawn ───────────────────────────────────────────────
-  // `diffView` is the persisted app setting (settingsSlice); the other three
-  // are this window's own session state. All four reach Monaco through
-  // `liveDiffEditorOptions`, so changing any of them is an `updateOptions`
-  // call and never a remount.
+  // `diffView` is the persisted app setting (settingsSlice) and picks the
+  // editor. The rest is this window's own session state, which reaches Monaco
+  // through `liveDiffEditorOptions`, so changing any of it is an
+  // `updateOptions` call and never a remount.
   // Narrowed on read: the persisted envelope is a JSON blob a previous version
   // (or a hand edit) could have left anything in, and an unrecognised value
   // would leave the radiogroup with no checked segment at all.
   const diffView = useWorkspaceStore((state) => (state.diffView === 'unified' ? 'unified' : 'side-by-side'))
   const [sessionPrefs, setSessionPrefs] = useState(DEFAULT_DIFF_EDITOR_PREFS)
-  const editorPrefs = useMemo<DiffEditorPrefs>(() => ({ diffView, ...sessionPrefs }), [diffView, sessionPrefs])
   // The code font is a construction option too, and a live one: a change in
   // Settings reaches the editor through the same `updateOptions` the wrapper
   // makes for a new options object, and the effect below puts the live options
   // and a playing tour's overrides back on top of it.
   const codeFontFamily = useCodeFontFamily()
-  // Monaco's own editor only ever draws the unified view: side by side is the
-  // ribbon editor, which takes no layout options.
-  const editorOptions = useMemo(
-    () => ({ ...diffEditorOptions(editorPrefs, codeFontFamily), renderSideBySide: false }),
-    [editorPrefs, codeFontFamily],
-  )
+  const editorOptions = useMemo(() => diffEditorOptions(sessionPrefs, codeFontFamily), [sessionPrefs, codeFontFamily])
 
   // ── The tour, played ────────────────────────────────────────────────────
   const [tourHostNode, setTourHostNode] = useState<HTMLElement | null>(null)
@@ -1259,16 +1253,16 @@ export function DiffSourceViewer({
     // on, so toggling the view keeps the person's place.
     const editor = diffEditorRef.current
     if (!editor) return
-    // A playing tour may pin the layout (an old-side step plays side by side)
-    // and turns smooth scrolling on; both go back when it stops.
-    editor.updateOptions({ ...liveDiffEditorOptions(editorPrefs), ...tour.optionOverrides, renderSideBySide: false })
+    // A playing tour turns smooth scrolling on and may unfold unchanged
+    // lines; both go back when it stops.
+    editor.updateOptions({ ...liveDiffEditorOptions(sessionPrefs), ...tour.optionOverrides })
     if (tourActiveRef.current) return
     // Switching to unified relays both sides into one editor. Monaco keeps the
     // scroll offset, which is not the same thing as keeping the HUNK — so the
     // cursor is re-revealed rather than left to whatever the relayout produced.
     revealHunk(hunkIndexRef.current)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editorPrefs, revealHunk, tourOptionsKey, codeFontFamily])
+  }, [diffView, sessionPrefs, revealHunk, tourOptionsKey, codeFontFamily])
 
   // The view on screen. A playing tour may pin it. Side by side also needs
   // room for two columns of code and the gutter between them, so below the
@@ -1431,19 +1425,11 @@ export function DiffSourceViewer({
     () =>
       hunkBoxes({
         hunks: fileHunks.hunks,
-        key: hunkFileKey(currentItem),
         override: fileHunks.override,
         relativePath: currentItem?.relativePath ?? '',
         ...(foreignHunkOwners ? { foreignOwners: foreignHunkOwners } : {}),
       }),
-    [
-      fileHunks.hunks,
-      fileHunks.override,
-      foreignHunkOwners,
-      currentItem?.kind,
-      currentItem?.path,
-      currentItem?.relativePath,
-    ],
+    [fileHunks.hunks, fileHunks.override, foreignHunkOwners, currentItem?.relativePath],
   )
 
   // The stepper's stops, from the same hunks the boxes and the counter come
@@ -1889,7 +1875,7 @@ export function DiffSourceViewer({
               </ToolbarButton>
             </Tooltip>
             <DiffSettingsMenu
-              prefs={editorPrefs}
+              prefs={sessionPrefs}
               onChange={(patch) => setSessionPrefs((prefs) => ({ ...prefs, ...patch }))}
             />
             {workspaceId && source.tours ? (

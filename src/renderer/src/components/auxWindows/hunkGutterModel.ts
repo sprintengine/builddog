@@ -10,7 +10,6 @@
 import type { GitHunkView, HunkInclusionSummary } from '../../../../shared/git/hunks'
 import { hunkGutterLine, hunkKey } from '../../../../shared/git/hunks'
 import type { DiffFileItem } from './diffFileList'
-import { isIncludable } from './diffToolbarModel'
 import { copy } from '../../../../shared/copy'
 
 /** One drawn box: where it goes, what it shows, and what it is called. */
@@ -91,16 +90,6 @@ export function hunkFileKey(item: DiffFileItem | null): string | null {
 }
 
 /**
- * Whether a file can carry per-hunk boxes at all: exactly when it can carry the
- * file's include box. A commit step is two commits with no index between them,
- * so there is nothing for a box to put a change into; the working tree against
- * HEAD, in either viewer, has one.
- */
-export function hasHunkGutter(item: DiffFileItem | null): boolean {
-  return isIncludable(item)
-}
-
-/**
  * Drop an override that has served its purpose — the file changed under it, or
  * a newer snapshot has landed. Returning the SAME object when nothing changed
  * keeps this usable straight out of a `setState` updater.
@@ -124,18 +113,17 @@ export function settleOverride(
 export function hunkBoxes(input: {
   /** BOTH diffs' hunks, as `readFileHunks` returns them. */
   hunks: GitHunkView[]
-  key: string | null
+  /** The pending click, already settled for the file on screen (`settleOverride`). */
   override: HunkOverride | null
   relativePath: string
   /** `hunkKey` -> the name of the changelist that owns the hunk, for the hunks
    *  the FILTERED list does not own. Absent when there is no filter. */
   foreignOwners?: Record<string, string>
 }): HunkBox[] {
-  const override = settleOverrideKey(input.override, input.key)
   return input.hunks.map((hunk) => {
     const key = hunkKey(hunk)
-    const pending = override?.hunkKey === key
-    const checked = pending ? (override as HunkOverride).checked : hunk.included
+    const pending = input.override?.hunkKey === key ? input.override : null
+    const checked = pending?.checked ?? hunk.included
     const ownerLabel = input.foreignOwners?.[key]
     return {
       key,
@@ -159,10 +147,6 @@ export function hunkBoxes(input: {
   })
 }
 
-function settleOverrideKey(override: HunkOverride | null, fileKey: string | null): HunkOverride | null {
-  return override && override.fileKey === fileKey ? override : null
-}
-
 /**
  * The counter, told the same story the box is telling.
  *
@@ -175,9 +159,8 @@ function settleOverrideKey(override: HunkOverride | null, fileKey: string | null
 export function predictedSummary(
   summary: HunkInclusionSummary | null,
   override: HunkOverride | null,
-  fileKey: string | null,
 ): HunkInclusionSummary | null {
-  if (!summary || !override || override.fileKey !== fileKey) return summary
+  if (!summary || !override) return summary
   const included = summary.included + (override.checked ? 1 : -1)
   return { total: summary.total, included: Math.max(0, Math.min(included, summary.total)) }
 }
