@@ -1,6 +1,6 @@
 import { testChatDatabase } from '../../../tests/studio-database'
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
 import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -591,7 +591,7 @@ test('an accepted send removes its staged images, and a retry of that send does 
       name: 'staged.png',
       mediaType: 'image/png',
       bytes: 5,
-      dispose: () => void rm(path, { force: true }),
+      dispose: () => rmSync(path, { force: true }),
     })
     const send = vi
       .spyOn(f.runtime, 'sendTurn')
@@ -601,7 +601,6 @@ test('an accepted send removes its staged images, and a retry of that send does 
     assert.equal((await f.host.command(f.key, 'phone', 'refused', command)).ok, false)
     assert.equal(existsSync(path), true, 'a refused send keeps its images for a retry')
     assert.equal((await f.host.command(f.key, 'phone', 'accepted', command)).ok, true)
-    await new Promise((resolve) => setTimeout(resolve, 10))
     assert.equal(existsSync(path), false, 'an accepted send leaves no staged image behind')
     // The acknowledgement was lost: the same command again is answered, not refused for a missing image.
     assert.equal((await f.host.command(f.key, 'phone', 'accepted', command)).ok, true)

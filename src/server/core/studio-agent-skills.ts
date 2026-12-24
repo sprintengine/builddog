@@ -42,10 +42,6 @@ const SKILL_REPO_CACHE_IDLE_MS = 60 * 24 * 60 * 60 * 1000
 export type StudioAgentSkillsDeps = {
   /** The GitHub token a source on github.com reads with; the core's own store when not given. */
   resolveGitHubToken?: () => Promise<string>
-  /** When the git probe may first run (the desktop waits for its window); at once when not given. */
-  whenGitMayRun?: Promise<unknown>
-  /** A window of the desktop came forward: the capability answers re-check what they watch. */
-  onWorkspaceFocus?: (listener: () => void) => () => void
   /** Move a folder to the Trash, where the Studio's machine has a shell that can. */
   trash?: (path: string) => Promise<void>
 }
@@ -76,10 +72,10 @@ export function createStudioAgentSkills(platform: StudioPlatform, deps: StudioAg
     resolveToken,
     resolveHostToken: createGhHostTokenResolver(sharedGhRunner()),
   })
-  void Promise.resolve(deps.whenGitMayRun).then(async () => {
-    await gitTransport.refresh()
-    await sweepGitRepoCache(skillRepoCacheDir, SKILL_REPO_CACHE_IDLE_MS).catch(() => undefined)
-  })
+  void gitTransport
+    .refresh()
+    .then(() => sweepGitRepoCache(skillRepoCacheDir, SKILL_REPO_CACHE_IDLE_MS))
+    .catch(() => undefined)
   const sourceListeners = new Set<(check: SkillSourceUpdateCheck) => void>()
   const skills = createSkillsService(dataDir, {
     resolveToken,
@@ -103,7 +99,6 @@ export function createStudioAgentSkills(platform: StudioPlatform, deps: StudioAg
   const capabilityWatcher = createCapabilityWatcher({
     listPlugins: () => listPluginRegistryEntries(),
     lookupManifest: (pluginId) => getPluginManifest(pluginId),
-    ...(deps.onWorkspaceFocus ? { onWorkspaceFocus: deps.onWorkspaceFocus } : {}),
   })
   const agentCapabilities = createAgentCapabilityService({
     reader: createFsSkillDirectoryReader(),

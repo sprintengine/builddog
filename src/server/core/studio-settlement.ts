@@ -1,3 +1,4 @@
+import { errorMessage } from '../../shared/errors'
 import { shownWorkspaceIds } from '../../shared/workspace-sync'
 import type { ConversationEvent, ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { conversationSessionWorking } from '../../shared/conversation/phase'
@@ -264,9 +265,7 @@ export function createStudioSettlement(deps: StudioSettlementDeps) {
         (error: unknown) => {
           // Read as never loaded: the keep for open pull requests holds every
           // chat, and nothing settles on a merge, until the next launch.
-          deps.log?.(
-            `The pull request record could not be read: ${error instanceof Error ? error.message : String(error)}`,
-          )
+          deps.log?.(`The pull request record could not be read: ${errorMessage(error)}`)
         },
       )
       keepTurnEnds()

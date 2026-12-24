@@ -1,3 +1,4 @@
+import { errorMessage } from '../../shared/errors'
 import { basename } from 'node:path'
 
 import { environmentStatus } from '../../../packages/client-runtime/src/environments/environmentStatus'
@@ -239,7 +240,7 @@ export function createMachineTools(deps: MachineToolsDeps): McpToolRegistration[
     const answer = await Promise.race([
       ask(formatEnvironmentRoute(route), entry.environmentId, entry.displayName).catch((error: unknown) => ({
         ok: false as const,
-        message: error instanceof Error ? error.message : String(error),
+        message: errorMessage(error),
       })),
       new Promise<{ ok: false; message: string }>((resolve) => {
         timer = setTimeout(() => resolve({ ok: false, message: words.didNotAnswerInTime(entry.displayName) }), answerMs)
@@ -284,10 +285,7 @@ export function createMachineTools(deps: MachineToolsDeps): McpToolRegistration[
         try {
           entries = await deps.machines()
         } catch (error) {
-          return toolError(
-            'unavailable',
-            words.theMachinesCouldNotBeRead(error instanceof Error ? error.message : String(error)),
-          )
+          return toolError('unavailable', words.theMachinesCouldNotBeRead(errorMessage(error)))
         }
         // Every machine is asked at once, each inside its own wait, so a slow one holds up only itself.
         const machines = (await Promise.all(entries.map((entry) => view(entry)))).filter(

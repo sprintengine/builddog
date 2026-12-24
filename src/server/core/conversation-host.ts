@@ -58,7 +58,7 @@ import type {
   ConversationSideQuestionResult,
   ConversationSubscribeInput,
 } from '../../shared/conversation-runtime'
-import type { ConversationBackend } from './conversation-backend'
+import { newestSession, type ConversationBackend } from './conversation-backend'
 import type { ConversationModelCatalog } from '../../main/conversation-model-catalog'
 import { ConversationSessionApi } from '../../main/conversation-session-api'
 import { latestTurnEnd } from '../../main/automation/conversation-lifecycle'
@@ -67,6 +67,7 @@ import { DEFAULT_AGENT_SPAWN_PERMISSION_PRESET } from '../../shared/launch-setti
 import { parseCliPermissionModeId } from '../../shared/cli-permission-mode'
 import { isBeyondLimit, type CallerLimit } from '../../shared/permission-ceiling'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 import { readResidentRoutineMessage } from '../../shared/residents'
 import { basename, dirname, isAbsolute, relative, resolve, sep, win32 } from 'node:path'
 import { stat } from 'node:fs/promises'
@@ -100,17 +101,12 @@ const UPLOAD_SWEEP_MS = 5 * 60_000
 const MAX_UPLOAD_REFS = 256
 const MAX_DEVICE_UPLOAD_REFS = 32
 const MAX_SPENT_UPLOAD_REFS = 256
-// Rewinds, confirmed reverts and handoffs remembered by the device's command,
-// so one sent again after a dropped connection is answered as the first was.
-const MAX_COMMAND_RECEIPTS = 64
-// Forks remembered by the device's command, so one sent again after a dropped
-// connection is answered as the first was rather than refused as taken.
-const MAX_FORK_RECEIPTS = 64
+// Rewinds, confirmed reverts, handoffs, forks and restarts remembered by the
+// device's command, so one sent again after a dropped connection is answered
+// as the first was.
+const MAX_COMMAND_RECEIPTS = 192
 // A fork's id names its transcript's folder: letters, digits, `.`, `_`, `-`.
 const FORK_AGENT_ID = /^[A-Za-z0-9][\w.-]{0,199}$/u
-// Restarts remembered by the device's command, so one sent again after a
-// dropped connection is answered as the first was.
-const MAX_RESTART_RECEIPTS = 64
 /**
  * Where a step's picture is, once found, is kept this long and for this many
  * steps. Finding it scans the transcript back to the step, and a phone
@@ -201,6 +197,24 @@ export async function readBoundedConversationUpload(path: string, expectedBytes:
   } finally {
     await file.close()
   }
+}
+
+const imageAttachment = (
+  id: string,
+  image: { name: string; mediaType: string },
+  bytes: Buffer,
+): ConversationImageAttachment => ({
+  id,
+  mediaType: image.mediaType,
+  dataBase64: bytes.toString('base64'),
+  name: image.name,
+  byteLength: bytes.length,
+})
+
+/** Whether a file attached by path is still the one that was received: not removed, replaced or grown since. */
+async function isFileOf(file: { path: string; bytes: number }): Promise<boolean> {
+  const present = await stat(file.path).catch(() => null)
+  return present?.isFile() === true && present.size === file.bytes
 }
 
 export type ConversationGatewayHost = {
@@ -520,12 +534,11 @@ const SEND_BUSY_RETRY_MS = 1_000
  * desktop already keeps, so listing never starts a process or asks GitHub.
  */
 export type ConversationListMarks = {
-  /** The machine a workspace's chats run on; null when it cannot be named yet. */
-  machineOf?: (workspaceId: string) => ConversationWireHost | null
   /**
-   * The same, as a reader made once per list: what every workspace's machine
-   * is named against (this machine's host name, the launch settings) is read
-   * once for the list rather than once per workspace. Preferred to `machineOf`.
+   * The machine a workspace's chats run on, null when it cannot be named yet,
+   * as a reader made once per list: what every workspace's machine is named
+   * against (this machine's host name, the launch settings) is read once for
+   * the list rather than once per workspace.
    */
   machineReader?: () => (workspaceId: string) => ConversationWireHost | null
   /** The pull requests the record holds for these chats, keyed `workspaceId:agentId`. */
@@ -847,6 +860,30 @@ export type ConversationRegistryLink = {
 
 type ChatOf = { workspaceId: string; agentId: string }
 
+/** A key without its folder, for what is told or recorded of the chat alone. */
+const chatOf = ({ workspaceId, agentId }: ChatOf): ChatOf => ({ workspaceId, agentId })
+
+/** A chat's place in the maps a list is built from, and the key its marks are read back by. */
+const chatId = (key: ChatOf): string => `${key.workspaceId}:${key.agentId}`
+
+function orNull<T>(read: () => T | undefined): T | null {
+  try {
+    return read() ?? null
+  } catch {
+    return null
+  }
+}
+
+/** `read`, asked once per id, with null for one that could not be read. */
+function oncePerId<T>(read: (id: string) => T | null): (id: string) => T | null {
+  const answers = new Map<string, T | null>()
+  return (id) => {
+    let answer = answers.get(id)
+    if (answer === undefined) answers.set(id, (answer = orNull(() => read(id))))
+    return answer
+  }
+}
+
 /**
  * The messages this desktop holds for its chats until their turns end: queued
  * on a paired machine while a turn ran, and sent from here when it ends, so
@@ -910,6 +947,12 @@ export type ConversationHeldAttachments = {
   mentions: ConversationWireMention[]
 }
 
+/** A message's uploads once read: its pictures by their upload's id, and its files where they stay. */
+type UploadsRead = {
+  images: Array<ConversationHeldAttachments['images'][number] & { id: string }>
+  files: ConversationHeldAttachments['files']
+}
+
 /** The pictures and files a held message sends beside its words, by where each is kept on this disk. */
 export type ConversationHeldSend = {
   images: Array<{ path: string; name: string; mediaType: string; bytes: number }>
@@ -967,18 +1010,6 @@ export type ConversationUsageLimits = {
   onChanged(listener: () => void): () => void
 }
 
-/**
- * Both IPC and the network wrap this one session API; only root resolution
- * differs. `defaultPermissionPreset` answers for a conversation this app has
- * not run since it started: the preset its agent record holds, else the app's
- * spawn default. `chatTitle` is the title of the chat that the conversation
- * belongs to, as this desktop's tab and sidebar show it, and is what a phone
- * or a second desktop lists the conversation as. An agent's own name is never
- * listed: it is an address, not something a person reads (`agentDisplayTitle`
- * in shared/agent-state.ts), and an older client reads `title` as the name to
- * show. The thread's own title (its first message) answers only for a
- * conversation with no chat here.
- */
 /** What a paired device's switch changes on a chat's agent record. */
 export type AgentChoicePatch = {
   cliPermissionPreset?: ConversationPermissionPreset
@@ -1001,7 +1032,7 @@ function watchHeld<Said>(
   chat: ChatOf,
   listener: (said: Said) => void,
 ): () => void {
-  const key = { workspaceId: chat.workspaceId, agentId: chat.agentId }
+  const key = chatOf(chat)
   let last: string | null = null
   const tell = () => {
     const messages = held.list(key)
@@ -1015,12 +1046,6 @@ function watchHeld<Said>(
   return stop
 }
 
-/**
- * A step's picture as the path to serve, when it is really inside one of
- * `roots`; null otherwise. A WSL distribution's files are named by its share
- * (`\\wsl.localhost\Ubuntu\…`), a spelling the general check refuses, so on
- * Windows such a path is held by its spelling to a root on that same share.
- */
 /**
  * A search's matches as a paired device is told them: each by its path
  * relative to `root`, with `/` between segments, and none that is not inside
@@ -1043,6 +1068,12 @@ function relativeSearchEntries(root: string, result: FileSearchResult, limit: nu
   return { entries, truncated }
 }
 
+/**
+ * A step's picture as the path to serve, when it is really inside one of
+ * `roots`; null otherwise. A WSL distribution's files are named by its share
+ * (`\\wsl.localhost\Ubuntu\…`), a spelling the general check refuses, so on
+ * Windows such a path is held by its spelling to a root on that same share.
+ */
 async function confineImagePath(path: string, roots: readonly string[]): Promise<string | null> {
   const checked = await confineToRoots(path, roots)
   if (checked.ok) return checked.path
@@ -1056,6 +1087,18 @@ async function confineImagePath(path: string, roots: readonly string[]): Promise
   return null
 }
 
+/**
+ * Both IPC and the network wrap this one session API; only root resolution
+ * differs. `defaultPermissionPreset` answers for a conversation this app has
+ * not run since it started: the preset its agent record holds, else the app's
+ * spawn default. `chatTitle` is the title of the chat that the conversation
+ * belongs to, as this desktop's tab and sidebar show it, and is what a phone
+ * or a second desktop lists the conversation as. An agent's own name is never
+ * listed: it is an address, not something a person reads (`agentDisplayTitle`
+ * in shared/agent-state.ts), and an older client reads `title` as the name to
+ * show. The thread's own title (its first message) answers only for a
+ * conversation with no chat here.
+ */
 export function createConversationGatewayHost(
   runtime: ConversationBackend,
   resolveWorkspaceRoot: (workspaceId: string) => string | null,
@@ -1108,16 +1151,49 @@ export function createConversationGatewayHost(
     if (uploads.get(id)?.kind === 'file') uploads.delete(id)
     else discardUpload(id)
   }
-  // Whether an upload was made for this chat. It names the chat, not a
-  // session of it: a chat at rest has no session until its send resumes it,
-  // and a resume replaces the session it had.
-  const forChat = (upload: { workspaceId: string; agentId: string }, chat: ChatOf): boolean =>
-    upload.workspaceId === chat.workspaceId && upload.agentId === chat.agentId
+  // A device's uploads for one message, as its send and its queued message
+  // both read them: each this device's, for this chat (which a session is
+  // not: a chat at rest has none until its send resumes it), unexpired, and as
+  // it was received. A picture is read now, since its staged copy goes with its
+  // reference; a file is attached by path, and stays where its upload put it.
+  const readUploads = async (
+    chat: ChatOf,
+    deviceId: string,
+    ids: readonly string[],
+  ): Promise<({ ok: true } & UploadsRead) | { ok: false; message: string }> => {
+    const words = copy.server.core.conversationHost
+    const read: UploadsRead = { images: [], files: [] }
+    for (const id of ids) {
+      const upload = uploads.get(id)
+      const usable =
+        upload !== undefined &&
+        upload.deviceId === deviceId &&
+        upload.workspaceId === chat.workspaceId &&
+        upload.agentId === chat.agentId &&
+        Date.now() - upload.at <= UPLOAD_TTL_MS
+      if (upload?.kind === 'file') {
+        if (!usable) return { ok: false, message: words.fileUploadReferenceIsUnavailable }
+        if (!(await isFileOf(upload))) return { ok: false, message: words.fileUploadChangedAfterReceipt }
+        read.files.push({ path: upload.path, name: upload.name, bytes: upload.bytes })
+        continue
+      }
+      if (
+        !usable ||
+        !ATTACHABLE_IMAGE_TYPES.includes(upload.mediaType as (typeof ATTACHABLE_IMAGE_TYPES)[number]) ||
+        upload.bytes > MAX_ATTACHMENT_BYTES
+      )
+        return { ok: false, message: words.imageUploadReferenceIsUnavailable }
+      try {
+        const bytes = await readBoundedConversationUpload(upload.path, upload.bytes)
+        read.images.push({ id, name: upload.name, mediaType: upload.mediaType, bytes })
+      } catch {
+        return { ok: false, message: words.imageUploadChangedAfterReceipt }
+      }
+    }
+    return { ok: true, ...read }
+  }
   // What a queued message carries, read off the device's uploads while they
-  // are still staged, under the checks its send would make then: each this
-  // device's, for this chat, unexpired, and as it was received. A picture is
-  // read now, since its staged copy goes with its reference; a file stays
-  // where its upload put it.
+  // are still staged.
   const carriedBy = async (
     chat: ChatOf,
     deviceId: string,
@@ -1127,41 +1203,17 @@ export function createConversationGatewayHost(
     if (!ids.length && !send.skills?.length && !send.mentions?.length) return { ok: true }
     if (ids.length > MAX_ATTACHMENTS_PER_TURN)
       return { ok: false, message: copy.server.core.conversationHost.tooManyAttachments }
-    const carried: ConversationHeldAttachments = {
-      images: [],
-      files: [],
-      skills: [...(send.skills ?? [])],
-      mentions: [...(send.mentions ?? [])],
+    const read = await readUploads(chat, deviceId, ids)
+    if (!read.ok) return read
+    return {
+      ok: true,
+      carried: {
+        images: read.images.map(({ id: _id, ...image }) => image),
+        files: read.files,
+        skills: [...(send.skills ?? [])],
+        mentions: [...(send.mentions ?? [])],
+      },
     }
-    for (const id of ids) {
-      const upload = uploads.get(id)
-      const usable =
-        upload !== undefined &&
-        upload.deviceId === deviceId &&
-        forChat(upload, chat) &&
-        Date.now() - upload.at <= UPLOAD_TTL_MS
-      if (upload?.kind === 'file') {
-        if (!usable) return { ok: false, message: copy.server.core.conversationHost.fileUploadReferenceIsUnavailable }
-        const present = await stat(upload.path).catch(() => null)
-        if (!present?.isFile() || present.size !== upload.bytes)
-          return { ok: false, message: copy.server.core.conversationHost.fileUploadChangedAfterReceipt }
-        carried.files.push({ path: upload.path, name: upload.name, bytes: upload.bytes })
-        continue
-      }
-      if (
-        !usable ||
-        !ATTACHABLE_IMAGE_TYPES.includes(upload.mediaType as (typeof ATTACHABLE_IMAGE_TYPES)[number]) ||
-        upload.bytes > MAX_ATTACHMENT_BYTES
-      )
-        return { ok: false, message: copy.server.core.conversationHost.imageUploadReferenceIsUnavailable }
-      try {
-        const bytes = await readBoundedConversationUpload(upload.path, upload.bytes)
-        carried.images.push({ name: upload.name, mediaType: upload.mediaType, bytes })
-      } catch {
-        return { ok: false, message: copy.server.core.conversationHost.imageUploadChangedAfterReceipt }
-      }
-    }
-    return { ok: true, carried }
   }
   // Images an accepted send already carried, by upload id. Their files are
   // gone; a retry of that same command is answered from the runtime's receipt
@@ -1169,22 +1221,24 @@ export function createConversationGatewayHost(
   const spent = new Map<string, { deviceId: string; commandId: string }>()
   const receipts = new Map<string, Promise<ConversationGatewayCommandResult>>()
   // Carried out under the device's own command: a repeat after a dropped
-  // connection is the same rewind, revert or handoff, answered as the first
-  // was. Run again, a rewind would no longer find the message it went back
-  // before, a revert would find its own work done and refuse it as files that
-  // moved, and a handoff would be refused as one already made.
+  // connection is the same rewind, revert, handoff, fork or restart, answered
+  // as the first was. Run again, a rewind would no longer find the message it
+  // went back before, a revert would find its own work done and refuse it as
+  // files that moved, a handoff or a fork would be refused as one already
+  // made, and a restart would end the session a message has started since.
   const receipted = (
     key: ConversationKey,
     deviceId: string,
     commandId: string,
     run: () => Promise<ConversationGatewayCommandResult>,
+    failed: string = copy.server.core.conversationHost.theConversationCouldNotDo,
   ): Promise<ConversationGatewayCommandResult> => {
     const receipt = JSON.stringify([deviceId, commandId, key.workspaceId, key.agentId])
     let running = receipts.get(receipt)
     if (!running) {
       running = run().catch((error: unknown): ConversationGatewayCommandResult => ({
         ok: false,
-        message: error instanceof Error ? error.message : copy.server.core.conversationHost.theConversationCouldNotDo,
+        message: errorMessage(error, failed),
       }))
       receipts.set(receipt, running)
       while (receipts.size > MAX_COMMAND_RECEIPTS) receipts.delete(receipts.keys().next().value!)
@@ -1219,55 +1273,36 @@ export function createConversationGatewayHost(
       },
     }
   }
-  const restarts = new Map<string, Promise<ConversationGatewayCommandResult>>()
   // As this machine's own Restart agent session: the agent's process ended
   // the way Settle ends it, suspended, so the next message starts it again on
   // the same conversation. Refused while it works, since a suspend would
-  // interrupt the turn and end the agents it sent off. Under the device's own
-  // command: a repeat after a dropped connection is that restart, not a
-  // second one ending the session a message has started since.
-  const restartSession = (key: ConversationKey, deviceId: string, commandId: string) => {
-    const receipt = JSON.stringify([deviceId, commandId, key.workspaceId, key.agentId])
-    let restarting = restarts.get(receipt)
-    if (!restarting) {
-      restarting = (async (): Promise<ConversationGatewayCommandResult> => {
-        // A chat at rest is not resumed for it: there is nothing running to end.
-        const session = sessionFor(key)
-        if (!session) return { ok: true, notice: copy.server.core.conversationHost.thisChatHasNoAgent2 }
-        if (conversationTurnInProgress(session))
-          return { ok: false, message: copy.server.core.conversationHost.theAgentIsStillWorking }
-        const suspended = await runtime.suspendSession({ sessionId: session.sessionId })
-        return suspended.ok ? { ok: true } : { ok: false, message: suspended.message }
-      })().catch((error: unknown): ConversationGatewayCommandResult => ({
-        ok: false,
-        message: error instanceof Error ? error.message : copy.server.core.conversationHost.theSessionWasNotRestarted,
-      }))
-      restarts.set(receipt, restarting)
-      while (restarts.size > MAX_RESTART_RECEIPTS) restarts.delete(restarts.keys().next().value!)
-      // A refusal is not kept: the person may try again once the agent stops.
-      void restarting.then((result) => {
-        if (!result.ok) restarts.delete(receipt)
-      })
-    }
-    return restarting
+  // interrupt the turn and end the agents it sent off.
+  const restartSession = async (key: ConversationKey): Promise<ConversationGatewayCommandResult> => {
+    // A chat at rest is not resumed for it: there is nothing running to end.
+    const session = sessionFor(key)
+    if (!session) return { ok: true, notice: copy.server.core.conversationHost.thisChatHasNoAgent2 }
+    if (conversationTurnInProgress(session))
+      return { ok: false, message: copy.server.core.conversationHost.theAgentIsStillWorking }
+    const suspended = await runtime.suspendSession({ sessionId: session.sessionId })
+    return suspended.ok ? { ok: true } : { ok: false, message: suspended.message }
   }
   const starting = new Map<string, ReturnType<ConversationBackend['startSession']>>()
   const sending = new Map<
     string,
     { commandId: string; deviceId: string; promise: Promise<ConversationGatewayCommandResult> }
   >()
-  const sessionFor = (key: ChatOf) => {
-    const listed = api.listSessions({ workspaceId: key.workspaceId, agentId: key.agentId })
+  /** Every session this app has run for the chat, stopped ones included. */
+  const sessionsOf = (key: ChatOf): ConversationSessionSummary[] => {
+    const listed = api.listSessions(chatOf(key))
     return listed.ok
-      ? listed.sessions.find(
-          (session) =>
-            session.workspaceId === key.workspaceId &&
-            session.agentId === key.agentId &&
-            session.status !== 'stopped' &&
-            session.status !== 'failed',
-        )
-      : undefined
+      ? listed.sessions.filter((session) => session.workspaceId === key.workspaceId && session.agentId === key.agentId)
+      : []
   }
+  const sessionFor = (key: ChatOf) =>
+    sessionsOf(key).find((session) => session.status !== 'stopped' && session.status !== 'failed')
+  /** The folder a live session works in, where it is not the workspace's (a New chat's pool worktree). */
+  const sessionRootOf = (live: ConversationSessionSummary | undefined): string | null =>
+    live && typeof runtime.sessionWorkspaceRoot === 'function' ? runtime.sessionWorkspaceRoot(live.sessionId) : null
   // Whether the chat's agent runs a message as a slash command, judged as the
   // runtime judges the message when it is sent.
   const opensWithCommand = (chat: ChatOf, text: string): boolean => {
@@ -1289,7 +1324,7 @@ export function createConversationGatewayHost(
   ): Promise<ConversationGatewayCommandResult> => {
     const held = registry.heldMessages
     if (!held) return { ok: false, message: copy.server.core.conversationHost.thisDesktopHoldsNoQueued }
-    const chat = { workspaceId: key.workspaceId, agentId: key.agentId }
+    const chat = chatOf(key)
     const live = sessionFor(key)
     if (live?.status === 'awaiting_approval')
       return { ok: false, message: copy.server.core.conversationHost.answerTheAgentFirst }
@@ -1306,8 +1341,7 @@ export function createConversationGatewayHost(
   // (`permissionFor`). A live session started with tools it may use unasked
   // runs those as `bypass` would, and so counts as `bypass`.
   const runningPreset = (key: ConversationKey): ConversationPermissionPreset => {
-    const listed = api.listSessions({ workspaceId: key.workspaceId, agentId: key.agentId })
-    const sessions = listed.ok ? listed.sessions : []
+    const sessions = sessionsOf(key)
     if (sessions.some((session) => session.status !== 'stopped' && session.allowsUnaskedTools)) return 'bypass'
     return permissionFor(key, sessions).permissionPreset
   }
@@ -1321,9 +1355,8 @@ export function createConversationGatewayHost(
       const parent = agent?.subagentOf
       if (!agent || parent?.agentId !== chat.agentId) continue
       const key = { workspaceId: chat.workspaceId, agentId }
-      const listed = api.listSessions(key)
-      const sessions = listed.ok ? listed.sessions : []
-      const latest = [...sessions].sort((a, b) => b.updatedAt - a.updatedAt)[0]
+      const sessions = sessionsOf(key)
+      const latest = newestSession(sessions)
       const providerId = agent.conversation?.providerId ?? latest?.providerId ?? ''
       const error = agent.subagentEnd?.error
       const failure = subagentFailureOf(agent, latest)
@@ -1363,9 +1396,7 @@ export function createConversationGatewayHost(
     key: { workspaceId: string; agentId: string },
     sessions: ConversationSessionSummary[],
   ): { permissionPreset: ConversationPermissionPreset; permissionMode?: string } => {
-    const latest = sessions
-      .filter((session) => session.workspaceId === key.workspaceId && session.agentId === key.agentId)
-      .sort((a, b) => b.updatedAt - a.updatedAt)[0]
+    const latest = newestSession(sessions)
     if (!latest?.permissionPreset) return { permissionPreset: defaultPermissionPreset(key) }
     return {
       permissionPreset: latest.permissionPreset,
@@ -1392,21 +1423,13 @@ export function createConversationGatewayHost(
     const live = sessionFor(key)
     const providerId = live?.providerId ?? (await threadFor(key))?.providerId
     if (!providerId) return null
-    const sessionRoot =
-      live && typeof runtime.sessionWorkspaceRoot === 'function' ? runtime.sessionWorkspaceRoot(live.sessionId) : null
-    return { folder: sessionRoot || key.workspaceRoot, providerId }
+    return { folder: sessionRootOf(live) || key.workspaceRoot, providerId }
   }
   const unknownChat = {
     ok: false as const,
     code: 'unknown_conversation' as const,
     message: copy.server.core.conversationHost.noEligibleConversationOnThis,
   }
-  // The models a chat can switch between, and whether its provider takes a
-  // new model mid-conversation — as the live session declared, else as the
-  // provider declares for a session it would resume. An agent that names its
-  // own models (an ACP agent) offers those and only those, as this machine's
-  // picker does: its live session's, else what it last said in the chat's
-  // `folder`. Any other chat offers its CLI's catalog.
   // What a chat's agent last said in its folder, for a chat with no live
   // session. Not said yet, it is asked, on a bare session of its own that
   // starts no chat; the list moves (`onAgentModelsChanged`) once it answers,
@@ -1418,6 +1441,12 @@ export function createConversationGatewayHost(
     void runtime.listAgentModels({ providerId, ...cwd, probe: true }).catch(() => null)
     return []
   }
+  // The models a chat can switch between, and whether its provider takes a
+  // new model mid-conversation — as the live session declared, else as the
+  // provider declares for a session it would resume. An agent that names its
+  // own models (an ACP agent) offers those and only those, as this machine's
+  // picker does: its live session's, else what it last said in the chat's
+  // `folder`. Any other chat offers its CLI's catalog.
   const modelsFor = async (
     providerId: string,
     summary: ConversationSessionSummary | undefined,
@@ -1460,14 +1489,13 @@ export function createConversationGatewayHost(
       request = (async () => {
         const thread = (await threadFor(key)) ?? neverStarted(key)
         if (!thread) return { ok: false as const, message: copy.server.core.conversationHost.conversationIsUnavailable }
-        const listed = api.listSessions({ workspaceId: key.workspaceId, agentId: key.agentId })
         const cliRuntimes = registry.cliRuntimes?.()
         return runtime.startSession({
           ...key,
           providerId: thread.providerId,
           modelId: modelId ?? thread.model,
           ...(cliRuntimes ? { cliRuntimes } : {}),
-          ...permissionFor(key, listed.ok ? listed.sessions : []),
+          ...permissionFor(key, sessionsOf(key)),
           ...(limit ? { limit } : {}),
         })
       })()
@@ -1485,50 +1513,31 @@ export function createConversationGatewayHost(
   // window here lists it and the device can follow it by the id it chose.
   // Never a resume: a fork is cut from the transcript, and a provider that
   // branches only a live session (an ACP agent) hands the fork the
-  // conversation as text instead. Held under the device's own command, so a
-  // repeat after a dropped connection is the same fork; a refusal is not
-  // kept, since the person may try again once the turn is over.
-  const forkReceipts = new Map<string, Promise<ConversationGatewayCommandResult>>()
-  const fork = (
+  // conversation as text instead.
+  const fork = async (
     key: ConversationKey,
-    deviceId: string,
-    commandId: string,
     command: ConversationForkCommand,
   ): Promise<ConversationGatewayCommandResult> => {
-    const receipt = JSON.stringify([deviceId, commandId, key.workspaceId, key.agentId])
-    const kept = forkReceipts.get(receipt)
-    if (kept) return kept
-    const forking = (async (): Promise<ConversationGatewayCommandResult> => {
-      const records = registry.forks
-      if (!records) return { ok: false, message: copy.server.core.conversationHost.thisDesktopCannotAddA }
-      if (!FORK_AGENT_ID.test(command.newAgentId) || command.newAgentId === key.agentId)
-        return { ok: false, message: copy.server.core.conversationHost.theNewChatNeedsAn }
-      const chat = { workspaceId: key.workspaceId, agentId: key.agentId }
-      const named = records.name(chat, command.newAgentId)
-      if (!named.ok) return named
-      const forked = await runtime.forkAtTurn({
-        key,
-        newAgentId: command.newAgentId,
-        title: named.name,
-        ...(command.side === 'user'
-          ? { side: 'user' as const, turnSeq: command.turnSeq }
-          : { side: 'assistant' as const, turnId: command.turnId }),
-      })
-      if (!forked.ok) return { ok: false, message: forked.message }
-      const added = records.add(chat, command.newAgentId, named.name)
-      // What it was called beside the workspace's others, for a client that
-      // opens it by that name (`conversation.fork` on the Studio protocol).
-      return added.ok ? { ok: true, data: { name: named.name } } : added
-    })().catch((error: unknown): ConversationGatewayCommandResult => ({
-      ok: false,
-      message: error instanceof Error ? error.message : copy.server.core.conversationHost.theConversationCouldNotBe,
-    }))
-    forkReceipts.set(receipt, forking)
-    while (forkReceipts.size > MAX_FORK_RECEIPTS) forkReceipts.delete(forkReceipts.keys().next().value!)
-    void forking.then((result) => {
-      if (!result.ok && forkReceipts.get(receipt) === forking) forkReceipts.delete(receipt)
+    const records = registry.forks
+    if (!records) return { ok: false, message: copy.server.core.conversationHost.thisDesktopCannotAddA }
+    if (!FORK_AGENT_ID.test(command.newAgentId) || command.newAgentId === key.agentId)
+      return { ok: false, message: copy.server.core.conversationHost.theNewChatNeedsAn }
+    const chat = chatOf(key)
+    const named = records.name(chat, command.newAgentId)
+    if (!named.ok) return named
+    const forked = await runtime.forkAtTurn({
+      key,
+      newAgentId: command.newAgentId,
+      title: named.name,
+      ...(command.side === 'user'
+        ? { side: 'user' as const, turnSeq: command.turnSeq }
+        : { side: 'assistant' as const, turnId: command.turnId }),
     })
-    return forking
+    if (!forked.ok) return { ok: false, message: forked.message }
+    const added = records.add(chat, command.newAgentId, named.name)
+    // What it was called beside the workspace's others, for a client that
+    // opens it by that name (`conversation.fork` on the Studio protocol).
+    return added.ok ? { ok: true, data: { name: named.name } } : added
   }
   // Side questions a device asked, by its own id for each: where each went,
   // so it can be called off there, or that it was called off before its
@@ -1655,11 +1664,10 @@ export function createConversationGatewayHost(
     if (unlisted && !models?.options.some((option) => option.id === modelId))
       return { ok: false, code: 'unsupported_model', message: words.doesNotOfferThatModel(label) }
     const from = sessionFor(key)?.providerId ?? (await threadFor(key))?.providerId ?? record?.conversation?.providerId
-    const sessions = api.listSessions({ workspaceId: key.workspaceId, agentId: key.agentId })
     const running = {
       // A chat that no session is listed for keeps its mode on its record.
       permissionMode: record?.cliPermissionMode,
-      ...permissionFor(key, sessions.ok ? sessions.sessions : []),
+      ...permissionFor(key, sessionsOf(key)),
     }
     const fromCli = from ? cliForConversationProvider(from) : null
     const old = running.permissionMode && fromCli ? await registry.agentClis?.list(fromCli) : undefined
@@ -1712,7 +1720,7 @@ export function createConversationGatewayHost(
       ...(nextEffort !== effort ? { conversationReasoningEffort: nextEffort } : {}),
       ...(nextFast !== kept ? { conversationFast: nextFast || undefined } : {}),
     })
-    registry.usageLimits?.update({ workspaceId: key.workspaceId, agentId: key.agentId }, 'dismiss', false)
+    registry.usageLimits?.update(chatOf(key), 'dismiss', false)
     return restored || permission.preset === running.permissionPreset
       ? { ok: true }
       : {
@@ -1808,80 +1816,36 @@ export function createConversationGatewayHost(
         : {}),
     }
   }
-  // The machine once per workspace, and the pull requests in one read of the
-  // record for the whole list. A failed read leaves the rows without them, as
-  // from a desktop that never listed them: the list itself still answers.
+  // The machine once per workspace, and every other mark in one read of its
+  // record for the whole list, all of them at once. A failed read leaves the
+  // rows without it, as from a desktop that never listed them: the list itself
+  // still answers.
   const withMarks = async (listed: ConversationThread[]): Promise<ConversationThread[]> => {
-    if (
-      !marks.machineOf &&
-      !marks.machineReader &&
-      !marks.pullRequestsOf &&
-      !marks.localServersOf &&
-      !marks.branchesOf &&
-      !marks.checkoutsOf &&
-      !marks.manageOf
-    )
-      return listed
-    const machines = new Map<string, ConversationWireHost | null>()
-    let read: ((workspaceId: string) => ConversationWireHost | null) | undefined
-    try {
-      read = marks.machineReader?.() ?? marks.machineOf
-    } catch {
-      read = undefined
-    }
-    const machineOf = (workspaceId: string): ConversationWireHost | null => {
-      if (!read) return null
-      if (!machines.has(workspaceId)) {
-        let found: ConversationWireHost | null = null
-        try {
-          found = read(workspaceId)
-        } catch {
-          found = null
-        }
-        machines.set(workspaceId, found)
+    if (listed.length === 0) return listed
+    const readMachine = orNull(() => marks.machineReader?.())
+    const machineOf = oncePerId((workspaceId) => readMachine?.(workspaceId) ?? null)
+    const keys = listed.map(chatOf)
+    const mark = async <T>(read: () => Promise<T> | T | undefined): Promise<T | null> => {
+      try {
+        return (await read()) ?? null
+      } catch {
+        return null
       }
-      return machines.get(workspaceId) ?? null
     }
-    let pullRequests: Map<string, ConversationWirePullRequest[]> | null = null
-    if (marks.pullRequestsOf && listed.length > 0) {
-      pullRequests = await marks
-        .pullRequestsOf(listed.map((thread) => ({ workspaceId: thread.workspaceId, agentId: thread.agentId })))
-        .catch(() => null)
-    }
-    let localServers: Map<string, ConversationWireLocalServer[]> | null = null
-    if (marks.localServersOf && listed.length > 0) {
-      localServers = await marks
-        .localServersOf(listed.map((thread) => ({ workspaceId: thread.workspaceId, agentId: thread.agentId })))
-        .catch(() => null)
-    }
-    let branches: Map<string, string> | null = null
-    if (marks.branchesOf && listed.length > 0) {
-      branches = await marks.branchesOf([...new Set(listed.map((thread) => thread.workspaceId))]).catch(() => null)
-    }
-    let checkouts: Map<string, Pick<ConversationThread, 'changes' | 'worktree'>> | null = null
-    if (marks.checkoutsOf && listed.length > 0) {
-      checkouts = await marks
-        .checkoutsOf(
-          listed.map((thread) => ({
-            workspaceId: thread.workspaceId,
-            agentId: thread.agentId,
-            live: Boolean(thread.sessionId),
-          })),
-        )
-        .catch(() => null)
-    }
-    let manage: Map<string, ConversationListManage> | null = null
-    if (marks.manageOf && listed.length > 0) {
-      manage = await Promise.resolve(
-        marks.manageOf(listed.map((thread) => ({ workspaceId: thread.workspaceId, agentId: thread.agentId }))),
-      ).catch(() => null)
-    }
+    const [pullRequests, localServers, branches, checkouts, manage] = await Promise.all([
+      mark(() => marks.pullRequestsOf?.(keys)),
+      mark(() => marks.localServersOf?.(keys)),
+      mark(() => marks.branchesOf?.([...new Set(keys.map((key) => key.workspaceId))])),
+      mark(() => marks.checkoutsOf?.(listed.map((thread) => ({ ...chatOf(thread), live: Boolean(thread.sessionId) })))),
+      mark(() => marks.manageOf?.(keys)),
+    ])
     return listed.map((thread) => {
       const host = machineOf(thread.workspaceId)
       const branch = branches?.get(thread.workspaceId)
-      const checkout = checkouts?.get(`${thread.workspaceId}:${thread.agentId}`)
-      const servers = localServers?.get(`${thread.workspaceId}:${thread.agentId}`)
-      const managed = manage?.get(`${thread.workspaceId}:${thread.agentId}`)
+      const id = chatId(thread)
+      const checkout = checkouts?.get(id)
+      const servers = localServers?.get(id)
+      const managed = manage?.get(id)
       return {
         ...managed,
         ...thread,
@@ -1889,29 +1853,14 @@ export function createConversationGatewayHost(
         ...(branch ? { branch } : {}),
         ...(checkout?.changes ? { changes: checkout.changes } : {}),
         ...(checkout?.worktree ? { worktree: true } : {}),
-        ...(pullRequests ? { pullRequests: pullRequests.get(`${thread.workspaceId}:${thread.agentId}`) ?? [] } : {}),
+        ...(pullRequests ? { pullRequests: pullRequests.get(id) ?? [] } : {}),
         ...(servers?.length ? { localServers: servers } : {}),
       }
     })
   }
   // The record a chat belongs to, once per workspace per list. A failed read
   // lists the chat with no lifecycle members, and nothing left out.
-  const recordsFor = () => {
-    const records = new Map<string, ConversationListWorkspace | null>()
-    return (workspaceId: string): ConversationListWorkspace | null => {
-      if (!registry.workspaceOf) return null
-      if (!records.has(workspaceId)) {
-        let found: ConversationListWorkspace | null = null
-        try {
-          found = registry.workspaceOf(workspaceId)
-        } catch {
-          found = null
-        }
-        records.set(workspaceId, found)
-      }
-      return records.get(workspaceId) ?? null
-    }
-  }
+  const recordsFor = () => oncePerId((workspaceId) => registry.workspaceOf?.(workspaceId) ?? null)
   return {
     async list() {
       const now = Date.now()
@@ -1920,30 +1869,27 @@ export function createConversationGatewayHost(
       const live = all.filter((session) => session.status !== 'stopped').sort((a, b) => b.updatedAt - a.updatedAt)
       // Each chat's sessions, and its newest live one, found once for the
       // whole list rather than searched for again for every thread.
-      const chatId = (key: { workspaceId: string; agentId: string }) => `${key.workspaceId}:${key.agentId}`
-      const sessionsOf = new Map<string, ConversationSessionSummary[]>()
-      for (const session of all) {
-        const id = chatId(session)
-        const held = sessionsOf.get(id)
-        if (held) held.push(session)
-        else sessionsOf.set(id, [session])
-      }
+      const sessionsById = Map.groupBy(all, chatId)
       const liveOf = new Map<string, ConversationSessionSummary>()
       for (const session of live) if (!liveOf.has(chatId(session))) liveOf.set(chatId(session), session)
-      const NO_SESSIONS: ConversationSessionSummary[] = []
       // One catalog read per provider for the whole list.
       const catalogs = new Map<string, Promise<ConversationModelCatalog | null>>()
       const byId = new Map<string, ConversationThread>()
       const recordOf = recordsFor()
+      // Neither is listed. A settled chat is not drawn in the desktop's own
+      // sidebar, so no list a paired device reads draws it either. A sub-agent
+      // belongs to its parent: a device that wants a chat's own asks where it
+      // follows that chat (`watchSubagents`).
+      const isResting = (workspaceId: string) => registry.lifecycleList && restingRecord(recordOf(workspaceId))
+      const isSubagent = (chat: ChatOf) => isSubagentRecord(recordOf(chat.workspaceId)?.agents?.[chat.agentId])
       for (const workspace of listWorkspaces()) {
-        // A settled chat is not drawn in the desktop's own sidebar, so no list
-        // a paired device reads draws it either.
-        if (registry.lifecycleList && restingRecord(recordOf(workspace.workspaceId))) continue
+        if (isResting(workspace.workspaceId)) continue
         const indexed = await runtime.listThreads(workspace)
         if (!indexed.ok) continue
         for (const thread of indexed.threads) {
           const key = { workspaceId: workspace.workspaceId, agentId: thread.agentId }
-          const sessions = sessionsOf.get(chatId(key)) ?? NO_SESSIONS
+          if (isSubagent(key)) continue
+          const sessions = sessionsById.get(chatId(key)) ?? []
           const summary = liveOf.get(chatId(key))
           const models = await modelsFor(thread.providerId, summary, catalogs, workspace.workspaceRoot)
           byId.set(chatId(key), {
@@ -1982,9 +1928,8 @@ export function createConversationGatewayHost(
       }
       for (const summary of live) {
         const id = chatId(summary)
-        if (byId.has(id)) continue
-        const sessions = sessionsOf.get(id) ?? NO_SESSIONS
-        if (registry.lifecycleList && restingRecord(recordOf(summary.workspaceId))) continue
+        if (byId.has(id) || isResting(summary.workspaceId) || isSubagent(summary)) continue
+        const sessions = sessionsById.get(id) ?? []
         const models = await modelsFor(summary.providerId, summary, catalogs)
         byId.set(id, {
           workspaceId: summary.workspaceId,
@@ -2014,45 +1959,34 @@ export function createConversationGatewayHost(
           ...replyPreviewOf(sessions),
         })
       }
-      // In the order the desktop's sidebar draws them: by when the person last
-      // wrote to each, most recent first, never by what an agent is doing.
-      // A door without the capability keeps the order it always had.
-      const orderOf = (thread: ConversationThread): number => {
-        const record = recordOf(thread.workspaceId)
-        return record ? workspaceLastUserMessageAt(record) : thread.updatedAt
-      }
-      // And the key itself, on each chat the sidebar here keeps a record of,
-      // so a device that interleaves these rows with its own puts each where
-      // it sits here, not by a fallback of its own.
-      const listed = [...byId.values()]
-        // A sub-agent belongs to its parent, and no list of chats draws it:
-        // not a paired device's sidebar, and not a phone's. A device that wants
-        // a chat's own asks where it follows that chat (`watchSubagents`).
-        .filter((thread) => !isSubagentRecord(recordOf(thread.workspaceId)?.agents?.[thread.agentId]))
-        .map(wholeNumbers)
-      // A chat's first agent is listed by the chat's title, and each later
-      // one by its own thread's title (its first message), so that no two of
-      // a chat's rows say the same thing (`chatAgentTitle`).
+      const listed = [...byId.values()].map(wholeNumbers)
+      const agentsOf = Map.groupBy(listed, (thread) => thread.workspaceId)
       const rows = listed
         .map((thread) => {
-          const chat = listed.filter((other) => other.workspaceId === thread.workspaceId)
-          const title = isFirstChatAgent(thread.agentId, chat) ? (titleFor(thread) ?? thread.title) : thread.title
-          return { ...thread, title, agentTitle: title }
-        })
-        .map((thread) => {
+          // A chat's first agent is listed by the chat's title, and each later
+          // one by its own thread's title (its first message), so that no two of
+          // a chat's rows say the same thing (`chatAgentTitle`).
+          const isFirst = isFirstChatAgent(thread.agentId, agentsOf.get(thread.workspaceId) ?? [])
+          const title = isFirst ? (titleFor(thread) ?? thread.title) : thread.title
           const record = registry.lifecycleList ? recordOf(thread.workspaceId) : null
+          // The key this list is ordered by, on each chat the sidebar here keeps
+          // a record of, so a device that interleaves these rows with its own
+          // puts each where it sits here, not by a fallback of its own.
           const recencyAt = record ? workspaceLastUserMessageAt(record) : null
           // What a settle or snooze from this thread's row sends back as `seen` (`chat-rest-seen`).
           const activityAt = record ? workspaceLastActiveAt(record) : null
           return {
             ...thread,
+            title,
+            agentTitle: title,
             ...(epoch(recencyAt) ? { recencyAt: Math.trunc(recencyAt) } : {}),
             ...(epoch(activityAt) ? { activityAt: Math.trunc(activityAt) } : {}),
           }
         })
-        .sort((a, b) =>
-          registry.lifecycleList ? orderOf(b) - orderOf(a) || b.updatedAt - a.updatedAt : b.updatedAt - a.updatedAt,
-        )
+        // In the order the desktop's sidebar draws them: by when the person last
+        // wrote to each, most recent first, never by what an agent is doing.
+        // A door without the capability lists by `updatedAt`.
+        .sort((a, b) => (b.recencyAt ?? b.updatedAt) - (a.recencyAt ?? a.updatedAt) || b.updatedAt - a.updatedAt)
       return withMarks(rows)
     },
     ...(marks.selfMachine ? { machine: () => marks.selfMachine?.() ?? null } : {}),
@@ -2104,16 +2038,11 @@ export function createConversationGatewayHost(
             : (tool.images?.[image] ?? null)
         if (!recorded) return { ok: false, code: 'unknown_image' }
         // A chat's recorded path is this machine's own: a WSL chat is its
-        // distribution's Studio's, which serves its pictures there.
-        const path = recorded
-        // A relative path names a file in the chat's folder, as a link to it in
+        // distribution's Studio's, which serves its pictures there. A relative path names a file in the chat's folder, as a link to it in
         // the same transcript does: the folder its session works in (a New
         // chat's pool worktree), else the workspace's.
-        const sessionRoot =
-          live && typeof runtime.sessionWorkspaceRoot === 'function'
-            ? runtime.sessionWorkspaceRoot(live.sessionId)
-            : null
-        const named = isAbsolute(path) ? path : resolve(sessionRoot || key.workspaceRoot, path)
+        const sessionRoot = sessionRootOf(live)
+        const named = isAbsolute(recorded) ? recorded : resolve(sessionRoot || key.workspaceRoot, recorded)
         const confined = await confineImagePath(named, [
           key.workspaceRoot,
           ...(sessionRoot ? [sessionRoot] : []),
@@ -2144,8 +2073,7 @@ export function createConversationGatewayHost(
       // this chat's own, or from its live session's where that session runs in
       // another folder (a New chat's pool worktree). The store then refuses
       // anything that is not exactly a name it chose.
-      const sessionRoot =
-        live && typeof runtime.sessionWorkspaceRoot === 'function' ? runtime.sessionWorkspaceRoot(live.sessionId) : null
+      const sessionRoot = sessionRootOf(live)
       const folders = new Set([
         ConversationAttachmentStore.folderFor(key),
         ...(sessionRoot ? [ConversationAttachmentStore.folderFor({ ...key, workspaceRoot: sessionRoot })] : []),
@@ -2176,7 +2104,7 @@ export function createConversationGatewayHost(
               channel: `tailnet:${deviceId}`,
             }).catch((error: unknown) => ({
               ok: false as const,
-              message: error instanceof Error ? error.message : String(error),
+              message: errorMessage(error),
               engine: null,
             }))
             if (!found.ok) return { ok: false as const, code: 'unavailable' as const, message: found.message }
@@ -2206,7 +2134,7 @@ export function createConversationGatewayHost(
               cwd: chat.folder,
               commands: [],
               fetchedAt: 0,
-              error: error instanceof Error ? error.message : String(error),
+              error: errorMessage(error),
             }))
             // Read as a device reads it: Studio's own commands are each
             // device's, and the folder the list was kept under is this disk's.
@@ -2320,12 +2248,9 @@ export function createConversationGatewayHost(
       : {}),
     ...(registry.checkoutChanges
       ? {
-          watchChanges: (key, listener) =>
-            registry.checkoutChanges!.watch({ workspaceId: key.workspaceId, agentId: key.agentId }, listener),
-          changesDiff: (key, selection) =>
-            registry.checkoutChanges!.diff({ workspaceId: key.workspaceId, agentId: key.agentId }, selection),
-          changedFile: (key, selection, path) =>
-            registry.checkoutChanges!.file({ workspaceId: key.workspaceId, agentId: key.agentId }, selection, path),
+          watchChanges: (key, listener) => registry.checkoutChanges!.watch(chatOf(key), listener),
+          changesDiff: (key, selection) => registry.checkoutChanges!.diff(chatOf(key), selection),
+          changedFile: (key, selection, path) => registry.checkoutChanges!.file(chatOf(key), selection, path),
         }
       : {}),
     async sentBefore(key, deviceId, commandId) {
@@ -2360,12 +2285,26 @@ export function createConversationGatewayHost(
                 : switchAgent(key, cli, modelId, limit)
             })
       }
-      if (command.kind === 'fork') return fork(key, deviceId, commandId, command)
+      if (command.kind === 'fork')
+        return receipted(
+          key,
+          deviceId,
+          commandId,
+          () => fork(key, command),
+          copy.server.core.conversationHost.theConversationCouldNotBe,
+        )
       if (command.kind === 'setReasoningEffort') return setReasoningEffort(key, command.effort)
       if (command.kind === 'setFastMode') return setFastMode(key, command.on)
-      if (command.kind === 'restartSession') return restartSession(key, deviceId, commandId)
+      if (command.kind === 'restartSession')
+        return receipted(
+          key,
+          deviceId,
+          commandId,
+          () => restartSession(key),
+          copy.server.core.conversationHost.theSessionWasNotRestarted,
+        )
       const held = registry.heldMessages
-      const chat = { workspaceId: key.workspaceId, agentId: key.agentId }
+      const chat = chatOf(key)
       if (command.kind === 'scheduleSend' || command.kind === 'sendScheduledNow' || command.kind === 'cancelScheduled')
         return Promise.resolve(scheduledCommand(chat, deviceId, commandId, command))
       if (command.kind === 'usageLimitResume')
@@ -2376,21 +2315,15 @@ export function createConversationGatewayHost(
               : { ok: false, message: copy.server.core.conversationHost.thisDesktopDoesNotResume },
           ),
         )
-      if (command.kind === 'cancelQueued')
+      if (command.kind === 'cancelQueued' || command.kind === 'moveQueued' || command.kind === 'resumeQueued')
         return Promise.resolve(
-          held
-            ? held.cancel(chat, command.queuedId)
-            : { ok: false, message: copy.server.core.conversationHost.thisDesktopHoldsNoQueued },
-        )
-      if (command.kind === 'moveQueued')
-        return Promise.resolve(
-          held
-            ? held.move(chat, command.queuedId, command.beforeId)
-            : { ok: false, message: copy.server.core.conversationHost.thisDesktopHoldsNoQueued },
-        )
-      if (command.kind === 'resumeQueued')
-        return Promise.resolve(
-          held ? held.resume(chat) : { ok: false, message: copy.server.core.conversationHost.thisDesktopHoldsNoQueued },
+          !held
+            ? { ok: false, message: copy.server.core.conversationHost.thisDesktopHoldsNoQueued }
+            : command.kind === 'cancelQueued'
+              ? held.cancel(chat, command.queuedId)
+              : command.kind === 'moveQueued'
+                ? held.move(chat, command.queuedId, command.beforeId)
+                : held.resume(chat),
         )
       if (command.kind === 'sendQueuedNow') return sendQueuedNow(key, commandId, command.queuedId)
       // As this machine's own Edit from here and Revert: the runtime refuses
@@ -2437,13 +2370,12 @@ export function createConversationGatewayHost(
         send: Extract<ConversationCommand, { kind: 'send' }>,
         heldMessages: ConversationHeldMessages,
       ): Promise<ConversationGatewayCommandResult> => {
-        const source = heldSource
-        if (heldMessages.heldBefore?.(source)) return { ok: true }
+        if (heldMessages.heldBefore?.(heldSource)) return { ok: true }
         const read = await carriedBy(key, deviceId, send)
         if (!read.ok) return read
         // A long-lived agent's routine comes over the desktop's connection as a person's words do.
         const byPerson = !registry.sendOrigin && !readResidentRoutineMessage(send.message)
-        const holding = await heldMessages.hold(chat, send.message, source, read.carried, byPerson, bound)
+        const holding = await heldMessages.hold(chat, send.message, heldSource, read.carried, byPerson, bound)
         // Its pictures are in the held message now, and its files are its own:
         // their staged copies and references go, as a sent message's do.
         if (holding.ok) for (const id of send.uploadIds ?? []) spendUpload(id)
@@ -2565,62 +2497,12 @@ export function createConversationGatewayHost(
             // own chat does; the runtime refuses `plan` for a provider that
             // does not plan.
             const turnMode = command.mode ? { mode: command.mode } : {}
-            if (retry)
-              return api.send({
-                sessionId: session.sessionId,
-                commandId,
-                message: command.message,
-                attachments: [],
-                ...turnEffort,
-                ...turnSkills,
-                ...turnMentions,
-                ...turnSteer,
-                ...turnMode,
-                ...written,
-                ...stamp,
-                ...bound,
-                ...(registry.sendOrigin ? { origin: registry.sendOrigin } : {}),
-                ...(registry.sendHookAs ? { hookAs: registry.sendHookAs } : {}),
-              })
-            const attachments: ConversationImageAttachment[] = []
-            const files: ConversationAttachedFile[] = []
-            for (const id of ids) {
-              const upload = uploads.get(id)
-              if (upload?.kind === 'file') {
-                if (upload.deviceId !== deviceId || !forChat(upload, key) || Date.now() - upload.at > UPLOAD_TTL_MS)
-                  return { ok: false, message: copy.server.core.conversationHost.fileUploadReferenceIsUnavailable }
-                // The file is attached by path, so it must still be the one
-                // that was received: not removed, replaced or grown since.
-                const present = await stat(upload.path).catch(() => null)
-                if (!present?.isFile() || present.size !== upload.bytes)
-                  return { ok: false, message: copy.server.core.conversationHost.fileUploadChangedAfterReceipt }
-                files.push({ path: upload.path })
-                continue
-              }
-              if (
-                !upload ||
-                upload.deviceId !== deviceId ||
-                !forChat(upload, key) ||
-                !ATTACHABLE_IMAGE_TYPES.includes(upload.mediaType as (typeof ATTACHABLE_IMAGE_TYPES)[number]) ||
-                upload.bytes > MAX_ATTACHMENT_BYTES ||
-                Date.now() - upload.at > UPLOAD_TTL_MS
-              ) {
-                return { ok: false, message: copy.server.core.conversationHost.imageUploadReferenceIsUnavailable }
-              }
-              let bytes: Buffer
-              try {
-                bytes = await readBoundedConversationUpload(upload.path, upload.bytes)
-              } catch {
-                return { ok: false, message: copy.server.core.conversationHost.imageUploadChangedAfterReceipt }
-              }
-              attachments.push({
-                id,
-                mediaType: upload.mediaType,
-                dataBase64: bytes.toString('base64'),
-                name: upload.name,
-                byteLength: bytes.length,
-              })
-            }
+            const read = await readUploads(key, deviceId, retry ? [] : ids)
+            if (!read.ok) return read
+            const attachments: ConversationImageAttachment[] = read.images.map((image) =>
+              imageAttachment(image.id, image, image.bytes),
+            )
+            const files: ConversationAttachedFile[] = read.files.map((file) => ({ path: file.path }))
             // What a held message carries, kept on this disk since it was held:
             // read as an upload is, and refused in words for one gone or changed.
             for (const image of carried?.images ?? []) {
@@ -2630,17 +2512,10 @@ export function createConversationGatewayHost(
               } catch {
                 return { ok: false, message: copy.server.core.conversationHost.thePictureIsNoLonger(image.name) }
               }
-              attachments.push({
-                id: randomUUID(),
-                mediaType: image.mediaType,
-                dataBase64: bytes.toString('base64'),
-                name: image.name,
-                byteLength: bytes.length,
-              })
+              attachments.push(imageAttachment(randomUUID(), image, bytes))
             }
             for (const file of carried?.files ?? []) {
-              const present = await stat(file.path).catch(() => null)
-              if (!present?.isFile() || present.size !== file.bytes)
+              if (!(await isFileOf(file)))
                 return { ok: false, message: copy.server.core.conversationHost.aFileThisMessageCarried }
               files.push({ path: file.path })
             }

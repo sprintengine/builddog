@@ -7,7 +7,7 @@ import type { StudioBrowserTabs } from '../processes/browser-tabs'
 import type { StudioResidents } from '../rpc/studio-residents'
 import type { StudioContainerChats } from '../rpc/studio-rpc-types'
 
-import { writeDiagnosticLog } from '../../main/diagnostics-service'
+import { log } from './diagnostic-log'
 import {
   conversationStartedBy,
   createStudioConversationBackend,
@@ -131,6 +131,8 @@ export function createStudioRpc(
     agentSetupsChanged?: () => void
   } = {},
 ): StudioRpcService {
+  // A WSL distribution's or an SSH machine's, which a desktop manages.
+  const ownedByDesktop = options.hostKind === 'wsl' || options.hostKind === 'ssh'
   // The dev servers this machine publishes on the tailnet: Settings and the
   // browser pane share them (`tailnet.share*`), the phone opens them.
   const shares = createTailnetShareService()
@@ -153,10 +155,7 @@ export function createStudioRpc(
   // desktop owns is sent the person's settings by that desktop, which hands on
   // what it takes from the home machine like any other change
   // (`personSettingsPush`).
-  const homeMachine =
-    options.hostKind !== 'wsl' && options.hostKind !== 'ssh'
-      ? createDesktopHomeMachine(core, gateway, options.agentSetupsChanged)
-      : undefined
+  const homeMachine = ownedByDesktop ? undefined : createDesktopHomeMachine(core, gateway, options.agentSetupsChanged)
   core.onAgentLaunch(() => {
     // The person may have edited a setup in an editor. Neither step holds the launch up.
     options.agentSetupsChanged?.()
@@ -167,110 +166,14 @@ export function createStudioRpc(
   // started it are written into the folders that its agents read
   // (container-setups.ts). Anywhere else there is none.
   const containerSetups = createContainerSetupReceiver({
-    log: (message) => void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Agent setup', message }),
+    log: log('Agent setup', { level: 'warning' }),
   })
   // The places that the owner's machines share (shared-places-service.ts): a
   // desktop's, since only a desktop pairs with other machines and holds a
   // registry of places. A WSL distribution's or an SSH machine's BuildDog is
   // one of those places, and leaves it out.
-  const placesKept =
-    options.hostKind === 'wsl' || options.hostKind === 'ssh'
-      ? undefined
-      : createSharedPlacesService({
-          dataDir: () => core.platform.paths.dataDir(),
-          environmentId: () => readStudioEnvironmentId(core.platform.paths.dataDir()),
-          peers: () => {
-            const mesh = gateway.mesh()
-            return {
-              list: () =>
-                mesh.listConnections().map((connection) => ({
-                  id: connection.id,
-                  machineName: connection.machineName,
-                  scopes: connection.scopes,
-                })),
-              ask: (connectionId, work) => mesh.askStudio(connectionId, work),
-              onReached: (listener) => mesh.onMachineReached(listener),
-            }
-          },
-          // Introductions (introductions.ts): this machine introduces the
-          // devices that it lets in to the machines that it is paired with,
-          // and admits the devices that those machines introduce.
-          introductions: createIntroductions({
-            devices: () => ({
-              introductionOf: (deviceId) => gateway.tailnetIntroductionOf(deviceId),
-              admit: (input) => gateway.admitIntroducedTailnetDevice(input),
-            }),
-            mesh: () => gateway.mesh(),
-          }),
-          // What a record does here. A revoke revokes the devices bound to the
-          // node that were paired before it, and nothing else. A forget drops
-          // this machine's pairing with the place, made before it, and the
-          // shell's own saved route to it.
-          act: (record) => {
-            if (record.kind === 'revoke') {
-              gateway.revokeTailnetNode(record.id, record.at)
-              return
-            }
-            if (!isEnvironmentId(record.id)) return
-            const mesh = gateway.mesh()
-            for (const connection of mesh.listConnections())
-              if (connection.environmentId === record.id && Date.parse(connection.pairedAt) < record.at)
-                mesh.forget(connection.id)
-            options.forgottenPlace?.(record.id)
-          },
-          log: (message) =>
-            void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Shared places', message }),
-        })
-  // The background half: asks to be introduced to each machine on the tailnet
-  // that the list names and that this one has no pairing with, except a
-  // machine that the person removed here.
-  const removedPlaces = placesKept
-    ? createRemovedPlaces({
-        dataDir: () => core.platform.paths.dataDir(),
-        log: (message) =>
-          void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Introductions', message }),
-      })
-    : undefined
-  const introductionDriver = placesKept
-    ? createIntroductionDriver({
-        environmentId: () => readStudioEnvironmentId(core.platform.paths.dataDir()),
-        places: placesKept,
-        mesh: () => gateway.mesh(),
-        ...(removedPlaces ? { removed: () => removedPlaces.list() } : {}),
-        log: (message) =>
-          void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Introductions', message }),
-      })
-    : undefined
-  // Stopped with the list, so nothing is asked after the server stops.
-  const sharedPlaces =
-    placesKept && introductionDriver
-      ? {
-          ...placesKept,
-          stop: () => {
-            introductionDriver.stop()
-            placesKept.stop()
-          },
-        }
-      : undefined
-  if (sharedPlaces) {
-    options.ownPlaces?.((places) => void sharedPlaces.setOwn(places))
-    const learnedPlaces = options.learnedPlaces
-    if (learnedPlaces) {
-      sharedPlaces.onChanged(learnedPlaces)
-      void sharedPlaces.whenLoaded().then(() => learnedPlaces(sharedPlaces.list()))
-    }
-    sharedPlaces.start()
-    introductionDriver?.start()
-  }
-  // A machine that this device is paired with again, by hand, is no longer a removed one.
-  if (removedPlaces)
-    gateway.onMeshChanged(() => {
-      const held = gateway
-        .mesh()
-        .listConnections()
-        .flatMap((connection) => connection.environmentId ?? [])
-      void removedPlaces.release(held)
-    })
+  const kept = ownedByDesktop ? undefined : startSharedPlaces(core, gateway, options)
+  const sharedPlaces = kept?.places
   const signIns = options.signIns
   const service = createStudioRpcService({
     ...(homeMachine ? { homeMachine } : {}),
@@ -327,7 +230,7 @@ export function createStudioRpc(
     ...(options.hostKind === 'wsl' && options.machine ? { machine: options.machine } : {}),
     // And says what stopping it would end, which that desktop asks before it
     // stops a WSL server for being idle and for its quit question.
-    ...(options.hostKind === 'wsl' || options.hostKind === 'ssh'
+    ...(ownedByDesktop
       ? {
           work: () => ({
             // A screen that somebody watches or controls is work too: the container stops when there is none.
@@ -361,7 +264,7 @@ export function createStudioRpc(
         if (!node || !sharedPlaces) return
         void sharedPlaces.record('revoke', node, { spread: true, name: found.device.name })
       },
-      removedPlaces,
+      kept?.removed,
     ),
     backend: () =>
       createStudioConversationBackend({
@@ -419,7 +322,7 @@ export function createStudioRpc(
     // The machines this computer offers (itself, its WSL distributions), for
     // the owner's New chat and Settings ▸ Machines. A machine's own Studio
     // is one of those machines, and lists none.
-    ...(options.hostKind === 'wsl' || options.hostKind === 'ssh' ? {} : { hosts: core.hosts }),
+    ...(ownedByDesktop ? {} : { hosts: core.hosts }),
     // The terminals on this machine, where the core holds the runtime.
     ...(core.agentTerminals ? { terminals: core.agentTerminals.studioTerminals } : {}),
     // The agent CLIs on this machine and what they are set up with: the
@@ -511,9 +414,7 @@ export function createStudioRpc(
         deviceMayName: async (folder) => (await confineToRoots(folder, projectFolders(core.workspaceRegistry))).ok,
       },
     }),
-    log: (message) => {
-      void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Local app socket', message })
-    },
+    log: log('Local app socket', { level: 'warning' }),
   })
   // A chat a paired device or app started runs its extensions' hooks as that
   // client, read as it stands at each hook (hook-invokers.ts).
@@ -594,8 +495,7 @@ function createDesktopHomeMachine(
       }
     },
     ...(onSetupsWritten ? { onSetupsWritten } : {}),
-    log: (message) =>
-      void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Home machine', message }),
+    log: log('Home machine', { level: 'warning' }),
   })
 }
 
@@ -669,4 +569,96 @@ export function pathInFolder(folder: string | null | undefined, path: string): s
   const inside = relative(folder, path)
   if (!inside || inside.startsWith('..') || isAbsolute(inside)) return null
   return inside.split(sep).join('/')
+}
+
+/** Keeps this desktop's list of the owner's places, and asks the machines on it for introductions. */
+function startSharedPlaces(
+  core: StudioCore,
+  gateway: StudioGateway,
+  options: Pick<NonNullable<Parameters<typeof createStudioRpc>[2]>, 'forgottenPlace' | 'ownPlaces' | 'learnedPlaces'>,
+) {
+  const dataDir = () => core.platform.paths.dataDir()
+  const environmentId = () => readStudioEnvironmentId(dataDir())
+  const places = createSharedPlacesService({
+    dataDir,
+    environmentId,
+    peers: () => {
+      const mesh = gateway.mesh()
+      return {
+        list: () =>
+          mesh.listConnections().map((connection) => ({
+            id: connection.id,
+            machineName: connection.machineName,
+            scopes: connection.scopes,
+          })),
+        ask: (connectionId, work) => mesh.askStudio(connectionId, work),
+        onReached: (listener) => mesh.onMachineReached(listener),
+      }
+    },
+    // Introductions (introductions.ts): this machine introduces the
+    // devices that it lets in to the machines that it is paired with,
+    // and admits the devices that those machines introduce.
+    introductions: createIntroductions({
+      devices: () => ({
+        introductionOf: (deviceId) => gateway.tailnetIntroductionOf(deviceId),
+        admit: (input) => gateway.admitIntroducedTailnetDevice(input),
+      }),
+      mesh: () => gateway.mesh(),
+    }),
+    // What a record does here. A revoke revokes the devices bound to the
+    // node that were paired before it, and nothing else. A forget drops
+    // this machine's pairing with the place, made before it, and the
+    // shell's own saved route to it.
+    act: (record) => {
+      if (record.kind === 'revoke') {
+        gateway.revokeTailnetNode(record.id, record.at)
+        return
+      }
+      if (!isEnvironmentId(record.id)) return
+      const mesh = gateway.mesh()
+      for (const connection of mesh.listConnections())
+        if (connection.environmentId === record.id && Date.parse(connection.pairedAt) < record.at)
+          mesh.forget(connection.id)
+      options.forgottenPlace?.(record.id)
+    },
+    log: log('Shared places', { level: 'warning' }),
+  })
+  // The background half: asks to be introduced to each machine on the tailnet
+  // that the list names and that this one has no pairing with, except a
+  // machine that the person removed here.
+  const removed = createRemovedPlaces({ dataDir, log: log('Introductions', { level: 'warning' }) })
+  const introductions = createIntroductionDriver({
+    environmentId,
+    places,
+    mesh: () => gateway.mesh(),
+    removed: () => removed.list(),
+    log: log('Introductions', { level: 'warning' }),
+  })
+  options.ownPlaces?.((own) => void places.setOwn(own))
+  const learnedPlaces = options.learnedPlaces
+  if (learnedPlaces) {
+    places.onChanged(learnedPlaces)
+    void places.whenLoaded().then(() => learnedPlaces(places.list()))
+  }
+  places.start()
+  introductions.start()
+  // A machine that this device is paired with again, by hand, is no longer a removed one.
+  gateway.onMeshChanged(() => {
+    const held = gateway
+      .mesh()
+      .listConnections()
+      .flatMap((connection) => connection.environmentId ?? [])
+    void removed.release(held)
+  })
+  return {
+    removed,
+    places: {
+      ...places,
+      // Stopped with the list, so nothing is asked after the server stops.
+      stop: () => {
+        introductions.stop()
+        places.stop()
+      },
+    },
+  }
 }

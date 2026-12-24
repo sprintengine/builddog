@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, test } from 'vitest'
+import { afterEach, test, vi } from 'vitest'
 import { removeTestFolder, testDatabaseAt } from '../../../tests/studio-database'
 
 import { scheduledAgentsSwitchModule } from '../../main/modules/scheduled-agents-switch'
@@ -61,8 +61,7 @@ async function startBySwitch(agents: ReturnType<typeof scheduledAgents>): Promis
 test('the switch starts the scheduler once the store is read', async () => {
   const agents = scheduledAgents()
   await startBySwitch(agents)
-  for (let i = 0; i < 10 && !agents.running(); i++) await new Promise((resolve) => setTimeout(resolve, 5))
-  assert.equal(agents.running(), true)
+  await vi.waitFor(() => assert.equal(agents.running(), true))
   await agents.stop()
 })
 
