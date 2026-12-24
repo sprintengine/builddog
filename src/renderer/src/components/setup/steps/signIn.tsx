@@ -15,7 +15,7 @@ import { resolveCliProviderState } from '../../ui/cliProviderState'
 import { orderInstalledPlugins } from '../../workspace/newWorkspace/cliRuntimeOptions'
 import { SetupCard, SetupGlyphTile, SetupOk, SetupProgressBar, SetupRow, SetupSmallButton } from '../parts'
 import { setupAgentInstall, splitAgentRows, useSetupAgentInstalls, type AgentInstall } from '../setupAgents'
-import { useSetupState, type SetupStep } from '../setupStep'
+import { openLink, useSetupState, type SetupStep } from '../setupStep'
 
 // The sign-in step: one row for each agent on this computer that is not
 // signed in, in the setup that the setup step chose, each with Sign in. The
@@ -84,10 +84,6 @@ type AgentSignIn =
   | { kind: 'starting' }
   | { kind: 'waiting'; id: string; url: string; code: string | null; paste: boolean }
   | { kind: 'failed'; message: string }
-
-function openLink(url: string): void {
-  void window.api?.openExternal?.(url)
-}
 
 /**
  * The sign-ins that this step started. One still waiting when the person
