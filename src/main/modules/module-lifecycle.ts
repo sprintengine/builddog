@@ -47,7 +47,7 @@ import {
   writeExtensionApproval,
 } from './extension-approvals'
 import {
-  discoverUserModules,
+  discoverUserModulesSync,
   installModuleFolder,
   loadDevelopmentManifest,
   type InstalledModule,
@@ -61,10 +61,8 @@ import {
 import { MAX_DEV_FOLDERS, readDevFoldersSync, resolveDevFolder, writeDevFolders } from './extension-dev-folders'
 import { contentFileIssues } from './extension-content'
 import { unpackExtensionArchive } from './extension-archive'
-import { resolveContainedPath } from './entry-containment'
 import { agentContributionIssues } from '../../server/extensions/agent-contributions/install-checks'
 import { extensionDevEvents } from '../../server/extensions/dev/dev-events'
-import { readFile } from 'node:fs/promises'
 import { reconcileInstalledAgentContributions } from '../../server/extensions/agent-contributions/reconcile-installed'
 import {
   createExtensionCatalogue,
@@ -341,26 +339,14 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
   const installed = async (moduleId: string) => discovered().modules.find((module) => module.key === moduleId)
   // The installed extensions alone, as if no development folder were
   // registered: what an install updates and an uninstall removes.
-  const installedOnly = async () =>
-    (await discoverUserModules(deps.moduleRoot(), { ...standingContext(), devFolders: [] })).modules
+  const installedOnly = () =>
+    discoverUserModulesSync(deps.moduleRoot(), { ...standingContext(), devFolders: [] }).modules
   // What an install checks of a folder's content and of what it hands agents,
   // checked of a development folder when it is registered and when it is read again.
   const developmentIssues = async (
     folder: string,
     extension: Parameters<typeof contentFileIssues>[0] & Parameters<typeof agentContributionIssues>[0],
-  ) => [
-    ...(await contentFileIssues(extension, async (path, maxBytes) => {
-      try {
-        const file = resolveContainedPath(folder, path, path)
-        const info = await lstat(file)
-        if (!info.isFile() || info.size > maxBytes) return null
-        return await readFile(file, 'utf8')
-      } catch {
-        return null
-      }
-    })),
-    ...(await agentContributionIssues(extension, folder)),
-  ]
+  ) => [...(await contentFileIssues(extension, folder)), ...(await agentContributionIssues(extension, folder))]
   const failed = (error: unknown) => ({
     ok: false as const,
     message: errorMessage(error),
@@ -420,10 +406,8 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
       const context = standingContext()
       // Read before the copy replaces it: the version an update replaces,
       // and whether the person approved it as it is.
-      const before = await installedOnly()
-      const result = await installModuleFolder(path, deps.moduleRoot(), context, {
-        ...options,
-      })
+      const before = installedOnly()
+      const result = await installModuleFolder(path, deps.moduleRoot(), context, options)
       if (!result.ok)
         return {
           ok: false as const,
@@ -433,38 +417,28 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
       let approval = approvalView(result.standing.approval)
       const previous = before.find((module) => module.key === result.id)
       const record = readExtensionApprovalsSync(deps.dataDir).get(result.id)
-      // An update of an approved extension that asks for no more access
-      // keeps its approval, its new code included: trust once per access.
-      if (
-        result.standing.approval.state === 'pending' &&
-        previous?.standing.approval.state === 'approved' &&
-        record &&
-        record.devFolder === undefined &&
-        accessGrowth(record.access, extensionAccess(result.extension, result.standing.verifiedFiles)).length === 0
-      ) {
-        const carried = await writeExtensionApproval(deps.dataDir, result.id, {
-          fingerprint: result.standing.approval.fingerprint,
-          access: extensionAccess(result.extension, result.standing.verifiedFiles),
-        })
-        if (carried.ok) approval = { state: 'approved', fingerprint: result.standing.approval.fingerprint }
-      }
-      // A release of Studio's official catalogue installs without asking, and
-      // so does its update that asks for more (owner ruling): the catalogue
-      // checked it was the release it lists, its bytes, its owner and the
-      // kill list before it came here. The approval is written for exactly
-      // the fingerprint installed, so any other bytes under the key ask as
-      // ever. Added and community catalogues, git URLs and folders never get
-      // this (`official` is set by the catalogue for its official one only).
-      else if (
-        options.official === true &&
-        result.standing.approval.state === 'pending' &&
-        result.standing.killed === undefined
-      ) {
-        const granted = await writeExtensionApproval(deps.dataDir, result.id, {
-          fingerprint: result.standing.approval.fingerprint,
-          access: extensionAccess(result.extension, result.standing.verifiedFiles),
-        })
-        if (granted.ok) approval = { state: 'approved', fingerprint: result.standing.approval.fingerprint }
+      if (result.standing.approval.state === 'pending') {
+        const access = extensionAccess(result.extension, result.standing.verifiedFiles)
+        // An update of an approved extension that asks for no more access
+        // keeps its approval, its new code included: trust once per access.
+        const asksNoMore =
+          previous?.standing.approval.state === 'approved' &&
+          record !== undefined &&
+          record.devFolder === undefined &&
+          accessGrowth(record.access, access).length === 0
+        // A release of Studio's official catalogue installs without asking, and
+        // so does its update that asks for more (owner ruling): the catalogue
+        // checked it was the release it lists, its bytes, its owner and the
+        // kill list before it came here. The approval is written for exactly
+        // the fingerprint installed, so any other bytes under the key ask as
+        // ever. Added and community catalogues, git URLs and folders never get
+        // this (`official` is set by the catalogue for its official one only).
+        const official = options.official === true && result.standing.killed === undefined
+        if (asksNoMore || official) {
+          const { fingerprint } = result.standing.approval
+          const granted = await writeExtensionApproval(deps.dataDir, result.id, { fingerprint, access })
+          if (granted.ok) approval = { state: 'approved', fingerprint }
+        }
       }
       await project()
       changed()
@@ -495,7 +469,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
     killListChanged: async () => {
       await oneAtATime(async () => {
         if (deps.removing) {
-          const { modules } = await discoverUserModules(deps.moduleRoot(), standingContext())
+          const { modules } = discoverUserModulesSync(deps.moduleRoot(), standingContext())
           for (const module of modules) if (module.standing.killed) deps.removing(module.key, 'killed')
         }
         await project()
@@ -699,13 +673,13 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
             return { ok: false, code: 'extension_invalid', message: `${issues[0]!.path} ${issues[0]!.message}`, issues }
           if (added || folders.length !== registered.length)
             await writeDevFolders(deps.dataDir, added ? [...folders, folder] : folders)
-          const module = developmentModules(await discoverUserModules(deps.moduleRoot(), standingContext())).find(
+          const module = developmentModules(discoverUserModulesSync(deps.moduleRoot(), standingContext())).find(
             (candidate) => candidate.moduleRoot === folder,
           )
           if (!module) {
             // Another folder holds its key: say so, and leave this one out.
             if (added) await writeDevFolders(deps.dataDir, registered)
-            const { rejected } = await discoverUserModules(deps.moduleRoot(), {
+            const { rejected } = discoverUserModulesSync(deps.moduleRoot(), {
               ...standingContext(),
               devFolders: [...folders, folder],
             })
@@ -742,7 +716,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
       oneAtATime(async (): Promise<DevUnloadAnswer> => {
         try {
           const folders = readDevFoldersSync(deps.dataDir)
-          const modules = developmentModules(await discoverUserModules(deps.moduleRoot(), standingContext()))
+          const modules = developmentModules(discoverUserModulesSync(deps.moduleRoot(), standingContext()))
           let folder: string | undefined
           if ('moduleId' in target) {
             folder = modules.find((module) => module.key === target.moduleId)?.moduleRoot
@@ -779,7 +753,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
           // a later folder or install under its key starts with none of it.
           // Not under a key an installed extension holds: a folder standing
           // in for it shared its data, which stays the installed one's.
-          const installedKeys = new Set((await installedOnly()).map((module) => module.key))
+          const installedKeys = new Set(installedOnly().map((module) => module.key))
           const unforgotten = await forgetModules(
             deps.dataDir,
             [...held].filter((key) => !installedKeys.has(key)),
@@ -860,7 +834,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
             return { ok: false, message: copy.main.modules.moduleLifecycle.thatIsNotAModule }
           // The approval binds to what is on disk now, and only when that is
           // what the person was shown: the fingerprint they approved.
-          const discovered = await discoverUserModules(deps.moduleRoot(), standingContext())
+          const discovered = discoverUserModulesSync(deps.moduleRoot(), standingContext())
           const target = discovered.modules.find((module) => module.key === moduleId)
           if (!target)
             return { ok: false, message: copy.main.modules.moduleLifecycle.extensionIsNotInstalled(moduleId) }
@@ -906,7 +880,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
         try {
           if (!isModuleIdSegment(moduleId))
             return { ok: false, message: copy.main.modules.moduleLifecycle.thatIsNotAModule }
-          const target = (await installedOnly()).find((module) => module.key === moduleId)
+          const target = installedOnly().find((module) => module.key === moduleId)
           if (!target)
             return {
               ok: false,

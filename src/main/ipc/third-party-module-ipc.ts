@@ -3,7 +3,7 @@ import { app, shell, type IpcMain, type IpcMainInvokeEvent } from 'electron'
 import type { ThirdPartyModuleRevealResult } from '../../shared/modules/manifest'
 import { isModuleIdSegment } from '../modules/forget-modules'
 import { readExtensionStandingContextSync } from '../modules/extension-standing-context'
-import { defaultUserModuleRoot, discoverUserModules } from '../modules/user-module-registry'
+import { defaultUserModuleRoot, discoverUserModulesSync } from '../modules/user-module-registry'
 import { assertAppSender } from './ipc-sender'
 import { copy } from '../../shared/copy'
 
@@ -19,7 +19,7 @@ export function registerThirdPartyModuleIpc(ipcMain: IpcMain): void {
       const id = typeof input === 'string' ? input.trim() : ''
       // not-copy: The window sends the id of an extension that it listed, so only a broken caller sends one that is missing or malformed.
       if (!isModuleIdSegment(id)) return { ok: false, message: 'A module id is required.' }
-      const { modules } = await discoverUserModules(
+      const { modules } = discoverUserModulesSync(
         defaultUserModuleRoot(),
         readExtensionStandingContextSync(app.getPath('userData')),
       )

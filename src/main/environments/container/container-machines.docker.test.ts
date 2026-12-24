@@ -21,7 +21,7 @@ import { scaffoldModuleProject } from '../../../../packages/extension-sdk/src/sc
 import { CONTAINER_LABEL, unownedChatContainers } from '../../../shared/containers'
 import { extensionAccess, type ExtensionApprovalRecord } from '../../modules/extension-approvals'
 import { toThirdPartyModuleView } from '../../modules/third-party-module-view'
-import { discoverUserModules } from '../../modules/user-module-registry'
+import { discoverUserModulesSync } from '../../modules/user-module-registry'
 import { SshEnvironments } from '../ssh/ssh-environments'
 import { serverTreeDigest } from '../ssh/ssh-install'
 import {
@@ -590,7 +590,7 @@ test.skipIf(!DOCKER_TESTS)(
     cpSync(join(project, 'extension'), join(desktopRoot, 'local.tasks'), { recursive: true })
     // How the desktop's server lists it once the person approved it, worked out as that server does.
     const approvals = new Map<string, ExtensionApprovalRecord>()
-    const seen = (await discoverUserModules(desktopRoot, { approvals })).modules[0]!
+    const seen = discoverUserModulesSync(desktopRoot, { approvals }).modules[0]!
     assert.equal(seen.standing.approval.state, 'pending')
     const fingerprint = seen.standing.approval.state === 'pending' ? seen.standing.approval.fingerprint : ''
     approvals.set('local.tasks', { fingerprint, access: extensionAccess(seen.extension, seen.standing.verifiedFiles) })
@@ -600,7 +600,7 @@ test.skipIf(!DOCKER_TESTS)(
         method === 'extension.installed'
           ? {
               machine: 'mac-mini',
-              modules: (await discoverUserModules(desktopRoot, { approvals })).modules.map((module) =>
+              modules: discoverUserModulesSync(desktopRoot, { approvals }).modules.map((module) =>
                 toThirdPartyModuleView(module),
               ),
             }

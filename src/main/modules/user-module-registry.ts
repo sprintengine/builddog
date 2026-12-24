@@ -1,5 +1,5 @@
 import { lstatSync, readdirSync, readFileSync } from 'fs'
-import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm } from 'fs/promises'
+import { cp, lstat, mkdir, readFile, realpath, rename, rm } from 'fs/promises'
 import { join, relative, sep } from 'path'
 
 import type { CapabilityManifest } from '../../shared/modules/manifest'
@@ -20,7 +20,6 @@ import {
   type ExtensionStanding,
   type ExtensionStandingContext,
 } from './module-signature'
-import { resolveContainedPath } from './entry-containment'
 import { devFolderStillResolves, insideRefusedRoot } from './extension-dev-folders'
 import { contentFileIssues } from './extension-content'
 import { readStudioEnv } from '../../shared/studio-env'
@@ -88,15 +87,7 @@ export type InstallModuleResult =
     }
   | { ok: false; rejected: ModuleRejection; message: string }
 
-async function readDirSafe(dir: string): Promise<import('fs').Dirent[]> {
-  try {
-    return await readdir(dir, { withFileTypes: true })
-  } catch {
-    return []
-  }
-}
-
-function readDirSafeSync(dir: string): import('fs').Dirent[] {
+function readDirSafe(dir: string): import('fs').Dirent[] {
   try {
     return readdirSync(dir, { withFileTypes: true })
   } catch {
@@ -113,24 +104,34 @@ function isHiddenModuleDir(name: string): boolean {
 
 export type LoadedManifest = { ok: true; extension: ExtensionManifest } | { ok: false; rejection: ModuleRejection }
 
-// Validate extension.json's text for a folder, and that the folder's name is
-// the install key of the manifest it holds.
-function validateInstalledManifestSource(
-  source: string,
-  manifestPath: string,
+function rejected(path: string, issuePath: string, message: string): { ok: false; rejection: ModuleRejection } {
+  return { ok: false, rejection: { path, issues: [{ path: issuePath, message }] } }
+}
+
+function missingManifest(manifestPath: string, error: unknown): LoadedManifest {
+  return rejected(
+    manifestPath,
+    '',
+    error instanceof Error ? error.message : copy.main.modules.userModuleRegistry.notFound(EXTENSION_MANIFEST_FILENAME),
+  )
+}
+
+// Read a folder's extension.json, and check that the folder's name is the
+// install key of the manifest it holds.
+function loadInstalledManifest(
+  moduleRoot: string,
   folderName: string,
   installedFrom: ExtensionStandingContext['installedFrom'],
 ): LoadedManifest {
-  const key = parseExtensionInstallKey(folderName)
-  if (!key) {
-    return {
-      ok: false,
-      rejection: {
-        path: manifestPath,
-        issues: [{ path: '', message: copy.main.modules.userModuleRegistry.isNotAnInstallKey(folderName) }],
-      },
-    }
+  const manifestPath = join(moduleRoot, EXTENSION_MANIFEST_FILENAME)
+  let source: string
+  try {
+    source = readFileSync(manifestPath, 'utf8')
+  } catch (error) {
+    return missingManifest(manifestPath, error)
   }
+  const key = parseExtensionInstallKey(folderName)
+  if (!key) return rejected(manifestPath, '', copy.main.modules.userModuleRegistry.isNotAnInstallKey(folderName))
   // A folder install puts an extension here under `local`; a catalogue or git
   // install under the repository owner, and records it (catalogue-files.ts).
   // A folder named for another publisher was not put here by Studio, and a
@@ -140,93 +141,18 @@ function validateInstalledManifestSource(
     key.publisher === LOCAL_EXTENSION_PUBLISHER
       ? !isReservedExtensionId(key.id)
       : from !== undefined && (from === 'official' || !isReservedInstallKey(folderName))
-  if (!placed) {
-    return {
-      ok: false,
-      rejection: {
-        path: manifestPath,
-        issues: [{ path: '', message: copy.main.modules.userModuleRegistry.isNotAKeyBuildDog(folderName) }],
-      },
-    }
-  }
+  if (!placed) return rejected(manifestPath, '', copy.main.modules.userModuleRegistry.isNotAKeyBuildDog(folderName))
   const result = parseExtensionManifest(source)
   if (!result.ok) return { ok: false, rejection: { path: manifestPath, issues: result.issues } }
-  if (result.manifest.id !== key.id) {
-    return {
-      ok: false,
-      rejection: {
-        path: manifestPath,
-        issues: [
-          {
-            path: 'id',
-            message: copy.main.modules.userModuleRegistry.mustMatchItsFolder(result.manifest.id, folderName),
-          },
-        ],
-      },
-    }
-  }
+  if (result.manifest.id !== key.id)
+    return rejected(
+      manifestPath,
+      'id',
+      copy.main.modules.userModuleRegistry.mustMatchItsFolder(result.manifest.id, folderName),
+    )
   const readable = studioReadsManifest(result.manifest)
-  if (!readable.ok) {
-    return {
-      ok: false,
-      rejection: { path: manifestPath, issues: [{ path: 'engines.studio', message: readable.message }] },
-    }
-  }
+  if (!readable.ok) return rejected(manifestPath, 'engines.studio', readable.message)
   return { ok: true, extension: result.manifest }
-}
-
-function missingManifest(manifestPath: string, error: unknown): LoadedManifest {
-  return {
-    ok: false,
-    rejection: {
-      path: manifestPath,
-      issues: [
-        {
-          path: '',
-          message:
-            error instanceof Error
-              ? error.message
-              : copy.main.modules.userModuleRegistry.notFound(EXTENSION_MANIFEST_FILENAME),
-        },
-      ],
-    },
-  }
-}
-
-async function loadManifestFromDir(
-  moduleRoot: string,
-  folderName: string,
-  ctx: ExtensionStandingContext,
-): Promise<LoadedManifest> {
-  const manifestPath = join(moduleRoot, EXTENSION_MANIFEST_FILENAME)
-  try {
-    return validateInstalledManifestSource(
-      await readFile(manifestPath, 'utf8'),
-      manifestPath,
-      folderName,
-      ctx.installedFrom,
-    )
-  } catch (error) {
-    return missingManifest(manifestPath, error)
-  }
-}
-
-function loadManifestFromDirSync(
-  moduleRoot: string,
-  folderName: string,
-  ctx: ExtensionStandingContext,
-): LoadedManifest {
-  const manifestPath = join(moduleRoot, EXTENSION_MANIFEST_FILENAME)
-  try {
-    return validateInstalledManifestSource(
-      readFileSync(manifestPath, 'utf8'),
-      manifestPath,
-      folderName,
-      ctx.installedFrom,
-    )
-  } catch (error) {
-    return missingManifest(manifestPath, error)
-  }
 }
 
 function installedModule(
@@ -263,10 +189,7 @@ export function readDevelopmentFolder(
   ctx: ExtensionStandingContext,
 ): DevelopmentFolderEntry {
   const manifestPath = join(folder, EXTENSION_MANIFEST_FILENAME)
-  const refuse = (message: string): DevelopmentFolderEntry => ({
-    ok: false,
-    rejection: { path: manifestPath, issues: [{ path: '', message }] },
-  })
+  const refuse = (message: string): DevelopmentFolderEntry => rejected(manifestPath, '', message)
   const inside = insideRefusedRoot(folder, [root, ...(ctx.dataDir ? [ctx.dataDir] : [])])
   if (inside) return refuse(copy.main.modules.userModuleRegistry.isInsideWhichBuildDogKeeps(folder, inside))
   const still = devFolderStillResolves(folder)
@@ -301,23 +224,19 @@ export function withDevelopmentFolders(
   const modules = [...installed.modules].sort((a, b) => a.key.localeCompare(b.key))
   const folders = ctx.devFolders ?? []
   if (folders.length === 0) return { modules, rejected: installed.rejected }
-  const rejected = [...installed.rejected]
+  const refused = [...installed.rejected]
   const claimed = new Map<string, string>()
   folders.forEach((folder, order) => {
     const entry = read(folder)
     if (!entry.ok) {
-      rejected.push(entry.rejection)
+      refused.push(entry.rejection)
       return
     }
     const { key, extension, standing } = entry
     const first = claimed.get(key)
     if (first) {
-      rejected.push({
-        path: join(folder, EXTENSION_MANIFEST_FILENAME),
-        issues: [
-          { path: 'id', message: copy.main.modules.userModuleRegistry.isAlreadyTheDevelopmentFolder(key, first) },
-        ],
-      })
+      const message = copy.main.modules.userModuleRegistry.isAlreadyTheDevelopmentFolder(key, first)
+      refused.push(rejected(join(folder, EXTENSION_MANIFEST_FILENAME), 'id', message).rejection)
       return
     }
     claimed.set(key, folder)
@@ -334,7 +253,7 @@ export function withDevelopmentFolders(
     if (at >= 0) modules.splice(at, 1)
     modules.push(module)
   })
-  return { modules, rejected }
+  return { modules, rejected: refused }
 }
 
 /** A development folder's extension.json, read as Studio reads an installed one. */
@@ -343,13 +262,7 @@ export function loadDevelopmentManifest(folder: string): LoadedManifest {
   let source: string
   try {
     if (lstatSync(manifestPath).isSymbolicLink())
-      return {
-        ok: false,
-        rejection: {
-          path: manifestPath,
-          issues: [{ path: '', message: copy.main.modules.userModuleRegistry.extensionJsonIsASymbolic }],
-        },
-      }
+      return rejected(manifestPath, '', copy.main.modules.userModuleRegistry.extensionJsonIsASymbolic)
     source = readFileSync(manifestPath, 'utf8')
   } catch (error) {
     return missingManifest(manifestPath, error)
@@ -357,46 +270,19 @@ export function loadDevelopmentManifest(folder: string): LoadedManifest {
   const result = parseExtensionManifest(source)
   if (!result.ok) return { ok: false, rejection: { path: manifestPath, issues: result.issues } }
   if (isReservedExtensionId(result.manifest.id))
-    return {
-      ok: false,
-      rejection: {
-        path: manifestPath,
-        issues: [{ path: 'id', message: copy.main.modules.userModuleRegistry.isAnIdOnlyBuildDogs(result.manifest.id) }],
-      },
-    }
+    return rejected(manifestPath, 'id', copy.main.modules.userModuleRegistry.isAnIdOnlyBuildDogs(result.manifest.id))
   const readable = studioReadsManifest(result.manifest)
-  if (!readable.ok)
-    return {
-      ok: false,
-      rejection: { path: manifestPath, issues: [{ path: 'engines.studio', message: readable.message }] },
-    }
+  if (!readable.ok) return rejected(manifestPath, 'engines.studio', readable.message)
   return { ok: true, extension: result.manifest }
-}
-
-/**
- * Every extension this server runs, validated and classified: the installed
- * ones, then the development folders `ctx` names. The folders that hold none
- * are `rejected`.
- */
-export async function discoverUserModules(root: string, ctx: ExtensionStandingContext): Promise<UserModuleListResult> {
-  const result: UserModuleListResult = { modules: [], rejected: [] }
-  for (const entry of await readDirSafe(root)) {
-    if (!entry.isDirectory() || isHiddenModuleDir(entry.name)) continue
-    const moduleRoot = join(root, entry.name)
-    const loaded = await loadManifestFromDir(moduleRoot, entry.name, ctx)
-    if (loaded.ok) result.modules.push(installedModule(loaded.extension, entry.name, moduleRoot, ctx))
-    else result.rejected.push(loaded.rejection)
-  }
-  return withDevelopmentFolders(result, ctx, (folder) => readDevelopmentFolder(folder, root, ctx))
 }
 
 /** The installed extensions alone, validated and classified, by install key: no development folder. */
 export function discoverInstalledModulesSync(root: string, ctx: ExtensionStandingContext): UserModuleListResult {
   const result: UserModuleListResult = { modules: [], rejected: [] }
-  for (const entry of readDirSafeSync(root)) {
+  for (const entry of readDirSafe(root)) {
     if (!entry.isDirectory() || isHiddenModuleDir(entry.name)) continue
     const moduleRoot = join(root, entry.name)
-    const loaded = loadManifestFromDirSync(moduleRoot, entry.name, ctx)
+    const loaded = loadInstalledManifest(moduleRoot, entry.name, ctx.installedFrom)
     if (loaded.ok) result.modules.push(installedModule(loaded.extension, entry.name, moduleRoot, ctx))
     else result.rejected.push(loaded.rejection)
   }
@@ -404,6 +290,11 @@ export function discoverInstalledModulesSync(root: string, ctx: ExtensionStandin
   return result
 }
 
+/**
+ * Every extension this server runs, validated and classified: the installed
+ * ones, then the development folders `ctx` names. The folders that hold none
+ * are `rejected`.
+ */
 export function discoverUserModulesSync(root: string, ctx: ExtensionStandingContext): UserModuleListResult {
   return withDevelopmentFolders(discoverInstalledModulesSync(root, ctx), ctx, (folder) =>
     readDevelopmentFolder(folder, root, ctx),
@@ -435,76 +326,48 @@ export async function installModuleFolder(
   // is said by the read below.
   const srcDir = await realpath(selectedDir).catch(() => selectedDir)
   const manifestPath = join(srcDir, EXTENSION_MANIFEST_FILENAME)
+  const refuse = (issues: ModuleRejectionIssue[], message: string): InstallModuleResult => ({
+    ok: false,
+    rejected: { path: manifestPath, issues },
+    message,
+  })
   let source: string
   try {
     // A linked manifest is read through the link and then left out of the
     // copy, so it is refused rather than half installed.
     if ((await lstat(manifestPath)).isSymbolicLink()) {
       const message = copy.main.modules.userModuleRegistry.extensionJsonIsASymbolic2
-      return { ok: false, rejected: { path: manifestPath, issues: [{ path: '', message }] }, message }
+      return refuse([{ path: '', message }], message)
     }
     source = await readFile(manifestPath, 'utf8')
   } catch (error) {
-    const rejection = {
-      path: manifestPath,
-      issues: [
-        {
-          path: '',
-          message: error instanceof Error ? error.message : copy.main.modules.userModuleRegistry.extensionJsonNotFound,
-        },
-      ],
-    }
-    return { ok: false, rejected: rejection, message: copy.main.modules.userModuleRegistry.noExtensionJsonFoundIn }
+    const why = error instanceof Error ? error.message : copy.main.modules.userModuleRegistry.extensionJsonNotFound
+    return refuse([{ path: '', message: why }], copy.main.modules.userModuleRegistry.noExtensionJsonFoundIn)
   }
   const result = parseExtensionManifest(source)
   if (!result.ok) {
-    return {
-      ok: false,
-      rejected: { path: manifestPath, issues: result.issues },
-      message: copy.main.modules.userModuleRegistry.theExtensionsExtensionJsonIs,
-    }
+    return refuse(result.issues, copy.main.modules.userModuleRegistry.theExtensionsExtensionJsonIs)
   }
   const extension = result.manifest
   const readable = studioReadsManifest(extension)
   if (!readable.ok) {
-    return {
-      ok: false,
-      rejected: { path: manifestPath, issues: [{ path: 'engines.studio', message: readable.message }] },
-      message: readable.message,
-    }
+    return refuse([{ path: 'engines.studio', message: readable.message }], readable.message)
   }
   if (isReservedExtensionId(extension.id) && !options.official) {
     const message = copy.main.modules.userModuleRegistry.isAnIdOnlyBuildDogs2(extension.id)
-    return { ok: false, rejected: { path: manifestPath, issues: [{ path: 'id', message }] }, message }
+    return refuse([{ path: 'id', message }], message)
   }
 
   // Content is checked as Studio will check it when it serves it: a grammar
   // that would never highlight is refused here, where the author can fix it.
-  const contentIssues = await contentFileIssues(extension, async (path, maxBytes) => {
-    try {
-      const file = resolveContainedPath(srcDir, path, path)
-      const info = await lstat(file)
-      if (!info.isFile() || info.size > maxBytes) return null
-      return await readFile(file, 'utf8')
-    } catch {
-      return null
-    }
-  })
+  const contentIssues = await contentFileIssues(extension, srcDir)
   if (contentIssues.length > 0) {
-    return {
-      ok: false,
-      rejected: { path: manifestPath, issues: contentIssues },
-      message: copy.main.modules.userModuleRegistry.aFileTheExtensionsExtension,
-    }
+    return refuse(contentIssues, copy.main.modules.userModuleRegistry.aFileTheExtensionsExtension)
   }
   // What it hands agents, checked as the projection will use it.
   const agentIssues = await agentContributionIssues(extension, srcDir)
   if (agentIssues.length > 0) {
-    return {
-      ok: false,
-      rejected: { path: manifestPath, issues: agentIssues },
-      message: `${agentIssues[0]!.path} ${agentIssues[0]!.message}`,
-    }
+    return refuse(agentIssues, `${agentIssues[0]!.path} ${agentIssues[0]!.message}`)
   }
 
   const key = extensionInstallKey(options.publisher ?? LOCAL_EXTENSION_PUBLISHER, extension.id)
@@ -535,13 +398,12 @@ export async function installModuleFolder(
     if (standing.signature === 'invalid') {
       const issues = standing.issues ?? []
       await rm(staging, { recursive: true, force: true })
-      return {
-        ok: false,
-        rejected: { path: manifestPath, issues },
-        message: standing.tampered
+      return refuse(
+        issues,
+        standing.tampered
           ? copy.main.modules.userModuleRegistry.extensionHasBeenChangedSince(extension.id)
           : copy.main.modules.userModuleRegistry.extensionHasAnInvalidSignature(extension.id),
-      }
+      )
     }
     if (standing.killed) {
       await rm(staging, { recursive: true, force: true })
@@ -550,16 +412,12 @@ export async function installModuleFolder(
         extension.version,
         standing.killed.reason,
       )
-      return { ok: false, rejected: { path: manifestPath, issues: [{ path: '', message }] }, message }
+      return refuse([{ path: '', message }], message)
     }
     if (standing.contentDigest === undefined) {
       const issues = standing.issues ?? []
       await rm(staging, { recursive: true, force: true })
-      return {
-        ok: false,
-        rejected: { path: manifestPath, issues },
-        message: copy.main.modules.userModuleRegistry.extensionHasFilesAnExtension(extension.id),
-      }
+      return refuse(issues, copy.main.modules.userModuleRegistry.extensionHasFilesAnExtension(extension.id))
     }
     await rm(destination, { recursive: true, force: true })
     await rename(staging, destination)
