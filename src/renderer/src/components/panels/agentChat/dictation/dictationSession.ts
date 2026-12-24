@@ -1,3 +1,4 @@
+import { errorMessage } from '../../../../../../shared/errors'
 import type { ChatSpeechSource } from '../chatServices'
 import { dictationContext, insertDictatedText, mapOffsetThroughEdit } from './dictationText'
 
@@ -128,7 +129,6 @@ export function createDictationSession<S>(options: DictationSessionOptions<S>): 
   let anchor: { text: string; offset: number } | null = null
   let recording: DictationRecording | null = null
   let stopWhenStarted = false
-  let cancelWhenStarted = false
   let capTimer: ReturnType<typeof setTimeout> | null = null
   let kept: { take: DictationTake; uploadId: string | null; source: ChatSpeechSource | null } | null = null
   let sendAction: { action: S } | null = null
@@ -151,7 +151,6 @@ export function createDictationSession<S>(options: DictationSessionOptions<S>): 
     anchor = null
     sendAction = null
     stopWhenStarted = false
-    cancelWhenStarted = false
     level(0)
     set(IDLE)
   }
@@ -161,16 +160,11 @@ export function createDictationSession<S>(options: DictationSessionOptions<S>): 
     const text = composer.read()
     anchor = { text, offset: Math.max(0, Math.min(composer.caret(), text.length)) }
     stopWhenStarted = false
-    cancelWhenStarted = false
     const mine = ++run
     set({ phase: 'starting', startedAt: null, durationMs: null, sendWaiting: false })
     options.record({ onLevel: (value) => mine === run && level(value) }).then(
       (opened) => {
-        if (mine !== run || cancelWhenStarted) {
-          opened.cancel()
-          if (mine === run) reset()
-          return
-        }
+        if (mine !== run) return opened.cancel()
         recording = opened
         set({ phase: 'recording', startedAt: now() })
         capTimer = setTimeout(() => {
@@ -185,7 +179,7 @@ export function createDictationSession<S>(options: DictationSessionOptions<S>): 
         options.report.microphone(
           error instanceof DictationMicrophoneError
             ? error
-            : new DictationMicrophoneError('failed', error instanceof Error ? error.message : String(error)),
+            : new DictationMicrophoneError('failed', errorMessage(error)),
         )
       },
     )
@@ -212,7 +206,7 @@ export function createDictationSession<S>(options: DictationSessionOptions<S>): 
       (error: unknown) => {
         if (mine !== run) return
         reset()
-        options.report.failed(error instanceof Error ? error.message : String(error))
+        options.report.failed(errorMessage(error))
       },
     )
   }
@@ -262,7 +256,7 @@ export function createDictationSession<S>(options: DictationSessionOptions<S>): 
       deliver(answer.result.text)
     } catch (error) {
       if (mine !== run) return
-      fail(() => options.report.failed(error instanceof Error ? error.message : String(error)))
+      fail(() => options.report.failed(errorMessage(error)))
     }
   }
 
@@ -311,7 +305,6 @@ export function createDictationSession<S>(options: DictationSessionOptions<S>): 
     discard() {
       switch (snapshot.phase) {
         case 'starting':
-          cancelWhenStarted = true
           run += 1
           reset()
           return true
