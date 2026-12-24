@@ -11,7 +11,7 @@ import type {
 import type { PluginRegistryListEntry } from '../shared/plugin-manifest'
 import { detectCli, detectCliBatch, invalidateLoginShellPath, resolveInstallPlatform } from './cli-runtime-install'
 import { userShellProbeSupported } from './login-shell-path'
-import { LOCAL_HOST_ID, isWslHostId, type ExecutionHostId } from '../shared/execution-host'
+import { runtimeHostId, type ExecutionHostId } from '../shared/execution-host'
 import { listPluginRegistryEntries } from './plugin-registry-instance'
 
 // Binary detection starts a process per installed CLI (its `--version`), on
@@ -114,11 +114,6 @@ function cacheKey(cli: AgentCli, command: string, hostId: ExecutionHostId): stri
   return [cli, command, hostId].join(KEY_SEP)
 }
 
-function hostIdOf(runtime: Partial<CliRuntimeSettings> | undefined): ExecutionHostId {
-  const hostId = runtime?.hostId
-  return isWslHostId(hostId) ? hostId : LOCAL_HOST_ID
-}
-
 function normalizeCommand(runtime: Partial<CliRuntimeSettings> | undefined): string {
   return typeof runtime?.command === 'string' ? runtime.command.trim() : ''
 }
@@ -144,7 +139,7 @@ export function recordCliDetection(
   detected: CliDetectResult,
   deps: { now?: () => number; ttlMs?: number } = {},
 ): void {
-  const hostId = hostIdOf(runtime)
+  const hostId = runtimeHostId(runtime)
   recorded.set(`${detected.cli}${KEY_SEP}${hostId}`, recordedGeneration(detected.cli, hostId) + 1)
   const prefix = `${detected.cli}${KEY_SEP}`
   const suffix = `${KEY_SEP}${hostId}`
@@ -179,7 +174,7 @@ export function knownCliAvailability(
   const result: AgentCliAvailabilityMap = {}
   for (const entry of listEntries()) {
     const runtime = runtimes[entry.id]
-    const answer = known.get(cacheKey(entry.id, normalizeCommand(runtime), hostIdOf(runtime)))
+    const answer = known.get(cacheKey(entry.id, normalizeCommand(runtime), runtimeHostId(runtime)))
     if (answer) result[entry.id] = answer
   }
   return result
@@ -273,7 +268,7 @@ function probeFailure(
     installed: false,
     version: null,
     resolvedPath: null,
-    hostId: hostIdOf(runtime),
+    hostId: runtimeHostId(runtime),
     error: error instanceof Error ? error.message : String(error),
   }
 }
@@ -361,7 +356,7 @@ export async function detectAgentCliAvailability(
     const cli = entry.id
     const runtime = runtimes[cli]
     const command = normalizeCommand(runtime)
-    const hostId = hostIdOf(runtime)
+    const hostId = runtimeHostId(runtime)
     const key = cacheKey(cli, command, hostId)
     const generation = recordedGeneration(cli, hostId)
 

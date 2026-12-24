@@ -14,8 +14,8 @@ import {
 import { test } from 'vitest'
 
 test('cli-runtime-install', async () => {
-  // The exit code the probe scripts use for "binary not found on PATH".
-  const NOT_FOUND_CODE = 3
+  // What a lookup that found nothing answers.
+  const ABSENT = { installed: false, version: null, resolvedPath: null }
 
   function main(): void {
     // resolveInstallPlatform: WSL only on Windows, for a WSL machine.
@@ -48,17 +48,14 @@ test('cli-runtime-install', async () => {
     const quoted = buildExistsDescriptor({ binary: "/o'dd/claude", target: 'linux' })
     assert.match(quoted.args[1], /'\/o'\\''dd\/claude'/)
 
-    // parseProbeOutput: not-found exit short-circuits.
-    assert.deepEqual(parseProbeOutput(3, ''), { installed: false, version: null, resolvedPath: null })
-
     // parseProbeOutput pulls the path sentinel and the first version-looking line.
-    const parsed = parseProbeOutput(0, 'BUILDDOG_PATH:/usr/local/bin/claude\nclaude 1.4.2 (build 99)\n')
+    const parsed = parseProbeOutput('BUILDDOG_PATH:/usr/local/bin/claude\nclaude 1.4.2 (build 99)\n')
     assert.equal(parsed.installed, true)
     assert.equal(parsed.resolvedPath, '/usr/local/bin/claude')
     assert.equal(parsed.version, 'claude 1.4.2 (build 99)')
 
     // Installed but version line missing a number still counts as installed.
-    const noVersion = parseProbeOutput(0, 'BUILDDOG_PATH:/usr/local/bin/codex\n')
+    const noVersion = parseProbeOutput('BUILDDOG_PATH:/usr/local/bin/codex\n')
     assert.equal(noVersion.installed, true)
     assert.equal(noVersion.resolvedPath, '/usr/local/bin/codex')
     assert.equal(noVersion.version, null)
@@ -84,23 +81,23 @@ test('cli-runtime-install', async () => {
     // below are synthetic fixtures; real ones only ever come from a real probe.
     assert.deepEqual(
       binaryVersionProbeFrom({
-        parsed: parseProbeOutput(0, 'BUILDDOG_PATH:/usr/bin/git\ngit version 0.0.0-fixture\n'),
+        parsed: parseProbeOutput('BUILDDOG_PATH:/usr/bin/git\ngit version 0.0.0-fixture\n'),
         inconclusive: false,
       }),
       { outcome: 'resolved', version: 'git version 0.0.0-fixture', resolvedPath: '/usr/bin/git' },
     )
     // A binary that is genuinely absent: a definitive verdict.
-    assert.deepEqual(binaryVersionProbeFrom({ parsed: parseProbeOutput(NOT_FOUND_CODE, ''), inconclusive: false }), {
+    assert.deepEqual(binaryVersionProbeFrom({ parsed: ABSENT, inconclusive: false }), {
       outcome: 'not_installed',
     })
     // A probe killed at its deadline parses as absent, but that is a non-answer:
     // it must never read as a missing binary.
-    assert.deepEqual(binaryVersionProbeFrom({ parsed: parseProbeOutput(NOT_FOUND_CODE, ''), inconclusive: true }), {
+    assert.deepEqual(binaryVersionProbeFrom({ parsed: ABSENT, inconclusive: true }), {
       outcome: 'probe_failed',
     })
     // Resolves on PATH but prints no version line: ran, told us nothing usable.
     assert.deepEqual(
-      binaryVersionProbeFrom({ parsed: parseProbeOutput(0, 'BUILDDOG_PATH:/usr/bin/true\n'), inconclusive: false }),
+      binaryVersionProbeFrom({ parsed: parseProbeOutput('BUILDDOG_PATH:/usr/bin/true\n'), inconclusive: false }),
       { outcome: 'probe_failed' },
     )
 

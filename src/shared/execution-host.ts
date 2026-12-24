@@ -95,6 +95,11 @@ export function normalizeExecutionHostId(value: unknown, platform?: string): Exe
   return platform !== undefined && platform !== 'win32' ? LOCAL_HOST_ID : wslHostId(distro)
 }
 
+/** The machine that a CLI's settings name, as a host id; absent is this machine. */
+export function runtimeHostId(runtime: { hostId?: string | null } | undefined): ExecutionHostId {
+  return normalizeExecutionHostId(runtime?.hostId) ?? LOCAL_HOST_ID
+}
+
 /**
  * A chat's CLI runtimes with every host id dropped: a chat's CLI always runs
  * on the machine of the Studio that runs the chat. A chat in a WSL

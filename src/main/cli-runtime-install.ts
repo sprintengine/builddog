@@ -21,7 +21,13 @@ import { currentRuntimeEnv, ensureManagedRuntimeShims, withManagedRuntimePath } 
 import { runSpawnDescriptor, type RunOutcome, type SpawnDescriptor } from './process-run'
 import { knownDefaultWslDistro, resolveDefaultWslDistro, wslLoginScript, wslScriptDescriptor } from './hosts/wsl-distro'
 import { hostRegistry } from './hosts/host-registry'
-import { LOCAL_HOST_ID, distroOfHostId, isWslHostId, type ExecutionHostId } from '../shared/execution-host'
+import {
+  LOCAL_HOST_ID,
+  distroOfHostId,
+  isWslHostId,
+  runtimeHostId,
+  type ExecutionHostId,
+} from '../shared/execution-host'
 import { ansiPlainText } from '../shared/conversation/ansi'
 import {
   findExecutable,
@@ -41,6 +47,7 @@ import { resolveWindowsCommand, windowsPowerShellPath } from './command-on-path'
 import { cliSpawnTarget } from './providers/cli-child-process'
 import { powerShellSingleQuoted } from '../shared/powershell-quote'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 import { customAgentStore } from '../server/custom-agents/custom-agent-store'
 import { isCustomAgentCli } from '../shared/custom-agents'
 
@@ -71,12 +78,6 @@ export function resolveInstallPlatform(
 async function wslDistroFor(target: PluginInstallPlatform, hostId: string | null | undefined): Promise<string | null> {
   if (target !== 'wsl') return null
   return distroOfHostId(hostId) ?? (await resolveDefaultWslDistro().catch(() => null))
-}
-
-/** The host a runtime override names, as a host id; absent is this machine. */
-function runtimeHostId(runtime: Partial<CliRuntimeSettings> | undefined): ExecutionHostId {
-  const hostId = runtime?.hostId
-  return isWslHostId(hostId) ? hostId : LOCAL_HOST_ID
 }
 
 type PosixTarget = Exclude<PluginInstallPlatform, 'win32'>
@@ -136,13 +137,11 @@ export function buildInstallDescriptor(input: {
   return shellDescriptorForScript(input.target, input.shell, input.distro)
 }
 
-export function parseProbeOutput(
-  code: number,
-  stdout: string,
-): { installed: boolean; version: string | null; resolvedPath: string | null } {
-  if (code === NOT_FOUND_EXIT) {
-    return { installed: false, version: null, resolvedPath: null }
-  }
+export function parseProbeOutput(stdout: string): {
+  installed: boolean
+  version: string | null
+  resolvedPath: string | null
+} {
   let resolvedPath: string | null = null
   const versionLines: string[] = []
   for (const rawLine of stdout.split(/\r?\n/)) {
@@ -185,12 +184,6 @@ function resolveBinary(manifest: PluginManifest, runtime?: Partial<CliRuntimeSet
   return override || manifest.binary
 }
 
-// Builds the environment used to run install commands (and the post-install
-// re-detect): the managed `node`/`npm` shims and the writable npm prefix bin
-// are prepended to PATH so npm-based installs (e.g. Codex) work with no user
-// Node, and the freshly installed binary is discoverable on the next probe.
-// Returns null when no managed runtime is vendored, so callers fall back to the
-// user's own PATH unchanged.
 function stringProcessEnv(): Record<string, string> {
   return Object.fromEntries(
     Object.entries(process.env).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
@@ -203,6 +196,12 @@ function stringProcessEnv(): Record<string, string> {
 // mount) or a hung binary from wedging provider listing or availability checks.
 const PROBE_TIMEOUT_MS = 10_000
 
+// Builds the environment used to run install commands (and the post-install
+// re-detect): the managed `node`/`npm` shims and the writable npm prefix bin
+// are prepended to PATH so npm-based installs (e.g. Codex) work with no user
+// Node, and the freshly installed binary is discoverable on the next probe.
+// Returns null when no managed runtime is vendored, so callers fall back to the
+// user's own PATH unchanged.
 function managedInstallEnv(): Record<string, string> | null {
   const runtimeEnv = currentRuntimeEnv()
   const shims = ensureManagedRuntimeShims(runtimeEnv)
@@ -252,7 +251,7 @@ async function runHostVersionProbe(input: {
   if (!resolvedPath) {
     // Absent from the process PATH alone is not a verdict: that PATH is the one
     // a Dock launch gets, without anything the person's shell config adds.
-    return { parsed: { installed: false, version: null, resolvedPath: null }, inconclusive: loginPath === null }
+    return { parsed: ABSENT, inconclusive: loginPath === null }
   }
   // The binary is run with the PATH it was found on, so a `#!/usr/bin/env node`
   // script finds the same `node` a terminal would give it.
@@ -266,7 +265,7 @@ async function runHostVersionProbe(input: {
   // (`|| true`). A binary that would not start or answered nothing is installed
   // with no version, never "not installed".
   const printed = outcome.spawnFailed ? '' : `${outcome.stdout}\n${outcome.stderr}`
-  const parsed = parseProbeOutput(0, `${PATH_SENTINEL}${resolvedPath}\n${printed}`)
+  const parsed = parseProbeOutput(`${PATH_SENTINEL}${resolvedPath}\n${printed}`)
   return { parsed, inconclusive: false }
 }
 
@@ -281,7 +280,7 @@ async function runWindowsVersionProbe(input: {
   const { binary, versionArgs, env } = input
   const resolvedPath = await resolveWindowsCommand(binary, env)
   if (!resolvedPath) {
-    return { parsed: { installed: false, version: null, resolvedPath: null }, inconclusive: false }
+    return { parsed: ABSENT, inconclusive: false }
   }
   const outcome = await runDescriptor(
     cliSpawnTarget(resolvedPath, versionArgs, { platform: 'win32', env }),
@@ -291,11 +290,7 @@ async function runWindowsVersionProbe(input: {
   )
   // Found, whatever `--version` did, as on macOS and Linux.
   const printed = outcome.spawnFailed || outcome.timedOut ? '' : `${outcome.stdout}\n${outcome.stderr}`
-  return { parsed: parseProbeOutput(0, `${PATH_SENTINEL}${resolvedPath}\n${printed}`), inconclusive: false }
-}
-
-function isHostPosixTarget(target: PluginInstallPlatform): boolean {
-  return target === 'darwin' || target === 'linux'
+  return { parsed: parseProbeOutput(`${PATH_SENTINEL}${resolvedPath}\n${printed}`), inconclusive: false }
 }
 
 // A CLI of this machine's own. A WSL machine is asked through its helper.
@@ -416,6 +411,8 @@ export async function probeBinaryVersion(
 
 type ProbeAnswer = ReturnType<typeof parseProbeOutput> | { error: string }
 
+const ABSENT: ReturnType<typeof parseProbeOutput> = { installed: false, version: null, resolvedPath: null }
+
 export type DetectCliBatchDeps = {
   env?: NodeJS.ProcessEnv
   platform?: NodeJS.Platform
@@ -437,18 +434,9 @@ export type DetectCliBatchDeps = {
 }
 
 function detectResult(cli: AgentCli, binary: string, hostId: ExecutionHostId, answer: ProbeAnswer): CliDetectResult {
-  if ('error' in answer) {
-    return { cli, binary, installed: false, version: null, resolvedPath: null, hostId, error: answer.error }
-  }
-  return {
-    cli,
-    binary,
-    installed: answer.installed,
-    version: answer.version,
-    resolvedPath: answer.resolvedPath,
-    hostId,
-    error: null,
-  }
+  return 'error' in answer
+    ? { cli, binary, ...ABSENT, hostId, error: answer.error }
+    : { cli, binary, ...answer, hostId, error: null }
 }
 
 /**
@@ -476,11 +464,7 @@ export async function detectCliBatch(
     if (target === 'wsl') {
       // An agent that the person added is on this computer alone.
       if (isCustomAgentCli(cli)) {
-        results[index] = detectResult(cli, manifest.binary, hostId, {
-          installed: false,
-          version: null,
-          resolvedPath: null,
-        })
+        results[index] = detectResult(cli, manifest.binary, hostId, ABSENT)
         return
       }
       wsl.set(hostId, [...(wsl.get(hostId) ?? []), index])
@@ -515,10 +499,8 @@ export async function detectCliBatch(
           { force },
         )
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
-        answers = indexes.map((index) =>
-          detectResult(requests[index].cli, requests[index].cli, hostId, { error: message }),
-        )
+        const failed = { error: errorMessage(error) }
+        answers = indexes.map((index) => detectResult(requests[index].cli, requests[index].cli, hostId, failed))
       }
       indexes.forEach((index, position) => {
         results[index] =
@@ -551,14 +533,14 @@ export function detectResultFromProbe(
   hostId: ExecutionHostId,
 ): CliDetectResult {
   if ('error' in answer) return detectResult(probe.cli, probe.binary, hostId, { error: answer.error })
-  if (!answer.found) return detectResult(probe.cli, probe.binary, hostId, parseProbeOutput(NOT_FOUND_EXIT, ''))
+  if (!answer.found) return detectResult(probe.cli, probe.binary, hostId, ABSENT)
   // A CLI whose `--version` ran out of time was still found: installed, with
   // whatever it printed before.
   return detectResult(
     probe.cli,
     probe.binary,
     hostId,
-    parseProbeOutput(0, `${PATH_SENTINEL}${answer.path}\n${answer.output}`),
+    parseProbeOutput(`${PATH_SENTINEL}${answer.path}\n${answer.output}`),
   )
 }
 
@@ -587,15 +569,7 @@ async function detectCliHere(
   const manifest = getPluginManifest(cli)
   const hostId = runtimeHostId(runtime)
   if (!manifest) {
-    return {
-      cli,
-      binary: cli,
-      installed: false,
-      version: null,
-      resolvedPath: null,
-      hostId,
-      error: copy.main.cliRuntimeInstall.noPluginManifestFoundFor(cli),
-    }
+    return detectResult(cli, cli, hostId, { error: copy.main.cliRuntimeInstall.noPluginManifestFoundFor(cli) })
   }
   const binary = resolveBinary(manifest, runtime)
   const target = resolveInstallPlatform(platform, hostId)
@@ -626,36 +600,12 @@ async function detectCliHere(
     // person has is a non-answer. Reported as an error, availability leaves it
     // out (the renderer keeps it visible as "unknown") and does not cache it,
     // rather than holding a false "not installed" for the length of the cache.
-    if (inconclusive && !parsed.installed && isHostPosixTarget(target)) {
-      return {
-        cli,
-        binary,
-        installed: false,
-        version: null,
-        resolvedPath: null,
-        hostId,
-        error: copy.main.cliRuntimeInstall.noLoginShellAnsweredWith,
-      }
+    if (inconclusive && !parsed.installed) {
+      return detectResult(cli, binary, hostId, { error: copy.main.cliRuntimeInstall.noLoginShellAnsweredWith })
     }
-    return {
-      cli,
-      binary,
-      installed: parsed.installed,
-      version: parsed.version,
-      resolvedPath: parsed.resolvedPath,
-      hostId,
-      error: null,
-    }
+    return detectResult(cli, binary, hostId, parsed)
   } catch (error) {
-    return {
-      cli,
-      binary,
-      installed: false,
-      version: null,
-      resolvedPath: null,
-      hostId,
-      error: error instanceof Error ? error.message : String(error),
-    }
+    return detectResult(cli, binary, hostId, { error: errorMessage(error) })
   }
 }
 
@@ -810,82 +760,90 @@ export async function cliInstallMethods(
   return infos
 }
 
+/** An install or update that did not happen, with what is known of the CLI it was for. */
+function notRun(cli: AgentCli, error: string, found: ReturnType<typeof parseProbeOutput> = ABSENT): CliInstallResult {
+  const { installed, version, resolvedPath } = found
+  return { ok: false, cli, installed, version, resolvedPath, log: '', error }
+}
+
+/**
+ * Run one install or update command and detect the CLI again once it has
+ * finished, so the result carries the version the command left on PATH.
+ */
+async function runAndDetect(input: {
+  cli: AgentCli
+  runtime: Partial<CliRuntimeSettings> | undefined
+  /** What the person reads as the command; `descriptor` is what runs. */
+  command: string
+  descriptor: SpawnDescriptor
+  onData: ((chunk: string) => void) | undefined
+  env?: NodeJS.ProcessEnv
+  exited: (code: number, log: string) => string
+  notFound: string
+}): Promise<CliInstallResult> {
+  const { cli, runtime, onData } = input
+  let log = ''
+  const capture = (chunk: string): void => {
+    log += chunk
+    onData?.(chunk)
+  }
+  capture(`$ ${input.command}\n`)
+  // With the managed node/npm on PATH, so an npm-based installer works without
+  // a user Node and the resulting binary is discoverable. Falls back to the
+  // user's PATH when no managed runtime is vendored.
+  const env = input.env ?? managedInstallEnv() ?? undefined
+  let runError: string | null = null
+  let exitCode: number | undefined
+  try {
+    const outcome = await runDescriptor(input.descriptor, capture, env)
+    if (outcome.code !== 0) {
+      exitCode = outcome.code
+      runError = input.exited(outcome.code, log)
+    }
+  } catch (error) {
+    runError = errorMessage(error)
+  }
+  // Detected again whatever the exit code: some installers report a non-zero
+  // exit while still placing the binary (e.g. PATH advisories). Against a
+  // freshly asked login PATH, since an installer may have just added to it.
+  invalidateLoginShellPath()
+  const { installed, version, resolvedPath } = await detectCli(cli, runtime, env, { force: true })
+  const error = runError ?? (installed ? null : input.notFound)
+  return {
+    ok: error === null,
+    cli,
+    installed,
+    version,
+    resolvedPath,
+    log,
+    error,
+    ...(exitCode === undefined ? {} : { exitCode }),
+  }
+}
+
 export async function installCli(
   input: CliInstallInput,
   runtime: Partial<CliRuntimeSettings> | undefined,
   onData?: (chunk: string) => void,
 ): Promise<CliInstallResult> {
   const manifest = getPluginManifest(input.cli)
-  if (!manifest) {
-    return {
-      ok: false,
-      cli: input.cli,
-      installed: false,
-      version: null,
-      resolvedPath: null,
-      log: '',
-      error: copy.main.cliRuntimeInstall.noPluginManifestFoundFor(input.cli),
-    }
-  }
+  if (!manifest) return notRun(input.cli, copy.main.cliRuntimeInstall.noPluginManifestFoundFor(input.cli))
   const target = resolveInstallPlatform(process.platform, runtime?.hostId)
   const distro = await wslDistroFor(target, runtime?.hostId)
   const method = selectInstallMethods(manifest, target).find((entry) => entry.id === input.methodId)
   if (!method) {
-    return {
-      ok: false,
-      cli: input.cli,
-      installed: false,
-      version: null,
-      resolvedPath: null,
-      log: '',
-      error: copy.main.cliRuntimeInstall.noInstallMethodForOn(input.methodId, input.cli, target),
-    }
+    return notRun(input.cli, copy.main.cliRuntimeInstall.noInstallMethodForOn(input.methodId, input.cli, target))
   }
-
-  const banner = `$ ${method.shell}\n`
-  onData?.(banner)
-  let log = banner
-  const capture = (chunk: string): void => {
-    log += chunk
-    onData?.(chunk)
-  }
-
-  // Run the install (and the re-detect below) with the managed node/npm on
-  // PATH so npm-based installers work without a user Node and the resulting
-  // binary is discoverable. Falls back to the user's PATH when no managed
-  // runtime is vendored.
-  const installEnv = managedInstallEnv() ?? undefined
-
-  let runError: string | null = null
-  try {
-    const outcome = await runDescriptor(
-      buildInstallDescriptor({ shell: method.shell, target, distro }),
-      capture,
-      installEnv,
-    )
-    if (outcome.code !== 0) {
-      runError = copy.main.cliRuntimeInstall.installCommandExitedWithCode(outcome.code)
-    }
-  } catch (error) {
-    runError = error instanceof Error ? error.message : String(error)
-  }
-
-  // Re-detect regardless of exit code: some installers report a non-zero exit
-  // while still placing the binary (e.g. PATH advisories). Against a freshly
-  // asked login PATH, since an installer may have just added to it.
-  invalidateLoginShellPath()
-  const detected = await detectCli(input.cli, runtime, installEnv, { force: true })
-  const ok = detected.installed && runError === null
-  return {
-    ok,
+  const { exitCode: _exitCode, ...result } = await runAndDetect({
     cli: input.cli,
-    installed: detected.installed,
-    version: detected.version,
-    resolvedPath: detected.resolvedPath,
-    log,
-    error: ok ? null : (runError ?? (detected.installed ? null : copy.main.cliRuntimeInstall.cLINotFoundOnPATH)),
-    ...(ok ? {} : { failure: cliRunFailure(input.cli, `${runError ?? ''}\n${log}`) }),
-  }
+    runtime,
+    command: method.shell,
+    descriptor: buildInstallDescriptor({ shell: method.shell, target, distro }),
+    onData,
+    exited: (code) => copy.main.cliRuntimeInstall.installCommandExitedWithCode(code),
+    notFound: copy.main.cliRuntimeInstall.cLINotFoundOnPATH,
+  })
+  return result.ok ? result : { ...result, failure: cliRunFailure(input.cli, `${result.error}\n${result.log}`) }
 }
 
 // Why an update failed, in the words of the command that failed. "Exited with
@@ -921,8 +879,6 @@ export function buildUpdateDescriptor(input: {
   return shellDescriptorForScript(target, `& ${[binary, ...args].map(powerShellSingleQuoted).join(' ')}`)
 }
 
-// Run one update command and detect the CLI again once it has finished, so
-// the result carries the version the update left on PATH.
 async function runCliUpdate(
   cli: AgentCli,
   runtime: Partial<CliRuntimeSettings> | undefined,
@@ -931,40 +887,9 @@ async function runCliUpdate(
   onData?: (chunk: string) => void,
   env?: NodeJS.ProcessEnv,
 ): Promise<CliInstallResult> {
-  const banner = `$ ${command}\n`
-  onData?.(banner)
-  let log = banner
-  const capture = (chunk: string): void => {
-    log += chunk
-    onData?.(chunk)
-  }
-  const updateEnv = env ?? managedInstallEnv() ?? undefined
-  let runError: string | null = null
-  let exitCode: number | undefined
-  try {
-    const outcome = await runDescriptor(descriptor, capture, updateEnv)
-    if (outcome.code !== 0) {
-      exitCode = outcome.code
-      runError = updateFailure(outcome.code, log)
-    }
-  } catch (error) {
-    runError = error instanceof Error ? error.message : String(error)
-  }
-  invalidateLoginShellPath()
-  const detected = await detectCli(cli, runtime, updateEnv, { force: true })
-  const ok = detected.installed && runError === null
-  return {
-    ok,
-    cli,
-    installed: detected.installed,
-    version: detected.version,
-    resolvedPath: detected.resolvedPath,
-    log,
-    error: ok ? null : (runError ?? (detected.installed ? null : copy.main.cliRuntimeInstall.cLINotFoundOnPATH2)),
-    outcome: ok ? 'updated' : 'failed',
-    command,
-    ...(ok || exitCode === undefined ? {} : { exitCode }),
-  }
+  const notFound = copy.main.cliRuntimeInstall.cLINotFoundOnPATH2
+  const result = await runAndDetect({ cli, runtime, command, descriptor, onData, env, exited: updateFailure, notFound })
+  return { ...result, outcome: result.ok ? 'updated' : 'failed', command }
 }
 
 // Update an installed CLI: detect it, ask its registry for the newest version
@@ -980,28 +905,13 @@ export async function updateCli(
 ): Promise<CliInstallResult> {
   const manifest = getPluginManifest(cli)
   if (!manifest) {
-    return {
-      ok: false,
-      cli,
-      installed: false,
-      version: null,
-      resolvedPath: null,
-      log: '',
-      error: copy.main.cliRuntimeInstall.noPluginManifestFoundFor(cli),
-      outcome: 'failed',
-    }
+    return { ...notRun(cli, copy.main.cliRuntimeInstall.noPluginManifestFoundFor(cli)), outcome: 'failed' }
   }
   const target = resolveInstallPlatform(process.platform, runtime?.hostId)
   const before = await detectCli(cli, runtime, undefined, { force: true })
   if (!before.installed) {
     return {
-      ok: false,
-      cli,
-      installed: false,
-      version: null,
-      resolvedPath: null,
-      log: '',
-      error: before.error ?? copy.main.cliRuntimeInstall.isNotInstalledHereSo(manifest.displayName),
+      ...notRun(cli, before.error ?? copy.main.cliRuntimeInstall.isNotInstalledHereSo(manifest.displayName)),
       outcome: 'failed',
       ...(before.error ? {} : { failure: { kind: 'cli_missing' as const, retryable: false, cli } }),
     }
@@ -1025,9 +935,9 @@ export async function updateCli(
     }
   }
   const result =
-    isHostPosixTarget(target) && before.resolvedPath
+    (target === 'darwin' || target === 'linux') && before.resolvedPath
       ? await updateHostCli(cli, manifest, runtime, before, onData)
-      : await updateCliThroughShell(cli, runtime, onData)
+      : await updateCliThroughShell(cli, manifest, target, runtime, before, onData)
   return settleUpdate(manifest.displayName, before, latest, result)
 }
 
@@ -1097,19 +1007,8 @@ function manualResult(
   before: CliDetectResult,
   command: string | null,
   reason: string,
-  log = '',
 ): CliInstallResult {
-  return {
-    ok: false,
-    cli,
-    installed: true,
-    version: before.version,
-    resolvedPath: before.resolvedPath,
-    log,
-    error: reason,
-    outcome: 'manual',
-    manualCommand: command,
-  }
+  return { ...notRun(cli, reason, before), outcome: 'manual', manualCommand: command }
 }
 
 // macOS and Linux: the file detection found, updated by whatever put it there
@@ -1165,49 +1064,33 @@ async function updateHostCli(
 // (updateHostCli).
 async function updateCliThroughShell(
   cli: AgentCli,
+  manifest: PluginManifest,
+  target: PluginInstallPlatform,
   runtime: Partial<CliRuntimeSettings> | undefined,
+  before: CliDetectResult,
   onData?: (chunk: string) => void,
 ): Promise<CliInstallResult> {
-  const manifest = getPluginManifest(cli)
-  if (!manifest) {
-    return {
-      ok: false,
-      cli,
-      installed: false,
-      version: null,
-      resolvedPath: null,
-      log: '',
-      error: copy.main.cliRuntimeInstall.noPluginManifestFoundFor(cli),
-    }
-  }
-  const target = resolveInstallPlatform(process.platform, runtime?.hostId)
   const distro = await wslDistroFor(target, runtime?.hostId)
-
-  // WinGet's install is WinGet's to move, whatever updater the CLI declares.
-  if (target === 'win32' && manifest.update?.args?.length) {
-    const detected = await detectCli(cli, runtime)
-    const real = detected.resolvedPath ? localCliInstallFs.realPath(detected.resolvedPath) : null
-    if (detected.installed && installedByWinGet(detected.resolvedPath, real))
-      return {
-        ok: false,
-        cli,
-        installed: true,
-        version: detected.version,
-        resolvedPath: detected.resolvedPath,
-        log: '',
-        error: copy.main.cliRuntimeInstall.atWasInstalledWithWinGet(manifest.displayName, detected.resolvedPath),
-      }
+  // A WSL distribution's files are not read from here.
+  const fs = target === 'wsl' ? null : localCliInstallFs
+  const resolvedBefore = before.resolvedPath
+  const realBefore = resolvedBefore && fs ? fs.realPath(resolvedBefore) : null
+  const updateItself = (args: string[]): Promise<CliInstallResult> => {
+    const binary = resolveBinary(manifest, runtime)
+    const descriptor = buildUpdateDescriptor({ binary, args, target, distro })
+    return runCliUpdate(cli, runtime, [binary, ...args].join(' '), descriptor, onData)
   }
 
   if (manifest.update?.args?.length) {
-    const binary = resolveBinary(manifest, runtime)
-    return runCliUpdate(
-      cli,
-      runtime,
-      [binary, ...manifest.update.args].join(' '),
-      buildUpdateDescriptor({ binary, args: manifest.update.args, target, distro }),
-      onData,
-    )
+    // WinGet's install is WinGet's to move, whatever updater the CLI declares.
+    if (target === 'win32' && installedByWinGet(resolvedBefore, realBefore)) {
+      return notRun(
+        cli,
+        copy.main.cliRuntimeInstall.atWasInstalledWithWinGet(manifest.displayName, resolvedBefore),
+        before,
+      )
+    }
+    return updateItself(manifest.update.args)
   }
 
   // No updater that is right for every install: update through whatever put
@@ -1216,20 +1099,10 @@ async function updateCliThroughShell(
   // Updating through anything else leaves the original copy ahead on PATH,
   // so the update would look like it did nothing. `brew install` on an
   // installed formula is a no-op, so brew upgrade is the only path that
-  // actually moves a Homebrew-installed CLI forward. A WSL distribution's
-  // files are not read from here (`fs: null`).
-  const detectedBefore = await detectCli(cli, runtime)
-  const fs = target === 'wsl' ? null : localCliInstallFs
-  const chosen = chooseCliUpdateCommand({ manifest, resolvedPath: detectedBefore.resolvedPath, fs })
+  // actually moves a Homebrew-installed CLI forward.
+  const chosen = chooseCliUpdateCommand({ manifest, resolvedPath: resolvedBefore, fs })
   if (chosen?.kind === 'cli-updater' && manifest.selfUpdate?.args?.length) {
-    const binary = resolveBinary(manifest, runtime)
-    return runCliUpdate(
-      cli,
-      runtime,
-      [binary, ...manifest.selfUpdate.args].join(' '),
-      buildUpdateDescriptor({ binary, args: manifest.selfUpdate.args, target, distro }),
-      onData,
-    )
+    return updateItself(manifest.selfUpdate.args)
   }
   if (chosen && (chosen.kind === 'brew' || chosen.kind === 'npm')) {
     return runCliUpdate(
@@ -1245,22 +1118,16 @@ async function updateCliThroughShell(
   // Homebrew is one too when the manifest names no formula or cask to upgrade:
   // Grok's cask re-installed by its vendor script lands a second Grok in
   // ~/.grok/bin, and Homebrew's stays where it was.
-  const resolvedBefore = detectedBefore.resolvedPath
-  const realBefore = resolvedBefore && fs ? fs.realPath(resolvedBefore) : null
   // not-copy: the name of a package manager, which the sentence takes as a name.
   const manager =
     foreignPackageManager(resolvedBefore, realBefore) ??
     (installedByHomebrew(resolvedBefore, realBefore) ? 'Homebrew' : null)
-  if (detectedBefore.installed && manager) {
-    return {
-      ok: false,
+  if (manager) {
+    return notRun(
       cli,
-      installed: true,
-      version: detectedBefore.version,
-      resolvedPath: resolvedBefore,
-      log: '',
-      error: copy.main.cliRuntimeInstall.atWasInstalledWithUpdate(manifest.displayName, resolvedBefore, manager),
-    }
+      copy.main.cliRuntimeInstall.atWasInstalledWithUpdate(manifest.displayName, resolvedBefore, manager),
+      before,
+    )
   }
 
   const methods = await cliInstallMethods(cli, runtime)
@@ -1268,16 +1135,6 @@ async function updateCliThroughShell(
     methods.find((entry) => entry.recommended && entry.available) ??
     methods.find((entry) => entry.available) ??
     methods[0]
-  if (!method) {
-    return {
-      ok: false,
-      cli,
-      installed: false,
-      version: null,
-      resolvedPath: null,
-      log: '',
-      error: copy.main.cliRuntimeInstall.noUpdatePathForOn(cli, target),
-    }
-  }
+  if (!method) return notRun(cli, copy.main.cliRuntimeInstall.noUpdatePathForOn(cli, target))
   return installCli({ cli, methodId: method.id }, runtime, onData)
 }

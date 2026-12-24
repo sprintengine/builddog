@@ -56,7 +56,7 @@ function createVersionControlProbeDeps(): VersionControlProbeDeps {
             if (outcome.code === 127) return { outcome: 'not_installed' as const }
             if (outcome.timedOut || outcome.spawnFailed || outcome.code !== 0)
               return { outcome: 'probe_failed' as const }
-            return binaryVersionProbeFrom({ parsed: parseProbeOutput(0, outcome.stdout), inconclusive: false })
+            return binaryVersionProbeFrom({ parsed: parseProbeOutput(outcome.stdout), inconclusive: false })
           },
         }))
     },
