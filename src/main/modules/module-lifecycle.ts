@@ -27,6 +27,7 @@ import {
   type CapabilityManifest,
   type ModuleResolutionErrorCode,
 } from '../../shared/modules/manifest'
+import { EXTENSION_MANIFEST_FILENAME } from '../../shared/modules/third-party-manifest'
 import { readModuleOverridesSync, writeModuleOverrides } from '../module-host/enablement-store'
 import { forgetModules, isModuleIdSegment } from './forget-modules'
 import type { ModuleRegistryMirror } from './registry-mirror'
@@ -51,6 +52,7 @@ import {
   installModuleFolder,
   loadDevelopmentManifest,
   type InstalledModule,
+  type ModuleRejection,
   type UserModuleListResult,
 } from './user-module-registry'
 import {
@@ -375,6 +377,10 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
   const developmentModules = (result: { modules: InstalledModule[] }) =>
     result.modules.filter((module) => module.development)
 
+  // Why a development folder was refused: every refusal of one names its extension.json.
+  const rejectionOf = (rejected: readonly ModuleRejection[], folder: string) =>
+    rejected.find((entry) => entry.path === join(folder, EXTENSION_MANIFEST_FILENAME))
+
   // Install the extension in a folder: a folder the person picked (`local`),
   // or one the catalogue checked out (its publisher, the repository's owner).
   const installFolder = async (
@@ -623,9 +629,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
             approval: approvalView(module.standing.approval),
             overrides: module.development?.overrides === true,
           }
-        const rejection = rejected.find(
-          (entry) => entry.path === path || entry.path.startsWith(`${path}/`) || entry.path.startsWith(`${path}\\`),
-        )
+        const rejection = rejectionOf(rejected, path)
         return {
           path,
           error:
@@ -683,7 +687,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
               ...standingContext(),
               devFolders: [...folders, folder],
             })
-            const rejection = rejected.find((entry) => entry.path.startsWith(folder))
+            const rejection = rejectionOf(rejected, folder)
             return {
               ok: false,
               code: 'extension_invalid',

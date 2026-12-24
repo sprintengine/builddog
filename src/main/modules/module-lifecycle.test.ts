@@ -513,3 +513,30 @@ test('an uninstall whose Settings values cannot be forgotten says so, and forget
   assert.equal(existsSync(join(root, 'local.notes')), false, 'its folder is gone all the same')
   assert.deepEqual(settings.get('local.notes'), { folder: 'inbox' }, 'what is still on disk is what is shown')
 })
+
+test('a development folder refused for its key is told so, not what is wrong with a folder whose name starts the same', async () => {
+  const dataDir = realpathSync(mkdtempSync(join(tmpdir(), 'module-lifecycle-')))
+  dirs.push(dataDir)
+  const work = realpathSync(mkdtempSync(join(tmpdir(), 'module-lifecycle-work-')))
+  dirs.push(work)
+  const lifecycle = createModuleLifecycle({
+    dataDir,
+    moduleRoot: () => join(dataDir, 'modules'),
+    view: () => null,
+    applyEnablement: async () => ({ ok: true }),
+    changed: () => undefined,
+    ...quiet(),
+  })
+  const notes = { manifest: extensionManifest({ id: 'notes' }) }
+  // The first holds the key; the second broke since it was registered.
+  const first = writeExtensionFolder(join(work, 'first'), notes)
+  const older = join(work, 'notes-old')
+  mkdirSync(older)
+  writeFileSync(join(older, 'extension.json'), 'not json')
+  await writeDevFolders(dataDir, [first, older])
+
+  const again = writeExtensionFolder(join(work, 'notes'), notes)
+  const answer = await lifecycle.devLoad(again)
+  assert.ok(!answer.ok)
+  assert.equal(answer.message, copy.main.modules.userModuleRegistry.isAlreadyTheDevelopmentFolder('local.notes', first))
+})
