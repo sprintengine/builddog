@@ -242,9 +242,9 @@ export type AgentState = {
   launchCommandId?: string
   // Who started it (`AgentStarter`). Set once at launch and never edited.
   startedBy?: AgentStarter
-  // Dog's own chat (shared/dog.ts): the one the Studio opens for him and holds
-  // to his settings. Set at launch, and taken off when his model setting moves
-  // him to a new chat on another CLI (server/core/studio-dog.ts).
+  // An older build's mark on the chat of the orchestrator that BuildDog no
+  // longer has. The server takes it off when it starts, and that chat is an
+  // ordinary one from then on (server/core/retired-dog-chat.ts).
   dog?: true
   // The long-lived agent whose own chat this is, by its id (shared/residents.ts):
   // the one that its server opens for it. Set at launch and never edited

@@ -54,7 +54,6 @@ function everyFieldSet(): AgentLaunchSettings {
     worktreeBranchPrefix: 'feat',
     autoCompactChats: true,
     projectNewChatWorktree: { '/Users/dev/repo': false },
-    dog: { enabled: true },
     residents: { enabled: true },
     speech: { provider: 'local', polish: true, language: 'en', dictionary: [{ term: 'BuildDog', misspellings: [] }] },
   })
@@ -113,7 +112,6 @@ test('only the fields that the list marks as the person’s travel', () => {
     worktreeBranchPrefix: 'fix',
     autoCompactChats: false,
     projectNewChatWorktree: {},
-    dog: { enabled: false },
     speech: { provider: null, polish: false, language: null, dictionary: [] },
   })
   for (const field of Object.keys(LAUNCH_SETTINGS_REACH) as Array<keyof AgentLaunchSettings>) {

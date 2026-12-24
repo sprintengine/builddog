@@ -35,7 +35,7 @@ export function readResidentRoutineMessage(text: string): { title: string; promp
 /**
  * Whether a chat's record is a long-lived agent's own: one of its agents wears
  * the mark (`AgentState.resident`). It is listed nowhere a person picks a chat
- * or a project, as Dog's is not (`isDogChat`).
+ * or a project.
  */
 export function isResidentChat(record: { agents?: Record<string, { resident?: string } | undefined> | null }): boolean {
   return Object.values(record.agents ?? {}).some((agent) => Boolean(agent?.resident))

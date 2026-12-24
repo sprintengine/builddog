@@ -35,23 +35,20 @@ test("a screen reader hears what the face shows", () => {
   assert.equal(lines.residentSpoken(resident({ state: "asleep", unread: true })), "Biscuit, All four sites are up., asleep, new message");
 });
 
-test("the Agents button takes Dog's place only where agents are on", () => {
-  const off = { residents: snapshot("off"), dog: true };
+test("the Agents button is there only where agents are on", () => {
+  const off = { residents: snapshot("off") };
   assert.equal(lines.agentsAreOn([{ agents: off }]), false);
-  assert.equal(lines.agentsAreOn([{ agents: { residents: snapshot("policy"), dog: false } }]), false);
-  assert.equal(lines.agentsAreOn([{ agents: off }, { agents: { residents: snapshot("on"), dog: false } }]), true);
+  assert.equal(lines.agentsAreOn([{ agents: { residents: snapshot("policy") } }]), false);
+  assert.equal(lines.agentsAreOn([{ agents: off }, { agents: { residents: snapshot("on") } }]), true);
 });
 
-test("a desktop is listed for its agents or for Dog, and one with neither is left out", () => {
+test("a desktop is listed while its agents are on, and any other is left out", () => {
   const groups = lines.agentsGroups([
-    { session: "mini", agents: { residents: snapshot("on", [resident()]), dog: true } },
-    { session: "air", agents: { residents: snapshot("off"), dog: true } },
-    { session: "box", agents: { residents: null, dog: false } },
+    { session: "mini", agents: { residents: snapshot("on", [resident()]) } },
+    { session: "air", agents: { residents: snapshot("off") } },
+    { session: "box", agents: { residents: null } },
   ]);
-  assert.deepEqual(groups.map((group) => [group.session, group.dog, group.on, group.residents.length]), [
-    ["mini", true, true, 1],
-    ["air", true, false, 0],
-  ]);
+  assert.deepEqual(groups.map((group) => [group.session, group.residents.length]), [["mini", 1]]);
 });
 
 test("the step that the computer is on is said until it runs", () => {

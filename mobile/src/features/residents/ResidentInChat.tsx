@@ -4,24 +4,23 @@ import { Pressable } from "react-native";
 import { DOG_SLEEP_AFTER_MS, dogMoodOf, type TranscriptEntry } from "../../../../packages/conversation-timeline/src/public";
 import type { ResidentLook } from "../../../../packages/studio-protocol/src/public";
 import { copy } from "../../../../src/shared/copy";
-import { ResidentFigure } from "../residents/ResidentFigure";
-import { DogFigure, type DogClip } from "./DogFigure";
+import type { DogClip } from "../dog/clipMotion";
+import { ResidentFigure } from "./ResidentFigure";
 
-// Dog at the foot of his own chat, as the desktop draws him there
-// (src/renderer/src/components/dog/ChatDog.tsx). He does what the agent does,
-// by the rule that the desktop reads too (`dogMoodOf`), falls asleep when the
-// chat has been quiet for a while, and smiles when he is petted. Pressing him
-// pets him and does nothing else: he is company, not a control.
+// One of the person's agents at the foot of its own chat, as the desktop seats
+// it there (src/renderer/src/components/dog/ChatDog.tsx). It moves by the rule
+// that the desktop reads too (`dogMoodOf`), falls asleep when the chat has been
+// quiet for a while, and smiles when it is petted. Pressing it pets it and does
+// nothing else: it is company, not a control.
 
-/** How wide he is, in points: the desktop's `TRANSCRIPT_DOG_SIZE`. */
-const SIZE = 34;
+/** How wide it is, in points. */
+const SIZE = 52;
 
-export function ChatDog({
+export function ResidentInChat({
   activeTurn,
   awaitingApproval,
   entries,
   backgroundAgents,
-  size = SIZE,
   resident,
 }: {
   activeTurn: boolean;
@@ -29,10 +28,7 @@ export function ChatDog({
   entries: readonly TranscriptEntry[];
   /** Background subagents that are still running after the turn ended. */
   backgroundAgents?: number;
-  /** How wide he is, in points; New chat draws him larger. */
-  size?: number;
-  /** One of the person's agents, who sits in its own chat as Dog does in his. */
-  resident?: { name: string; look: ResidentLook };
+  resident: { name: string; look: ResidentLook };
 }) {
   const mood = dogMoodOf({ activeTurn, awaitingApproval, entries, backgroundAgents });
   const [asleep, setAsleep] = useState(false);
@@ -41,7 +37,7 @@ export function ChatDog({
   const [pets, setPets] = useState(0);
   const [petting, setPetting] = useState(false);
 
-  // He wakes as soon as anything happens, and the quiet starts over.
+  // It wakes as soon as anything happens, and the quiet starts over.
   useEffect(() => {
     setAsleep(false);
     if (mood !== "waiting-for-input") return;
@@ -53,18 +49,14 @@ export function ChatDog({
   const clip: DogClip = petting ? "pet-reaction" : asleep ? "sleep" : mood;
   return (
     <Pressable
-      accessibilityLabel={resident ? copy.phone.residents.chat.pet(resident.name) : copy.dog.chatDog.petDog}
+      accessibilityLabel={copy.phone.residents.chat.pet(resident.name)}
       accessibilityRole="button"
       onPress={() => {
         setPets((count) => count + 1);
         setPetting(true);
       }}
     >
-      {resident ? (
-        <ResidentFigure key={petting ? `pet-${pets}` : "mood"} clip={clip} look={resident.look} size={size} onClipEnd={petted} />
-      ) : (
-        <DogFigure key={petting ? `pet-${pets}` : "mood"} clip={clip} size={size} onClipEnd={petted} />
-      )}
+      <ResidentFigure key={petting ? `pet-${pets}` : "mood"} clip={clip} look={resident.look} size={SIZE} onClipEnd={petted} />
     </Pressable>
   );
 }

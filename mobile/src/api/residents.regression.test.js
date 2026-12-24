@@ -52,7 +52,6 @@ function fixture(answers = {}, options = {}) {
       if (typeof answer === "function") return answer(params, carried);
       if (answer !== undefined) return answer;
       if (method === "residents.list") return snapshot("Biscuit");
-      if (method === "launchSettings.get") return { settings: { dog: { enabled: true } } };
       if (method === "computer.state") return view;
       return {};
     },
@@ -67,7 +66,7 @@ test("a desktop's agents are read, then heard as they change, on one subscriptio
   const { desktop, target, studio } = fixture();
   let heard = 0;
   const stops = [1, 2].map(() => api.watchDesktopAgents(target, () => (heard += 1), studio));
-  await until(() => api.desktopAgents(target).residents && api.desktopAgents(target).dog, "the agents and Dog");
+  await until(() => api.desktopAgents(target).residents, "the agents");
   assert.equal(api.desktopAgents(target).residents.residents[0].name, "Biscuit");
   assert.equal(following(desktop, "residents.changed"), 1);
   const before = heard;

@@ -100,8 +100,6 @@ import type { ChatTransferDomain } from '../chat-transfer/chat-transfer-domain'
 import { createStudioChatTransferHandlers } from './studio-chat-transfer'
 import { createStudioFileViewsHandlers } from './studio-file-views'
 import type { EditorStates } from '../editor-state/editor-state'
-import { createStudioDogHandlers } from './studio-dog'
-import type { StudioDog } from '../core/studio-dog'
 import { createStudioResidentsHandlers, type StudioResidents } from './studio-residents'
 import { createStudioResidentComputerHandlers, type StudioResidentComputer } from './studio-resident-computer'
 import { createStudioAgentSyncHandlers, type TakeStudioUpload } from './studio-agent-sync'
@@ -340,8 +338,6 @@ export type StudioRpcRouterOptions = {
   fileViews?: Pick<FileViews, 'read' | 'write'>
   /** What each chat's editor shows; without it, `editorState.read` is answered `unavailable`. */
   editorStates?: Pick<EditorStates, 'read'>
-  /** Dog's chat; without him, `dog.chat` is answered `unavailable`. */
-  dog?: Pick<StudioDog, 'ensure'>
   /** The person's long-lived agents; without them, `residents.*` is answered `unavailable`. */
   residents?: StudioResidents
   /** In those agents' container, their chats and browser; without it, `resident.*` and `computer.*` are answered `unavailable`. */
@@ -2824,14 +2820,6 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       ...(options.fileViews ? { views: options.fileViews } : {}),
       ...(options.editorStates ? { editorStates: options.editorStates } : {}),
       sentLatest,
-      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
-    }),
-
-    // ── Dog, the app's orchestrator ────────────────────────────────────────
-    // His chat, made once per command id.
-
-    ...createStudioDogHandlers({
-      ...(options.dog ? { dog: options.dog } : {}),
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
     }),
 

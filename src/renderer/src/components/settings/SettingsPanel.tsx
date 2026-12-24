@@ -130,7 +130,6 @@ import type { SettingsUpdateBadge } from '../../utils/settingsUpdateBadges'
 import { sourceUpdateCadenceLine, type SkillRepoTransport } from '../../../../shared/skills'
 import { clientSupports, hostPlatform } from '../../clientCapabilities'
 import { isImeKey } from '../../utils/imeKey'
-import { DogSettingsTab } from './DogSettingsTab'
 import { ResidentsSettingsTab } from './ResidentsSettingsTab'
 import { DictationSettingsTab } from './DictationSettingsTab'
 import { DogGlyph } from '../dog/DogGlyph'
@@ -182,7 +181,6 @@ const SETTINGS_TAB_IDS = [
   'dictation',
   'shortcuts',
   'agents',
-  'dog',
   'residents',
   'browser',
   'worktrees',
@@ -224,8 +222,6 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
   // The agent CLIs on a machine, each a row that opens in place, and the
   // settings that are about the agents themselves.
   { id: 'agents', label: appCopy.settings.settingsPanel.agents, icon: AgentsSettingsIcon },
-  // Dog, the app's orchestrator: whether he shows, his model and his compaction.
-  { id: 'dog', label: appCopy.settings.dogSettingsTab.dog, icon: DogGlyph },
   // The long-lived agents: whether they are on, their model and their computer.
   { id: 'residents', label: appCopy.settings.residentsSettingsTab.yourAgents, icon: DogGlyph },
   // The built-in browser that agents use.
@@ -256,7 +252,7 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
 // sections render after these under the trailing 'extensions' group.
 const settingsTabGroups: Array<{ label: string; ids: SettingsTabId[] }> = [
   { label: 'app', ids: ['general', 'appearance', 'sidebar', 'chats', 'dictation', 'shortcuts'] },
-  { label: 'agents', ids: ['agents', 'dog', 'residents', 'browser', 'worktrees'] },
+  { label: 'agents', ids: ['agents', 'residents', 'browser', 'worktrees'] },
   { label: 'workspace', ids: ['git', 'knowledge', 'modules'] },
   { label: 'reach', ids: ['machines', 'remote'] },
   { label: 'advanced', ids: ['advanced'] },
@@ -766,6 +762,8 @@ export default function SettingsPanel({
   const setAppearanceWindowMaterial = useWorkspaceStore((s) => s.setAppearanceWindowMaterial)
   const agentCharacters = useWorkspaceStore((s) => s.appSettings.appearance.agentCharacters)
   const setAppearanceAgentCharacters = useWorkspaceStore((s) => s.setAppearanceAgentCharacters)
+  const dog = useWorkspaceStore((s) => s.appSettings.appearance.dog)
+  const setAppearanceDog = useWorkspaceStore((s) => s.setAppearanceDog)
   const usageLimits = useWorkspaceStore((s) => s.appSettings.appearance.usageLimits)
   const setAppearanceUsageLimits = useWorkspaceStore((s) => s.setAppearanceUsageLimits)
   const quietProjectIcons = useWorkspaceStore((s) => s.appSettings.appearance.quietProjectIcons)
@@ -1263,8 +1261,8 @@ export default function SettingsPanel({
           <AppThemePicker value={appearanceTheme} onChange={setAppearanceTheme} />
           <SystemThemeRows />
           {/* Only what changes how the app looks (owner, 2026-12-13). The
-              message box's extras moved to Chats, Dog's switch to his own page,
-              and the reading rows that few people change to Advanced. */}
+              message box's extras moved to Chats, and the reading rows that
+              few people change to Advanced. */}
           <SettingCard>
             <SettingsRow label={appCopy.settings.settingsPanel.windowMaterial}>
               {/* A value choice, so the kit's segmented control: one tab stop,
@@ -1290,6 +1288,7 @@ export default function SettingsPanel({
               enabled={agentCharacters}
               onChange={setAppearanceAgentCharacters}
             />
+            <SettingToggle label={appCopy.settings.settingsPanel.dog} enabled={dog} onChange={setAppearanceDog} />
           </SettingCard>
           <SettingCard>
             <FontAppearanceRows />
@@ -1636,8 +1635,6 @@ export default function SettingsPanel({
       {activeSettingsTab === 'shortcuts' ? <KeyboardShortcutsTab /> : null}
 
       {activeSettingsTab === 'worktrees' ? <WorktreesSettingsTab onOpenChat={openSettledChat} /> : null}
-
-      {activeSettingsTab === 'dog' ? <DogSettingsTab /> : null}
 
       {activeSettingsTab === 'residents' ? <ResidentsSettingsTab /> : null}
 

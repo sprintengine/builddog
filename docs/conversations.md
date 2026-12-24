@@ -689,7 +689,8 @@ already. An agent from it is started and saved in the same way.
 - **Where it runs.** On the machine where it was added. New chat lists it there,
   and so do a paired desktop and the phone when they start a chat on that
   machine. A chat can start one as a sub-agent. It has no terminal of its own,
-  so a terminal agent, Dog and the model that writes titles do not offer it.
+  so a terminal agent, a long-lived agent and the model that writes titles do not
+  offer it.
 - **Its variables.** The values are sealed with the machine's secret storage,
   and no client is ever sent one. Editing an agent without typing a value again
   keeps the saved one. A variable that decides which code a process loads

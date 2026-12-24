@@ -74,7 +74,6 @@ import { firstMessageCommandId, firstMessageSettled, type PendingFirstMessages }
 import type { ChatLayoutRow, WorkspaceWorktree } from '../shared/workspace'
 import type { WorkspaceCreateRequest } from './workspace-registry-service'
 import { isMachinePath } from '../shared/machine-paths'
-import { isDogFolder } from '../shared/dog'
 import {
   effectiveAgentLaunchSettings,
   resolveAgentSpawnPermission,
@@ -218,8 +217,6 @@ export type ConversationLaunchRequest = {
    * `newChat` or `newChatIn`. Absent, the name the first message gives.
    */
   chatName?: string
-  /** The chat is Dog's (shared/dog.ts), marked on its agent's record. */
-  dog?: boolean
   /** The chat is a long-lived agent's own (shared/residents.ts), by its id, marked on its agent's record. */
   resident?: string
   /**
@@ -635,16 +632,6 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
         message: copy.main.conversationLaunchService.thatFolderIsOnAn,
       }
     }
-    // Dog's working directory is not a project: the one chat that starts
-    // there is his own. An agent joining his chat (a sub-agent of his) is not
-    // a new chat and starts as it would anywhere.
-    if (newChat && !request.dog && isDogFolder(workspaceRoot)) {
-      return {
-        ok: false,
-        code: 'invalid_arguments',
-        message: copy.main.conversationLaunchService.thatFolderIsDogs,
-      }
-    }
     // A chat agent in a WSL distribution is that distribution's own chat, made
     // and run by its BuildDog server. A chat of this computer whose terminals
     // run there takes terminal agents only, so none is started for it here,
@@ -920,7 +907,6 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       ...(request.ownerModuleId?.trim() ? { ownerModuleId: request.ownerModuleId.trim() } : {}),
       ...(request.launchCommandId ? { launchCommandId: request.launchCommandId } : {}),
       startedBy,
-      ...(request.dog ? { dog: true as const } : {}),
       ...(request.resident ? { resident: request.resident } : {}),
       ...(newChat && request.scheduledAgentId?.trim() && request.scheduledAgentTag?.trim()
         ? { scheduledAgentTag: request.scheduledAgentTag.trim() }

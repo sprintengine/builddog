@@ -12,7 +12,6 @@ import type { ChatLink } from '../../../../shared/deep-link'
 import { workspaceProjectRootOf } from '../../../../shared/worktree-paths'
 import { hostIdForFolder, isWslHostId, type ExecutionHostId } from '../../../../shared/execution-host'
 import { isPairedPath } from '../../../../shared/machine-paths'
-import { isDogChat } from '../../../../shared/dog'
 import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../shared/projectless-chats'
 import { nanoid } from 'nanoid'
 import { useShallow } from 'zustand/react/shallow'
@@ -1447,7 +1446,7 @@ export default function WorkspaceManager() {
     () => railSurfacesOf(getRendererHost().getGlobalSurfaces((id) => selectModuleEnabled(moduleEnablement, id))),
     [moduleEnablement, moduleRegistryGeneration],
   )
-  // The extensions' doors that stand on the rail below Dog: every door that
+  // The extensions' doors that stand on the rail below the app's own glyphs: every door that
   // names a `railIcon`, from the same registry and gating, so a switched-off
   // or removed extension takes its glyph with it.
   const railDoors = useMemo(
@@ -2160,13 +2159,11 @@ export default function WorkspaceManager() {
     activeWorkspace ? null : activeChatRoute,
     activeWorkspace ? null : activeChatId,
   )
-  const activeIsDog = activeWorkspace ? isDogChat(activeWorkspace) : false
   useEffect(() => {
     const windowName = activeWorkspace?.name?.trim() || listedActiveTitle?.trim()
-    // Dog's chat names no project: the directory that his CLI runs in is not one.
-    const projectName = activeWorkspace?.folderPath && !activeIsDog ? folderName(activeWorkspace.folderPath) : null
+    const projectName = activeWorkspace?.folderPath ? folderName(activeWorkspace.folderPath) : null
     document.title = [windowName, projectName, 'BuildDog'].filter(Boolean).join(' - ')
-  }, [activeWorkspace?.folderPath, activeWorkspace?.name, activeIsDog, listedActiveTitle])
+  }, [activeWorkspace?.folderPath, activeWorkspace?.name, listedActiveTitle])
 
   useEffect(() => {
     if (!windowActiveWorkspaceId) return
@@ -3948,12 +3945,6 @@ export default function WorkspaceManager() {
               ? appCopy.workspace.workspaceManager.thatFolderIsOnAPairedComputer
               : appCopy.workspace.workspaceManager.thatFolderIsOnAnSshMachine,
           }),
-        refuseDogFolder: () =>
-          showToast({
-            tone: 'error',
-            title: appCopy.workspace.workspaceManager.chatNotStarted,
-            description: appCopy.workspace.workspaceManager.thatFolderIsWhereDogWorks,
-          }),
       },
       {
         confirm,
@@ -5367,11 +5358,10 @@ export default function WorkspaceManager() {
             // And a door's glyph brings that door's list out the same way
             // (owner ruling 2026-12-18).
             doorPeek={sidebarReveal.doorPeek}
-            dogSlot={
+            botsSlot={
               <ResidentsRailButton
                 active={activeGlobalSurface === RESIDENTS_SURFACE_ID}
                 onOpen={() => openGlobalSurface(RESIDENTS_SURFACE_ID)}
-                onSelectDog={sidebarSelectWorkspace}
               />
             }
             accountSlot={

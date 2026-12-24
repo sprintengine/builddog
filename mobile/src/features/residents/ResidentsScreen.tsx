@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { openDogChat } from "../../api/dogChat";
 import { createResidentsApi } from "../../api/residents";
 import type { MobileSession } from "../../api/types";
 import type { Resident } from "../../../../packages/studio-protocol/src/public";
@@ -15,8 +14,6 @@ import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { useToast } from "../../components/Toast";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, radius, raisedCard, space, typography, type Theme } from "../../theme/tokens";
-import type { ConversationTarget } from "../conversations/conversationLogic";
-import { DogFigure } from "../dog/DogFigure";
 import { copy } from "../../../../src/shared/copy";
 import { agentsAreOn, agentsGroups, residentClip, residentLine, residentSpoken } from "./residentLines";
 import { ResidentFigure } from "./ResidentFigure";
@@ -24,26 +21,22 @@ import { useDesktopsAgents } from "./useDesktopsAgents";
 
 const words = copy.phone.residents.list;
 const FACE = 60;
-const nothing = () => undefined;
 
 type Picked = { session: MobileSession; resident: Resident };
 
 /**
  * The person's agents on every paired desktop, each a face, a name and one
- * line. Dog is first while he is on. The desktops are named only when more
- * than one of them has agents.
+ * line. The desktops are named only when more than one of them has agents.
  */
 export function ResidentsScreen({
   sessions,
   onBack,
   onOpen,
-  onOpenDog,
   onMake,
 }: {
   sessions: MobileSession[];
   onBack: () => void;
   onOpen: (target: { deviceId: string; residentId: string }) => void;
-  onOpenDog: (target: ConversationTarget) => void;
   /** The maker: for a new one on a desktop, or to edit the one that is named. */
   onMake: (target: { deviceId: string; residentId?: string }) => void;
 }) {
@@ -52,24 +45,14 @@ export function ResidentsScreen({
   const toast = useToast();
   const desktops = useDesktopsAgents(sessions);
   const groups = agentsGroups(desktops);
-  const makeable = groups.filter((group) => group.on);
   const [choosing, setChoosing] = useState(false);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [deleting, setDeleting] = useState<Picked | null>(null);
-  const [openingDog, setOpeningDog] = useState(false);
   const handoff = useSheetHandoff();
 
-  const openDog = async (session: MobileSession) => {
-    if (openingDog) return;
-    setOpeningDog(true);
-    const result = await openDogChat(session);
-    setOpeningDog(false);
-    if (result.ok && result.data) onOpenDog({ deviceId: session.deviceId, thread: result.data });
-    else toast.show({ title: copy.phone.dog.dogButton.dogsChatDidNotOpen, message: result.message, tone: "error" });
-  };
   const make = () => {
-    if (makeable.length > 1) setChoosing(true);
-    else if (makeable[0]) onMake({ deviceId: makeable[0].session.deviceId });
+    if (groups.length > 1) setChoosing(true);
+    else if (groups[0]) onMake({ deviceId: groups[0].session.deviceId });
   };
   const remove = async ({ session, resident }: Picked) => {
     setDeleting(null);
@@ -86,7 +69,7 @@ export function ResidentsScreen({
       onBack={onBack}
       title={words.agents}
       trailing={
-        makeable.length ? (
+        groups.length ? (
           <CircleButton icon={<PlusIcon size={iconSize.md} tone="textPrimary" />} label={words.newAgent} onPress={make} />
         ) : undefined
       }
@@ -98,14 +81,6 @@ export function ResidentsScreen({
               <Text accessibilityRole="header" numberOfLines={1} style={styles.desktop}>
                 {group.session.desktopName}
               </Text>
-            ) : null}
-            {group.dog ? (
-              <Row
-                face={<DogFigure clip="waiting-for-input" size={FACE} onClipEnd={nothing} />}
-                line={words.dogLine}
-                name={words.dog}
-                onPress={() => void openDog(group.session)}
-              />
             ) : null}
             {group.residents.map((resident) => (
               <Row
@@ -125,7 +100,7 @@ export function ResidentsScreen({
         {empty ? (
           <View style={styles.empty}>
             <Text style={styles.emptyText}>{agentsAreOn(desktops) ? words.none : words.turnedOff}</Text>
-            {makeable.length ? <PrimaryButton label={words.newAgent} onPress={make} /> : null}
+            {groups.length ? <PrimaryButton label={words.newAgent} onPress={make} /> : null}
           </View>
         ) : null}
       </ScrollView>
@@ -136,7 +111,7 @@ export function ResidentsScreen({
         title={words.newAgentWhere}
         visible={choosing}
       >
-        {makeable.map((group) => (
+        {groups.map((group) => (
           <SheetOption
             key={group.session.deviceId}
             label={group.session.desktopName}

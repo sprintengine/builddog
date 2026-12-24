@@ -620,12 +620,6 @@ export const en = {
       petDog: 'Pet Dog',
       pet: (name: string) => `Pet ${name}`,
     },
-    // src/renderer/src/components/dog/DogSidebarButton.tsx
-    dogSidebarButton: {
-      dog: 'Dog',
-      openDogChat: 'Open Dog chat',
-      dogsChatDidNotOpen: "Couldn't open Dog's chat",
-    },
   },
   residents: {
     // src/renderer/src/components/residents (the long-lived agents, which people call Agents)
@@ -3287,8 +3281,6 @@ export const en = {
       workspaceHasNoProjectFolder: (workspaceId: unknown) =>
         `Workspace "${workspaceId}" has no project folder, so there is nowhere to start the chat.`,
       thatFolderIsOnAn: 'That folder is on an SSH machine. Its chats start on that machine, not on this computer.',
-      thatFolderIsDogs:
-        'That folder is only for Dog, so you can’t start another chat there. Start the chat in a project’s own folder.',
       noCLIWasRequestedAnd: 'No CLI was requested and no last-selected CLI is set.',
       cannotRunAsAChat: (cli: unknown) =>
         `"${cli}" cannot run as a chat agent here. Pick another CLI, or start it as a terminal agent.`,
@@ -4160,11 +4152,6 @@ export const en = {
         topicIsThePushsName: '"topic" is the push’s name.',
         eventIsOneOfBuildDogs: (events: unknown) => `"event" is one of BuildDog's events: ${events}.`,
       },
-      // src/main/automation/dog-tools.ts
-      dogTools: {
-        dogIsTurnedOff: 'Dog is turned off. The person can turn him on in Settings, under Dog.',
-        dogIsBusy: 'Dog is answering another message. Try again when his turn ends.',
-      },
       // src/main/automation/launch-permission-cap.ts
       launchPermissionCap: {
         agentCLIHasNoPermission: (cli: unknown, named: unknown, modes: unknown) =>
@@ -4326,8 +4313,6 @@ export const en = {
         folderMustBeAnAbsolute: '"folder" must be an absolute path on this machine.',
         thatIsTheFolderEvery: 'That folder is for chats with no project. Choose a project’s own folder.',
         thereIsNoFolderAt: (folderPath: unknown) => `There is no folder at ${folderPath} on this machine.`,
-        thatIsWhereDogWorks:
-          'That folder is only for Dog, so you can’t move a chat there. Choose a project’s own folder.',
         anAgentInThisChat: 'An agent in this chat is still working. Move it once it has finished.',
         theChatsHistoryCouldNot: (reason: unknown) =>
           `The chat's history could not be moved, so the chat stays where it was: ${reason}`,
@@ -7894,9 +7879,9 @@ export const en = {
         nextTurn: 'Next turn',
         promptWithAttachmentsOnly: 'Prompt with attachments only',
       },
-      // src/renderer/src/components/panels/agentChat/dogThread.ts: the line under Dog's last bubble while he works.
-      // Each state has one or more lines in his own voice, and a step keeps the one that it was given.
-      dogThread: {
+      // src/renderer/src/components/panels/agentChat/residentThread.ts: the line under a long-lived agent's last bubble
+      // while it works. Each state has one or more lines in a dog's voice, and a step keeps the one that it was given.
+      residentThread: {
         thinking: ['Chewing on it…', 'Tilting head…', 'Sniffing around…'],
         typing: ['Pawing out a reply…'],
         working: ['Paws at work…'],
@@ -9228,10 +9213,6 @@ export const en = {
       // mobile/src/api/canvasBoards.ts
       canvasBoards: {
         theDesktopDidNotAnswer: 'The desktop didn’t answer in time.',
-      },
-      // mobile/src/api/dogChat.ts
-      dogChat: {
-        hisChatIsNotListedYet: "The desktop made Dog's chat, but it isn't showing yet. Try again in a moment.",
       },
       // mobile/src/api/desktopReads.ts
       desktopReads: {
@@ -10642,13 +10623,6 @@ export const en = {
         theDesktopCouldNotRead: "The desktop couldn't load this turn's changes.",
       },
     },
-    dog: {
-      // mobile/src/features/dog/DogButton.tsx
-      dogButton: {
-        dog: 'Dog',
-        dogsChatDidNotOpen: "Couldn't open Dog's chat",
-      },
-    },
     // The phone's screens for the long-lived agents (mobile/src/features/residents).
     residents: {
       list: {
@@ -10656,8 +10630,6 @@ export const en = {
         back: 'Back to chats',
         newAgent: 'New agent',
         newAgentWhere: 'Which desktop should it live on?',
-        dog: 'Dog',
-        dogLine: 'Looks after your other chats',
         needsYou: 'Needs you',
         needsYouTo: (reason: string) => `Needs you: ${reason}`,
         working: 'Working',
@@ -11488,15 +11460,6 @@ export const en = {
     },
   },
   settings: {
-    // src/renderer/src/components/settings/DogSettingsTab.tsx
-    dogSettingsTab: {
-      dog: 'Dog',
-      model: 'Model',
-      compactHisChatAbove: 'Compact his chat above this many tokens',
-      onlyAClaudeChatCompacts: 'Auto compact only works in Claude chats.',
-      thisBuildDogHasNoDog: 'This version of BuildDog doesn’t have Dog. Update it to use him.',
-      dogsSettingsWereNotSaved: "Couldn't save Dog's settings",
-    },
     // src/renderer/src/components/settings/ResidentsSettingsTab.tsx
     residentsSettingsTab: {
       yourAgents: 'Your agents',
@@ -16781,11 +16744,6 @@ export const en = {
       studioAutoCompact: {
         theChatHasNoFolder: 'The chat has no folder on this machine',
       },
-      // src/server/core/studio-dog.ts
-      studioDog: {
-        dog: 'Dog',
-        couldNotMakeHisFolder: (reason: unknown) => `Couldn't make Dog's folder: ${reason}`,
-      },
       // src/server/core/studio-cli-runtimes.ts
       studioCliRuntimes: {
         viaClaudeCode: (displayName: unknown) => `${displayName} · via Claude Code`,
@@ -20767,7 +20725,6 @@ export const en = {
       thatFolderIsOnAnSshMachine:
         'That folder is on an SSH machine. Connect it in Settings ▸ Machines, then pick it in New chat.',
       thatFolderIsOnAPairedComputer: 'That folder is on a paired computer. Pick that computer in New chat.',
-      thatFolderIsWhereDogWorks: 'That folder is where Dog works, not a project. Pick a project’s own folder.',
       startedOnButNoPane: (machineName: unknown) => `Started on ${machineName}, but couldn't open the chat pane`,
       findItInTheSidebar: (title: unknown) => `Find "${title}" in the sidebar.`,
       chatStartedOn: (machineName: unknown) => `Chat started on ${machineName}`,

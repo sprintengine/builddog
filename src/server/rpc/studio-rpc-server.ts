@@ -1,7 +1,6 @@
 import { welcomePolicy } from '../policy/machine-policy'
 import type { AgentSecrets } from '../agent-secrets/agent-secrets'
 import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
-import type { StudioDog } from '../core/studio-dog'
 import type { StudioResidents } from './studio-residents'
 import type { StudioResidentComputer } from './studio-resident-computer'
 import type { FileViews } from '../file-views/file-views'
@@ -88,7 +87,6 @@ import {
   STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY,
   STUDIO_FILE_VIEWS_CAPABILITY,
   STUDIO_EDITOR_STATE_CAPABILITY,
-  STUDIO_DOG_CAPABILITY,
   STUDIO_AGENT_SECRETS_CAPABILITY,
   STUDIO_RESIDENTS_CAPABILITY,
   STUDIO_RESIDENT_COMPUTER_CAPABILITY,
@@ -286,8 +284,6 @@ export type StudioRpcServerOptions = {
   fileViews?: Pick<FileViews, 'read' | 'write'>
   /** What each chat's editor shows (`editor-state`). */
   editorStates?: Pick<EditorStates, 'read'>
-  /** Dog's chat. Advertised as `dog` only when given. */
-  dog?: Pick<StudioDog, 'ensure'>
   /** The person's long-lived agents. Advertised as `residents` only when given. */
   residents?: StudioResidents
   /** Those agents' chats and browser, in their container. Advertised as `resident-computer` only when given. */
@@ -454,7 +450,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_FILE_VIEWS_CAPABILITY || options.fileViews !== undefined) &&
         (capability !== STUDIO_EDITOR_STATE_CAPABILITY ||
           (options.fileViews !== undefined && options.editorStates !== undefined)) &&
-        (capability !== STUDIO_DOG_CAPABILITY || options.dog !== undefined) &&
         (capability !== STUDIO_RESIDENTS_CAPABILITY || options.residents !== undefined) &&
         (capability !== STUDIO_RESIDENT_COMPUTER_CAPABILITY || options.residentComputer !== undefined) &&
         (capability !== STUDIO_AGENT_SURFACES_CAPABILITY || options.agentSurfaces !== undefined) &&
@@ -540,7 +535,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.chatTransfers ? { chatTransfers: options.chatTransfers } : {}),
     ...(options.fileViews ? { fileViews: options.fileViews } : {}),
     ...(options.editorStates ? { editorStates: options.editorStates } : {}),
-    ...(options.dog ? { dog: options.dog } : {}),
     ...(options.residents ? { residents: options.residents } : {}),
     ...(options.residentComputer ? { residentComputer: options.residentComputer } : {}),
     ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),

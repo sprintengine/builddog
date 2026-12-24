@@ -1,4 +1,3 @@
-import { isDogFolder } from '../../../../shared/dog'
 import { projectFolderKey } from '../../../../shared/host-paths'
 import { isFolderOpenTargetId } from '../../../../shared/folder-open-targets'
 import { DEFAULT_AUTO_SETTLE_AFTER_DAYS, normalizeAutoSettleAfterDays } from '../../utils/workspaceSettle'
@@ -373,8 +372,7 @@ export function normalizeRecentWorkspaceFolders(folders: unknown, additionalFold
   candidates.forEach((folder) => {
     if (typeof folder !== 'string') return
     const value = folder.trim()
-    // Dog's working directory is not a project: it is never remembered.
-    if (!value || isDogFolder(value)) return
+    if (!value) return
 
     const key = projectFolderKey(value) || value
     if (seen.has(key)) return

@@ -289,10 +289,6 @@
       "sha256": "be033ba103b00b4c3355f75c5bab834cf8b9fb4e4b48c6b8f4d1c296640bf0d4"
     },
     {
-      "name": "dog.message",
-      "sha256": "35af94b03f77b2e80ec4b94bd5b930fca97953e954a3c6f6502402cd296ac558"
-    },
-    {
       "name": "agent.launch",
       "sha256": "98f4d95e85e5a708a8e8ec1137856d726f00b20b0c0bf15e0018b1f40b6c166f"
     },
@@ -741,10 +737,6 @@
     {
       "name": "machine.list",
       "sha256": "be033ba103b00b4c3355f75c5bab834cf8b9fb4e4b48c6b8f4d1c296640bf0d4"
-    },
-    {
-      "name": "dog.message",
-      "sha256": "35af94b03f77b2e80ec4b94bd5b930fca97953e954a3c6f6502402cd296ac558"
     },
     {
       "name": "agent.launch",

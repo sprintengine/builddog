@@ -19,7 +19,6 @@ import type { StudioClient } from "../../../packages/client-runtime/src/public";
 import { createDesktopConversationsApi, type ConversationThread } from "./desktopConversations";
 import {
   desktopStudio,
-  desktopWelcome,
   onDesktopStudioBack,
   onDesktopWelcome,
   studioFailure,
@@ -27,7 +26,6 @@ import {
   type DesktopStudioOptions,
   type DesktopTarget,
 } from "./desktopStudio";
-import { commandId, dogOffered, watchDogOn } from "./dogChat";
 import type { ApiResult } from "./types";
 import { copy } from "../../../src/shared/copy";
 
@@ -36,6 +34,11 @@ import { copy } from "../../../src/shared/copy";
 // desktop (`residents.*`). Their chats and their browser are on the server in
 // the container that they share, which the desktop carries the phone to as it
 // does for any chat container (`DesktopTarget.container`).
+
+/** An id for one command, so that a desktop carries it out once. */
+function commandId(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `phone-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
 
 /**
  * Whether a desktop, by its welcome, serves its agents to this pairing. They
@@ -55,11 +58,9 @@ export function residentsOffered(welcome: Pick<StudioWelcomeFrame, "capabilities
 export type DesktopAgents = {
   /** Null until the desktop has said, and where it does not offer them. */
   residents: ResidentsSnapshot | null;
-  /** Whether Dog is offered to this phone and turned on there. */
-  dog: boolean;
 };
 
-const NO_AGENTS: DesktopAgents = { residents: null, dog: false };
+const NO_AGENTS: DesktopAgents = { residents: null };
 
 type Feed = { value: DesktopAgents; listeners: Set<() => void>; stop: (() => void) | null };
 const feeds = new Map<string, Feed>();
@@ -104,12 +105,11 @@ function startFeed(target: DesktopTarget, feed: Feed, options: DesktopStudioOpti
   const studio = studioTargetOf(target);
   let stopped = false;
   let stopTopic: (() => void) | null = null;
-  let stopDog: (() => void) | null = null;
   /** Counts what the desktop pushed, so that a slower answer to a read never replaces something newer. */
   let pushes = 0;
-  const set = (change: Partial<DesktopAgents>) => {
+  const set = (value: DesktopAgents) => {
     if (stopped) return;
-    feed.value = { ...feed.value, ...change };
+    feed.value = value;
     for (const listener of [...feed.listeners]) listener();
   };
   const read = async () => {
@@ -135,26 +135,16 @@ function startFeed(target: DesktopTarget, feed: Feed, options: DesktopStudioOpti
     const snapshot = await client.rpc["residents.list"]({});
     if (pushes === before) set({ residents: snapshot });
   };
-  const follow = () => {
-    // A desktop that cannot be read keeps what it last said. Its next welcome reads it again.
-    read().catch(() => undefined);
-    const dog = dogOffered(desktopWelcome(studio));
-    if (dog) stopDog ??= watchDogOn(studio, (on) => on !== feed.value.dog && set({ dog: on }));
-    else {
-      stopDog?.();
-      stopDog = null;
-      if (feed.value.dog) set({ dog: false });
-    }
-  };
+  // A desktop that cannot be read keeps what it last said. Its next welcome reads it again.
+  const follow = () => void read().catch(() => undefined);
   const stopWelcome = onDesktopWelcome(studio, follow);
-  const stopBack = onDesktopStudioBack(studio, () => void read().catch(() => undefined));
+  const stopBack = onDesktopStudioBack(studio, follow);
   follow();
   return () => {
     stopped = true;
     stopWelcome();
     stopBack();
     stopTopic?.();
-    stopDog?.();
   };
 }
 

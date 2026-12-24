@@ -85,12 +85,10 @@ export interface DesktopWorkspace {
    */
   settledAt?: number | null;
   /**
-   * The chat is Dog's own, as the desktop marks it (`dog-mark`). He is not one
-   * of the conversations and has no project, so the chat list and New's
+   * The chat is a long-lived agent's own, as the desktop marks it. It is not
+   * one of the conversations and has no project, so the chat list and New's
    * projects both leave the row out. Absent from every other chat.
    */
-  dog?: true;
-  /** A long-lived agent's own chat, which is in no list of chats or projects either. */
   resident?: true;
 }
 
@@ -317,7 +315,6 @@ export function readDesktopWorkspaces(rows: readonly unknown[]): DesktopWorkspac
         ? { projectFrecency: entry.projectFrecency, projectLastUsedAt: Number.isFinite(lastUsedAt) ? lastUsedAt : null }
         : {}),
       ...(settledAt !== null ? { settledAt } : {}),
-      ...(entry.dog === true ? { dog: true as const } : {}),
       ...(entry.resident === true ? { resident: true as const } : {}),
     });
   }

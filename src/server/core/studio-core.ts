@@ -179,10 +179,8 @@ import { sweepDataFolder } from './data-folder-sweep'
 import { beginChatMoveStatements, endChatMove, settleInterruptedChatMoves, undoChatMoveStatements } from './chat-moves'
 import { createSnapshotStorage } from '../db/snapshot-storage'
 import { conversationStorageSegment } from '../../main/conversation-index'
-import { studioStoreHome, workspaceStorePath } from '../../main/workspace-store'
-import { dogFolderIn, effectiveDogSettings, isDogFolder } from '../../shared/dog'
-import { STUDIO_HOME_DIR } from '../../shared/data-folder-names'
-import { createStudioDog } from './studio-dog'
+import { workspaceStorePath } from '../../main/workspace-store'
+import { retireDogChat } from './retired-dog-chat'
 import { createResidentsComputer, RESIDENTS_ENV } from '../residents/computer/residents-computer'
 import { capPermissionPreset } from '../../shared/policy/policy-limits'
 import { residentsBrowserAllowed } from '../../shared/residents'
@@ -236,8 +234,8 @@ import { STUDIO_DATABASE_FILENAME } from '../db/database'
 import { workspaceLastActiveAt } from '../../shared/workspace-lifecycle'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/public'
 
-// The client id that Dog's own model switches are sent under.
-const DOG_CLIENT_ID = 'studio-dog'
+// The client id that a switch of a long-lived agent's model is sent under.
+const RESIDENTS_CLIENT_ID = 'studio-residents'
 
 // The Studio core: the services the server owns (studio-server design, section
 // 4.1), composed once. The desktop builds it inside Electron main, from
@@ -631,7 +629,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const asked = conversations.listAgentModels({ providerId, cwd: key.workspaceRoot, probe: true }).catch(() => null)
       await Promise.race([asked, new Promise((resolve) => setTimeout(resolve, 10_000).unref())])
     }
-    const switched = await host.command(key, DOG_CLIENT_ID, randomUUID(), { kind: 'setModel', modelId })
+    const switched = await host.command(key, RESIDENTS_CLIENT_ID, randomUUID(), { kind: 'setModel', modelId })
     if (!switched.ok)
       void writeDiagnosticLog({
         level: 'warning',
@@ -641,45 +639,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       })
     return switched.ok
   }
-  // Dog, the app's orchestrator: his chat on this Studio, found by its
-  // record's mark and made the first time a window or an agent asks.
-  const dog = createStudioDog({
-    records: () => workspaceRegistry.getRecords(),
-    record: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
-    // Read when his chat is first made, long after both exist.
-    launch: (request) => conversationLaunchService.launch(request),
-    settings: () => effectiveDogSettings(agentLaunchSettings.get().dog),
-    // The CLIs installed here, as the pickers detect them: one looked at
-    // lately is answered from the cache, and any other is looked for now.
-    installedClis,
-    setModel: async (chat, modelId) => void (await setChatModel(chat, modelId)),
-    release: (chat) => {
-      workspaceSyncService.updateWorkspaceAgent(chat.workspaceId, chat.agentId, { dog: undefined }, 'system')
-      // Without his mark the old chat is no longer hidden, and the sidebar would
-      // file it under his folder as a project called "dog". It is settled
-      // instead, so that it stays in Settled chats and out of every list.
-      conversationLifecycle.settle(chat.workspaceId, true, 'system')
-    },
-    setAutoCompact: (workspaceId) => {
-      conversationLifecycle.setAutoCompact(workspaceId, true, 'system')
-    },
-    unsettle: (workspaceId) => {
-      conversationLifecycle.settle(workspaceId, false, 'system')
-    },
-    // Through the same bus a chat's own permission picker writes its record by.
-    setPermissionPreset: ({ workspaceId, agentId }, preset) => {
-      workspaceSyncService.updateWorkspaceAgent(
-        workspaceId,
-        agentId,
-        { cliPermissionPreset: preset, cliPermissionMode: undefined },
-        'system',
-      )
-    },
-    folder: () => {
-      const home = studioStoreHome()
-      return dogFolderIn(home, STUDIO_HOME_DIR)
-    },
-  })
   // The long-lived agents' chats and browser, on the server in their container alone.
   const residentsComputer =
     process.env[RESIDENTS_ENV] === '1'
@@ -713,17 +672,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           },
         })
       : null
-  // When the owner picks another model for Dog, his chat takes it from its
-  // next turn where it can (`followModel`); another CLI waits for his button.
-  let dogModel = JSON.stringify(agentLaunchSettings.get().dog?.model ?? null)
-  agentLaunchSettings.subscribe((record) => {
-    const next = JSON.stringify(record.settings.dog?.model ?? null)
-    if (next === dogModel) return
-    dogModel = next
-    dog.followModel().catch((error: unknown) => {
-      console.warn("[studio-core] Dog's model did not follow:", error instanceof Error ? error.message : error)
-    })
-  })
   // Who started an agent here, as its record keeps it.
   const agentStarterOf = ({ workspaceId, agentId }: { workspaceId?: string; agentId: string }) => {
     if (workspaceId) return workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.startedBy
@@ -907,16 +855,14 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // Every session start and turn, whoever sent it, finds the chat's folder
     // where it should be first: a slot the pool gave back is brought back.
     prepareChatFolder: worktrees.prepareChatFolder,
-    // Dog's chat is given his prompt and notes where a project's chat is given
-    // its knowledge base, which every chat runtime takes as standing
-    // instructions. His folder is in no project, so it has none of its own.
     knowledgeBaseFor: async (chat) => {
-      // A long-lived agent's chat is given its own in the same way.
-      const instruction = (await dog.instructionFor(chat)) ?? (await residentsComputer?.instructionFor(chat))
+      // A long-lived agent's chat is given its prompt and notes where a
+      // project's chat is given its knowledge base, which every chat runtime
+      // takes as standing instructions.
+      const instruction = await residentsComputer?.instructionFor(chat)
       return instruction ? { instruction } : knowledgeBases.forChat(chat)
     },
-    // Dog has his instructions in its place, so none is ever set or removed for him.
-    knowledgeBaseKeyFor: (chat) => (dog.isDogChat(chat) ? null : knowledgeBases.keyForChat(chat)),
+    knowledgeBaseKeyFor: (chat) => knowledgeBases.keyForChat(chat),
   })
   conversationRuntime.startIdleSweep(powerActivity)
   // The turns the last run left open end now, in their chats' logs, rather
@@ -1692,7 +1638,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // the chat's sessions end, its history goes to the new project's store, and
   // its agent starts there on the next turn. A move its agent asked for waits
   // on that agent's turn, as a settle does.
-  const chatMove = createConversationMove({
+  const conversationMove = createConversationMove({
     getRecord: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
     updateWorkspaceFields: (workspaceId, patch, actor) =>
       workspaceSyncService.updateWorkspaceFields(workspaceId, patch, actor),
@@ -1737,18 +1683,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Conversation move', message })
     },
   })
-  // No chat moves to Dog's working directory, which is not a project.
-  const conversationMove: typeof chatMove = {
-    ...chatMove,
-    move: async (workspaceId, folder, actor, caller) =>
-      isDogFolder(folder)
-        ? {
-            ok: false,
-            code: 'invalid_arguments',
-            message: copy.main.automation.conversationMove.thatIsWhereDogWorks,
-          }
-        : chatMove.move(workspaceId, folder, actor, caller),
-  }
   conversations.onEvent((event) => conversationMove.onConversationEvent(event))
 
   // The rest sweep (studio-settlement.ts): main settles a quiet chat and
@@ -2153,9 +2087,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     conversations,
     workspaceRecord: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
     enabledByDefault: () => effectiveAgentLaunchSettings(agentLaunchSettings.get()).autoCompactChats,
-    // Dog's chat compacts above the floor his settings name.
-    minTokensOf: (workspaceId, agentId) =>
-      dog.isDogChat({ workspaceId, agentId }) ? dog.settings().compactFloorTokens : undefined,
     createHost: (hostOptions) => createConversationHost(hostOptions),
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Auto compact', message })
@@ -2193,8 +2124,12 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
   })
   conversations.onEvent((event) => selfCompact.onConversationEvent(event))
-  // A chat of Dog's from before he had full permissions comes up in that mode.
-  dog.holdFullAccess()
+  retireDogChat({
+    records: () => workspaceRegistry.getRecords(),
+    unmark: ({ workspaceId, agentId }) =>
+      workspaceSyncService.updateWorkspaceAgent(workspaceId, agentId, { dog: undefined }, 'system'),
+    settle: (workspaceId) => conversationLifecycle.settle(workspaceId, true, 'system'),
+  })
   const stopFollowingAutoCompact = [
     workspaceRegistry.subscribe(() => autoCompact.recompute()),
     agentLaunchSettings.subscribe(() => autoCompact.recompute()),
@@ -2679,8 +2614,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     chatInvoker,
     /** Who started an agent here, as its record keeps it. */
     agentStarterOf,
-    /** Dog, the app's orchestrator: his chat on this Studio, and his settings. */
-    dog,
     /** The long-lived agents' chats and browser; null anywhere but in their container. */
     residentsComputer,
     /** Other environments' Studios, as this desktop's callers reach a chat one holds; null where it reaches none. */

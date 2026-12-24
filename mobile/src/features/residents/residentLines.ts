@@ -3,7 +3,7 @@ import type { ConversationRow } from "../../../../packages/conversation-timeline
 import type { DesktopAgents } from "../../api/residents";
 import { copy } from "../../../../src/shared/copy";
 
-// What the Agents screens say, and which of Dog's moves a face makes for each
+// What the Agents screens say, and which of the dog's moves a face makes for each
 // state. Pure, with no React Native, so the regression suite reads the same
 // rules.
 
@@ -11,7 +11,7 @@ const words = copy.phone.residents;
 
 export type ResidentClip = "working" | "waiting-for-input" | "sleep";
 
-/** The move of Dog's that a state wears (docs/design/long-lived-agents.md). */
+/** The move that a state wears (docs/design/long-lived-agents.md). */
 export function residentClip(state: Resident["state"]): ResidentClip {
   if (state === "working") return "working";
   return state === "asleep" ? "sleep" : "waiting-for-input";
@@ -45,23 +45,18 @@ export function residentSpoken(resident: Pick<Resident, "name" | "state" | "need
 
 export type AgentsGroup<S> = {
   session: S;
-  /** Whether Dog is first in it. */
-  dog: boolean;
-  /** Whether the desktop's agents are on, so that one can be made there. */
-  on: boolean;
   residents: Resident[];
 };
 
-/** The desktops with something to list, each with Dog first while he is on. */
+/** The desktops whose agents are on, each with its own. */
 export function agentsGroups<S>(desktops: readonly { session: S; agents: DesktopAgents }[]): AgentsGroup<S>[] {
   return desktops.flatMap(({ session, agents }) => {
-    const on = agents.residents?.availability === "on";
-    if (!on && !agents.dog) return [];
-    return [{ session, dog: agents.dog, on, residents: on ? agents.residents!.residents : [] }];
+    const snapshot = agents.residents;
+    return snapshot?.availability === "on" ? [{ session, residents: snapshot.residents }] : [];
   });
 }
 
-/** Whether the Agents button takes the place of Dog's: once agents are on, on any paired desktop. */
+/** Whether agents are on at any paired desktop, which is what the way to them is shown for. */
 export function agentsAreOn(desktops: readonly { agents: DesktopAgents }[]): boolean {
   return desktops.some(({ agents }) => agents.residents?.availability === "on");
 }

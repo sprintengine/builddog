@@ -5,9 +5,9 @@ import type { ResidentLook } from '../../../../../packages/studio-protocol/src/p
 /**
  * What an agent's page tells the ordinary chat view about the chat that it
  * shows there: draw it as bubbles, with this face at its foot, and this under
- * the last message. `face` is null for Dog, who has his own.
+ * the last message.
  */
-export type ResidentChat = { face: { name: string; look: ResidentLook } | null; foot: ReactNode }
+export type ResidentChat = { face: { name: string; look: ResidentLook }; foot: ReactNode }
 
 export const ResidentChatContext = createContext<ResidentChat | null>(null)
 

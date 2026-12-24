@@ -316,12 +316,6 @@ test('settingsSlice', async () => {
   )
 
   assert.deepEqual(normalizeRecentWorkspaceFolders(['/A', '/a/', '/B'], ['/C', '/b']), ['/A', '/B', '/C'])
-  // Dog's working directory is not a project: one that an earlier build
-  // remembered is dropped as the list is read, and none is added.
-  assert.deepEqual(
-    normalizeRecentWorkspaceFolders(['/Users/dev/.builddog/dog', '/Users/dev/app'], ['/Users/dev/.builddog/dog/']),
-    ['/Users/dev/app'],
-  )
   // A folder in a WSL distribution is one project under either name of its share.
   assert.deepEqual(
     normalizeRecentWorkspaceFolders(

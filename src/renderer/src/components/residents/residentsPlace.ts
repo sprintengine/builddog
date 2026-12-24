@@ -10,7 +10,6 @@ import { residentOfChat } from '../../studio/residents'
 // keeps it, since two desktops can both have agents.
 
 export type ResidentsPlace =
-  | { kind: 'dog' }
   | { kind: 'resident'; route: string; id: string }
   | { kind: 'edit'; route: string; id: string }
   | { kind: 'new'; route: string }

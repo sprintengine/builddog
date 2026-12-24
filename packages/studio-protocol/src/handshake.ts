@@ -542,14 +542,6 @@ export const STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY = 'chat-container-setup' as 
 export const STUDIO_CONTAINER_CHAT_LIST_CAPABILITY = 'container-chat-list' as const
 
 /**
- * Dog, the app's orchestrator (`dog.ts`): `dog.chat` finds the Studio's own
- * chat for Dog, or starts it the first time, so every window of the owner's
- * opens the same chat. An owner's. A Studio before it offers no Dog, and a
- * window shows no button for him there.
- */
-export const STUDIO_DOG_CAPABILITY = 'dog' as const
-
-/**
  * The person's long-lived agents (`residents.ts`): who they are, what they are
  * doing and the routines that wake them. An owner's. Offered by a desktop's
  * server, and by none that runs inside a container or on another machine.
@@ -562,15 +554,6 @@ export const STUDIO_RESIDENTS_CAPABILITY = 'residents' as const
  * only by the server in their container.
  */
 export const STUDIO_RESIDENT_COMPUTER_CAPABILITY = 'resident-computer' as const
-
-/**
- * `workspaces.list` marks Dog's own chat (`StudioWorkspace.dog`), so that a
- * client knows him by the mark and keeps his chat out of its lists of chats
- * and projects. A Studio before it marks nothing: a client there knows his
- * chat's thread by the folder it runs in, as it did, and lists it as the
- * ordinary chat that the Studio says it is.
- */
-export const STUDIO_DOG_MARK_CAPABILITY = 'dog-mark' as const
 
 /**
  * `conversation.create` takes `mode` (`plan` or `ask`): the mode every turn of
@@ -872,9 +855,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_CHAT_CONTAINERS_CAPABILITY,
   STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY,
   STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
-  STUDIO_DOG_CAPABILITY,
   STUDIO_EXTENSION_UPLOAD_CAPABILITY,
-  STUDIO_DOG_MARK_CAPABILITY,
   STUDIO_SHARED_PLACES_CAPABILITY,
   STUDIO_EDITOR_STATE_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUP_CAPABILITY,

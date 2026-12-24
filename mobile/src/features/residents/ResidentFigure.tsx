@@ -9,7 +9,7 @@ import { useClipMotion, type DogClip } from "../dog/clipMotion";
 
 // The face of one of the person's agents, from the parts that they chose
 // (src/shared/resident-drawing.ts), which the desktop draws from too. It moves
-// with Dog's own clips, and holds still when less motion is asked for.
+// with the dog's own clips, and holds still when less motion is asked for.
 
 const VIEW_BOX = RESIDENT_VIEW_BOX.join(" ");
 const [, , WIDTH, HEIGHT] = RESIDENT_VIEW_BOX;
@@ -30,7 +30,7 @@ export const ResidentFigure = memo(function ResidentFigure({
   onClipEnd?: () => void;
 }) {
   const part = useClipMotion({ clip, size, box: RESIDENT_VIEW_BOX, still, onClipEnd });
-  // Dog's glad eyes, for the moment that he is petted, are a shape of his own:
+  // The glad eyes, for the moment that he is petted, are a shape of his own:
   // a face keeps the eyes that the person chose.
   const face = residentFace(look, drawing.clips[clip].eyes === "shut");
   // The head turns the ears and the eyes with it, so its own layer does not turn again.

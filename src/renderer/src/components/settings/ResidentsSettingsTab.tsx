@@ -4,17 +4,20 @@
 // them with no window open. A managed policy can forbid them, and then the
 // page says who does.
 
-import { useEffect, useState, type JSX } from 'react'
+import { useEffect, useMemo, useState, type JSX } from 'react'
 
 import type { ResidentsSettings } from '../../../../shared/residents'
 import { residentsAvailability } from '../../../../shared/residents'
-import { dogDefaultModel } from '../../../../shared/dog'
+import { residentsDefaultModel } from '../../../../shared/cli-model-catalog'
+import { conversationProviderForCli } from '../../../../shared/conversation-harness'
+import type { AgentCli } from '../../../../shared/workspace'
 import { agentSettingsApi } from '../../studio/agentSettings'
 import { useManagedPolicy } from '../../studio/managedPolicy'
 import { residentsApi, useResidentDesktops } from '../../studio/residents'
 import { showToast } from '../../store/toastStore'
-import { OutlineButton, useConfirmDialog } from '../ui'
-import { ChatModelRow } from './DogSettingsTab'
+import { useWorkspaceStore } from '../../store/workspaceStore'
+import { CliModelPickerButton, OutlineButton, useConfirmDialog } from '../ui'
+import { selectAgentCliCatalog } from '../workspace/newWorkspace/cliRuntimeOptions'
 import { SettingCard, SettingsPageHeader, SettingsRow, SettingToggle } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
 
@@ -97,10 +100,9 @@ export function ResidentsSettingsTab(): JSX.Element {
           disabled={forbidden}
         />
         {on ? (
-          <ChatModelRow
+          <ModelRow
             // Their computer has CLIs of its own, so what is installed on this one does not matter.
-            model={stored?.model ?? dogDefaultModel({})}
-            help={words.modelHelp}
+            model={stored?.model ?? residentsDefaultModel({})}
             onChange={(model) => update({ model })}
           />
         ) : null}
@@ -113,5 +115,47 @@ export function ResidentsSettingsTab(): JSX.Element {
         ) : null}
       </SettingCard>
     </div>
+  )
+}
+
+/** The CLI and model that their chats run on. */
+function ModelRow({
+  model,
+  onChange,
+}: {
+  model: { cli: string; model: string }
+  onChange: (model: { cli: string; model: string }) => void
+}): JSX.Element {
+  const cliRuntimes = useWorkspaceStore((s) => s.appSettings.cliRuntimes)
+  const cliModelCatalog = useWorkspaceStore((s) => s.appSettings.cliModelCatalog)
+  const pluginCatalogEntries = useWorkspaceStore((s) => s.pluginCatalogEntries)
+  const pluginCatalogStatus = useWorkspaceStore((s) => s.pluginCatalogStatus)
+  const cliAvailability = useWorkspaceStore((s) => s.cliAvailability)
+  const cliAvailabilityStatus = useWorkspaceStore((s) => s.cliAvailabilityStatus)
+  // The CLIs that run as a chat, since theirs are chats. Not an agent that the
+  // person added: these work through BuildDog's tools, which nothing says it can use.
+  const options = useMemo(
+    () =>
+      selectAgentCliCatalog(
+        pluginCatalogStatus,
+        pluginCatalogEntries,
+        cliRuntimes,
+        { map: cliAvailability, status: cliAvailabilityStatus },
+        cliModelCatalog,
+      ).filter((option) => conversationProviderForCli(option.value) !== null && !option.chatOnly),
+    [pluginCatalogStatus, pluginCatalogEntries, cliRuntimes, cliAvailability, cliAvailabilityStatus, cliModelCatalog],
+  )
+  return (
+    <SettingsRow label={words.model} help={words.modelHelp}>
+      <CliModelPickerButton
+        ariaLabel={words.model}
+        options={options}
+        cli={model.cli as AgentCli}
+        effectiveModelFor={(cli) => (cli === model.cli ? model.model : undefined)}
+        onSelectCli={(cli) => onChange({ cli, model: model.cli === cli ? model.model : '' })}
+        // No model picked is the CLI's own default, kept as an empty model.
+        onSelectModel={(cli, picked) => onChange({ cli, model: picked ?? '' })}
+      />
+    </SettingsRow>
   )
 }

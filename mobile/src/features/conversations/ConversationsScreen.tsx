@@ -98,7 +98,7 @@ const LIST_POLL_MS = 120_000;
 /**
  * Home: chats across every paired desktop, in the desktop sidebar's shape
  * (design 2026-09-29-desktop-chat-parity, part five). The dog mark leads
- * the top bar, with Dog's face (while he is on), search, the bell and Settings
+ * the top bar, with the way to the person's agents (while they are on), search, the bell and Settings
  * beside it; New floats over the list. Search grows out of its button across the bar (`ExpandingSearch`),
  * so the list starts right under the bar. Grouping by project, by date or by
  * connection, and whether each row takes two lines or one, are settings, not
@@ -178,7 +178,7 @@ export function ConversationsScreen({
     chatRowStyle,
     chatLineDetail,
   } = useChats();
-  const { session, sessions } = useSessionData();
+  const { sessions } = useSessionData();
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
   const content = useListContentStyle(space["2xs"]);
@@ -520,8 +520,8 @@ export function ConversationsScreen({
           pointerEvents={search.open ? "none" : "auto"}
           style={[styles.trailing, { opacity: search.buttonsOpacity }]}
         >
-          {/* The person's agents, once they are on. Until then Dog, of the desktop that the phone is looking at. */}
-          <AgentsButton onOpenAgents={onOpenAgents} onOpenDog={onOpen} session={session} sessions={sessions} />
+          {/* The person's agents, once they are on. */}
+          <AgentsButton onOpenAgents={onOpenAgents} sessions={sessions} />
           <CircleButton
             active={search.open}
             icon={<SearchIcon size={iconSize.md} tone="textPrimary" />}
@@ -1469,7 +1469,7 @@ const createStyles = (theme: Theme) => {
     list: {
       flex: 1,
     },
-    // Up to six round buttons (Dog, search, scheduled, the bell, an update
+    // Up to six round buttons (the agents, search, scheduled, the bell, an update
     // and Settings) beside the mark on a 360 pt phone: 4 pt between the
     // 44 pt targets puts the 40 pt discs 8 pt apart, and fits all six in the
     // bar's 320 pt with the mark. At 8 pt they ran 20 pt over and covered it.

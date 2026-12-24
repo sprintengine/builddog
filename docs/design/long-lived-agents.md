@@ -23,14 +23,12 @@ runs.
   a person then signs in to a website once and the machine holds one browser.
 - An agent's face shows whether it is working.
 - The phone has the whole feature.
-- The feature has a switch, as Dog has, and a managed policy can turn it off.
+- The feature has a switch, and a managed policy can turn it off.
 - Each agent has its own painting.
 
 Decided while building, for the owner to overrule:
 
-- It is off until it is turned on, as Dog is.
-- Dog stays on the desktop, outside the container, because he runs the
-  person's other chats. While both are on, he is the first in the list.
+- It is off until it is turned on.
 - The agents' container has its own logins volume, apart from the one that
   chat containers share. An agent that reads the open web therefore cannot
   read the person's GitHub login. The cost is one more sign-in to the AI
@@ -249,8 +247,7 @@ type ResidentsSnapshot = {
 Every method but `residents.list` also takes a `commandId`, and is carried out
 once for it.
 
-Topic `residents.changed` carries the whole snapshot. Every one is an owner's,
-as `dog.chat` is.
+Topic `residents.changed` carries the whole snapshot. Every one is an owner's.
 
 On the server in the container, capability `resident-computer`:
 
@@ -293,8 +290,7 @@ Coordinates are in the page's own pixels, as `width` and `height` of the frame.
 
 ## How it looks
 
-- **Rail.** One glyph, Agents, in Dog's place. With only Dog on, Dog's button
-  stays as it was. The glyph is there while this desktop's agents are on or a
+- **Rail.** One glyph, Agents, under Extensions. The glyph is there while this desktop's agents are on or a
   paired desktop of the owner's has some. A policy against agents on this
   desktop hides both.
 - **List.** The column beside the rail lists the agents: face, name, and one
@@ -310,7 +306,8 @@ Coordinates are in the page's own pixels, as `width` and `height` of the frame.
   snout, painting), "What should it look after?", Surprise me and Create. The
   parts are in `resources/brand/mascot/dog-parts.json`, beside the drawing that
   they vary, and the phone reads the same file.
-- **Chat.** Bubbles, as Dog's thread, on the agent's painting. The painting is
+- **Chat.** Bubbles, as a text-message thread, on the agent's painting. None of
+  its steps shows, and one line says what it is doing while it works. The painting is
   there under every theme. A routine's message is a line across the thread
   with the routine's name, not a bubble. The chat is on the Agents page only,
   and the container's chats are left out of every other list of chats.

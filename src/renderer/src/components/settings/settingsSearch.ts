@@ -47,7 +47,6 @@ const SECTION_TERMS: Readonly<Record<string, string>> = {
   dictation: 'voice speech microphone talk transcribe',
   shortcuts: 'keyboard keybindings hotkeys keys bindings',
   agents: 'cli runtime models permissions',
-  dog: 'orchestrator mascot pet assistant',
   browser: 'web pages tabs',
   worktrees: 'git branches pool disk space checkout',
   git: 'github gh token pull requests source control version issues tickets trackers backlog board commits',
@@ -76,6 +75,7 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   { tab: 'appearance', label: words.chatAppearanceRows.chatWidth, terms: 'column wide narrow' },
   { tab: 'appearance', label: words.chatAppearanceRows.clock, terms: 'time 12 24 hour' },
   { tab: 'appearance', label: words.settingsPanel.agentCharacters, terms: 'files tree' },
+  { tab: 'appearance', label: words.settingsPanel.dog, terms: 'pet mascot puppy show' },
   { tab: 'appearance', label: words.fontAppearanceRows.interfaceFont, terms: 'typeface text size' },
   { tab: 'appearance', label: words.fontAppearanceRows.codeFont, terms: 'monospace typeface text size' },
 
@@ -133,13 +133,10 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
     terms: 'approvals allow rules revoke',
   },
 
-  // Dog
-  { tab: 'dog', label: words.settingsPanel.dog, terms: 'pet mascot puppy show' },
-  { tab: 'dog', label: words.dogSettingsTab.model, terms: 'orchestrator' },
+  // The long-lived agents
   { tab: 'residents', label: words.residentsSettingsTab.yourAgents, terms: 'long-lived agents stay routine face' },
   { tab: 'residents', label: words.residentsSettingsTab.model, terms: 'agents' },
   { tab: 'residents', label: words.residentsSettingsTab.deleteComputer, terms: 'container docker browser logins' },
-  { tab: 'dog', label: words.dogSettingsTab.compactHisChatAbove, terms: 'compaction cache tokens' },
 
   // Browser
   { tab: 'browser', label: words.agentBrowserSettings.builtInBrowser, terms: 'web pages' },

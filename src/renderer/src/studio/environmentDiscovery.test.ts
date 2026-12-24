@@ -272,27 +272,6 @@ test('a machine too old to keep a file is refused before any chat is made there'
   assert.equal(box.creates.length, 0, 'no empty chat is left there')
 })
 
-test('a browse reads which chat is Dog’s from its mark alone', async () => {
-  const listed = [
-    { id: 'w-dog', name: 'Dog', folderPath: '/Users/dev/.builddog/dog', dog: true },
-    // A chat that lost his mark still stands in his folder, and is an ordinary chat.
-    { id: 'w-old', name: 'Dog', folderPath: '/Users/dev/.builddog/dog' },
-    { id: 'w-app', name: 'Port the parser', folderPath: '/Users/dev/app' },
-  ]
-  const browse = await browseEnvironmentThrough(MACHINE, (work) =>
-    work({
-      supports: () => true,
-      grant: { scopes: ['workspaces:read'], owner: true },
-      rpc: { 'workspaces.list': async () => ({ workspaces: listed }) },
-    } as never),
-  )
-  assert.deepEqual(Object.fromEntries(browse.workspaces.map((workspace) => [workspace.id, workspace.dog])), {
-    'w-dog': 'marked',
-    'w-old': undefined,
-    'w-app': undefined,
-  })
-})
-
 test('a browse reads the layout a chat opens with, and passes over one that is not a layout', async () => {
   const openLayout = {
     type: 'row',

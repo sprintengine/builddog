@@ -72,11 +72,6 @@ export type MeshWorkspace = {
    * What the chat's row draws, as its machine's record says (`chat-rows`).
    */
   row?: MeshWorkspaceRow
-  /**
-   * The chat is Dog's own (shared/dog.ts): its machine's list says so
-   * (`dog-mark`), and it is in no list of chats or projects here.
-   */
-  dog?: 'marked'
   /** The chat is a long-lived agent's own (shared/residents.ts), which is in no list of chats or projects either. */
   resident?: true
 }

@@ -671,7 +671,6 @@ export function AppNavigator() {
             // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpen={(target) => navigation.navigate("Resident", target)}
             // not-copy: this is a route name that the navigator matches, and no person reads it.
-            onOpenDog={(target) => navigation.navigate("Conversation", target)}
             onMake={(target) => navigation.navigate("ResidentMaker", target)}
           />
         )}

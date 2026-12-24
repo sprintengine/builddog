@@ -15,12 +15,11 @@ import { useEnvironmentReach } from '../../hooks/useEnvironmentReach'
 import { useFollowWindowEnvironments } from '../../hooks/useFollowWindowEnvironments'
 import { fakePairedStudios, type PairedStudiosDouble } from '../../studio/environmentStudio.double'
 import { useToastStore } from '../../store/toastStore'
-import { useWorkspaceStore } from '../../store/workspaceStore'
 import { ConfirmDialogProvider } from '../ui'
 import { isResidentsEnvironment } from '../../studio/residents'
 import { ResidentChatContext, useResidentChat } from './residentChat'
 import { ResidentFigure } from './ResidentFigure'
-import { DogThreadRow } from '../panels/agentChat/dogThreadRow'
+import { ResidentThreadRow } from '../panels/agentChat/residentThreadRow'
 import { CONTAINER, LOOK, OWN, PAIRED, residentOf, snapshotOf, viewOf } from './residents.double'
 import ResidentsPage from './ResidentsPage'
 import { ResidentsRailButton } from './ResidentsRailButton'
@@ -45,18 +44,12 @@ vi.mock('../panels/AgentChatView', () => ({
     return (
       <div
         data-chat={`${chat.environment?.route ?? 'local'}/${chat.chatId}/${agentId}`}
-        data-face={resident?.face?.name}
+        data-face={resident?.face.name}
       >
         {resident?.foot}
       </div>
     )
   },
-}))
-vi.mock('../../studio/dogChat', () => ({
-  windowOpensDog: async () => true,
-  openDogChat: async () => 'w-dog',
-  tellStudioDogIs: () => undefined,
-  askDogChat: async () => ({ workspaceId: 'w-dog', agentId: 'a-dog' }),
 }))
 
 let root: Root
@@ -97,9 +90,6 @@ beforeEach(() => {
   )
   serve()
   goToResidentsPlace(null)
-  useWorkspaceStore.setState((state) => {
-    state.appSettings.appearance.dog = false
-  })
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -140,34 +130,22 @@ const rowNamed = (name: string) =>
     [...each.querySelectorAll('span')].some((span) => span.textContent === name),
   )
 const railLabels = () => [...host.querySelectorAll('button')].map((each) => each.getAttribute('aria-label'))
-const rail = <ResidentsRailButton active={false} onOpen={() => undefined} onSelectDog={() => undefined} />
-const dogOn = () =>
-  useWorkspaceStore.setState((state) => {
-    state.appSettings.appearance.dog = true
-  })
+const rail = <ResidentsRailButton active={false} onOpen={() => undefined} />
 
-test('the rail has the Agents glyph while they are on, only Dog’s own button without them, and nothing with neither', async () => {
-  dogOn()
+test('the rail has their button while they are on, and nothing without them', async () => {
   await show(rail)
   expect(railLabels()).toEqual(['Agents'])
   await push('residents.changed', snapshotOf({ availability: 'off', residents: [] }))
   await settle()
-  expect(railLabels()).toEqual(['Open Dog chat'])
-  await act(async () =>
-    useWorkspaceStore.setState((state) => {
-      state.appSettings.appearance.dog = false
-    }),
-  )
   expect(railLabels()).toEqual([])
 })
 
-test('a paired desktop takes Dog’s place on the rail only once it has an agent', async () => {
-  dogOn()
+test('a paired desktop puts the button on the rail only once it has an agent', async () => {
   serve([OWN, PAIRED])
   studio.answers['residents.list'] = (_params, connection) =>
     snapshotOf({ availability: connection === 'local' ? 'off' : 'on', residents: [] })
   await show(rail)
-  expect(railLabels()).toEqual(['Open Dog chat'])
+  expect(railLabels()).toEqual([])
   // This desktop's own switch is enough, since the page is where the first one is made.
   studio.answers['residents.list'] = () => snapshotOf({ residents: [] })
   await push('residents.changed', snapshotOf({ residents: [] }))
@@ -211,8 +189,7 @@ test('a policy against agents on this desktop hides a paired desktop’s too', a
   expect(railLabels()).toEqual([])
 })
 
-test('the list has Dog first, says who needs the person in words, and names a paired desktop over its agents', async () => {
-  dogOn()
+test('the list says who needs the person in words, and names a paired desktop over its agents', async () => {
   serve([OWN, CONTAINER, PAIRED])
   studio.answers['residents.list'] = (_params, connection) =>
     connection === 'mini'
@@ -220,7 +197,6 @@ test('the list has Dog first, says who needs the person in words, and names a pa
       : snapshotOf({ residents: [residentOf({ state: 'needs-you', needs: 'Sign in to the shop' })] })
   await show()
   const text = host.querySelector('aside')!.textContent!
-  expect(text.indexOf('Dog')).toBeLessThan(text.indexOf('Biscuit'))
   expect(text).toContain('Needs you: Sign in to the shop')
   expect(host.querySelector('section[aria-label="mac-mini"]')!.textContent).toContain('Moss')
   expect(rowNamed('Moss')!.querySelector('[data-resident-clip]')!.getAttribute('data-resident-clip')).toBe('sleep')
@@ -505,8 +481,8 @@ test('a routine’s message is a line with its name, not the person’s bubble',
   const text = '[Routine: Check the sites]\n\nSee that all four are up.'
   const row = { kind: 'user', id: 'u', entry: { kind: 'user', id: 'u', text } } as never
   await show(
-    <ResidentChatContext.Provider value={{ face: null, foot: null }}>
-      <DogThreadRow row={row} chrome={{} as never} />
+    <ResidentChatContext.Provider value={{ face: { name: 'Biscuit', look: LOOK }, foot: null }}>
+      <ResidentThreadRow row={row} chrome={{} as never} />
     </ResidentChatContext.Provider>,
   )
   const line = host.querySelector('[data-routine-message]')!

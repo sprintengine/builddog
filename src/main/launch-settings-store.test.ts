@@ -9,6 +9,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'fs/promises'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { test } from 'vitest'
+import { AGENT_LAUNCH_SETTINGS_SCHEMA_VERSION } from '../../packages/studio-protocol/src/public'
 import type { McpServerConfig } from '../shared/agent-state'
 import type { AgentLaunchSettings, AgentLaunchSettingsRecord } from '../shared/launch-settings'
 import { effectiveAgentLaunchSettings, parseAgentLaunchSettingsRecord } from '../shared/launch-settings'
@@ -369,4 +370,14 @@ test('every answer says whether its record is on disk', async () => {
     assert.equal(await store.update({ lastSelectedCli: 'codex' }, 'ui').persisted, true, 'a no-op on a saved record')
     assert.equal((await harness.create().getSnapshot()).persisted, true, 'a record read back after a restart')
   })
+})
+
+test('a record that still holds the settings of the orchestrator that was removed loads without them', () => {
+  const read = parseAgentLaunchSettingsRecord({
+    schemaVersion: AGENT_LAUNCH_SETTINGS_SCHEMA_VERSION,
+    revision: 3,
+    settings: { ...settings(), dog: { enabled: true, model: null, compactFloorTokens: 50_000 } },
+  })
+  assert.equal(read?.settings.lastSelectedCli, 'claude-code')
+  assert.equal('dog' in read!.settings, false)
 })

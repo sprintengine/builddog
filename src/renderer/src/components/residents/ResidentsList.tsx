@@ -4,7 +4,6 @@ import type { Resident } from '../../../../../packages/studio-protocol/src/publi
 import { copy } from '../../../../shared/copy'
 import { residentsApi, type ResidentDesktop } from '../../studio/residents'
 import { showToast } from '../../store/toastStore'
-import { DogFigure } from '../dog/DogFigure'
 import { ContextMenu, IconButton, MenuItem, RowButton, Tooltip, useConfirmDialog } from '../ui'
 import { ComposerPlusGlyph } from '../ui/ComposerGlyphs'
 import { ResidentFigure, residentClip } from './ResidentFigure'
@@ -20,18 +19,14 @@ export function residentLine(resident: Pick<Resident, 'state' | 'needs' | 'lastL
   return resident.lastLine ?? words.notStarted
 }
 
-// The column beside the rail: Dog first while he is on, then this desktop's
-// agents, then each paired desktop's under its name. A face does what its agent
+// The column beside the rail: this desktop's agents, then each paired desktop's under its name. A face does what its agent
 // does, and one that needs the person says so in its line.
 export function ResidentsList({
   desktops,
-  dog,
   place,
   onPick,
 }: {
   desktops: readonly ResidentDesktop[]
-  /** Whether Dog is on. */
-  dog: boolean
   place: ResidentsPlace | null
   /** Something was picked, so a narrow window shows it. */
   onPick: () => void
@@ -97,14 +92,6 @@ export function ResidentsList({
             </span>
             <span className="text-body">{words.newAgent}</span>
           </RowButton>
-        ) : null}
-        {dog ? (
-          <ListRow
-            name={copy.dog.dogSidebarButton.dog}
-            selected={place?.kind === 'dog'}
-            onClick={() => go({ kind: 'dog' })}
-            face={<DogFigure clip="waiting-for-input" size={FACE} />}
-          />
         ) : null}
         {own ? rows(own) : null}
       </div>
