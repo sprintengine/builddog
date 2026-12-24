@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { PreviewPort, PreviewSummary } from '../../../../../../shared/web-client'
 import { GhostButton, IconButton, PrimaryButton } from '../../../ui/Buttons'
@@ -8,6 +8,7 @@ import { Input } from '../../../ui/Input'
 import { RefreshIcon } from '../../../ui/RefreshIcon'
 import { Select } from '../../../ui/Select'
 import { copy } from '../../../../../../shared/copy'
+import { errorMessage } from '../../../../../../shared/errors'
 import { closePreview, listPreviewPorts, onPreviewsChanged, openPreview } from '../../../../studio/webTab'
 
 // The web client's preview pane (phase 9 spec, 3.6; R77): what a browser tab
@@ -31,7 +32,6 @@ function portLabel(port: PreviewPort): string {
 }
 
 export function PreviewTab({ active }: { active: boolean }): React.JSX.Element {
-  const helpId = useId()
   const [ports, setPorts] = useState<PreviewPort[] | null>(null)
   const [typedPort, setTypedPort] = useState('')
   const [opened, setOpened] = useState<Opened | null>(null)
@@ -46,7 +46,7 @@ export function PreviewTab({ active }: { active: boolean }): React.JSX.Element {
     try {
       setPorts((await listPreviewPorts()).ports)
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
+      setError(errorMessage(failure))
     }
   }, [])
 
@@ -93,7 +93,7 @@ export function PreviewTab({ active }: { active: boolean }): React.JSX.Element {
       setSrc(answer.enterUrl)
       setFrameKey((key) => key + 1)
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
+      setError(errorMessage(failure))
     }
   }
 
@@ -203,7 +203,7 @@ export function PreviewTab({ active }: { active: boolean }): React.JSX.Element {
               ? copy.workspace.pane.browser.previewTab.noAgentIsRunningA
               : copy.workspace.pane.browser.previewTab.chooseADevServerTo
           }
-          body={<span id={helpId}>{copy.workspace.pane.browser.previewTab.previewsCanTReachStudio}</span>}
+          body={copy.workspace.pane.browser.previewTab.previewsCanTReachStudio}
           action={
             ports && ports.length > 0 ? (
               <PrimaryButton onClick={() => void open(ports[0].port, false)}>

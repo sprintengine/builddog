@@ -5,6 +5,7 @@ import { showToast } from '../../../../store/toastStore'
 import { useWindowActive } from '../../../../utils/windowActivity'
 import { EmptyState, IconButton, RowButton } from '../../../ui'
 import { useTailnetShares } from './useTailnetShares'
+import { StrokeGlyph } from './StrokeGlyph'
 import { copy as appCopy } from '../../../../../../shared/copy'
 
 // A browser tab with nowhere to go yet: the start page. Two groups, headings
@@ -45,14 +46,6 @@ function useLocalServers(workspaceId: string, active: boolean): LocalServer[] | 
     }
   }, [active, windowActive, workspaceId])
   return servers
-}
-
-function Glyph({ d }: { d: string }) {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" className="icon-sm" aria-hidden="true">
-      <path d={d} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
 }
 
 // A globe for "publish on the tailnet", a struck globe for "stop", a pair of
@@ -155,7 +148,7 @@ export function BrowserStartPage({ workspaceId, active, recentUrls, onOpen }: Br
                         })
                       }}
                     >
-                      <Glyph d={COPY} />
+                      <StrokeGlyph d={COPY} />
                     </IconButton>
                   ) : null}
                   <IconButton
@@ -203,7 +196,7 @@ export function BrowserStartPage({ workspaceId, active, recentUrls, onOpen }: Br
                       })()
                     }}
                   >
-                    <Glyph d={sharedUrl ? UNSHARE : SHARE} />
+                    <StrokeGlyph d={sharedUrl ? UNSHARE : SHARE} />
                   </IconButton>
                 </div>
               </div>

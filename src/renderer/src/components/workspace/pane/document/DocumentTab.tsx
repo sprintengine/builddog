@@ -5,6 +5,7 @@ import { maskMarkdownFrontmatter } from '../../../../utils/markdownFrontmatter'
 import { basename } from '../../../../utils/paths'
 import { CopyGlyphButton, InlineNotice, PanelHeader, Spinner } from '../../../ui'
 import { filesApi } from '../../../../studio/files'
+import { errorMessage } from '../../../../../../shared/errors'
 import { copy } from '../../../../../../shared/copy'
 
 // A markdown file read in the workspace pane: a plan an agent proposed, opened
@@ -38,7 +39,7 @@ export function DocumentTab({ tab, active }: DocumentTabProps) {
         if (!cancelled) setRead({ path, content })
       })
       .catch((error: unknown) => {
-        if (!cancelled) setRead({ path, error: error instanceof Error ? error.message : String(error) })
+        if (!cancelled) setRead({ path, error: errorMessage(error) })
       })
     return () => {
       cancelled = true

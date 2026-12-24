@@ -4,6 +4,7 @@ import type { BrowserTabState } from '../../../../../../shared/browser'
 import { normalizeBrowserUrlInput } from '../../../../../../shared/browser'
 import { IconButton, Input, Tooltip } from '../../../ui'
 import { isImeKey } from '../../../../utils/imeKey'
+import { StrokeGlyph } from './StrokeGlyph'
 import { copy } from '../../../../../../shared/copy'
 
 // The browser tab's one band of chrome (panel-header geometry, 34px): back ·
@@ -27,14 +28,6 @@ type BrowserToolbarProps = {
   onAfterSubmit?: () => void
   /** The right cluster: inspect, screenshot, the view menu. */
   trailing?: React.ReactNode
-}
-
-function Glyph({ d, className }: { d: string; className?: string }) {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" className={className ?? 'icon-sm'} aria-hidden="true">
-      <path d={d} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
 }
 
 const BACK = 'M10 3.5 5.5 8l4.5 4.5'
@@ -87,7 +80,7 @@ export const BrowserToolbar = forwardRef<BrowserToolbarHandle, BrowserToolbarPro
           aria-label={copy.workspace.pane.browser.browserToolbar.back}
           disabled={!state?.canGoBack}
         >
-          <Glyph d={BACK} />
+          <StrokeGlyph d={BACK} />
         </IconButton>
       </Tooltip>
       <Tooltip content={copy.workspace.pane.browser.browserToolbar.forward} placement="bottom">
@@ -96,13 +89,13 @@ export const BrowserToolbar = forwardRef<BrowserToolbarHandle, BrowserToolbarPro
           aria-label={copy.workspace.pane.browser.browserToolbar.forward}
           disabled={!state?.canGoForward}
         >
-          <Glyph d={FORWARD} />
+          <StrokeGlyph d={FORWARD} />
         </IconButton>
       </Tooltip>
       {loading ? (
         <Tooltip content={copy.workspace.pane.browser.browserToolbar.stop} placement="bottom">
           <IconButton onClick={onStop} aria-label={copy.workspace.pane.browser.browserToolbar.stopLoading}>
-            <Glyph d={STOP} />
+            <StrokeGlyph d={STOP} />
           </IconButton>
         </Tooltip>
       ) : (
@@ -112,7 +105,7 @@ export const BrowserToolbar = forwardRef<BrowserToolbarHandle, BrowserToolbarPro
             aria-label={copy.workspace.pane.browser.browserToolbar.reload}
             disabled={!hasPage}
           >
-            <Glyph d={RELOAD} />
+            <StrokeGlyph d={RELOAD} />
           </IconButton>
         </Tooltip>
       )}
@@ -152,7 +145,7 @@ export const BrowserToolbar = forwardRef<BrowserToolbarHandle, BrowserToolbarPro
           aria-label={copy.workspace.pane.browser.browserToolbar.openInSystemBrowser}
           disabled={!hasPage}
         >
-          <Glyph d={EXTERNAL} />
+          <StrokeGlyph d={EXTERNAL} />
         </IconButton>
       </Tooltip>
       {trailing}
