@@ -2,9 +2,9 @@ import { useState, type JSX, type ReactNode } from 'react'
 
 import type { Resident } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
-import { residentsApi, type ResidentDesktop } from '../../studio/residents'
+import { ownDesktopName, residentsApi, type ResidentDesktop, type ResidentHome } from '../../studio/residents'
 import { showToast } from '../../store/toastStore'
-import { ContextMenu, IconButton, MenuItem, RowButton, Tooltip, useConfirmDialog } from '../ui'
+import { ContextMenu, MenuItem, RowButton, useConfirmDialog } from '../ui'
 import { ComposerPlusGlyph } from '../ui/ComposerGlyphs'
 import { ResidentFigure, residentClip } from './ResidentFigure'
 import { goToResidentsPlace, type ResidentsPlace } from './residentsPlace'
@@ -19,15 +19,34 @@ export function residentLine(resident: Pick<Resident, 'state' | 'needs' | 'lastL
   return resident.lastLine ?? words.notStarted
 }
 
-// The column beside the rail: this desktop's agents, then each paired desktop's under its name. A face does what its agent
-// does, and one that needs the person says so in its line.
+/** Why a new one can't be made now, where it can't. */
+export function noNewOneWords({ name, state }: ResidentHome): string | null {
+  switch (state) {
+    case 'off':
+      return name ? words.offOn(name) : words.offTitle
+    case 'policy':
+      return name ? words.notAllowedOn(name) : words.notAllowed
+    case 'away':
+      return words.homeAway(name ?? '')
+    case 'old':
+      return words.homeTooOld(name ?? '')
+    default:
+      return null
+  }
+}
+
+// The column beside the rail: every agent in one list, whichever desktop keeps it. A face does what its agent does, and
+// one that needs the person says so in its line. One that does not live where new ones are made names its computer.
 export function ResidentsList({
   desktops,
+  home,
   place,
   onPick,
 }: {
   desktops: readonly ResidentDesktop[]
-  place: ResidentsPlace | null
+  /** Where a new one is made. */
+  home: ResidentHome
+  place: ResidentsPlace
   /** Something was picked, so a narrow window shows it. */
   onPick: () => void
 }): JSX.Element {
@@ -57,17 +76,18 @@ export function ResidentsList({
     }
   }
 
-  const own = desktops.find((desktop) => desktop.name === null)
-  const paired = desktops.filter((desktop) => desktop.name !== null)
+  // While nothing can be made there is no button for it, and the list says why. With no agents the page says it.
+  const makes = home.state === 'ready' || home.state === 'off'
+  const why = makes || desktops.every((desktop) => desktop.snapshot.residents.length === 0) ? null : noNewOneWords(home)
   const rows = (desktop: ResidentDesktop): ReactNode =>
     desktop.snapshot.residents.map((resident) => {
       const route = desktop.target.route
-      const selected =
-        (place?.kind === 'resident' || place?.kind === 'edit') && place.route === route && place.id === resident.id
+      const selected = place.kind !== 'new' && place.route === route && place.id === resident.id
       return (
         <ListRow
-          key={resident.id}
+          key={`${route}:${resident.id}`}
           name={resident.name}
+          computer={route === home.target?.route ? undefined : (desktop.name ?? ownDesktopName() ?? words.thisComputer)}
           line={residentLine(resident)}
           strong={resident.unread || resident.state === 'needs-you'}
           selected={selected}
@@ -79,38 +99,21 @@ export function ResidentsList({
     })
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 pb-3 pt-1">
-      <div className="flex flex-col gap-0.5">
-        {own ? (
-          <RowButton
-            selected={place?.kind === 'new' && place.route === own.target.route}
-            onClick={() => go({ kind: 'new', route: own.target.route })}
-            className="mb-1 flex items-center gap-3"
-          >
-            <span className="flex w-9 shrink-0 justify-center">
-              <ComposerPlusGlyph className="icon-md" />
-            </span>
-            <span className="text-body">{words.newDogBot}</span>
-          </RowButton>
-        ) : null}
-        {own ? rows(own) : null}
-      </div>
-      {paired.map((desktop) => (
-        <section key={desktop.target.route} aria-label={desktop.name ?? undefined} className="flex flex-col gap-0.5">
-          <div className="flex items-center gap-2 pl-2">
-            <h3 className="min-w-0 flex-1 truncate text-meta text-[color:var(--text-muted)]">{desktop.name}</h3>
-            <Tooltip content={words.newDogBotOn(desktop.name ?? '')} placement="bottom">
-              <IconButton
-                aria-label={words.newDogBotOn(desktop.name ?? '')}
-                onClick={() => go({ kind: 'new', route: desktop.target.route })}
-              >
-                <ComposerPlusGlyph className="icon-sm" />
-              </IconButton>
-            </Tooltip>
-          </div>
-          {rows(desktop)}
-        </section>
-      ))}
+    <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-3 pt-1">
+      {makes ? (
+        <RowButton
+          selected={place.kind === 'new'}
+          onClick={() => go({ kind: 'new' })}
+          className="mb-1 flex items-center gap-3"
+        >
+          <span className="flex w-9 shrink-0 justify-center">
+            <ComposerPlusGlyph className="icon-md" />
+          </span>
+          <span className="text-body">{words.newDogBot}</span>
+        </RowButton>
+      ) : null}
+      {why ? <p className="mb-1 px-2 text-meta text-[color:var(--text-muted)]">{why}</p> : null}
+      {desktops.map(rows)}
       {menu ? (
         <ContextMenu
           x={menu.x}
@@ -143,6 +146,7 @@ export function ResidentsList({
 
 function ListRow({
   name,
+  computer,
   line,
   strong = false,
   selected,
@@ -151,6 +155,8 @@ function ListRow({
   face,
 }: {
   name: string
+  /** The computer that it lives on, where that is not the one that new ones are made on. */
+  computer?: string
   line?: string
   /** There is something here that the person has not seen or has to do. */
   strong?: boolean
@@ -177,7 +183,12 @@ function ListRow({
     >
       {face}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-body font-semibold text-[color:var(--text-strong)]">{name}</span>
+        <span className="flex items-baseline gap-2">
+          <span className="min-w-0 truncate text-body font-semibold text-[color:var(--text-strong)]">{name}</span>
+          {computer ? (
+            <span className="min-w-0 truncate text-meta text-[color:var(--text-muted)]">{computer}</span>
+          ) : null}
+        </span>
         {line ? (
           <span
             className={`block truncate text-meta ${strong ? 'text-[color:var(--text-strong)]' : 'text-[color:var(--text-muted)]'}`}

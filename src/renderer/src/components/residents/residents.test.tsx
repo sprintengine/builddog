@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import {
+  STUDIO_HOME_MACHINE_CAPABILITY,
   STUDIO_RESIDENT_COMPUTER_CAPABILITY,
   STUDIO_RESIDENTS_CAPABILITY,
 } from '../../../../../packages/studio-protocol/src/public'
@@ -16,11 +17,12 @@ import { useFollowWindowEnvironments } from '../../hooks/useFollowWindowEnvironm
 import { fakePairedStudios, type PairedStudiosDouble } from '../../studio/environmentStudio.double'
 import { useToastStore } from '../../store/toastStore'
 import { ConfirmDialogProvider } from '../ui'
-import { isResidentsEnvironment } from '../../studio/residents'
+import { configureWindowStudio } from '../../studio/windowStudioClient'
+import { isResidentsEnvironment, residentHomeOf } from '../../studio/residents'
 import { ResidentChatContext, useResidentChat } from './residentChat'
 import { ResidentFigure } from './ResidentFigure'
 import { ResidentThreadRow } from '../panels/agentChat/residentThreadRow'
-import { CONTAINER, LOOK, OWN, PAIRED, residentOf, snapshotOf, viewOf } from './residents.double'
+import { CONTAINER, homeAt, LOOK, OWN, PAIRED, residentOf, snapshotOf, viewOf } from './residents.double'
 import ResidentsPage from './ResidentsPage'
 import { ResidentsRailButton } from './ResidentsRailButton'
 import { goToResidentOfLink, goToResidentsPlace } from './residentsPlace'
@@ -70,6 +72,7 @@ beforeEach(() => {
   studio = fakePairedStudios(
     window.api,
     {
+      'homeMachine.state': () => homeAt(null),
       'residents.list': () => snapshotOf(),
       'residents.open': () => ({ resident: residentOf() }),
       'residents.seen': () => ({}),
@@ -86,7 +89,11 @@ beforeEach(() => {
       'computer.input': () => ({}),
       'computer.frameSeen': () => ({}),
     },
-    { capabilities: [STUDIO_RESIDENTS_CAPABILITY, STUDIO_RESIDENT_COMPUTER_CAPABILITY], owner: true },
+    {
+      capabilities: [STUDIO_RESIDENTS_CAPABILITY, STUDIO_RESIDENT_COMPUTER_CAPABILITY, STUDIO_HOME_MACHINE_CAPABILITY],
+      owner: true,
+      scopes: ['workspaces:read', 'workspaces:operate', 'files:read', 'settings:write'],
+    },
   )
   serve()
   goToResidentsPlace(null)
@@ -189,7 +196,7 @@ test('a policy against agents on this desktop hides a paired desktop’s too', a
   expect(railLabels()).toEqual([])
 })
 
-test('the list says who needs the person in words, and names a paired desktop over its agents', async () => {
+test('it is one list, which says who needs the person in words, and names the computer of one that lives elsewhere', async () => {
   serve([OWN, CONTAINER, PAIRED])
   studio.answers['residents.list'] = (_params, connection) =>
     connection === 'mini'
@@ -198,8 +205,111 @@ test('the list says who needs the person in words, and names a paired desktop ov
   await show()
   const text = host.querySelector('aside')!.textContent!
   expect(text).toContain('Needs you: Sign in to the shop')
-  expect(host.querySelector('section[aria-label="mac-mini"]')!.textContent).toContain('Moss')
+  expect(rowNamed('Moss')!.textContent).toContain('mac-mini')
+  expect(rowNamed('Biscuit')!.textContent).not.toContain('This computer')
   expect(rowNamed('Moss')!.querySelector('[data-resident-clip]')!.getAttribute('data-resident-clip')).toBe('sleep')
+})
+
+test('with a home machine, a new one is made there and nowhere else, and it leads the list', async () => {
+  serve([OWN, CONTAINER, PAIRED])
+  studio.answers['homeMachine.state'] = () => homeAt(PAIRED)
+  studio.answers['residents.list'] = (_params, connection) =>
+    connection === 'mini'
+      ? snapshotOf({ residents: [residentOf({ id: 'r-9', name: 'Moss' })] })
+      : snapshotOf({ residents: [residentOf()] })
+  await show()
+  const text = host.querySelector('aside')!.textContent!
+  expect(text.indexOf('Moss')).toBeLessThan(text.indexOf('Biscuit'))
+  expect(rowNamed('Biscuit')!.textContent).toContain('This computer')
+  expect(rowNamed('Moss')!.textContent).not.toContain('mac-mini')
+  expect(named('New dog bot')).toHaveLength(1)
+  await press('New dog bot')
+  await type('Name', 'Plum')
+  await press('Create')
+  expect(asked('residents.create')).toMatchObject([{ connectionId: 'mini', params: { name: 'Plum' } }])
+})
+
+test('a browser tab calls the desktop that serves it by its name', async () => {
+  serve([OWN, PAIRED])
+  configureWindowStudio(window.api, { anotherMachine: true })
+  studio.answers['homeMachine.state'] = () => ({
+    ...homeAt(PAIRED),
+    candidates: [{ environmentId: 'env-local', name: 'build-box', here: true }],
+  })
+  await show()
+  expect(host.querySelector('aside')!.textContent).toContain('Biscuitbuild-box')
+})
+
+test('the home machine’s switch puts the button on every desktop’s rail', async () => {
+  serve([OWN, PAIRED])
+  studio.answers['homeMachine.state'] = () => homeAt(PAIRED)
+  studio.answers['residents.list'] = (_params, connection) =>
+    snapshotOf({ availability: connection === 'mini' ? 'on' : 'off', residents: [] })
+  await show(rail)
+  expect(railLabels()).toEqual(['Dog bots'])
+})
+
+test('a home machine that is away is said so, with nothing to make one with, and the others keep working', async () => {
+  serve([OWN, CONTAINER, { ...PAIRED, connection: { state: 'offline', detail: null, lastReachedAt: null } }])
+  studio.answers['homeMachine.state'] = () => homeAt(PAIRED)
+  studio.answers['residents.list'] = (_params, connection) => {
+    if (connection === 'mini') throw new Error('It does not answer.')
+    return snapshotOf()
+  }
+  await show()
+  expect(named('New dog bot')).toEqual([])
+  expect(host.querySelector('aside')!.textContent).toContain("Can't reach mac-mini. New dog bots are made there.")
+  expect(host.querySelector('[data-chat]')!.getAttribute('data-chat')).toBe('ssh:agents/w-1/a-1')
+})
+
+test('a home machine where they are off leads to Settings', async () => {
+  serve([OWN, PAIRED])
+  studio.answers['homeMachine.state'] = () => homeAt(PAIRED)
+  studio.answers['residents.list'] = (_params, connection) =>
+    snapshotOf({ availability: connection === 'mini' ? 'off' : 'on', residents: [] })
+  await show()
+  expect(host.textContent).toContain('Dog bots are turned off on mac-mini')
+  expect(named('Open Settings')).toHaveLength(1)
+})
+
+test('what was typed stays when the home machine goes away while one is made', async () => {
+  serve([OWN, PAIRED])
+  let home = homeAt(PAIRED)
+  studio.answers['homeMachine.state'] = () => home
+  await show()
+  await press('New dog bot')
+  await type('Name', 'Plum')
+  home = homeAt({ ...PAIRED, environmentId: 'env-unknown' as never })
+  await push('homeMachine.changed', home)
+  expect((named('Name')[0] as HTMLInputElement).value).toBe('Plum')
+})
+
+test('where a new one is made, and why not', () => {
+  const desktop = (patch: object, snapshot = snapshotOf()) => ({
+    target: { route: 'local', name: 'BuildDog' },
+    name: null,
+    snapshot,
+    ...patch,
+  })
+  const own = desktop({})
+  const mini = (availability: 'on' | 'off' | 'policy') =>
+    desktop({ target: { route: 'tailnet:mini', name: 'mac-mini' }, name: 'mac-mini' }, snapshotOf({ availability }))
+  const { home } = homeAt(PAIRED)
+  const at = (all: Parameters<typeof residentHomeOf>[1], entry: EnvironmentEntry = PAIRED) => {
+    const { name, state } = residentHomeOf(home, all, [OWN, entry])
+    return [name, state]
+  }
+  expect(residentHomeOf(undefined, [own], [OWN]).state).toBe('asking')
+  expect(residentHomeOf(null, [own], [OWN])).toMatchObject({ name: null, state: 'ready' })
+  expect(residentHomeOf(homeAt(OWN).home, [own], [OWN])).toMatchObject({ name: null, state: 'ready' })
+  expect(at([own, mini('on')])).toEqual(['mac-mini', 'ready'])
+  expect(at([own, mini('off')])).toEqual(['mac-mini', 'off'])
+  expect(at([own, mini('policy')])).toEqual(['mac-mini', 'policy'])
+  expect(at([desktop({}, snapshotOf({ availability: 'policy' })), mini('on')])).toEqual([null, 'policy'])
+  // One that this desktop has no pairing with is out of reach.
+  expect(residentHomeOf(home, [own], [OWN])).toMatchObject({ name: 'mac-mini', state: 'away' })
+  expect(at([own])).toEqual(['mac-mini', 'asking'])
+  expect(at([own], { ...PAIRED, descriptor: { capabilities: [] } as never })).toEqual(['mac-mini', 'old'])
 })
 
 test('deleting one asks first, in words that say what goes, and is asked of its own desktop', async () => {

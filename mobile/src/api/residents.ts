@@ -3,6 +3,7 @@ import type {
   ComputerFrame,
   ComputerInput,
   ComputerView,
+  HomeMachineState,
   Resident,
   ResidentLook,
   ResidentRoutine,
@@ -11,6 +12,7 @@ import type {
   StudioWelcomeFrame,
 } from "../../../packages/studio-protocol/src/public";
 import {
+  STUDIO_HOME_MACHINE_CAPABILITY,
   STUDIO_RESIDENTS_CAPABILITY,
   studioGrantAllows,
   studioGrantAllowsTopic,
@@ -19,10 +21,12 @@ import type { StudioClient } from "../../../packages/client-runtime/src/public";
 import { createDesktopConversationsApi, type ConversationThread } from "./desktopConversations";
 import {
   desktopStudio,
+  desktopWelcome,
   onDesktopStudioBack,
   onDesktopWelcome,
   studioFailure,
   studioTargetOf,
+  watchDesktopStudio,
   type DesktopStudioOptions,
   type DesktopTarget,
 } from "./desktopStudio";
@@ -58,9 +62,16 @@ export function residentsOffered(welcome: Pick<StudioWelcomeFrame, "capabilities
 export type DesktopAgents = {
   /** Null until the desktop has said, and where it does not offer them. */
   residents: ResidentsSnapshot | null;
+  /** The home machine as this desktop knows it: null while none is chosen, undefined before it has said. */
+  home?: HomeMachineState["home"];
+  /** How the phone reaches it: `asking` before the first answer, and `away` when it does not answer. */
+  reach: "asking" | "up" | "away";
 };
 
-const NO_AGENTS: DesktopAgents = { residents: null };
+const NO_AGENTS: DesktopAgents = { residents: null, reach: "asking" };
+
+/** How long a dropped connection may take to come back before the desktop counts as away. */
+const AWAY_AFTER_MS = 5_000;
 
 type Feed = { value: DesktopAgents; listeners: Set<() => void>; stop: (() => void) | null };
 const feeds = new Map<string, Feed>();
@@ -105,16 +116,39 @@ function startFeed(target: DesktopTarget, feed: Feed, options: DesktopStudioOpti
   const studio = studioTargetOf(target);
   let stopped = false;
   let stopTopic: (() => void) | null = null;
+  let stopHome: (() => void) | null = null;
+  let goesAway: ReturnType<typeof setTimeout> | undefined;
   /** Counts what the desktop pushed, so that a slower answer to a read never replaces something newer. */
   let pushes = 0;
-  const set = (value: DesktopAgents) => {
+  let homePushes = 0;
+  const set = (change: Partial<DesktopAgents>) => {
     if (stopped) return;
-    feed.value = value;
+    feed.value = { ...feed.value, ...change };
     for (const listener of [...feed.listeners]) listener();
+  };
+  const readHome = async (client: StudioClient) => {
+    const { welcome } = client;
+    // A desktop from before the home machine has none chosen.
+    if (!client.supports(STUDIO_HOME_MACHINE_CAPABILITY) || !studioGrantAllows(welcome.grant, "homeMachine.state"))
+      return set({ home: null });
+    stopHome ??= client.subscribe("homeMachine.changed", {}, {
+      onPayload: ({ home }) => {
+        homePushes += 1;
+        set({ home });
+      },
+      onEnd: () => {
+        stopHome = null;
+      },
+    });
+    const before = homePushes;
+    const { home } = await client.rpc["homeMachine.state"]({});
+    if (homePushes === before) set({ home });
   };
   const read = async () => {
     const client = await desktopStudio(studio, options);
     if (stopped) return;
+    if (feed.value.reach !== "up") set({ reach: "up" });
+    readHome(client).catch(() => undefined);
     if (!residentsOffered(client.welcome)) {
       stopTopic?.();
       stopTopic = null;
@@ -136,7 +170,16 @@ function startFeed(target: DesktopTarget, feed: Feed, options: DesktopStudioOpti
     if (pushes === before) set({ residents: snapshot });
   };
   // A desktop that cannot be read keeps what it last said. Its next welcome reads it again.
-  const follow = () => void read().catch(() => undefined);
+  const follow = () =>
+    void read().catch(() => {
+      if (!desktopWelcome(studio)) set({ reach: "away" });
+    });
+  const stopState = watchDesktopStudio(studio, (state) => {
+    clearTimeout(goesAway);
+    if (state === "open") {
+      if (feed.value.reach === "away") set({ reach: "up" });
+    } else if (!stopped) goesAway = setTimeout(() => set({ reach: "away" }), AWAY_AFTER_MS);
+  });
   const stopWelcome = onDesktopWelcome(studio, follow);
   const stopBack = onDesktopStudioBack(studio, follow);
   follow();
@@ -144,7 +187,10 @@ function startFeed(target: DesktopTarget, feed: Feed, options: DesktopStudioOpti
     stopped = true;
     stopWelcome();
     stopBack();
+    stopState();
+    clearTimeout(goesAway);
     stopTopic?.();
+    stopHome?.();
   };
 }
 

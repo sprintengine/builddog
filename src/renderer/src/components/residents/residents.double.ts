@@ -1,4 +1,9 @@
-import type { ComputerView, Resident, ResidentsSnapshot } from '../../../../../packages/studio-protocol/src/public'
+import type {
+  ComputerView,
+  HomeMachineState,
+  Resident,
+  ResidentsSnapshot,
+} from '../../../../../packages/studio-protocol/src/public'
 import type { EnvironmentEntry } from '../../../../shared/environments'
 
 // One desktop with its agents, as a test's double of the protocol serves them.
@@ -60,3 +65,20 @@ function entryOf(id: string, name: string, route: EnvironmentEntry['routes'][num
 export const OWN = entryOf('env-local', 'This Mac', { kind: 'local' })
 export const CONTAINER = entryOf('env-agents', 'agents', { kind: 'ssh', machine: 'agents' })
 export const PAIRED = entryOf('env-mini', 'mac-mini', { kind: 'tailnet', connection: 'mini' })
+
+/** What this desktop says of the home machine: which one it is, or null while none is chosen. */
+export function homeAt(entry: EnvironmentEntry | null): HomeMachineState {
+  return {
+    home: entry && {
+      environmentId: entry.environmentId!,
+      name: entry.displayName,
+      chosenAt: 1,
+      here: entry.environmentId === OWN.environmentId,
+    },
+    takesPart: true,
+    upToDate: true,
+    waiting: [],
+    lastSyncedAt: null,
+    candidates: [],
+  }
+}

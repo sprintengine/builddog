@@ -26,6 +26,8 @@ Codex and the rest. In code the feature is `residents` and one of them is a
 - The phone has the whole feature.
 - The feature has a switch, and a managed policy can turn it off.
 - Each agent has its own painting.
+- New ones live on the home machine, and every one is in one list (2026-12-24,
+  `docs/decisions/0004-new-dog-bots-live-on-the-home-machine.md`).
 
 Decided while building, for the owner to overrule:
 
@@ -37,11 +39,36 @@ Decided while building, for the owner to overrule:
 - Agents run without approval cards, held to the policy's cap. Their
   instructions tell them to ask before they buy, send, publish or delete.
 
+## Which computer they live on
+
+A new one is made on the home machine that the person chose
+(`docs/design/home-machine.md`). While none is chosen it is made on the
+window's own desktop, or on the desktop that the phone is looking at. The
+client works this out and asks that desktop: `residentHomeOf` in the window,
+and `newResidentPlace` on the phone. The window reads the choice from its own
+desktop. The phone reads it from every desktop that it is paired with and takes
+the later one, so it knows the home machine while any of them answers.
+
+When none can be made, the list has no button to make one, and says why in one
+sentence: the home machine can't be reached, its organization doesn't allow
+them, or its BuildDog is too old. Where they are only turned off, the window's
+button leads to a page that opens Settings, and the phone says where to turn
+them on. A maker that is already open stays open when the connection drops, so
+that nothing typed is lost.
+
+One that lives on another desktop stays there and keeps working. Nothing is
+moved, and choosing another home machine moves nothing either.
+
 ## Turning it on and off
 
 `AgentLaunchSettings.residents` is `{ enabled, model }`, kept by the desktop's
 server and never sent to another machine (`machine` in `person-settings.ts`).
-Null reads as off. The switch is in Settings, on a page of its own.
+Null reads as off. The switch is in Settings, on a page of its own. That page
+sets the home machine's switch, over the window's connection to it
+(`launchSettings.update`, an owner's), because that is the one that a new agent
+needs. A desktop where the person ever used its own switch shows that one too,
+below, so that the agents that live there can still be turned off. The model
+and "Delete computer" go with the switch that they are under.
 
 The policy key is `limits.longLivedAgents.enabled`. Agents are also off where
 `limits.containers.enabled` is false. Where `limits.browser.enabled` is false
@@ -291,15 +318,17 @@ Coordinates are in the page's own pixels, as `width` and `height` of the frame.
 
 ## How it looks
 
-- **Rail.** One glyph, Dog bots, under Extensions. The glyph is there while this desktop's agents are on or a
-  paired desktop of the owner's has some. A policy against agents on this
+- **Rail.** One glyph, Dog bots, under Extensions. The glyph is there while the home
+  machine's agents or this desktop's are on, or a paired desktop of the owner's
+  has some. A policy against agents on this
   desktop hides both.
 - **List.** The column beside the rail lists the agents: face, name, and one
   line with the start of the last message. The face shows the state by its
   clip: `working`, `waiting-for-input`, `sleep`. One that needs the person says
-  so in its line. No status dot. A paired desktop's agents are listed too,
-  under that desktop's name.
-  That desktop keeps the container out of every list of machines, so the window
+  so in its line. No status dot. Every desktop's agents are in the one list, the
+  home machine's first. One that lives on another computer has that computer's
+  name after its own.
+  A paired desktop keeps the container out of every list of machines, so the window
   has no entry for it. It works out the way there itself, as
   `relay:<connection>.<environmentId>`, and that desktop carries the owner's own
   devices to it.

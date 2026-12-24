@@ -1,7 +1,7 @@
 import type { JSX } from 'react'
 
 import { copy } from '../../../../shared/copy'
-import { shownResidentDesktops, useResidentDesktops } from '../../studio/residents'
+import { shownResidentDesktops, useResidentDesktops, useResidentHome } from '../../studio/residents'
 import { DogGlyph } from '../dog/DogGlyph'
 import { IconButton, Tooltip } from '../ui'
 
@@ -15,11 +15,15 @@ export function ResidentsRailButton({
   active: boolean
   onOpen: () => void
 }): JSX.Element | null {
-  // A paired desktop with none yet is not enough. This desktop's own switch is,
-  // since the page is where the first one is made.
-  const on = shownResidentDesktops(useResidentDesktops()).some(
+  // Where new ones are made the switch is enough, since the page is where the
+  // first one is made. This desktop's own switch is too: the person turned it
+  // on here, and the page says so when the home machine is away. Any other
+  // desktop needs to have one.
+  const ready = useResidentHome().state === 'ready'
+  const some = shownResidentDesktops(useResidentDesktops()).some(
     ({ name, snapshot }) => name === null || snapshot.residents.length > 0,
   )
+  const on = ready || some
   if (!on) return null
   return (
     <Tooltip content={copy.residents.dogBots} placement="right" wrapperClassName="flex">

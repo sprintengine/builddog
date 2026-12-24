@@ -625,7 +625,6 @@ export const en = {
     // src/renderer/src/components/residents (the long-lived agents, which people call Dog bots)
     dogBots: 'Dog bots',
     newDogBot: 'New dog bot',
-    newDogBotOn: (desktop: string) => `New dog bot on ${desktop}`,
     edit: 'Edit',
     delete: 'Delete',
     actionsFor: (name: string) => `Actions for ${name}`,
@@ -639,6 +638,13 @@ export const en = {
       `This deletes the whole chat with ${name}, its notes and files, and its routines. You can't undo it. Websites you signed in to stay signed in for your other dog bots.`,
     couldNotDelete: (name: string) => `Couldn't delete ${name}`,
     offTitle: 'Dog bots are turned off',
+    // Why a new one can't be made on the home machine, which is where they are made.
+    offOn: (computer: string) => `Dog bots are turned off on ${computer}`,
+    notAllowed: "Your organization doesn't allow dog bots.",
+    notAllowedOn: (computer: string) => `Dog bots aren't allowed on ${computer}, where new ones are made.`,
+    homeAway: (computer: string) => `Can't reach ${computer}. New dog bots are made there.`,
+    homeTooOld: (computer: string) => `Update BuildDog on ${computer} to make dog bots there.`,
+    thisComputer: 'This computer',
     openSettings: 'Open Settings',
     // The maker.
     name: 'Name',
@@ -10628,7 +10634,6 @@ export const en = {
         dogBots: 'Dog bots',
         back: 'Back to chats',
         newDogBot: 'New dog bot',
-        newDogBotWhere: 'Which desktop should it live on?',
         needsYou: 'Needs you',
         needsYouTo: (reason: string) => `Needs you: ${reason}`,
         working: 'Working',
@@ -10645,7 +10650,13 @@ export const en = {
         deleteWhat: 'This deletes its chat, its files and its routines. You can’t undo it.',
         cancel: 'Cancel',
         deleted: (name: string) => `Deleted ${name}`,
-        turnedOff: 'Dog bots are turned off on your desktop. You can turn them on in its settings.',
+        // Why a new one can't be made on the home machine, which is where they are made.
+        turnedOff: (computer: string) =>
+          `Dog bots are turned off on ${computer}. You can turn them on in its settings.`,
+        notAllowed: (computer: string) => `Dog bots aren't allowed on ${computer}, where new ones are made.`,
+        homeAway: (computer: string) => `Can't reach ${computer}. New dog bots are made there.`,
+        refused: (computer: string) =>
+          `This phone can't make dog bots on ${computer}. Update BuildDog there, or pair this phone again with full access.`,
       },
       maker: {
         newTitle: 'New dog bot',
@@ -11462,8 +11473,13 @@ export const en = {
     // src/renderer/src/components/settings/ResidentsSettingsTab.tsx
     residentsSettingsTab: {
       dogBots: 'Dog bots',
+      dogBotsOn: (computer: string) => `Dog bots on ${computer}`,
+      dogBotsHere: 'Dog bots on this computer',
       whatTheyAre:
         'Each one has a name, a face and one chat that never ends. They share a computer of their own, which runs in Docker on this machine.',
+      whatTheyAreOn: (computer: string) =>
+        `Each one has a name, a face and one chat that never ends. They live on ${computer}, your home machine, and you can use them from all your devices.`,
+      madeElsewhere: (computer: string) => `New ones are made on ${computer}. The ones here keep working.`,
       heldByPolicy: (organization: string) => `${organization} doesn't allow dog bots.`,
       heldByPolicyPlain: "Your organization doesn't allow dog bots.",
       model: 'Model',

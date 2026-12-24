@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import {
+  STUDIO_AGENT_SETTINGS_CAPABILITY,
   STUDIO_RESIDENT_COMPUTER_CAPABILITY,
   STUDIO_RESIDENTS_CAPABILITY,
   type ComputerDestination,
   type ComputerFrame,
   type ComputerView,
+  type HomeMachineState,
   type Resident,
   type ResidentLook,
   type ResidentRoutine,
@@ -17,6 +19,7 @@ import {
 } from '../../../../packages/studio-protocol/src/public'
 import { formatEnvironmentRoute, parseEnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
 import type { EnvironmentEntry } from '../../../shared/environments'
+import type { ResidentsSettings } from '../../../shared/residents'
 import { currentEnvironments, useEnvironments, watchEnvironments } from '../hooks/useEnvironments'
 import {
   keepUnlistedRoute,
@@ -28,6 +31,8 @@ import {
   WINDOW_STUDIO_ROUTE,
   type EnvironmentTarget,
 } from './environmentStudio'
+import { followHomeMachine, pairedDesktopTarget } from './homeMachine'
+import { windowStudioIsAnotherMachine } from './windowStudioClient'
 
 // The person's long-lived agents, as a window reaches them
 // (docs/design/long-lived-agents.md). People call them "Dog bots".
@@ -36,6 +41,9 @@ import {
 // paired desktop that offers `residents` and that this person owns. Their chats
 // and their browser are on the server in their container, which is reached as a
 // chat in any container is: by the environment that the agent's `chat` names.
+//
+// A new one is made on the home machine (docs/decisions/0004), or on this
+// window's own desktop while the person has not chosen one (`useResidentHome`).
 
 /** One desktop's agents. `name` is null for this window's own. */
 export type ResidentDesktop = { target: EnvironmentTarget; name: string | null; snapshot: ResidentsSnapshot }
@@ -43,7 +51,7 @@ export type ResidentDesktop = { target: EnvironmentTarget; name: string | null; 
 /** The first agent on a desktop builds the image of their computer, which takes minutes. */
 const OPEN_TIMEOUT_MS = 50 * 60_000
 
-const OWN_DESKTOP: EnvironmentTarget = { route: WINDOW_STUDIO_ROUTE, name: 'BuildDog' }
+export const OWN_DESKTOP: EnvironmentTarget = { route: WINDOW_STUDIO_ROUTE, name: 'BuildDog' }
 
 type Followed = { target: EnvironmentTarget; name: string | null; snapshot: ResidentsSnapshot | null; stop: () => void }
 
@@ -51,6 +59,10 @@ const followed = new Map<string, Followed>()
 const listeners = new Set<() => void>()
 let desktops: readonly ResidentDesktop[] = []
 let unwatchList: (() => void) | null = null
+// The home machine as this window's own desktop knows it: null while none is chosen, undefined before it answered.
+let chosen: HomeMachineState['home'] | undefined
+let unfollowHome: (() => void) | null = null
+let ownName: string | null = null
 // The agents' computers that this window has heard of. A desktop whose agents
 // are turned off names none, and their chats are still theirs.
 const computers = new Set<string>()
@@ -103,9 +115,8 @@ function desktopsToFollow(
   const own = environmentRouteAvailable(WINDOW_STUDIO_ROUTE) ? [{ target: OWN_DESKTOP, name: null }] : []
   if (!environmentStudioAvailable()) return own
   const paired = environments.flatMap((entry) => {
-    const route = entry.routes.find((candidate) => candidate.kind === 'tailnet')
-    if (!route || entry.guest || entry.routes.some((candidate) => candidate.kind === 'local')) return []
-    return [{ target: { route: formatEnvironmentRoute(route), name: entry.displayName }, name: entry.displayName }]
+    const target = pairedDesktopTarget(entry)
+    return target ? [{ target, name: entry.displayName }] : []
   })
   return [...own, ...paired]
 }
@@ -131,6 +142,11 @@ function subscribe(listener: () => void): () => void {
   listeners.add(listener)
   if (listeners.size === 1) {
     unwatchList = watchEnvironments(syncDesktops)
+    unfollowHome = followHomeMachine(OWN_DESKTOP, (answer) => {
+      chosen = answer.needsUpdate ? null : answer.state.home
+      ownName = answer.needsUpdate ? null : (answer.state.candidates.find((each) => each.here)?.name ?? null)
+      for (const each of [...listeners]) each()
+    })
     syncDesktops()
   }
   return () => {
@@ -138,6 +154,9 @@ function subscribe(listener: () => void): () => void {
     if (listeners.size > 0) return
     unwatchList?.()
     unwatchList = null
+    unfollowHome?.()
+    unfollowHome = null
+    chosen = undefined
     for (const entry of followed.values()) entry.stop()
     followed.clear()
     desktops = []
@@ -165,6 +184,89 @@ export function residentOfChat(address: {
 export function shownResidentDesktops(all: readonly ResidentDesktop[]): readonly ResidentDesktop[] {
   if (all.some((desktop) => desktop.name === null && desktop.snapshot.availability === 'policy')) return []
   return all.filter((desktop) => desktop.snapshot.availability === 'on')
+}
+
+/**
+ * The desktop where a new one is made, and whether one can be made there now.
+ * `name` is null for this window's own desktop. `asking` is before anything is
+ * known, and `old` is a BuildDog from before the feature.
+ */
+export type ResidentHome = {
+  name: string | null
+  state: 'ready' | 'off' | 'policy' | 'away' | 'old' | 'asking'
+  /** Null while there is no way to it. */
+  target: EnvironmentTarget | null
+}
+
+const HOME_STATES = { on: 'ready', off: 'off', policy: 'policy' } as const
+
+/** Which desktop new ones are made on: the home machine, else this window's own. */
+export function residentHomeOf(
+  home: HomeMachineState['home'] | undefined,
+  all: readonly ResidentDesktop[],
+  environments: readonly EnvironmentEntry[],
+): ResidentHome {
+  const own = all.find((desktop) => desktop.name === null)
+  // A policy against them on this desktop hides every one, so none is made from here either.
+  if (own?.snapshot.availability === 'policy') return { name: null, target: own.target, state: 'policy' }
+  if (home === undefined) return { name: null, target: null, state: 'asking' }
+  if (home === null || home.here)
+    return {
+      name: null,
+      target: OWN_DESKTOP,
+      state: own ? HOME_STATES[own.snapshot.availability] : 'asking',
+    }
+  const entry = environments.find((each) => each.environmentId === home.environmentId)
+  const name = entry?.displayName ?? home.name
+  const target = entry ? pairedDesktopTarget(entry) : null
+  if (!entry || !target) return { name, target: null, state: 'away' }
+  const there = all.find((desktop) => desktop.target.route === target.route)
+  if (entry.connection.state === 'connecting' && !there) return { name, target, state: 'asking' }
+  if (entry.connection.state !== 'up' && entry.connection.state !== 'connecting') return { name, target, state: 'away' }
+  if (there) return { name, target, state: HOME_STATES[there.snapshot.availability] }
+  const old = entry.descriptor && !entry.descriptor.capabilities.includes(STUDIO_RESIDENTS_CAPABILITY)
+  return { name, target, state: old ? 'old' : 'asking' }
+}
+
+/** What the window's own desktop is called: null for the computer that the person sits at, its name in a browser tab. */
+export function ownDesktopName(): string | null {
+  return windowStudioIsAnotherMachine() ? ownName : null
+}
+
+/** Where a new one is made, followed as it changes. */
+export function useResidentHome(): ResidentHome {
+  const all = useResidentDesktops()
+  const home = useSyncExternalStore(subscribe, () => chosen)
+  const environments = useEnvironments()
+  return useMemo(() => residentHomeOf(home, all, environments), [home, all, environments])
+}
+
+/** Follow the switch and the model of one desktop's agents. */
+export function followResidentsSettings(
+  desktop: EnvironmentTarget,
+  deliver: (settings: ResidentsSettings | null) => void,
+): () => void {
+  return followEnvironmentStudio(desktop, (client) => {
+    if (!client.supports(STUDIO_AGENT_SETTINGS_CAPABILITY)) return () => undefined
+    let pushed = false
+    const stop = client.subscribe(
+      'launchSettings.changed',
+      {},
+      {
+        onPayload: (record) => {
+          pushed = true
+          deliver(record.settings.residents ?? null)
+        },
+      },
+    )
+    client.request('launchSettings.get', {}).then(
+      ({ settings }) => {
+        if (!pushed) deliver(settings.residents ?? null)
+      },
+      () => undefined,
+    )
+    return stop
+  })
 }
 
 /**
@@ -219,6 +321,8 @@ export const residentsApi = {
   runRoutine: (desktop: EnvironmentTarget, id: string) =>
     change(desktop, 'residents.routine.run', { id }, OPEN_TIMEOUT_MS),
   removeRoutine: (desktop: EnvironmentTarget, id: string) => change(desktop, 'residents.routine.delete', { id }),
+  saveSettings: (desktop: EnvironmentTarget, residents: Partial<ResidentsSettings>) =>
+    change(desktop, 'launchSettings.update', { patch: { residents } }),
   deleteComputer: (desktop: EnvironmentTarget) => change(desktop, 'residents.computer.delete', {}, OPEN_TIMEOUT_MS),
 }
 

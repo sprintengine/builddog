@@ -165,6 +165,12 @@ place that a clock decides anything, and it changes only when a person chooses.
 
 While no machine is chosen, nothing syncs.
 
+New dog bots are made on the home machine too
+(`docs/decisions/0004-new-dog-bots-live-on-the-home-machine.md`). They are not
+settings and are no item of the sync. A client reads which machine is home and
+asks that desktop itself, so a desktop that keeps its own settings makes its
+new ones there as well. Choosing another home machine moves none of them.
+
 A desktop can be set to keep its own settings. It then neither sends nor takes.
 The home machine cannot be set that way.
 

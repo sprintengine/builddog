@@ -1,8 +1,10 @@
 // Settings ▸ Dog bots: whether the long-lived agents are on, the model that
 // their chats run on, and deleting the computer that they share. All of it is
-// the window's own BuildDog's (`AgentLaunchSettings.residents`), which runs
-// them with no window open. A managed policy can forbid them, and then the
-// page says who does.
+// one desktop's (`AgentLaunchSettings.residents`), whose BuildDog runs them with
+// no window open. The page sets the home machine's, since new ones are made
+// there. A desktop where they were turned on before keeps its own switch
+// below, for the ones that live on it. A managed policy can forbid them, and
+// then the page says who does.
 
 import { useEffect, useMemo, useState, type JSX } from 'react'
 
@@ -11,11 +13,19 @@ import { residentsAvailability } from '../../../../shared/residents'
 import { residentsDefaultModel } from '../../../../shared/cli-model-catalog'
 import { conversationProviderForCli } from '../../../../shared/conversation-harness'
 import type { AgentCli } from '../../../../shared/workspace'
-import { agentSettingsApi } from '../../studio/agentSettings'
+import type { EnvironmentTarget } from '../../studio/environmentStudio'
 import { useManagedPolicy } from '../../studio/managedPolicy'
-import { residentsApi, useResidentDesktops } from '../../studio/residents'
+import {
+  followResidentsSettings,
+  OWN_DESKTOP,
+  ownDesktopName,
+  residentsApi,
+  useResidentDesktops,
+  useResidentHome,
+} from '../../studio/residents'
 import { showToast } from '../../store/toastStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { noNewOneWords } from '../residents/ResidentsList'
 import { CliModelPickerButton, OutlineButton, useConfirmDialog } from '../ui'
 import { selectAgentCliCatalog } from '../workspace/newWorkspace/cliRuntimeOptions'
 import { SettingCard, SettingsPageHeader, SettingsRow, SettingToggle } from './SettingsAtoms'
@@ -24,30 +34,88 @@ import { copy } from '../../../../shared/copy'
 const words = copy.settings.residentsSettingsTab
 
 export function ResidentsSettingsTab(): JSX.Element {
-  const [stored, setStored] = useState<ResidentsSettings | undefined>(undefined)
+  const home = useResidentHome()
+  const elsewhere = home.name
+  const ownName = ownDesktopName()
+  // One that can't be reached has nothing to switch, so its card only says so.
+  const reached = home.target !== null && home.state !== 'away' && home.state !== 'old'
+  return (
+    <div role="tabpanel" id="settings-panel-residents" aria-labelledby="settings-tab-residents" className="space-y-3">
+      <SettingsPageHeader title={words.dogBots} />
+      {/* Nothing is known of the home machine yet, so nothing says whose switch this is. */}
+      {home.target === null && elsewhere === null ? null : elsewhere === null ? (
+        <DesktopCard key={OWN_DESKTOP.route} desktop={OWN_DESKTOP} name={null} about={words.whatTheyAre} />
+      ) : (
+        <>
+          {reached ? (
+            <DesktopCard
+              key={home.target!.route}
+              desktop={home.target!}
+              name={elsewhere}
+              title={words.dogBotsOn(elsewhere)}
+              about={words.whatTheyAreOn(elsewhere)}
+            />
+          ) : (
+            <SettingCard>
+              <SettingsRow label={words.dogBotsOn(elsewhere)} help={noNewOneWords(home)}>
+                {null}
+              </SettingsRow>
+            </SettingCard>
+          )}
+          <DesktopCard
+            key={OWN_DESKTOP.route}
+            desktop={OWN_DESKTOP}
+            name={null}
+            title={ownName ? words.dogBotsOn(ownName) : words.dogBotsHere}
+            about={words.madeElsewhere(elsewhere)}
+            onlyIfChosen
+          />
+        </>
+      )}
+    </div>
+  )
+}
+
+/** One desktop's switch, the model of its agents, and deleting their computer. */
+function DesktopCard({
+  desktop,
+  name,
+  title = words.dogBots,
+  about,
+  onlyIfChosen = false,
+}: {
+  desktop: EnvironmentTarget
+  /** Null for this window's own desktop. */
+  name: string | null
+  title?: string
+  about: string
+  /** Draw nothing where nobody ever turned them on or off. */
+  onlyIfChosen?: boolean
+}): JSX.Element | null {
+  // Undefined until the desktop has said.
+  const [stored, setStored] = useState<ResidentsSettings | null | undefined>(undefined)
   const [deleting, setDeleting] = useState(false)
-  const own = useResidentDesktops().find((desktop) => desktop.name === null)
+  const snapshot = useResidentDesktops().find((each) => each.target.route === desktop.route)?.snapshot
   const managed = useManagedPolicy()
   const dialog = useConfirmDialog()
 
-  useEffect(() => {
-    let live = true
-    void agentSettingsApi.launchSettingsGet().then((snapshot) => {
-      if (live) setStored(snapshot.settings.residents)
-    })
-    const stop = agentSettingsApi.onLaunchSettingsChanged((record) => setStored(record.settings.residents))
-    return () => {
-      live = false
-      stop()
-    }
-  }, [])
+  const { route, name: called } = desktop
+  useEffect(() => followResidentsSettings({ route, name: called }, setStored), [route, called])
 
+  // This window's policy is its own desktop's. Another desktop says that it has one.
   const forbidden =
-    own?.snapshot.availability === 'policy' || residentsAvailability(managed?.policy ?? null, stored) === 'policy'
+    snapshot?.availability === 'policy' ||
+    (name === null && residentsAvailability(managed?.policy ?? null, stored) === 'policy')
+  const held =
+    name !== null
+      ? copy.residents.notAllowedOn(name)
+      : managed
+        ? words.heldByPolicy(managed.organization)
+        : words.heldByPolicyPlain
   const update = (patch: Partial<ResidentsSettings>): void => {
     const before = stored
     setStored({ enabled: null, model: null, ...stored, ...patch })
-    agentSettingsApi.launchSettingsUpdate({ residents: patch }).catch((error: unknown) => {
+    residentsApi.saveSettings(desktop, patch).catch((error: unknown) => {
       setStored(before)
       showToast({
         tone: 'error',
@@ -57,7 +125,6 @@ export function ResidentsSettingsTab(): JSX.Element {
     })
   }
   const deleteComputer = async (): Promise<void> => {
-    if (!own) return
     const sure = await dialog.confirm({
       title: words.deleteComputerTitle,
       body: words.deleteComputerBody,
@@ -67,7 +134,7 @@ export function ResidentsSettingsTab(): JSX.Element {
     if (!sure) return
     setDeleting(true)
     try {
-      await residentsApi.deleteComputer(own.target)
+      await residentsApi.deleteComputer(desktop)
       showToast({ tone: 'good', title: words.computerDeleted })
     } catch (error) {
       showToast({
@@ -80,41 +147,33 @@ export function ResidentsSettingsTab(): JSX.Element {
     }
   }
 
+  if (onlyIfChosen && (stored?.enabled ?? null) === null) return null
   const on = !forbidden && stored?.enabled === true
-  const computer = own?.snapshot.computer.state ?? 'none'
+  const computer = snapshot?.computer.state ?? 'none'
   return (
-    <div role="tabpanel" id="settings-panel-residents" aria-labelledby="settings-tab-residents" className="space-y-3">
-      <SettingsPageHeader title={words.dogBots} />
-      <SettingCard>
-        <SettingToggle
-          label={words.dogBots}
-          description={
-            forbidden
-              ? managed
-                ? words.heldByPolicy(managed.organization)
-                : words.heldByPolicyPlain
-              : words.whatTheyAre
-          }
-          enabled={on}
-          onChange={(enabled) => update({ enabled })}
-          disabled={forbidden}
+    <SettingCard>
+      <SettingToggle
+        label={title}
+        description={forbidden ? held : about}
+        enabled={on}
+        onChange={(enabled) => update({ enabled })}
+        disabled={forbidden}
+      />
+      {on ? (
+        <ModelRow
+          // Their computer has CLIs of its own, so what is installed on this one does not matter.
+          model={stored?.model ?? residentsDefaultModel({})}
+          onChange={(model) => update({ model })}
         />
-        {on ? (
-          <ModelRow
-            // Their computer has CLIs of its own, so what is installed on this one does not matter.
-            model={stored?.model ?? residentsDefaultModel({})}
-            onChange={(model) => update({ model })}
-          />
-        ) : null}
-        {on && computer !== 'none' ? (
-          <SettingsRow label={words.deleteComputer} help={words.deleteComputerHelp}>
-            <OutlineButton tone="danger" busy={deleting} onClick={() => void deleteComputer()}>
-              {words.deleteIt}
-            </OutlineButton>
-          </SettingsRow>
-        ) : null}
-      </SettingCard>
-    </div>
+      ) : null}
+      {on && computer !== 'none' ? (
+        <SettingsRow label={words.deleteComputer} help={words.deleteComputerHelp}>
+          <OutlineButton tone="danger" busy={deleting} onClick={() => void deleteComputer()}>
+            {words.deleteIt}
+          </OutlineButton>
+        </SettingsRow>
+      ) : null}
+    </SettingCard>
   )
 }
 

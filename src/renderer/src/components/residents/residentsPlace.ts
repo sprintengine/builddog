@@ -10,9 +10,7 @@ import { residentOfChat } from '../../studio/residents'
 // keeps it, since two desktops can both have agents.
 
 export type ResidentsPlace =
-  | { kind: 'resident'; route: string; id: string }
-  | { kind: 'edit'; route: string; id: string }
-  | { kind: 'new'; route: string }
+  { kind: 'resident'; route: string; id: string } | { kind: 'edit'; route: string; id: string } | { kind: 'new' }
 
 let place: ResidentsPlace | null = null
 const listeners = new Set<() => void>()

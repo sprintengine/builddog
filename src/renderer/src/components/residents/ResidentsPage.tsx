@@ -1,12 +1,19 @@
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 
 import { copy } from '../../../../shared/copy'
-import { shownResidentDesktops, useResidentDesktops, type ResidentDesktop } from '../../studio/residents'
+import type { EnvironmentTarget } from '../../studio/environmentStudio'
+import {
+  shownResidentDesktops,
+  useResidentDesktops,
+  useResidentHome,
+  type ResidentDesktop,
+  type ResidentHome,
+} from '../../studio/residents'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { EmptyState, PrimaryButton } from '../ui'
 import { GlobalSurfaceShell } from '../workspace/globalSurface/GlobalSurfaceShell'
 import { ResidentMaker } from './ResidentMaker'
-import { ResidentsList } from './ResidentsList'
+import { noNewOneWords, ResidentsList } from './ResidentsList'
 import { ResidentView } from './ResidentView'
 import { goToResidentsPlace, useResidentsPlace, type ResidentsPlace } from './residentsPlace'
 
@@ -16,31 +23,38 @@ const words = copy.residents
 export function residentsPlaceToShow(
   place: ResidentsPlace | null,
   desktops: readonly ResidentDesktop[],
-): ResidentsPlace | null {
+): ResidentsPlace {
+  if (place?.kind === 'new') return place
   if (place) {
     const desktop = desktops.find((each) => each.target.route === place.route)
-    if (desktop && (place.kind === 'new' || desktop.snapshot.residents.some((each) => each.id === place.id)))
-      return place
+    if (desktop?.snapshot.residents.some((each) => each.id === place.id)) return place
   }
   for (const { target, snapshot } of desktops) {
     const first = snapshot.residents[0]
     if (first) return { kind: 'resident', route: target.route, id: first.id }
   }
-  return desktops[0] ? { kind: 'new', route: desktops[0].target.route } : null
+  return { kind: 'new' }
+}
+
+/** The desktop where new ones are made comes first, so that its agents lead the one list. */
+function residentDesktopsInOrder(desktops: readonly ResidentDesktop[], home: ResidentHome): readonly ResidentDesktop[] {
+  const isHome = (desktop: ResidentDesktop): boolean => desktop.target.route === home.target?.route
+  return [...desktops.filter(isHome), ...desktops.filter((desktop) => !isHome(desktop))]
 }
 
 // The person's long-lived agents (docs/design/long-lived-agents.md): the list
 // in the column beside the rail, and what was picked from it in the main area.
 export default function ResidentsPage({ onPick }: { onPick: () => void }): JSX.Element {
-  const desktops = shownResidentDesktops(useResidentDesktops())
+  const home = useResidentHome()
+  const desktops = residentDesktopsInOrder(shownResidentDesktops(useResidentDesktops()), home)
   const place = residentsPlaceToShow(useResidentsPlace(), desktops)
   return (
     <GlobalSurfaceShell
       ariaLabel={words.dogBots}
       ground="clear"
-      rail={<ResidentsList desktops={desktops} place={place} onPick={onPick} />}
+      rail={<ResidentsList desktops={desktops} home={home} place={place} onPick={onPick} />}
     >
-      {place ? <Shown place={place} desktops={desktops} /> : <TurnedOff />}
+      {place.kind === 'new' ? <NewOne home={home} /> : <Shown place={place} desktops={desktops} />}
     </GlobalSurfaceShell>
   )
 }
@@ -49,15 +63,13 @@ function Shown({
   place,
   desktops,
 }: {
-  place: ResidentsPlace
+  place: Exclude<ResidentsPlace, { kind: 'new' }>
   desktops: readonly ResidentDesktop[]
 }): JSX.Element | null {
   const desktop = desktops.find((each) => each.target.route === place.route)
   if (!desktop) return null
   const { route } = desktop.target
   const open = (id: string): void => goToResidentsPlace({ kind: 'resident', route, id })
-  if (place.kind === 'new')
-    return <ResidentMaker key={`new:${route}`} desktop={desktop.target} onDone={(made) => open(made.id)} />
   const resident = desktop.snapshot.residents.find((each) => each.id === place.id)
   // One that was just made is on the list a moment later.
   if (!resident) return null
@@ -81,15 +93,34 @@ function Shown({
   )
 }
 
-/** Agents were turned off while the page was open, or a restart brought it back. */
-function TurnedOff(): JSX.Element {
+/** Making one on the home machine, or why that can't be done now. */
+function NewOne({ home }: { home: ResidentHome }): JSX.Element | null {
+  // Once the maker is open it stays, so that a connection that drops does not throw away what was typed.
+  const [opened, setOpened] = useState<EnvironmentTarget | null>(null)
+  const desktop = opened ?? (home.state === 'ready' ? home.target : null)
+  if (desktop && !opened) setOpened(desktop)
+  if (desktop)
+    return (
+      <ResidentMaker
+        desktop={desktop}
+        onDone={(made) => goToResidentsPlace({ kind: 'resident', route: desktop.route, id: made.id })}
+      />
+    )
+  return home.state === 'asking' ? null : <NoNewOne home={home} />
+}
+
+function NoNewOne({ home }: { home: ResidentHome }): JSX.Element {
   const openSettings = useWorkspaceStore((state) => state.openSettingsOverlay)
   return (
     <div className="flex h-full items-center justify-center bg-[color:var(--bg-surface)]">
       <EmptyState
-        title={words.offTitle}
+        title={noNewOneWords(home)}
         action={
-          <PrimaryButton onClick={() => openSettings({ initialTab: 'residents' })}>{words.openSettings}</PrimaryButton>
+          home.state === 'off' ? (
+            <PrimaryButton onClick={() => openSettings({ initialTab: 'residents' })}>
+              {words.openSettings}
+            </PrimaryButton>
+          ) : undefined
         }
       />
     </div>

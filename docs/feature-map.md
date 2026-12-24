@@ -1287,6 +1287,9 @@ Tests: `src/shared/residents.test.ts`,
 `packages/studio-protocol/test/residents.test.ts`, `src/server/studio-server.residents.test.ts`, the ones beside those
 files, and with Docker `src/server/residents/computer/residents-computer.docker.test.ts` and
 `src/main/environments/container/residents-computer.docker.test.ts`.
+A new one is made on the home machine (`docs/decisions/0004-new-dog-bots-live-on-the-home-machine.md`): the window
+works out where in `residentHomeOf` (`src/renderer/src/studio/residents.ts`), and the phone in `newResidentPlace`
+(`mobile/src/features/residents/residentLines.ts`).
 What the desktop's server does is in `src/server/residents/`:
 `residents-service.ts` (the commands, the switch, and running a routine), `residents-store.ts` (`residents.json`),
 `residents-follow.ts` (how each one is doing, read from the container's server), `routine-schedule.ts` (which schedules

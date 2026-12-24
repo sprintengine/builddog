@@ -58,3 +58,4 @@ hold. A ruling becomes a record here when it is next changed or built upon.
 | [0001. One app across every machine, joined by the client](0001-one-app-across-machines.md) | 2026-12-18 | Accepted |
 | [0002. One door for each extension, merged by the client](0002-one-door-for-each-extension.md) | 2026-12-18 | Accepted |
 | [0003. One home machine holds the person's settings](0003-one-home-machine-for-settings.md) | 2026-12-23 | Accepted |
+| [0004. New dog bots live on the home machine](0004-new-dog-bots-live-on-the-home-machine.md) | 2026-12-24 | Accepted |
