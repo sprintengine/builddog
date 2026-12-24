@@ -17,6 +17,7 @@ import { studioCompatibility, type StudioProtocolWindow } from '../../../package
 import { localEnvironmentSource, type EnvironmentSource } from '../../shared/environment-keys'
 import { UNKNOWN_CONNECTION, type EnvironmentConnection, type EnvironmentEntry } from '../../shared/environments'
 import { isRecord } from '../../shared/records'
+import { errorMessage } from '../../shared/errors'
 import { writeFileAtomicSync } from '../../server/platform/atomic-file'
 
 // The environments this desktop knows (the desktop as a client): every Studio
@@ -136,7 +137,7 @@ export function createEnvironmentRegistry(options: {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
           writable = false
           options.log?.(
-            `${ENVIRONMENTS_FILENAME} could not be moved aside (${message(error)}); it is not written over.`,
+            `${ENVIRONMENTS_FILENAME} could not be moved aside (${errorMessage(error)}); it is not written over.`,
           )
           return
         }
@@ -157,7 +158,7 @@ export function createEnvironmentRegistry(options: {
     try {
       writeFileAtomicSync(path, `${JSON.stringify(body, null, 2)}\n`, { mode: 0o600, exactMode: true })
     } catch (error) {
-      options.log?.(`Could not write ${ENVIRONMENTS_FILENAME}: ${message(error)}`)
+      options.log?.(`Could not write ${ENVIRONMENTS_FILENAME}: ${errorMessage(error)}`)
     }
   }
 
@@ -278,7 +279,7 @@ export function createEnvironmentRegistry(options: {
       try {
         listener()
       } catch (error) {
-        options.log?.(`An environment listener threw: ${message(error)}`)
+        options.log?.(`An environment listener threw: ${errorMessage(error)}`)
       }
     }
   }
@@ -371,10 +372,6 @@ function copy(entry: KnownEnvironment): KnownEnvironment {
   }
 }
 
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 function read(
   path: string,
   log: ((message: string) => void) | undefined,
@@ -385,7 +382,7 @@ function read(
     text = readFileSync(path, 'utf8')
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { stored, writable: true, malformed: false }
-    log?.(`Could not read ${ENVIRONMENTS_FILENAME} (${message(error)}); it is not written over this run.`)
+    log?.(`Could not read ${ENVIRONMENTS_FILENAME} (${errorMessage(error)}); it is not written over this run.`)
     return { stored, writable: false, malformed: false }
   }
   let parsed: unknown

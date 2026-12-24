@@ -62,6 +62,7 @@ import { SERVER_BASE } from '../container/container-image'
 import type { RemoteNodeTarget } from '../../hosts/wsl-node-runtime'
 import type { SessionProcess } from './ssh-session'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // The desktop's SSH machines (phase 8): what the person saved, one state
 // machine each, and the askpass broker their sessions ask through. Main owns
@@ -270,7 +271,7 @@ export class SshEnvironments {
       try {
         listener()
       } catch (error) {
-        this.log(`An SSH machines listener threw: ${error instanceof Error ? error.message : String(error)}`)
+        this.log(`An SSH machines listener threw: ${errorMessage(error)}`)
       }
     }
   }
@@ -510,7 +511,7 @@ export class SshEnvironments {
           try {
             listener(connection)
           } catch (error) {
-            this.log(`An SSH connection listener threw: ${error instanceof Error ? error.message : String(error)}`)
+            this.log(`An SSH connection listener threw: ${errorMessage(error)}`)
           }
         }
       },
@@ -649,7 +650,7 @@ export class SshEnvironments {
       await machine.connect({ interactive: true })
       return { ok: true }
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   }
 
@@ -671,7 +672,7 @@ export class SshEnvironments {
       await machine.stopServer()
       return { ok: true }
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   }
 
@@ -684,7 +685,7 @@ export class SshEnvironments {
       await machine.upgradeOnce()
       return { ok: true }
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   }
 
@@ -789,7 +790,7 @@ export class SshEnvironments {
         code: 'unavailable',
         message: copy.main.environments.ssh.sshEnvironments.didNotGiveThisWindow(
           owner.saved.label,
-          error instanceof Error ? error.message : String(error),
+          errorMessage(error),
         ),
       }
     }
@@ -810,9 +811,7 @@ export class SshEnvironments {
       void connection.owner
         .request('environment.revokeWindow', { windowKey })
         .catch((error: unknown) =>
-          this.log(
-            `A closed window's connections to ${connection.label} were not ended there: ${error instanceof Error ? error.message : String(error)}`,
-          ),
+          this.log(`A closed window's connections to ${connection.label} were not ended there: ${errorMessage(error)}`),
         )
     }
   }
@@ -861,7 +860,7 @@ export class SshEnvironments {
     try {
       await this.askpass()
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
+      return { ok: false, message: errorMessage(error) }
     }
     const owner = connection.owner
     if (!owner.supports(STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY))
@@ -1013,7 +1012,7 @@ export class SshEnvironments {
         .catch((error: unknown) => ({
           removed: null,
           timedOut: false,
-          said: error instanceof Error ? error.message : String(error),
+          said: errorMessage(error),
         }))
       const outcome = removalOutcome(removed, saved.container.name, where)
       if (!outcome.ok) return outcome
@@ -1061,7 +1060,7 @@ export class SshEnvironments {
     // In the background: an SSH machine that would ask a question is left as it is.
     const result = await this.docker(saved.container.host, saved.container, { interactive: false })
       .stop(saved.container.name, saved.container.context ?? null, { timeoutMs: 60_000 })
-      .catch((error: unknown) => ({ stopped: null, said: error instanceof Error ? error.message : String(error) }))
+      .catch((error: unknown) => ({ stopped: null, said: errorMessage(error) }))
     const said = result.stopped
     if (said === 'yes' || said === 'absent') return { ok: true }
     const last = result.said

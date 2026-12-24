@@ -5,6 +5,7 @@ import { PassThrough } from 'node:stream'
 
 import { CONTAINER_LABEL, IMAGE_LABEL } from '../../../shared/containers'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 import { killProcessTree } from '../../process-tree-kill'
 import { RECIPE_LABEL } from './container-image'
 import {
@@ -627,7 +628,7 @@ export function windowsDocker(exe: DockerExe): DockerDriver {
       const failed = (error: unknown): StepEnd => ({
         ok: false,
         timedOut: false,
-        said: error instanceof Error ? error.message : String(error),
+        said: errorMessage(error),
       })
       try {
         if (!exe.openDockerDesktop)

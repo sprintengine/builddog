@@ -25,6 +25,7 @@ import { pipeline } from 'node:stream/promises'
 
 import { WslSetupError } from './wsl-setup-error'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 export const WSL_NODE_VERSION = 'v24.21.0'
 
@@ -211,5 +212,5 @@ export async function ensureWslNodeArchive(pkg: WslNodePackage, deps: NodeDownlo
 
 function describe(error: unknown): string {
   const cause = error instanceof Error && error.cause instanceof Error ? `: ${error.cause.message}` : ''
-  return `${error instanceof Error ? error.message : String(error)}${cause}`
+  return `${errorMessage(error)}${cause}`
 }

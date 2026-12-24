@@ -11,6 +11,7 @@ import type {
   SavedContainer,
 } from '../../../shared/containers'
 import { DEFAULT_SSH_ENVIRONMENT_SETTINGS, type SavedSshEnvironment } from '../../../shared/ssh-environments'
+import { errorMessage } from '../../../shared/errors'
 import type { RemoteNodeTarget } from '../../hosts/wsl-node-runtime'
 import { buildInstallArchive, type NodeBinary } from '../ssh/ssh-install'
 import {
@@ -209,7 +210,7 @@ export class ContainerMachines {
     try {
       return { ok: true, image: await this.deps.image() }
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   }
 
@@ -269,7 +270,7 @@ export class ContainerMachines {
       if (status.state === 'unreachable' && said) this.log(`Docker on ${where}: ${said}`)
       return { ...status, ...(planned.ok ? {} : { imageReady: false }), ...plan }
     } catch (error) {
-      this.log(`Docker on ${where} could not be asked: ${error instanceof Error ? error.message : String(error)}`)
+      this.log(`Docker on ${where} could not be asked: ${errorMessage(error)}`)
       return { ...parseDockerStatus('', where), ...plan }
     }
   }
@@ -762,7 +763,7 @@ export class ContainerMachines {
     } catch (error) {
       if (recorded && this.deps.machines.get(id)?.container?.provisioning)
         await this.deps.machines.forget(id).catch(() => undefined)
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
+      return { ok: false, message: errorMessage(error) }
     } finally {
       this.deps.machines.setPreparing(id, options.stayPreparing ?? null)
     }
@@ -925,7 +926,7 @@ export class ContainerMachines {
         }
       return { ok: true, ...work, chats: await this.chats(id), ...(container.loginFiles ? { loginFiles: true } : {}) }
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   }
 

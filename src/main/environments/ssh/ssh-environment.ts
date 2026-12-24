@@ -14,6 +14,7 @@ import type {
   SshEnvironmentSummary,
   SshMachineGh,
 } from '../../../shared/ssh-environments'
+import { errorMessage } from '../../../shared/errors'
 import type { StudioProtocolWindow } from '../../../../packages/studio-protocol/src/public'
 import type { RelayReady } from './relay-client'
 import { classifySshFailure, type SshFailure } from './ssh-command'
@@ -213,11 +214,7 @@ export function serverNotAnsweringWords(label: string): string {
 class PolicyRestartRefused extends StepError {}
 
 function asStep(error: unknown): StepError {
-  return error instanceof StepError ? error : new StepError('failed', messageOf(error))
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error ?? '')
+  return error instanceof StepError ? error : new StepError('failed', errorMessage(error ?? ''))
 }
 
 function minutesAgo(ms: number): string {
@@ -843,10 +840,7 @@ export class SshEnvironment {
     }
     return new StepError(
       'failed',
-      copy.main.environments.ssh.sshEnvironment.theBuildDogServerOnCould(
-        label,
-        error instanceof Error ? error.message : String(error),
-      ),
+      copy.main.environments.ssh.sshEnvironment.theBuildDogServerOnCould(label, errorMessage(error)),
     )
   }
 
@@ -968,7 +962,7 @@ export class SshEnvironment {
     try {
       this.deps.onConnected?.(live.connection)
     } catch (error) {
-      this.log(`An SSH connection listener threw: ${error instanceof Error ? error.message : String(error)}`)
+      this.log(`An SSH connection listener threw: ${errorMessage(error)}`)
     }
   }
 
@@ -1089,7 +1083,7 @@ export class SshEnvironment {
       session.kill()
       this.set({
         state: 'failed',
-        stateText: error instanceof Error ? error.message : String(error),
+        stateText: errorMessage(error),
         action: 'connect',
       })
       throw error
