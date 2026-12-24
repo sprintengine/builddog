@@ -3756,7 +3756,7 @@ function ConversationChatBodyAt({
     setActionError(null)
     setPermissionNotice(null)
     void transport
-      .setFastMode({ key: { workspaceRoot: binding.sessionRoot ?? '', workspaceId, agentId }, on })
+      .setFastMode({ key: chatKey, on })
       .then((result) => {
         if (!result.ok) {
           setActionError(result.message)
