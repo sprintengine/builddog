@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import React from 'react'
 
-import { contentAcrossTargetChange, DiffBody } from './DiffViewer'
+import { contentAcrossTargetChange, DiffBody } from './DiffBody'
 import { DEFAULT_DIFF_EDITOR_PREFS, diffEditorOptions } from './diffToolbarModel'
 import type { DiffFileItem } from './diffFileList'
 import { test } from 'vitest'

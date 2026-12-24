@@ -1138,7 +1138,8 @@ window's button and ⌘O, and the palette's `file.open`): `src/renderer/src/util
 
 **Diff viewer** (a diff in the Diff tab, or in a window of its own): `src/renderer/src/components/auxWindows/DiffViewer.tsx`,
 which shows what a diff source holds (`src/renderer/src/components/auxWindows/diffSource.ts`) and draws only the
-controls that the source offers. Side by side is `src/renderer/src/components/auxWindows/RibbonDiffEditor.tsx`. A
+controls that the source offers. One file's diff is read and drawn by `src/renderer/src/components/auxWindows/DiffBody.tsx`,
+and the files column is `src/renderer/src/components/auxWindows/FilesColumn.tsx`, which the editor window shares. Side by side is `src/renderer/src/components/auxWindows/RibbonDiffEditor.tsx`. A
 checkout here is read through git (`src/renderer/src/components/auxWindows/gitDiffSource.ts`), and a chat's checkout on
 a paired machine is read from that machine (`src/renderer/src/components/auxWindows/pairedDiffSource.ts`). One edit of
 an agent's tool call, opened from the edit's preview in the chat, is read once
