@@ -23,6 +23,7 @@ import { useWorkspaceStore } from '../../store/workspaceStore'
 import { farViewOf, windowViewsOf } from '../../utils/windowViews.test-helper'
 import { CHAT_JUMP_HINT_DELAY_MS } from './sidebar/chatJumpHints'
 import { dispatchPanelCommandEvent } from '../../utils/panelCommands'
+import { serializeTabDragPayload, TAB_DRAG_MIME } from '../../utils/tabDragPayload'
 import WorkspaceSidebar from './WorkspaceSidebar'
 
 // What the keyboard and a selection of several chats do with a chat on
@@ -574,4 +575,25 @@ test("a starred chat that is alone in its project there keeps the project's name
   await draw(LOCAL(), 'w1')
   expect(rowOf('Ubuntu first').textContent).toContain('compiler')
   expect(rowOf('Ubuntu first').textContent).not.toContain('fix-tabs')
+})
+
+test('a project that is only on another machine offers no drop to a dragged tab, since it takes none', async () => {
+  await draw(LOCAL(), 'w1')
+  act(() => useWorkspaceStore.setState({ chatListView: 'projects' }))
+  const dragOver = (project: string) => {
+    const header = [...host.querySelectorAll('header')].find((each) => each.textContent?.includes(project))!
+    const payload = serializeTabDragPayload({
+      sourceWorkspaceId: 'w1',
+      tabId: 'tab-1',
+      component: 'terminal',
+      name: 'Shell',
+      config: null,
+      className: null,
+    })
+    const dataTransfer = { types: [TAB_DRAG_MIME], dropEffect: 'none', getData: () => payload }
+    act(() => void header.dispatchEvent(Object.assign(new Event('dragover', { bubbles: true }), { dataTransfer })))
+    return dataTransfer.dropEffect
+  }
+  expect(dragOver('projA')).toBe('move')
+  expect(dragOver('parser')).toBe('none')
 })

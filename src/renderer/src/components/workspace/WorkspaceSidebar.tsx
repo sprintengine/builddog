@@ -2976,7 +2976,7 @@ function WorkspaceSidebar({
   // folder context menu, which hides "New workspace" for the same reason.
   const handleTabDragOverFolder = useCallback((event: React.DragEvent, group: FolderGroup) => {
     if (!dataTransferHasTabDrag(event.dataTransfer)) return
-    if (group.missing) return
+    if (group.missing || group.remote) return
     event.preventDefault()
     event.dataTransfer.dropEffect = 'move'
     setTabDropTarget({ kind: 'folder', key: group.key })
