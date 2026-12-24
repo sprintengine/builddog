@@ -32,6 +32,7 @@ import {
   parseUnpushed,
   prepareChatLoginsLines,
   prepareLoginsLines,
+  parseRepoCache,
   repoCacheLines,
   repoCacheMount,
   runContainerArgs,
@@ -50,6 +51,7 @@ import {
   stepEnd,
   type DockerDriver,
   type ExecChannel,
+  type StepOptions,
   type StepEnd,
 } from './docker-driver'
 
@@ -230,6 +232,18 @@ export function windowsDocker(exe: DockerExe): DockerDriver {
   }
   const step = (timeoutMs: number) => new Step(Date.now() + timeoutMs, call)
 
+  /** Build the image from what `docker build` reads: a Dockerfile alone, or an archive that holds one. */
+  const buildFrom = async (
+    { image, context }: { image: string; context: string | null },
+    input: string | Buffer,
+    options: StepOptions,
+  ): Promise<StepEnd> => {
+    const at = step(options.timeoutMs)
+    const args = ['build', '-q', '-t', checkImage(image), '--label', `${IMAGE_LABEL}=agent`, '-']
+    const built = await at.run([...dockerContextArgs(context), ...args], { input })
+    return stepEnd(at.end(built.code))
+  }
+
   /**
    * A container's label, read as `stopContainerScript` reads it: `1` for
    * Studio's, or the reason that it could not be read, with whether that
@@ -351,41 +365,9 @@ export function windowsDocker(exe: DockerExe): DockerDriver {
       return { pulled: 'ok', timedOut: false, said: '' }
     },
 
-    async build(input, options) {
-      const at = step(options.timeoutMs)
-      const built = await at.run(
-        [
-          ...dockerContextArgs(input.context),
-          'build',
-          '-q',
-          '-t',
-          checkImage(input.image),
-          '--label',
-          `${IMAGE_LABEL}=agent`,
-          '-',
-        ],
-        { input: input.dockerfile.replace(/\n$/u, '') + '\n' },
-      )
-      return stepEnd(at.end(built.code))
-    },
+    build: (input, options) => buildFrom(input, input.dockerfile.replace(/\n$/u, '') + '\n', options),
 
-    async buildFromContext(input, options) {
-      const at = step(options.timeoutMs)
-      const built = await at.run(
-        [
-          ...dockerContextArgs(input.context),
-          'build',
-          '-q',
-          '-t',
-          checkImage(input.image),
-          '--label',
-          `${IMAGE_LABEL}=agent`,
-          '-',
-        ],
-        { input: input.archive },
-      )
-      return stepEnd(at.end(built.code))
-    },
+    buildFromContext: (input, options) => buildFrom(input, input.archive, options),
 
     async run(input, options) {
       const context = dockerContextArgs(input.context)
@@ -568,12 +550,7 @@ export function windowsDocker(exe: DockerExe): DockerDriver {
         lines: repoCacheLines(),
       })
       const result = at.end(typeof ran === 'string' ? 0 : ran)
-      const said = /^@@cache (\d+)\s+(\d+)$/mu.exec(result.stdout)
-      return {
-        cache: said ? { bytes: Number.parseInt(said[1]!, 10) * 1024, mirrors: Number.parseInt(said[2]!, 10) } : null,
-        failed: result.code !== 0,
-        said: lastLine(result),
-      }
+      return { cache: parseRepoCache(result.stdout), failed: result.code !== 0, said: lastLine(result) }
     },
 
     async clearRepoCache(input, options) {
