@@ -169,6 +169,7 @@ test("text outside text elements, and namespaces' xmlns, are dropped", () => {
 // pass them.
 
 const { svgPathReads, svgTransform } = require(path.join(buildRoot, "src/components/document/rich/svgNativeValues.js"));
+const normalizeColour = require("@react-native/normalize-colors");
 const mermaid = require("./mermaidOutput.fixture.js");
 const mermaidKinds = require("./mermaidKinds.fixture.js");
 
@@ -288,6 +289,12 @@ function assertNativeReadable(svg) {
           break;
         case "font-weight":
           if (!["normal", "bold", "bolder", "lighter"].includes(value)) finite(javaDouble(value), what);
+          break;
+        case "fill":
+        case "stroke":
+        case "stop-color":
+          // `extractBrush`: a colour it cannot read paints nothing.
+          assert.ok(value === "none" || value === "currentColor" || /^url\(#[^)]+\)$/.test(value) || normalizeColour(value) !== null, what);
           break;
         case "font-family":
         case "display":

@@ -598,6 +598,29 @@
     return { svg: new XMLSerializer().serializeToString(svg), width: round(width), height: round(height) };
   }
 
+  // Mermaid works its colours out in CSS (`color-mix`, relative colours), and
+  // the page reads those back as `color(srgb …)` or `hsl(none …)`. React Native
+  // reads neither and paints nothing, so each is painted here and read back.
+  const plainColours = new Map();
+  let swatch = null;
+  function plainColour(value) {
+    if (!/^[a-z-]+\(/i.test(value) || /^rgba?\(/i.test(value)) return value;
+    if (!plainColours.has(value)) {
+      if (!swatch) {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        swatch = canvas.getContext("2d", { willReadFrequently: true });
+      }
+      swatch.clearRect(0, 0, 1, 1);
+      swatch.fillStyle = "#000";
+      swatch.fillStyle = value;
+      swatch.fillRect(0, 0, 1, 1);
+      const [red, green, blue, alpha] = swatch.getImageData(0, 0, 1, 1).data;
+      plainColours.set(value, alpha === 255 ? `rgb(${red}, ${green}, ${blue})` : `rgba(${red}, ${green}, ${blue}, ${round(alpha / 255)})`);
+    }
+    return plainColours.get(value);
+  }
+
   /** A computed value as an attribute takes it: units dropped, defaults left out. */
   function normaliseValue(name, raw) {
     const value = String(raw || "").trim();
@@ -615,7 +638,7 @@
     if (name === "fill" || name === "stroke") {
       const match = /^url\(\s*["']?(#[^"')]+)["']?\s*\)/.exec(value);
       if (match) return `url(${match[1]})`;
-      return /url\(/i.test(value) ? null : value;
+      return /url\(/i.test(value) ? null : plainColour(value);
     }
     return value;
   }
