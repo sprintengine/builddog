@@ -1,20 +1,4 @@
-import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
-import type { StudioTerminalAgents } from '../../server/terminals/terminal-agents'
-import type { StudioResidents } from '../../server/rpc/studio-residents'
-import type { StudioResidentComputer } from '../../server/rpc/studio-resident-computer'
-import type { FileViews } from '../../server/file-views/file-views'
-import type { EditorStates } from '../../server/editor-state/editor-state'
-import type { AgentSecrets } from '../../server/agent-secrets/agent-secrets'
-import type { AgentSurfaces } from '../../server/agent-surfaces/agent-surfaces'
-import type { HomeMachineService } from '../../server/home-machine/home-machine-service'
-import type { AgentSetupImportService } from '../../server/agent-setup-import/agent-setup-import-service'
-import type { AgentSetupModeService } from '../../server/machine/agent-setup-mode-service'
-import type { SharedPlacesService } from '../../server/places/shared-places-service'
-import type { StudioEditorSaveHooks } from '../../server/rpc/studio-file-system'
 import type { Duplex } from 'node:stream'
-import type { DistributionTerminalHost } from '../../server/wsl/distribution-terminal-host'
-import type { DistributionMachine } from '../../server/wsl/distribution-machine'
-import type { ConversationPullRequests } from '../automation/conversation-pull-request-tools'
 
 import { toolError, toolSuccess } from '../../shared/modules/mcp-tools'
 import type {
@@ -26,7 +10,6 @@ import type { StudioWebDevicesDomain } from '../../server/rpc/studio-web-devices
 import type { StudioWebTabDomain } from '../../server/rpc/studio-web-tab'
 import type { AppIdentity } from '../../server/platform/app-identity'
 import type { StudioAccessDomain } from '../../server/rpc/studio-access'
-import type { StudioTailnetDomain } from '../../server/rpc/studio-tailnet'
 import { studioPlatform } from '../../server/platform/platform'
 import { readStudioEnvironmentId } from '../../server/environment/environment-id'
 import type { StudioPaths } from '../../server/platform/studio-paths'
@@ -40,59 +23,25 @@ import {
   createStudioWindowListener,
   type StudioWindowListener,
   type StudioWindowTicketRequest,
-  type StudioDeviceTicketRequest,
 } from '../../server/rpc/studio-window-listener'
 import type { StudioWindowTicket } from '../../shared/studio-connection'
 import { inProcessStudioTransport } from '../../server/rpc/studio-in-process-port'
-import {
-  STUDIO_SCOPES,
-  type StudioEnvironmentReadiness,
-  type StudioEnvironmentWork,
-  type StudioLaunchTokenChange,
-  type StudioGrant,
-} from '../../../packages/studio-protocol/src/public'
+import type { StudioGrant } from '../../../packages/studio-protocol/src/public'
 import type { StudioTransportFactory } from '../../../packages/client-runtime/src/public'
 import {
   createStudioRpcServer,
   type StudioRpcServer,
   type StudioRpcServerOptions,
 } from '../../server/rpc/studio-rpc-server'
-import type { ClientToolRegistry } from '../../server/tools/client-tool-registry'
-import type { StudioFileSystem } from '../../server/files/studio-file-system'
-import type { StudioGit } from '../../server/git/studio-git-types'
-import type { StudioWorktrees } from '../../server/worktrees/studio-worktrees-types'
-import type { StudioWorkspaceSync } from '../../server/workspaces/studio-workspace-sync'
-import type { StudioCliCatalogue, StudioExtensions } from '../../server/extensions/extensions-domain'
-import type { StudioPullRequests } from '../../server/pull-requests/pull-request-domain'
-import type { StudioLocalServers } from '../../server/local-servers/local-server-domain'
-import type { StudioProcesses } from '../../server/processes/agent-process-domain'
-import type { StudioBrowserTabs } from '../../server/processes/browser-tabs'
-import type { StudioHosts } from '../../server/rpc/studio-rpc-router'
-import type { StudioTerminals } from '../../server/terminals/studio-terminals'
-import type { CliRuntimes } from '../cli-runtimes'
-import type { StudioAgentSettings } from '../../server/agent-settings/agent-settings-domain'
-import type { StudioAgentSetup } from '../../server/agent-setup/agent-setup-domain'
-import type { StudioSchedulesDomain } from '../../server/schedules/schedules-domain'
-import type { StudioPhoneReads } from '../../server/phone/phone-reads'
-import type { StudioChatLifecycleDomain } from '../../server/chat-lifecycle/chat-lifecycle-domain'
-import type { ChatTransferDomain } from '../../server/chat-transfer/chat-transfer-domain'
-import type { StudioChatStores } from '../../server/chat-stores/chat-stores-domain'
-import type { StudioAgentSkills } from '../../server/core/studio-agent-skills'
-import type { StudioUpdates } from '../../server/update/studio-updates'
-import type { SignIns } from '../../server/machine/machine-sign-in'
-import type { StudioModules } from '../../server/rpc/studio-modules'
-import type { ExtensionEvents } from '../../server/extensions/events/extension-events'
 import type {
   StudioAuditEntry,
   StudioAuthenticator,
   StudioWorkBudget,
   StudioChatBackend,
   StudioConversationBackend,
-  StudioDiscovery,
-  StudioContainerChats,
 } from '../../server/rpc/studio-rpc-types'
 import type { GatewayAuditStore } from '../automation/gateway-audit'
-import { createStudioLocalAppStore, type StudioLocalAppStore } from './studio-local-app-store'
+import { createStudioLocalAppStore, ownerGrant, type StudioLocalAppStore } from './studio-local-app-store'
 import { copy } from '../../shared/copy'
 
 // The Studio RPC inside the running app: the owner socket in <userData>/run,
@@ -200,7 +149,10 @@ export type StudioRpcService = {
 // Electron platform now and on a standalone server's later. No secret is
 // sealed here: a paired app's token is kept only as its hash, which needs no
 // cipher, and the owner token is never written down at all.
-export type StudioRpcServiceOptions = {
+//
+// What the Studio serves is the server's options, given through as they are:
+// each is served, and advertised, only when given.
+export type StudioRpcServiceOptions = Omit<StudioRpcServerOptions, ServiceOwnOption> & {
   /** Defaults to the installed platform's: `dataDir` is where `run/` and the paired apps live. */
   paths?: Pick<StudioPaths, 'dataDir'>
   /** Defaults to the installed platform's: the version a welcome and the discovery file name. */
@@ -210,121 +162,31 @@ export type StudioRpcServiceOptions = {
    * with the paired apps this service keeps, it is served as `access`. Absent,
    * the family is not offered.
    */
-  gatewayAccess?: Pick<StudioAccessDomain, 'gatewayStatus' | 'mcpHttpStatus' | 'createMcpHttp' | 'revokeMcpHttp'>
-  /** The gateway's tailnet listener and the machines it drives, served as `tailnet`. Absent, the family is not offered. */
-  tailnet?: StudioTailnetDomain
-  /** Where this Studio runs, as its welcome says: `local` unless its server was started in WSL or over SSH. */
-  hostKind?: StudioRpcServerOptions['hostKind']
+  gatewayAccess?: Omit<StudioAccessDomain, 'localApps'>
   /** Built on first start: the conversation host it wraps is constructed late in the app's composition. */
   backend: () => StudioConversationBackend
   /** The gateway's audit, so one file records every listener's mutations. */
   audit: () => GatewayAuditStore
-  /** The client toolsets the gateway lists to agents, offered over this RPC. */
-  tools?: ClientToolRegistry
-  /** The files on this machine by path (`file-system`, `files-mention`). */
-  fileSystem?: StudioFileSystem
-  /** Extensions' `editor.save.before` hooks on a save the person made. */
-  editorSaveHooks?: StudioEditorSaveHooks
-  /** Git on this machine (`git`). */
-  git?: StudioGit
-  /** The worktrees its agents run in, and deleting settled chats (`worktrees`). */
-  worktrees?: StudioWorktrees
-  /** The desktop's own windows' workspace registry (`workspace-sync`). */
-  workspaceSync?: StudioWorkspaceSync
-  /** The marketplace, the scaffold and the feeds (`extensions`). */
-  extensions?: StudioExtensions
-  /** The agent CLIs' catalogue (`cliPlugins.*`), for a server without `extensions`. */
-  cliCatalogue?: StudioCliCatalogue
-  /** The pull requests the conversations opened, for owners (`pull-requests`). */
-  pullRequests?: StudioPullRequests
-  /** A chat's "Create PR" in its checkout here, for owners (`pull-request-create`). */
-  pullRequestCreation?: ConversationPullRequests
-  /** The local servers the conversations started, for owners (`local-servers`). */
-  localServers?: StudioLocalServers
-  /** The programs this machine's agents started, for owners (`processes`). */
-  processes?: StudioProcesses
-  /** The built-in browser's tabs, the desktop shell's (`browser-tabs`). */
-  browserTabs?: StudioBrowserTabs
-  /** The chats of the chat containers this desktop made (`container-chat-list`). */
-  containerChats?: StudioContainerChats
-  /** The peek card and a pull request refresh for its sessions (`terminal.*`). */
-  terminalAgents?: StudioTerminalAgents
-  /** The machines this desktop's computer offers, for owners (`execution-hosts`). */
-  hosts?: StudioHosts
-  /** What a client reads before it starts a chat (`workspaces`). */
-  discovery?: StudioDiscovery
-  /** What this machine has and lacks for its background work (`environment-readiness`). */
-  readiness?: () => Promise<StudioEnvironmentReadiness>
-  /** A CLI's login on this machine with no terminal (`provider-sign-in-flow`): a server a desktop reaches over its front door. */
-  signIns?: () => Promise<SignIns>
-  /** What a WSL distribution does for the desktop's terminals (`environment-terminal-host`). */
-  terminalHost?: Pick<DistributionTerminalHost, 'launchFiles' | 'processes' | 'pluginCopy'>
-  /** What a WSL distribution does on its machine for the desktop (`environment-machine`). */
-  machine?: Pick<DistributionMachine, 'git' | 'home' | 'detectClis' | 'run' | 'onPathsChanged'>
-  /** The launch tokens of the desktop's WSL terminal agents, by digest (`environment-launch-tokens`): a WSL distribution's Studio. */
-  launchTokens?: (change: { tokens: StudioLaunchTokenChange[]; replace?: boolean }) => number
-  /** What stopping this Studio would end (`environment-work`): a server a desktop reaches over its front door. */
-  work?: () => StudioEnvironmentWork
-  /** The terminals on this machine (`terminals`): given only where this process holds the terminal runtime. */
-  terminals?: StudioTerminals
-  /** The CLIs on this machine (`agent-runtimes`): the core's, which every Studio gives (studio-rpc.ts). */
-  runtimes?: CliRuntimes
-  /** The launch settings and the CLIs' texts (`agent-settings`). */
-  agentSettings?: StudioAgentSettings
-  /** What the agents are set up with beyond their CLIs (`agent-setup`): the core's, which every Studio gives. */
-  agentSetup?: StudioAgentSetup
-  /** What the Studio keeps beside its chats (`chat-stores`). */
-  chatStores?: StudioChatStores
-  /** The machine's shares and the pull request reads. */
-  phoneReads?: StudioPhoneReads
-  /** The skills, design systems and cards the agents are given (`agent-skills`): the core's, which every Studio gives. */
-  agentSkills?: StudioAgentSkills
-  /** The scheduled agents this Studio runs (`schedules`). */
-  schedules?: StudioSchedulesDomain
-  /** The chats' records beyond their rest (`chat-lifecycle`). */
-  chatLifecycle?: StudioChatLifecycleDomain
-  /** Chats that go on on another machine, and those that come from one. */
-  chatTransfers?: ChatTransferDomain
-  /** The files chats' agents showed, read and saved from the chat (`file-views`). */
-  fileViews?: Pick<FileViews, 'read' | 'write'>
-  /** What each chat's editor shows (`editor-state`). */
-  editorStates?: Pick<EditorStates, 'read'>
-  /** The person's long-lived agents (`residents`). */
-  residents?: StudioResidents
-  /** Those agents' chats and browser, in their container (`resident-computer`). */
-  residentComputer?: StudioResidentComputer
-  /** The surfaces that chats' agents drew, for every client. */
-  agentSurfaces?: Pick<AgentSurfaces, 'open' | 'act' | 'chatOfViewer'>
-  /** The secrets that chats' agents ask for (`agent-secrets`). */
-  agentSecrets?: Pick<AgentSecrets, 'follow' | 'answer' | 'dismiss'>
-  /** Which setup the agents here read (`agent-sync-setup`): a desktop's. */
-  agentSetupMode?: AgentSetupModeService
-  /** The one-time import of the person's existing setup (`agent-setup-import`). */
-  agentSetupImport?: AgentSetupImportService
-  /** In a chat's container, what writes its desktop's setups (`container-agent-setups`). */
-  containerSetups?: StudioRpcServerOptions['containerSetups']
-  /** The shared list of places (`shared-places`): a desktop's. */
-  sharedPlaces?: SharedPlacesService
-  /** The home machine (`home-machine`): a desktop's. */
-  homeMachine?: HomeMachineService
-  /** How this Studio is updated (`update.*`); by hand when not given. */
-  updates?: StudioUpdates
-  /** What the modules beside this Studio say to clients: `extension.events` and `extension.notifications`. */
-  modules?: StudioModules
-  /** Studio's events, as extensions' surfaces hear them (`extension.studioEvents`). */
-  extensionEvents?: ExtensionEvents
   /** Forget the saved approvals that allow a revoked app's tools. */
   forgetToolApprovals?: (toolsets: string[]) => Promise<unknown>
-  log?: (message: string) => void
-  /** A socket path or pipe name of the caller's choosing (tests). */
-  socketPath?: string
   now?: () => number
 }
 
-/** The grant the desktop's own shell holds: the owner's, under the app's name. */
-function shellGrant(): StudioGrant {
-  return { clientId: 'owner', name: STUDIO_PRODUCT_NAME, owner: true, scopes: [...STUDIO_SCOPES], ceiling: 'bypass' }
-}
+/** The server's options that this service answers itself. */
+type ServiceOwnOption =
+  | 'dataDir'
+  | 'version'
+  | 'environmentId'
+  | 'backend'
+  | 'chat'
+  | 'webDevices'
+  | 'webTab'
+  | 'authenticator'
+  | 'audit'
+  | 'access'
+  | 'environmentAccess'
+  | 'resyncRetryAfterMs'
+  | 'onConnectionsChanged'
 
 export function createStudioRpcService(options: StudioRpcServiceOptions): StudioRpcService {
   const dataDir = () => (options.paths ?? studioPlatform().paths).dataDir()
@@ -332,6 +194,8 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
   // Every change to the paired apps, with fresh status: the `localApps.changed` stream.
   const appListeners = new Set<(status: StudioLocalAppsStatus) => void>()
   const now = options.now ?? Date.now
+  // A WSL distribution's or an SSH machine's Studio is reached through the desktop that holds it.
+  const ownedByDesktop = options.hostKind === 'wsl' || options.hostKind === 'ssh'
   let store: StudioLocalAppStore | null = null
   // Built on first need (a window connecting, or the socket starting) and kept
   // for the run: its router holds the receipts and uploads every way in shares.
@@ -357,16 +221,9 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       // the desktop shows it. The owner's own device there is the owner's own
       // here, as `connectDevice` serves it on the desktop, and offers none of
       // the shell's toolsets.
-      ...(options.hostKind === 'ssh' || options.hostKind === 'wsl'
+      ...(ownedByDesktop
         ? {
-            attachDevice: (stream: Duplex, deviceAuthenticator: StudioAuthenticator) =>
-              hub().attach(stream, {
-                authenticator: deviceAuthenticator,
-                ownWindow: false,
-                ownViewFor: (grant) => grant.owner,
-                pairedDevice: true,
-                audited: true,
-              }),
+            attachDevice: (stream: Duplex, authenticator: StudioAuthenticator) => attachDevice(stream, authenticator),
           }
         : {}),
       attach: (stream, windowAuthenticator, windowKey) =>
@@ -532,10 +389,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
   // paired apps, which this service keeps.
   function accessDomain(gateway: NonNullable<StudioRpcServiceOptions['gatewayAccess']>): StudioAccessDomain {
     return {
-      gatewayStatus: () => gateway.gatewayStatus(),
-      mcpHttpStatus: () => gateway.mcpHttpStatus(),
-      createMcpHttp: (name) => gateway.createMcpHttp(name),
-      revokeMcpHttp: (id) => gateway.revokeMcpHttp(id),
+      ...gateway,
       localApps: {
         status,
         offer: (input) => api.offer(input),
@@ -556,89 +410,60 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
     if (server) return server
     const directory = dataDir()
     server = createStudioRpcServer({
+      ...options,
       dataDir: directory,
       version: version(),
       environmentId: readStudioEnvironmentId(directory),
-      ...(options.hostKind ? { hostKind: options.hostKind } : {}),
       backend: options.backend(),
       chat: () => chat,
       webDevices: () => webDevices,
       webTab: () => webTab,
       authenticator: authenticator(appStore()),
       audit,
-      ...(options.tools ? { tools: options.tools } : {}),
-      ...(options.fileSystem ? { fileSystem: options.fileSystem } : {}),
-      ...(options.editorSaveHooks ? { editorSaveHooks: options.editorSaveHooks } : {}),
-      ...(options.git ? { git: options.git } : {}),
-      ...(options.worktrees ? { worktrees: options.worktrees } : {}),
-      ...(options.workspaceSync ? { workspaceSync: options.workspaceSync } : {}),
-      ...(options.extensions ? { extensions: options.extensions } : {}),
-      ...(options.cliCatalogue ? { cliCatalogue: options.cliCatalogue } : {}),
-      ...(options.pullRequests ? { pullRequests: options.pullRequests } : {}),
-      ...(options.pullRequestCreation ? { pullRequestCreation: options.pullRequestCreation } : {}),
-      ...(options.localServers ? { localServers: options.localServers } : {}),
-      ...(options.processes ? { processes: options.processes } : {}),
-      ...(options.browserTabs ? { browserTabs: options.browserTabs } : {}),
-      ...(options.containerChats ? { containerChats: options.containerChats } : {}),
-      ...(options.terminalAgents ? { terminalAgents: options.terminalAgents } : {}),
-      ...(options.hosts ? { hosts: options.hosts } : {}),
-      ...(options.discovery ? { discovery: options.discovery } : {}),
-      ...(options.readiness ? { readiness: options.readiness } : {}),
-      ...(options.signIns ? { signIns: options.signIns } : {}),
-      ...(options.work ? { work: options.work } : {}),
-      ...(options.launchTokens ? { launchTokens: options.launchTokens } : {}),
-      ...(options.terminalHost ? { terminalHost: options.terminalHost } : {}),
-      ...(options.machine ? { machine: options.machine } : {}),
       // The desktop that holds a WSL or SSH machine's Studio connects its
       // windows to this one's listener through its front door (`ws`), asking
       // for each connection's ticket here, over its own shell connection.
-      ...(options.hostKind === 'wsl' || options.hostKind === 'ssh'
+      ...(ownedByDesktop
         ? {
             environmentAccess: {
-              windowTicket: async (request: StudioWindowTicketRequest) =>
-                grantOf(await windowListener().ticket(request)),
-              revokeWindow: (windowKey: string) => windows?.revokeWindow(windowKey),
+              windowTicket: async (request) => grantOf(await windowListener().ticket(request)),
+              revokeWindow: (windowKey) => windows?.revokeWindow(windowKey),
               // The desktop carries its paired devices here: to a container
               // that it made (an SSH machine's kind of server), and the owner's
               // own devices to its WSL distributions and SSH machines.
-              deviceTicket: async (request: StudioDeviceTicketRequest) =>
-                grantOf(await windowListener().deviceTicket(request)),
-              ownerClosed: (owner: string) => windows?.revokeOwner(owner),
+              deviceTicket: async (request) => grantOf(await windowListener().deviceTicket(request)),
+              ownerClosed: (owner) => windows?.revokeOwner(owner),
             },
           }
         : {}),
-      ...(options.terminals ? { terminals: options.terminals } : {}),
-      ...(options.runtimes ? { runtimes: options.runtimes } : {}),
-      ...(options.agentSettings ? { agentSettings: options.agentSettings } : {}),
-      ...(options.agentSetup ? { agentSetup: options.agentSetup } : {}),
-      ...(options.chatStores ? { chatStores: options.chatStores } : {}),
-      ...(options.phoneReads ? { phoneReads: options.phoneReads } : {}),
-      ...(options.agentSkills ? { agentSkills: options.agentSkills } : {}),
-      ...(options.schedules ? { schedules: options.schedules } : {}),
-      ...(options.chatLifecycle ? { chatLifecycle: options.chatLifecycle } : {}),
-      ...(options.chatTransfers ? { chatTransfers: options.chatTransfers } : {}),
-      ...(options.fileViews ? { fileViews: options.fileViews } : {}),
-      ...(options.editorStates ? { editorStates: options.editorStates } : {}),
-      ...(options.residents ? { residents: options.residents } : {}),
-      ...(options.residentComputer ? { residentComputer: options.residentComputer } : {}),
-      ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
-      ...(options.agentSecrets ? { agentSecrets: options.agentSecrets } : {}),
-      ...(options.agentSetupMode ? { agentSetupMode: options.agentSetupMode } : {}),
-      ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
-      ...(options.containerSetups ? { containerSetups: options.containerSetups } : {}),
-      ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
-      ...(options.homeMachine ? { homeMachine: options.homeMachine } : {}),
-      ...(options.updates ? { updates: options.updates } : {}),
-      ...(options.modules ? { modules: options.modules } : {}),
-      ...(options.extensionEvents ? { extensionEvents: options.extensionEvents } : {}),
       ...(options.gatewayAccess ? { access: accessDomain(options.gatewayAccess) } : {}),
-      ...(options.tailnet ? { tailnet: options.tailnet } : {}),
       resyncRetryAfterMs: createResyncBackoff(),
       onConnectionsChanged: () => announce(),
-      ...(options.socketPath ? { socketPath: options.socketPath } : {}),
-      log: options.log,
     })
     return server
+  }
+
+  /** Serve the desktop's shell, admitted by a ticket good once. */
+  function attachShell(stream: Duplex): { connectionId: string; ticket: string } {
+    const ticket = mintStudioTicket()
+    const { connectionId } = hub().attach(stream, {
+      authenticator: createTicketAuthenticator(ticket, { grant: ownerGrant }),
+      ownWindow: false,
+      shell: true,
+    })
+    return { connectionId, ticket }
+  }
+
+  /** Serve a paired device: audited, and shown the owner's own view when it is the owner's. */
+  function attachDevice(stream: Duplex, authenticator: StudioAuthenticator, workBudget?: StudioWorkBudget) {
+    return hub().attach(stream, {
+      authenticator,
+      ownWindow: false,
+      ownViewFor: (grant) => grant.owner,
+      pairedDevice: true,
+      audited: true,
+      ...(workBudget ? { workBudget } : {}),
+    })
   }
 
   async function startNow(): Promise<void> {
@@ -737,24 +562,8 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
     acceptWindowStream(stream) {
       windowListener().accept(stream)
     },
-    connectShell(port) {
-      const ticket = mintStudioTicket()
-      const connection = hub().attach(framePortStream(port), {
-        authenticator: createTicketAuthenticator(ticket, { grant: shellGrant }),
-        ownWindow: false,
-        shell: true,
-      })
-      return { connectionId: connection.connectionId, ticket }
-    },
-    connectShellStream(stream) {
-      const ticket = mintStudioTicket()
-      const connection = hub().attach(stream, {
-        authenticator: createTicketAuthenticator(ticket, { grant: shellGrant }),
-        ownWindow: false,
-        shell: true,
-      })
-      return { connectionId: connection.connectionId, ticket }
-    },
+    connectShell: (port) => attachShell(framePortStream(port)),
+    connectShellStream: attachShell,
     connectWeb(stream, input) {
       // A browser is a client of this server, whatever view it draws: audited.
       const connection = hub().attach(stream, {
@@ -766,15 +575,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       return { connectionId: connection.connectionId }
     },
     connectDevice(stream, authenticator, workBudget) {
-      const connection = hub().attach(stream, {
-        authenticator,
-        ownWindow: false,
-        ownViewFor: (grant) => grant.owner,
-        pairedDevice: true,
-        audited: true,
-        ...(workBudget ? { workBudget } : {}),
-      })
-      return { connectionId: connection.connectionId }
+      return { connectionId: attachDevice(stream, authenticator, workBudget).connectionId }
     },
     provideChat(next) {
       chat = next
@@ -787,20 +588,14 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
     },
     toolReachOf: (clientId) => appStore().toolReachOf(clientId),
     appGrantFor: (clientId) => appStore().grantFor(clientId),
-    shellTransport() {
-      return async () => {
-        const ticket = mintStudioTicket()
-        return inProcessStudioTransport(
-          (stream) => {
-            hub().attach(stream, {
-              authenticator: createTicketAuthenticator(ticket, { grant: shellGrant }),
-              ownWindow: false,
-              shell: true,
-            })
-          },
-          () => ({ token: ticket }),
-        )()
-      }
+    shellTransport: () => async () => {
+      let ticket = ''
+      return inProcessStudioTransport(
+        (stream) => {
+          ticket = attachShell(stream).ticket
+        },
+        () => ({ token: ticket }),
+      )()
     },
   }
   return api
