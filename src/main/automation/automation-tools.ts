@@ -286,19 +286,17 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     }
   }
 
-  function findWorkspace(workspaceId: string, context?: McpConnectionContext): Workspace | null {
-    const workspace =
-      backends.getWorkspaceSyncSnapshot().state.workspaces.find((candidate) => candidate.id === workspaceId) ?? null
-    return workspace && (!isPairedDevice(context) || isThisMachinesChat(workspace)) ? workspace : null
-  }
-
   // A paired device that is not the owner's own reaches this machine's own
   // workspaces and folders. Never a record still in an SSH machine's folder:
   // that chat is that machine's, which such a device has no way onto from
   // here. And never a folder no chat here is in or files under: it names a
   // project this machine already has. The owner's own device is held to
   // neither (`isGuestDevice`).
-  const isPairedDevice = isGuestDevice
+  function findWorkspace(workspaceId: string, context?: McpConnectionContext): Workspace | null {
+    const workspace =
+      backends.getWorkspaceSyncSnapshot().state.workspaces.find((candidate) => candidate.id === workspaceId) ?? null
+    return workspace && (!isGuestDevice(context) || isThisMachinesChat(workspace)) ? workspace : null
+  }
 
   // Automations services speak absolute workspace roots; tools
   // speak workspace ids. Resolution goes through main's registry, so a tool can
@@ -1402,6 +1400,20 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     ...scheduledAgentForCaller(schedule),
     machine,
   })
+  // What starts runs with nobody watching, now or once it is resumed, is held
+  // to the caller's ceiling, wherever the schedule is.
+  function refuseLooserSchedule(
+    stored: CliPermissionPreset | null,
+    action: MachineScheduleAction,
+    context: McpConnectionContext | undefined,
+  ): McpToolResult | null {
+    if (action !== 'run' && action !== 'resume') return null
+    const refusal = refuseScheduledAgentRun(
+      stored,
+      launchPermissionCeiling(context, backends.resolveAgentPermissionPreset),
+    )
+    return refusal ? failure(refusal.code, refusal.message) : null
+  }
   /**
    * A schedule not on this computer, looked for on the machines it owns, and
    * acted on there: what `schedule.run`, `.pause`, `.resume` and `.delete`
@@ -1414,14 +1426,8 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
   ): Promise<McpToolResult | null> {
     const found = await backends.machineSchedules?.find(id)
     if (!found || !backends.machineSchedules) return null
-    // What starts runs there with nobody watching is held to the caller's ceiling, as here.
-    if (action === 'run' || action === 'resume') {
-      const refusal = refuseScheduledAgentRun(
-        found.schedule.permissionPreset,
-        launchPermissionCeiling(context, backends.resolveAgentPermissionPreset),
-      )
-      if (refusal) return failure(refusal.code, refusal.message)
-    }
+    const refusal = refuseLooserSchedule(found.schedule.permissionPreset, action, context)
+    if (refusal) return refusal
     const done = await backends.machineSchedules.act(found, action)
     if (!done.ok)
       return failure(action === 'run' ? 'scheduled_agent_run_failed' : 'scheduled_agent_invalid', done.message)
@@ -1430,6 +1436,30 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     return success({
       scheduledAgent: machineScheduleForCaller({ ...found, schedule: done.schedule ?? found.schedule }),
     })
+  }
+
+  /**
+   * The scheduled agent on this computer that `schedule.run`, `.pause`,
+   * `.resume` and `.delete` act on, or the call's whole answer: refused, done
+   * on the machine that holds it, or no such schedule.
+   */
+  async function scheduleHere(
+    args: Record<string, unknown>,
+    action: MachineScheduleAction,
+    context: McpConnectionContext | undefined,
+  ): Promise<{ service: ScheduledAgentsService; id: string } | McpToolResult> {
+    const refused = refuseScheduledRunCaller(context, action)
+    if (refused) return refused
+    const id = requireString(args, 'id')
+    if (typeof id !== 'string') return id
+    const service = scheduledAgentsOrFailure()
+    if ('content' in service) return service
+    const agent = service.get(id)
+    if (agent) return refuseLooserSchedule(agent.permissionPreset, action, context) ?? { service, id }
+    return (
+      (await onMachine(id, action, context)) ??
+      failure('unknown_scheduled_agent', copy.main.automation.automationTools.noScheduledAgent(id))
+    )
   }
 
   // A schedule's tool arguments as the request every way in shares
@@ -1685,18 +1715,10 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       additionalProperties: false,
     },
     handler: async (args, context) => {
-      const refused = refuseScheduledRunCaller(context, 'delete')
-      if (refused) return refused
-      const id = requireString(args, 'id')
-      if (typeof id !== 'string') return id
-      const service = scheduledAgentsOrFailure()
-      if (!('remove' in service)) return service
-      if (!service.get(id)) {
-        const there = await onMachine(id, 'delete', context)
-        if (there) return there
-      }
-      const removed = await service.remove(id)
-      return removed.ok ? success({ removed: id }) : failure('unknown_scheduled_agent', removed.message)
+      const here = await scheduleHere(args, 'delete', context)
+      if ('content' in here) return here
+      const removed = await here.service.remove(here.id)
+      return removed.ok ? success({ removed: here.id }) : failure('unknown_scheduled_agent', removed.message)
     },
   }
 
@@ -1714,24 +1736,9 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       additionalProperties: false,
     },
     handler: async (args, context) => {
-      const refused = refuseScheduledRunCaller(context, 'run')
-      if (refused) return refused
-      const id = requireString(args, 'id')
-      if (typeof id !== 'string') return id
-      const service = scheduledAgentsOrFailure()
-      if (!('runNow' in service)) return service
-      const agent = service.get(id)
-      if (!agent)
-        return (
-          (await onMachine(id, 'run', context)) ??
-          failure('unknown_scheduled_agent', copy.main.automation.automationTools.noScheduledAgent(id))
-        )
-      const refusal = refuseScheduledAgentRun(
-        agent.permissionPreset,
-        launchPermissionCeiling(context, backends.resolveAgentPermissionPreset),
-      )
-      if (refusal) return failure(refusal.code, refusal.message)
-      const ran = await service.runNow(id)
+      const here = await scheduleHere(args, 'run', context)
+      if ('content' in here) return here
+      const ran = await here.service.runNow(here.id)
       if (!ran.ok) return failure('scheduled_agent_run_failed', ran.message)
       if (!ran.run.ok) return failure('scheduled_agent_run_failed', ran.run.message)
       return success({ workspaceId: ran.run.workspaceId })
@@ -1750,18 +1757,9 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       additionalProperties: false,
     },
     handler: async (args, context) => {
-      const refused = refuseScheduledRunCaller(context, 'pause')
-      if (refused) return refused
-      const id = requireString(args, 'id')
-      if (typeof id !== 'string') return id
-      const service = scheduledAgentsOrFailure()
-      if (!('pause' in service)) return service
-      if (!service.get(id))
-        return (
-          (await onMachine(id, 'pause', context)) ??
-          failure('unknown_scheduled_agent', copy.main.automation.automationTools.noScheduledAgent(id))
-        )
-      const paused = await service.pause(id)
+      const here = await scheduleHere(args, 'pause', context)
+      if ('content' in here) return here
+      const paused = await here.service.pause(here.id)
       if (!paused.ok) return failure('scheduled_agent_invalid', paused.message)
       return success({ scheduledAgent: scheduledAgentForCaller(paused.agent) })
     },
@@ -1781,26 +1779,9 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       additionalProperties: false,
     },
     handler: async (args, context) => {
-      const refused = refuseScheduledRunCaller(context, 'resume')
-      if (refused) return refused
-      const id = requireString(args, 'id')
-      if (typeof id !== 'string') return id
-      const service = scheduledAgentsOrFailure()
-      if (!('resume' in service)) return service
-      const agent = service.get(id)
-      if (!agent)
-        return (
-          (await onMachine(id, 'resume', context)) ??
-          failure('unknown_scheduled_agent', copy.main.automation.automationTools.noScheduledAgent(id))
-        )
-      // Resumed, it starts runs on its own preset with nobody watching, as
-      // schedule.run would start one now: held to the same ceiling.
-      const refusal = refuseScheduledAgentRun(
-        agent.permissionPreset,
-        launchPermissionCeiling(context, backends.resolveAgentPermissionPreset),
-      )
-      if (refusal) return failure(refusal.code, refusal.message)
-      const resumed = await service.resume(id)
+      const here = await scheduleHere(args, 'resume', context)
+      if ('content' in here) return here
+      const resumed = await here.service.resume(here.id)
       if (!resumed.ok) return failure('scheduled_agent_invalid', resumed.message)
       return success({ scheduledAgent: scheduledAgentForCaller(resumed.agent) })
     },
