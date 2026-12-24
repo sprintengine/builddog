@@ -1,5 +1,5 @@
-/* The homepage's own sections, from the top: the hero, the agents and the
-   closing jigsaw. window.css and devices.css hold the ones between. site.css holds what the other page uses too. */
+/* The homepage's own sections: the dog that is built from extensions, the agents and the closing jigsaw. The
+   others are in bots.css, window.css and phones.css. site.css holds what the other pages use too. */
 h1 { line-height: 0.98; }
 h2 { font-size: clamp(1.7rem, 1rem + 3vw, 3.3rem); line-height: 1.04; }
 h1 em { display: block; font-style: normal; color: var(--cream); }
@@ -29,7 +29,8 @@ h1 em { display: block; font-style: normal; color: var(--cream); }
 @media (max-width: 759px) {
   .agents .pt { object-position: 42% 100%; }
 }
-.scene { position: relative; height: clamp(660px, calc(100svh - 92px), 980px); background: #f98a4c url(art/field-small.webp) 70% 50% / cover; }
+.scene { position: relative; height: clamp(660px, calc(100svh - 92px), 980px); isolation: isolate; background: #f98a4c; }
+.scene > .pt { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 50%; z-index: -1; }
 .scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; }
 .scene .hero { pointer-events: none; padding-top: clamp(32px, 7vh, 76px); }
 .scene .hero a { pointer-events: auto; }
@@ -37,7 +38,8 @@ h1 em { display: block; font-style: normal; color: var(--cream); }
 /* The link stands on a painting, so it has a ground of its own. */
 .card > .hero .link { padding: .75em 1.2em; border-radius: 12px; background: var(--cream); color: var(--ink); font-weight: 600; text-decoration: none; }
 .card > .hero .link:hover { background: #fff; }
-.scene h1 { font-size: clamp(2.1rem, .7rem + 5vw, 4.9rem); }
+.scene h2 { font-size: clamp(2.1rem, .7rem + 4.4vw, 4.3rem); line-height: .98; }
+.scene h2 em { display: block; font-style: normal; color: var(--cream); }
 .labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .lab { position: absolute; left: 0; top: 0; padding: 7px 13px; border-radius: 10px; background: var(--cream); color: var(--ink); font-weight: 600; font-size: .95rem; white-space: nowrap; box-shadow: 0 10px 22px -10px rgba(60,10,0,.7); opacity: 0; transition: opacity .25s; }
 .lab.on { opacity: 1; }
