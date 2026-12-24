@@ -47,6 +47,7 @@ import { ensureWorkspaceStoreDir, ensureWorkspaceStoreDirSync } from '../workspa
 import { writeCaptureFile } from './capture-file'
 import { createAgentDownloads, reportedDownloadUrl, type AgentDownloadItem } from './agent-downloads'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The embedded browser's main-process half (browser-pane epic). The renderer
 // owns the `<webview>` elements; this owns everything the renderer must not:
@@ -56,7 +57,7 @@ import { copy } from '../../shared/copy'
 // per app; tabs are keyed by the renderer's pane tab id.
 
 // The permissions a page may hold. Everything else — camera, microphone,
-// MIDI, USB, local fonts, pointer lock — is denied without a prompt: this is
+// MIDI, USB, local fonts — is denied without a prompt: this is
 // a preview surface for the person's own dev server, not a general browser.
 // Notifications are denied too: granted without a prompt, any page an agent
 // or a link opened here could post system notifications under the app's own
@@ -475,10 +476,6 @@ export function createAgentTabAssignments(now: () => number = Date.now) {
         if (!assignments.has(key)) assignments.set(key, tabId)
       }
     },
-    clear(): void {
-      assignments.clear()
-      released.clear()
-    },
   }
 }
 
@@ -862,10 +859,7 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
   }
 
   function captureFailed(error: unknown): { ok: false; message: string } {
-    return {
-      ok: false,
-      message: error instanceof Error ? error.message : copy.main.browser.browserManager.theCaptureFailed,
-    }
+    return { ok: false, message: errorMessage(error, copy.main.browser.browserManager.theCaptureFailed) }
   }
 
   function requireTab(tabId: string): BrowserTab | null {
@@ -1050,11 +1044,6 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
       const tab = requireTab(tabId)
       if (!tab || tab.workspaceId !== workspaceId) return
       agentAssignments.set(workspaceId, agentId, tabId)
-    },
-
-    /** Which agents hold a tab, for `browser.status` and the tests. */
-    agentsHolding(workspaceId: string): Array<{ agentId: string; tabId: string }> {
-      return agentAssignments.holding(workspaceId)
     },
 
     /**
@@ -1265,10 +1254,7 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
         ])
         return { ok: true }
       } catch (error) {
-        return {
-          ok: false,
-          message: error instanceof Error ? error.message : copy.main.browser.browserManager.theCaptureFailed,
-        }
+        return captureFailed(error)
       }
     },
 
@@ -1399,7 +1385,7 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
       } catch (error) {
         return {
           ok: false,
-          message: error instanceof Error ? error.message : copy.main.browser.browserManager.couldNotClearCookies,
+          message: errorMessage(error, copy.main.browser.browserManager.couldNotClearCookies),
         }
       }
     },
@@ -1411,7 +1397,7 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
       } catch (error) {
         return {
           ok: false,
-          message: error instanceof Error ? error.message : copy.main.browser.browserManager.couldNotClearTheCache,
+          message: errorMessage(error, copy.main.browser.browserManager.couldNotClearTheCache),
         }
       }
     },
@@ -1497,19 +1483,6 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
       const candidates = [...byPort.values()].sort((a, b) => a.port - b.port)
       const answers = await Promise.all(candidates.map((server) => probe(server.url)))
       return candidates.filter((_server, index) => answers[index])
-    },
-
-    /** For tests and shutdown. */
-    disposeAll(): void {
-      const ids = [...tabs.keys()]
-      for (const tab of tabs.values()) {
-        if (tab.controllerTimer) clearTimeout(tab.controllerTimer)
-        tab.dispose()
-      }
-      tabs.clear()
-      activeTabByWorkspace.clear()
-      agentAssignments.clear()
-      for (const tabId of ids) for (const listener of unregisterListeners) listener(tabId)
     },
   }
 }

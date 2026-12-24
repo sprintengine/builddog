@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type { BrowserRecordingStart, BrowserRecordingState } from '../../shared/browser'
 import { slugify } from '../../shared/paths'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // Recording a browser tab to video, for an agent: the lifecycle around one
 // recording per tab (start, the limits that end it, stop, the file it leaves).
@@ -216,7 +217,7 @@ export function createBrowserRecorder(deps: BrowserRecorderDeps) {
         try {
           await recording.output.append(bytes)
         } catch (error) {
-          recording.writeError = error instanceof Error ? error.message : String(error)
+          recording.writeError = errorMessage(error)
           log(`A browser recording could not be written: ${recording.writeError}`)
           void finish(recording, 'capture_ended')
         }
@@ -300,7 +301,7 @@ export function createBrowserRecorder(deps: BrowserRecorderDeps) {
     try {
       bytes = (await recording.output.finish(durationMs)).bytes
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = errorMessage(error)
       return fail('write_failed', copy.main.browser.browserRecorder.theRecordingCouldNotBe2(message))
     }
     const result: FinishedRecording = {
@@ -434,7 +435,7 @@ export function createBrowserRecorder(deps: BrowserRecorderDeps) {
           }),
         ])
       } catch (error) {
-        started = fail('capture_failed', error instanceof Error ? error.message : String(error))
+        started = fail('capture_failed', errorMessage(error))
       } finally {
         cancelStartTimer()
       }
@@ -494,12 +495,6 @@ export function createBrowserRecorder(deps: BrowserRecorderDeps) {
     active(tabId: string): ActiveRecording | null {
       const recording = byTab.get(tabId)
       return recording ? describe(recording) : null
-    },
-
-    /** The tab's last saved recording, for its owner (or anyone, with `owner` null). */
-    lastFinished(tabId: string, owner: string | null): FinishedRecording | null {
-      const result = lastOutcome(tabId, owner)
-      return result?.ok ? result : null
     },
 
     lastOutcome,
