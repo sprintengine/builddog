@@ -1,4 +1,4 @@
-import { mkdir, realpath, stat } from 'node:fs/promises'
+import { lstat, mkdir, realpath, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import { lockAgentWorktree } from '../../main/agent-worktree-lock'
@@ -202,6 +202,34 @@ async function checkedOut(root: string): Promise<Map<string, string>> {
 }
 
 /**
+ * Whether files that came back would land on something that git does not
+ * follow in the folder: a file that it ignores there and not on the other
+ * machine. Git writes over an ignored file without a word.
+ */
+async function landsOnIgnored(folder: string, from: string, to: string): Promise<boolean> {
+  const added = await git(folder, ['diff-tree', '-r', '-z', '--no-renames', '--name-only', '--diff-filter=A', from, to])
+  const seen = new Map<string, Promise<boolean>>()
+  /** Something is there that is not a folder that the file goes into. */
+  const inTheWay = (path: string, isFile: boolean) => {
+    let known = seen.get(path)
+    if (!known) {
+      known = lstat(join(folder, path)).then(
+        (found) => isFile || !found.isDirectory(),
+        () => false,
+      )
+      seen.set(path, known)
+    }
+    return known
+  }
+  for (const path of added.split('\0').filter(Boolean)) {
+    const parts = path.split('/')
+    for (let depth = 1; depth <= parts.length; depth++)
+      if (await inTheWay(parts.slice(0, depth).join('/'), depth === parts.length)) return true
+  }
+  return false
+}
+
+/**
  * Bring the worktree that the chat left up to the work that came back, or say
  * that it cannot be: it is gone, on another branch, or has changed since. It
  * is compared with what the chat left in it, so nothing a person did there
@@ -213,7 +241,8 @@ async function takeUpAgain(
   undo: Undo,
 ): Promise<boolean> {
   const { path } = left
-  if (left.branch !== work.branch) return false
+  // Work that arrived on no branch, because its branch was taken there, comes back to the branch that it left.
+  if (work.branch !== null && left.branch !== work.branch) return false
   if ((await tried(path, ['rev-parse', 'HEAD'])) !== left.tip) return false
   if ((await tried(path, ['symbolic-ref', '--quiet', '--short', 'HEAD'])) !== left.branch) return false
   if ((await tried(path, ['merge-base', '--is-ancestor', left.tip, work.tip])) === null) return false
@@ -224,6 +253,7 @@ async function takeUpAgain(
     comparablePath(await realpath(now.root)) !== comparablePath(await realpath(path))
   )
     return false
+  if (await landsOnIgnored(path, left.tree, work.tree)) return false
   const stagedBefore = await tried(path, ['write-tree'])
   if (stagedBefore === null) return false
   const index = async (tree: string) => {
@@ -284,7 +314,7 @@ export async function unpackWork(input: {
       if (await takeUpAgain(left, here, undo))
         return {
           path: left.path,
-          branch: work.branch,
+          branch: left.branch,
           reused: true,
           undo: () => undoAll(undo),
         }

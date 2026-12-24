@@ -13,7 +13,7 @@ import { runGitCommand } from '../../main/git-run'
 import { deepRedactLocalPaths } from '../../main/mobile/control/path-safety'
 import type { WorkspaceCreateRequest } from '../../main/workspace-registry-service'
 import { newAgentIdSuffix } from '../../shared/agent-ids'
-import { conversationWorkingRoot, defaultAgent, type AgentState } from '../../shared/agent-state'
+import { conversationWorkingRoot, defaultAgent, isSubagentRecord, type AgentState } from '../../shared/agent-state'
 import { parseCliPermissionModeId } from '../../shared/cli-permission-mode'
 import { parseCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { cliForConversationProvider, conversationPermissionModes } from '../../shared/conversation-harness'
@@ -95,7 +95,10 @@ export type ChatTransferDomain = {
   begin(
     chat: Chat,
     to: StudioChatTransferPlace,
-  ): Answer<{ transferId: string; bytes: number; cli: string; name: string }, 'busy' | 'not_found' | 'conflict'>
+  ): Answer<
+    { transferId: string; bytes: number; cli: string; name: string; again: boolean },
+    'busy' | 'not_found' | 'conflict'
+  >
   read(transferId: string, offset: number): Answer<{ dataBase64: string }, 'not_found'>
   finish(transferId: string, to: StudioChatTransferPlace): Answer<Record<string, never>, 'not_found'>
   cancel(chat: Chat): Answer<Record<string, never>, 'not_found' | 'conflict'>
@@ -200,6 +203,11 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
     const { record, agent, folder, conversation, key } = found
     const cli = cliForConversationProvider(conversation.providerId)
     if (!cli || agent.subagentOf || agent.dog || agent.resident) return refused('conflict', words().staysHere)
+    // Its workspace is settled when it goes, and another agent's chat in it would go out of sight too.
+    const own = Object.values(record.agents ?? {}).filter(
+      (other) => other?.runtimeKind === 'conversation' && !isSubagentRecord(other),
+    )
+    if (own.length > 1) return refused('conflict', words().severalAgents)
     if (!(await canPackWork(folder))) return refused('conflict', words().needsGit)
     const earlier = await byChat<OutBody>(chat, 'out')
     if (earlier?.state === 'moved') return refused('conflict', words().wentTo(earlier.body.to.name))
@@ -250,9 +258,10 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
         worktree: record.worktree ?? null,
       }
       await write('out', row)
-      return { ok: true, value: { transferId: row.id, bytes, cli, name: deps.name() } }
+      return { ok: true, value: { transferId: row.id, bytes, cli, name: deps.name(), again: Boolean(earlier) } }
     } catch (error) {
-      await stay(row)
+      // A move that was begun before may have arrived: the chat stays locked until the other machine is asked.
+      if (!earlier) await stay(row)
       if (error instanceof ChatTransferError) return refused('conflict', error.message)
       throw error
     }

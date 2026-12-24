@@ -297,7 +297,8 @@ the first machine where the chat went, and `cancel` gives the chat back.
 `check` says whether a transfer has arrived. Every step may be asked again
 after a dropped connection, under the transfer's one id. A client gives a chat
 back only when the other machine is known not to have it, so a chat never goes
-on in two places. The transcript says it with `chat_transferred` (`moving`,
+on in two places. `begin` answers `again` for a move that was begun before, and
+the client then asks `check` first. The transcript says it with `chat_transferred` (`moving`,
 `moved` or `stayed`), which a client that does not know it leaves out.
 
 The home machine replaced three older ways of keeping settings the same, and

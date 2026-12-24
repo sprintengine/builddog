@@ -17,6 +17,12 @@
 - The testing kit's `services.activity` has `setSteps`, `changeSteps` and
   `setStepDetail`.
 
+### A chat that moves to another machine
+
+- `ModuleConversationEventType` has `chat_transferred`: the chat went to another
+  machine, is on its way there, or stayed after all. Its payload has `state`
+  (`moving`, `moved` or `stayed`) and `to`, which names the machine.
+
 ### Progress on a row of a door's sidebar list
 
 - A row of a door's list may have a `progress`, `{ done, inReview?,

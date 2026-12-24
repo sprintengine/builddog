@@ -35,7 +35,7 @@ function machines(over: { source?: Steps; destination?: Steps } = {}) {
   const source = side('laptop', {
     begin: () => {
       locked = true
-      return { transferId: ID, bytes: PACKAGE.length, cli: 'claude-code', name: 'laptop' }
+      return { transferId: ID, bytes: PACKAGE.length, cli: 'claude-code', name: 'laptop', again: false }
     },
     read: ({ offset }: { offset: number }) => ({
       dataBase64: PACKAGE.subarray(offset, offset + 5).toString('base64'),
@@ -95,7 +95,7 @@ test('a chat is read from one machine, handed to the other, and the first is tol
     source: {
       begin: () => {
         if (busy-- > 0) throw new StudioError('busy', 'The agent is still working.')
-        return { transferId: ID, bytes: PACKAGE.length, cli: 'claude-code', name: 'laptop' }
+        return { transferId: ID, bytes: PACKAGE.length, cli: 'claude-code', name: 'laptop', again: false }
       },
     },
   })
@@ -190,4 +190,40 @@ test('a chat that may have arrived stays locked until a person settles it', asyn
   })
   const kept = await keepChat({ ...gone.options, transferId: ID })
   assert.ok(!kept.ok && kept.stayed)
+})
+
+test('a chat that an earlier try may have moved is not given back until the other machine is asked', async () => {
+  const again = { transferId: ID, bytes: PACKAGE.length, cli: 'claude-code', name: 'laptop', again: true }
+  const silent = machines({
+    source: { begin: () => again },
+    destination: {
+      check: () => {
+        throw lost()
+      },
+    },
+  })
+  const unanswered = await carryChat(silent.options)
+  assert.ok(!unanswered.ok && !unanswered.stayed)
+  assert.ok(!silent.calls.includes('cancel'))
+
+  // To a third machine, while it is on its way to another: refused, and nothing is given back.
+  const elsewhere = machines({
+    source: {
+      begin: () => {
+        throw new StudioError('conflict', 'This chat is on its way to desk.')
+      },
+    },
+  })
+  const refused = await carryChat(elsewhere.options)
+  assert.ok(!refused.ok && refused.message === 'This chat is on its way to desk.')
+  assert.ok(!elsewhere.calls.includes('cancel'))
+
+  // The other machine says that it has no such chat: now it goes back.
+  const gone = machines({
+    source: { begin: () => again },
+    destination: { check: () => ({ arrived: null, name: 'desk', refused: 'No agent there.' }) },
+  })
+  const back = await carryChat(gone.options)
+  assert.ok(!back.ok && back.stayed)
+  assert.ok(gone.calls.includes('cancel'))
 })

@@ -7800,7 +7800,8 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/ChatTransferBar.tsx and workspace/otherMachines/chatTransfers.ts
       chatTransfer: {
         continuesOn: (machine: string) => `This chat continues on ${machine}.`,
-        cutShort: (machine: string) => `The move to ${machine} did not finish.`,
+        underWay: (machine: string) =>
+          `This chat is moving to ${machine}. If the move has stopped, try again or keep the chat here.`,
         waiting: (machine: string, why: string) => `Waiting to move to ${machine}. ${why}`,
         packing: (machine: string) => `Getting the chat ready for ${machine}…`,
         sending: (machine: string, percent: number) =>
@@ -14936,6 +14937,7 @@ export const en = {
       noSuchChat: 'That chat is no longer here.',
       noProject: 'That project is no longer on that machine.',
       staysHere: 'This chat belongs to this machine and cannot move.',
+      severalAgents: 'Only a chat with one agent can move to another machine.',
       wentTo: (machine: string) => `This chat went to ${machine}. Continue it there.`,
       onItsWayTo: (machine: string) => `This chat is on its way to ${machine}.`,
       messageWaits: 'A message is still waiting to go to the agent.',

@@ -34,7 +34,7 @@ export type ChatTransferResult =
   | { ok: true; arrival: StudioChatTransferArrival }
   | {
       ok: false
-      /** The chat takes messages where it was. False when that is not known: it may still be locked there. */
+      /** The chat takes messages where it was, as far as this move goes. False when it may still be locked there by it. */
       stayed: boolean
       /** The person called it off. */
       cancelled: boolean
@@ -112,14 +112,21 @@ export async function carryChat(options: CarryChatOptions): Promise<ChatTransfer
   let cameFrom = source.place
   let wentTo = destination.place
   let arrival: StudioChatTransferArrival | null = null
+  /** The first machine let the chat go, or was asked to and its answer was lost. */
+  let mayBeLocked = false
+  /** The other machine is known not to have the chat, so the first one can have it back. */
+  let notThere = false
   try {
     const begun = await begin()
     transferId = begun.transferId
+    mayBeLocked = true
+    notThere = !begun.again
     cameFrom = { ...source.place, name: begun.name }
     const known = await steady(() =>
       destination.ask((client) => client.rpc['chatTransfer.check']({ transferId, cli: begun.cli }), ASK_MS),
     )
     arrival = known.arrived
+    notThere = !arrival
     wentTo = { ...destination.place, name: known.name }
     if (!arrival) {
       if (known.refused) throw new StudioError('conflict', known.refused)
@@ -131,11 +138,15 @@ export async function carryChat(options: CarryChatOptions): Promise<ChatTransfer
   } catch (error) {
     if (error instanceof Unsettled) return { ok: false, stayed: false, cancelled: false, message: error.message }
     const cancelled = error instanceof CalledOff
+    const message = cancelled ? '' : messageOf(error)
+    // A move that was refused locked nothing, or the chat was locked by an
+    // earlier one, which the other machine has to be asked about first.
+    if (!notThere) return { ok: false, stayed: !mayBeLocked, cancelled, message }
     const stayed = await steady(() => cancel(options)).then(
       () => true,
       () => false,
     )
-    return { ok: false, stayed, cancelled, message: cancelled ? '' : messageOf(error) }
+    return { ok: false, stayed, cancelled, message }
   }
   await steady(() => finish(options, transferId, wentTo, arrival!)).catch(() => undefined)
   // The chat is on the other machine whatever the first one answered. One that
@@ -149,13 +160,19 @@ export async function carryChat(options: CarryChatOptions): Promise<ChatTransfer
       try {
         return await steady(() => {
           goOn()
-          return source.ask(
-            (client) => client.rpc['chatTransfer.begin']({ commandId: commandId(), ...chat, to: destination.place }),
-            STUDIO_CHAT_TRANSFER_ANSWER_MS,
-          )
+          return source
+            .ask(
+              (client) => client.rpc['chatTransfer.begin']({ commandId: commandId(), ...chat, to: destination.place }),
+              STUDIO_CHAT_TRANSFER_ANSWER_MS,
+            )
+            .catch((error: unknown) => {
+              mayBeLocked ||= passing(error)
+              throw error
+            })
         })
       } catch (error) {
         if (codeOf(error) !== 'busy') throw error
+        mayBeLocked = false
         report({ stage: 'waiting', message: messageOf(error) })
         await wait(RETRY_MS)
       }

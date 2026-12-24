@@ -69,7 +69,7 @@ export function ChatTransferBar({
           ? progressWords(machine, running.progress)
           : moved
             ? words.continuesOn(machine)
-            : words.cutShort(machine)}
+            : words.underWay(machine)}
       </p>
       {running ? (
         // Past this point the other machine is making the chat, and it is too late to call it off.

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, test } from 'vitest'
@@ -157,6 +157,36 @@ test('a worktree that changed since the chat left it is never written over', asy
   assert.equal(back.reused, false)
   assert.equal(back.branch, null)
   assert.equal(await readFile(join(laptop, 'mine.txt'), 'utf8'), 'mine\n')
+})
+
+test('a file that only this machine ignores is never written over by one that comes back', async () => {
+  await dirty()
+  const out = await pack(laptop)
+  const away = await unpack(desk, out)
+  await writeFile(join(laptop, '.git', 'info', 'exclude'), 'notes\n')
+  const left = { path: laptop, branch: out.work.branch, tip: out.work.tip, tree: out.work.tree }
+  await writeFile(join(laptop, 'notes'), 'mine\n')
+  await mkdir(join(away.path, 'notes'))
+  await writeFile(join(away.path, 'notes', 'one.md'), 'theirs\n')
+  const back = await unpack(laptop, await pack(away.path), [left])
+  assert.equal(back.reused, false)
+  assert.equal(await readFile(join(laptop, 'notes'), 'utf8'), 'mine\n')
+  assert.equal(await readFile(join(back.path, 'notes', 'one.md'), 'utf8'), 'theirs\n')
+})
+
+test('work whose branch was taken on the other machine comes back to the branch that it left', async () => {
+  await git(desk, 'switch', '--quiet', '-c', 'feat/x')
+  const out = await pack(laptop)
+  const away = await unpack(desk, out)
+  assert.equal(away.branch, null)
+  await writeFile(join(away.path, 'more.txt'), 'more\n')
+  await git(away.path, 'add', '-A')
+  await git(away.path, 'commit', '--quiet', '-m', 'done there')
+  const left = { path: laptop, branch: out.work.branch, tip: out.work.tip, tree: out.work.tree }
+  const back = await unpack(laptop, await pack(away.path), [left])
+  assert.deepEqual([back.reused, back.branch], [true, 'feat/x'])
+  assert.equal(await git(laptop, 'rev-parse', 'feat/x'), await git(away.path, 'rev-parse', 'HEAD'))
+  assert.equal(await git(laptop, 'status', '--porcelain'), '')
 })
 
 test('a merge under way and a Git LFS file that is not pushed refuse the move', async () => {

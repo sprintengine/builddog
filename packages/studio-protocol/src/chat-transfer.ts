@@ -47,10 +47,12 @@ export type StudioChatTransferMethodMap = {
    * works or asks something, so that a client can ask again until it is done,
    * and `conflict` for a chat that cannot move, in words. `name` is what this
    * machine is called, for the other one to say where the chat came from.
+   * `again` says that this move was begun before, so the other machine may have
+   * the chat already: it is asked (`check`) before the chat is given back.
    */
   'chatTransfer.begin': {
     params: { commandId: string; workspaceId: string; agentId: string; to: StudioChatTransferPlace }
-    result: { transferId: string; bytes: number; cli: string; name: string }
+    result: { transferId: string; bytes: number; cli: string; name: string; again: boolean }
     errors: 'not_found' | 'conflict'
   }
   /** The packed bytes from `offset`, at most `STUDIO_CHAT_TRANSFER_CHUNK_BYTES`. */

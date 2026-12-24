@@ -283,6 +283,7 @@ test('arriving twice makes one chat, and a move that was cut short goes on under
   const again = await laptop.transfers.begin(chat, desk.place)
   assert.ok(again.ok)
   assert.equal(again.value.transferId, begun.value.transferId)
+  assert.deepEqual([begun.value.again, again.value.again], [false, true])
   const elsewhere = await laptop.transfers.begin(chat, { environmentId: 'env-other', name: 'other' })
   assert.ok(!elsewhere.ok && elsewhere.code === 'conflict')
 
@@ -318,6 +319,27 @@ test('a chat whose move fails there leaves nothing behind, and goes on here', as
   assert.ok((await laptop.transfers.cancel(chat)).ok)
   assert.ok((await laptop.say(chat, 'Go on'))?.ok)
   assert.equal(laptop.sent.at(-1)!.message, 'Go on')
+})
+
+test('a move that was begun before stays locked when it cannot be packed again', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  await laptop.say(chat, 'Hello')
+  assert.ok((await laptop.transfers.begin(chat, desk.place)).ok)
+  await writeFile(join(laptop.root, '.git', 'MERGE_HEAD'), `${await git(laptop.root, 'rev-parse', 'HEAD')}\n`)
+  assert.ok(!(await laptop.transfers.begin(chat, desk.place)).ok)
+  assert.match((await laptop.transfers.away(chat)) ?? '', /on its way to desk/u)
+})
+
+test('a chat that shares its workspace with another agent stays', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  await laptop.say(chat, 'Hello')
+  const { agents } = laptop.records.get('chat')!
+  agents.other = { ...agents.agent!, id: 'other' }
+  const refused = await laptop.transfers.begin(chat, desk.place)
+  assert.ok(!refused.ok && /one agent/u.test(refused.message))
+  assert.equal(await laptop.transfers.away(chat), null)
 })
 
 test('a chat waits for its agent, and one outside git or without the CLI there is refused', async () => {

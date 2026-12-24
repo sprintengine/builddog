@@ -293,7 +293,11 @@ export function buildChatRows(input: {
     });
   }
   const counts = countWorkspaceChats(listed);
-  return listed.map((row) => ({ ...row, workspaceChats: counts.get(chatWorkspaceKey(row)) ?? 1 }));
+  return listed.map(({ transferable, ...row }) => {
+    const workspaceChats = counts.get(chatWorkspaceKey(row)) ?? 1;
+    // A chat with several agents stays where it is, as on the desktop.
+    return { ...row, ...(transferable && workspaceChats === 1 ? { transferable } : {}), workspaceChats };
+  });
 }
 
 /** How many listed chats each workspace holds, keyed as `chatWorkspaceKey` does. */
