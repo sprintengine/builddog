@@ -761,14 +761,18 @@ export function invalidateCliExecutable(cli?: AgentCli): void {
   cliExecutables.invalidate(cli)
 }
 
+// Looked up with the environment the install itself runs with: the app brings
+// its own npm for a person who has no Node, and an npm method must not read as
+// unavailable to exactly that person.
 async function prerequisiteAvailable(
   requires: string,
   target: PluginInstallPlatform,
   distro: string | null,
 ): Promise<boolean> {
   try {
-    if (target === 'win32') return (await resolveWindowsCommand(requires, process.env)) !== null
-    const outcome = await runDescriptor(buildExistsDescriptor({ binary: requires, target, distro }))
+    const env = defaultProbeEnv()
+    if (target === 'win32') return (await resolveWindowsCommand(requires, env)) !== null
+    const outcome = await runDescriptor(buildExistsDescriptor({ binary: requires, target, distro }), undefined, env)
     return outcome.code !== NOT_FOUND_EXIT
   } catch {
     return false
