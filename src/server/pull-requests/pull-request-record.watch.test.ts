@@ -469,3 +469,16 @@ test('a rate limit holds every read on its host until the quota resets', async (
   assert.ok(RATE_LIMIT_MAX_HOLD_MS >= resetIn)
   record.dispose()
 })
+
+test('news that waits for a busy chat goes with its watch when the watch is stopped', async () => {
+  const { record, answer, probe } = await setUp()
+  await record.watch(CHAT, { url: PR })
+  await record.flush()
+  answer(watchRead({ checks: [check('Build', 'failed')] }))
+  await probe()
+  assert.deepEqual(await record.untoldWakes.chats(), [CHAT])
+  assert.equal(record.unwatch(CHAT, PR), true)
+  assert.deepEqual(await record.untoldWakes.chats(), [])
+  assert.equal(await record.untoldWakes.next(CHAT), null)
+  record.dispose()
+})

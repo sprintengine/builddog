@@ -1544,6 +1544,8 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     const watched = entry ? watches.get(entry.url) : undefined
     if (!entry || !watched || !isTheirs(entry, key)) return false
     endWatch(entry.url, watched)
+    // What it had not told yet goes with it: nobody waits for it, and it would say that the watch goes on.
+    untold.drop(entry.url)
     persist()
     emitFor(entry)
     if (!isWatchable(entry)) watch.disarm(entry.url)
