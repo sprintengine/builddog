@@ -355,35 +355,14 @@ const displayMath: Construct = {
 
     // Each closing line ends with nothing but spaces after its marker.
     function closingEnd(effects: Effects, ok: State, nok: State): State {
-      const end: State = (code) => {
+      return space((code) => {
         if (code !== null && !isLineEnding(code)) return nok(code)
         effects.exit('mathFlowFence')
         return ok(code)
-      }
-      return (code) => {
-        if (!isSpace(code)) return end(code)
-        effects.enter('whitespace')
-        const rest: State = (next) => {
-          if (isSpace(next)) {
-            effects.consume(next)
-            return rest
-          }
-          effects.exit('whitespace')
-          return end(next)
-        }
-        return rest(code)
-      }
+      })
     }
 
     function tokenizeClosingDollars(effects: Effects, ok: State, nok: State): State {
-      const indent: State = (code) => {
-        if (isSpace(code)) {
-          effects.consume(code)
-          return indent
-        }
-        effects.exit('whitespace')
-        return marker(code)
-      }
       const marker: State = (code) => {
         if (code !== DOLLAR) return nok(code)
         effects.enter('mathFlowFenceSequence')
@@ -398,9 +377,7 @@ const displayMath: Construct = {
       }
       return (code) => {
         effects.enter('mathFlowFence')
-        if (!isSpace(code)) return marker(code)
-        effects.enter('whitespace')
-        return indent(code)
+        return space(marker)(code)
       }
     }
 
