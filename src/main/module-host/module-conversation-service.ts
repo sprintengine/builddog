@@ -79,7 +79,6 @@ import type {
   ModuleConversationRef,
   ModuleConversationRegistry,
   ModuleConversationResult,
-  ModuleConversationService,
   ModuleConversationStreamFrame,
   ModuleConversationSummary,
   ModuleConversationUsageLimit,
@@ -98,6 +97,7 @@ import type { UsageLimitResumer } from '../usage-limits/resume'
 import { createChatFollows, type ChatFollowSource } from './chat-follows'
 import { usageLimitCliOf } from './module-usage-limits'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 /** A workspace as the service reads it: its folder and its agent records. */
 export type ModuleConversationWorkspace = {
@@ -165,7 +165,6 @@ export type ModuleConversationDeps = {
 }
 
 export type ModuleConversationModuleRegistry = {
-  forModule(moduleId: string): ModuleConversationService
   /** The moduleId-first shape the `conversation.module-service` token carries. */
   registry: ModuleConversationRegistry
   /** Drop the runtime subscription. App teardown only. */
@@ -346,7 +345,7 @@ function actionResult(result: ConversationSessionActionResult): ModuleConversati
 }
 
 function actionError(error: unknown): Failure {
-  return failure('runtime_refused', error instanceof Error ? error.message : String(error))
+  return failure('runtime_refused', errorMessage(error))
 }
 
 export function createConversationModuleRegistry(deps: ModuleConversationDeps): ModuleConversationModuleRegistry {
@@ -450,7 +449,7 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
       })
       .catch((error: unknown): ConversationStartSessionResult => ({
         ok: false,
-        message: error instanceof Error ? error.message : String(error),
+        message: errorMessage(error),
       }))
     return started.ok ? started.session.sessionId : failure('conversation_start_failed', started.message)
   }
@@ -782,7 +781,7 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
       .readTranscript({ workspaceRoot: owned.workingRoot, workspaceId: ref.workspaceId, agentId: ref.agentId })
       .catch((error: unknown): ConversationTranscriptResult => ({
         ok: false,
-        message: error instanceof Error ? error.message : String(error),
+        message: errorMessage(error),
       }))
     if (!read.ok) return failure('runtime_refused', read.message)
     return { ok: true, events: read.events.map(redactEvent) }
@@ -790,361 +789,329 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
 
   // ── The service a module sees ───────────────────────────────────────────
 
-  function forModule(moduleId: string): ModuleConversationService {
-    return {
-      async create(input: ModuleConversationCreateInput) {
-        if (typeof input !== 'object' || input === null)
-          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.createTakesAnObject)
-        if (input.commandId !== undefined && !isCommandId(input.commandId)) return badCommandId()
-        if (input.commandId === undefined) return createNow(moduleId, input)
-        // A retry while the first attempt is still starting the chat shares
-        // it; one after finds the chat on its record. Either way, one chat.
-        const launchCommandId = runtimeCommandId(moduleId, input.commandId)
-        const created = findCreated(moduleId, launchCommandId)
-        if (created) return { ok: true, conversation: created }
-        let pending = creating.get(launchCommandId)
-        if (!pending) {
-          pending = createNow(moduleId, input, launchCommandId)
-          creating.set(launchCommandId, pending)
-          const settled = pending
-          void settled.then(() => {
-            if (creating.get(launchCommandId) === settled) creating.delete(launchCommandId)
-          })
-        }
-        return pending
-      },
+  const registry: ModuleConversationRegistry = {
+    async create(moduleId, input: ModuleConversationCreateInput) {
+      if (typeof input !== 'object' || input === null)
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.createTakesAnObject)
+      if (input.commandId !== undefined && !isCommandId(input.commandId)) return badCommandId()
+      if (input.commandId === undefined) return createNow(moduleId, input)
+      // A retry while the first attempt is still starting the chat shares
+      // it; one after finds the chat on its record. Either way, one chat.
+      const launchCommandId = runtimeCommandId(moduleId, input.commandId)
+      const created = findCreated(moduleId, launchCommandId)
+      if (created) return { ok: true, conversation: created }
+      let pending = creating.get(launchCommandId)
+      if (!pending) {
+        pending = createNow(moduleId, input, launchCommandId)
+        creating.set(launchCommandId, pending)
+        const settled = pending
+        void settled.then(() => {
+          if (creating.get(launchCommandId) === settled) creating.delete(launchCommandId)
+        })
+      }
+      return pending
+    },
 
-      async send(ref, input) {
-        if (!isRef(ref))
-          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.aConversationRefNamesIts)
-        if (typeof input?.message !== 'string' || (!input.message.trim() && !input.attachments?.length)) {
-          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.messageIsRequired)
-        }
-        if (input.skills !== undefined && !isStringList(input.skills)) {
-          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.skillsMustBeAList)
-        }
-        if (input.attachments !== undefined && !isAttachmentList(input.attachments)) {
-          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.attachmentsMustBeAList)
-        }
-        if (input.commandId !== undefined && !isCommandId(input.commandId)) return badCommandId()
-        const owned = findOwned(moduleId, ref)
-        if (!owned) return notOwned(ref)
-        const sessionId = await sessionFor(ref, owned)
-        if (typeof sessionId !== 'string') return sessionId
-        // At the effort that the chat's record keeps, as a window's chat view
-        // sends each turn: the one that create was given, or the one that the
-        // person picked since. The runtime fits it to what the model runs.
-        const effort = owned.agent.conversationReasoningEffort
-        // Answered when the turn ends, as a send is everywhere else.
-        return deps.runtime
-          .sendTurn({
-            sessionId,
-            commandId: runtimeCommandId(moduleId, input.commandId),
-            message: input.message,
-            ...(effort ? { reasoningEffort: effort } : {}),
-            // Checked by the extensions' prompt hooks in the runtime, as the
-            // extension's caller; a refusal names the extension.
-            hookAs: { inputKind: 'send', from: 'extension' },
-            ...(input.skills?.length ? { skills: input.skills.map((id) => ({ id })) } : {}),
-            ...(input.attachments?.length ? { attachments: input.attachments } : {}),
-            ...(input.steer === true ? { steer: true } : {}),
-          })
-          .then(actionResult, actionError)
-      },
+    async send(moduleId, ref, input) {
+      if (!isRef(ref))
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.aConversationRefNamesIts)
+      if (typeof input?.message !== 'string' || (!input.message.trim() && !input.attachments?.length)) {
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.messageIsRequired)
+      }
+      if (input.skills !== undefined && !isStringList(input.skills)) {
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.skillsMustBeAList)
+      }
+      if (input.attachments !== undefined && !isAttachmentList(input.attachments)) {
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.attachmentsMustBeAList)
+      }
+      if (input.commandId !== undefined && !isCommandId(input.commandId)) return badCommandId()
+      const owned = findOwned(moduleId, ref)
+      if (!owned) return notOwned(ref)
+      const sessionId = await sessionFor(ref, owned)
+      if (typeof sessionId !== 'string') return sessionId
+      // At the effort that the chat's record keeps, as a window's chat view
+      // sends each turn: the one that create was given, or the one that the
+      // person picked since. The runtime fits it to what the model runs.
+      const effort = owned.agent.conversationReasoningEffort
+      // Answered when the turn ends, as a send is everywhere else.
+      return deps.runtime
+        .sendTurn({
+          sessionId,
+          commandId: runtimeCommandId(moduleId, input.commandId),
+          message: input.message,
+          ...(effort ? { reasoningEffort: effort } : {}),
+          // Checked by the extensions' prompt hooks in the runtime, as the
+          // extension's caller; a refusal names the extension.
+          hookAs: { inputKind: 'send', from: 'extension' },
+          ...(input.skills?.length ? { skills: input.skills.map((id) => ({ id })) } : {}),
+          ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+          ...(input.steer === true ? { steer: true } : {}),
+        })
+        .then(actionResult, actionError)
+    },
 
-      async interrupt(ref, options) {
-        if (!isRef(ref) || !findOwned(moduleId, ref)) return notOwned(ref)
-        if (options?.commandId !== undefined && !isCommandId(options.commandId)) return badCommandId()
-        const live = liveSession(ref)
-        if (!live) return { ok: true }
-        return deps.runtime
-          .interrupt({
+    async interrupt(moduleId, ref, options) {
+      if (!isRef(ref) || !findOwned(moduleId, ref)) return notOwned(ref)
+      if (options?.commandId !== undefined && !isCommandId(options.commandId)) return badCommandId()
+      const live = liveSession(ref)
+      if (!live) return { ok: true }
+      return deps.runtime
+        .interrupt({
+          sessionId: live.sessionId,
+          ...(options?.commandId === undefined ? {} : { commandId: runtimeCommandId(moduleId, options.commandId) }),
+        })
+        .then(actionResult, actionError)
+    },
+
+    async respondToApproval(moduleId, ref, input) {
+      if (!isRef(ref) || !findOwned(moduleId, ref)) return notOwned(ref)
+      if (typeof input?.requestId !== 'string')
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.requestIdIsRequired)
+      if (input.decision !== undefined && !APPROVAL_DECISIONS.has(input.decision)) {
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.decisionMustBeOnceConversation)
+      }
+      if (input.approved !== undefined && typeof input.approved !== 'boolean') {
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.approvedMustBeTrueOr)
+      }
+      if (input.decision === undefined && input.approved === undefined) {
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.anAnswerNeedsDecisionOr)
+      }
+      if (input.commandId !== undefined && !isCommandId(input.commandId)) return badCommandId()
+      // The older boolean reads as the narrowest answer it can mean.
+      const decision: ModuleConversationApprovalDecision = input.decision ?? (input.approved ? 'once' : 'deny')
+      if (input.approved !== undefined && input.approved !== (decision !== 'deny')) {
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.approvedAndDecisionDisagree)
+      }
+      if (
+        input.answers !== undefined &&
+        (typeof input.answers !== 'object' ||
+          input.answers === null ||
+          !Object.values(input.answers).every((answer) => typeof answer === 'string'))
+      ) {
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.answersMapsEachQuestionTo)
+      }
+      const live = liveSession(ref)
+      if (!live)
+        return failure('runtime_refused', copy.main.moduleHost.moduleConversationService.theConversationHasNoLive)
+      // Never a permanent rule: a module answers this request, or allows
+      // its kind for the rest of this conversation. A rule that outlives the
+      // conversation is the person's to make.
+      return deps.runtime
+        .respondToRequest({
+          sessionId: live.sessionId,
+          requestId: input.requestId,
+          approved: decision !== 'deny',
+          // Through the receipts only when the module named the command, as
+          // an answer from the chat view is.
+          ...(input.commandId === undefined ? {} : { commandId: runtimeCommandId(moduleId, input.commandId) }),
+          ...(decision === 'conversation' ? { decision } : {}),
+          ...(input.answers ? { answers: input.answers } : {}),
+        })
+        .then(actionResult, actionError)
+    },
+
+    async answerQuestion(moduleId, ref, input) {
+      if (!isRef(ref) || !findOwned(moduleId, ref)) return notOwned(ref)
+      if (typeof input?.requestId !== 'string')
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.requestIdIsRequired)
+      if (!isAnswers(input.answers)) {
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.answersMapsEachQuestionTo2)
+      }
+      if (input.commandId !== undefined && !isCommandId(input.commandId)) return badCommandId()
+      return answer(moduleId, ref, input.requestId, 'question', true, input.commandId, input.answers)
+    },
+
+    async resolvePlan(moduleId, ref, input) {
+      if (!isRef(ref) || !findOwned(moduleId, ref)) return notOwned(ref)
+      if (typeof input?.requestId !== 'string')
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.requestIdIsRequired)
+      if (input.decision !== 'approve' && input.decision !== 'reject') {
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.decisionMustBeApproveOr)
+      }
+      if (input.commandId !== undefined && !isCommandId(input.commandId)) return badCommandId()
+      return answer(moduleId, ref, input.requestId, 'plan', input.decision === 'approve', input.commandId)
+    },
+
+    async setPermissionPreset(moduleId, ref, preset, options) {
+      if (!isRef(ref)) return notOwned(ref)
+      if (!isPermissionPreset(preset)) {
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.thePresetMustBeNone)
+      }
+      if (options?.commandId !== undefined && !isCommandId(options.commandId)) return badCommandId()
+      const requestedMode = options?.permissionMode
+      if (requestedMode !== undefined && !parseCliPermissionModeId(requestedMode)) {
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.permissionModeMustBeOneOf)
+      }
+      const owned = findOwned(moduleId, ref)
+      if (!owned) return notOwned(ref)
+      const permissionPreset = capped(moduleId, preset) ?? preset
+      const cli = cliForConversationProvider(liveSession(ref)?.providerId ?? owned.agent.conversation?.providerId)
+      if (requestedMode !== undefined && !conversationPermissionModes(cli).includes(requestedMode)) {
+        return failure(
+          'invalid_input',
+          copy.main.moduleHost.moduleConversationService.thisConversationsAgentHasNo(requestedMode),
+        )
+      }
+      // A mode belongs to the preset asked for: one lowered to the ceiling
+      // runs that preset's own mode.
+      const permissionMode = permissionPreset === preset ? requestedMode : undefined
+      // A live session takes the switch first, and the record moves only once
+      // the provider accepted it. With none, the record is what the next
+      // session starts on, as in the chat view.
+      const live = liveSession(ref)
+      let notice: string | undefined
+      if (live) {
+        const applied = await deps.runtime
+          .setPermission({
             sessionId: live.sessionId,
-            ...(options?.commandId === undefined ? {} : { commandId: runtimeCommandId(moduleId, options.commandId) }),
+            commandId: runtimeCommandId(moduleId, options?.commandId),
+            permissionPreset,
+            ...(permissionMode ? { permissionMode } : {}),
           })
-          .then(actionResult, actionError)
-      },
+          .catch((error: unknown): ConversationSessionActionResult => actionError(error))
+        if (!applied.ok) return failure('runtime_refused', applied.message)
+        notice = applied.notice
+      }
+      // The mode is written beside the preset, or cleared with it: a mode
+      // left from an earlier preset is not this one's.
+      const written = deps.writeAgent(ref.workspaceId, ref.agentId, {
+        cliPermissionPreset: permissionPreset,
+        cliPermissionMode: permissionMode,
+      })
+      if (!written.ok) {
+        return failure(
+          'agent_write_failed',
+          written.message ?? copy.main.moduleHost.moduleConversationService.theConversationCouldNotBe,
+        )
+      }
+      return {
+        ok: true,
+        permissionPreset,
+        ...(permissionMode ? { permissionMode } : {}),
+        ...(notice ? { notice } : {}),
+      }
+    },
 
-      async respondToApproval(ref, input) {
-        if (!isRef(ref) || !findOwned(moduleId, ref)) return notOwned(ref)
-        if (typeof input?.requestId !== 'string')
-          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.requestIdIsRequired)
-        if (input.decision !== undefined && !APPROVAL_DECISIONS.has(input.decision)) {
-          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.decisionMustBeOnceConversation)
-        }
-        if (input.approved !== undefined && typeof input.approved !== 'boolean') {
-          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.approvedMustBeTrueOr)
-        }
-        if (input.decision === undefined && input.approved === undefined) {
-          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.anAnswerNeedsDecisionOr)
-        }
-        if (input.commandId !== undefined && !isCommandId(input.commandId)) return badCommandId()
-        // The older boolean reads as the narrowest answer it can mean.
-        const decision: ModuleConversationApprovalDecision = input.decision ?? (input.approved ? 'once' : 'deny')
-        if (input.approved !== undefined && input.approved !== (decision !== 'deny')) {
-          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.approvedAndDecisionDisagree)
-        }
-        if (
-          input.answers !== undefined &&
-          (typeof input.answers !== 'object' ||
-            input.answers === null ||
-            !Object.values(input.answers).every((answer) => typeof answer === 'string'))
-        ) {
-          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.answersMapsEachQuestionTo)
-        }
-        const live = liveSession(ref)
-        if (!live)
-          return failure('runtime_refused', copy.main.moduleHost.moduleConversationService.theConversationHasNoLive)
-        // Never a permanent rule: a module answers this request, or allows
-        // its kind for the rest of this conversation. A rule that outlives the
-        // conversation is the person's to make.
-        return deps.runtime
-          .respondToRequest({
-            sessionId: live.sessionId,
-            requestId: input.requestId,
-            approved: decision !== 'deny',
-            // Through the receipts only when the module named the command, as
-            // an answer from the chat view is.
-            ...(input.commandId === undefined ? {} : { commandId: runtimeCommandId(moduleId, input.commandId) }),
-            ...(decision === 'conversation' ? { decision } : {}),
-            ...(input.answers ? { answers: input.answers } : {}),
-          })
-          .then(actionResult, actionError)
-      },
-
-      async answerQuestion(ref, input) {
-        if (!isRef(ref) || !findOwned(moduleId, ref)) return notOwned(ref)
-        if (typeof input?.requestId !== 'string')
-          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.requestIdIsRequired)
-        if (!isAnswers(input.answers)) {
-          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.answersMapsEachQuestionTo2)
-        }
-        if (input.commandId !== undefined && !isCommandId(input.commandId)) return badCommandId()
-        return answer(moduleId, ref, input.requestId, 'question', true, input.commandId, input.answers)
-      },
-
-      async resolvePlan(ref, input) {
-        if (!isRef(ref) || !findOwned(moduleId, ref)) return notOwned(ref)
-        if (typeof input?.requestId !== 'string')
-          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.requestIdIsRequired)
-        if (input.decision !== 'approve' && input.decision !== 'reject') {
-          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.decisionMustBeApproveOr)
-        }
-        if (input.commandId !== undefined && !isCommandId(input.commandId)) return badCommandId()
-        return answer(moduleId, ref, input.requestId, 'plan', input.decision === 'approve', input.commandId)
-      },
-
-      async setPermissionPreset(ref, preset, options) {
-        if (!isRef(ref)) return notOwned(ref)
-        if (!isPermissionPreset(preset)) {
-          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.thePresetMustBeNone)
-        }
-        if (options?.commandId !== undefined && !isCommandId(options.commandId)) return badCommandId()
-        const requestedMode = options?.permissionMode
-        if (requestedMode !== undefined && !parseCliPermissionModeId(requestedMode)) {
-          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.permissionModeMustBeOneOf)
-        }
-        const owned = findOwned(moduleId, ref)
-        if (!owned) return notOwned(ref)
-        const permissionPreset = capped(moduleId, preset) ?? preset
-        const cli = cliForConversationProvider(liveSession(ref)?.providerId ?? owned.agent.conversation?.providerId)
-        if (requestedMode !== undefined && !conversationPermissionModes(cli).includes(requestedMode)) {
+    async setModel(moduleId, ref, modelId, options) {
+      if (!isRef(ref)) return notOwned(ref)
+      if (typeof modelId !== 'string' || !modelId.trim())
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.aModelIdIsRequired)
+      if (options?.commandId !== undefined && !isCommandId(options.commandId)) return badCommandId()
+      const owned = findOwned(moduleId, ref)
+      if (!owned) return notOwned(ref)
+      const id = modelId.trim()
+      const providerId = liveSession(ref)?.providerId ?? owned.agent.conversation?.providerId
+      if (!providerId)
+        return failure('runtime_refused', copy.main.moduleHost.moduleConversationService.theConversationHasNoEngine)
+      // The rows the person's own picker offers for the chat's CLI, and the
+      // CLI's default: a switch never leaves the CLI.
+      if (deps.modelCatalog) {
+        const catalog = await deps.modelCatalog(providerId).catch(() => null)
+        if (!catalog)
+          return failure(
+            'runtime_refused',
+            copy.main.moduleHost.moduleConversationService.thisConversationsModelCannotBe,
+          )
+        if (id !== CONVERSATION_DEFAULT_MODEL_ID && !catalog.options.some((option) => option.id === id)) {
           return failure(
             'invalid_input',
-            copy.main.moduleHost.moduleConversationService.thisConversationsAgentHasNo(requestedMode),
+            copy.main.moduleHost.moduleConversationService.doesNotOfferTheModel(catalog.cliLabel, id),
           )
         }
-        // A mode belongs to the preset asked for: one lowered to the ceiling
-        // runs that preset's own mode.
-        const permissionMode = permissionPreset === preset ? requestedMode : undefined
-        // A live session takes the switch first, and the record moves only once
-        // the provider accepted it. With none, the record is what the next
-        // session starts on, as in the chat view.
-        const live = liveSession(ref)
-        let notice: string | undefined
-        if (live) {
-          const applied = await deps.runtime
-            .setPermission({
-              sessionId: live.sessionId,
-              commandId: runtimeCommandId(moduleId, options?.commandId),
-              permissionPreset,
-              ...(permissionMode ? { permissionMode } : {}),
-            })
-            .catch((error: unknown): ConversationSessionActionResult => actionError(error))
-          if (!applied.ok) return failure('runtime_refused', applied.message)
-          notice = applied.notice
-        }
-        // The mode is written beside the preset, or cleared with it: a mode
-        // left from an earlier preset is not this one's.
-        const written = deps.writeAgent(ref.workspaceId, ref.agentId, {
-          cliPermissionPreset: permissionPreset,
-          cliPermissionMode: permissionMode,
-        })
-        if (!written.ok) {
-          return failure(
-            'agent_write_failed',
-            written.message ?? copy.main.moduleHost.moduleConversationService.theConversationCouldNotBe,
-          )
-        }
-        return {
-          ok: true,
-          permissionPreset,
-          ...(permissionMode ? { permissionMode } : {}),
-          ...(notice ? { notice } : {}),
-        }
-      },
+      }
+      // A chat with no live session is started again, as a send starts it:
+      // only a running provider says whether it takes a new model
+      // mid-conversation, and the runtime refuses one that does not.
+      const sessionId = await sessionFor(ref, owned)
+      if (typeof sessionId !== 'string') return sessionId
+      const switched = await deps.runtime
+        .setModel({ sessionId, commandId: runtimeCommandId(moduleId, options?.commandId), modelId: id })
+        .catch((error: unknown): ConversationSessionActionResult => actionError(error))
+      if (!switched.ok) return failure('runtime_refused', switched.message)
+      const conversation = owned.agent.conversation
+      if (conversation && conversation.modelId !== id) {
+        // The session is on the new model already, so a record write that
+        // did not land is no reason to answer that the switch failed.
+        deps.writeAgent(ref.workspaceId, ref.agentId, { conversation: { ...conversation, modelId: id } })
+      }
+      return { ok: true, modelId: id, ...(switched.notice ? { notice: switched.notice } : {}) }
+    },
 
-      async setModel(ref, modelId, options) {
-        if (!isRef(ref)) return notOwned(ref)
-        if (typeof modelId !== 'string' || !modelId.trim())
-          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.aModelIdIsRequired)
-        if (options?.commandId !== undefined && !isCommandId(options.commandId)) return badCommandId()
-        const owned = findOwned(moduleId, ref)
-        if (!owned) return notOwned(ref)
-        const id = modelId.trim()
-        const providerId = liveSession(ref)?.providerId ?? owned.agent.conversation?.providerId
-        if (!providerId)
-          return failure('runtime_refused', copy.main.moduleHost.moduleConversationService.theConversationHasNoEngine)
-        // The rows the person's own picker offers for the chat's CLI, and the
-        // CLI's default: a switch never leaves the CLI.
-        if (deps.modelCatalog) {
-          const catalog = await deps.modelCatalog(providerId).catch(() => null)
-          if (!catalog)
-            return failure(
-              'runtime_refused',
-              copy.main.moduleHost.moduleConversationService.thisConversationsModelCannotBe,
-            )
-          if (id !== CONVERSATION_DEFAULT_MODEL_ID && !catalog.options.some((option) => option.id === id)) {
-            return failure(
-              'invalid_input',
-              copy.main.moduleHost.moduleConversationService.doesNotOfferTheModel(catalog.cliLabel, id),
-            )
-          }
-        }
-        // A chat with no live session is started again, as a send starts it:
-        // only a running provider says whether it takes a new model
-        // mid-conversation, and the runtime refuses one that does not.
-        const sessionId = await sessionFor(ref, owned)
-        if (typeof sessionId !== 'string') return sessionId
-        const switched = await deps.runtime
-          .setModel({ sessionId, commandId: runtimeCommandId(moduleId, options?.commandId), modelId: id })
-          .catch((error: unknown): ConversationSessionActionResult => actionError(error))
-        if (!switched.ok) return failure('runtime_refused', switched.message)
-        const conversation = owned.agent.conversation
-        if (conversation && conversation.modelId !== id) {
-          // The session is on the new model already, so a record write that
-          // did not land is no reason to answer that the switch failed.
-          deps.writeAgent(ref.workspaceId, ref.agentId, { conversation: { ...conversation, modelId: id } })
-        }
-        return { ok: true, modelId: id, ...(switched.notice ? { notice: switched.notice } : {}) }
-      },
+    async stop(moduleId, ref) {
+      if (!isRef(ref) || !findOwned(moduleId, ref)) return notOwned(ref)
+      const live = liveSession(ref)
+      if (!live) return { ok: true }
+      return deps.runtime.stopSession({ sessionId: live.sessionId }).then(actionResult, actionError)
+    },
 
-      async stop(ref) {
-        if (!isRef(ref) || !findOwned(moduleId, ref)) return notOwned(ref)
-        const live = liveSession(ref)
-        if (!live) return { ok: true }
-        return deps.runtime.stopSession({ sessionId: live.sessionId }).then(actionResult, actionError)
-      },
+    subscribe(moduleId, ref, cb) {
+      if (!isRef(ref)) throw new Error(copy.main.moduleHost.moduleConversationService.aConversationRefNamesIts)
+      // Attached whether or not the chat is known yet: at startup a saved
+      // chat's workspace may not be loaded, and a subscribe made then would
+      // otherwise be refused for a chat that is the module's. Nothing leaks
+      // by it: every event is checked against the chat's owner as it
+      // arrives, so a ref naming a chat that is not the module's (or
+      // nothing) delivers nothing, ever — the same as a ref to a chat that
+      // is quiet, so it is no probe either.
+      const key = refKey(ref)
+      const subscriber: Subscriber = { moduleId, ref: { workspaceId: ref.workspaceId, agentId: ref.agentId }, cb }
+      const set = subscribers.get(key) ?? new Set()
+      set.add(subscriber)
+      subscribers.set(key, set)
+      ensureListening()
+      return () => {
+        set.delete(subscriber)
+        if (set.size === 0) subscribers.delete(key)
+        releaseIfIdle()
+      }
+    },
 
-      subscribe(ref, cb) {
-        if (!isRef(ref)) throw new Error(copy.main.moduleHost.moduleConversationService.aConversationRefNamesIts)
-        // Attached whether or not the chat is known yet: at startup a saved
-        // chat's workspace may not be loaded, and a subscribe made then would
-        // otherwise be refused for a chat that is the module's. Nothing leaks
-        // by it: every event is checked against the chat's owner as it
-        // arrives, so a ref naming a chat that is not the module's (or
-        // nothing) delivers nothing, ever — the same as a ref to a chat that
-        // is quiet, so it is no probe either.
-        const key = refKey(ref)
-        const subscriber: Subscriber = { moduleId, ref: { workspaceId: ref.workspaceId, agentId: ref.agentId }, cb }
-        const set = subscribers.get(key) ?? new Set()
-        set.add(subscriber)
-        subscribers.set(key, set)
-        ensureListening()
-        return () => {
-          set.delete(subscriber)
-          if (set.size === 0) subscribers.delete(key)
-          releaseIfIdle()
-        }
-      },
+    follow(moduleId, ref, options, onFrame) {
+      if (!isRef(ref)) throw new Error(copy.main.moduleHost.moduleConversationService.aConversationRefNamesIts)
+      const cursor = followCursor(options)
+      if (typeof cursor === 'string') throw new Error(cursor)
+      const owned = findOwned(moduleId, ref)
+      if (owned && !owned.workingRoot)
+        throw new Error(copy.main.moduleHost.moduleConversationService.workspaceHasNoProjectFolder(ref.workspaceId))
+      const followed = { workspaceId: ref.workspaceId, agentId: ref.agentId }
+      return follows.open({
+        ref: followed,
+        cursor,
+        find: () => findOwned(moduleId, followed),
+        gone: copy.main.moduleHost.moduleConversationService.thisConversationIsNoLonger,
+        deliver: (frame) => onFrame(redactFrame(frame)),
+      })
+    },
 
-      follow(ref, options, onFrame) {
-        if (!isRef(ref)) throw new Error(copy.main.moduleHost.moduleConversationService.aConversationRefNamesIts)
-        const cursor = followCursor(options)
-        if (typeof cursor === 'string') throw new Error(cursor)
-        const owned = findOwned(moduleId, ref)
-        if (owned && !owned.workingRoot)
-          throw new Error(copy.main.moduleHost.moduleConversationService.workspaceHasNoProjectFolder(ref.workspaceId))
-        const followed = { workspaceId: ref.workspaceId, agentId: ref.agentId }
-        return follows.open({
-          ref: followed,
-          cursor,
-          find: () => findOwned(moduleId, followed),
-          gone: copy.main.moduleHost.moduleConversationService.thisConversationIsNoLonger,
-          deliver: (frame) => onFrame(redactFrame(frame)),
-        })
-      },
+    transcript: transcriptFor,
 
-      transcript: (ref) => transcriptFor(moduleId, ref),
+    async reply(moduleId, ref, turnId) {
+      if (turnId !== undefined && (typeof turnId !== 'string' || !turnId.trim())) {
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.turnIdMustBeATurn)
+      }
+      const read = await transcriptFor(moduleId, ref)
+      if (!read.ok) return read
+      return replyOf(read.events, turnId)
+    },
 
-      async reply(ref, turnId) {
-        if (turnId !== undefined && (typeof turnId !== 'string' || !turnId.trim())) {
-          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.turnIdMustBeATurn)
-        }
-        const read = await transcriptFor(moduleId, ref)
-        if (!read.ok) return read
-        return replyOf(read.events, turnId)
-      },
+    list(moduleId, filter) {
+      return listOwned(moduleId, filter)
+    },
 
-      list(filter) {
-        return listOwned(moduleId, filter)
-      },
-
-      watch(filter, cb) {
-        const list = listOwned(moduleId, filter)
-        const watcher: Watcher = { moduleId, filter, cb, last: JSON.stringify(list) }
-        watchers.add(watcher)
-        ensureListening()
-        cb(list)
-        return () => {
-          watchers.delete(watcher)
-          releaseIfIdle()
-        }
-      },
-    }
-  }
-
-  const services = new Map<string, ModuleConversationService>()
-  const serviceFor = (moduleId: string): ModuleConversationService => {
-    let service = services.get(moduleId)
-    if (!service) {
-      service = forModule(moduleId)
-      services.set(moduleId, service)
-    }
-    return service
-  }
-
-  const registry: ModuleConversationRegistry = {
-    create: (moduleId, input) => serviceFor(moduleId).create(input),
-    send: (moduleId, ref, input) => serviceFor(moduleId).send(ref, input),
-    interrupt: (moduleId, ref, options) => serviceFor(moduleId).interrupt(ref, options),
-    respondToApproval: (moduleId, ref, input) => serviceFor(moduleId).respondToApproval(ref, input),
-    answerQuestion: (moduleId, ref, input) => serviceFor(moduleId).answerQuestion(ref, input),
-    resolvePlan: (moduleId, ref, input) => serviceFor(moduleId).resolvePlan(ref, input),
-    setPermissionPreset: (moduleId, ref, preset, options) =>
-      serviceFor(moduleId).setPermissionPreset(ref, preset, options),
-    setModel: (moduleId, ref, modelId, options) => serviceFor(moduleId).setModel(ref, modelId, options),
-    stop: (moduleId, ref) => serviceFor(moduleId).stop(ref),
-    subscribe: (moduleId, ref, cb) => serviceFor(moduleId).subscribe(ref, cb),
-    follow: (moduleId, ref, options, onFrame) => serviceFor(moduleId).follow(ref, options, onFrame),
-    transcript: (moduleId, ref) => serviceFor(moduleId).transcript(ref),
-    reply: (moduleId, ref, turnId) => serviceFor(moduleId).reply(ref, turnId),
-    list: (moduleId, filter) => serviceFor(moduleId).list(filter),
-    watch: (moduleId, filter, cb) => serviceFor(moduleId).watch(filter, cb),
+    watch(moduleId, filter, cb) {
+      const list = listOwned(moduleId, filter)
+      const watcher: Watcher = { moduleId, filter, cb, last: JSON.stringify(list) }
+      watchers.add(watcher)
+      ensureListening()
+      cb(list)
+      return () => {
+        watchers.delete(watcher)
+        releaseIfIdle()
+      }
+    },
   }
 
   return {
-    forModule: serviceFor,
     registry,
     dispose() {
       follows.dispose()

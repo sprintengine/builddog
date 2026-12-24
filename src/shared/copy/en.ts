@@ -1568,12 +1568,6 @@ export const en = {
         mCPToolIsRegisteredTwice: (name: string, moduleId: string, twin: string) =>
           `MCP tool "${name}" is registered twice by module "${moduleId}"${twin === name ? '.' : ` (also as "${twin}").`}`,
         assetPath: 'asset path',
-        mCPToolFromExtensionCollides: (name: unknown, moduleId: unknown, core: unknown) =>
-          `MCP tool "${name}" from extension "${moduleId}" collides with the core gateway tool "${core}"; core tool names and families are reserved, so give the tool a name of your own.`,
-        mCPToolIsAlreadyRegistered: (name: unknown, moduleId: unknown) =>
-          `MCP tool "${name}" is already registered by module "${moduleId}".`,
-        mCPToolIsDeclaredTwice: (name: unknown, moduleId: unknown, twin: unknown) =>
-          `MCP tool "${name}" is declared twice by extension "${moduleId}" (also as "${twin}").`,
       },
       // src/main/module-host/module-conversation-service.ts
       moduleConversationService: {

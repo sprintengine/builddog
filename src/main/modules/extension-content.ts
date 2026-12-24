@@ -1,5 +1,5 @@
 import { createHash } from 'crypto'
-import { readFile, stat } from 'fs/promises'
+import { lstat, readFile, stat } from 'fs/promises'
 
 import type { ExtensionContent, StudioExtensionContentRequest } from '../../../packages/studio-protocol/src/public'
 import {
@@ -127,15 +127,25 @@ export async function readExtensionContent(
 }
 
 /**
- * What is wrong with the content files a manifest names, read by `read` (a
- * path inside the extension, or null when it is not there): each grammar,
- * language configuration, theme and door rail glyph, as Studio will check
- * them when it serves them.
+ * What is wrong with the content files a manifest names in the extension's
+ * folder `root`: each grammar, language configuration, theme and door rail
+ * glyph, as Studio will check them when it serves them.
  */
 export async function contentFileIssues(
   extension: Pick<ExtensionManifest, 'contributes'>,
-  read: (path: string, maxBytes: number) => Promise<string | null>,
+  root: string,
 ): Promise<Issue[]> {
+  // Null for a file that is missing, too large, or not inside the folder as itself.
+  const read = async (path: string, maxBytes: number): Promise<string | null> => {
+    try {
+      const file = resolveContainedEntry(root, path, path)
+      const info = await lstat(file)
+      if (!info.isFile() || info.size > maxBytes) return null
+      return await readFile(file, 'utf8')
+    } catch {
+      return null
+    }
+  }
   const issues: Issue[] = []
   for (const [index, syntax] of extension.contributes.syntaxes.entries()) {
     const at = `contributes.syntaxes[${index}]`

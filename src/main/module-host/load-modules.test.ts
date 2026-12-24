@@ -20,7 +20,7 @@ test('load-modules', async () => {
     testAppModulesStartBeforeEveryExtension()
     testThrowingModuleIsIsolated()
     testDuplicateMethodIsReportedNotFatal()
-    testLifecycleAndSidecarsCollected()
+    await testLifecycleAndSidecarsCollected()
     await testAsyncRegisterMainIsAwaitedByReady()
     await testAsyncRegisterMainRejectionUnregistersTheModule()
     await testAsyncRegisterMainTimeoutUnregistersTheModule()
@@ -203,41 +203,49 @@ test('load-modules', async () => {
     assert.deepEqual(kernel.declaredMethods('second'), [{ name: 'list', access: 'read' }])
   }
 
-  function testLifecycleAndSidecarsCollected(): void {
+  async function testLifecycleAndSidecarsCollected(): Promise<void> {
+    const ran: string[] = []
     const mod: CapabilityModule = {
       manifest: { id: 'svc', displayName: 'Svc', version: 1, defaultEnabled: true },
       registerMain: (host) => {
-        host.onStartup(() => undefined)
-        host.onShutdown(() => undefined)
+        host.onStartup(() => void ran.push('startup'))
+        host.onShutdown(() => void ran.push('shutdown'))
         host.registerSidecar({ id: 'svc-daemon', kind: 'process', module: 'svc-core' })
       },
     }
 
-    const { kernel, report } = loadMainModules({ modules: [mod] })
-
-    assert.equal(kernel.startupHooks().length, 1)
-    assert.equal(kernel.shutdownHooks().length, 1)
-    assert.deepEqual(report.sidecars, [{ id: 'svc-daemon', kind: 'process', module: 'svc-core' }])
+    const { kernel } = loadMainModules({ modules: [mod] })
+    assert.deepEqual(
+      kernel.sidecarStatuses().map((status) => status.id),
+      ['svc-daemon'],
+    )
+    await kernel.runStartup()
+    await kernel.runShutdown()
+    assert.deepEqual(ran, ['startup', 'shutdown'])
   }
 
   async function testAsyncRegisterMainIsAwaitedByReady(): Promise<void> {
     const token = createServiceToken<string>('svc.late')
+    let started = false
     const mod: CapabilityModule = {
       manifest: { id: 'svc', displayName: 'Svc', version: 1, defaultEnabled: true },
       registerMain: async (host) => {
         await Promise.resolve()
         host.provideService(token, () => 'late')
-        host.onStartup(() => {})
+        host.onStartup(() => {
+          started = true
+        })
       },
     }
 
     const { kernel, report, ready } = loadMainModules({ modules: [mod] })
-    assert.equal(kernel.startupHooks().length, 0, 'nothing has registered before the await')
+    assert.equal(kernel.hostFor('@host').getService(token), undefined, 'nothing has registered before the await')
     await ready
     assert.deepEqual(report.loaded, ['svc'])
     assert.deepEqual(report.errors, [])
     assert.equal(kernel.hostFor('@host').getService(token), 'late')
-    assert.equal(kernel.startupHooks().length, 1)
+    await kernel.runStartup()
+    assert.equal(started, true)
   }
 
   async function testAsyncRegisterMainRejectionUnregistersTheModule(): Promise<void> {
@@ -291,7 +299,6 @@ test('load-modules', async () => {
     assert.deepEqual(report.loaded, [])
     assert.equal(report.errors.length, 1)
     assert.match(report.errors[0]!.message, /^Extension "hung" took longer than 0\.005s to start\.$/)
-    assert.equal(kernel.startupHooks().length, 0)
     await kernel.runStartup()
     assert.equal(registeredHook, false)
   }

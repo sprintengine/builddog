@@ -24,6 +24,7 @@ import { runScheduledAgent } from './runner'
 import { schedulerWithRunRecords } from './scheduled-runs.test-helper'
 import { createScheduledAgentsModuleRegistry, createScheduledAgentsService } from './service'
 import { createScheduledAgentsStore } from './store'
+import { conversationsOf } from '../module-host/module-caller.test-helper'
 
 // What a scheduled agent's creator can tell about it and its runs: a name the
 // sidebar shows, a tag each run's chat carries, the chat each run started, and
@@ -357,14 +358,14 @@ test('a scheduled run’s chat is the schedule owner’s: listed with its schedu
     },
   )
   assert.ok(run.ok && run.agentId)
-  const board = conversations.forModule('task-board')
-  const listed = board.list()
+  const board = conversationsOf(conversations.registry, 'task-board')
+  const listed = await board.list()
   assert.equal(listed.length, 1)
   assert.equal(listed[0]!.workspaceId, run.workspaceId)
   assert.equal(listed[0]!.agentId, run.agentId)
   assert.equal(listed[0]!.scheduledAgentId, 'sa-7')
   assert.equal(listed[0]!.scheduledAgentTag, 'item-240')
-  assert.deepEqual(conversations.forModule('insights').list(), [], 'no other module reaches it')
+  assert.deepEqual(await conversationsOf(conversations.registry, 'insights').list(), [], 'no other module reaches it')
 
   board.follow({ workspaceId: run.workspaceId, agentId: run.agentId }, undefined, () => undefined)
   assert.deepEqual(follows[0]?.key, {

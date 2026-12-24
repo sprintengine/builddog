@@ -4,6 +4,7 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'fs/promis
 import { isAbsolute, join } from 'path'
 import { workspaceStorePath, workspaceStoreReady } from '../workspace-store'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // Per-module, per-workspace JSON storage for capability modules (SDK
 // getModuleStorage). The host owns file placement so modules stop inventing
@@ -249,7 +250,7 @@ export function createModuleStorageRegistry(options: {
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code
       if (code === 'ENOENT' || code === 'ENOTDIR') return { ok: true, value: undefined, found: false }
-      return failure('io_error', error instanceof Error ? error.message : String(error))
+      return failure('io_error', errorMessage(error))
     }
     try {
       return { ok: true, value: JSON.parse(source) as unknown, found: true }
@@ -314,7 +315,7 @@ export function createModuleStorageRegistry(options: {
       try {
         serialized = JSON.stringify(input.value)
       } catch (error) {
-        return failure('invalid_value', error instanceof Error ? error.message : String(error))
+        return failure('invalid_value', errorMessage(error))
       }
       if (serialized === undefined) {
         return failure('invalid_value', copy.main.moduleHost.moduleStorage.valueMustBeJSONSerializable)
@@ -343,7 +344,7 @@ export function createModuleStorageRegistry(options: {
           await announceOwnWrite(dir.dir, input.key)
           return { ok: true as const }
         } catch (error) {
-          return failure<object>('io_error', error instanceof Error ? error.message : String(error))
+          return failure<object>('io_error', errorMessage(error))
         }
       })
     },
@@ -357,18 +358,13 @@ export function createModuleStorageRegistry(options: {
         const path = join(dir.dir, `${input.key}.json`)
         await ready(dir)
         try {
-          await readFile(path, 'utf8')
-        } catch (error) {
-          const code = (error as NodeJS.ErrnoException).code
-          if (code === 'ENOENT' || code === 'ENOTDIR') return { ok: true as const, deleted: false }
-          return failure<{ deleted: boolean }>('io_error', error instanceof Error ? error.message : String(error))
-        }
-        try {
           await rm(path)
           await announceOwnWrite(dir.dir, input.key)
           return { ok: true as const, deleted: true }
         } catch (error) {
-          return failure<{ deleted: boolean }>('io_error', error instanceof Error ? error.message : String(error))
+          const code = (error as NodeJS.ErrnoException).code
+          if (code === 'ENOENT' || code === 'ENOTDIR') return { ok: true as const, deleted: false }
+          return failure<{ deleted: boolean }>('io_error', errorMessage(error))
         }
       })
     },
@@ -383,7 +379,7 @@ export function createModuleStorageRegistry(options: {
       } catch (error) {
         const code = (error as NodeJS.ErrnoException).code
         if (code === 'ENOENT' || code === 'ENOTDIR') return { ok: true, keys: [] }
-        return failure('io_error', error instanceof Error ? error.message : String(error))
+        return failure('io_error', errorMessage(error))
       }
       const prefix = input?.prefix
       if (prefix !== undefined && typeof prefix !== 'string') {

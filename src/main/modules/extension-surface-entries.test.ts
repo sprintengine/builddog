@@ -21,7 +21,7 @@ import {
   surfaceEntriesView as rendererEntryView,
   surfaceGraphBuildCount,
 } from './extension-surface-entries'
-import { discoverUserModules, type InstalledModule } from './user-module-registry'
+import { discoverUserModulesSync, type InstalledModule } from './user-module-registry'
 import { test } from 'vitest'
 
 /**
@@ -96,7 +96,7 @@ test('only an approved extension’s entries are served', async () => {
     signExtensionFolder(tampered, newExtensionSigner())
     await writeFile(join(tampered, 'dist', 'panel.js'), 'export function mount() { /* evil */ }\n')
 
-    const { modules } = await discoverUserModules(root, grantsFor(approved))
+    const { modules } = discoverUserModulesSync(root, grantsFor(approved))
     const statuses = Object.fromEntries(
       modules.map((module) => [module.key, [module.standing.signature, module.standing.approval.state]]),
     )
@@ -137,7 +137,7 @@ test('each distinct entry is served once, whichever surfaces share it', async ()
       }),
       files: { 'dist/panel.js': HELLO_MOUNT_SOURCE, 'dist/settings.mjs': 'export function mount() {}\n' },
     })
-    const { modules } = await discoverUserModules(root, grantsFor(folder))
+    const { modules } = discoverUserModulesSync(root, grantsFor(folder))
     const served = await offeredAndDrawn(modules)
     assert.deepEqual(Object.keys(served.entries[0]!.entries), ['dist/panel.js', 'dist/settings.mjs'])
   })
@@ -157,7 +157,7 @@ test('an approved code-free extension is served with no entries', async () => {
       }),
       files: {},
     })
-    const { modules } = await discoverUserModules(root, grantsFor(folder))
+    const { modules } = discoverUserModulesSync(root, grantsFor(folder))
     assert.equal(rendererEntryView(modules[0]!).availability, 'none')
     const served = await offeredAndDrawn(modules)
     assert.deepEqual(
@@ -179,7 +179,7 @@ test('a surface door’s merge reaches the client with the door', async () => {
         contributes: { doors: [{ id: 'tasks', title: 'Tasks', ui: 'surface', sidebar: true, merge }] },
       }),
     })
-    const { modules } = await discoverUserModules(root, grantsFor(folder))
+    const { modules } = discoverUserModulesSync(root, grantsFor(folder))
     const { extensions, failures } = collectExtensionContributions(modules)
     assert.deepEqual(failures, {})
     const door = extensions.find((extension) => extension.id === 'local.board')?.extension.contributes.doors[0]
@@ -202,7 +202,7 @@ test('a frame door’s sidebarFromWorker reaches the client with the door', asyn
       }),
       files: { 'dist/ui.js': 'export function mount() {}' },
     })
-    const { modules } = await discoverUserModules(root, grantsFor(folder))
+    const { modules } = discoverUserModulesSync(root, grantsFor(folder))
     const { extensions, failures } = collectExtensionContributions(modules)
     assert.deepEqual(failures, {})
     const door = extensions.find((extension) => extension.id === 'local.canvas')?.extension.contributes.doors[0]
@@ -268,7 +268,7 @@ test('discovery rejects a manifest whose entry escapes its folder', async () => 
       })
     escaping('traversal', '../escape.js')
     escaping('absolute', '/tmp/escape.js')
-    const { modules, rejected } = await discoverUserModules(root, EMPTY_TRUST)
+    const { modules, rejected } = discoverUserModulesSync(root, EMPTY_TRUST)
     assert.deepEqual(modules, [])
     assert.equal(rejected.length, 2)
     for (const rejection of rejected) {
@@ -285,7 +285,7 @@ test('a changed file takes an approved extension out of the served set', async (
     const folder = writePanelExtension(root, 'demo')
     const approvals = grantsFor(folder)
 
-    const before = await discoverUserModules(root, approvals)
+    const before = discoverUserModulesSync(root, approvals)
     assert.equal(before.modules[0]!.standing.approval.state, 'approved')
     assert.equal((await offeredAndDrawn(before.modules)).entries.length, 1)
 
@@ -293,7 +293,7 @@ test('a changed file takes an approved extension out of the served set', async (
       join(folder, 'extension.json'),
       JSON.stringify(PANEL_MANIFEST('demo', { permissions: ['settings:own'] })),
     )
-    const after = await discoverUserModules(root, approvals)
+    const after = discoverUserModulesSync(root, approvals)
     assert.equal(after.modules[0]!.standing.approval.state, 'pending')
     const served = await offeredAndDrawn(after.modules)
     assert.deepEqual(served.entries, [], 'changed content is no longer servable')
@@ -308,7 +308,7 @@ test('a missing entry is a serving failure; a content-only extension with no ent
       manifest: extensionManifest({ id: 'content-only', tier: 'content', permissions: undefined, main: undefined }),
       files: {},
     })
-    const { modules } = await discoverUserModules(root, grantsFor(missing))
+    const { modules } = discoverUserModulesSync(root, grantsFor(missing))
 
     const missingModule = modules.find((module) => module.key === 'local.missing-entry')!
     const view = rendererEntryView(missingModule)
@@ -334,7 +334,7 @@ test('a missing entry is a serving failure; a content-only extension with no ent
 test('an entry that changed after verification is not served', async () => {
   await withTempDir(async (root) => {
     const folder = writePanelExtension(root, 'swapped')
-    const { modules } = await discoverUserModules(root, grantsFor(folder))
+    const { modules } = discoverUserModulesSync(root, grantsFor(folder))
     await writeFile(join(folder, 'dist', 'panel.js'), 'export function mount() { /* swapped */ }\n')
     const served = await offeredAndDrawn(modules)
     assert.deepEqual(served.entries, [])
@@ -348,7 +348,7 @@ test('an entry that changed after verification is not served', async () => {
 test('a graph used again is still read and checked: a file swapped for one of the same size and time is refused', async () => {
   await withTempDir(async (root) => {
     const folder = writePanelExtension(root, 'kept')
-    const { modules } = await discoverUserModules(root, grantsFor(folder))
+    const { modules } = discoverUserModulesSync(root, grantsFor(folder))
     const first = await readSurfaceModules(modules[0]!, 'panels', 'board')
     assert.ok(first.ok)
     const builds = surfaceGraphBuildCount()
@@ -388,7 +388,7 @@ test('a development folder’s surface imports only files it holds: never throug
     })
     symlinkSync(outside, join(folder, 'linked'))
     const ctx: ExtensionStandingContext = { approvals: new Map(), devFolders: [folder] }
-    const module = (await discoverUserModules(root, ctx)).modules.find((candidate) => candidate.development)!
+    const module = discoverUserModulesSync(root, ctx).modules.find((candidate) => candidate.development)!
     assert.equal(module.standing.approval.state, 'approved')
     const read = await readSurfaceModules(module, 'panels', 'p')
     assert.equal(read.ok, false, 'the import through the link is not read')
