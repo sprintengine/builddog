@@ -130,6 +130,44 @@ function sortFileSearchResults(results: FileSearchEntry[], query: string): FileS
   })
 }
 
+type RankedPath = { path: string; score: number }
+
+function compareRankedPaths(a: RankedPath, b: RankedPath): number {
+  return a.score - b.score || a.path.length - b.path.length || a.path.localeCompare(b.path)
+}
+
+/**
+ * The best `limit` of the root-relative paths that matched `query`, as entries.
+ * Cut back to `limit` as it goes, so a letter that matches every path of a
+ * large repository does not sort them all.
+ */
+function rankFileMatches(
+  rootPath: string,
+  matches: readonly string[],
+  query: string,
+  limit: number,
+): { results: FileSearchEntry[]; truncated: boolean } {
+  const normalizedQuery = normalizeSearchPath(query)
+  let best: RankedPath[] = []
+  let cutoff: RankedPath | null = null
+  for (const path of matches) {
+    const normalized = normalizeSearchPath(path)
+    const nameIndex = normalized.slice(normalized.lastIndexOf('/') + 1).indexOf(normalizedQuery)
+    const ranked = { path, score: nameIndex === -1 ? 10_000 + normalized.indexOf(normalizedQuery) : nameIndex }
+    if (cutoff && compareRankedPaths(ranked, cutoff) > 0) continue
+    best.push(ranked)
+    if (best.length >= 2 * limit) {
+      best = best.sort(compareRankedPaths).slice(0, limit)
+      cutoff = best[limit - 1]
+    }
+  }
+  const results = best
+    .sort(compareRankedPaths)
+    .slice(0, limit)
+    .map(({ path }) => toFileSearchEntry(rootPath, path))
+  return { results, truncated: matches.length > limit }
+}
+
 function fileSearchKey(senderId: number, channel?: string): string {
   return `${senderId}:${typeof channel === 'string' && channel.length <= 200 ? channel : ''}`
 }
@@ -615,7 +653,7 @@ function fileSearchEngine(rg: RipgrepBinary): FileSearchEngine {
   return 'walker'
 }
 
-/** The same match and ranking the streaming walk applies, over a held list. */
+/** The best matches in a held list: every match is ranked, not the first `limit` in walk order. */
 export function filterFileList(
   rootPath: string,
   files: readonly string[],
@@ -624,17 +662,8 @@ export function filterFileList(
   engine: FileSearchEngine = 'ripgrep',
 ): FileSearchEngineResult & { ok: true } {
   const normalizedQuery = normalizeSearchPath(query)
-  const results: FileSearchEntry[] = []
-  let truncated = false
-  for (const relativePath of files) {
-    if (!normalizeSearchPath(relativePath).includes(normalizedQuery)) continue
-    if (results.length === limit) {
-      truncated = true
-      break
-    }
-    results.push(toFileSearchEntry(rootPath, relativePath))
-  }
-  return { ok: true, results: sortFileSearchResults(results, query), truncated, engine }
+  const matches = files.filter((path) => normalizeSearchPath(path).includes(normalizedQuery))
+  return { ok: true, ...rankFileMatches(rootPath, matches, query, limit), engine }
 }
 
 /**
