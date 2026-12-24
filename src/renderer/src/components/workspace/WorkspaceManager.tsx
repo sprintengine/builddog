@@ -136,7 +136,6 @@ import {
   toggleEditorTab,
   visibleTerminalTabInLayout,
 } from '../../utils/modelRegistry'
-import { agentCliSupportsConversationResume, agentCliUsesStableSessionIdForResume } from '../../utils/agentCliResume'
 import { useConfirmDialog } from '../ui/ConfirmDialog'
 import { useDeleteSettledChats } from '../../hooks/useDeleteSettledChats'
 import {
@@ -174,6 +173,7 @@ import { clampSidebarWidth } from './sidebarWidth'
 import { extensionBriefMarkdown } from '../../../../shared/extension-scaffold'
 import { createWorkspaceChatOpener } from './manager/workspaceChatOpener'
 import { confirmNewChatWith, type NewChatExtension } from './manager/newChatConfirm'
+import { openSessionItem } from './manager/openSessionItem'
 import { obtainNewChatWorktree, prepareNewChatWorktree, takeReadyNewChatWorktree } from '../../utils/newChatWorktree'
 import type { AgentState } from '../../../../shared/agent-state'
 import { chatAgentsOfferedIn } from './manager/chatAgentsOffered'
@@ -4884,62 +4884,20 @@ export default function WorkspaceManager() {
     [windowActiveWorkspaceId, chatAgentInTabEnabled, agentSpawnPermissionPreset, lastNewChatAgent, newAgentInChat],
   )
 
-  const openSession = async (item: SessionItem) => {
-    // A detached row has no workspace to activate and no pane to focus. The
-    // surfaces that list it already withhold their open affordance, so this is
-    // the defensive floor, not a silent fallback path.
-    if (item.group.kind !== 'workspace') return
-    const workspace = item.group.workspace
-    // A session row can carry an agentId that has no workspace.agents record;
-    // updateAgent would fabricate one and focusOrAddAgentTab would open a pane
-    // for it. For those rows activation is plain workspace focus only.
-    const agentId = item.agentId && workspace.agents[item.agentId] ? item.agentId : null
-    const status = await terminalStatus(item.sessionId)
-    if (!status.processAlive) {
-      setTerminalSessions((sessions) => sessions.filter((session) => session.sessionId !== item.sessionId))
-      if (agentId) {
-        updateAgent(workspace.id, agentId, {
-          cliStartRequested: false,
-          cliHasLaunched: false,
-          cliOnboardingPromptSent: false,
-        })
-      }
-      return
-    }
-
-    if (agentId) {
-      const itemResumeCaps = resumeCapabilitiesForCli(item.cli, pluginCatalogEntries)
-      updateAgent(workspace.id, agentId, {
-        name: item.label,
-        cli: item.cli,
-        cliSessionId: item.sessionId,
-        cliStartRequested: true,
-        cliHasLaunched: true,
-        cliResumeAvailable: agentCliSupportsConversationResume(itemResumeCaps) ? true : undefined,
-        cliUsesStableSessionId: agentCliUsesStableSessionIdForResume(itemResumeCaps) ? true : undefined,
-      })
-    }
-
-    setActiveWorkspaceForWindow(workspaceWindowId, workspace.id)
-    setAccountOpen(false)
-
-    if (!agentId && !item.terminalId) return
-    requestAnimationFrame(() => {
-      const opened = agentId
-        ? focusOrAddAgentTab(workspace.id, agentId, item.label)
-        : item.terminalId
-          ? focusOrAddTerminalTab(workspace.id, item.terminalId, item.label)
-          : false
-      if (opened) return
-      window.setTimeout(() => {
-        if (agentId) {
-          focusOrAddAgentTab(workspace.id, agentId, item.label)
-        } else if (item.terminalId) {
-          focusOrAddTerminalTab(workspace.id, item.terminalId, item.label)
-        }
-      }, 0)
+  const openSession = (item: SessionItem) =>
+    openSessionItem(item, {
+      terminalStatus,
+      forgetSession: (sessionId) =>
+        setTerminalSessions((sessions) => sessions.filter((session) => session.sessionId !== sessionId)),
+      updateAgent,
+      resumeCapabilities: (cli) => resumeCapabilitiesForCli(cli, pluginCatalogEntries),
+      showWorkspace: (workspaceId) => {
+        setActiveWorkspaceForWindow(workspaceWindowId, workspaceId)
+        setAccountOpen(false)
+      },
+      focusAgentTab: focusOrAddAgentTab,
+      focusTerminalTab: focusOrAddTerminalTab,
     })
-  }
 
   // Kill one session's process and reset its derived agent/automation state, but
   // leave the terminalSessions list to the caller so a batch stop can prune in a
@@ -4958,7 +4916,7 @@ export default function WorkspaceManager() {
     // a row that has a workspace behind it.
     const workspace = item.group.kind === 'workspace' ? item.group.workspace : null
     if (!workspace) return
-    // Guarded like openSession: a detached row's agentId has no
+    // Guarded like openSessionItem: a detached row's agentId has no
     // workspace.agents record, and updateAgent would fabricate one.
     if (item.agentId && workspace.agents[item.agentId]) {
       updateAgent(workspace.id, item.agentId, {
