@@ -670,31 +670,6 @@ export function resyncTerminalReplayHead(text: string): string {
   return text
 }
 
-/**
- * The retained output appended after `cursor` (a value of
- * `output.appendedUnits` from an earlier read — UTF-16 units, as the text is
- * measured), plus the cursor to pass next time. Only the newest bytes that can
- * cover the gap are decoded, so a caller polling a busy session pays for what
- * is new rather than for the whole scrollback on every poll. When eviction has
- * already dropped part of the gap, what is still retained is returned and
- * `truncated` says so.
- */
-export function readTerminalOutputSince(
-  session: TerminalSession,
-  cursor: number,
-): { text: string; cursor: number; truncated: boolean } {
-  const output = session.output
-  const end = output.appendedUnits
-  const retainedFrom = end - output.retainedUnits
-  const from = Math.max(0, cursor, retainedFrom)
-  const wanted = end - from
-  if (wanted <= 0) return { text: '', cursor: end, truncated: false }
-  // No UTF-16 unit takes more than three UTF-8 bytes, so the newest
-  // `wanted * 3` bytes always hold the `wanted` units asked for.
-  const { text } = output.tail(wanted * 3)
-  return { text: text.slice(text.length - wanted), cursor: end, truncated: cursor < retainedFrom }
-}
-
 export function materializeTerminalReplay(session: TerminalSession): string {
   compactTerminalReplayToLimit(session)
   const replay = session.output.materialize()

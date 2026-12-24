@@ -265,8 +265,6 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
     terminal: {
       list: () => runtime.sessions.listTerminals(),
       write: (sessionId, data) => runtime.sessions.writeTerminal(sessionId, data),
-      read: (sessionId) => runtime.readTerminalOutput(sessionId),
-      readSince: (sessionId, cursor) => runtime.readTerminalOutputSince(sessionId, cursor),
     },
     conversation: {
       list: () => {
@@ -278,10 +276,6 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
         return result.ok
           ? { ok: true }
           : { ok: false, message: result.message, ...(result.code ? { code: result.code } : {}) }
-      },
-      interrupt: async ({ sessionId }) => {
-        const result = await conversations.interrupt({ sessionId })
-        return result.ok ? { ok: true } : { ok: false, message: result.message }
       },
     },
   })

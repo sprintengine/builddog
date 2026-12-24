@@ -21,6 +21,13 @@ function exclusive(result: WorktreeHold | WorktreeBlocked): WorktreeHold {
 
 test('terminal-runtime', async () => {
   type RuntimeModule = typeof import('./terminal-runtime')
+
+  function readAllOutput(
+    runtime: ReturnType<RuntimeModule['createTerminalRuntime']>,
+    sessionId: string,
+  ): string | undefined {
+    return runtime.readTerminalOutputTail(sessionId, { maxBytes: 100_000_000 })?.text
+  }
   type SyncMcpConfig = NonNullable<
     Parameters<(typeof import('./terminal-runtime'))['createTerminalRuntime']>[0]['syncMcpConfig']
   >
@@ -2039,8 +2046,8 @@ test('terminal-runtime', async () => {
       )
       assert.equal(mockPty.spawnCalls.length, spawnsBefore, 'without starting the CLI')
       assert.ok(
-        runtime.readTerminalOutput('session-release')?.includes('the last thing the agent painted'),
-        'the agent control plane still reads what the paused agent printed',
+        readAllOutput(runtime, 'session-release')?.includes('the last thing the agent painted'),
+        '`terminal.read` still reads what the paused agent printed',
       )
     } finally {
       await runtime.shutdown()
@@ -2065,14 +2072,14 @@ test('terminal-runtime', async () => {
       // Settled: disposing releases the screen too, and the session is gone.
       runtime2.sessions.killTerminal('session-release')
       assert.equal(listed(runtime2), undefined)
-      assert.equal(runtime2.readTerminalOutput('session-release'), undefined)
+      assert.equal(readAllOutput(runtime2, 'session-release'), undefined)
     } finally {
       await runtime2.shutdown()
     }
   }
 
   // A settled agent drops what it holds. An agent whose CLI exits on its own is
-  // settled, but its tab reopens on its last screen and the agent control plane
+  // settled, but its tab reopens on its last screen and `terminal.read`
   // reads what it printed synchronously — so the screen is rendered once and the
   // raw stream behind it goes, exactly as on suspend. A plain shell keeps its
   // stream: painted-pause is an agent promise.
@@ -2115,8 +2122,8 @@ test('terminal-runtime', async () => {
         pty.emitData(`\x1b[38;2;120;120;200mscrollback line ${line} ─╮\x1b[0m\r\n`)
       await delay(20)
       // A reader that has seen everything up to here, and nothing after.
-      const midCursor = runtime.readTerminalOutputSince('session-exit-release', 0)?.cursor ?? 0
-      assert.ok(midCursor > 0)
+      const midCursor = runtime.readTerminalOutputTail('session-exit-release', { maxBytes: 1 })?.cursor
+      assert.ok(midCursor)
       // Laid out by cursor position for the 120 columns it was spawned at, and
       // never resized: the screen must be rendered at that width, not at 80.
       pty.emitData('\x1b[30;1Hleft edge\x1b[30;100Hfar right\r\n')
@@ -2140,24 +2147,18 @@ test('terminal-runtime', async () => {
 
       // The module-facing reads still answer, synchronously, from the screen.
       assert.ok(
-        runtime.readTerminalOutput('session-exit-release')?.includes('the final screen of the finished run'),
-        'the agent control plane still reads what the exited agent printed',
+        readAllOutput(runtime, 'session-exit-release')?.includes('the final screen of the finished run'),
+        '`terminal.read` still reads what the exited agent printed',
       )
       assert.ok(
         runtime
-          .readTerminalOutputSince('session-exit-release', 0)
-          ?.text.includes('the final screen of the finished run'),
-        'a read from the start is served from the rendered screen',
-      )
-      assert.ok(
-        runtime
-          .readTerminalOutputSince('session-exit-release', midCursor)
+          .readTerminalOutputTail('session-exit-release', { maxBytes: 1_000_000, since: midCursor })
           ?.text.includes('the final screen of the finished run'),
         'a reader that had not reached the end is handed the screen rather than nothing',
       )
-      const end = runtime.readTerminalOutputSince('session-exit-release', midCursor)?.cursor ?? 0
+      const end = runtime.readTerminalOutputTail('session-exit-release', { maxBytes: 1 })?.cursor
       assert.equal(
-        runtime.readTerminalOutputSince('session-exit-release', end)?.text,
+        runtime.readTerminalOutputTail('session-exit-release', { maxBytes: 1_000_000, since: end })?.text,
         '',
         'a reader that had seen the end gets nothing new',
       )
@@ -2479,7 +2480,7 @@ test('terminal-runtime', async () => {
         await delay(20)
       }
 
-      const read = runtime.readTerminalOutput('session-settled-history') ?? ''
+      const read = readAllOutput(runtime, 'session-settled-history') ?? ''
       assert.ok(read.includes('history line 5\r'), 'the history far above the last screen is still readable')
       assert.ok(read.includes('history line 2999'))
 
@@ -2493,7 +2494,7 @@ test('terminal-runtime', async () => {
       // The dying CLI's last bytes, after the release: not part of what is read.
       pty.emitData('a straggler after the screen was rendered\r\n')
       await delay(30)
-      const after = runtime.readTerminalOutput('session-settled-history') ?? ''
+      const after = readAllOutput(runtime, 'session-settled-history') ?? ''
       assert.ok(after.includes('history line 5\r'), 'late bytes do not replace the rendered history')
       assert.equal(after.includes('a straggler'), false)
       assert.equal(listed()?.retainedOutputBytes, 0, 'and are not kept')

@@ -52,7 +52,7 @@ function loadXterm(): Xterm {
 // How much scrollback the serialized snapshot carries: as much as a live pane
 // keeps. Once the snapshot exists the raw stream behind it is released, so the
 // snapshot is the ONLY history a paused or finished agent has left — its pane,
-// `readTerminalOutput`, and the sidecar a restart reopens all read it. A
+// `terminal.read`, and the sidecar a restart reopens all read it. A
 // shallower snapshot would silently cut a finished agent's history down to its
 // last screenful or so. It is plain serialized text, a couple of megabytes at
 // the most, which is well under what the raw stream it replaces held.

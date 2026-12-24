@@ -59,7 +59,7 @@ export class TerminalReplayBuffer {
   endOffset = 0
   /**
    * UTF-16 units ever appended, never decreased by an eviction: the cursor a
-   * reader polling for new text counts in (readTerminalOutputSince).
+   * reader polling for new text counts in (terminal-output-tail.ts).
    */
   appendedUnits = 0
   /**

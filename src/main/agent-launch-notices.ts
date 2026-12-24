@@ -329,7 +329,7 @@ const NOT_TOLD_OUTSIDE = copy.main.agentLaunchNotices.theCallingAgentIsNot
 const NOT_TOLD_HOOKLESS = copy.main.agentLaunchNotices.theCallingAgentsCLIDoes
 
 /**
- * The terminal send: gated on the person not typing (`waitForReady`, briefly),
+ * The terminal send: gated on the person not typing (briefly),
  * on nobody having typed since the parent's turn ended (`holdForDraft`), and on
  * the agent being idle at the moment of the paste. The plane's own gate also
  * takes `awaiting_input` as ready, which is right for a prompt someone queued
@@ -337,7 +337,6 @@ const NOT_TOLD_HOOKLESS = copy.main.agentLaunchNotices.theCallingAgentsCLIDoes
  */
 function terminalSendOptions(isIdle: () => boolean): ControlPlaneSendOptions {
   return {
-    waitForReady: true,
     readyTimeoutMs: TYPING_GATE_MS,
     holdForDraft: true,
     // not-copy: a failed precondition comes back with the unsupported reason, which the launch notices treat as try later without logging or showing its message.

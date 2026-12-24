@@ -97,7 +97,6 @@ import {
   listSessionFileChanges,
   listSessionPullRequests,
   materializeTerminalReplay,
-  readTerminalOutputSince as readSessionOutputSince,
   parseSessionContextUsage,
   parseSessionFileChanges,
   parseSessionPrompts,
@@ -388,18 +387,6 @@ export type TerminalRuntime = {
   // Applies an authoritative agent-state frame (from the lifecycle-hook reporter
   // socket) to the matching live session. Validated upstream by the service.
   ingestAgentStateFrame(frame: AgentStateFrame): void
-  // The session's retained output, for main-process readers (the agent control
-  // plane's `read`/`wait`). `undefined` means there is no such session — a
-  // known session with nothing buffered yet returns an empty string, which is a
-  // different answer. Distinct from the renderer replay path, which also
-  // prefers the serialized screen snapshot: this is the raw stream, because a
-  // caller matching a pattern needs the text the agent printed.
-  readTerminalOutput(sessionId: string): string | undefined
-  // Only what the session printed after `cursor` (the cursor an earlier call
-  // returned; 0 for "everything retained"). For a poller: the agent control
-  // plane's pattern wait asks this every 100 ms, and joining a multi-megabyte
-  // scrollback each time was the whole cost of a wait.
-  readTerminalOutputSince(sessionId: string, cursor: number): { text: string; cursor: number } | undefined
   // At most `maxBytes` of the newest output, optionally only what came after
   // `since`, decoded from the end of the buffer (terminal-output-tail.ts): for
   // `terminal.read`, where an agent follows a dev server's log and the cost of
@@ -516,8 +503,6 @@ export function createTerminalRuntime(options: TerminalRuntimeOptions): Terminal
     registerAgentSessionExitListener,
     registerAgentPhaseListener,
     ingestAgentStateFrame,
-    readTerminalOutput,
-    readTerminalOutputSince,
     readTerminalOutputTail: readSessionOutputTail,
     subscribeSessionsChanged(listener) {
       terminalSessionsChangedListeners.add(listener)
@@ -1078,12 +1063,11 @@ export function suspendTerminal(sessionId: string): void {
 }
 
 // A settled agent drops what it holds in memory. An agent whose pty ended on
-// its own is settled, but its tab stays open on its last screen and the agent
-// control plane can still read what it printed, synchronously. So, as suspend
+// its own is settled, but its tab stays open on its last screen and
+// `terminal.read` can still read what it printed, synchronously. So, as suspend
 // does, render that screen once and let the raw stream behind it go: every
 // reveal and reattach already prefers `replaySnapshot`, and
-// `readTerminalOutput` / `readTerminalOutputSince` answer from it once the
-// stream is released. Until the render lands the raw stream serves every read,
+// `readTerminalOutputTail` answers from it once the stream is released. Until the render lands the raw stream serves every read,
 // and a failed render keeps it as the fallback.
 //
 // The sidecar written on exit keeps its raw dump; a restart renders it, and the
@@ -3792,39 +3776,6 @@ async function spawnTerminalNow(
       exitCode: 1,
     } satisfies TerminalSpawnResult
   }
-}
-
-// Raw retained output for a session, for in-process readers. A disposed session
-// is gone, so it reads as absent rather than as an empty screen.
-function readTerminalOutput(sessionId: string): string | undefined {
-  const session = terminals.get(sessionId)
-  if (!session || session.isDisposed) return undefined
-  // A paused or exited agent let go of its raw stream once its screen was
-  // rendered, so what is left to read is that screen and the scrollback above
-  // it — rendered as deep as a live pane keeps it, so the history the agent
-  // printed is all there, as text laid out on the screen rather than as the
-  // raw stream (cursor movement and repaints already applied). A snapshot
-  // exists only once the stream behind it has been released.
-  if (session.replaySnapshot) return session.replaySnapshot
-  return materializeTerminalReplay(session)
-}
-
-function readTerminalOutputSince(sessionId: string, cursor: number): { text: string; cursor: number } | undefined {
-  const session = terminals.get(sessionId)
-  if (!session || session.isDisposed) return undefined
-  const read = readSessionOutputSince(session, cursor)
-  // A paused or exited agent let go of its stream once its screen was
-  // rendered. A reader that had not yet seen the end of that stream is handed
-  // the rendered screen and its scrollback, which carry the text the stream
-  // did, instead of nothing: a pattern wait started after the release still
-  // sees what the agent printed.
-  // The screen can repeat text that reader already had: which part it missed
-  // cannot be told once the stream is gone, and a repeat is the lesser error
-  // for a reader looking for the agent's last words.
-  if (read.text === '' && (cursor === 0 || cursor < read.cursor) && session.replaySnapshot) {
-    return { text: session.replaySnapshot, cursor: read.cursor }
-  }
-  return { text: read.text, cursor: read.cursor }
 }
 
 function readSessionOutputTail(
