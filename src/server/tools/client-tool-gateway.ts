@@ -16,8 +16,8 @@ import { isGatewayLaunchTokenLive } from '../core/gateway-launch-tokens'
 import type {
   ClientToolCaller,
   ClientToolDefinition,
+  ClientToolInstanceInfo,
   ClientToolRegistry,
-  ClientToolServedBy,
 } from './client-tool-registry'
 import type { ConversationRef } from './client-toolset-store'
 
@@ -138,7 +138,7 @@ export type GatewayCallScope = {
   signal?: AbortSignal
   progress?: (update: { progress?: number; total?: number; message?: string }) => void
   /** Set by a client tool: which client answered, for the audit. */
-  servedBy?: ClientToolServedBy
+  servedBy?: ClientToolInstanceInfo
   /** When the call reached this server: its agent's own limit runs from about then, and not from when it started. */
   receivedAt?: number
   /** How long this call's agent is known to hold it open; absent when unknown. */

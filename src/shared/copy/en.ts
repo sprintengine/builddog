@@ -16550,7 +16550,6 @@ export const en = {
         thisConnectionCannotOfferTools: 'This connection cannot offer tools.',
         thisConnectionDoesNotOffer: (toolset: unknown) => `This connection does not offer "${toolset}".`,
         noAppGivesAgentsTools: (toolset: unknown) => `No app gives agents "${toolset}" tools.`,
-        buildDogCouldNotRecordThat: 'BuildDog could not record that.',
         noDesktopIsConnected: (toolset: string, title: string) =>
           `No BuildDog desktop is connected to this machine, and ${toolset === 'browser' ? 'the browser' : toolset === 'canvas' ? 'the canvas' : title} needs one.`,
         disconnectedWhileRunning: (clientName: unknown, wireName: unknown) =>
