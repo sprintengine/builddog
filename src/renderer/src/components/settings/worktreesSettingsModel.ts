@@ -8,6 +8,7 @@ import type {
 } from '../../../../shared/ipc/worktree-pool'
 import { workspaceProjectRootOf } from '../../../../shared/worktree-paths'
 import { formatRelativeMsAgo } from '../../utils/relativeTime'
+import { basename } from '../../../../shared/paths'
 import { copy } from '../../../../shared/copy'
 
 /**
@@ -107,15 +108,6 @@ const BUSY_LABEL: Record<string, string> = {
   leasing: copy.settings.worktreesSettingsModel.gettingReady,
   returning: copy.settings.worktreesSettingsModel.comingBack,
   evicting: copy.settings.worktreesSettingsModel.beingRemoved,
-}
-
-function baseName(path: string): string {
-  return (
-    path
-      .replace(/[\\/]+$/u, '')
-      .split(/[\\/]/u)
-      .pop() ?? path
-  )
 }
 
 /** Bytes for a person: `840 MB`, `1.9 GB`. */
@@ -298,7 +290,7 @@ function otherRow(
       key: entry.path,
       repoRoot,
       path: entry.path,
-      name: baseName(entry.path),
+      name: basename(entry.path),
       state: 'missing',
       stateLabel: copy.settings.worktreesSettingsModel.missing,
       slot: null,
@@ -326,7 +318,7 @@ function otherRow(
     key: entry.path,
     repoRoot,
     path: entry.path,
-    name: baseName(entry.path),
+    name: basename(entry.path),
     state: 'other',
     stateLabel:
       entry.merged === true
@@ -397,7 +389,7 @@ export function buildWorktreeProjects(
         const bytes = [...poolRows, ...otherRows].reduce((sum, row) => sum + (row.bytes ?? 0), 0)
         return {
           repoRoot: project.repoRoot,
-          name: baseName(project.repoRoot),
+          name: basename(project.repoRoot),
           defaultRef: project.defaultRef,
           lastFetchAt: pool?.lastFetchAt ?? null,
           heldByOtherInstance: foreign,
