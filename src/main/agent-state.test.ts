@@ -27,7 +27,6 @@ import {
   MAX_FILE_CHANGE_EDITS,
   MAX_FILE_CHANGE_PATH_LENGTH,
   MAX_STATUS_LINE_COST_USD,
-  MAX_STATUS_LINE_COUNT,
   MAX_STATUS_LINE_NAME_LENGTH,
   MAX_TOOL_USE_ID_LENGTH,
   MAX_TRANSCRIPT_PATH_LENGTH,
@@ -652,7 +651,7 @@ test('agent-state', async () => {
     assert.equal(statusOf({ totalCostUsd: 0.5 })?.totalCostUsd, 0.5, 'but it keeps the fraction the counts floor away')
     assert.deepEqual(
       statusOf({ contextWindowSize: 200_000.7, linesAdded: 1e12 }),
-      { contextWindowSize: 200_000, linesAdded: MAX_STATUS_LINE_COUNT },
+      { contextWindowSize: 200_000, linesAdded: MAX_FILE_CHANGE_COUNT },
       'counts floor, an absurd one caps',
     )
     assert.equal(statusOf({ model: '  Opus  ' })?.model, 'Opus', 'a name is trimmed')
