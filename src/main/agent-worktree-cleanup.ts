@@ -15,6 +15,7 @@ import { holdIfIdle, worktreeLeases, type WorktreeHold, type WorktreeLeases } fr
 import { removeWorktreeLeftovers } from './worktree-leftovers'
 import { withWorktreeRegistryLock } from './worktree-registry-lock'
 import { removeWorktreeKeepingSubmoduleWork, type SubmoduleWork } from './worktree-submodule-removal'
+import { resolvePoolBaseRef } from './worktree-pool/slot-git'
 import type { WorktreePoolReturnInput, WorktreePoolSweepEntry } from './worktree-pool/worktree-pool-service'
 import {
   adminDirWrittenAt,
@@ -189,7 +190,6 @@ export type AgentWorktreeCleanupRun = AgentWorktreeCleanupInput & {
   agentWorktreesOnly?: boolean
 }
 
-const DEFAULT_REF_CANDIDATES = ['origin/main', 'origin/master', 'main', 'master']
 /** How long git must have left a worktree alone before the sweep may take it. */
 export const AGENT_WORKTREE_MIN_IDLE_MS = 60 * 60_000
 /** How long a worktree the app did not make must have gone unused before the sweep may take it. */
@@ -202,23 +202,10 @@ function listed(paths: readonly string[]): string {
   return paths.length > 3 ? `${shown} and ${paths.length - 3} more` : shown
 }
 
-async function resolveDefaultRef(
-  repoRoot: string,
-  runGit: NonNullable<AgentWorktreeCleanupDeps['runGit']>,
-): Promise<string | null> {
-  const originHead = await runGit(repoRoot, ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD'])
-  const named = originHead.ok ? originHead.stdout.trim().replace(/^refs\/remotes\//, '') : ''
-  for (const candidate of named ? [named, ...DEFAULT_REF_CANDIDATES] : DEFAULT_REF_CANDIDATES) {
-    const verified = await runGit(repoRoot, ['rev-parse', '--verify', '--quiet', `${candidate}^{commit}`])
-    if (verified.ok && verified.stdout.trim()) return candidate
-  }
-  return null
-}
-
-/** Some local or remote branch holds `head`, so removing a detached worktree loses none of its commits. */
 /** What the report says of an agent worktree whose folder was already gone when the cleanup came to it. */
 const MISSING_FOLDER_DETAIL = copy.main.agentWorktreeCleanup.itsFolderWasAlreadyGone
 
+/** Some local or remote branch holds `head`, so removing a detached worktree loses none of its commits. */
 async function headOnSomeRef(
   cwd: string,
   head: string,
@@ -311,7 +298,7 @@ export async function cleanupAgentWorktrees(
       index > 0 && !worktree.bare && !pathInside(root, worktree.path) && !pool?.ownsPath(worktree.path),
   )
 
-  const defaultRef = await resolveDefaultRef(root, runGit)
+  const defaultRef = await resolvePoolBaseRef(runGit, root)
   const lastWrittenAt = deps.lastWrittenAt ?? ((path: string) => adminDirWrittenAt(path, runGit))
   const lastUsedAt = deps.lastUsedAt ?? ((path: string) => worktreeLastUsedAt(path, runGit))
   const now = deps.now ?? Date.now

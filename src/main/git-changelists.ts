@@ -72,19 +72,13 @@ export function changelistsStorePath(userDataDir: string, repoRoot: string): str
 }
 
 async function readStoredLists(userDataDir: string, repoRoot: string): Promise<Changelist[]> {
-  let raw: string
   try {
-    raw = await readFile(changelistsStorePath(userDataDir, repoRoot), 'utf-8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return createDefaultChangelists()
-    // A store we cannot read is a store we start over from. The alternative is
-    // a Git panel that will not render because of a file nobody can see.
-    return createDefaultChangelists()
-  }
-  try {
+    const raw = await readFile(changelistsStorePath(userDataDir, repoRoot), 'utf-8')
     const parsed = JSON.parse(raw) as Partial<StoreFile>
     return normalizeChangelists(parsed?.lists)
   } catch {
+    // A store we cannot read is a store we start over from. The alternative is
+    // a Git panel that will not render because of a file nobody can see.
     return createDefaultChangelists()
   }
 }
