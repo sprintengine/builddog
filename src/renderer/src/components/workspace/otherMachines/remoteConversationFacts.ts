@@ -2,7 +2,6 @@ import { useSyncExternalStore } from 'react'
 
 import type {
   ConversationWireChanges,
-  ConversationWireFileCounts,
   ConversationWireLocalServer,
 } from '../../../../../../packages/conversation-protocol/src/public'
 import { readableConversationPhase } from '../../../../../../packages/conversation-protocol/src/public'
@@ -67,21 +66,6 @@ export function localServersOfWire(
   return servers.map((server) => ({ ...server, agentId, linkedAt: 0, stateAt: 0 }))
 }
 
-function sameServers(a: readonly StudioLocalServer[], b: readonly StudioLocalServer[]): boolean {
-  return (
-    a.length === b.length &&
-    a.every((server, index) => {
-      const other = b[index]!
-      return (
-        server.id === other.id &&
-        server.state === other.state &&
-        server.url === other.url &&
-        server.title === other.title
-      )
-    })
-  )
-}
-
 type Snapshot = ReadonlyMap<string, RemoteConversationFacts>
 
 let snapshot: Snapshot = new Map()
@@ -111,41 +95,12 @@ function factsOf(conversation: MeshConversation): RemoteConversationFacts {
   }
 }
 
-function sameCounts(a: ConversationWireFileCounts | undefined, b: ConversationWireFileCounts | undefined): boolean {
-  if (!a || !b) return a === b
-  return a.added === b.added && a.updated === b.updated && a.removed === b.removed
-}
-
-function sameChanges(a: ConversationWireChanges | null, b: ConversationWireChanges | null): boolean {
-  if (!a || !b) return a === b
-  return sameCounts(a, b) && a.scope === b.scope && sameCounts(a.uncommitted, b.uncommitted)
-}
-
+/**
+ * Whether two readings say the same. Both are plain data that `factsOf` built
+ * in one order, so their text settles it, whatever a fact comes to hold.
+ */
 function sameFacts(a: RemoteConversationFacts, b: RemoteConversationFacts): boolean {
-  if (
-    a.title !== b.title ||
-    a.cli !== b.cli ||
-    a.modelId !== b.modelId ||
-    a.phase !== b.phase ||
-    a.live !== b.live ||
-    a.lastTurnEndedAt !== b.lastTurnEndedAt ||
-    a.branch !== b.branch ||
-    a.worktree !== b.worktree ||
-    a.backgroundAgents !== b.backgroundAgents ||
-    !sameChanges(a.changes, b.changes) ||
-    !sameServers(a.localServers, b.localServers)
-  )
-    return false
-  if (a.pullRequests.length !== b.pullRequests.length) return false
-  return a.pullRequests.every((pr, index) => {
-    const other = b.pullRequests[index]!
-    return (
-      pr.url === other.url &&
-      pr.state === other.state &&
-      pr.title === other.title &&
-      pr.onSessionBranch === other.onSessionBranch
-    )
-  })
+  return JSON.stringify(a) === JSON.stringify(b)
 }
 
 /**

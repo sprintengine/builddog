@@ -67,6 +67,20 @@ test("the local servers a chat's agents linked are kept under its agent, and a c
   assert.equal(read().get(KEY)?.localServers[0]?.state, 'stopped')
 })
 
+test('a watched pull request that starts to wait on something else is a change', () => {
+  const pullRequest = { number: 7, state: 'open' as const, url: 'https://github.com/acme/app/pull/7', title: 'Fix it' }
+  const watched = (waitingOn: 'checks' | 'review'): MeshConversation =>
+    conversation({ pullRequests: [{ ...pullRequest, watch: { since: 1, waitingOn } }] })
+  publishRemoteConversationList('c1', [watched('checks')])
+  const first = read()
+  publishRemoteConversationList('c1', [watched('checks')])
+  assert.equal(read(), first, 'the same watch read again moves nothing')
+  publishRemoteConversationList('c1', [watched('review')])
+  assert.equal(read().get(KEY)?.pullRequests[0]?.watch?.waitingOn, 'review')
+  publishRemoteConversationList('c1', [conversation({ pullRequests: [pullRequest] })])
+  assert.equal(read().get(KEY)?.pullRequests[0]?.watch, undefined, 'and neither does one that ended')
+})
+
 test('the files a chat changed are kept, and a change in them is a change', () => {
   const changes = { added: 1, updated: 2, removed: 0, scope: 'branch' as const }
   publishRemoteConversationList('c1', [conversation({ changes, worktree: true })])
