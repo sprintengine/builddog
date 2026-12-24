@@ -30,6 +30,7 @@ import {
   type WslServerExit,
   type WslServerStartDeps,
 } from './wsl-server-starter'
+import { errorMessage } from '../../shared/errors'
 
 // The Windows side's WSL servers (phase 7 spec, 5.2): one per distribution
 // that has a chat to run, started on demand, reached through its front door,
@@ -539,9 +540,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
           if (handle.server !== server || server.exited())
             throw new Error(copy.server.wsl.wslEnvironmentManager.theBuildDogServerInStopped(handle.distro))
           // A squatter's decoy fails the proof here, and gets nothing.
-          reason = copy.server.wsl.wslEnvironmentManager.loopbackDidNotWork(
-            error instanceof Error ? error.message : String(error),
-          )
+          reason = copy.server.wsl.wslEnvironmentManager.loopbackDidNotWork(errorMessage(error))
           log(`The BuildDog server in ${handle.distro}: ${reason}; using the stdio bridge.`)
         }
       }
@@ -653,7 +652,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
             server,
             copy.server.wsl.wslEnvironmentManager.theConnectionToTheBuildDogServerWasLost(
               handle.distro,
-              error instanceof Error ? error.message : String(error),
+              errorMessage(error),
             ),
           )
         },
@@ -662,8 +661,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
     // not-copy: Why the connection was lost, which only goes into a line in the server's log.
     void owner.closed.then(
       () => lost('its BuildDog connection ended'),
-      (error: unknown) =>
-        lost(`its BuildDog connection ended: ${error instanceof Error ? error.message : String(error)}`),
+      (error: unknown) => lost(`its BuildDog connection ended: ${errorMessage(error)}`),
     )
     handle.connection = connection
     setStatus(handle, {
@@ -675,7 +673,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
     try {
       deps.onConnected?.(connection)
     } catch (error) {
-      log(`A WSL server listener threw: ${error instanceof Error ? error.message : String(error)}`)
+      log(`A WSL server listener threw: ${errorMessage(error)}`)
     }
     return connection
   }
@@ -751,7 +749,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
       handle.retryAt = Math.min(handle.retryAt, now())
       void connect(handle.distro).catch((error: unknown) =>
         log(
-          `The BuildDog server in ${handle.distro} did not start again for its WSL terminals: ${error instanceof Error ? error.message : String(error)}`,
+          `The BuildDog server in ${handle.distro} did not start again for its WSL terminals: ${errorMessage(error)}`,
         ),
       )
     }, wait)
@@ -850,10 +848,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
         error instanceof WslSetupError
           ? error
           : new WslSetupError(
-              copy.server.wsl.wslEnvironmentManager.theBuildDogServerInCould(
-                handle.distro,
-                error instanceof Error ? error.message : String(error),
-              ),
+              copy.server.wsl.wslEnvironmentManager.theBuildDogServerInCould(handle.distro, errorMessage(error)),
               { fatal: false, code: 'start' },
             )
       const server = handle.server

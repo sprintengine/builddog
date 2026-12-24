@@ -24,6 +24,7 @@ import { policyInForce } from '../policy/machine-policy'
 import { STUDIO_PROTOCOL_MIN_SUPPORTED, STUDIO_PROTOCOL_VERSION } from '../../../packages/studio-protocol/src/public'
 import type { Duplex } from 'node:stream'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // A headless server's start from its envelope: the same core, gateway and
 // owner socket `studio-server serve` runs, with the locations the envelope
@@ -86,7 +87,7 @@ function distributionTerminals(
       }),
     }
   } catch (error) {
-    log(`WSL terminals cannot start here: ${error instanceof Error ? error.message : String(error)}`)
+    log(`WSL terminals cannot start here: ${errorMessage(error)}`)
     return {}
   }
 }

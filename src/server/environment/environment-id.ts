@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { chmodSync, linkSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The id a Studio's data directory is known by (its environment id): minted
 // the first time it is asked for, and kept for good. Every client keys what it
@@ -75,10 +76,6 @@ function createExclusive(path: string, text: string): boolean {
       // Already gone.
     }
   }
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 /**
@@ -158,7 +155,7 @@ export function readKeptStudioEnvironmentId(
   throw new Error(
     copy.server.environment.environmentId.couldNotBeReadOrKept(
       path,
-      kept.kind === 'unreadable' ? describe(kept.error) : null,
+      kept.kind === 'unreadable' ? errorMessage(kept.error) : null,
     ),
   )
 }
@@ -170,7 +167,7 @@ function resolve(path: string, log: ((message: string) => void) | undefined): st
     if (found.kind === 'id') return found.id
     if (found.kind === 'unreadable') {
       log?.(
-        `This BuildDog's id could not be read (${describe(found.error)}); this run goes by a temporary one, and the next reads it again.`,
+        `This BuildDog's id could not be read (${errorMessage(found.error)}); this run goes by a temporary one, and the next reads it again.`,
       )
       return randomUUID()
     }
@@ -180,7 +177,7 @@ function resolve(path: string, log: ((message: string) => void) | undefined): st
         renameSync(path, aside)
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-          log?.(`This BuildDog's id file held no id and could not be moved aside (${describe(error)}).`)
+          log?.(`This BuildDog's id file held no id and could not be moved aside (${errorMessage(error)}).`)
           return randomUUID()
         }
       }
@@ -215,7 +212,7 @@ function resolve(path: string, log: ((message: string) => void) | undefined): st
     try {
       if (createExclusive(path, `${JSON.stringify({ id }, null, 2)}\n`)) return id
     } catch (error) {
-      log?.(`This BuildDog's id could not be saved (${describe(error)}); this run goes by a temporary one.`)
+      log?.(`This BuildDog's id could not be saved (${errorMessage(error)}); this run goes by a temporary one.`)
       return id
     }
     // Another process minted one first: read it on the next pass.

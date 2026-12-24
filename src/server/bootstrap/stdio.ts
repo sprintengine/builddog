@@ -4,6 +4,7 @@ import type { Readable, Writable } from 'node:stream'
 
 import { createServerLog, type ServerLog } from '../../main/server-supervisor/server-log'
 import { createMessageHub, type ServerControlChannel } from './control-channel'
+import { errorMessage } from '../../shared/errors'
 
 // The control channel of a server started by a parent that holds its stdio: a
 // WSL distribution's front door, an SSH session, a CI job. One JSON frame per
@@ -89,9 +90,7 @@ export function keepStderrInLogsDir(logsDir: string, stderr: Writable = process.
     mkdirSync(logsDir, { recursive: true, mode: 0o700 })
   } catch (error) {
     // not-copy: A line on stderr, which is the server's log, so no person reads it as copy.
-    stderr.write(
-      `[studio-server] keeps no log: ${logsDir} could not be made (${error instanceof Error ? error.message : String(error)})\n`,
-    )
+    stderr.write(`[studio-server] keeps no log: ${logsDir} could not be made (${errorMessage(error)})\n`)
     return
   }
   keepStderrIn(createServerLog({ logsDir }), stderr)

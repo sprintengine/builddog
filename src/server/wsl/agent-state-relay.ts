@@ -1,4 +1,5 @@
 import type { Duplex } from 'node:stream'
+import { errorMessage } from '../../shared/errors'
 
 // A WSL distribution's terminal agents report their phases to this PC.
 //
@@ -130,7 +131,7 @@ export async function followRelayedAgentState(
     } catch (error) {
       if (ended || connection.owner.state === 'closed') return
       log(
-        `The BuildDog server in ${connection.distro} did not relay its terminal agents' reports: ${error instanceof Error ? error.message : String(error)}`,
+        `The BuildDog server in ${connection.distro} did not relay its terminal agents' reports: ${errorMessage(error)}`,
       )
       await new Promise((resolve) => setTimeout(resolve, reopenMs).unref?.())
       continue

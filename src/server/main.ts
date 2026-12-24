@@ -38,6 +38,7 @@ import {
   runPolicyShow,
   runPolicyTemplates,
 } from './policy/policy-commands'
+import { errorMessage } from '../shared/errors'
 
 // `studio-server`: the Studio core under plain Node.
 //
@@ -352,7 +353,7 @@ async function mintEmbed(command: Extract<Command, { kind: 'embed' }>): Promise<
     say(copy.server.main.anyoneWithTheLinkCanRead(body.embed?.expiresAt))
     return 0
   } catch (error) {
-    say(copy.server.main.theServerOnDidNot(run.url, error instanceof Error ? error.message : String(error)))
+    say(copy.server.main.theServerOnDidNot(run.url, errorMessage(error)))
     return EXIT_FAILED
   }
 }
@@ -400,7 +401,7 @@ async function manageEmbeds(
     if ((body.embeds ?? []).length === 0) say(copy.server.main.noEmbeds)
     return 0
   } catch (error) {
-    say(copy.server.main.theServerOnDidNot(run.url, error instanceof Error ? error.message : String(error)))
+    say(copy.server.main.theServerOnDidNot(run.url, errorMessage(error)))
     return EXIT_FAILED
   }
 }
@@ -434,7 +435,7 @@ async function mintMcpToken(dataDir: string, name: string): Promise<number> {
     say(copy.server.main.theTokenForIsShown(name, body.url))
     return 0
   } catch (error) {
-    say(copy.server.main.theServerOnDidNot(run.url, error instanceof Error ? error.message : String(error)))
+    say(copy.server.main.theServerOnDidNot(run.url, errorMessage(error)))
     return EXIT_FAILED
   }
 }
@@ -479,7 +480,7 @@ async function pairBrowser(dataDir: string, origin: string | null): Promise<numb
     say(copy.server.main.openTheLinkInTheBrowser(body.expiresAt))
     return 0
   } catch (error) {
-    say(copy.server.main.theServerOnDidNot(run.url, error instanceof Error ? error.message : String(error)))
+    say(copy.server.main.theServerOnDidNot(run.url, errorMessage(error)))
     return EXIT_FAILED
   }
 }
@@ -541,7 +542,7 @@ async function main(argv: string[]): Promise<number> {
   try {
     command = parseServerArgs(argv)
   } catch (error) {
-    say(error instanceof Error ? error.message : String(error))
+    say(errorMessage(error))
     process.stderr.write(USAGE)
     return EXIT_USAGE
   }
@@ -621,7 +622,7 @@ async function main(argv: string[]): Promise<number> {
       (error: unknown) => {
         clearTimeout(budget)
         // not-copy: This line goes only to the server's log, so no person reads it as copy.
-        say(`stop failed: ${error instanceof Error ? error.message : String(error)}`)
+        say(`stop failed: ${errorMessage(error)}`)
         settle(EXIT_FAILED)
       },
     )
@@ -677,7 +678,7 @@ async function main(argv: string[]): Promise<number> {
     })
   } catch (error) {
     const code = error instanceof StudioServerStartError ? error.exitCode : EXIT_FAILED
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorMessage(error)
     say(message)
     emit({ fatal: { code, message } })
     return code

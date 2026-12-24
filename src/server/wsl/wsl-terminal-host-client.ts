@@ -1,5 +1,6 @@
 import type { WslTerminalHostClient } from '../../main/hosts/wsl-host'
 import type { WslEnvironmentManager, WslServerConnection } from './wsl-environment-manager'
+import { errorMessage } from '../../shared/errors'
 
 // This desktop's side of what a WSL distribution's Studio does for its WSL
 // terminals (`distribution-terminal-host.ts`), over the owner connection.
@@ -42,9 +43,7 @@ export function createWslTerminalSessions(
             log(`Ended ${answer.killed.length} processes that WSL terminals left running in ${distro}.`)
         },
         (error: unknown) =>
-          log(
-            `The BuildDog server in ${distro} did not end what its WSL terminals left: ${error instanceof Error ? error.message : String(error)}`,
-          ),
+          log(`The BuildDog server in ${distro} did not end what its WSL terminals left: ${errorMessage(error)}`),
       )
   return {
     connected(connection) {

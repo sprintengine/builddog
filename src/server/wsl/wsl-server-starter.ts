@@ -7,6 +7,7 @@ import { NEEDS_INSTALL_EXIT, parseNeedReport, WSL_DATA_REL, type NeedReport } fr
 import { WslSetupError } from '../../main/hosts/wsl-setup-error'
 import { SERVER_EXIT, type ServerBoot, type ServerBootstrapEnvelope, type ServerReady } from '../bootstrap/envelope'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // Starting one Studio server inside a WSL distribution (phase 7 spec, 3.3):
 //
@@ -282,10 +283,7 @@ export async function startWslServer(deps: WslServerStartDeps): Promise<RunningW
         continue
       }
       throw new WslSetupError(
-        copy.server.wsl.wslServerStarter.theBuildDogServerInStarted(
-          deps.distro,
-          error instanceof Error ? error.message : String(error),
-        ),
+        copy.server.wsl.wslServerStarter.theBuildDogServerInStarted(deps.distro, errorMessage(error)),
         { fatal: true, code: 'start' },
       )
     }

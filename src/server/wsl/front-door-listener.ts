@@ -8,6 +8,7 @@ import type { Duplex } from 'node:stream'
 import { ensurePrivateDirectory, probeStudioSocket } from '../rpc/studio-rpc-listener'
 import { admitFrontDoor, type FrontDoorPurpose } from './front-door-proof'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // Where a Studio server inside a WSL distribution lets the Windows side in
 // (phase 7 spec, 3.4 and 4.3). Two doors, both behind the mutual proof
@@ -153,7 +154,7 @@ export async function startFrontDoorListeners(options: FrontDoorListenerOptions)
       (error: unknown) => {
         unproven[door]--
         // A squatter's decoy, or something that wandered in: logged with the door, not the bytes.
-        log(`Refused a connection on the ${door} door: ${error instanceof Error ? error.message : String(error)}`)
+        log(`Refused a connection on the ${door} door: ${errorMessage(error)}`)
       },
     )
   }
@@ -177,7 +178,7 @@ export async function startFrontDoorListeners(options: FrontDoorListenerOptions)
         // In mirrored networking the port space is Windows' too, so a fresh
         // port can still be taken; anything else will not pass on a retry.
         if (code !== 'EADDRINUSE' || attempt === MAX_BIND_ATTEMPTS) {
-          log(`The loopback door did not open: ${error instanceof Error ? error.message : String(error)}`)
+          log(`The loopback door did not open: ${errorMessage(error)}`)
           break
         }
       }
@@ -199,7 +200,7 @@ export async function startFrontDoorListeners(options: FrontDoorListenerOptions)
     chmodSync(socketPath, 0o600)
     servers.push(server)
   } catch (error) {
-    log(`The bridge socket did not open: ${error instanceof Error ? error.message : String(error)}`)
+    log(`The bridge socket did not open: ${errorMessage(error)}`)
     socketPath = null
   }
 

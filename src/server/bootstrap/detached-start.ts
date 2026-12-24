@@ -28,6 +28,7 @@ import {
 import { writeFileAtomicSync } from '../platform/atomic-file'
 import { copy } from '../../shared/copy'
 import { inheritedNetworkFlags } from './node-network-flags'
+import { errorMessage } from '../../shared/errors'
 
 // `studio-server start --detach`: how an SSH session starts a managed server
 // that outlives it (phase 8 spec, 5.7; decision R32).
@@ -358,10 +359,7 @@ export async function startDetached(options: DetachedStartOptions): Promise<numb
       fail,
     )
   } catch (error) {
-    return fail(
-      error instanceof DetachedStartError ? error.code : 'start',
-      error instanceof Error ? error.message : String(error),
-    )
+    return fail(error instanceof DetachedStartError ? error.code : 'start', errorMessage(error))
   } finally {
     release?.()
   }
