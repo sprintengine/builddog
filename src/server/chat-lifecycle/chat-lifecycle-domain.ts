@@ -101,7 +101,6 @@ export type StudioChatLifecycleDeps = {
   move?: StudioChatMoveDeps
 }
 
-/** A lifecycle refusal in the protocol's words: a chat at work, settled or with nothing finished is a conflict. */
 /**
  * A refusal as it crosses to another device: a message from the filesystem
  * (a record or history that could not be written or removed) names the path it
@@ -111,6 +110,7 @@ function refused<C extends Code>(code: C, message: string): StudioChatLifecycleR
   return { ok: false, code, message: deepRedactLocalPaths(message) }
 }
 
+/** A lifecycle refusal in the protocol's words: a chat at work, settled or with nothing finished is a conflict. */
 function refusal(failure: ConversationLifecycleFailure): StudioChatLifecycleRefusal {
   switch (failure.code) {
     case 'unknown_workspace':
