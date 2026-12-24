@@ -186,11 +186,6 @@ function sendLine(stream: Duplex, message: Record<string, unknown>): void {
 }
 
 /**
- * The server's half: admit a connection that proves it holds the owner token,
- * and say which purpose it asked for. A connection that does not is closed,
- * having learned only the server's proof for a nonce it chose.
- */
-/**
  * Who came in, for the server's audit log: an SSH machine's relay says so
  * (`via: 'ssh-relay'`), with the SSH client's address and its own pid. Only
  * ever logged, never trusted: the proof is what admits a connection.
@@ -205,6 +200,11 @@ function viaOf(message: Record<string, unknown>): FrontDoorVia | null {
   return { via: message.via, client, relayPid }
 }
 
+/**
+ * The server's half: admit a connection that proves it holds the owner token,
+ * and say which purpose it asked for. A connection that does not is closed,
+ * having learned only the server's proof for a nonce it chose.
+ */
 export async function admitFrontDoor(
   stream: Duplex,
   options: { tokenHash: string; timeoutMs?: number; serverNonce?: string },
