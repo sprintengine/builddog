@@ -205,6 +205,14 @@ test('repo-transport', async () => {
     )
   }
 
+  async function aSyncKeepsTheIconALinkedPluginBrought(): Promise<void> {
+    const service = await serviceWith({ repoReader: readerWithAListedSkill() })
+    const added = await service.addSource({ repo: MARKETPLACE_REPO })
+    assert.equal(added.ok && scanPlugins(added.scan)[0].icon, '🔧')
+    const synced = await service.syncSource({ sourceId: MARKETPLACE_ID, workspaceRoot: '' })
+    assert.equal(synced.ok && scanPlugins(synced.scan)[0].icon, '🔧')
+  }
+
   async function theApiFallbackStillSpendsItsBudget(): Promise<void> {
     // The same reader, declared as the API transport: this is the machine with no
     // git, where a tree listing IS a REST request and the budget is what keeps a
@@ -247,6 +255,7 @@ test('repo-transport', async () => {
   async function main(): Promise<void> {
     await everyLinkedPluginIsReadOverGit()
     await openingALinkedPluginKeepsTheSkillsItsEntryNames()
+    await aSyncKeepsTheIconALinkedPluginBrought()
     await theApiFallbackStillSpendsItsBudget()
     await withNoReaderTheTransportIsTheApi()
     console.log('skills repo transport tests passed')

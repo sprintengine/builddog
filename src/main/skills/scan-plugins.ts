@@ -363,15 +363,11 @@ export async function followLinkedPlugins(input: FollowLinkedPluginsInput): Prom
     // review, 2026-09-06).
     if (hit && sameLinkedBytes(hit, origin) && hit.componentsKnown) {
       plugins[index] = {
-        ...plugin,
         // Everything the linked repository's own manifest filled in, carried
         // through. All 238 of the official marketplace's linked entries state
         // no version and 70 state no author, so a reuse that kept only the
         // entry's fields blanked the version on 238 rows at the second Sync.
-        version: plugin.version || hit.version,
-        description: plugin.description || hit.description,
-        author: plugin.author || hit.author,
-        homepage: plugin.homepage || hit.homepage,
+        ...withManifestWords(plugin, hit),
         componentsKnown: true,
         components: hit.components,
         readState: hit.readState?.status === 'read' ? { status: 'read' } : { status: 'listed' },
@@ -503,6 +499,26 @@ function sameLinkedBytes(cached: ScannedPlugin, origin: Extract<ScannedPluginOri
   return cached.origin.sha === origin.sha && cached.origin.repo === origin.repo && cached.origin.path === origin.path
 }
 
+/**
+ * A linked plugin with the blanks its marketplace entry left filled from the
+ * plugin's own manifest. The entry's words outrank the manifest's, exactly as
+ * they do for an in-tree plugin: it is the curated listing.
+ */
+function withManifestWords(
+  plugin: ScannedPlugin,
+  manifest: Pick<ScannedPlugin, 'version' | 'description' | 'author' | 'homepage' | 'icon' | 'logo'> | null,
+): ScannedPlugin {
+  if (!manifest) return plugin
+  return {
+    ...plugin,
+    version: plugin.version || manifest.version,
+    description: plugin.description || manifest.description,
+    author: plugin.author || manifest.author,
+    homepage: plugin.homepage || manifest.homepage,
+    ...pluginArtworkFields(plugin.icon || manifest.icon || '', plugin.logo || manifest.logo || ''),
+  }
+}
+
 async function readLinkedPlugin(options: {
   plugin: ScannedPlugin
   sha: string
@@ -521,15 +537,7 @@ async function readLinkedPlugin(options: {
     listedSkills: options.listedSkills,
   })
   return {
-    ...plugin,
-    // The marketplace entry's words outrank the plugin's own manifest, exactly
-    // as they do for an in-tree plugin: it is the curated listing. The manifest
-    // fills only what the entry left blank.
-    version: plugin.version || read.manifest?.version || '',
-    description: plugin.description || read.manifest?.description || '',
-    author: plugin.author || read.manifest?.author || '',
-    homepage: plugin.homepage || read.manifest?.homepage || '',
-    ...pluginArtworkFields(plugin.icon || read.manifest?.icon || '', plugin.logo || read.manifest?.logo || ''),
+    ...withManifestWords(plugin, read.manifest),
     // `origin.sha` stays what the MARKETPLACE pinned, '' included. The commit
     // this read used goes beside it: writing it into the origin made an entry
     // the publisher left floating read as pinned, and silently moved every
