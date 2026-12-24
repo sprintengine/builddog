@@ -188,28 +188,28 @@ export function Tabs<T extends string = string>({
         const next = enabled[(currentIndex + 1) % enabled.length]
         if (next) {
           onChange(next.id)
-          focusTabAt(items.findIndex((item) => item.id === next.id))
+          focusTabAt(enabled.indexOf(next))
         }
       } else if (event.key === 'ArrowLeft') {
         event.preventDefault()
         const next = enabled[(currentIndex - 1 + enabled.length) % enabled.length]
         if (next) {
           onChange(next.id)
-          focusTabAt(items.findIndex((item) => item.id === next.id))
+          focusTabAt(enabled.indexOf(next))
         }
       } else if (event.key === 'Home') {
         event.preventDefault()
         const next = enabled[0]
         if (next) {
           onChange(next.id)
-          focusTabAt(items.findIndex((item) => item.id === next.id))
+          focusTabAt(enabled.indexOf(next))
         }
       } else if (event.key === 'End') {
         event.preventDefault()
         const next = enabled[enabled.length - 1]
         if (next) {
           onChange(next.id)
-          focusTabAt(items.findIndex((item) => item.id === next.id))
+          focusTabAt(enabled.indexOf(next))
         }
       }
     },

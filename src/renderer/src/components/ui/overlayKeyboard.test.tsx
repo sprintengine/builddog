@@ -9,6 +9,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { Modal } from './Modal'
 import { OverflowMenu } from './OverflowMenu'
 import { Select } from './Select'
+import { Tabs } from './Tabs'
 
 let root: Root | null = null
 
@@ -92,4 +93,19 @@ test('a select opens with its chosen option scrolled into view, inside its own h
   } finally {
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
   }
+})
+
+test('an arrow key past a disabled tab focuses the tab it selects', async () => {
+  const onChange = vi.fn()
+  const items = [
+    { id: 'a', label: 'A' },
+    { id: 'b', label: 'B', disabled: true },
+    { id: 'c', label: 'C' },
+    { id: 'd', label: 'D' },
+  ]
+  await render(<Tabs ariaLabel="Views" items={items} value="a" onChange={onChange} />)
+  document.querySelector<HTMLButtonElement>('[role="tab"]')!.focus()
+  await press('ArrowRight')
+  expect(onChange).toHaveBeenLastCalledWith('c')
+  expect(document.activeElement?.textContent).toBe('C')
 })
