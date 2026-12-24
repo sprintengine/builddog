@@ -25,7 +25,7 @@ import { withoutNoNewlineMarkers } from './toolRows/ToolRow'
 import { deriveEditHunks } from '../../../../../shared/conversation/editHunks'
 import { asRecord } from '../../../../../shared/records'
 import { useConversationTransport } from './conversationTransport'
-import { OpenPlanButton, usePlanOpener } from './planCard'
+import { OpenPlanButton, planIsLong, usePlanOpener } from './planCard'
 import type { ConversationApprovalDecision, ConversationQuestion } from '../../../../../shared/conversation-runtime'
 import type { CliPermissionPreset } from '../../../../../shared/cli-permission-preset'
 import {
@@ -123,7 +123,7 @@ export function parseOptionLabel(label: string): { text: string; recommended: bo
 // being typed into keeps it, and the card announces itself instead; Shift+Tab
 // from the composer reaches its buttons, and its shortcuts work once it has
 // focus.
-export function isTypingOutside(dock: Element | null): boolean {
+function isTypingOutside(dock: Element | null): boolean {
   const active = typeof document === 'undefined' ? null : document.activeElement
   if (!active || active === active.ownerDocument.body || dock?.contains(active)) return false
   // By tag, not `instanceof`: the element may come from another window's realm.
@@ -173,13 +173,27 @@ function ArrivalAnnouncement({ text }: { text: string }) {
   )
 }
 
+// A card's keys: Enter answers yes, Escape no, and `others` are the card's own.
+function cardKeys(busy: boolean, accept: () => void, refuse: () => void, others: Record<string, () => void> = {}) {
+  return (event: React.KeyboardEvent): void => {
+    if (busy || event.defaultPrevented || event.nativeEvent.isComposing) return
+    // Buttons own Enter themselves; the card shortcut is only for its empty
+    // focus target, so Deny or a menu trigger can never bubble into approval.
+    if (event.key === 'Enter' && event.target !== event.currentTarget) return
+    const run = event.key === 'Enter' ? accept : event.key === 'Escape' ? refuse : others[event.key]
+    if (!run) return
+    event.preventDefault()
+    run()
+  }
+}
+
 const DOCK_TONE_STATE = { warn: 'needs_input', error: 'failed', accent: 'in_progress' } as const
 
 // The shared card shell docked above the composer: eyebrow row led by the
 // lifecycle glyph of what is being asked, content, then a footer of actions. Question,
 // permission and plan requests all render inside it so pending asks read as
 // one consistent surface.
-export function DockShell({
+function DockShell({
   tone,
   eyebrow,
   actions,
@@ -240,7 +254,7 @@ export function DockShell({
 }
 
 // Humanize the tool behind a permission request for the eyebrow.
-export function permissionActionLabel(action?: string): string {
+function permissionActionLabel(action?: string): string {
   switch (action) {
     case 'Bash':
       return copy.panels.agentChat.pendingDock.runCommand
@@ -262,7 +276,6 @@ export function permissionActionLabel(action?: string): string {
 }
 
 export const ConversationPendingDock = React.memo(function ConversationPendingDock({
-  pendingApproval,
   pendingApprovals,
   workspaceRoot,
   onApprove,
@@ -274,8 +287,7 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
   selectedId: heldSelectedId,
   onSelect,
 }: {
-  pendingApproval?: ApprovalEntry
-  pendingApprovals?: ApprovalEntry[]
+  pendingApprovals: ApprovalEntry[]
   workspaceRoot?: string
   onApprove: ApprovalHandler
   /** The looser modes a permission card offers to allow into; none offers none. */
@@ -293,7 +305,7 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
   selectedId?: string | null
   onSelect?: (requestId: string | null) => void
 }) {
-  const entries = orderedPendingRequests(pendingApprovals ?? (pendingApproval ? [pendingApproval] : [])).filter(
+  const entries = orderedPendingRequests(pendingApprovals).filter(
     (entry) => !placement || askedInTranscript(entry) === (placement === 'transcript'),
   )
   const [ownSelectedId, setOwnSelectedId] = useState<string | null>(null)
@@ -481,25 +493,16 @@ export function ConversationPermissionCard({
         ? toolObject({ name: 'Bash', summary: entry.summary })
         : ''
   const edits = React.useMemo(() => deriveEditHunks(entry.input), [entry.input])
-  const handleKeyDown = (event: React.KeyboardEvent): void => {
-    if (busy || event.defaultPrevented || event.nativeEvent.isComposing) return
-    // Buttons own Enter themselves; the card shortcut is only for its empty
-    // focus target, so Deny or a menu trigger can never bubble into approval.
-    if (event.key === 'Enter' && event.target !== event.currentTarget) return
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      onApprove(entry.requestId, !entry.defaultToNo, undefined, entry.defaultToNo ? 'deny' : 'once')
-    } else if (event.key === 'Escape') {
-      event.preventDefault()
-      onApprove(entry.requestId, false, undefined, 'deny')
-    }
-  }
   return (
     <DockShell
       tone="warn"
       eyebrow={copy.panels.agentChat.pendingDock.permissionEyebrow(permissionActionLabel(entry.action), origin)}
       containerRef={containerRef}
-      onKeyDown={handleKeyDown}
+      onKeyDown={cardKeys(
+        busy,
+        () => onApprove(entry.requestId, !entry.defaultToNo, undefined, entry.defaultToNo ? 'deny' : 'once'),
+        () => onApprove(entry.requestId, false, undefined, 'deny'),
+      )}
       ariaLabel={copy.panels.agentChat.pendingDock.permissionRequest}
       actions={
         <>
@@ -602,24 +605,17 @@ export function ConversationPlanCard({
   const openPlan = usePlanOpener()
   // A plan past a screenful gets a taller box and a way to read it whole; the
   // dock itself still stops at 60% of the window and scrolls.
-  const long = plan.length > 900 || plan.split('\n').length > 20
-  const handleKeyDown = (event: React.KeyboardEvent): void => {
-    if (busy || event.defaultPrevented || event.nativeEvent.isComposing) return
-    if (event.key === 'Enter' && event.target !== event.currentTarget) return
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      onApprove(entry.requestId, true)
-    } else if (event.key === 'Escape') {
-      event.preventDefault()
-      onApprove(entry.requestId, false)
-    }
-  }
+  const long = planIsLong(plan)
   return (
     <DockShell
       tone="warn"
       eyebrow={copy.panels.agentChat.pendingDock.planReviewApprove}
       containerRef={containerRef}
-      onKeyDown={handleKeyDown}
+      onKeyDown={cardKeys(
+        busy,
+        () => onApprove(entry.requestId, true),
+        () => onApprove(entry.requestId, false),
+      )}
       ariaLabel={copy.panels.agentChat.pendingDock.planApproval}
       actions={
         <>
@@ -776,33 +772,20 @@ export function ConversationQuestionCard({
     onAnswer(requestId, true, answers)
   }
 
-  const handleKeyDown = (event: React.KeyboardEvent): void => {
-    if (busy || event.defaultPrevented || event.nativeEvent.isComposing) return
-    if (event.key === 'Enter' && event.target !== event.currentTarget) return
-    if (event.key >= '1' && event.key <= '9') {
-      const index = Number(event.key) - 1
-      const option = question.options[index]
-      if (option) {
-        event.preventDefault()
-        toggleOption(option.label)
-      } else if (offersOther && index === question.options.length) {
-        event.preventDefault()
-        toggleOther()
-      }
-    } else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
-      event.preventDefault()
-      moveSelection(1)
-    } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
-      event.preventDefault()
-      moveSelection(-1)
-    } else if (event.key === 'Enter') {
-      event.preventDefault()
-      advance()
-    } else if (event.key === 'Escape') {
-      event.preventDefault()
-      onAnswer(requestId, false)
-    }
-  }
+  // The digits pick the options, and the one after them "Something else".
+  const rowKeys = [
+    ...question.options.map((option) => () => toggleOption(option.label)),
+    ...(offersOther ? [toggleOther] : []),
+  ].slice(0, 9)
+  const next = () => moveSelection(1)
+  const previous = () => moveSelection(-1)
+  const handleKeyDown = cardKeys(busy, advance, () => onAnswer(requestId, false), {
+    ...Object.fromEntries(rowKeys.map((pick, index) => [`${index + 1}`, pick])),
+    ArrowDown: next,
+    ArrowRight: next,
+    ArrowUp: previous,
+    ArrowLeft: previous,
+  })
 
   const eyebrow = copy.panels.agentChat.pendingDock.questionOf(question.header, stepIndex + 1, questions.length)
   return (
@@ -908,14 +891,7 @@ export function ConversationQuestionCard({
               // The card's container hotkeys (digits pick options, arrows move)
               // must not fire while typing a free-text answer.
               event.stopPropagation()
-              if (busy || event.defaultPrevented || event.nativeEvent.isComposing) return
-              if (event.key === 'Enter') {
-                event.preventDefault()
-                advance()
-              } else if (event.key === 'Escape') {
-                event.preventDefault()
-                onAnswer(requestId, false)
-              }
+              cardKeys(busy, advance, () => onAnswer(requestId, false))(event)
             }}
             placeholder={copy.panels.agentChat.pendingDock.yourAnswer}
             disabled={busy}
