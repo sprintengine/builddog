@@ -2010,7 +2010,8 @@ function WorkspaceSidebar({
   //
   // Starred and sleeping ones are filed as a local row is: a starred chat is
   // in the Starred section instead, and a sleeping one in its project's
-  // Snoozed shelf.
+  // Snoozed shelf. A project whose only chat is starred is still made, though
+  // no header of it is drawn, for that row's project line to be read off.
   const groups = useMemo(() => {
     const order = localGroups.map((group) => group.key)
     const byKey = new Map(
@@ -2020,8 +2021,6 @@ function WorkspaceSidebar({
       ]),
     )
     for (const conversation of drawnRemote) {
-      const sleeping = remoteConversationAsleep(conversation, now)
-      if (!sleeping && conversation.highlight?.starred) continue
       const key = remoteGroupKeyOf(conversation)
       let group = byKey.get(key)
       if (!group) {
@@ -2047,8 +2046,8 @@ function WorkspaceSidebar({
         byKey.set(key, group)
         order.push(key)
       }
-      if (sleeping) group.remoteSleepingRows.push(conversation)
-      else group.remoteRows.push(conversation)
+      if (remoteConversationAsleep(conversation, now)) group.remoteSleepingRows.push(conversation)
+      else if (!conversation.highlight?.starred) group.remoteRows.push(conversation)
     }
     return order.map((key) => byKey.get(key)!)
   }, [localGroups, drawnRemote, remoteGroupKeyOf, now])
@@ -2331,10 +2330,10 @@ function WorkspaceSidebar({
   const flatProjectOfRemote = useCallback(
     (conversation: RemoteConversation): FlatProjectLine => {
       const groupKey = remoteGroupKeyOf(conversation)
-      const group = groupByKey.get(groupKey)
+      const group = groupByKey.get(groupKey)!
       return {
-        name: group?.displayName ?? remoteProjectName(conversation.workspaceRoot, conversation.machineName),
-        folderPath: group?.fullPath ?? conversation.workspaceRoot,
+        name: group.displayName,
+        folderPath: group.fullPath ?? conversation.workspaceRoot,
         color: projectColorOf(groupKey),
         unfiled: false,
       }

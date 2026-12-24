@@ -561,3 +561,17 @@ test('F2 does nothing for the open chat of a machine that is away', async () => 
   await pressF2()
   expect(renameField()).toBeNull()
 })
+
+test("a starred chat that is alone in its project there keeps the project's name on its row", async () => {
+  listed[WSL] = [
+    far('u1', 'Ubuntu first', 2, {
+      folderPath: '/home/dev/worktrees/fix-tabs',
+      worktree: { branch: 'agent/fix-tabs', projectFolder: '/home/dev/compiler' },
+      highlight: { starred: true, color: null },
+    }),
+  ]
+  await readAgain(WSL)
+  await draw(LOCAL(), 'w1')
+  expect(rowOf('Ubuntu first').textContent).toContain('compiler')
+  expect(rowOf('Ubuntu first').textContent).not.toContain('fix-tabs')
+})
