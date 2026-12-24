@@ -168,6 +168,43 @@ test('repo-transport', async () => {
     assert.equal(scanPlugins(synced.scan).length, LINKED_PLUGINS)
   }
 
+  /** One linked plugin whose entry names its skill, outside `skills/`, and whose own manifest carries an icon. */
+  function readerWithAListedSkill(): FakeReader {
+    const sha = '1'.repeat(40)
+    const manifest = JSON.stringify({
+      name: 'acme',
+      plugins: [{ name: 'tools', source: { source: 'github', repo: 'acme/tools', sha }, skills: ['./tools/listed'] }],
+    })
+    return {
+      ...fakeReader(),
+      readTree: async (repo) =>
+        repo === MARKETPLACE_REPO
+          ? MARKETPLACE_TREE
+          : [
+              { path: 'tools/listed/SKILL.md', mode: '100644', type: 'blob', sha: 's', size: 12 },
+              { path: '.claude-plugin/plugin.json', mode: '100644', type: 'blob', sha: 'p', size: 12 },
+            ],
+      readFile: async (repo, _sha, path) => {
+        if (repo === MARKETPLACE_REPO) return path === SKILL_MARKETPLACE_MANIFEST_PATH ? Buffer.from(manifest) : null
+        if (path === '.claude-plugin/plugin.json') return Buffer.from(JSON.stringify({ name: 'tools', icon: '🔧' }))
+        return Buffer.from('---\nname: listed\ndescription: The one the entry names\n---\n')
+      },
+    }
+  }
+
+  async function openingALinkedPluginKeepsTheSkillsItsEntryNames(): Promise<void> {
+    const service = await serviceWith({ repoReader: readerWithAListedSkill() })
+    const added = await service.addSource({ repo: MARKETPLACE_REPO })
+    assert.equal(added.ok && scanPlugins(added.scan)[0].components.skills.length, 1)
+    const opened = await service.scanLinkedPlugin({ sourceId: MARKETPLACE_ID, pluginId: 'tools' })
+    assert.equal(opened.ok, true, opened.ok ? '' : opened.message)
+    if (!opened.ok) return
+    assert.deepEqual(
+      opened.plugin.components.skills.map((skill) => [skill.id, skill.description]),
+      [['tools/listed', 'The one the entry names']],
+    )
+  }
+
   async function theApiFallbackStillSpendsItsBudget(): Promise<void> {
     // The same reader, declared as the API transport: this is the machine with no
     // git, where a tree listing IS a REST request and the budget is what keeps a
@@ -209,6 +246,7 @@ test('repo-transport', async () => {
 
   async function main(): Promise<void> {
     await everyLinkedPluginIsReadOverGit()
+    await openingALinkedPluginKeepsTheSkillsItsEntryNames()
     await theApiFallbackStillSpendsItsBudget()
     await withNoReaderTheTransportIsTheApi()
     console.log('skills repo transport tests passed')

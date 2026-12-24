@@ -601,7 +601,7 @@ function describeLinkedFailure(group: { repo: string; sha: string }, error: unkn
  * shipping a `skills/` directory, and a follow that ignored the list would
  * report those three as shipping nothing.
  */
-function listedSkillsByPlugin(raw: string | null): Map<string, readonly string[]> {
+export function listedSkillsByPlugin(raw: string | null): Map<string, readonly string[]> {
   const listed = new Map<string, readonly string[]>()
   const marketplace = parseMarketplaceManifest(raw)
   for (const entry of marketplace?.plugins ?? []) {

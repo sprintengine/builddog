@@ -87,6 +87,7 @@ import {
   followLinkedPlugins,
   linkedRepositoryBudget,
   LinkedPluginReadError,
+  listedSkillsByPlugin,
   readPluginComponents,
   scanPluginTree,
   type LinkedPluginRepoReader,
@@ -763,10 +764,14 @@ export function createSkillsService(
           .readFile(repo, commitSha, joinRepoPath(skill.id, SKILL_ENTRY_FILE))
           .then((bytes) => bytes?.toString('utf8') ?? null),
       )
+      // An entry may name its skills itself instead of the plugin shipping a
+      // `skills/` directory, and only the marketplace's own manifest says so.
+      const manifest = await readSourceBytes(source, SKILL_MARKETPLACE_MANIFEST_PATH)
       const read = await readPluginComponents({
         dir,
         entries: [...entries],
         skills,
+        listedSkills: listedSkillsByPlugin(manifest.toString('utf8')).get(plugin.id),
         readFile: (path) =>
           reader
             .readFile(repo, commitSha, path)
@@ -1125,8 +1130,12 @@ export function createSkillsService(
     return { ok: true, source: located.source, skill: located.skill, file }
   }
 
-  async function readSkillBytes(source: SkillSource, skill: ScannedSkill, file: SkillFileRef): Promise<Buffer> {
-    const repoPath = joinRepoPath(skill.id, file.path)
+  function readSkillBytes(source: SkillSource, skill: ScannedSkill, file: SkillFileRef): Promise<Buffer> {
+    return readSourceBytes(source, joinRepoPath(skill.id, file.path))
+  }
+
+  /** One file of a source, by its path from the source's root. */
+  async function readSourceBytes(source: SkillSource, repoPath: string): Promise<Buffer> {
     const seeded = await readStudioSeedBytes(source, repoPath)
     if (seeded) return seeded
     if (source.kind === 'github') {
@@ -1135,7 +1144,7 @@ export function createSkillsService(
     }
     const root = localRootFor(source.id)
     if (!root) throw new SkillFetchError(copy.main.skills.index.isNotAvailableInThis(source.name))
-    return readFileInside(root, join(root, ...skill.id.split('/').filter(Boolean), ...file.path.split('/')))
+    return readFileInside(root, join(root, ...repoPath.split('/').filter(Boolean)))
   }
 
   /**
