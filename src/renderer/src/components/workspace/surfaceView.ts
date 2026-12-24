@@ -37,7 +37,7 @@ export function getSurfaceView(surfaceId: string): string | null {
   return activeViews.get(surfaceId) ?? null
 }
 
-export function subscribeSurfaceViews(listener: () => void): () => void {
+function subscribeSurfaceViews(listener: () => void): () => void {
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
