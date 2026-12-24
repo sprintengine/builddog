@@ -99,6 +99,20 @@ function placeAt<S extends Desktop>({ session, agents }: WithAgents<S>): NewResi
   return agents.home === undefined ? null : at("refused");
 }
 
+/**
+ * The desktop that an open maker makes a new one on. It stays the one that the
+ * maker opened for while that is still the place, so that a connection that
+ * drops loses nothing that was typed, and another place that is ready takes
+ * over. Null where the place moved to one that can't take a new one now.
+ */
+export function makerDesktop<S extends Desktop>(
+  place: NewResidentPlace<S> | null,
+  opened: S | undefined,
+): S | null | undefined {
+  if (!place || place.state === "ready") return place?.session ?? opened;
+  return place.session && place.session.deviceId === opened?.deviceId ? place.session : null;
+}
+
 /** Why a new one can't be made, or null where one can. */
 export function noNewResidentLine({ state, name }: Pick<NewResidentPlace<unknown>, "state" | "name">): string | null {
   switch (state) {

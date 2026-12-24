@@ -57,12 +57,17 @@ vi.mock('../panels/AgentChatView', () => ({
 let root: Root
 let host: HTMLDivElement
 let studio: PairedStudiosDouble
+const environmentListeners = new Set<() => void>()
 
 function serve(environments: EnvironmentEntry[] = [OWN, CONTAINER]): void {
   resetEnvironmentsForTests()
+  environmentListeners.clear()
   const api = window.api as unknown as Record<string, unknown>
   api.environmentsList = async () => environments
-  api.onEnvironmentsChanged = () => () => undefined
+  api.onEnvironmentsChanged = (listener: () => void) => {
+    environmentListeners.add(listener)
+    return () => void environmentListeners.delete(listener)
+  }
 }
 
 beforeEach(() => {
@@ -129,6 +134,12 @@ async function type(name: string, value: string) {
     Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(field, value)
     field.dispatchEvent(new Event('input', { bubbles: true }))
   })
+}
+/** The machines read differently now, as when a connection drops. */
+async function relist(environments: EnvironmentEntry[]) {
+  Object.assign(window.api, { environmentsList: async () => environments })
+  await act(async () => environmentListeners.forEach((listener) => listener()))
+  await settle()
 }
 const push = (topic: string, payload: unknown) => act(async () => studio.push(topic, payload))
 const asked = (method: string) => studio.calls.filter((call) => call.method === method)
@@ -272,16 +283,41 @@ test('a home machine where they are off leads to Settings', async () => {
   expect(named('Open Settings')).toHaveLength(1)
 })
 
-test('what was typed stays when the home machine goes away while one is made', async () => {
+test('what was typed stays when the connection to the home machine drops while one is made', async () => {
   serve([OWN, PAIRED])
-  let home = homeAt(PAIRED)
-  studio.answers['homeMachine.state'] = () => home
+  studio.answers['homeMachine.state'] = () => homeAt(PAIRED)
   await show()
   await press('New dog bot')
   await type('Name', 'Plum')
-  home = homeAt({ ...PAIRED, environmentId: 'env-unknown' as never })
-  await push('homeMachine.changed', home)
+  await relist([OWN, { ...PAIRED, connection: { state: 'offline', detail: null, lastReachedAt: null } }])
+  expect(host.querySelector('aside')!.textContent).toContain("Can't reach mac-mini")
   expect((named('Name')[0] as HTMLInputElement).value).toBe('Plum')
+})
+
+test('another home machine that is chosen while one is made is where it is made', async () => {
+  serve([OWN, PAIRED])
+  studio.answers['homeMachine.state'] = () => homeAt(PAIRED)
+  await show()
+  await press('New dog bot')
+  await type('Name', 'Plum')
+  await push('homeMachine.changed', homeAt(OWN))
+  await press('Create')
+  const made = asked('residents.create')
+  expect(made).toMatchObject([{ params: { name: 'Plum' } }])
+  expect(made[0]!.connectionId).not.toBe('mini')
+})
+
+test('a maker does not stay open for a desktop that is no longer the home machine', async () => {
+  serve([OWN, PAIRED])
+  studio.answers['homeMachine.state'] = () => homeAt(PAIRED)
+  await show()
+  await press('New dog bot')
+  await push(
+    'homeMachine.changed',
+    homeAt({ ...PAIRED, environmentId: 'env-unknown' as never, displayName: 'build-box' }),
+  )
+  expect(named('Create')).toEqual([])
+  expect(host.textContent).toContain("Can't reach build-box")
 })
 
 test('where a new one is made, and why not', () => {

@@ -77,6 +77,21 @@ test("a home machine that can't take a new one says why", () => {
   assert.equal(lines.noNewResidentLine({ state: "ready", name: "mini" }), null);
 });
 
+test("an open maker follows the home machine to another desktop, and stays when only the connection drops", () => {
+  const madeOn = (desktops) => {
+    const place = lines.newResidentPlace(desktops, "air");
+    const on = lines.makerDesktop(place, desktops[1].session);
+    return on && on.deviceId;
+  };
+  const air = (home) => desktop("air", { home });
+  assert.equal(madeOn([air(choice("env-mini", 5)), desktop("mini")]), "mini");
+  assert.equal(madeOn([air(choice("env-mini", 5)), desktop("mini", { reach: "away" })]), "mini", "it dropped");
+  assert.equal(madeOn([desktop("air", { home: undefined, reach: "asking" }), desktop("mini", { home: undefined })]), "mini", "nothing is known");
+  assert.equal(madeOn([air(choice("env-air", 6, true)), desktop("mini", { home: choice("env-mini", 5, true) })]), "air");
+  assert.equal(madeOn([air(choice("env-air", 6, true)), desktop("mini")].map((each, at) => (at ? each : { ...each, agents: { ...each.agents, residents: snapshot("off") } }))), null, "the new one can't take it");
+  assert.equal(madeOn([air(choice("env-box", 6)), desktop("mini")]), null, "this phone is not paired with the new one");
+});
+
 test("every desktop's dog bots are one list, the home machine's first, and the others name their computer", () => {
   const listed = (desktops) =>
     lines

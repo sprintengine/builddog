@@ -95,10 +95,14 @@ function Shown({
 
 /** Making one on the home machine, or why that can't be done now. */
 function NewOne({ home }: { home: ResidentHome }): JSX.Element | null {
-  // Once the maker is open it stays, so that a connection that drops does not throw away what was typed.
+  // Once the maker is open it stays while its desktop is still the home machine, so that a connection that
+  // drops does not throw away what was typed. Another home machine that is ready takes over the open maker.
   const [opened, setOpened] = useState<EnvironmentTarget | null>(null)
-  const desktop = opened ?? (home.state === 'ready' ? home.target : null)
-  if (desktop && !opened) setOpened(desktop)
+  // Which desktop is the home machine is asked again after a drop, and until it is known nothing has moved.
+  const unknown = home.state === 'asking' && !home.target
+  const kept = opened && (unknown || home.target?.route === opened.route) ? opened : null
+  const desktop = home.state === 'ready' ? home.target : kept
+  if (desktop && desktop.route !== opened?.route) setOpened(desktop)
   if (desktop)
     return (
       <ResidentMaker

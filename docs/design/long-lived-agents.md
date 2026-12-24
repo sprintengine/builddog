@@ -54,7 +54,8 @@ sentence: the home machine can't be reached, its organization doesn't allow
 them, or its BuildDog is too old. Where they are only turned off, the window's
 button leads to a page that opens Settings, and the phone says where to turn
 them on. A maker that is already open stays open when the connection drops, so
-that nothing typed is lost.
+that nothing typed is lost. When another home machine is chosen meanwhile, the
+open maker makes it there, or says why it can't.
 
 One that lives on another desktop stays there and keeps working. Nothing is
 moved, and choosing another home machine moves nothing either.
