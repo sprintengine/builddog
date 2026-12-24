@@ -1,32 +1,16 @@
-import type { IpcRendererEvent } from 'electron'
-import { ipc as ipcRenderer } from '../ipc-router'
+import { ipc } from '../ipc-router'
 import type { ElectronApi } from '../../shared/electron-api'
-import {
-  STUDIO_SERVER_CHANNELS,
-  type StudioServerInfo,
-  type StudioServerStatus,
-} from '../../shared/studio-server-status'
+import { STUDIO_SERVER_CHANNELS } from '../../shared/studio-server-status'
+import { subscribe } from './subscribe'
 
 // The Studio server as the shell sees it: its phase in words, and the
 // actions a person takes on it. Shell-owned channels: they
 // answer whether or not the server is running.
 export const studioServerApi = {
-  studioServerStatus: (): Promise<StudioServerStatus> => ipcRenderer.invoke(STUDIO_SERVER_CHANNELS.status),
-  studioServerInfo: (): Promise<StudioServerInfo | null> => ipcRenderer.invoke(STUDIO_SERVER_CHANNELS.info),
-  studioServerRetry: (): Promise<void> => ipcRenderer.invoke(STUDIO_SERVER_CHANNELS.retry),
-  studioServerRestart: (): Promise<void> => ipcRenderer.invoke(STUDIO_SERVER_CHANNELS.restart),
-  studioServerOpenLog: (): Promise<boolean> => ipcRenderer.invoke(STUDIO_SERVER_CHANNELS.openLog),
-  onStudioServerStatus: (cb: (status: StudioServerStatus) => void): (() => void) => {
-    const handler = (_: IpcRendererEvent, status: StudioServerStatus) => cb(status)
-    ipcRenderer.on(STUDIO_SERVER_CHANNELS.changed, handler)
-    return () => ipcRenderer.removeListener(STUDIO_SERVER_CHANNELS.changed, handler)
-  },
-} satisfies Pick<
-  ElectronApi,
-  | 'studioServerStatus'
-  | 'studioServerInfo'
-  | 'studioServerRetry'
-  | 'studioServerRestart'
-  | 'studioServerOpenLog'
-  | 'onStudioServerStatus'
->
+  studioServerStatus: () => ipc.invoke(STUDIO_SERVER_CHANNELS.status),
+  studioServerInfo: () => ipc.invoke(STUDIO_SERVER_CHANNELS.info),
+  studioServerRetry: () => ipc.invoke(STUDIO_SERVER_CHANNELS.retry),
+  studioServerRestart: () => ipc.invoke(STUDIO_SERVER_CHANNELS.restart),
+  studioServerOpenLog: () => ipc.invoke(STUDIO_SERVER_CHANNELS.openLog),
+  onStudioServerStatus: (cb) => subscribe(STUDIO_SERVER_CHANNELS.changed, cb),
+} satisfies Partial<ElectronApi>

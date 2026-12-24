@@ -77,53 +77,30 @@ export function registerBrowserIpc(
     },
   )
 
-  ipcMain.handle('browser:navigate', (_event, input: { tabId: string; url: string }) => {
-    const tabId = tabIdOf(input)
-    if (!tabId || typeof input.url !== 'string') return false
-    return manager.navigate(tabId, input.url)
-  })
+  /** A handler for one tab; a call that names none gets `refusal`. */
+  const onTab = (
+    channel: string,
+    refusal: unknown,
+    run: (tabId: string, input: Record<string, unknown>) => unknown,
+  ): void =>
+    ipcMain.handle(channel, (_event, input: unknown) => {
+      const tabId = tabIdOf(input)
+      return tabId ? run(tabId, input as Record<string, unknown>) : refusal
+    })
 
-  ipcMain.handle('browser:back', (_event, input: { tabId: string }) => {
-    const tabId = tabIdOf(input)
-    return tabId ? manager.back(tabId) : false
-  })
-
-  ipcMain.handle('browser:forward', (_event, input: { tabId: string }) => {
-    const tabId = tabIdOf(input)
-    return tabId ? manager.forward(tabId) : false
-  })
-
-  ipcMain.handle('browser:reload', (_event, input: { tabId: string; ignoreCache?: boolean }) => {
-    const tabId = tabIdOf(input)
-    return tabId ? manager.reload(tabId, input.ignoreCache === true) : false
-  })
-
-  ipcMain.handle('browser:stop', (_event, input: { tabId: string }) => {
-    const tabId = tabIdOf(input)
-    return tabId ? manager.stop(tabId) : false
-  })
-
-  ipcMain.handle('browser:zoom-step', (_event, input: { tabId: string; direction: 1 | -1 | 0 }) => {
-    const tabId = tabIdOf(input)
-    const direction = input.direction === 1 || input.direction === -1 ? input.direction : 0
-    return tabId ? manager.zoomStep(tabId, direction) : false
-  })
-
-  ipcMain.handle('browser:set-color-scheme', (_event, input: { tabId: string; scheme: string }) => {
-    const tabId = tabIdOf(input)
-    const scheme = input.scheme === 'light' || input.scheme === 'dark' ? input.scheme : 'system'
-    return tabId ? manager.setColorScheme(tabId, scheme) : false
-  })
-
-  ipcMain.handle('browser:open-devtools', (_event, input: { tabId: string }) => {
-    const tabId = tabIdOf(input)
-    return tabId ? manager.openDevTools(tabId) : false
-  })
-
-  ipcMain.handle('browser:open-window', (_event, input: { tabId: string }) => {
-    const tabId = tabIdOf(input)
-    return tabId ? manager.openWindow(tabId) : false
-  })
+  onTab('browser:navigate', false, (tabId, { url }) => (typeof url === 'string' ? manager.navigate(tabId, url) : false))
+  onTab('browser:back', false, (tabId) => manager.back(tabId))
+  onTab('browser:forward', false, (tabId) => manager.forward(tabId))
+  onTab('browser:reload', false, (tabId, { ignoreCache }) => manager.reload(tabId, ignoreCache === true))
+  onTab('browser:stop', false, (tabId) => manager.stop(tabId))
+  onTab('browser:zoom-step', false, (tabId, { direction }) =>
+    manager.zoomStep(tabId, direction === 1 || direction === -1 ? direction : 0),
+  )
+  onTab('browser:set-color-scheme', false, (tabId, { scheme }) =>
+    manager.setColorScheme(tabId, scheme === 'light' || scheme === 'dark' ? scheme : 'system'),
+  )
+  onTab('browser:open-devtools', false, (tabId) => manager.openDevTools(tabId))
+  onTab('browser:open-window', false, (tabId) => manager.openWindow(tabId))
 
   ipcMain.handle('browser:clear-cookies', () => manager.clearCookies())
   ipcMain.handle('browser:clear-cache', () => manager.clearCache())
@@ -155,15 +132,9 @@ export function registerBrowserIpc(
     return capture ? manager.captureImage(capture) : incompleteCapture
   })
 
-  ipcMain.handle('browser:copy-screenshot', (_event, input: { tabId: string }) => {
-    const tabId = tabIdOf(input)
-    return tabId ? manager.copyScreenshot(tabId) : { ok: false, message: copy.main.ipc.browserIpc.thisBrowserTabIsGone }
-  })
-
-  ipcMain.handle('browser:open-external', (_event, input: { tabId: string }) => {
-    const tabId = tabIdOf(input)
-    return tabId ? manager.openExternal(tabId) : { ok: false, message: copy.main.ipc.browserIpc.thisBrowserTabIsGone }
-  })
+  const tabGone = { ok: false, message: copy.main.ipc.browserIpc.thisBrowserTabIsGone }
+  onTab('browser:copy-screenshot', tabGone, (tabId) => manager.copyScreenshot(tabId))
+  onTab('browser:open-external', tabGone, (tabId) => manager.openExternal(tabId))
 
   // The person's Stop on a recording an agent started. Sender-scoped like the
   // active-tab note: only the window showing the tab may stop it.

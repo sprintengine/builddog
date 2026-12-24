@@ -1,17 +1,10 @@
-import type { IpcRendererEvent } from 'electron'
-import { ipc as ipcRenderer } from '../ipc-router'
-import type { WorkingChat } from '../../shared/background-mode'
-import type { AppMenuAcceleratorUpdate, AppMenuLayoutState, ElectronApi } from '../../shared/electron-api'
+import { ipc } from '../ipc-router'
+import type { ElectronApi } from '../../shared/electron-api'
+import { subscribe } from './subscribe'
 
 export const appMenuApi = {
-  onAppMenuCommand: (cb: (command: string) => void): (() => void) => {
-    const ch = 'app-menu:command'
-    const handler = (_: IpcRendererEvent, command: string) => cb(command)
-    ipcRenderer.on(ch, handler)
-    return () => ipcRenderer.removeListener(ch, handler)
-  },
-  updateAppMenuAccelerators: (updates: AppMenuAcceleratorUpdate[]) =>
-    ipcRenderer.invoke('app-menu:update-accelerators', updates),
-  setAppMenuLayout: (state: AppMenuLayoutState) => ipcRenderer.invoke('app-menu:set-layout', state),
-  setWorkingChats: (chats: readonly WorkingChat[]) => ipcRenderer.invoke('app:set-working-chats', chats),
-} satisfies Pick<ElectronApi, 'onAppMenuCommand' | 'updateAppMenuAccelerators' | 'setAppMenuLayout' | 'setWorkingChats'>
+  onAppMenuCommand: (cb) => subscribe('app-menu:command', cb),
+  updateAppMenuAccelerators: (updates) => ipc.invoke('app-menu:update-accelerators', updates),
+  setAppMenuLayout: (state) => ipc.invoke('app-menu:set-layout', state),
+  setWorkingChats: (chats) => ipc.invoke('app:set-working-chats', chats),
+} satisfies Partial<ElectronApi>

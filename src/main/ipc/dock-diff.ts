@@ -71,21 +71,12 @@ export type DockDiffOffer<Request extends { requestId: string } = DockDiffReques
 }
 
 /**
- * Offer the diff to each window in turn and stop at the first that takes it.
+ * Offer it to each window in turn and stop at the first that takes it: the
+ * target that did, so the caller can bring that window forward, or null.
  *
  * Sequential rather than parallel on purpose: acting on the request is what a
  * receiving window acks, so asking them all at once is a broadcast again — two
  * windows would have opened their tab before either answer came back.
- */
-export async function offerDockDiff(offer: DockDiffOffer): Promise<boolean> {
-  return (await offerToFirstTaker(offer)) !== null
-}
-
-/**
- * The same walk for any hand-off a window acks (the diff window's "Add to
- * chat" is the other): each window in turn, until one says it took it.
- * Answers the target that did, so the caller can bring that window forward,
- * or null when none did.
  */
 export async function offerToFirstTaker<Request extends { requestId: string }>(
   offer: DockDiffOffer<Request>,

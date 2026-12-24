@@ -1,5 +1,5 @@
-import { ipc as ipcRenderer } from '../ipc-router'
-import { BUILD_STAMP_CHANNEL, type BuildStamp } from '../../shared/build-stamp'
+import { ipc } from '../ipc-router'
+import { BUILD_STAMP_CHANNEL } from '../../shared/build-stamp'
 import type { ElectronApi } from '../../shared/electron-api'
 
 // Build-identity report. The stamp has to come from the renderer
@@ -9,7 +9,5 @@ import type { ElectronApi } from '../../shared/electron-api'
 export const buildStampApi = {
   // Fire-and-forget `send`, like the boot and startup-mark handshakes: main
   // answers by comparing and logging, and nothing in the window waits on it.
-  reportBuildStamp: (stamp: BuildStamp): void => {
-    ipcRenderer.send(BUILD_STAMP_CHANNEL, stamp)
-  },
-} satisfies Pick<ElectronApi, 'reportBuildStamp'>
+  reportBuildStamp: (stamp) => ipc.send(BUILD_STAMP_CHANNEL, stamp),
+} satisfies Partial<ElectronApi>

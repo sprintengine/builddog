@@ -23,56 +23,55 @@ function devRendererOrigin(): string | null {
   }
 }
 
-export function isAppRendererUrl(url: string): boolean {
+/** The name of the document `url` is, when this build serves it from where the app's documents are; else null. */
+function appDocumentName(url: string): string | null {
   let parsed: URL
   try {
     parsed = new URL(url)
   } catch {
-    return false
+    return null
   }
   const devOrigin = devRendererOrigin()
-  if (devOrigin) {
-    return parsed.origin === devOrigin && (parsed.pathname === '/' || parsed.pathname === '/index.html')
-  }
-  return parsed.protocol === 'file:' && parsed.pathname.endsWith('/renderer/index.html')
+  if (devOrigin) return parsed.origin === devOrigin ? parsed.pathname.slice(1) || RENDERER_DOCUMENT : null
+  if (parsed.protocol !== 'file:') return null
+  return /\/renderer\/([^/]+)$/.exec(parsed.pathname)?.[1] ?? null
+}
+
+const RENDERER_DOCUMENT = 'index.html'
+
+// Every document the app loads in a window of its own with one of its
+// preloads attached: the workspace and aux windows' renderer, and the launch
+// plate.
+const APP_DOCUMENTS: ReadonlySet<string | null> = new Set([RENDERER_DOCUMENT, 'splash.html'])
+
+export function isAppRendererUrl(url: string): boolean {
+  return appDocumentName(url) === RENDERER_DOCUMENT
+}
+
+/** Whether `url` is one of the app's own documents (`APP_DOCUMENTS`), wherever this build serves them from. */
+export function isAppDocumentUrl(url: string): boolean {
+  return APP_DOCUMENTS.has(appDocumentName(url))
 }
 
 // The shape this reads, so a test can hand it a plain object.
 type SenderEvent = Pick<IpcMainInvokeEvent, 'sender' | 'senderFrame'>
 
-export function isAppSender(event: SenderEvent | null | undefined): boolean {
+/** The URL of the top-level document asking from a window of its own, or null. */
+function windowDocumentUrl(event: SenderEvent | null | undefined): string | null {
   const frame = event?.senderFrame
   // Null once the frame has navigated away or been destroyed: nobody to
   // answer, and certainly nobody to trust.
-  if (!frame) return false
+  if (!frame) return null
   // The top-level document only; a subframe is somebody else's page.
-  if (frame.parent !== null) return false
+  if (frame.parent !== null) return null
   // A BrowserWindow's own contents; a webview guest has no window of its own.
-  if (!event.sender || !BrowserWindow.fromWebContents(event.sender)) return false
-  return isAppRendererUrl(frame.url)
+  if (!event.sender || !BrowserWindow.fromWebContents(event.sender)) return null
+  return frame.url
 }
 
-// Every document the app loads in a window of its own with one of its
-// preloads attached: the workspace and aux windows' renderer, and the launch
-// plate.
-const APP_DOCUMENTS = new Set(['index.html', 'splash.html'])
-
-/** Whether `url` is one of the app's own documents (`APP_DOCUMENTS`), wherever this build serves them from. */
-export function isAppDocumentUrl(url: string): boolean {
-  let parsed: URL
-  try {
-    parsed = new URL(url)
-  } catch {
-    return false
-  }
-  const devOrigin = devRendererOrigin()
-  if (devOrigin) {
-    if (parsed.origin !== devOrigin) return false
-    return parsed.pathname === '/' || APP_DOCUMENTS.has(parsed.pathname.slice(1))
-  }
-  if (parsed.protocol !== 'file:') return false
-  const match = /\/renderer\/([^/]+)$/.exec(parsed.pathname)
-  return match !== null && APP_DOCUMENTS.has(match[1]!)
+export function isAppSender(event: SenderEvent | null | undefined): boolean {
+  const url = windowDocumentUrl(event)
+  return url !== null && isAppRendererUrl(url)
 }
 
 /**
@@ -83,11 +82,8 @@ export function isAppDocumentUrl(url: string): boolean {
  * itself.
  */
 export function isAppWindowSender(event: SenderEvent | null | undefined): boolean {
-  const frame = event?.senderFrame
-  if (!frame) return false
-  if (frame.parent !== null) return false
-  if (!event.sender || !BrowserWindow.fromWebContents(event.sender)) return false
-  return isAppDocumentUrl(frame.url)
+  const url = windowDocumentUrl(event)
+  return url !== null && isAppDocumentUrl(url)
 }
 
 export class ForeignIpcSenderError extends Error {

@@ -400,12 +400,10 @@ Notes:
   extensions again (`module.installed`, `module.rendererEntries`).
 - **The shell's view of the core** (`src/main/server-supervisor/remote-core.ts`)
   has the core's shape for the members the shell uses: the registry and the
-  workspace bus and the launch settings from `ServerStateMirror`, the agent
-  records its launches write sent as calls (answered optimistically), a host
-  registry of its own over the mirrored settings for terminals on WSL, and
-  the idle threshold passed on. Any other member throws by name.
-- **The GitHub token** is the server's; the shell's skills, cards and
-  marketplace ask for it over the control channel. (A terminal launch's
+  workspace bus and the launch settings from `ServerStateMirror`, all read
+  only, and a host registry of its own over the mirrored settings for
+  terminals on WSL.
+- **The GitHub token** is the server's, and the shell never asks for it. (A terminal launch's
   credential was `secrets.resolve-for-launch`; the terminals moved into the
   server, which resolves it itself.)
 - **The boot's workspace pass** (the plugin home and the pass over every
