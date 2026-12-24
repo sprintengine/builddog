@@ -136,11 +136,7 @@ export function CliInstallControl({
     const available = await agentSettingsApi.cliInstallMethods(cli, { command, ...(hostId ? { hostId } : {}) })
     if (!mountedRef.current) return
     setMethods(available)
-    const preferred =
-      available.find((method) => method.recommended && method.available) ??
-      available.find((method) => method.available) ??
-      available[0]
-    setSelectedMethodId(preferred?.id ?? '')
+    setSelectedMethodId(preferredMethodId(available))
   }, [cli, command, hostId])
 
   // The methods list, loaded once and kept: host-driven mode needs it to answer
