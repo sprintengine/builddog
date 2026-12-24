@@ -10,7 +10,6 @@ import type { InstalledPluginRecord } from '../../../../../../../shared/electron
 import { pluginNeedsOwnFiles, referencesPluginRoot } from '../../../../../../../shared/mcp/plugin-root'
 import {
   describePluginComponents,
-  findScannedPlugin,
   pluginAliases,
   scanPluginRenames,
   scanPlugins,
@@ -54,13 +53,6 @@ export type PluginListItem = {
   description: string
   /** "4 skills · 2 commands · 1 MCP", or "Read when opened" for an unread linked plugin. */
   components: string
-  /**
-   * Known to run hooks. False also means "not read", never "runs none" — an
-   * unread plugin's `unread` chip is what says which, and no surface may turn
-   * this into a claim that a plugin is hook-free.
-   */
-  hasHooks: boolean
-  linked: boolean
   /**
    * Two or three words for a plugin that has NOT been read, or null when it
    * has. A row shows the description when there is one, and every linked entry
@@ -151,8 +143,6 @@ export function derivePluginRows(input: {
       name: plugin.name,
       description: plugin.description,
       components: describePluginComponents(plugin),
-      hasHooks: plugin.components.hooks.length > 0,
-      linked: plugin.origin.kind === 'linked',
       unread: unreadPluginChip(plugin),
       install: derivePluginInstallState(input.installed, input.source, input.scan, plugin),
     }))
@@ -173,11 +163,6 @@ export function countPluginUpdates(input: {
   installed: readonly InstalledPluginRecord[]
 }): number {
   return derivePluginRows({ ...input, query: '' }).filter((row) => row.install.kind === 'update-available').length
-}
-
-/** A plugin by the name it goes by now, or any name the marketplace renamed onto it. */
-export function findPlugin(scan: ScanResult, pluginId: string): ScannedPlugin | null {
-  return findScannedPlugin(scan, pluginId)
 }
 
 /** Where a plugin's bytes can be read by a person: its homepage, else its repository. */

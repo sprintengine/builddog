@@ -4,6 +4,7 @@ import type { InstalledPluginRecord } from '../../../../../../../shared/electron
 import {
   describePluginComponents,
   emptyPluginComponents,
+  findScannedPlugin,
   unreadPluginReason,
   type ScanResult,
   type ScannedPlugin,
@@ -17,7 +18,6 @@ import {
   derivePluginRows,
   describeInstallPlan,
   findInstalledRecord,
-  findPlugin,
   pluginExternalUrl,
   summarizePluginInstall,
 } from './pluginsSurfaceModel'
@@ -136,14 +136,6 @@ test('pluginsSurfaceModel', async () => {
       rows.map((row) => row.components),
       ['1 skill', '1 hook', 'Read when opened'],
     )
-    assert.deepEqual(
-      rows.map((row) => row.hasHooks),
-      [false, true, false],
-    )
-    assert.deepEqual(
-      rows.map((row) => row.linked),
-      [false, false, true],
-    )
     assert.ok(rows.every((row) => row.install.kind === 'not-installed'))
 
     const filtered = derivePluginRows({
@@ -188,8 +180,8 @@ test('pluginsSurfaceModel', async () => {
     const before = record({ pluginId: 'adlc', pluginName: 'adlc', claudePluginKey: 'adlc@claude-plugins-official' })
     const rows = derivePluginRows({ source: SOURCE, scan, installed: [before], query: '' })
     assert.equal(rows[0].install.kind, 'installed')
-    assert.equal(findPlugin(scan, 'adlc')?.id, 'agentforce-adlc', 'and the old name opens the plugin it became')
-    assert.equal(findPlugin(scan, 'agentforce-adlc')?.id, 'agentforce-adlc')
+    assert.equal(findScannedPlugin(scan, 'adlc')?.id, 'agentforce-adlc', 'and the old name opens the plugin it became')
+    assert.equal(findScannedPlugin(scan, 'agentforce-adlc')?.id, 'agentforce-adlc')
 
     // A hand-enabled Claude key written under the old name resolves too.
     const handEnabled = record({

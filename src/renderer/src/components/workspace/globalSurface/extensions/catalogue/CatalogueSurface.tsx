@@ -79,13 +79,6 @@ export type CatalogueSection<T> = {
 }
 
 /**
- * What the search box reads: `tab` filters the open tab and says so; `sources`
- * reads every source the door holds a scan for (catalogueSearch.ts), and the
- * field and the pager name that scope instead of the tab.
- */
-export type CatalogueSearchScope = 'tab' | 'sources'
-
-/**
  * What the plus after the last tab adds: a source (a folder on this machine,
  * or a repository of skills on GitHub).
  */
@@ -99,7 +92,8 @@ export function CatalogueSurface<T>({
   tabs,
   activeTabId,
   onSelectTab,
-  search,
+  query: typed,
+  onQueryChange,
   add,
   head,
   notices,
@@ -115,15 +109,10 @@ export function CatalogueSurface<T>({
   tabs: readonly CatalogueTab[]
   activeTabId: string
   onSelectTab: (tabId: string) => void
-  search: {
-    query: string
-    onQueryChange: (value: string) => void
-    placeholder: string
-    /** Defaults to `tab`. */
-    scope?: CatalogueSearchScope
-  }
-  /** Null hides the plus — a kind no source can carry (see catalogueTabs). */
-  add: CatalogueAddMenu | null
+  /** The search box's words, which read every source the page holds a scan for. */
+  query: string
+  onQueryChange: (value: string) => void
+  add: CatalogueAddMenu
   /** The head line under the pills: what this tab is, and its actions. */
   head?: React.ReactNode
   notices?: React.ReactNode
@@ -132,14 +121,14 @@ export function CatalogueSurface<T>({
    * loading, unreadable, nothing here yet.
    */
   body?: React.ReactNode
-  sections?: readonly CatalogueSection<T>[]
+  sections: readonly CatalogueSection<T>[]
   /**
    * Draws one item, already in its `<li>`: the surface owns the list item, so
    * a row component need not know it is in a list. `rowKey` names the item
    * for React.
    */
-  renderRow?: (item: T, index: number) => React.ReactNode
-  rowKey?: (item: T) => string
+  renderRow: (item: T) => React.ReactNode
+  rowKey: (item: T) => string
   /** Singular noun for the pager's sentence: 'plugin', 'skill', 'agent CLI'. */
   noun: string
   /**
@@ -152,7 +141,7 @@ export function CatalogueSurface<T>({
   const back = useSurfaceBackNav()
   const viewSwitch = useContext(CatalogueViewSwitchContext)
   const sized = useSizeAttributes<HTMLDivElement>(PANEL_SIZES)
-  const query = search.query.trim()
+  const query = typed.trim()
   const searching = query !== ''
   // The group a View all opened, as a page of its own. It belongs to the tab
   // and the query it was opened under: a different tab, or a query typed,
@@ -160,7 +149,7 @@ export function CatalogueSurface<T>({
   const placeKey = `${activeTabId} ${query}`
   const [opened, setOpened] = useState<{ place: string; key: string } | null>(null)
   const openedKey = opened && opened.place === placeKey ? opened.key : null
-  const openedSection = openedKey ? sections?.find((section) => section.key === openedKey) : undefined
+  const openedSection = openedKey ? sections.find((section) => section.key === openedKey) : undefined
   // The page a person is standing on, and what it is a page OF. Changing tab,
   // opening a group or typing in the search box lands on page 1 — the
   // alternative is page 9 of a two-page result, which the model then clamps,
@@ -172,10 +161,10 @@ export function CatalogueSurface<T>({
   // What is paged: every group while searching, the one group a View all
   // opened, or a tab that holds a single group anyway. The gallery itself —
   // several groups, each showing its first rows — is not paged at all.
-  const paged = Boolean(openedSection) || searching || (sections ?? []).length <= 1
+  const paged = Boolean(openedSection) || searching || sections.length <= 1
   const pagedSections = useMemo<readonly CatalogueSection<T>[]>(() => {
     if (openedSection) return [openedSection]
-    return paged ? (sections ?? []) : []
+    return paged ? sections : []
   }, [openedSection, paged, sections])
   const groups = useMemo<CatalogueGroup[]>(
     () =>
@@ -190,12 +179,11 @@ export function CatalogueSurface<T>({
     groups,
     page: current.page,
     pageSize: CATALOGUE_PAGE_SIZE,
-    query: search.query,
+    query: typed,
     noun,
   })
-  const sectionByKey = useMemo(() => new Map((sections ?? []).map((section) => [section.key, section])), [sections])
+  const sectionByKey = useMemo(() => new Map(sections.map((section) => [section.key, section])), [sections])
 
-  const acrossSources = search.scope === 'sources'
   const selectTab = (id: string) => {
     onSelectTab(id)
     setOpened(null)
@@ -204,31 +192,28 @@ export function CatalogueSurface<T>({
   const activeTabLabel =
     tabs.find((tab) => tab.id === activeTabId)?.label ??
     copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.thisTab
-  // What the pager is a pager OF: the tab, or — with a query on a search that
-  // reads every source — the whole door.
-  const pagedLabel =
-    acrossSources && searching
-      ? copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.acrossAllSources(title)
-      : openedSection
-        ? copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.labelInTab(
-            openedSection.label,
-            activeTabLabel,
-          )
-        : copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.labelInTab(title, activeTabLabel)
+  // What the pager is a pager OF: the tab, or — with a query — every source.
+  const pagedLabel = searching
+    ? copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.acrossAllSources(title)
+    : openedSection
+      ? copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.labelInTab(
+          openedSection.label,
+          activeTabLabel,
+        )
+      : copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.labelInTab(title, activeTabLabel)
 
-  const renderRows = (section: CatalogueSection<T>, start: number, end: number, columns: 1 | 2) =>
-    renderRow && rowKey ? (
-      <ul
-        aria-label={section.label}
-        className={`grid gap-x-8 gap-y-1 ${columns === 2 ? 'grid-cols-1 group-data-wide/catalogue:grid-cols-2' : 'grid-cols-1'}`}
-      >
-        {section.items.slice(start, end).map((item, index) => (
-          <li key={rowKey(item)} className="min-w-0">
-            {renderRow(item, start + index)}
-          </li>
-        ))}
-      </ul>
-    ) : null
+  const renderRows = (section: CatalogueSection<T>, start: number, end: number, columns: 1 | 2) => (
+    <ul
+      aria-label={section.label}
+      className={`grid gap-x-8 gap-y-1 ${columns === 2 ? 'grid-cols-1 group-data-wide/catalogue:grid-cols-2' : 'grid-cols-1'}`}
+    >
+      {section.items.slice(start, end).map((item) => (
+        <li key={rowKey(item)} className="min-w-0">
+          {renderRow(item)}
+        </li>
+      ))}
+    </ul>
+  )
 
   const heading = (section: CatalogueSection<T>, label: string, count: number, action?: React.ReactNode) => (
     <div className="flex items-center gap-2.5">
@@ -240,7 +225,7 @@ export function CatalogueSurface<T>({
     </div>
   )
 
-  const pagedBody = (
+  const pagedBody = (): JSX.Element => (
     <>
       <div className={searching ? 'space-y-5' : 'space-y-8'}>
         {view.groups.map((group) => {
@@ -275,9 +260,9 @@ export function CatalogueSurface<T>({
     </>
   )
 
-  const galleryBody = (
+  const galleryBody = (): JSX.Element => (
     <div className="space-y-8">
-      {(sections ?? []).map((section) => {
+      {sections.map((section) => {
         const more = section.items.length > GALLERY_PREVIEW_ROWS
         return (
           <section key={section.key} className="space-y-2">
@@ -306,7 +291,7 @@ export function CatalogueSurface<T>({
 
   // The pager also says when there is nothing to show — "Nothing matches"
   // for a query — so a paged state with no rows still takes the paged body.
-  const content = body ?? (paged ? pagedBody : galleryBody)
+  const content = body ?? (paged ? pagedBody() : galleryBody())
 
   return (
     <GlobalSurfaceShell ariaLabel={title} bar={{ title }} onBack={back.onBack} canGoBack={back.canGoBack}>
@@ -333,25 +318,19 @@ export function CatalogueSurface<T>({
               ) : null}
               <div className="min-w-0 flex-1">
                 <InboxSearchInput
-                  value={search.query}
+                  value={typed}
                   onChange={(value) => {
-                    search.onQueryChange(value)
+                    onQueryChange(value)
                     setPosition({ key: `${activeTabId} ${value.trim()} `, page: 1 })
                   }}
-                  ariaLabel={
-                    acrossSources
-                      ? copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.searchAcrossAllSources(
-                          title.toLowerCase(),
-                        )
-                      : copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.searchInTheOpenTab(
-                          title.toLowerCase(),
-                        )
-                  }
-                  placeholder={search.placeholder}
+                  ariaLabel={copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.searchAcrossAllSources(
+                    title.toLowerCase(),
+                  )}
+                  placeholder={copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.searchAllSources}
                   controlsId={`${TABS_PREFIX}-panel-${activeTabId}`}
                 />
               </div>
-              {add ? <AddSourceMenu add={add} /> : null}
+              <AddSourceMenu add={add} />
             </div>
             {openedSection ? (
               // A group opened as a page: the way back is glued to its name,
@@ -589,10 +568,7 @@ function UpdateMark(): JSX.Element {
 
 /**
  * The plus beside the search field: a folder on this machine or a repository of
- * skills on GitHub, and — a different act, so it says so in its own words —
- * an extension installed from its repository. The two GitHub items name what
- * each repository is, because the same pasted URL means different things to
- * each. It is the kit's overflow menu wearing a plus rather than a kebab, so
+ * skills on GitHub. It is the kit's overflow menu wearing a plus rather than a kebab, so
  * Enter opens it, the arrows rove and Escape closes it without this file
  * writing a menu of its own.
  */
@@ -628,12 +604,6 @@ function AddSourceMenu({ add }: { add: CatalogueAddMenu }): JSX.Element {
   )
 }
 
-/**
- * The head line under the tab row: the source's own state on the left, its
- * actions on the right. Sync, Open on GitHub and Remove lived on the Sources
- * rail's source page; they are here now, in one place per tab, rather than on
- * the tab itself where they would be three controls inside a navigation.
- */
 /**
  * The head of a tab: the source's mark, its name at title weight, and ONE quiet
  * line under it — where it comes from (the repository, the folder, the

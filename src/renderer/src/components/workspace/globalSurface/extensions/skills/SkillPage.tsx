@@ -32,7 +32,8 @@ import { SkillMark } from '../../../../ui/SkillMark'
 import { extensionIconProps, skillArtwork, type PluginArtworkSubject } from '../catalogue/pluginArtwork'
 import { SkillReader } from './SkillReader'
 import { UseSkillInAgentAction } from '../UseSkillInAgentAction'
-import { sourceDisplayName, skillPluginFolder, type SkillInstallAvailability } from './skillsSurfaceModel'
+import { skillPluginFolder } from '../../../../../../../shared/skill-plugin-artwork'
+import { sourceDisplayName } from './skillsSurfaceModel'
 import { copy as appCopy } from '../../../../../../../shared/copy'
 
 const TITLE_ID = 'skill-detail-title'
@@ -46,7 +47,6 @@ export function SkillPage({
   plugin,
   installed,
   installing,
-  availability,
   error = null,
   workspaceRoot = null,
   onInstall,
@@ -61,7 +61,6 @@ export function SkillPage({
   plugin?: PluginArtworkSubject | null
   installed: boolean
   installing: boolean
-  availability: SkillInstallAvailability
   /** Why the last install or removal from this page failed: the list's own notice is behind the dialog. */
   error?: string | null
   /** The workspace the skill would be used in. Null when no folder is open. */
@@ -107,7 +106,7 @@ export function SkillPage({
           key={`${source.id}::${skill.id}`}
           source={source}
           skill={skill}
-          rail={<SkillFacts skill={skill} availability={availability} />}
+          rail={<SkillFacts skill={skill} />}
         />
       </div>
       <div>
@@ -138,18 +137,18 @@ export function SkillPage({
           {/* The narrower install, for a skill that belongs to one project. Quiet,
               because the default is what almost everyone wants. */}
           {!installed && onInstallInWorkspace ? (
-            <LinkButton onClick={onInstallInWorkspace} disabled={!availability.enabled || installing}>
+            <LinkButton onClick={onInstallInWorkspace} disabled={installing}>
               {appCopy.workspace.globalSurface.extensions.skills.skillPage.thisProjectOnly}
             </LinkButton>
           ) : null}
           {installed ? (
-            <OutlineButton size="md" onClick={onInstall} disabled={!availability.enabled || installing}>
+            <OutlineButton size="md" onClick={onInstall} disabled={installing}>
               {installing
                 ? appCopy.workspace.globalSurface.extensions.skills.skillPage.installing
                 : appCopy.workspace.globalSurface.extensions.skills.skillPage.reinstall}
             </OutlineButton>
           ) : (
-            <PrimaryButton size="md" onClick={onInstall} disabled={!availability.enabled || installing}>
+            <PrimaryButton size="md" onClick={onInstall} disabled={installing}>
               {installing
                 ? appCopy.workspace.globalSurface.extensions.skills.skillPage.installing
                 : INSTALL_SKILL_LABEL}
@@ -162,7 +161,7 @@ export function SkillPage({
               workspaceRoot={workspaceRoot}
               size="md"
               emphasis={installed ? 'primary' : 'outline'}
-              disabled={installing || (!installed && !availability.enabled)}
+              disabled={installing}
               onInstallFirst={installed ? null : (onInstallForUse ?? null)}
             />
           ) : null}
@@ -179,13 +178,7 @@ export function SkillPage({
  * has no licence is noise (https://agentskills.io/specification, fetched
  * 2026-09-06).
  */
-function SkillFacts({
-  skill,
-  availability,
-}: {
-  skill: ScannedSkill
-  availability: SkillInstallAvailability
-}): JSX.Element {
+function SkillFacts({ skill }: { skill: ScannedSkill }): JSX.Element {
   const [descriptionOpen, setDescriptionOpen] = useState(false)
   const longDescription = skill.description.length > 200
   const declared: DefinitionItem[] = [
@@ -241,10 +234,6 @@ function SkillFacts({
           <StatusDot tone="warn" className="mt-1" />
           {nameWarning}
         </p>
-      ) : null}
-
-      {availability.reason ? (
-        <p className="text-meta leading-5 text-[color:var(--text-subtle)]">{availability.reason}</p>
       ) : null}
 
       {declared.length > 0 ? <DefinitionList items={declared} layout="stack" /> : null}

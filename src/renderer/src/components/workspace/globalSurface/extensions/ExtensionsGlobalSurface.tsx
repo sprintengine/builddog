@@ -46,6 +46,7 @@ import { AddSkillSourceModal } from './skills/AddSkillSourceModal'
 import { SkillsCatalogue } from './skills/SkillsCatalogue'
 import { useSkillSources } from './skills/useSkillSources'
 import { landingFromTarget, targetNamesPlace, targetTabId, type CatalogueLanding } from './catalogue/catalogueLanding'
+import type { SourceCatalogueProps } from './catalogue/SourceCatalogue'
 import { CatalogueViewSwitchContext } from './catalogue/catalogueViewSwitch'
 import {
   consumePendingExtensionsSurfaceTarget,
@@ -257,11 +258,6 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
     [addFromFile],
   )
 
-  // A tab change and nothing else: the query survives it (see its declaration).
-  const selectTab = useCallback((next: string) => {
-    setTabId(next)
-  }, [])
-
   // The page's Plugins / Skills switch (owner ruling 2026-11-03). A bare view
   // change: the source and the query survive it.
   const viewSwitch = useMemo(
@@ -275,40 +271,31 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
     [view],
   )
 
+  const page: SourceCatalogueProps = {
+    sources,
+    workspaceRoot: activeWorkspaceRoot,
+    activeTabId: tabId,
+    // The query survives a tab change (see its declaration).
+    onSelectTab: setTabId,
+    query,
+    onQueryChange: setQuery,
+    landing,
+    onLanded: landed,
+    add,
+    onSourceAdded: openAddedSource,
+    addNotice: addError,
+    onDismissAddNotice: () => setAddError(null),
+  }
+
   return (
     <CatalogueViewSwitchContext.Provider value={viewSwitch}>
       {view === CATALOGUE_VIEWS.skills ? (
-        <SkillsCatalogue
-          sources={sources}
-          workspaceRoot={activeWorkspaceRoot}
-          activeTabId={tabId}
-          onSelectTab={selectTab}
-          query={query}
-          onQueryChange={setQuery}
-          landing={landing}
-          onLanded={landed}
-          add={add}
-          onSourceAdded={openAddedSource}
-          addNotice={addError}
-          onDismissAddNotice={() => setAddError(null)}
-          onUseSkillInNewAgent={useSkillInNewAgent}
-        />
+        <SkillsCatalogue {...page} onUseSkillInNewAgent={useSkillInNewAgent} />
       ) : (
         <PluginsCatalogue
-          sources={sources}
+          {...page}
           connectors={connectors}
-          workspaceRoot={activeWorkspaceRoot}
           harnesses={harnesses}
-          activeTabId={tabId}
-          onSelectTab={selectTab}
-          query={query}
-          onQueryChange={setQuery}
-          landing={landing}
-          onLanded={landed}
-          add={add}
-          onSourceAdded={openAddedSource}
-          addNotice={addError}
-          onDismissAddNotice={() => setAddError(null)}
           onAddMcpServers={addMcpServers}
           onRemoveMcpServers={removeMcpServers}
           onLaunchConnector={launchConnector}

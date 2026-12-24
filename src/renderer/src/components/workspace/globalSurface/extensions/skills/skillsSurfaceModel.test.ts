@@ -18,9 +18,7 @@ import {
 } from './discoverModel'
 import {
   defaultSkillFilePath,
-  skillPluginFolder,
   deriveSkillCatalogueGroups,
-  deriveInstallAvailability,
   describeDeadSkillLink,
   formatSkillFileSize,
   isMarkdownSkillFile,
@@ -29,9 +27,9 @@ import {
   skillGroupLabel,
   stripSkillFrontmatter,
   skillSourceCommitsUrl,
-  summarizeInstallRun,
   summarizeSyncRun,
 } from './skillsSurfaceModel'
+import { skillPluginFolder } from '../../../../../../../shared/skill-plugin-artwork'
 import { test } from 'vitest'
 
 test('skillsSurfaceModel', async () => {
@@ -91,25 +89,6 @@ test('skillsSurfaceModel', async () => {
     assert.equal(skillGroupLabel('Document skills'), 'Document skills')
     assert.equal(skillGroupLabel('(repo root)'), '(repo root)')
     assert.equal(skillGroupLabel('in-progress'), 'In progress')
-  })
-
-  // ── Installing ───────────────────────────────────────────────────────────────
-
-  run('Install never waits on a folder: it installs for every project', () => {
-    const nothingPicked = deriveInstallAvailability(0)
-    assert.equal(nothingPicked.enabled, false)
-    assert.equal(nothingPicked.reason, null)
-    assert.deepEqual(deriveInstallAvailability(2), { enabled: true, reason: null })
-  })
-
-  run('a batch install reports what actually happened, failures named', () => {
-    assert.equal(summarizeInstallRun(3, []), 'Installed 3 skills.')
-    assert.equal(summarizeInstallRun(1, []), 'Installed 1 skill.')
-    assert.match(summarizeInstallRun(2, [{ skillId: 'skills/a/tdd', message: 'rate limited' }]), /Installed 2 of 3/)
-    assert.match(
-      summarizeInstallRun(0, [{ skillId: 'skills/a/tdd', message: 'rate limited' }]),
-      /^tdd did not install: rate limited$/,
-    )
   })
 
   // ── Syncing ──────────────────────────────────────────────────────────────────

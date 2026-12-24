@@ -1,10 +1,15 @@
 import type { StudioCatalogueView } from '../../../../../packages/studio-protocol/src/public'
 import type { InstalledPluginRecord } from '../../../../shared/electron-api'
-import { OFFICIAL_PLUGINS_SKILL_SOURCE_ID, type ScannedPlugin, type SkillSource } from '../../../../shared/skills'
+import {
+  findScannedPlugin,
+  OFFICIAL_PLUGINS_SKILL_SOURCE_ID,
+  type ScannedPlugin,
+  type SkillSource,
+} from '../../../../shared/skills'
 import { STUDIO_PLUGIN_ID } from '../../../../shared/studio-plugin'
 import { installState } from '../settings/extensionCatalogueModel'
 import { orderCatalogueSources } from '../workspace/globalSurface/extensions/catalogue/catalogueTabs'
-import { derivePluginRows, findPlugin } from '../workspace/globalSurface/extensions/plugins/pluginsSurfaceModel'
+import { derivePluginRows } from '../workspace/globalSurface/extensions/plugins/pluginsSurfaceModel'
 import type { SkillScanLoad } from '../workspace/globalSurface/extensions/skills/skillsSurfaceModel'
 import { POPULAR_PLUGIN_IDS } from './popularPlugins'
 
@@ -90,7 +95,7 @@ export function setupPluginRows(input: {
     const load = input.scans[source.id]
     if (load?.status !== 'ready') continue
     for (const row of derivePluginRows({ source, scan: load.scan, installed: input.installed, query })) {
-      const plugin = findPlugin(load.scan, row.pluginId)
+      const plugin = findScannedPlugin(load.scan, row.pluginId)
       if (!plugin || row.pluginId === STUDIO_PLUGIN_ID) continue
       rows.push({
         source,

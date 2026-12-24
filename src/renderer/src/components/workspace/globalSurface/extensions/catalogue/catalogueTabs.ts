@@ -51,8 +51,6 @@ export type CatalogueTab = {
   label: string
   /** Null while the count is unknown; the tab then carries no number at all. */
   count: number | null
-  /** The honest state behind the count, for the head line under the row. */
-  state: CatalogueCount
   /** The source this tab shows, or null for Installed. */
   source: SkillSource | null
   /** A check has seen this source's repository move past the scanned commit. */
@@ -148,7 +146,6 @@ export function deriveCatalogueTabs(input: {
     id: INSTALLED_TAB_ID,
     label: appCopy.workspace.globalSurface.extensions.catalogue.catalogueTabs.installed,
     count: input.installedCount,
-    state: input.installedCount === null ? { status: 'loading' } : { status: 'ready', count: input.installedCount },
     source: null,
     updateAvailable: false,
     updateCount: input.updateCounts?.[INSTALLED_TAB_ID] ?? 0,
@@ -158,12 +155,11 @@ export function deriveCatalogueTabs(input: {
   return [
     installed,
     ...sources.map((source) => {
-      const state = input.counts[source.id] ?? { status: 'loading' as const }
+      const count = input.counts[source.id]
       return {
         id: source.id,
         label: catalogueTabLabel(source),
-        count: state.status === 'ready' ? state.count : null,
-        state,
+        count: count?.status === 'ready' ? count.count : null,
         source,
         updateAvailable: sourceHasUpdate(source),
         updateCount: input.updateCounts?.[source.id] ?? 0,

@@ -157,25 +157,20 @@ export function useSourceSync({
 
 export function SourceTabActions({
   source,
-  workspaceRoot,
-  onSynced,
-  onSyncFailed,
+  sync,
+  onFailed,
   onRemoved,
   onCheckReport,
-  sync: sharedSync,
 }: {
   source: SkillSource
-  workspaceRoot: string | null
-  onSynced: (source: SkillSource, result: SourceSyncResult) => void
-  onSyncFailed: (source: SkillSource, message: string) => void
-  onRemoved: (sourceId: string) => void
+  /** The page's Sync, which its status line can also start. */
+  sync: SourceSync
+  /** An update check or a removal did not work, and why. */
+  onFailed: (source: SkillSource, message: string) => void
+  onRemoved: () => void
   /** What the manual update check found, said in one sentence. */
   onCheckReport: (source: SkillSource, message: string) => void
-  /** The Sync another control on the page can also start; this one's own when absent. */
-  sync?: SourceSync
 }): JSX.Element {
-  const ownSync = useSourceSync({ workspaceRoot, onSynced, onSyncFailed })
-  const sync = sharedSync ?? ownSync
   const syncing = sync.syncingId !== null
   // Sync is offered on every source: each one is a folder or a repository, and
   // the two the app ships with are repositories too. Remove is not — see
@@ -187,17 +182,17 @@ export function SourceTabActions({
     try {
       onCheckReport(source, sourceUpdateCheckLine(await agentSkillsApi.skillsCheckSourceUpdates(), source.id))
     } catch (error) {
-      onSyncFailed(source, errorMessage(error))
+      onFailed(source, errorMessage(error))
     }
   }
 
   const remove = async (): Promise<void> => {
     const result = await agentSkillsApi.skillsRemoveSource({ sourceId: source.id })
     if (!result.ok) {
-      onSyncFailed(source, result.message)
+      onFailed(source, result.message)
       return
     }
-    onRemoved(source.id)
+    onRemoved()
   }
 
   return (
