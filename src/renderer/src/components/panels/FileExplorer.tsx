@@ -85,6 +85,7 @@ import { isImeKey } from '../../utils/imeKey'
 import { filesApi } from '../../studio/files'
 import { plainPathOf } from '../../../../shared/machine-paths'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 const EMPTY_EXPANDED_PATHS: string[] = []
 const EMPTY_TREE_ROWS: TreeRow[] = []
@@ -157,11 +158,6 @@ function withoutCollapsed(rows: TreeRow[], collapsed: ReadonlySet<string>): Tree
   return out
 }
 
-type ExplorerClipboard = {
-  path: string
-  isDir: boolean
-}
-
 type RenameDraft = {
   entry: Entry
   value: string
@@ -192,8 +188,6 @@ type FileSearchResponse = {
   entries: Entry[]
   diagnostics: FileSearchDiagnostics | null
 }
-
-type RefreshTreeCause = 'initial' | 'watch' | 'manual' | 'git-status' | 'reveal'
 
 function RefreshFilesIcon() {
   return (
@@ -429,8 +423,6 @@ type ExplorerMenuState = {
   canPaste: boolean
   canDeletePath: boolean
   deleteLabel: string
-  /** The rows under a tree that only lists another computer's files, which can be named but not acted on. */
-  namesOnly: boolean
 }
 
 export interface FileExplorerTreeProps {
@@ -602,7 +594,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
   const [expandedPaths, setExpandedPathsState] = useState<Record<string, boolean>>(() => initialExpandedPaths)
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
   const [selectedPaths, setSelectedPaths] = useState<Set<string>>(() => new Set())
-  const [clipboard, setClipboard] = useState<ExplorerClipboard | null>(null)
+  const [clipboardPath, setClipboardPath] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [searching, setSearching] = useState(false)
   const [searchResults, setSearchResults] = useState<Entry[]>([])
@@ -612,8 +604,6 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
   const [rootDropActive, setRootDropActive] = useState(false)
   const [contextMenu, setContextMenu] = useState<ExplorerMenuState | null>(null)
   const { slowPaths: slowFolderPaths, track: trackFolderLoad } = useSlowFolderLoads()
-  const searchTimeoutRef = useRef<number | null>(null)
-  const searchRequestSeqRef = useRef(0)
   const committingRenameRef = useRef(false)
   const latestExpandedPathsRef = useRef<Record<string, boolean>>(initialExpandedPaths)
   const hasRestoredSelectionRef = useRef(false)
@@ -624,8 +614,15 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
   const selectionAnchorPathRef = useRef<string | null>(null)
   const activeRowsRef = useRef<TreeRow[]>([])
   const activeMoveDragRef = useRef<ExplorerMovePayload | null>(null)
-  const dragSelectionRef = useRef<{ kind: 'background'; startY: number; active: boolean } | null>(null)
+  const dragSelectionRef = useRef<{ startY: number } | null>(null)
   const completedDragSelectionRef = useRef(false)
+  // The selection as a whole: these rows, with the cursor and the anchor that
+  // a shift-click extends from on the first of them.
+  const selectPaths = useCallback((paths: string[]) => {
+    selectionAnchorPathRef.current = paths[0] ?? null
+    setSelectedPath(paths[0] ?? null)
+    setSelectedPaths(new Set(paths))
+  }, [])
   // Read by the mount-time restore, which must not re-run when they change.
   const isPathsSourceRef = useRef(isPathsSource)
   isPathsSourceRef.current = isPathsSource
@@ -708,9 +705,9 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
   }, [activeRows])
 
   useEffect(() => {
-    const updateBackgroundDragSelection = (clientY: number) => {
+    const handleMouseMove = (event: MouseEvent) => {
       const dragSelection = dragSelectionRef.current
-      if (!dragSelection || dragSelection.kind !== 'background') return
+      if (!dragSelection) return
 
       const rows = activeRowsRef.current
       const shared = folderPathsSharedWithFiles(rows)
@@ -725,16 +722,12 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
           })
           .filter((row): row is { path: string; top: number; bottom: number } => Boolean(row)),
         dragSelection.startY,
-        clientY,
+        event.clientY,
       )
 
       completedDragSelectionRef.current = rangePaths.length > 0
       setSelectedPath(rangePaths.at(-1) ?? null)
       setSelectedPaths(new Set(rangePaths))
-    }
-
-    const handleMouseMove = (event: MouseEvent) => {
-      updateBackgroundDragSelection(event.clientY)
     }
 
     const handleMouseUp = () => {
@@ -785,7 +778,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     showToast({
       tone: 'error',
       title: appCopy.panels.fileExplorer.fileActionFailed,
-      description: error instanceof Error ? error.message : (fallback ?? String(error)),
+      description: errorMessage(error, fallback),
     })
   }, [])
 
@@ -835,12 +828,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     containerRef.current?.focus()
   }
 
-  const selectOnlyEntry = (entry: Entry) => {
-    const key = rowKeyOf(entry)
-    selectionAnchorPathRef.current = key
-    setSelectedPath(key)
-    setSelectedPaths(new Set([key]))
-  }
+  const selectOnlyEntry = (entry: Entry) => selectPaths([rowKeyOf(entry)])
 
   const selectEntryRange = (anchorPath: string, targetPath: string) => {
     const rangePaths = fileExplorerSelectionRange(
@@ -861,11 +849,9 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     if (event.target instanceof Element && event.target.closest('[data-file-explorer-row="true"]')) return
 
     event.preventDefault()
-    dragSelectionRef.current = { kind: 'background', startY: event.clientY, active: true }
+    dragSelectionRef.current = { startY: event.clientY }
     completedDragSelectionRef.current = false
-    selectionAnchorPathRef.current = null
-    setSelectedPath(null)
-    setSelectedPaths(new Set())
+    selectPaths([])
     focusTree()
   }
 
@@ -895,12 +881,17 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     selectOnlyEntry(entry)
   }
 
-  const refreshParentDirectory = async (parentPath: string) => {
-    await loadDirectory(parentPath)
+  // After the tree changed files on disk: list those folders again, and ask a
+  // running search again, since its results name the old paths.
+  const reloadDirectories = async (dirPaths: Iterable<string>) => {
+    await Promise.all(Array.from(new Set(dirPaths), loadDirectory))
+    if (isSearching) {
+      applySearchResponse(await searchFiles(rootPath, latestSearchQueryRef.current, latestGitStatusRef.current))
+    }
   }
 
   const refreshTree = useCallback(
-    async (cause: RefreshTreeCause = 'manual') => {
+    async (cause: 'manual' | 'git-status') => {
       if (!model) return
       const startedAt = performance.now()
       const expandedDirectories = Object.entries(latestExpandedPathsRef.current)
@@ -932,6 +923,12 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     },
     [model, rootPath, setExpandedPaths],
   )
+
+  const setFolderOpen = async (path: string, open: boolean) => {
+    if (isPathsSource) return setPathFolderOpen(path, open)
+    if (open) await ensureDirectoryLoaded(path)
+    setExpandedPaths((current) => ({ ...current, [path]: open }))
+  }
 
   const toggleDirectory = async (entry: Entry) => {
     if (!entry.isDir) return
@@ -993,7 +990,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
         setExpandedPaths((current) => ({ ...current, [targetDir]: true }))
       }
 
-      await refreshParentDirectory(targetDir)
+      await loadDirectory(targetDir)
       selectOnlyEntry({
         name,
         isDir: kind === 'dir',
@@ -1077,13 +1074,8 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
         setExpandedPaths((current) => remapExpandedPaths(current, entry.path, nextPath))
       }
 
-      await refreshParentDirectory(entry.parentPath)
-      if (isSearching) {
-        applySearchResponse(await searchFiles(rootPath, latestSearchQueryRef.current, latestGitStatusRef.current))
-      }
-      selectionAnchorPathRef.current = nextPath
-      setSelectedPath(nextPath)
-      setSelectedPaths(new Set([nextPath]))
+      await reloadDirectories([entry.parentPath])
+      selectPaths([nextPath])
       setRenameDraft(null)
       focusTree()
       void refreshGitStatus()
@@ -1095,15 +1087,13 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
   }
 
   const pasteIntoDirectory = async (targetDir: string) => {
-    if (!clipboard) return
+    if (!clipboardPath) return
 
     try {
-      const newPath = await filesApi.copyPath(clipboard.path, targetDir)
+      const newPath = await filesApi.copyPath(clipboardPath, targetDir)
       setExpandedPaths((current) => ({ ...current, [targetDir]: true }))
-      await refreshParentDirectory(targetDir)
-      selectionAnchorPathRef.current = newPath
-      setSelectedPath(newPath)
-      setSelectedPaths(new Set([newPath]))
+      await loadDirectory(targetDir)
+      selectPaths([newPath])
       void refreshGitStatus()
     } catch (error) {
       showError(error)
@@ -1111,50 +1101,30 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
   }
 
   const deleteEntries = async (entries: Entry[]) => {
-    const deletableEntries = entries.filter((entry) => !entry.gitDeleted)
-    if (!deletableEntries.length) return
+    const removed = topLevelEntries(entries.filter((entry) => !entry.gitDeleted))
+    if (!removed.length) return
+    const wasRemoved = (path: string) => removed.some((entry) => isPathOrChild(path, entry.path))
 
-    const topLevelEntries = deletableEntries.filter(
-      (entry) =>
-        !deletableEntries.some(
-          (candidate) => candidate.path !== entry.path && isPathOrChild(entry.path, candidate.path),
-        ),
-    )
     const confirmed = await dialog.confirm({
       title: appCopy.panels.fileExplorer.moveToTrash,
-      body: appCopy.panels.fileExplorer.movesToTheTrashYou(
-        topLevelEntries.length,
-        topLevelEntries.length === 1 ? topLevelEntries[0] : null,
-      ),
+      body: appCopy.panels.fileExplorer.movesToTheTrashYou(removed.length, removed.length === 1 ? removed[0] : null),
       confirmLabel: appCopy.panels.fileExplorer.moveToTrash2,
       tone: 'danger',
     })
     if (!confirmed) return
 
     try {
-      await Promise.all(topLevelEntries.map((entry) => filesApi.deletePath(entry.path)))
-      topLevelEntries.forEach((entry) => dropOpenFiles(entry.path))
+      await Promise.all(removed.map((entry) => filesApi.deletePath(entry.path)))
+      for (const entry of removed) {
+        dropOpenFiles(entry.path)
+        model?.forget(entry.path)
+      }
+      setExpandedPaths((current) => Object.fromEntries(Object.entries(current).filter(([path]) => !wasRemoved(path))))
+      setSearchResults((current) => current.filter((result) => !wasRemoved(result.path)))
+      setClipboardPath((current) => (current && wasRemoved(current) ? null : current))
 
-      topLevelEntries.forEach((entry) => model?.forget(entry.path))
-      setExpandedPaths((current) =>
-        Object.fromEntries(
-          Object.entries(current).filter(([path]) => !topLevelEntries.some((entry) => isPathOrChild(path, entry.path))),
-        ),
-      )
-      setSearchResults((current) =>
-        current.filter((result) => !topLevelEntries.some((entry) => isPathOrChild(result.path, entry.path))),
-      )
-      setClipboard((current) =>
-        current && topLevelEntries.some((entry) => isPathOrChild(current.path, entry.path)) ? null : current,
-      )
-
-      await Promise.all(
-        Array.from(new Set(topLevelEntries.map((entry) => entry.parentPath))).map(refreshParentDirectory),
-      )
-      const nextSelection = isSearching ? null : (topLevelEntries[0]?.parentPath ?? null)
-      selectionAnchorPathRef.current = nextSelection
-      setSelectedPath(nextSelection)
-      setSelectedPaths(nextSelection ? new Set([nextSelection]) : new Set())
+      await Promise.all(Array.from(new Set(removed.map((entry) => entry.parentPath)), loadDirectory))
+      selectPaths(isSearching ? [] : [removed[0].parentPath])
       void refreshGitStatus()
     } catch (error) {
       showError(error)
@@ -1162,12 +1132,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
   }
 
   const handleDragStart = (event: React.DragEvent<HTMLDivElement>, entry: Entry) => {
-    if (dragSelectionRef.current?.active) {
-      event.preventDefault()
-      return
-    }
-
-    if (entry.gitDeleted) {
+    if (dragSelectionRef.current || entry.gitDeleted) {
       event.preventDefault()
       return
     }
@@ -1245,14 +1210,9 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     const entriesToMove = movableEntries.filter((entry) => entry.parentPath !== targetDir)
     if (!entriesToMove.length) return
 
-    const parentDirectories = new Set(entriesToMove.flatMap((entry) => [entry.parentPath, targetDir]))
+    const parentDirectories = [targetDir, ...entriesToMove.map((entry) => entry.parentPath)]
     const movedEntries: Array<{ entry: Entry; nextPath: string }> = []
-    const selectMovedEntries = () => {
-      const movedPaths = movedEntries.map((moved) => moved.nextPath)
-      selectionAnchorPathRef.current = movedPaths[0] ?? null
-      setSelectedPath(movedPaths[0] ?? null)
-      setSelectedPaths(new Set(movedPaths))
-    }
+    const selectMovedEntries = () => selectPaths(movedEntries.map((moved) => moved.nextPath))
 
     try {
       for (const entry of entriesToMove) {
@@ -1275,21 +1235,14 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
         [targetDir]: true,
       }))
 
-      await Promise.all(Array.from(parentDirectories).map(refreshParentDirectory))
-      if (isSearching) {
-        applySearchResponse(await searchFiles(rootPath, latestSearchQueryRef.current, latestGitStatusRef.current))
-      }
-
+      await reloadDirectories(parentDirectories)
       selectMovedEntries()
       focusTree()
       void refreshGitStatus()
     } catch (error) {
       showError(error, appCopy.panels.fileExplorer.couldNotMoveTheSelected)
       if (movedEntries.length) {
-        await Promise.all(Array.from(parentDirectories).map(refreshParentDirectory))
-        if (isSearching) {
-          applySearchResponse(await searchFiles(rootPath, latestSearchQueryRef.current, latestGitStatusRef.current))
-        }
+        await reloadDirectories(parentDirectories)
         selectMovedEntries()
         void refreshGitStatus()
       }
@@ -1307,7 +1260,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       try {
         copiedPaths.push(await filesApi.copyPathInto(sourcePath, targetDir))
       } catch (error) {
-        errors.push(error instanceof Error ? error.message : String(error))
+        errors.push(errorMessage(error))
       }
     }
 
@@ -1316,15 +1269,10 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     }
 
     setExpandedPaths((current) => ({ ...current, [targetDir]: true }))
-    await refreshParentDirectory(targetDir)
-    if (isSearching) {
-      applySearchResponse(await searchFiles(rootPath, latestSearchQueryRef.current, latestGitStatusRef.current))
-    }
+    await reloadDirectories([targetDir])
 
     if (copiedPaths.length) {
-      selectionAnchorPathRef.current = copiedPaths[0]
-      setSelectedPath(copiedPaths[0])
-      setSelectedPaths(new Set(copiedPaths))
+      selectPaths(copiedPaths)
       focusTree()
     }
     void refreshGitStatus()
@@ -1444,20 +1392,8 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       selectOnlyEntry(entry)
     }
 
-    // Another computer's files can still be named: their paths copy, and
-    // nothing else in the menu applies to them.
-    if (readOnly) {
-      if (!contextSelection.length) return
-      setContextMenu({
-        ...NAMES_ONLY_MENU,
-        x: event.clientX,
-        y: event.clientY,
-        entry: entry ?? null,
-        contextSelection,
-        targetDir: rootPath,
-      })
-      return
-    }
+    // A read-only tree's menu only copies paths, so it needs a row to copy.
+    if (readOnly && !contextSelection.length) return
 
     const targetDir = entry ? (entry.isDir ? entry.path : entry.parentPath) : rootPath
     const canUsePathCommands =
@@ -1474,18 +1410,19 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     )
     // A module's action is asked about a workspace, so a tree that knows none
     // offers none rather than handing a module an empty id.
-    const fileActions = workspaceId
-      ? visibleFileExplorerModuleActions({
-          actions: getRendererHost().getFileActions(),
-          moduleEnabled: (moduleId) => selectModuleEnabled(moduleOverrides, moduleId),
-          moduleLabel: fileActionModuleLabel,
-          context: {
-            workspaceId,
-            workspaceRoot: rootPath,
-            entries: contextSelection,
-          },
-        })
-      : []
+    const fileActions =
+      workspaceId && !readOnly
+        ? visibleFileExplorerModuleActions({
+            actions: getRendererHost().getFileActions(),
+            moduleEnabled: (moduleId) => selectModuleEnabled(moduleOverrides, moduleId),
+            moduleLabel: fileActionModuleLabel,
+            context: {
+              workspaceId,
+              workspaceRoot: rootPath,
+              entries: contextSelection,
+            },
+          })
+        : []
     const deleteLabel =
       contextSelection.length > 1
         ? appCopy.panels.fileExplorer.deleteItems(contextSelection.length)
@@ -1515,10 +1452,9 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
           ? { path: entry.path, role: (folderRoles ?? {})[entry.path] ?? null }
           : null,
       canUseSinglePathCommands: Boolean(isSingleSelection && entry && canUsePathCommands),
-      canPaste: Boolean(clipboard) && !isSearching,
+      canPaste: Boolean(clipboardPath) && !isSearching,
       canDeletePath: canUsePathCommands,
       deleteLabel,
-      namesOnly: false,
     })
   }
 
@@ -1595,23 +1531,13 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       }
       return
     }
-    if (command === 'expand' && entry?.isDir && isPathsSource) return setPathFolderOpen(entry.path, true)
-    if (command === 'collapse' && entry?.isDir && isPathsSource) return setPathFolderOpen(entry.path, false)
-    if (command === 'expand' && entry?.isDir) {
-      if (!expandedPaths[entry.path]) {
-        await ensureDirectoryLoaded(entry.path)
-        setExpandedPaths((current) => ({ ...current, [entry.path]: true }))
-      }
-      return
-    }
-    if (command === 'collapse' && entry?.isDir) {
-      setExpandedPaths((current) => ({ ...current, [entry.path]: false }))
-      return
+    if ((command === 'expand' || command === 'collapse') && entry) {
+      return setFolderOpen(entry.path, command === 'expand')
     }
     if (command === 'new-file') return void createEntry(targetDir, 'file')
     if (command === 'new-folder') return void createEntry(targetDir, 'dir')
     if (command === 'copy' && entry) {
-      setClipboard({ path: entry.path, isDir: entry.isDir })
+      setClipboardPath(entry.path)
       return
     }
     if (command === 'paste' && !isSearching) return void pasteIntoDirectory(targetDir)
@@ -1621,7 +1547,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       if (isSearching || targetDir === rootPath) {
         await refreshTree('manual')
       } else {
-        await refreshParentDirectory(targetDir)
+        await loadDirectory(targetDir)
       }
       await refreshGitStatus()
     }
@@ -1640,9 +1566,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     setLoading(true)
     latestExpandedPathsRef.current = restoredExpandedPaths
     setExpandedPathsState(restoredExpandedPaths)
-    setSelectedPath(null)
-    setSelectedPaths(new Set())
-    selectionAnchorPathRef.current = null
+    selectPaths([])
 
     // A paths source lists nothing to show its rows; the folder is read the
     // first time the host switches it to the folder on disk (below).
@@ -1708,9 +1632,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
           const persistedSelectedPath = readPersistedSelectedPath()
           const restorePath =
             persistedSelectedPath && isPathOrChild(persistedSelectedPath, rootPath) ? persistedSelectedPath : firstPath
-          setSelectedPath(restorePath)
-          setSelectedPaths(restorePath ? new Set([restorePath]) : new Set())
-          selectionAnchorPathRef.current = restorePath
+          selectPaths(restorePath ? [restorePath] : [])
         }
         // The saved selection has now been read; later changes may persist.
         hasRestoredSelectionRef.current = true
@@ -1742,6 +1664,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     readPersistedExpandedPaths,
     readPersistedSelectedPath,
     rootPath,
+    selectPaths,
   ])
 
   // A host that switches a paths source to the folder on disk (the editor's
@@ -1789,9 +1712,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
           ...Object.fromEntries(parentDirectories.map((directory) => [directory, true])),
         }))
         setRootCollapsed(false)
-        setSelectedPath(target)
-        setSelectedPaths(new Set([target]))
-        selectionAnchorPathRef.current = target
+        selectPaths([target])
         pendingScrollPathRef.current = target
         logPerfEvent('FileExplorer', 'refresh-tree', {
           cause: 'reveal',
@@ -1805,7 +1726,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       .catch(() => {
         // A folder on the way vanished; the tree shows what it can.
       })
-  }, [model, revealToken, rootPath, setExpandedPaths])
+  }, [model, revealToken, rootPath, selectPaths, setExpandedPaths])
 
   // Following a path: the host's open file or current diff. Debounced, so
   // flicking through tabs (or ⌘↓ through a diff) does not queue a reveal per
@@ -1817,8 +1738,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     if (!following) return
     if (!followPath) return
     if (!isPathOrChild(followPath, rootPath)) {
-      setSelectedPath(null)
-      setSelectedPaths(new Set())
+      selectPaths([])
       return
     }
     const target = followPath
@@ -1838,9 +1758,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
         return next
       })
       setRootCollapsed(false)
-      setSelectedPath(target)
-      setSelectedPaths(new Set([target]))
-      selectionAnchorPathRef.current = target
+      selectPaths([target])
       pendingScrollPathRef.current = target
     }
     const timer = window.setTimeout(() => {
@@ -1863,18 +1781,9 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       window.clearTimeout(timer)
       handle?.cancel()
     }
-  }, [followPath, following, isPathsSource, model, rootPath, setExpandedPaths])
+  }, [followPath, following, isPathsSource, model, rootPath, selectPaths, setExpandedPaths])
 
-  useEffect(
-    () => () => {
-      revealHandleRef.current?.cancel()
-      if (searchTimeoutRef.current) {
-        window.clearTimeout(searchTimeoutRef.current)
-        searchTimeoutRef.current = null
-      }
-    },
-    [],
-  )
+  useEffect(() => () => revealHandleRef.current?.cancel(), [])
 
   // The workspace's tree re-reads what it shows whenever git's status moves
   // (a checkout, a stash). A local tree leaves that to the shared model's
@@ -1887,52 +1796,36 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
 
   useEffect(() => {
     if (!isSearching) {
-      searchRequestSeqRef.current += 1
-      if (searchTimeoutRef.current) {
-        window.clearTimeout(searchTimeoutRef.current)
-        searchTimeoutRef.current = null
-      }
       setSearchResults([])
       setSearchDiagnostics(null)
       setSearching(false)
       return
     }
 
-    const requestSeq = ++searchRequestSeqRef.current
+    let cancelled = false
     setSearching(true)
-    if (searchTimeoutRef.current) {
-      window.clearTimeout(searchTimeoutRef.current)
-    }
-
-    searchTimeoutRef.current = window.setTimeout(() => {
-      searchTimeoutRef.current = null
+    const timer = window.setTimeout(() => {
       searchFiles(rootPath, query, latestGitStatusRef.current)
         .then((response) => {
-          if (requestSeq !== searchRequestSeqRef.current) return
+          if (cancelled) return
           applySearchResponse(response)
-          const firstPath = response.entries[0]?.path ?? null
-          setSelectedPath(firstPath)
-          setSelectedPaths(firstPath ? new Set([firstPath]) : new Set())
-          selectionAnchorPathRef.current = firstPath
+          selectPaths(response.entries.slice(0, 1).map((entry) => entry.path))
         })
         .catch(() => {
-          if (requestSeq === searchRequestSeqRef.current) {
-            setSearchResults([])
-            setSearchDiagnostics(null)
-          }
+          if (cancelled) return
+          setSearchResults([])
+          setSearchDiagnostics(null)
         })
         .finally(() => {
-          if (requestSeq === searchRequestSeqRef.current) setSearching(false)
+          if (!cancelled) setSearching(false)
         })
     }, 180)
 
     return () => {
-      if (searchTimeoutRef.current) {
-        window.clearTimeout(searchTimeoutRef.current)
-        searchTimeoutRef.current = null
-      }
+      cancelled = true
+      window.clearTimeout(timer)
     }
-  }, [applySearchResponse, rootPath, query, isSearching])
+  }, [applySearchResponse, rootPath, query, isSearching, selectPaths])
 
   // The revealed row scrolls into view once it is actually a row: the reveal
   // sets the expanded set, and the rows that follow from it land a render later.
@@ -1950,20 +1843,13 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     // first row is not the open file, and claiming it would say it was.
     if (following) return
     if (!activeRows.length) {
-      if (!loading && !searching) {
-        setSelectedPath(null)
-        setSelectedPaths(new Set())
-        selectionAnchorPathRef.current = null
-      }
+      if (!loading && !searching) selectPaths([])
       return
     }
 
     const activePathSet = new Set(activeRows.map((row) => treeRowKey(row.entry, sharedFolderPaths)))
     if (!selectedPath || !activePathSet.has(selectedPath)) {
-      const firstPath = treeRowKey(activeRows[0].entry, sharedFolderPaths)
-      setSelectedPath(firstPath)
-      setSelectedPaths(new Set([firstPath]))
-      selectionAnchorPathRef.current = firstPath
+      selectPaths([treeRowKey(activeRows[0].entry, sharedFolderPaths)])
       return
     }
 
@@ -1971,7 +1857,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       const next = new Set(Array.from(current).filter((path) => activePathSet.has(path)))
       return next.size ? next : new Set([selectedPath])
     })
-  }, [activeRows, following, loading, searching, selectedPath, sharedFolderPaths])
+  }, [activeRows, following, loading, searching, selectedPath, selectPaths, sharedFolderPaths])
 
   // Persist the focused selection so a reload/restart restores the highlighted
   // file. Debounced because arrow-key navigation changes it rapidly and every
@@ -2014,7 +1900,6 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     const currentEntry = activeRows[currentIndex].entry
     const moveSelection = (nextIndex: number) => {
       const nextKey = rowKeyOf(activeRows[nextIndex].entry)
-      setSelectedPath(nextKey)
       // Keep the cursor in view — past the windowing threshold a row that is
       // off-screen is not mounted at all.
       rowsHandleRef.current?.scrollToIndex(nextIndex)
@@ -2022,12 +1907,12 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       if (event.shiftKey) {
         const anchorPath = selectionAnchorPathRef.current ?? rowKeyOf(currentEntry)
         selectionAnchorPathRef.current = anchorPath
+        setSelectedPath(nextKey)
         selectEntryRange(anchorPath, nextKey)
         return
       }
 
-      selectionAnchorPathRef.current = nextKey
-      setSelectedPaths(new Set([nextKey]))
+      selectPaths([nextKey])
     }
 
     if (event.key === 'ArrowDown') {
@@ -2051,28 +1936,16 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
 
     if (!isSearching && event.key === 'ArrowRight') {
       event.preventDefault()
-      if (isPathsSource && currentEntry.isDir && !isExpandedEntry(currentEntry)) {
-        setPathFolderOpen(currentEntry.path, true)
-        return
-      }
-      if (!isPathsSource && currentEntry.isDir && !expandedPaths[currentEntry.path]) {
-        await ensureDirectoryLoaded(currentEntry.path)
-        setExpandedPaths((current) => ({ ...current, [currentEntry.path]: true }))
-        return
-      }
-      if (currentEntry.isDir && isExpandedEntry(currentEntry)) {
-        const nextRow = activeRows[currentIndex + 1]
-        if (nextRow?.entry.parentPath === currentEntry.path) moveSelection(currentIndex + 1)
-      }
+      if (!currentEntry.isDir) return
+      if (!isExpandedEntry(currentEntry)) return setFolderOpen(currentEntry.path, true)
+      if (activeRows[currentIndex + 1]?.entry.parentPath === currentEntry.path) moveSelection(currentIndex + 1)
       return
     }
 
     if (!isSearching && event.key === 'ArrowLeft') {
       event.preventDefault()
       if (currentEntry.isDir && isExpandedEntry(currentEntry)) {
-        if (isPathsSource) setPathFolderOpen(currentEntry.path, false)
-        else setExpandedPaths((current) => ({ ...current, [currentEntry.path]: false }))
-        return
+        return setFolderOpen(currentEntry.path, false)
       }
       const parentIndex = activeRows.findIndex((row) => row.entry.isDir && row.entry.path === currentEntry.parentPath)
       if (parentIndex >= 0) moveSelection(parentIndex)
@@ -2376,7 +2249,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
           }}
         />
       </div>
-      {contextMenu?.namesOnly ? (
+      {contextMenu ? (
         <ContextMenu
           x={contextMenu.x}
           y={contextMenu.y}
@@ -2388,175 +2261,155 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
           onClose={() => setContextMenu(null)}
           surfaceClassName="min-w-[214px]"
         >
-          <ExplorerCopyPathItems menu={contextMenu} run={runContextMenuCommand} />
-        </ContextMenu>
-      ) : contextMenu ? (
-        <ContextMenu
-          x={contextMenu.x}
-          y={contextMenu.y}
-          ariaLabel={
-            contextMenu.entry
-              ? appCopy.panels.fileExplorer.actionsFor(contextMenu.entry.name)
-              : appCopy.panels.fileExplorer.fileTreeActions
-          }
-          onClose={() => setContextMenu(null)}
-          surfaceClassName="min-w-[214px]"
-        >
-          {contextMenu.canOpenPath ? (
-            <MenuItem onClick={() => void runContextMenuCommand('open', contextMenu)}>
-              {appCopy.panels.fileExplorer.open}
-            </MenuItem>
-          ) : null}
-          {contextMenu.canOpenInBrowser ? (
-            <MenuItem onClick={() => void runContextMenuCommand('open-in-browser', contextMenu)}>
-              {appCopy.panels.fileExplorer.openInBrowser}
-            </MenuItem>
-          ) : null}
-          {contextMenu.canReveal ? (
-            <MenuItem onClick={() => void runContextMenuCommand('reveal-in-file-manager', contextMenu)}>
-              {appCopy.panels.fileExplorer.revealInFileManager}
-            </MenuItem>
-          ) : null}
-          {contextMenu.canViewGitDiff ? (
-            <MenuItem onClick={() => void runContextMenuCommand('view-git-diff', contextMenu)}>
-              {appCopy.panels.fileExplorer.viewGitDiff}
-            </MenuItem>
-          ) : null}
-          {contextMenu.folderRoleTarget ? (
-            <MenuFlyoutItem
-              label={appCopy.panels.fileExplorer.markDirectoryAs}
-              ariaLabel={appCopy.panels.fileExplorer.markDirectoryAs}
-              surfaceClassName="min-w-[196px]"
-            >
-              {FOLDER_ROLE_ORDER.map((role) => (
-                <MenuItem
-                  key={role}
-                  onClick={() => {
-                    const target = contextMenu.folderRoleTarget
-                    if (target && workspaceId) setFileExplorerFolderRole(workspaceId, target.path, role)
-                    setContextMenu(null)
-                  }}
-                >
-                  {FOLDER_ROLE_LABEL[role]}
-                </MenuItem>
-              ))}
-              {contextMenu.folderRoleTarget.role ? (
-                <>
-                  <MenuDivider />
-                  <MenuItem
-                    onClick={() => {
-                      const target = contextMenu.folderRoleTarget
-                      if (target && workspaceId) setFileExplorerFolderRole(workspaceId, target.path, null)
-                      setContextMenu(null)
-                    }}
-                  >
-                    {appCopy.panels.fileExplorer.unmark}
-                  </MenuItem>
-                </>
-              ) : null}
-            </MenuFlyoutItem>
-          ) : null}
-          {groupFileExplorerModuleActions(contextMenu.fileActions).map((group) =>
-            group.actions.length === 1 && group.actions[0] ? (
-              <MenuItem
-                key={group.actions[0].id}
-                disabled={group.actions[0].disabled}
-                onClick={() => void runContextMenuCommand(`file-action:${group.actions[0].id}`, contextMenu)}
-              >
-                {group.actions[0].label}
-              </MenuItem>
-            ) : (
-              <MenuFlyoutItem
-                key={group.moduleId}
-                label={group.heading}
-                ariaLabel={group.heading}
-                surfaceClassName="min-w-[196px]"
-              >
-                {group.actions.map((action) => (
-                  <MenuItem
-                    key={action.id}
-                    disabled={action.disabled}
-                    onClick={() => void runContextMenuCommand(`file-action:${action.id}`, contextMenu)}
-                  >
-                    {action.label}
-                  </MenuItem>
-                ))}
-              </MenuFlyoutItem>
-            ),
-          )}
-          {contextMenu.directoryToggle ? (
-            <MenuItem
-              onClick={() =>
-                void runContextMenuCommand(
-                  contextMenu.directoryToggle === 'collapse' ? 'collapse' : 'expand',
-                  contextMenu,
-                )
-              }
-            >
-              {contextMenu.directoryToggle === 'collapse'
-                ? appCopy.panels.fileExplorer.collapse
-                : appCopy.panels.fileExplorer.expand}
-            </MenuItem>
-          ) : null}
-          {contextMenu.entry ? <MenuDivider /> : null}
-          <MenuItem onClick={() => void runContextMenuCommand('new-file', contextMenu)}>
-            {appCopy.panels.fileExplorer.newFile}
-          </MenuItem>
-          <MenuItem onClick={() => void runContextMenuCommand('new-folder', contextMenu)}>
-            {appCopy.panels.fileExplorer.newFolder}
-          </MenuItem>
-          <MenuDivider />
-          {contextMenu.canUseSinglePathCommands ? (
-            <MenuItem onClick={() => void runContextMenuCommand('copy', contextMenu)}>
-              {appCopy.panels.fileExplorer.copy}
-            </MenuItem>
-          ) : null}
-          {contextMenu.contextSelection.length ? (
+          {/* Another computer's files can still be named: their paths copy, and
+              nothing else in the menu applies to them. */}
+          {readOnly ? (
             <ExplorerCopyPathItems menu={contextMenu} run={runContextMenuCommand} />
-          ) : null}
-          <MenuItem disabled={!contextMenu.canPaste} onClick={() => void runContextMenuCommand('paste', contextMenu)}>
-            {appCopy.panels.fileExplorer.paste}
-          </MenuItem>
-          {contextMenu.canUseSinglePathCommands ? (
-            <MenuItem onClick={() => void runContextMenuCommand('rename', contextMenu)}>
-              {appCopy.panels.fileExplorer.rename}
-            </MenuItem>
-          ) : null}
-          {contextMenu.entry ? (
-            <MenuItem
-              variant="danger"
-              disabled={!contextMenu.canDeletePath}
-              onClick={() => void runContextMenuCommand('delete', contextMenu)}
-            >
-              {contextMenu.deleteLabel}
-            </MenuItem>
-          ) : null}
-          <MenuDivider />
-          <MenuItem onClick={() => void runContextMenuCommand('refresh', contextMenu)}>
-            {appCopy.panels.fileExplorer.refresh}
-          </MenuItem>
+          ) : (
+            <>
+              {contextMenu.canOpenPath ? (
+                <MenuItem onClick={() => void runContextMenuCommand('open', contextMenu)}>
+                  {appCopy.panels.fileExplorer.open}
+                </MenuItem>
+              ) : null}
+              {contextMenu.canOpenInBrowser ? (
+                <MenuItem onClick={() => void runContextMenuCommand('open-in-browser', contextMenu)}>
+                  {appCopy.panels.fileExplorer.openInBrowser}
+                </MenuItem>
+              ) : null}
+              {contextMenu.canReveal ? (
+                <MenuItem onClick={() => void runContextMenuCommand('reveal-in-file-manager', contextMenu)}>
+                  {appCopy.panels.fileExplorer.revealInFileManager}
+                </MenuItem>
+              ) : null}
+              {contextMenu.canViewGitDiff ? (
+                <MenuItem onClick={() => void runContextMenuCommand('view-git-diff', contextMenu)}>
+                  {appCopy.panels.fileExplorer.viewGitDiff}
+                </MenuItem>
+              ) : null}
+              {contextMenu.folderRoleTarget ? (
+                <MenuFlyoutItem
+                  label={appCopy.panels.fileExplorer.markDirectoryAs}
+                  ariaLabel={appCopy.panels.fileExplorer.markDirectoryAs}
+                  surfaceClassName="min-w-[196px]"
+                >
+                  {FOLDER_ROLE_ORDER.map((role) => (
+                    <MenuItem
+                      key={role}
+                      onClick={() => {
+                        const target = contextMenu.folderRoleTarget
+                        if (target && workspaceId) setFileExplorerFolderRole(workspaceId, target.path, role)
+                        setContextMenu(null)
+                      }}
+                    >
+                      {FOLDER_ROLE_LABEL[role]}
+                    </MenuItem>
+                  ))}
+                  {contextMenu.folderRoleTarget.role ? (
+                    <>
+                      <MenuDivider />
+                      <MenuItem
+                        onClick={() => {
+                          const target = contextMenu.folderRoleTarget
+                          if (target && workspaceId) setFileExplorerFolderRole(workspaceId, target.path, null)
+                          setContextMenu(null)
+                        }}
+                      >
+                        {appCopy.panels.fileExplorer.unmark}
+                      </MenuItem>
+                    </>
+                  ) : null}
+                </MenuFlyoutItem>
+              ) : null}
+              {groupFileExplorerModuleActions(contextMenu.fileActions).map((group) =>
+                group.actions.length === 1 && group.actions[0] ? (
+                  <MenuItem
+                    key={group.actions[0].id}
+                    disabled={group.actions[0].disabled}
+                    onClick={() => void runContextMenuCommand(`file-action:${group.actions[0].id}`, contextMenu)}
+                  >
+                    {group.actions[0].label}
+                  </MenuItem>
+                ) : (
+                  <MenuFlyoutItem
+                    key={group.moduleId}
+                    label={group.heading}
+                    ariaLabel={group.heading}
+                    surfaceClassName="min-w-[196px]"
+                  >
+                    {group.actions.map((action) => (
+                      <MenuItem
+                        key={action.id}
+                        disabled={action.disabled}
+                        onClick={() => void runContextMenuCommand(`file-action:${action.id}`, contextMenu)}
+                      >
+                        {action.label}
+                      </MenuItem>
+                    ))}
+                  </MenuFlyoutItem>
+                ),
+              )}
+              {contextMenu.directoryToggle ? (
+                <MenuItem
+                  onClick={() =>
+                    void runContextMenuCommand(
+                      contextMenu.directoryToggle === 'collapse' ? 'collapse' : 'expand',
+                      contextMenu,
+                    )
+                  }
+                >
+                  {contextMenu.directoryToggle === 'collapse'
+                    ? appCopy.panels.fileExplorer.collapse
+                    : appCopy.panels.fileExplorer.expand}
+                </MenuItem>
+              ) : null}
+              {contextMenu.entry ? <MenuDivider /> : null}
+              <MenuItem onClick={() => void runContextMenuCommand('new-file', contextMenu)}>
+                {appCopy.panels.fileExplorer.newFile}
+              </MenuItem>
+              <MenuItem onClick={() => void runContextMenuCommand('new-folder', contextMenu)}>
+                {appCopy.panels.fileExplorer.newFolder}
+              </MenuItem>
+              <MenuDivider />
+              {contextMenu.canUseSinglePathCommands ? (
+                <MenuItem onClick={() => void runContextMenuCommand('copy', contextMenu)}>
+                  {appCopy.panels.fileExplorer.copy}
+                </MenuItem>
+              ) : null}
+              {contextMenu.contextSelection.length ? (
+                <ExplorerCopyPathItems menu={contextMenu} run={runContextMenuCommand} />
+              ) : null}
+              <MenuItem
+                disabled={!contextMenu.canPaste}
+                onClick={() => void runContextMenuCommand('paste', contextMenu)}
+              >
+                {appCopy.panels.fileExplorer.paste}
+              </MenuItem>
+              {contextMenu.canUseSinglePathCommands ? (
+                <MenuItem onClick={() => void runContextMenuCommand('rename', contextMenu)}>
+                  {appCopy.panels.fileExplorer.rename}
+                </MenuItem>
+              ) : null}
+              {contextMenu.entry ? (
+                <MenuItem
+                  variant="danger"
+                  disabled={!contextMenu.canDeletePath}
+                  onClick={() => void runContextMenuCommand('delete', contextMenu)}
+                >
+                  {contextMenu.deleteLabel}
+                </MenuItem>
+              ) : null}
+              <MenuDivider />
+              <MenuItem onClick={() => void runContextMenuCommand('refresh', contextMenu)}>
+                {appCopy.panels.fileExplorer.refresh}
+              </MenuItem>
+            </>
+          )}
         </ContextMenu>
       ) : null}
     </>
   )
 })
-
-// What the menu of a tree that only names its files starts from: none of the
-// commands that act on a file apply.
-const NAMES_ONLY_MENU: Omit<ExplorerMenuState, 'x' | 'y' | 'entry' | 'contextSelection' | 'targetDir'> = {
-  canOpenPath: false,
-  canReveal: false,
-  canOpenInBrowser: false,
-  canViewGitDiff: false,
-  fileActions: [],
-  directoryToggle: null,
-  folderRoleTarget: null,
-  canUseSinglePathCommands: false,
-  canPaste: false,
-  canDeletePath: false,
-  deleteLabel: '',
-  namesOnly: true,
-}
 
 /** A path as the tree's root would write it, with forward slashes, or the path itself outside the root. */
 export function explorerRelativePath(rootPath: string, path: string): string {
@@ -2780,10 +2633,7 @@ export default function FileExplorer({ workspaceId }: Props) {
             <Tooltip content={appCopy.panels.fileExplorer.refreshFiles} placement="bottom">
               <IconButton
                 aria-label={appCopy.panels.fileExplorer.refreshFiles}
-                onClick={() => {
-                  setRefreshToken((current) => current + 1)
-                  void refreshGitStatus()
-                }}
+                onClick={() => setRefreshToken((current) => current + 1)}
               >
                 <RefreshFilesIcon />
               </IconButton>
