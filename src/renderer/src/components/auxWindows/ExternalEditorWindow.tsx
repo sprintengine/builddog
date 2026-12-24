@@ -71,6 +71,7 @@ import { filesApi } from '../../studio/files'
 import { gitApi } from '../../studio/git'
 import { isPathOrChild } from '../../utils/paths'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import { canOpenAnyFile, pickAnyFile } from '../../utils/openAnyFile'
 
 // Match EditorPanel: above this size the rendered preview is disabled and the
@@ -512,12 +513,12 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
         setDiskNotice(path, null)
         return true
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
         setBuffers((prev) => {
           const current = prev[path]
           if (!current || current.kind !== 'text') return prev
-          return { ...prev, [path]: { ...current, saved: previousSaved, error: message } }
+          return { ...prev, [path]: { ...current, saved: previousSaved } }
         })
+        setDiskNotice(path, { kind: 'refused', message: errorMessage(error) })
         return false
       }
     },
