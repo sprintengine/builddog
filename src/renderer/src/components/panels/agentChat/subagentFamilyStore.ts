@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 
-import type { SubagentFamily } from './subagentFamily'
+import { NO_FAMILY, type SubagentFamily } from './subagentFamily'
 
 // The family of the chat each tab is viewing, for the agent's card, which
 // stands in the pane column, outside every chat's context. `SubagentChatHost`
@@ -13,19 +13,11 @@ import type { SubagentFamily } from './subagentFamily'
 // every streamed token, so it is read only while a panel shows it: the panel
 // says so (`useShowSubagentFamily`), and the host rests until then.
 
-const NONE: SubagentFamily = {
-  parent: null,
-  lane: null,
-  children: [],
-  hasMore: false,
-  loadingEarlier: false,
-  loadEarlier: () => undefined,
-}
 const published = new Map<string, SubagentFamily>()
 const listeners = new Set<() => void>()
 const keyOf = (workspaceId: string, rootAgentId: string) => `${workspaceId}\0${rootAgentId}`
 
-export function publishSubagentFamily(workspaceId: string, rootAgentId: string, family: SubagentFamily | null): void {
+function publishSubagentFamily(workspaceId: string, rootAgentId: string, family: SubagentFamily | null): void {
   const key = keyOf(workspaceId, rootAgentId)
   if (family === null) {
     if (!published.delete(key)) return
@@ -56,7 +48,7 @@ function subscribe(listener: () => void): () => void {
 
 export function useSubagentFamily(workspaceId: string, rootAgentId: string | null): SubagentFamily {
   return useSyncExternalStore(subscribe, () =>
-    rootAgentId ? (published.get(keyOf(workspaceId, rootAgentId)) ?? NONE) : NONE,
+    rootAgentId ? (published.get(keyOf(workspaceId, rootAgentId)) ?? NO_FAMILY) : NO_FAMILY,
   )
 }
 

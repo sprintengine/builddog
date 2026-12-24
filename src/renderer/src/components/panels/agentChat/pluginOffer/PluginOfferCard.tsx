@@ -26,6 +26,7 @@ import {
   type PluginOfferIds,
 } from './pluginOfferModel'
 import { agentSkillsApi } from '../../../../studio/agentSkills'
+import { errorMessage } from '../../../../../../shared/errors'
 import { copy as appCopy } from '../../../../../../shared/copy'
 
 // The plugin an agent offered with Studio's `plugin.offer`: its icon, its
@@ -119,8 +120,7 @@ export const PluginOfferCard = memo(function PluginOfferCard({
         if (!cancelled) setLoaded(next)
       })
       .catch((error: unknown) => {
-        if (!cancelled)
-          setLoaded({ status: 'missing', message: error instanceof Error ? error.message : String(error) })
+        if (!cancelled) setLoaded({ status: 'missing', message: errorMessage(error) })
       })
     return () => {
       cancelled = true

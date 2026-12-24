@@ -26,7 +26,8 @@ function drawnText(elements: readonly Element[]): SourceText {
   return { text: tags.map((tag) => (tag ? tag.node.data[tag.offset]! : ' ')).join(''), tags }
 }
 
-function ancestorElement(node: Node): Element | null {
+/** `node` itself where it is an element, else the element it is in. */
+export function ancestorElement(node: Node): Element | null {
   return node.nodeType === 1 ? (node as Element) : node.parentElement
 }
 

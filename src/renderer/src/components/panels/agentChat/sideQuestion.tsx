@@ -24,6 +24,8 @@ import { Drawer } from '../../ui/Drawer'
 import { ConversationMarkdown } from './conversationLinks'
 import type { TranscriptEntry } from './conversationProjection'
 import { turnPreviewText } from './turnNavigation'
+import { errorMessage } from '../../../../../shared/errors'
+import { prefixedId } from '../../../../../shared/random-id'
 import { copy } from '../../../../../shared/copy'
 
 /** A side question the chat keeps, as its transcript reads it. */
@@ -65,16 +67,6 @@ export type SideQuestionState = {
   close(): void
 }
 
-let sideQuestionCounter = 0
-function newSideQuestionId(): string {
-  sideQuestionCounter += 1
-  const random =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : Math.random().toString(36).slice(2)
-  return `side-${sideQuestionCounter}-${random}`
-}
-
 /**
  * The aside's lifecycle, apart from how it is drawn. Every close starts a new
  * generation: an answer that arrives for an aside already let go is dropped,
@@ -95,7 +87,7 @@ export function useSideQuestion(api: SideQuestionApi | null): SideQuestionState 
     const question = text.trim()
     const current = apiRef.current
     if (!question || !current || pendingRef.current) return
-    const id = newSideQuestionId()
+    const id = prefixedId('side')
     const asked = generation.current
     const history = entriesRef.current.flatMap((entry) =>
       entry.answer !== undefined ? [{ question: entry.question, answer: entry.answer }] : [],
@@ -118,7 +110,7 @@ export function useSideQuestion(api: SideQuestionApi | null): SideQuestionState 
       })
       .catch((error: unknown) =>
         settle({
-          error: error instanceof Error ? error.message : copy.panels.agentChat.sideQuestion.theSideQuestionWasNot,
+          error: errorMessage(error, copy.panels.agentChat.sideQuestion.theSideQuestionWasNot),
         }),
       )
   }, [])
@@ -164,24 +156,9 @@ export function useSideQuestion(api: SideQuestionApi | null): SideQuestionState 
   )
 
   // A view that goes away takes its aside with it.
-  useEffect(
-    () => () => {
-      generation.current += 1
-      const pending = pendingRef.current
-      pendingRef.current = null
-      if (pending) apiRef.current?.cancel(pending)
-    },
-    [],
-  )
+  useEffect(() => letGo, [letGo])
 
   return { open, entries, pendingId, show, ask, reopen, close }
-}
-
-/** The questions of an aside that were answered, oldest first. */
-function lastAnswered(entries: SideQuestionEntry[]): SideQuestionEntry | null {
-  for (let index = entries.length - 1; index >= 0; index -= 1)
-    if (entries[index]!.answer !== undefined) return entries[index]!
-  return null
 }
 
 export function SideQuestionDrawer({
@@ -238,7 +215,7 @@ export function SideQuestionDrawer({
     state.ask(draft)
     setDraft('')
   }
-  const lastKept = lastAnswered(entries)
+  const lastKept = entries.findLast((entry) => entry.answer !== undefined)
   const continueAction =
     continueInChat && lastKept ? (
       <Tooltip content={continueInChat.disabled ?? copy.panels.agentChat.sideQuestion.newChatFromTheLatest}>
@@ -254,9 +231,7 @@ export function SideQuestionDrawer({
                 .onContinue(lastKept.question)
                 .then(() => state.close())
                 .catch((error: unknown) =>
-                  setContinueError(
-                    error instanceof Error ? error.message : copy.panels.agentChat.sideQuestion.theChatCouldNotBe,
-                  ),
+                  setContinueError(errorMessage(error, copy.panels.agentChat.sideQuestion.theChatCouldNotBe)),
                 )
                 .finally(() => setContinuing(false))
             }}

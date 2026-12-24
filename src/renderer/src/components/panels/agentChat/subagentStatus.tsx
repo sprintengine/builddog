@@ -15,6 +15,7 @@ import { openSubagentList, useOpenSubagent } from './subagentViewStack'
 import { ToolKindGlyph } from './toolRows/ToolKindGlyph'
 import { formatTokenCount } from '../../../utils/tokenFormat'
 import { useSizeAttributes, type SizeAttributes } from '../../../hooks/useSizeAttributes'
+import { asRecord } from '../../../../../shared/records'
 import { copy } from '../../../../../shared/copy'
 
 /** The glyph state of the agent a lane spawned. */
@@ -35,17 +36,21 @@ export function laneAgentState(tool: TranscriptToolEntry): AgentGlyphState {
 export function laneTask(tool: TranscriptToolEntry): string {
   const summary = toolObject(tool)
   if (summary) return summary
-  const input = tool.input
-  const described =
-    input && typeof input === 'object' && !Array.isArray(input) && typeof input.description === 'string'
-      ? input.description.trim()
-      : ''
-  return described || tool.agent?.description || ''
+  const described = asRecord(tool.input)?.description
+  return (typeof described === 'string' && described.trim()) || tool.agent?.description || ''
 }
 
 /** What to call an agent where it stands alone: what it was sent to do, else its kind. */
 export function laneName(tool: TranscriptToolEntry): string {
   return laneTask(tool) || subagentLaneLabel(tool)
+}
+
+/** What a running agent is doing now: its own summary, else the tool it used last. */
+function laneNow({ agent }: TranscriptToolEntry): string | undefined {
+  return (
+    agent?.progressSummary ??
+    (agent?.lastToolName ? copy.panels.agentChat.subagentStatus.using(agent.lastToolName) : undefined)
+  )
 }
 
 /** How long the agent ran: from its spawn to its end, or what it reported. */
@@ -118,7 +123,7 @@ const BUILT_IN_AGENT_TYPES: Record<string, string> = {
 }
 
 /** What an agent of this type is for, in a sentence, when anything says. */
-export function useSubagentTypeDescription(type: string | undefined): string | undefined {
+function useSubagentTypeDescription(type: string | undefined): string | undefined {
   const described = useContext(SubagentTypesContext)
   if (!type) return undefined
   const text = described[type] ?? BUILT_IN_AGENT_TYPES[type]
@@ -142,9 +147,7 @@ export function AgentCardContent({ tool, running }: { tool: TranscriptToolEntry;
   const description = useSubagentTypeDescription(tool.subagentType)
   const task = laneTask(tool)
   const outcome = laneOutcomeWords(tool)
-  const now =
-    tool.agent?.progressSummary ??
-    (tool.agent?.lastToolName ? copy.panels.agentChat.subagentStatus.using(tool.agent.lastToolName) : undefined)
+  const now = laneNow(tool)
   const steps = tool.agent?.usage?.toolUses ?? flattenToolEntries(tool.children ?? []).length
   const tokens = tool.agent?.usage?.totalTokens
   // What it was asked to run on leads, when the call set it: the lane's own
@@ -181,9 +184,9 @@ export function AgentCardContent({ tool, running }: { tool: TranscriptToolEntry;
 // width (`data-narrow`). A pane is usually narrow, so below 320px the words
 // that would squeeze the name drop to their own line, rather than the name
 // running out of the row or a badge shrinking under its text.
-export const AGENT_LINE_CLASS =
+const AGENT_LINE_CLASS =
   'flex min-w-0 items-center gap-2 group-data-narrow/lane:flex-wrap group-data-narrow/lane:gap-y-0.5'
-export const AGENT_NAME_CLASS = 'min-w-0 truncate group-data-narrow/lane:flex-1'
+const AGENT_NAME_CLASS = 'min-w-0 truncate group-data-narrow/lane:flex-1'
 const LANE_SIZES: SizeAttributes = { 'data-narrow': ({ width }) => width < 320 }
 
 /** How an agent is doing: working and for how long, or how it ended. */
@@ -211,10 +214,7 @@ export function LaneStatus({ lane }: { lane: TranscriptToolEntry }): JSX.Element
 export function AgentLaneSummary({ lane }: { lane: TranscriptToolEntry }): JSX.Element {
   const running = lane.status === 'running'
   const task = laneTask(lane)
-  const now =
-    lane.agent?.progressSummary ??
-    (lane.agent?.lastToolName ? copy.panels.agentChat.subagentStatus.using(lane.agent.lastToolName) : '')
-  const detail = running ? now : lane.agent?.error || subagentResultPreview(lane.output)
+  const detail = running ? laneNow(lane) : lane.agent?.error || subagentResultPreview(lane.output)
   // What the agent has spent so far, live while it works, under its status so
   // agents can be compared down the list, after the model and effort the call
   // set it to run on, which explain most of the difference.

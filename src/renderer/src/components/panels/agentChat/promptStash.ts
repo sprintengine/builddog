@@ -187,7 +187,7 @@ export function createPromptStash({
   // Fewer is always smaller, and the newest is never given up: if even that
   // does not fit it stays in memory, and `saveFailed` says so.
   function persist() {
-    for (let count = entries.length; count >= 1; count--) {
+    for (let count = entries.length; count >= Math.min(1, entries.length); count--) {
       try {
         storage.setItem(PROMPT_STASH_STORAGE_KEY, JSON.stringify({ version: 1, entries: entries.slice(0, count) }))
         saveFailed = false
@@ -195,15 +195,6 @@ export function createPromptStash({
         return
       } catch {
         // Try with one fewer.
-      }
-    }
-    if (entries.length === 0) {
-      try {
-        storage.setItem(PROMPT_STASH_STORAGE_KEY, JSON.stringify({ version: 1, entries: [] }))
-        saveFailed = false
-        return
-      } catch {
-        // Fall through.
       }
     }
     saveFailed = true

@@ -13,6 +13,8 @@ import { useConversationDisclosure } from './conversationViewState'
 import { useConversationTransport } from './conversationTransport'
 import { ChevronRightGlyph } from './toolRows/ToolKindGlyph'
 import { ToolPanel } from './toolRows/ToolRow'
+import { errorMessage } from '../../../../../shared/errors'
+import { asRecord } from '../../../../../shared/records'
 import { copy } from '../../../../../shared/copy'
 
 /** The report's first line of prose, with the markdown that opens it dropped. */
@@ -28,9 +30,7 @@ export function subagentResultPreview(output: string | undefined): string {
 // The model the call asked the agent to run on, when it named one; otherwise
 // the agent ran on the conversation's own and there is nothing to add.
 export function subagentModel(tool: TranscriptToolEntry): string | undefined {
-  const input = tool.input
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return undefined
-  const model = input.model
+  const model = asRecord(tool.input)?.model
   return typeof model === 'string' && model.trim() ? model.trim() : undefined
 }
 
@@ -49,9 +49,7 @@ const EFFORT_LABELS: Record<string, string> = {
 // the picker's words; otherwise the agent ran at the conversation's own, and
 // there is nothing to add — the same rule the model follows.
 export function subagentEffort(tool: TranscriptToolEntry): string | undefined {
-  const input = tool.input
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return undefined
-  const effort = input.effort
+  const effort = asRecord(tool.input)?.effort
   if (typeof effort !== 'string' || !effort.trim()) return undefined
   const level = effort.trim()
   return EFFORT_LABELS[level.toLowerCase()] ?? level
@@ -94,7 +92,7 @@ export function SubagentLaneResult({ tool }: { tool: TranscriptToolEntry }) {
       if (result.ok) setFull(text(result.detail.output))
       else setError(result.message)
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : copy.panels.agentChat.subagentResult.couldNotLoadTheFull)
+      setError(errorMessage(failure, copy.panels.agentChat.subagentResult.couldNotLoadTheFull))
     } finally {
       setLoading(false)
     }
