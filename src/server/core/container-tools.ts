@@ -1,3 +1,4 @@
+import { errorMessage } from '../../shared/errors'
 import { toolError, toolSuccess, type McpToolRegistration } from '../../shared/modules/mcp-tools'
 import type { ContainerPlaceView } from '../../shared/containers'
 import { copy } from '../../shared/copy'
@@ -30,12 +31,7 @@ export function createContainerTools(deps: ContainerToolsDeps): McpToolRegistrat
         try {
           return toolSuccess({ places: await deps.places() })
         } catch (error) {
-          return toolError(
-            'unavailable',
-            copy.server.core.containerTools.thePlacesCouldNotBeAsked(
-              error instanceof Error ? error.message : String(error),
-            ),
-          )
+          return toolError('unavailable', copy.server.core.containerTools.thePlacesCouldNotBeAsked(errorMessage(error)))
         }
       },
     },

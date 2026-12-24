@@ -1,3 +1,4 @@
+import { errorMessage } from '../../shared/errors'
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
 import { parseEnvironmentRoute } from '../../../packages/studio-protocol/src/environment'
 import type { StudioCapability } from '../../../packages/studio-protocol/src/handshake'
@@ -53,7 +54,7 @@ export function createPairedDesktopClients(deps: {
           }
         return { ok: true, client, name: connection.machineName }
       } catch (error) {
-        return { ok: false, code: 'unavailable', message: error instanceof Error ? error.message : String(error) }
+        return { ok: false, code: 'unavailable', message: errorMessage(error) }
       }
     },
   }

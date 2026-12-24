@@ -38,6 +38,7 @@ import { extensionHookRefusal } from '../extensions/hooks/extension-hooks'
 import { studioGrantPrincipal, studioPrincipal } from '../../../packages/studio-protocol/src/permissions'
 import { createStudioGatewayTools } from '../../main/automation/studio-gateway-tools'
 import { writeDiagnosticLog } from '../../main/diagnostics-service'
+import { logUnder } from './diagnostic-log'
 import { toolSuccess, toolError } from '../../shared/modules/mcp-tools'
 import type {
   StudioContainerChat,
@@ -546,9 +547,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   const clientTools: ClientToolRegistry = createClientToolRegistry({
     store: createClientToolsetStore({
       database: core.database,
-      log: (message) => {
-        void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Client tools', message })
-      },
+      log: logUnder('Client tools', { level: 'warning' }),
     }),
     // Not `editor`: Studio serves `editor.open` and `editor.open_diff`, and the
     // shell still offers `editor.state`, which asks its windows. A tool of the
@@ -585,9 +584,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
         title: copy.server.core.studioGateway.gaveAgentsTools(entry.clientName, entry.tools),
         body: copy.server.core.studioGateway.agentsCanNowCallIts(entry.title),
       }),
-    log: (message) => {
-      void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Client tools', message })
-    },
+    log: logUnder('Client tools'),
   })
 
   // Each agent connection's own list of client tools, which only grows.

@@ -21,6 +21,8 @@ import { resolveCheckoutForCwd, type ResolvedCheckoutFacts } from '../../main/ch
 import { cliResumeCapabilities } from '../../main/cli-resume-capabilities'
 import { chatHandoffStart, createConversationTerminalHandoff } from '../../main/conversation-terminal-handoff'
 import { writeDiagnosticLog } from '../../main/diagnostics-service'
+import { logUnder } from './diagnostic-log'
+import { newestSessionOf } from './conversation-backend'
 import type { AgentLaunchSettingsStore } from '../../main/launch-settings-store'
 import { createLaunchedAgentRegistration, withLaunchedAgentRegistration } from '../../main/launched-agent-registration'
 import { resolveKnowledgeRoot } from '../../main/knowledge-root'
@@ -135,12 +137,6 @@ export type StudioTerminalView = {
   cwd?: string
   observedCheckout?: { cwd?: string | null; gitRoot?: string | null } | null
 }
-
-const log =
-  (title: string, level: 'info' | 'warning' = 'info') =>
-  (message: string) => {
-    void writeDiagnosticLog({ level, source: 'workspace', title, message })
-  }
 
 export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
   if (!ptyAvailable()) return null
@@ -299,8 +295,7 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
     readChild: (child) => {
       const agent = workspaceRegistry.getRecord(child.workspaceId)?.agents[child.agentId]
       if (!agent?.subagentOf) return undefined
-      const listed = conversations.listSessions({ workspaceId: child.workspaceId, agentId: child.agentId })
-      const summary = listed.ok ? listed.sessions.sort((a, b) => b.updatedAt - a.updatedAt)[0] : undefined
+      const summary = newestSessionOf(conversations, child)
       const starting = deps.subagents.awaitsTask(child)
       // One that never started has no session, and its record says how it ended.
       if (!summary && !agent.subagentEnd && !starting) return undefined
@@ -331,7 +326,7 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
     },
     // Kept across a restart: a parent still hears of a child the quit stopped.
     storage: launchNoticesDatabaseStorage(deps.database),
-    log: log('Launch notices'),
+    log: logUnder('Launch notices'),
   })
   deps.subagents.onStopped((chat) => launchNotices.subagentStopped(chat))
   void launchNotices.restore()

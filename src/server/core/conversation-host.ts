@@ -58,7 +58,7 @@ import type {
   ConversationSideQuestionResult,
   ConversationSubscribeInput,
 } from '../../shared/conversation-runtime'
-import type { ConversationBackend } from './conversation-backend'
+import { newestSession, type ConversationBackend } from './conversation-backend'
 import type { ConversationModelCatalog } from '../../main/conversation-model-catalog'
 import { ConversationSessionApi } from '../../main/conversation-session-api'
 import { latestTurnEnd } from '../../main/automation/conversation-lifecycle'
@@ -884,13 +884,6 @@ function oncePerId<T>(read: (id: string) => T | null): (id: string) => T | null 
   }
 }
 
-/** The session a chat ran last, of those listed for it. */
-const newestOf = (sessions: readonly ConversationSessionSummary[]): ConversationSessionSummary | undefined =>
-  sessions.reduce<ConversationSessionSummary | undefined>(
-    (newest, session) => (newest && newest.updatedAt >= session.updatedAt ? newest : session),
-    undefined,
-  )
-
 /**
  * The messages this desktop holds for its chats until their turns end: queued
  * on a paired machine while a turn ran, and sent from here when it ends, so
@@ -1363,7 +1356,7 @@ export function createConversationGatewayHost(
       if (!agent || parent?.agentId !== chat.agentId) continue
       const key = { workspaceId: chat.workspaceId, agentId }
       const sessions = sessionsOf(key)
-      const latest = newestOf(sessions)
+      const latest = newestSession(sessions)
       const providerId = agent.conversation?.providerId ?? latest?.providerId ?? ''
       const error = agent.subagentEnd?.error
       const failure = subagentFailureOf(agent, latest)
@@ -1403,7 +1396,7 @@ export function createConversationGatewayHost(
     key: { workspaceId: string; agentId: string },
     sessions: ConversationSessionSummary[],
   ): { permissionPreset: ConversationPermissionPreset; permissionMode?: string } => {
-    const latest = newestOf(sessions)
+    const latest = newestSession(sessions)
     if (!latest?.permissionPreset) return { permissionPreset: defaultPermissionPreset(key) }
     return {
       permissionPreset: latest.permissionPreset,

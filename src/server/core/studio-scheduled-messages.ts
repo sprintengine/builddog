@@ -1,3 +1,4 @@
+import { errorMessage } from '../../shared/errors'
 import { randomUUID } from 'node:crypto'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, relative } from 'node:path'
@@ -64,7 +65,7 @@ function releaseCarried(dataDir: string, carried: ScheduledMessageCarried, sent:
     try {
       releaseTailnetUpload(join(dataDir, TAILNET_UPLOADS_DIRNAME), file.path, sent)
     } catch (error) {
-      log?.(`A held message's file was not let go: ${error instanceof Error ? error.message : String(error)}`)
+      log?.(`A held message's file was not let go: ${errorMessage(error)}`)
     }
 }
 
@@ -205,9 +206,7 @@ export function studioHeldMessages(scheduled: () => ScheduledMessages, dataDir: 
         await rm(folder, { recursive: true, force: true }).catch(() => undefined)
         return {
           ok: false,
-          message: copy.server.core.studioScheduledMessages.theMessageCouldNotBe(
-            error instanceof Error ? error.message : String(error),
-          ),
+          message: copy.server.core.studioScheduledMessages.theMessageCouldNotBe(errorMessage(error)),
         }
       }
       const kept = scheduled().hold(chat, text, source, carried, byPerson, held)

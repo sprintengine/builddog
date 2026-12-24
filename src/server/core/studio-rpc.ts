@@ -7,7 +7,7 @@ import type { StudioBrowserTabs } from '../processes/browser-tabs'
 import type { StudioResidents } from '../rpc/studio-residents'
 import type { StudioContainerChats } from '../rpc/studio-rpc-types'
 
-import { writeDiagnosticLog } from '../../main/diagnostics-service'
+import { logUnder } from './diagnostic-log'
 import {
   conversationStartedBy,
   createStudioConversationBackend,
@@ -167,7 +167,7 @@ export function createStudioRpc(
   // started it are written into the folders that its agents read
   // (container-setups.ts). Anywhere else there is none.
   const containerSetups = createContainerSetupReceiver({
-    log: (message) => void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Agent setup', message }),
+    log: logUnder('Agent setup', { level: 'warning' }),
   })
   // The places that the owner's machines share (shared-places-service.ts): a
   // desktop's, since only a desktop pairs with other machines and holds a
@@ -218,8 +218,7 @@ export function createStudioRpc(
                 mesh.forget(connection.id)
             options.forgottenPlace?.(record.id)
           },
-          log: (message) =>
-            void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Shared places', message }),
+          log: logUnder('Shared places', { level: 'warning' }),
         })
   // The background half: asks to be introduced to each machine on the tailnet
   // that the list names and that this one has no pairing with, except a
@@ -227,8 +226,7 @@ export function createStudioRpc(
   const removedPlaces = placesKept
     ? createRemovedPlaces({
         dataDir: () => core.platform.paths.dataDir(),
-        log: (message) =>
-          void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Introductions', message }),
+        log: logUnder('Introductions', { level: 'warning' }),
       })
     : undefined
   const introductionDriver = placesKept
@@ -237,8 +235,7 @@ export function createStudioRpc(
         places: placesKept,
         mesh: () => gateway.mesh(),
         ...(removedPlaces ? { removed: () => removedPlaces.list() } : {}),
-        log: (message) =>
-          void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Introductions', message }),
+        log: logUnder('Introductions', { level: 'warning' }),
       })
     : undefined
   // Stopped with the list, so nothing is asked after the server stops.
@@ -511,9 +508,7 @@ export function createStudioRpc(
         deviceMayName: async (folder) => (await confineToRoots(folder, projectFolders(core.workspaceRegistry))).ok,
       },
     }),
-    log: (message) => {
-      void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Local app socket', message })
-    },
+    log: logUnder('Local app socket', { level: 'warning' }),
   })
   // A chat a paired device or app started runs its extensions' hooks as that
   // client, read as it stands at each hook (hook-invokers.ts).
@@ -594,8 +589,7 @@ function createDesktopHomeMachine(
       }
     },
     ...(onSetupsWritten ? { onSetupsWritten } : {}),
-    log: (message) =>
-      void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Home machine', message }),
+    log: logUnder('Home machine', { level: 'warning' }),
   })
 }
 
