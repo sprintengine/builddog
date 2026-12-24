@@ -151,7 +151,12 @@ export function PointerPopover({
       onDoubleClick={(event) => event.stopPropagation()}
       onMouseDown={(event) => event.stopPropagation()}
       onContextMenu={(event) => event.stopPropagation()}
-      onKeyDown={(event) => event.stopPropagation()}
+      // Escape passes: stopping it here would also stop the native event at
+      // React's root, before the document listeners that close this surface, or
+      // a menu opened from it, could hear it.
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') event.stopPropagation()
+      }}
       // The menu tier (`--z-menu`) keeps it above the popover layer, matching ContextMenu.
       style={{ position: 'fixed', left: pos.left, top: pos.top, zIndex: 'var(--z-menu)' }}
       className={[

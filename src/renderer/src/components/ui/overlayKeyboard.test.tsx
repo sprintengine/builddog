@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { Modal } from './Modal'
 import { OverflowMenu } from './OverflowMenu'
+import { PointerPopover } from './PointerPopover'
 import { Select } from './Select'
 import { Tabs } from './Tabs'
 
@@ -108,4 +109,16 @@ test('an arrow key past a disabled tab focuses the tab it selects', async () => 
   await press('ArrowRight')
   expect(onChange).toHaveBeenLastCalledWith('c')
   expect(document.activeElement?.textContent).toBe('C')
+})
+
+test('Escape closes a pointer popover while focus is inside it', async () => {
+  const onClose = vi.fn()
+  await render(
+    <PointerPopover x={10} y={10} ariaLabel="Conversation" onClose={onClose}>
+      <button type="button">Copy path</button>
+    </PointerPopover>,
+  )
+  document.querySelector<HTMLButtonElement>('[aria-label="Conversation"] button')!.focus()
+  await press('Escape')
+  expect(onClose).toHaveBeenCalledTimes(1)
 })
