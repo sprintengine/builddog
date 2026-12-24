@@ -4,6 +4,7 @@ import { win32 } from 'node:path'
 
 import type { DockerStatus } from '../../../shared/containers'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 import { resolveWindowsCommand } from '../../command-on-path'
 import { listRunningWslDistros, listWslDistros } from '../../hosts/wsl-distro'
 import type { StatusEnd } from './docker-driver'
@@ -184,7 +185,7 @@ export async function windowsDockerStatus(
     const asked = await probe
       .exeStatus({ image: input.image, context: input.context, where: input.where }, input.timeoutMs)
       .catch((error: unknown) => {
-        log(`Docker on Windows could not be asked: ${error instanceof Error ? error.message : String(error)}`)
+        log(`Docker on Windows could not be asked: ${errorMessage(error)}`)
         return null
       })
     const status = asked?.status
@@ -212,7 +213,7 @@ export async function windowsDockerStatus(
         await probe.statusInDistro(distro, { image: input.image, context: input.context, where: input.where }, left)
       ).status
     } catch (error) {
-      log(`Docker in ${distro} could not be asked: ${error instanceof Error ? error.message : String(error)}`)
+      log(`Docker in ${distro} could not be asked: ${errorMessage(error)}`)
       continue
     }
     if (status.state === 'ready') {

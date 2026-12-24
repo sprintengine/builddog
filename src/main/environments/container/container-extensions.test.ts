@@ -1,17 +1,13 @@
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PassThrough } from 'node:stream'
 import { test } from 'vitest'
 
 import type { StudioModuleSummary } from '../../../../packages/studio-protocol/src/modules'
 import type { ThirdPartyModuleView } from '../../../../packages/studio-protocol/src/extensions-types'
 import { unpackExtensionArchive } from '../../modules/extension-archive'
 import { carriedExtensions, ContainerExtensions, planCarry, type CarriedExtension } from './container-extensions'
-import type { HostProcess, HostRunner } from './docker-host'
-import { shellDocker } from './docker-driver'
 
 // A chat's container is given the desktop's extensions: those installed there,
 // switched on and approved (or needing no approval), and never a development
@@ -125,28 +121,6 @@ test('what is done in a container: copy what differs, approve what waits as appr
   assert.deepEqual(plan.uninstall, ['local.gone'])
 })
 
-/** A host that answers each script with `answer(script)`, keeping each script and what it was sent. */
-function host(answer: (script: string) => string) {
-  const runs: Array<{ script: string; input: Buffer }> = []
-  const runner: HostRunner = (script) => {
-    const child = new EventEmitter() as HostProcess
-    const stdin = new PassThrough()
-    const chunks: Buffer[] = []
-    stdin.on('data', (chunk: Buffer) => chunks.push(chunk))
-    stdin.on('end', () => {
-      runs.push({ script, input: Buffer.concat(chunks) })
-      stdout.end(answer(script))
-      stderr.end()
-      setImmediate(() => child.emit('close', 0))
-    })
-    const stdout = new PassThrough()
-    const stderr = new PassThrough()
-    Object.assign(child, { stdin, stdout, stderr, kill: () => true })
-    return child
-  }
-  return { runner, runs }
-}
-
 function setup(
   inContainer: (installed: string) => ThirdPartyModuleView,
   options: { there?: ThirdPartyModuleView[]; carriedBefore?: string[] } = {},
@@ -158,7 +132,6 @@ function setup(
   const calls: Array<[string, Record<string, unknown>]> = []
   const logged: string[] = []
   const remembered: string[][] = []
-  const { runner, runs } = host(() => '')
   const desktop = {
     request: async (method: string) =>
       method === 'extension.installed' ? { machine: 'mac-mini', modules: [view('local.tasks')] } : { modules: [] },
@@ -186,24 +159,21 @@ function setup(
     machines: {
       get: () => ({
         container: {
-          host: { kind: 'local' },
           name: 'builddog-0123456789abcdef',
-          context: null,
           // Put there by the desktop at an earlier start.
           carriedExtensions: options.carriedBefore ?? ['local.old'],
         },
       }),
-      docker: () => shellDocker(runner),
       updateContainer: (_id, patch) => remembered.push(patch.carriedExtensions),
       ownerClient: async () => ({ ok: true, client: container as never }),
     },
     log: (message) => logged.push(message),
   })
-  return { extensions, calls, runs, logged, remembered, appended }
+  return { extensions, calls, logged, remembered, appended }
 }
 
 test("the desktop's files go to the container's server over its own connection, are installed there, and approved as they were approved here", async () => {
-  const { extensions, calls, runs, appended } = setup(() =>
+  const { extensions, calls, appended } = setup(() =>
     view('local.tasks', { approval: { state: 'pending', fingerprint: 'sha256-tasks' } }),
   )
   await extensions.carry('0123456789abcdef')
@@ -220,7 +190,6 @@ test("the desktop's files go to the container's server over its own connection, 
   assert.equal(calls[3]![1].purpose, 'extension')
   assert.equal(calls.at(-1)?.[1].fingerprint, 'sha256-tasks')
   // Nothing went through Docker's channel.
-  assert.deepEqual(runs, [])
   // Its folder went as an archive with extension.json at its root.
   const into = mkdtempSync(join(tmpdir(), 'carried-'))
   const unpacked = await unpackExtensionArchive(Buffer.concat(appended), into)
@@ -230,7 +199,7 @@ test("the desktop's files go to the container's server over its own connection, 
 })
 
 test('a container that already holds what the desktop carries, as a start after a rest finds it, is sent nothing', async () => {
-  const { extensions, calls, runs, remembered } = setup(() => view('local.tasks'), {
+  const { extensions, calls, remembered } = setup(() => view('local.tasks'), {
     there: [view('local.tasks')],
     carriedBefore: ['local.tasks'],
   })
@@ -240,7 +209,6 @@ test('a container that already holds what the desktop carries, as a start after 
     calls.map(([method]) => method),
     ['extension.installed', 'extension.list'],
   )
-  assert.deepEqual(runs, [])
   assert.deepEqual(remembered, [])
 })
 
@@ -262,10 +230,7 @@ test("a desktop whose server is not connected carries nothing, and the container
     desktop: () => null,
     moduleRoot: () => '/Users/dev/.builddog/extensions',
     machines: {
-      get: () => ({ container: { host: { kind: 'local' }, name: 'builddog-0123456789abcdef' } }),
-      docker: () => {
-        throw new Error('not reached')
-      },
+      get: () => ({ container: { name: 'builddog-0123456789abcdef' } }),
       updateContainer: () => undefined,
       ownerClient: async () => {
         throw new Error('not reached')

@@ -6,73 +6,22 @@
 // that belongs to a WSL workspace runs on that workspace's `WslHost`, and this
 // host is what "This PC (Windows)" means.
 
-import { homedir } from 'node:os'
-
-import { executionHostLabel, LOCAL_HOST_ID, type ExecutionHostSummary } from '../../shared/execution-host'
 import { wslToWindowsPath } from '../../shared/host-paths'
-import { detectCliBatch } from '../cli-runtime-install'
 import { withGitExecutable } from '../git-executable'
 import { runSpawnDescriptor } from '../process-run'
-import {
-  killCliSessionSurvivors,
-  probeWindowsSubtrees,
-  type SubtreeLiveReason,
-  type SubtreeProbeDeps,
-} from '../terminal-subtree-probe'
-import type { ExecutionHost, HostProcessRef } from './execution-host'
-import { localCliRuntime } from './posix-local-host'
+import { probeWindowsSubtrees } from '../terminal-subtree-probe'
+import type { ExecutionHost } from './execution-host'
+import { bySession, createLocalHost } from './posix-local-host'
 
 export function createWindowsHost(): ExecutionHost {
-  const summary: ExecutionHostSummary = {
-    id: LOCAL_HOST_ID,
-    kind: 'windows',
-    label: executionHostLabel(LOCAL_HOST_ID, 'win32'),
-    pathStyle: 'windows',
-    state: 'ready',
-  }
   return {
-    id: LOCAL_HOST_ID,
-    kind: 'windows',
-    pathStyle: 'windows',
-    summary: () => summary,
+    ...createLocalHost('windows', 'win32'),
     // A `/mnt/<drive>/…` path names a Windows drive; anything else already is
     // one, or is a Linux path this PC cannot open without knowing its
     // distribution (and that path belongs to a `WslHost`).
     toHostPath: (nativePath) => wslToWindowsPath(nativePath),
     toNativePath: (hostPath) => wslToWindowsPath(hostPath),
-    homeDir: async () => {
-      const home = homedir()
-      return { host: home, native: home }
-    },
-    prepare: async () => undefined,
-    retainSession: () => undefined,
-    releaseSession: () => undefined,
-    agentIntegration: () => null,
-    launchTarget: () => ({ kind: 'windows' }),
-    cliRuntime: (_cli, runtime) => localCliRuntime(runtime),
-    async probeSubtrees(refs: readonly HostProcessRef[], deps?: SubtreeProbeDeps) {
-      const verdicts = await probeWindowsSubtrees(
-        refs.map((ref) => ref.rootPid),
-        deps,
-      )
-      const result = new Map<string, SubtreeLiveReason | null>()
-      for (const ref of refs) {
-        if (verdicts.has(ref.rootPid)) result.set(ref.sessionId, verdicts.get(ref.rootPid) ?? null)
-      }
-      return result
-    },
-    killSessionSurvivors: (cliSessionId) =>
-      killCliSessionSurvivors(cliSessionId, { platform: 'win32', host: { pathStyle: 'windows' } }),
-    detectClis: (requests, options = {}) =>
-      detectCliBatch(
-        requests.map(({ cli, runtime }) => ({ cli, runtime: localCliRuntime(runtime) })),
-        { platform: 'win32', ...(options.force ? { force: true } : {}) },
-      ),
-    runCommand: (argv, options) =>
-      runSpawnDescriptor(
-        { file: argv[0] ?? '', args: argv.slice(1) },
-        { timeoutMs: options.timeoutMs, ...(options.cwd ? { cwd: options.cwd } : {}) },
-      ),
+    probeSubtrees: (refs, deps) => bySession(refs, (pids) => probeWindowsSubtrees(pids, deps)),
     // The real git.exe rather than Git for Windows' launcher; see git-executable.ts.
     runGit: (cwd, args, options) => {
       const env = { ...process.env, ...options.env }
@@ -86,6 +35,5 @@ export function createWindowsHost(): ExecutionHost {
         { didNotStart: (outcome) => outcome.spawnFailed === true },
       )
     },
-    dispose: async () => undefined,
   }
 }

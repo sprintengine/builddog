@@ -1,4 +1,5 @@
 import type { SavedSshEnvironment } from '../../../shared/ssh-environments'
+import { errorMessage } from '../../../shared/errors'
 
 // When a chat's own container is stopped (docs/design/container-chats.md): it
 // is stopped, never removed, while its chat rests, since the chat's history
@@ -168,9 +169,7 @@ export function startChatContainerRest(deps: ChatContainerRestDeps): { check(): 
         .list()
         .map((saved) =>
           checkOne(saved).catch((error: unknown) =>
-            deps.log?.(
-              `Could not tell whether ${saved.container?.name ?? saved.id} rests: ${error instanceof Error ? error.message : String(error)}`,
-            ),
+            deps.log?.(`Could not tell whether ${saved.container?.name ?? saved.id} rests: ${errorMessage(error)}`),
           ),
         ),
     )

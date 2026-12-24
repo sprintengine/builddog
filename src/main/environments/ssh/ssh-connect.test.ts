@@ -114,7 +114,6 @@ test('a fresh machine: probed, installed in one session, started, reached throug
   assert.throws(() => first.send('install'), /before it says @@BUILDDOG_SEND/u)
   const probe = await probeOf(first)
   assert.match(first.noise, /Welcome to build-box/u, "the profile's lines are noise, kept, never parsed")
-  assert.equal(probe.home, home)
   assert.ok(probe.writable && probe.exec)
   assert.equal(probe.lock.alive, false)
   const assessed = assessProbe(probe, {

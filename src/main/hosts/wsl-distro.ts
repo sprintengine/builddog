@@ -88,12 +88,19 @@ let defaultDistroInFlight: Promise<string | null> | null = null
 
 export type WslListRunner = () => Promise<string | null>
 
-async function runWslList(): Promise<string | null> {
+async function runWslList(how: readonly string[] = ['--verbose']): Promise<string | null> {
   const outcome = await runSpawnDescriptor(
-    { file: 'wsl.exe', args: ['--list', '--verbose'] },
+    { file: 'wsl.exe', args: ['--list', ...how] },
     { timeoutMs: LIST_TIMEOUT_MS, decodeStdout: decodeWslOutput, decodeStderr: decodeWslOutput },
   )
   return outcome.code === 0 && !outcome.timedOut ? outcome.stdout : null
+}
+
+/** Keeps the default a listing names; none named is asked again as soon as a failure is. */
+function rememberDefault(distros: readonly WslDistro[], now: number): string | null {
+  const value = distros.find((distro) => distro.isDefault)?.name ?? null
+  defaultDistroCache = { value, expiresAt: now + (value ? DEFAULT_DISTRO_TTL_MS : DEFAULT_DISTRO_FAILURE_TTL_MS) }
+  return value
 }
 
 /**
@@ -111,12 +118,7 @@ export async function resolveDefaultWslDistro(
   const runList = deps.runList ?? runWslList
   const lookup = (async () => {
     const text = await runList().catch(() => null)
-    const value = text === null ? null : (parseWslListVerbose(text).find((distro) => distro.isDefault)?.name ?? null)
-    defaultDistroCache = {
-      value,
-      expiresAt: now() + (value ? DEFAULT_DISTRO_TTL_MS : DEFAULT_DISTRO_FAILURE_TTL_MS),
-    }
-    return value
+    return rememberDefault(text === null ? [] : parseWslListVerbose(text), now())
   })()
   defaultDistroInFlight = lookup
   try {
@@ -169,13 +171,7 @@ export async function listWslDistros(
     const distros = text === null ? null : parseWslListVerbose(text)
     const listing: WslListing = { distros, at: now() }
     listingCache = listing
-    if (distros) {
-      const value = distros.find((distro) => distro.isDefault)?.name ?? null
-      defaultDistroCache = {
-        value,
-        expiresAt: now() + (value ? DEFAULT_DISTRO_TTL_MS : DEFAULT_DISTRO_FAILURE_TTL_MS),
-      }
-    }
+    if (distros) rememberDefault(distros, now())
     return listing
   })()
   listingInFlight = read
@@ -193,15 +189,7 @@ export async function listWslDistros(
  * name) or when WSL did not answer. Never cached, and it boots nothing.
  */
 export async function listRunningWslDistros(deps: { runList?: WslListRunner } = {}): Promise<string[]> {
-  const runList =
-    deps.runList ??
-    (async () => {
-      const outcome = await runSpawnDescriptor(
-        { file: 'wsl.exe', args: ['--list', '--running', '--quiet'] },
-        { timeoutMs: LIST_TIMEOUT_MS, decodeStdout: decodeWslOutput, decodeStderr: decodeWslOutput },
-      )
-      return outcome.code === 0 && !outcome.timedOut ? outcome.stdout : null
-    })
+  const runList = deps.runList ?? (() => runWslList(['--running', '--quiet']))
   const text = await runList().catch(() => null)
   if (text === null) return []
   return text
@@ -224,9 +212,12 @@ export function primeDefaultWslDistro(platform: NodeJS.Platform = process.platfo
 
 /** The distribution a WSL process for `cwd` runs in, as far as is known now. */
 export function wslDistroForPath(cwd: string | undefined): string | null {
-  const fromPath = cwd ? distroOfUncPath(cwd) : null
-  if (fromPath && isValidWslDistroName(fromPath)) return fromPath
-  return knownDefaultWslDistro()
+  return distroNamedBy(cwd) ?? knownDefaultWslDistro()
+}
+
+function distroNamedBy(cwd: string | undefined): string | null {
+  const distro = cwd ? distroOfUncPath(cwd) : null
+  return distro && isValidWslDistroName(distro) ? distro : null
 }
 
 /** `wslDistroForPath`, asking WSL for the default when it is not known yet. */
@@ -234,9 +225,7 @@ export async function resolveWslDistroForPath(
   cwd: string | undefined,
   deps: { runList?: WslListRunner } = {},
 ): Promise<string | null> {
-  const fromPath = cwd ? distroOfUncPath(cwd) : null
-  if (fromPath && isValidWslDistroName(fromPath)) return fromPath
-  return resolveDefaultWslDistro(deps)
+  return distroNamedBy(cwd) ?? resolveDefaultWslDistro(deps)
 }
 
 /** `-d <distro>`, or nothing when the distribution is not known. */

@@ -141,8 +141,6 @@ test('ssh -G output: the fields shown before a first connect', () => {
     proxyJump: 'bastion',
     strictHostKeyChecking: 'ask',
     forwardAgent: 'yes',
-    controlMaster: null,
-    userKnownHostsFile: '~/.ssh/known_hosts ~/.ssh/known_hosts2',
   })
   assert.equal(parseSshG('user dev\n'), null)
   assert.equal(parseSshG('hostname h\nuser u\nport 22\nproxyjump none\n')?.proxyJump, null)

@@ -21,7 +21,6 @@ import { afterAll, beforeAll, test } from 'vitest'
 
 import {
   appPayloadDigest,
-  buildAppPayload,
   buildBridgeScript,
   buildCommitScript,
   buildLaunchScript,
@@ -39,6 +38,7 @@ import {
   WSL_DATA_REL,
 } from './wsl-install'
 import { WSL_NODE_VERSION, wslNodeArch, wslNodePackage, type WslNodePackage } from './wsl-node-runtime'
+import { createHash } from 'node:crypto'
 import { gunzipSync, gzipSync } from 'node:zlib'
 
 let temp = ''
@@ -100,7 +100,7 @@ function install(archive: Buffer, digest: string, pkg: WslNodePackage) {
 }
 
 const payload = () =>
-  buildAppPayload([
+  streamedAppPayload([
     { dir: join(process.cwd(), 'resources', 'hooks'), into: 'hooks', filter: (path) => path.endsWith('.mjs') },
     {
       dir: join(process.cwd(), 'resources', 'automation'),
@@ -132,23 +132,26 @@ test('the architecture and archive choice follow what the distribution reports',
   assert.throws(() => buildLaunchScript({ appVersion: '0.4.0', nodeDigests: ['zz'], appDigest: 'ab' }), /hex/u)
 })
 
-test('a payload is the same bytes from the same files', () => {
+const bytesOf = async (packed: ReturnType<typeof payload>) => {
+  const chunks: Buffer[] = []
+  for await (const chunk of packed.body()) chunks.push(chunk as Buffer)
+  return Buffer.concat(chunks)
+}
+
+test('a payload is the same bytes from the same files', async () => {
   const first = payload()
   const second = payload()
   assert.equal(first.digest, second.digest)
-  assert.ok(first.tarGz.equals(second.tarGz))
+  assert.ok((await bytesOf(first)).equals(await bytesOf(second)))
 })
 
-test('the digest alone, and the payload gzipped as a stream, are the same digest and the same tar', async () => {
+test('the digest alone is the digest of the tar that the payload carries', async () => {
   const sources = [{ dir: join(process.cwd(), 'resources', 'hooks'), into: 'hooks' }]
-  const packed = buildAppPayload(sources)
   // Unchanged: a distribution or machine holding a tree marked with it is not sent it again.
+  const packed = streamedAppPayload(sources)
   assert.equal(appPayloadDigest(sources), packed.digest)
-  const streamed = streamedAppPayload(sources)
-  assert.equal(streamed.digest, packed.digest)
-  const chunks: Buffer[] = []
-  for await (const chunk of streamed.body()) chunks.push(chunk as Buffer)
-  assert.ok(gunzipSync(Buffer.concat(chunks)).equals(gunzipSync(packed.tarGz)))
+  const tar = gunzipSync(await bytesOf(packed))
+  assert.equal(createHash('sha256').update(tar).digest('hex'), packed.digest)
 })
 
 test.skipIf(!HAS_TAR)('a fresh distribution is told what to install, and installs Node atomically', async () => {

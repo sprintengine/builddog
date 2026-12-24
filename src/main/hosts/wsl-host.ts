@@ -66,6 +66,7 @@ import { WSL_DATA_REL } from './wsl-install'
 import { buildLauncherMcpServer, ensureStudioLauncher, launcherRefForHome } from '../integrations/launcher'
 import { recordIntegrationWrite } from '../integrations/ledger'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 /**
  * A git argument as Linux git reads it: a native absolute path (a worktree to
@@ -250,7 +251,7 @@ function failedRun(error: unknown): RunOutcome {
   return {
     code: 1,
     stdout: '',
-    stderr: error instanceof Error ? error.message : String(error),
+    stderr: errorMessage(error),
     timedOut: false,
     spawnFailed: true,
   }
@@ -631,7 +632,7 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
             options.force === true,
           )
         } catch (error) {
-          failure = error instanceof Error ? error.message : String(error)
+          failure = errorMessage(error)
         }
       }
       let next = 0

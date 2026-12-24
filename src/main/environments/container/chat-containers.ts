@@ -10,6 +10,7 @@ import type {
 import type { SavedSshEnvironment } from '../../../shared/ssh-environments'
 import { copy } from '../../../shared/copy'
 import { DEFAULT_AGENT_LAUNCH_CLI } from '../../../shared/launch-settings'
+import { errorMessage } from '../../../shared/errors'
 
 // A chat's own container (docs/design/container-chats.md): made for one chat
 // when the server asks the shell for it (`SHELL_METHODS.chatContainerCreate`),
@@ -125,12 +126,7 @@ export class ChatContainers {
         ...request.chat,
       } as Parameters<StudioClient['rpc']['conversation.create']>[0])
     } catch (error) {
-      return fail(
-        copy.main.environments.container.chatContainers.theChatDidNotStartIn(
-          where,
-          error instanceof Error ? error.message : String(error),
-        ),
-      )
+      return fail(copy.main.environments.container.chatContainers.theChatDidNotStartIn(where, errorMessage(error)))
     }
     const conversation = created.conversation
     // The server that the chat was started on is written down with it: only that one can say that it is gone.

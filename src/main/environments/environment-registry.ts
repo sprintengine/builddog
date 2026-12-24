@@ -17,7 +17,9 @@ import { studioCompatibility, type StudioProtocolWindow } from '../../../package
 import { localEnvironmentSource, type EnvironmentSource } from '../../shared/environment-keys'
 import { UNKNOWN_CONNECTION, type EnvironmentConnection, type EnvironmentEntry } from '../../shared/environments'
 import { isRecord } from '../../shared/records'
+import { errorMessage } from '../../shared/errors'
 import { writeFileAtomicSync } from '../../server/platform/atomic-file'
+import { readProtocolWindow } from './protocol-window'
 
 // The environments this desktop knows (the desktop as a client): every Studio
 // it can reach, each with the routes it reaches it by, best first.
@@ -136,7 +138,7 @@ export function createEnvironmentRegistry(options: {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
           writable = false
           options.log?.(
-            `${ENVIRONMENTS_FILENAME} could not be moved aside (${message(error)}); it is not written over.`,
+            `${ENVIRONMENTS_FILENAME} could not be moved aside (${errorMessage(error)}); it is not written over.`,
           )
           return
         }
@@ -157,7 +159,7 @@ export function createEnvironmentRegistry(options: {
     try {
       writeFileAtomicSync(path, `${JSON.stringify(body, null, 2)}\n`, { mode: 0o600, exactMode: true })
     } catch (error) {
-      options.log?.(`Could not write ${ENVIRONMENTS_FILENAME}: ${message(error)}`)
+      options.log?.(`Could not write ${ENVIRONMENTS_FILENAME}: ${errorMessage(error)}`)
     }
   }
 
@@ -278,7 +280,7 @@ export function createEnvironmentRegistry(options: {
       try {
         listener()
       } catch (error) {
-        options.log?.(`An environment listener threw: ${message(error)}`)
+        options.log?.(`An environment listener threw: ${errorMessage(error)}`)
       }
     }
   }
@@ -339,10 +341,11 @@ export function createEnvironmentRegistry(options: {
         const key = formatEnvironmentRoute(route)
         own.set(key, { ...connection })
         // A report with no window says nothing about it: what was heard stands.
-        if (!readWindow(window)) continue
-        heardByRoute.set(key, readWindow(window)!)
+        const heard = readProtocolWindow(window)
+        if (!heard) continue
+        heardByRoute.set(key, heard)
         const id = idOfRoute(key)
-        if (id && hear(id, window!)) heardNews = true
+        if (id && hear(id, heard)) heardNews = true
       }
       reported.set(kind, own)
       if (heardNews) persist()
@@ -371,10 +374,6 @@ function copy(entry: KnownEnvironment): KnownEnvironment {
   }
 }
 
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 function read(
   path: string,
   log: ((message: string) => void) | undefined,
@@ -385,7 +384,7 @@ function read(
     text = readFileSync(path, 'utf8')
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { stored, writable: true, malformed: false }
-    log?.(`Could not read ${ENVIRONMENTS_FILENAME} (${message(error)}); it is not written over this run.`)
+    log?.(`Could not read ${ENVIRONMENTS_FILENAME} (${errorMessage(error)}); it is not written over this run.`)
     return { stored, writable: false, malformed: false }
   }
   let parsed: unknown
@@ -408,21 +407,10 @@ function read(
       if (!isEnvironmentId(id) || !isRecord(entry)) continue
       const descriptor = readDescriptor(entry.descriptor)
       if (descriptor && descriptor.environmentId === id) stored.descriptors.set(id, descriptor)
-      const window = readWindow(entry.window)
+      const window = readProtocolWindow(entry.window)
       if (window) stored.windows.set(id, window)
     }
   return { stored, writable: true, malformed: false }
-}
-
-function readWindow(value: unknown): StudioProtocolWindow | null {
-  if (!isRecord(value)) return null
-  const { protocolVersion, minProtocolVersion } = value
-  return Number.isSafeInteger(protocolVersion) &&
-    Number.isSafeInteger(minProtocolVersion) &&
-    (protocolVersion as number) >= 1 &&
-    (minProtocolVersion as number) >= 1
-    ? { protocolVersion: protocolVersion as number, minProtocolVersion: minProtocolVersion as number }
-    : null
 }
 
 function readDescriptor(value: unknown): EnvironmentDescriptor | null {

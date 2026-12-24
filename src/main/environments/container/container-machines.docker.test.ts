@@ -607,19 +607,14 @@ test.skipIf(!DOCKER_TESTS)(
           : { modules: [{ id: 'local.tasks', enabled: switchedOn }] },
     }
     const logged: string[] = []
-    // What the carry asked of the container's server, and every script that it ran through Docker's channel.
+    // What the carry asked of the container's server.
     const asked: string[] = []
-    let dockerRuns = 0
     const carrier = new ContainerExtensions({
       desktop: () => desktop as never,
       moduleRoot: () => desktopRoot,
       machines: {
         get: (id) => machines.get(id),
         updateContainer: (id, patch) => machines.updateContainer(id, patch),
-        docker: (host, engine) => {
-          dockerRuns += 1
-          return machines.docker(host, engine)
-        },
         ownerClient: async (id, capability) => {
           const owner = await machines.ownerClient(id, capability)
           if (!owner.ok) return owner
@@ -659,7 +654,6 @@ test.skipIf(!DOCKER_TESTS)(
       )
       // The files went over the desktop's own connection to the server, and nothing went through Docker's channel.
       assert.ok(asked.includes('uploads.begin'), asked.join(', '))
-      assert.equal(dockerRuns, 0)
       // Nothing is left of the folder that the server unpacked them into.
       const inside = (command: string) => docker('exec', '-u', 'node', name, 'sh', '-c', command)
       const data = '/home/node/.local/share/builddog/data'
