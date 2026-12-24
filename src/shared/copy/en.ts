@@ -19530,7 +19530,7 @@ export const en = {
             whatItMayRun: 'What it may run',
             allowedToolsAndExecutables: (hasAllowedTools: boolean, hasExecutables: boolean) =>
               `${hasAllowedTools ? 'The skill itself lists these tools.' : 'This skill doesn’t list the tools it may use.'} ${hasExecutables ? 'It includes executable files, which an agent may run once it’s installed.' : 'It includes no executable files.'}`,
-            removing: 'Removing…',
+            thatDidNotComplete: 'Action failed. Try again.',
             remove: 'Remove',
             installing: 'Installing…',
             reinstall: 'Reinstall',
@@ -19559,6 +19559,7 @@ export const en = {
             install2: 'Install',
             dismiss: 'Dismiss',
             thatDidNotComplete: 'Action failed. Try again.',
+            removed: (name: string) => `${name} removed.`,
             thatSourceWasNotAdded: 'Couldn’t add that source.',
             couldnTReadYourSkill: "Couldn't read your skill sources.",
             nothingChangedTryAgainOr: 'Nothing changed. Try again, or add a source.',

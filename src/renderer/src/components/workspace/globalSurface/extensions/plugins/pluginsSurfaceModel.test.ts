@@ -160,31 +160,22 @@ test('pluginsSurfaceModel', async () => {
 
   run('installed state comes from our receipt, or from a hand-enabled Claude key', () => {
     const p = plugin('code-review')
-    assert.equal(
-      derivePluginInstallState([], SOURCE.id, p, 'claude-plugins-official', SOURCE.commitSha).kind,
-      'not-installed',
-    )
-    assert.equal(
-      derivePluginInstallState([record()], SOURCE.id, p, 'claude-plugins-official', SOURCE.commitSha).kind,
-      'installed',
-    )
+    assert.equal(derivePluginInstallState([], SOURCE, scanOf([p]), p).kind, 'not-installed')
+    assert.equal(derivePluginInstallState([record()], SOURCE, scanOf([p]), p).kind, 'installed')
     // The source moved on since the install: an update, from our own receipt only.
     assert.equal(
-      derivePluginInstallState([record()], SOURCE.id, p, 'claude-plugins-official', 'ffffff').kind,
+      derivePluginInstallState([record()], { ...SOURCE, commitSha: 'ffffff' }, scanOf([p]), p).kind,
       'update-available',
     )
     // Enabled by hand in .claude/settings.json: installed, never "update available".
     const foreign = record({ sourceId: '', commitSha: '', installedAt: '' })
     assert.equal(
-      derivePluginInstallState([foreign], SOURCE.id, p, 'claude-plugins-official', 'ffffff').kind,
+      derivePluginInstallState([foreign], { ...SOURCE, commitSha: 'ffffff' }, scanOf([p]), p).kind,
       'installed',
     )
     // A receipt from another source for a same-named plugin is not this one.
     const elsewhere = record({ sourceId: 'github:o/r', claudePluginKey: 'code-review@other' })
-    assert.equal(
-      derivePluginInstallState([elsewhere], SOURCE.id, p, 'claude-plugins-official', SOURCE.commitSha).kind,
-      'not-installed',
-    )
+    assert.equal(derivePluginInstallState([elsewhere], SOURCE, scanOf([p]), p).kind, 'not-installed')
   })
 
   run('a plugin the marketplace renamed is still the one you installed', () => {
@@ -302,8 +293,6 @@ test('pluginsSurfaceModel', async () => {
     })
     const plan = describeInstallPlan({
       plugin: p,
-      marketplaceName: 'claude-plugins-official',
-      marketplaceRepo: SOURCE.repo,
       harnesses: ['claude', 'codex', 'agents'],
     })
     assert.equal(plan.length, 3)
@@ -321,8 +310,6 @@ test('pluginsSurfaceModel', async () => {
     // No marketplace: the copy is the same.
     const noMarket = describeInstallPlan({
       plugin: p,
-      marketplaceName: '',
-      marketplaceRepo: SOURCE.repo,
       harnesses: ['claude'],
     })
     assert.match(noMarket[0].line, /copied into \.claude\/skills/)
@@ -333,8 +320,6 @@ test('pluginsSurfaceModel', async () => {
       plugin: plugin('h', {
         components: { ...emptyPluginComponents(), hooks: [{ event: 'Stop', matcher: '', command: 'x' }] },
       }),
-      marketplaceName: 'claude-plugins-official',
-      marketplaceRepo: SOURCE.repo,
       harnesses: ['claude'],
     })
     assert.match(claudeNothing[0].line, /Nothing is copied\. Its hooks won't be installed/)
@@ -343,8 +328,6 @@ test('pluginsSurfaceModel', async () => {
       plugin: plugin('h', {
         components: { ...emptyPluginComponents(), hooks: [{ event: 'Stop', matcher: '', command: 'x' }] },
       }),
-      marketplaceName: '',
-      marketplaceRepo: '',
       harnesses: ['codex'],
     })
     assert.match(hooksOnly[0].line, /Nothing to install\. Its hooks are made for Claude Code and don't work here/)
@@ -367,15 +350,11 @@ test('pluginsSurfaceModel', async () => {
           ],
         },
       }),
-      marketplaceName: '',
-      marketplaceRepo: '',
       harnesses: ['codex'],
     })
     assert.match(lspOnly[0].line, /Nothing to install\. Its LSP servers are made for Claude Code and don't work here/)
     const unread = describeInstallPlan({
       plugin: plugin('u', { componentsKnown: false }),
-      marketplaceName: 'm',
-      marketplaceRepo: 'o/r',
       harnesses: ['claude'],
     })
     assert.match(unread[0].line, /Shown once the plugin has loaded/)
@@ -490,12 +469,10 @@ test('pluginsSurfaceModel', async () => {
       skillDirNames: ['architect'],
       commitSha: 'oldcommit',
     })
+    const scan = scanOf([plugin('studio-skills')], { marketplaceName: 'builddog' })
+    assert.equal(derivePluginInstallState([installed], studio, scan, plugin('studio-skills')).kind, 'update-available')
     assert.equal(
-      derivePluginInstallState([installed], studio.id, plugin('studio-skills'), 'builddog', studio.commitSha).kind,
-      'update-available',
-    )
-    assert.equal(
-      derivePluginInstallState([installed], studio.id, plugin('studio-skills'), 'builddog', 'oldcommit').kind,
+      derivePluginInstallState([installed], { ...studio, commitSha: 'oldcommit' }, scan, plugin('studio-skills')).kind,
       'installed',
       'the same commit is not an update, and no file is rewritten until the person accepts',
     )

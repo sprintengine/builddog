@@ -108,6 +108,7 @@ export function SkillsCatalogue({
   landing = null,
   onLanded,
   add,
+  onSourceAdded,
   addNotice,
   onDismissAddNotice,
   onUseSkillInNewAgent,
@@ -126,6 +127,8 @@ export function SkillsCatalogue({
   landing?: CatalogueLanding | null
   onLanded?: () => void
   add: CatalogueAddMenu
+  /** A recommended source was added: list it, with its scan, and open its tab. */
+  onSourceAdded: (source: SkillSource, scan: ScanResult) => void
   /** A source that could not be added — stated where the person is looking. */
   addNotice: string | null
   onDismissAddNotice: () => void
@@ -140,7 +143,6 @@ export function SkillsCatalogue({
     error: string | null
   } | null>(null)
   const [inventoryNonce, setInventoryNonce] = useState(0)
-  const [skillMessage, setSkillMessage] = useState<string | null>(null)
   // A deep link that could not be honoured in full, said once where the
   // person landed instead.
   const [landingNotice, setLandingNotice] = useState<string | null>(null)
@@ -281,17 +283,28 @@ export function SkillsCatalogue({
   // dir that holds a copy. The outcome is stated: a removal that failed must
   // never leave the row looking gone.
   const removeSkill = useCallback(
-    async (dirName: string): Promise<void> => {
-      setSkillMessage(null)
+    async (sourceId: string, dirName: string): Promise<void> => {
+      setReport(null)
       try {
         const result = await agentSkillsApi.skillsUninstall({ workspaceRoot, dirName })
-        setSkillMessage(result.ok ? `${dirName} removed.` : result.message)
+        setReport(
+          result.ok
+            ? {
+                sourceId,
+                outcome: {
+                  text: appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.removed(dirName),
+                  tone: 'info',
+                },
+                error: null,
+              }
+            : { sourceId, outcome: null, error: result.message },
+        )
         if (result.ok) {
           setInventoryNonce((count) => count + 1)
           sources.refreshInstalled()
         }
       } catch (error) {
-        setSkillMessage(describe(error))
+        setReport({ sourceId, outcome: null, error: describe(error) })
       }
     },
     [sources, workspaceRoot],
@@ -459,9 +472,10 @@ export function SkillsCatalogue({
     [installSkill, installing, openSkill, pluginsBySource, sourceById],
   )
 
-  // A report belongs to the source it happened on. Under a search the rows of
+  // A report belongs to the source it happened on, or to none for a removal on
+  // the Installed tab. Under a search the rows of
   // every source are on screen, so every source's report is too.
-  const thisReport = report && (searching || report.sourceId === activeSource?.id) ? report : null
+  const thisReport = report && (searching || report.sourceId === (activeSource?.id ?? NO_SOURCE)) ? report : null
 
   const head = crossSearch ? (
     <CatalogueHead name="All sources" stateLine={crossSourceStateLine(crossSearch)} />
@@ -554,7 +568,6 @@ export function SkillsCatalogue({
           }
         />
       ) : null}
-      {skillMessage ? <InlineNotice tone="warn">{skillMessage}</InlineNotice> : null}
     </>
   )
 
@@ -592,18 +605,12 @@ export function SkillsCatalogue({
             kinds={['skill']}
             sourceGrouping={{ sources: sources.sources, records: sources.installedPlugins }}
             paging={{ noun: 'skill', query }}
-            onRemoveSkill={(dirName) => void removeSkill(dirName)}
+            onRemoveSkill={(dirName) => void removeSkill(NO_SOURCE, dirName)}
             onUseSkillInNewAgent={onUseSkillInNewAgent}
           />
           {/* Where somebody stands when they have run out of skills to install:
               under what they have, the places to get more. */}
-          <RecommendedSources
-            existingSources={sources.sources}
-            onAdded={(sourceId) => {
-              sources.refreshSources()
-              onSelectTab(sourceId)
-            }}
-          />
+          <RecommendedSources existingSources={sources.sources} onAdded={onSourceAdded} />
         </div>
       )
     }
@@ -661,10 +668,15 @@ export function SkillsCatalogue({
         onInstallForUse={() => installSkill(openSource, opened.id)}
         onRemove={
           sources.installedDirNames.has(skillDirName(opened.id))
-            ? () => void removeSkill(skillDirName(opened.id))
+            ? () => void removeSkill(openSource.id, skillDirName(opened.id))
             : undefined
         }
-        onClose={() => setOpenSkill(null)}
+        error={report?.sourceId === openSource.id ? report.error : null}
+        onClose={() => {
+          // The page showed its own failure, so the list under it does not repeat it.
+          if (report?.error) setReport(null)
+          setOpenSkill(null)
+        }}
       />
     ) : null
 

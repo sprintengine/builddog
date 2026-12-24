@@ -56,7 +56,6 @@ test('PluginsSurface', async () => {
       <PluginDetailPane
         source={SOURCE}
         shape="claude-marketplace"
-        marketplaceName="claude-plugins-official"
         plugin={plugin('security-guidance', {
           components: {
             ...emptyPluginComponents(),

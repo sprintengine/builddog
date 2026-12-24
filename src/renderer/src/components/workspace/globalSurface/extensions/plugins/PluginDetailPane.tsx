@@ -49,7 +49,6 @@ import { copy } from '../../../../../../../shared/copy'
 export type PluginDetailPaneProps = {
   source: SkillSource
   shape: SourceShape
-  marketplaceName: string
   plugin: ScannedPlugin
   /** Set while a linked plugin's own repository is being read. */
   reading: boolean
@@ -89,12 +88,7 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
   const titleId = 'plugin-detail-title'
   const external = pluginExternalUrl(plugin, props.source)
   const hooks = plugin.components.hooks
-  const plan = describeInstallPlan({
-    plugin,
-    marketplaceName: props.marketplaceName,
-    marketplaceRepo: props.source.kind === 'github' ? props.source.repo : '',
-    harnesses: props.harnesses,
-  })
+  const plan = describeInstallPlan({ plugin, harnesses: props.harnesses })
   const filesPlan = describePluginFilesPlan(plugin)
   const origin = plugin.origin
   const installed = props.install.kind !== 'not-installed'

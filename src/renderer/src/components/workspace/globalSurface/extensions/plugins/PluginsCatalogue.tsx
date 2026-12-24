@@ -98,7 +98,6 @@ import {
   derivePluginInstallState,
   derivePluginRows,
   findPlugin,
-  pluginCommit,
   summarizePluginInstall,
   type PluginListItem,
 } from './pluginsSurfaceModel'
@@ -163,6 +162,7 @@ export function PluginsCatalogue({
   landing = null,
   onLanded,
   add,
+  onSourceAdded,
   addNotice,
   onDismissAddNotice,
   onAddMcpServers,
@@ -186,6 +186,8 @@ export function PluginsCatalogue({
   landing?: CatalogueLanding | null
   onLanded?: () => void
   add: CatalogueAddMenu
+  /** A recommended source was added: list it, with its scan, and open its tab. */
+  onSourceAdded: (source: SkillSource, scan: ScanResult) => void
   /** A source that could not be added — stated where the person is looking. */
   addNotice: string | null
   onDismissAddNotice: () => void
@@ -1141,13 +1143,7 @@ export function PluginsCatalogue({
           />
           {/* Where somebody stands when they have run out of plugins to
               install: under what they have, the places to get more. */}
-          <RecommendedSources
-            existingSources={sources.sources}
-            onAdded={(sourceId) => {
-              sources.refreshSources()
-              onSelectTab(sourceId)
-            }}
-          />
+          <RecommendedSources existingSources={sources.sources} onAdded={onSourceAdded} />
         </div>
       )
     }
@@ -1212,16 +1208,9 @@ export function PluginsCatalogue({
   const openSource = openRow?.kind === 'plugin' ? (sourceById.get(openRow.sourceId) ?? null) : null
   const openScan = openRow?.kind === 'plugin' ? readyScan(openRow.sourceId) : null
   const openPlugin = openScan && openRow?.kind === 'plugin' ? findPlugin(openScan, openRow.id) : null
-  const marketplaceName = openScan?.marketplaceName ?? ''
   const openInstall =
-    openSource && openPlugin
-      ? derivePluginInstallState(
-          sources.installedPlugins,
-          openSource.id,
-          openPlugin,
-          marketplaceName,
-          pluginCommit(openPlugin, openSource),
-        )
+    openSource && openScan && openPlugin
+      ? derivePluginInstallState(sources.installedPlugins, openSource, openScan, openPlugin)
       : { kind: 'not-installed' as const }
   const openInstallRecord = openInstall.kind === 'not-installed' ? null : openInstall.record
 
@@ -1240,7 +1229,6 @@ export function PluginsCatalogue({
     <PluginDetailPane
       source={openSource}
       shape={scanShape(openScan)}
-      marketplaceName={marketplaceName}
       plugin={openPlugin}
       reading={reading === openPlugin.id}
       readError={readError?.pluginId === openPlugin.id ? readError.message : null}

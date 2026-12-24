@@ -20,6 +20,7 @@ import { INSTALL_SKILL_LABEL } from '../../../../../../../shared/skills'
 import {
   Badge,
   DefinitionList,
+  InlineNotice,
   LinkButton,
   OutlineButton,
   PrimaryButton,
@@ -46,6 +47,7 @@ export function SkillPage({
   installed,
   installing,
   availability,
+  error = null,
   workspaceRoot = null,
   onInstall,
   onInstallInWorkspace,
@@ -60,6 +62,8 @@ export function SkillPage({
   installed: boolean
   installing: boolean
   availability: SkillInstallAvailability
+  /** Why the last install or removal from this page failed: the list's own notice is behind the dialog. */
+  error?: string | null
   /** The workspace the skill would be used in. Null when no folder is open. */
   workspaceRoot?: string | null
   /** Install for every agent in every chat and project — the default. */
@@ -107,6 +111,15 @@ export function SkillPage({
         />
       </div>
       <div>
+        {error ? (
+          <div className="px-6 pt-3">
+            <InlineNotice
+              tone="error"
+              title={appCopy.workspace.globalSurface.extensions.skills.skillPage.thatDidNotComplete}
+              hint={error}
+            />
+          </div>
+        ) : null}
         <ModalFooter>
           {installed ? (
             <span className="text-meta font-medium text-[color:var(--accent-primary)]">
@@ -115,9 +128,7 @@ export function SkillPage({
           ) : null}
           {installed && onRemove ? (
             <OutlineButton size="md" onClick={onRemove} disabled={installing}>
-              {installing
-                ? appCopy.workspace.globalSurface.extensions.skills.skillPage.removing
-                : appCopy.workspace.globalSurface.extensions.skills.skillPage.remove}
+              {appCopy.workspace.globalSurface.extensions.skills.skillPage.remove}
             </OutlineButton>
           ) : null}
           {/* Installing is no longer the end of the page. Once the skill is in

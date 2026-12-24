@@ -81,7 +81,7 @@ export function AddSkillSourceModal({
   addedRepos?: readonly string[]
   onClose: () => void
   /** A source landed in the list; the surface reloads and opens it. */
-  onAdded: (source: SkillSource) => void
+  onAdded: (source: SkillSource, scan: ScanResult) => void
   /** The just-added source was removed again. */
   onRemoved: () => void
   /** Discover's code search needs a GitHub token, which is set in Settings. */
@@ -126,7 +126,7 @@ export function AddSkillSourceModal({
         scan: result.scan,
         mergedIntoBuiltin: result.mergedIntoBuiltin === true,
       })
-      onAdded(result.source)
+      onAdded(result.source, result.scan)
     } catch (error) {
       setPhase({ kind: 'failed', message: error instanceof Error ? error.message : String(error) })
     }

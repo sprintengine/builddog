@@ -29,7 +29,12 @@
 import React, { useCallback, useEffect, useMemo, useState, type JSX } from 'react'
 
 import type { McpServerConfig, WorkspaceSkill } from '../../../../../../shared/electron-api'
-import { LOCAL_SKILL_SOURCE_ID_PREFIX, type SkillHarness, type SkillSource } from '../../../../../../shared/skills'
+import {
+  LOCAL_SKILL_SOURCE_ID_PREFIX,
+  type ScanResult,
+  type SkillHarness,
+  type SkillSource,
+} from '../../../../../../shared/skills'
 import { SKILL_PACK_HARNESSES } from '../../../../../../shared/skill-harnesses'
 import type { AgentComposerConnector } from '../../agentComposer/useAgentComposer'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
@@ -203,8 +208,13 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
   // The query is deliberately KEPT: the tab is selected, which is what reads
   // the new source, and a search that was on when the person went and added a
   // source is a search they want the new source's answer to.
+  //
+  // The scan the add returned is taken as it is: a source that was in the list
+  // before (added again, or a built-in one) has a scan here already, which the
+  // refresh keeps.
   const openAddedSource = useCallback(
-    (source: SkillSource) => {
+    (source: SkillSource, scan: ScanResult) => {
+      sources.applySync(source, scan)
       sources.refreshSources()
       setTabId(source.id)
     },
@@ -244,7 +254,7 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
       setAddError(result.message)
       return
     }
-    openAddedSource(result.source)
+    openAddedSource(result.source, result.scan)
   }, [openAddedSource, sources.sources])
 
   const add = useMemo(
@@ -286,6 +296,7 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
           landing={landing}
           onLanded={landed}
           add={add}
+          onSourceAdded={openAddedSource}
           addNotice={addError}
           onDismissAddNotice={() => setAddError(null)}
           onUseSkillInNewAgent={useSkillInNewAgent}
@@ -303,6 +314,7 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
           landing={landing}
           onLanded={landed}
           add={add}
+          onSourceAdded={openAddedSource}
           addNotice={addError}
           onDismissAddNotice={() => setAddError(null)}
           onAddMcpServers={addMcpServers}

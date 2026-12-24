@@ -30,7 +30,7 @@ import React, { useCallback, useEffect, useState, type JSX } from 'react'
 
 import type { HostedSource } from '../../../../../../../shared/electron-api'
 import { recommendedSourcesToAdd } from '../../../../../../../shared/hosted-sources-feed'
-import { skillSourceMonogram, type SkillSource } from '../../../../../../../shared/skills'
+import { skillSourceMonogram, type ScanResult, type SkillSource } from '../../../../../../../shared/skills'
 import { GhostButton, InlineNotice, SettingCard, Spinner } from '../../../../ui'
 import { ConnectorRow, ConnectorSectionHeading } from '../../../../panels/ConnectorsPanel/ConnectorRow'
 import { SourceMonogram } from '../skills/SourceMonogram'
@@ -72,8 +72,8 @@ export function RecommendedSources({
 }: {
   /** Every source this studio holds, as `listSources` returns them. */
   existingSources: readonly SkillSource[]
-  /** The source that was just added, so the caller can refresh and open it. */
-  onAdded: (sourceId: string) => void
+  /** The source that was just added and its scan, so the caller can list and open it. */
+  onAdded: (source: SkillSource, scan: ScanResult) => void
 }): JSX.Element | null {
   const [load, setLoad] = useState<FeedLoad>({ status: 'loading' })
   const [busyRepo, setBusyRepo] = useState<string | null>(null)
@@ -117,7 +117,7 @@ export function RecommendedSources({
           setFailure({ repo: source.repo, message: result.message })
           return
         }
-        onAdded(result.source.id)
+        onAdded(result.source, result.scan)
       } catch (error) {
         setFailure({ repo: source.repo, message: error instanceof Error ? error.message : String(error) })
       } finally {
