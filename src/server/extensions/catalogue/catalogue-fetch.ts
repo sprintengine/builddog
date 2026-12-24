@@ -1,3 +1,4 @@
+import { errorMessage } from '../../../shared/errors'
 import { readFile, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
@@ -131,30 +132,31 @@ export async function readPublicFile(
       throw controller.signal.aborted ? error : unreachable(parsed.host, error)
     })
     if (!response.ok) throw new Error(words.answeredHTTP(url, response.status))
-    const declared = Number(response.headers.get('content-length') ?? '0')
-    if (Number.isFinite(declared) && declared > maxBytes) {
-      controller.abort()
-      throw new Error(tooLarge)
-    }
-    const reader = response.body?.getReader()
-    if (!reader) return Buffer.alloc(0)
-    const chunks: Uint8Array[] = []
-    let total = 0
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      total += value.byteLength
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => undefined)
-        controller.abort()
-        throw new Error(tooLarge)
-      }
-      chunks.push(value)
-    }
-    return Buffer.concat(chunks, total)
+    return await readCappedBody(response, maxBytes, tooLarge)
   } finally {
     clearTimeout(timer)
   }
+}
+
+/**
+ * A response's body, refused with `tooLarge` past `maxBytes`: by its declared
+ * length, or while it arrives. A refused download is cancelled there and then.
+ */
+export async function readCappedBody(response: Response, maxBytes: number, tooLarge: string): Promise<Buffer> {
+  const reader = response.body?.getReader()
+  if (!reader) return Buffer.alloc(0)
+  const chunks: Uint8Array[] = []
+  let total = 0
+  let past = Number(response.headers.get('content-length') ?? '0') > maxBytes
+  while (!past) {
+    const { done, value } = await reader.read()
+    if (done) return Buffer.concat(chunks, total)
+    total += value.byteLength
+    past = total > maxBytes
+    chunks.push(value)
+  }
+  await reader.cancel().catch(() => undefined)
+  throw new Error(tooLarge)
 }
 
 const CERTIFICATE_CODES = new Set([
@@ -221,7 +223,7 @@ export async function fetchCatalogueJson(
   try {
     return JSON.parse(text) as unknown
   } catch (error) {
-    throw new Error(words.isNotJSON(url, error instanceof Error ? error.message : String(error)))
+    throw new Error(words.isNotJSON(url, errorMessage(error)))
   }
 }
 
@@ -272,9 +274,7 @@ export async function fetchGitCatalogue(
     try {
       return { raw: JSON.parse(bytes.toString('utf8')) as unknown, fetched }
     } catch (error) {
-      throw new Error(
-        words.isNotJSON2(ADDED_CATALOGUE_FILENAME, error instanceof Error ? error.message : String(error)),
-      )
+      throw new Error(words.isNotJSON2(ADDED_CATALOGUE_FILENAME, errorMessage(error)))
     }
   } catch (error) {
     await fetched.dispose()

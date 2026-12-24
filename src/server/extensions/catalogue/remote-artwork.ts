@@ -3,6 +3,7 @@ import { isIP } from 'node:net'
 import { copy } from '../../../shared/copy'
 import { policyAllows } from '../../../shared/policy/policy-limits'
 import { machinePolicy } from '../../policy/machine-policy'
+import { readCappedBody } from './catalogue-fetch'
 
 const words = copy.server.extensions.catalogue.remoteArtwork
 
@@ -89,23 +90,7 @@ export function createRemoteArtwork(deps: { fetch?: typeof fetch; now?: () => nu
         if (!response.ok) throw new Error(words.answered(response.status))
         const mime = (response.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
         if (!IMAGE_TYPES.has(mime)) throw new Error(words.notAnImage)
-        const declared = Number(response.headers.get('content-length') ?? '0')
-        if (Number.isFinite(declared) && declared > MAX_BYTES) throw new Error(words.tooLarge)
-        const reader = response.body?.getReader()
-        const chunks: Uint8Array[] = []
-        let total = 0
-        for (;;) {
-          if (!reader) break
-          const { done, value } = await reader.read()
-          if (done) break
-          total += value.byteLength
-          if (total > MAX_BYTES) {
-            await reader.cancel().catch(() => undefined)
-            throw new Error(words.tooLarge)
-          }
-          chunks.push(value)
-        }
-        return { mime, bytes: Buffer.concat(chunks) }
+        return { mime, bytes: await readCappedBody(response, MAX_BYTES, words.tooLarge) }
       }
     } finally {
       clearTimeout(timer)
