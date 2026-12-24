@@ -12837,10 +12837,6 @@ export const en = {
     // src/renderer/src/components/settings/ThirdPartyModuleList.tsx
     thirdPartyModuleList: {
       approved: 'Approved',
-      contentOnly: 'Content only',
-      needsApproval: 'Needs approval',
-      cannotBeApproved: 'Can’t be approved',
-      invalidSignature: 'Invalid signature',
       noSpecialAccess: 'No special access.',
       updateToV: 'Update to v',
       details: 'Details',
