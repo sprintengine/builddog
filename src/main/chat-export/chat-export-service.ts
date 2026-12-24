@@ -9,6 +9,7 @@ import { paperSizeForRegion } from './chat-export-format'
 import { buildChatExportHtml } from './chat-export-html'
 import { writeChatExportMarkdown } from './chat-export-markdown'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // Export chat, the shell's half: the chat as its Studio read it is built into
 // the export's model, and then either the person is asked where to save and
@@ -79,7 +80,7 @@ export async function runChatExport(input: ChatExportInput, deps: ChatExportDeps
   } catch (error) {
     return {
       ok: false,
-      message: error instanceof Error ? error.message : copy.main.chatExport.chatExportService.theFileCouldNotBe,
+      message: errorMessage(error, copy.main.chatExport.chatExportService.theFileCouldNotBe),
     }
   }
   return { ok: true, kind: 'saved', path, fileName: path.split(/[\\/]/u).at(-1) ?? fileName }

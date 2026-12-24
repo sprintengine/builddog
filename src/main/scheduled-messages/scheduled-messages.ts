@@ -26,6 +26,7 @@ import {
   type ScheduledMessageUpdate,
 } from '../../shared/scheduled-messages'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // Messages a person scheduled into an open chat, sent when their time comes.
 //
@@ -345,7 +346,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     writing = writing
       .then(() => deps.storage.write(body))
       .catch((error: unknown) => {
-        log(`Could not save the scheduled messages: ${error instanceof Error ? error.message : String(error)}`)
+        log(`Could not save the scheduled messages: ${errorMessage(error)}`)
       })
   }
 
@@ -389,7 +390,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     try {
       deps.release?.(carried, sent)
     } catch (error) {
-      log(`Could not let go of a held message's files: ${error instanceof Error ? error.message : String(error)}`)
+      log(`Could not let go of a held message's files: ${errorMessage(error)}`)
     }
   }
 
@@ -527,7 +528,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
           : []),
       )
     } catch (error) {
-      result = { ok: false, message: error instanceof Error ? error.message : String(error) }
+      result = { ok: false, message: errorMessage(error) }
     }
     entry.sending = undefined
     // Deleted while it was on its way: it went or it did not, and either way
@@ -758,10 +759,8 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     untilLimitReset?: UsageLimitProvider,
   ): ScheduledMessageHoldResult {
     // The same command again is the same message, still waiting or gone.
-    const scheduled = messages.find((entry) => entry.sources?.includes(source))
-    if (scheduled) return { ok: true, id: scheduled.id }
-    const gone = heldSources.get(source)
-    if (gone !== undefined) return { ok: true, id: gone }
+    const known = heldFrom(source)
+    if (known !== null) return { ok: true, id: known }
     const text = input.trim()
     if (!text) return { ok: false, reason: copy.main.scheduledMessages.scheduledMessages.aScheduledMessageNeedsWords }
     if (text.length > MAX_SCHEDULED_MESSAGE_LENGTH)
@@ -803,9 +802,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     const saved = readSaved(
       await deps.storage.read().catch((error: unknown) => {
         unreadable = true
-        log(
-          `The scheduled messages could not be read, so no change is saved until they can be: ${error instanceof Error ? error.message : String(error)}`,
-        )
+        log(`The scheduled messages could not be read, so no change is saved until they can be: ${errorMessage(error)}`)
         return null
       }),
     )
