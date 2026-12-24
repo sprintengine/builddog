@@ -3,6 +3,7 @@ import { join } from 'path'
 
 import { defaultUserModuleRoot } from './modules/user-module-registry'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 // The extensions folder. On a packaged install nothing tells a user where
 // installed extensions are kept, and the folder only exists once something has
@@ -42,7 +43,7 @@ function seedFolder(root: string, readme: string, errors: string[]): void {
     mkdirSync(root, { recursive: true })
   } catch (err) {
     // not-copy: These errors go only to a console warning at startup, which no window shows.
-    errors.push(`Could not create "${root}": ${formatError(err)}`)
+    errors.push(`Could not create "${root}": ${errorMessage(err)}`)
     return
   }
   const readmePath = join(root, EXTENSION_README_FILENAME)
@@ -51,10 +52,6 @@ function seedFolder(root: string, readme: string, errors: string[]): void {
     writeFileSync(readmePath, readme, 'utf8')
   } catch (err) {
     // not-copy: These errors go only to a console warning at startup, which no window shows.
-    errors.push(`Could not write "${readmePath}": ${formatError(err)}`)
+    errors.push(`Could not write "${readmePath}": ${errorMessage(err)}`)
   }
-}
-
-function formatError(err: unknown): string {
-  return err instanceof Error ? err.message : String(err)
 }

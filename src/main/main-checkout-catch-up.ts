@@ -13,6 +13,7 @@ import {
   revParseCommit,
   type SlotGitRunner,
 } from './worktree-pool/slot-git'
+import { errorMessage } from '../shared/errors'
 
 /**
  * A new chat started in a project's own checkout reads the code as it was
@@ -92,7 +93,7 @@ export function createMainCheckoutCatchUp(deps: MainCheckoutCatchUpDeps): MainCh
     if (!pending) {
       pending = catchUp(folder).catch((error: unknown) => ({
         kind: 'skipped' as const,
-        why: error instanceof Error ? error.message : String(error),
+        why: errorMessage(error),
       }))
       inFlight.set(key, pending)
       void pending.finally(() => inFlight.delete(key))

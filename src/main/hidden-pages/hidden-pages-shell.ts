@@ -3,54 +3,25 @@
 // from, and the lines they print. The Studio server reaches it over the
 // control channel (server/extensions/hidden-pages/hidden-page-bridge.ts).
 //
-// A document is kept here only when its bytes hash to the name that the
-// server sent it under, as a window's staged frame is, and the pages' session
-// serves nothing else.
+// The documents are kept as a window's staged frames are
+// (extension-frames/staged-documents.ts), and the pages' session serves
+// nothing else.
 
-import { createHash } from 'node:crypto'
-
-import { EXTENSION_FRAME_HASH_PATTERN } from '../../shared/extension-frames'
 import type { HiddenPageLogLine, HiddenPageShellAnswer, HiddenPageShellCall } from '../../shared/hidden-pages'
 import type { ShellHiddenPages } from '../../server/extensions/hidden-pages/hidden-page-bridge'
 import { copy } from '../../shared/copy'
+import { createStagedDocuments, type StagedDocuments } from '../extension-frames/staged-documents'
 import { createHiddenPageHost, type HiddenPageHost, type HiddenPageHostDeps } from './hidden-page-host'
 
 const words = copy.main.hiddenPages
 
-/** The largest document that the shell keeps: an extension's page may bundle a whole editor. */
-const MAX_DOCUMENT_BYTES = 32 * 1024 * 1024
-/** The documents kept, newest last. */
-const MAX_DOCUMENTS = 16
-
-export type HiddenPageDocuments = {
-  /** Keep a document under its hash; false when its bytes do not hash to it, or it is too large. */
-  put(hash: string, html: string): boolean
-  get(hash: string): string | undefined
-}
-
-export function createHiddenPageDocuments(): HiddenPageDocuments {
-  const documents = new Map<string, string>()
-  return {
-    put(hash, html) {
-      if (!EXTENSION_FRAME_HASH_PATTERN.test(hash)) return false
-      if (documents.get(hash) === html) {
-        documents.delete(hash)
-        documents.set(hash, html)
-        return true
-      }
-      if (Buffer.byteLength(html, 'utf8') > MAX_DOCUMENT_BYTES) return false
-      if (createHash('sha256').update(html, 'utf8').digest('hex') !== hash) return false
-      documents.delete(hash)
-      documents.set(hash, html)
-      while (documents.size > MAX_DOCUMENTS) documents.delete(documents.keys().next().value!)
-      return true
-    },
-    get: (hash) => documents.get(hash),
-  }
+/** The pages' documents: at most 16, each of at most 32 MiB, as an extension's page may bundle a whole editor. */
+export function createHiddenPageDocuments(): StagedDocuments {
+  return createStagedDocuments({ maxBytes: 32 * 1024 * 1024, maxDocuments: 16 })
 }
 
 export type HiddenPagesShellDeps = {
-  documents: HiddenPageDocuments
+  documents: StagedDocuments
   /** A fresh transport for one start of one page. */
   transport: (extensionId: string, pageId: string) => ReturnType<HiddenPageHostDeps['transport']>
   setTimer?: HiddenPageHostDeps['setTimer']
@@ -77,7 +48,7 @@ export function createHiddenPagesShell(deps: HiddenPagesShellDeps): ShellHiddenP
           // ran before, which other pages' documents may have pushed out of
           // the store since: put it back first.
           start: (document) => {
-            deps.documents.put(document.hash, document.html)
+            deps.documents.stage(document.hash, document.html)
             return transport.start(document)
           },
         }
@@ -95,7 +66,7 @@ export function createHiddenPagesShell(deps: HiddenPagesShellDeps): ShellHiddenP
 
   return {
     async call(request: HiddenPageShellCall): Promise<HiddenPageShellAnswer> {
-      if (request.html !== undefined && !deps.documents.put(request.hash, request.html))
+      if (request.html !== undefined && !deps.documents.stage(request.hash, request.html))
         return { ok: false, code: 'unavailable', message: words.documentMissing }
       const html = deps.documents.get(request.hash)
       if (html === undefined) return { ok: false, code: 'document_missing', message: words.documentMissing }

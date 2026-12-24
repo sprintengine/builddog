@@ -6,6 +6,7 @@ import type {
 import { isRecord } from '../shared/records'
 import { copy } from '../shared/copy'
 import type { GhRunner } from './github/gh'
+import { lastLines } from './last-lines'
 
 // The repositories that a forge tool's own sign-in reaches, a page at a time,
 // for first-run setup's clone step. Each forge is asked through its own tool
@@ -126,10 +127,6 @@ export function parseForgeRepositories(
 }
 
 /** The last few lines that a tool wrote, for a failure said in words. */
-function tail(output: string): string {
-  return output.trim().split('\n').slice(-2).join(' ').trim()
-}
-
 /** One page of the repositories that `forge`'s sign-in reaches, and where setup clones them. */
 export async function listForgeRepositories(
   forge: VersionControlForgeId,
@@ -146,7 +143,10 @@ export async function listForgeRepositories(
   if (result.code !== 0 || result.timedOut) {
     return {
       ok: false,
-      message: copy.setup.clone.service.couldNotList(provider, tail(result.stderr) || tail(result.stdout)),
+      message: copy.setup.clone.service.couldNotList(
+        provider,
+        lastLines(result.stderr, 2) || lastLines(result.stdout, 2),
+      ),
     }
   }
   const parsed = parseForgeRepositories(forge, result.stdout)

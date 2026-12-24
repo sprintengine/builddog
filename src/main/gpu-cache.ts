@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { errorMessage } from '../shared/errors'
 
 /**
  * Chromium keeps compiled shaders and GPU program binaries in the profile and
@@ -46,7 +47,7 @@ export function clearStaleGpuCaches(userDataPath: string, electronVersion: strin
   } catch (error) {
     console.warn('[gpu-cache] could not clear stale GPU caches', {
       electronVersion,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     })
   }
 }

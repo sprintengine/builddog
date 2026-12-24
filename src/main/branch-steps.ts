@@ -431,8 +431,9 @@ async function listUntracked(cwd: string): Promise<string[] | null> {
 
 async function countLines(absolutePath: string): Promise<number> {
   try {
+    // Asked before the read: an untracked video or archive may be gigabytes.
+    if ((await stat(absolutePath)).size > UNTRACKED_COUNT_LIMIT_BYTES) return 0
     const buffer = await readFile(absolutePath)
-    if (buffer.byteLength > UNTRACKED_COUNT_LIMIT_BYTES) return 0
     // A NUL byte near the start is git's own binary heuristic, and a binary file
     // has no lines to count.
     if (buffer.subarray(0, 8000).includes(0)) return 0

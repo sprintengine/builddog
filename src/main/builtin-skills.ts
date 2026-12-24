@@ -18,6 +18,7 @@ import { copyConfinedDirectory, realFolderPath, writeConfinedFile } from './conf
 import { isPathInsideOrEqual } from './path-containment'
 import { studioPlatform } from '../server/platform/platform'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 // The marker a managed copy carries. Exported because the attach path
 // (src/main/agent-skill-installer.ts) reads and writes the same file, and two
@@ -44,9 +45,9 @@ export type ManagedSkillManifest = {
 }
 
 /**
- * The skills the app ships, none at present. A module-registered skill
- * resolves beside them, and the launch path takes skill ids rather than
- * knowing any skill by name, so the list stays in place for the next one.
+ * The skills the app ships, none at present. The launch path takes skill ids
+ * rather than knowing any skill by name, so the list stays in place for the
+ * next one.
  */
 export const BUILTIN_SKILLS: BuiltinSkill[] = []
 
@@ -182,11 +183,6 @@ export function findBuiltinSkill(skillId: string): BuiltinSkill | null {
   return BUILTIN_SKILLS.find((skill) => skill.id === skillId) ?? null
 }
 
-/** The one lookup every skill consumer should use; the agent session service resolves a spawn request's `skill.id` through it. */
-export function resolveSkillById(skillId: string): BuiltinSkill | null {
-  return findBuiltinSkill(skillId)
-}
-
 function skillHarnesses(skill: BuiltinSkill): readonly SkillHarness[] {
   return skill.harnesses && skill.harnesses.length > 0 ? skill.harnesses : DEFAULT_HARNESSES
 }
@@ -229,10 +225,6 @@ export function builtinSkillSourceRoot(): string {
 export function createBuiltinSkillManager(options: BuiltinSkillManagerOptions = {}) {
   const sourceRoot = options.sourceRoot ?? builtinSkillSourceRoot()
   const listPlugins = options.listPlugins ?? (() => [])
-
-  function getSkill(id: string): BuiltinSkill | null {
-    return resolveSkillById(id)
-  }
 
   function getSourcePath(id: string): string {
     return join(sourceRoot, id)
@@ -393,7 +385,7 @@ export function createBuiltinSkillManager(options: BuiltinSkillManagerOptions = 
     skillId: string,
     options: SkillTargetOptions = {},
   ): Promise<BuiltinSkillStatus> {
-    const skill = getSkill(skillId)
+    const skill = findBuiltinSkill(skillId)
     if (!skill)
       return {
         ok: false,
@@ -621,7 +613,7 @@ export async function ensureSkillInstalled(
   skillId: string,
   options: { cli?: string } & SkillLaunchHost = {},
 ): Promise<EnsureSkillInstalledResult> {
-  if (!resolveSkillById(skillId)) {
+  if (!findBuiltinSkill(skillId)) {
     return { ok: false, status: 'unknown-skill', message: copy.main.builtinSkills.unknownSkill(skillId) }
   }
   const { cli, ...launch } = options
@@ -648,7 +640,7 @@ export async function ensureSkillInstalled(
     return {
       ok: false,
       status: 'install-failed',
-      message: error instanceof Error ? error.message : String(error),
+      message: errorMessage(error),
     }
   }
 }
@@ -665,7 +657,7 @@ export async function getSkillStatus(
   skillId: string,
   options: { cli?: string } & SkillLaunchHost = {},
 ): Promise<ModuleSkillStatusResult> {
-  if (!resolveSkillById(skillId)) {
+  if (!findBuiltinSkill(skillId)) {
     return { ok: false, status: 'unknown-skill', message: copy.main.builtinSkills.unknownSkill(skillId) }
   }
   const { cli, ...launch } = options
@@ -683,7 +675,7 @@ export async function getSkillStatus(
     return {
       ok: false,
       status: 'install-failed',
-      message: error instanceof Error ? error.message : String(error),
+      message: errorMessage(error),
     }
   }
 }

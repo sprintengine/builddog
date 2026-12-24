@@ -62,9 +62,6 @@
   "src/main/background-presence.ts": {
     "setInterval": 2
   },
-  "src/main/background-tray-electron.ts": {
-    "fs": 2
-  },
   "src/main/boolean-file-setting.ts": {
     "fs": 1
   },
@@ -79,7 +76,7 @@
     "setInterval": 1
   },
   "src/main/bundled-resources.ts": {
-    "fs": 6
+    "fs": 1
   },
   "src/main/capability-watcher.ts": {
     "fs": 1
@@ -233,7 +230,7 @@
     "fs": 2
   },
   "src/main/plugin-registry.ts": {
-    "fs": 7
+    "fs": 6
   },
   "src/main/private-socket-dir.ts": {
     "fs": 4

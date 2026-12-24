@@ -2,6 +2,7 @@ import type { AgentFailure } from '../../packages/conversation-protocol/src/fail
 import type { AgentState } from '../shared/agent-state'
 import type { ConversationPromptHookAs, ConversationSessionSummary } from '../shared/conversation-runtime'
 import { subagentAwaitsSignIn } from '../shared/conversation/subagentStatus'
+import { errorMessage } from '../shared/errors'
 
 // What a finished sign-in does for the sub-agents that waited for it. A
 // sub-agent whose CLI is not signed in ends as failed, and its parent's chat
@@ -112,7 +113,7 @@ export function createSubagentSignIns(deps: SubagentSignInDeps): SubagentSignIns
     try {
       sent = await deps.send(chat, task, `sign-in-resume:${chat.agentId}:${end.at}`, hookAs)
     } catch (error) {
-      sent = { ok: false, message: error instanceof Error ? error.message : String(error) }
+      sent = { ok: false, message: errorMessage(error) }
     }
     if (!sent.ok)
       deps.fail(chat, sent.message, {
@@ -138,7 +139,7 @@ export function createSubagentSignIns(deps: SubagentSignInDeps): SubagentSignIns
         carryOn(child).catch((error: unknown) =>
           deps.log(
             // not-copy: this only goes to the log, which no window shows.
-            `Sub-agent ${child.agentId} was not resumed after a sign-in: ${error instanceof Error ? error.message : String(error)}`,
+            `Sub-agent ${child.agentId} was not resumed after a sign-in: ${errorMessage(error)}`,
           ),
         ),
       ),

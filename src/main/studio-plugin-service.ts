@@ -33,6 +33,7 @@ import { dirname, join, resolve } from 'node:path'
 
 import type { PluginAgentStateSpec } from '../shared/plugin-manifest'
 import type { SkillHarness } from '../shared/skills'
+import { errorMessage } from '../shared/errors'
 import { AGENT_STATE_HOOK_SCRIPT_REL } from './agent-state'
 import {
   installStudioPlugin,
@@ -84,7 +85,6 @@ export type StudioPluginServiceOptions = {
 }
 
 type StudioPluginInstallRecord = {
-  workspaceRoot: string
   version: string
   claudePluginKey: string
   hookSettingsPath: string
@@ -163,20 +163,10 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
   async function answerHooksAcknowledgement(): Promise<string> {
     if (cachedAcknowledgement !== null) return cachedAcknowledgement
     const path = acknowledgementPath()
-    const existing = await readFile(path, 'utf8').catch(() => null)
-    if (existing !== null) {
-      try {
-        const parsed: unknown = JSON.parse(existing)
-        if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-          const at = (parsed as Record<string, unknown>).hooksAcknowledgedAt
-          if (typeof at === 'string' && at !== '') {
-            cachedAcknowledgement = at
-            return at
-          }
-        }
-      } catch {
-        // Fall through and answer it again.
-      }
+    const recorded = await readAcknowledgement(path)
+    if (recorded !== '') {
+      cachedAcknowledgement = recorded
+      return recorded
     }
     const at = new Date().toISOString()
     const temp = `${path}.${process.pid}.tmp`
@@ -197,7 +187,7 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
       warn(
         'BuildDog plugin acknowledgement not recorded',
         'The hook acknowledgement for the built-in plugin could not be written, so it will be answered again next run.',
-        describe(error),
+        errorMessage(error),
       )
     }
     cachedAcknowledgement = at
@@ -282,7 +272,6 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
     // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
     for (const warning of result.warnings) warn('BuildDog plugin install warning', warning)
     done.set(key, {
-      workspaceRoot,
       version: result.version,
       claudePluginKey: result.claudePluginKey || studioClaudePluginKey(),
       hookSettingsPath: result.hookSettingsPath,
@@ -313,7 +302,7 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
       next.catch(() => {}),
     )
     // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
-    await next.catch((error) => warn('BuildDog plugin install threw', describe(error)))
+    await next.catch((error) => warn('BuildDog plugin install threw', errorMessage(error)))
   }
 
   return {
@@ -330,12 +319,12 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
       if (root === '' || cachedVersion === null) return null
       return done.get(`${cachedVersion}::${root}`) ?? null
     },
-    hooksAcknowledgedAt: async () => cachedAcknowledgement ?? (await readAcknowledgementOnly(acknowledgementPath())),
+    hooksAcknowledgedAt: async () => cachedAcknowledgement ?? (await readAcknowledgement(acknowledgementPath())),
   }
 }
 
-/** Read the record without answering it — for a caller that only wants to display it. */
-async function readAcknowledgementOnly(path: string): Promise<string> {
+/** The recorded acknowledgement, or '' when there is none that reads. Never answers it. */
+async function readAcknowledgement(path: string): Promise<string> {
   const raw = await readFile(path, 'utf8').catch(() => null)
   if (raw === null) return ''
   try {
@@ -346,8 +335,4 @@ async function readAcknowledgementOnly(path: string): Promise<string> {
   } catch {
     return ''
   }
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

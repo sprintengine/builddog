@@ -3,6 +3,7 @@ import { dirname } from 'node:path'
 import type { KnowledgeBaseRepository } from '../../packages/studio-protocol/src/public'
 import { runGh, parseJsonDocument } from './github/branch-pull-request'
 import { runGitCommand } from './git-run'
+import { lastLines } from './last-lines'
 import type { GitOutcome } from '../server/agent-setup/knowledge-bases'
 
 // The git and `gh` calls behind a knowledge base kept as a GitHub repository
@@ -17,16 +18,6 @@ const LIST_TIMEOUT_MS = 20_000
 /** Never a prompt for a username or password: the person is not at this terminal. */
 const NO_PROMPT = { GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1' }
 
-function lastLine(text: string | undefined): string {
-  return (
-    (text ?? '')
-      .split(/\r?\n/u)
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .at(-1) ?? ''
-  )
-}
-
 export async function ghCloneRepository(repository: string, into: string): Promise<GitOutcome> {
   const outcome = await runGh(
     ['repo', 'clone', repository, into, '--', '--quiet'],
@@ -35,7 +26,7 @@ export async function ghCloneRepository(repository: string, into: string): Promi
   )
   if (outcome.ok) return { ok: true }
   if (outcome.reason === 'gh-missing') return { ok: false, message: '', missing: true }
-  return { ok: false, message: outcome.reason === 'timeout' ? '' : lastLine(outcome.stderr) }
+  return { ok: false, message: outcome.reason === 'timeout' ? '' : lastLines(outcome.stderr ?? '', 1) }
 }
 
 export async function gitCloneRepository(repository: string, into: string): Promise<GitOutcome> {
@@ -45,14 +36,14 @@ export async function gitCloneRepository(repository: string, into: string): Prom
     NO_PROMPT,
     { timeoutMs: CLONE_TIMEOUT_MS },
   )
-  return cloned.ok ? { ok: true } : { ok: false, message: lastLine(cloned.message ?? '') }
+  return cloned.ok ? { ok: true } : { ok: false, message: lastLines(cloned.message ?? '', 1) }
 }
 
 export async function gitPullRepository(folder: string): Promise<GitOutcome> {
   const pulled = await runGitCommand(folder, ['pull', '--ff-only', '--quiet'], NO_PROMPT, {
     timeoutMs: PULL_TIMEOUT_MS,
   })
-  return pulled.ok ? { ok: true } : { ok: false, message: lastLine(pulled.message ?? '') }
+  return pulled.ok ? { ok: true } : { ok: false, message: lastLines(pulled.message ?? '', 1) }
 }
 
 /** `gh repo list` as owner/name and when each was last pushed to. */

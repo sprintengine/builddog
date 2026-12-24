@@ -38,6 +38,7 @@ import { followsConventionalCommits } from '../shared/text-generation/writing-st
 import { createForgePullRequests, isDriven } from './forge-pull-request'
 import { listBranchPullRequests } from './github/branch-pull-request'
 import { sharedGhRunner, type GhRunner } from './github/gh'
+import { lastLines } from './last-lines'
 import { gitPushTarget, originDefaultBranch } from './git-push-target'
 import { branchNameFromHeadRef, HEAD_BRANCH_REF_ARGS } from './git-head-branch'
 import { runGitCommand } from './git-utils'
@@ -251,11 +252,15 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
     return lookup
   }
 
+  /** What a branch is compared against: `origin/<default>` where this clone has it, else the local branch. */
+  async function comparisonBase(gitRoot: string, defaultBranch: string): Promise<string> {
+    const remote = `origin/${defaultBranch}`
+    return (await out(gitRoot, ['rev-parse', '--verify', '--quiet', `refs/remotes/${remote}`])) ? remote : defaultBranch
+  }
+
   /** Commits on HEAD that neither `origin/<default>` nor a merged pull request's head carries. */
   async function countUnmerged(gitRoot: string, defaultBranch: string, mergedHeads: string[]): Promise<number | null> {
-    const base = (await out(gitRoot, ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${defaultBranch}`]))
-      ? `origin/${defaultBranch}`
-      : defaultBranch
+    const base = await comparisonBase(gitRoot, defaultBranch)
     // Only a head this clone has: one it never fetched cannot be excluded,
     // and the commits it carried were pushed from somewhere else.
     const known: string[] = []
@@ -287,14 +292,7 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
     if (!gitRoot || !facts.branch || !facts.defaultBranch) {
       return { ok: false, message: copy.main.pullRequestCreate.thisFolderIsNotA }
     }
-    const base = (await out(gitRoot, [
-      'rev-parse',
-      '--verify',
-      '--quiet',
-      `refs/remotes/origin/${facts.defaultBranch}`,
-    ]))
-      ? `origin/${facts.defaultBranch}`
-      : facts.defaultBranch
+    const base = await comparisonBase(gitRoot, facts.defaultBranch)
     const [commits, diffStat, patch, history] = await Promise.all([
       out(gitRoot, ['log', '--no-merges', '--format=%s%n%n%b%n---', `${base}..HEAD`]),
       out(gitRoot, ['diff', '--stat', '--no-ext-diff', '--no-textconv', `${base}...HEAD`]),
@@ -577,11 +575,3 @@ function firstPullRequestUrl(text: string): string | null {
 }
 
 /** The last few lines of a tool's error output: where it says why. */
-function lastLines(text: string, count = 3): string {
-  return text
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .slice(-count)
-    .join(' ')
-}

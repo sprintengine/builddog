@@ -27,6 +27,7 @@ import {
   type HiddenPageShellAnswer,
 } from '../../shared/hidden-pages'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 const words = copy.main.hiddenPages
 
@@ -122,7 +123,7 @@ export function createHiddenPageHost(deps: HiddenPageHostDeps): HiddenPageHost {
     try {
       going.transport.stop()
     } catch (error) {
-      log('A hidden page did not stop cleanly', { error: error instanceof Error ? error.message : String(error) })
+      log('A hidden page did not stop cleanly', { error: errorMessage(error) })
     }
     for (const settle of waiting) settle(outcome)
   }
@@ -177,7 +178,7 @@ export function createHiddenPageHost(deps: HiddenPageHostDeps): HiddenPageHost {
       await target.ready
     } catch (error) {
       if (stops !== generation) return stoppedMeanwhile
-      const why = error instanceof Error ? error.message : String(error)
+      const why = errorMessage(error)
       if (error instanceof HiddenPageStartError && error.kind === 'failed')
         return { answer: { ok: false, code: 'unavailable', message: words.didNotStart(deps.pageId, why) } }
       return { retry: true, why: words.didNotStart(deps.pageId, why) }
@@ -201,7 +202,7 @@ export function createHiddenPageHost(deps: HiddenPageHostDeps): HiddenPageHost {
       } catch (error) {
         log('A hidden page call could not be posted', {
           page: deps.pageId,
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         })
         target.waiting.get(id)?.({ kind: 'crashed' })
       }
@@ -222,7 +223,7 @@ export function createHiddenPageHost(deps: HiddenPageHostDeps): HiddenPageHost {
     try {
       bytes = measure(message.value)
     } catch (error) {
-      const why = error instanceof Error ? error.message : String(error)
+      const why = errorMessage(error)
       return { answer: { ok: false, code: 'failed', message: words.answerNotCloned(call.method, why) } }
     }
     if (bytes > HIDDEN_PAGE_MAX_BYTES)

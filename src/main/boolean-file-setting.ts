@@ -14,6 +14,7 @@ import { join } from 'path'
 
 import { isRecord } from '../shared/records'
 import { writeFileAtomicSync } from '../server/platform/atomic-file'
+import { errorMessage } from '../shared/errors'
 
 export type BooleanFileSettingDeps = {
   resolveUserDataDir: () => string
@@ -76,7 +77,7 @@ export function createBooleanFileSetting(
           level: 'warning',
           title: spec.notPersisted.title,
           message: spec.notPersisted.message,
-          details: error instanceof Error ? error.message : String(error),
+          details: errorMessage(error),
         })
       }
     },

@@ -70,8 +70,6 @@ export function managedNodeBinary(env: RuntimeEnv): string {
   return env.execPath
 }
 
-const PATH_DELIMITER = delimiter
-
 function pathKeyFor(env: Record<string, string>, platform: NodeJS.Platform): string {
   // not-copy: this is the name of an environment variable, which the operating system reads.
   return Object.keys(env).find((key) => key.toLowerCase() === 'path') ?? (platform === 'win32' ? 'Path' : 'PATH')
@@ -89,9 +87,9 @@ export function withManagedRuntimePath(
 ): Record<string, string> {
   const pathKey = pathKeyFor(env, platform)
   const current = env[pathKey] ?? ''
-  const entries = current.split(PATH_DELIMITER).filter(Boolean)
+  const entries = current.split(delimiter).filter(Boolean)
   if (entries.includes(shimDir)) return env
-  return { ...env, [pathKey]: [shimDir, ...entries].join(PATH_DELIMITER) }
+  return { ...env, [pathKey]: [shimDir, ...entries].join(delimiter) }
 }
 
 /** Builds a RuntimeEnv from the live process and the installed platform. */
@@ -137,6 +135,7 @@ function getManagedNpmPrefixDir(platform: NodeJS.Platform = process.platform): s
  */
 export function managedToolBinDir(platform: NodeJS.Platform = process.platform): string {
   const prefixDir = getManagedNpmPrefixDir(platform)
+  // npm places global bins directly under <prefix> on Windows and <prefix>/bin on POSIX.
   return platform === 'win32' ? prefixDir : join(prefixDir, 'bin')
 }
 
@@ -193,9 +192,7 @@ export function ensureManagedRuntimeShims(env: RuntimeEnv = currentRuntimeEnv())
     const node = managedNodeBinary(env)
     const shimDir = getManagedRuntimeShimDir(env.platform)
     const prefixDir = getManagedNpmPrefixDir(env.platform)
-    // npm places global bins directly under <prefix> on Windows and <prefix>/bin
-    // on POSIX — mirror that so callers can put the right dir on PATH.
-    const prefixBinDir = env.platform === 'win32' ? prefixDir : join(prefixDir, 'bin')
+    const prefixBinDir = managedToolBinDir(env.platform)
 
     mkdirSync(shimDir, { recursive: true })
     mkdirSync(prefixBinDir, { recursive: true })

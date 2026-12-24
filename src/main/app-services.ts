@@ -50,13 +50,12 @@ import {
   setLaunchDeliversBundledSkillResolver,
   BUILTIN_SKILLS_RESOURCE_DIR,
   findBuiltinSkill,
-  resolveSkillById,
 } from './builtin-skills'
 import { listKnownWorkspaceRoots, uniqueResolvedRoots } from './workspace-roots'
 import {
   getBundledAgentStateReporterPath,
   getBundledAgentStateReporterTemplatePath,
-  getBundledResourceDir,
+  getBundledResourcePath,
   getBundledStatusLineForwarderPath,
   getBundledStudioPluginRoot,
 } from './bundled-resources'
@@ -392,7 +391,7 @@ export function createAppServices(
       userDataDir: app.getPath('userData'),
       agentStateSocketPath: agentStateService.getSocketPath(),
     },
-    launchSkillsSourceRoot: getBundledResourceDir(BUILTIN_SKILLS_RESOURCE_DIR),
+    launchSkillsSourceRoot: getBundledResourcePath(BUILTIN_SKILLS_RESOURCE_DIR),
     // Native Windows runs the copy's hooks through the launcher, which the
     // launch waits for before materialising (`launcherWritten` below).
     hookLauncher: process.platform === 'win32' ? usableLocalLauncherRef(homedir()) : null,
@@ -432,7 +431,7 @@ export function createAppServices(
         runAsNode: true,
         payload: app.isPackaged
           ? process.resourcesPath
-          : dirname(getBundledResourceDir('hooks') ?? join(app.getAppPath(), 'resources', 'hooks')),
+          : dirname(getBundledResourcePath('hooks') ?? join(app.getAppPath(), 'resources', 'hooks')),
         packaged: app.isPackaged,
       },
     })
@@ -595,10 +594,10 @@ export function createAppServices(
         bundledSkillPluginDir: (skillId) =>
           Object.hasOwn(agentIntegrationSkillPluginDirs, skillId) ? agentIntegrationSkillPluginDirs[skillId]! : null,
         skillSourceDir: (skillId) => {
-          const root = getBundledResourceDir(BUILTIN_SKILLS_RESOURCE_DIR)
+          const root = getBundledResourcePath(BUILTIN_SKILLS_RESOURCE_DIR)
           return findBuiltinSkill(skillId) && root ? join(root, skillId) : null
         },
-        skill: (skillId) => resolveSkillById(skillId),
+        skill: (skillId) => findBuiltinSkill(skillId),
         homeDir: () => homedir(),
         gitTracks: (path) => gitTracksPath(dirname(path), basename(path)),
         extensionContributions: () => launchExtensionContributions(app.getPath('userData')),
