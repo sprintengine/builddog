@@ -160,11 +160,7 @@ test("the shell's core is its slice: the mirror, the machines, and the chats' fo
   assert.equal(core.workspaceSyncService.getSnapshot().state.workspaces.length, 0)
   // The chats and terminals are the server's: the shell's slice holds only their process roots.
   assert.deepEqual(core.processes.lastRoots(), [])
-  assert.deepEqual(Object.keys(core).sort(), [
-    'agentLaunchSettings',
-    'processes',
-    'workspaceSyncService',
-  ])
+  assert.deepEqual(Object.keys(core).sort(), ['agentLaunchSettings', 'processes', 'workspaceSyncService'])
   installHostRegistry(null)
   installGitHostResolver(null)
 })
