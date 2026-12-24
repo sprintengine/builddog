@@ -38,8 +38,6 @@ const APP_MUTATION_TOOLS = new Set([
   // An agent's message to another chat, and stopping its turn.
   'conversation.send',
   'conversation.interrupt',
-  // An agent's message to Dog, which may start his chat and sets him working.
-  'dog.message',
   // Asking the person for a secret, and sending one to a site.
   ...SECRET_MUTATION_TOOL_NAMES,
   // A long-lived agent asking the person to act in its browser.

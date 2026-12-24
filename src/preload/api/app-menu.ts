@@ -1,5 +1,6 @@
 import type { IpcRendererEvent } from 'electron'
 import { ipc as ipcRenderer } from '../ipc-router'
+import type { WorkingChat } from '../../shared/background-mode'
 import type { AppMenuAcceleratorUpdate, AppMenuLayoutState, ElectronApi } from '../../shared/electron-api'
 
 export const appMenuApi = {
@@ -12,4 +13,5 @@ export const appMenuApi = {
   updateAppMenuAccelerators: (updates: AppMenuAcceleratorUpdate[]) =>
     ipcRenderer.invoke('app-menu:update-accelerators', updates),
   setAppMenuLayout: (state: AppMenuLayoutState) => ipcRenderer.invoke('app-menu:set-layout', state),
-} satisfies Pick<ElectronApi, 'onAppMenuCommand' | 'updateAppMenuAccelerators' | 'setAppMenuLayout'>
+  setWorkingChats: (chats: readonly WorkingChat[]) => ipcRenderer.invoke('app:set-working-chats', chats),
+} satisfies Pick<ElectronApi, 'onAppMenuCommand' | 'updateAppMenuAccelerators' | 'setAppMenuLayout' | 'setWorkingChats'>

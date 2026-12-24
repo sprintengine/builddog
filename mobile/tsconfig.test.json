@@ -49,7 +49,6 @@
     "src/api/tailnetTransport.ts",
     "src/api/desktopConversations.ts",
     "src/api/chatOffers.ts",
-    "src/api/dogChat.ts",
     "src/api/residents.ts",
     "src/features/residents/residentLines.ts",
     "src/features/residents/routineLines.ts",

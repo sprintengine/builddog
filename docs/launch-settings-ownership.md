@@ -149,7 +149,7 @@ the launch settings that travel are listed there too, member by member.
 | `hosts['wsl:<distro>'].cliCommands` and `.env`                                 | That distribution's: handed to its server alone   |
 | The rest of a `hosts` entry (`enabled`, `shell`, `serverTransport`)            | The desktop's: stays                              |
 | `machineMarks`, `layoutTemplates`                                              | Items of the home machine's own, not in this push |
-| `projectKnowledgeRoots`, `projectUsage`, `projectNewChatWorktree`, `dog`       | The machine's: stays                              |
+| `projectKnowledgeRoots`, `projectUsage`, `projectNewChatWorktree`              | The machine's: stays                              |
 | `residents`, and the agents that the person added                              | The machine's: stays                              |
 | `mcp`                                                                          | Not decided: stays for now                        |
 | Model-written titles and the writing style (`textGeneration`)                  | The person's: travels                             |

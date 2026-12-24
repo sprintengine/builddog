@@ -248,6 +248,16 @@
         "zip"
       ],
       "icon": "resources/icon.icns",
+      "extraResources": [
+        {
+          "from": "resources/menuBarTemplate.png",
+          "to": "menuBarTemplate.png"
+        },
+        {
+          "from": "resources/menuBarTemplate@2x.png",
+          "to": "menuBarTemplate@2x.png"
+        }
+      ],
       "category": "public.app-category.developer-tools",
       "hardenedRuntime": true,
       "gatekeeperAssess": false,

@@ -1,5 +1,3 @@
-import { createDogTools } from './dog-tools'
-
 import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { createAutomationTools } from './automation-tools'
 import { createBrowserTools } from './browser-tools'
@@ -76,7 +74,6 @@ export function desktopToolParts(): DesktopToolParts {
       ...createCliRuntimeTools(stub),
       ...createContainerTools(stub),
       ...createMachineTools(stub),
-      ...createDogTools(stub),
     ],
   }
 }

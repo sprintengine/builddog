@@ -171,24 +171,21 @@ export function ResidentView({
   )
 }
 
-/** The ordinary chat view, by where the chat lives. `environment` is null for the window's own BuildDog. */
-export function ResidentChatPane({
+/** The ordinary chat view, by where the chat lives. */
+function ResidentChatPane({
   environment,
   chatId,
   agentId,
   title,
 }: {
-  environment: EnvironmentTarget | null
+  environment: EnvironmentTarget
   chatId: string
   agentId: string
-  title?: string
+  title: string
 }): JSX.Element {
-  const chat = useMemo(
-    () => ({ environment, chatId, ...(environment ? { listed: title ? { title } : {} } : {}) }),
-    [environment, chatId, title],
-  )
+  const chat = useMemo(() => ({ environment, chatId, listed: { title } }), [environment, chatId, title])
   return (
-    <ChatViewErrorBoundary chatKey={`${environment?.route ?? ''}:${chatId}:${agentId}`}>
+    <ChatViewErrorBoundary chatKey={`${environment.route}:${chatId}:${agentId}`}>
       <Suspense fallback={null}>
         <AgentChatView workspaceId={chatId} agentId={agentId} chat={chat} />
       </Suspense>

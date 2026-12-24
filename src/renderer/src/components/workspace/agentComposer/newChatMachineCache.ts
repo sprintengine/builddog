@@ -93,7 +93,6 @@ function slimWorkspace(workspace: MeshWorkspace): MeshWorkspace {
     mode: workspace.mode,
     folderPath: workspace.folderPath,
     repository: workspace.repository,
-    ...(workspace.dog ? { dog: workspace.dog } : {}),
     ...(workspace.resident ? { resident: workspace.resident } : {}),
     ...(worktree ? { row: { worktree } } : {}),
   }

@@ -17,7 +17,6 @@ const SETTINGS_SECTIONS = [
   'chats',
   'shortcuts',
   'agents',
-  'dog',
   'browser',
   'worktrees',
   'git',

@@ -128,8 +128,9 @@ generated with the icons by `scripts/generate-icons.js`. It is flat: three
 blocks and two eyes. It is an image rather than `currentColor` work, because
 it wears two colours that no theme changes. The stable mark is orange in both
 modes. A nightly build's (`channel="nightly"`) is cream on a dark theme, and
-ink on a light theme, where cream would not show. Dog is the same drawing in
-the rail's own ink (`dog/DogGlyph.tsx`), so he is not taken for the mark. It is not a
+ink on a light theme, where cream would not show. The long-lived agents' button
+on the rail is the same drawing in the rail's own ink (`dog/DogGlyph.tsx`), so
+that it is not taken for the mark. It is not a
 workspace type, so the dispatcher never
 resolves to it. The brand accent tokens `--tool-builddog` and
 `--tool-builddog-ink` stay defined for brand ink on themed chrome; the mark

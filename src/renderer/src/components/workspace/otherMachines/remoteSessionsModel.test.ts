@@ -313,20 +313,20 @@ test('a kind of workspace kept off the sidebar is not a row', () => {
   assert.deepEqual(listed, [])
 })
 
-test('Dog’s own chat is never a row, at work or settled, and the chats beside it stay', () => {
-  // The window's own Studio lists him as a paired machine does, so one rule covers both.
+test('a dog bot’s own chat is never a row, at work or settled, and the chats beside it stay', () => {
+  // The window's own Studio lists it as a paired machine does, so one rule covers both.
   for (const route of ['local', 'tailnet:c1']) {
     const entry = (settledAt: number | null) => ({
       browse: browse([
-        held('dog-1', 'Dog', { folderPath: '/Users/dev/.builddog/dog', dog: 'marked', settledAt, row: {} }),
+        held('bot-1', 'Biscuit', { folderPath: '/home/node/agents/bot-1', resident: true, settledAt, row: {} }),
         held('rw1', 'Port the parser', { settledAt, row: {} }),
       ]),
-      conversations: [chat('dog-1', { title: 'Dog', phase: 'running' }), chat('rw1')],
+      conversations: [chat('bot-1', { title: 'Biscuit', phase: 'running' }), chat('rw1')],
     })
     assert.deepEqual(
       rows([source(route, 'mac-mini', entry(null))]).map((row) => row.workspaceId),
       ['rw1'],
-      `${route}: his chat has no row while its agent works`,
+      `${route}: its chat has no row while it works`,
     )
     assert.deepEqual(
       rows([source(route, 'mac-mini', entry(2_000))], { settled: true }).map((row) => row.workspaceId),

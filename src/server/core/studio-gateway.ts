@@ -10,7 +10,6 @@ import {
   type FoundChat,
 } from '../../main/automation/conversation-chat-tools'
 import { createSubagentTools } from '../../main/automation/subagent-tools'
-import { createDogTools } from '../../main/automation/dog-tools'
 import { LAUNCH_NOTICE_ORIGIN } from '../../main/agent-launch-notices'
 import { SUBAGENT_TASK_ORIGIN } from '../../main/conversation-launch-service'
 import { randomUUID } from 'node:crypto'
@@ -340,7 +339,6 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     ...createConversationChatTools({
       resolveAgentPermissionPreset: core.resolveAgentPermissionPreset,
       chats,
-      openToAll: (target) => target.route === null && core.dog.isDogChat(target.key),
       promptHook: ({ workspaceId, agentId, message, context }) =>
         core.extensionHooks.wants('agent.prompt.before')
           ? core.extensionHooks
@@ -473,13 +471,6 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       clients: reachedClients,
       ...(options.chatContainers ? { containerChats: () => options.chatContainers!.chats() } : {}),
       startedByAnother,
-    }),
-    // `dog.message`: an agent asks Dog to orchestrate, through the chat tools above.
-    ...createDogTools({
-      ensureChat: () => core.dog.ensure(),
-      enabled: () => core.dog.settings().enabled,
-      session: ({ workspaceId, agentId }) => localSessionOf(core)(workspaceId, agentId),
-      chatTool: (name) => coreTools.find((tool) => tool.name === name),
     }),
     // `computer.ask_for_help`: only the server in the long-lived agents' container has it.
     ...(core.residentsComputer?.tools ?? []),

@@ -38,7 +38,6 @@ import {
 } from './custom-agents.js'
 import { MCP_SERVER_LIMITS, type McpServerInput, type McpServerSaveResult, type McpServerValue } from './mcp-servers.js'
 import type { ProjectKnowledgeValue } from './agent-setup.js'
-import type { DogSettings } from './dog.js'
 import type { ResidentsSettings } from './residents.js'
 import type { SpeechSettings } from './speech.js'
 import type { AgentSetupMode } from './agent-sync.js'
@@ -525,13 +524,6 @@ export type AgentLaunchSettings = {
    * the switch where it was left (owner ruling 2026-12-03).
    */
   projectNewChatWorktree: Record<string, boolean>
-  /**
-   * Dog's settings (Settings ▸ Dog): whether he is turned on, his model, and
-   * the size above which his chat compacts. Absent until someone chooses,
-   * which reads as the defaults. Kept here because the Studio reads them with
-   * no window open (`dog.ts`).
-   */
-  dog?: DogSettings
   /** The person's long-lived agents (`residents.ts`); absent until something was chosen. */
   residents?: ResidentsSettings
   /**
@@ -588,10 +580,9 @@ export type AgentLaunchSettingsRecord = {
  *   chosen", which reads as off.
  * - `projectNewChatWorktree`: per project root, a value sets where its New
  *   chat leaves the Worktree switch and `null` removes the entry.
- * - `dog`: each member named replaces Dog's setting; `null` returns it to its
- *   default. Members it does not name are untouched.
  * - `residents`: each member named replaces that setting of the long-lived
- *   agents, as Dog's do.
+ *   agents; `null` returns it to its default. Members it does not name are
+ *   untouched.
  * - `speech`: each member named replaces that dictation setting (`dictionary`
  *   whole); `null` returns it to its default. Members it does not name are
  *   untouched.
@@ -617,7 +608,6 @@ export type AgentLaunchSettingsPatch = {
   worktreeBranchPrefix?: string | null
   autoCompactChats?: boolean | null
   projectNewChatWorktree?: Record<string, boolean | null>
-  dog?: Partial<DogSettings>
   residents?: Partial<ResidentsSettings>
   speech?: Partial<SpeechSettings>
 }

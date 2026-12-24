@@ -3,11 +3,11 @@ import { useEffect, useMemo, useState } from "react";
 import { desktopAgents, watchDesktopAgents, type DesktopAgents } from "../../api/residents";
 import type { MobileSession } from "../../api/types";
 
-/** One paired desktop, and what it has for the Agents screens. */
+/** One paired desktop, and what it has for the Dog bots screens. */
 export type DesktopWithAgents = { session: MobileSession; agents: DesktopAgents };
 
 /**
- * What each paired desktop has for the Agents screens, heard as it changes. A
+ * What each paired desktop has for the Dog bots screens, heard as it changes. A
  * pairing that was revoked has nothing. A desktop that has not answered says
  * nothing until it does.
  */

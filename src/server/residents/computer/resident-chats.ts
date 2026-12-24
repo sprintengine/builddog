@@ -5,8 +5,8 @@ import type { ConversationLaunchRequest, ConversationLaunchResult } from '../../
 import type { AgentState } from '../../../shared/agent-state'
 import type { CliPermissionPreset } from '../../../shared/cli-permission-preset'
 import { copy } from '../../../shared/copy'
+import { residentsDefaultModel } from '../../../shared/cli-model-catalog'
 import { CONVERSATION_DEFAULT_MODEL_ID, cliForConversationProvider } from '../../../shared/conversation-harness'
-import { dogDefaultModel } from '../../../shared/dog'
 import {
   RESIDENT_FOLDERS,
   RESIDENT_NOTES_FILE,
@@ -18,8 +18,8 @@ import type { StudioResidentComputer } from '../../rpc/studio-resident-computer'
 
 // The long-lived agents' chats, on the server in their container: one for
 // each, that never ends. A chat is found by the mark on its agent's record
-// (`AgentState.resident`), as Dog's is (core/studio-dog.ts), so it is the same
-// chat after a restart and is made again only when it was deleted.
+// (`AgentState.resident`), so it is the same chat after a restart and is made
+// again only when it was deleted.
 //
 // A resident's name and job are kept in its folder, because the desktop, which
 // holds its record, may not be connected when a session starts here.
@@ -147,7 +147,7 @@ export function createResidentChats(deps: ResidentChatsDeps): ResidentChats {
         result: { workspaceId: existing.id, agentId: markOf(existing)!.agentId, created: false },
       }
     }
-    const model = said.model ?? dogDefaultModel(await deps.installedClis().catch(() => ({})))
+    const model = said.model ?? residentsDefaultModel(await deps.installedClis().catch(() => ({})))
     const launched = await deps.launch({
       newChatIn: { folderPath: folderOf(said.id) },
       cli: model.cli,

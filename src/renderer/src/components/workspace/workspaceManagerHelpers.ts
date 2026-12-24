@@ -5,8 +5,8 @@
 
 import { cliForConversationProvider } from '../../../../shared/conversation-harness'
 import { executionHostLabel, isWslHostId, type ExecutionHostId } from '../../../../shared/execution-host'
+import { isDogFolder } from '../../../../shared/dog-folder'
 import { projectFolderKey } from '../../../../shared/host-paths'
-import { isDogFolder } from '../../../../shared/dog'
 import { isProjectlessChatsRoot, projectlessScopeOf } from '../../../../shared/projectless-chats'
 import { workspaceProjectRootOf } from '../../../../shared/worktree-paths'
 import { isStarred } from '../../utils/highlight'
@@ -516,8 +516,7 @@ export function showsNoWorkspaceState(input: {
  * from, never its worktree folder (owner, 2026-10-08): the folder is where the
  * chat runs, and offering it listed every pool slot as a project of its own.
  * The chats started without a project are not a project either: the picker
- * offers them as its own "No project" row. Dog's working directory is not a
- * project, whichever chat stands in it.
+ * offers them as its own "No project" row.
  *
  * A chat in a WSL distribution has no record here, so its project is read from
  * its listed row (`listed`), which spells the folder as this computer opens it.
@@ -554,9 +553,8 @@ export function newChatProjectOptionsOf(
  * not a place the person chose, so New chat goes back to the project the
  * worktree was cut from; its own Worktree switch decides whether it gets one.
  * A parked draft that holds a worktree path maps the same way. A chat started
- * without a project hands on "No project", never its own folder. Dog's chat
- * hands on nothing: his working directory is not a project. A folder handed in
- * on purpose is kept as given.
+ * without a project hands on "No project", never its own folder. A folder
+ * handed in on purpose is kept as given.
  */
 export function newChatInheritedScope(
   explicit: string | null | undefined,
@@ -565,7 +563,7 @@ export function newChatInheritedScope(
 ): string | null {
   if (explicit !== undefined) return projectlessScopeOf(explicit) ?? explicit
   const inherited = parkedFolder ?? (active ? workspaceProjectRootOf(active) : null)
-  if (!inherited || isDogFolder(inherited)) return null
+  if (!inherited) return null
   return projectlessScopeOf(inherited) ?? workspaceProjectRootOf({ folderPath: inherited }) ?? inherited
 }
 

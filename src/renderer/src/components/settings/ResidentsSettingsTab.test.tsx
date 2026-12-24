@@ -1,38 +1,49 @@
 // @vitest-environment jsdom
 import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 
-import { STUDIO_RESIDENTS_CAPABILITY } from '../../../../../packages/studio-protocol/src/public'
+import {
+  STUDIO_AGENT_SETTINGS_CAPABILITY,
+  STUDIO_HOME_MACHINE_CAPABILITY,
+  STUDIO_RESIDENTS_CAPABILITY,
+} from '../../../../../packages/studio-protocol/src/public'
 import { resetEnvironmentsForTests } from '../../hooks/useEnvironments'
-import { agentSettingsDouble } from '../../studio/agentSettings.double'
 import { fakePairedStudios, type PairedStudiosDouble } from '../../studio/environmentStudio.double'
-import { OWN, snapshotOf } from '../residents/residents.double'
+import { homeAt, OWN, PAIRED, snapshotOf } from '../residents/residents.double'
 import { ConfirmDialogProvider } from '../ui'
 import { ResidentsSettingsTab } from './ResidentsSettingsTab'
-
-vi.mock('../../studio/agentSettings', () => import('../../studio/agentSettings.double'))
 
 let root: Root
 let host: HTMLDivElement
 let studio: PairedStudiosDouble
 let residents: object | undefined
-const update = vi.fn(async (_patch: object) => ({}) as never)
+const updates = () =>
+  studio.calls
+    .filter((call) => call.method === 'launchSettings.update')
+    .map(({ connectionId, params }) => [connectionId, params.patch])
 
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   Object.assign(window, { api: { platform: 'darwin' } })
   studio = fakePairedStudios(
     window.api,
-    { 'residents.list': () => snapshotOf(), 'residents.computer.delete': () => ({}) },
-    { capabilities: [STUDIO_RESIDENTS_CAPABILITY], owner: true },
+    {
+      'homeMachine.state': () => homeAt(null),
+      'launchSettings.get': () => ({ settings: { residents } }),
+      'launchSettings.update': () => ({}),
+      'residents.list': () => snapshotOf(),
+      'residents.computer.delete': () => ({}),
+    },
+    {
+      capabilities: [STUDIO_RESIDENTS_CAPABILITY, STUDIO_AGENT_SETTINGS_CAPABILITY, STUDIO_HOME_MACHINE_CAPABILITY],
+      owner: true,
+      scopes: ['workspaces:read', 'workspaces:operate', 'files:read', 'settings:write'],
+    },
   )
   resetEnvironmentsForTests()
   Object.assign(window.api, { environmentsList: async () => [OWN], onEnvironmentsChanged: () => () => undefined })
   residents = undefined
-  update.mockClear()
-  agentSettingsDouble.launchSettingsGet = async () => ({ settings: { residents } }) as never
-  agentSettingsDouble.launchSettingsUpdate = update
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -61,7 +72,7 @@ test('they are off until turned on, and the rest shows only while they are on', 
   expect(toggle().getAttribute('aria-checked')).toBe('false')
   expect(host.textContent).not.toContain('Model')
   await act(async () => toggle().click())
-  expect(update).toHaveBeenCalledWith({ residents: { enabled: true } })
+  expect(updates()).toEqual([['local', { residents: { enabled: true } }]])
   expect(toggle().getAttribute('aria-checked')).toBe('true')
   expect(host.textContent).toContain('Model')
 })
@@ -82,8 +93,46 @@ test('deleting their computer says what goes before it does', async () => {
   const asked = () => studio.calls.filter((call) => call.method === 'residents.computer.delete')
   expect(asked()).toHaveLength(0)
   expect(document.querySelector('[role="dialog"], [role="alertdialog"]')!.textContent).toContain(
-    "This deletes every agent's chat, notes and files",
+    "This deletes every dog bot's chat, notes and files",
   )
   await act(async () => deletes().at(-1)!.click())
   expect(asked()).toHaveLength(1)
+})
+
+const switches = () =>
+  [...host.querySelectorAll('[role="switch"]')].map((each) => [
+    document.getElementById(each.getAttribute('aria-labelledby')!)?.textContent,
+    each.getAttribute('aria-checked'),
+  ])
+const pairedWith = (entry = PAIRED) => Object.assign(window.api, { environmentsList: async () => [OWN, entry] })
+
+test('the switch is the home machine’s, and this desktop has one only where it was ever used', async () => {
+  pairedWith()
+  studio.answers['homeMachine.state'] = () => homeAt(PAIRED)
+  let own: object | undefined
+  studio.answers['launchSettings.get'] = (_params, connection) => ({
+    settings: { residents: connection === 'mini' ? { enabled: false, model: null } : own },
+  })
+  await show()
+  expect(switches()).toEqual([['Dog bots on mac-mini', 'false']])
+  await act(async () => toggle().click())
+  expect(updates()).toEqual([['mini', { residents: { enabled: true } }]])
+
+  await act(async () => root.unmount())
+  root = createRoot(host)
+  own = { enabled: true, model: null }
+  await show()
+  expect(switches()).toEqual([
+    ['Dog bots on mac-mini', 'false'],
+    ['Dog bots on this computer', 'true'],
+  ])
+  expect(host.textContent).toContain('New ones are made on mac-mini')
+})
+
+test('a home machine that is away has no switch to press', async () => {
+  pairedWith({ ...PAIRED, connection: { state: 'offline', detail: null, lastReachedAt: null } })
+  studio.answers['homeMachine.state'] = () => homeAt(PAIRED)
+  await show()
+  expect(switches()).toEqual([])
+  expect(host.textContent).toContain("Can't reach mac-mini")
 })

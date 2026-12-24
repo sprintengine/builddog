@@ -52,7 +52,6 @@ function fixture(answers = {}, options = {}) {
       if (typeof answer === "function") return answer(params, carried);
       if (answer !== undefined) return answer;
       if (method === "residents.list") return snapshot("Biscuit");
-      if (method === "launchSettings.get") return { settings: { dog: { enabled: true } } };
       if (method === "computer.state") return view;
       return {};
     },
@@ -67,7 +66,7 @@ test("a desktop's agents are read, then heard as they change, on one subscriptio
   const { desktop, target, studio } = fixture();
   let heard = 0;
   const stops = [1, 2].map(() => api.watchDesktopAgents(target, () => (heard += 1), studio));
-  await until(() => api.desktopAgents(target).residents && api.desktopAgents(target).dog, "the agents and Dog");
+  await until(() => api.desktopAgents(target).residents, "the agents");
   assert.equal(api.desktopAgents(target).residents.residents[0].name, "Biscuit");
   assert.equal(following(desktop, "residents.changed"), 1);
   const before = heard;
@@ -79,6 +78,24 @@ test("a desktop's agents are read, then heard as they change, on one subscriptio
   stops[1]();
   await until(() => following(desktop, "residents.changed") === 0, "the subscription to end");
   assert.equal(api.desktopAgents(target).residents.residents[0].name, "Moss", "the next screen draws at once");
+});
+
+test("the home machine is read with them and heard as it changes, and a desktop that does not answer is away", async () => {
+  const home = { environmentId: "env-mini", name: "mac-mini", chosenAt: 1, here: false };
+  const { desktop, target, studio } = fixture({ "homeMachine.state": { home } });
+  const stop = api.watchDesktopAgents(target, () => undefined, studio);
+  await until(() => api.desktopAgents(target).home, "the home machine");
+  assert.deepEqual(api.desktopAgents(target).home, home);
+  assert.equal(api.desktopAgents(target).reach, "up");
+  desktop.push("homeMachine.changed", { home: null });
+  await until(() => api.desktopAgents(target).home === null, "the change");
+  stop();
+  await until(() => following(desktop, "homeMachine.changed") === 0, "the subscription to end");
+
+  const gone = fixture({}, { ticketStatus: () => 503 });
+  const leave = api.watchDesktopAgents(gone.target, () => undefined, gone.studio);
+  await until(() => api.desktopAgents(gone.target).reach === "away", "the desktop to count as away");
+  leave();
 });
 
 test("a slow answer to the first read does not replace what was heard since", async () => {

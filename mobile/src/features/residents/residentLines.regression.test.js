@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test } = require("node:test");
 
-// What the Agents screens say, and which button leads to them.
+// What the Dog bots screens say, and which button leads to them.
 
 const root = path.resolve(__dirname, "../../../.mobile-test-build/mobile/src/features");
 const lines = require(path.join(root, "residents/residentLines.js"));
@@ -35,28 +35,81 @@ test("a screen reader hears what the face shows", () => {
   assert.equal(lines.residentSpoken(resident({ state: "asleep", unread: true })), "Biscuit, All four sites are up., asleep, new message");
 });
 
-test("the Agents button takes Dog's place only where agents are on", () => {
-  const off = { residents: snapshot("off"), dog: true };
+test("the Dog bots button is there only where agents are on", () => {
+  const off = { residents: snapshot("off") };
   assert.equal(lines.agentsAreOn([{ agents: off }]), false);
-  assert.equal(lines.agentsAreOn([{ agents: { residents: snapshot("policy"), dog: false } }]), false);
-  assert.equal(lines.agentsAreOn([{ agents: off }, { agents: { residents: snapshot("on"), dog: false } }]), true);
+  assert.equal(lines.agentsAreOn([{ agents: { residents: snapshot("policy") } }]), false);
+  assert.equal(lines.agentsAreOn([{ agents: off }, { agents: { residents: snapshot("on") } }]), true);
 });
 
-test("a desktop is listed for its agents or for Dog, and one with neither is left out", () => {
-  const groups = lines.agentsGroups([
-    { session: "mini", agents: { residents: snapshot("on", [resident()]), dog: true } },
-    { session: "air", agents: { residents: snapshot("off"), dog: true } },
-    { session: "box", agents: { residents: null, dog: false } },
+const choice = (environmentId, chosenAt, here = false) => ({ environmentId, name: environmentId, chosenAt, here });
+const desktop = (id, agents) => ({
+  session: { deviceId: id, desktopName: id, environmentId: `env-${id}` },
+  agents: { residents: snapshot("on"), home: null, reach: "up", ...agents },
+});
+const placeOf = (desktops, lookingAt = "air") => {
+  const place = lines.newResidentPlace(desktops, lookingAt);
+  return place && [place.state, place.name];
+};
+
+test("a new one is made on the home machine, whichever desktop the phone looks at, and else on that one", () => {
+  const mini = desktop("mini", { home: choice("env-mini", 5, true) });
+  const air = desktop("air", { home: choice("env-mini", 5) });
+  assert.deepEqual(placeOf([air, mini]), ["ready", "mini"]);
+  assert.deepEqual(placeOf([desktop("air"), desktop("mini")]), ["ready", "air"], "none is chosen");
+  // A desktop that was away for the latest choice still names the one before it.
+  assert.deepEqual(placeOf([desktop("air", { home: choice("env-air", 4, true) }), mini]), ["ready", "mini"]);
+  // The desktop that the phone looks at is away, and another one knows the choice.
+  assert.deepEqual(placeOf([desktop("air", { home: undefined, reach: "away", residents: null }), mini]), ["ready", "mini"]);
+  assert.equal(placeOf([desktop("air", { home: undefined, reach: "asking", residents: null })]), null);
+});
+
+test("a home machine that can't take a new one says why", () => {
+  const air = desktop("air", { home: choice("env-mini", 5) });
+  const at = (agents) => placeOf([air, desktop("mini", agents)]);
+  assert.deepEqual(at({ reach: "away" }), ["away", "mini"], "what it last said does not count");
+  assert.deepEqual(at({ residents: snapshot("off") }), ["off", "mini"]);
+  assert.deepEqual(at({ residents: snapshot("policy") }), ["policy", "mini"]);
+  assert.deepEqual(at({ residents: null }), ["refused", "mini"]);
+  assert.equal(at({ residents: null, home: undefined, reach: "asking" }), null);
+  assert.deepEqual(placeOf([air]), ["away", "env-mini"], "this phone is not paired with it");
+  assert.equal(lines.noNewResidentLine({ state: "away", name: "mini" }), "Can't reach mini. New dog bots are made there.");
+  assert.equal(lines.noNewResidentLine({ state: "ready", name: "mini" }), null);
+});
+
+test("an open maker follows the home machine to another desktop, and stays when only the connection drops", () => {
+  const madeOn = (desktops) => {
+    const place = lines.newResidentPlace(desktops, "air");
+    const on = lines.makerDesktop(place, desktops[1].session);
+    return on && on.deviceId;
+  };
+  const air = (home) => desktop("air", { home });
+  assert.equal(madeOn([air(choice("env-mini", 5)), desktop("mini")]), "mini");
+  assert.equal(madeOn([air(choice("env-mini", 5)), desktop("mini", { reach: "away" })]), "mini", "it dropped");
+  assert.equal(madeOn([desktop("air", { home: undefined, reach: "asking" }), desktop("mini", { home: undefined })]), "mini", "nothing is known");
+  assert.equal(madeOn([air(choice("env-air", 6, true)), desktop("mini", { home: choice("env-mini", 5, true) })]), "air");
+  assert.equal(madeOn([air(choice("env-air", 6, true)), desktop("mini")].map((each, at) => (at ? each : { ...each, agents: { ...each.agents, residents: snapshot("off") } }))), null, "the new one can't take it");
+  assert.equal(madeOn([air(choice("env-box", 6)), desktop("mini")]), null, "this phone is not paired with the new one");
+});
+
+test("every desktop's dog bots are one list, the home machine's first, and the others name their computer", () => {
+  const listed = (desktops) =>
+    lines
+      .listedResidents(desktops, lines.newResidentPlace(desktops, "air"))
+      .map(({ session, resident: { name }, computer }) => [session.deviceId, name, computer]);
+  const air = desktop("air", { home: choice("env-mini", 5), residents: snapshot("on", [resident()]) });
+  const mini = desktop("mini", { home: choice("env-mini", 5, true), residents: snapshot("on", [resident({ name: "Moss" })]) });
+  assert.deepEqual(listed([air, mini, desktop("box", { residents: snapshot("off") })]), [
+    ["mini", "Moss", null],
+    ["air", "Biscuit", "air"],
   ]);
-  assert.deepEqual(groups.map((group) => [group.session, group.dog, group.on, group.residents.length]), [
-    ["mini", true, true, 1],
-    ["air", true, false, 0],
-  ]);
+  assert.deepEqual(listed([desktop("air", { residents: snapshot("on", [resident()]) })]), [["air", "Biscuit", null]]);
+  assert.equal(lines.residentSpoken(resident(), "air"), "Biscuit, air, All four sites are up.");
 });
 
 test("the step that the computer is on is said until it runs", () => {
   assert.equal(lines.computerStep({ state: "making", steps: ["Building", "Starting"], problem: null }), "Starting");
-  assert.equal(lines.computerStep({ state: "making", steps: [], problem: null }), "Setting up a computer for your agents");
+  assert.equal(lines.computerStep({ state: "making", steps: [], problem: null }), "Setting up a computer for your dog bots");
   assert.equal(lines.computerStep({ state: "stopped", steps: [], problem: null }), "Waking up");
   assert.equal(lines.computerStep({ state: "running", steps: ["Ready"], problem: null }), null);
 });

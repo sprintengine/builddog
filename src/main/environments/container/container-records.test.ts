@@ -645,7 +645,7 @@ test('a window that asks for the agents’ container before Docker has made it d
     follows = true
     ticket = machines.windowTicket(id, { windowKey: 'w1', origin: 'app://studio' })
   })
-  assert.match(await said(), /^The agents' computer didn't start: .*the shell is gone/u)
+  assert.match(await said(), /^The dog bots' computer didn't start: .*the shell is gone/u)
   assert.equal((await ticket!).ok, false)
   machines.shutdown()
 })

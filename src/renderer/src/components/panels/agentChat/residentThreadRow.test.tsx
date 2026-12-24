@@ -3,11 +3,11 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import type { DogWorkingRow } from './dogThread'
-import { DogThreadRow } from './dogThreadRow'
+import type { ResidentWorkingRow } from './residentThread'
+import { ResidentThreadRow } from './residentThreadRow'
 import type { TimelineChrome } from './timelineRows'
 
-// Dog's working line changes to its long line when the step has run for long
+// A long-lived agent's working line changes to its long line when the step has run for long
 // enough, without anything else in the chat changing.
 
 let root: Root
@@ -28,9 +28,9 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const chrome = { assistantName: 'Dog', onRetry: () => {}, retryDisabled: false } as TimelineChrome
+const chrome = { assistantName: 'Biscuit', onRetry: () => {}, retryDisabled: false } as TimelineChrome
 
-const row: DogWorkingRow = {
+const row: ResidentWorkingRow = {
   kind: 'working',
   id: 'working-indicator-row',
   stage: 'tool',
@@ -39,7 +39,7 @@ const row: DogWorkingRow = {
 }
 
 test('the line switches to the long line when the step has run long', () => {
-  act(() => root.render(<DogThreadRow row={row} chrome={chrome} />))
+  act(() => root.render(<ResidentThreadRow row={row} chrome={chrome} />))
   expect(host.textContent).toContain('Fetching…')
   expect(host.textContent).not.toContain('Digging deeper…')
   act(() => vi.advanceTimersByTime(29_999))
@@ -50,14 +50,14 @@ test('the line switches to the long line when the step has run long', () => {
 })
 
 test('a new step starts on its own line again', () => {
-  act(() => root.render(<DogThreadRow row={row} chrome={chrome} />))
+  act(() => root.render(<ResidentThreadRow row={row} chrome={chrome} />))
   act(() => vi.advanceTimersByTime(30_000))
   expect(host.textContent).toContain('Digging deeper…')
-  const next: DogWorkingRow = {
+  const next: ResidentWorkingRow = {
     ...row,
     label: 'Sniffing through files…',
     long: { label: 'Digging deeper…', at: 70_000 },
   }
-  act(() => root.render(<DogThreadRow row={next} chrome={chrome} />))
+  act(() => root.render(<ResidentThreadRow row={next} chrome={chrome} />))
   expect(host.textContent).toContain('Sniffing through files…')
 })

@@ -4,16 +4,13 @@ import { RESIDENT_CHOICES } from '../../../../shared/resident-drawing'
 import { copy } from '../../../../shared/copy'
 import { residentOfChat } from '../../studio/residents'
 
-// Where the Agents page is: which agent, making one, or changing one. It is
+// Where the Dog bots page is: which agent, making one, or changing one. It is
 // kept for this session of the window, so leaving the page and coming back
 // shows what was there. An agent is named with the route of the desktop that
 // keeps it, since two desktops can both have agents.
 
 export type ResidentsPlace =
-  | { kind: 'dog' }
-  | { kind: 'resident'; route: string; id: string }
-  | { kind: 'edit'; route: string; id: string }
-  | { kind: 'new'; route: string }
+  { kind: 'resident'; route: string; id: string } | { kind: 'edit'; route: string; id: string } | { kind: 'new' }
 
 let place: ResidentsPlace | null = null
 const listeners = new Set<() => void>()

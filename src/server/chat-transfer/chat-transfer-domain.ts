@@ -202,7 +202,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
     if (!found) return refused('not_found', words().noSuchChat)
     const { record, agent, folder, conversation, key } = found
     const cli = cliForConversationProvider(conversation.providerId)
-    if (!cli || agent.subagentOf || agent.dog || agent.resident) return refused('conflict', words().staysHere)
+    if (!cli || agent.subagentOf || agent.resident) return refused('conflict', words().staysHere)
     // Its workspace is settled when it goes, and another agent's chat in it would go out of sight too.
     const own = Object.values(record.agents ?? {}).filter(
       (other) => other?.runtimeKind === 'conversation' && !isSubagentRecord(other),

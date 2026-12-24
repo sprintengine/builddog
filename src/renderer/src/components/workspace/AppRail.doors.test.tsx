@@ -10,7 +10,7 @@ import type { RegisteredGlobalSurface, SurfaceIconComponent } from '../../module
 import { AppRail, railDoorsOf, type RailPeek, type RailSurface } from './AppRail'
 
 // The extensions' doors on the app rail (owner, 2026-12-16): a door that names
-// a `railIcon` stands below the app's own glyphs, under Dog, and above the
+// a `railIcon` stands below the app's own glyphs, under Dog bots, and above the
 // foot, which never moves for them. Its glyph opens its door, is named by the
 // door's title and reads pressed while the door is open. They stand in a
 // stable order, and the part of the rail that holds them is the part that
@@ -109,7 +109,7 @@ function render(props: {
         activeGlobalSurface={props.active}
         onOpenSurface={(surface) => props.opened.push(surface.id)}
         {...(props.doorPeek ? { doorPeek: props.doorPeek } : {})}
-        dogSlot={<button aria-label="Dog" />}
+        botsSlot={<button aria-label="Dog bots" />}
         accountSlot={<div data-foot="">foot</div>}
       />,
     ),
@@ -126,10 +126,10 @@ const doors = () =>
     door('local.tides', 'charts', 'Charts', { group: 'Tides', position: 1 }),
   ])
 
-test('the doors stand below Home, Extensions and Dog, and above the foot', () => {
+test('the doors stand below Home, Extensions and Dog bots, and above the foot', () => {
   const opened: string[] = []
   const { nav, labels, button } = render({ doors: doors(), active: null, opened })
-  assert.deepEqual(labels(), ['Home', 'Extensions', 'Dog', 'Tides', 'Charts'])
+  assert.deepEqual(labels(), ['Home', 'Extensions', 'Dog bots', 'Tides', 'Charts'])
   const list = nav.querySelector<HTMLElement>('[data-rail-doors]')!
   assert.ok(list.contains(button('Tides')), 'the doors stand in the part of the rail that scrolls')
   assert.ok(!list.contains(button('Home')), 'the app’s own glyphs never move for them')
@@ -155,9 +155,9 @@ test('a door’s glyph opens its door, and reads pressed while it is open', () =
   assert.equal(open.button('Tides').getAttribute('aria-pressed'), 'false')
 })
 
-test('with no doors on the rail, nothing stands between Dog and the foot', () => {
+test('with no doors on the rail, nothing stands between Dog bots and the foot', () => {
   const { nav, labels } = render({ doors: [], active: null, opened: [] })
-  assert.deepEqual(labels(), ['Home', 'Extensions', 'Dog'])
+  assert.deepEqual(labels(), ['Home', 'Extensions', 'Dog bots'])
   assert.equal(nav.querySelector('[data-rail-doors]')?.children.length, 0)
   assert.equal(nav.querySelector('img'), null)
 })

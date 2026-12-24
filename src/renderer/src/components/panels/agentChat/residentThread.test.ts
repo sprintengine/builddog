@@ -4,16 +4,16 @@ import { copy } from '../../../../../shared/copy'
 import type { TranscriptEntry, TranscriptToolEntry } from './conversationProjection'
 import { deriveConversationTimelineRows } from './conversationTimeline'
 import {
-  DOG_LONG_STEP_MS,
-  dogLineFor,
-  dogReplyParts,
-  dogStatusLine,
-  dogStepActivity,
-  dogThreadRows,
-  type DogWorkingRow,
-} from './dogThread'
+  LONG_STEP_MS,
+  residentLineFor,
+  residentReplyParts,
+  residentStatusLine,
+  residentStepActivity,
+  residentThreadRows,
+  type ResidentWorkingRow,
+} from './residentThread'
 
-const t = copy.panels.agentChat.dogThread
+const t = copy.panels.agentChat.residentThread
 
 const user = (id: string, text: string, studio = false): TranscriptEntry => ({
   kind: 'user',
@@ -52,8 +52,8 @@ const tool = (
 const surfaceShow = (id: string, turnId: string) =>
   tool(id, turnId, 'mcp__builddog__surface_show', { input: { surfaceId: 'srf_1', components: [] } })
 
-describe('dogThreadRows', () => {
-  test('keeps the two people talking and leaves out his work', () => {
+describe('residentThreadRows', () => {
+  test('keeps the two people talking and leaves out its work', () => {
     const entries: TranscriptEntry[] = [
       user('u1', 'What is running?'),
       turn('t1', 'Two agents are at work.', {
@@ -73,7 +73,7 @@ describe('dogThreadRows', () => {
       { kind: 'compaction', id: 'k1' } as TranscriptEntry,
       user('u2', 'Thanks'),
     ]
-    const rows = dogThreadRows(deriveConversationTimelineRows(entries, false))
+    const rows = residentThreadRows(deriveConversationTimelineRows(entries, false))
     expect(rows.map((row) => row.id)).toEqual(['user:u1', 'assistant:t1', 'user:u2'])
   })
 
@@ -84,29 +84,29 @@ describe('dogThreadRows', () => {
       turn('t2', '', { status: 'failed', failureReason: 'boom' }),
       turn('t3', '', { status: 'interrupted' }),
     ]
-    const rows = dogThreadRows(deriveConversationTimelineRows(entries, false))
+    const rows = residentThreadRows(deriveConversationTimelineRows(entries, false))
     expect(rows.map((row) => row.id)).toEqual(['assistant:t1', 'assistant:t2', 'assistant:t3'])
   })
 
-  test('says what he is doing now in a single line, and nothing once his turn is over', () => {
+  test('says what it is doing now in a single line, and nothing once its turn is over', () => {
     const working: TranscriptEntry[] = [
       user('u1', 'Find the failing test'),
       turn('t1', '', { status: 'streaming' }),
       tool('a', 't1', 'Read', { status: 'running' }),
     ]
-    const rows = dogThreadRows(deriveConversationTimelineRows(working, true))
+    const rows = residentThreadRows(deriveConversationTimelineRows(working, true))
     const lines = rows.flatMap((row) => (row.kind === 'working' ? [row.label] : []))
     expect(lines).toHaveLength(1)
     expect(t.readingFiles).toContain(lines[0])
 
-    const thinking = dogThreadRows(
+    const thinking = residentThreadRows(
       deriveConversationTimelineRows([user('u1', 'Hi'), turn('t1', '', { status: 'streaming' })], true),
     )
     const last = thinking.at(-1)
     expect(last?.kind).toBe('working')
     expect(t.thinking).toContain(last?.kind === 'working' ? last.label : null)
 
-    const done = dogThreadRows(deriveConversationTimelineRows([user('u1', 'Hi'), turn('t1', 'Hello')], false))
+    const done = residentThreadRows(deriveConversationTimelineRows([user('u1', 'Hi'), turn('t1', 'Hello')], false))
     expect(done.some((row) => row.kind === 'working')).toBe(false)
   })
 
@@ -117,12 +117,12 @@ describe('dogThreadRows', () => {
     ]
     const first = deriveConversationTimelineRows(entries, true)
     const again = deriveConversationTimelineRows(entries, true, first)
-    expect(dogThreadRows(again).at(-1)).toBe(dogThreadRows(first).at(-1))
+    expect(residentThreadRows(again).at(-1)).toBe(residentThreadRows(first).at(-1))
   })
 })
 
-describe('dogReplyParts', () => {
-  test('his words and his cards in the order that they came, with no other step', () => {
+describe('residentReplyParts', () => {
+  test('its words and its cards in the order that they came, with no other step', () => {
     const entry = turn('t1', 'Pick one above.', {
       intermediateText: [
         { text: 'Looking now.', beforeToolUseId: 'a' },
@@ -130,7 +130,7 @@ describe('dogReplyParts', () => {
       ],
     })
     const tools = [tool('a', 't1', 'Grep'), surfaceShow('s', 't1')]
-    expect(dogReplyParts(entry, tools)).toEqual([
+    expect(residentReplyParts(entry, tools)).toEqual([
       { kind: 'text', key: 'a:0', text: 'Looking now.' },
       { kind: 'text', key: 's:0', text: 'Here are the options:' },
       { kind: 'card', tool: tools[1] },
@@ -138,7 +138,7 @@ describe('dogReplyParts', () => {
   })
 })
 
-describe('dogStepActivity', () => {
+describe('residentStepActivity', () => {
   test.each([
     ['Read', 'readingFiles'],
     ['Glob', 'readingFiles'],
@@ -155,23 +155,23 @@ describe('dogStepActivity', () => {
     ['mcp__other-server__lookup', 'working'],
     ['SomethingNew', 'working'],
   ] as const)('%s reads as %s', (name, activity) => {
-    expect(dogStepActivity(tool('x', 't1', name, { status: 'running' }))).toBe(activity)
+    expect(residentStepActivity(tool('x', 't1', name, { status: 'running' }))).toBe(activity)
   })
 
   test('a BuildDog tool named beside its server reads as one', () => {
-    expect(dogStepActivity(tool('x', 't1', 'agent_status', { serverName: 'builddog' }))).toBe('checkingAgents')
+    expect(residentStepActivity(tool('x', 't1', 'agent_status', { serverName: 'builddog' }))).toBe('checkingAgents')
   })
 
-  test('a question that he drew waits on the person', () => {
+  test('a question that it drew waits on the person', () => {
     const ask = tool('x', 't1', 'mcp__builddog__surface_ask', {
       status: 'running',
       input: { surfaceId: 'srf_1', components: [] },
     })
-    expect(dogStepActivity(ask)).toBe('waitingForYou')
+    expect(residentStepActivity(ask)).toBe('waitingForYou')
   })
 })
 
-describe('dogStatusLine', () => {
+describe('residentStatusLine', () => {
   const streaming = (tools: TranscriptToolEntry[], startedAt = 1_000) => ({
     entry: turn('t1', '', { status: 'streaming', startedAt }),
     tools,
@@ -179,30 +179,33 @@ describe('dogStatusLine', () => {
 
   test('a step keeps its line, and the line comes from the list for its kind', () => {
     const read = streaming([tool('a', 't1', 'Read', { status: 'running', startedAt: 5_000 })])
-    const first = dogStatusLine('tool', read)
+    const first = residentStatusLine('tool', read)
     expect(t.readingFiles).toContain(first.label)
-    expect(dogStatusLine('tool', read)).toEqual(first)
-    expect(dogStatusLine('tool', { ...read, tools: [...read.tools] }).label).toBe(first.label)
+    expect(residentStatusLine('tool', read)).toEqual(first)
+    expect(residentStatusLine('tool', { ...read, tools: [...read.tools] }).label).toBe(first.label)
   })
 
   test('the line is chosen by the step id, and every line in a list is used', () => {
-    expect(dogLineFor(t.thinking, 'step-1')).toBe(dogLineFor(t.thinking, 'step-1'))
-    const used = new Set(Array.from({ length: 50 }, (_, index) => dogLineFor(t.thinking, `step-${index}`)))
+    expect(residentLineFor(t.thinking, 'step-1')).toBe(residentLineFor(t.thinking, 'step-1'))
+    const used = new Set(Array.from({ length: 50 }, (_, index) => residentLineFor(t.thinking, `step-${index}`)))
     expect([...used].sort()).toEqual([...t.thinking].sort())
   })
 
   test('a tool step turns into a long one 30 seconds after it started', () => {
-    const line = dogStatusLine('tool', streaming([tool('a', 't1', 'Bash', { status: 'running', startedAt: 5_000 })]))
-    expect(line.long?.at).toBe(5_000 + DOG_LONG_STEP_MS)
+    const line = residentStatusLine(
+      'tool',
+      streaming([tool('a', 't1', 'Bash', { status: 'running', startedAt: 5_000 })]),
+    )
+    expect(line.long?.at).toBe(5_000 + LONG_STEP_MS)
     expect(t.longStep).toContain(line.long?.label)
   })
 
   test('thinking counts from the end of the last step, else from the start of the turn', () => {
-    expect(dogStatusLine('thinking', streaming([], 2_000)).long?.at).toBe(2_000 + DOG_LONG_STEP_MS)
+    expect(residentStatusLine('thinking', streaming([], 2_000)).long?.at).toBe(2_000 + LONG_STEP_MS)
     const afterStep = streaming([tool('a', 't1', 'Read', { completedAt: 9_000 })], 2_000)
-    expect(dogStatusLine('thinking', afterStep).long?.at).toBe(9_000 + DOG_LONG_STEP_MS)
+    expect(residentStatusLine('thinking', afterStep).long?.at).toBe(9_000 + LONG_STEP_MS)
     // Each stretch of thinking between two steps is a step of its own.
-    expect(dogLineFor(t.thinking, 't1:thinking:1')).toBe(dogStatusLine('thinking', afterStep).label)
+    expect(residentLineFor(t.thinking, 't1:thinking:1')).toBe(residentStatusLine('thinking', afterStep).label)
   })
 
   test('waiting on the person, typing, and a step with no start never run long', () => {
@@ -211,23 +214,23 @@ describe('dogStatusLine', () => {
       startedAt: 5_000,
       input: { surfaceId: 'srf_1', components: [] },
     })
-    const waiting = dogStatusLine('tool', streaming([ask]))
+    const waiting = residentStatusLine('tool', streaming([ask]))
     expect(t.waitingForYou).toContain(waiting.label)
     expect(waiting.long).toBeUndefined()
-    const typing = dogStatusLine('responding', streaming([]))
+    const typing = residentStatusLine('responding', streaming([]))
     expect(t.typing).toContain(typing.label)
     expect(typing.long).toBeUndefined()
-    expect(dogStatusLine('tool', streaming([tool('a', 't1', 'Bash', { status: 'running' })])).long).toBeUndefined()
+    expect(residentStatusLine('tool', streaming([tool('a', 't1', 'Bash', { status: 'running' })])).long).toBeUndefined()
   })
 
   test('a turn that has only just started thinks on its own turn, before it has a row', () => {
     // The previous turn is done; the new one has started but has nothing to show yet.
     const previous = { entry: turn('t0', 'Hello'), tools: [tool('a', 't0', 'Read')] }
-    const gap = dogStatusLine('thinking', previous, { turnId: 't1', startedAt: 20_000 })
-    expect(gap.label).toBe(dogLineFor(t.thinking, 't1:thinking:0'))
-    expect(gap.long?.at).toBe(20_000 + DOG_LONG_STEP_MS)
+    const gap = residentStatusLine('thinking', previous, { turnId: 't1', startedAt: 20_000 })
+    expect(gap.label).toBe(residentLineFor(t.thinking, 't1:thinking:0'))
+    expect(gap.long?.at).toBe(20_000 + LONG_STEP_MS)
     // Once the turn has a row, the line and its clock stay the same.
-    const later = dogStatusLine('thinking', streaming([], 20_000), { turnId: 't1', startedAt: 20_000 })
+    const later = residentStatusLine('thinking', streaming([], 20_000), { turnId: 't1', startedAt: 20_000 })
     expect(later).toEqual(gap)
   })
 
@@ -236,9 +239,9 @@ describe('dogStatusLine', () => {
       turn('t1', '', { status: 'streaming', startedAt: 1_000 }),
       tool('a', 't1', 'Bash', { status: 'running', startedAt: 4_000 }),
     ]
-    const row = dogThreadRows(deriveConversationTimelineRows(entries, true)).at(-1) as DogWorkingRow
+    const row = residentThreadRows(deriveConversationTimelineRows(entries, true)).at(-1) as ResidentWorkingRow
     expect(row.kind).toBe('working')
     expect(t.runningACommand).toContain(row.label)
-    expect(row.long?.at).toBe(4_000 + DOG_LONG_STEP_MS)
+    expect(row.long?.at).toBe(4_000 + LONG_STEP_MS)
   })
 })

@@ -148,7 +148,6 @@ import {
 import { STUDIO_CHAT_LIFECYCLE_METHODS, type StudioChatLifecycleMethodMap } from './chat-lifecycle.js'
 import { STUDIO_CHAT_TRANSFER_METHODS, type StudioChatTransferMethodMap } from './chat-transfer.js'
 import { STUDIO_FILE_VIEWS_METHODS, type StudioFileViewsMethodMap } from './file-views.js'
-import { STUDIO_DOG_METHODS, type StudioDogMethodMap } from './dog.js'
 import {
   STUDIO_RESIDENTS_METHODS,
   STUDIO_RESIDENTS_TOPICS,
@@ -407,7 +406,6 @@ export type StudioMethodMap = StudioConversationMethodMap &
   StudioTailnetMethodMap &
   StudioHostsMethodMap &
   StudioFileViewsMethodMap &
-  StudioDogMethodMap &
   StudioResidentsMethodMap &
   StudioResidentComputerMethodMap &
   StudioAgentSyncMethodMap &
@@ -1037,7 +1035,6 @@ export const STUDIO_METHODS: StudioMethodTable<StudioMethodMap> = {
   ...STUDIO_HOSTS_METHODS,
   ...STUDIO_FILE_VIEWS_METHODS,
   ...STUDIO_AGENT_SYNC_METHODS,
-  ...STUDIO_DOG_METHODS,
   ...STUDIO_HOME_MACHINE_METHODS,
   ...STUDIO_RESIDENTS_METHODS,
   ...STUDIO_RESIDENT_COMPUTER_METHODS,

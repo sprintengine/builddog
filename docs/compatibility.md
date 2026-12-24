@@ -1153,15 +1153,10 @@ and its chats do not settle by themselves, as before. Installing or updating a C
 can run is `providers:read`; a title or a commit message is
 `conversation:operate`. A client that is not an owner never names a CLI's
 `command` (in `cliRuntimes` or `runtime`), and names a commit message's checkout
-only inside the folders the BuildDog knows. Dog's own chat is marked in `workspaces.list`
-(`StudioWorkspace.dog`, capability `dog-mark`, 2026-12-11). He is not one of the
-conversations and has no project, so a client leaves a marked chat out of every
-list of chats and projects that a person sees, opens it with `dog.chat`, and
-draws it as his thread. No client offers his working directory as a
-project, and a BuildDog that serves `dog-mark` refuses a new chat in it
-(`invalid_arguments`) and a chat moved to it. The phone opens Dog with the same
-`dog.chat` and reads whether he is on with `launchSettings.get`, both an
-owner's. An update's answer (`cliRuntimes.update`)
+only inside the folders the BuildDog knows. An older BuildDog may
+still mark a chat with `dog` in `workspaces.list` and advertise `dog` and
+`dog-mark`. Nothing reads them since 2026-12-24, when the orchestrator that they
+stood for was removed. An update's answer (`cliRuntimes.update`)
 carries optional members since 2026-11-29: `outcome` (`updated`, `up_to_date`,
 `unchanged`, `manual`, `failed`), the `command` that ran, the `manualCommand` to
 run by hand, and `previousVersion` and `latestVersion`. An advisory's

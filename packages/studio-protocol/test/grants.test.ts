@@ -64,7 +64,6 @@ const REVOKED = { owner: false, scopes: [] as string[] }
  * files every agent on this machine reads.
  * The one-time import of the existing setup (`agent-sync.ts`): it reads the
  * person's own agent folders and copies them into BuildDog's setup.
- * Dog's chat (`dog.ts`): he sees and runs the owner's agents.
  * The long-lived agents and their computer (`residents.ts`,
  * `resident-computer.ts`): they are signed in to the person's own accounts.
  * The person's settings that a desktop hands each server that it owns
@@ -104,8 +103,6 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   ...(Object.keys(STUDIO_CHAT_TRANSFER_METHODS) as StudioMethod[]),
   'commitMessage.cancel',
   'commitMessage.draft',
-  // Dog sees and runs the owner's agents.
-  'dog.chat',
   // The long-lived agents are signed in to the person's own accounts.
   'residents.changed',
   'residents.list',

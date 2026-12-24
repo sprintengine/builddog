@@ -32,6 +32,7 @@ function harness(options: { enabled?: boolean; live?: LiveWorkingLookup } = {}) 
   const held = new Set<number>()
   const calls: string[] = []
   let sweep: (() => void) | null = null
+  let changes = 0
   const keepAwake = createAgentKeepAwake({
     blocker: {
       start: (type) => {
@@ -47,6 +48,9 @@ function harness(options: { enabled?: boolean; live?: LiveWorkingLookup } = {}) 
     },
     isEnabled: () => enabled,
     liveWorking: () => (workspaceId, agentId) => live?.(workspaceId, agentId),
+    onWorkingChanged: () => {
+      changes += 1
+    },
     now: () => clock,
     setInterval: (callback) => {
       sweep = callback
@@ -71,6 +75,7 @@ function harness(options: { enabled?: boolean; live?: LiveWorkingLookup } = {}) 
     },
     runSweep: () => sweep?.(),
     sweepRunning: () => sweep !== null,
+    changes: () => changes,
   }
 }
 
@@ -232,4 +237,19 @@ test('a blocker the platform refuses is not fatal', () => {
   })
   keepAwake.onAgentPhase(phase('agent-1', 'thinking'))
   assert.equal(keepAwake.isHolding(), false)
+})
+
+test('what is working is said as it changes, with the setting off too, and not at each step', () => {
+  const h = harness({ enabled: false })
+  const machineChat = { environmentId: 'env-build-box', title: 'Tidy the tests' }
+  h.keepAwake.onAgentPhase(phase('agent-1', 'thinking', { machineChat }))
+  h.keepAwake.onAgentPhase(phase('agent-1', 'tool_use', { machineChat }))
+  assert.equal(h.changes(), 1)
+  assert.deepEqual(
+    h.keepAwake.working().map((agent) => [agent.workspaceId, agent.machineChat]),
+    [['ws-1', machineChat]],
+  )
+  h.keepAwake.onAgentPhase(phase('agent-1', 'idle', { machineChat }))
+  assert.equal(h.changes(), 2)
+  assert.deepEqual(h.keepAwake.working(), [])
 })

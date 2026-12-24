@@ -2,6 +2,7 @@ import React from 'react'
 
 import { sortByLastUse } from '../../../../../shared/project-frecency'
 import { workspaceProjectRootOf } from '../../../../../shared/worktree-paths'
+import { isDogFolder } from '../../../../../shared/dog-folder'
 import { isProjectlessChatsRoot } from '../../../../../shared/projectless-chats'
 import { projectFolderKey } from '../../../../../shared/host-paths'
 import { basename } from '../../../utils/paths'
@@ -141,7 +142,7 @@ export function ProjectScopePicker({
     const recents: ProjectScopeOption[] = []
     for (const path of storedRecentFolders) {
       const project = workspaceProjectRootOf({ folderPath: path })
-      if (!project || isProjectlessChatsRoot(project)) continue
+      if (!project || isProjectlessChatsRoot(project) || isDogFolder(project)) continue
       const key = projectFolderKey(project)
       if (open.has(key) || seen.has(key)) continue
       seen.add(key)

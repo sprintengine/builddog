@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { cliModelListing, mergeCliModelCatalog, type DiscoveredCliModelCatalog } from './cli-model-catalog'
+import {
+  cliModelListing,
+  mergeCliModelCatalog,
+  PINNED_MODELS,
+  residentsDefaultModel,
+  type DiscoveredCliModelCatalog,
+} from './cli-model-catalog'
 
 const NOW = Date.parse('2026-11-01T12:00:00Z')
 const DECLARED = { allowCustomId: true }
@@ -167,4 +173,12 @@ test('the manifest decides whether a model it knows is new, whenever this machin
   assert.equal(isNew('claude-stale-1'), false, 'a release date two months back beats a recent first listing')
   assert.equal(isNew('claude-fable-5-2'), true, 'a current model with no date falls back to its first listing')
   assert.equal(isNew('something-unknown'), true, 'and so does a model the manifest does not know')
+})
+
+test('the model that long-lived agents start on is pinned by id: Claude Code where it is installed, else Codex', () => {
+  const opus = { cli: 'claude-code', model: PINNED_MODELS.opus55.model }
+  const sol = { cli: 'codex', model: PINNED_MODELS.gpt62Sol.model }
+  assert.deepEqual(residentsDefaultModel({ 'claude-code': true, codex: true }), opus)
+  assert.deepEqual(residentsDefaultModel({ codex: true }), sol)
+  assert.deepEqual(residentsDefaultModel({}), opus)
 })

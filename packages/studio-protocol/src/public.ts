@@ -61,8 +61,6 @@ export * from './workspace-sync.js'
 export * from './chat-lifecycle.js'
 export * from './chat-transfer.js'
 export * from './file-views.js'
-// Dog, the app's orchestrator: his chat, and his settings.
-export * from './dog.js'
 export * from './residents.js'
 export * from './resident-computer.js'
 // Keeping a Studio up to date, and reaching one whose protocol does not meet the client's.

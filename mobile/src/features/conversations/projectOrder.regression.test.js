@@ -108,22 +108,22 @@ test("workspaces.list's usage fields are read when sent and left off when not", 
   assert.equal("projectFrecency" in byId["ws-bad"], false, "a score that is not a number is no score");
 });
 
-test("Dog's own chat, as the desktop marks it, is no row in the chat list and no project on New", () => {
+test("a long-lived agent's own chat, as the desktop marks it, is no row in the chat list and no project on New", () => {
   const { buildChatRows } = require("../../../.mobile-test-build/mobile/src/features/conversations/conversationListLogic.js");
   const workspaces = readDesktopWorkspaces([
-    { id: "ws-dog", name: "Dog", folderPath: "/Users/dev/.builddog/dog", dog: true },
-    // A chat with no mark, from a desktop that does not mark him, is listed as any other.
-    { id: "ws-app", name: "Chat", folderPath: "/Users/dev/app", dog: "yes" },
+    { id: "ws-resident", name: "Biscuit", folderPath: "/work/biscuit", resident: true },
+    // Anything but the mark itself is no mark.
+    { id: "ws-app", name: "Chat", folderPath: "/Users/dev/app", resident: "yes" },
   ]);
-  assert.deepEqual(workspaces.map((workspace) => [workspace.workspaceId, workspace.dog]), [
-    ["ws-dog", true],
+  assert.deepEqual(workspaces.map((workspace) => [workspace.workspaceId, workspace.resident]), [
+    ["ws-resident", true],
     ["ws-app", undefined],
   ]);
   const thread = (workspaceId) => ({ workspaceId, agentId: "a", title: "Chat", phase: "idle", updatedAt: NOW, createdAt: NOW });
   const rows = buildChatRows({
     deviceId: "mac",
     desktopName: "Mac",
-    threads: [thread("ws-dog"), thread("ws-app")],
+    threads: [thread("ws-resident"), thread("ws-app")],
     workspaces,
     manage: true,
   });
@@ -159,4 +159,9 @@ test("worktree chats file under the project that the desktop records, whatever t
   const projects = pickableProjects(workspaces);
   assert.deepEqual(names(projects), ["builddog", "memoria"]);
   assert.equal(projects[0].folderPath, "/Users/dev/builddog");
+});
+
+test("the folder that Dog's settled chat is in is no project on New", () => {
+  const projects = pickableProjects([row("ws-1", "/Users/dev/.builddog/dog"), row("ws-2", "/Users/dev/dog")]);
+  assert.deepEqual(projects.map((project) => project.folderPath), ["/Users/dev/dog"]);
 });

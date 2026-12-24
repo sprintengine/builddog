@@ -3,6 +3,7 @@ import type {
   ComputerFrame,
   ComputerInput,
   ComputerView,
+  HomeMachineState,
   Resident,
   ResidentLook,
   ResidentRoutine,
@@ -11,6 +12,7 @@ import type {
   StudioWelcomeFrame,
 } from "../../../packages/studio-protocol/src/public";
 import {
+  STUDIO_HOME_MACHINE_CAPABILITY,
   STUDIO_RESIDENTS_CAPABILITY,
   studioGrantAllows,
   studioGrantAllowsTopic,
@@ -24,10 +26,10 @@ import {
   onDesktopWelcome,
   studioFailure,
   studioTargetOf,
+  watchDesktopStudio,
   type DesktopStudioOptions,
   type DesktopTarget,
 } from "./desktopStudio";
-import { commandId, dogOffered, watchDogOn } from "./dogChat";
 import type { ApiResult } from "./types";
 import { copy } from "../../../src/shared/copy";
 
@@ -36,6 +38,11 @@ import { copy } from "../../../src/shared/copy";
 // desktop (`residents.*`). Their chats and their browser are on the server in
 // the container that they share, which the desktop carries the phone to as it
 // does for any chat container (`DesktopTarget.container`).
+
+/** An id for one command, so that a desktop carries it out once. */
+function commandId(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `phone-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
 
 /**
  * Whether a desktop, by its welcome, serves its agents to this pairing. They
@@ -51,15 +58,20 @@ export function residentsOffered(welcome: Pick<StudioWelcomeFrame, "capabilities
   );
 }
 
-/** What one desktop has for the Agents screens. */
+/** What one desktop has for the Dog bots screens. */
 export type DesktopAgents = {
   /** Null until the desktop has said, and where it does not offer them. */
   residents: ResidentsSnapshot | null;
-  /** Whether Dog is offered to this phone and turned on there. */
-  dog: boolean;
+  /** The home machine as this desktop knows it: null while none is chosen, undefined before it has said. */
+  home?: HomeMachineState["home"];
+  /** How the phone reaches it: `asking` before the first answer, and `away` when it does not answer. */
+  reach: "asking" | "up" | "away";
 };
 
-const NO_AGENTS: DesktopAgents = { residents: null, dog: false };
+const NO_AGENTS: DesktopAgents = { residents: null, reach: "asking" };
+
+/** How long a dropped connection may take to come back before the desktop counts as away. */
+const AWAY_AFTER_MS = 5_000;
 
 type Feed = { value: DesktopAgents; listeners: Set<() => void>; stop: (() => void) | null };
 const feeds = new Map<string, Feed>();
@@ -104,17 +116,39 @@ function startFeed(target: DesktopTarget, feed: Feed, options: DesktopStudioOpti
   const studio = studioTargetOf(target);
   let stopped = false;
   let stopTopic: (() => void) | null = null;
-  let stopDog: (() => void) | null = null;
+  let stopHome: (() => void) | null = null;
+  let goesAway: ReturnType<typeof setTimeout> | undefined;
   /** Counts what the desktop pushed, so that a slower answer to a read never replaces something newer. */
   let pushes = 0;
+  let homePushes = 0;
   const set = (change: Partial<DesktopAgents>) => {
     if (stopped) return;
     feed.value = { ...feed.value, ...change };
     for (const listener of [...feed.listeners]) listener();
   };
+  const readHome = async (client: StudioClient) => {
+    const { welcome } = client;
+    // A desktop from before the home machine has none chosen.
+    if (!client.supports(STUDIO_HOME_MACHINE_CAPABILITY) || !studioGrantAllows(welcome.grant, "homeMachine.state"))
+      return set({ home: null });
+    stopHome ??= client.subscribe("homeMachine.changed", {}, {
+      onPayload: ({ home }) => {
+        homePushes += 1;
+        set({ home });
+      },
+      onEnd: () => {
+        stopHome = null;
+      },
+    });
+    const before = homePushes;
+    const { home } = await client.rpc["homeMachine.state"]({});
+    if (homePushes === before) set({ home });
+  };
   const read = async () => {
     const client = await desktopStudio(studio, options);
     if (stopped) return;
+    if (feed.value.reach !== "up") set({ reach: "up" });
+    readHome(client).catch(() => undefined);
     if (!residentsOffered(client.welcome)) {
       stopTopic?.();
       stopTopic = null;
@@ -135,26 +169,28 @@ function startFeed(target: DesktopTarget, feed: Feed, options: DesktopStudioOpti
     const snapshot = await client.rpc["residents.list"]({});
     if (pushes === before) set({ residents: snapshot });
   };
-  const follow = () => {
-    // A desktop that cannot be read keeps what it last said. Its next welcome reads it again.
-    read().catch(() => undefined);
-    const dog = dogOffered(desktopWelcome(studio));
-    if (dog) stopDog ??= watchDogOn(studio, (on) => on !== feed.value.dog && set({ dog: on }));
-    else {
-      stopDog?.();
-      stopDog = null;
-      if (feed.value.dog) set({ dog: false });
-    }
-  };
+  // A desktop that cannot be read keeps what it last said. Its next welcome reads it again.
+  const follow = () =>
+    void read().catch(() => {
+      if (!desktopWelcome(studio)) set({ reach: "away" });
+    });
+  const stopState = watchDesktopStudio(studio, (state) => {
+    clearTimeout(goesAway);
+    if (state === "open") {
+      if (feed.value.reach === "away") set({ reach: "up" });
+    } else if (!stopped) goesAway = setTimeout(() => set({ reach: "away" }), AWAY_AFTER_MS);
+  });
   const stopWelcome = onDesktopWelcome(studio, follow);
-  const stopBack = onDesktopStudioBack(studio, () => void read().catch(() => undefined));
+  const stopBack = onDesktopStudioBack(studio, follow);
   follow();
   return () => {
     stopped = true;
     stopWelcome();
     stopBack();
+    stopState();
+    clearTimeout(goesAway);
     stopTopic?.();
-    stopDog?.();
+    stopHome?.();
   };
 }
 

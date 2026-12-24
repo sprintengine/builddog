@@ -1,4 +1,6 @@
 import { JSDOM } from 'jsdom'
+import type { ResidentChat } from '../../residents/residentChat'
+import { LOOK } from '../../residents/residents.double'
 import { forwardRef, Fragment, useImperativeHandle, useRef, type ReactNode } from 'react'
 import { expect, test, vi } from 'vitest'
 import { StudioError, type ConversationFollowFrame } from '../../../../../../packages/client-runtime/src/public'
@@ -357,7 +359,7 @@ async function mountRemote({
   restartSession = false,
   knowledgeBase = false,
   knowledgeBaseThere = null,
-  dog = false,
+  resident = null,
   commands,
   refused,
   worktreeExtensions,
@@ -441,8 +443,8 @@ async function mountRemote({
   knowledgeBaseThere?: { kind: 'folder'; path: string } | null
   /** Why this window's connection to that machine is refused, where it is: it then follows nothing. */
   refused?: StudioError
-  /** The machine lists the chat as Dog's own, by his mark. */
-  dog?: boolean
+  /** The long-lived agent whose page shows the chat. */
+  resident?: ResidentChat | null
   /** What the machine lists as the chat's CLI commands. */
   commands?: Parameters<typeof farMethods>[2]
 }) {
@@ -558,18 +560,9 @@ async function mountRemote({
         })),
       }
     : {}
-  const dogAnswers: Record<string, (params: Record<string, unknown>) => unknown> = dog
-    ? {
-        'workspaces.list': () => ({
-          workspaces: [
-            { id: key.workspaceId, name: 'Dog', folderPath: '/Users/dev/.builddog/dog', agents: {}, dog: true },
-          ],
-        }),
-      }
-    : {}
   const studio: PairedStudiosDouble = fakePairedStudios(
     api,
-    { ...answers, 'workspaces.extensions': workspaceExtensions, ...knowledgeAnswers, ...dogAnswers },
+    { ...answers, 'workspaces.extensions': workspaceExtensions, ...knowledgeAnswers },
     {
       capabilities: served({
         conversations: true,
@@ -635,6 +628,7 @@ async function mountRemote({
   // Edit from here and Revert ask before they act, as the app's own root lets them.
   const { ConfirmDialogProvider } = await import('../../ui/ConfirmDialog')
   const { ChatPanel } = await import('../../workspace/pane/panel/ChatPanel')
+  const { ResidentChatContext } = await import('../../residents/residentChat')
   const { EditorView } = await import('@codemirror/view')
   const host = dom.window.document.createElement('div')
   dom.window.document.body.appendChild(host)
@@ -645,11 +639,15 @@ async function mountRemote({
         ConfirmDialogProvider,
         null,
         createElement(ChatPanel, panelProps('local-workspace')),
-        createElement(AgentChatView, {
-          workspaceId: 'local-workspace',
-          agentId: opened.agentId,
-          chat: opened.chat,
-        }),
+        createElement(
+          ResidentChatContext.Provider,
+          { value: resident },
+          createElement(AgentChatView, {
+            workspaceId: 'local-workspace',
+            agentId: opened.agentId,
+            chat: opened.chat,
+          }),
+        ),
       ),
     ),
   )
@@ -1755,34 +1753,37 @@ test('a pairing that may only follow has no Skills button', async () => {
   }
 })
 
-test.each([false, true])('Dog\'s box is a plain message box, the "+" and the send alone (Dog: %s)', async (dog) => {
-  const chat = await mountRemote({
-    access: 'operate',
-    dog,
-    sendSkills: true,
-    agentReads: allAgentReads,
-    capabilities: ableChat,
-    commands: FAR_SKILLS,
-    extensions: {
-      skills: [],
-      servers: [{ id: 'github', transport: 'http', scope: 'session', status: 'connected', toolCount: 0, tools: [] }],
-    },
-  })
-  try {
-    await settleTurn(chat)
-    await chat.act(async () =>
-      chat.emit({ type: 'event', event: event('usage_updated', { contextWindow: 200_000, contextUsed: 76_000 }) }),
-    )
-    const shown = (selector: string) => chat.host.querySelector(selector) !== null
-    // An ordinary chat has them all, so the same reads finding none in his say something.
-    expect(shown('[data-chat-skills-button]')).toBe(!dog)
-    expect(shown('[data-composer-context]')).toBe(!dog)
-    expect(shown('[aria-label^="Engine:"]')).toBe(!dog)
-    expect(shown('[data-chat-mcp-button]')).toBe(!dog)
-  } finally {
-    await chat.unmount()
-  }
-})
+test.each([false, true])(
+  'a dog bot\'s box is a plain message box, the "+" and the send alone (bot: %s)',
+  async (bot) => {
+    const chat = await mountRemote({
+      access: 'operate',
+      resident: bot ? { face: { name: 'Biscuit', look: LOOK }, foot: null } : null,
+      sendSkills: true,
+      agentReads: allAgentReads,
+      capabilities: ableChat,
+      commands: FAR_SKILLS,
+      extensions: {
+        skills: [],
+        servers: [{ id: 'github', transport: 'http', scope: 'session', status: 'connected', toolCount: 0, tools: [] }],
+      },
+    })
+    try {
+      await settleTurn(chat)
+      await chat.act(async () =>
+        chat.emit({ type: 'event', event: event('usage_updated', { contextWindow: 200_000, contextUsed: 76_000 }) }),
+      )
+      const shown = (selector: string) => chat.host.querySelector(selector) !== null
+      // An ordinary chat has them all, so the same reads finding none in a bot's say something.
+      expect(shown('[data-chat-skills-button]')).toBe(!bot)
+      expect(shown('[data-composer-context]')).toBe(!bot)
+      expect(shown('[aria-label^="Engine:"]')).toBe(!bot)
+      expect(shown('[data-chat-mcp-button]')).toBe(!bot)
+    } finally {
+      await chat.unmount()
+    }
+  },
+)
 
 test('a chat over there opens the same sliding "+" menu, and Escape closes it back onto the "+"', async () => {
   const chat = await mountRemote({ access: 'operate', sendSkills: true })

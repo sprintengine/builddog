@@ -125,6 +125,15 @@ machine is home. While it is away, a desktop works from its own copy and its
 changes wait. Until the person chooses one, nothing syncs.
 `docs/design/home-machine.md` describes the rule and the wire.
 
+The home machine is also where a new dog bot, one of the person's long-lived
+agents, is made. (Record 0004.) The client asks that desktop itself, as it asks
+any other, so no server is involved but the home machine's own. A dog bot stays
+on the desktop where it was made, and the client joins every desktop's into one
+list. While no home machine is chosen, a new one is made on the window's own
+desktop, or on the one that the phone is looking at. While the home machine
+can't be reached, none is made. `docs/design/long-lived-agents.md` describes
+them.
+
 `src/shared/person-settings.ts` is the one list of which settings travel and
 which stay on their machine, and the type check fails for a launch setting
 that it does not name. `docs/launch-settings-ownership.md` describes how the

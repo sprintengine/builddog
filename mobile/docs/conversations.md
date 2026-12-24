@@ -159,8 +159,7 @@ last saw it until it is read again: read, never anything wrong.
 
 New is laid out as the desktop's New chat. In the BuildDog themes the painting
 fills the window behind both system bars; Dark and Light have the same page on
-their plain ground. The brand's hound, or Dog where the chosen desktop runs
-him, and one line stand in the room above the composer (`NewChatGreeting.tsx`);
+their plain ground. The brand's hound and one line stand in the room above the composer (`NewChatGreeting.tsx`);
 when the keyboard leaves little room the hound goes first and then the line.
 The composer is the open chat's own, in the same place at the foot of the page,
 so nothing jumps when the chat starts, and the screen of a chat that is

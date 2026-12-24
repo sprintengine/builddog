@@ -2,12 +2,9 @@ import { useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import type { MobileSession } from "../../api/types";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, space, type Theme } from "../../theme/tokens";
-import { ChatDog } from "../dog/ChatDog";
-import { DogGlyph } from "../dog/DogFigure";
-import { useDogOn } from "../dog/useDogOn";
+import { DogGlyph } from "../dog/DogGlyph";
 import { copy } from "../../../../src/shared/copy";
 
 const HOUND_SIZE = 72;
@@ -17,15 +14,14 @@ const BAR = 48;
 
 /**
  * What New chat says over its box, centred in the room above it as on the
- * desktop: the brand's hound, or Dog himself where the desktop runs him, and
- * one line. When the keyboard leaves little room the hound goes first and then
- * the line. Tapping here puts the keyboard away.
+ * desktop: the brand's hound and one line. When the keyboard leaves little
+ * room the hound goes first and then the line. Tapping here puts the keyboard
+ * away.
  */
-export function NewChatGreeting({ session }: { session: MobileSession | null }) {
+export function NewChatGreeting() {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const dogOn = useDogOn(session);
   const [height, setHeight] = useState(0);
   const top = insets.top + BAR;
   const room = height - top;
@@ -38,13 +34,7 @@ export function NewChatGreeting({ session }: { session: MobileSession | null }) 
       onPress={Keyboard.dismiss}
       style={[styles.room, { paddingTop: top }]}
     >
-      {hound ? (
-        dogOn ? (
-          <ChatDog activeTurn={false} awaitingApproval={false} entries={[]} size={HOUND_SIZE} />
-        ) : (
-          <DogGlyph color={colors.textPrimary} size={HOUND_SIZE} />
-        )
-      ) : null}
+      {hound ? <DogGlyph color={colors.textPrimary} size={HOUND_SIZE} /> : null}
       {line ? (
         <Text accessibilityRole="header" adjustsFontSizeToFit numberOfLines={1} style={styles.line}>
           {copy.workspace.agentComposer.newAgentPanel.whatShouldWeBuild}

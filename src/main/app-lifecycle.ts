@@ -86,6 +86,8 @@ type RegisterAppLifecycleOptions = {
   backgroundMode?: {
     isEnabled(): boolean
     readStatus(): BackgroundStatus
+    /** An agent began or stopped working, on any machine that is followed. */
+    onWorkingChanged(listener: () => void): void
   }
   /**
    * The question a person's own quit is asked while agents are working
@@ -171,13 +173,28 @@ export function registerAppLifecycle({
     createTray: createElectronBackgroundTray,
     buildMenu: buildElectronBackgroundMenu,
     actions: {
-      open: () => openWindowFromBackground(),
+      open: () => {
+        comeForward()
+        openWindowFromBackground()
+      },
+      openChat: ({ environmentId, chatId }) => {
+        comeForward()
+        chatLinks.open({ kind: 'chat', environmentId, chatId, agentId: null })
+      },
       quit: () => app.quit(),
     },
     logDiagnostic: (diagnostic) => {
       void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
     },
   })
+
+  backgroundMode?.onWorkingChanged(() => backgroundPresence.refresh())
+
+  // Picking from a menu-bar menu leaves the other app in front on macOS, and
+  // focusing a window does not take its place.
+  function comeForward(): void {
+    if (process.platform === 'darwin') app.focus({ steal: true })
+  }
 
   // Reopening from the tray (or a second launch of the app) has to work on
   // Windows and Linux, where there is no `activate` event to fall back on.
@@ -506,6 +523,7 @@ export function registerAppLifecycle({
     // load. The reveal fires once (a renderer that never signals is revealed by
     // the boot-reveal timeout), so this runs once.
     function startBootJobsAfterReveal(): void {
+      backgroundPresence.onAppReady()
       startDeferredBootJobs?.()
       // Each WSL machine turned on is detected once at startup, like this one,
       // so its CLI updates badge Settings without the person visiting its list.
@@ -548,8 +566,6 @@ export function registerAppLifecycle({
       if (BrowserWindow.getAllWindows().every((win) => isHiddenPageWindow(win))) {
         createMainWindow({ diagnosticsEnabled })
       }
-      // The tray stands in for a window; with one on screen it goes away, so a
-      // backgrounded app never shows two ways in at once.
       backgroundPresence.onWindowOpened()
     })
   })

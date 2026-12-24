@@ -66,6 +66,7 @@ import { ResidentMakerScreen } from "../features/residents/ResidentMakerScreen";
 import { ResidentRoutineScreen } from "../features/residents/ResidentRoutineScreen";
 import { ResidentRoutinesScreen } from "../features/residents/ResidentRoutinesScreen";
 import { ResidentsScreen } from "../features/residents/ResidentsScreen";
+import { makerDesktop, newResidentPlace, noNewResidentLine } from "../features/residents/residentLines";
 import { useDesktopsAgents } from "../features/residents/useDesktopsAgents";
 import { useTheme } from "../theme/ThemeProvider";
 import { typography } from "../theme/tokens";
@@ -666,12 +667,12 @@ export function AppNavigator() {
       <HomeStack.Screen name="Residents" options={{ headerShown: false }}>
         {({ navigation }) => (
           <ResidentsScreen
+            session={session}
             sessions={sessions}
             onBack={() => navigation.goBack()}
             // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpen={(target) => navigation.navigate("Resident", target)}
             // not-copy: this is a route name that the navigator matches, and no person reads it.
-            onOpenDog={(target) => navigation.navigate("Conversation", target)}
             onMake={(target) => navigation.navigate("ResidentMaker", target)}
           />
         )}
@@ -703,15 +704,20 @@ export function AppNavigator() {
           // Deleted elsewhere while it was being changed: the form must not make a second one.
           if (route.params.residentId && !resident)
             return <Gone onBack={() => navigation.goBack()} words={copy.phone.residents.chat.gone} />;
+          // The home machine may be changed on another device while the maker is open.
+          const place = route.params.residentId ? null : newResidentPlace(desktops, session?.deviceId ?? null);
+          const makesOn = makerDesktop(place, desktop);
+          const why = place && !makesOn ? noNewResidentLine(place) : null;
+          if (why) return <Gone onBack={() => navigation.goBack()} words={why} />;
           return (
             <ResidentMakerScreen
-              session={desktop}
+              session={makesOn ?? undefined}
               editing={resident}
               onBack={() => navigation.goBack()}
               onDone={(made) => {
                 // A new one opens in the maker's place, so Back from its chat is Back to the list.
                 if (route.params.residentId) navigation.goBack();
-                else navigation.replace("Resident", { deviceId: route.params.deviceId, residentId: made.id });
+                else if (makesOn) navigation.replace("Resident", { deviceId: makesOn.deviceId, residentId: made.id });
               }}
             />
           );

@@ -740,9 +740,10 @@ export type StartingChatMessage = {
  * a chat with one is a row of it, as before. A chat its environment lists by
  * its agents before what it holds has been read is a row too.
  *
- * Dog's own chat is never a row, settled or not (`MeshWorkspace.dog`): he is
- * not one of the conversations, and his button opens him. The sidebar, the
- * palette and Settled chats all read these rows, so none of them lists him.
+ * A long-lived agent's own chat is never a row, settled or not
+ * (`MeshWorkspace.resident`): it is not one of the conversations, and its page
+ * opens it. The sidebar, the palette and Settled chats all read these rows, so
+ * none of them lists it.
  *
  * Off the tailnet (`onTailnet` false), nothing a paired desktop lists is
  * drawn (owner, 2026-09-13): it cannot be reached, opened or typed into from
@@ -816,11 +817,9 @@ export function environmentChatRows(input: {
         .filter((workspace) => typeof workspace.settledAt === 'number')
         .map((workspace) => workspace.id),
     )
-    // Dog's own chat, and the long-lived agents' own.
+    // The long-lived agents' own chats.
     const unlisted = new Set(
-      (browse?.workspaces ?? [])
-        .filter((workspace) => workspace.dog === 'marked' || workspace.resident)
-        .map((workspace) => workspace.id),
+      (browse?.workspaces ?? []).filter((workspace) => workspace.resident).map((workspace) => workspace.id),
     )
     const agentsByChat = new Map<string, RemoteSessionRow[]>()
     for (const conversation of entry.conversations ?? []) {

@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { openDogChat } from "../../api/dogChat";
 import { createResidentsApi } from "../../api/residents";
 import type { MobileSession } from "../../api/types";
 import type { Resident } from "../../../../packages/studio-protocol/src/public";
@@ -15,35 +14,41 @@ import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { useToast } from "../../components/Toast";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, radius, raisedCard, space, typography, type Theme } from "../../theme/tokens";
-import type { ConversationTarget } from "../conversations/conversationLogic";
-import { DogFigure } from "../dog/DogFigure";
 import { copy } from "../../../../src/shared/copy";
-import { agentsAreOn, agentsGroups, residentClip, residentLine, residentSpoken } from "./residentLines";
+import {
+  listedResidents,
+  newResidentPlace,
+  noNewResidentLine,
+  residentClip,
+  residentLine,
+  residentSpoken,
+} from "./residentLines";
 import { ResidentFigure } from "./ResidentFigure";
 import { useDesktopsAgents } from "./useDesktopsAgents";
 
 const words = copy.phone.residents.list;
 const FACE = 60;
-const nothing = () => undefined;
 
 type Picked = { session: MobileSession; resident: Resident };
 
 /**
  * The person's agents on every paired desktop, each a face, a name and one
- * line. Dog is first while he is on. The desktops are named only when more
- * than one of them has agents.
+ * line, in one list. A new one is made on the home machine, or on the desktop
+ * that the phone is looking at while none is chosen. One that lives on another
+ * computer names it.
  */
 export function ResidentsScreen({
+  session,
   sessions,
   onBack,
   onOpen,
-  onOpenDog,
   onMake,
 }: {
+  /** The desktop that the phone is looking at. */
+  session: MobileSession | null;
   sessions: MobileSession[];
   onBack: () => void;
   onOpen: (target: { deviceId: string; residentId: string }) => void;
-  onOpenDog: (target: ConversationTarget) => void;
   /** The maker: for a new one on a desktop, or to edit the one that is named. */
   onMake: (target: { deviceId: string; residentId?: string }) => void;
 }) {
@@ -51,25 +56,16 @@ export function ResidentsScreen({
   const content = useListContentStyle(space["2xl"]);
   const toast = useToast();
   const desktops = useDesktopsAgents(sessions);
-  const groups = agentsGroups(desktops);
-  const makeable = groups.filter((group) => group.on);
-  const [choosing, setChoosing] = useState(false);
+  const place = newResidentPlace(desktops, session?.deviceId ?? null);
+  const listed = listedResidents(desktops, place);
+  const why = place ? noNewResidentLine(place) : null;
   const [picked, setPicked] = useState<Picked | null>(null);
   const [deleting, setDeleting] = useState<Picked | null>(null);
-  const [openingDog, setOpeningDog] = useState(false);
   const handoff = useSheetHandoff();
 
-  const openDog = async (session: MobileSession) => {
-    if (openingDog) return;
-    setOpeningDog(true);
-    const result = await openDogChat(session);
-    setOpeningDog(false);
-    if (result.ok && result.data) onOpenDog({ deviceId: session.deviceId, thread: result.data });
-    else toast.show({ title: copy.phone.dog.dogButton.dogsChatDidNotOpen, message: result.message, tone: "error" });
-  };
+  const ready = place?.state === "ready" ? place.session : null;
   const make = () => {
-    if (makeable.length > 1) setChoosing(true);
-    else if (makeable[0]) onMake({ deviceId: makeable[0].session.deviceId });
+    if (ready) onMake({ deviceId: ready.deviceId });
   };
   const remove = async ({ session, resident }: Picked) => {
     setDeleting(null);
@@ -78,79 +74,47 @@ export function ResidentsScreen({
     else toast.show(result.message ?? copy.phone.api.desktopStudio.theDesktopDidNotAnswer, "error");
   };
 
-  const empty = groups.every((group) => group.residents.length === 0);
   return (
     <ScreenFrame
       backLabel={words.back}
       ground="quiet"
       onBack={onBack}
-      title={words.agents}
+      title={words.dogBots}
       trailing={
-        makeable.length ? (
-          <CircleButton icon={<PlusIcon size={iconSize.md} tone="textPrimary" />} label={words.newAgent} onPress={make} />
+        ready ? (
+          <CircleButton icon={<PlusIcon size={iconSize.md} tone="textPrimary" />} label={words.newDogBot} onPress={make} />
         ) : undefined
       }
     >
       <ScrollView contentContainerStyle={content}>
-        {groups.map((group) => (
-          <View key={group.session.deviceId}>
-            {groups.length > 1 ? (
-              <Text accessibilityRole="header" numberOfLines={1} style={styles.desktop}>
-                {group.session.desktopName}
-              </Text>
-            ) : null}
-            {group.dog ? (
-              <Row
-                face={<DogFigure clip="waiting-for-input" size={FACE} onClipEnd={nothing} />}
-                line={words.dogLine}
-                name={words.dog}
-                onPress={() => void openDog(group.session)}
-              />
-            ) : null}
-            {group.residents.map((resident) => (
-              <Row
-                face={<ResidentFigure clip={residentClip(resident.state)} look={resident.look} size={FACE} />}
-                hint={words.rowHint}
-                key={resident.id}
-                line={residentLine(resident)}
-                name={resident.name}
-                onLongPress={() => setPicked({ session: group.session, resident })}
-                onPress={() => onOpen({ deviceId: group.session.deviceId, residentId: resident.id })}
-                spoken={residentSpoken(resident)}
-                strong={resident.state === "needs-you" || resident.unread}
-              />
-            ))}
-          </View>
+        {listed.map(({ session: desktop, resident, computer }) => (
+          <Row
+            computer={computer}
+            face={<ResidentFigure clip={residentClip(resident.state)} look={resident.look} size={FACE} />}
+            hint={words.rowHint}
+            key={`${desktop.deviceId}:${resident.id}`}
+            line={residentLine(resident)}
+            name={resident.name}
+            onLongPress={() => setPicked({ session: desktop, resident })}
+            onPress={() => onOpen({ deviceId: desktop.deviceId, residentId: resident.id })}
+            spoken={residentSpoken(resident, computer)}
+            strong={resident.state === "needs-you" || resident.unread}
+          />
         ))}
-        {empty ? (
+        {listed.length === 0 && (ready || why) ? (
           <View style={styles.empty}>
-            <Text style={styles.emptyText}>{agentsAreOn(desktops) ? words.none : words.turnedOff}</Text>
-            {makeable.length ? <PrimaryButton label={words.newAgent} onPress={make} /> : null}
+            <Text style={styles.emptyText}>{why ?? words.none}</Text>
+            {ready ? <PrimaryButton label={words.newDogBot} onPress={make} /> : null}
           </View>
+        ) : why ? (
+          <Text style={styles.why}>{why}</Text>
         ) : null}
       </ScrollView>
 
       <BottomSheet
-        onClose={() => setChoosing(false)}
-        onDismiss={handoff.onDismiss}
-        title={words.newAgentWhere}
-        visible={choosing}
-      >
-        {makeable.map((group) => (
-          <SheetOption
-            key={group.session.deviceId}
-            label={group.session.desktopName}
-            onPress={() => {
-              setChoosing(false);
-              handoff.after(() => onMake({ deviceId: group.session.deviceId }));
-            }}
-          />
-        ))}
-      </BottomSheet>
-      <BottomSheet
         onClose={() => setPicked(null)}
         onDismiss={handoff.onDismiss}
-        title={picked?.resident.name ?? words.agents}
+        title={picked?.resident.name ?? words.dogBots}
         visible={picked !== null}
       >
         <SheetOption
@@ -188,6 +152,7 @@ export function ResidentsScreen({
 function Row({
   face,
   name,
+  computer,
   line,
   spoken,
   hint,
@@ -197,19 +162,21 @@ function Row({
 }: {
   face: ReactNode;
   name: string;
+  /** The computer that it lives on, where the row names it. */
+  computer: string | null;
   line: string;
-  spoken?: string;
-  hint?: string;
+  spoken: string;
+  hint: string;
   /** Its line asks for the person, or is new to them. */
   strong?: boolean;
   onPress: () => void;
-  onLongPress?: () => void;
+  onLongPress: () => void;
 }) {
   const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       accessibilityHint={hint}
-      accessibilityLabel={spoken ?? `${name}, ${line}`}
+      accessibilityLabel={spoken}
       accessibilityRole="button"
       onLongPress={onLongPress}
       onPress={onPress}
@@ -219,6 +186,7 @@ function Row({
       <View style={styles.rowText}>
         <Text numberOfLines={1} style={styles.name}>
           {name}
+          {computer ? <Text style={styles.computer}>{`  ${computer}`}</Text> : null}
         </Text>
         <Text numberOfLines={1} style={[styles.line, strong ? styles.lineStrong : null]}>
           {line}
@@ -231,7 +199,6 @@ function Row({
 const createStyles = (theme: Theme) => {
   const { colors } = theme;
   return StyleSheet.create({
-    desktop: { ...typography.meta, fontWeight: fontWeight.medium, color: colors.textMuted, paddingBottom: space.xs },
     row: {
       flexDirection: "row",
       alignItems: "center",
@@ -244,10 +211,12 @@ const createStyles = (theme: Theme) => {
     rowPressed: { backgroundColor: colors.bgHover },
     rowText: { flex: 1, minWidth: 0, gap: space["3xs"] },
     name: { ...typography.heading, fontSize: 18, lineHeight: 24, color: colors.textPrimary },
+    computer: { ...typography.meta, color: colors.textMuted },
     line: { ...typography.body, color: colors.textMuted },
     lineStrong: { color: colors.textPrimary, fontWeight: fontWeight.emphasis },
     empty: { ...raisedCard(theme), gap: space.xl, padding: space["2xl"] },
     emptyText: { ...typography.body, color: colors.textDefault },
+    why: { ...typography.body, color: colors.textMuted, padding: space.md },
     warning: { ...typography.body, color: colors.textDefault, paddingBottom: space.sm },
   });
 };

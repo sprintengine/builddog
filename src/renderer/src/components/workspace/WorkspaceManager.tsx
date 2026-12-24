@@ -12,7 +12,6 @@ import type { ChatLink } from '../../../../shared/deep-link'
 import { workspaceProjectRootOf } from '../../../../shared/worktree-paths'
 import { hostIdForFolder, isWslHostId, type ExecutionHostId } from '../../../../shared/execution-host'
 import { isPairedPath } from '../../../../shared/machine-paths'
-import { isDogChat } from '../../../../shared/dog'
 import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../shared/projectless-chats'
 import { nanoid } from 'nanoid'
 import { useShallow } from 'zustand/react/shallow'
@@ -148,6 +147,8 @@ import {
 import WorkspaceLayout from './WorkspaceLayout'
 import WorkspaceSidebar from './WorkspaceSidebar'
 import { goToResidentOfLink } from '../residents/residentsPlace'
+import { watchResidentDesktops } from '../../studio/residents'
+import { workingChatsReport } from './otherMachines/workingChatsReport'
 import { ResidentsRailButton } from '../residents/ResidentsRailButton'
 import { AppRail, railDoorsOf, railSurfacesOf, type RailSection, type RailSurface } from './AppRail'
 import { useRailBadges } from './useRailBadges'
@@ -192,7 +193,7 @@ import { wakeOnOpening } from './otherMachines/environmentChatWake'
 import { openChatInNewWindow } from './manager/chatInNewWindow'
 import { useListedChatTitle, useNewAgentPlaceIn, useWorkingLayerIds } from './otherMachines/listedChatAgents'
 import { environmentIdsOf } from '../../../../shared/environment-keys'
-import { currentEnvironments } from '../../hooks/useEnvironments'
+import { currentEnvironments, watchEnvironments } from '../../hooks/useEnvironments'
 import { setAppCommandRunner } from '../../commands/appCommandRunner'
 import { runCommandForWorker, runReplaceable } from '../../modules/extension-replacements'
 import {
@@ -498,7 +499,7 @@ function ResidentsSurface() {
 const CORE_RESIDENTS_SURFACE = {
   id: RESIDENTS_SURFACE_ID,
   moduleId: 'core',
-  label: appCopy.residents.agents,
+  label: appCopy.residents.dogBots,
   railPlacement: 'sidebar',
   Component: ResidentsSurface,
 } as const
@@ -1447,7 +1448,7 @@ export default function WorkspaceManager() {
     () => railSurfacesOf(getRendererHost().getGlobalSurfaces((id) => selectModuleEnabled(moduleEnablement, id))),
     [moduleEnablement, moduleRegistryGeneration],
   )
-  // The extensions' doors that stand on the rail below Dog: every door that
+  // The extensions' doors that stand on the rail below the app's own glyphs: every door that
   // names a `railIcon`, from the same registry and gating, so a switched-off
   // or removed extension takes its glyph with it.
   const railDoors = useMemo(
@@ -2160,13 +2161,11 @@ export default function WorkspaceManager() {
     activeWorkspace ? null : activeChatRoute,
     activeWorkspace ? null : activeChatId,
   )
-  const activeIsDog = activeWorkspace ? isDogChat(activeWorkspace) : false
   useEffect(() => {
     const windowName = activeWorkspace?.name?.trim() || listedActiveTitle?.trim()
-    // Dog's chat names no project: the directory that his CLI runs in is not one.
-    const projectName = activeWorkspace?.folderPath && !activeIsDog ? folderName(activeWorkspace.folderPath) : null
+    const projectName = activeWorkspace?.folderPath ? folderName(activeWorkspace.folderPath) : null
     document.title = [windowName, projectName, 'BuildDog'].filter(Boolean).join(' - ')
-  }, [activeWorkspace?.folderPath, activeWorkspace?.name, activeIsDog, listedActiveTitle])
+  }, [activeWorkspace?.folderPath, activeWorkspace?.name, listedActiveTitle])
 
   useEffect(() => {
     if (!windowActiveWorkspaceId) return
@@ -3948,12 +3947,6 @@ export default function WorkspaceManager() {
               ? appCopy.workspace.workspaceManager.thatFolderIsOnAPairedComputer
               : appCopy.workspace.workspaceManager.thatFolderIsOnAnSshMachine,
           }),
-        refuseDogFolder: () =>
-          showToast({
-            tone: 'error',
-            title: appCopy.workspace.workspaceManager.chatNotStarted,
-            description: appCopy.workspace.workspaceManager.thatFolderIsWhereDogWorks,
-          }),
       },
       {
         confirm,
@@ -4127,7 +4120,19 @@ export default function WorkspaceManager() {
   const environmentChatsRef = useRef<readonly RemoteConversation[]>([])
   const noteEnvironmentChats = useStableCallback((chats: readonly RemoteConversation[]) => {
     environmentChatsRef.current = chats
+    workingChatsReport.chats(chats)
   })
+  useEffect(() => {
+    // A desktop that goes away sends no new snapshot, so the connections are told as well.
+    const tellEnvironments = () => workingChatsReport.environments(currentEnvironments())
+    const stopEnvironments = watchEnvironments(tellEnvironments)
+    tellEnvironments()
+    const stopResidents = watchResidentDesktops(workingChatsReport.residents)
+    return () => {
+      stopEnvironments()
+      stopResidents()
+    }
+  }, [])
   const railChatsNow = useStableCallback(() => railChats(railWorkspaces, environmentChatsRef.current, Date.now()))
   // One chat of the sidebar brought to the front, whichever machine it is on, as a click on its row opens it.
   const openRailChat = useStableCallback((chat: RailChat) => {
@@ -5152,7 +5157,7 @@ export default function WorkspaceManager() {
         if (!disposed) unsubscribe = window.api.onChatLinkOpen(openOnceRead)
       })
     const openLink = (link: ChatLink) => {
-      // An agent's chat is on the Agents page and in no list of chats.
+      // An agent's chat is on the Dog bots page and in no list of chats.
       if (goToResidentOfLink(link)) {
         setNarrowSidebarShown(false)
         openGlobalSurface(RESIDENTS_SURFACE_ID)
@@ -5367,11 +5372,10 @@ export default function WorkspaceManager() {
             // And a door's glyph brings that door's list out the same way
             // (owner ruling 2026-12-18).
             doorPeek={sidebarReveal.doorPeek}
-            dogSlot={
+            botsSlot={
               <ResidentsRailButton
                 active={activeGlobalSurface === RESIDENTS_SURFACE_ID}
                 onOpen={() => openGlobalSurface(RESIDENTS_SURFACE_ID)}
-                onSelectDog={sidebarSelectWorkspace}
               />
             }
             accountSlot={

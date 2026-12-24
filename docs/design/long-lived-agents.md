@@ -1,4 +1,4 @@
-# Long-lived agents
+# Dog bots
 
 Status: owner's design of 2026-12-23. Where the code and this file disagree,
 fix one of them in the same change.
@@ -12,9 +12,10 @@ own: one container that they all share, with a browser that the person can watch
 and take control of. They are for looking after things, such as invoices, a
 price or a set of websites. Work in a project stays with ordinary chats.
 
-People see the word **Agents**. In code the feature is `residents` and one
-agent is a `resident`, because `agent` already names every agent that a chat
-runs.
+People call them **Dog bots**, and one of them a dog bot (owner's ruling of
+2026-12-24). They were called Agents before, a word that also means Claude Code,
+Codex and the rest. In code the feature is `residents` and one of them is a
+`resident`. This file also calls them the agents.
 
 ## What the owner decided
 
@@ -23,14 +24,14 @@ runs.
   a person then signs in to a website once and the machine holds one browser.
 - An agent's face shows whether it is working.
 - The phone has the whole feature.
-- The feature has a switch, as Dog has, and a managed policy can turn it off.
+- The feature has a switch, and a managed policy can turn it off.
 - Each agent has its own painting.
+- New ones live on the home machine, and every one is in one list (2026-12-24,
+  `docs/decisions/0004-new-dog-bots-live-on-the-home-machine.md`).
 
 Decided while building, for the owner to overrule:
 
-- It is off until it is turned on, as Dog is.
-- Dog stays on the desktop, outside the container, because he runs the
-  person's other chats. While both are on, he is the first in the list.
+- It is off until it is turned on.
 - The agents' container has its own logins volume, apart from the one that
   chat containers share. An agent that reads the open web therefore cannot
   read the person's GitHub login. The cost is one more sign-in to the AI
@@ -38,11 +39,37 @@ Decided while building, for the owner to overrule:
 - Agents run without approval cards, held to the policy's cap. Their
   instructions tell them to ask before they buy, send, publish or delete.
 
+## Which computer they live on
+
+A new one is made on the home machine that the person chose
+(`docs/design/home-machine.md`). While none is chosen it is made on the
+window's own desktop, or on the desktop that the phone is looking at. The
+client works this out and asks that desktop: `residentHomeOf` in the window,
+and `newResidentPlace` on the phone. The window reads the choice from its own
+desktop. The phone reads it from every desktop that it is paired with and takes
+the later one, so it knows the home machine while any of them answers.
+
+When none can be made, the list has no button to make one, and says why in one
+sentence: the home machine can't be reached, its organization doesn't allow
+them, or its BuildDog is too old. Where they are only turned off, the window's
+button leads to a page that opens Settings, and the phone says where to turn
+them on. A maker that is already open stays open when the connection drops, so
+that nothing typed is lost. When another home machine is chosen meanwhile, the
+open maker makes it there, or says why it can't.
+
+One that lives on another desktop stays there and keeps working. Nothing is
+moved, and choosing another home machine moves nothing either.
+
 ## Turning it on and off
 
 `AgentLaunchSettings.residents` is `{ enabled, model }`, kept by the desktop's
 server and never sent to another machine (`machine` in `person-settings.ts`).
-Null reads as off. The switch is in Settings, on a page of its own.
+Null reads as off. The switch is in Settings, on a page of its own. That page
+sets the home machine's switch, over the window's connection to it
+(`launchSettings.update`, an owner's), because that is the one that a new agent
+needs. A desktop where the person ever used its own switch shows that one too,
+below, so that the agents that live there can still be turned off. The model
+and "Delete computer" go with the switch that they are under.
 
 The policy key is `limits.longLivedAgents.enabled`. Agents are also off where
 `limits.containers.enabled` is false. Where `limits.browser.enabled` is false
@@ -105,8 +132,8 @@ app's main process. The desktop's server asks it through
   later wake, and one whose new image could not be built runs on as it was. A
   policy that changes whether there is a browser makes it again in the same way.
 - **Delete.** Deleting an agent removes its chat, folder and routines. The
-  container and its volumes stay until the person presses "Delete the agents'
-  computer" in Settings, which first says what goes.
+  container and its volumes stay until the person presses "Delete the dog
+  bots' computer" in Settings, which first says what goes.
 
 ## The browser
 
@@ -249,8 +276,7 @@ type ResidentsSnapshot = {
 Every method but `residents.list` also takes a `commandId`, and is carried out
 once for it.
 
-Topic `residents.changed` carries the whole snapshot. Every one is an owner's,
-as `dog.chat` is.
+Topic `residents.changed` carries the whole snapshot. Every one is an owner's.
 
 On the server in the container, capability `resident-computer`:
 
@@ -293,16 +319,17 @@ Coordinates are in the page's own pixels, as `width` and `height` of the frame.
 
 ## How it looks
 
-- **Rail.** One glyph, Agents, in Dog's place. With only Dog on, Dog's button
-  stays as it was. The glyph is there while this desktop's agents are on or a
-  paired desktop of the owner's has some. A policy against agents on this
+- **Rail.** One glyph, Dog bots, under Extensions. The glyph is there while the home
+  machine's agents or this desktop's are on, or a paired desktop of the owner's
+  has some. A policy against agents on this
   desktop hides both.
 - **List.** The column beside the rail lists the agents: face, name, and one
   line with the start of the last message. The face shows the state by its
   clip: `working`, `waiting-for-input`, `sleep`. One that needs the person says
-  so in its line. No status dot. A paired desktop's agents are listed too,
-  under that desktop's name.
-  That desktop keeps the container out of every list of machines, so the window
+  so in its line. No status dot. Every desktop's agents are in the one list, the
+  home machine's first. One that lives on another computer has that computer's
+  name after its own.
+  A paired desktop keeps the container out of every list of machines, so the window
   has no entry for it. It works out the way there itself, as
   `relay:<connection>.<environmentId>`, and that desktop carries the owner's own
   devices to it.
@@ -310,9 +337,10 @@ Coordinates are in the page's own pixels, as `width` and `height` of the frame.
   snout, painting), "What should it look after?", Surprise me and Create. The
   parts are in `resources/brand/mascot/dog-parts.json`, beside the drawing that
   they vary, and the phone reads the same file.
-- **Chat.** Bubbles, as Dog's thread, on the agent's painting. The painting is
+- **Chat.** Bubbles, as a text-message thread, on the agent's painting. None of
+  its steps shows, and one line says what it is doing while it works. The painting is
   there under every theme. A routine's message is a line across the thread
-  with the routine's name, not a bubble. The chat is on the Agents page only,
+  with the routine's name, not a bubble. The chat is on the Dog bots page only,
   and the container's chats are left out of every other list of chats.
 - **Browser.** A picture of the page in the chat opens the browser view, which
   fills the main area. It has the page, Take control, and Hand back. While the

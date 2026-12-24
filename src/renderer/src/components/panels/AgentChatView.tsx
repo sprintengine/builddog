@@ -391,8 +391,8 @@ import { StudioConnectionNotice } from './agentChat/studioConnectionNotice'
 import { tellOfTurnFailure } from './agentChat/turnFailureNotices'
 import { TimelineRow, type TimelineChrome } from './agentChat/timelineRows'
 import { ChatTransferBar, useChatTransferRunning } from './agentChat/ChatTransferBar'
-import { dogThreadRows } from './agentChat/dogThread'
-import { DogThreadRow } from './agentChat/dogThreadRow'
+import { residentThreadRows } from './agentChat/residentThread'
+import { ResidentThreadRow } from './agentChat/residentThreadRow'
 import { UnreadDivider } from './agentChat/turnMeta'
 import { editFromHereDraft, type EditFromHereDraft } from './agentChat/editFromHere'
 import { forkChat, type ForkFromHereTarget } from './agentChat/forkFromHere'
@@ -792,15 +792,14 @@ function ConversationChatBodyAt({
   // not the window's own Studio (whose chats the sidebar's groups name): as
   // that environment lists it, else its record's folder.
   const chatFolder = binding.listed?.folder ?? workspace?.folderPath ?? null
-  // Dog's chat reads as a text-message thread (dogThread.ts). It is known by
-  // his mark, which his Studio's record and every machine's listing carry, so
-  // his chat reads the same wherever it is opened. A sub-agent of his is not him.
-  // A long-lived agent's chat reads the same way, on its own page (residents/).
+  // A long-lived agent's chat, on its own page (residents/), reads as a
+  // text-message thread (residentThread.ts). A sub-agent of its is not it.
   const residentChat = useResidentChat()
   const resident = binding.subagent === undefined ? residentChat : null
-  const dogThread = (binding.dog === true && binding.subagent === undefined) || resident !== null
-  // His working directory is plumbing, never a project that his chat names.
-  const chatProject = environment.route && !dogThread ? remoteProjectName(chatFolder, environment.label ?? '') : null
+  const residentThread = resident !== null
+  // Its folder is plumbing, never a project that its chat names.
+  const chatProject =
+    environment.route && !residentThread ? remoteProjectName(chatFolder, environment.label ?? '') : null
 
   const [localReadiness, setReadiness] = useState<ChatReadiness>({ kind: 'loading' })
   // A transport that decides readiness itself (a remote link) replaces this
@@ -1367,20 +1366,19 @@ function ConversationChatBodyAt({
     const rows = deriveConversationTimelineRows(projection.entries, projection.activeTurn, previousRowsRef.current)
     previousRowsRef.current = rows
     return withRequestedTurn(
-      dogThread ? dogThreadRows(rows) : rows,
+      residentThread ? residentThreadRows(rows) : rows,
       turnRequestedAt,
       sending,
       requestedTurnRowRef,
       waitingOn,
     )
-  }, [projection.entries, projection.activeTurn, turnRequestedAt, sending, waitingOn, dogThread])
+  }, [projection.entries, projection.activeTurn, turnRequestedAt, sending, waitingOn, residentThread])
   // Dog, when he is turned on, sits at the transcript's foot, and the turn's
   // status line stands to his right there (`TranscriptDogRow`). So the status
   // line is not a row of the list while he is shown: the foot is as tall with
-  // it as without it, and nothing moves when a turn starts or ends. His own
-  // chat always has him, as it does on the phone: it is his, and it is open
-  // only while he is turned on.
-  const dogShown = useWorkspaceStore((s) => s.appSettings.appearance.dog) || dogThread
+  // it as without it, and nothing moves when a turn starts or ends. A long-lived
+  // agent sits there in his place, in its own chat, whatever his switch says.
+  const dogShown = useWorkspaceStore((s) => s.appSettings.appearance.dog) || residentThread
   const { rows: timelineRows, status: statusBesideDog } = useMemo(
     () => rowsBesideDog(rowsWithStatus, dogShown),
     [rowsWithStatus, dogShown],
@@ -3402,7 +3400,7 @@ function ConversationChatBodyAt({
     },
     send: (action) => dictationSendRef.current(action),
   })
-  dictationRef.current = dictation.reach && !dogThread ? dictation : null
+  dictationRef.current = dictation.reach && !residentThread ? dictation : null
   // Esc throws a recording away from anywhere in this chat's view, once a
   // menu or a dialog that is open has had it. In the composer its own key
   // handler takes it first, below.
@@ -3673,7 +3671,7 @@ function ConversationChatBodyAt({
   // The other agents that the chat's machine runs chats with, which the chat can
   // move to. Their efforts are left out: one is picked once the chat is there.
   const movesAgents =
-    transport.capabilities.agentSwitch && transport.switchAgent && !binding.subagent && !dogThread && chatCli
+    transport.capabilities.agentSwitch && transport.switchAgent && !binding.subagent && !residentThread && chatCli
   const otherAgentsHere = movesAgents && !hostEngine ? chatClis.filter((option) => option.value !== chatCli) : []
   // Those that name their own models are asked as the picker opens, as New chat asks them.
   const otherAgentModels = useAgentReportedModels(otherAgentsHere, modelMenuOpen, localAgentModelScope(workspaceRoot))
@@ -4887,9 +4885,9 @@ function ConversationChatBodyAt({
   // changing, never with a token.
   // `chrome` is the previous object while nothing in it changed (above).
   const rowContext = useMemo(
-    () => ({ chrome, flashRowId, hydrated, replayThroughSeq, unreadRowId, pluginOfferChat, dogThread }),
+    () => ({ chrome, flashRowId, hydrated, replayThroughSeq, unreadRowId, pluginOfferChat, residentThread }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [chrome, flashRowId, hydrated, replayThroughSeq, unreadRowId, pluginOfferChat, dogThread],
+    [chrome, flashRowId, hydrated, replayThroughSeq, unreadRowId, pluginOfferChat, residentThread],
   )
   // Background subagents keep Dog busy after the turn ends.
   const dogBackgroundAgents = useListedBackgroundAgents(workspaceId, agentId, dogShown && viewActive, binding.listed)
@@ -4904,7 +4902,7 @@ function ConversationChatBodyAt({
           entries={projection.entries}
           backgroundAgents={dogBackgroundAgents}
           size={TRANSCRIPT_DOG_SIZE}
-          {...(resident?.face ? { face: resident.face } : {})}
+          {...(resident ? { face: resident.face } : {})}
         />
       ) : null,
     [
@@ -4949,8 +4947,8 @@ function ConversationChatBodyAt({
     [questions, answerQuestion, questionBusy, atBottomRef, selectedRequestId],
   )
   // The list's foot: with Dog shown, his row with the turn's status line to
-  // his right, drawn as the list would have drawn that row (Dog's own chat
-  // says it in his words). An element kept while nothing in it changes, so
+  // his right, drawn as the list would have drawn that row (a long-lived
+  // agent's chat says it in its own words). An element kept while nothing in it changes, so
   // the list draws its foot again only when it has to.
   const transcriptFoot = useMemo(
     () =>
@@ -4958,8 +4956,8 @@ function ConversationChatBodyAt({
         <TranscriptFoot>
           {questionCard}
           <TranscriptDogRow dog={chatDog}>
-            {statusBesideDog === null ? null : dogThread ? (
-              <DogThreadRow row={statusBesideDog} chrome={chrome} />
+            {statusBesideDog === null ? null : residentThread ? (
+              <ResidentThreadRow row={statusBesideDog} chrome={chrome} />
             ) : (
               <TimelineRow row={statusBesideDog} chrome={chrome} />
             )}
@@ -4971,7 +4969,7 @@ function ConversationChatBodyAt({
       ) : (
         TRANSCRIPT_FOOT
       ),
-    [dogShown, chatDog, statusBesideDog, dogThread, chrome, resident?.foot, questionCard],
+    [dogShown, chatDog, statusBesideDog, residentThread, chrome, resident?.foot, questionCard],
   )
 
   const latestCompletedTurnId = shape.latestCompletedTurnId ?? null
@@ -5195,7 +5193,7 @@ function ConversationChatBodyAt({
   // Nothing where this chat has no permissions to change.
   const openModelPickerForPermissions = useCallback(() => setModelMenuOpen(true), [])
   const openPermissionMenuFromPicker = usePermissionMenuShortcut(modelMenuOpen, openModelPickerForPermissions)
-  const permissionMenuShown = Boolean(chatCli && permissionsEditable && !dogThread)
+  const permissionMenuShown = Boolean(chatCli && permissionsEditable && !residentThread)
   openPermissionMenuRef.current = () => {
     if (permissionMenuShown) openPermissionMenuFromPicker()
   }
@@ -6052,9 +6050,9 @@ function ConversationChatBodyAt({
               onCopy={(event) => copySelectionAsMarkdown(event.nativeEvent, event.currentTarget)}
               className="relative min-h-0 flex-1"
             >
-              {/* Dog's thread can leave no rows from a page of turns in which he only
+              {/* A long-lived agent's thread can leave no rows from a page of turns in which it only
                   worked. The list stays then, so that its Load earlier stays. */}
-              {rowsWithStatus.length === 0 && !(dogThread && hasMore) && !questionAsked ? (
+              {rowsWithStatus.length === 0 && !(residentThread && hasMore) && !questionAsked ? (
                 startupWaiting ? (
                   <PendingFirstMessage
                     text={startupPrompt ?? ''}
@@ -6112,8 +6110,8 @@ function ConversationChatBodyAt({
                         <SubagentStopProvider value={stopSubagent}>
                           <PluginOfferChatProvider value={pluginOfferChat}>
                             <ChatQuoteActionsProvider value={quoteActions}>
-                              {dogThread ? (
-                                <DogThreadRow key={item.id} row={item} chrome={chrome} />
+                              {residentThread ? (
+                                <ResidentThreadRow key={item.id} row={item} chrome={chrome} />
                               ) : (
                                 <TimelineRow key={item.id} row={item} chrome={chrome} />
                               )}
@@ -6369,9 +6367,9 @@ function ConversationChatBodyAt({
                     <span className="text-[color:var(--text-muted)]">{permissionNotice}</span>
                   </ComposerTrayRow>
                 ) : null}
-                {/* Dog's chat is the simple one, and he compacts by himself
+                {/* A long-lived agent's chat is the simple one, and it compacts by itself
                 (studio-auto-compact.ts), so it shows no cache or context notice. */}
-                {requestPending || dogThread ? null : (
+                {requestPending || residentThread ? null : (
                   <>
                     {/* The prompt cache about to go cold, or gone: what the next
                     message puts at stake, and `/compact` — which Claude Code runs
@@ -6800,12 +6798,12 @@ function ConversationChatBodyAt({
                   ) : null}
                   {/* What the chat can use, in quiet grey beside the "+": its
                   MCP servers and its skills, each opening its card above the
-                  pills (owner, 2026-12-05). Dog's box is a plain message box,
-                  the "+" and the send alone (owner ruling 2026-12-12): his
-                  model is in Settings ▸ Dog, and the "+" menu still opens the
-                  skills and MCPs card. */}
-                  {mcpPill && !dogThread ? <McpComposerButton pill={mcpPill} /> : null}
-                  {skillsPill && !dogThread ? <SkillsComposerButton skills={skillsPill} /> : null}
+                  pills (owner, 2026-12-05). A long-lived agent's box is a plain
+                  message box, the "+" and the send alone (owner ruling
+                  2026-12-12): its model is in Settings, and the "+" menu
+                  still opens the skills and MCPs card. */}
+                  {mcpPill && !residentThread ? <McpComposerButton pill={mcpPill} /> : null}
+                  {skillsPill && !residentThread ? <SkillsComposerButton skills={skillsPill} /> : null}
                   {pillsShown ? null : <ChatPillsShowButton facts={pillFacts} onShow={showPills} />}
                   {/* The tags: when the message is to go, then each skill attached to the next turn. */}
                   {sendAt !== null ? (
@@ -6831,16 +6829,16 @@ function ConversationChatBodyAt({
 
                   {/* What the next turn spends from, just before the model that
                     spends it: this chat's window, then the account's limit. */}
-                  {contextReading && !dogThread ? (
+                  {contextReading && !residentThread ? (
                     <ContextComposerButton context={contextReading} source={contextBreakdownSource} />
                   ) : null}
-                  {stripUsageLimits && hostUsageLimits && !dogThread ? (
+                  {stripUsageLimits && hostUsageLimits && !residentThread ? (
                     // The popover lists what the chat's server says, as the
                     // ring does, wherever that server is. No machine is named:
                     // the limits are the account's.
                     <UsageLimitsComposerButton snapshot={stripUsageLimits} state={hostUsageLimits.state} />
                   ) : null}
-                  {dogThread ? null : chatCli ? (
+                  {residentThread ? null : chatCli ? (
                     <EnginePickerChip
                       cli={chatCli}
                       options={chatPickerOptions}

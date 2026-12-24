@@ -12,13 +12,30 @@ export type { DiscoveredCliModel, DiscoveredCliModelCatalog }
 
 /**
  * Models the app names by id, where a choice must not depend on the order a
- * CLI lists its models in, which changes with every release. Dog's chat starts
- * on one of these when nobody chose his model (shared/dog.ts).
+ * CLI lists its models in, which changes with every release. A
+ * long-lived agent's chat starts on one of these when nobody chose their model.
  */
 export const PINNED_MODELS = {
   opus55: { cli: 'claude-code', model: 'claude-opus-5-5' },
   gpt62Sol: { cli: 'codex', model: 'gpt-6.2-sol' },
 } as const
+
+/**
+ * The model that the long-lived agents' chats start on when nobody chose one,
+ * from the agent CLIs that are installed where they run: Opus 5.5 where Claude
+ * Code is installed, else GPT 6.2 Sol where Codex is. With neither, Opus 5.5,
+ * and the launch says that Claude Code is not installed. `installed` maps a
+ * CLI's id to whether its command was found; a CLI that could not be checked is
+ * absent.
+ */
+export function residentsDefaultModel(installed: Readonly<Record<string, boolean | undefined>>): {
+  cli: string
+  model: string
+} {
+  const { opus55, gpt62Sol } = PINNED_MODELS
+  const pinned = installed[opus55.cli] !== true && installed[gpt62Sol.cli] === true ? gpt62Sol : opus55
+  return { cli: pinned.cli, model: pinned.model }
+}
 
 // Which layer a merged row came from. A row present in both reports the
 // stronger claim: user > discovered > manifest. Never rendered as words — it

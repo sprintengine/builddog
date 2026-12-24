@@ -116,7 +116,7 @@ test('every setting listed is in a section the page has', () => {
       'chats',
       'shortcuts',
       'agents',
-      'dog',
+      'residents',
       'browser',
       'worktrees',
       'git',

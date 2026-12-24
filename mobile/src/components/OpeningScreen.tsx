@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 
-import { DogGlyph, DOG_ORANGE } from "../features/dog/DogFigure";
+import { DogGlyph, DOG_ORANGE } from "../features/dog/DogGlyph";
 import { useTheme } from "../theme/ThemeProvider";
 import { Painting } from "./Painting";
 

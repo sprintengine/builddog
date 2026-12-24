@@ -1,43 +1,37 @@
 import type { JSX } from 'react'
 
 import { copy } from '../../../../shared/copy'
-import { shownResidentDesktops, useResidentDesktops } from '../../studio/residents'
+import { shownResidentDesktops, useResidentDesktops, useResidentHome } from '../../studio/residents'
 import { DogGlyph } from '../dog/DogGlyph'
-import { DogSidebarButton, useDogOffered } from '../dog/DogSidebarButton'
 import { IconButton, Tooltip } from '../ui'
 
-// The place under Extensions on the app rail. While the person has agents
-// turned on, one glyph opens the page that lists them, with Dog first while he
-// is on. With only Dog on it is his own button, exactly as it was, and with
-// neither it is nothing.
+// The place under Extensions on the app rail. While the person has long-lived
+// agents turned on, one glyph opens the page that lists them.
 export function ResidentsRailButton({
   active,
   onOpen,
-  onSelectDog,
 }: {
-  /** The Agents page is the one that shows. */
+  /** Their page is the one that shows. */
   active: boolean
   onOpen: () => void
-  onSelectDog: (layerId: string) => void
-}): JSX.Element {
-  // A paired desktop with none yet does not take Dog's button away. This
-  // desktop's own switch does, since the page is where the first one is made.
-  const on = shownResidentDesktops(useResidentDesktops()).some(
+}): JSX.Element | null {
+  // Where new ones are made the switch is enough, since the page is where the
+  // first one is made. This desktop's own switch is too: the person turned it
+  // on here, and the page says so when the home machine is away. Any other
+  // desktop needs to have one.
+  const ready = useResidentHome().state === 'ready'
+  const some = shownResidentDesktops(useResidentDesktops()).some(
     ({ name, snapshot }) => name === null || snapshot.residents.length > 0,
   )
-  return on ? <AgentsGlyph active={active} onOpen={onOpen} /> : <DogSidebarButton onSelect={onSelectDog} />
-}
-
-function AgentsGlyph({ active, onOpen }: { active: boolean; onOpen: () => void }): JSX.Element {
-  // His own button is not here to tell his BuildDog about his switch.
-  useDogOffered()
+  const on = ready || some
+  if (!on) return null
   return (
-    <Tooltip content={copy.residents.agents} placement="right" wrapperClassName="flex">
+    <Tooltip content={copy.residents.dogBots} placement="right" wrapperClassName="flex">
       <IconButton
         size="lg"
         pressed={active}
         aria-pressed={active}
-        aria-label={copy.residents.agents}
+        aria-label={copy.residents.dogBots}
         onClick={onOpen}
         className="app-no-drag"
       >

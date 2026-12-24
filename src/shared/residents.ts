@@ -1,6 +1,6 @@
 /**
  * The person's long-lived agents: what every process agrees on about them
- * (docs/design/long-lived-agents.md). People see the word "Agents"; in code one
+ * (docs/design/long-lived-agents.md). People call them "Dog bots"; in code one
  * of them is a resident.
  *
  * Pure, with no Node import, so the windows, the phone and the servers share it.
@@ -35,7 +35,7 @@ export function readResidentRoutineMessage(text: string): { title: string; promp
 /**
  * Whether a chat's record is a long-lived agent's own: one of its agents wears
  * the mark (`AgentState.resident`). It is listed nowhere a person picks a chat
- * or a project, as Dog's is not (`isDogChat`).
+ * or a project.
  */
 export function isResidentChat(record: { agents?: Record<string, { resident?: string } | undefined> | null }): boolean {
   return Object.values(record.agents ?? {}).some((agent) => Boolean(agent?.resident))
@@ -138,13 +138,13 @@ export function residentInstruction(input: {
     notes.length > RESIDENT_NOTES_MAX_CHARS ? `${notes.slice(0, RESIDENT_NOTES_MAX_CHARS)}\n[…cut here]` : notes
   // not-copy-block: the prompt of a long-lived agent, which it reads as its input; no person reads it in a window.
   return [
-    `You are ${input.name}, one of the person's long-lived agents in BuildDog. You have one chat with the person, ` +
+    `You are ${input.name}, one of the person's dog bots in BuildDog. You have one chat with the person, ` +
       'which never ends, and you look after things for them over days and weeks.',
     input.job
       ? `What the person asked you to look after:\n<job>\n${input.job.trim()}\n</job>`
       : 'The person has not said yet what you should look after. Ask them, in one short question.',
-    'You work on a Linux computer of your own, a container that you share with the person’s other long-lived ' +
-      `agents. Your folder is ${input.folder}. Leave the other agents' folders alone. You can install programs, but ` +
+    'You work on a Linux computer of your own, a container that you share with the person’s other dog ' +
+      `bots. Your folder is ${input.folder}. Leave the other dog bots' folders alone. You can install programs, but ` +
       'only what is in the home folder is kept when the computer is updated.',
     input.browser
       ? 'You have a web browser: run `agent-browser` in the shell, and `agent-browser --help` says how. You have a ' +

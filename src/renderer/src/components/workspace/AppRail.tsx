@@ -34,13 +34,13 @@ import { copy } from '../../../../shared/copy'
 // (sidebarHoverReveal.tsx). Resting on a door's glyph brings that door's list
 // out in the same card, for a door that has set one.
 //
-// TWO glyphs at the top, Dog's face under them while he is on, the
-// extensions' doors under him, and three at the foot:
+// TWO glyphs at the top, the Dog bots under them while they are on, the
+// extensions' doors under those, and three at the foot:
 //   Home        — the chat (or New chat) in the main area, beside the chats.
 //   Extensions  — the Extensions page takes the main area, and the sidebar
 //                 keeps the chats (owner, 2026-12-04).
-//   Dog         — opens Dog's chat (dog/DogSidebarButton.tsx). It moved here
-//                 from the chat list's header (owner, 2026-12-11).
+//   Dog bots    — opens the page of the person's long-lived agents
+//                 (residents/ResidentsRailButton.tsx).
 //   Doors       — one glyph for each extension door that names a `railIcon`
 //                 in its extension.json, which opens that door (owner,
 //                 2026-12-16). Each is the extension's own SVG image, in its
@@ -49,7 +49,7 @@ import { copy } from '../../../../shared/copy'
 //                 the extension's name and then of the door's place in its
 //                 extension.json (railDoorsOf). They stand below the app's own
 //                 glyphs, which never move for them, and when there are more
-//                 than the window's height holds, they scroll between Dog and
+//                 than the window's height holds, they scroll between Dog bots and
 //                 the foot, which is never pushed off the window.
 //   The foot    — the update glyph (while an update waits, or failed),
 //                 Settings, and the account button, in that order.
@@ -195,7 +195,7 @@ type AppRailProps = {
   // The module surfaces promoted onto the rail (railSurfacesOf), already
   // enablement-filtered by the host.
   surfaces: readonly RailSurface[]
-  // The extensions' doors that stand on the rail below Dog (railDoorsOf),
+  // The extensions' doors that stand on the rail below Dog bots (railDoorsOf),
   // already enablement-filtered by the host and in rail order.
   doors?: readonly RailSurface[]
   activeGlobalSurface: string | null
@@ -203,9 +203,9 @@ type AppRailProps = {
   // The update glyph, Settings and the account stay at the rail's foot across
   // sections. Owned by the host; the rail only places them.
   accountSlot?: React.ReactNode
-  // Dog's button, under Extensions. Owned by the host, which knows how to
-  // select his chat; it draws nothing while Dog is off.
-  dogSlot?: React.ReactNode
+  // The Dog bots' button, under Extensions. Owned by the host, which knows how
+  // to open their page; it draws nothing while they are off.
+  botsSlot?: React.ReactNode
   // The chat list is hidden: Home brings it out beside the rail while the
   // pointer rests on it or the keyboard is on it (sidebarHoverReveal.tsx).
   // Absent while the chat list shows.
@@ -314,7 +314,7 @@ export function AppRail({
   activeGlobalSurface,
   onOpenSurface,
   accountSlot,
-  dogSlot,
+  botsSlot,
   homePeek,
   doorPeek,
   besideChat = false,
@@ -408,10 +408,10 @@ export function AppRail({
         >
           <ExtensionsGlyph className="icon-lg" />
         </RailGlyph>
-        {dogSlot}
+        {botsSlot}
       </div>
       {/* The extensions' doors, below the app's own glyphs. This is the part
-          of the rail that gives way: it takes the height left between Dog and
+          of the rail that gives way: it takes the height left between Dog bots and
           the foot and scrolls when its glyphs need more, so the foot always
           stays on the window. It draws no scroll bar in a column this narrow
           (`strip-scroll`). The column stays a drag region where it is empty;

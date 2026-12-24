@@ -477,8 +477,6 @@ export function createStudioRpc(
     fileViews: core.fileViews,
     // What each chat's editor shows (`editor.open`), drawn by each client that has the chat open.
     editorStates: core.editorStates,
-    // Dog's chat, which every window of the owner's opens.
-    dog: core.dog,
     // The long-lived agents themselves, on the desktop's server.
     ...(options.residents ? { residents: options.residents } : {}),
     // The long-lived agents' chats and browser, on the server in their container.

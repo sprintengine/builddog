@@ -545,6 +545,8 @@ test('New chat offers each project once, never a chat worktree folder, with its 
     chat('legacy', '/Users/dev/.builddog-worktrees/app/chat-k_iq', { lastUserMessageAt: 30 }),
     chat('other', '/Users/dev/toolbox', { lastUserMessageAt: 40 }),
     chat('pending', '', { worktree: { repoRoot: '/Users/dev/site' } }),
+    // The settled chat that Dog left is in the app's own folder.
+    chat('dog', '/Users/dev/.builddog/dog'),
   ])
   assert.deepEqual(options, [
     { path: '/Users/dev/app', label: 'app', lastUsedAt: 50 },
@@ -589,19 +591,6 @@ test('New chat never offers the chats started without a project as a project', (
     options.map((option) => option.path),
     ['/Users/dev/app'],
   )
-})
-
-test('New chat never offers Dog’s working directory, and opens on no project from his chat', () => {
-  const chat = (id: string, folderPath: string): Workspace =>
-    ({ id, name: id, folderPath, createdAt: 1 }) as unknown as Workspace
-  const dogFolder = '/Users/dev/.builddog/dog'
-  assert.deepEqual(
-    newChatProjectOptionsOf([chat('dog', dogFolder), chat('plain', '/Users/dev/app')]).map((option) => option.path),
-    ['/Users/dev/app'],
-  )
-  // His chat in front hands on nothing, and neither does a draft that an earlier build parked on his folder.
-  assert.equal(newChatInheritedScope(undefined, null, { folderPath: dogFolder }), null)
-  assert.equal(newChatInheritedScope(undefined, dogFolder, { folderPath: '/Users/dev/app' }), null)
 })
 
 test('New chat opens on the project an open worktree chat was cut from, never the worktree', () => {

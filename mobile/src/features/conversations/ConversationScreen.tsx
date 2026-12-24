@@ -39,7 +39,7 @@ import { PrimaryButton } from "../../components/PrimaryButton";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { ScreenFrame, useScreenBottomInset } from "../../components/Screen";
 import { WorkingMark } from "../../components/WorkingMark";
-import { ChatDog } from "../dog/ChatDog";
+import { ResidentInChat } from "../residents/ResidentInChat";
 import { ResidentFigure } from "../residents/ResidentFigure";
 import { onBubble } from "../residents/residentLines";
 import { RoutineMessage } from "../residents/RoutineMessage";
@@ -706,8 +706,6 @@ export function ConversationScreen({
   // folder's name, from the desktop's workspace list, read once) and the
   // machine. A pairing that cannot list workspaces shows the machine alone.
   const [project, setProject] = useState<string | null>(null);
-  // Dog's own chat, by the mark on the desktop's listing: Dog sits at its foot.
-  const [dogChat, setDogChat] = useState(false);
   // The chat's title summary: its workspace's name, which is what the list
   // leads with. The thread's own title is the agent's name when it has one.
   const [workspaceTitle, setWorkspaceTitle] = useState<string | null>(null);
@@ -742,11 +740,8 @@ export function ConversationScreen({
       ?.then(async (result) => {
         if (!current || !result.ok || !workspacesApi) return;
         const workspace = result.data?.find((entry) => entry.workspaceId === thread.workspaceId);
-        // Dog's chat has no project: its folder is only where his CLI runs,
-        // so neither its name nor a knowledge base of it is shown.
-        setDogChat(workspace?.dog === true);
-        setProject(workspace?.dog ? null : (workspace?.projectName ?? null));
-        setChatFolder(workspace?.dog ? null : (workspace?.folderPath ?? null));
+        setProject(workspace?.projectName ?? null);
+        setChatFolder(workspace?.folderPath ?? null);
         setReplyFolder(workspace?.folderPath ?? null);
         setWorkspaceTitle(workspace?.name?.trim() || null);
         const read = await workspacesApi.readCheckout({
@@ -1951,8 +1946,8 @@ export function ConversationScreen({
     },
     [activeThread, replyText, source, now, onOpenAgent, onOpenPlan, onOpenChanges, unreadRowId, styles.unreadCell, liveTurn, chat.turnBusy, chat.subagents, openSubagent, onOpenAgents, openSentQuote, quoteReply, canOperate, marksByTurn, signInRowId, chatSignIn, signInSubagent, signInPlaces, onPaper, styles.paper],
   );
-  // The turn's working line at the transcript's foot; in Dog's chat it stands
-  // to his right.
+  // The turn's working line at the transcript's foot; in a long-lived
+  // agent's chat it stands to the right of the agent.
   const workingLine = chat.busy ? (
     <View style={[styles.working, resident ? styles.paper : null]} accessibilityLiveRegion="polite">
       <WorkingMark label={appCopy.phone.conversations.conversationScreen.working} />
@@ -2229,18 +2224,18 @@ export function ConversationScreen({
                 />
               ))}
               {resident?.foot}
-              {dogChat || resident ? (
-                // Dog sits at the bottom left, after the last message, with the
-                // turn's working line to his right, as the desktop seats him.
-                <View style={styles.dogFoot}>
-                  <ChatDog
+              {resident ? (
+                // The agent sits at the bottom left, after the last message, with the
+                // turn's working line to its right, as the desktop seats it.
+                <View style={styles.residentFoot}>
+                  <ResidentInChat
                     activeTurn={chat.pills.activeTurn}
                     awaitingApproval={chat.pills.awaitingApproval}
                     entries={chat.pills.entries}
                     backgroundAgents={activeThread.backgroundWork?.agents ?? 0}
-                    {...(resident ? { resident, size: 52 } : {})}
+                    resident={resident}
                   />
-                  <View style={styles.dogStatus}>{workingLine}</View>
+                  <View style={styles.residentStatus}>{workingLine}</View>
                 </View>
               ) : (
                 workingLine
@@ -3994,10 +3989,10 @@ const createStyles = (theme: Theme) => {
     workingText: { ...typography.body, fontSize: 14, color: colors.toneGood },
     workingTime: { ...typography.body, fontSize: 14, color: colors.textSubtle, fontVariant: ["tabular-nums"] },
     workingLink: { marginLeft: "auto" },
-    // Dog's row keeps his height whether or not a turn is running, so
+    // The agent's row keeps its height whether or not a turn is running, so
     // nothing moves when one starts or ends.
-    dogFoot: { flexDirection: "row", alignItems: "flex-end", gap: space.sm, paddingTop: space.sm },
-    dogStatus: { flex: 1 },
+    residentFoot: { flexDirection: "row", alignItems: "flex-end", gap: space.sm, paddingTop: space.sm },
+    residentStatus: { flex: 1 },
     changes: {
       alignSelf: "flex-start",
       flexDirection: "row",

@@ -1,6 +1,10 @@
 /**
- * Background mode: what happens when the last window closes, and the
- * tray presence that stands in for it.
+ * The tray, and what happens when the last window closes.
+ *
+ * On macOS the icon is in the menu bar for as long as the app runs, with the
+ * number of agents that are working beside it. Elsewhere it stands in for the
+ * last window: it shows once background mode kept the app running without one,
+ * and goes when a window opens again.
  *
  * Closing a window becomes a pure presentation event — main services (Studio
  * gateway, the automations engine, the mobile bridge) are never consulted here
@@ -15,7 +19,9 @@
 import {
   buildBackgroundTrayItems,
   describeBackgroundTooltip,
+  describeWorkingCount,
   type BackgroundStatus,
+  type BackgroundTrayActions,
   type BackgroundTrayItem,
 } from '../shared/background-mode'
 import { copy } from '../shared/copy'
@@ -23,14 +29,11 @@ import { copy } from '../shared/copy'
 /** The slice of Electron's `Tray` this presence uses. */
 export type BackgroundTrayHandle = {
   setToolTip(text: string): void
+  /** The text beside the icon. Only macOS draws one. */
+  setTitle(text: string): void
   setContextMenu(menu: unknown): void
   on(event: 'click' | 'right-click', listener: () => void): void
   destroy(): void
-}
-
-export type BackgroundTrayActions = {
-  open(): void
-  quit(): void
 }
 
 export type BackgroundPresenceDeps = {
@@ -40,7 +43,12 @@ export type BackgroundPresenceDeps = {
   readStatus: () => BackgroundStatus
   /** Null when no tray could be created (no display, unsupported desktop). */
   createTray: () => BackgroundTrayHandle | null
-  buildMenu: (items: readonly BackgroundTrayItem[], actions: BackgroundTrayActions) => unknown
+  buildMenu: (
+    items: readonly BackgroundTrayItem[],
+    actions: BackgroundTrayActions,
+    /** The menu opened or closed. An open one is not replaced. */
+    onOpenChange: (open: boolean) => void,
+  ) => unknown
   actions: BackgroundTrayActions
   logDiagnostic?: (input: { level: 'info' | 'warning'; title: string; message: string }) => void
   timers?: {
@@ -50,11 +58,12 @@ export type BackgroundPresenceDeps = {
 }
 
 /**
- * Menu-rebuild cadence while the tray is up. Tray click events refresh it on
- * macOS/Windows, but a Linux AppIndicator opens the menu without telling us, so
- * a slow tick is the only thing that keeps those counters from going stale. The
- * app is windowless when this runs, so the cost is a menu rebuild every ten
- * seconds against in-memory state.
+ * How often the status lines are read again while the tray is up, except on
+ * macOS. Which agents work arrives as events (`refresh`), and a click reads
+ * everything again on macOS and Windows, but a Linux AppIndicator opens the menu
+ * without telling us, so a slow tick is the only thing that keeps its session
+ * and gateway lines from going stale. The app is windowless when this runs, and
+ * the read is of in-memory state.
  */
 const TRAY_REFRESH_MS = 10_000
 
@@ -68,6 +77,11 @@ export function createBackgroundPresence(deps: BackgroundPresenceDeps) {
   let quitting = false
   // One warning per failure run, not one every ten seconds.
   let renderFailureReported = false
+  // The menu as it was last built, so that an unchanged one is not set again.
+  let shownMenu: string | null = null
+  // While the person has the menu open it stays as it is, and the newest one is
+  // set once it closes. The count beside the icon still moves.
+  let menuOpen = false
 
   function render(): void {
     if (!tray) return
@@ -79,7 +93,13 @@ export function createBackgroundPresence(deps: BackgroundPresenceDeps) {
     try {
       const status = deps.readStatus()
       tray.setToolTip(describeBackgroundTooltip(status))
-      tray.setContextMenu(deps.buildMenu(buildBackgroundTrayItems(status), deps.actions))
+      if (deps.platform === 'darwin') tray.setTitle(describeWorkingCount(status))
+      const items = buildBackgroundTrayItems(status)
+      const menu = JSON.stringify(items)
+      if (menu !== shownMenu && !menuOpen) {
+        tray.setContextMenu(deps.buildMenu(items, deps.actions, onMenuOpenChange))
+        shownMenu = menu
+      }
       renderFailureReported = false
     } catch (error) {
       if (renderFailureReported) return
@@ -92,6 +112,11 @@ export function createBackgroundPresence(deps: BackgroundPresenceDeps) {
         ),
       })
     }
+  }
+
+  function onMenuOpenChange(open: boolean): void {
+    menuOpen = open
+    if (!open) render()
   }
 
   function showTray(): void {
@@ -117,7 +142,7 @@ export function createBackgroundPresence(deps: BackgroundPresenceDeps) {
     created.on('click', render)
     created.on('right-click', render)
     render()
-    refreshHandle = timers.setInterval(render, TRAY_REFRESH_MS)
+    if (deps.platform !== 'darwin') refreshHandle = timers.setInterval(render, TRAY_REFRESH_MS)
   }
 
   function hideTray(): void {
@@ -128,9 +153,19 @@ export function createBackgroundPresence(deps: BackgroundPresenceDeps) {
     if (!tray) return
     tray.destroy()
     tray = null
+    shownMenu = null
+    menuOpen = false
   }
 
   return {
+    /** The app is up. On macOS the icon goes into the menu bar now and stays. */
+    onAppReady(): void {
+      if (deps.platform === 'darwin' && !quitting) showTray()
+    },
+
+    /** What is working changed. */
+    refresh: render,
+
     /**
      * The last-window-close decision. `'stay'` leaves the process (and every
      * main service with it) running; `'quit'` is today's behavior.
@@ -151,9 +186,9 @@ export function createBackgroundPresence(deps: BackgroundPresenceDeps) {
       return 'stay'
     },
 
-    /** A window is on screen again: the tray is a stand-in for one, so it goes. */
+    /** A window is on screen again: the tray is a stand-in for one, so it goes, except on macOS. */
     onWindowOpened(): void {
-      hideTray()
+      if (deps.platform !== 'darwin') hideTray()
     },
 
     /** Quit disposes the tray before the graceful shutdown path runs. */

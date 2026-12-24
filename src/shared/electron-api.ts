@@ -1,6 +1,7 @@
 import type { ClientCapability } from './client-capabilities'
 import type { AttachedFileBytes, AttachedFilePreview } from './attached-files'
 import type { AppMenuBarId } from './app-menu-bar'
+import type { WorkingChat } from './background-mode'
 import type { ChatLink } from './deep-link'
 import type { ExtensionInstallLink } from './extension-install-link'
 import type { AgentNotificationMode } from './agent-notifications'
@@ -561,6 +562,8 @@ export type ElectronApi = {
   updateAppMenuAccelerators: (updates: AppMenuAcceleratorUpdate[]) => Promise<AppMenuAcceleratorUpdateResult>
   /** The app menu's View ▸ Layout, as this window has it. */
   setAppMenuLayout: (state: AppMenuLayoutState) => Promise<void>
+  /** What is working on the other machines that this window follows, for the count in the menu bar. */
+  setWorkingChats: (chats: readonly WorkingChat[]) => Promise<void>
   setColorScheme: (scheme: ColorScheme) => Promise<void>
   // `canvasColor` is the theme's opaque window ground (`#rrggbb`), sent with an
   // opaque material so main can paint new windows in it; omitted under glass.

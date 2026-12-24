@@ -41,6 +41,13 @@
   The marks and the templates stay in the launch settings.
 - An older Studio finds none of these capabilities, so it skips this one.
 
+### Removed (Dog, the orchestrator)
+
+- `dog.chat`, `STUDIO_DOG_CAPABILITY` (`dog`), `STUDIO_DOG_MARK_CAPABILITY`
+  (`dog-mark`), `StudioWorkspace.dog` and `AgentLaunchSettings.dog` with its
+  `DogSettings`. A client that asked for the capabilities finds neither, and
+  shows no button. A settings file that still holds `dog` loads without it.
+
 ### Added (a chat goes on on another machine)
 
 - `chatTransfer.begin`, `.read`, `.finish` and `.cancel` let a chat go to

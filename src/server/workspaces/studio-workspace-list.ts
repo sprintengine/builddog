@@ -1,7 +1,6 @@
 import { parseConversationWireHighlight } from '../../../packages/conversation-protocol/src/serverFrames'
 import { shownWorkspaceIds, windowOfRecord } from '../../shared/workspace-sync'
 import type { StudioWorkspace } from '../../../packages/studio-protocol/src/public'
-import { isDogChat } from '../../shared/dog'
 import { isResidentChat } from '../../shared/residents'
 import { isMachinePath } from '../../shared/machine-paths'
 import { projectFrecency, projectUsageKey, type ProjectUsageMap } from '../../shared/project-frecency'
@@ -73,10 +72,8 @@ export function workspaceRecordView(
     // desktop browsing this machine leaves the resting ones out, as this
     // machine's own sidebar does.
     settledAt: isSettledWorkspace(workspace) ? workspace.settledAt : null,
-    // Dog's own chat says so (`dog-mark`): a client lists it nowhere a person
+    // A long-lived agent's own chat says so: a client lists it nowhere a person
     // picks a chat or a project, and an agent still finds it here.
-    ...(isDogChat(workspace) ? { dog: true as const } : {}),
-    // So does a long-lived agent's.
     ...(isResidentChat(workspace) ? { resident: true as const } : {}),
   }
 }

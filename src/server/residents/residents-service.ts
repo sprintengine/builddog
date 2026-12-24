@@ -501,7 +501,10 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
         return { ok: true, result: { resident: viewOf(resident) } }
       }),
     delete: (id) =>
-      withResident(id, () => {
+      withResident(id, ({ name, chat }) => {
+        // The shell counts it as working until it hears otherwise, and nothing speaks for it once it is gone.
+        const phase = phases.get(id) ?? 'idle'
+        if (chat && phase !== 'idle') tellPhase(name, chat, 'idle', phase)
         record.residents = record.residents.filter((resident) => resident.id !== id)
         record.routines = record.routines.filter((routine) => routine.residentId !== id)
         record.forget.push(id)

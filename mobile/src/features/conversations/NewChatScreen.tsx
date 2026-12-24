@@ -1084,7 +1084,7 @@ export function NewChatScreen({
     <PopoutHost style={styles.root}>
       <Painting kind="scene" />
       <KeyboardRoom style={styles.body}>
-        <NewChatGreeting session={session} />
+        <NewChatGreeting />
         {/* The box stands where an open chat has its own, so it does not move
             once the chat has started. */}
         <View style={[styles.foot, { paddingBottom: Math.max(footInset, space.md) }]}>

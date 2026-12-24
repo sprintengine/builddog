@@ -665,7 +665,6 @@ test('every method the server serves has its call in the SDK, under the same sco
     // Dictation, which the composers on every client use, by name.
     'speech.status': 'request',
     'speech.transcribe': 'request',
-    'dog.chat': 'request',
     // And the long-lived agents and their computer, which their own views use, by name.
     'residents.list': 'request',
     'residents.create': 'request',

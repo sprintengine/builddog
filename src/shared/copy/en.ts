@@ -620,18 +620,11 @@ export const en = {
       petDog: 'Pet Dog',
       pet: (name: string) => `Pet ${name}`,
     },
-    // src/renderer/src/components/dog/DogSidebarButton.tsx
-    dogSidebarButton: {
-      dog: 'Dog',
-      openDogChat: 'Open Dog chat',
-      dogsChatDidNotOpen: "Couldn't open Dog's chat",
-    },
   },
   residents: {
-    // src/renderer/src/components/residents (the long-lived agents, which people call Agents)
-    agents: 'Agents',
-    newAgent: 'New agent',
-    newAgentOn: (desktop: string) => `New agent on ${desktop}`,
+    // src/renderer/src/components/residents (the long-lived agents, which people call Dog bots)
+    dogBots: 'Dog bots',
+    newDogBot: 'New dog bot',
     edit: 'Edit',
     delete: 'Delete',
     actionsFor: (name: string) => `Actions for ${name}`,
@@ -642,10 +635,16 @@ export const en = {
     notStarted: 'Not started yet',
     deleteTitle: (name: string) => `Delete ${name}?`,
     deleteBody: (name: string) =>
-      `This deletes the whole chat with ${name}, its notes and files, and its routines. You can't undo it. Websites you signed in to stay signed in for your other agents.`,
+      `This deletes the whole chat with ${name}, its notes and files, and its routines. You can't undo it. Websites you signed in to stay signed in for your other dog bots.`,
     couldNotDelete: (name: string) => `Couldn't delete ${name}`,
-    empty: 'Make an agent to look after something for you, such as your invoices, a price or a website.',
-    offTitle: 'Agents are turned off',
+    offTitle: 'Dog bots are turned off',
+    // Why a new one can't be made on the home machine, which is where they are made.
+    offOn: (computer: string) => `Dog bots are turned off on ${computer}`,
+    notAllowed: "Your organization doesn't allow dog bots.",
+    notAllowedOn: (computer: string) => `Dog bots aren't allowed on ${computer}, where new ones are made.`,
+    homeAway: (computer: string) => `Can't reach ${computer}. New dog bots are made there.`,
+    homeTooOld: (computer: string) => `Update BuildDog on ${computer} to make dog bots there.`,
+    thisComputer: 'This computer',
     openSettings: 'Open Settings',
     // The maker.
     name: 'Name',
@@ -654,7 +653,7 @@ export const en = {
     create: 'Create',
     save: 'Save',
     cancel: 'Cancel',
-    couldNotSave: "Couldn't save your agent",
+    couldNotSave: "Couldn't save your dog bot",
     choices: 'What to change',
     parts: {
       colour: 'Colour',
@@ -711,7 +710,7 @@ export const en = {
     someoneElse: 'Another of your devices is in control',
     browsing: (name: string) => `${name} is browsing`,
     noPage: (name: string) => `${name} hasn't opened a page yet.`,
-    noBrowser: "Your organization doesn't allow agents to use a browser.",
+    noBrowser: "Your organization doesn't allow dog bots to use a browser.",
     pageOf: (name: string) => `${name}'s page`,
     typeOnThePage: 'Type on the page',
     address: 'Address',
@@ -2428,25 +2427,25 @@ export const en = {
         },
         // src/main/environments/container/residents-computer.ts
         residentsComputer: {
-          // Read in the middle of a sentence, such as "BuildDog couldn't reach the agents' computer".
-          label: "the agents' computer",
-          off: 'Agents are off. Turn them on in Settings › Agents.',
-          offByPolicy: "Your organization doesn't allow agents on this computer.",
-          asleep: "The agents' computer is asleep. Open an agent to wake it.",
-          notDeletedHere: "The agents' computer is deleted in Settings › Agents.",
+          // Read in the middle of a sentence, such as "BuildDog couldn't reach the dog bots' computer".
+          label: "the dog bots' computer",
+          off: 'Dog bots are off. Turn them on in Settings › Dog bots.',
+          offByPolicy: "Your organization doesn't allow dog bots on this computer.",
+          asleep: "The dog bots' computer is asleep. Open a dog bot to wake it.",
+          notDeletedHere: "The dog bots' computer is deleted in Settings › Dog bots.",
           building: (where: string) =>
-            `Building the agents' computer on ${where}, with a browser (the first time takes a few minutes)…`,
-          updating: "Updating the agents' computer. Their files and sign-ins are kept…",
-          starting: "Starting the agents' computer…",
-          startingServer: "Starting BuildDog's server on the agents' computer…",
-          didNotStart: (said: string) => `The agents' computer didn't start: ${said || 'it gave no reason.'}`,
+            `Building the dog bots' computer on ${where}, with a browser (the first time takes a few minutes)…`,
+          updating: "Updating the dog bots' computer. Their files and sign-ins are kept…",
+          starting: "Starting the dog bots' computer…",
+          startingServer: "Starting BuildDog's server on the dog bots' computer…",
+          didNotStart: (said: string) => `The dog bots' computer didn't start: ${said || 'it gave no reason.'}`,
           inAnotherDocker: (current: string) =>
-            `The agents' computer is in Docker's default context, but Docker now uses ${current}. To use it again, run \`docker context use default\`. To start afresh here, delete the agents' computer in Settings › Agents.`,
-          didNotSayWhoItIs: "The agents' computer started but didn't answer. Try again.",
-          stoppedMeanwhile: "The agents' computer was stopped while it was starting.",
-          deleting: "The agents' computer is being deleted. Try again in a moment.",
+            `The dog bots' computer is in Docker's default context, but Docker now uses ${current}. To use it again, run \`docker context use default\`. To start afresh here, delete the dog bots' computer in Settings › Dog bots.`,
+          didNotSayWhoItIs: "The dog bots' computer started but didn't answer. Try again.",
+          stoppedMeanwhile: "The dog bots' computer was stopped while it was starting.",
+          deleting: "The dog bots' computer is being deleted. Try again in a moment.",
           loginsWereNotDeleted: (said: string) =>
-            `The agents' computer is gone, but its sign-ins couldn't be deleted${said ? `: ${said}` : '.'} Try again.`,
+            `The dog bots' computer is gone, but its sign-ins couldn't be deleted${said ? `: ${said}` : '.'} Try again.`,
         },
         // src/main/environments/container/container-scripts.ts
         containerScripts: {
@@ -3287,8 +3286,6 @@ export const en = {
       workspaceHasNoProjectFolder: (workspaceId: unknown) =>
         `Workspace "${workspaceId}" has no project folder, so there is nowhere to start the chat.`,
       thatFolderIsOnAn: 'That folder is on an SSH machine. Its chats start on that machine, not on this computer.',
-      thatFolderIsDogs:
-        'That folder is only for Dog, so you can’t start another chat there. Start the chat in a project’s own folder.',
       noCLIWasRequestedAnd: 'No CLI was requested and no last-selected CLI is set.',
       cannotRunAsAChat: (cli: unknown) =>
         `"${cli}" cannot run as a chat agent here. Pick another CLI, or start it as a terminal agent.`,
@@ -4160,11 +4157,6 @@ export const en = {
         topicIsThePushsName: '"topic" is the push’s name.',
         eventIsOneOfBuildDogs: (events: unknown) => `"event" is one of BuildDog's events: ${events}.`,
       },
-      // src/main/automation/dog-tools.ts
-      dogTools: {
-        dogIsTurnedOff: 'Dog is turned off. The person can turn him on in Settings, under Dog.',
-        dogIsBusy: 'Dog is answering another message. Try again when his turn ends.',
-      },
       // src/main/automation/launch-permission-cap.ts
       launchPermissionCap: {
         agentCLIHasNoPermission: (cli: unknown, named: unknown, modes: unknown) =>
@@ -4326,8 +4318,6 @@ export const en = {
         folderMustBeAnAbsolute: '"folder" must be an absolute path on this machine.',
         thatIsTheFolderEvery: 'That folder is for chats with no project. Choose a project’s own folder.',
         thereIsNoFolderAt: (folderPath: unknown) => `There is no folder at ${folderPath} on this machine.`,
-        thatIsWhereDogWorks:
-          'That folder is only for Dog, so you can’t move a chat there. Choose a project’s own folder.',
         anAgentInThisChat: 'An agent in this chat is still working. Move it once it has finished.',
         theChatsHistoryCouldNot: (reason: unknown) =>
           `The chat's history could not be moved, so the chat stays where it was: ${reason}`,
@@ -7894,9 +7884,9 @@ export const en = {
         nextTurn: 'Next turn',
         promptWithAttachmentsOnly: 'Prompt with attachments only',
       },
-      // src/renderer/src/components/panels/agentChat/dogThread.ts: the line under Dog's last bubble while he works.
-      // Each state has one or more lines in his own voice, and a step keeps the one that it was given.
-      dogThread: {
+      // src/renderer/src/components/panels/agentChat/residentThread.ts: the line under a long-lived agent's last bubble
+      // while it works. Each state has one or more lines in a dog's voice, and a step keeps the one that it was given.
+      residentThread: {
         thinking: ['Chewing on it…', 'Tilting head…', 'Sniffing around…'],
         typing: ['Pawing out a reply…'],
         working: ['Paws at work…'],
@@ -9231,10 +9221,6 @@ export const en = {
       // mobile/src/api/canvasBoards.ts
       canvasBoards: {
         theDesktopDidNotAnswer: 'The desktop didn’t answer in time.',
-      },
-      // mobile/src/api/dogChat.ts
-      dogChat: {
-        hisChatIsNotListedYet: "The desktop made Dog's chat, but it isn't showing yet. Try again in a moment.",
       },
       // mobile/src/api/desktopReads.ts
       desktopReads: {
@@ -10649,22 +10635,12 @@ export const en = {
         theDesktopCouldNotRead: "The desktop couldn't load this turn's changes.",
       },
     },
-    dog: {
-      // mobile/src/features/dog/DogButton.tsx
-      dogButton: {
-        dog: 'Dog',
-        dogsChatDidNotOpen: "Couldn't open Dog's chat",
-      },
-    },
     // The phone's screens for the long-lived agents (mobile/src/features/residents).
     residents: {
       list: {
-        agents: 'Agents',
+        dogBots: 'Dog bots',
         back: 'Back to chats',
-        newAgent: 'New agent',
-        newAgentWhere: 'Which desktop should it live on?',
-        dog: 'Dog',
-        dogLine: 'Looks after your other chats',
+        newDogBot: 'New dog bot',
         needsYou: 'Needs you',
         needsYouTo: (reason: string) => `Needs you: ${reason}`,
         working: 'Working',
@@ -10674,17 +10650,23 @@ export const en = {
         asleep: 'asleep',
         unread: 'new message',
         rowHint: 'Opens the chat. Touch and hold to edit or delete.',
-        none: 'Make an agent to look after something for you, such as invoices, a price or a website.',
+        none: 'Make a dog bot to look after something for you, such as invoices, a price or a website.',
         edit: 'Edit',
         delete: 'Delete',
         deleteTitle: (name: string) => `Delete ${name}?`,
         deleteWhat: 'This deletes its chat, its files and its routines. You can’t undo it.',
         cancel: 'Cancel',
         deleted: (name: string) => `Deleted ${name}`,
-        turnedOff: 'Agents are turned off on your desktop. You can turn them on in its settings.',
+        // Why a new one can't be made on the home machine, which is where they are made.
+        turnedOff: (computer: string) =>
+          `Dog bots are turned off on ${computer}. You can turn them on in its settings.`,
+        notAllowed: (computer: string) => `Dog bots aren't allowed on ${computer}, where new ones are made.`,
+        homeAway: (computer: string) => `Can't reach ${computer}. New dog bots are made there.`,
+        refused: (computer: string) =>
+          `This phone can't make dog bots on ${computer}. Update BuildDog there, or pair this phone again with full access.`,
       },
       maker: {
-        newTitle: 'New agent',
+        newTitle: 'New dog bot',
         editTitle: (name: string) => `Edit ${name}`,
         back: 'Back',
         name: 'Name',
@@ -10694,17 +10676,17 @@ export const en = {
         surprise: 'Surprise me',
         create: 'Create',
         done: 'Done',
-        notCreated: "Couldn't create your agent",
+        notCreated: "Couldn't create your dog bot",
         notSaved: "Couldn't save your changes",
       },
       chat: {
-        makingComputer: 'Setting up a computer for your agents',
+        makingComputer: 'Setting up a computer for your dog bots',
         wakingComputer: 'Waking up',
         opening: 'Opening the chat',
         failed: (name: string) => `Couldn't open ${name}'s chat`,
         tryAgain: 'Try again',
         notListedYet: "The chat isn't ready yet. Try again.",
-        gone: 'This agent isn’t on your desktop any more.',
+        gone: 'This dog bot isn’t on your desktop any more.',
         routines: 'Routines',
         watchBrowser: (site: string | null) => (site ? `Watch the browser, on ${site}` : 'Watch the browser'),
         takeControl: 'Take control',
@@ -11495,35 +11477,30 @@ export const en = {
     },
   },
   settings: {
-    // src/renderer/src/components/settings/DogSettingsTab.tsx
-    dogSettingsTab: {
-      dog: 'Dog',
-      model: 'Model',
-      compactHisChatAbove: 'Compact his chat above this many tokens',
-      onlyAClaudeChatCompacts: 'Auto compact only works in Claude chats.',
-      thisBuildDogHasNoDog: 'This version of BuildDog doesn’t have Dog. Update it to use him.',
-      dogsSettingsWereNotSaved: "Couldn't save Dog's settings",
-    },
     // src/renderer/src/components/settings/ResidentsSettingsTab.tsx
     residentsSettingsTab: {
-      yourAgents: 'Your agents',
-      agents: 'Agents that stay',
+      dogBots: 'Dog bots',
+      dogBotsOn: (computer: string) => `Dog bots on ${computer}`,
+      dogBotsHere: 'Dog bots on this computer',
       whatTheyAre:
         'Each one has a name, a face and one chat that never ends. They share a computer of their own, which runs in Docker on this machine.',
-      heldByPolicy: (organization: string) => `${organization} doesn't allow these agents.`,
-      heldByPolicyPlain: "Your organization doesn't allow these agents.",
+      whatTheyAreOn: (computer: string) =>
+        `Each one has a name, a face and one chat that never ends. They live on ${computer}, your home machine, and you can use them from all your devices.`,
+      madeElsewhere: (computer: string) => `New ones are made on ${computer}. The ones here keep working.`,
+      heldByPolicy: (organization: string) => `${organization} doesn't allow dog bots.`,
+      heldByPolicyPlain: "Your organization doesn't allow dog bots.",
       model: 'Model',
       modelHelp:
-        'An agent you already have changes the next time you open it. It keeps its model if you pick a different provider here.',
-      deleteComputer: "Delete the agents' computer",
-      deleteComputerHelp: 'Frees its disk space. Your agents stay, and start again on a new one.',
-      deleteComputerTitle: "Delete the agents' computer?",
+        'A dog bot you already have changes the next time you open it. It keeps its model if you pick a different provider here.',
+      deleteComputer: "Delete the dog bots' computer",
+      deleteComputerHelp: 'Frees its disk space. Your dog bots stay, and start again on a new one.',
+      deleteComputerTitle: "Delete the dog bots' computer?",
       deleteComputerBody:
-        "This deletes every agent's chat, notes and files, and signs them out of every website and of your AI provider. You can't undo it. The agents themselves and their routines stay, and they get a new computer the next time you open one.",
+        "This deletes every dog bot's chat, notes and files, and signs them out of every website and of your AI provider. You can't undo it. The dog bots themselves and their routines stay, and they get a new computer the next time you open one.",
       deleteIt: 'Delete computer',
-      computerDeleted: "The agents' computer is deleted",
-      couldNotDeleteComputer: "Couldn't delete the agents' computer",
-      notSaved: "Couldn't save your agents' settings",
+      computerDeleted: "The dog bots' computer is deleted",
+      couldNotDeleteComputer: "Couldn't delete the dog bots' computer",
+      notSaved: "Couldn't save your dog bots' settings",
     },
     // src/renderer/src/components/settings/DictationSettingsTab.tsx
     dictationSettingsTab: {
@@ -13683,9 +13660,9 @@ export const en = {
           'Whether the tailnet gateway, sharing over Tailscale Serve, sharing a dev server and pairing may be used. Turning it off also forgets the paired devices.',
         containers: 'Chats that run inside a container on this machine.',
         containersEnabled: 'Whether container chats may be used.',
-        longLivedAgents: 'The agents that stay, each with a chat of its own, on a computer that they share.',
+        longLivedAgents: 'Dog bots, each with a chat of its own that never ends, on a computer that they share.',
         longLivedAgentsEnabled:
-          'Whether long-lived agents may be used. They also need limits.containers.enabled, because they run in a container.',
+          'Whether dog bots may be used. They also need limits.containers.enabled, because they run in a container.',
         browser: 'The browser pane and the browser tools that agents use.',
         browserEnabled: 'Whether the browser pane and the agents’ browser tools may be used.',
         catalogueImages:
@@ -13760,15 +13737,15 @@ export const en = {
     },
     // src/shared/background-mode.ts
     backgroundMode: {
-      buildDogIsRunningInThe: 'BuildDog is running in the background',
+      buildDogIsRunning: 'BuildDog is running',
+      agentsWorking: (count: number) => `${count} agent${count === 1 ? '' : 's'} working`,
       openBuildDog: 'Open BuildDog',
       quitBuildDog: 'Quit BuildDog',
       noAgentSessionsRunning: 'No agent sessions running',
       agentSessionsRunning: (count: number) => `${count} agent session${count === 1 ? '' : 's'} running`,
       gatewayListening: 'BuildDog gateway listening',
       gatewayNotListening: 'BuildDog gateway not listening',
-      runningInTheBackgroundTooltip: (sessions: string, gateway: string) =>
-        `BuildDog — running in the background · ${sessions} · ${gateway}`,
+      tooltip: (parts: readonly string[]) => ['BuildDog', ...parts].join(' · '),
     },
     // src/shared/browser-devices.ts
     browserDevices: {
@@ -15147,15 +15124,15 @@ export const en = {
     },
     // src/server/residents/shell-computer-port.ts
     shellComputerPort: {
-      notAsked: (reason: string) => `Couldn't reach the agents' computer: ${reason}`,
-      notReached: "The agents' computer started, but BuildDog couldn't connect to it. Try again.",
+      notAsked: (reason: string) => `Couldn't reach the dog bots' computer: ${reason}`,
+      notReached: "The dog bots' computer started, but BuildDog couldn't connect to it. Try again.",
     },
     // src/server/residents/computer: the long-lived agents' chats and browser, on the server in their container.
     residentsComputer: {
-      noSuchAgent: 'This agent is not on this computer.',
-      anAgent: 'an agent',
-      couldNotMakeItsFolder: (reason: string) => `The agent's folder could not be made: ${reason}`,
-      couldNotDeleteItsFolder: (reason: string) => `The agent's folder could not be deleted: ${reason}`,
+      noSuchAgent: 'This dog bot is not on this computer.',
+      anAgent: 'a dog bot',
+      couldNotMakeItsFolder: (reason: string) => `The dog bot's folder could not be made: ${reason}`,
+      couldNotDeleteItsFolder: (reason: string) => `The dog bot's folder could not be deleted: ${reason}`,
       noBrowser: 'This computer has no browser.',
       browserDidNotStart: (reason: string) => `The browser could not be used: ${reason}`,
       noTab: 'The browser did not open a tab.',
@@ -15172,7 +15149,7 @@ export const en = {
         'The person has control of your browser now, so this command did not run. Wait until they hand back, then ' +
         'take a new snapshot, because the page may have changed. To wait, run `sleep 30` and try again.',
       alreadyConnected: 'Your browser is already connected. Run the command that you need, such as `open <url>`.',
-      onlyForTheAgents: 'This browser is only for the agents that live on this computer.',
+      onlyForTheAgents: 'This browser is only for the dog bots that live on this computer.',
       serverDidNotAnswer: 'The BuildDog server did not answer, so the browser cannot be used. Try again in a moment.',
       // What the agent reads when it asks for help.
       reasonMustBe: (max: number) => `"reason" must be a sentence of 1 to ${max} characters.`,
@@ -16788,11 +16765,6 @@ export const en = {
       studioAutoCompact: {
         theChatHasNoFolder: 'The chat has no folder on this machine',
       },
-      // src/server/core/studio-dog.ts
-      studioDog: {
-        dog: 'Dog',
-        couldNotMakeHisFolder: (reason: unknown) => `Couldn't make Dog's folder: ${reason}`,
-      },
       // src/server/core/studio-cli-runtimes.ts
       studioCliRuntimes: {
         viaClaudeCode: (displayName: unknown) => `${displayName} · via Claude Code`,
@@ -17037,17 +17009,17 @@ export const en = {
     },
     // src/server/residents: the desktop's end of the person's long-lived agents.
     residents: {
-      off: 'Agents are turned off. Turn them on in Settings.',
-      policy: 'Your organisation does not allow long-lived agents.',
-      noSuchAgent: 'That agent no longer exists.',
+      off: 'Dog bots are turned off. Turn them on in Settings.',
+      policy: 'Your organisation does not allow dog bots.',
+      noSuchAgent: 'That dog bot no longer exists.',
       noSuchRoutine: 'That routine no longer exists.',
-      computerDidNotAnswer: 'The agents’ computer started but didn’t answer. Try again.',
+      computerDidNotAnswer: 'The dog bots’ computer started but didn’t answer. Try again.',
       chatDidNotOpen: (name: string, reason: string) => `Couldn’t open ${name}’s chat: ${reason}`,
       alreadyStarting: 'This routine is already starting.',
       unknownTimezone: (zone: string) => `This computer doesn’t know the time zone “${zone}”.`,
       tooFrequent: (minutes: number) => `A routine can run every ${minutes} minutes at most.`,
       neverRuns: 'No date matches this schedule, so it would never run.',
-      onlyAnAgentsOwnChat: 'Only a long-lived agent can use the routine tools, from its own chat.',
+      onlyAnAgentsOwnChat: 'Only a dog bot can use the routine tools, from its own chat.',
       routineNeeds: 'A routine needs a title, a prompt and a cron schedule.',
       pausedNeeds: 'Say whether the routine is paused: true or false.',
     },
@@ -20774,7 +20746,6 @@ export const en = {
       thatFolderIsOnAnSshMachine:
         'That folder is on an SSH machine. Connect it in Settings ▸ Machines, then pick it in New chat.',
       thatFolderIsOnAPairedComputer: 'That folder is on a paired computer. Pick that computer in New chat.',
-      thatFolderIsWhereDogWorks: 'That folder is where Dog works, not a project. Pick a project’s own folder.',
       startedOnButNoPane: (machineName: unknown) => `Started on ${machineName}, but couldn't open the chat pane`,
       findItInTheSidebar: (title: unknown) => `Find "${title}" in the sidebar.`,
       chatStartedOn: (machineName: unknown) => `Chat started on ${machineName}`,
