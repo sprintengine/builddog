@@ -16,6 +16,7 @@ import {
 } from './conversationTransport'
 import { retryLabel } from './conversationTimeline'
 import { compactTokenRuns, SeqRanges } from './sessionEventLog'
+import { errorMessage } from '../../../../../shared/errors'
 import { copy } from '../../../../../shared/copy'
 
 const TURN_LIMIT = 10
@@ -320,7 +321,7 @@ type SharedSession = {
  * JSON; the oldest goes first.
  */
 export const RETAINED_SESSION_LIMIT = 6
-export const RETAINED_SESSION_BYTES = 40 * 1024 * 1024
+const RETAINED_SESSION_BYTES = 40 * 1024 * 1024
 
 // What an event weighs as JSON, near enough, remembered per event: a session
 // closed again weighs only what it took in since.
@@ -667,7 +668,7 @@ function loadEarlierTurns(transport: ConversationTransport, shared: SharedSessio
       applyPage(result.page)
     })
     .catch((error: unknown) => {
-      if (!session.disposed) session.state.error = error instanceof Error ? error.message : String(error)
+      if (!session.disposed) session.state.error = errorMessage(error)
       throw error
     })
     .finally(() => {
@@ -714,7 +715,7 @@ function restoreClippedEvents(transport: ConversationTransport, shared: SharedSe
   })()
     .catch((error: unknown) => {
       if (!session.disposed) {
-        session.state = { ...session.state, error: error instanceof Error ? error.message : String(error) }
+        session.state = { ...session.state, error: errorMessage(error) }
         publish(shared)
       }
       throw error

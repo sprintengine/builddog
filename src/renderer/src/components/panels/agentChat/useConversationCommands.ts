@@ -6,6 +6,7 @@ import {
 } from '../../../../../shared/conversation/commands'
 import type { ChatCommandSource } from './chatServices'
 import { windowChatServices } from './windowChat'
+import { errorMessage } from '../../../../../shared/errors'
 import { copy } from '../../../../../shared/copy'
 
 // The command list a chat's `/` menu offers: what its CLI reported for the
@@ -30,13 +31,13 @@ const commandsApi = (): ChatCommandSource => (typeof window === 'undefined' ? {}
  * list changes when the person adds a command file or a plugin, which is rare
  * enough that asking on every `/` would be probe churn for nothing.
  */
-export const COMMANDS_STALE_MS = 5 * 60_000
+const COMMANDS_STALE_MS = 5 * 60_000
 /**
  * How soon opening the menu asks again when the last ask brought no list — an
  * ACP CLI reports its commands only once a session exists, and a failed ask is
  * worth retrying, but not on every keystroke that reopens the menu.
  */
-export const COMMANDS_RETRY_MS = 10_000
+const COMMANDS_RETRY_MS = 10_000
 
 // Main keys its lists by the same normalised folder, so a push published under
 // the session's spelling of the folder lands on the key this chat reads.
@@ -92,7 +93,7 @@ function request(cli: string, cwd: string, refresh: boolean, source: ChatCommand
         cwd,
         commands: previous?.commands ?? [],
         fetchedAt: previous?.fetchedAt ?? 0,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       })
     })
     .finally(() => {
@@ -128,44 +129,14 @@ export function studioAppCommands(input: {
   terminal?: boolean
   sideQuestion?: boolean
 }): ConversationCommand[] {
-  return [
-    ...(input.model
-      ? [
-          {
-            name: 'model',
-            description: copy.panels.agentChat.useConversationCommands.chooseTheModelEffortAnd,
-            source: 'app' as const,
-          },
-        ]
-      : []),
-    ...(input.effort
-      ? [
-          {
-            name: 'effort',
-            description: copy.panels.agentChat.useConversationCommands.stepToTheNextReasoning,
-            source: 'app' as const,
-          },
-        ]
-      : []),
-    ...(input.terminal
-      ? [
-          {
-            name: 'terminal',
-            description: copy.panels.agentChat.useConversationCommands.continueThisConversationInA,
-            source: 'app' as const,
-          },
-        ]
-      : []),
-    ...(input.sideQuestion
-      ? [
-          {
-            name: 'btw',
-            description: copy.panels.agentChat.useConversationCommands.askASideQuestionOutside,
-            source: 'app' as const,
-          },
-        ]
-      : []),
+  const words = copy.panels.agentChat.useConversationCommands
+  const commands: [offered: boolean | undefined, name: string, description: string][] = [
+    [input.model, 'model', words.chooseTheModelEffortAnd],
+    [input.effort, 'effort', words.stepToTheNextReasoning],
+    [input.terminal, 'terminal', words.continueThisConversationInA],
+    [input.sideQuestion, 'btw', words.askASideQuestionOutside],
   ]
+  return commands.flatMap(([offered, name, description]) => (offered ? [{ name, description, source: 'app' }] : []))
 }
 
 /**

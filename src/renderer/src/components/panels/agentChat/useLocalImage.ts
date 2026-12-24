@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { errorMessage } from '../../../../../shared/errors'
 import { distroOfUncPath } from '../../../../../shared/host-paths'
 import { chatFilePath, useConversationLinkContext } from './conversationLinks'
 import type { ChatFileSource } from './chatServices'
@@ -137,7 +138,7 @@ export function fetchToolImage(
     (error: unknown): ConversationToolImageResult => ({
       ok: false,
       unsupported: false,
-      message: error instanceof Error ? error.message : String(error),
+      message: errorMessage(error),
     }),
   )
   const entry = { answer: asked, chars: 0 }

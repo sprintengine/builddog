@@ -3,6 +3,10 @@ import { useCallback, useSyncExternalStore } from 'react'
 import type { ConversationSessionSummary } from '../../../../../shared/conversation-runtime'
 import { conversationSessionsStore } from '../../../hooks/conversationSessionsStore'
 
+function isLiveSessionOf(session: ConversationSessionSummary, agentId: string): boolean {
+  return session.agentId === agentId && session.status !== 'stopped' && session.status !== 'failed'
+}
+
 /**
  * The live session its Studio lists for a chat, or null: one still running or
  * waiting, not one that stopped or failed. Read by id, so a chat view renders
@@ -28,11 +32,7 @@ export function useListedSession(
   const find = useCallback(
     () =>
       enabled
-        ? (store
-            .getWorkspaceSnapshot(workspaceId)
-            .find(
-              (session) => session.agentId === agentId && session.status !== 'stopped' && session.status !== 'failed',
-            ) ?? null)
+        ? (store.getWorkspaceSnapshot(workspaceId).find((session) => isLiveSessionOf(session, agentId)) ?? null)
         : null,
     [store, enabled, workspaceId, agentId],
   )
@@ -41,7 +41,7 @@ export function useListedSession(
     () => find()?.sessionId ?? null,
     () => null,
   )
-  return sessionId === null ? null : (find() ?? null)
+  return sessionId === null ? null : find()
 }
 
 /**
@@ -75,10 +75,7 @@ export function useListedBackgroundAgents(
         ? store
             .getWorkspaceSnapshot(workspaceId)
             .reduce(
-              (count, session) =>
-                session.agentId === agentId && session.status !== 'stopped' && session.status !== 'failed'
-                  ? count + (session.backgroundAgents ?? 0)
-                  : count,
+              (count, session) => (isLiveSessionOf(session, agentId) ? count + (session.backgroundAgents ?? 0) : count),
               0,
             )
         : 0,

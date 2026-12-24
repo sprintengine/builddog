@@ -109,7 +109,7 @@ function shown(element: Element): boolean {
 }
 
 /** Whether a menu, modal or popover is open and on screen anywhere in the document. */
-export function popupOpen(doc: Document): boolean {
+function popupOpen(doc: Document): boolean {
   for (const element of doc.querySelectorAll(OPEN_POPUP)) {
     if (element.getAttribute('aria-haspopup') === 'false') continue
     if (shown(element)) return true

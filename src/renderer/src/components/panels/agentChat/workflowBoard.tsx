@@ -33,6 +33,7 @@ import type {
 import type { AgentCli } from '../../../../../shared/workspace'
 import type { ConversationSessionSummary } from '../../../../../shared/conversation-runtime'
 import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
+import { errorMessage } from '../../../../../shared/errors'
 import { copy } from '../../../../../shared/copy'
 import { useConversationSessions } from '../../../hooks/conversationSessionsStore'
 import {
@@ -284,7 +285,7 @@ function useStopWorkflow(
           const result = await transport.stopSubagent!({ sessionId: sessionId!, toolUseId: workflow.toolUseId! })
           if (!result.ok) setRefusal(result.message)
         } catch (error) {
-          setRefusal(error instanceof Error ? error.message : String(error))
+          setRefusal(errorMessage(error))
         } finally {
           setStopping(false)
         }
