@@ -105,6 +105,7 @@ import {
   recordSessionFileChange,
   TERMINAL_IDLE_TIMEOUT_MS,
   type FailedTerminalSessionInput,
+  type TerminalSize,
   recordSessionStatusLine,
   recordTerminalInput,
   recordTerminalVisibility,
@@ -1005,8 +1006,7 @@ export function suspendTerminal(sessionId: string): void {
   // Snapshot the painted screen for a faithful blank-free reopen. Read the size
   // and materialize the retained stream BEFORE the kill, then render+serialize
   // off-thread (best-effort): a failure just leaves the raw replay in place.
-  const snapshotCols = session.process.cols
-  const snapshotRows = session.process.rows
+  const { cols, rows } = drawnSizeOf(session)
   const snapshotSource = materializeTerminalReplay(session)
   try {
     session.process.kill()
@@ -1019,7 +1019,7 @@ export function suspendTerminal(sessionId: string): void {
   // Verify by argv and SIGKILL survivors (resume uses the CLI's own
   // `--resume` token, which needs no live process).
   killSessionSurvivors(session)
-  void buildReplaySnapshot(snapshotSource, snapshotCols, snapshotRows).then((snapshot) => {
+  void buildReplaySnapshot(snapshotSource, cols, rows).then((snapshot) => {
     // Only attach if this exact session is still the suspended one (not disposed,
     // resumed, or replaced) — otherwise a stale snapshot could shadow live output.
     // Accept `suspending` too: it is set synchronously before the kill, while
@@ -1044,8 +1044,6 @@ export function suspendTerminal(sessionId: string): void {
       writeTerminalSnapshotSidecar(session, {
         snapshot: snapshot ?? undefined,
         rawReplay: snapshot ? undefined : snapshotSource,
-        cols: snapshotCols,
-        rows: snapshotRows,
       })
     }
   })
@@ -1064,11 +1062,7 @@ export function suspendTerminal(sessionId: string): void {
 // quit path rewrites it from this snapshot if the app is still running then.
 function settleExitedAgentScreen(session: TerminalSession, source: string): void {
   if (session.kind !== 'agent') return
-  // The size the CLI drew for: the last applied resize, else the size the pty
-  // was spawned at. An agent launched in the background may never have been
-  // fitted, and a render at a default 80 columns would garble its layout.
-  const cols = session.appliedCols ?? session.process.cols ?? 80
-  const rows = session.appliedRows ?? session.process.rows ?? 24
+  const { cols, rows } = drawnSizeOf(session)
   void buildReplaySnapshot(source, cols, rows).then((snapshot) => {
     if (!snapshot) return
     // Only onto this exact exited session: a respawn under the same id is a new
@@ -1113,18 +1107,26 @@ function settleSuspendedAgentRest(session: TerminalSession): void {
   setTerminalActivity(session, { kind: 'idle', since: restingSince }, { broadcast: false })
 }
 
+// The size the CLI drew for: the last applied resize, else the size the pty was
+// spawned at. An agent launched in the background may never have been fitted,
+// and a render at a default 80 columns would garble its layout.
+function drawnSizeOf(session: TerminalSession): TerminalSize {
+  return getTerminalSize(
+    session.appliedCols ?? session.process.cols ?? 80,
+    session.appliedRows ?? session.process.rows ?? 24,
+  )
+}
+
 function writeTerminalSnapshotSidecar(
   session: TerminalSession,
-  payload: { snapshot?: string; rawReplay?: string; cols: number; rows: number },
+  payload: { snapshot?: string; rawReplay?: string },
 ): void {
   if (!snapshotSidecars) return
   // Painted-pause is an agent-terminal promise (the paused footer, resume-on-
   // click); plain shells respawn fresh on reopen as they always have.
   if (session.kind !== 'agent') return
   if (!payload.snapshot && !payload.rawReplay) return
-  // A dead/mock pty can report undefined dimensions; clamp so the sidecar
-  // always validates on read (buildReplaySnapshot applies the same defaults).
-  const size = getTerminalSize(payload.cols, payload.rows)
+  const size = drawnSizeOf(session)
   snapshotSidecars.write({
     version: 1,
     sessionId: session.sessionId,
@@ -1920,8 +1922,6 @@ async function disposeAllTerminals(): Promise<void> {
     writeTerminalSnapshotSidecar(session, {
       snapshot: session.replaySnapshot,
       rawReplay: session.replaySnapshot ? undefined : materializeTerminalReplay(session),
-      cols: session.appliedCols ?? 80,
-      rows: session.appliedRows ?? 24,
     })
     try {
       session.process.kill()
@@ -2992,8 +2992,6 @@ function attachTerminalSession(sessionId: string, terminalSession: TerminalSessi
       writeTerminalSnapshotSidecar(terminalSession, {
         snapshot: terminalSession.replaySnapshot,
         rawReplay,
-        cols: terminalSession.appliedCols ?? 80,
-        rows: terminalSession.appliedRows ?? 24,
       })
       if (rawReplay) settleExitedAgentScreen(terminalSession, rawReplay)
     }

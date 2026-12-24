@@ -2732,6 +2732,8 @@ test('terminal-runtime', async () => {
         sidecar?.rawReplay?.includes('automation run MM-37 complete'),
         'an agent pty that exits on its own must persist its painted content, so the tab reopens paused instead of relaunching',
       )
+      // No window ever fitted it, so the CLI drew for the size it was spawned at.
+      assert.deepEqual([sidecar?.cols, sidecar?.rows], [120, 30], 'the sidecar keeps the size the screen was drawn for')
 
       // A deliberate dispose deletes the sidecar and then kills the pty. The exit
       // that follows must NOT write one back — gone means gone.
@@ -2754,6 +2756,14 @@ test('terminal-runtime', async () => {
       shell.emitExit({ exitCode: 0 })
       await delay(20)
       assert.equal(await sidecarStore.read('session-shell'), null, 'a plain shell writes no sidecar on exit')
+
+      // The same for an agent still running in the background at quit.
+      const running = await spawnAgent('session-quit', 'agent')
+      running.emitData('still working\r\n')
+      await delay(20)
+      await runtime.shutdown()
+      const quit = await sidecarStore.read('session-quit')
+      assert.deepEqual([quit?.cols, quit?.rows], [120, 30], 'the quit path keeps that size too')
     } finally {
       await runtime.shutdown()
     }
