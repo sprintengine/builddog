@@ -35,7 +35,7 @@ import { withConfigFileLock, writeFileAtomically } from '../config-file-write'
 import type { GitCommandResult } from '../git'
 import { runGitCommand } from '../git-utils'
 import { runGitWorktreeListPorcelain } from '../git-worktree-list'
-import { isManagedStudioGatewayEntry, removeCodexManagedServers } from '../mcp-config-service'
+import { isManagedOpencodeGateway, isManagedStudioGatewayEntry, removeCodexManagedServers } from '../mcp-config-service'
 import { isOwnUrlHandlerEntry } from '../linux-url-handler'
 import { hashSkillDirectory, MANAGED_SKILL_MANIFEST_FILE, readManagedSkillManifest } from '../builtin-skills'
 import { readSkillProvenance } from '../skills/install'
@@ -386,12 +386,6 @@ function dropKey(
   return true
 }
 
-function isOpencodeGateway(value: unknown): boolean {
-  if (!isRecord(value) || !Array.isArray(value.command)) return false
-  const [command, ...args] = value.command as unknown[]
-  return isManagedStudioGatewayEntry({ command, args, env: isRecord(value.environment) ? value.environment : {} })
-}
-
 // ── What a ledger path may be, before anything is deleted at it ─────────────
 //
 // The ledger is the app's own file, but a path in it is still checked for the
@@ -630,7 +624,7 @@ async function removeEntry(
       if (basename(entry.path) === 'opencode.json') {
         return editJson(
           entry.path,
-          (value) => dropKey(value, 'mcp', STUDIO_MCP_SERVER_ID, isOpencodeGateway),
+          (value) => dropKey(value, 'mcp', STUDIO_MCP_SERVER_ID, isManagedOpencodeGateway),
           deleteIfEmpty,
         )
       }

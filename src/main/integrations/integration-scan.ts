@@ -36,6 +36,7 @@ import { runGitWorktreeListPorcelain } from '../git-worktree-list'
 import {
   CLAUDE_GATEWAY_MARKER,
   CODEX_GATEWAY_MARKER,
+  isManagedOpencodeGateway,
   isManagedStudioGatewayEntry,
   MANAGED_START,
   MCP_APPROVAL_MARKER,
@@ -174,7 +175,7 @@ export async function scanRepositoryIntegrations(root: ScanRoot): Promise<Integr
   // OpenCode.
   const opencodePath = at('opencode.json')
   const opencode = await readJson(opencodePath)
-  if (opencode && isRecord(opencode.mcp) && isOpencodeGateway(opencode.mcp[STUDIO_MCP_SERVER_ID])) {
+  if (opencode && isRecord(opencode.mcp) && isManagedOpencodeGateway(opencode.mcp[STUDIO_MCP_SERVER_ID])) {
     found.push({ kind: 'mcp-gateway', path: opencodePath, marker: OPENCODE_GATEWAY_MARKER, cli: 'opencode', ...base })
   }
 
@@ -258,16 +259,6 @@ export async function scanRepositoryIntegrations(root: ScanRoot): Promise<Integr
     }
   }
   return found
-}
-
-function isOpencodeGateway(entry: unknown): boolean {
-  if (!isRecord(entry) || !Array.isArray(entry.command)) return false
-  const [command, ...args] = entry.command as unknown[]
-  return isManagedStudioGatewayEntry({
-    command,
-    args,
-    env: isRecord(entry.environment) ? entry.environment : {},
-  })
 }
 
 /** What this app wrote into a home: the user-scoped hook, the launcher, and Claude's marketplace entry. */
