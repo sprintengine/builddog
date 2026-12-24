@@ -232,6 +232,51 @@ export function upload(
   return uploadInPieces((method, params) => ask(client, method, params), attachment, purpose)
 }
 
+/** A message's pictures and files, sent up; `giveBack` is for a message that then does not go. */
+export type StagedUploads = { pictures: string[]; files: string[]; giveBack(): void }
+
+/**
+ * Send up what a message carries beside its words, a few at a time: its
+ * pictures, then its files, read off this computer's disk. What is sent up and
+ * never named by a message counts against this window until it expires, so
+ * where one fails the rest are given back, one still on its way included.
+ */
+export async function stageUploads(
+  client: ClientSource,
+  carried: Pick<ConversationSendTurnInput, 'attachments' | 'files'>,
+  readFile: (path: string) => Promise<AttachedFileBytes> = (path) => window.api.readAttachedFile(path),
+): Promise<StagedUploads> {
+  const staged: string[] = []
+  let abandoned = false
+  const discard = (uploadIds: string[]) => {
+    if (uploadIds.length) void ask(client, 'uploads.discard', { uploadIds }).catch(() => undefined)
+  }
+  const giveBack = () => {
+    abandoned = true
+    discard(staged.splice(0))
+  }
+  const keep = (uploadId: string) => {
+    if (abandoned) discard([uploadId])
+    else staged.push(uploadId)
+    return uploadId
+  }
+  try {
+    const pictures = await mapWithLimit(carried.attachments ?? [], UPLOADS_AT_ONCE, async (attachment) =>
+      keep(await upload(client, attachment)),
+    )
+    const files = await mapWithLimit(carried.files ?? [], UPLOADS_AT_ONCE, async (file) => {
+      const read = await readFile(file.path)
+      if (!read.ok) throw new Error(read.message)
+      const bytes = { mediaType: 'application/octet-stream', dataBase64: read.dataBase64, name: read.name }
+      return keep(await upload(client, bytes, 'attachment'))
+    })
+    return { pictures, files, giveBack }
+  } catch (error) {
+    giveBack()
+    throw error
+  }
+}
+
 function sessionFrame(frame: ConversationFollowFrame | { type: 'error'; message: string }): ConversationSessionFrame {
   // A wire event is the runtime's event as it was stored; the client validated its envelope.
   if (frame.type === 'snapshot')
@@ -596,7 +641,6 @@ export function createStudioConversationParts(
   } = {},
 ): StudioTransportParts {
   const refOf = options.chatRef ?? keyRef
-  const readFile = options.readFile ?? ((path: string) => window.api.readAttachedFile(path))
   const send = async (input: ConversationSendTurnInput) => {
     const { attachments, files, commandId: given, ...rest } = input
     const sendsUp = Boolean(options.filesFromThisDisk && files?.length)
@@ -607,54 +651,28 @@ export function createStudioConversationParts(
     // Nor is a path on this disk any use to another machine.
     if (sendsUp && !(await client()).supports(STUDIO_SESSION_FILE_UPLOADS_CAPABILITY))
       throw new Error(copy.panels.agentChat.studioChat.buildDogOnThatMachineCannot)
-    // What this send staged, given back if the send cannot go: Studio would
-    // otherwise hold it against this window's budget until it expires. One
-    // that finishes staging after the send has failed is given back as it does.
-    const stagedIds: string[] = []
-    let abandoned = false
-    const giveBack = (uploadIds: string[]) => {
-      if (uploadIds.length) void ask(client, 'uploads.discard', { uploadIds }).catch(() => undefined)
-    }
+    // What goes up is given back if the send cannot go. A file sent up is kept
+    // by the machine, and the agent reads it there.
+    const staged = await stageUploads(client, { attachments, ...(sendsUp ? { files } : {}) }, options.readFile)
     try {
-      const staged = attachments?.length
-        ? await mapWithLimit(attachments, UPLOADS_AT_ONCE, async (attachment) => {
-            const uploadId = await upload(client, attachment)
-            if (abandoned) giveBack([uploadId])
-            else stagedIds.push(uploadId)
-            return {
-              id: attachment.id,
-              uploadId,
-              ...(attachment.name === undefined ? {} : { name: attachment.name }),
-            }
-          })
-        : undefined
-      // Read off this disk and sent up as the send goes, a held one included:
-      // the machine keeps them, and the agent reads them there.
-      const fileUploadIds = sendsUp
-        ? await mapWithLimit(files ?? [], UPLOADS_AT_ONCE, async (file) => {
-            const read = await readFile(file.path)
-            if (!read.ok) throw new Error(read.message)
-            const uploadId = await upload(
-              client,
-              { mediaType: 'application/octet-stream', dataBase64: read.dataBase64, name: read.name },
-              'attachment',
-            )
-            if (abandoned) giveBack([uploadId])
-            else stagedIds.push(uploadId)
-            return uploadId
-          })
-        : undefined
       return await askToSend(client, 'session.send', {
         ...rest,
         ...(files?.length && !sendsUp ? { files } : {}),
-        ...(fileUploadIds?.length ? { fileUploadIds } : {}),
-        ...(staged ? { attachments: staged } : {}),
+        ...(staged.files.length ? { fileUploadIds: staged.files } : {}),
+        ...(attachments?.length
+          ? {
+              attachments: attachments.map(({ id, name }, index) => ({
+                id,
+                uploadId: staged.pictures[index]!,
+                ...(name === undefined ? {} : { name }),
+              })),
+            }
+          : {}),
         commandId: given ?? commandId(),
       })
     } catch (error) {
       // A picture the send already carried is passed over by Studio.
-      abandoned = true
-      giveBack(stagedIds.splice(0))
+      staged.giveBack()
       throw error
     }
   }
@@ -802,36 +820,9 @@ export function createStudioConversationParts(
     // holds the message (`conversation-queued-attachments`).
     queue: (input) =>
       commanded(async () => {
-        // One command id for every try: a hold whose answer was lost is held
-        // there once, not once there and again here when the view keeps it.
-        const id = commandId()
-        const stagedIds: string[] = []
-        // Once the hold has failed, an upload still finishing is given back as it does.
-        let abandoned = false
-        const giveBack = (uploadIds: string[]) => {
-          if (uploadIds.length) void ask(client, 'uploads.discard', { uploadIds }).catch(() => undefined)
-        }
-        const kept = (uploadId: string) => {
-          if (abandoned) giveBack([uploadId])
-          else stagedIds.push(uploadId)
-          return uploadId
-        }
+        const staged = await stageUploads(client, input, options.readFile)
         try {
-          const pictures = await mapWithLimit(input.attachments ?? [], UPLOADS_AT_ONCE, async (attachment) =>
-            kept(await upload(client, attachment)),
-          )
-          const files = await mapWithLimit(input.files ?? [], UPLOADS_AT_ONCE, async (file) => {
-            const read = await readFile(file.path)
-            if (!read.ok) throw new Error(read.message)
-            return kept(
-              await upload(
-                client,
-                { mediaType: 'application/octet-stream', dataBase64: read.dataBase64, name: read.name },
-                'attachment',
-              ),
-            )
-          })
-          const uploadIds = [...pictures, ...files]
+          const uploadIds = [...staged.pictures, ...staged.files]
           if (input.leaves?.() === false) throw new Error(copy.panels.agentChatView.stoppedBeforeItWent)
           return await askUntilAnswered(client, 'conversation.send', {
             key: refOf(input.key),
@@ -840,12 +831,13 @@ export function createStudioConversationParts(
             ...(input.skills?.length ? { skills: input.skills.map((skill) => skill.id) } : {}),
             ...(input.mentions?.length ? { mentions: input.mentions } : {}),
             queue: true,
-            commandId: id,
+            // One for every try: a hold whose answer was lost is held there
+            // once, not once there and again here when the view keeps it.
+            commandId: commandId(),
           })
         } catch (error) {
           // Not held: what went up is given back rather than kept against this window.
-          abandoned = true
-          giveBack(stagedIds.splice(0))
+          staged.giveBack()
           throw error
         }
       }),
