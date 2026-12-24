@@ -25,7 +25,7 @@ import {
   type ExecutionHostId,
   type ExecutionHostSettings,
 } from '../../shared/execution-host'
-import { ensureSkillInstalled, resolveSkillById } from '../../main/builtin-skills'
+import { ensureSkillInstalled, findBuiltinSkill } from '../../main/builtin-skills'
 import { cliResumeCapabilities } from '../../main/cli-resume-capabilities'
 import {
   createAgentPermissionResolver,
@@ -2326,7 +2326,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       }))
     },
     mcpServers: () => agentLaunchSettings.get().mcp?.servers,
-    skillKnown: (skillId) => resolveSkillById(skillId) !== null,
+    skillKnown: (skillId) => findBuiltinSkill(skillId) !== null,
     extensions: () => moduleKernel?.loaded() ?? null,
     gh: readGhHere,
     schedules: () => scheduledAgents.service.list(),
