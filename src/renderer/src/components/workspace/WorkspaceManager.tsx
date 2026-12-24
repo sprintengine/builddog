@@ -24,7 +24,6 @@ import {
 import { useConversationImportScan } from '../onboarding/useConversationImportScan'
 import { useFirstRunSetup } from '../setup/firstRunSetup'
 import { importableCount } from '../onboarding/conversationImport'
-import { planAgentConfigAdoption } from '../onboarding/agentConfigAdoption'
 import { EmptyState as KitEmptyState, PrimaryButton } from '../ui'
 import { MODAL_SURFACE_SELECTOR, Modal } from '../ui/Modal'
 import { SuspenseFallback } from '../ui/SuspenseFallback'
@@ -178,6 +177,7 @@ import {
   type NewChatDoorConfirm,
   type NewChatStart,
 } from './manager/newChatConfirm'
+import { runFirstRunAgentConfigAdoption } from './manager/firstRunAgentConfigAdoption'
 import { openSessionItem } from './manager/openSessionItem'
 import { obtainNewChatWorktree, prepareNewChatWorktree, takeReadyNewChatWorktree } from '../../utils/newChatWorktree'
 import { chatAgentsOfferedIn } from './manager/chatAgentsOffered'
@@ -414,7 +414,6 @@ import {
 } from './manager/layoutTabActions'
 import { windowChatServices } from '../panels/agentChat/windowChat'
 import { agentSettingsApi, windowHasStudio } from '../../studio/agentSettings'
-import { agentSetupApi } from '../../studio/agentSetup'
 import { agentSkillsApi } from '../../studio/agentSkills'
 import { gitApi } from '../../studio/git'
 import { hostsApi } from '../../studio/hosts'
@@ -687,12 +686,6 @@ export default function WorkspaceManager() {
   const dismissFirstRunCliCard = useWorkspaceStore((s) => s.dismissFirstRunCliCard)
   const conversationImportOffered = useWorkspaceStore((s) => s.appSettings.conversationImportOffered)
   const markConversationImportOffered = useWorkspaceStore((s) => s.markConversationImportOffered)
-  const hasAdoptedAgentConfig = useWorkspaceStore((s) => s.appSettings.hasAdoptedAgentConfig)
-  const markAgentConfigAdopted = useWorkspaceStore((s) => s.markAgentConfigAdopted)
-  // Silent first-run config adoption: detection and the real adoptAgentConfig
-  // IPC both run here, once per profile, against the newly-created workspace
-  // root — the earliest moment a real folder exists to write into.
-  const setAgentConfigAdoptionResult = useWorkspaceStore((s) => s.setAgentConfigAdoptionResult)
   const setActiveWorkspaceForWindow = useWorkspaceStore((s) => s.setActiveWorkspaceForWindow)
   const registerWorkspaceWindow = useWorkspaceStore((s) => s.registerWorkspaceWindow)
   const updateWorkspaceWindowPlacement = useWorkspaceStore((s) => s.updateWorkspaceWindowPlacement)
@@ -927,9 +920,6 @@ export default function WorkspaceManager() {
   })
   // The chats in the rail's pop-out; a door's list there leaves the sidebar where it is.
   const sidebarRevealed = sidebarReveal.chatsShown
-  // Guards the async adoption against a second workspace creation landing before
-  // the persisted `hasAdoptedAgentConfig` flag has been written.
-  const adoptionInFlightRef = useRef(false)
   const [showPalette, setShowPalette] = useState(false)
   // Which groups the palette opens filtered to. ⌘K and Shift Shift raise the
   // full launcher; ⌘⇧F raises the same overlay narrowed to files and their
@@ -1569,103 +1559,6 @@ export default function WorkspaceManager() {
   // A chat's own "+" also leaves it out where the chat's terminals run in a
   // WSL distribution: a chat agent there is the distribution's (`chatAgentsOfferedIn`).
   const chatAgentInTabEnabled = chatAgentsOfferedIn(activeWorkspace)
-  // Bring over an existing Claude Code / Codex setup, silently, at the first
-  // workspace creation. This used to be a question on the wizard's essentials
-  // step — "we found N, adopt them?" — whose answer was replayed here. There is
-  // no card now, so it adopts everything it finds, once per profile.
-  //
-  // It cannot run any earlier: `agent-config-import.ts` requires a real
-  // `workspaceRoot` that passes `isDirectory()`, and until this moment there is
-  // no folder. The outcome is read out as one line in Settings → Agents — and a
-  // failure says so, because silently dropping an adoption is worse than
-  // admitting it failed.
-  const runFirstRunAgentConfigAdoption = useCallback(
-    (workspaceRoot: string | null) => {
-      // Early-out before the detect IPC, not just before the write: a profile
-      // that already adopted should not probe the user's home directory again on
-      // every workspace it ever creates.
-      if (hasAdoptedAgentConfig) return
-      // No root, nothing to adopt into: a chat started with no project picked
-      // (or on a remote machine) is not a failure to report — the flag stays
-      // unset and the next rooted creation adopts.
-      if (!workspaceRoot) return
-      // The persisted flag is only set once the adopt IPC returns, so two creates
-      // in quick succession would both pass the check above and adopt twice. The
-      // ref closes that window synchronously.
-      if (adoptionInFlightRef.current) return
-      adoptionInFlightRef.current = true
-      void (async () => {
-        try {
-          let detected: { mcpServerKeys: string[]; skillKeys: string[] } | null = null
-          try {
-            const detection = await agentSetupApi.detectExistingAgentConfig()
-            if (!detection.ok) {
-              // Detection itself failed. Report it and leave the profile
-              // un-adopted so the next workspace creation tries again — claiming
-              // "adopted" here would bury a real failure under a flag.
-              setAgentConfigAdoptionResult({ status: 'failed', message: detection.message })
-              return
-            }
-            detected = {
-              mcpServerKeys: detection.mcpServers.map((server) => server.key),
-              // Non-adoptable skills (custom ones) are visible in Settings but
-              // never travel through this path.
-              skillKeys: detection.skills.filter((skill) => skill.adoptable).map((skill) => skill.key),
-            }
-          } catch (error) {
-            setAgentConfigAdoptionResult({
-              status: 'failed',
-              message: errorMessage(error),
-            })
-            return
-          }
-
-          const plan = planAgentConfigAdoption({ hasAdoptedAgentConfig, workspaceRoot, detected })
-          if (plan.kind === 'skip') return
-          if (plan.kind === 'nothing-detected') {
-            // A real answer, and a silent one: a user who never had Claude Code
-            // or Codex has nothing to be told about. The profile is still marked
-            // so the detect probe never runs again.
-            markAgentConfigAdopted()
-            return
-          }
-          if (plan.kind === 'missing-root') {
-            setAgentConfigAdoptionResult(plan.result)
-            return
-          }
-
-          setAgentConfigAdoptionResult({ status: 'adopting' })
-          try {
-            const result = await agentSetupApi.adoptAgentConfig({
-              workspaceRoot: plan.workspaceRoot,
-              mcpServerKeys: plan.mcpServerKeys,
-              skillKeys: plan.skillKeys,
-            })
-            if (result.ok) {
-              markAgentConfigAdopted()
-              setAgentConfigAdoptionResult({
-                status: 'adopted',
-                mcpServerCount: result.adoptedMcpServers.length,
-                skillCount: result.adoptedSkills.length,
-                warnings: result.warnings,
-              })
-            } else {
-              setAgentConfigAdoptionResult({ status: 'failed', message: result.message })
-            }
-          } catch (error) {
-            setAgentConfigAdoptionResult({
-              status: 'failed',
-              message: errorMessage(error),
-            })
-          }
-        } finally {
-          adoptionInFlightRef.current = false
-        }
-      })()
-    },
-    [hasAdoptedAgentConfig, markAgentConfigAdopted, setAgentConfigAdoptionResult],
-  )
-
   // ⌘⏎ from New chat (`chat.new.launchInBackground`): the chats it creates
   // out of sight, held mounted until their agent is under way and watched
   // for a failure the person, still on New chat, would not see (newChatStay.ts).
@@ -1720,7 +1613,7 @@ export default function WorkspaceManager() {
     // one — which is the earliest point an existing agent config can be
     // adopted. Guarded once-per-profile inside; a chat with no project, or a
     // remote one, has no local root and passes null, which is skipped quietly.
-    runFirstRunAgentConfigAdoption(folderPath)
+    void runFirstRunAgentConfigAdoption(folderPath)
     closeSettingsOverlay()
     return createdId
   }
