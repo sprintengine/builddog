@@ -7,6 +7,9 @@ import {
 import type { AgentAttention } from './agent-attention'
 import { isTurnlessSubagentStep } from '../shared/conversation/subagents'
 
+/** Stands in a session's `pending` for what the chat asked the person outside its log, a secret say. */
+const ASKED_OUTSIDE = 'asked-outside'
+
 /** Adapt live conversation events into the same passive OS attention channel
  * as terminal agents. Tokens/tool output never notify, and concurrent approval
  * callbacks keep attention until the final human decision resolves.
@@ -19,9 +22,6 @@ import { isTurnlessSubagentStep } from '../shared/conversation/subagents'
  * session is only awaiting input while an approval is outstanding. Every way
  * a turn ends (completed, failed, interrupted by Stop or Settle) clears them.
  */
-/** Stands in a session's `pending` for what the chat asked the person outside its log, a secret say. */
-const ASKED_OUTSIDE = 'asked-outside'
-
 export function createConversationAttentionListener(attention: Pick<AgentAttention, 'onAgentPhase'>) {
   const sessions = new Map<string, { phase: AgentPhaseEvent['phase']; pending: Set<string>; turnOver?: boolean }>()
   // The turn Studio opened in each session with its own `/compact`, just

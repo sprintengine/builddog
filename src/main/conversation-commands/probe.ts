@@ -3,6 +3,7 @@ import type { ConversationCliRuntimeOverrides } from '../../shared/conversation-
 import { CLAUDE_COMMANDS_CLI } from './claude'
 import { publishConversationCommands } from './registry'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The ACP CLIs whose `initialize` answer carries their command list. Asking
 // any other would start its process only to hear nothing, again on every
@@ -44,7 +45,7 @@ export async function probeConversationCommands(input: {
       cli: input.cli,
       cwd: input.cwd,
       commands: [],
-      error: error instanceof Error ? error.message : copy.main.conversationCommands.probe.theCommandListCouldNot,
+      error: errorMessage(error, copy.main.conversationCommands.probe.theCommandListCouldNot),
     })
     return null
   }

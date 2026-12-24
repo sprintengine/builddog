@@ -6,7 +6,7 @@
 // Pure: argv in, argv out; parsing takes strings. Spawning and temp files
 // belong to the service, which is why the Codex recipe takes file paths.
 
-export type ChatTitleInvocation = {
+export type TextInvocation = {
   file: string
   args: string[]
 }
@@ -15,8 +15,10 @@ export type ClaudeInvocationInput = {
   binaryPath: string
   model: string
   reasoning?: string | undefined
-  /** The output schema, already serialised. */
-  schemaJson: string
+  /** The output schema, already serialised; absent when the answer is free text. */
+  schemaJson?: string | undefined
+  /** The system prompt the call runs under instead of Claude Code's own. */
+  system?: string | undefined
   /**
    * An administrator's `managed-mcp.json` is installed. Claude refuses
    * `--strict-mcp-config` beside it, and the file already keeps the person's
@@ -25,105 +27,21 @@ export type ClaudeInvocationInput = {
   managedMcpConfig?: boolean
 }
 
-// `claude -p` with `--json-schema` returns a JSON envelope carrying the
-// decoded object as `structured_output`. Everything else on the line shuts a
-// door a title never needs open: no tools (so nothing executes, whatever the
-// prompt says), no hooks, no skills, no MCP servers from the checkout. The
-// prompt goes on stdin so a message containing shell metacharacters or a
-// leading dash is never argv.
-export function claudeChatTitleInvocation(input: ClaudeInvocationInput): ChatTitleInvocation {
+// `claude -p` returns a JSON envelope: with `--json-schema` it carries the
+// decoded object as `structured_output`, without one the text as `result`.
+// Everything else on the line shuts a door a one-shot answer never needs open:
+// no tools (so nothing executes, whatever the prompt says), no hooks, no
+// skills, no MCP servers from the checkout. The prompt goes on stdin so a
+// message containing shell metacharacters or a leading dash is never argv; the
+// system prompt is one argv entry, never a shell word.
+export function claudeInvocation(input: ClaudeInvocationInput): TextInvocation {
   return {
     file: input.binaryPath,
     args: [
       '-p',
       '--output-format',
       'json',
-      '--json-schema',
-      input.schemaJson,
-      '--model',
-      input.model,
-      ...(input.reasoning ? ['--effort', input.reasoning] : []),
-      '--settings',
-      JSON.stringify({ disableAllHooks: true }),
-      '--tools',
-      '',
-      '--disable-slash-commands',
-      ...(input.managedMcpConfig ? [] : ['--strict-mcp-config']),
-    ],
-  }
-}
-
-/**
- * The answer in `claude -p --output-format json` stdout, for any job: the
- * decoded `structured_output` when the schema was honoured, else the `result`
- * text. Null for an error envelope or stdout that is not JSON.
- */
-export function readClaudeStructuredStdout(stdout: string): unknown {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(stdout)
-  } catch {
-    return null
-  }
-  const envelope = Array.isArray(parsed)
-    ? parsed.findLast((entry): entry is Record<string, unknown> =>
-        Boolean(entry && typeof entry === 'object' && (entry as { type?: unknown }).type === 'result'),
-      )
-    : parsed && typeof parsed === 'object'
-      ? (parsed as Record<string, unknown>)
-      : undefined
-  if (!envelope) return null
-  if (envelope.is_error === true) return null
-  if (envelope.structured_output !== undefined) return envelope.structured_output
-  return envelope.result ?? null
-}
-
-/**
- * The CLI's own reason in a failed `claude -p --output-format json` call: the
- * `result` of an `is_error` envelope, in either shape the stdout comes in
- * (one object, or verbose mode's array with the result last). Claude writes
- * its reason there, not to stderr, so stderr on a failed call holds at most a
- * wrapper's notice and the reason would otherwise be lost. Null when stdout is
- * not such an envelope or it gives no reason.
- */
-export function readClaudeErrorResult(stdout: string): string | null {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(stdout)
-  } catch {
-    return null
-  }
-  const entries = Array.isArray(parsed) ? parsed : [parsed]
-  const envelope = entries.findLast((entry): entry is Record<string, unknown> =>
-    Boolean(entry && typeof entry === 'object' && (entry as { type?: unknown }).type === 'result'),
-  )
-  if (!envelope || envelope.is_error !== true) return null
-  const reason = typeof envelope.result === 'string' ? envelope.result.trim() : ''
-  return reason || null
-}
-
-export type ClaudeTextInvocationInput = {
-  binaryPath: string
-  model: string
-  reasoning?: string | undefined
-  /** The system prompt the call runs under instead of Claude Code's own. */
-  system?: string
-  /** As on {@link ClaudeInvocationInput}. */
-  managedMcpConfig?: boolean
-}
-
-// `claude -p` for free text: the same doors shut as for a title (no tools, so
-// nothing executes whatever the prompt says; no hooks, skills or project MCP
-// servers), with the answer in the JSON envelope's `result` rather than a
-// schema. The prompt goes on stdin; the system prompt is one argv entry, never
-// a shell word.
-export function claudeTextInvocation(input: ClaudeTextInvocationInput): ChatTitleInvocation {
-  return {
-    file: input.binaryPath,
-    args: [
-      '-p',
-      '--output-format',
-      'json',
+      ...(input.schemaJson ? ['--json-schema', input.schemaJson] : []),
       '--model',
       input.model,
       ...(input.reasoning ? ['--effort', input.reasoning] : []),
@@ -136,6 +54,46 @@ export function claudeTextInvocation(input: ClaudeTextInvocationInput): ChatTitl
       ...(input.managedMcpConfig ? [] : ['--strict-mcp-config']),
     ],
   }
+}
+
+/**
+ * The result envelope in `claude -p --output-format json` stdout: one object,
+ * or verbose mode's array with the result last. Null when stdout is neither.
+ */
+function claudeEnvelope(stdout: string): Record<string, unknown> | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(stdout)
+  } catch {
+    return null
+  }
+  const envelope: unknown = Array.isArray(parsed) ? parsed.findLast((entry) => entry?.type === 'result') : parsed
+  return envelope && typeof envelope === 'object' ? (envelope as Record<string, unknown>) : null
+}
+
+/**
+ * The answer in `claude -p --output-format json` stdout, for any job: the
+ * decoded `structured_output` when the schema was honoured, else the `result`
+ * text. Null for an error envelope or stdout that is not JSON.
+ */
+export function readClaudeStructuredStdout(stdout: string): unknown {
+  const envelope = claudeEnvelope(stdout)
+  if (!envelope || envelope.is_error === true) return null
+  if (envelope.structured_output !== undefined) return envelope.structured_output
+  return envelope.result ?? null
+}
+
+/**
+ * The CLI's own reason in a failed `claude -p --output-format json` call: the
+ * `result` of an `is_error` envelope. Claude writes its reason there, not to
+ * stderr, so stderr on a failed call holds at most a wrapper's notice and the
+ * reason would otherwise be lost. Null when stdout is not such an envelope or
+ * it gives no reason.
+ */
+export function readClaudeErrorResult(stdout: string): string | null {
+  const envelope = claudeEnvelope(stdout)
+  if (envelope?.is_error !== true || typeof envelope.result !== 'string') return null
+  return envelope.result.trim() || null
 }
 
 /** What `claude -p --output-format json` says about one free-text call. */
@@ -153,19 +111,7 @@ export type ClaudeTextAnswer = {
  * or stdout that is not JSON.
  */
 export function readClaudeTextStdout(stdout: string): ClaudeTextAnswer | null {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(stdout)
-  } catch {
-    return null
-  }
-  const envelope = Array.isArray(parsed)
-    ? parsed.findLast((entry): entry is Record<string, unknown> =>
-        Boolean(entry && typeof entry === 'object' && (entry as { type?: unknown }).type === 'result'),
-      )
-    : parsed && typeof parsed === 'object'
-      ? (parsed as Record<string, unknown>)
-      : undefined
+  const envelope = claudeEnvelope(stdout)
   if (!envelope || envelope.is_error === true || typeof envelope.result !== 'string') return null
   const usage = envelope.usage && typeof envelope.usage === 'object' ? (envelope.usage as Record<string, unknown>) : {}
   const count = (value: unknown): number | undefined =>
@@ -182,42 +128,6 @@ export function readClaudeTextStdout(stdout: string): ClaudeTextAnswer | null {
     text: envelope.result,
     model: modelUsage[0] ?? null,
     usage: Object.fromEntries(Object.entries(counts).filter(([, value]) => value !== undefined)),
-  }
-}
-
-export type CodexTextInvocationInput = {
-  binaryPath: string
-  model: string
-  reasoning?: string | undefined
-  /** Where Codex is told to write its last message: the answer. */
-  outputPath: string
-  /** The MCP servers the person's Codex config would start, turned off by name. */
-  mcpServersOff?: readonly string[]
-}
-
-// `codex exec` for free text: the title recipe without an output schema, plus
-// `--json`, whose event stream on stdout is where Codex says what the call
-// spent. The answer is the last message, written to `outputPath`. There is no
-// output cap: Codex's configuration has no key for one, and an unknown `-c`
-// key is silently ignored, so passing one would only look like a cap.
-export function codexTextInvocation(input: CodexTextInvocationInput): ChatTitleInvocation {
-  return {
-    file: input.binaryPath,
-    args: [
-      'exec',
-      '--ephemeral',
-      '--skip-git-repo-check',
-      '-s',
-      'read-only',
-      '--model',
-      input.model,
-      ...(input.reasoning ? ['-c', `model_reasoning_effort="${input.reasoning}"`] : []),
-      ...codexNoMcpArgs(input.mcpServersOff),
-      '--json',
-      '--output-last-message',
-      input.outputPath,
-      '-',
-    ],
   }
 }
 
@@ -267,23 +177,26 @@ export type CodexInvocationInput = {
   binaryPath: string
   model: string
   reasoning?: string | undefined
-  /** Where the service wrote the output schema. */
-  schemaPath: string
-  /** Where Codex is told to write its last message. */
+  /** Where the service wrote the output schema; absent when the answer is free text. */
+  schemaPath?: string | undefined
+  /** Where Codex is told to write its last message: the answer. */
   outputPath: string
   /** The MCP servers the person's Codex config would start, turned off by name. */
   mcpServersOff?: readonly string[]
 }
 
 // `codex exec` has no JSON envelope on stdout, so the recipe asks it to write
-// the last message to a file and to validate that message against a schema
-// file. `--ephemeral` keeps the call out of the person's session history,
-// `-s read-only` keeps the model's hands off the checkout, and
-// `--skip-git-repo-check` lets it run from the scratch directory the service
-// hands it. The trailing `-` reads the prompt from stdin. The person's MCP
-// servers, plugins and apps stay off, as `--strict-mcp-config` keeps them off
-// Claude (`codexNoMcpArgs`).
-export function codexChatTitleInvocation(input: CodexInvocationInput): ChatTitleInvocation {
+// the last message to a file, validated against a schema file when there is
+// one. A free-text call takes `--json` instead, whose event stream on stdout
+// is where Codex says what the call spent. `--ephemeral` keeps the call out of
+// the person's session history, `-s read-only` keeps the model's hands off the
+// checkout, and `--skip-git-repo-check` lets it run from the scratch directory
+// the service hands it. The trailing `-` reads the prompt from stdin. The
+// person's MCP servers, plugins and apps stay off, as `--strict-mcp-config`
+// keeps them off Claude (`codexNoMcpArgs`). There is no output cap: Codex's
+// configuration has no key for one, and an unknown `-c` key is silently
+// ignored, so passing one would only look like a cap.
+export function codexInvocation(input: CodexInvocationInput): TextInvocation {
   return {
     file: input.binaryPath,
     args: [
@@ -296,8 +209,7 @@ export function codexChatTitleInvocation(input: CodexInvocationInput): ChatTitle
       input.model,
       ...(input.reasoning ? ['-c', `model_reasoning_effort="${input.reasoning}"`] : []),
       ...codexNoMcpArgs(input.mcpServersOff),
-      '--output-schema',
-      input.schemaPath,
+      ...(input.schemaPath ? ['--output-schema', input.schemaPath] : ['--json']),
       '--output-last-message',
       input.outputPath,
       '-',
@@ -333,7 +245,7 @@ function tomlKey(name: string): string {
  * `codex mcp list --json` under the same plugin and app switches the call
  * itself runs with, so a server only a plugin brings is not listed.
  */
-export function codexMcpListInvocation(binaryPath: string): ChatTitleInvocation {
+export function codexMcpListInvocation(binaryPath: string): TextInvocation {
   return { file: binaryPath, args: [...CODEX_NO_PLUGIN_ARGS, 'mcp', 'list', '--json'] }
 }
 

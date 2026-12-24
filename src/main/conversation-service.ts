@@ -89,6 +89,7 @@ import {
 import { getSharedCredentialStore } from './secret-store'
 import { cliForConversationProvider } from '../shared/conversation-harness'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 import { customAgentCli, customAgentNameFromId } from '../shared/custom-agents'
 
 /**
@@ -320,7 +321,7 @@ export function createConversationService(
         }
         return { ok: true, providers: listed }
       } catch (err) {
-        return { ok: false, message: formatError(err) }
+        return { ok: false, message: errorMessage(err) }
       }
     },
     async listProviderModels(input: ConversationProviderModelsInput): Promise<ConversationProviderModelsResult> {
@@ -455,8 +456,4 @@ export function createConversationService(
     onAgentModelsChanged: (listener) => runtime.onAgentModelsChanged(listener),
     onLifecycleEvent: conversationLifecycleEvents((listener) => runtime.onEvent(listener)),
   }
-}
-
-function formatError(err: unknown): string {
-  return err instanceof Error ? err.message : String(err)
 }

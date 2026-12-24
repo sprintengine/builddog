@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import {
-  claudeChatTitleInvocation,
-  codexChatTitleInvocation,
+  claudeInvocation,
+  codexInvocation,
   codexMcpListInvocation,
-  codexTextInvocation,
   readClaudeStructuredStdout,
   readClaudeErrorResult,
   readCodexEnabledMcpServers,
@@ -25,7 +24,7 @@ test('backends', async () => {
   }
 
   run('claude runs print mode with structured output and every door shut', () => {
-    const { file, args } = claudeChatTitleInvocation({
+    const { file, args } = claudeInvocation({
       binaryPath: '/usr/local/bin/claude',
       model: 'claude-haiku-4-5',
       reasoning: 'low',
@@ -41,7 +40,7 @@ test('backends', async () => {
   })
 
   run("claude leaves strict MCP mode off beside an administrator's managed-mcp.json, and every other door shut", () => {
-    const { args } = claudeChatTitleInvocation({
+    const { args } = claudeInvocation({
       binaryPath: 'claude',
       model: 'fable',
       schemaJson: '{}',
@@ -62,12 +61,12 @@ test('backends', async () => {
   })
 
   run('claude passes no effort flag when none is chosen', () => {
-    const { args } = claudeChatTitleInvocation({ binaryPath: 'claude', model: 'fable', schemaJson: '{}' })
+    const { args } = claudeInvocation({ binaryPath: 'claude', model: 'fable', schemaJson: '{}' })
     assert.ok(!args.includes('--effort'))
   })
 
   run('codex runs exec ephemeral, read-only, schema and last-message on files, prompt on stdin', () => {
-    const { file, args } = codexChatTitleInvocation({
+    const { file, args } = codexInvocation({
       binaryPath: '/opt/homebrew/bin/codex',
       model: 'gpt-5.6-luna',
       reasoning: 'low',
@@ -132,7 +131,7 @@ test('backends', async () => {
 })
 
 test('codex turns each listed MCP server off by name in one inline table', () => {
-  const { args } = codexChatTitleInvocation({
+  const { args } = codexInvocation({
     binaryPath: 'codex',
     model: 'gpt-5.6-luna',
     schemaPath: '/tmp/x/schema.json',
@@ -152,7 +151,7 @@ test('codex turns each listed MCP server off by name in one inline table', () =>
 })
 
 test('codex free text turns MCP servers off the same way', () => {
-  const { args } = codexTextInvocation({
+  const { args } = codexInvocation({
     binaryPath: 'codex',
     model: 'gpt-5.6-luna',
     outputPath: '/tmp/out.txt',

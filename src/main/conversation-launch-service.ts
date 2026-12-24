@@ -79,6 +79,7 @@ import {
   resolveAgentSpawnPermission,
   type AgentLaunchSettings,
 } from '../shared/launch-settings'
+import { errorMessage } from '../shared/errors'
 
 /** A workspace as the chat launch needs to see it. */
 export type ConversationLaunchWorkspace = {
@@ -241,7 +242,6 @@ export type ConversationLaunchRequest = {
   files?: string[]
   /** The module that started the chat; only that module reaches it through the module service. */
   ownerModuleId?: string
-  /** The caller's namespaced id for this create, kept on the chat so a retry can find it. */
   /**
    * Who asked for the chat: kept on its record, and what its hooks run as.
    * Absent, the extension whose call this is, else no one.
@@ -254,6 +254,7 @@ export type ConversationLaunchRequest = {
    * a person's own and is never hooked.
    */
   promptHookAs?: Omit<ConversationPromptHookAs, 'starter'>
+  /** The caller's namespaced id for this create, kept on the chat so a retry can find it. */
   launchCommandId?: string
   /**
    * The scheduled agent whose run this is. Written on the workspace a new
@@ -544,7 +545,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       ...(baseRef ? { baseRef } : {}),
     }).catch((error: unknown) => ({
       ok: false as const,
-      message: error instanceof Error ? error.message : String(error),
+      message: errorMessage(error),
     }))
     if (!made.ok)
       return { ok: false, message: copy.main.conversationLaunchService.theChatsWorktreeCouldNot(made.message) }
@@ -852,7 +853,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
           .catch((error: unknown): EnsureSkillInstalledResult => ({
             ok: false,
             status: 'install-failed',
-            message: error instanceof Error ? error.message : String(error),
+            message: errorMessage(error),
           }))
         if (installed.ok) continue
         if (installed.status === 'unknown-skill') {
@@ -952,10 +953,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
           },
           request.attachments ?? [],
         )
-        .then(
-          () => null,
-          (error: unknown) => (error instanceof Error ? error.message : String(error)),
-        )
+        .then(() => null, errorMessage)
       if (written !== null)
         return {
           ok: false,
@@ -1062,8 +1060,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       })
       .catch((error: unknown): ConversationStartSessionResult => ({
         ok: false,
-        message:
-          error instanceof Error ? error.message : copy.main.conversationLaunchService.theConversationCouldNotStart,
+        message: errorMessage(error, copy.main.conversationLaunchService.theConversationCouldNotStart),
       }))
     if (!started.ok) {
       unkeep()
@@ -1142,12 +1139,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
         })
         .catch(async (error: unknown) => {
           await settle(null)
-          failed(
-            copy.main.conversationLaunchService.theFirstMessageOfChat(
-              agentId,
-              error instanceof Error ? error.message : String(error),
-            ),
-          )
+          failed(copy.main.conversationLaunchService.theFirstMessageOfChat(agentId, errorMessage(error)))
         })
     }
 

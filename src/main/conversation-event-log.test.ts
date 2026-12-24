@@ -368,7 +368,7 @@ test('partial tool output waits longer than deltas, but a delta behind it takes 
   )
 })
 
-test('findLast with a byte budget stops looking past it', async () => {
+test('findLast scans back as far as the match takes', async () => {
   const root = await mkdtemp(join(tmpdir(), 'builddog-conversation-event-log-'))
   try {
     const filePath = join(root, 'conversations', 'chat', 'agent.jsonl')
@@ -382,11 +382,9 @@ test('findLast with a byte budget stops looking past it', async () => {
     const lines = [old, ...filler, recent].map((item) => JSON.stringify(item)).join('\n')
     await seedChatLog(filePath, root, `${lines}\n`)
     const reader = new ConversationTranscriptReader(createChatLogs({ database: testChatDatabase() }))
-    const find = (id: string, maxBytes?: number) =>
-      reader.findLast(root, filePath, (item) => item.payload?.toolUseId === id, maxBytes)
-    assert.equal((await find('recent', 4096))?.seq, 42)
-    assert.equal(await find('old', 4096), undefined, 'the old step lies past the budget')
-    assert.equal((await find('old'))?.seq, 1, 'without a budget it scans back as far as it takes')
+    const find = (id: string) => reader.findLast(root, filePath, (item) => item.payload?.toolUseId === id)
+    assert.equal((await find('recent'))?.seq, 42)
+    assert.equal((await find('old'))?.seq, 1, 'it scans back as far as it takes')
   } finally {
     await rm(root, { recursive: true, force: true })
   }

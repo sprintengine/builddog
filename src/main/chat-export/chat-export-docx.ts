@@ -31,6 +31,7 @@ import type {
   ExportTableAlign,
 } from './chat-export-document'
 import {
+  ALERT_LABELS,
   contentHeadingLevel,
   exportedFromLine,
   exportHeaderLines,
@@ -510,10 +511,3 @@ class DocxWriter {
 const BULLETS = ['•', '◦', '▪']
 /** Twips a list level steps in. */
 const LIST_INDENT = 360
-const ALERT_LABELS = {
-  note: copy.main.chatExport.chatExportDocx.note,
-  tip: copy.main.chatExport.chatExportDocx.tip,
-  important: copy.main.chatExport.chatExportDocx.important,
-  warning: copy.main.chatExport.chatExportDocx.warning,
-  caution: copy.main.chatExport.chatExportDocx.caution,
-}
