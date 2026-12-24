@@ -1638,7 +1638,7 @@ export function MessageTimestamp({ at }: { at?: number }) {
 // on an agent's card while the agent runs, and held as stopping once asked.
 // It goes with the agent's end, which is how a stop shows that it worked: the
 // agent reports itself stopped. A stop the chat refused (said where the chat
-// says any refusal) offers it again.
+// says any refusal), or that never reached it, offers it again.
 export function StopAgentButton({
   laneId,
   stop,
@@ -1670,9 +1670,11 @@ export function StopAgentButton({
         className="shrink-0"
         onClick={() => {
           setStopping(true)
-          void stop(laneId).then((asked) => {
-            if (!asked) setStopping(false)
-          })
+          void stop(laneId)
+            .catch(() => false)
+            .then((asked) => {
+              if (!asked) setStopping(false)
+            })
         }}
       >
         <StopGlyph className={size === 'xs' ? 'icon-xs' : 'icon-sm'} />
