@@ -22,12 +22,12 @@ export function ResidentsRailButton({
   )
   if (!on) return null
   return (
-    <Tooltip content={copy.residents.agents} placement="right" wrapperClassName="flex">
+    <Tooltip content={copy.residents.dogBots} placement="right" wrapperClassName="flex">
       <IconButton
         size="lg"
         pressed={active}
         aria-pressed={active}
-        aria-label={copy.residents.agents}
+        aria-label={copy.residents.dogBots}
         onClick={onOpen}
         className="app-no-drag"
       >

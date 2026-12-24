@@ -24,7 +24,7 @@ export function AgentsButton({
   return (
     <CircleButton
       icon={<DogGlyph size={iconSize.lg} color={colors.textPrimary} />}
-      label={copy.phone.residents.list.agents}
+      label={copy.phone.residents.list.dogBots}
       onPress={onOpenAgents}
     />
   );

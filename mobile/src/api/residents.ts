@@ -54,7 +54,7 @@ export function residentsOffered(welcome: Pick<StudioWelcomeFrame, "capabilities
   );
 }
 
-/** What one desktop has for the Agents screens. */
+/** What one desktop has for the Dog bots screens. */
 export type DesktopAgents = {
   /** Null until the desktop has said, and where it does not offer them. */
   residents: ResidentsSnapshot | null;

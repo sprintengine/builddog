@@ -1,4 +1,4 @@
-# Long-lived agents
+# Dog bots
 
 Status: owner's design of 2026-12-23. Where the code and this file disagree,
 fix one of them in the same change.
@@ -12,9 +12,10 @@ own: one container that they all share, with a browser that the person can watch
 and take control of. They are for looking after things, such as invoices, a
 price or a set of websites. Work in a project stays with ordinary chats.
 
-People see the word **Agents**. In code the feature is `residents` and one
-agent is a `resident`, because `agent` already names every agent that a chat
-runs.
+People call them **Dog bots**, and one of them a dog bot (owner's ruling of
+2026-12-24). They were called Agents before, a word that also means Claude Code,
+Codex and the rest. In code the feature is `residents` and one of them is a
+`resident`. This file also calls them the agents.
 
 ## What the owner decided
 
@@ -103,8 +104,8 @@ app's main process. The desktop's server asks it through
   later wake, and one whose new image could not be built runs on as it was. A
   policy that changes whether there is a browser makes it again in the same way.
 - **Delete.** Deleting an agent removes its chat, folder and routines. The
-  container and its volumes stay until the person presses "Delete the agents'
-  computer" in Settings, which first says what goes.
+  container and its volumes stay until the person presses "Delete the dog
+  bots' computer" in Settings, which first says what goes.
 
 ## The browser
 
@@ -290,7 +291,7 @@ Coordinates are in the page's own pixels, as `width` and `height` of the frame.
 
 ## How it looks
 
-- **Rail.** One glyph, Agents, under Extensions. The glyph is there while this desktop's agents are on or a
+- **Rail.** One glyph, Dog bots, under Extensions. The glyph is there while this desktop's agents are on or a
   paired desktop of the owner's has some. A policy against agents on this
   desktop hides both.
 - **List.** The column beside the rail lists the agents: face, name, and one
@@ -309,7 +310,7 @@ Coordinates are in the page's own pixels, as `width` and `height` of the frame.
 - **Chat.** Bubbles, as a text-message thread, on the agent's painting. None of
   its steps shows, and one line says what it is doing while it works. The painting is
   there under every theme. A routine's message is a line across the thread
-  with the routine's name, not a bubble. The chat is on the Agents page only,
+  with the routine's name, not a bubble. The chat is on the Dog bots page only,
   and the container's chats are left out of every other list of chats.
 - **Browser.** A picture of the page in the chat opens the browser view, which
   fills the main area. It has the page, Take control, and Hand back. While the

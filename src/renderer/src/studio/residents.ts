@@ -30,7 +30,7 @@ import {
 } from './environmentStudio'
 
 // The person's long-lived agents, as a window reaches them
-// (docs/design/long-lived-agents.md). People see the word "Agents".
+// (docs/design/long-lived-agents.md). People call them "Dog bots".
 //
 // Who they are is asked of each desktop: this window's own BuildDog, and every
 // paired desktop that offers `residents` and that this person owns. Their chats

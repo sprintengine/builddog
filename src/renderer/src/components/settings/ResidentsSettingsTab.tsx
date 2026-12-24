@@ -1,4 +1,4 @@
-// Settings ▸ Your agents: whether the long-lived agents are on, the model that
+// Settings ▸ Dog bots: whether the long-lived agents are on, the model that
 // their chats run on, and deleting the computer that they share. All of it is
 // the window's own BuildDog's (`AgentLaunchSettings.residents`), which runs
 // them with no window open. A managed policy can forbid them, and then the
@@ -84,10 +84,10 @@ export function ResidentsSettingsTab(): JSX.Element {
   const computer = own?.snapshot.computer.state ?? 'none'
   return (
     <div role="tabpanel" id="settings-panel-residents" aria-labelledby="settings-tab-residents" className="space-y-3">
-      <SettingsPageHeader title={words.yourAgents} />
+      <SettingsPageHeader title={words.dogBots} />
       <SettingCard>
         <SettingToggle
-          label={words.agents}
+          label={words.dogBots}
           description={
             forbidden
               ? managed

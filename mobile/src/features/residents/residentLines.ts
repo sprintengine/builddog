@@ -3,7 +3,7 @@ import type { ConversationRow } from "../../../../packages/conversation-timeline
 import type { DesktopAgents } from "../../api/residents";
 import { copy } from "../../../../src/shared/copy";
 
-// What the Agents screens say, and which of the dog's moves a face makes for each
+// What the Dog bots screens say, and which of the dog's moves a face makes for each
 // state. Pure, with no React Native, so the regression suite reads the same
 // rules.
 

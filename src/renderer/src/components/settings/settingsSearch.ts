@@ -134,8 +134,8 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   },
 
   // The long-lived agents
-  { tab: 'residents', label: words.residentsSettingsTab.yourAgents, terms: 'long-lived agents stay routine face' },
-  { tab: 'residents', label: words.residentsSettingsTab.model, terms: 'agents' },
+  { tab: 'residents', label: words.residentsSettingsTab.dogBots, terms: 'long-lived agents stay routine face' },
+  { tab: 'residents', label: words.residentsSettingsTab.model, terms: 'dog bots agents' },
   { tab: 'residents', label: words.residentsSettingsTab.deleteComputer, terms: 'container docker browser logins' },
 
   // Browser

@@ -134,7 +134,7 @@ const rail = <ResidentsRailButton active={false} onOpen={() => undefined} />
 
 test('the rail has their button while they are on, and nothing without them', async () => {
   await show(rail)
-  expect(railLabels()).toEqual(['Agents'])
+  expect(railLabels()).toEqual(['Dog bots'])
   await push('residents.changed', snapshotOf({ availability: 'off', residents: [] }))
   await settle()
   expect(railLabels()).toEqual([])
@@ -149,7 +149,7 @@ test('a paired desktop puts the button on the rail only once it has an agent', a
   // This desktop's own switch is enough, since the page is where the first one is made.
   studio.answers['residents.list'] = () => snapshotOf({ residents: [] })
   await push('residents.changed', snapshotOf({ residents: [] }))
-  expect(railLabels()).toEqual(['Agents'])
+  expect(railLabels()).toEqual(['Dog bots'])
 })
 
 test('a notice about an agent’s chat goes to that agent, and any other chat’s does not', async () => {
@@ -222,7 +222,7 @@ test('deleting one asks first, in words that say what goes, and is asked of its 
 
 test('one is made with its face, painting and what it looks after, and needs a name', async () => {
   await show()
-  await press('New agent')
+  await press('New dog bot')
   expect((named('Create')[0] as HTMLButtonElement).disabled).toBe(true)
   await type('Name', '  Plum ')
   await press('Ears')
@@ -242,7 +242,7 @@ test('one is made with its face, painting and what it looks after, and needs a n
 test('a refusal to make one is said where it was made, and what was typed stays', async () => {
   studio.answers['residents.create'] = () => Promise.reject(new Error('Docker is not running.'))
   await show()
-  await press('New agent')
+  await press('New dog bot')
   await type('Name', 'Plum')
   await press('Create')
   expect(host.textContent).toContain('Docker is not running.')

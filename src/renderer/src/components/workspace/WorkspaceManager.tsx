@@ -497,7 +497,7 @@ function ResidentsSurface() {
 const CORE_RESIDENTS_SURFACE = {
   id: RESIDENTS_SURFACE_ID,
   moduleId: 'core',
-  label: appCopy.residents.agents,
+  label: appCopy.residents.dogBots,
   railPlacement: 'sidebar',
   Component: ResidentsSurface,
 } as const
@@ -5143,7 +5143,7 @@ export default function WorkspaceManager() {
         if (!disposed) unsubscribe = window.api.onChatLinkOpen(openOnceRead)
       })
     const openLink = (link: ChatLink) => {
-      // An agent's chat is on the Agents page and in no list of chats.
+      // An agent's chat is on the Dog bots page and in no list of chats.
       if (goToResidentOfLink(link)) {
         setNarrowSidebarShown(false)
         openGlobalSurface(RESIDENTS_SURFACE_ID)

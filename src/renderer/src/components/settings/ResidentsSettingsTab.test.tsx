@@ -82,7 +82,7 @@ test('deleting their computer says what goes before it does', async () => {
   const asked = () => studio.calls.filter((call) => call.method === 'residents.computer.delete')
   expect(asked()).toHaveLength(0)
   expect(document.querySelector('[role="dialog"], [role="alertdialog"]')!.textContent).toContain(
-    "This deletes every agent's chat, notes and files",
+    "This deletes every dog bot's chat, notes and files",
   )
   await act(async () => deletes().at(-1)!.click())
   expect(asked()).toHaveLength(1)

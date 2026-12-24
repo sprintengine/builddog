@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test } = require("node:test");
 
-// What the Agents screens say, and which button leads to them.
+// What the Dog bots screens say, and which button leads to them.
 
 const root = path.resolve(__dirname, "../../../.mobile-test-build/mobile/src/features");
 const lines = require(path.join(root, "residents/residentLines.js"));
@@ -35,7 +35,7 @@ test("a screen reader hears what the face shows", () => {
   assert.equal(lines.residentSpoken(resident({ state: "asleep", unread: true })), "Biscuit, All four sites are up., asleep, new message");
 });
 
-test("the Agents button is there only where agents are on", () => {
+test("the Dog bots button is there only where agents are on", () => {
   const off = { residents: snapshot("off") };
   assert.equal(lines.agentsAreOn([{ agents: off }]), false);
   assert.equal(lines.agentsAreOn([{ agents: { residents: snapshot("policy") } }]), false);
@@ -53,7 +53,7 @@ test("a desktop is listed while its agents are on, and any other is left out", (
 
 test("the step that the computer is on is said until it runs", () => {
   assert.equal(lines.computerStep({ state: "making", steps: ["Building", "Starting"], problem: null }), "Starting");
-  assert.equal(lines.computerStep({ state: "making", steps: [], problem: null }), "Setting up a computer for your agents");
+  assert.equal(lines.computerStep({ state: "making", steps: [], problem: null }), "Setting up a computer for your dog bots");
   assert.equal(lines.computerStep({ state: "stopped", steps: [], problem: null }), "Waking up");
   assert.equal(lines.computerStep({ state: "running", steps: ["Ready"], problem: null }), null);
 });

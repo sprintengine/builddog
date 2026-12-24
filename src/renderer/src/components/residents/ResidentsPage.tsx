@@ -36,7 +36,7 @@ export default function ResidentsPage({ onPick }: { onPick: () => void }): JSX.E
   const place = residentsPlaceToShow(useResidentsPlace(), desktops)
   return (
     <GlobalSurfaceShell
-      ariaLabel={words.agents}
+      ariaLabel={words.dogBots}
       ground="clear"
       rail={<ResidentsList desktops={desktops} place={place} onPick={onPick} />}
     >

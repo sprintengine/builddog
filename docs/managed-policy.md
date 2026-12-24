@@ -172,7 +172,7 @@ BuildDog says why in its list of extensions.
 | --------------------------------- | ------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `limits.remoteControl.enabled`    | true or false | true                         | Whether this machine may be reached from paired desktops, phones and browsers: the tailnet gateway, sharing over Tailscale Serve, sharing a dev server, and pairing. Turning it off also forgets the devices that were paired. |
 | `limits.containers.enabled`       | true or false | true                         | Whether chats may run inside a container on this machine.                                                                                                                                                                      |
-| `limits.longLivedAgents.enabled`  | true or false | true                         | Whether long-lived agents may be used. They also need `limits.containers.enabled`, and have a browser only where `limits.browser.enabled` allows it.                                                                           |
+| `limits.longLivedAgents.enabled`  | true or false | true                         | Whether dog bots, the person's long-lived agents, may be used. They also need `limits.containers.enabled`, and have a browser only where `limits.browser.enabled` allows it.                                                   |
 | `limits.browser.enabled`          | true or false | true                         | Whether the browser pane and the browser tools that agents use may be used.                                                                                                                                                    |
 | `limits.catalogueImages.enabled`  | true or false | true                         | Whether BuildDog downloads the pictures that catalogues name on the web, such as a plugin's logo or the GitHub avatar of the account behind a skill source. When it is off, each entry wears its initials.                     |
 | `limits.spellcheck.enabled`       | true or false | true                         | Whether the windows, and the pages in the browser pane, check spelling as people type.                                                                                                                                         |
@@ -318,7 +318,7 @@ policy of the machine that it runs on.
   stopping each other's chats.
 - Container chats are governed by the desktop's `limits.containers.enabled`.
   When it is false, the desktop does not make or start any chat container.
-- Long-lived agents are governed by the desktop's `limits.longLivedAgents.enabled`
+- Dog bots are governed by the desktop's `limits.longLivedAgents.enabled`
   and `limits.containers.enabled`. When either is false, the desktop lists none,
   runs none of their routines and stops the container that they share. Nothing
   is deleted.

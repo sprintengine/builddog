@@ -99,7 +99,7 @@ for them. Each goes only where the person pointed it.
   their published SHA-256 checked, and Muse from the vendor's script, because
   that vendor publishes no versioned build. Policy:
   `limits.containers.enabled: false`, and the allow list.
-- **Long-lived agents.** Their container is built on this machine and never
+- **Dog bots.** Their container is built on this machine and never
   published: a Node image pinned by digest, packages from Debian,
   `agent-browser` from npm at a pinned version, and Chrome for Testing from
   Google, whose SHA-256 is checked. The browser in it then connects to whatever

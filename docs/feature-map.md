@@ -1271,7 +1271,7 @@ Built-in browser tabs in the same list (`browserTabs.*`): listed and closed by `
 by `src/main/browser/browser-tab-auto-close.ts`. Tests: `src/main/browser/browser-tab-auto-close.test.ts`,
 `src/main/browser/browser-manager-tab-list.test.ts`.
 
-**Long-lived agents** (the person's own agents, each with a face, a painting, one chat and routines, on a container
+**Dog bots** (the person's own long-lived agents, each with a face, a painting, one chat and routines, on a container
 that they share; design in `docs/design/long-lived-agents.md`; `residents` in code): the contract in
 `packages/studio-protocol/src/residents.ts` (who they are, on the desktop's server) and `resident-computer.ts` (their
 chats and browser, on the server in the container), answered in `src/server/rpc/studio-residents.ts` and
@@ -2006,7 +2006,7 @@ row is found once it has a line there), and the field is
 `src/renderer/src/components/settings/SettingsSearchField.tsx`. Settings ▸ Sidebar holds the chat list's own
 settings: how it groups the chats, the row presets and builder (`ChatRowBuilder.tsx`), the Working section, showing
 the sidebar at the edge and quiet project icons. The pages come in five groups that space alone separates: General,
-Appearance, Sidebar, Chats and Shortcuts; Agents, Browser and Worktrees; Git and issues, Knowledge and
+Appearance, Sidebar, Chats and Shortcuts; Agents, Dog bots, Browser and Worktrees; Git and issues, Knowledge and
 Extensions; Machines and Remote access; and Advanced. Chats ends with the settled chats
 (`src/renderer/src/components/settings/SettledChatsSettingsTab.tsx`), Git and issues holds the commit message style
 (`CommitStyleRows` in `TextGenerationSettingsSection.tsx`), the branch prefix
@@ -2181,7 +2181,7 @@ was last counted and asks again once the logs are read (`src/renderer/src/compon
 `src/main/usage/usage-scan.test.ts`, `src/main/usage/usage-pricing.test.ts`, `src/main/usage/usage-report.test.ts`,
 `src/main/usage/usage-service.test.ts`, `src/main/usage/usage-mesh.test.ts`.
 
-**App rail** (Home, Extensions, the long-lived agents, the extensions' doors that ask for it, and at its foot the update glyph,
+**App rail** (Home, Extensions, Dog bots, the extensions' doors that ask for it, and at its foot the update glyph,
 Settings and the account): `src/renderer/src/components/workspace/AppRail.tsx`, mounted in `WorkspaceManager.tsx` with
 `SidebarAccountBar.tsx` at its foot. A door that names a `railIcon` in its extension.json stands below them, in the
 part of the rail that scrolls (`railDoorsOf`, ordered by the extension's name and then by the door's place); the

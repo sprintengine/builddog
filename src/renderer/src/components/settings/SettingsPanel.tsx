@@ -223,7 +223,7 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
   // settings that are about the agents themselves.
   { id: 'agents', label: appCopy.settings.settingsPanel.agents, icon: AgentsSettingsIcon },
   // The long-lived agents: whether they are on, their model and their computer.
-  { id: 'residents', label: appCopy.settings.residentsSettingsTab.yourAgents, icon: DogGlyph },
+  { id: 'residents', label: appCopy.settings.residentsSettingsTab.dogBots, icon: DogGlyph },
   // The built-in browser that agents use.
   { id: 'browser', label: appCopy.settings.settingsPanel.browser, icon: BrowserSettingsIcon },
   // Every worktree the agents work in and the pool they come from (owner,

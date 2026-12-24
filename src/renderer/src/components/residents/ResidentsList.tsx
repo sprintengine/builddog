@@ -90,7 +90,7 @@ export function ResidentsList({
             <span className="flex w-9 shrink-0 justify-center">
               <ComposerPlusGlyph className="icon-md" />
             </span>
-            <span className="text-body">{words.newAgent}</span>
+            <span className="text-body">{words.newDogBot}</span>
           </RowButton>
         ) : null}
         {own ? rows(own) : null}
@@ -99,9 +99,9 @@ export function ResidentsList({
         <section key={desktop.target.route} aria-label={desktop.name ?? undefined} className="flex flex-col gap-0.5">
           <div className="flex items-center gap-2 pl-2">
             <h3 className="min-w-0 flex-1 truncate text-meta text-[color:var(--text-muted)]">{desktop.name}</h3>
-            <Tooltip content={words.newAgentOn(desktop.name ?? '')} placement="bottom">
+            <Tooltip content={words.newDogBotOn(desktop.name ?? '')} placement="bottom">
               <IconButton
-                aria-label={words.newAgentOn(desktop.name ?? '')}
+                aria-label={words.newDogBotOn(desktop.name ?? '')}
                 onClick={() => go({ kind: 'new', route: desktop.target.route })}
               >
                 <ComposerPlusGlyph className="icon-sm" />

@@ -67,10 +67,10 @@ export function ResidentsScreen({
       backLabel={words.back}
       ground="quiet"
       onBack={onBack}
-      title={words.agents}
+      title={words.dogBots}
       trailing={
         groups.length ? (
-          <CircleButton icon={<PlusIcon size={iconSize.md} tone="textPrimary" />} label={words.newAgent} onPress={make} />
+          <CircleButton icon={<PlusIcon size={iconSize.md} tone="textPrimary" />} label={words.newDogBot} onPress={make} />
         ) : undefined
       }
     >
@@ -100,7 +100,7 @@ export function ResidentsScreen({
         {empty ? (
           <View style={styles.empty}>
             <Text style={styles.emptyText}>{agentsAreOn(desktops) ? words.none : words.turnedOff}</Text>
-            {groups.length ? <PrimaryButton label={words.newAgent} onPress={make} /> : null}
+            {groups.length ? <PrimaryButton label={words.newDogBot} onPress={make} /> : null}
           </View>
         ) : null}
       </ScrollView>
@@ -108,7 +108,7 @@ export function ResidentsScreen({
       <BottomSheet
         onClose={() => setChoosing(false)}
         onDismiss={handoff.onDismiss}
-        title={words.newAgentWhere}
+        title={words.newDogBotWhere}
         visible={choosing}
       >
         {groups.map((group) => (
@@ -125,7 +125,7 @@ export function ResidentsScreen({
       <BottomSheet
         onClose={() => setPicked(null)}
         onDismiss={handoff.onDismiss}
-        title={picked?.resident.name ?? words.agents}
+        title={picked?.resident.name ?? words.dogBots}
         visible={picked !== null}
       >
         <SheetOption
