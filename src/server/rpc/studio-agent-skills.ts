@@ -3,14 +3,22 @@ import type {
   SkillSourceUpdateCheck,
   StudioAgentSkillsMethod,
   StudioAgentSkillsMethodMap,
-  StudioGrant,
-  StudioHandlerOf,
 } from '../../../packages/studio-protocol/src/public'
 import { isMachinePath } from '../../shared/machine-paths'
 import { LOCAL_SKILL_SOURCE_ID_PREFIX } from '../../shared/skills'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
-import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
 import { copy } from '../../shared/copy'
+import {
+  ok,
+  refuse,
+  serve,
+  unknownFolder,
+  unserved,
+  type Answered,
+  type FamilyHandlers,
+  type MayName,
+  type StudioAsking,
+} from './studio-rpc-answers'
 
 // The router's answers to `agent-skills` (`skillSources.*`, `skills.*`,
 // `skillPlugins.*`, `workspaceSkills.list`, `installedSkills.*`,
@@ -28,22 +36,8 @@ import { copy } from '../../shared/copy'
 // only the entries it could name. A folder on an SSH machine is answered in
 // words until that machine's own server serves it.
 
-type Asking = { grant: StudioGrant; context: StudioRequestContext }
 /** A folder a method names: null for none, or the home folder's. */
 type Named = string | null | undefined
-
-export type StudioAgentSkillsHandlers = {
-  readonly [M in StudioAgentSkillsMethod]: StudioHandlerOf<StudioAgentSkillsMethodMap[M], Asking>
-}
-
-export type StudioAgentSkillsHandlerOptions = {
-  /** The domain; without it, every method is answered `unavailable`. */
-  skills?: StudioAgentSkills
-  /** Whether the asker may name this folder to read or write there: any, for an owner's own connection; else one Studio knows for it. */
-  mayName(path: string, asking: Asking, purpose: StudioPathPurpose): Promise<boolean>
-}
-
-const UNKNOWN_FOLDER = copy.server.rpc.studioAgentSkills.thatFolderIsNotOne
 
 /** The folder a source stands for: a local source's (its id is the prefix and the path); none for a repository. */
 function sourceFolder(sourceId: string): string | null {
@@ -84,20 +78,11 @@ export async function skillSourceUpdatesShown(
   }
 }
 
-type Refused<C extends 'unavailable' | 'not_found'> = { ok: false; error: { code: C; message: string } }
-
-const refuse = <C extends 'unavailable' | 'not_found'>(code: C, message: string): Refused<C> => ({
-  ok: false,
-  error: { code, message },
-})
-
-function ok<T>(result: T): { ok: true; result: T } {
-  return { ok: true, result }
-}
-
-export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandlerOptions): StudioAgentSkillsHandlers {
-  const { skills } = options
-
+export function createStudioAgentSkillsHandlers(
+  /** The domain; without it, every method is answered `unavailable`. */
+  skills: StudioAgentSkills | undefined,
+  mayName: MayName,
+): FamilyHandlers<StudioAgentSkillsMethodMap> {
   /**
    * Answer from the domain once every folder named (null for none, or the
    * home folder's) is one the asker may name, or say why not.
@@ -105,10 +90,10 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
   async function at<T>(
     method: StudioAgentSkillsMethod,
     folders: { read?: ReadonlyArray<Named>; write?: ReadonlyArray<Named> },
-    asking: Asking,
+    asking: StudioAsking,
     answer: (domain: StudioAgentSkills) => Promise<T> | T,
-  ): Promise<{ ok: true; result: T } | Refused<'unavailable' | 'not_found'>> {
-    if (!skills) return refuse('unavailable', copy.server.rpc.studioAgentSkills.thisBuildDogDoesNotServe(method))
+  ): Promise<Answered<T, 'unavailable' | 'not_found'>> {
+    if (!skills) return unserved(method)
     const named = [
       ...(folders.read ?? []).map((folder) => [folder, 'read'] as const),
       ...(folders.write ?? []).map((folder) => [folder, 'write'] as const),
@@ -117,51 +102,40 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
       if (folder === null || folder === undefined) continue
       if (isMachinePath(folder))
         return refuse('unavailable', copy.server.rpc.studioAgentSkills.notAvailableForSSHMachines(method))
-      if (!(await options.mayName(folder, asking, purpose))) return refuse('not_found', UNKNOWN_FOLDER)
+      if (!(await mayName(folder, asking, purpose))) return unknownFolder()
     }
-    return ok(await answer(skills))
-  }
-
-  /** Answer from the domain, for a method that names no folder. */
-  async function served<T>(
-    method: StudioAgentSkillsMethod,
-    answer: (domain: StudioAgentSkills) => Promise<T> | T,
-  ): Promise<{ ok: true; result: T } | Refused<'unavailable'>> {
-    if (!skills) return refuse('unavailable', copy.server.rpc.studioAgentSkills.thisBuildDogDoesNotServe(method))
     return ok(await answer(skills))
   }
 
   return {
     'skillSources.list': (_params, asking) =>
-      served('skillSources.list', async (d) => {
+      serve('skillSources.list', skills, async (d) => {
         const listed = await d.skills.listSources()
         if (!listed.ok) return listed
         const sources: SkillSource[] = []
         for (const source of listed.sources) {
           const folder = sourceFolder(source.id)
-          if (folder === null || (await options.mayName(folder, asking, 'read'))) sources.push(source)
+          if (folder === null || (await mayName(folder, asking, 'read'))) sources.push(source)
         }
         return { ...listed, sources }
       }),
     // As the list: every repository source, and only the local sources the
     // asker could name, in each of the check's lists (an id is its folder).
     'skillSources.checkUpdates': (_params, asking) =>
-      served('skillSources.checkUpdates', async (d) =>
-        skillSourceUpdatesShown(await d.skills.checkSourceUpdates(), (folder) =>
-          options.mayName(folder, asking, 'read'),
-        ),
+      serve('skillSources.checkUpdates', skills, async (d) =>
+        skillSourceUpdatesShown(await d.skills.checkSourceUpdates(), (folder) => mayName(folder, asking, 'read')),
       ),
     'skillSources.add': ({ commandId: _commandId, ...input }) =>
-      served('skillSources.add', (d) => d.skills.addSource(input)),
+      serve('skillSources.add', skills, (d) => d.skills.addSource(input)),
     'skillSources.addLocal': ({ folder, replace }, asking) =>
       at('skillSources.addLocal', { read: [folder] }, asking, (d) =>
-        d.skills.addLocalSource({ path: folder, ...(replace ? { replace } : {}) }),
+        d.skills.addLocalSource({ path: folder, replace }),
       ),
     'skillSources.remove': ({ sourceId }, asking) =>
       at('skillSources.remove', { read: [sourceFolder(sourceId)] }, asking, (d) => d.skills.removeSource({ sourceId })),
     'skillSources.sync': ({ sourceId, workspaceFolder, mcpServers }, asking) =>
       at('skillSources.sync', { read: [sourceFolder(sourceId)], write: [workspaceFolder] }, asking, (d) =>
-        d.skills.syncSource({ sourceId, workspaceRoot: workspaceFolder, ...(mcpServers ? { mcpServers } : {}) }),
+        d.skills.syncSource({ sourceId, workspaceRoot: workspaceFolder, mcpServers }),
       ),
     'skills.scan': (input, asking) =>
       at('skills.scan', { read: [sourceFolder(input.sourceId)] }, asking, (d) => d.skills.getScan(input)),
@@ -169,20 +143,16 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
       at('skills.readFile', { read: [sourceFolder(input.sourceId)] }, asking, (d) => d.skills.readFile(input)),
     'skills.install': ({ sourceId, skillId, workspaceFolder, scope }, asking) =>
       at('skills.install', { read: [sourceFolder(sourceId)], write: [workspaceFolder] }, asking, (d) =>
-        d.skills.install({
-          sourceId,
-          skillId,
-          ...(workspaceFolder === undefined ? {} : { workspaceRoot: workspaceFolder }),
-          ...(scope ? { scope } : {}),
-        }),
+        d.skills.install({ sourceId, skillId, workspaceRoot: workspaceFolder, scope }),
       ),
     'skills.uninstall': ({ workspaceFolder, dirName }, asking) =>
       at('skills.uninstall', { write: [workspaceFolder] }, asking, (d) =>
         d.skills.uninstall({ workspaceRoot: workspaceFolder, dirName }),
       ),
-    'skills.search': (input) => served('skills.search', (d) => d.skills.search(input)),
-    'skills.popularRepos': () => served('skills.popularRepos', (d) => d.skills.listPopularRepos()),
-    'skills.ensureUserFolder': () => served('skills.ensureUserFolder', (d) => ({ folder: d.ensureUserSkillsFolder() })),
+    'skills.search': (input) => serve('skills.search', skills, (d) => d.skills.search(input)),
+    'skills.popularRepos': () => serve('skills.popularRepos', skills, (d) => d.skills.listPopularRepos()),
+    'skills.ensureUserFolder': () =>
+      serve('skills.ensureUserFolder', skills, (d) => ({ folder: d.ensureUserSkillsFolder() })),
     'skillPlugins.scanLinked': (input, asking) =>
       at('skillPlugins.scanLinked', { read: [sourceFolder(input.sourceId)] }, asking, (d) =>
         d.skills.scanLinkedPlugin(input),
@@ -205,10 +175,7 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
       ),
     'workspaceSkills.list': ({ workspaceFolder, includeGlobal }, asking) =>
       at('workspaceSkills.list', { read: [workspaceFolder] }, asking, (d) =>
-        d.workspaceSkills.listWorkspaceSkills({
-          workspaceRoot: workspaceFolder,
-          ...(includeGlobal ? { includeGlobal } : {}),
-        }),
+        d.workspaceSkills.listWorkspaceSkills({ workspaceRoot: workspaceFolder, includeGlobal }),
       ),
     'installedSkills.list': ({ workspaceFolder, ...cli }, asking) =>
       at('installedSkills.list', { read: [workspaceFolder] }, asking, (d) =>
@@ -220,11 +187,7 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
       ),
     'agentCapabilities.resolve': ({ workspaceFolder, pluginId, includeGlobal }, asking) =>
       at('agentCapabilities.resolve', { read: [workspaceFolder] }, asking, (d) =>
-        d.agentCapabilities.resolve({
-          workspaceRoot: workspaceFolder,
-          pluginId,
-          ...(includeGlobal ? { includeGlobal } : {}),
-        }),
+        d.agentCapabilities.resolve({ workspaceRoot: workspaceFolder, pluginId, includeGlobal }),
       ),
     'agentSkills.attach': ({ workspaceFolder, skillId }, asking) =>
       at('agentSkills.attach', { write: [workspaceFolder] }, asking, (d) =>

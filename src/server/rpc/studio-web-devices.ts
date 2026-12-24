@@ -1,11 +1,6 @@
-import type {
-  StudioErrorBody,
-  StudioGrant,
-  StudioHandlerOf,
-  StudioWebDevicesMethodMap,
-  WebDevicesStatus,
-} from '../../../packages/studio-protocol/src/public'
+import type { StudioWebDevicesMethodMap, WebDevicesStatus } from '../../../packages/studio-protocol/src/public'
 import { copy } from '../../shared/copy'
+import { familyOf, refuse, type FamilyHandlers, type KeepAnswer } from './studio-rpc-answers'
 
 // The router's answers to the paired browsers (`webDevices.*`): each method's
 // call on the web listener's sessions and pair requests, once the router has
@@ -26,68 +21,21 @@ export type StudioWebDevicesDomain = {
   onChanged(listener: () => void): () => void
 }
 
-export type StudioWebDevicesAsking = {
-  grant: StudioGrant
-  voice: { failed(code: 'unavailable', detail: string | undefined, context: string): unknown }
-}
-
-type Method = keyof StudioWebDevicesMethodMap
-export type StudioWebDevicesHandlers = {
-  readonly [M in Method]: StudioHandlerOf<StudioWebDevicesMethodMap[M], StudioWebDevicesAsking>
-}
-
-type Refused = { ok: false; error: StudioErrorBody & { code: 'unavailable' } }
-
-export type StudioWebDevicesHandlerOptions = {
+export function createStudioWebDevicesHandlers(
   /** The domain, once the front door gave it; null where no web listener runs. */
-  webDevices: () => StudioWebDevicesDomain | null
-  /** The first answer to a command id is every retry's. */
-  once: <A extends { ok: boolean; error?: StudioErrorBody }>(
-    id: string,
-    work: () => Promise<A>,
-    voice: StudioWebDevicesAsking['voice'],
-    method: string,
-  ) => Promise<A | Refused>
-  /** A client's command id, namespaced by the client. */
-  runtimeId(grant: StudioGrant, commandId: string): string
-}
-
-const unserved = (method: Method): Refused => ({
-  ok: false,
-  error: { code: 'unavailable', message: copy.server.rpc.studioWebDevices.thisBuildDogRunsNoWeb(method) },
-})
-
-function ok<T>(result: T): { ok: true; result: T } {
-  return { ok: true, result }
-}
-
-export function createStudioWebDevicesHandlers(options: StudioWebDevicesHandlerOptions): StudioWebDevicesHandlers {
-  function command<R>(
-    method: Method,
-    commandId: string,
-    asking: StudioWebDevicesAsking,
-    work: (domain: StudioWebDevicesDomain) => R,
-  ): Promise<{ ok: true; result: R } | Refused> | Refused {
-    const domain = options.webDevices()
-    if (!domain) return unserved(method)
-    return options.once(
-      `${method}:${options.runtimeId(asking.grant, commandId)}`,
-      async () => ok(work(domain)),
-      asking.voice,
-      method,
-    )
-  }
-
+  webDevices: () => StudioWebDevicesDomain | null,
+  kept: KeepAnswer,
+): FamilyHandlers<StudioWebDevicesMethodMap> {
+  const { read, command } = familyOf(webDevices, kept, (method) =>
+    refuse('unavailable', copy.server.rpc.studioWebDevices.thisBuildDogRunsNoWeb(method)),
+  )
   return {
-    'webDevices.status': (_params, { grant }) => {
-      const domain = options.webDevices()
-      return domain ? ok(domain.status(grant.clientId)) : unserved('webDevices.status')
-    },
+    'webDevices.status': (_params, { grant }) => read('webDevices.status', (domain) => domain.status(grant.clientId)),
     'webDevices.revoke': ({ commandId, id }, asking) =>
-      command('webDevices.revoke', commandId, asking, (domain) => ({ revoked: domain.revoke(id) })),
+      command('webDevices.revoke', asking, commandId, (domain) => ({ revoked: domain.revoke(id) })),
     'webDevices.approve': ({ commandId, requestId, code }, asking) =>
-      command('webDevices.approve', commandId, asking, (domain) => domain.approve(requestId, code)),
+      command('webDevices.approve', asking, commandId, (domain) => domain.approve(requestId, code)),
     'webDevices.decline': ({ commandId, requestId }, asking) =>
-      command('webDevices.decline', commandId, asking, (domain) => ({ declined: domain.decline(requestId) })),
+      command('webDevices.decline', asking, commandId, (domain) => ({ declined: domain.decline(requestId) })),
   }
 }

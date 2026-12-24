@@ -1,18 +1,23 @@
 import {
   STUDIO_METHODS,
   type GitCheckoutChange,
-  type StudioErrorBody,
   type StudioGitMethod,
   type StudioGitMethodMap,
-  type StudioGrant,
-  type StudioHandlerOf,
 } from '../../../packages/studio-protocol/src/public'
 import type { StudioFileSystem } from '../files/studio-file-system'
 import type { StudioGit } from '../git/studio-git-types'
 import { isAbsolute, join } from 'node:path'
 
-import { namesAnyPath, placePath, unplaced, UNKNOWN_PATH, type StudioFileSystemAsking } from './studio-file-system'
-import type { StudioRequestContext } from './studio-rpc-types'
+import { namesAnyPath, placePath, unplaced, UNKNOWN_PATH } from './studio-file-system'
+import {
+  notServed,
+  ok,
+  refuse,
+  unserved,
+  type FamilyHandlers,
+  type KeepAnswer,
+  type StudioAsking,
+} from './studio-rpc-answers'
 import { copy } from '../../shared/copy'
 
 // The router's answers to `git.*`, `github.*` and `versionControl.*`. The
@@ -29,26 +34,11 @@ import { copy } from '../../shared/copy'
 // the window asks it there, and here it is
 // refused as any path on another machine is.
 
-type Asking = StudioFileSystemAsking
-
-export type StudioGitHandlers = {
-  readonly [M in StudioGitMethod]: StudioHandlerOf<StudioGitMethodMap[M], Asking>
-}
-
-type Refused<C extends string> = { ok: false; error: StudioErrorBody & { code: C } }
-type Kept = <A extends { ok: boolean; error?: StudioErrorBody }>(
-  id: string,
-  work: () => Promise<A>,
-  voice: Asking['voice'],
-  method: string,
-) => Promise<A | Refused<'unavailable'>>
-
 export type StudioGitHandlerOptions = {
   git?: StudioGit
   /** Where the known folders come from: the files by path. */
   fileSystem?: StudioFileSystem
-  once: Kept
-  runtimeId(grant: StudioGrant, commandId: string): string
+  kept: KeepAnswer
 }
 
 /** Which members of each method's params name a folder on this machine. */
@@ -84,21 +74,18 @@ const WORKING_FILE: Partial<Record<StudioGitMethod, 'read' | 'write'>> = {
   'git.resolveConflict': 'write',
 }
 
-const ok = <T>(result: T): { ok: true; result: T } => ({ ok: true, result })
-const refuse = <C extends string>(code: C, message: string): Refused<C> => ({ ok: false, error: { code, message } })
-
 export function createStudioGitHandlers(options: StudioGitHandlerOptions) {
   const { git } = options
 
-  async function answer(method: StudioGitMethod, raw: Record<string, unknown>, asking: Asking) {
-    if (!git) return refuse('unavailable', copy.server.rpc.studioGit.thisBuildDogDoesNotServe2(method))
+  async function answer(method: StudioGitMethod, raw: Record<string, unknown>, asking: StudioAsking) {
+    if (!git) return unserved(method)
     if (method.startsWith('github.') && method !== 'github.clone' && method !== 'github.listOwners' && !git.hasGitHub)
       return refuse('unavailable', copy.server.rpc.studioGit.thisBuildDogHoldsNoGitHub)
     const { commandId: _commandId, ...asked } = raw
     let params: Record<string, unknown> = asked
     const purpose = STUDIO_METHODS[method].mutation ? 'write' : 'read'
     for (const field of foldersOf(method)) {
-      if (!options.fileSystem) return refuse('unavailable', copy.server.rpc.studioGit.thisBuildDogDoesNotServe2(method))
+      if (!options.fileSystem) return unserved(method)
       const at = await placePath(options.fileSystem, read(params, field), asking, purpose)
       if (!at.ok) return unplaced(at)
       params = write(params, field, at.path)
@@ -129,26 +116,21 @@ export function createStudioGitHandlers(options: StudioGitHandlerOptions) {
       .filter((method) => /^(git|github|versionControl)\./u.test(method))
       .map((method) => [
         method,
-        (params: Record<string, unknown>, asking: Asking) =>
+        (params: Record<string, unknown>, asking: StudioAsking) =>
           STUDIO_METHODS[method].mutation
-            ? options.once(
-                `${method}:${options.runtimeId(asking.grant, params.commandId as string)}`,
-                () => answer(method, params, asking),
-                asking.voice,
-                method,
-              )
+            ? options.kept(method, asking, params.commandId as string, () => answer(method, params, asking))
             : answer(method, params, asking),
       ]),
-  ) as unknown as StudioGitHandlers
+  ) as unknown as FamilyHandlers<StudioGitMethodMap>
 
   /** Follow a checkout for `git.checkoutChanged`, held to what the asker may name. */
   async function followCheckout(
     checkoutPath: string,
-    asking: { grant: StudioGrant; context: StudioRequestContext },
+    asking: Pick<StudioAsking, 'grant' | 'context'>,
     listener: (change: GitCheckoutChange) => void,
   ): Promise<{ ok: true; dispose(): void } | { ok: false; code: 'not_found' | 'unavailable'; message: string }> {
     if (!git || !options.fileSystem)
-      return { ok: false, code: 'unavailable', message: copy.server.rpc.studioGit.thisBuildDogDoesNotServe }
+      return { ok: false, code: 'unavailable', message: notServed('git.checkoutChanged') }
     const at = await placePath(options.fileSystem, checkoutPath, asking, 'read')
     if (!at.ok) return { ok: false, ...unplaced(at).error }
     return { ok: true, dispose: git.followCheckout(at.path, listener) }

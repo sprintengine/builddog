@@ -24,10 +24,10 @@ import {
   type ConversationServerFrame,
   type StudioByeCode,
   type StudioClientInfo,
+  type StudioConversationKey,
   type StudioErrorBody,
   type StudioFollowedTopic,
   type StudioGrant,
-  type StudioModuleNotification,
   type StudioRequestFrame,
   type StudioServerFrame,
   type StudioPushTopic,
@@ -55,6 +55,7 @@ import {
   type StudioRpcAnswer,
   type StudioRpcRouter,
 } from './studio-rpc-router'
+import { notServed } from './studio-rpc-answers'
 import type { ClientToolConnection, ClientToolRegistry } from '../tools/client-tool-registry'
 import type { StudioPullRequests } from '../pull-requests/pull-request-domain'
 import type { StudioLocalServers } from '../local-servers/local-server-domain'
@@ -72,6 +73,7 @@ import type { StudioResidentComputer } from './studio-resident-computer'
 import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
 import type { HomeMachineService } from '../home-machine/home-machine-service'
 import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
@@ -162,36 +164,11 @@ export type StudioRpcConnection = {
   isClosed(): boolean
 }
 
-export type StudioRpcConnectionOptions = {
-  socket: Duplex
-  connectionId: string
-  authenticator: StudioAuthenticator
-  router: StudioRpcRouter
+/** What a connection's streams are fed from, the same for every connection of one Studio. */
+export type StudioRpcStreamSources = {
   backend: StudioConversationBackend
   /** The chat surface: its push streams, and the file searches a closed connection leaves behind. */
   chat?: () => StudioChatBackend | null
-  /** One of Studio's own windows, admitted by a ticket main minted for it. Default false. */
-  ownWindow?: boolean
-  /**
-   * Whether the client is shown what Studio's own view is shown, decided from
-   * the grant it says hello with, in place of `ownWindow`: a paired device
-   * that is the owner's own. When the answer changes with the grant, the
-   * client is sent `bye resync_required` and comes back as what it now is.
-   */
-  ownViewFor?: (grant: StudioGrant) => boolean
-  /**
-   * A paired device's: whatever its grant, it offers none of the shell's
-   * reserved toolsets, because they are this machine's screen and not its.
-   */
-  pairedDevice?: boolean
-  /** The desktop's own shell, over a port main holds: it may offer the built-in toolsets. Default false. */
-  shell?: boolean
-  /** Audit its mutations even when it is Studio's own view (an owner's web tab). */
-  audited?: boolean
-  /** A browser's connection, an owner's tab included: never one of Studio's own windows. */
-  browser?: boolean
-  /** Shared with the client's other connections: a paired device's, across its sockets and tool streams. */
-  workBudget?: StudioWorkBudget
   /** The client tools registry, when this Studio serves client tools. */
   tools?: ClientToolRegistry
   /** The pull requests the conversations opened: the `pullRequests.changed` stream. */
@@ -235,18 +212,47 @@ export type StudioRpcConnectionOptions = {
   residents?: Pick<StudioResidents, 'snapshot' | 'onChanged'>
   /** Those agents' browser, for `computer.changed` and `computer.frames`. */
   residentComputer?: Pick<StudioResidentComputer, 'followView' | 'followFrames'>
+  /** The delay a client that fell behind is told to wait; it should grow with repeated resyncs. */
+  resyncRetryAfterMs?: (clientId: string) => number
+  audit?: (entry: StudioAuditEntry) => void
+  helloTimeoutMs?: number
+  log?: (message: string) => void
+}
+
+export type StudioRpcConnectionOptions = StudioRpcStreamSources & {
+  socket: Duplex
+  connectionId: string
+  authenticator: StudioAuthenticator
+  router: StudioRpcRouter
+  /** One of Studio's own windows, admitted by a ticket main minted for it. Default false. */
+  ownWindow?: boolean
+  /**
+   * Whether the client is shown what Studio's own view is shown, decided from
+   * the grant it says hello with, in place of `ownWindow`: a paired device
+   * that is the owner's own. When the answer changes with the grant, the
+   * client is sent `bye resync_required` and comes back as what it now is.
+   */
+  ownViewFor?: (grant: StudioGrant) => boolean
+  /**
+   * A paired device's: whatever its grant, it offers none of the shell's
+   * reserved toolsets, because they are this machine's screen and not its.
+   */
+  pairedDevice?: boolean
+  /** The desktop's own shell, over a port main holds: it may offer the built-in toolsets. Default false. */
+  shell?: boolean
+  /** Audit its mutations even when it is Studio's own view (an owner's web tab). */
+  audited?: boolean
+  /** A browser's connection, an owner's tab included: never one of Studio's own windows. */
+  browser?: boolean
+  /** Shared with the client's other connections: a paired device's, across its sockets and tool streams. */
+  workBudget?: StudioWorkBudget
   /** The window this connection is one of Studio's own for, as main names it. */
   windowKey?: string
   /** The welcome's server-wide members: who this Studio is and what it serves. */
   welcome: () => Omit<StudioWelcomeFrame, 't' | 'grant' | 'pairing'>
-  /** The delay a client that fell behind is told to wait; it should grow with repeated resyncs. */
-  resyncRetryAfterMs?: (clientId: string) => number
-  audit?: (entry: StudioAuditEntry) => void
   onClosed(connection: StudioRpcConnection): void
-  helloTimeoutMs?: number
   /** Whether one more connection for this client is allowed, asked once it has authenticated. */
   admitClient?: (clientId: string) => boolean
-  log?: (message: string) => void
 }
 
 type LiveEntry = {
@@ -284,8 +290,27 @@ type Subscription = {
   key: ConversationKey | null
   /** Frames of the join, until its fence; null once the replay is queued. */
   replay: ConversationServerFrame[] | null
-  handle: { dispose(): void } | null
+  /** Ends what feeds it; null while that is being set up. */
+  dispose: (() => void) | null
 }
+
+/** What feeds a push topic: given where to deliver, it returns what stops it. Nothing where this Studio does not serve it. */
+type Listen<T extends StudioPushTopic> =
+  ((deliver: (payload: StudioTopicPayload<T>) => void) => () => void) | null | undefined
+
+/** The push topics that take more than a listener to open; every other one is a feed. */
+type StreamTopic =
+  | StudioFollowedTopic
+  | 'files.watchPath'
+  | 'git.checkoutChanged'
+  | 'skillSources.updated'
+  | 'extension.studioEvents'
+  | 'terminal.output'
+  | 'surfaces.panel'
+  | 'agentSurfaces.surface'
+  | 'agentSecrets.asks'
+type FeedTopic = Exclude<StudioPushTopic, StreamTopic>
+type PushTable<Entry> = Readonly<Record<StudioPushTopic, Entry>>
 
 export function createStudioRpcConnection(options: StudioRpcConnectionOptions): StudioRpcConnection {
   const { socket, authenticator, router, backend } = options
@@ -293,13 +318,11 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   let ownWindow = options.ownWindow === true
   let maxReads = 0
   let maxCommands = 0
-  let maxSubscriptions = 0
   const settleView = (own: boolean): void => {
     ownWindow = own
     context.ownWindow = own
     maxReads = own ? OWN_WINDOW_MAX_IN_FLIGHT : MAX_IN_FLIGHT_READS
     maxCommands = own ? OWN_WINDOW_MAX_IN_FLIGHT : MAX_IN_FLIGHT_COMMANDS
-    maxSubscriptions = MAX_SUBSCRIPTIONS
   }
   // What a client is shown of an event; a window of Studio's own is shown it as IPC shows it.
   const redact = <T>(value: T): T => (ownWindow ? value : backend.redact(value))
@@ -307,10 +330,10 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     connectionId: options.connectionId,
     slot: nextSlot++,
     ownWindow,
-    ...(options.audited === undefined ? {} : { audited: options.audited }),
-    ...(options.browser ? { browser: true } : {}),
-    ...(options.windowKey === undefined ? {} : { windowKey: options.windowKey }),
-    ...(options.shell === true ? { shell: true } : {}),
+    audited: options.audited,
+    browser: options.browser,
+    windowKey: options.windowKey,
+    shell: options.shell,
   }
   settleView(ownWindow)
   // `incompatible`: authenticated, but the client's protocol window does not
@@ -328,8 +351,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   let readsInFlight = 0
   let commandsInFlight = 0
   const subscriptions = new Map<string, Subscription>()
-  // Subscriptions whose replay is still queued or being written.
-  // Replays in flight per subscription: a reset snapshot after the join can
+  // Replays queued or being written per subscription: a reset snapshot after the join can
   // queue a second behind the first, and the first ending must not end both.
   const replaying = new Map<string, number>()
   const releases: Array<() => void> = []
@@ -345,7 +367,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     connectionId: options.connectionId,
     clientId: () => clientId,
     bye: (code, message, retryAfterMs) => bye(code, message, retryAfterMs),
-    isClosed: () => state === 'closed',
+    isClosed: closed,
   }
 
   // ── Closing ───────────────────────────────────────────────────────────────
@@ -358,7 +380,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     pending.length = 0
     liveFrames = liveBytes = bulkBytes = 0
     for (const waiter of bulkWaiters.splice(0)) waiter.resolve()
-    for (const subscription of subscriptions.values()) subscription.handle?.dispose()
+    for (const subscription of subscriptions.values()) subscription.dispose?.()
     subscriptions.clear()
     replaying.clear()
     for (const release of releases.splice(0)) release()
@@ -607,13 +629,33 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     return studioClientEvent(grant, redact(event))
   }
 
+  /** Whether a stream is still the client's: what comes for one that it dropped goes nowhere. */
+  const holds = (subscription: Subscription): boolean =>
+    state !== 'closed' && subscriptions.get(subscription.id) === subscription
+
+  /** Count a replay in flight for a subscription; what it returns ends it, once. */
+  function beginReplay(subscription: Subscription): () => void {
+    const { id } = subscription
+    replaying.set(id, (replaying.get(id) ?? 0) + 1)
+    let ended = false
+    return () => {
+      if (ended) return
+      ended = true
+      // A dropped subscription's count went with it; its id may be another's now.
+      if (subscriptions.get(id) !== subscription) return
+      const left = (replaying.get(id) ?? 1) - 1
+      if (left > 0) replaying.set(id, left)
+      else replaying.delete(id)
+    }
+  }
+
   /** Everything a join produced, queued as one paced unit ahead of the live events that follow it. */
   function sendReplay(frames: ConversationServerFrame[], subscription: Subscription, grant: StudioGrant): void {
     const sub = subscription.id
     // A replay stops at the next whole frame once its subscription is gone:
     // the rest of a snapshot, or its fence, would hand the client a cursor for
     // a stream it no longer holds.
-    const current = () => state !== 'closed' && subscriptions.get(sub) === subscription
+    const current = () => holds(subscription)
     const envelope = (json: string) => `{"t":"frame","sub":${JSON.stringify(sub)},"frame":${json}}`
     function* wire(json: string): Generator<string> {
       yield* studioWireFrames(envelope(json), nextFrameId())
@@ -640,17 +682,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         producers.push(() => wire(json))
       }
     }
-    replaying.set(sub, (replaying.get(sub) ?? 0) + 1)
-    let ended = false
-    const end = () => {
-      if (ended) return
-      ended = true
-      // A dropped subscription's count went with it; its id may be another's now.
-      if (subscriptions.get(sub) !== subscription) return
-      const left = (replaying.get(sub) ?? 1) - 1
-      if (left > 0) replaying.set(sub, left)
-      else replaying.delete(sub)
-    }
+    const end = beginReplay(subscription)
     enqueueBulk(
       (function* () {
         for (const [index, produce] of producers.entries()) {
@@ -671,7 +703,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   function dropSubscription(subscription: Subscription): void {
     if (subscriptions.get(subscription.id) !== subscription) return
     subscriptions.delete(subscription.id)
-    subscription.handle?.dispose()
+    subscription.dispose?.()
     replaying.delete(subscription.id)
     // What it left waiting to be sent is for a stream the client no longer holds.
     for (const entry of [...pending]) {
@@ -686,17 +718,9 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   }
 
   function onFollowFrame(subscription: Subscription, source: ConversationSessionFrame): void {
-    if (state === 'closed' || subscriptions.get(subscription.id) !== subscription) return
-    // The grant is read again before anything goes out, not only when the
-    // client sends: a client that only listens is held to a revoke or a
-    // narrowed grant by its next outbound frame even if the revoke listener
-    // never reached this connection.
-    const grant = liveGrant()
+    if (!holds(subscription)) return
+    const grant = grantReaching(subscription.topic)
     if (!grant) return
-    if (!authorizeStudioTopic(grant, subscription.topic).ok) {
-      refreshGrant()
-      return
-    }
     if (source.type === 'error') {
       // The join could not read the log. Retryable: a log being written by a
       // turn that is starting is readable a moment later.
@@ -720,7 +744,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     }
     // Every snapshot and fence names its conversation, as on the tailnet.
     if (!subscription.key) return
-    const key = { workspaceId: subscription.key.workspaceId, agentId: subscription.key.agentId }
+    const key = chatOf(subscription.key)
     const frame: ConversationServerFrame =
       source.type === 'snapshot' || source.type === 'synchronized' ? { ...source, key } : source
     // A reset snapshot after the join (the runtime catching up once the
@@ -762,7 +786,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       )
       return
     }
-    if (subscriptions.size >= maxSubscriptions) {
+    if (subscriptions.size >= MAX_SUBSCRIPTIONS) {
       subscriptionFailed(frame.id, 'busy', copy.server.rpc.studioRpcConnection.tooManyStreamsAreOpen, BUSY_RETRY_MS)
       return
     }
@@ -791,27 +815,10 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       subscriptionFailed(frame.id, parsed.code, parsed.message)
       return
     }
-    const { key: wireKey, turnLimit } = parsed.params
-    if (wireKey.workspaceRoot !== undefined && !grant.owner) {
-      subscriptionFailed(frame.id, 'owner_required', copy.server.rpc.studioRpcConnection.onlyBuildDogsOwnConnectionsMay)
-      return
-    }
-    // An owner names the folder a chat in a run worktree is kept in; anyone
-    // else's key is resolved by its workspace, as on the tailnet.
-    const key =
-      wireKey.workspaceRoot === undefined
-        ? backend.resolveKey(wireKey.workspaceId, wireKey.agentId)
-        : { workspaceRoot: wireKey.workspaceRoot, workspaceId: wireKey.workspaceId, agentId: wireKey.agentId }
-    if (!key) {
-      subscriptionFailed(
-        frame.id,
-        'not_found',
-        copy.server.rpc.studioRpcConnection.noConversationInWorkspaceHere(wireKey.agentId, wireKey.workspaceId),
-      )
-      return
-    }
-    const subscription: Subscription = { id: frame.id, topic: frame.topic, key, replay: [], handle: null }
-    subscriptions.set(frame.id, subscription)
+    const key = chatNamed(frame.id, parsed.params.key, grant)
+    if (!key) return
+    const { turnLimit } = parsed.params
+    const subscription = open(frame.id, frame.topic, key)
     const handle = backend.follow(
       key,
       {
@@ -820,9 +827,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       },
       (source) => onFollowFrame(subscription, source),
     )
-    subscription.handle = handle
-    // Dropped while the follow was being set up (a failure it delivered at once).
-    if (subscriptions.get(frame.id) !== subscription) handle.dispose()
+    attach(subscription, () => handle.dispose())
     void handle.ready.catch(() => undefined)
   }
 
@@ -833,8 +838,8 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       subscriptionFailed(id, parsed.code, parsed.message)
       return
     }
-    const subscribe: PushSubscribers[T] = pushSubscribers[topic]
-    subscribe(id, parsed.params)
+    if (topic in streams) (streams as PushTable<(id: string, params: unknown) => void>)[topic](id, parsed.params)
+    else subscribeFeed(id, topic, (feeds as PushTable<(params: unknown) => Listen<T>>)[topic](parsed.params))
   }
 
   /** One push, its payload checked against its topic's. */
@@ -847,289 +852,101 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     enqueueLive({ t: 'push', sub: id, payload }, id, undefined, admit)
   }
 
-  /** Every `/` command list a CLI reports, as it reports it. */
-  function subscribeCommands(id: string): void {
-    const chat = options.chat?.() ?? null
-    if (!chat) {
-      subscriptionFailed(id, 'unavailable', copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe)
-      return
-    }
-    const subscription: Subscription = { id, topic: 'conversation.commands', key: null, replay: null, handle: null }
+  /** Hold a stream for the client. One that follows a conversation starts with its join. */
+  function open(id: string, topic: StudioTopic, key: ConversationKey | null = null): Subscription {
+    const subscription: Subscription = { id, topic, key, replay: key ? [] : null, dispose: null }
     subscriptions.set(id, subscription)
-    const stop = chat.onCommandsChanged((catalog) => {
-      if (state === 'closed' || subscriptions.get(id) !== subscription) return
-      // The grant is read again before anything goes out, as for a conversation.
-      const grant = liveGrant()
-      if (!grant) return
-      if (!authorizeStudioTopic(grant, 'conversation.commands').ok) {
-        refreshGrant()
-        return
-      }
-      push('conversation.commands', id, redact(catalog))
-    })
-    subscription.handle = { dispose: stop }
+    return subscription
   }
+
+  /** What ends a stream, called at once for one that was dropped while it was being set up. */
+  function attach(subscription: Subscription, dispose: () => void): void {
+    if (holds(subscription)) subscription.dispose = dispose
+    else dispose()
+  }
+
+  /** A stream whose source would not open it. */
+  function refuseStream(subscription: Subscription, code: string, message: string, retryAfterMs?: number): void {
+    if (!holds(subscription)) return
+    subscriptions.delete(subscription.id)
+    subscriptionFailed(subscription.id, code, message, retryAfterMs)
+  }
+
+  function refuseUnserved(id: string, topic: StudioTopic): void {
+    subscriptionFailed(id, 'unavailable', notServed(topic))
+  }
+
+  /**
+   * The conversation a topic names, or null once the client is told why there
+   * is none. An owner names the folder a chat in a run worktree is kept in;
+   * anyone else's key is resolved by its workspace, as on the tailnet.
+   */
+  function chatNamed(id: string, named: StudioConversationKey, grant: StudioGrant): ConversationKey | null {
+    const { workspaceRoot, workspaceId, agentId } = named
+    if (workspaceRoot !== undefined) {
+      if (grant.owner) return { workspaceRoot, workspaceId, agentId }
+      subscriptionFailed(id, 'owner_required', copy.server.rpc.studioRpcConnection.onlyBuildDogsOwnConnectionsMay)
+      return null
+    }
+    return resolved(id, named)
+  }
+
+  /** The conversation this Studio keeps under a chat's id, wherever its folder is, or null once the client is told of none. */
+  function resolved(id: string, { workspaceId, agentId }: StudioChatRef): ConversationKey | null {
+    const key = backend.resolveKey(workspaceId, agentId)
+    if (!key)
+      subscriptionFailed(
+        id,
+        'not_found',
+        copy.server.rpc.studioRpcConnection.noConversationInWorkspaceHere(agentId, workspaceId),
+      )
+    return key
+  }
+
+  const chatOf = ({ workspaceId, agentId }: StudioChatRef): StudioChatRef => ({ workspaceId, agentId })
 
   /**
    * One chat's held, scheduled, usage, sub-agent or changes state, as the
    * tailnet lane's watches tell it: what stands now, then each change, each
-   * push the lane's own frame of that kind, whole. The chat is named by its
-   * key and resolved as a follow resolves it; a folder only by an owner.
+   * push the lane's own frame of that kind, whole.
    */
-  function subscribeFollowed<T extends StudioFollowedTopic>(
+  function followed<T extends StudioFollowedTopic, Said>(
+    topic: T,
+    watch: ((chat: StudioChatRef, listener: (said: Said) => void) => () => void) | undefined,
+    frame: (said: Said, key: StudioChatRef) => StudioTopicPayload<T>,
+  ): (id: string, params: { key: StudioConversationKey }) => void {
+    return (id, params) => {
+      if (!watch) return refuseUnserved(id, topic)
+      const grant = liveGrant()
+      const known = grant && chatNamed(id, params.key, grant)
+      if (!known) return
+      const chat = chatOf(known)
+      subscribeFeed(id, topic, (deliver) => watch(chat, (said) => deliver(redact(frame(said, chat)))))
+    }
+  }
+
+  /** A stream that opens in its own time: a folder's or a checkout's, held to what the grant may name when it opens. */
+  function subscribeOpening<T extends StudioPushTopic>(
     id: string,
     topic: T,
-    params: StudioTopicParams<T>,
-    watch: ((chat: StudioChatRef, push: (payload: StudioTopicPayload<T>) => void) => () => void) | undefined,
+    start: (
+      asking: { grant: StudioGrant; context: StudioRequestContext },
+      deliver: (payload: StudioTopicPayload<T>) => void,
+    ) => Promise<{ ok: true; dispose(): void } | { ok: false; code?: string; message: string }>,
+    failed: string,
   ): void {
-    if (!watch) {
-      subscriptionFailed(id, 'unavailable', copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe2(topic))
-      return
-    }
     const grant = liveGrant()
     if (!grant) return
-    const wireKey = params.key
-    if (wireKey.workspaceRoot !== undefined && !grant.owner) {
-      subscriptionFailed(id, 'owner_required', copy.server.rpc.studioRpcConnection.onlyBuildDogsOwnConnectionsMay)
-      return
-    }
-    const known =
-      wireKey.workspaceRoot === undefined
-        ? backend.resolveKey(wireKey.workspaceId, wireKey.agentId)
-        : { workspaceRoot: wireKey.workspaceRoot, workspaceId: wireKey.workspaceId, agentId: wireKey.agentId }
-    if (!known) {
-      subscriptionFailed(
-        id,
-        'not_found',
-        copy.server.rpc.studioRpcConnection.noConversationInWorkspaceHere(wireKey.agentId, wireKey.workspaceId),
-      )
-      return
-    }
-    const subscription: Subscription = { id, topic, key: known, replay: null, handle: null }
-    subscriptions.set(id, subscription)
-    const stop = watch({ workspaceId: known.workspaceId, agentId: known.agentId }, (payload) => {
-      if (state === 'closed' || subscriptions.get(id) !== subscription) return
-      // The grant is read again before anything goes out, as for a conversation.
-      if (!stillGranted(topic)) return
-      push(topic as StudioPushTopic, id, redact(payload) as never)
-    })
-    // Told at once, inside `watch`, and then dropped: nothing to keep.
-    if (subscriptions.get(id) !== subscription) stop()
-    else subscription.handle = { dispose: stop }
-  }
-
-  /** What each per-chat topic pushes: the lane's frame of its kind, under the chat's own key. */
-  const followed = backend.followed ?? {}
-  const chatOf = (chat: StudioChatRef) => ({ workspaceId: chat.workspaceId, agentId: chat.agentId })
-  const subscribeQueued = (id: string, params: StudioTopicParams<'conversation.queued'>) =>
-    subscribeFollowed(
-      id,
-      'conversation.queued',
-      params,
-      followed.watchQueued &&
-        ((chat, send) =>
-          followed.watchQueued!(chat, (messages) => send({ type: 'queued', key: chatOf(chat), messages }))),
+    const subscription = open(id, topic)
+    void start({ grant, context }, (payload) => {
+      if (holds(subscription) && grantReaching(topic)) push(topic, id, payload)
+    }).then(
+      (opened) => {
+        if (opened.ok) attach(subscription, () => opened.dispose())
+        else refuseStream(subscription, opened.code ?? 'not_found', opened.message)
+      },
+      () => refuseStream(subscription, 'unavailable', failed, SUBSCRIBE_RETRY_MS),
     )
-  const subscribeScheduled = (id: string, params: StudioTopicParams<'conversation.scheduled'>) =>
-    subscribeFollowed(
-      id,
-      'conversation.scheduled',
-      params,
-      followed.watchScheduled &&
-        ((chat, send) =>
-          followed.watchScheduled!(chat, (messages) => send({ type: 'scheduled', key: chatOf(chat), messages }))),
-    )
-  const subscribeUsageLimits = (id: string, params: StudioTopicParams<'conversation.usageLimits'>) =>
-    subscribeFollowed(
-      id,
-      'conversation.usageLimits',
-      params,
-      followed.watchUsageLimits &&
-        ((chat, send) =>
-          followed.watchUsageLimits!(chat, (limits) => send({ type: 'usageLimits', key: chatOf(chat), ...limits }))),
-    )
-  const subscribeSubagents = (id: string, params: StudioTopicParams<'conversation.subagents'>) =>
-    subscribeFollowed(
-      id,
-      'conversation.subagents',
-      params,
-      followed.watchSubagents &&
-        ((chat, send) =>
-          followed.watchSubagents!(chat, (subagents) => send({ type: 'subagents', key: chatOf(chat), subagents }))),
-    )
-  const subscribeChanges = (id: string, params: StudioTopicParams<'conversation.changes'>) =>
-    subscribeFollowed(
-      id,
-      'conversation.changes',
-      params,
-      followed.watchChanges &&
-        ((chat, send) => followed.watchChanges!(chat, (said) => send({ type: 'changes', key: chatOf(chat), ...said }))),
-    )
-
-  /** Every chat's lifecycle, as it happens, each event without its payload. */
-  function subscribeEvents(id: string): void {
-    const chat = options.chat?.() ?? null
-    if (!chat) {
-      subscriptionFailed(id, 'unavailable', copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe3)
-      return
-    }
-    const subscription: Subscription = { id, topic: 'conversation.events', key: null, replay: null, handle: null }
-    subscriptions.set(id, subscription)
-    const stop = chat.onLifecycleEvent((event) => {
-      if (state === 'closed' || subscriptions.get(id) !== subscription) return
-      // The grant is read again before anything goes out, as for a conversation.
-      const grant = liveGrant()
-      if (!grant) return
-      if (!authorizeStudioTopic(grant, 'conversation.events').ok) {
-        refreshGrant()
-        return
-      }
-      push('conversation.events', id, redact(event))
-    })
-    subscription.handle = { dispose: stop }
-  }
-
-  /**
-   * Changes under one folder on this machine, until the client unsubscribes:
-   * the folder is held to what the grant may name when the stream opens, and
-   * each burst goes out while the grant still reaches the topic.
-   */
-  function subscribeWatchPath(id: string, params: StudioTopicParams<'files.watchPath'>): void {
-    const grant = liveGrant()
-    if (!grant) return
-    const subscription: Subscription = { id, topic: 'files.watchPath', key: null, replay: null, handle: null }
-    subscriptions.set(id, subscription)
-    const current = () => state !== 'closed' && subscriptions.get(id) === subscription
-    void options.router
-      .watchPath(params, { grant, context }, (event) => {
-        if (current() && stillGranted('files.watchPath')) push('files.watchPath', id, event)
-      })
-      .then(
-        (watched) => {
-          if (!watched.ok) {
-            if (current()) {
-              subscriptions.delete(id)
-              subscriptionFailed(id, 'code' in watched ? watched.code : 'not_found', watched.message)
-            }
-            return
-          }
-          if (current()) subscription.handle = { dispose: () => watched.dispose() }
-          else watched.dispose()
-        },
-        () => {
-          if (!current()) return
-          subscriptions.delete(id)
-          subscriptionFailed(
-            id,
-            'unavailable',
-            copy.server.rpc.studioRpcConnection.buildDogCouldNotWatchThat,
-            SUBSCRIBE_RETRY_MS,
-          )
-        },
-      )
-  }
-
-  /** A checkout's changes, while the client follows it: retained here, released when the stream ends. */
-  function subscribeCheckout(id: string, params: StudioTopicParams<'git.checkoutChanged'>): void {
-    const grant = liveGrant()
-    if (!grant) return
-    const subscription: Subscription = { id, topic: 'git.checkoutChanged', key: null, replay: null, handle: null }
-    subscriptions.set(id, subscription)
-    const current = () => state !== 'closed' && subscriptions.get(id) === subscription
-    void options.router
-      .followCheckout(params.checkoutPath, { grant, context }, (change) => {
-        if (current() && stillGranted('git.checkoutChanged')) push('git.checkoutChanged', id, change)
-      })
-      .then(
-        (followed) => {
-          if (!followed.ok) {
-            if (current()) {
-              subscriptions.delete(id)
-              subscriptionFailed(id, followed.code, followed.message)
-            }
-            return
-          }
-          if (current()) subscription.handle = { dispose: () => followed.dispose() }
-          else followed.dispose()
-        },
-        () => {
-          if (!current()) return
-          subscriptions.delete(id)
-          subscriptionFailed(
-            id,
-            'unavailable',
-            copy.server.rpc.studioRpcConnection.buildDogCouldNotFollowThat,
-            SUBSCRIBE_RETRY_MS,
-          )
-        },
-      )
-  }
-
-  /** What moved in the pull request record, as it moves: the client asks for the lists it shows. */
-  function subscribePullRequests(id: string): void {
-    const pullRequests = options.pullRequests
-    if (!pullRequests) {
-      subscriptionFailed(id, 'unavailable', copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe5)
-      return
-    }
-    const subscription: Subscription = { id, topic: 'pullRequests.changed', key: null, replay: null, handle: null }
-    subscriptions.set(id, subscription)
-    const stop = pullRequests.onChanged((change) => {
-      if (state === 'closed' || subscriptions.get(id) !== subscription) return
-      const grant = liveGrant()
-      if (!grant) return
-      if (!authorizeStudioTopic(grant, 'pullRequests.changed').ok) {
-        refreshGrant()
-        return
-      }
-      push('pullRequests.changed', id, change)
-    })
-    subscription.handle = { dispose: stop }
-  }
-
-  /** What moved among the linked local servers, as it moves: the client asks for the lists it shows. */
-  function subscribeLocalServers(id: string): void {
-    const localServers = options.localServers
-    if (!localServers) {
-      subscriptionFailed(id, 'unavailable', copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe6)
-      return
-    }
-    const subscription: Subscription = { id, topic: 'localServers.changed', key: null, replay: null, handle: null }
-    subscriptions.set(id, subscription)
-    const stop = localServers.onChanged((change) => {
-      if (state === 'closed' || subscriptions.get(id) !== subscription) return
-      const grant = liveGrant()
-      if (!grant) return
-      if (!authorizeStudioTopic(grant, 'localServers.changed').ok) {
-        refreshGrant()
-        return
-      }
-      push('localServers.changed', id, change)
-    })
-    subscription.handle = { dispose: stop }
-  }
-
-  /** A module's events, or every module's, as the kernel delivers them: in each module's order, never replayed. */
-  function subscribeModuleEvents(id: string, params: StudioTopicParams<'extension.events'>): void {
-    const modules = options.modules
-    if (!modules) {
-      subscriptionFailed(id, 'unavailable', copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe7)
-      return
-    }
-    const subscription: Subscription = { id, topic: 'extension.events', key: null, replay: null, handle: null }
-    subscriptions.set(id, subscription)
-    const stop = modules.onEvent((event) => {
-      if (state === 'closed' || subscriptions.get(id) !== subscription) return
-      if (params.moduleId !== undefined && event.sourceModuleId !== params.moduleId) return
-      const grant = liveGrant()
-      if (!grant) return
-      if (!authorizeStudioTopic(grant, 'extension.events').ok) {
-        refreshGrant()
-        return
-      }
-      push('extension.events', id, event)
-    })
-    subscription.handle = { dispose: stop }
   }
 
   /**
@@ -1141,34 +958,25 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
    */
   function subscribeStudioEvents(id: string, params: StudioTopicParams<'extension.studioEvents'>): void {
     const events = options.extensionEvents
-    if (!events) {
-      subscriptionFailed(id, 'unavailable', copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe8)
-      return
-    }
+    if (!events) return refuseUnserved(id, 'extension.studioEvents')
     const { moduleId, event } = params
     if (!isExtensionEventName(event)) {
       subscriptionFailed(id, 'invalid_params', copy.server.rpc.studioRpcConnection.isNotOneOfBuildDogs(event))
       return
     }
     const admitted = (): { ok: true } | { ok: false; code: string; message: string } | null => {
-      const grant = liveGrant()
-      if (!grant) return null
-      if (!authorizeStudioTopic(grant, 'extension.studioEvents').ok) {
-        refreshGrant()
-        return null
-      }
-      return events.admit(moduleId, event, invokerOfGrant(grant))
+      const grant = grantReaching('extension.studioEvents')
+      return grant && events.admit(moduleId, event, invokerOfGrant(grant))
     }
     const first = admitted()
     if (first && !first.ok) {
       subscriptionFailed(id, first.code, first.message)
       return
     }
-    const subscription: Subscription = { id, topic: 'extension.studioEvents', key: null, replay: null, handle: null }
-    subscriptions.set(id, subscription)
+    const subscription = open(id, 'extension.studioEvents')
     // Asked when the event happens and again as it is written, so one queued
     // behind a slow reader is dropped when the approval or grant lapsed meanwhile.
-    const stillAdmitted = () => state !== 'closed' && subscriptions.get(id) === subscription && admitted()?.ok === true
+    const stillAdmitted = () => holds(subscription) && admitted()?.ok === true
     // The standing state first (each workspace as it is, for `workspace.changed`),
     // so a new surface, or one back after a reconnect, never starts out stale;
     // then each change, in order behind it.
@@ -1181,7 +989,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       },
       moduleId,
     )
-    subscription.handle = { dispose: stop }
+    attach(subscription, stop)
   }
 
   /**
@@ -1193,7 +1001,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   function subscribeFeed<T extends StudioPushTopic>(
     id: string,
     topic: T,
-    listen: ((deliver: (payload: StudioTopicPayload<T>) => void) => () => void) | null,
+    listen: Listen<T>,
     /**
      * What this client is shown of a payload, decided with its grant at the
      * moment it goes out. Payloads still go out in the order they came.
@@ -1203,22 +1011,12 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       asking: { grant: StudioGrant; context: StudioRequestContext },
     ) => Promise<StudioTopicPayload<T>>,
   ): void {
-    if (!listen) {
-      subscriptionFailed(id, 'unavailable', copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe2(topic))
-      return
-    }
-    const subscription: Subscription = { id, topic, key: null, replay: null, handle: null }
-    subscriptions.set(id, subscription)
-    const current = () => state !== 'closed' && subscriptions.get(id) === subscription
+    if (!listen) return refuseUnserved(id, topic)
+    const subscription = open(id, topic)
     let queue: Promise<void> = Promise.resolve()
     const stop = listen((payload) => {
-      if (!current()) return
-      const grant = liveGrant()
+      const grant = holds(subscription) ? grantReaching(topic) : null
       if (!grant) return
-      if (!authorizeStudioTopic(grant, topic).ok) {
-        refreshGrant()
-        return
-      }
       if (!shownTo) {
         push(topic, id, payload)
         return
@@ -1227,13 +1025,13 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         .then(() => shownTo(payload, { grant, context }))
         .then(
           (shown) => {
-            if (current() && stillGranted(topic)) push(topic, id, shown)
+            if (holds(subscription) && grantReaching(topic)) push(topic, id, shown)
           },
           // A payload this client could not be shown safely is not shown at all.
           () => undefined,
         )
     })
-    subscription.handle = { dispose: stop }
+    attach(subscription, stop)
   }
 
   /**
@@ -1246,28 +1044,19 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
    */
   function subscribeSurfacePanel(id: string, params: StudioTopicParams<'surfaces.panel'>): void {
     const surfaces = options.modules?.surfaces() ?? null
-    if (!surfaces) {
-      subscriptionFailed(
-        id,
-        'unavailable',
-        copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe2('surfaces.panel'),
-      )
-      return
-    }
-    const subscription: Subscription = { id, topic: 'surfaces.panel', key: null, replay: null, handle: null }
-    subscriptions.set(id, subscription)
-    const current = () => state !== 'closed' && subscriptions.get(id) === subscription
+    if (!surfaces) return refuseUnserved(id, 'surfaces.panel')
+    const subscription = open(id, 'surfaces.panel')
     const opened = surfaces.open({
       connectionId: options.connectionId,
       params,
       invokers: () => {
-        const grant = current() ? liveGrant() : null
+        const grant = holds(subscription) ? liveGrant() : null
         return grant
           ? { surface: surfaceInvokerOfGrant(grant), extension: extensionInvokerOfGrant(grant, context) }
           : null
       },
       push: (payload) => {
-        if (current() && stillGranted('surfaces.panel')) push('surfaces.panel', id, payload)
+        if (holds(subscription) && grantReaching('surfaces.panel')) push('surfaces.panel', id, payload)
       },
       // This subscription's own, and the connection's for every topic: past the connection's bounds the
       // client would resync everything that it follows, so the hub swaps a panel's viewer well before them.
@@ -1284,13 +1073,8 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         for (const entry of [...pending]) if (entry.kind === 'live' && entry.sub === id) removeLive(entry)
       },
     })
-    if (!opened.ok) {
-      subscriptions.delete(id)
-      subscriptionFailed(id, opened.code, opened.message)
-      return
-    }
-    if (current()) subscription.handle = { dispose: opened.close }
-    else opened.close()
+    if (opened.ok) attach(subscription, opened.close)
+    else refuseStream(subscription, opened.code, opened.message)
   }
 
   /**
@@ -1300,83 +1084,38 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
    */
   function subscribeAgentSurface(id: string, params: StudioTopicParams<'agentSurfaces.surface'>): void {
     const surfaces = options.agentSurfaces
-    if (!surfaces) {
-      subscriptionFailed(
-        id,
-        'unavailable',
-        copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe2('agentSurfaces.surface'),
-      )
-      return
-    }
-    const known = backend.resolveKey(params.key.workspaceId, params.key.agentId)
-    if (!known) {
-      subscriptionFailed(
-        id,
-        'not_found',
-        copy.server.rpc.studioRpcConnection.noConversationInWorkspaceHere(params.key.agentId, params.key.workspaceId),
-      )
-      return
-    }
-    const subscription: Subscription = { id, topic: 'agentSurfaces.surface', key: null, replay: null, handle: null }
-    subscriptions.set(id, subscription)
-    const current = () => state !== 'closed' && subscriptions.get(id) === subscription
+    if (!surfaces) return refuseUnserved(id, 'agentSurfaces.surface')
+    const chat = resolved(id, params.key)
+    if (!chat) return
+    const subscription = open(id, 'agentSurfaces.surface')
     const opened = surfaces.open({
       connectionId: options.connectionId,
-      chat: { workspaceId: known.workspaceId, agentId: known.agentId },
+      chat: chatOf(chat),
       surfaceId: params.surfaceId,
       invoker: () => {
-        const grant = current() ? liveGrant() : null
+        const grant = holds(subscription) ? liveGrant() : null
         return grant ? agentSurfaceInvokerOfGrant(grant) : null
       },
       push: (payload) => {
-        if (current() && stillGranted('agentSurfaces.surface')) push('agentSurfaces.surface', id, payload)
+        if (holds(subscription) && grantReaching('agentSurfaces.surface')) push('agentSurfaces.surface', id, payload)
       },
     })
-    if (!opened.ok) {
-      subscriptions.delete(id)
-      subscriptionFailed(id, opened.code, opened.message)
-      return
-    }
-    if (current()) subscription.handle = { dispose: opened.close }
-    else opened.close()
+    if (opened.ok) attach(subscription, opened.close)
+    else refuseStream(subscription, opened.code, opened.message)
   }
 
-  /** What one chat's agent asks for in secret (agent-secrets.ts), as asks alone: nothing that is pushed holds a value. */
-  function subscribeAgentSecrets(id: string, params: StudioTopicParams<'agentSecrets.asks'>): void {
-    const secrets = options.agentSecrets
-    if (!secrets) {
-      subscriptionFailed(
-        id,
-        'unavailable',
-        copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe2('agentSecrets.asks'),
-      )
-      return
-    }
-    const known = backend.resolveKey(params.key.workspaceId, params.key.agentId)
-    if (!known) {
-      subscriptionFailed(
-        id,
-        'not_found',
-        copy.server.rpc.studioRpcConnection.noConversationInWorkspaceHere(params.key.agentId, params.key.workspaceId),
-      )
-      return
-    }
-    const subscription: Subscription = { id, topic: 'agentSecrets.asks', key: null, replay: null, handle: null }
-    subscriptions.set(id, subscription)
-    const current = () => state !== 'closed' && subscriptions.get(id) === subscription
-    const stop = secrets.follow({ workspaceId: known.workspaceId, agentId: known.agentId }, (asks) => {
-      if (current() && stillGranted('agentSecrets.asks')) push('agentSecrets.asks', id, { asks })
-    })
-    subscription.handle = { dispose: stop }
-  }
-
-  /** Whether the grant as it stands still reaches a topic; a revoked or narrowed one ends what it no longer reaches. */
-  function stillGranted(topic: StudioTopic): boolean {
+  /**
+   * The grant as it stands, while it still reaches a topic. Read again before
+   * anything goes out, not only when the client sends: a client that only
+   * listens is held to a revoke or a narrowed grant by its next outbound frame,
+   * which ends what the grant no longer reaches, even if the revoke listener
+   * never reached this connection.
+   */
+  function grantReaching(topic: StudioTopic): StudioGrant | null {
     const grant = liveGrant()
-    if (!grant) return false
-    if (authorizeStudioTopic(grant, topic).ok) return true
+    if (!grant || authorizeStudioTopic(grant, topic).ok) return grant
     refreshGrant()
-    return false
+    return null
   }
 
   /**
@@ -1390,31 +1129,18 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
    */
   function subscribeTerminalOutput(id: string, params: StudioTopicParams<'terminal.output'>): void {
     const terminals = options.terminals
-    if (!terminals) {
-      subscriptionFailed(id, 'unavailable', copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe10)
-      return
-    }
-    const subscription: Subscription = { id, topic: 'terminal.output', key: null, replay: null, handle: null }
-    subscriptions.set(id, subscription)
-    const current = () => state !== 'closed' && subscriptions.get(id) === subscription
+    if (!terminals) return refuseUnserved(id, 'terminal.output')
+    const subscription = open(id, 'terminal.output')
+    const current = () => holds(subscription)
     let follow: StudioTerminalFollow | null = null
     let repainting = false
     follow = terminals.follow(options.connectionId, params.sessionId, (event) => {
-      if (!current() || !stillGranted('terminal.output')) return
+      if (!current() || !grantReaching('terminal.output')) return
       if (event.type === 'replay') {
         repainting = false
         dropQueued(id)
         const json = JSON.stringify({ t: 'push', sub: id, payload: event })
-        replaying.set(id, (replaying.get(id) ?? 0) + 1)
-        let ended = false
-        const end = () => {
-          if (ended) return
-          ended = true
-          if (subscriptions.get(id) !== subscription) return
-          const left = (replaying.get(id) ?? 1) - 1
-          if (left > 0) replaying.set(id, left)
-          else replaying.delete(id)
-        }
+        const end = beginReplay(subscription)
         enqueueBulk(
           (function* () {
             for (const line of studioWireFrames(json, nextFrameId())) {
@@ -1461,7 +1187,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         else repainting = false
       })
     }
-    subscription.handle = { dispose: () => follow?.dispose() }
+    attach(subscription, () => follow?.dispose())
   }
 
   /** The bytes of live frames still waiting for one subscription. */
@@ -1490,358 +1216,293 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     releaseBulkWaiters()
   }
 
-  /** What changed among the terminals, each session as this client may see it. */
-  function subscribeTerminalSessions(id: string): void {
-    const terminals = options.terminals
-    if (!terminals) {
-      subscriptionFailed(id, 'unavailable', copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe11)
-      return
+  /** A feed that says what stands now as soon as it is followed, then each change. */
+  const fromNow =
+    <P>(now: () => P, onChanged: (listener: (payload: P) => void) => () => void) =>
+    (deliver: (payload: P) => void) => {
+      deliver(now())
+      return onChanged(deliver)
     }
-    const subscription: Subscription = { id, topic: 'terminal.sessions', key: null, replay: null, handle: null }
-    subscriptions.set(id, subscription)
-    const stop = terminals.onSessionsDelta((delta) => {
-      if (state === 'closed' || subscriptions.get(id) !== subscription) return
-      if (!stillGranted('terminal.sessions')) return
-      if (ownWindow) {
-        push('terminal.sessions', id, delta)
-        return
-      }
-      push('terminal.sessions', id, {
-        upserts: delta.upserts.map((session) => projectTerminalSession(session)),
-        removed: delta.removed,
-      })
-    })
-    subscription.handle = { dispose: stop }
-  }
 
-  /** The bell: the rows the kernel still keeps, oldest first, then each new one. */
-  function subscribeModuleNotifications(id: string): void {
-    const modules = options.modules
-    if (!modules) {
-      subscriptionFailed(id, 'unavailable', copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe12)
-      return
-    }
-    const subscription: Subscription = { id, topic: 'extension.notifications', key: null, replay: null, handle: null }
-    subscriptions.set(id, subscription)
-    const send = (notification: StudioModuleNotification): void => {
-      if (state === 'closed' || subscriptions.get(id) !== subscription) return
-      const grant = liveGrant()
-      if (!grant) return
-      if (!authorizeStudioTopic(grant, 'extension.notifications').ok) {
-        refreshGrant()
-        return
-      }
-      push('extension.notifications', id, notification)
-    }
-    // The backlog and the listener in one turn: nothing raised between them is lost or heard twice.
-    for (const notification of modules.recentNotifications()) send(notification)
-    subscription.handle = { dispose: modules.onNotification(send) }
-  }
-
-  /** A first message could not be typed into its agent: the client takes it with `terminal.takeUndeliveredPrompts`. */
-  function subscribePromptUndelivered(id: string): void {
-    const terminals = options.terminals
-    if (!terminals) {
-      subscriptionFailed(id, 'unavailable', copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe13)
-      return
-    }
-    const subscription: Subscription = {
-      id,
-      topic: 'terminal.promptUndelivered',
-      key: null,
-      replay: null,
-      handle: null,
-    }
-    subscriptions.set(id, subscription)
-    const stop = terminals.onPromptUndelivered(() => {
-      if (state === 'closed' || subscriptions.get(id) !== subscription) return
-      if (stillGranted('terminal.promptUndelivered')) push('terminal.promptUndelivered', id, {})
-    })
-    subscription.handle = { dispose: stop }
-  }
-
-  /** The client toolsets this client may see, whole, after each change; a burst of changes is one push. */
-  function subscribeCatalog(id: string): void {
-    const tools = options.tools
-    if (!tools) {
-      subscriptionFailed(id, 'unavailable', copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe14)
-      return
-    }
-    const subscription: Subscription = { id, topic: 'tools.catalog', key: null, replay: null, handle: null }
-    subscriptions.set(id, subscription)
-    let queued = false
-    const stop = tools.subscribe(() => {
-      if (queued) return
-      queued = true
-      setImmediate(() => {
-        queued = false
-        if (state === 'closed' || subscriptions.get(id) !== subscription) return
+  /** The same for what is told per browser: the whole of it, as this client is shown it, each time that it changes. */
+  const asShown =
+    <P>(read: (clientId: string) => P, onChanged: (listener: () => void) => () => void) =>
+    (deliver: (payload: P) => void) => {
+      const tell = () => {
         const grant = liveGrant()
-        if (!grant) return
-        if (!authorizeStudioTopic(grant, 'tools.catalog').ok) {
-          refreshGrant()
-          return
-        }
-        push('tools.catalog', id, { toolsets: tools.catalog({ clientId: grant.clientId, owner: grant.owner }) })
-      })
-    })
-    subscription.handle = { dispose: stop }
-  }
+        if (grant) deliver(read(grant.clientId))
+      }
+      tell()
+      return onChanged(tell)
+    }
 
-  // Every push topic's subscriber: one missing does not compile.
-  type PushSubscribers = { readonly [T in StudioPushTopic]: (id: string, params: StudioTopicParams<T>) => void }
-  const pushSubscribers: PushSubscribers = {
-    'conversation.commands': subscribeCommands,
-    'conversation.events': subscribeEvents,
-    'conversations.changed': (id) => {
-      const chat = options.chat?.() ?? null
-      subscribeFeed(id, 'conversations.changed', chat?.onListChanged ? (deliver) => chat.onListChanged!(deliver) : null)
+  const { router: served, modules, terminals, runtimes, agentSettings, chatStores, residentComputer } = options
+  const caller = { connectionId: options.connectionId }
+  const watches = backend.followed ?? {}
+
+  // The topics fed by a domain's listener, or by nothing where this Studio has no such domain.
+  const feeds: { readonly [T in FeedTopic]: (params: StudioTopicParams<T>) => Listen<T> } = {
+    // Every `/` command list a CLI reports, as it reports it.
+    'conversation.commands': () => {
+      const chat = options.chat?.()
+      return chat && ((deliver) => chat.onCommandsChanged((catalog) => deliver(redact(catalog))))
     },
-    'conversation.attention': (id) => {
-      const chat = options.chat?.() ?? null
-      subscribeFeed(id, 'conversation.attention', chat?.onAttention ? (deliver) => chat.onAttention!(deliver) : null)
+    // Every chat's lifecycle, as it happens, each event without its payload.
+    'conversation.events': () => {
+      const chat = options.chat?.()
+      return chat && ((deliver) => chat.onLifecycleEvent((event) => deliver(redact(event))))
     },
-    'conversation.containerSetup': (id, params) => {
-      const watch = options.backend.watchContainerSetup
+    'conversations.changed': () => {
+      const chat = options.chat?.()
+      return chat?.onListChanged && ((deliver) => chat.onListChanged!(deliver))
+    },
+    'conversation.attention': () => {
+      const chat = options.chat?.()
+      return chat?.onAttention && ((deliver) => chat.onAttention!(deliver))
+    },
+    'conversation.containerSetup': ({ commandId }) => {
+      const watch = backend.watchContainerSetup
       const grant = liveGrant()
       // The create's id as the router holds it for this client, so a client hears only its own creates.
-      subscribeFeed(
-        id,
-        'conversation.containerSetup',
-        watch && grant ? (deliver) => watch(studioRuntimeCommandId(grant, params.commandId), deliver) : null,
-      )
+      return watch && grant && ((deliver) => watch(studioRuntimeCommandId(grant, commandId), deliver))
     },
-    'conversation.queued': subscribeQueued,
-    'conversation.scheduled': subscribeScheduled,
-    'conversation.usageLimits': subscribeUsageLimits,
-    'conversation.subagents': subscribeSubagents,
-    'conversation.changes': subscribeChanges,
-    'tools.catalog': subscribeCatalog,
-    'files.watchPath': subscribeWatchPath,
-    'git.checkoutChanged': subscribeCheckout,
-    'git.changelistsChanged': (id) =>
-      subscribeFeed(id, 'git.changelistsChanged', options.router.git?.onChangelistsChanged ?? null),
-    'github.cloneProgress': (id) =>
-      subscribeFeed(id, 'github.cloneProgress', options.router.git?.onCloneProgress ?? null),
-    'worktrees.poolChanged': (id) =>
-      subscribeFeed(id, 'worktrees.poolChanged', options.router.worktrees?.onPoolChanged ?? null),
-    'worktrees.installChanged': (id) =>
-      subscribeFeed(id, 'worktrees.installChanged', options.router.worktrees?.onInstallChanged ?? null),
-    'workspaceSync.events': (id) =>
-      subscribeFeed(id, 'workspaceSync.events', options.router.workspaceSync?.onEvent ?? null),
-    'pullRequests.changed': subscribePullRequests,
-    'localServers.changed': subscribeLocalServers,
+    // The client toolsets this client may see, whole, after each change; a burst of changes is one push.
+    'tools.catalog': () => {
+      const { tools } = options
+      if (!tools) return null
+      return (deliver) => {
+        let queued = false
+        return tools.subscribe(() => {
+          if (queued) return
+          queued = true
+          setImmediate(() => {
+            queued = false
+            const grant = closed() ? null : liveGrant()
+            if (grant) deliver({ toolsets: tools.catalog({ clientId: grant.clientId, owner: grant.owner }) })
+          })
+        })
+      }
+    },
+    'git.changelistsChanged': () => served.git?.onChangelistsChanged,
+    'github.cloneProgress': () => served.git?.onCloneProgress,
+    'worktrees.poolChanged': () => served.worktrees?.onPoolChanged,
+    'worktrees.installChanged': () => served.worktrees?.onInstallChanged,
+    'workspaceSync.events': () => served.workspaceSync?.onEvent,
+    // What moved in the pull request record, and among the linked local servers: the client asks for the lists it shows.
+    'pullRequests.changed': () => {
+      const { pullRequests } = options
+      return pullRequests && ((deliver) => pullRequests.onChanged(deliver))
+    },
+    'localServers.changed': () => {
+      const { localServers } = options
+      return localServers && ((deliver) => localServers.onChanged(deliver))
+    },
     // Carries nothing: the client lists again.
-    'hosts.changed': (id) => {
-      const hosts = options.router.hosts
-      subscribeFeed(id, 'hosts.changed', hosts ? (deliver) => hosts.subscribe(() => deliver({})) : null)
+    'hosts.changed': () => {
+      const { hosts } = served
+      return hosts && ((deliver) => hosts.subscribe(() => deliver({})))
     },
-    'environment.cliPathsChanged': (id) => {
-      const listen = options.router.onCliPathsChanged
-      subscribeFeed(id, 'environment.cliPathsChanged', listen ? (deliver) => listen(() => deliver({})) : null)
+    'environment.cliPathsChanged': () => {
+      const listen = served.onCliPathsChanged
+      return listen && ((deliver) => listen(() => deliver({})))
     },
-    'extension.events': subscribeModuleEvents,
-    'extension.studioEvents': subscribeStudioEvents,
-    'extension.notifications': subscribeModuleNotifications,
-    'extension.changed': (id) => {
-      const modules = options.modules
-      subscribeFeed(id, 'extension.changed', modules ? (deliver) => modules.onChanged(() => deliver({})) : null)
-    },
+    // A module's events, or every module's, as the kernel delivers them: in each module's order, never replayed.
+    'extension.events': ({ moduleId }) =>
+      modules &&
+      ((deliver) =>
+        modules.onEvent((event) => {
+          if (moduleId === undefined || event.sourceModuleId === moduleId) deliver(event)
+        })),
+    // The bell: the rows the kernel still keeps, oldest first, then each new one. The backlog
+    // and the listener in one turn: nothing raised between them is lost or heard twice.
+    'extension.notifications': () =>
+      modules &&
+      ((deliver) => {
+        for (const notification of modules.recentNotifications()) deliver(notification)
+        return modules.onNotification(deliver)
+      }),
+    'extension.changed': () => modules && ((deliver) => modules.onChanged(() => deliver({}))),
     // A frame door's list as its worker set it: the last one at once, then each new one.
-    'extension.doorNav': (id, params) => {
-      const modules = options.modules
-      subscribeFeed(
-        id,
-        'extension.doorNav',
-        modules
-          ? (deliver) => {
-              deliver({ nav: modules.doorNav(params.moduleId, params.doorId) })
-              return modules.onDoorNav((change) => {
-                if (change.moduleId === params.moduleId && change.doorId === params.doorId) deliver({ nav: change.nav })
-              })
-            }
-          : null,
-      )
-    },
+    'extension.doorNav': ({ moduleId, doorId }) =>
+      modules &&
+      ((deliver) => {
+        deliver({ nav: modules.doorNav(moduleId, doorId) })
+        return modules.onDoorNav((change) => {
+          if (change.moduleId === moduleId && change.doorId === doorId) deliver({ nav: change.nav })
+        })
+      }),
     // Dictation's status, whole, each time that its providers or the person's choice change.
-    'speech.changed': (id) => {
-      const speech = options.modules?.speech()
-      subscribeFeed(id, 'speech.changed', speech ? (deliver) => speech.onChanged(deliver) : null)
+    'speech.changed': () => {
+      const speech = modules?.speech()
+      return speech && ((deliver) => speech.onChanged(deliver))
     },
     // Whose settings values changed; the client reads them again.
-    'extension.settingsChanged': (id) => {
-      const modules = options.modules
-      subscribeFeed(
-        id,
-        'extension.settingsChanged',
-        modules ? (deliver) => modules.onSettingsChanged((moduleId) => deliver({ moduleId })) : null,
-      )
-    },
+    'extension.settingsChanged': () =>
+      modules && ((deliver) => modules.onSettingsChanged((moduleId) => deliver({ moduleId }))),
     // A worker's ask to run one of Studio's actions, for a call this connection made.
-    'extension.commandRuns': (id) =>
-      subscribeFeed(id, 'extension.commandRuns', (deliver) =>
-        extensionCommandRuns.listen(options.connectionId, deliver),
-      ),
-    // The paired apps whole, then again on every change: a window that
+    'extension.commandRuns': () => (deliver) => extensionCommandRuns.listen(options.connectionId, deliver),
+    // The paired apps, the listener and the mesh, whole: a window that
     // reconnects is shown them as they stand.
-    'localApps.changed': (id) => {
-      const access = options.access
-      subscribeFeed(
-        id,
-        'localApps.changed',
-        access
-          ? (deliver) => {
-              deliver(access.localApps.status())
-              return access.localApps.onChanged(deliver)
-            }
-          : null,
+    'localApps.changed': () => {
+      const localApps = options.access?.localApps
+      return (
+        localApps &&
+        fromNow(
+          () => localApps.status(),
+          (listener) => localApps.onChanged(listener),
+        )
       )
     },
-    // The status whole, then again on every change, as this client is shown
-    // it (its own browser marked current).
-    'webDevices.changed': (id) => {
-      const domain = options.webDevices?.() ?? null
-      subscribeFeed(
-        id,
-        'webDevices.changed',
-        domain
-          ? (deliver) => {
-              const shown = () => {
-                const clientId = liveGrant()?.clientId
-                if (clientId) deliver(domain.status(clientId))
-              }
-              shown()
-              return domain.onChanged(shown)
-            }
-          : null,
+    'tailnet.changed': () => {
+      const { tailnet } = options
+      return (
+        tailnet &&
+        fromNow(
+          () => currentTailnet(tailnet),
+          (listener) => tailnet.onChanged(listener),
+        )
       )
     },
-    // The listener and the mesh as they stand (`current`), then every
-    // change: a window that reconnects is shown them as they are now.
-    'tailnet.changed': (id) => {
-      const tailnet = options.tailnet
-      subscribeFeed(
-        id,
-        'tailnet.changed',
-        tailnet
-          ? (deliver) => {
-              deliver(currentTailnet(tailnet))
-              return tailnet.onChanged(deliver)
-            }
-          : null,
+    'mesh.changed': () => {
+      const { tailnet } = options
+      return (
+        tailnet &&
+        fromNow(
+          () => currentMesh(tailnet),
+          (listener) => tailnet.mesh.onChanged(listener),
+        )
       )
     },
-    'mesh.changed': (id) => {
-      const tailnet = options.tailnet
-      subscribeFeed(
-        id,
-        'mesh.changed',
-        tailnet
-          ? (deliver) => {
-              deliver(currentMesh(tailnet))
-              return tailnet.mesh.onChanged(deliver)
-            }
-          : null,
+    'residents.changed': () => {
+      const { residents } = options
+      return (
+        residents &&
+        fromNow(
+          () => residents.snapshot(),
+          (listener) => residents.onChanged(listener),
+        )
       )
     },
-    // This browser's open previews, whole, then again on every change.
-    'webPreviews.changed': (id) => {
-      const domain = options.webTab?.() ?? null
-      subscribeFeed(
-        id,
-        'webPreviews.changed',
-        domain
-          ? (deliver) => {
-              const shown = () => {
-                const clientId = liveGrant()?.clientId
-                if (clientId) deliver(domain.previews(clientId))
-              }
-              shown()
-              return domain.onPreviewsChanged(shown)
-            }
-          : null,
+    // The web listener's status, with this client's own browser marked current, and that browser's open previews.
+    'webDevices.changed': () => {
+      const domain = options.webDevices?.()
+      return (
+        domain &&
+        asShown(
+          (clientId) => domain.status(clientId),
+          (listener) => domain.onChanged(listener),
+        )
       )
     },
-    'terminal.output': subscribeTerminalOutput,
-    'terminal.sessions': subscribeTerminalSessions,
-    'terminal.promptUndelivered': subscribePromptUndelivered,
-    'cliRuntimes.output': (id, { cli, hostId }) => {
-      const runtimes = options.runtimes
-      subscribeFeed(
-        id,
-        'cliRuntimes.output',
-        runtimes
-          ? (deliver) =>
-              runtimes.onOutput((ran, on, chunk) => {
-                if (ran === cli && on === (hostId ?? 'local')) deliver({ chunk })
-              })
-          : null,
+    'webPreviews.changed': () => {
+      const domain = options.webTab?.()
+      return (
+        domain &&
+        asShown(
+          (clientId) => domain.previews(clientId),
+          (listener) => domain.onPreviewsChanged(listener),
+        )
       )
     },
-    'cliRuntimes.updateAllProgress': (id) => {
-      const runtimes = options.runtimes
-      subscribeFeed(
+    // What changed among the terminals, each session as this client may see it.
+    'terminal.sessions': () =>
+      terminals &&
+      ((deliver) =>
+        terminals.onSessionsDelta((delta) =>
+          deliver(
+            ownWindow
+              ? delta
+              : { upserts: delta.upserts.map((session) => projectTerminalSession(session)), removed: delta.removed },
+          ),
+        )),
+    // A first message could not be typed into its agent: the client takes it with `terminal.takeUndeliveredPrompts`.
+    'terminal.promptUndelivered': () => terminals && ((deliver) => terminals.onPromptUndelivered(() => deliver({}))),
+    'cliRuntimes.output': ({ cli, hostId }) =>
+      runtimes &&
+      ((deliver) =>
+        runtimes.onOutput((ran, on, chunk) => {
+          if (ran === cli && on === (hostId ?? 'local')) deliver({ chunk })
+        })),
+    'cliRuntimes.updateAllProgress': () =>
+      runtimes && ((deliver) => runtimes.onUpdateAllProgress((items) => deliver({ items }))),
+    'cliVersions.changed': () => runtimes?.onAdvisoriesChanged,
+    'cliModels.changed': () => agentSettings?.onModelsChanged,
+    'agentSync.setupChanged': () => options.agentSetupMode?.onChanged,
+    'homeMachine.changed': () => options.homeMachine?.onChanged,
+    'homeMachine.replaced': () => options.homeMachine?.onReplaced,
+    'places.changed': () => options.sharedPlaces?.onChanged,
+    'personSettings.changed': () => agentSettings?.onHeldSettingsChanged,
+    'launchSettings.changed': () => agentSettings?.onLaunchSettingsChanged,
+    'usageLimits.changed': () => chatStores?.onUsageLimitsChanged,
+    'usageLimitResumes.changed': () => chatStores?.onUsageLimitResumesChanged,
+    'schedules.changed': () => options.schedules?.onChanged,
+    'computer.changed': ({ resident }) =>
+      residentComputer && ((deliver) => residentComputer.followView(resident, caller, deliver)),
+    'computer.frames': ({ resident, maxWidth }) =>
+      residentComputer && ((deliver) => residentComputer.followFrames({ resident, maxWidth }, caller, deliver)),
+  }
+
+  // The rest, each opened its own way. A push topic in neither table does not compile.
+  const streams: { readonly [T in StreamTopic]: (id: string, params: StudioTopicParams<T>) => void } = {
+    'conversation.queued': followed('conversation.queued', watches.watchQueued, (messages, key) => ({
+      type: 'queued',
+      key,
+      messages,
+    })),
+    'conversation.scheduled': followed('conversation.scheduled', watches.watchScheduled, (messages, key) => ({
+      type: 'scheduled',
+      key,
+      messages,
+    })),
+    'conversation.usageLimits': followed('conversation.usageLimits', watches.watchUsageLimits, (limits, key) => ({
+      type: 'usageLimits',
+      key,
+      ...limits,
+    })),
+    'conversation.subagents': followed('conversation.subagents', watches.watchSubagents, (subagents, key) => ({
+      type: 'subagents',
+      key,
+      subagents,
+    })),
+    'conversation.changes': followed('conversation.changes', watches.watchChanges, (said, key) => ({
+      type: 'changes',
+      key,
+      ...said,
+    })),
+    'files.watchPath': (id, params) =>
+      subscribeOpening(
         id,
-        'cliRuntimes.updateAllProgress',
-        runtimes ? (deliver) => runtimes.onUpdateAllProgress((items) => deliver({ items })) : null,
-      )
-    },
-    'cliVersions.changed': (id) =>
-      subscribeFeed(id, 'cliVersions.changed', options.runtimes?.onAdvisoriesChanged ?? null),
-    'cliModels.changed': (id) => subscribeFeed(id, 'cliModels.changed', options.agentSettings?.onModelsChanged ?? null),
-    'agentSync.setupChanged': (id) =>
-      subscribeFeed(id, 'agentSync.setupChanged', options.agentSetupMode?.onChanged ?? null),
-    'homeMachine.changed': (id) => subscribeFeed(id, 'homeMachine.changed', options.homeMachine?.onChanged ?? null),
-    'homeMachine.replaced': (id) => subscribeFeed(id, 'homeMachine.replaced', options.homeMachine?.onReplaced ?? null),
-    'places.changed': (id) => subscribeFeed(id, 'places.changed', options.sharedPlaces?.onChanged ?? null),
-    'personSettings.changed': (id) =>
-      subscribeFeed(id, 'personSettings.changed', options.agentSettings?.onHeldSettingsChanged ?? null),
-    'launchSettings.changed': (id) =>
-      subscribeFeed(id, 'launchSettings.changed', options.agentSettings?.onLaunchSettingsChanged ?? null),
-    'usageLimits.changed': (id) =>
-      subscribeFeed(id, 'usageLimits.changed', options.chatStores?.onUsageLimitsChanged ?? null),
-    'usageLimitResumes.changed': (id) =>
-      subscribeFeed(id, 'usageLimitResumes.changed', options.chatStores?.onUsageLimitResumesChanged ?? null),
+        'files.watchPath',
+        (asking, deliver) => served.watchPath(params, asking, deliver),
+        copy.server.rpc.studioRpcConnection.buildDogCouldNotWatchThat,
+      ),
+    // Retained while the client follows it, released when the stream ends.
+    'git.checkoutChanged': (id, { checkoutPath }) =>
+      subscribeOpening(
+        id,
+        'git.checkoutChanged',
+        (asking, deliver) => served.followCheckout(checkoutPath, asking, deliver),
+        copy.server.rpc.studioRpcConnection.buildDogCouldNotFollowThat,
+      ),
     'skillSources.updated': (id) =>
       // Held to the local sources this client could name, as `skillSources.checkUpdates` is.
-      subscribeFeed(id, 'skillSources.updated', options.agentSkills?.onSourcesUpdated ?? null, (check, asking) =>
-        options.router.skillSourceUpdatesFor(check, asking),
+      subscribeFeed(id, 'skillSources.updated', options.agentSkills?.onSourcesUpdated, (check, asking) =>
+        served.skillSourceUpdatesFor(check, asking),
       ),
-    'schedules.changed': (id) => subscribeFeed(id, 'schedules.changed', options.schedules?.onChanged ?? null),
-    'residents.changed': (id) => {
-      const residents = options.residents
-      subscribeFeed(
-        id,
-        'residents.changed',
-        residents
-          ? (deliver) => {
-              deliver(residents.snapshot())
-              return residents.onChanged(deliver)
-            }
-          : null,
-      )
-    },
-    'computer.changed': (id, { resident }) => {
-      const computer = options.residentComputer
-      subscribeFeed(
-        id,
-        'computer.changed',
-        computer ? (deliver) => computer.followView(resident, { connectionId: options.connectionId }, deliver) : null,
-      )
-    },
-    'computer.frames': (id, { resident, maxWidth }) => {
-      const computer = options.residentComputer
-      subscribeFeed(
-        id,
-        'computer.frames',
-        computer
-          ? (deliver) => computer.followFrames({ resident, maxWidth }, { connectionId: options.connectionId }, deliver)
-          : null,
-      )
-    },
+    'extension.studioEvents': subscribeStudioEvents,
+    'terminal.output': subscribeTerminalOutput,
     'surfaces.panel': subscribeSurfacePanel,
     'agentSurfaces.surface': subscribeAgentSurface,
-    'agentSecrets.asks': subscribeAgentSecrets,
+    // What one chat's agent asks for in secret (agent-secrets.ts), as asks alone: nothing that is pushed holds a value.
+    'agentSecrets.asks': (id, { key }) => {
+      const { agentSecrets } = options
+      if (!agentSecrets) return refuseUnserved(id, 'agentSecrets.asks')
+      const chat = resolved(id, key)
+      if (chat)
+        subscribeFeed(id, 'agentSecrets.asks', (deliver) =>
+          agentSecrets.follow(chatOf(chat), (asks) => deliver({ asks })),
+        )
+    },
   }
 
   // ── Reading ───────────────────────────────────────────────────────────────
@@ -2195,7 +1856,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         try {
           handleLine(line)
         } catch (error) {
-          options.log?.(`BuildDog RPC frame failed: ${error instanceof Error ? error.message : String(error)}`)
+          options.log?.(`BuildDog RPC frame failed: ${errorMessage(error)}`)
           bye('internal_error', copy.server.rpc.studioRpcConnection.buildDogCouldNotHandleThat, 1_000)
           return
         }

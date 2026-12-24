@@ -1,13 +1,7 @@
-import type {
-  StudioAgentSettingsMethod,
-  StudioAgentSettingsMethodMap,
-  StudioGrant,
-  StudioHandlerOf,
-} from '../../../packages/studio-protocol/src/public'
+import type { StudioAgentSettingsMethodMap, StudioGrant } from '../../../packages/studio-protocol/src/public'
 import type { CliRuntimes } from '../../main/cli-runtimes'
 import type { StudioAgentSettings } from '../agent-settings/agent-settings-domain'
-import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
-import { copy } from '../../shared/copy'
+import { serve, unknownFolder, type FamilyHandlers, type MayName } from './studio-rpc-answers'
 
 // The router's answers to `cliRuntimes.*`, `cliVersions.*`, `cliModels.*`,
 // `launchSettings.*`, `customAgents.*`, `personSettings.apply`, `textGeneration.*` and `commitMessage.*`: each method's
@@ -17,100 +11,67 @@ import { copy } from '../../shared/copy'
 // owner names only inside the folders Studio knows, and its draft is keyed by
 // the client, so one client never stops another's.
 
-type Asking = { grant: StudioGrant; context: StudioRequestContext }
-
-export type StudioAgentSettingsHandlers = {
-  readonly [M in StudioAgentSettingsMethod]: StudioHandlerOf<StudioAgentSettingsMethodMap[M], Asking>
-}
-
-export type StudioAgentSettingsHandlerOptions = {
-  /** The CLIs on this machine; without them, `cliRuntimes.*` and `cliVersions.*` are answered `unavailable`. */
-  runtimes?: CliRuntimes
-  /** The launch settings and the CLIs' texts; without them, the rest are answered `unavailable`. */
-  settings?: StudioAgentSettings
-  /** Whether the asker may name this folder to read or write there: any, for an owner's own connection; else one Studio knows for it. */
-  mayName(path: string, asking: Asking, purpose: StudioPathPurpose): Promise<boolean>
-}
-
-const UNKNOWN_FOLDER = copy.server.rpc.studioAgentSettings.thatFolderIsNotOne
-
-const unserved = (method: StudioAgentSettingsMethod) =>
-  ({
-    ok: false,
-    error: { code: 'unavailable', message: copy.server.rpc.studioAgentSettings.thisBuildDogDoesNotServe(method) },
-  }) as const
-
-function ok<T>(result: T): { ok: true; result: T } {
-  return { ok: true, result }
-}
-
 export function createStudioAgentSettingsHandlers(
-  options: StudioAgentSettingsHandlerOptions,
-): StudioAgentSettingsHandlers {
-  const { runtimes, settings } = options
+  /** The CLIs on this machine; without them, `cliRuntimes.*` and `cliVersions.*` are answered `unavailable`. */
+  runtimes: CliRuntimes | undefined,
+  /** The launch settings and the CLIs' texts; without them, the rest are answered `unavailable`. */
+  settings: StudioAgentSettings | undefined,
+  mayName: MayName,
+): FamilyHandlers<StudioAgentSettingsMethodMap> {
+  const customAgents = settings?.customAgents
   const draftKey = (grant: StudioGrant, draftId: string) => `${grant.clientId}:${draftId}`
   return {
-    'cliRuntimes.detect': async ({ cli, runtime }) =>
-      runtimes ? ok(await runtimes.detect(cli, runtime)) : unserved('cliRuntimes.detect'),
-    'cliRuntimes.installMethods': async ({ cli, runtime }) =>
-      runtimes ? ok({ methods: await runtimes.installMethods(cli, runtime) }) : unserved('cliRuntimes.installMethods'),
-    'cliRuntimes.install': async ({ cli, methodId, runtime }) =>
-      runtimes ? ok(await runtimes.install({ cli, methodId }, runtime)) : unserved('cliRuntimes.install'),
-    'cliRuntimes.update': async ({ cli, runtime }) =>
-      runtimes ? ok(await runtimes.update(cli, runtime)) : unserved('cliRuntimes.update'),
-    'cliRuntimes.updateAll': async () =>
-      runtimes ? ok(await runtimes.updateAll()) : unserved('cliRuntimes.updateAll'),
-    'cliVersions.advisories': async (input) =>
-      runtimes ? ok(await runtimes.advisories(input)) : unserved('cliVersions.advisories'),
+    'cliRuntimes.detect': ({ cli, runtime }) =>
+      serve('cliRuntimes.detect', runtimes, (clis) => clis.detect(cli, runtime)),
+    'cliRuntimes.installMethods': ({ cli, runtime }) =>
+      serve('cliRuntimes.installMethods', runtimes, async (clis) => ({
+        methods: await clis.installMethods(cli, runtime),
+      })),
+    'cliRuntimes.install': ({ cli, methodId, runtime }) =>
+      serve('cliRuntimes.install', runtimes, (clis) => clis.install({ cli, methodId }, runtime)),
+    'cliRuntimes.update': ({ cli, runtime }) =>
+      serve('cliRuntimes.update', runtimes, (clis) => clis.update(cli, runtime)),
+    'cliRuntimes.updateAll': () => serve('cliRuntimes.updateAll', runtimes, (clis) => clis.updateAll()),
+    'cliVersions.advisories': (input) => serve('cliVersions.advisories', runtimes, (clis) => clis.advisories(input)),
     'cliVersions.setEnabled': ({ enabled }) =>
-      runtimes ? ok({ enabled: runtimes.setVersionChecksEnabled(enabled) }) : unserved('cliVersions.setEnabled'),
+      serve('cliVersions.setEnabled', runtimes, (clis) => ({ enabled: clis.setVersionChecksEnabled(enabled) })),
 
-    'cliModels.discover': async (input) =>
-      settings ? ok(await settings.discoverModels(input)) : unserved('cliModels.discover'),
-    'launchSettings.get': async () => (settings ? ok(await settings.launchSettings()) : unserved('launchSettings.get')),
-    'launchSettings.update': async ({ patch }) =>
-      settings ? ok(await settings.updateLaunchSettings(patch)) : unserved('launchSettings.update'),
-    'personSettings.apply': ({ settings: chosen }) => {
-      if (!settings?.applyPersonSettings) return unserved('personSettings.apply')
-      settings.applyPersonSettings(chosen)
-      return ok({})
-    },
-    'personSettings.held': () => (settings ? ok(settings.heldSettings()) : unserved('personSettings.held')),
-    'customAgents.list': async () =>
-      settings?.customAgents ? ok({ agents: await settings.customAgents.list() }) : unserved('customAgents.list'),
-    'customAgents.save': async ({ agent }) =>
-      settings?.customAgents ? ok(await settings.customAgents.save(agent)) : unserved('customAgents.save'),
-    'mcpServers.save': async ({ server }) =>
-      settings?.mcpServerForm ? ok(await settings.mcpServerForm.save(server)) : unserved('mcpServers.save'),
-    'customAgents.registry': async () =>
-      settings?.customAgents ? ok(await settings.customAgents.registry()) : unserved('customAgents.registry'),
+    'cliModels.discover': (input) => serve('cliModels.discover', settings, (own) => own.discoverModels(input)),
+    'launchSettings.get': () => serve('launchSettings.get', settings, (own) => own.launchSettings()),
+    'launchSettings.update': ({ patch }) =>
+      serve('launchSettings.update', settings, (own) => own.updateLaunchSettings(patch)),
+    'personSettings.apply': ({ settings: chosen }) =>
+      serve('personSettings.apply', settings?.applyPersonSettings, (apply) => {
+        apply(chosen)
+        return {}
+      }),
+    'personSettings.held': () => serve('personSettings.held', settings, (own) => own.heldSettings()),
+    'customAgents.list': () => serve('customAgents.list', customAgents, async (own) => ({ agents: await own.list() })),
+    'customAgents.save': ({ agent }) => serve('customAgents.save', customAgents, (own) => own.save(agent)),
+    'mcpServers.save': ({ server }) => serve('mcpServers.save', settings?.mcpServerForm, (form) => form.save(server)),
+    'customAgents.registry': () => serve('customAgents.registry', customAgents, (own) => own.registry()),
     // Installing what is installed at that version already changes nothing, so a retried command needs no record.
-    'customAgents.install': async ({ agentId, version }) =>
-      settings?.customAgents
-        ? ok(await settings.customAgents.install(agentId, version))
-        : unserved('customAgents.install'),
+    'customAgents.install': ({ agentId, version }) =>
+      serve('customAgents.install', customAgents, (own) => own.install(agentId, version)),
     // Removing one that is gone removes nothing, so a retried command needs no record of its first answer.
-    'customAgents.remove': async ({ id }) =>
-      settings?.customAgents ? ok(await settings.customAgents.remove(id)) : unserved('customAgents.remove'),
-    'textGeneration.setSettings': ({ settings: chosen }) => {
-      if (!settings) return unserved('textGeneration.setSettings')
-      settings.setTextGenerationSettings(chosen)
-      return ok({})
-    },
-    'textGeneration.chatTitle': async (request) =>
-      settings ? ok(await settings.chatTitle(request)) : unserved('textGeneration.chatTitle'),
+    'customAgents.remove': ({ id }) => serve('customAgents.remove', customAgents, (own) => own.remove(id)),
+    'textGeneration.setSettings': ({ settings: chosen }) =>
+      serve('textGeneration.setSettings', settings, (own) => {
+        own.setTextGenerationSettings(chosen)
+        return {}
+      }),
+    'textGeneration.chatTitle': (request) =>
+      serve('textGeneration.chatTitle', settings, (own) => own.chatTitle(request)),
     'commitMessage.draft': async ({ draftId, ...request }, asking) => {
-      if (!settings) return unserved('commitMessage.draft')
-      if (!(await options.mayName(request.repoRoot, asking, 'read')))
-        return { ok: false, error: { code: 'not_found', message: UNKNOWN_FOLDER } }
-      return ok(
-        await settings.draftCommitMessage(request, draftId === undefined ? null : draftKey(asking.grant, draftId)),
+      if (settings && !(await mayName(request.repoRoot, asking, 'read'))) return unknownFolder()
+      return serve('commitMessage.draft', settings, (own) =>
+        own.draftCommitMessage(request, draftId === undefined ? null : draftKey(asking.grant, draftId)),
       )
     },
-    'commitMessage.cancel': ({ draftId }, { grant }) => {
-      if (!settings) return unserved('commitMessage.cancel')
-      settings.cancelCommitMessage(draftKey(grant, draftId))
-      return ok({})
-    },
+    'commitMessage.cancel': ({ draftId }, { grant }) =>
+      serve('commitMessage.cancel', settings, (own) => {
+        own.cancelCommitMessage(draftKey(grant, draftId))
+        return {}
+      }),
   }
 }
