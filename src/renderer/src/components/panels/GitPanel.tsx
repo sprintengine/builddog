@@ -2663,7 +2663,6 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
             projectRoot={(workspace ? workspaceProjectRoot(workspace) : null) ?? mainRepoRoot ?? repoRoot}
             currentBranch={branches?.current ?? null}
             branchOptions={branchOptions.map((branch) => branch.name)}
-            mode="tab"
             onChanged={refreshAll}
           />
         </TabPanel>
