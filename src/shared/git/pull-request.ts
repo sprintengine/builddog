@@ -109,12 +109,6 @@ export function groupPullRequests(list: readonly BranchPullRequest[]): {
   }
 }
 
-/** Every pull request other than the primary, newest first — the tooltip's "Earlier:" lines. */
-export function earlierPullRequests(list: readonly BranchPullRequest[]): BranchPullRequest[] {
-  const primary = primaryPullRequest(list)
-  return [...list].sort(newestFirst).filter((pr) => pr !== primary)
-}
-
 /**
  * The pull request Studio is watching for this list's conversation, if any:
  * an open one on GitHub its agent asked to have watched. What makes a chat

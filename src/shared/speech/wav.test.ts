@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest'
 
-import { downsampleSpeech, encodeSpeechWav, floatToPcm16, isSpeechWav, pcm16ToWav, readSpeechWav } from './wav'
+import { floatToPcm16, isSpeechWav, pcm16ToWav, readSpeechWav } from './wav'
 
 test('a recording becomes a 16 kHz mono 16-bit WAV whose header reads back the same', () => {
-  const second = new Float32Array(48_000).map((_, index) => Math.sin(index / 10) * 0.5)
-  const wav = encodeSpeechWav(second, 48_000)
+  const second = new Float32Array(16_000).map((_, index) => Math.sin(index / 10) * 0.5)
+  const wav = pcm16ToWav(floatToPcm16(second))
   const info = readSpeechWav(wav)
   expect(isSpeechWav(info)).toBe(true)
   expect(info).toMatchObject({ sampleRate: 16_000, channels: 1, bitsPerSample: 16, dataOffset: 44 })
@@ -15,11 +15,6 @@ test('a recording becomes a 16 kHz mono 16-bit WAV whose header reads back the s
 
 test('samples are clamped into 16-bit PCM', () => {
   expect([...floatToPcm16(new Float32Array([-2, -1, 0, 1, 2]))]).toEqual([-32768, -32768, 0, 32767, 32767])
-})
-
-test('a recording already at 16 kHz is not resampled', () => {
-  const input = new Float32Array([0.1, 0.2, 0.3])
-  expect(downsampleSpeech(input, 16_000)).toBe(input)
 })
 
 test('a header that is not 16 kHz mono 16-bit PCM is read, and is not taken', () => {
