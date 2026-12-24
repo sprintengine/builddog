@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ConversationToolDetail } from '../../../../shared/conversation-runtime'
 import { deriveEditHunks, editPreviewSources } from '../../../../shared/conversation/editHunks'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import { environmentRefusal, withEnvironmentStudio } from '../../studio/environmentStudio'
 import { conversationTransportOfKey } from '../panels/agentChat/environmentChat'
 import type { DiffSource } from './diffSource'
@@ -66,10 +67,7 @@ export function useEditDiffSource(request: string): DiffSource {
       if (!cancelled) setRead((last) => ({ loaded, revision: last.revision + 1 }))
     }
     if (!input) done({ failure: copy.auxWindows.auxWindowApp.unknownAuxiliaryWindow })
-    else
-      void readEdit(input).then(done, (error: unknown) =>
-        done({ failure: error instanceof Error ? error.message : String(error) }),
-      )
+    else void readEdit(input).then(done, (error: unknown) => done({ failure: errorMessage(error) }))
     return () => {
       cancelled = true
     }

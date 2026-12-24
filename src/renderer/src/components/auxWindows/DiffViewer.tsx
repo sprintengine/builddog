@@ -105,6 +105,7 @@ import {
   type EditorTreePrefs,
 } from './editorTreePrefs'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // The diff viewer: the changed-file list, a read-only Monaco DiffEditor, and
 // hunk navigation that flows across files. Two hosts render it — the
@@ -1344,7 +1345,7 @@ export function DiffSourceViewer({
         }
         await include.refresh()
       } catch (error) {
-        setBandError(error instanceof Error ? error.message : appCopy.auxWindows.diffViewer.couldNotChangeWhatIs)
+        setBandError(errorMessage(error, appCopy.auxWindows.diffViewer.couldNotChangeWhatIs))
       } finally {
         // The refresh above awaits a completed `git status`, so by here the
         // truth is on screen: drop the optimistic value unconditionally rather

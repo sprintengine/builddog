@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 import { describeUnreadPlugin, OFFICIAL_PLUGINS_SKILL_SOURCE_ID } from '../../../../../shared/skills'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { selectActiveWorkspace } from '../../../store/windowChatViews'
@@ -94,7 +95,7 @@ function PluginsBody() {
       setAdded((previous) => new Set(previous).add(rowKey(row)))
       sources.refreshInstalled()
     } catch (cause) {
-      setProblem(words.couldNotAdd(row.name, cause instanceof Error ? cause.message : String(cause)))
+      setProblem(words.couldNotAdd(row.name, errorMessage(cause)))
     } finally {
       setBusy(null)
     }

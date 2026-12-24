@@ -4,6 +4,7 @@ import { agentSignInName } from '../../../../../../packages/client-runtime/src/p
 import type { AgentSetupMode } from '../../../../../../packages/studio-protocol/src/public'
 import { agentConfigRuntimeOfCli } from '../../../../../shared/agent-config-runtimes'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 import type { AgentCliAvailabilityMap, PluginCatalogEntry } from '../../../../../shared/workspace'
 import { readWindowAgentSetup, readWindowAgentSignIns } from '../../../studio/agentSetupImport'
 import { cancelForgeSignIn, pasteSignInCode, startAgentSignIn, waitForForgeSignIn } from '../../../studio/forgeSetup'
@@ -136,14 +137,14 @@ function useAgentSignIns(setup: AgentSetupMode) {
       setDone((previous) => [...previous.filter((other) => other !== key), key])
     } catch (error) {
       running.current.delete(cli)
-      put(cli, { kind: 'failed', message: error instanceof Error ? error.message : String(error) })
+      put(cli, { kind: 'failed', message: errorMessage(error) })
     }
   }
 
   const paste = (cli: string, id: string, code: string) => {
     if (!code.trim()) return
     void pasteSignInCode(id, code.trim()).catch((error: unknown) =>
-      put(cli, { kind: 'failed', message: error instanceof Error ? error.message : String(error) }),
+      put(cli, { kind: 'failed', message: errorMessage(error) }),
     )
   }
 

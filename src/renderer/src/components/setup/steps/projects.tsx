@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 import { normalizeFolderKey } from '../../../../../shared/project-hue'
 import { normalizeRecentWorkspaceFolders } from '../../../store/slices/settingsSlice'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -70,7 +71,7 @@ function ProjectsBody() {
     try {
       path = await window.api.openDir()
     } catch (error) {
-      setAddError(words.addFolderFailed(error instanceof Error ? error.message : String(error)))
+      setAddError(words.addFolderFailed(errorMessage(error)))
       return
     }
     if (!path) return
