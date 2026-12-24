@@ -2076,7 +2076,6 @@ function ConversationChatBodyAt({
       // tells the agent where each is, the bubble draws them as cards, and
       // the text stays what the person typed.
       const files = attachedFilesOf(metadata.files)
-      const putBack = (current: string) => (restoreAhead ? restoreRefusedText(current, text) : current || text)
       if (
         (!text &&
           turnAttachments.length === 0 &&
@@ -2139,13 +2138,25 @@ function ConversationChatBodyAt({
       unlandedDraftSendsRef.current.set(localTurnId, draftSend)
       const activeSession = await ensureSession()
       const thisSend = { text, attachments: turnAttachments, metadata }
-      if (!activeSession) {
-        unlandedDraftSendsRef.current.delete(localTurnId)
-        finishDraftSend(draftSend, false)
-        // The turn never left: its bubble comes down with the text going back.
+      const takeDownBubble = () => {
         setUserTurns((current) => current.filter((turn) => turn.id !== localTurnId))
         setTurnRequestedAt(null)
         if (pendingUserScrollIdRef.current === `user:${localTurnId}`) pendingUserScrollIdRef.current = null
+      }
+      // The turn never left: its bubble comes down with what it held going back
+      // to the composer, its images unless new ones are staged there already.
+      const giveBack = () => {
+        takeDownBubble()
+        if (!fromDraft) {
+          setDraft((current) => (restoreAhead ? restoreRefusedText(current, text) : current || text))
+          setDraftMetadata((current) => metadataAhead(metadata, current))
+        }
+        if (turnAttachments.length) setAttachments((current) => (current.length ? current : turnAttachments))
+      }
+      if (!activeSession) {
+        unlandedDraftSendsRef.current.delete(localTurnId)
+        finishDraftSend(draftSend, false)
+        giveBack()
         // The session's own failure is already on the line; it is this send's.
         setActionError((current) => {
           const message = composerErrorMessage(current)
@@ -2154,15 +2165,6 @@ function ConversationChatBodyAt({
         sendInFlightRef.current = false
         setSendInFlight(false)
         setPending(null)
-        if (!fromDraft) {
-          setDraft(putBack)
-          setDraftMetadata((current) => metadataAhead(metadata, current))
-        }
-        // The turn never left, so hand the staged images back rather than make
-        // the user re-attach them — unless they already staged new ones.
-        if (turnAttachments.length > 0) {
-          setAttachments((current) => (current.length === 0 ? turnAttachments : current))
-        }
         return false
       }
       newChatAgentStarted(agentId, agentRef.current)
@@ -2201,33 +2203,19 @@ function ConversationChatBodyAt({
           result.code === 'busy' &&
           onBusy?.('retryAfterMs' in result ? result.retryAfterMs : undefined)
         ) {
-          setUserTurns((current) => current.filter((turn) => turn.id !== localTurnId))
-          setTurnRequestedAt(null)
-          if (pendingUserScrollIdRef.current === `user:${localTurnId}`) pendingUserScrollIdRef.current = null
+          takeDownBubble()
           return true
         }
         // A failed send keeps the mode and effort the user chose. Rolling them
         // back would quietly turn a plan-mode resend into one that can write.
         if (!result.ok) {
           setActionError({ message: result.message, retry: thisSend })
-          setUserTurns((current) => current.filter((turn) => turn.id !== localTurnId))
-          setTurnRequestedAt(null)
-          if (turnAttachments.length) setAttachments((current) => (current.length ? current : turnAttachments))
-          if (!fromDraft) {
-            setDraft(putBack)
-            setDraftMetadata((current) => metadataAhead(metadata, current))
-          }
+          giveBack()
         }
         return result.ok
       } catch (err) {
         finishDraftSend(draftSend, false)
-        setUserTurns((current) => current.filter((turn) => turn.id !== localTurnId))
-        setTurnRequestedAt(null)
-        if (!fromDraft) {
-          setDraft(putBack)
-          setDraftMetadata((current) => metadataAhead(metadata, current))
-        }
-        if (turnAttachments.length) setAttachments((current) => (current.length ? current : turnAttachments))
+        giveBack()
         setActionError({
           message: errorMessage(err, appCopy.panels.agentChatView.couldNotSendTheMessage),
           retry: thisSend,
