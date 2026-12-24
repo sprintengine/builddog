@@ -7,7 +7,7 @@ import type { StudioBrowserTabs } from '../processes/browser-tabs'
 import type { StudioResidents } from '../rpc/studio-residents'
 import type { StudioContainerChats } from '../rpc/studio-rpc-types'
 
-import { logUnder } from './diagnostic-log'
+import { log } from './diagnostic-log'
 import {
   conversationStartedBy,
   createStudioConversationBackend,
@@ -166,7 +166,7 @@ export function createStudioRpc(
   // started it are written into the folders that its agents read
   // (container-setups.ts). Anywhere else there is none.
   const containerSetups = createContainerSetupReceiver({
-    log: logUnder('Agent setup', { level: 'warning' }),
+    log: log('Agent setup', { level: 'warning' }),
   })
   // The places that the owner's machines share (shared-places-service.ts): a
   // desktop's, since only a desktop pairs with other machines and holds a
@@ -414,7 +414,7 @@ export function createStudioRpc(
         deviceMayName: async (folder) => (await confineToRoots(folder, projectFolders(core.workspaceRegistry))).ok,
       },
     }),
-    log: logUnder('Local app socket', { level: 'warning' }),
+    log: log('Local app socket', { level: 'warning' }),
   })
   // A chat a paired device or app started runs its extensions' hooks as that
   // client, read as it stands at each hook (hook-invokers.ts).
@@ -495,7 +495,7 @@ function createDesktopHomeMachine(
       }
     },
     ...(onSetupsWritten ? { onSetupsWritten } : {}),
-    log: logUnder('Home machine', { level: 'warning' }),
+    log: log('Home machine', { level: 'warning' }),
   })
 }
 
@@ -621,18 +621,18 @@ function startSharedPlaces(
           mesh.forget(connection.id)
       options.forgottenPlace?.(record.id)
     },
-    log: logUnder('Shared places', { level: 'warning' }),
+    log: log('Shared places', { level: 'warning' }),
   })
   // The background half: asks to be introduced to each machine on the tailnet
   // that the list names and that this one has no pairing with, except a
   // machine that the person removed here.
-  const removed = createRemovedPlaces({ dataDir, log: logUnder('Introductions', { level: 'warning' }) })
+  const removed = createRemovedPlaces({ dataDir, log: log('Introductions', { level: 'warning' }) })
   const introductions = createIntroductionDriver({
     environmentId,
     places,
     mesh: () => gateway.mesh(),
     removed: () => removed.list(),
-    log: logUnder('Introductions', { level: 'warning' }),
+    log: log('Introductions', { level: 'warning' }),
   })
   options.ownPlaces?.((own) => void places.setOwn(own))
   const learnedPlaces = options.learnedPlaces

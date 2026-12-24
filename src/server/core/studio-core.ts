@@ -93,7 +93,7 @@ import { createHookInvokers } from '../extensions/hooks/hook-invokers'
 import { activeInvoker } from '../../main/module-host/extension-invocation'
 import { ConversationRuntime, type ConversationRuntimeOptions } from '../../main/conversation-runtime'
 import { writeDiagnosticLog } from '../../main/diagnostics-service'
-import { logUnder, warnUnder } from './diagnostic-log'
+import { log } from './diagnostic-log'
 import { createGitWorktree, getGitRepoRoot } from '../../main/git'
 import { listGitWorktrees } from '../../main/git-worktree-list'
 import { startedDependencyInstall } from '../../main/worktree-pool/dependency-install'
@@ -441,7 +441,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       },
       current: (distro) => wslServersForHosts?.manager.current(distro) ?? null,
     },
-    logUnder('WSL terminal agents', { source: 'terminal' }),
+    log('WSL terminal agents', { source: 'terminal' }),
   )
   const hosts = createHostRegistry({
     readHostSettings: () => agentLaunchSettings.get().hosts,
@@ -551,7 +551,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       ? options.wslServers({ readHostSettings: () => agentLaunchSettings.get().hosts })
       : null
   const wslTerminalSessions: WslTerminalSessions | null = wslServers
-    ? createWslTerminalSessions(wslServers.manager, logUnder('WSL terminal agents', { source: 'terminal' }))
+    ? createWslTerminalSessions(wslServers.manager, log('WSL terminal agents', { source: 'terminal' }))
     : null
   if (wslServers) {
     wslServersForHosts = wslServers
@@ -674,7 +674,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
             const [deleted] = await worktrees.settledChatDeletion('ui').delete([workspaceId])
             return deleted?.ok ? { ok: true } : { ok: false, message: deleted?.message ?? '' }
           },
-          log: logUnder("The agents' computer", { level: 'warning' }),
+          log: log("The agents' computer", { level: 'warning' }),
         })
       : null
   // Who started an agent here, as its record keeps it.
@@ -749,7 +749,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     earlierUse: () =>
       databaseExisted || workspaceRegistry.getRecords().some((record) => Object.keys(record.agents ?? {}).length > 0),
     recentSessions: (since) => recentChatSessions(since),
-    log: logUnder('Agent setup import', { level: 'warning', source: 'agents' }),
+    log: log('Agent setup import', { level: 'warning', source: 'agents' }),
   })
   // The sessions of BuildDog's own chats that ran in the last week and have
   // no setup on record yet, which ran in the global folders. A terminal chat
@@ -880,7 +880,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       database,
       folderOf: (workspaceId) => workspaceRegistry.getRecord(workspaceId)?.folderPath?.trim() || null,
       moveFolder: moveConversationStorage,
-      log: logUnder('Conversation move', { level: 'warning' }),
+      log: log('Conversation move', { level: 'warning' }),
     })
       .catch((error: unknown) => {
         console.warn(
@@ -1116,7 +1116,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       followRelayedAgentState(
         connection,
         (line) => listener.ingestLine(line),
-        logUnder('WSL terminal agents', { source: 'terminal' }),
+        log('WSL terminal agents', { source: 'terminal' }),
       ),
     )
   }
@@ -1153,14 +1153,14 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   const firstMessages = createPendingFirstMessages({
     database,
     imagesRoot: join(dataDir, FIRST_MESSAGE_IMAGES_DIRNAME),
-    warn: logUnder('New chats', { level: 'warning' }),
+    warn: log('New chats', { level: 'warning' }),
   })
   // What nothing points at any more, removed in the background once per start.
   if (dataDirLock)
     void sweepDataFolder({
       dataDir,
       firstMessages,
-      log: logUnder('Data folder'),
+      log: log('Data folder'),
     })
   // Starting a chat for a caller with no window to start it in (a paired
   // machine's New chat, `conversation.create`, a module). The record goes
@@ -1254,7 +1254,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // The same installer a terminal launch's skill-at-spawn uses, into the
     // folder the chat works in (a run's worktree when it has one).
     ensureSkillInstalled: (workingRoot, skillId) => ensureSkillInstalled(workingRoot, skillId),
-    warn: logUnder('Chat launch', { level: 'warning' }),
+    warn: log('Chat launch', { level: 'warning' }),
   })
 
   // The OpenCode and Grok sessions that the chats here run, kept so that the
@@ -1321,7 +1321,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       agentLaunchSettings.get().machineMarks?.[LOCAL_MACHINE_MARK_ID]?.name?.trim() || shortHostName(readHostName()),
     installed: (cli) =>
       knownCliAvailability({ cliRuntimes: agentLaunchSettings.get().cliRuntimes })[cli]?.installed !== false,
-    log: logUnder('Chat transfer', { level: 'warning' }),
+    log: log('Chat transfer', { level: 'warning' }),
   })
 
   // A chat whose CLI does not go on by itself when the agents it left working
@@ -1366,14 +1366,14 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       workspaceRemoved: (workspaceId) => isWorkspaceTombstoned(workspaceRegistry.getTombstones(), workspaceId),
       // Called only once a wake goes, long after the core is composed.
       createHost: (hostOptions) => createConversationHost(hostOptions),
-      log: logUnder('Pull request watch'),
+      log: log('Pull request watch'),
     }),
     // An open pull request is probed every couple of minutes while a window
     // is in front, and far less often while none is.
     // A watch whose read fails for want of `gh` here holds, and says so.
     recordOptions: { focus: powerActivity, ghLacking: (reason) => readiness.ghLacking(reason) },
     workspaceFolder: (workspaceId) => workspaceRegistry.getRecord(workspaceId)?.folderPath ?? null,
-    log: warnUnder('Pull request record'),
+    log: log('Pull request record', { level: 'warning' }),
   })
 
   // The local servers the conversations' agents started (local-server-domain.ts):
@@ -1393,7 +1393,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // Read from the registry's tombstones rather than from a missing record:
     // a registry that failed to load is not a person removing every workspace.
     workspaceRemoved: (workspaceId) => isWorkspaceTombstoned(workspaceRegistry.getTombstones(), workspaceId),
-    log: warnUnder('Local servers'),
+    log: log('Local servers', { level: 'warning' }),
   })
   // What this machine's agents started and left running (agent-process-domain.ts):
   // read from the processes themselves on each ask, where the agents run.
@@ -1409,7 +1409,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       if (agentId && !record.agents[agentId]) return false
       return true
     },
-    log: warnUnder('Agent processes'),
+    log: log('Agent processes', { level: 'warning' }),
   })
   // A removed workspace's servers go with it, whichever door removed it.
   const stopPruningLocalServers = workspaceRegistry.subscribe(() => void localServers.prune())
@@ -1549,7 +1549,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // A window's own Settle and Snooze: an agent at work, not one waiting on the person.
     onlyTurnOf: onlyOwnTurn,
     messageWaiting: messageWaitingIn,
-    log: logUnder('Conversation settle'),
+    log: log('Conversation settle'),
     // The transcripts' index too, as the list reads it: after a restart a
     // chat-only conversation's finishes are on record only there.
     latestChatTurnEnd: async (workspaceId) => {
@@ -1614,7 +1614,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       await workspaceSyncService.whenWritten()
       await endChatMove(database, workspaceId)
     },
-    log: logUnder('Conversation move'),
+    log: log('Conversation move'),
   })
   conversations.onEvent((event) => conversationMove.onConversationEvent(event))
 
@@ -1653,7 +1653,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
     onResume: (listener) => powerActivity.onResume(listener),
     shownElsewhere: options.role !== 'desktop',
-    log: logUnder('Rest sweep'),
+    log: log('Rest sweep'),
   })
   settlement.start()
   // The usage limits, read again when somebody looks at them and the last
@@ -1842,7 +1842,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       else subagents.fail(chat, result.message ?? copy.server.core.studioCore.theResumeDidNotReach)
     },
     stopAskedAt: (sessionId) => conversationRuntime.stopAskedAt(sessionId),
-    log: logUnder('Usage limits'),
+    log: log('Usage limits'),
   })
   // Read once: the person's settings wait on it, in either direction (below).
   const usageLimitResumesRead = usageLimitResumes.start()
@@ -2011,7 +2011,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     workspaceRecord: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
     enabledByDefault: () => effectiveAgentLaunchSettings(agentLaunchSettings.get()).autoCompactChats,
     createHost: (hostOptions) => createConversationHost(hostOptions),
-    log: logUnder('Auto compact'),
+    log: log('Auto compact'),
   })
   // The files a chat's agent showed the person in the chat (`file.view`),
   // which the person saves from the chat (`fileViews.*`): kept here, beside
@@ -2040,7 +2040,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       selfCompactHost ??= createConversationHost({ origin: AGENT_COMPACT_ORIGIN })
       return sendStudioCompaction(selfCompactHost, session, commandId)
     },
-    log: logUnder('Conversation compact'),
+    log: log('Conversation compact'),
   })
   conversations.onEvent((event) => selfCompact.onConversationEvent(event))
   retireDogChat({
@@ -2066,7 +2066,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     workspaceRecord: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
     createHost: () => createConversationHost(),
     resumesFirst: (chat) => usageLimitResumes.restartResumeDue(chat),
-    log: logUnder('Scheduled messages'),
+    log: log('Scheduled messages'),
   })
   void scheduledMessages.start()
   // A person's Stop on a session holds back what waits in its chat.
@@ -2102,7 +2102,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const listed = conversations.listSessions({ workspaceId, agentId })
       return (listed.ok ? listed.sessions : []).some((session) => conversationTurnOpen(session))
     },
-    log: logUnder('Agent surfaces'),
+    log: log('Agent surfaces'),
   })
   conversations.onEvent((event) => {
     if (event.type === 'turn_completed' || event.type === 'turn_failed' || event.type === 'session_closed')
@@ -2129,7 +2129,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       return record.settledAt ? 'rest' : 'open'
     },
     waitingChanged: (chat) => conversationRuntime.personAwaitedChanged(chat),
-    log: logUnder('Agent secrets', { level: 'warning' }),
+    log: log('Agent secrets', { level: 'warning' }),
   })
   secretAwaitedSince = agentSecrets.waitingSince
   // Once the kept asks are read: a sub-agent that waits on one was not cut off
@@ -2206,7 +2206,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const key = host.resolveKey(chat.workspaceId, chat.agentId)
       return key ? host.sentBefore(key, FIRST_MESSAGE_CLIENT_ID, commandId) : true
     },
-    warn: logUnder('New chats', { level: 'warning' }),
+    warn: log('New chats', { level: 'warning' }),
   }).catch(() => undefined)
   const stopFollowingScheduledMessages = [
     powerActivity.onResume(() => scheduledMessages.wake()),
@@ -2322,7 +2322,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       }
       return null
     },
-    log: logUnder('Chat title not generated', { source: 'agents' }),
+    log: log('Chat title not generated', { source: 'agents' }),
   })
 
   // The person's settings (shared/person-settings.ts). A desktop hands them to
@@ -2361,7 +2361,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
             get: () => usageLimitResumes.state().autoResume,
             turnOn: () => void usageLimitResumes.update({ kind: 'auto', enabled: true }),
           },
-          log: logUnder('Settings on other machines', { source: 'agents' }),
+          log: log('Settings on other machines', { source: 'agents' }),
         })
       : null
   // Which of each owned server's chats this desktop's windows have in front,
@@ -2374,7 +2374,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
             ...(shownChatIdsByRoute(workspaceRegistry.getState()).get(canonicalRoute(route)) ?? []),
           ],
           onChanged: (listener) => workspaceRegistry.subscribe(listener),
-          log: logUnder('Rest sweep'),
+          log: log('Rest sweep'),
         })
       : null
   /** A server that this desktop owns has connected: it is handed what it needs from the desktop. */

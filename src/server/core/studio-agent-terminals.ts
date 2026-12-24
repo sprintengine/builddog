@@ -21,7 +21,7 @@ import { resolveCheckoutForCwd, type ResolvedCheckoutFacts } from '../../main/ch
 import { cliResumeCapabilities } from '../../main/cli-resume-capabilities'
 import { chatHandoffStart, createConversationTerminalHandoff } from '../../main/conversation-terminal-handoff'
 import { writeDiagnosticLog } from '../../main/diagnostics-service'
-import { logUnder } from './diagnostic-log'
+import { log } from './diagnostic-log'
 import { newestSessionOf } from './conversation-backend'
 import type { AgentLaunchSettingsStore } from '../../main/launch-settings-store'
 import { createLaunchedAgentRegistration, withLaunchedAgentRegistration } from '../../main/launched-agent-registration'
@@ -326,7 +326,7 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
     },
     // Kept across a restart: a parent still hears of a child the quit stopped.
     storage: launchNoticesDatabaseStorage(deps.database),
-    log: logUnder('Launch notices'),
+    log: log('Launch notices'),
   })
   deps.subagents.onStopped((chat) => launchNotices.subagentStopped(chat))
   void launchNotices.restore()
