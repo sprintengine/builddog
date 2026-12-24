@@ -1924,7 +1924,10 @@ function WorkspaceSidebar({
         // The "New" divider weighs the environment's visit clock, as its list
         // said it before this opening's first stamp, against the replies it timed.
         opened: () => noteChatOpened(layerId, row.lastVisitedAt, Date.now()),
-        left: () => noteChatLeft(layerId),
+        left: () => {
+          noteChatLeft(layerId)
+          if (unreadOnLeaveRef.current.delete(row.key)) changeRemoteChat(row, { kind: 'mark-unread' })
+        },
       }
     }
     // This computer's chat, as its own Studio lists it: the visit is asked
@@ -1956,7 +1959,15 @@ function WorkspaceSidebar({
         if (unreadOnLeaveRef.current.delete(workspace.id)) markWorkspaceUnread(workspace.id)
       },
     }
-  }, [frontWorkspaceId, workspaces, drawnRemote, listedRows, conversationsByWorkspaceId, markWorkspaceUnread])
+  }, [
+    frontWorkspaceId,
+    workspaces,
+    drawnRemote,
+    listedRows,
+    conversationsByWorkspaceId,
+    markWorkspaceUnread,
+    changeRemoteChat,
+  ])
   useVisitStamp(visitTarget, windowActive && !newChatOpen)
 
   // Mark unread moves the chat's visit clock back to just before its latest
@@ -1967,15 +1978,19 @@ function WorkspaceSidebar({
   // chat has finished a turn and the row is not already marked. The chat in
   // front is marked as the person leaves it, since looking at it is what
   // reads it. A chat followed from a paired machine keeps its read state
-  // there, so it is not offered for one.
-  //
-  // A chat followed from a paired machine keeps its read state there, so it
-  // is marked there, where the machine takes it (`chat-lifecycle`); the
-  // chat in front is not offered, since its visit is stamped there every few
-  // seconds while it is on screen.
+  // there, so it is marked there, where the machine takes it
+  // (`chat-lifecycle`).
   const canMarkWorkspaceUnread = (workspace: Workspace): boolean => {
     if (unseenDoneIds.has(workspace.id) || unreadOnLeaveRef.current.has(workspace.id)) return false
     return latestFinishOf(workspace, conversationsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATIONS) !== null
+  }
+  const canMarkRemoteUnread = (conversation: RemoteConversation): boolean =>
+    !conversation.lastKnown &&
+    !unreadOnLeaveRef.current.has(conversation.key) &&
+    canMarkRemoteConversationUnread(conversation, now)
+  const markRemoteUnread = (conversation: RemoteConversation) => {
+    if (conversation === frontRemote) unreadOnLeaveRef.current.add(conversation.key)
+    else changeRemoteChat(conversation, { kind: 'mark-unread' })
   }
   const remoteNewChatTargetOf = (conversation: RemoteConversation | undefined): RemoteNewChat | null =>
     remoteNewChatTarget(
@@ -3037,16 +3052,14 @@ function WorkspaceSidebar({
   })
   // What each item of that menu reaches among the other machines' chats: what
   // the chat's own machine takes from here, and nothing while the machine
-  // cannot be reached. The chat in front is not marked unread, since looking
-  // at it is what reads it.
+  // cannot be reached.
   const remoteTakes = {
     star: (each: RemoteConversation) => each.rowMenu && !each.lastKnown,
     settle: (each: RemoteConversation) =>
       each.lifecycle && !each.lastKnown && each.activity !== 'working' && typeof each.settledAt !== 'number',
     snooze: (each: RemoteConversation) =>
       each.rowMenu && !each.lastKnown && each.activity !== 'working' && !remoteConversationAsleep(each, now),
-    markUnread: (each: RemoteConversation) =>
-      each !== frontRemote && !each.lastKnown && canMarkRemoteConversationUnread(each, now),
+    markUnread: canMarkRemoteUnread,
   }
   const bulkReach = (ids: ReadonlySet<string>): BulkChatReach => {
     const chats = [...ids].flatMap((id) => workspaceById.get(id) ?? [])
@@ -3086,7 +3099,7 @@ function WorkspaceSidebar({
         if (workspace.id === frontWorkspaceId) unreadOnLeaveRef.current.add(workspace.id)
         else markWorkspaceUnread(workspace.id)
       }
-      for (const each of remote.filter(remoteTakes.markUnread)) changeRemoteChat(each, { kind: 'mark-unread' })
+      for (const each of remote.filter(remoteTakes.markUnread)) markRemoteUnread(each)
       return
     }
     if (action === 'regenerate-titles') {
@@ -4805,7 +4818,7 @@ function WorkspaceSidebar({
                 autoCompact={conversation.autoCompact}
                 watchedPullRequestNumber={remoteWatchedPullRequest(conversation)?.number ?? null}
                 canNewChat={remoteNewChatTargetOf(conversation) !== null}
-                canMarkUnread={canMarkRemoteConversationUnread(conversation, now)}
+                canMarkUnread={canMarkRemoteUnread(conversation)}
                 isDetachedWindow={isDetachedWindow}
                 chatLink={chatLink}
                 starred={conversation.highlight?.starred === true}
@@ -4853,7 +4866,7 @@ function WorkspaceSidebar({
                       })
                   } else if (action === 'open') onOpenRemoteSession?.(openSpecOfConversation(conversation))
                   else if (action === 'toggle-settle') settleRemoteConversation(conversation)
-                  else if (action === 'mark-unread') changeRemoteChat(target, { kind: 'mark-unread' })
+                  else if (action === 'mark-unread') markRemoteUnread(conversation)
                   else if (action === 'copy-link') {
                     if (chatLink) void copyToClipboardWithToast(chatLink)
                   } else if (action === 'move-to-new-window' || action === 'move-to-main-window')

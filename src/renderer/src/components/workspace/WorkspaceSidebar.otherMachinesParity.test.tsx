@@ -669,3 +669,14 @@ test('changing how the chats are grouped keeps one row in the tab order', async 
     expect(tabStops()).toHaveLength(1)
   }
 })
+
+test("marking another machine's chat unread while it is on screen marks it as the person leaves it", async () => {
+  const now = Date.now()
+  listed[WSL] = [far('u1', 'Ubuntu first', 2, { lastTurnEndedAt: now - 3 * HOUR, lastVisitedAt: now - 2 * HOUR })]
+  await readAgain(WSL)
+  await draw(LOCAL(), layerOf(WSL, 'u1'))
+  await chooseFromMenu('Ubuntu first', 'Mark unread')
+  expect(asked()).toEqual([])
+  await draw(LOCAL(), 'w1')
+  expect(asked()).toEqual(['markUnread u1'])
+})
