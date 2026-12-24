@@ -1,23 +1,15 @@
 import { machinePolicy } from '../../server/policy/machine-policy'
 import type { ExtensionLoadedApproval } from '../../server/extensions/extension-plan'
 import type { ExtensionMcpToolContribution } from '../../../packages/extension-sdk/src/extension-manifest'
-import type { ModuleEventEnvelope } from '../../shared/modules/events'
 import type {
   CapabilityManifest,
   ModuleEnablementOverrides,
   ModuleFileDigests,
   ModuleResolutionErrorCode,
 } from '../../shared/modules/manifest'
-import { sanitizeNotificationText, type ModuleNotificationDelivery } from '../../shared/modules/notifications'
+import { sanitizeNotificationText } from '../../shared/modules/notifications'
 import { resolveModuleEnablement } from '../../shared/modules/resolve'
-import {
-  createMainKernel,
-  type MainHost,
-  type MainKernel,
-  type MainKernelOptions,
-  type ModuleSkillHostRegistry,
-  type SidecarSpec,
-} from './main-host'
+import { createMainKernel, type MainHost, type MainKernel, type MainKernelOptions } from './main-host'
 import { errorMessage } from '../../shared/errors'
 import { copy } from '../../shared/copy'
 
@@ -41,7 +33,6 @@ export type MainModuleLoadReport = {
   manifestOnly: string[]
   disabled: string[]
   errors: MainModuleLoadError[]
-  sidecars: ReadonlyArray<SidecarSpec>
 }
 
 type MainModuleLiveUpdateReport = {
@@ -114,20 +105,30 @@ async function settleRegistration(id: string, pending: PromiseLike<unknown>, tim
   }
 }
 
-// Resolve enablement, then register each enabled module through the kernel in
-// dependency-safe order. A module whose `registerMain` throws is recorded as an
-// error and skipped — one bad module must not abort the rest of startup.
-//
-// `provideServices` runs first (on a synthetic host) so the host's existing
-// services — terminal runtime, token stores — are available for modules to
-// requireService before any module registers.
 // The organisation whose managed policy blocks an extension, which the reason names.
 function policyOrganization(): { organization?: string } {
   const organization = machinePolicy()?.organization
   return organization ? { organization } : {}
 }
 
-export function loadMainModules(options: {
+/** What the loader hands the kernel as it is; the rest of the kernel's options it resolves from the modules. */
+type KernelPassThrough = Pick<
+  MainKernelOptions,
+  | 'deliverModuleEvent'
+  | 'deliverModuleNotification'
+  | 'now'
+  | 'skillRegistry'
+  | 'coreMcpToolNames'
+  | 'frameFileExclusions'
+  | 'frameEditorSaveHooks'
+  | 'resolveFrameGrant'
+  | 'openExtensionPanel'
+  | 'panelOpenBudgets'
+  | 'hiddenPages'
+  | 'publishDoorNav'
+>
+
+type LoadMainModulesOptions = KernelPassThrough & {
   modules: CapabilityModule[]
   overrides?: ModuleEnablementOverrides
   provideServices?: (host: MainHost) => void
@@ -140,24 +141,14 @@ export function loadMainModules(options: {
   ineligible?: Record<string, ModuleResolutionErrorCode>
   /** Pre-resolution launch errors from module discovery/validation. */
   launchErrors?: MainModuleLoadError[]
-  /** Sends a module event to every open renderer window. */
-  deliverModuleEvent?: (event: ModuleEventEnvelope) => void
-  /** Sends a module's log row to every attached client (shared/modules/notifications.ts). */
-  deliverModuleNotification?: (notification: ModuleNotificationDelivery) => void
-  /** Clock override for notification flood-bound tests. */
-  now?: () => number
   /**
-   * Root directory per module id, for containment-checking the skill
-   * directories a module registers. Third-party modules have one (their
-   * install folder); bundled modules do not appear here.
+   * Root directory per module id, for containment-checking the files a module
+   * names. Third-party modules have one (their install folder); bundled
+   * modules do not appear here.
    */
   moduleRoots?: Record<string, string>
-  /** Skill registry override, for tests. Defaults to the process-wide one. */
-  skillRegistry?: ModuleSkillHostRegistry
   /** Async registerMain bound override, for tests. */
   registerTimeoutMs?: number
-  /** The gateway's own tool names: see `MainKernelOptions.coreMcpToolNames`. */
-  coreMcpToolNames?: () => Iterable<string>
   /** Verified file digests per third-party module id, for `MainHost.getAssetPath`. */
   moduleVerifiedFiles?: Record<string, ModuleFileDigests>
   /** The MCP tools each installed extension declares (`contributes.mcpTools`). */
@@ -173,55 +164,46 @@ export function loadMainModules(options: {
    * Absent (tests), what was loaded stands.
    */
   currentApprovals?: () => ReadonlyMap<string, { access: { permissions: readonly string[] } }>
-  /** Folders a frame's `files.*` never reaches: see `MainKernelOptions.frameFileExclusions`. */
-  frameFileExclusions?: () => readonly string[]
-  /** A custom text editor's save meets the save hooks: see `MainKernelOptions.frameEditorSaveHooks`. */
-  frameEditorSaveHooks?: MainKernelOptions['frameEditorSaveHooks']
-  /** What frame calls are held to: see `MainKernelOptions.resolveFrameGrant`. */
-  resolveFrameGrant?: (moduleId: string, frame: string) => { grant: readonly string[]; outdated: boolean } | null
   /** Handed the kernel as soon as it exists, before any module registers (the workers bind to it). */
   onKernel?: (kernel: MainKernel) => void
-  /** Shows one of an extension's panels in a window: see `MainKernelOptions.openExtensionPanel`. */
-  openExtensionPanel?: MainKernelOptions['openExtensionPanel']
-  /** Each extension's budget for its own panel opens: see `MainKernelOptions.panelOpenBudgets`. */
-  panelOpenBudgets?: MainKernelOptions['panelOpenBudgets']
-  /** The extensions' hidden pages: see `MainKernelOptions.hiddenPages`. */
-  hiddenPages?: MainKernelOptions['hiddenPages']
-  /** Where a worker's list for one of its frame doors goes: see `MainKernelOptions.publishDoorNav`. */
-  publishDoorNav?: MainKernelOptions['publishDoorNav']
-}): LoadMainModulesResult {
+}
+
+// Resolve enablement, then register each enabled module through the kernel in
+// dependency-safe order. A module whose `registerMain` throws is recorded as an
+// error and skipped — one bad module must not abort the rest of startup.
+//
+// `provideServices` runs first (on a synthetic host) so the host's existing
+// services — terminal runtime, token stores — are available for modules to
+// requireService before any module registers.
+export function loadMainModules(options: LoadMainModulesOptions): LoadMainModulesResult {
   const { overrides = {}, provideServices, ineligible, launchErrors = [] } = options
   // Changed in place by `replaceModules`.
   const modules = [...options.modules]
   const registerTimeoutMs = options.registerTimeoutMs ?? REGISTER_MAIN_TIMEOUT_MS
   const byId = new Map(modules.map((module) => [module.manifest.id, module]))
-  const resolution = resolveModuleEnablement(
-    modules.map((module) => module.manifest),
-    overrides,
-    { ineligible, ...policyOrganization() },
-  )
+  const resolve = (nextOverrides: ModuleEnablementOverrides) =>
+    resolveModuleEnablement(
+      modules.map((module) => module.manifest),
+      nextOverrides,
+      { ineligible, ...policyOrganization() },
+    )
+  const resolution = resolve(overrides)
+
+  const activeMainModules = new Set<string>()
+  const activeManifestOnlyModules = new Set<string>()
+  // An extension with surfaces only still runs: it calls the host from its frames.
+  const isRunning = (moduleId: string): boolean =>
+    activeMainModules.has(moduleId) || activeManifestOnlyModules.has(moduleId)
 
   const kernel = createMainKernel({
-    deliverModuleEvent: options.deliverModuleEvent,
-    ...(options.deliverModuleNotification ? { deliverModuleNotification: options.deliverModuleNotification } : {}),
-    now: options.now,
+    ...options,
     resolveModuleManifest: (moduleId) => byId.get(moduleId)?.manifest,
     // A module that runs and declares no such method is told apart from one not running.
     isModuleActive: (moduleId) => activeMainModules.has(moduleId),
-    // An extension with surfaces only still calls the host from its frames.
-    isModulePresent: (moduleId) => activeMainModules.has(moduleId) || activeManifestOnlyModules.has(moduleId),
+    isModulePresent: isRunning,
     resolveModuleRoot: (moduleId) => options.moduleRoots?.[moduleId],
-    ...(options.skillRegistry ? { skillRegistry: options.skillRegistry } : {}),
-    ...(options.coreMcpToolNames ? { coreMcpToolNames: options.coreMcpToolNames } : {}),
     resolveModuleVerifiedFiles: (moduleId) => options.moduleVerifiedFiles?.[moduleId],
     resolveDeclaredMcpTools: (moduleId) => options.moduleMcpTools?.[moduleId],
-    ...(options.frameFileExclusions ? { frameFileExclusions: options.frameFileExclusions } : {}),
-    ...(options.frameEditorSaveHooks ? { frameEditorSaveHooks: options.frameEditorSaveHooks } : {}),
-    ...(options.resolveFrameGrant ? { resolveFrameGrant: options.resolveFrameGrant } : {}),
-    ...(options.openExtensionPanel ? { openExtensionPanel: options.openExtensionPanel } : {}),
-    ...(options.panelOpenBudgets ? { panelOpenBudgets: options.panelOpenBudgets } : {}),
-    ...(options.hiddenPages ? { hiddenPages: options.hiddenPages } : {}),
-    ...(options.publishDoorNav ? { publishDoorNav: options.publishDoorNav } : {}),
     resolveExtensionGrant: (moduleId) => {
       // Without the loader's record (tests), an extension holds what its manifest asks.
       if (!options.extensionApprovals) return byId.get(moduleId)?.manifest.permissions ?? []
@@ -236,16 +218,12 @@ export function loadMainModules(options: {
   options.onKernel?.(kernel)
   const hostScope = kernel.hostFor('@host')
   provideServices?.(hostScope)
-  const loaded: string[] = []
-  const manifestOnly: string[] = []
   const errors: MainModuleLoadError[] = launchErrors.concat(
     resolution.errors.map((error) => ({
       id: error.id,
       message: error.message,
     })),
   )
-  const activeMainModules = new Set<string>()
-  const activeManifestOnlyModules = new Set<string>()
   const pendingRegistrations: Promise<void>[] = []
 
   // Blocked or failed third-party modules graduate from log lines to
@@ -263,16 +241,37 @@ export function loadMainModules(options: {
     })
   }
 
-  // An async registerMain that rejects or times out takes back whatever it
-  // had already registered, exactly as a module that never loaded.
-  const failAsyncRegistration = async (id: string, err: unknown): Promise<void> => {
+  // A registerMain that fails once it has begun takes back whatever it had
+  // already registered, exactly as a module that never loaded.
+  const dropFailed = async (id: string, err: unknown): Promise<MainModuleLoadError> => {
     await kernel.unregisterModule(id)
     activeMainModules.delete(id)
-    const index = loaded.indexOf(id)
-    if (index >= 0) loaded.splice(index, 1)
     const loadError = { id, message: errorMessage(err) }
-    errors.push(loadError)
     notifyLoadError(loadError)
+    return loadError
+  }
+
+  // Load modules while the app runs, in the order given, skipping those that run
+  // already; answers what failed, each unregistered again.
+  const loadLive = async (ids: readonly string[]): Promise<MainModuleLoadError[]> => {
+    const failed: MainModuleLoadError[] = []
+    for (const id of ids) {
+      const module = byId.get(id)
+      if (!module || isRunning(id)) continue
+      if (!module.registerMain) {
+        activeManifestOnlyModules.add(id)
+        continue
+      }
+      try {
+        const registered = module.registerMain(kernel.hostFor(id))
+        if (isThenable(registered)) await settleRegistration(id, registered, registerTimeoutMs)
+        activeMainModules.add(id)
+        if (kernel.isStarted()) await kernel.runStartupForModule(id)
+      } catch (err) {
+        failed.push(await dropFailed(id, err))
+      }
+    }
+    return failed
   }
 
   // The app's own modules first, in dependency order, then every installed
@@ -286,17 +285,17 @@ export function loadMainModules(options: {
     const module = byId.get(id)
     if (!module) continue
     if (!module.registerMain) {
-      manifestOnly.push(id)
       activeManifestOnlyModules.add(id)
       continue
     }
     try {
       const registered = module.registerMain(kernel.hostFor(id))
-      loaded.push(id)
       activeMainModules.add(id)
       if (isThenable(registered)) {
         pendingRegistrations.push(
-          settleRegistration(id, registered, registerTimeoutMs).catch((err) => failAsyncRegistration(id, err)),
+          settleRegistration(id, registered, registerTimeoutMs).catch(async (err) => {
+            errors.push(await dropFailed(id, err))
+          }),
         )
       }
     } catch (err) {
@@ -308,29 +307,26 @@ export function loadMainModules(options: {
 
   return {
     report: {
-      loaded,
-      manifestOnly,
+      // Read live: an async registerMain can fail after this returns, and a module can be switched since.
+      get loaded() {
+        return [...activeMainModules]
+      },
+      get manifestOnly() {
+        return [...activeManifestOnlyModules]
+      },
       disabled: resolution.disabled,
       errors,
-      // Read live: an async registerMain can declare a sidecar after this returns.
-      get sidecars() {
-        return kernel.sidecars()
-      },
     },
     kernel,
     ready: Promise.all(pendingRegistrations).then(() => undefined),
-    isRunning: (moduleId) => activeMainModules.has(moduleId) || activeManifestOnlyModules.has(moduleId),
+    isRunning,
     async applyEnablement(
       nextOverrides: ModuleEnablementOverrides,
       liveOptions: MainModuleLiveUpdateOptions,
     ): Promise<MainModuleLiveUpdateReport> {
       const liveModuleIds = new Set(liveOptions.liveModuleIds)
       const liveErrors: MainModuleLoadError[] = []
-      const nextResolution = resolveModuleEnablement(
-        modules.map((module) => module.manifest),
-        nextOverrides,
-        { ineligible, ...policyOrganization() },
-      )
+      const nextResolution = resolve(nextOverrides)
       const nextEnabled = new Set(nextResolution.order)
 
       for (const error of nextResolution.errors) {
@@ -348,27 +344,7 @@ export function loadMainModules(options: {
         activeManifestOnlyModules.delete(id)
       }
 
-      for (const id of nextResolution.order) {
-        if (!liveModuleIds.has(id) || activeMainModules.has(id) || activeManifestOnlyModules.has(id)) continue
-        const module = byId.get(id)
-        if (!module) continue
-        if (!module.registerMain) {
-          activeManifestOnlyModules.add(id)
-          continue
-        }
-        try {
-          const registered = module.registerMain(kernel.hostFor(id))
-          if (isThenable(registered)) await settleRegistration(id, registered, registerTimeoutMs)
-          activeMainModules.add(id)
-          if (kernel.isStarted()) await kernel.runStartupForModule(id)
-        } catch (err) {
-          await kernel.unregisterModule(id)
-          activeMainModules.delete(id)
-          const loadError = { id, message: errorMessage(err) }
-          liveErrors.push(loadError)
-          notifyLoadError(loadError)
-        }
-      }
+      liveErrors.push(...(await loadLive(nextResolution.order.filter((id) => liveModuleIds.has(id)))))
 
       return {
         loaded: [...activeMainModules].filter((id) => liveModuleIds.has(id)).sort(),
@@ -385,8 +361,6 @@ export function loadMainModules(options: {
           activeMainModules.delete(id)
         }
         activeManifestOnlyModules.delete(id)
-        const at = loaded.indexOf(id)
-        if (at >= 0) loaded.splice(at, 1)
       }
       for (const id of update.removed) {
         const at = modules.findIndex((module) => module.manifest.id === id)
@@ -399,34 +373,8 @@ export function loadMainModules(options: {
         else modules.push(module)
         byId.set(module.manifest.id, module)
       }
-      const nextResolution = resolveModuleEnablement(
-        modules.map((module) => module.manifest),
-        nextOverrides,
-        { ineligible, ...policyOrganization() },
-      )
-      const liveErrors: MainModuleLoadError[] = []
-      for (const id of nextResolution.order) {
-        if (!touched.has(id)) continue
-        const module = byId.get(id)
-        if (!module) continue
-        if (!module.registerMain) {
-          activeManifestOnlyModules.add(id)
-          continue
-        }
-        try {
-          const registered = module.registerMain(kernel.hostFor(id))
-          if (isThenable(registered)) await settleRegistration(id, registered, registerTimeoutMs)
-          activeMainModules.add(id)
-          loaded.push(id)
-          if (kernel.isStarted()) await kernel.runStartupForModule(id)
-        } catch (err) {
-          await kernel.unregisterModule(id)
-          activeMainModules.delete(id)
-          const loadError = { id, message: errorMessage(err) }
-          liveErrors.push(loadError)
-          notifyLoadError(loadError)
-        }
-      }
+      const nextResolution = resolve(nextOverrides)
+      const liveErrors = await loadLive(nextResolution.order.filter((id) => touched.has(id)))
       // What failed before and loads now is no longer an error.
       for (const id of touched) {
         for (let at = errors.length - 1; at >= 0; at -= 1) if (errors[at]!.id === id) errors.splice(at, 1)

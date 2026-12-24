@@ -130,7 +130,7 @@ test('sidecar-lifecycle', async () => {
     await kernel.runShutdown()
     assert.equal(handle.status().state, 'declared')
     assert.deepEqual(
-      kernel.sidecars().map((spec) => spec.id),
+      kernel.sidecarStatuses().map((status) => status.id),
       ['sprint-engine-core'],
     )
   }
