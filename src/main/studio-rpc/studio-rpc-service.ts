@@ -301,6 +301,8 @@ export type StudioRpcServiceOptions = {
   agentSetupMode?: AgentSetupModeService
   /** The one-time import of the person's existing setup (`agent-setup-import`). */
   agentSetupImport?: AgentSetupImportService
+  /** In a chat's container, what writes its desktop's setups (`container-agent-setups`). */
+  containerSetups?: StudioRpcServerOptions['containerSetups']
   /** The shared list of places (`shared-places`): a desktop's. */
   sharedPlaces?: SharedPlacesService
   /** The home machine (`home-machine`): a desktop's. */
@@ -623,6 +625,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       ...(options.agentSecrets ? { agentSecrets: options.agentSecrets } : {}),
       ...(options.agentSetupMode ? { agentSetupMode: options.agentSetupMode } : {}),
       ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
+      ...(options.containerSetups ? { containerSetups: options.containerSetups } : {}),
       ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
       ...(options.homeMachine ? { homeMachine: options.homeMachine } : {}),
       ...(options.updates ? { updates: options.updates } : {}),
