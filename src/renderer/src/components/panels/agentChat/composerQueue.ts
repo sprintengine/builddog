@@ -104,10 +104,6 @@ export function queuedDropNotice(dropped: number): string | null {
     : null
 }
 
-export function stopDisabledForPending(pending: PendingAction): boolean {
-  return pending === 'stopping'
-}
-
 // Whether the session can accept a live send right now. The runtime rejects a
 // new turn while its session is busy — `isSessionBusy` in
 // src/main/conversation-runtime.ts, which is an open turn of any kind: the whole
