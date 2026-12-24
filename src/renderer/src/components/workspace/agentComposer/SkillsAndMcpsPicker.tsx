@@ -9,6 +9,7 @@ import { STUDIO_MCP_SERVER_ID } from '../../../../../shared/product-identity'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { ensureSkillForAgent } from '../../../utils/skillInvocation'
 import { CheckIcon } from '../../AppIcons'
+import { SearchGlyph } from '../../ui/CommonGlyphs'
 import BuildDogMark from '../../brand/BuildDogMark'
 import { EXTENSIONS_BROWSE_DEEPLINK } from '../../settings/extensionsRoute'
 import { CATALOGUE_VIEWS } from '../globalSurface/extensions/extensionsSurfaceTarget'
@@ -587,15 +588,7 @@ export function SkillsAndMcpsPicker({
           </div>
         ) : null}
         <div className="flex items-center gap-1 p-1 pl-2.5">
-          <svg
-            className="icon-xs shrink-0 text-[color:var(--text-disabled)]"
-            viewBox="0 0 16 16"
-            fill="none"
-            aria-hidden="true"
-          >
-            <circle cx="7" cy="7" r="4.5" stroke="currentColor" strokeWidth="1.4" />
-            <path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-          </svg>
+          <SearchGlyph className="icon-xs shrink-0 text-[color:var(--text-disabled)]" />
           {/* `seamless`: the bordered row around it is the box, so the field
               spends no border, ground, radius or ring of its own. */}
           <Input

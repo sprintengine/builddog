@@ -19102,6 +19102,7 @@ export const en = {
       spawnFooter: {
         permissions: 'Permissions',
         permissions2: (label: string) => `Permissions: ${label}`,
+        noTerminalSetting: (cli: string) => `${cli} has no setting for this in a terminal.`,
       },
       // src/renderer/src/components/workspace/agentComposer/suggestionBank.ts
       suggestionBank: {
