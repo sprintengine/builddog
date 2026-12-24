@@ -597,3 +597,26 @@ test('a project that is only on another machine offers no drop to a dragged tab,
   expect(dragOver('projA')).toBe('move')
   expect(dragOver('parser')).toBe('none')
 })
+
+test("a double click renames another machine's chat, and a middle press settles it, as on this computer's", async () => {
+  await draw(LOCAL(), 'w1')
+  act(() => void rowOf('Ubuntu first').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
+  expect(document.activeElement).toBe(renameField())
+  expect(renameField()!.value).toBe('Ubuntu first')
+  act(() => void renameField()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+
+  const middlePress = async (name: string) => {
+    const press = new MouseEvent('mousedown', { button: 1, bubbles: true, cancelable: true })
+    act(() => void rowOf(name).dispatchEvent(press))
+    await settled()
+  }
+  await middlePress('Ubuntu second')
+  expect(asked()).toEqual(['settle u2'])
+
+  // A machine that is away takes neither.
+  await revoke(SSH)
+  act(() => void rowOf('Build box chat').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
+  expect(renameField()).toBeNull()
+  await middlePress('Build box chat')
+  expect(asked()).toEqual(['settle u2'])
+})

@@ -2667,6 +2667,14 @@ function WorkspaceSidebar({
     setRenameValue(workspace.name)
   }, [])
 
+  /** The same for a paired machine's chat; false where that machine takes no name from here. */
+  const startRemoteRename = useCallback((conversation: RemoteConversation): boolean => {
+    // A machine that cannot be reached would refuse the name once it was typed.
+    if (!conversation.manage.rename || conversation.lastKnown) return false
+    setRenamingRemote({ key: conversation.key, value: conversation.title })
+    return true
+  }, [])
+
   // F2 renames the open chat in its row, on whichever machine it lives.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -2677,15 +2685,12 @@ function WorkspaceSidebar({
       const workspace = workspaceById.get(activeWorkspaceId)
       const conversation = workspace ? undefined : drawnRemote.find((each) => each.layerId === activeWorkspaceId)
       if (workspace) startRename(workspace)
-      // A machine that cannot be reached would refuse the name once it was typed.
-      else if (conversation?.manage.rename && !conversation.lastKnown)
-        setRenamingRemote({ key: conversation.key, value: conversation.title })
-      else return
+      else if (!conversation || !startRemoteRename(conversation)) return
       event.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [activeWorkspaceId, renamingId, workspaceById, drawnRemote, startRename])
+  }, [activeWorkspaceId, renamingId, workspaceById, drawnRemote, startRename, startRemoteRename])
 
   const commitRename = useCallback(() => {
     if (renamingId) renameWorkspace(renamingId, renameValue)
@@ -3246,10 +3251,10 @@ function WorkspaceSidebar({
   // the machine glyph beside the project's folder icon, naming the device on
   // hover. Opening it attaches a pane here.
   //
-  // No drag, rename, or close: those are a workspace's, and this row has none
-  // until it is opened. Settle is the chat's, and its machine keeps it, so
-  // the seat offers the same tick a local row does wherever that machine may
-  // be asked (`RemoteSessionRow.lifecycle`).
+  // No drag: the order is a workspace's, and this row has none. Settle and the
+  // name are the chat's, and its machine keeps them, so the seat's tick, a
+  // middle press and a double click do what they do on a local row wherever
+  // that machine may be asked (`RemoteSessionRow.lifecycle`, `manage`).
   //
   // The seat and the surface are the local rows' own (owner ruling
   // 2026-09-05): the working mark with how long the turn has run, the gold
@@ -3335,8 +3340,7 @@ function WorkspaceSidebar({
               size="3xs"
               onClick={(event) => {
                 event.stopPropagation()
-                if (working) return
-                settleRemoteConversation(conversation)
+                settle()
               }}
               tone="quiet"
               aria-disabled={working || undefined}
@@ -3348,6 +3352,11 @@ function WorkspaceSidebar({
         ) : null}
       </span>
     )
+    // The seat's tick and a middle press on the row, as on a local one.
+    const settle = () => {
+      if (!conversation.lifecycle || conversation.lastKnown || working) return
+      settleRemoteConversation(conversation)
+    }
     // The status and the actions sit where a local row's do: the actions at
     // the end of the first line, the status at the end of the line that holds
     // it, and, in the tree, both on the first agent line's own seat.
@@ -3433,6 +3442,14 @@ function WorkspaceSidebar({
             // Shift and Cmd select instead of opening, as on a local row.
             if (!renamingRemote && bulk.click(event, conversation.key)) return
             open()
+          }}
+          onDoubleClick={() => startRemoteRename(conversation)}
+          onMouseDown={(event) => {
+            if (event.button !== 1) return
+            event.preventDefault()
+            // The release would paste the primary selection on Linux.
+            cancelNextMiddleButtonRelease(event.currentTarget.ownerDocument.defaultView)
+            settle()
           }}
           // The local rows' menu gesture: a right-click, or the context-menu
           // key and Shift+F10 on the focused row, which `handleTreeRowKeyDown`
@@ -4834,7 +4851,7 @@ function WorkspaceSidebar({
                     return
                   }
                   setRemoteMenu(null)
-                  if (action === 'rename') setRenamingRemote({ key: conversation.key, value: conversation.title })
+                  if (action === 'rename') startRemoteRename(conversation)
                   else if (action === 'regenerate-title') regenerateTitles([], [conversation])
                   else if (action === 'new-chat') {
                     const project = remoteNewChatTargetOf(conversation)
