@@ -88,7 +88,9 @@ function retryFailedLoads(): void {
 // What the chat threw, first line only and bounded: a message can carry a
 // path or a payload, and the notice is not the place to read either whole.
 function describeError(error: unknown): string {
-  return (errorMessage(error).split('\n', 1)[0]?.trim() || 'The chat failed to render.').slice(0, 300)
+  return (
+    errorMessage(error).split('\n', 1)[0]?.trim() || copy.panels.agentChat.chatViewErrorBoundary.theChatFailedToRender
+  ).slice(0, 300)
 }
 
 export class ChatViewErrorBoundary extends React.Component<ChatViewErrorBoundaryProps, ChatViewErrorBoundaryState> {

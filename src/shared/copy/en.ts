@@ -7166,6 +7166,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/ChatViewErrorBoundary.tsx
       chatViewErrorBoundary: {
+        theChatFailedToRender: 'The chat failed to render.',
         thisChatCouldnTLoad: "This chat couldn't load.",
         thisChatHitAProblem: 'This chat hit a problem and stopped.',
         reloadTheChatOrThe: 'Reload the chat, or the window if it keeps failing. Your conversation is kept.',
@@ -7240,6 +7241,9 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/ContextBreakdown.tsx
       contextBreakdown: {
+        estimatedBy: (agent: string) => `${agent}’s estimate`,
+        toolsLoaded: (loaded: number, total: number) => `${loaded} of ${total} loaded`,
+        tools: (count: number) => `${count} ${count === 1 ? 'tool' : 'tools'}`,
         theBreakdownCouldNotBe: 'Couldn’t read the breakdown.',
         whatFillsTheWindow: (barLabel: unknown) => `Context breakdown: ${barLabel}`,
         byCategory: 'By category',
@@ -7304,6 +7308,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/conversationReplayView.tsx
       conversationReplayView: {
+        messagesNoun: (count: number) => (count === 1 ? 'message' : 'messages'),
         replayOf: (title: unknown) => `Replay of ${title}`,
         readingTheWholeConversation: 'Reading the whole conversation…',
         theConversationCouldNotBe: 'Couldn’t read the conversation.',
@@ -8169,6 +8174,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/chatFind.ts
       chatFind: {
+        position: (at: number, total: string) => `${at} of ${total}`,
         noResults: 'No results',
       },
       // src/renderer/src/components/panels/agentChat/cliSignIn.ts
@@ -8433,6 +8439,7 @@ export const en = {
     },
     // src/renderer/src/components/panels/ComposerAttachmentStrip.tsx
     composerAttachmentStrip: {
+      images: (count: number) => (count === 1 ? '1 image' : `${count} images`),
       open: (label: unknown) => `Open ${label}`,
       attachedImage: 'attached image',
       remove: (value: unknown) => `Remove ${value}`,

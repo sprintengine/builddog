@@ -299,7 +299,7 @@ function ReplayPlayer({
       <ReplayBand title={title} onLeave={onLeave} progress={progress}>
         <Pager
           inline
-          inlineNoun={promptCount === 1 ? 'message' : 'messages'}
+          inlineNoun={copy.panels.agentChat.conversationReplayView.messagesNoun(promptCount)}
           page={promptIndex}
           pageCount={promptCount}
           rangeLabel={copy.panels.agentChat.conversationReplayView.messageOf(promptIndex, promptCount)}
