@@ -16,6 +16,7 @@ import {
   type AgentNotificationMode,
 } from '../shared/agent-notifications'
 import { isRecord } from '../shared/records'
+import { errorMessage } from '../shared/errors'
 import { writeFileAtomicSync } from '../server/platform/atomic-file'
 import type { BooleanFileSettingDeps } from './boolean-file-setting'
 
@@ -57,7 +58,7 @@ export function createAgentNotificationsStore(deps: BooleanFileSettingDeps): Age
           title: 'Chat notification setting not persisted',
           message:
             'The chat notification setting could not be written to disk; it applies for this session but will not survive a restart.',
-          details: error instanceof Error ? error.message : String(error),
+          details: errorMessage(error),
         })
       }
     },

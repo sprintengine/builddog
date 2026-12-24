@@ -41,6 +41,7 @@ import {
 import { buildLauncherHookCommand } from './agent-state'
 import type { StudioLauncherRef } from './integrations/launcher'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 /** The directory under userData that holds every version's copy. */
 export const AGENT_INTEGRATION_DIR = 'agent-integration'
@@ -280,7 +281,7 @@ export async function ensureAgentIntegrationHome(
     await copyFile(reporterSourcePath, reporterPath)
   } catch (error) {
     // not-copy: the only caller writes a failure to the diagnostics log file, which no window shows.
-    return { ok: false, message: `The agent-state reporter could not be copied: ${describe(error)}` }
+    return { ok: false, message: `The agent-state reporter could not be copied: ${errorMessage(error)}` }
   }
 
   if (options.hookLauncher) {
@@ -288,7 +289,7 @@ export async function ensureAgentIntegrationHome(
       await pointHooksAtLauncher(root, options.hookLauncher, options.tokens.agentStateSocketPath)
     } catch (error) {
       // not-copy: the only caller writes a failure to the diagnostics log file, which no window shows.
-      return { ok: false, message: `The agent-state hooks could not be written: ${describe(error)}` }
+      return { ok: false, message: `The agent-state hooks could not be written: ${errorMessage(error)}` }
     }
   }
 
@@ -374,8 +375,4 @@ async function writeMarker(root: string, version: string, hookRunner: string): P
     await rm(temp, { force: true }).catch(() => undefined)
     throw error
   }
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

@@ -254,8 +254,7 @@ test('terminal-launch', async () => {
 
   function testShellBootstrapExportsOnlyWhatItIsGiven(): void {
     assert.equal(buildLaunchShellBootstrap(), '')
-    const bootstrap = buildLaunchShellBootstrap({ MCP_TOKEN: 'abc' }, { TERM: 'should-not-win', FOO: 'bar baz' })
-    assert.ok(bootstrap.includes("export MCP_TOKEN='abc'"), bootstrap)
+    const bootstrap = buildLaunchShellBootstrap({ TERM: 'should-not-win', FOO: 'bar baz' })
     assert.ok(bootstrap.includes("export FOO='bar baz'"), bootstrap)
     assert.ok(!bootstrap.includes('TERM'), 'protected keys stay core-owned')
   }

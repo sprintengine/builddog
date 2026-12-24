@@ -19,6 +19,7 @@ import { isRecord } from '../shared/records'
 import type { AgentControlPlane, ControlPlaneSendOptions, ControlPlaneSession } from './agent-control-plane'
 import { SUBAGENT_RESULT_MAX_CHARS, turnWasInterrupted } from './subagent-lifecycle'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 /**
  * Launch notices — an agent that started another agent hears back from it.
@@ -329,7 +330,7 @@ const NOT_TOLD_OUTSIDE = copy.main.agentLaunchNotices.theCallingAgentIsNot
 const NOT_TOLD_HOOKLESS = copy.main.agentLaunchNotices.theCallingAgentsCLIDoes
 
 /**
- * The terminal send: gated on the person not typing (`waitForReady`, briefly),
+ * The terminal send: gated on the person not typing (briefly),
  * on nobody having typed since the parent's turn ended (`holdForDraft`), and on
  * the agent being idle at the moment of the paste. The plane's own gate also
  * takes `awaiting_input` as ready, which is right for a prompt someone queued
@@ -337,7 +338,6 @@ const NOT_TOLD_HOOKLESS = copy.main.agentLaunchNotices.theCallingAgentsCLIDoes
  */
 function terminalSendOptions(isIdle: () => boolean): ControlPlaneSendOptions {
   return {
-    waitForReady: true,
     readyTimeoutMs: TYPING_GATE_MS,
     holdForDraft: true,
     // not-copy: a failed precondition comes back with the unsupported reason, which the launch notices treat as try later without logging or showing its message.
@@ -349,6 +349,13 @@ function terminalSendOptions(isIdle: () => boolean): ControlPlaneSendOptions {
 function readsIdle(session: ControlPlaneSession): boolean {
   if (session.transport === 'conversation') return session.phase === 'idle' || session.phase === 'failed'
   return session.phase === 'idle'
+}
+
+function isChat(
+  child: LaunchedAgentLink['child'],
+  chat: { workspaceId?: string | null; agentId?: string | null },
+): boolean {
+  return child.transport === 'conversation' && child.workspaceId === chat.workspaceId && child.agentId === chat.agentId
 }
 
 function usageProviderOf(session: ControlPlaneSession): UsageLimitProvider | null {
@@ -369,6 +376,19 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
   const children = new Map<string, ChildLink>()
   const parents = new Map<string, ParentState>()
 
+  function addParent(parent: Pick<ParentState, 'workspaceId' | 'agentId' | 'touchedAt'> & Partial<ParentState>): void {
+    const key = parentKey(parent)
+    parents.set(key, {
+      key,
+      pending: new Map(),
+      delivering: false,
+      hold: null,
+      limited: false,
+      restored: false,
+      ...parent,
+    })
+  }
+
   function link(input: LaunchedAgentLink): LaunchLinkResult {
     const parent = input.parent
     if (!parent.workspaceId || !parent.agentId || !input.child.sessionId)
@@ -381,32 +401,15 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     if (session.transport === 'terminal' && session.phaseSource !== 'hook')
       return { linked: false, reason: NOT_TOLD_HOOKLESS }
     const key = parentKey(parent)
-    if (!parents.has(key)) {
-      parents.set(key, {
-        key,
-        workspaceId: parent.workspaceId,
-        agentId: parent.agentId,
-        pending: new Map(),
-        delivering: false,
-        hold: null,
-        limited: false,
-        restored: false,
-        touchedAt: now(),
-      })
-    }
-    parents.get(key)!.touchedAt = now()
+    const known = parents.get(key)
+    if (known) known.touchedAt = now()
+    else addParent({ workspaceId: parent.workspaceId, agentId: parent.agentId, touchedAt: now() })
     // One link per chat: linked again (a sub-agent resumed for another round),
     // the earlier link goes, so its events are not read twice. A notice it
     // already queued stays queued.
     if (input.child.transport === 'conversation')
       for (const [sessionId, child] of children)
-        if (
-          sessionId !== input.child.sessionId &&
-          child.identity.transport === 'conversation' &&
-          child.identity.workspaceId === input.child.workspaceId &&
-          child.identity.agentId === input.child.agentId
-        )
-          children.delete(sessionId)
+        if (sessionId !== input.child.sessionId && isChat(child.identity, input.child)) children.delete(sessionId)
     children.set(input.child.sessionId, { identity: { ...input.child }, parentKey: key, reported: null })
     while (children.size > MAX_LINKS) unlinkChild(children.keys().next().value!)
     save()
@@ -512,11 +515,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
   }
 
   function chatChildOf(chat: { workspaceId: string; agentId: string }): ChildLink | undefined {
-    for (const child of children.values()) {
-      const { transport, workspaceId, agentId } = child.identity
-      if (transport === 'conversation' && workspaceId === chat.workspaceId && agentId === chat.agentId) return child
-    }
-    return undefined
+    return [...children.values()].find((child) => isChat(child.identity, chat))
   }
 
   function childWentToWork(child: ChildLink): void {
@@ -603,11 +602,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     let withdrawn = false
     for (const parent of parents.values())
       for (const [sessionId, notice] of parent.pending)
-        if (
-          notice.child.transport === 'conversation' &&
-          notice.child.workspaceId === chat.workspaceId &&
-          notice.child.agentId === chat.agentId
-        ) {
+        if (isChat(notice.child, chat)) {
           parent.pending.delete(sessionId)
           withdrawn = true
         }
@@ -750,7 +745,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
       )
       if (!sent.ok) failure = sent
     } catch (error) {
-      failure = { reason: 'write_failed', message: error instanceof Error ? error.message : String(error) }
+      failure = { reason: 'write_failed', message: errorMessage(error) }
     } finally {
       parent.delivering = false
     }
@@ -872,7 +867,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     writing = writing
       .then(() => storage.write(body))
       .catch((error: unknown) => {
-        deps.log?.(`Launch notices could not be saved: ${error instanceof Error ? error.message : String(error)}`)
+        deps.log?.(`Launch notices could not be saved: ${errorMessage(error)}`)
       })
   }
 
@@ -893,7 +888,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     try {
       raw = await storage.read()
     } catch (error) {
-      deps.log?.(`Launch notices could not be read: ${error instanceof Error ? error.message : String(error)}`)
+      deps.log?.(`Launch notices could not be read: ${errorMessage(error)}`)
       return
     }
     const saved = readSavedLaunchNotices(raw)
@@ -902,16 +897,12 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     for (const entry of saved.parents) {
       const key = parentKey(entry)
       if (parents.has(key) || entry.touchedAt < oldest) continue
-      parents.set(key, {
-        key,
+      addParent({
         workspaceId: entry.workspaceId,
         agentId: entry.agentId,
-        pending: new Map(entry.pending.map((notice) => [notice.child.sessionId, notice])),
-        delivering: false,
-        hold: null,
-        limited: false,
-        restored: true,
         touchedAt: entry.touchedAt,
+        pending: new Map(entry.pending.map((notice) => [notice.child.sessionId, notice])),
+        restored: true,
       })
     }
     for (const entry of saved.children) {

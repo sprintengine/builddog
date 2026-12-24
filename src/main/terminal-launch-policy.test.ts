@@ -17,7 +17,7 @@ test('a terminal agent on a CLI that the managed policy does not allow does not 
     fingerprint: '0123456789abcdef',
   })
   assert.throws(
-    () => getShellLaunchConfig(tmpdir(), 'session-1', false, 'codex'),
+    () => getShellLaunchConfig({ cwd: tmpdir(), sessionId: 'session-1', cli: 'codex' }),
     /Acme manages BuildDog on this computer and doesn’t allow codex/u,
   )
 })

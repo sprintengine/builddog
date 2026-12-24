@@ -3,7 +3,7 @@ import type { TerminalViewer } from '../server/terminals/terminal-viewer'
 import type { TerminalOutputEvent } from '../../packages/studio-protocol/src/public'
 import { copy } from '../shared/copy'
 
-type TerminalOutputCause = 'timer' | 'exit' | 'dispose' | 'visibility'
+export type TerminalOutputCause = 'timer' | 'exit' | 'dispose' | 'visibility'
 
 /**
  * Backpressure from the renderer's xterm to the pty.

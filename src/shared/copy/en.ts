@@ -5160,6 +5160,7 @@ export const en = {
     // src/main/terminal-runtime.ts
     terminalRuntime: {
       aTerminalIsStartingIn: 'a terminal is starting in it',
+      closedBeforeItStarted: 'This terminal was closed before it started.',
       thisAgentTerminalDidNot: 'This terminal doesn’t say which agent to start, so nothing was started.',
       cannotTakeThisTerminalsStartup: (label: unknown) => `This terminal's startup script can't run on ${label}.`,
       couldntWriteThisTerminalsStartup: (label: unknown, error: unknown) =>
@@ -5994,41 +5995,17 @@ export const en = {
     },
     // src/main/agent-control-plane.ts
     agentControlPlane: {
-      agentTargetIsEmptyName: 'Agent target is empty. Name a session id, agent, cwd:, or cli:.',
-      noAgentSessionMatches: (target: unknown) => `No agent session matches ${target}.`,
-      agentSessionsMatchNameOne: (count: unknown, target: unknown) =>
-        `${count} agent sessions match ${target}. Name one by session id.`,
+      noAgentSessionMatches: (sessionId: unknown) => `No agent session matches session ${sessionId}.`,
       agentSessionIsNoLonger: (sessionId: unknown) => `Agent session ${sessionId} is no longer running.`,
-      agentSendNeedsTextTo: 'Agent send needs text to deliver.',
-      aConversationSessionCannotPre: 'A conversation session cannot pre-fill text without sending it as a turn.',
-      aConversationSessionHasNo: 'A conversation session has no deferred submit; send the message as a turn instead.',
-      conversationInterruptFailed: 'Conversation interrupt failed.',
       aConversationSessionTakesMessages: 'A conversation session takes messages, not raw terminal writes.',
-      aConversationSessionHasNo2: 'A conversation session has no terminal scrollback; read its transcript instead.',
-      agentSessionHasNoRetained: (sessionId: unknown) => `Agent session ${sessionId} has no retained output.`,
-      waitingOnOutputIsA: 'Waiting on output is a terminal-transport operation.',
-      agentWaitNeedsAnIdle: 'Agent wait needs an idle window or a pattern.',
-      agentSessionDisappearedWhileWaiting: (sessionId: unknown) =>
-        `Agent session ${sessionId} disappeared while waiting.`,
-      agentSessionStoppedBeforeThe: (sessionId: unknown) =>
-        `Agent session ${sessionId} stopped before the wait was satisfied.`,
-      agentSessionDidNotSatisfy: (sessionId: unknown, timeoutMs: unknown) =>
-        `Agent session ${sessionId} did not satisfy the wait within ${timeoutMs}ms.`,
       agentSessionWasTypedInto: (sessionId: unknown) =>
         `Agent session ${sessionId} was typed into after its last turn ended; the automated send stood down.`,
       conversationTurnWasRejected: 'Conversation turn was rejected.',
-      agentSessionDisappeared: (sessionId: unknown) => `Agent session ${sessionId} disappeared.`,
       agentSessionIsBeingTyped: (sessionId: unknown) =>
         `Agent session ${sessionId} is being typed into; the automated send stood down.`,
       agentSessionWasStillBusy: (sessionId: unknown, timeoutMs: unknown) =>
         `Agent session ${sessionId} was still busy after ${timeoutMs}ms.`,
       thisHostRunsNoConversation: 'This host runs no conversation transport.',
-      targetSession: (id: string) => `session ${id}`,
-      targetAgent: (id: string, workspaceId: string | undefined) =>
-        workspaceId ? `agent ${id} in workspace ${workspaceId}` : `agent ${id}`,
-      targetAgentNamed: (name: string) => `agent "${name}"`,
-      targetCwdContaining: (text: string) => `cwd containing "${text}"`,
-      targetCliContaining: (text: string) => `cli containing "${text}"`,
     },
     // src/main/agent-integration-home.ts
     agentIntegrationHome: {

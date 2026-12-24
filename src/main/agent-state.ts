@@ -18,6 +18,7 @@ import { withConfigFileLock, writeFileAtomically } from './config-file-write'
 import {
   buildLauncherCommand,
   launcherCommandPattern,
+  quotePosix,
   usableLocalLauncherRef,
   type StudioLauncherRef,
 } from './integrations/launcher'
@@ -148,26 +149,13 @@ export function resolveAgentStateEvent(
       // and `awaiting_input` is sticky for a dormant agent, so an unlisted or
       // absent value must drop (falsely "needs input" parks a session forever;
       // a false idle is recoverable — the 2026-07-07 parked-agents incident).
+      //
+      // A reporter copy that an install has not replaced yet (a read-only tree)
+      // filters these events itself and asserts the mapped phase in place of
+      // the value, so exactly that phase with no value has passed its filter.
       const value = discriminatorValue(entry.when.field, frame)
-      if (!value || !entry.when.oneOf.includes(value)) {
-        // Stale-reporter compatibility: a reporter copy from before the
-        // dumb-forwarder change filtered discriminated events CLIENT-side and
-        // asserted the mapped phase without forwarding the discriminator
-        // field. Until the next successful install replaces it (install is
-        // best-effort and can fail on e.g. a read-only tree), honor its own
-        // filtering: no discriminator + the exact phase this entry maps to
-        // means the old allow-list already passed. Anything else drops.
-        if (!value && frame.phase === entry.phase) {
-          return {
-            action: 'apply',
-            phase: entry.phase,
-            turnEnd: entry.turnEnd === true,
-            turnFailure,
-            ...(entry.background ? { background: entry.background } : {}),
-          }
-        }
-        return { action: 'drop' }
-      }
+      const allowed = value ? entry.when.oneOf.includes(value) : frame.phase === entry.phase
+      if (!allowed) return { action: 'drop' }
     }
     return {
       action: 'apply',
@@ -308,12 +296,6 @@ export function keepsTurnEnd(input: {
   return input.frameTs - turnEndedAt < TURN_END_STRAGGLER_WINDOW_MS
 }
 
-// The registration subset of a spec's event table: what actually gets written
-// into the CLI's hook config. `register: false` entries are mapped if a frame
-// ever arrives (a stale registration from an older release) but never
-// registered anew — e.g. Claude's PreToolUse, dropped because PostToolUse alone
-// clears awaiting_input and halves the per-tool reporter spawns (the manifest
-// $comment on the claude-code plugin carries the full rationale).
 /**
  * The hook events on which the reporter forwards the person's prompt
  * (`resources/hooks/builddog-agent-state.mjs`). `UserPromptSubmit` is
@@ -340,6 +322,12 @@ export function agentStateSpecReportsPrompts(spec: Pick<PluginAgentStateSpec, 'e
   return Boolean(spec?.events.some((entry) => PROMPT_REPORTING_EVENTS.has(canonicalEventName(entry.event))))
 }
 
+// The registration subset of a spec's event table: what actually gets written
+// into the CLI's hook config. `register: false` entries are mapped if a frame
+// ever arrives (a stale registration from an older release) but never
+// registered anew — e.g. Claude's PreToolUse, dropped because PostToolUse alone
+// clears awaiting_input and halves the per-tool reporter spawns (the manifest
+// $comment on the claude-code plugin carries the full rationale).
 export function registeredAgentStateEvents(
   spec: Pick<PluginAgentStateSpec, 'events'>,
 ): Array<{ event: string; matcher?: string }> {
@@ -474,13 +462,9 @@ export const MAX_FILE_CHANGE_PATH_LENGTH = MAX_OBSERVED_CWD_LENGTH
 
 // A single tool call cannot honestly add ten million lines; past that the frame
 // is anomalous. Capped rather than dropped, so an absurd count degrades to a
-// large one instead of erasing the fact that the file was edited.
+// large one instead of erasing the fact that the file was edited. The status
+// line's own counts (context window tokens, session lines) take the same cap.
 export const MAX_FILE_CHANGE_COUNT = 10_000_000
-
-// Same ceiling for the status line's own numbers (the context window size in
-// tokens, and the session's cumulative line counts). Capped rather than dropped:
-// an absurd number degrades to a large one instead of erasing the reading.
-export const MAX_STATUS_LINE_COUNT = MAX_FILE_CHANGE_COUNT
 
 // Cap on the forwarded user prompt. The reporter truncates too, but it is
 // untrusted, so this is the enforcement: the value is retained per session and
@@ -675,17 +659,9 @@ export function parseAgentStateFrame(raw: unknown, now: number): AgentStateFrame
     ts,
   }
   if (phase) frame.phase = phase
-  const notificationType = optionalString(raw.notificationType)
-  if (notificationType && notificationType.length <= MAX_NOTIFICATION_TYPE_LENGTH) {
-    frame.notificationType = notificationType
-  }
-  const status = optionalString(raw.status)
-  if (status && status.length <= MAX_NOTIFICATION_TYPE_LENGTH) {
-    frame.status = status
-  }
-  const terminationReason = optionalString(raw.terminationReason)
-  if (terminationReason && terminationReason.length <= MAX_NOTIFICATION_TYPE_LENGTH) {
-    frame.terminationReason = terminationReason
+  for (const field of ['notificationType', 'status', 'terminationReason'] as const) {
+    const value = optionalString(raw[field])
+    if (value && value.length <= MAX_NOTIFICATION_TYPE_LENGTH) frame[field] = value
   }
   if (raw.fullyIdle === true || raw.fullyIdle === 'true') frame.fullyIdle = 'true'
   else if (raw.fullyIdle === false || raw.fullyIdle === 'false') frame.fullyIdle = 'false'
@@ -702,7 +678,7 @@ export function parseAgentStateFrame(raw: unknown, now: number): AgentStateFrame
   if (cwd) frame.cwd = cwd
   const fileChange = parseFrameFileChange(raw.fileChange)
   if (fileChange) frame.fileChange = fileChange
-  const toolUseId = parseFrameToolUseId(raw.toolUseId)
+  const toolUseId = parseShortText(raw.toolUseId, MAX_TOOL_USE_ID_LENGTH)
   if (toolUseId) frame.toolUseId = toolUseId
   const statusLine = parseFrameStatusLine(raw.statusLine)
   if (statusLine) frame.statusLine = statusLine
@@ -713,8 +689,8 @@ export function parseAgentStateFrame(raw: unknown, now: number): AgentStateFrame
 
 function parseFrameToolCall(raw: unknown): AgentStateFrameToolCall | null {
   if (!isRecord(raw)) return null
-  const name = optionalString(raw.name)?.trim()
-  if (!name || name.length > MAX_TOOL_CALL_NAME_LENGTH || hasControlCharacters(name)) return null
+  const name = parseShortText(raw.name, MAX_TOOL_CALL_NAME_LENGTH)
+  if (!name) return null
   if (typeof raw.output !== 'string' || raw.output.length > MAX_TOOL_CALL_OUTPUT_LENGTH) return null
   const call: AgentStateFrameToolCall = { name, output: raw.output }
   if (raw.command !== undefined) {
@@ -748,20 +724,20 @@ function parseFrameStatusLine(raw: unknown): AgentStateFrameStatusLine | null {
   ) {
     statusLine.usedPercentage = Math.round(usedPercentage)
   }
-  const contextWindowSize = parseStatusLineCount(raw.contextWindowSize)
+  const contextWindowSize = parseCount(raw.contextWindowSize)
   if (contextWindowSize !== null) statusLine.contextWindowSize = contextWindowSize
   // Cost is money, not a line count: it keeps the fraction the counts floor
   // away, and is refused when negative or not finite, capped when absurd.
   if (typeof raw.totalCostUsd === 'number' && Number.isFinite(raw.totalCostUsd) && raw.totalCostUsd >= 0) {
     statusLine.totalCostUsd = Math.min(raw.totalCostUsd, MAX_STATUS_LINE_COST_USD)
   }
-  const linesAdded = parseStatusLineCount(raw.linesAdded)
+  const linesAdded = parseCount(raw.linesAdded)
   if (linesAdded !== null) statusLine.linesAdded = linesAdded
-  const linesRemoved = parseStatusLineCount(raw.linesRemoved)
+  const linesRemoved = parseCount(raw.linesRemoved)
   if (linesRemoved !== null) statusLine.linesRemoved = linesRemoved
-  const model = parseStatusLineName(raw.model)
+  const model = parseShortText(raw.model, MAX_STATUS_LINE_NAME_LENGTH)
   if (model) statusLine.model = model
-  const sessionName = parseStatusLineName(raw.sessionName)
+  const sessionName = parseShortText(raw.sessionName, MAX_STATUS_LINE_NAME_LENGTH)
   if (sessionName) statusLine.sessionName = sessionName
   const promptCache = parsePromptCacheReading(raw.promptCache)
   if (promptCache) statusLine.promptCache = promptCache
@@ -789,32 +765,13 @@ function parseStatusLineRateLimits(raw: unknown): Record<string, StatusLineRateL
   return Object.keys(out).length > 0 ? out : null
 }
 
-function parseStatusLineCount(raw: unknown): number | null {
-  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0) return null
-  return Math.min(Math.floor(raw), MAX_STATUS_LINE_COUNT)
-}
-
-// A name is a name: trimmed, bounded, and free of control characters for the
-// same reason a reported path is — it is retained per session, and the surfaces
-// that will read it paint it. (The rule is the paths' one: C0 and DEL. A model
-// name is display text rather than a path, so it is a loose fit, but one rule
-// for every string off this socket beats two.)
-function parseStatusLineName(raw: unknown): string | null {
+// A name or an id off this socket: trimmed, bounded, and free of control
+// characters, for the same reason a reported path is. It is retained per session
+// and painted or compared. Refused, never truncated: a truncated id could
+// collide with another.
+function parseShortText(raw: unknown, maxLength: number): string | null {
   const value = optionalString(raw)?.trim()
-  if (!value || value.length > MAX_STATUS_LINE_NAME_LENGTH) return null
-  if (hasControlCharacters(value)) return null
-  return value
-}
-
-// The CLI's tool-call id, or nothing. Bounded and free of control characters
-// like every other string off this socket; it is keyed on in a per-session ring
-// and never rendered, so it is compared, never truncated. A bad value drops the
-// FIELD and never the frame — the ring simply falls back to its no-id key.
-function parseFrameToolUseId(raw: unknown): string | null {
-  const value = optionalString(raw)?.trim()
-  if (!value || value.length > MAX_TOOL_USE_ID_LENGTH) return null
-  if (hasControlCharacters(value)) return null
-  return value
+  return value && value.length <= maxLength && !hasControlCharacters(value) ? value : null
 }
 
 // A reported file change must name an absolute path (a relative one is
@@ -826,8 +783,8 @@ function parseFrameFileChange(raw: unknown): AgentStateFrameFileChange | null {
   if (!isRecord(raw)) return null
   const path = optionalString(raw.path)?.trim()
   if (!path || !isValidFileChangePath(path)) return null
-  const additions = parseFileChangeCount(raw.additions)
-  const deletions = parseFileChangeCount(raw.deletions)
+  const additions = parseCount(raw.additions)
+  const deletions = parseCount(raw.deletions)
   if (additions === null || deletions === null) return null
   const edits = parseFrameFileChangeEdits(raw.edits)
   return { path, additions, deletions, ...(edits ? { edits } : {}) }
@@ -881,9 +838,8 @@ export function isValidFileChangePath(path: string): boolean {
 // be counted" rule: the reporter emits a real 0 for a shape it cannot read, so a
 // count arriving as anything but a number means the FRAME is malformed, not that
 // the count is unknown — and a malformed frame is not something to half-believe.
-function parseFileChangeCount(raw: unknown): number | null {
-  if (typeof raw !== 'number' || !Number.isFinite(raw)) return null
-  if (raw < 0) return null
+function parseCount(raw: unknown): number | null {
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0) return null
   return Math.min(Math.floor(raw), MAX_FILE_CHANGE_COUNT)
 }
 
@@ -892,12 +848,8 @@ function parseFileChangeCount(raw: unknown): number | null {
 // Trailing whitespace is trimmed — a `\n`-terminated value from a reporter that
 // piped a command's output is still the same directory.
 function parseFrameCwd(raw: unknown): string | null {
-  const value = optionalString(raw)?.trim()
-  if (!value) return null
-  if (value.length > MAX_OBSERVED_CWD_LENGTH) return null
-  if (hasControlCharacters(value)) return null
-  if (!isAbsoluteObservedPath(value)) return null
-  return value
+  const value = parseShortText(raw, MAX_OBSERVED_CWD_LENGTH)
+  return value && isAbsoluteObservedPath(value) ? value : null
 }
 
 // `isAbsoluteObservedPath` only inspects a path's PREFIX, so a value that starts
@@ -1059,18 +1011,14 @@ export type AgentStateCommandRuntime = {
   launcher?: StudioLauncherRef
 }
 
-function quotePosixCommandArgument(value: string): string {
-  return `'${value.replace(/'/gu, `'"'"'`)}'`
-}
-
 function commandRuntimePrefix(runtime?: AgentStateCommandRuntime): string {
   if (!runtime) return 'node'
-  const env = Object.entries(runtime.env ?? {}).map(([key, value]) => `${key}=${quotePosixCommandArgument(value)}`)
-  return ['env', ...env, quotePosixCommandArgument(runtime.executable)].join(' ')
+  const env = Object.entries(runtime.env ?? {}).map(([key, value]) => `${key}=${quotePosix(value)}`)
+  return ['env', ...env, quotePosix(runtime.executable)].join(' ')
 }
 
 function quoteCommandArgument(value: string, runtime?: AgentStateCommandRuntime): string {
-  return runtime ? quotePosixCommandArgument(value) : `"${value}"`
+  return runtime ? quotePosix(value) : `"${value}"`
 }
 
 // This script-path form is for a command only a session the app launched ever
@@ -1160,17 +1108,6 @@ function isAgentStateEntry(entry: ClaudeHookEntry): boolean {
   return isAgentStateReporterCommand(entry?.command)
 }
 
-function ensureMatcherBlock(blocks: ClaudeMatcherBlock[], matcher: string | undefined): ClaudeMatcherBlock {
-  const found = blocks.find((b) => b.matcher === matcher)
-  if (found) {
-    if (!Array.isArray(found.hooks)) found.hooks = []
-    return found
-  }
-  const next: ClaudeMatcherBlock = matcher === undefined ? { hooks: [] } : { matcher, hooks: [] }
-  blocks.push(next)
-  return next
-}
-
 // Remove every studio-tagged reporter entry from ALL event keys, pruning
 // emptied matcher-blocks and then emptied event keys. Sweeping all keys — rather
 // than only the currently-registered event set — self-heals an
@@ -1213,11 +1150,10 @@ export async function mergeAgentStateHooks(
   for (const { event, matcher } of events) {
     if (!Array.isArray(settings.hooks[event])) settings.hooks[event] = []
     const blocks = settings.hooks[event]
-    const block = ensureMatcherBlock(blocks, matcher)
     const ours: ClaudeHookEntry = { type: 'command', command, _builddog: AGENT_STATE_HOOK_TAG }
-    const filtered = (block.hooks ?? []).filter((entry) => !isAgentStateEntry(entry))
-    filtered.push(ours)
-    block.hooks = filtered
+    const block = blocks.find((candidate) => candidate.matcher === matcher)
+    if (block?.hooks) block.hooks.push(ours)
+    else blocks.push(matcher === undefined ? { hooks: [ours] } : { matcher, hooks: [ours] })
   }
 
   if (statusLine) applyStatusLineForwarder(settings, statusLine)
@@ -1405,6 +1341,19 @@ type DisplacedStatusLine =
   | { kind: 'none' }
   | { kind: 'unusable' }
 
+// The keys of a status line that configure how Claude RUNS its command: the
+// indentation, and the timer that re-runs it while the session is idle. They
+// move between the person's entry and ours, because their own script is still
+// the one printing.
+function statusLineRunOptions(from: Record<string, unknown> | undefined): Record<string, number> {
+  const options: Record<string, number> = {}
+  for (const key of ['padding', 'refreshInterval']) {
+    const value = from?.[key]
+    if (typeof value === 'number' && Number.isFinite(value)) options[key] = value
+  }
+  return options
+}
+
 // The person's own status line rebuilt out of OUR entry — the only surviving
 // copy once a schema-normalizing writer has taken `_builddogWrapped`. The
 // command comes from the base64 in our argv; `padding` and `refreshInterval`
@@ -1419,12 +1368,7 @@ function statusLineFromWrapArgument(ours: Record<string, unknown>): Record<strin
   try {
     const parsed: unknown = JSON.parse(Buffer.from(match[1], 'base64').toString('utf8'))
     if (!isRecord(parsed) || typeof parsed.command !== 'string') return null
-    const recovered: Record<string, unknown> = { type: 'command', command: parsed.command }
-    if (typeof ours.padding === 'number' && Number.isFinite(ours.padding)) recovered.padding = ours.padding
-    if (typeof ours.refreshInterval === 'number' && Number.isFinite(ours.refreshInterval)) {
-      recovered.refreshInterval = ours.refreshInterval
-    }
-    return wrappableStatusLine(recovered)
+    return wrappableStatusLine({ type: 'command', command: parsed.command, ...statusLineRunOptions(ours) })
   } catch {
     return null
   }
@@ -1459,6 +1403,25 @@ function displacedStatusLine(ours: Record<string, unknown>): DisplacedStatusLine
   return { kind: 'value', statusLine: recovered, origin: recordedStatusLineOrigin(ours) ?? 'unknown' }
 }
 
+// The settings files that can hold a status line, highest precedence first.
+// Derived from the registration's own path rather than hardcoded, and
+// de-duplicated: a manifest is only validated to register a settings-JSON kind,
+// not which of Claude's settings files it names.
+function statusLineCandidates(
+  settingsPath: string,
+  options: { homeDir: string; env: NodeJS.ProcessEnv },
+): Array<{ path: string; origin: WrappedStatusLineOrigin }> {
+  const projectPath = resolve(settingsPath, '..', 'settings.json')
+  const userPath = resolve(
+    agentConfigDir('claude', localAgentConfigContext(options.homeDir, options.env)),
+    'settings.json',
+  )
+  const candidates: Array<{ path: string; origin: WrappedStatusLineOrigin }> = [{ path: settingsPath, origin: 'local' }]
+  if (projectPath !== settingsPath) candidates.push({ path: projectPath, origin: 'project' })
+  if (userPath !== settingsPath && userPath !== projectPath) candidates.push({ path: userPath, origin: 'user' })
+  return candidates
+}
+
 /**
  * The status line the person would see if this app installed nothing, read in
  * Claude Code's own precedence: the settings file we write (project-local),
@@ -1487,18 +1450,7 @@ export async function resolveWrappedStatusLine(
   settingsPath: string,
   options: { homeDir: string; env: NodeJS.ProcessEnv },
 ): Promise<StatusLineResolution> {
-  const projectPath = resolve(settingsPath, '..', 'settings.json')
-  const userPath = resolve(
-    agentConfigDir('claude', localAgentConfigContext(options.homeDir, options.env)),
-    'settings.json',
-  )
-  // Derived from the registration's own path rather than hardcoded, and
-  // de-duplicated: a manifest is only validated to register a settings-JSON
-  // kind, not which of Claude's settings files it names.
-  const candidates: Array<{ path: string; origin: WrappedStatusLineOrigin }> = [{ path: settingsPath, origin: 'local' }]
-  if (projectPath !== settingsPath) candidates.push({ path: projectPath, origin: 'project' })
-  if (userPath !== settingsPath && userPath !== projectPath) candidates.push({ path: userPath, origin: 'user' })
-
+  const candidates = statusLineCandidates(settingsPath, options)
   const read = await Promise.all(candidates.map((candidate) => readSettingsLeniently(candidate.path)))
   return resolveWrappedStatusLineFrom(
     candidates.map((candidate, index) => ({ ...candidate, settings: read[index] ?? null })),
@@ -1593,15 +1545,11 @@ export function buildLaunchStatusLineSetting(input: {
   if (!input.runtime && !existsSync(input.scriptPath)) return null
   // agent-config-dir-allow: a project's own .claude folder, not the runtime's config folder.
   const localPath = resolve(input.workspaceRoot, '.claude', 'settings.local.json')
-  // agent-config-dir-allow: a project's own .claude folder, not the runtime's config folder.
-  const projectPath = resolve(input.workspaceRoot, '.claude', 'settings.json')
-  const userPath = resolve(agentConfigDir('claude', localAgentConfigContext(input.homeDir, input.env)), 'settings.json')
-  const candidates: Array<{ path: string; origin: WrappedStatusLineOrigin }> = [{ path: localPath, origin: 'local' }]
-  if (projectPath !== localPath) candidates.push({ path: projectPath, origin: 'project' })
-  if (userPath !== localPath && userPath !== projectPath) candidates.push({ path: userPath, origin: 'user' })
-
   const resolved = resolveWrappedStatusLineFrom(
-    candidates.map((candidate) => ({ ...candidate, settings: readSettingsLenientlySync(candidate.path) })),
+    statusLineCandidates(localPath, input).map((candidate) => ({
+      ...candidate,
+      settings: readSettingsLenientlySync(candidate.path),
+    })),
   )
   if (resolved.kind !== 'write') return null
 
@@ -1612,17 +1560,7 @@ export function buildLaunchStatusLineSetting(input: {
 
   // No `_builddog` bookkeeping here, unlike the install: nothing is written to
   // disk, so there is no entry for a later run to recognise or restore from.
-  const setting: Record<string, unknown> = { type: 'command', command }
-  // Carried over for the same reason the install carries them: they configure
-  // how Claude RUNS the command, and the person's own script is still the one
-  // printing.
-  const padding = resolved.wrapped?.statusLine.padding
-  if (typeof padding === 'number' && Number.isFinite(padding)) setting.padding = padding
-  const refreshInterval = resolved.wrapped?.statusLine.refreshInterval
-  if (typeof refreshInterval === 'number' && Number.isFinite(refreshInterval)) {
-    setting.refreshInterval = refreshInterval
-  }
-  return setting
+  return { type: 'command', command, ...statusLineRunOptions(resolved.wrapped?.statusLine) }
 }
 
 /** The sync twin of `readSettingsLeniently`; see `resolveWrappedStatusLineFrom`. */
@@ -1637,14 +1575,7 @@ function readSettingsLenientlySync(path: string): Record<string, unknown> | null
   }
 }
 
-/**
- * Write our status line into a settings object, preserving every other key.
- * `padding` and `refreshInterval` are carried over from the status line we
- * displaced: they configure how Claude RUNS the command (indentation, and the
- * timer that re-runs it while the session is idle), so dropping them would
- * silently change the behaviour of the person's own script, which is still the
- * one printing.
- */
+/** Write our status line into a settings object, preserving every other key. */
 function applyStatusLineForwarder(settings: ClaudeSettings, install: StatusLineForwarderInstall): void {
   if (install.action === 'remove') {
     removeStatusLineForwarder(settings)
@@ -1663,12 +1594,10 @@ function applyStatusLineForwarder(settings: ClaudeSettings, install: StatusLineF
   ) {
     return
   }
-  const ours: Record<string, unknown> = { type: 'command', command: install.command }
-  const padding = install.wrapped?.statusLine.padding
-  if (typeof padding === 'number' && Number.isFinite(padding)) ours.padding = padding
-  const refreshInterval = install.wrapped?.statusLine.refreshInterval
-  if (typeof refreshInterval === 'number' && Number.isFinite(refreshInterval)) {
-    ours.refreshInterval = refreshInterval
+  const ours: Record<string, unknown> = {
+    type: 'command',
+    command: install.command,
+    ...statusLineRunOptions(install.wrapped?.statusLine),
   }
   ours._builddog = true
   // Verbatim, so restore is byte-identical to what was there. Explicitly null
@@ -1850,6 +1779,7 @@ async function mergeFlatAgentStateHooks(
 export const AGENT_STATE_TOML_START = '# >>> builddog agent-state hooks managed'
 // not-copy: this line marks the managed block in a CLI's config file, and code finds the block by matching it.
 export const AGENT_STATE_TOML_END = '# <<< builddog agent-state hooks managed'
+const AGENT_STATE_TOML_MARKERS = { start: AGENT_STATE_TOML_START, end: AGENT_STATE_TOML_END }
 
 // TOML basic strings share JSON's escaping (matches the repo's MCP writer), so
 // JSON.stringify yields a valid quoted value — and correctly escapes the Windows
@@ -1858,22 +1788,27 @@ function tomlBasicString(value: string): string {
   return JSON.stringify(value)
 }
 
+function tomlManagedBlock(lines: string[]): string {
+  return [
+    AGENT_STATE_TOML_START,
+    // not-copy: this comment is part of the managed block in a CLI's config file, which the CLI reads and the app never shows.
+    '# Generated for authoritative agent-state reporting. Remove this block to disable.',
+    ...lines,
+    AGENT_STATE_TOML_END,
+  ].join('\n')
+}
+
 export function renderTomlAgentStateHooksBlock(
   command: string,
   events: ReadonlyArray<{ event: string; matcher?: string }>,
 ): string {
-  const lines: string[] = [
-    AGENT_STATE_TOML_START,
-    // not-copy: this comment is part of the managed block in a CLI's config file, which the CLI reads and the app never shows.
-    '# Generated for authoritative agent-state reporting. Remove this block to disable.',
-  ]
+  const lines: string[] = []
   for (const { event, matcher } of events) {
     lines.push('', `[[hooks.${event}]]`)
     if (matcher !== undefined) lines.push(`matcher = ${tomlBasicString(matcher)}`)
     lines.push(`[[hooks.${event}.hooks]]`, 'type = "command"', `command = ${tomlBasicString(command)}`)
   }
-  lines.push(AGENT_STATE_TOML_END)
-  return lines.join('\n')
+  return tomlManagedBlock(lines)
 }
 
 // Replace our managed hooks block, preserving
@@ -1881,7 +1816,7 @@ export function renderTomlAgentStateHooksBlock(
 // A block under a former marker pair goes too, so a file that has one beside
 // the current block heals on the next write.
 function replaceTomlAgentStateBlock(previous: string, block: string): string {
-  const trimmed = stripManagedBlocks(previous, [{ start: AGENT_STATE_TOML_START, end: AGENT_STATE_TOML_END }]).trimEnd()
+  const trimmed = stripManagedBlocks(previous, [AGENT_STATE_TOML_MARKERS]).trimEnd()
   if (!block) return trimmed ? `${trimmed}\n` : ''
   return `${trimmed}${trimmed ? '\n\n' : ''}${block}\n`
 }
@@ -1903,18 +1838,13 @@ export function renderTomlArrayAgentStateHooksBlock(
   command: string,
   events: ReadonlyArray<{ event: string; matcher?: string }>,
 ): string {
-  const lines: string[] = [
-    AGENT_STATE_TOML_START,
-    // not-copy: this comment is part of the managed block in a CLI's config file, which the CLI reads and the app never shows.
-    '# Generated for authoritative agent-state reporting. Remove this block to disable.',
-  ]
+  const lines: string[] = []
   for (const { event, matcher } of events) {
     lines.push('', '[[hooks]]', `event = ${tomlBasicString(event)}`)
     if (matcher !== undefined) lines.push(`matcher = ${tomlBasicString(matcher)}`)
     lines.push(`command = ${tomlBasicString(command)}`)
   }
-  lines.push(AGENT_STATE_TOML_END)
-  return lines.join('\n')
+  return tomlManagedBlock(lines)
 }
 
 export function mergeTomlArrayAgentStateHooks(
@@ -2339,12 +2269,10 @@ async function ensureWorkspaceHooksDirSelfIgnored(directory: string): Promise<vo
  * the scripts it named once nothing else there runs them. Returns the
  * workspace-relative paths it changed or deleted, for a diagnostic.
  *
- * The Claude settings kind is handled here; every other workspace kind (Codex's
- * managed `config.toml` block, OpenCode's plugin file, Cursor's and Grok's hook
- * files), now that those CLIs take the hook at launch or from user-level
- * config, goes through `removeAgentStateRegistrationAt`, with a file it leaves
- * empty deleted only while git does not track it. Narrow about what it deletes,
- * in the same way the installer is narrow about what it replaces:
+ * A file left empty is deleted, except that a kind other than the Claude
+ * settings (Codex's managed `config.toml` block, OpenCode's plugin file,
+ * Cursor's and Grok's hook files) keeps one that git tracks. Narrow about what
+ * it deletes, in the same way the installer is narrow about what it replaces:
  *   - only hook entries and a status line this app wrote (tag or command shape)
  *     are removed, and a settings file that holds nothing of ours is not even
  *     rewritten, so a person's formatting survives;
@@ -2365,56 +2293,15 @@ export async function removeWorkspaceAgentStateRegistration(
   const root = workspaceRoot?.trim() ?? ''
   if (root === '') return changed
   if (isMachineScopedRegistration(registration)) return changed
-  if (registration.kind !== 'settings-json') {
-    const path = resolveRegistrationPath(root, registration, homedir())
-    const hadCurrent = existsSync(path)
-    if (!hadCurrent) return changed
-    const tracked = await gitTracksFile(dirname(path), basename(path))
-    const outcome = await removeAgentStateRegistrationAt(path, registration.kind, { deleteIfEmpty: !tracked }).catch(
-      () => 'skipped' as const,
-    )
-    if (outcome === 'removed') changed.push(registration.path)
-    return changed
-  }
-
-  const settingsPath = resolveRegistrationPath(root, registration, homedir())
-  // The same per-file lock the install and the MCP sync take for this file.
-  await withConfigFileLock(settingsPath, async () => {
-    try {
-      const raw = await readFile(settingsPath, 'utf8').catch(() => null)
-      const parsed: unknown = raw === null || raw.trim() === '' ? null : JSON.parse(raw)
-      if (isRecord(parsed)) {
-        const settings = parsed as ClaudeSettings
-        let touched = false
-        if (settings.hooks && typeof settings.hooks === 'object') {
-          const before = JSON.stringify(settings.hooks)
-          stripAgentStateEntries(settings.hooks)
-          if (JSON.stringify(settings.hooks) !== before) touched = true
-          if (Object.keys(settings.hooks).length === 0) {
-            delete settings.hooks
-            touched = true
-          }
-        }
-        if (isOurStatusLine(settings.statusLine)) {
-          removeStatusLineForwarder(settings)
-          touched = true
-        }
-        if (touched) {
-          if (Object.keys(settings).length === 0) {
-            await rm(settingsPath, { force: true })
-            await rmdir(resolve(settingsPath, '..')).catch(() => undefined)
-          } else {
-            // not-copy: this writes JSON to a settings file, and the plus only adds the closing newline.
-            await writeFileAtomically(settingsPath, JSON.stringify(settings, null, 2) + '\n')
-          }
-          changed.push(registration.path)
-        }
-      }
-    } catch {
-      // Unparseable or unwritable: someone's work in progress keeps its stale
-      // entry, and the next launch tries again.
-    }
-  })
+  const path = resolveRegistrationPath(root, registration, homedir())
+  const claudeSettings = registration.kind === 'settings-json'
+  if (!claudeSettings && !existsSync(path)) return changed
+  // Unwritable: the stale entry stays, and the next launch tries again.
+  const outcome = await removeAgentStateRegistrationAt(path, registration.kind, {
+    deleteIfEmpty: claudeSettings || !(await gitTracksFile(dirname(path), basename(path))),
+  }).catch(() => 'skipped' as const)
+  if (outcome === 'removed') changed.push(registration.path)
+  if (!claudeSettings) return changed
 
   // The status-line forwarder is only ever named by a Claude settings file, so
   // it goes once the entry above has.
@@ -2497,11 +2384,9 @@ export async function removeHooksDirIfOnlyOurs(hooksDir: string): Promise<void> 
 // =============================================================================
 // Taking any registration back out, by kind
 //
-// `removeWorkspaceAgentStateRegistration` above is the launch-time tidy, which
-// only ever has the Claude kind to tidy. This is the general form the
-// integration removal and the user-scoped cleanup use: given the file a
-// registration lives in and its kind, take out exactly what this app wrote
-// there and nothing else.
+// What the launch-time tidy above, the integration removal and the user-scoped
+// cleanup all use: given the file a registration lives in and its kind, take
+// out exactly what this app wrote there and nothing else.
 // =============================================================================
 
 export type AgentStateRemoval = 'removed' | 'absent' | 'skipped'
@@ -2547,7 +2432,7 @@ export async function removeAgentStateRegistrationAt(
     }
     if (raw === null) return 'absent'
     if (kind === 'toml-block' || kind === 'toml-array-block') {
-      if (!hasManagedBlock(raw, [{ start: AGENT_STATE_TOML_START, end: AGENT_STATE_TOML_END }])) return 'absent'
+      if (!hasManagedBlock(raw, [AGENT_STATE_TOML_MARKERS])) return 'absent'
       const next = replaceTomlAgentStateBlock(raw, '')
       await writeOrDelete(path, next, next.trim() === '' && options.deleteIfEmpty === true)
       return 'removed'
@@ -2608,9 +2493,7 @@ export function withoutAgentStateRegistration(
 ): string | null {
   if (kind === 'owned-json' || kind === 'plugin-file') return ownedAgentStateFileIsOurs(raw, kind) ? null : raw
   if (kind === 'toml-block' || kind === 'toml-array-block') {
-    return hasManagedBlock(raw, [{ start: AGENT_STATE_TOML_START, end: AGENT_STATE_TOML_END }])
-      ? replaceTomlAgentStateBlock(raw, '')
-      : raw
+    return hasManagedBlock(raw, [AGENT_STATE_TOML_MARKERS]) ? replaceTomlAgentStateBlock(raw, '') : raw
   }
   let parsed: unknown
   try {
