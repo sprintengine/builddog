@@ -22,9 +22,8 @@ import {
   TranscriptQuestions,
 } from './pendingDock'
 import { TranscriptJumpToLatest } from './TranscriptJumpToLatest'
-import { ComposerField, type ComposerFieldHandle } from './ComposerField'
+import { ComposerField } from './ComposerField'
 import { ComposerTray, ComposerTrayRow } from './composerTray'
-import { useLaneSendRefusal } from './laneSendRefusal'
 import { latestSessionOf, useAnswerSubagentRequest } from './chatSubagents'
 import { useChatSource, type ChatSource } from './chatSource'
 import { projectConversation, type TranscriptEntry, type TranscriptToolEntry } from './conversationProjection'
@@ -49,6 +48,7 @@ import { useThrottledValue } from './useThrottledValue'
 import { isWorkflowAgentLane, WorkflowAgentComposer } from './workflowBoard'
 import type { SubagentView } from './subagentViewStack'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 
 // An agent a chat's CLI spawned, read as a chat of its own: what it was asked,
 // its steps and words, and what it reported, drawn by the chat's own timeline
@@ -164,24 +164,16 @@ function LaneBody({
       })
     : null
   // The requests waiting on the person from this agent or one inside it.
-  const taskIds = useMemo(() => {
-    const ids = new Set<string>()
-    if (!lane) return ids
-    for (const candidate of [lane, ...lanes.filter((other) => isInside(other, lane))])
-      if (candidate.agent?.taskId) ids.add(candidate.agent.taskId)
-    return ids
-  }, [lane, lanes])
-  const pending = useMemo(
-    () =>
-      projection.entries.filter(
-        (entry): entry is Extract<TranscriptEntry, { kind: 'approval' }> =>
-          entry.kind === 'approval' &&
-          entry.status === 'pending' &&
-          entry.originAgentId !== undefined &&
-          taskIds.has(entry.originAgentId),
-      ),
-    [projection.entries, taskIds],
-  )
+  const pending = useMemo(() => {
+    const taskIds = new Set(collectAgentLanes(lane ? [lane] : []).map((inside) => inside.agent?.taskId))
+    return projection.entries.filter(
+      (entry): entry is Extract<TranscriptEntry, { kind: 'approval' }> =>
+        entry.kind === 'approval' &&
+        entry.status === 'pending' &&
+        entry.originAgentId !== undefined &&
+        taskIds.has(entry.originAgentId),
+    )
+  }, [projection.entries, lane])
   // A running agent's Stop sits in its box beside Send, where a chat's own
   // Stop sits. Only where there is no box to hold it does the band carry it.
   const stopShown = lane?.status === 'running' && stop !== null && !workflowAgent
@@ -333,7 +325,7 @@ function LaneConversation({
       ?.requestId ?? null
   // What the box below said back when a message did not go: lifted here so it
   // and an answer that did not go share the tray's one warning area.
-  const [sendRefusal, setSendRefusal] = useLaneSendRefusal(lane.id)
+  const [sendRefusal, setSendRefusal] = useState<string | null>(null)
   const scroller = useFollowEnd(rows, questionAsked)
   const viewKey = useConversationLinkContext()?.viewKey ?? ''
   // A jump to one of this agent's steps (`openChat`'s `item`), which its chat handed over.
@@ -459,11 +451,6 @@ function withReason(sentence: string, reason: string): string {
   return reason.trim() === sentence ? sentence : `${sentence} ${reason}`
 }
 
-// Whether `lane` sits anywhere under `ancestor`.
-function isInside(lane: TranscriptToolEntry, ancestor: TranscriptToolEntry): boolean {
-  return flattenToolEntries(ancestor.children ?? []).some((tool) => tool.id === lane.id)
-}
-
 // Under what the person wrote to the agent: that it went through the main chat,
 // and what became of it where the main chat's call said.
 function SentNote({
@@ -545,7 +532,6 @@ function LaneComposer({
   const key = `${workspaceId}\0${owner}\0${lane.id}`
   const [draft, setDraft] = useState(() => laneDrafts.get(key) ?? '')
   const [sending, setSending] = useState(false)
-  const fieldRef = useRef<ComposerFieldHandle | null>(null)
   const skips = skipQuestion !== null && draft.trim().length > 0
   // Kept with each change, and not by an effect: a message can land once this view is gone.
   const write = (text: string) => {
@@ -574,51 +560,48 @@ function LaneComposer({
       const now = laneDrafts.get(key) ?? ''
       if (now.startsWith(draft)) write(now.slice(draft.length).trimStart())
     } catch (error) {
-      setRefusal(error instanceof Error ? error.message : copy.panels.agentChat.laneChatView.theMessageDidNotGo)
+      setRefusal(errorMessage(error, copy.panels.agentChat.laneChatView.theMessageDidNotGo))
     } finally {
       setSending(false)
     }
   }
   return (
-    <>
-      <div
-        data-chat-composer=""
-        data-lane-composer=""
-        className={`relative transition-colors ${COMPOSER_SURFACE_CLASS} ${FOCUS_RING_WITHIN_EDITOR_CLASS} border-[color:var(--border-default)]`}
-      >
-        <div className="px-5 pb-1 pt-4">
-          <ComposerField
-            ref={fieldRef}
-            contentAttributes={{ 'aria-label': copy.panels.agentChat.laneChatView.message(name) }}
-            value={draft}
-            historyScope={key}
-            onChange={write}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing || event.key !== 'Enter' || event.shiftKey) return
-              event.preventDefault()
-              void send()
-            }}
-            placeholder={
-              skipQuestion
-                ? copy.panels.agentChatView.sendAMessageToSkipThe
-                : copy.panels.agentChat.laneChatView.sendAMessageTo(name)
-            }
-            className="max-h-[280px] min-h-[40px] w-full"
-          />
-        </div>
-        <div className="flex items-center justify-end gap-2 px-3 pb-3">
-          {stop ? <StopAgentButton laneId={lane.id} stop={stop} size="md" /> : null}
-          <SendButton
-            size="sm"
-            aria-label={skips ? undefined : copy.panels.agentChat.laneChatView.send}
-            disabled={!draft.trim() || sending}
-            onClick={() => void send()}
-            className={skips ? 'shrink-0 px-3' : 'w-control-sm shrink-0'}
-          >
-            {skips ? copy.panels.agentChatView.skipAndSend : <SendGlyph className="icon-sm shrink-0" />}
-          </SendButton>
-        </div>
+    <div
+      data-chat-composer=""
+      data-lane-composer=""
+      className={`relative transition-colors ${COMPOSER_SURFACE_CLASS} ${FOCUS_RING_WITHIN_EDITOR_CLASS} border-[color:var(--border-default)]`}
+    >
+      <div className="px-5 pb-1 pt-4">
+        <ComposerField
+          contentAttributes={{ 'aria-label': copy.panels.agentChat.laneChatView.message(name) }}
+          value={draft}
+          historyScope={key}
+          onChange={write}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || event.key !== 'Enter' || event.shiftKey) return
+            event.preventDefault()
+            void send()
+          }}
+          placeholder={
+            skipQuestion
+              ? copy.panels.agentChatView.sendAMessageToSkipThe
+              : copy.panels.agentChat.laneChatView.sendAMessageTo(name)
+          }
+          className="max-h-[280px] min-h-[40px] w-full"
+        />
       </div>
-    </>
+      <div className="flex items-center justify-end gap-2 px-3 pb-3">
+        {stop ? <StopAgentButton laneId={lane.id} stop={stop} size="md" /> : null}
+        <SendButton
+          size="sm"
+          aria-label={skips ? undefined : copy.panels.agentChat.laneChatView.send}
+          disabled={!draft.trim() || sending}
+          onClick={() => void send()}
+          className={skips ? 'shrink-0 px-3' : 'w-control-sm shrink-0'}
+        >
+          {skips ? copy.panels.agentChatView.skipAndSend : <SendGlyph className="icon-sm shrink-0" />}
+        </SendButton>
+      </div>
+    </div>
   )
 }
