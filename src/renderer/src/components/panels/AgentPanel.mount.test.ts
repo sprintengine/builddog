@@ -5,11 +5,8 @@ import { test } from 'vitest'
 
 test('AgentPanel.mount', async () => {
   // AgentPanel itself, rendered: a brand-new agent — no attached session id, no
-  // `cliSessionId` yet — mounts its terminal. The helper test beside this one
-  // (`AgentPanel.test.ts`) pins `agentPaneMountsTerminal`, but the regression
-  // that shipped with a green suite was in the panel's own gate: every New chat
-  // parked on an inert pane and no agent could start. This
-  // proves the panel takes the mount branch, not only that the helper answers.
+  // `cliSessionId` yet — mounts its terminal. A gate on the session id once
+  // parked every New chat on an inert pane, where no agent could start.
   //
   // The terminal branch is recognised by what only it renders — the Suspense
   // boundary around the lazy TerminalView and the paused-footer control beside

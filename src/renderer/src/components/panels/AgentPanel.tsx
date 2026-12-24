@@ -61,16 +61,6 @@ export function resolveAgentRuntimeKind(
   return normalizeAgentRuntime(agent).runtimeKind
 }
 
-// Whether the agent pane mounts its terminal or shows the install pane. A
-// standard agent mounts immediately — TerminalView owns the spawn/attach
-// decision — so the install pane is only for a CLI that is not installed. It does
-// NOT depend on an attached session id: a New chat has none yet, and gating on
-// one left every new agent parked on an inert pane (regression, 2026-09-16,
-// from reducing the old Sprint Engine gate the wrong way round).
-export function agentPaneMountsTerminal(input: { agentCliUnavailable: boolean }): boolean {
-  return !input.agentCliUnavailable
-}
-
 export default function AgentPanel({ workspaceId, agentId, sessionId, shouldKillTerminalOnUnmount }: Props) {
   const agent = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.agents[agentId])
   // The chat this pane shows, by its view's address.
@@ -104,7 +94,11 @@ export default function AgentPanel({ workspaceId, agentId, sessionId, shouldKill
       cliAvailabilityStatus,
     ],
   )
-  const hasStarted = agentPaneMountsTerminal({ agentCliUnavailable })
+  // A standard agent mounts its terminal at once, and TerminalView owns the
+  // spawn or attach: the install pane is only for a CLI that is not installed.
+  // It does NOT wait for an attached session id: a New chat has none yet, and
+  // gating on one left every new agent parked on an inert pane.
+  const hasStarted = !agentCliUnavailable
   // Freeze-the-view: when this agent's terminal has been suspended (process
   // killed to reclaim memory, scrollback kept painted), surface a glyph so the
   // user knows it is not live and will resume on the next keystroke. Tracked off
@@ -144,19 +138,17 @@ export default function AgentPanel({ workspaceId, agentId, sessionId, shouldKill
   useLayoutEffect(() => {
     if (isTerminalSuspended) setIsResumePending(false)
   }, [isTerminalSuspended])
-  // The terminal has a live agent process (green "live" dot). A suspended session
+  // The terminal has a live agent process. A suspended session
   // reports processAlive=false, so live and suspended are mutually exclusive.
   const isTerminalLive = Boolean(terminalSession?.processAlive)
   const showPausedStrip = isTerminalSuspended && !isResumePending
-  // Only a live terminal can be suspended (not an exited or already-suspended one).
+  // Only a live terminal can be suspended (not an exited or already-suspended
+  // one), or locked: the two faces of one control.
   const canSuspendTerminal = hasStarted && isTerminalLive && !isTerminalSuspended
   // User lock ("keep running"): while locked the reaper never pauses this
   // terminal, so the pause button gives way to the closed-lock control — the
   // two actions are contradictory and only one should be offered at a time.
   const isTerminalLocked = Boolean(terminalSession?.reapExempt)
-  // Same precondition as suspend on purpose: lock and pause are the two faces
-  // of the same live-terminal control cluster.
-  const canLockTerminal = canSuspendTerminal
   const toggleTerminalLock = () => {
     if (!effectiveSessionId) return
     void setTerminalReapExempt(effectiveSessionId, !isTerminalLocked).catch(() => {})
@@ -218,7 +210,7 @@ export default function AgentPanel({ workspaceId, agentId, sessionId, shouldKill
           already carries that state, and a 1px tone-coloured inset line said it a
           second time by colour alone (2026-09-02, status-said-twice). */}
       <div className="group relative flex flex-1 flex-col overflow-hidden bg-[color:var(--bg-app)]">
-        {hasStarted && (canSuspendTerminal || canLockTerminal || canUseSkill) ? (
+        {canSuspendTerminal ? (
           // The positioning lives on this wrapper, not the buttons: Tooltip wraps
           // its child in a `position: relative` span, so an `absolute` child
           // would anchor to that zero-size span (off-screen) instead of the
@@ -241,7 +233,7 @@ export default function AgentPanel({ workspaceId, agentId, sessionId, shouldKill
                 </IconButton>
               </Tooltip>
             ) : null}
-            {canSuspendTerminal && !isTerminalLocked ? (
+            {!isTerminalLocked ? (
               // Hover-revealed so it doesn't clutter the live terminal; the same
               // pause glyph as the suspended state (context disambiguates: a
               // button while live, a status indicator once suspended). Hidden
@@ -259,63 +251,50 @@ export default function AgentPanel({ workspaceId, agentId, sessionId, shouldKill
                 </IconButton>
               </Tooltip>
             ) : null}
-            {canLockTerminal ? (
-              // Lock ("keep running"): exempts this terminal from automatic
-              // pausing. Locked state stays visible as a standing status mark;
-              // unlocked is hover-revealed like its neighbors.
-              <Tooltip
-                content={
+            {/* Lock ("keep running"): exempts this terminal from automatic
+                pausing. Locked state stays visible as a standing status mark;
+                unlocked is hover-revealed like its neighbors. */}
+            <Tooltip
+              content={
+                isTerminalLocked
+                  ? copy.panels.agentPanel.unlockAllowAutoPause
+                  : copy.panels.agentPanel.lockNeverAutoPause
+              }
+              placement="bottom"
+            >
+              <IconButton
+                onClick={toggleTerminalLock}
+                aria-label={
                   isTerminalLocked
-                    ? copy.panels.agentPanel.unlockAllowAutoPause
-                    : copy.panels.agentPanel.lockNeverAutoPause
+                    ? copy.panels.agentPanel.unlockTerminalAllowAutomaticPausing
+                    : copy.panels.agentPanel.lockTerminalNeverPauseAutomatically
                 }
-                placement="bottom"
+                aria-pressed={isTerminalLocked}
+                // The fill and the ink of the pressed state belong to the
+                // primitive (`pressed`), not to this className: spelled here
+                // they met `GHOST_TONE`'s own utilities at equal specificity
+                // and lost the hover step outright. What stays is the only
+                // thing local — a locked terminal keeps its glyph standing
+                // while its neighbours are hover-revealed.
+                pressed={isTerminalLocked}
+                className={`transition-opacity focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 ${
+                  isTerminalLocked ? 'opacity-100' : 'bg-[color:var(--bg-surface-raised)] opacity-0'
+                }`}
               >
-                <IconButton
-                  onClick={toggleTerminalLock}
-                  aria-label={
-                    isTerminalLocked
-                      ? copy.panels.agentPanel.unlockTerminalAllowAutomaticPausing
-                      : copy.panels.agentPanel.lockTerminalNeverPauseAutomatically
-                  }
-                  aria-pressed={isTerminalLocked}
-                  // The fill and the ink of the pressed state belong to the
-                  // primitive (`pressed`), not to this className: spelled here
-                  // they met `GHOST_TONE`'s own utilities at equal specificity
-                  // and lost the hover step outright. What stays is the only
-                  // thing local — a locked terminal keeps its glyph standing
-                  // while its neighbours are hover-revealed.
-                  pressed={isTerminalLocked}
-                  className={`transition-opacity focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 ${
-                    isTerminalLocked ? 'opacity-100' : 'bg-[color:var(--bg-surface-raised)] opacity-0'
-                  }`}
-                >
-                  {isTerminalLocked ? (
-                    // Closed padlock: shackle seated on the body.
-                    <svg viewBox="0 0 16 16" fill="none" className="size-icon-sm" aria-hidden="true">
-                      <rect x="3.75" y="7" width="8.5" height="5.75" rx="1.5" stroke="currentColor" strokeWidth="1.3" />
-                      <path
-                        d="M5.75 7V5.4a2.25 2.25 0 0 1 4.5 0V7"
-                        stroke="currentColor"
-                        strokeWidth="1.3"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  ) : (
-                    // Open padlock: right leg of the shackle lifted clear of the body.
-                    <svg viewBox="0 0 16 16" fill="none" className="size-icon-sm" aria-hidden="true">
-                      <rect x="3.75" y="7" width="8.5" height="5.75" rx="1.5" stroke="currentColor" strokeWidth="1.3" />
-                      <path
-                        d="M5.75 7V4.4a2.25 2.25 0 0 1 4.5 0v.35"
-                        stroke="currentColor"
-                        strokeWidth="1.3"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  )}
-                </IconButton>
-              </Tooltip>
-            ) : null}
+                <svg viewBox="0 0 16 16" fill="none" className="size-icon-sm" aria-hidden="true">
+                  <rect x="3.75" y="7" width="8.5" height="5.75" rx="1.5" stroke="currentColor" strokeWidth="1.3" />
+                  {/* Closed, the shackle sits on the body; open, its right leg is lifted clear. */}
+                  <path
+                    d={
+                      isTerminalLocked ? 'M5.75 7V5.4a2.25 2.25 0 0 1 4.5 0V7' : 'M5.75 7V4.4a2.25 2.25 0 0 1 4.5 0v.35'
+                    }
+                    stroke="currentColor"
+                    strokeWidth="1.3"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </IconButton>
+            </Tooltip>
           </div>
         ) : null}
         {/* Terminal area. `min-h-0` lets it shrink so the paused footer below can
