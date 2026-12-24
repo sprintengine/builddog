@@ -31,6 +31,7 @@ import {
   type ConversationAttachedFile,
   type ConversationStudioMessageReason,
   type ConversationKnowledgeStep,
+  type ConversationQuestion,
   type PresentableTool,
 } from './protocol.js'
 
@@ -83,6 +84,14 @@ export type SentImage = { id: string; name?: string; ref?: string }
 
 export type PlanStatus = 'pending' | 'approved' | 'denied' | 'cancelled'
 type ToolsRow = { kind: 'tools'; id: string; tools: RowTool[]; turn?: string }
+type QuestionRow = {
+  kind: 'question'
+  id: string
+  questions: ConversationQuestion[]
+  /** Each question's answer by its text; absent for one that got none. */
+  answers?: Record<string, string>
+  status: Exclude<PlanStatus, 'pending'>
+}
 type PlanRow = { kind: 'plan'; id: string; requestId: string; plan: string; status: PlanStatus }
 
 export type ConversationRow =
@@ -190,6 +199,8 @@ export type ConversationRow =
     }
   /** A plan the agent proposed; it stays in the transcript after it is answered. */
   | PlanRow
+  /** A question once it is settled, with what the person picked. While it waits it is in `pending`. */
+  | QuestionRow
   /**
    * What a finished turn changed. `turnSeq` opens the files and their diffs
    * when the desktop kept a checkpoint; without one the counts are all there is.
@@ -400,6 +411,17 @@ export function deriveConversationRows(
     const status: PlanStatus =
       approval.status === 'pending' && !live && approval.blocking !== false ? 'cancelled' : approval.status
     if (status === 'pending') pending.push({ id: approval.requestId, entry: approval })
+    if (approval.requestKind === 'question' && approval.questions?.length && status !== 'pending') {
+      toolGroup = undefined
+      rows.push({
+        kind: 'question',
+        id: `question:${approval.requestId}`,
+        questions: approval.questions,
+        ...(status === 'approved' && approval.answers ? { answers: approval.answers } : {}),
+        status,
+      })
+      return
+    }
     if (approval.requestKind !== 'plan') return
     toolGroup = undefined
     plans[approval.requestId] = { plan: approval.plan ?? '', status }

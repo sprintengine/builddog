@@ -18,6 +18,7 @@ import { FloatingButton } from '../../ui'
 export function TranscriptJumpToLatest({
   transcriptRef,
   dogShown,
+  questionWaiting,
   newReplies,
   onSeen,
   onJump,
@@ -25,6 +26,8 @@ export function TranscriptJumpToLatest({
   transcriptRef: RefObject<HTMLElement | null>
   /** Whether Dog is at the foot: the foot is another element with him than without. */
   dogShown: boolean
+  /** A question waits at the foot, which the button then says: the agent stands still until it is seen. */
+  questionWaiting: boolean
   /** How many replies the reader has not seen, read as the button is drawn. */
   newReplies: () => number
   /** The latest reply is on screen. */
@@ -45,7 +48,7 @@ export function TranscriptJumpToLatest({
     const observer = new IntersectionObserver((entries) => setEndShown(entries.at(-1)?.isIntersecting === true))
     observer.observe(foot)
     return () => observer.disconnect()
-  }, [transcriptRef, dogShown])
+  }, [transcriptRef, dogShown, questionWaiting])
   // After every draw, so that a reply which finishes while it is on screen is seen too.
   useEffect(() => {
     if (endShown) onSeen()
@@ -64,7 +67,11 @@ export function TranscriptJumpToLatest({
       className="absolute bottom-full left-[calc((100%-var(--chat-card-reserve,0px))/2)] z-[var(--z-float)] mb-5 -translate-x-1/2 whitespace-nowrap"
     >
       <ChevronDownIcon className="icon-xs shrink-0" />
-      {unseen > 0 ? copy.panels.agentChatView.newReplies(unseen) : copy.panels.agentChatView.jumpToLatest}
+      {questionWaiting
+        ? copy.panels.agentChatView.questionWaiting
+        : unseen > 0
+          ? copy.panels.agentChatView.newReplies(unseen)
+          : copy.panels.agentChatView.jumpToLatest}
     </FloatingButton>
   )
 }

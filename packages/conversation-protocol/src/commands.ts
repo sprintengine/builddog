@@ -91,8 +91,8 @@ export type ConversationQuestionAnswers = Record<string, string>
  *   its turn then fails, with that in its `notice`, so a client never sends
  *   the same words twice. Never beside `queue`. Needs `conversation-steer-sends`; a desktop without it
  *   drops the member, and a send made while a turn runs is refused `busy`.
- * - A `steer` may name a permission request or a plan that it `declines`, by
- *   its `requestId`. The desktop declines it and gives the message to the agent
+ * - A `steer` may name a permission request, a plan or a question that it
+ *   `declines`, by its `requestId`. The desktop declines it and gives the message to the agent
  *   that asked: with the refusal where the agent takes a reason, else into the
  *   turn, else held ahead of the messages that already wait. A request that was
  *   answered meanwhile stays as it was answered, and the message goes as any

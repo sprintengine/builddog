@@ -79,8 +79,14 @@ export function jumpToLatest(input: {
   landed: boolean;
   scrollable: boolean;
   newReplies: number;
+  /** A question waits at the end, which the control then says. */
+  questionWaiting: boolean;
 }): { label: string; accessibilityLabel: string } | null {
   if (!input.away || !input.landed || !input.scrollable) return null;
+  if (input.questionWaiting) {
+    const label = copy.phone.conversations.jumpToLatest.questionWaiting;
+    return { label, accessibilityLabel: copy.phone.conversations.jumpToLatest.jumpToLatest2(label) };
+  }
   if (input.newReplies <= 0) return { label: copy.phone.conversations.jumpToLatest.jumpToLatest, accessibilityLabel: copy.phone.conversations.jumpToLatest.jumpToLatest };
   const label = `${input.newReplies} new ${input.newReplies === 1 ? "reply" : "replies"}`;
   return { label, accessibilityLabel: copy.phone.conversations.jumpToLatest.jumpToLatest2(label) };

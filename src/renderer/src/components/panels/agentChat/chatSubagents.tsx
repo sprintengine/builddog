@@ -200,7 +200,7 @@ export function useAnswerSubagentRequest(sessionId: string | undefined): {
     approved: boolean,
     answers?: Record<string, string>,
     decision?: ConversationApprovalDecision,
-  ): Promise<void>
+  ): Promise<boolean>
 } {
   const transport = useConversationTransport()
   const [responding, setResponding] = useState(false)
@@ -212,7 +212,7 @@ export function useAnswerSubagentRequest(sessionId: string | undefined): {
       answers?: Record<string, string>,
       decision?: ConversationApprovalDecision,
     ) => {
-      if (!sessionId) return
+      if (!sessionId) return false
       setResponding(true)
       setRefusal(null)
       try {
@@ -224,8 +224,10 @@ export function useAnswerSubagentRequest(sessionId: string | undefined): {
           ...(decision ? { decision } : {}),
         })
         if (!result.ok) setRefusal(result.message)
+        return result.ok
       } catch (error) {
         setRefusal(error instanceof Error ? error.message : copy.panels.agentChat.chatSubagents.couldNotRecordTheAnswer)
+        return false
       } finally {
         setResponding(false)
       }

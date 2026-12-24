@@ -267,6 +267,8 @@ type PendingPermission = {
   // Whether bypass would have answered it without asking: switching to bypass
   // while it waits answers it the same way.
   bypassable: boolean
+  // An MCP server asked it, not Claude.
+  fromServer?: boolean
 }
 
 // A spawned agent the child reported through its task messages, keyed by the
@@ -2063,7 +2065,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     if (!turn || signal.aborted) return null
     turn.approvalSequence += 1
     const requestId = `${turn.requestId}_${turn.approvalSequence}`
-    const decided = waitForDecision(state, turn.turnId, requestId, false, signal)
+    const decided = waitForDecision(state, turn.turnId, requestId, false, signal, true)
     turn.queue.push(
       eventFor(state, 'approval_requested', {
         turnId: turn.turnId,
@@ -2099,9 +2101,10 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     requestId: string,
     bypassable: boolean,
     signal?: AbortSignal,
+    fromServer = false,
   ): Promise<PermissionDecision> {
     const decision = await new Promise<PermissionDecision>((resolve) => {
-      state.pendingPermissions.set(requestId, { turnId, resolve, bypassable })
+      state.pendingPermissions.set(requestId, { turnId, resolve, bypassable, fromServer })
       signal?.addEventListener(
         'abort',
         () => {
@@ -2615,6 +2618,11 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // approval_resolved is emitted through the still-open turn stream so the
       // transcript stays ordered; nothing to return here.
       return []
+    },
+
+    // An MCP server that asked hears only that its form was dismissed: words go to Claude, in the turn.
+    hearsRefusal({ sessionId, requestId }) {
+      return sessions.get(sessionId)?.pendingPermissions.get(requestId)?.fromServer !== true
     },
 
     declineWith({ sessionId, requestId, reason }) {

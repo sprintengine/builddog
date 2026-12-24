@@ -13,7 +13,7 @@ import {
   TRANSCRIPT_DOG_SIZE,
   TRANSCRIPT_FOOT,
   TRANSCRIPT_SCROLL_PADDING_CLASS,
-  TranscriptDogFoot,
+  TranscriptFoot,
   TranscriptDogRow,
   TranscriptHead,
 } from './transcriptEnds'
@@ -323,9 +323,9 @@ test('Dog at the foot fits the box that his row keeps, so his row is as tall wit
 
 test('his row keeps his place while he is not drawn, and puts the status line to his right', () => {
   const alone = renderToStaticMarkup(
-    <TranscriptDogFoot>
+    <TranscriptFoot>
       <TranscriptDogRow dog={null} />
-    </TranscriptDogFoot>,
+    </TranscriptFoot>,
   )
   expect(alone).toContain('data-transcript-foot')
   expect(alone).toContain('size-10')
