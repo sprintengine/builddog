@@ -11,6 +11,7 @@ import {
   renderPluginResume,
   renderPluginTypedPromptEnv,
 } from './plugin-render'
+import { quotePosix } from './integrations/launcher'
 import { copy } from '../shared/copy'
 
 export function pluginIdForCli(cli: AgentCli): string {
@@ -508,19 +509,12 @@ export function renderCliLaunchEnv(input: AgentLaunchRenderInput): Record<string
   return renderAgentLaunchArgv({ ...input, resume: false }).env
 }
 
-// Quote rules match the legacy buildAgentLaunchCommand: tokens that are safe
-// as bare shell words (alphanumeric and a small punctuation set) are passed
-// through, everything else is single-quoted. Semantically identical to the
-// pre-plugin output, though session-ids and simple prompts may render
-// without surrounding quotes where the legacy code always quoted them.
+// Tokens that are safe as bare shell words (alphanumeric and a small
+// punctuation set) are passed through; everything else is single-quoted.
 const SAFE_POSIX_TOKEN = /^[A-Za-z0-9._/-]+$/
 
 export function quotePosixToken(value: string): string {
-  return SAFE_POSIX_TOKEN.test(value) ? value : quotePosixForced(value)
-}
-
-function quotePosixForced(value: string): string {
-  return `'${value.replace(/'/g, `'"'"'`)}'`
+  return SAFE_POSIX_TOKEN.test(value) ? value : quotePosix(value)
 }
 
 export function argvToPosixShellCommand(argv: string[]): string {
@@ -559,7 +553,7 @@ export function renderAgentLaunchPreview(
   return { binary, args, display: argvToPosixShellCommand(argv) }
 }
 
-const POSIX_ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
+export const POSIX_ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 
 // Exit status the launch script reports when its agent binary is not there —
 // the shell's own "command not found", matching AGENT_CLI_NOT_FOUND_EXIT.
@@ -602,7 +596,7 @@ function agentShellCommandFor(
   // shell the startup script leaves behind.
   const envPrefix = Object.entries(rendered.typedPromptEnv ?? {})
     .filter(([name]) => POSIX_ENV_NAME.test(name))
-    .map(([name, value]) => `${name}=${quotePosixForced(value)} `)
+    .map(([name, value]) => `${name}=${quotePosix(value)} `)
     .join('')
   const shellCommand = `${envPrefix}${argvToPosixShellCommand(argv)}`
   const displayName = plugin.manifest.displayName
@@ -610,7 +604,7 @@ function agentShellCommandFor(
   const message = copy.main.agentLaunchRender.cliWasNotFound(shortName, input.cli)
   const guard = [
     `if ! command -v ${quotePosixToken(binary)} >/dev/null 2>&1; then`,
-    `echo ${quotePosixForced(message)} >&2;`,
+    `echo ${quotePosix(message)} >&2;`,
     `exit ${AGENT_BINARY_NOT_FOUND_EXIT};`,
     'fi',
   ].join(' ')

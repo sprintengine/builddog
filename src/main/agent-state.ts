@@ -18,6 +18,7 @@ import { withConfigFileLock, writeFileAtomically } from './config-file-write'
 import {
   buildLauncherCommand,
   launcherCommandPattern,
+  quotePosix,
   usableLocalLauncherRef,
   type StudioLauncherRef,
 } from './integrations/launcher'
@@ -1059,18 +1060,14 @@ export type AgentStateCommandRuntime = {
   launcher?: StudioLauncherRef
 }
 
-function quotePosixCommandArgument(value: string): string {
-  return `'${value.replace(/'/gu, `'"'"'`)}'`
-}
-
 function commandRuntimePrefix(runtime?: AgentStateCommandRuntime): string {
   if (!runtime) return 'node'
-  const env = Object.entries(runtime.env ?? {}).map(([key, value]) => `${key}=${quotePosixCommandArgument(value)}`)
-  return ['env', ...env, quotePosixCommandArgument(runtime.executable)].join(' ')
+  const env = Object.entries(runtime.env ?? {}).map(([key, value]) => `${key}=${quotePosix(value)}`)
+  return ['env', ...env, quotePosix(runtime.executable)].join(' ')
 }
 
 function quoteCommandArgument(value: string, runtime?: AgentStateCommandRuntime): string {
-  return runtime ? quotePosixCommandArgument(value) : `"${value}"`
+  return runtime ? quotePosix(value) : `"${value}"`
 }
 
 // This script-path form is for a command only a session the app launched ever

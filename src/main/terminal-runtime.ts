@@ -2947,11 +2947,7 @@ function reportUndeliveredPrompt(
   }
 }
 
-function attachTerminalSession(
-  sessionId: string,
-  terminalSession: TerminalSession,
-  initialInput: string | undefined,
-): void {
+function attachTerminalSession(sessionId: string, terminalSession: TerminalSession): void {
   terminals.set(sessionId, terminalSession)
   // Only a live pty holds its machine; a placeholder rehydrated from a sidecar
   // has no process and holds nothing.
@@ -3114,11 +3110,6 @@ function attachTerminalSession(
       deliverTerminalEvent(terminalSession.viewer, { type: 'exit', exitCode: event.exitCode })
     }
   })
-
-  if (initialInput) {
-    recordTerminalInput(terminalSession)
-    terminalSession.process.write(initialInput)
-  }
 }
 
 /**
@@ -3581,7 +3572,6 @@ async function spawnTerminalNow(
       args,
       cwd: launchCwd,
       pathStyle,
-      initialInput,
       env,
       startupScriptPath,
       hostContextPath,
@@ -3590,45 +3580,37 @@ async function spawnTerminalNow(
       hostFiles,
     } = shellOnly
       ? getPlainShellLaunchConfig(workingDirectory, sessionId, launchFor)
-      : getShellLaunchConfig(
-          workingDirectory,
-          launchSessionId,
+      : getShellLaunchConfig({
+          cwd: workingDirectory,
+          sessionId: launchSessionId,
           resume,
-          agentCli,
+          cli: agentCli,
           initialPrompt,
-          launchCliRuntimes,
-          permissionRenderKey(getPluginById(agentCli)?.manifest, cliPermissionPreset, cliPermissionMode),
+          cliRuntimes: launchCliRuntimes,
+          cliPermissionPreset: permissionRenderKey(
+            getPluginById(agentCli)?.manifest,
+            cliPermissionPreset,
+            cliPermissionMode,
+          ),
           cliModel,
+          cliReasoning,
+          cliAuthToken,
           knowledgeRootPath,
           knowledgeRelativeRoot,
-          undefined,
-          cliAuthToken,
-          cliReasoning,
           resolvedBinaryPath,
-          launchFor,
-          {
-            // An agent bound to a workspace reaches the editor tools through its
-            // gateway connection, so its host context says when to use them.
-            editorTools: Boolean(workspaceId && agentId),
-            agentContext,
-            // The bundled skill this launch's prompt invokes, the one ensured
-            // above: a launch that takes the app's plugin directories is handed
-            // it as a plugin of its own, and the install above wrote nothing
-            // for it (`delivered-at-launch`).
-            launchSkills: spawnSkillId ? [spawnSkillId] : [],
-            agentSetup,
-            ...(launchIntegration || Object.keys(servers.env).length > 0
-              ? {
-                  integration: {
-                    args: launchIntegration?.args ?? [],
-                    env: { ...launchIntegration?.env, ...servers.env },
-                    ...(launchIntegration?.settings ? { settings: launchIntegration.settings } : {}),
-                    ...(launchIntegration?.pluginDirs ? { pluginDirs: launchIntegration.pluginDirs } : {}),
-                  },
-                }
-              : {}),
-          },
-        )
+          launchHost: launchFor,
+          // An agent bound to a workspace reaches the editor tools through its
+          // gateway connection, so its host context says when to use them.
+          editorTools: Boolean(workspaceId && agentId),
+          agentContext,
+          // The bundled skill this launch's prompt invokes, the one ensured
+          // above: a launch that takes the app's plugin directories is handed
+          // it as a plugin of its own, and the install above wrote nothing
+          // for it (`delivered-at-launch`).
+          launchSkills: spawnSkillId ? [spawnSkillId] : [],
+          agentSetup,
+          integration: { ...launchIntegration, env: { ...launchIntegration?.env, ...servers.env } },
+        })
     unownedLaunchPromptPath = launchPromptPath
     // A WSL launch's startup script (and host-context file) are written inside
     // the distribution by its Studio server, and the terminal runs them from there.
@@ -3740,7 +3722,7 @@ async function spawnTerminalNow(
     if (deferredPrompt) armDeferredPrompt(terminalSession, deferredPrompt, initialPrompt)
     unownedLaunchPromptPath = undefined
 
-    attachTerminalSession(sessionId, terminalSession, initialInput)
+    attachTerminalSession(sessionId, terminalSession)
 
     return { ok: true, sessionId } satisfies TerminalSpawnResult
   } catch (error) {

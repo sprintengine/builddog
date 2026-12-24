@@ -31,7 +31,6 @@ import { workspaceProjectRootOf } from '../shared/worktree-paths'
 import { ownChatIdsHeld } from '../shared/workspace-sync'
 import { cliTakesLaunchPlugins } from './agent-launch-render'
 import {
-  appLaunchPluginsActive,
   launchCarriesAppPluginsFor,
   setLaunchPluginDirsResolver,
   setLaunchSkillPluginDirsResolver,
@@ -544,7 +543,7 @@ export function createAppServices(
     // old way seconds before the launch starts carrying the same pieces, while
     // a build whose copy FAILED still gets the workspace install, which is what
     // keeps agent state working rather than losing it.
-    resolveLaunchPluginsActive: () => appLaunchPluginsActive(agentIntegrationPluginDirs),
+    resolveLaunchPluginsActive: () => agentIntegrationPluginDirs.length > 0,
     whenLaunchPluginsSettled: () => agentIntegrationReady,
     listAgentStateSpecs,
     logDiagnostic: (diagnostic) => {

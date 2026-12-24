@@ -19,7 +19,7 @@ import {
   permissionRenderKey,
   resolvePermissionArgs,
 } from './plugin-render'
-import { buildCodexLegacyNativeAgentLaunchPowerShellScript } from './terminal-launch'
+import { buildNativeAgentLaunchPowerShellScript } from './terminal-launch'
 import { __resetPluginRegistryForTest, __setPluginRegistryForTest, getPluginById } from './plugin-registry-instance'
 import { test } from 'vitest'
 
@@ -928,16 +928,17 @@ test('agent-launch-render', async () => {
     const runtime = { command: '' }
     const script = (reasoning?: string): string[] =>
       decodeWindowsScriptArgs(
-        buildCodexLegacyNativeAgentLaunchPowerShellScript(
-          'sid_legacy_r',
-          false,
+        buildNativeAgentLaunchPowerShellScript(
+          {
+            cli: 'codex',
+            sessionId: 'sid_legacy_r',
+            initialPrompt: 'go',
+            cliRuntime: runtime,
+            cliModel: 'gpt-5.6-sol',
+            cliReasoning: reasoning,
+          },
           cwd,
-          'go',
-          runtime,
-          'none',
-          'gpt-5.6-sol',
-          reasoning,
-        ),
+        ).script,
       )
 
     assert.deepEqual(
@@ -954,16 +955,17 @@ test('agent-launch-render', async () => {
     // Resume leaves the session's effort alone, as declared by its manifest.
     const resumeArgs = (reasoning?: string): string[] =>
       decodeWindowsScriptArgs(
-        buildCodexLegacyNativeAgentLaunchPowerShellScript(
-          'sid_legacy_r',
-          true,
+        buildNativeAgentLaunchPowerShellScript(
+          {
+            cli: 'codex',
+            sessionId: 'sid_legacy_r',
+            resume: true,
+            cliRuntime: runtime,
+            cliModel: 'gpt-5.6-sol',
+            cliReasoning: reasoning,
+          },
           cwd,
-          undefined,
-          runtime,
-          'none',
-          'gpt-5.6-sol',
-          reasoning,
-        ),
+        ).script,
       )
     assert.deepEqual(
       resumeArgs('high'),
