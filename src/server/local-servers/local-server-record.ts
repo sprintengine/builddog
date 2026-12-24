@@ -88,7 +88,7 @@ export type LocalServerRecordOptions = {
    * link nobody has looked at yet.
    */
   keep?: (id: string) => boolean
-  log?: (message: string, error?: unknown) => void
+  log: (message: string, error?: unknown) => void
 }
 
 export type LocalServerRecord = {
@@ -181,12 +181,8 @@ const sameConversation = (a: LocalServerConversationKey, b: LocalServerConversat
 export function createLocalServerRecord(options: LocalServerRecordOptions): LocalServerRecord {
   const now = options.now ?? (() => Date.now())
   const newId = options.newId ?? (() => randomBytes(9).toString('base64url'))
-  const log =
-    options.log ??
-    ((message: string, error?: unknown) => {
-      console.warn(`[local-servers] ${message}`, error ?? '')
-    })
-  const table = createRecordTable(options.database, 'linked_servers', (message: string) => log(message))
+  const { log } = options
+  const table = createRecordTable(options.database, 'linked_servers', (message) => log(message))
   /** Oldest link first: insertion order is link order, and a re-link moves to the end. */
   const entries = new Map<string, LinkedLocalServer>()
   let load: Promise<void> | null = null

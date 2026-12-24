@@ -397,16 +397,11 @@ export function createLocalServerDomain(options: LocalServerDomainOptions): Loca
     if (!own) return Promise.resolve(false)
     own.stopping ??= (async () => {
       own.run.terminate()
-      let killer: NodeJS.Timeout | null = null
-      const graceOver = new Promise<'grace'>((resolve) => {
-        killer = setTimeout(() => resolve('grace'), grace)
-      })
-      const first = await Promise.race([own.run.exited.then(() => 'exited' as const), graceOver])
-      if (killer) clearTimeout(killer)
-      if (first === 'grace') {
+      await waitAtMost(own.run.exited, grace)
+      if (own.run.alive()) {
         own.run.kill()
         // A kill is not refused; give the group a moment to go.
-        await Promise.race([own.run.exited, new Promise((resolve) => setTimeout(resolve, 1_000))])
+        await waitAtMost(own.run.exited, 1_000)
       }
       const ended = !own.run.alive()
       // One that outlived it all may be asked again: the next stop signals anew.
