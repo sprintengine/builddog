@@ -4896,12 +4896,19 @@ function ConversationChatBodyAt({
     !isSubagent &&
     (hostSession === undefined || session?.permissionPreset !== undefined) &&
     Boolean(capabilities?.approvals || capabilities?.permissionPresets?.length)
-  const presetRefusals = chatPermissionRefusals({
-    cli: chatCli,
-    allowed: capabilities?.permissionPresets,
-    permissionModes: transport.capabilities.permissionModes,
-    ...(environment.label ? { machineName: environment.label } : {}),
-  })
+  const allowedPresets = capabilities?.permissionPresets
+  const { permissionModes } = transport.capabilities
+  const machineLabel = environment.label
+  const presetRefusals = useMemo(
+    () =>
+      chatPermissionRefusals({
+        cli: chatCli,
+        allowed: allowedPresets,
+        permissionModes,
+        ...(machineLabel ? { machineName: machineLabel } : {}),
+      }),
+    [chatCli, allowedPresets, permissionModes, machineLabel],
+  )
   // The CLI's modes under its own names. A mode of its own is offered where
   // this chat's runtime maps it: a local chat says which it maps, and a remote
   // one says so where its machine lists them (`conversation-cli-permission-modes`);
