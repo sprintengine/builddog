@@ -94,6 +94,11 @@ function usageHeadlineWords(snapshot: UsageLimitSnapshot, now: number): string {
   return window.status === 'warning' ? words.closeToTheLimit : words.withinTheLimit
 }
 
+/** Every provider's readings, the given one's first. */
+function providerFirst(snapshots: readonly UsageLimitSnapshot[], first: UsageLimitProvider | null) {
+  return [...snapshots].sort((a, b) => Number(b.provider === first) - Number(a.provider === first))
+}
+
 /**
  * The trigger's name and tooltip: each provider and how full its fullest
  * window is, the chat's own provider first ("Claude: 19%, Codex: 100%"). The
@@ -101,10 +106,7 @@ function usageHeadlineWords(snapshot: UsageLimitSnapshot, now: number): string {
  * when it resets wait in the list that a click opens.
  */
 export function usageStripLabel(state: UsageLimitsState, first: UsageLimitProvider, now: number): string {
-  const snapshots = [...state.snapshots].sort(
-    (left, right) => Number(right.provider === first) - Number(left.provider === first),
-  )
-  return snapshots
+  return providerFirst(state.snapshots, first)
     .map((snapshot) => `${usageProviderLabel(snapshot.provider)}: ${usageHeadlineWords(snapshot, now)}`)
     .join(', ')
 }
@@ -172,9 +174,7 @@ export function UsageLimitsPanel({
 }): JSX.Element {
   useEffect(() => askUsageLimits(), [])
   const now = useRelativeNow(RESET_TICK_MS)
-  const snapshots = [...(state?.snapshots ?? [])].sort(
-    (a, b) => Number(b.provider === first) - Number(a.provider === first),
-  )
+  const snapshots = providerFirst(state?.snapshots ?? [], first)
   if (snapshots.length === 0) {
     return (
       <p className="text-meta text-[color:var(--text-subtle)]" data-usage-empty="">
