@@ -135,7 +135,7 @@ function useSubagentTypeDescription(type: string | undefined): string | undefine
 }
 
 export function formatTokens(count: number): string {
-  return `${formatTokenCount(count)} tokens`
+  return copy.panels.agentChat.subagentStatus.tokens(formatTokenCount(count))
 }
 
 /**
@@ -154,7 +154,7 @@ export function AgentCardContent({ tool, running }: { tool: TranscriptToolEntry;
   // line says it only once the agent has finished.
   const footer = [
     subagentRunsOn(tool),
-    steps ? `${steps} ${steps === 1 ? 'step' : 'steps'}` : null,
+    steps ? copy.panels.agentChat.subagentStatus.steps(steps) : null,
     tokens ? formatTokens(tokens) : null,
   ]
     .filter(Boolean)

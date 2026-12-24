@@ -7698,6 +7698,10 @@ export const en = {
         giveThisToTheAgent: (shortcutLabel: unknown) => `Give this to the agent while it works (${shortcutLabel})`,
         stopTheReplyAndSend: (shortcutLabel: unknown) => `Stop the reply and send this instead (${shortcutLabel})`,
         takeItBackIntoThe: 'Move back to the message box',
+        pictures: (count: number) => (count === 1 ? '1 picture' : `${count} pictures`),
+        files: (count: number) => (count === 1 ? '1 file' : `${count} files`),
+        skills: (count: number) => (count === 1 ? '1 skill' : `${count} skills`),
+        mentions: (count: number) => (count === 1 ? '1 mention' : `${count} mentions`),
       },
       // src/renderer/src/components/panels/agentChat/quoteHighlights.tsx
       quoteHighlights: {
@@ -7880,6 +7884,7 @@ export const en = {
         high: 'High',
         extraHigh: 'Extra high',
         max: 'Max',
+        effort: (level: string) => `${level} effort`,
       },
       // src/renderer/src/components/panels/agentChat/subagentStartRow.tsx
       subagentStartRow: {
@@ -7891,6 +7896,8 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/subagentStatus.tsx
       subagentStatus: {
+        steps: (count: number) => (count === 1 ? '1 step' : `${count} steps`),
+        tokens: (count: string) => `${count} tokens`,
         now: 'Now: ',
         working: 'Working',
         ranInTheBackground: 'Ran in the background',

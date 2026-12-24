@@ -58,7 +58,10 @@ export function subagentEffort(tool: TranscriptToolEntry): string | undefined {
 /** What the agent was asked to run on — "haiku · High effort", either alone, or nothing. */
 export function subagentRunsOn(tool: TranscriptToolEntry): string | undefined {
   const effort = subagentEffort(tool)
-  return [subagentModel(tool), effort ? `${effort} effort` : undefined].filter(Boolean).join(' · ') || undefined
+  return (
+    [subagentModel(tool), effort && copy.panels.agentChat.subagentResult.effort(effort)].filter(Boolean).join(' · ') ||
+    undefined
+  )
 }
 
 function text(value: ConversationJsonValue | undefined): string {
