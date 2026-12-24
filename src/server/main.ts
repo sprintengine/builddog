@@ -14,7 +14,7 @@ import { serveOnChannel } from './bootstrap/serve'
 import { keepStderrInLogsDir, stdioChannel } from './bootstrap/stdio'
 import { startDetached } from './bootstrap/detached-start'
 import type { ServerBoot } from './bootstrap/envelope'
-import { readWebRunFile } from './web/web-run-file'
+import { readWebRunFile, type WebRunFile } from './web/web-run-file'
 import { runningDataDirHolder, type DataDirHolder } from './core/data-dir'
 import { mcpHttpClientConfig } from '../shared/mcp-http'
 import { STUDIO_MCP_SERVER_ID } from '../shared/product-identity'
@@ -320,90 +320,80 @@ function parseWebOptions(values: {
   }
 }
 
-/** `studio-server embed`: a link to one conversation, read-only, for another page to frame. */
-async function mintEmbed(command: Extract<Command, { kind: 'embed' }>): Promise<number> {
-  const run = readWebRunFile(command.dataDir)
-  if (!run) {
-    say(copy.server.main.noBuildDogServerWithIts(command.dataDir))
-    return EXIT_FAILED
-  }
+/**
+ * Ask the server running on a data directory for something over its web
+ * listener. `take` uses what was asked for, and says false when the answer
+ * does not hold it. Resolves with the exit code, with any refusal said.
+ */
+async function askServer<Answer>(
+  run: WebRunFile,
+  path: string,
+  body: Record<string, unknown> | null,
+  take: (answer: Partial<Answer>) => boolean,
+): Promise<number> {
   try {
-    const response = await fetch(`${run.url}/embed/mint`, {
+    const response = await fetch(`${run.url}${path}`, {
       method: 'POST',
-      // not-copy: An HTTP Authorization header, which the server reads and no person does.
-      headers: { Authorization: `Bearer ${run.mintKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        workspaceId: command.workspaceId,
-        agentId: command.agentId,
-        origins: command.frameOrigins,
-        ...(command.ttlHours === null ? {} : { ttlMs: command.ttlHours * 60 * 60 * 1000 }),
-      }),
+      headers: {
+        // not-copy: An HTTP Authorization header, which the server reads and no person does.
+        Authorization: `Bearer ${run.mintKey}`,
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
     })
-    const body = (await response.json()) as {
-      ok?: boolean
-      url?: string
-      message?: string
-      embed?: { expiresAt?: string }
-    }
-    if (!response.ok || !body.ok || typeof body.url !== 'string') {
-      say(body.message ?? copy.server.main.theServerRefused(response.status))
-      return EXIT_FAILED
-    }
-    process.stdout.write(`${body.url}\n`)
-    say(copy.server.main.anyoneWithTheLinkCanRead(body.embed?.expiresAt))
-    return 0
+    const answer = (await response.json()) as Partial<Answer> & { ok?: boolean; message?: string }
+    if (response.ok && answer.ok && take(answer)) return 0
+    say(answer.message ?? copy.server.main.theServerRefused(response.status))
   } catch (error) {
     say(copy.server.main.theServerOnDidNot(run.url, errorMessage(error)))
-    return EXIT_FAILED
   }
+  return EXIT_FAILED
 }
 
-/** `studio-server embed --list` and `--revoke`: the embeds a server holds, and taking one back. */
-async function manageEmbeds(
-  command: Extract<Command, { kind: 'embed-list' } | { kind: 'embed-revoke' }>,
-): Promise<number> {
+/** `studio-server embed`: a link to one conversation, read-only, for another page to frame; `--list` and `--revoke` for the ones a server holds. */
+async function runEmbed(command: Extract<Command, { kind: 'embed' | 'embed-list' | 'embed-revoke' }>): Promise<number> {
   const run = readWebRunFile(command.dataDir)
   if (!run) {
     say(copy.server.main.noBuildDogServerWithIts(command.dataDir))
     return EXIT_FAILED
   }
-  const listing = command.kind === 'embed-list'
-  try {
-    const response = await fetch(`${run.url}/embed/${listing ? 'list' : 'revoke'}`, {
-      method: 'POST',
-      // not-copy: An HTTP Authorization header, which the server reads and no person does.
-      headers: { Authorization: `Bearer ${run.mintKey}`, 'Content-Type': 'application/json' },
-      body: listing ? '{}' : JSON.stringify({ embedId: command.embedId }),
+  if (command.kind === 'embed-revoke')
+    return askServer(run, '/embed/revoke', { embedId: command.embedId }, () => {
+      say(copy.server.main.embedWasRevokedPagesShowing(command.embedId))
+      return true
     })
-    const body = (await response.json()) as {
-      ok?: boolean
-      message?: string
-      embeds?: Array<{
+  if (command.kind === 'embed-list')
+    return askServer<{
+      embeds: Array<{
         embedId: string
         conversation: { workspaceId: string; agentId: string }
         origins: string[]
         expiresAt: string
       }>
-    }
-    if (!response.ok || !body.ok) {
-      say(body.message ?? copy.server.main.theServerRefused(response.status))
-      return EXIT_FAILED
-    }
-    if (!listing) {
-      say(copy.server.main.embedWasRevokedPagesShowing(command.embedId))
-      return 0
-    }
-    for (const embed of body.embeds ?? []) {
-      process.stdout.write(
-        `${copy.server.main.embedLine(embed.embedId, embed.conversation.workspaceId, embed.conversation.agentId, embed.expiresAt, embed.origins)}\n`,
-      )
-    }
-    if ((body.embeds ?? []).length === 0) say(copy.server.main.noEmbeds)
-    return 0
-  } catch (error) {
-    say(copy.server.main.theServerOnDidNot(run.url, errorMessage(error)))
-    return EXIT_FAILED
-  }
+    }>(run, '/embed/list', {}, ({ embeds = [] }) => {
+      for (const { embedId, conversation, expiresAt, origins } of embeds)
+        process.stdout.write(
+          `${copy.server.main.embedLine(embedId, conversation.workspaceId, conversation.agentId, expiresAt, origins)}\n`,
+        )
+      if (embeds.length === 0) say(copy.server.main.noEmbeds)
+      return true
+    })
+  return askServer<{ url: string; embed: { expiresAt?: string } }>(
+    run,
+    '/embed/mint',
+    {
+      workspaceId: command.workspaceId,
+      agentId: command.agentId,
+      origins: command.frameOrigins,
+      ...(command.ttlHours === null ? {} : { ttlMs: command.ttlHours * 60 * 60 * 1000 }),
+    },
+    ({ url, embed }) => {
+      if (typeof url !== 'string') return false
+      process.stdout.write(`${url}\n`)
+      say(copy.server.main.anyoneWithTheLinkCanRead(embed?.expiresAt))
+      return true
+    },
+  )
 }
 
 /**
@@ -419,25 +409,12 @@ async function mintMcpToken(dataDir: string, name: string): Promise<number> {
     say(noWebListener('mcp-token', dataDir, runningDataDirHolder(dataDir)))
     return EXIT_FAILED
   }
-  try {
-    const response = await fetch(`${run.url}/mcp-http/mint`, {
-      method: 'POST',
-      // not-copy: An HTTP Authorization header, which the server reads and no person does.
-      headers: { Authorization: `Bearer ${run.mintKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name }),
-    })
-    const body = (await response.json()) as { ok?: boolean; url?: string; token?: string; message?: string }
-    if (!response.ok || !body.ok || typeof body.url !== 'string' || typeof body.token !== 'string') {
-      say(body.message ?? copy.server.main.theServerRefused(response.status))
-      return EXIT_FAILED
-    }
-    process.stdout.write(`${mcpHttpClientConfig(STUDIO_MCP_SERVER_ID, body.url, body.token)}\n`)
-    say(copy.server.main.theTokenForIsShown(name, body.url))
-    return 0
-  } catch (error) {
-    say(copy.server.main.theServerOnDidNot(run.url, errorMessage(error)))
-    return EXIT_FAILED
-  }
+  return askServer<{ url: string; token: string }>(run, '/mcp-http/mint', { name }, ({ url, token }) => {
+    if (typeof url !== 'string' || typeof token !== 'string') return false
+    process.stdout.write(`${mcpHttpClientConfig(STUDIO_MCP_SERVER_ID, url, token)}\n`)
+    say(copy.server.main.theTokenForIsShown(name, url))
+    return true
+  })
 }
 
 /**
@@ -464,25 +441,12 @@ async function pairBrowser(dataDir: string, origin: string | null): Promise<numb
     say(copy.server.main.isNotOneOfThe(origin, run.origins.join(', ')))
     return EXIT_USAGE
   }
-  try {
-    const response = await fetch(`${run.url}/pair/mint`, {
-      method: 'POST',
-      // not-copy: An HTTP Authorization header, which the server reads and no person does.
-      headers: { Authorization: `Bearer ${run.mintKey}` },
-    })
-    const body = (await response.json()) as { ok?: boolean; url?: string; expiresAt?: string; message?: string }
-    if (!response.ok || !body.ok || typeof body.url !== 'string') {
-      say(body.message ?? copy.server.main.theServerRefused(response.status))
-      return EXIT_FAILED
-    }
-    const link = target ? body.url.replace(run.url, target) : body.url
-    process.stdout.write(`${link}\n`)
-    say(copy.server.main.openTheLinkInTheBrowser(body.expiresAt))
-    return 0
-  } catch (error) {
-    say(copy.server.main.theServerOnDidNot(run.url, errorMessage(error)))
-    return EXIT_FAILED
-  }
+  return askServer<{ url: string; expiresAt: string }>(run, '/pair/mint', null, ({ url, expiresAt }) => {
+    if (typeof url !== 'string') return false
+    process.stdout.write(`${target ? url.replace(run.url, target) : url}\n`)
+    say(copy.server.main.openTheLinkInTheBrowser(expiresAt))
+    return true
+  })
 }
 
 function parseDetachedStart(values: Record<string, string | boolean | string[] | undefined>): Command {
@@ -576,8 +540,8 @@ async function main(argv: string[]): Promise<number> {
       nodePolicyShowDeps({ packaged: defaultAppRoot() === null || process.versions.electron !== undefined }),
     )
   if (command.kind === 'mcp-token') return mintMcpToken(command.dataDir, command.name)
-  if (command.kind === 'embed') return mintEmbed(command)
-  if (command.kind === 'embed-list' || command.kind === 'embed-revoke') return manageEmbeds(command)
+  if (command.kind === 'embed' || command.kind === 'embed-list' || command.kind === 'embed-revoke')
+    return runEmbed(command)
   if (command.kind === 'start-detached')
     return startDetached({
       ...command,
