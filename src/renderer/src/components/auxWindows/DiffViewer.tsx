@@ -701,7 +701,9 @@ export function DiffSourceViewer({
   // arrives before that scope's files do. So a request is dealt with only once
   // a list that has settled holds its file. Until then it waits, and a file
   // that the person picks in the meantime sets it aside.
-  const askedFocusKey = `${focusPath ?? ''}::${focusKind ?? ''}`
+  // The reveal's key is part of it, so that a file asked for a second time is
+  // shown again when the person has stepped to another since.
+  const askedFocusKey = `${focusPath ?? ''}::${focusKind ?? ''}::${focusPath ? (revealKey ?? '') : ''}`
   const askedFocusKeyRef = useRef(askedFocusKey)
   askedFocusKeyRef.current = askedFocusKey
   const focusKeyRef = useRef(askedFocusKey)

@@ -172,7 +172,8 @@ export default function AuxWindowApp() {
           pathsFilter={parseRevealPaths(params.revealPaths)}
           focusRange={parseRevealRange(params.revealRange)}
           focusSide={params.revealSide === 'original' ? 'original' : 'modified'}
-          revealKey={params.revealKey ?? null}
+          // Asking for a file from a workspace window names no reveal: each ask counts as one.
+          revealKey={params.revealKey ?? String(retargetNonce)}
         />
         <ToastRegion />
       </Suspense>
