@@ -1,13 +1,7 @@
-import type { ExtensionEvents } from '../extensions/events/extension-events'
-import type { EditorStates } from '../editor-state/editor-state'
 import { mkdtemp, rm } from 'node:fs/promises'
-import type { StudioEditorSaveHooks } from './studio-file-system'
-import type { DistributionTerminalHost } from '../wsl/distribution-terminal-host'
-import type { DistributionMachine } from '../wsl/distribution-machine'
 import { connect, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { ConversationPullRequests } from '../../main/automation/conversation-pull-request-tools'
 
 import {
   STUDIO_SCOPES,
@@ -17,57 +11,21 @@ import {
   type StudioConversationCreate,
   type ConversationWirePermissionPreset,
   type StudioCreatedConversation,
-  type StudioEnvironmentReadiness,
-  type StudioEnvironmentWork,
-  type StudioLaunchTokenChange,
   type StudioGrant,
   type StudioParsedServerFrame,
-  type StudioProtocolWindow,
 } from '../../../packages/studio-protocol/src/public'
 import type { ConversationEvent, ConversationKey, ConversationSessionFrame } from '../../shared/conversation-runtime'
 import { redactConversationValue } from '../../main/conversation-tool-details'
 import { drivesChat } from '../core/conversation-host'
 import { isLooserCliPermissionPreset } from '../../shared/cli-permission-preset'
-import { createStudioRpcServer, type StudioRpcServer } from './studio-rpc-server'
-import type { ClientToolRegistry } from '../tools/client-tool-registry'
-import type { StudioPullRequests } from '../pull-requests/pull-request-domain'
-import type { StudioLocalServers } from '../local-servers/local-server-domain'
-import type { StudioProcesses } from '../processes/agent-process-domain'
-import type { StudioBrowserTabs } from '../processes/browser-tabs'
-import type { StudioHosts } from './studio-rpc-router'
-import type { StudioModules } from './studio-modules'
-import type { CliRuntimes } from '../../main/cli-runtimes'
-import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
-import type { StudioPhoneReads } from '../phone/phone-reads'
-import type { StudioChatLifecycleDomain } from '../chat-lifecycle/chat-lifecycle-domain'
-import type { ChatTransferDomain } from '../chat-transfer/chat-transfer-domain'
-import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
-import type { StudioAgentSettings } from '../agent-settings/agent-settings-domain'
-import type { StudioAgentSetup } from '../agent-setup/agent-setup-domain'
-import type { StudioAgentSkills } from '../core/studio-agent-skills'
-import type { StudioTerminals } from '../terminals/studio-terminals'
-import type { StudioFileSystem } from '../files/studio-file-system'
-import type { SignIns } from '../machine/machine-sign-in'
-import type { StudioCliCatalogue, StudioExtensions } from '../extensions/extensions-domain'
-import type { StudioAccessDomain } from './studio-access'
-import type { StudioWebDevicesDomain } from './studio-web-devices'
-import type { StudioWebTabDomain } from './studio-web-tab'
-import type { StudioTailnetDomain } from './studio-tailnet'
-import type { StudioGit } from '../git/studio-git-types'
-import type { StudioWorktrees } from '../worktrees/studio-worktrees-types'
-import type { StudioWorkspaceSync } from '../workspaces/studio-workspace-sync'
-import type { StudioUpdates } from '../update/studio-updates'
+import { createStudioRpcServer, type StudioRpcServer, type StudioRpcServerOptions } from './studio-rpc-server'
 import type {
   StudioAuditEntry,
   StudioAuthenticator,
   StudioChatBackend,
   StudioCommandOutcome,
   StudioConversationBackend,
-  StudioDiscovery,
-  StudioEnvironmentAccess,
 } from './studio-rpc-types'
-import type { HomeMachineService } from '../home-machine/home-machine-service'
-import type { SharedPlacesService } from '../places/shared-places-service'
 
 // Test doubles for the Studio RPC: an in-memory conversation backend with the
 // follow semantics of the session API (snapshot or catch-up, fence, live), an
@@ -394,58 +352,12 @@ export function hello(auth: { token: string } | { pairingCode: string }, extra: 
 
 /** A server on a fresh temp data directory, torn down with `dispose`. */
 export async function startTestServer(
-  input: {
-    backend?: FakeBackend
-    auth?: FakeAuthenticator
-    helloTimeoutMs?: number
-    maxConnections?: number
-    maxConnectionsPerClient?: number
-    chat?: StudioChatBackend
-    tools?: ClientToolRegistry
-    editorStates?: Pick<EditorStates, 'read'>
-    fileSystem?: StudioFileSystem
-    editorSaveHooks?: StudioEditorSaveHooks
-    git?: StudioGit
-    worktrees?: StudioWorktrees
-    workspaceSync?: StudioWorkspaceSync
-    extensions?: StudioExtensions
-    cliCatalogue?: StudioCliCatalogue
-    access?: StudioAccessDomain
-    webDevices?: () => StudioWebDevicesDomain | null
-    webTab?: () => StudioWebTabDomain | null
-    tailnet?: StudioTailnetDomain
-    pullRequests?: StudioPullRequests
-    pullRequestCreation?: ConversationPullRequests
-    localServers?: StudioLocalServers
-    processes?: StudioProcesses
-    browserTabs?: StudioBrowserTabs
-    hosts?: StudioHosts
-    discovery?: StudioDiscovery
-    terminals?: StudioTerminals
-    runtimes?: CliRuntimes
-    agentSettings?: StudioAgentSettings
-    agentSetup?: StudioAgentSetup
-    chatStores?: StudioChatStores
-    phoneReads?: StudioPhoneReads
-    agentSkills?: StudioAgentSkills
-    schedules?: StudioSchedulesDomain
-    chatLifecycle?: StudioChatLifecycleDomain
-    homeMachine?: HomeMachineService
-    chatTransfers?: ChatTransferDomain
-    sharedPlaces?: SharedPlacesService
-    updates?: StudioUpdates
-    protocol?: StudioProtocolWindow
-    modules?: StudioModules
-    extensionEvents?: ExtensionEvents
-    readiness?: () => Promise<StudioEnvironmentReadiness>
-    environmentAccess?: StudioEnvironmentAccess
-    work?: () => StudioEnvironmentWork
-    launchTokens?: (change: { tokens: StudioLaunchTokenChange[]; replace?: boolean }) => number
-    terminalHost?: Pick<DistributionTerminalHost, 'launchFiles' | 'processes' | 'pluginCopy'>
-    machine?: Pick<DistributionMachine, 'git' | 'home' | 'detectClis' | 'run' | 'onPathsChanged'>
-    signIns?: () => Promise<SignIns>
-    hostKind?: 'local' | 'wsl' | 'ssh'
-  } = {},
+  input: Partial<
+    Omit<
+      StudioRpcServerOptions,
+      'backend' | 'chat' | 'authenticator' | 'dataDir' | 'version' | 'environmentId' | 'audit' | 'log'
+    >
+  > & { backend?: FakeBackend; auth?: FakeAuthenticator; chat?: StudioChatBackend } = {},
 ): Promise<{
   server: StudioRpcServer
   backend: FakeBackend
@@ -462,63 +374,18 @@ export async function startTestServer(
   const auth = input.auth ?? createFakeAuthenticator()
   const audit: StudioAuditEntry[] = []
   const logs: string[] = []
+  const { backend: _backend, auth: _auth, chat, ...served } = input
   const server = createStudioRpcServer({
+    resyncRetryAfterMs: () => 1_500,
+    ...served,
     dataDir,
     version: '0.0.0-test',
     environmentId: 'env-test',
-    ...(input.hostKind ? { hostKind: input.hostKind } : {}),
     backend,
     authenticator: auth,
-    ...(input.chat ? { chat: () => input.chat! } : {}),
-    ...(input.tools ? { tools: input.tools } : {}),
-    ...(input.editorStates ? { editorStates: input.editorStates } : {}),
-    ...(input.fileSystem ? { fileSystem: input.fileSystem } : {}),
-    ...(input.editorSaveHooks ? { editorSaveHooks: input.editorSaveHooks } : {}),
-    ...(input.git ? { git: input.git } : {}),
-    ...(input.worktrees ? { worktrees: input.worktrees } : {}),
-    ...(input.workspaceSync ? { workspaceSync: input.workspaceSync } : {}),
-    ...(input.extensions ? { extensions: input.extensions } : {}),
-    ...(input.cliCatalogue ? { cliCatalogue: input.cliCatalogue } : {}),
-    ...(input.access ? { access: input.access } : {}),
-    ...(input.webDevices ? { webDevices: input.webDevices } : {}),
-    ...(input.webTab ? { webTab: input.webTab } : {}),
-    ...(input.tailnet ? { tailnet: input.tailnet } : {}),
-    ...(input.pullRequests ? { pullRequests: input.pullRequests } : {}),
-    ...(input.pullRequestCreation ? { pullRequestCreation: input.pullRequestCreation } : {}),
-    ...(input.localServers ? { localServers: input.localServers } : {}),
-    ...(input.processes ? { processes: input.processes } : {}),
-    ...(input.browserTabs ? { browserTabs: input.browserTabs } : {}),
-    ...(input.hosts ? { hosts: input.hosts } : {}),
-    ...(input.discovery ? { discovery: input.discovery } : {}),
-    ...(input.terminals ? { terminals: input.terminals } : {}),
-    ...(input.runtimes ? { runtimes: input.runtimes } : {}),
-    ...(input.agentSettings ? { agentSettings: input.agentSettings } : {}),
-    ...(input.agentSetup ? { agentSetup: input.agentSetup } : {}),
-    ...(input.chatStores ? { chatStores: input.chatStores } : {}),
-    ...(input.phoneReads ? { phoneReads: input.phoneReads } : {}),
-    ...(input.agentSkills ? { agentSkills: input.agentSkills } : {}),
-    ...(input.schedules ? { schedules: input.schedules } : {}),
-    ...(input.chatLifecycle ? { chatLifecycle: input.chatLifecycle } : {}),
-    ...(input.homeMachine ? { homeMachine: input.homeMachine } : {}),
-    ...(input.chatTransfers ? { chatTransfers: input.chatTransfers } : {}),
-    ...(input.sharedPlaces ? { sharedPlaces: input.sharedPlaces } : {}),
-    ...(input.updates ? { updates: input.updates } : {}),
-    ...(input.protocol ? { protocol: input.protocol } : {}),
-    ...(input.modules ? { modules: input.modules } : {}),
-    ...(input.extensionEvents ? { extensionEvents: input.extensionEvents } : {}),
-    ...(input.readiness ? { readiness: input.readiness } : {}),
-    ...(input.environmentAccess ? { environmentAccess: input.environmentAccess } : {}),
-    ...(input.work ? { work: input.work } : {}),
-    ...(input.launchTokens ? { launchTokens: input.launchTokens } : {}),
-    ...(input.terminalHost ? { terminalHost: input.terminalHost } : {}),
-    ...(input.machine ? { machine: input.machine } : {}),
-    ...(input.signIns ? { signIns: input.signIns } : {}),
+    ...(chat ? { chat: () => chat } : {}),
     audit: (entry) => audit.push(entry),
     log: (message) => logs.push(message),
-    resyncRetryAfterMs: () => 1_500,
-    ...(input.helloTimeoutMs ? { helloTimeoutMs: input.helloTimeoutMs } : {}),
-    ...(input.maxConnections ? { maxConnections: input.maxConnections } : {}),
-    ...(input.maxConnectionsPerClient ? { maxConnectionsPerClient: input.maxConnectionsPerClient } : {}),
   })
   await server.start()
   return {

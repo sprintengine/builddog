@@ -162,36 +162,11 @@ export type StudioRpcConnection = {
   isClosed(): boolean
 }
 
-export type StudioRpcConnectionOptions = {
-  socket: Duplex
-  connectionId: string
-  authenticator: StudioAuthenticator
-  router: StudioRpcRouter
+/** What a connection's streams are fed from, the same for every connection of one Studio. */
+export type StudioRpcStreamSources = {
   backend: StudioConversationBackend
   /** The chat surface: its push streams, and the file searches a closed connection leaves behind. */
   chat?: () => StudioChatBackend | null
-  /** One of Studio's own windows, admitted by a ticket main minted for it. Default false. */
-  ownWindow?: boolean
-  /**
-   * Whether the client is shown what Studio's own view is shown, decided from
-   * the grant it says hello with, in place of `ownWindow`: a paired device
-   * that is the owner's own. When the answer changes with the grant, the
-   * client is sent `bye resync_required` and comes back as what it now is.
-   */
-  ownViewFor?: (grant: StudioGrant) => boolean
-  /**
-   * A paired device's: whatever its grant, it offers none of the shell's
-   * reserved toolsets, because they are this machine's screen and not its.
-   */
-  pairedDevice?: boolean
-  /** The desktop's own shell, over a port main holds: it may offer the built-in toolsets. Default false. */
-  shell?: boolean
-  /** Audit its mutations even when it is Studio's own view (an owner's web tab). */
-  audited?: boolean
-  /** A browser's connection, an owner's tab included: never one of Studio's own windows. */
-  browser?: boolean
-  /** Shared with the client's other connections: a paired device's, across its sockets and tool streams. */
-  workBudget?: StudioWorkBudget
   /** The client tools registry, when this Studio serves client tools. */
   tools?: ClientToolRegistry
   /** The pull requests the conversations opened: the `pullRequests.changed` stream. */
@@ -235,18 +210,47 @@ export type StudioRpcConnectionOptions = {
   residents?: Pick<StudioResidents, 'snapshot' | 'onChanged'>
   /** Those agents' browser, for `computer.changed` and `computer.frames`. */
   residentComputer?: Pick<StudioResidentComputer, 'followView' | 'followFrames'>
+  /** The delay a client that fell behind is told to wait; it should grow with repeated resyncs. */
+  resyncRetryAfterMs?: (clientId: string) => number
+  audit?: (entry: StudioAuditEntry) => void
+  helloTimeoutMs?: number
+  log?: (message: string) => void
+}
+
+export type StudioRpcConnectionOptions = StudioRpcStreamSources & {
+  socket: Duplex
+  connectionId: string
+  authenticator: StudioAuthenticator
+  router: StudioRpcRouter
+  /** One of Studio's own windows, admitted by a ticket main minted for it. Default false. */
+  ownWindow?: boolean
+  /**
+   * Whether the client is shown what Studio's own view is shown, decided from
+   * the grant it says hello with, in place of `ownWindow`: a paired device
+   * that is the owner's own. When the answer changes with the grant, the
+   * client is sent `bye resync_required` and comes back as what it now is.
+   */
+  ownViewFor?: (grant: StudioGrant) => boolean
+  /**
+   * A paired device's: whatever its grant, it offers none of the shell's
+   * reserved toolsets, because they are this machine's screen and not its.
+   */
+  pairedDevice?: boolean
+  /** The desktop's own shell, over a port main holds: it may offer the built-in toolsets. Default false. */
+  shell?: boolean
+  /** Audit its mutations even when it is Studio's own view (an owner's web tab). */
+  audited?: boolean
+  /** A browser's connection, an owner's tab included: never one of Studio's own windows. */
+  browser?: boolean
+  /** Shared with the client's other connections: a paired device's, across its sockets and tool streams. */
+  workBudget?: StudioWorkBudget
   /** The window this connection is one of Studio's own for, as main names it. */
   windowKey?: string
   /** The welcome's server-wide members: who this Studio is and what it serves. */
   welcome: () => Omit<StudioWelcomeFrame, 't' | 'grant' | 'pairing'>
-  /** The delay a client that fell behind is told to wait; it should grow with repeated resyncs. */
-  resyncRetryAfterMs?: (clientId: string) => number
-  audit?: (entry: StudioAuditEntry) => void
   onClosed(connection: StudioRpcConnection): void
-  helloTimeoutMs?: number
   /** Whether one more connection for this client is allowed, asked once it has authenticated. */
   admitClient?: (clientId: string) => boolean
-  log?: (message: string) => void
 }
 
 type LiveEntry = {
