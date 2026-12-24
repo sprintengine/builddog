@@ -66,7 +66,7 @@ import {
 } from '../conversation-commands/codex'
 import type { ConversationCommand } from '../../shared/conversation/commands'
 import { CONVERSATION_GOAL_STATUS_WORDS } from '../../shared/conversation/goal'
-import { codexPlanInput, codexStdinWrite, codexTool, codexToolResult } from './codex-items'
+import { codexPlanInput, codexStdinWrite, codexTool, codexToolResult, record } from './codex-items'
 import { codexMcpEnv, codexMcpServerFields, tomlInlineTable } from '../codex-mcp-overrides'
 import { saveToolResultImages, type SaveToolResultImages } from './tool-result-images'
 import type {
@@ -94,8 +94,6 @@ import { copy } from '../../shared/copy'
 
 export const CODEX_CONVERSATION_PROVIDER_ID = 'codex-agent'
 type RecordValue = Record<string, unknown>
-const record = (value: unknown): RecordValue =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as RecordValue) : {}
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
 // A count Codex reported, or nothing: a null window (a model Codex has no size
 // for) and a zero are both "no reading", never an empty window.

@@ -2,6 +2,7 @@ import type { ConversationToolKind } from '../../shared/conversation-runtime'
 import { toolImagesNotShown, toolResultImages, type ToolResultImage } from './tool-result-images'
 import type { ThreadItem, TurnPlanUpdatedNotification } from './codex-protocol'
 import { copy } from '../../shared/copy'
+import { asRecord } from '../../shared/records'
 
 type RecordValue = Record<string, unknown>
 export type CodexTool = { name: string; kind: ConversationToolKind; input: RecordValue }
@@ -196,6 +197,6 @@ function shellWord(word: string): string {
   return out
 }
 
-function record(value: unknown): RecordValue {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as RecordValue) : {}
+export function record(value: unknown): RecordValue {
+  return asRecord(value) ?? {}
 }

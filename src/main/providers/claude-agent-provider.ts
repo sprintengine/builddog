@@ -94,7 +94,7 @@ import {
   touchConversationCommands,
 } from '../conversation-commands/registry'
 import { raiseChildOomScore } from '../agent-oom-score'
-import { localLaunchToken } from './cli-host-child'
+import { localLaunchToken, startWithToken } from './cli-host-child'
 import { launchIdentityOfEnv } from '../../server/core/gateway-launch-tokens'
 import { processIsRunning } from '../../server/platform/process-alive'
 import {
@@ -3392,23 +3392,13 @@ function withContinuationTurnId(event: ConversationEvent, turnId: string): Conve
 function spawnLocalChild(spawnInput: SpawnOptions): ChildProcess {
   const env = spawnInput.env as Record<string, string | undefined>
   const launch = localLaunchToken(launchIdentityOfEnv(env))
-  let child: ChildProcess
-  try {
-    child = spawnClaudeLocalProcess(spawnInput.command, spawnInput.args, {
+  const child = startWithToken(launch, () =>
+    spawnClaudeLocalProcess(spawnInput.command, spawnInput.args, {
       cwd: spawnInput.cwd,
       env: claudeLocalChildEnv(env, launch?.token ?? null, spawnInput.cwd),
       signal: spawnInput.signal,
-    })
-  } catch (error) {
-    launch?.revoke()
-    throw error
-  }
-  if (launch) {
-    child.once('close', () => launch.revoke())
-    child.on('error', () => {
-      if (child.pid === undefined) launch.revoke()
-    })
-  }
+    }),
+  )
   // On Linux the kernel's out-of-memory killer takes the agent before the app.
   void raiseChildOomScore(child.pid)
   return child

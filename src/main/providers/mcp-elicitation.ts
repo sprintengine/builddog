@@ -7,6 +7,7 @@ import type { CreateElicitationRequest } from '@agentclientprotocol/sdk/unstable
 import { copy } from '../../shared/copy'
 import type { ConversationQuestion } from '../../shared/conversation-runtime'
 import { acpFormFields, answerAcpForm } from './acp-questions'
+import { asRecord } from '../../shared/records'
 
 export type McpElicitation = {
   serverName: string
@@ -25,8 +26,7 @@ export type McpElicitationAnswer = {
 /** Asks questions on the chat's card: the answers by each question's words, or null when it was dismissed. */
 type Ask = (questions: ConversationQuestion[]) => Promise<Record<string, string> | null>
 
-const record = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
+const record = (value: unknown): Record<string, unknown> => asRecord(value) ?? {}
 
 /** The form, with the older way of naming a choice's options (`enumNames`) written as the newer one. */
 function formOf(request: McpElicitation): CreateElicitationRequest {

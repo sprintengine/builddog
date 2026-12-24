@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 
 import { claudeProjectDirName } from './claude-transcript-integrity'
+import { asRecord } from '../../shared/records'
 
 /**
  * A running Bash command's output in a Claude chat, as it is printed.
@@ -92,10 +93,6 @@ type Tail = {
   // Its result is in: the last read, which no tick follows.
   ending: Promise<void> | null
   stopped: boolean
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 }
 
 async function isFile(path: string): Promise<boolean> {
