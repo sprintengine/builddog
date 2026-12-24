@@ -60,6 +60,19 @@ export function carriedMachineOfRoutes(
   return null
 }
 
+/**
+ * The container whose server has this id. Each id is what a container's own
+ * server said, and an agent there can drive that server: an id that two
+ * containers share names neither, so a device is never carried to the wrong one.
+ */
+export function containerNamed(
+  containers: readonly ChatContainerEntry[],
+  environmentId: string,
+): ChatContainerEntry | null {
+  const named = containers.filter((entry) => entry.environmentId === environmentId)
+  return named.length === 1 ? named[0]! : null
+}
+
 /** A machine's server as it runs now: this desktop's owner client of it, and a way to its window listener. */
 export type CarriedServer = { owner: StudioClient; open(): Promise<Duplex> }
 

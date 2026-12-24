@@ -36,6 +36,7 @@ import { findPersonalTool } from '../../main/forge-cli-install'
 import { resolveCliExecutable } from '../../main/cli-runtime-install'
 import { agentSignInName } from '../../../packages/client-runtime/src/public'
 import { getTerminalEnv } from '../../main/terminal-launch'
+import type { DiagnosticSource } from '../../shared/workspace'
 import type { SignIns } from '../machine/machine-sign-in'
 import { buildLauncherMcpServer, usableLocalLauncherRef } from '../../main/integrations/launcher'
 import { discoverAndBroadcastCliModels } from '../../main/model-discovery/discovery-pass'
@@ -110,6 +111,7 @@ import { createResidentsService, type ResidentsService } from '../residents/resi
 import { createContainerChatRows } from './container-chat-rows'
 import {
   carriedMachineOfRoutes,
+  containerNamed,
   createContainerRelay,
   type CarriedMachine,
   type CarriedServer,
@@ -244,9 +246,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       sshPorts.delete(clientId)
       return port
     },
-    log: (message) => {
-      void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'SSH machine', message })
-    },
+    log: (message) => logLine('workspace', 'SSH machine', message),
   })
   rpc.on(SERVER_EVENTS.sshConnected, (payload) => {
     const key = (payload as { key?: unknown } | null)?.key
@@ -260,9 +260,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     onConnected: (listener) => shellEnvironments.onConnected(listener),
     storePath: join(envelope.dataDir, 'chat-container-rows.json'),
     onChanged: () => gateway?.tellListChanged('conversations'),
-    log: (message) => {
-      void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Chat containers', message })
-    },
+    log: (message) => logLine('workspace', 'Chat containers', message),
   })
   // The chats on this desktop's own WSL distributions, SSH machines and
   // containers count as its own: followed on its owner connection to each
@@ -273,9 +271,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     emit: (event) => rpc.emit(SERVER_EVENTS.attentionPhase, event),
     // A paired phone lists these chats from each server, and reads them again when told.
     onListMoved: () => gateway?.tellListChanged('conversations'),
-    log: (message) => {
-      void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Chat attention', message })
-    },
+    log: (message) => logLine('workspace', 'Chat attention', message),
   })
   shellEnvironments.onConnected((route) => {
     shellEnvironments.owner(route, { running: true }).then(
@@ -284,40 +280,24 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
         if (!client.supports(STUDIO_RESIDENT_COMPUTER_CAPABILITY)) machineChatAttention.follow(route, client)
       },
       (error: unknown) => {
-        void writeDiagnosticLog({
-          level: 'info',
-          source: 'workspace',
-          title: 'Chat attention',
-          message: `The chats on ${route} were not followed: ${errorMessage(error)}`,
-        })
+        logLine('workspace', 'Chat attention', `The chats on ${route} were not followed: ${errorMessage(error)}`)
       },
     )
   })
   // Main's chat containers as it last said, for the agents' tools to tell one
   // that rests; and its containers made by hand, which only the relay reads.
   let chatContainerEntries: ChatContainerEntry[] = []
-  let handMadeContainers: ChatContainerEntry[] = []
+  let allContainers: ChatContainerEntry[] = []
   rpc.on(SERVER_EVENTS.chatContainers, (payload) => {
-    const entries = parseChatContainerEntries(payload)
-    chatContainerEntries = entries.filter((entry) => entry.chat !== false)
-    handMadeContainers = entries.filter((entry) => entry.chat === false)
+    allContainers = parseChatContainerEntries(payload)
+    chatContainerEntries = allContainers.filter((entry) => entry.chat !== false)
     containerChatRows.setContainers(chatContainerEntries)
   })
-  // The container whose server has this id, chat's own or made by hand. Each
-  // id is what a container's own server said, and an agent there can drive
-  // that server: an id that two containers share names neither, so a device
-  // is never carried to the wrong one.
-  const containerOf = (environmentId: string): ChatContainerEntry | null => {
-    const named = [...chatContainerEntries, ...handMadeContainers].filter(
-      (entry) => entry.environmentId === environmentId,
-    )
-    return named.length === 1 ? named[0]! : null
-  }
   // This desktop's WSL distribution or SSH machine whose server has this id,
   // as main's registry of environments routes it; never a container.
   const carriedMachineOf = async (environmentId: string): Promise<CarriedMachine | null> => {
     const routes = await rpc.call<unknown>(SHELL_METHODS.environmentRoutes, { environmentId })
-    const containers = new Set([...chatContainerEntries, ...handMadeContainers].map((entry) => entry.machine))
+    const containers = new Set(allContainers.map((entry) => entry.machine))
     return carriedMachineOfRoutes(Array.isArray(routes) ? routes : [], containers)
   }
   // Start a chat's container that rests, because its chat is used; main waits up to two minutes for its server.
@@ -336,9 +316,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   const residentsComputer = createShellComputerPort({
     rpc,
     environments: shellEnvironments,
-    log: (message) => {
-      void writeDiagnosticLog({ level: 'info', source: 'agents', title: 'Long-lived agents', message })
-    },
+    log: (message) => logLine('agents', 'Long-lived agents', message),
   })
   // A chat's own container is the shell's to make. A window's and the
   // phone's create and the agents' tools all go through this.
@@ -436,9 +414,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
           resourcesDir: envelope.paths.resourcesDir,
           appRoot: envelope.paths.appPath,
           isDefaultProfile: envelope.paths.isPackaged && !readStudioEnv('BUILDDOG_USER_DATA_DIR')?.trim(),
-          log: (message) => {
-            void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'WSL server', message })
-          },
+          log: (message) => logLine('workspace', 'WSL server', message),
         }),
       // A Claude chat's child is handed the gateway itself, through the
       // launcher the shell writes (decision R63), or this build's binary run
@@ -477,12 +453,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       shellEnvironments.owner(route, { running: true }).then(
         ({ client }) => followOwnedServer(route, client),
         (error: unknown) => {
-          void writeDiagnosticLog({
-            level: 'info',
-            source: 'agents',
-            title: 'Settings on other machines',
-            message: `${route}: ${errorMessage(error)}`,
-          })
+          logLine('agents', 'Settings on other machines', `${route}: ${errorMessage(error)}`)
         },
       )
     })
@@ -670,22 +641,17 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       const { client } = await shellEnvironments.owner(route, { running: true })
       return { owner: client, open: () => shellEnvironments.openWindowStream(route) }
     } catch (error) {
-      void writeDiagnosticLog({
-        level: 'info',
-        source: 'workspace',
-        title: 'SSH machine',
-        message: `A paired device was not carried to ${route}: ${errorMessage(error)}`,
-      })
+      logLine('workspace', 'SSH machine', `A paired device was not carried to ${route}: ${errorMessage(error)}`)
       return null
     }
   }
   gateway.linkContainers(
     createContainerRelay({
-      containerOf,
+      containerOf: (environmentId) => containerNamed(allContainers, environmentId),
       machineOf: carriedMachineOf,
       running: runningServer,
       start: (machine) =>
-        handMadeContainers.some((entry) => entry.machine === machine && entry.residents)
+        allContainers.some((entry) => entry.machine === machine && entry.residents)
           ? residentsComputer.startForDevice()
           : startChatContainer(machine),
       owner: (route) => shellEnvironments.owner(route),
@@ -704,9 +670,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       onConnected: (listener) => wslServers.onConnected(listener),
       registry: gateway.clientTools,
       gateway,
-      log: (message) => {
-        void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'WSL server', message })
-      },
+      log: (message) => logLine('workspace', 'WSL server', message),
     })
   // An SSH machine's agents get the desktop's browser (phase 8),
   // offered while this process's owner connection to that machine's server
@@ -723,19 +687,16 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
             )
           },
           (error: unknown) => {
-            void writeDiagnosticLog({
-              level: 'info',
-              source: 'workspace',
-              title: 'SSH machine',
-              message: `The desktop's tools could not be offered to ${route}: ${errorMessage(error)}`,
-            })
+            logLine(
+              'workspace',
+              'SSH machine',
+              `The desktop's tools could not be offered to ${route}: ${errorMessage(error)}`,
+            )
           },
         )
       }),
     registry: gateway.clientTools,
-    log: (message) => {
-      void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'SSH machine', message })
-    },
+    log: (message) => logLine('workspace', 'SSH machine', message),
   })
   // This desktop updates itself through the app updater, which is the
   // shell's: its state is mirrored here, and an update is begun there.
@@ -1072,6 +1033,11 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   return running
 }
 
+/** One line in the diagnostics log. */
+function logLine(source: DiagnosticSource, title: string, message: string): void {
+  void writeDiagnosticLog({ level: 'info', source, title, message })
+}
+
 /** The long-lived agents: on by the switch and the policy as they stand. */
 async function openDesktopResidents(
   computer: ResidentsComputerPort,
@@ -1103,9 +1069,7 @@ async function openDesktopResidents(
         return chosen === 'manual' || chosen === 'none' ? 'manual' : ceiling()
       },
     },
-    log: (message) => {
-      void writeDiagnosticLog({ level: 'info', source: 'agents', title: 'Long-lived agents', message })
-    },
+    log: (message) => logLine('agents', 'Long-lived agents', message),
   })
   settings.subscribe(() => service.availabilityChanged())
   powerActivity.onResume(() => service.wokeUp())
