@@ -286,11 +286,11 @@ export function createAgentRuntimeModule(
         userDataDir: paths.dataDir(),
         cipher,
       })
-      host.provideService(ModuleSecretsServiceToken, () => secrets.registry)
+      host.provideService(ModuleSecretsServiceToken, () => secrets)
       const github = createModuleGitHubRegistry({
         tokenStore: services.githubTokenStore,
       })
-      host.provideService(GitHubModuleServiceToken, () => github.registry)
+      host.provideService(GitHubModuleServiceToken, () => github)
       // The usage, activity and pull request services (host-data-services.ts).
       provideHostDataServices(host, services, {
         dataDir: () => paths.dataDir(),

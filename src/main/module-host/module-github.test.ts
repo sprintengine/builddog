@@ -3,6 +3,7 @@ import { test } from 'vitest'
 
 import type { BrokerFetch } from './broker-http'
 import { buildGitHubPath, createModuleGitHubRegistry } from './module-github'
+import { gitHubOf } from './module-caller.test-helper'
 
 const TOKEN = 'ghp_s3cretT0kenValue'
 
@@ -27,7 +28,7 @@ function harness(
     fetch: fetchImpl,
     ...(options.now ? { now: options.now } : {}),
   })
-  return { calls, github, reviews: github.forModule('reviews') }
+  return { calls, github, reviews: gitHubOf(github, 'reviews') }
 }
 
 test('a request goes to api.github.com with the token attached and never returns it', async () => {

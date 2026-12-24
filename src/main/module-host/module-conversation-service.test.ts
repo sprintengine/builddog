@@ -34,6 +34,7 @@ import {
   type ModuleConversationRuntime,
   type ModuleConversationWorkspace,
 } from './module-conversation-service'
+import { conversationsOf } from './module-caller.test-helper'
 
 // The real launch service over an in-memory workspace registry and a fake
 // runtime, so ownership is stamped exactly as the app stamps it.
@@ -280,7 +281,11 @@ const OPERATE = ['conversation:operate']
 test('the chat a module starts is the module’s own', async () => {
   const { registry, workspaces } = harness({ reviews: OPERATE })
 
-  const created = await registry.forModule('reviews').create({ workspaceId: 'ws-1', cli: 'claude-code', name: 'Rev' })
+  const created = await conversationsOf(registry.registry, 'reviews').create({
+    workspaceId: 'ws-1',
+    cli: 'claude-code',
+    name: 'Rev',
+  })
   assert.equal(created.ok, true)
   if (!created.ok) return
   const agent = workspaces[0]!.agents[created.conversation.agentId] as AgentState
@@ -304,7 +309,7 @@ test('the chat a module starts is the module’s own', async () => {
 
 test('create refuses input it cannot use, and passes the launch’s own refusals through', async () => {
   const { registry } = harness({ reviews: OPERATE })
-  const service = registry.forModule('reviews')
+  const service = conversationsOf(registry.registry, 'reviews')
   const bad = await service.create({ workspaceId: 'ws-1', permissionPreset: 'root' as never })
   assert.equal(!bad.ok && bad.code, 'invalid_input')
   const unknown = await service.create({ workspaceId: 'ws-9', cli: 'claude-code' })
@@ -315,7 +320,7 @@ test('create refuses input it cannot use, and passes the launch’s own refusals
 
 test('create starts a chat at one of its CLI’s effort levels, and refuses any other effort', async () => {
   const { registry, workspaces } = harness({ reviews: OPERATE })
-  const service = registry.forModule('reviews')
+  const service = conversationsOf(registry.registry, 'reviews')
 
   const created = await service.create({ workspaceId: 'ws-1', cli: 'claude-code', effort: 'high' })
   assert.equal(created.ok, true)
@@ -354,7 +359,7 @@ test('create starts a chat at one of its CLI’s effort levels, and refuses any 
 
 test('every send runs at the effort that the chat keeps, including the person’s later pick', async () => {
   const { registry, workspaces, calls } = harness({ reviews: OPERATE })
-  const service = registry.forModule('reviews')
+  const service = conversationsOf(registry.registry, 'reviews')
   const created = await service.create({ workspaceId: 'ws-1', cli: 'claude-code', effort: 'high' })
   assert.equal(created.ok, true)
   if (!created.ok) return
@@ -388,7 +393,10 @@ test('every send runs at the effort that the chat keeps, including the person’
 
 test('a module reaches only its own chats: another module’s and the person’s are not_owned', async () => {
   const { registry, workspaces, calls, emit, follows } = harness({ reviews: OPERATE, calendar: OPERATE })
-  const created = await registry.forModule('reviews').create({ workspaceId: 'ws-1', cli: 'claude-code' })
+  const created = await conversationsOf(registry.registry, 'reviews').create({
+    workspaceId: 'ws-1',
+    cli: 'claude-code',
+  })
   assert.ok(created.ok)
   const reviewsChat = { workspaceId: 'ws-1', agentId: created.conversation.agentId }
   // The person's own chat, started from a window: no owner.
@@ -400,7 +408,7 @@ test('a module reaches only its own chats: another module’s and the person’s
   } as AgentState
   const ownChat = { workspaceId: 'ws-1', agentId: 'agent-own' }
 
-  const calendar = registry.forModule('calendar')
+  const calendar = conversationsOf(registry.registry, 'calendar')
   for (const ref of [reviewsChat, ownChat, { workspaceId: 'ws-1', agentId: 'nothing' }]) {
     assert.equal(((await calendar.send(ref, { message: 'hi' })) as { code?: string }).code, 'not_owned')
     assert.equal(((await calendar.stop(ref)) as { code?: string }).code, 'not_owned')
@@ -423,12 +431,9 @@ test('a module reaches only its own chats: another module’s and the person’s
     unfollow()
   }
   assert.equal(follows.length, 0, 'no follow of a chat that is not the module’s ever reaches the session API')
-  assert.deepEqual(calendar.list(), [], 'another module lists none of them')
+  assert.deepEqual(await calendar.list(), [], 'another module lists none of them')
   assert.deepEqual(
-    registry
-      .forModule('reviews')
-      .list()
-      .map((entry) => entry.agentId),
+    (await conversationsOf(registry.registry, 'reviews').list()).map((entry) => entry.agentId),
     [reviewsChat.agentId],
     'the owner lists only its own, never the person’s',
   )
@@ -441,7 +446,7 @@ test('a module reaches only its own chats: another module’s and the person’s
 
 test('the owner drives its chat through the runtime, never with a remembered rule', async () => {
   const { registry, calls, sessions } = harness({ reviews: OPERATE })
-  const service = registry.forModule('reviews')
+  const service = conversationsOf(registry.registry, 'reviews')
   const created = await service.create({ workspaceId: 'ws-1', cli: 'claude-code' })
   assert.ok(created.ok)
   const ref = { workspaceId: 'ws-1', agentId: created.conversation.agentId }
@@ -464,7 +469,7 @@ test('the owner drives its chat through the runtime, never with a remembered rul
   assert.deepEqual(calls.interrupts, ['conv_1'])
   assert.deepEqual(await service.stop(ref), { ok: true })
   assert.deepEqual(calls.stops, ['conv_1'])
-  assert.equal(service.list()[0]!.status, 'absent', 'a stopped chat has no live session')
+  assert.equal((await service.list())[0]!.status, 'absent', 'a stopped chat has no live session')
 
   // A send to a chat whose session ended starts it again on its own engine.
   assert.deepEqual(await service.send(ref, { message: 'again' }), { ok: true })
@@ -475,8 +480,8 @@ test('the owner drives its chat through the runtime, never with a remembered rul
 
 test('events reach only the module whose chat they belong to, redacted', async () => {
   const { registry, emit, listenerCount } = harness({ reviews: OPERATE, calendar: OPERATE })
-  const reviews = registry.forModule('reviews')
-  const calendar = registry.forModule('calendar')
+  const reviews = conversationsOf(registry.registry, 'reviews')
+  const calendar = conversationsOf(registry.registry, 'calendar')
   const a = await reviews.create({ workspaceId: 'ws-1', cli: 'claude-code' })
   const b = await calendar.create({ workspaceId: 'ws-2', cli: 'claude-code' })
   assert.ok(a.ok && b.ok)
@@ -513,11 +518,14 @@ test('events reach only the module whose chat they belong to, redacted', async (
 test('watch answers at once, then on every change to the module’s own chats', async () => {
   const { registry, emit, sessions } = harness({ reviews: OPERATE, calendar: OPERATE })
   const lists: ModuleConversationSummary[][] = []
-  const stop = registry.forModule('reviews').watch({ workspaceId: 'ws-1' }, (list) => lists.push(list))
+  const stop = conversationsOf(registry.registry, 'reviews').watch({ workspaceId: 'ws-1' }, (list) => lists.push(list))
   assert.equal(lists.length, 1, 'the current list, straight away')
   assert.equal(lists[0]!.length, 0)
 
-  const created = await registry.forModule('reviews').create({ workspaceId: 'ws-1', cli: 'claude-code' })
+  const created = await conversationsOf(registry.registry, 'reviews').create({
+    workspaceId: 'ws-1',
+    cli: 'claude-code',
+  })
   assert.ok(created.ok)
   const ref = { workspaceId: 'ws-1', agentId: created.conversation.agentId }
   // Its session coming up is a conversation event of its own chat.
@@ -528,7 +536,7 @@ test('watch answers at once, then on every change to the module’s own chats', 
   assert.equal(lists.at(-1)![0]!.status, 'ready')
 
   // Another module's chat, in the same workspace, does not.
-  const other = await registry.forModule('calendar').create({ workspaceId: 'ws-1', cli: 'claude-code' })
+  const other = await conversationsOf(registry.registry, 'calendar').create({ workspaceId: 'ws-1', cli: 'claude-code' })
   assert.ok(other.ok)
   emit('session_ready', { workspaceId: 'ws-1', agentId: other.conversation.agentId })
   assert.equal(lists.length, settled)
@@ -563,7 +571,7 @@ test('a chat a usage limit stopped says so and until when, and watch moves as it
       },
     },
   )
-  const service = registry.forModule('reviews')
+  const service = conversationsOf(registry.registry, 'reviews')
   const created = await service.create({ workspaceId: 'ws-1', cli: 'claude-code' })
   assert.ok(created.ok)
   const ref = { workspaceId: 'ws-1', agentId: created.conversation.agentId }
@@ -582,7 +590,7 @@ test('a chat a usage limit stopped says so and until when, and watch moves as it
   })
   change({ autoResume: true, notices: [{ ...notice, resumeAt: 65_000 }] })
   assert.equal(lists.at(-1)![0]!.usageLimit?.resumeAt, 65_000, 'the resume, once scheduled')
-  assert.equal(service.list()[0]!.usageLimit?.resumeAt, 65_000)
+  assert.equal((await service.list())[0]!.usageLimit?.resumeAt, 65_000)
   // Another chat's notice, the person's own, says nothing of the module's.
   change({ autoResume: true, notices: [{ ...notice, agentId: 'theirs', resumeAt: 65_000 }] })
   assert.equal(lists.at(-1)![0]!.usageLimit, undefined, 'gone once the resume went out')
@@ -597,7 +605,7 @@ test('a module that was not approved for limits:read reads no usage-limit notice
     { reviews: OPERATE },
     { usageLimitResumes: { state: () => state, onChanged: () => () => {} } },
   )
-  const service = registry.forModule('reviews')
+  const service = conversationsOf(registry.registry, 'reviews')
   const created = await service.create({ workspaceId: 'ws-1', cli: 'claude-code' })
   assert.ok(created.ok)
   state = {
@@ -614,7 +622,7 @@ test('a module that was not approved for limits:read reads no usage-limit notice
       },
     ],
   }
-  assert.equal(service.list()[0]!.usageLimit, undefined)
+  assert.equal((await service.list())[0]!.usageLimit, undefined)
 })
 
 test('a module’s ceiling is auto, or bypass with conversation:bypass declared', () => {
@@ -630,24 +638,30 @@ test('create takes all four presets, lowered to the module’s ceiling', async (
   const presetOf = (agentId: string) => workspaces[0]!.agents[agentId]!.cliPermissionPreset
 
   for (const preset of ['none', 'manual', 'auto'] as const) {
-    const created = await registry
-      .forModule('capped')
-      .create({ workspaceId: 'ws-1', cli: 'claude-code', permissionPreset: preset })
+    const created = await conversationsOf(registry.registry, 'capped').create({
+      workspaceId: 'ws-1',
+      cli: 'claude-code',
+      permissionPreset: preset,
+    })
     assert.ok(created.ok)
     assert.equal(presetOf(created.conversation.agentId), preset, `${preset} is within the default ceiling`)
     assert.equal(created.conversation.permissionPreset, preset, 'the summary names the preset in force')
   }
-  const lowered = await registry
-    .forModule('capped')
-    .create({ workspaceId: 'ws-1', cli: 'claude-code', permissionPreset: 'bypass' })
+  const lowered = await conversationsOf(registry.registry, 'capped').create({
+    workspaceId: 'ws-1',
+    cli: 'claude-code',
+    permissionPreset: 'bypass',
+  })
   assert.ok(lowered.ok)
   assert.equal(presetOf(lowered.conversation.agentId), 'auto', 'bypass without the grant is lowered, not refused')
   assert.equal(lowered.conversation.permissionPreset, 'auto')
   assert.equal(calls.starts.at(-1)!.permissionPreset, 'auto', 'the session starts on the lowered preset')
 
-  const granted = await registry
-    .forModule('trusted')
-    .create({ workspaceId: 'ws-1', cli: 'claude-code', permissionPreset: 'bypass' })
+  const granted = await conversationsOf(registry.registry, 'trusted').create({
+    workspaceId: 'ws-1',
+    cli: 'claude-code',
+    permissionPreset: 'bypass',
+  })
   assert.ok(granted.ok)
   assert.equal(presetOf(granted.conversation.agentId), 'bypass', 'the grant lifts the ceiling')
 })
@@ -657,7 +671,7 @@ test('the calling agent’s ceiling still caps a module with conversation:bypass
     { trusted: [...OPERATE, 'conversation:bypass'] },
     { callerCeiling: () => 'manual' },
   )
-  const service = registry.forModule('trusted')
+  const service = conversationsOf(registry.registry, 'trusted')
   const created = await service.create({ workspaceId: 'ws-1', cli: 'claude-code', permissionPreset: 'bypass' })
   assert.ok(created.ok)
   assert.equal(workspaces[0]!.agents[created.conversation.agentId]!.cliPermissionPreset, 'manual')
@@ -671,7 +685,7 @@ test('setPermissionPreset switches the live session and its record, lowered to t
     capped: OPERATE,
     trusted: [...OPERATE, 'conversation:bypass'],
   })
-  const capped = registry.forModule('capped')
+  const capped = conversationsOf(registry.registry, 'capped')
   const created = await capped.create({ workspaceId: 'ws-1', cli: 'claude-code', permissionPreset: 'manual' })
   assert.ok(created.ok)
   const ref = { workspaceId: 'ws-1', agentId: created.conversation.agentId }
@@ -680,7 +694,7 @@ test('setPermissionPreset switches the live session and its record, lowered to t
   assert.deepEqual(await capped.setPermissionPreset(ref, 'auto'), { ok: true, permissionPreset: 'auto' })
   assert.deepEqual(calls.presets.at(-1), { sessionId: 'conv_1', commandId: 'cmd', permissionPreset: 'auto' })
   assert.equal(record().cliPermissionPreset, 'auto', 'the record moves with the session')
-  assert.equal(capped.list()[0]!.permissionPreset, 'auto')
+  assert.equal((await capped.list())[0]!.permissionPreset, 'auto')
 
   assert.deepEqual(await capped.setPermissionPreset(ref, 'bypass'), { ok: true, permissionPreset: 'auto' })
   assert.equal(sessions[0]!.permissionPreset, 'auto', 'bypass without the grant never reaches the session')
@@ -689,7 +703,7 @@ test('setPermissionPreset switches the live session and its record, lowered to t
   assert.equal(!bad.ok && bad.code, 'invalid_input')
 
   // With the grant, bypass goes through and the runtime's notice comes back.
-  const trusted = registry.forModule('trusted')
+  const trusted = conversationsOf(registry.registry, 'trusted')
   const own = await trusted.create({ workspaceId: 'ws-2', cli: 'claude-code' })
   assert.ok(own.ok)
   const ownRef = { workspaceId: 'ws-2', agentId: own.conversation.agentId }
@@ -718,7 +732,7 @@ test('setModel switches within the CLI’s catalog and moves the record', async 
       modelCatalog: async () => ({ cliLabel: 'Claude Code', options: [{ id: 'opus' }, { id: 'sonnet' }] }),
     },
   )
-  const service = registry.forModule('reviews')
+  const service = conversationsOf(registry.registry, 'reviews')
   const created = await service.create({ workspaceId: 'ws-1', cli: 'claude-code' })
   assert.ok(created.ok)
   const ref = { workspaceId: 'ws-1', agentId: created.conversation.agentId }
@@ -726,7 +740,7 @@ test('setModel switches within the CLI’s catalog and moves the record', async 
   assert.deepEqual(await service.setModel(ref, 'sonnet'), { ok: true, modelId: 'sonnet' })
   assert.deepEqual(calls.models.at(-1), { sessionId: 'conv_1', commandId: 'cmd', modelId: 'sonnet' })
   assert.equal(workspaces[0]!.agents[ref.agentId]!.conversation!.modelId, 'sonnet')
-  assert.equal(service.list()[0]!.modelId, 'sonnet')
+  assert.equal((await service.list())[0]!.modelId, 'sonnet')
 
   const unknown = await service.setModel(ref, 'not-a-model')
   assert.equal(!unknown.ok && unknown.code, 'invalid_input')
@@ -748,7 +762,7 @@ test('setModel switches within the CLI’s catalog and moves the record', async 
 
 test('setModel passes the runtime’s refusal through and leaves the record alone', async () => {
   const { registry, workspaces } = harness({ reviews: OPERATE }, { liveModelSwitch: false })
-  const service = registry.forModule('reviews')
+  const service = conversationsOf(registry.registry, 'reviews')
   const created = await service.create({ workspaceId: 'ws-1', cli: 'claude-code' })
   assert.ok(created.ok)
   const ref = { workspaceId: 'ws-1', agentId: created.conversation.agentId }
@@ -759,7 +773,7 @@ test('setModel passes the runtime’s refusal through and leaves the record alon
 
 test('an approval answer is once, for the conversation, or deny, and never a permanent rule', async () => {
   const { registry, calls } = harness({ reviews: OPERATE })
-  const service = registry.forModule('reviews')
+  const service = conversationsOf(registry.registry, 'reviews')
   const created = await service.create({ workspaceId: 'ws-1', cli: 'claude-code' })
   assert.ok(created.ok)
   const ref = { workspaceId: 'ws-1', agentId: created.conversation.agentId }
@@ -798,7 +812,7 @@ const BYPASS = ['conversation:operate', 'conversation:bypass']
 
 test('a commandId reaches the runtime namespaced by the module, and a retried create makes one chat', async () => {
   const { registry, workspaces, calls } = harness({ reviews: OPERATE, calendar: OPERATE })
-  const service = registry.forModule('reviews')
+  const service = conversationsOf(registry.registry, 'reviews')
   // Two attempts in flight at once, and one after: one chat.
   const [first, second] = await Promise.all([
     service.create({ workspaceId: 'ws-1', cli: 'claude-code', commandId: 'create-1' }),
@@ -811,9 +825,11 @@ test('a commandId reaches the runtime namespaced by the module, and a retried cr
   assert.equal(calls.starts.length, 1)
   assert.equal(workspaces[0]!.agents[first.conversation.agentId]!.launchCommandId, 'module:reviews:create-1')
   // Another module's command with the same id is its own.
-  const other = await registry
-    .forModule('calendar')
-    .create({ workspaceId: 'ws-1', cli: 'claude-code', commandId: 'create-1' })
+  const other = await conversationsOf(registry.registry, 'calendar').create({
+    workspaceId: 'ws-1',
+    cli: 'claude-code',
+    commandId: 'create-1',
+  })
   assert.ok(other.ok)
   assert.notEqual(other.conversation.agentId, first.conversation.agentId)
   // Without an id, each create is its own, as before.
@@ -878,7 +894,7 @@ test('a retried send through the real runtime is carried out once and answered w
     runtime.onEvent((next) => {
       if (next.type === 'user_message') turns.push(next)
     })
-    const service = registry.forModule('reviews')
+    const service = conversationsOf(registry.registry, 'reviews')
     const ref = { workspaceId: 'ws-1', agentId: 'chat' }
     const [first, retry] = await Promise.all([
       service.send(ref, { message: '/tools', commandId: 'send-1' }),
@@ -897,7 +913,7 @@ test('a retried send through the real runtime is carried out once and answered w
 
 test('answerQuestion and resolvePlan each answer only their own kind of request', async () => {
   const { registry, calls } = harness({ reviews: OPERATE, reader: ['conversation:read'] })
-  const service = registry.forModule('reviews')
+  const service = conversationsOf(registry.registry, 'reviews')
   const created = await service.create({ workspaceId: 'ws-1', cli: 'claude-code' })
   assert.ok(created.ok)
   const ref = { workspaceId: 'ws-1', agentId: created.conversation.agentId }
@@ -929,7 +945,7 @@ test('answerQuestion and resolvePlan each answer only their own kind of request'
     await service.answerQuestion(ref, { requestId: 'q2', answers: ['a'] as never }),
   ]
   for (const refused of refusals) assert.equal(!refused.ok && refused.code, 'invalid_input')
-  const stranger = await registry.forModule('reviews').answerQuestion(
+  const stranger = await conversationsOf(registry.registry, 'reviews').answerQuestion(
     { workspaceId: 'ws-1', agentId: 'nothing' },
     {
       requestId: 'q1',
@@ -942,7 +958,7 @@ test('answerQuestion and resolvePlan each answer only their own kind of request'
 
 test('a CLI mode rides beside the preset it belongs to, and goes when the preset is lowered or changed', async () => {
   const { registry, workspaces, calls } = harness({ reviews: OPERATE })
-  const service = registry.forModule('reviews')
+  const service = conversationsOf(registry.registry, 'reviews')
   const created = await service.create({
     workspaceId: 'ws-1',
     cli: 'claude-code',
@@ -975,7 +991,7 @@ test('a CLI mode rides beside the preset it belongs to, and goes when the preset
   })
   assert.equal((calls.presets.at(-1) as { permissionMode?: string }).permissionMode, 'acceptEdits')
   assert.equal(record().cliPermissionMode, 'acceptEdits')
-  assert.equal(service.list()[0]!.permissionMode, 'acceptEdits')
+  assert.equal((await service.list())[0]!.permissionMode, 'acceptEdits')
   const capped = await service.setPermissionPreset(ref, 'bypass', { permissionMode: 'dontAsk' })
   assert.deepEqual(capped, { ok: true, permissionPreset: 'auto' })
 
@@ -990,17 +1006,25 @@ test('a CLI mode rides beside the preset it belongs to, and goes when the preset
 test('allowed tools need conversation:bypass, and never ride a tool call capped below it', async () => {
   let callerCeiling: CliPermissionPreset | null = null
   const { registry, calls } = harness({ reviews: OPERATE, trusted: BYPASS }, { callerCeiling: () => callerCeiling })
-  const refused = await registry
-    .forModule('reviews')
-    .create({ workspaceId: 'ws-1', cli: 'claude-code', allowedTools: ['Write'] })
+  const refused = await conversationsOf(registry.registry, 'reviews').create({
+    workspaceId: 'ws-1',
+    cli: 'claude-code',
+    allowedTools: ['Write'],
+  })
   assert.equal(!refused.ok && refused.code, 'not_permitted')
   assert.match(!refused.ok ? refused.message : '', /conversation:bypass/)
   // An empty list asks for nothing.
   assert.ok(
-    (await registry.forModule('reviews').create({ workspaceId: 'ws-1', cli: 'claude-code', allowedTools: [] })).ok,
+    (
+      await conversationsOf(registry.registry, 'reviews').create({
+        workspaceId: 'ws-1',
+        cli: 'claude-code',
+        allowedTools: [],
+      })
+    ).ok,
   )
 
-  const trusted = registry.forModule('trusted')
+  const trusted = conversationsOf(registry.registry, 'trusted')
   const allowed = await trusted.create({ workspaceId: 'ws-1', cli: 'claude-code', allowedTools: ['Write', 'Edit'] })
   assert.ok(allowed.ok)
   assert.deepEqual(calls.starts.at(-1)!.allowedTools, ['Write', 'Edit'])
@@ -1016,14 +1040,21 @@ test('allowed tools need conversation:bypass, and never ride a tool call capped 
 
 test('follow hands the session API the module’s cursor and redacts what comes back', async () => {
   const { registry, follows } = harness({ reviews: OPERATE })
-  const created = await registry.forModule('reviews').create({ workspaceId: 'ws-1', cli: 'claude-code' })
+  const created = await conversationsOf(registry.registry, 'reviews').create({
+    workspaceId: 'ws-1',
+    cli: 'claude-code',
+  })
   assert.ok(created.ok)
   const ref = { workspaceId: 'ws-1', agentId: created.conversation.agentId }
   const frames: ModuleConversationStreamFrame[] = []
-  const stop = registry.forModule('reviews').follow(ref, { afterSeq: 4, generation: 'log-1' }, (frame) => {
-    frames.push(frame)
-    throw new Error('a module callback that throws does not end the stream')
-  })
+  const stop = conversationsOf(registry.registry, 'reviews').follow(
+    ref,
+    { afterSeq: 4, generation: 'log-1' },
+    (frame) => {
+      frames.push(frame)
+      throw new Error('a module callback that throws does not end the stream')
+    },
+  )
   assert.deepEqual(follows[0]!.input, {
     key: { workspaceRoot: '/repo/a', workspaceId: 'ws-1', agentId: ref.agentId },
     afterSeq: 4,
@@ -1050,7 +1081,7 @@ test('follow hands the session API the module’s cursor and redacts what comes 
   stop()
 
   // A follow refuses a cursor that is not one, and a ref that is not one.
-  const service = registry.forModule('reviews')
+  const service = conversationsOf(registry.registry, 'reviews')
   for (const options of [{ afterSeq: -1 }, { generation: '' }, { turnLimit: 0 }, { turnLimit: 101 }])
     assert.throws(() => service.follow(ref, options, () => undefined), /afterSeq|generation|turnLimit/)
   assert.throws(() => service.follow({ workspaceId: '', agentId: 'x' }, undefined, () => undefined), /ref/)
@@ -1070,7 +1101,7 @@ test('follow hands the session API the module’s cursor and redacts what comes 
 
 test('subscribe and follow attach to a chat whose workspace is not loaded yet, from the moment it is', async () => {
   const { registry, workspaces, emit, follows, workspacesChanged } = harness({ reviews: OPERATE })
-  const service = registry.forModule('reviews')
+  const service = conversationsOf(registry.registry, 'reviews')
   const created = await service.create({ workspaceId: 'ws-2', cli: 'claude-code' })
   assert.ok(created.ok)
   const ref = { workspaceId: 'ws-2', agentId: created.conversation.agentId }
@@ -1106,7 +1137,7 @@ test('subscribe and follow attach to a chat whose workspace is not loaded yet, f
 
 test('reply reads a finished turn’s text off the transcript, for its owner', async () => {
   const { registry } = harness({ reviews: OPERATE })
-  const service = registry.forModule('reviews')
+  const service = conversationsOf(registry.registry, 'reviews')
   const created = await service.create({ workspaceId: 'ws-1', cli: 'claude-code' })
   assert.ok(created.ok)
   const ref = { workspaceId: 'ws-1', agentId: created.conversation.agentId }
@@ -1115,7 +1146,7 @@ test('reply reads a finished turn’s text off the transcript, for its owner', a
   assert.equal(!none.ok && none.code, 'no_reply')
   const bad = await service.reply(ref, '')
   assert.equal(!bad.ok && bad.code, 'invalid_input')
-  const notMine = await registry.forModule('calendar').reply(ref)
+  const notMine = await conversationsOf(registry.registry, 'calendar').reply(ref)
   assert.equal(!notMine.ok && notMine.code, 'not_owned')
 })
 
@@ -1140,7 +1171,7 @@ test('a reply is the turn’s own text, or what it streamed when the host did no
 
 test('create with a worktree starts the chat in a fresh worktree, in a workspace of its own, owned by the module', async () => {
   const { registry, calls, workspaces } = harness({ reviews: OPERATE }, { git: true })
-  const service = registry.forModule('reviews')
+  const service = conversationsOf(registry.registry, 'reviews')
   const created = await service.create({
     workspaceId: 'ws-1',
     cli: 'claude-code',
@@ -1161,7 +1192,7 @@ test('create with a worktree starts the chat in a fresh worktree, in a workspace
   const agent = workspaces.find((workspace) => workspace.id === 'ws-new-1')!.agents[created.conversation.agentId]
   assert.equal(agent?.ownerModuleId, 'reviews')
   assert.deepEqual(
-    service.list().map((entry) => entry.workspaceId),
+    (await service.list()).map((entry) => entry.workspaceId),
     ['ws-new-1'],
   )
   assert.equal(
@@ -1178,7 +1209,7 @@ test('create with a worktree starts the chat in a fresh worktree, in a workspace
 
 test('create with a worktree refuses a project that is not a git repository, and a name that is not one', async () => {
   const { registry, calls } = harness({ reviews: OPERATE })
-  const service = registry.forModule('reviews')
+  const service = conversationsOf(registry.registry, 'reviews')
   const refused = await service.create({ workspaceId: 'ws-1', cli: 'claude-code', worktree: { name: 'x' } })
   assert.equal(!refused.ok && refused.code, 'worktree_unavailable')
   assert.match(!refused.ok ? refused.message : '', /not a git repository/)
@@ -1191,7 +1222,7 @@ test('create with a worktree refuses a project that is not a git repository, and
 
 test('a follow let go before its chat is known never starts', async () => {
   const { registry, workspaces, follows, workspacesChanged } = harness({ reviews: OPERATE })
-  const service = registry.forModule('reviews')
+  const service = conversationsOf(registry.registry, 'reviews')
   const created = await service.create({ workspaceId: 'ws-2', cli: 'claude-code' })
   assert.ok(created.ok)
   const loaded = workspaces.splice(1, 1)[0]!
