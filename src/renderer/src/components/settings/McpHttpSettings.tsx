@@ -4,6 +4,7 @@ import { MCP_HTTP_CLIENT_NAME_MAX, mcpHttpClientConfig, type McpHttpStatus } fro
 import { STUDIO_MCP_SERVER_ID } from '../../../../shared/product-identity'
 import { clientSupports } from '../../clientCapabilities'
 import { accessApi } from '../../studio/access'
+import { isImeKey } from '../../utils/imeKey'
 import { formatRelativeMsAgo } from '../../utils/relativeTime'
 import { Field, GhostButton, InlineNotice, Input, OutlineButton, PrimaryButton, useConfirmDialog } from '../ui'
 import { SettingCard, SettingsRow } from './SettingsAtoms'
@@ -135,7 +136,7 @@ export function McpHttpSettings({ rows }: { rows?: ReactNode }) {
                   placeholder={copy.settings.mcpHttpSettings.editor}
                   onChange={(event) => setName(event.target.value)}
                   onKeyDown={(event) => {
-                    if (event.key === 'Enter' && name.trim()) void create()
+                    if (!isImeKey(event) && event.key === 'Enter' && name.trim()) void create()
                   }}
                 />
               </Field>

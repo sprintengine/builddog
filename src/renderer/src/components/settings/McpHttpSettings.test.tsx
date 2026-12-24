@@ -95,6 +95,22 @@ test('Copy MCP URL names the client, then copies the URL with its token as a cli
   expect(host.textContent).not.toContain('semcp_secret')
 })
 
+test('the Enter that commits a word in an input method makes no token', async () => {
+  await render()
+  await act(async () => button('Copy MCP URL').click())
+  const input = host.querySelector<HTMLInputElement>('input')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'へんしゅう')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  const enter = (isComposing: boolean) =>
+    act(async () => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing, bubbles: true })))
+  await enter(true)
+  expect(create).not.toHaveBeenCalled()
+  await enter(false)
+  expect(create).toHaveBeenCalledWith('へんしゅう')
+})
+
 test('a client is revoked after asking', async () => {
   status = on
   await render()
