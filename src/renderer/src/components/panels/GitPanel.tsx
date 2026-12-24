@@ -2454,12 +2454,9 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
           <span className="text-micro text-[color:var(--text-subtle)]">{appCopy.panels.gitPanel.branch2}</span>
           <Select<string>
             ariaLabel={appCopy.panels.gitPanel.currentBranch}
-            items={
-              branchOptions.length === 0
-                ? [{ value: '', label: branches?.current ?? 'detached' }]
-                : branchOptions.map((branch) => ({ value: branch.name, label: branch.name }))
-            }
-            value={branches?.current ?? ''}
+            items={branchOptions.map((branch) => ({ value: branch.name, label: branch.name }))}
+            value={branches?.current ?? null}
+            placeholder={branches?.current ?? appCopy.panels.gitGraphView.detachedHEAD}
             onChange={(next) => void handleSwitchBranch(next)}
             disabled={Boolean(busy) || branchOptions.length === 0}
             className="w-full"

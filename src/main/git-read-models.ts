@@ -5,10 +5,12 @@ import { runGit } from './git-utils'
 export async function getGitBranches(repoRoot: string): Promise<GitBranchSnapshot> {
   // `lstrip=2`, not `short`: `short` keeps `heads/` on a branch that shares
   // its name with a tag, and that name is then shown and pushed as the branch.
+  // `for-each-ref`, not `branch`: on a detached HEAD `branch` lists
+  // `(HEAD detached at …)` first, as though it were the branch checked out.
   const branchOutput = await runGit(repoRoot, [
-    'branch',
+    'for-each-ref',
     '--format=%(refname:lstrip=2)%09%(HEAD)%09%(upstream:short)',
-    '--sort=refname',
+    'refs/heads',
   ])
   const branches = branchOutput
     .split(/\r?\n/)
