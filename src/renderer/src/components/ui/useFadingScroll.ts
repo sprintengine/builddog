@@ -6,7 +6,7 @@ import { useScrollEdges, type ScrollEdges } from './useScrollEdges'
 // value `--scroll-fade-size` takes in `assets/index.css`. Exported for the one
 // caller that has to keep a revealed slot clear of the fade (the tab strip's
 // drop marker), which does its arithmetic in pixels.
-export const SCROLL_FADE_PX = 24
+const SCROLL_FADE_PX = 24
 
 /**
  * What a row that scrolls sideways with no scrollbar needs: which edges have

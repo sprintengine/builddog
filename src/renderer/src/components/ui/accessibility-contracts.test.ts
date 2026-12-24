@@ -272,7 +272,7 @@ test('accessibility-contracts', async () => {
   expectIncludes(tabs, "event.key === 'ArrowLeft'", 'Tabs support ArrowLeft navigation')
   expectIncludes(tabs, "event.key === 'Home'", 'Tabs support Home navigation')
   expectIncludes(tabs, "event.key === 'End'", 'Tabs support End navigation')
-  expectIncludes(tabs, 'tab.tabIndex = tab.dataset.tabId === valueRef.current ? 0 : -1', 'Tabs keep a roving tab stop')
+  expectIncludes(tabs, 'tabIndex={selected ? 0 : -1}', 'Tabs keep a roving tab stop')
 
   expectIncludes(buttons, "'aria-label': string", 'IconButton type requires an accessible name')
   expectMatches(buttons, /FOCUS_RING_CLASS[\s\S]*className \?\? ''/, 'Shared buttons apply the focus ring class')
