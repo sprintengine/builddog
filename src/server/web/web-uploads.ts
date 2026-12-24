@@ -23,7 +23,6 @@ import { copy } from '../../shared/copy'
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000
 export const WEB_UPLOADS_DIRNAME = 'web-uploads'
-const UPLOADS_DIRNAME = WEB_UPLOADS_DIRNAME
 
 export type WebUploadAnswer =
   { ok: true; path: string; bytes: number } | { ok: false; status: 400 | 413 | 500; message: string }
@@ -93,7 +92,7 @@ export function uploadOwnerDir(id: string): string {
 }
 
 export function createWebUploads(options: { dataDir: string; now?: () => number }): WebUploads {
-  const root = join(options.dataDir, UPLOADS_DIRNAME)
+  const root = join(options.dataDir, WEB_UPLOADS_DIRNAME)
   const now = options.now ?? Date.now
 
   function prune(): void {

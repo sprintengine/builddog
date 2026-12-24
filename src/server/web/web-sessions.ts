@@ -72,7 +72,7 @@ export type WebSession = {
 
 /** A session as it is kept: its secret's hash beside what anyone may see. */
 type StoredSession = WebSession & { secretHash: string }
-type PairingCode = { hash: string; expiresAtMs: number; route: WebRoute; owner: boolean }
+type PairingCode = { hash: string; expiresAtMs: number; route: WebRoute }
 
 export type WebTicketSubject = { kind: 'session'; sessionId: string } | { kind: 'embed'; embedId: string }
 type Ticket = { hash: string; expiresAtMs: number; subject: WebTicketSubject }
@@ -328,7 +328,7 @@ export function createWebSessionStore(options: {
       const code = secret('sepair_')
       const expiresAtMs = now() + PAIRING_CODE_TTL_MS
       const route = input.route ?? 'loopback'
-      codes.push({ hash: hashSecret(code), expiresAtMs, route, owner: true })
+      codes.push({ hash: hashSecret(code), expiresAtMs, route })
       return { code, expiresAt: new Date(expiresAtMs).toISOString() }
     },
 
@@ -341,7 +341,7 @@ export function createWebSessionStore(options: {
       if (spent.expiresAtMs <= now()) return { ok: false, message: WEB_PAIRING_FAILED }
       // Where it paired, for Settings: over the tailnet if either the code or the browser was.
       const route: WebRoute = spent.route === 'tailnet' || input.route === 'tailnet' ? 'tailnet' : 'loopback'
-      return issue({ userAgent: input.userAgent ?? null, route, owner: spent.owner })
+      return issue({ userAgent: input.userAgent ?? null, route, owner: true })
     },
 
     issue: (input) => issue({ ...input, owner: input.owner ?? true }),
@@ -419,11 +419,7 @@ export function createWebSessionStore(options: {
       found.lastSeenAt = new Date(at).toISOString()
       if (at - (lastPersistedSeen.get(id) ?? 0) < LAST_SEEN_PERSIST_INTERVAL_MS) return
       lastPersistedSeen.set(id, at)
-      try {
-        save()
-      } catch (error) {
-        options.log?.(`A browser's last-seen time was not saved: ${errorMessage(error)}`)
-      }
+      save()
     },
 
     mintTicket(subject) {

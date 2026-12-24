@@ -85,7 +85,7 @@ function forgetRecord(runDir: string): void {
 const SERVE_STATUS_TIMEOUT_MS = 4000
 
 /** What serve holds on one HTTPS port, read from `tailscale serve status --json`. */
-export type ServePortUse = {
+type ServePortUse = {
   /** The loopback port the root of the port proxies to, when it does. */
   rootLoopbackPort: number | null
   /** Anything else on the port: a path handler, a non-loopback or non-proxy root, a TCP forward. */

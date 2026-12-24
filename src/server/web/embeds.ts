@@ -30,7 +30,7 @@ import { errorMessage } from '../../shared/errors'
 // load into `frame-ancestors`. An embed with none cannot be framed at all.
 // Only the token's hash reaches disk (0600).
 
-export const EMBED_DEFAULT_TTL_MS = 24 * 60 * 60 * 1000
+const EMBED_DEFAULT_TTL_MS = 24 * 60 * 60 * 1000
 export const EMBED_MAX_TTL_MS = 30 * 24 * 60 * 60 * 1000
 const MAX_EMBEDS = 256
 const MAX_ORIGINS = 16

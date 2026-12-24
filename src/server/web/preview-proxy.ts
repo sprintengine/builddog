@@ -44,7 +44,7 @@ import { cookieValues } from './web-http'
 // request that changes something must come from the preview's own page. Bodies are piped, never read or rewritten, and nothing is
 // injected into the app's pages.
 
-export const PREVIEW_PATH_PREFIX = '/__se_preview/'
+const PREVIEW_PATH_PREFIX = '/__se_preview/'
 export const PREVIEW_ENTER_CODE_TTL_MS = 60 * 1000
 const STUDIO_COOKIE = /^(__Host-)?se_/u
 const HOP_BY_HOP = new Set([
@@ -69,10 +69,6 @@ export type PreviewProxyOptions = {
   targetPort: number
   /** Studio's own origins: the only pages that may frame the preview. */
   studioOrigins: readonly string[]
-  /** The preview is reached over HTTPS (a `tailscale serve` port): its cookie is `Secure`. */
-  secure?: boolean
-  /** The HTTPS origin a proxy serves this preview under, when it is reached off loopback. */
-  publicOrigin?: string | null
   now?: () => number
   log?: (message: string) => void
 }
@@ -103,7 +99,7 @@ function cookieName(previewId: string): string {
 }
 
 /** A `Cookie` header with every Studio cookie removed; undefined when nothing is left. */
-export function stripStudioCookies(header: string | string[] | undefined): string | undefined {
+function stripStudioCookies(header: string | string[] | undefined): string | undefined {
   const joined = Array.isArray(header) ? header.join('; ') : header
   if (!joined) return undefined
   const kept = joined
@@ -119,9 +115,8 @@ function keepSetCookie(value: string): boolean {
   return !STUDIO_COOKIE.test(name)
 }
 
-/** A CSP whose `frame-ancestors` is Studio's origins, whatever the app said. */
-export function replaceFrameAncestors(policy: string, studioOrigins: readonly string[]): string {
-  const ancestors = studioOrigins.length > 0 ? studioOrigins.join(' ') : "'none'"
+/** A CSP whose `frame-ancestors` is ours, whatever the app said. */
+function replaceFrameAncestors(policy: string, ancestors: string): string {
   return policy
     .split(';')
     .map((directive) => (/^\s*frame-ancestors(\s|$)/iu.test(directive) ? ` frame-ancestors ${ancestors}` : directive))
@@ -146,14 +141,8 @@ export function createPreviewProxy(options: PreviewProxyOptions): PreviewProxy {
   // Where the dev server answered last: 127.0.0.1 unless only [::1] did.
   let targetHost = '127.0.0.1'
 
-  const loopbackOrigin = () => `http://127.0.0.1:${boundPort ?? 0}`
-  const ownOrigins = () => [
-    loopbackOrigin(),
-    `http://localhost:${boundPort ?? 0}`,
-    ...(options.publicOrigin ? [options.publicOrigin] : []),
-  ]
-  const origin = (name: PreviewLoopbackName = '127.0.0.1') =>
-    options.publicOrigin ?? (name === 'localhost' ? `http://localhost:${boundPort ?? 0}` : loopbackOrigin())
+  const origin = (name: PreviewLoopbackName = '127.0.0.1') => `http://${name}:${boundPort ?? 0}`
+  const ownOrigins = () => [origin('127.0.0.1'), origin('localhost')]
 
   /** The request names this listener: a page on a hostile name resolving to loopback is not served. */
   function ownHost(request: IncomingMessage): boolean {
@@ -199,9 +188,10 @@ export function createPreviewProxy(options: PreviewProxyOptions): PreviewProxy {
   /** The dev server's response headers as the browser should see them. */
   function returnedHeaders(response: IncomingMessage, request: IncomingMessage): OutgoingHttpHeaders {
     // A redirect stays on the name the browser is using (ownHost checked it).
-    const here = options.publicOrigin ?? `http://${(request.headers.host ?? '').toLowerCase()}`
+    const here = `http://${(request.headers.host ?? '').toLowerCase()}`
     const out: OutgoingHttpHeaders = {}
     const appCsp: string[] = []
+    const ancestors = options.studioOrigins.length > 0 ? options.studioOrigins.join(' ') : "'none'"
     const location = new RegExp(
       `^https?://(localhost|127\\.0\\.0\\.1|\\[::1\\]):${options.targetPort}(?=/|$|\\?|#)`,
       'iu',
@@ -221,7 +211,7 @@ export function createPreviewProxy(options: PreviewProxyOptions): PreviewProxy {
       }
       if (lower === 'content-security-policy') {
         const policies = Array.isArray(value) ? value : [value]
-        appCsp.push(...policies.map((policy) => replaceFrameAncestors(policy, options.studioOrigins)))
+        appCsp.push(...policies.map((policy) => replaceFrameAncestors(policy, ancestors)))
         continue
       }
       out[key] = value
@@ -231,7 +221,6 @@ export function createPreviewProxy(options: PreviewProxyOptions): PreviewProxy {
     // machine could frame the app with its cookie. A second policy holds
     // whatever the app's own says: one header may carry several policies,
     // comma-separated, and a browser enforces every one.
-    const ancestors = options.studioOrigins.length > 0 ? options.studioOrigins.join(' ') : "'none'"
     out['content-security-policy'] = [...appCsp, `frame-ancestors ${ancestors}`].join(', ')
     return out
   }
@@ -260,7 +249,7 @@ export function createPreviewProxy(options: PreviewProxyOptions): PreviewProxy {
     response.writeHead(302, {
       Location: '/',
       // not-copy: A Set-Cookie header value, which the browser reads and no person does.
-      'Set-Cookie': `${name}=${secret}; Path=/; HttpOnly; SameSite=Strict${options.secure ? '; Secure' : ''}`,
+      'Set-Cookie': `${name}=${secret}; Path=/; HttpOnly; SameSite=Strict`,
       'Referrer-Policy': 'no-referrer',
       'Cache-Control': 'no-store',
       'Content-Length': '0',

@@ -15,8 +15,8 @@ import { copy } from '../../shared/copy'
 // symbolic links before they are listed, so a link loop is one directory
 // reached by its real name, not a walk without end.
 //
-// Only an owner's web tab reaches it, over its IPC tunnel (the cookie is the
-// check at the upgrade).
+// Only an owner's web tab reaches it, over its socket (the cookie is the check
+// at the upgrade).
 
 const MAX_ENTRIES = 1000
 
