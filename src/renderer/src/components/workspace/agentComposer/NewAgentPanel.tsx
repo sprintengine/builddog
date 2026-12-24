@@ -658,6 +658,30 @@ function farFolderOf(folder: string | null): { route: string; folder: string } |
   return spelled ? { route, folder: spelled } : null
 }
 
+/** The machine on `route`, when it is listed and is not one on this computer. */
+function farEnvironment(
+  environments: readonly EnvironmentEntry[],
+  route: string | null | undefined,
+): EnvironmentEntry | undefined {
+  return route
+    ? environments.find((entry) => !environmentOnThisComputer(entry) && environmentRouteOf(entry) === route)
+    : undefined
+}
+
+/** A machine aimed at that has not said yet what it holds. */
+function unansweredTarget(target: EnvironmentTarget, picked: RemoteProject | null = null): RemoteTargetState {
+  return {
+    target,
+    workspaces: null,
+    projects: null,
+    error: null,
+    picked,
+    checkout: null,
+    reached: false,
+    takesFolder: false,
+  }
+}
+
 // `/schedule` at the end of the prompt, and whatever follows it on that line.
 const SCHEDULE_COMMAND = /(?:^|\s)\/schedule(?:[ \t]+([^\n]*))?$/u
 
@@ -834,14 +858,9 @@ export default function NewAgentPanel({
         keep: null,
         typedFolder: '',
         state: {
-          target: inChat.target,
-          workspaces: null,
-          projects: null,
-          error: null,
-          picked: inChat.project,
+          ...unansweredTarget(inChat.target, inChat.project),
           checkout: savedCheckout(inChat.target.route, inChat.project.workspaceId),
           reached: true,
-          takesFolder: false,
         } satisfies RemoteTargetState,
       }
     const openingSelection =
@@ -858,11 +877,7 @@ export default function NewAgentPanel({
     const folderSeed = farFolderOf(scopeFolder)
     const askedRoute = editedOn?.route ?? remoteProject?.route ?? folderSeed?.route ?? null
     const route = askedRoute ?? (initialHostId ? null : rememberedEnvironment.route)
-    const entry = route
-      ? environments.find(
-          (candidate) => !environmentOnThisComputer(candidate) && environmentRouteOf(candidate) === route,
-        )
-      : undefined
+    const entry = farEnvironment(environments, route)
     if (!entry) return null
     const target: EnvironmentTarget = { route: environmentRouteOf(entry), name: entry.displayName }
     const asked: RemoteAsked = {
@@ -871,16 +886,7 @@ export default function NewAgentPanel({
       folderSeed,
       editedOn,
     }
-    const unanswered: RemoteTargetState = {
-      target,
-      workspaces: null,
-      projects: null,
-      error: null,
-      picked: null,
-      checkout: null,
-      reached: false,
-      takesFolder: false,
-    }
+    const unanswered = unansweredTarget(target)
     const answered = savedBrowses().get(target.route)?.browse
     return {
       target,
@@ -1248,11 +1254,6 @@ export default function NewAgentPanel({
     // made before the agent list arrives would be refused and lost.
     const farRefused = !remoteSelectable || (chatOnly && !remoteSchedulable)
     if (!remoteCapable || !chatAvailable || farRefused || rememberedApplied.current || environments.length === 0) return
-    const far = (route: string | null | undefined): EnvironmentEntry | null =>
-      route
-        ? (environments.find((entry) => !environmentOnThisComputer(entry) && environmentRouteOf(entry) === route) ??
-          null)
-        : null
     const targetOf = (entry: EnvironmentEntry): EnvironmentTarget => ({
       route: environmentRouteOf(entry),
       name: entry.displayName,
@@ -1260,7 +1261,7 @@ export default function NewAgentPanel({
     // The machine a schedule being edited runs on is the only one it may open
     // on; a project or folder asked for leads the remembered machine.
     // A machine asked for that the list does not hold yet is waited for.
-    const editedOn = far(editedOnRef.current?.route)
+    const editedOn = farEnvironment(environments, editedOnRef.current?.route)
     if (editedOnRef.current) {
       if (!editedOn) return
       rememberedApplied.current = true
@@ -1268,10 +1269,10 @@ export default function NewAgentPanel({
       return
     }
     const asked = seededProjectRef.current?.route ?? seededFolderRef.current?.route ?? null
-    const seeded = far(asked)
+    const seeded = farEnvironment(environments, asked)
     if (asked && !seeded) return
     rememberedApplied.current = true
-    const remembered = far(rememberedEnvironment.route)
+    const remembered = farEnvironment(environments, rememberedEnvironment.route)
     if (seeded) pickRemoteMachineRef.current(targetOf(seeded), undefined, false)
     else if (remembered) pickRemoteMachineRef.current(targetOf(remembered), undefined, false)
   }, [remoteCapable, chatAvailable, remoteSelectable, chatOnly, remoteSchedulable, environments])
@@ -1411,16 +1412,7 @@ export default function NewAgentPanel({
     // below refreshes it. A pick made on the machine's page was made from its
     // answer just read.
     const answered = browseOf(machineBrowses.get(target.route))
-    const unanswered: RemoteTargetState = {
-      target,
-      workspaces: null,
-      projects: null,
-      error: null,
-      picked: choice?.picked ?? null,
-      checkout: null,
-      reached: false,
-      takesFolder: false,
-    }
+    const unanswered = unansweredTarget(target, choice?.picked)
     const start =
       answered && answered !== 'loading' && remoteListingOf(answered, target.name).error === null
         ? remoteTargetAnswered(unanswered, answered, remoteAsked(keep), choice !== null)
@@ -1482,11 +1474,7 @@ export default function NewAgentPanel({
   React.useEffect(() => {
     if (scopeFolderSeenRef.current === scopeFolder) return
     const far = farFolderOf(scopeFolder)
-    const entry = far
-      ? environments.find(
-          (candidate) => !environmentOnThisComputer(candidate) && environmentRouteOf(candidate) === far.route,
-        )
-      : undefined
+    const entry = farEnvironment(environments, far?.route)
     // A machine not listed yet is waited for, as on opening.
     if (far && !entry && environments.length === 0) return
     scopeFolderSeenRef.current = scopeFolder
