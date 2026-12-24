@@ -6,6 +6,7 @@ import type { GitHubOwnerListResult, NewProjectInput, NewProjectResult } from '.
 import { newProjectNameProblem } from '../shared/new-project-name'
 import { tokenCredentialGit } from './git-clone'
 import { withGitExecutable } from './git-executable'
+import { lastLines } from './last-lines'
 import { copy } from '../shared/copy'
 
 // A project started from nothing: a folder, a repository with one commit in
@@ -52,8 +53,7 @@ function githubHeaders(token: string): Record<string, string> {
 }
 
 function tail(stderr: string): string {
-  const lines = stderr.trim().split(/\r?\n/u).filter(Boolean)
-  return lines.slice(-3).join(' ') || copy.main.newProject.gitGaveNoReason
+  return lastLines(stderr) || copy.main.newProject.gitGaveNoReason
 }
 
 /** The signed-in account and the organisations it belongs to, for the owner field. */
