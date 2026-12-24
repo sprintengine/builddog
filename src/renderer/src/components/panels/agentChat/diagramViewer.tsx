@@ -43,6 +43,11 @@ let viewerCopies = 0
 // does not sit against the dialog's edges.
 const FIT_INSET_PX = 48
 
+// How far a pinch goes for one zoom step. The browser sends a pinch as many
+// small wheel events, a doubling of the fingers' distance adding up to about
+// 70, and a notch of a mouse wheel as one of 100 or so.
+const PINCH_STEP = 25
+
 /** The header action that opens a drawn diagram larger. */
 export function OpenDiagramButton({ svg }: { svg: string }) {
   const [open, setOpen] = useState(false)
@@ -178,10 +183,14 @@ export function DrawingViewer({
   useEffect(() => {
     const scroller = scrollerRef.current
     if (!scroller) return
+    let pinched = 0
     const onWheel = (event: WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return
       event.preventDefault()
-      step(event.deltaY < 0 ? 'in' : 'out')
+      pinched += event.deltaY
+      if (Math.abs(pinched) < PINCH_STEP) return
+      step(pinched < 0 ? 'in' : 'out')
+      pinched = 0
     }
     scroller.addEventListener('wheel', onWheel, { passive: false })
     return () => scroller.removeEventListener('wheel', onWheel)
