@@ -574,6 +574,12 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     }
   }, [commitMessage, workspaceId, setGitCommitDraft])
 
+  // The checkout on screen, for a read that lands after the panel has moved on
+  // to another: a big repository answers slowly, and its branches, stashes and
+  // graph must not be drawn (or acted on) under the next one's name.
+  const shownRepoRootRef = useRef(repoRoot)
+  shownRepoRootRef.current = repoRoot
+
   const refreshBranches = useCallback(async () => {
     if (!repoRoot) {
       setBranches(null)
@@ -582,10 +588,10 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
 
     try {
       const next = await gitApi.getGitBranches(repoRoot)
-      setBranches(next)
       gitBranchCache.set(gitRepoCacheKey(repoRoot), next)
+      if (shownRepoRootRef.current === repoRoot) setBranches(next)
     } catch {
-      setBranches(null)
+      if (shownRepoRootRef.current === repoRoot) setBranches(null)
     }
   }, [repoRoot])
 
@@ -597,9 +603,9 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
 
     try {
       const snapshot = await gitApi.listGitStashes(repoRoot)
-      setStashes(snapshot.stashes)
+      if (shownRepoRootRef.current === repoRoot) setStashes(snapshot.stashes)
     } catch {
-      setStashes([])
+      if (shownRepoRootRef.current === repoRoot) setStashes([])
     }
   }, [repoRoot])
 
@@ -610,10 +616,12 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
       if (showLoading) setGraph({ status: 'loading' })
       try {
         const snapshot = await gitApi.getGitCommitGraph(repoRoot, { limit: graphLimitRef.current })
+        if (shownRepoRootRef.current !== repoRoot) return
         const nextGraph: GitGraphState = { status: 'ready', snapshot }
         setGraph(nextGraph)
         gitGraphCache.set(gitRepoCacheKey(repoRoot), { state: nextGraph, limit: graphLimitRef.current })
       } catch {
+        if (shownRepoRootRef.current !== repoRoot) return
         setGraph({ status: 'error', message: appCopy.panels.gitPanel.unableToLoadTheCommit })
       }
     },
