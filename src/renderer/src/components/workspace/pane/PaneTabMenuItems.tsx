@@ -7,26 +7,23 @@ import { copy } from '../../../../../shared/copy'
 
 /**
  * What a tool tab's menu offers about its window: out into a window of its
- * own, or, out already, that window and the way back. Shared by the tab's menu
- * in the layout.
+ * own, or, out already, that window and the way back.
  */
 export function PaneTabWindowMenuItems({
   workspaceId,
   tab,
   onDone,
-  divider = true,
 }: {
   workspaceId: string
   tab: WorkspacePaneTab
   onDone: () => void
-  divider?: boolean
 }) {
   // A window of its own is a desktop thing: the web client has no second
   // window to give a tab.
   if (!canPopOutPane()) return null
   return (
     <>
-      {divider ? <MenuDivider /> : null}
+      <MenuDivider />
       {tab.poppedOut ? (
         <>
           <MenuItem

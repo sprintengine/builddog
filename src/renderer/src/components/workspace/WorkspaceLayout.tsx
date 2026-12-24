@@ -27,8 +27,7 @@ import 'flexlayout-react/style/combined.css'
 import { FLEX_LAYOUT_ICONS } from './flexLayoutIcons'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { showToast } from '../../store/toastStore'
-import { saveOpenEditorFile, type EditorFileSave } from '../../utils/editorFileSave'
-import { overwriteOnDiskConfirmation } from '../panels/editor/EditorDiskNotice'
+import { saveFileBeforeClose, type AskToOverwrite } from './pane/saveFileBeforeClose'
 import { askChatChange } from '../../studio/pendingChatChanges'
 import { chatViewOfWorkspace, selectChatViewOfWorkspace } from '../../store/windowChatViews'
 import { normalizeAgentRuntime } from '../../store/slices/agentsSlice'
@@ -125,6 +124,7 @@ import { paneChatOfPairedTab, usePaneChat, type PairedChatTabConfig } from '../p
 import { filesApi } from '../../studio/files'
 import { chatAgentTitle, isFirstChatAgent, terminalAgentTabName } from '../../../../shared/agent-state'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import { PANE_TAB_COMPONENT, isConversationTab, layoutWithoutAgentCard, paneTabIdOfNode } from './pane/paneDock'
 import { ChatCardHost } from './pane/panel/ChatCardHost'
 import { toggleChatCard } from './pane/panel/chatCardStore'
@@ -133,6 +133,7 @@ import { usePaneTabDocking } from './pane/usePaneTabDocking'
 import { useOptionalConfirmDialog } from '../ui/ConfirmDialog'
 import { FileTreeFileIcon } from '../ui/FileTree'
 import { paneTabItem } from './pane/paneTabItem'
+import { PanelUnavailable } from './pane/PanelUnavailable'
 import { PaneTabWindowMenuItems } from './pane/PaneTabMenuItems'
 import { canPopOutPane, isPopOutOfChat, joinPanePopOut, popOutPaneTabs } from './pane/popout/panePopOutHost'
 import { tabDropAction, type DraggedTab } from './tabDropTarget'
@@ -187,36 +188,30 @@ interface Props {
  * first, as ⌘S saves them. A save that fails, or that the person turns down
  * because the file changed on disk, leaves the tab where it is.
  */
-async function popOutFileTab(
-  workspaceId: string,
-  node: TabNode,
-  askToConfirm: ((options: ReturnType<typeof overwriteOnDiskConfirmation>) => Promise<boolean>) | null,
-): Promise<void> {
+async function popOutFileTab(workspaceId: string, node: TabNode, askToOverwrite: AskToOverwrite): Promise<void> {
   const filePath = (node.getConfig() as { filePath?: string } | undefined)?.filePath
   if (!filePath) return
   const file = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.editorState.openFiles.find(
     (candidate) => candidate.path === filePath,
   )
   if (file?.isDirty) {
-    let saved: EditorFileSave
-    try {
-      saved = await saveOpenEditorFile(workspaceId, file, (name) =>
-        askToConfirm ? askToConfirm(overwriteOnDiskConfirmation(name)) : Promise.resolve(false),
-      )
-    } catch (error) {
-      saved = { kind: 'refused', message: error instanceof Error ? error.message : String(error) }
-    }
-    if (saved.kind === 'kept-disk') return
-    if (saved.kind === 'refused') {
-      showToast({ tone: 'error', title: copy.store.workspaceStore.wasNotSaved(file.name), description: saved.message })
-      return
-    }
+    if (!(await saveFileBeforeClose(workspaceId, file, askToOverwrite))) return
     // Closed while it saved: there is no tab left to pop out.
     if (!node.getModel().getNodeById(node.getId())) return
   }
   useWorkspaceStore.getState().setOpenFilesInExternalWindow(true)
   void openExternalFileWindow({ workspaceId, path: filePath, name: node.getName() })
   node.getModel().doAction(Actions.deleteTab(node.getId()))
+}
+
+/** The agent an agent's tab holds: the one its config names, else the tab's own id. */
+function agentIdOfNode(node: TabNode): string {
+  return (node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId()
+}
+
+/** The session of the shell a terminal's tab holds. */
+function shellSessionIdOf(node: TabNode): string {
+  return `terminal-${(node.getConfig() as { terminalId?: string } | undefined)?.terminalId ?? node.getId()}`
 }
 
 /** Whether a drag ended outside this window, by the pointer's place on the screen. */
@@ -242,9 +237,6 @@ function tabNodeOfButton(model: Model, button: Element): TabNode | null {
   return found
 }
 
-// Count the live tabs in a model. A workspace whose last tab was closed leaves
-// FlexLayout with an empty grid (sometimes empty tabsets), so we look for real
-// TabNodes rather than trusting tabset presence.
 type BandRect = { x: number; y: number; width: number; height: number }
 
 /**
@@ -307,6 +299,9 @@ function isToolStrip(tabset: unknown): boolean {
   )
 }
 
+// Count the live tabs in a model. A workspace whose last tab was closed leaves
+// FlexLayout with an empty grid (sometimes empty tabsets), so we look for real
+// TabNodes rather than trusting tabset presence.
 function countOpenTabs(model: Model | null): number {
   if (!model) return 0
   let count = 0
@@ -337,23 +332,7 @@ const PlainTerminalPanel = React.lazy(() => import('../panels/PlainTerminalPanel
 // Files and Git are no longer FlexLayout components: they are workspace-pane
 // tabs (pane/WorkspacePaneBody.tsx), and a stray layout tab for one falls
 // through to the unavailable surface.
-// Shown when a host panel can't render because its owning module is disabled or
-// the layout tab is stale/unknown. An explicit, labeled unavailable state —
-// never a silently blank surface — applied to every gated/stale arm below.
-const DISABLED_SURFACE = (
-  <div
-    role="note"
-    aria-label={copy.workspace.workspaceLayout.panelUnavailable}
-    className="flex h-full flex-col items-center justify-center gap-1 bg-[color:var(--bg-app)] px-6 text-center"
-  >
-    <p className="text-meta font-medium text-[color:var(--text-strong)]">
-      {copy.workspace.workspaceLayout.panelUnavailable}
-    </p>
-    <p className="max-w-xs text-micro leading-5 text-[color:var(--text-muted)]">
-      {copy.workspace.workspaceLayout.itsFeatureMayBeOff}
-    </p>
-  </div>
-)
+const DISABLED_SURFACE = <PanelUnavailable className="bg-[color:var(--bg-app)]" />
 // What the tab strip's right-click menu offers, sampled when it opens.
 type TabMenuState = {
   x: number
@@ -373,13 +352,13 @@ type TabMenuState = {
   /** Export chat for the tab's chat, where this shell can export one, and whether the chat is still empty. */
   chatExport: { empty: boolean } | null
   /** A paired machine's chat exports through its pane, which reads its transcript from there. */
-  remoteExport?: ((action: ChatExportAction) => void) | null
+  remoteExport: ((action: ChatExportAction) => void) | null
   /** The tool tab this tab shows, for its window entries. */
-  paneTabId?: string | null
+  paneTabId: string | null
   /** An open file, which Pop out moves into the editor window. */
-  canPopOutFile?: boolean
+  canPopOutFile: boolean
   /** A chat's tab, which Move to new window takes into a window of its own. */
-  canMoveToNewWindow?: boolean
+  canMoveToNewWindow: boolean
 }
 
 /**
@@ -399,6 +378,23 @@ type TabMenuState = {
  */
 const TAB_CHIP_CLASS = 'flex h-4 w-4 shrink-0 items-center justify-center rounded-xs'
 const TAB_CHIP_GLYPH_CLASS = 'h-3.5 w-3.5'
+
+/** The chip before an agent's or a chat's name, that says what runs it. */
+function TabRuntimeChip({
+  title,
+  label = title,
+  children,
+}: {
+  title: string
+  label?: string
+  children: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <span className={`${TAB_CHIP_CLASS} text-[color:var(--text-muted)]`} title={title} aria-label={label}>
+      {children}
+    </span>
+  )
+}
 
 // The mark a chat or terminal tab wears after its name when it runs on another
 // machine: that machine's glyph in its colour (owner ruling 2026-10-04), named
@@ -574,14 +570,10 @@ function TabRecencyText({ at, label }: { at: number; label: string }): React.Rea
  */
 function agentIdOfTab(node: TabNode, sessions: readonly { sessionId: string; agentId?: string }[]): string | null {
   const component = node.getComponent()
-  if (component === 'agent') {
-    const config = node.getConfig() as { agentId?: string } | undefined
-    return config?.agentId ?? node.getId()
-  }
+  if (component === 'agent') return agentIdOfNode(node)
   if (component === 'terminal') {
-    const config = node.getConfig() as { terminalId?: string } | undefined
-    const terminalId = config?.terminalId ?? node.getId()
-    return sessions.find((session) => session.sessionId === `terminal-${terminalId}`)?.agentId ?? null
+    const sessionId = shellSessionIdOf(node)
+    return sessions.find((session) => session.sessionId === sessionId)?.agentId ?? null
   }
   return null
 }
@@ -657,7 +649,7 @@ function WorkspaceLayoutBody({
   // so only it renames the chat; a later agent's tab has nothing to rename.
   const agentTabTitle = useCallback(
     (node: TabNode) => {
-      const agentId = (node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId()
+      const agentId = agentIdOfNode(node)
       return (
         terminalAgentTabName(workspaceAgents, agentId, namedConversations) ??
         chatAgentTitle(workspaceAgents[agentId], agentId, chatTitle, namedConversations)
@@ -670,22 +662,14 @@ function WorkspaceLayoutBody({
   const terminalTabName = useCallback(
     (node: TabNode) =>
       node.getComponent() === 'agent'
-        ? terminalAgentTabName(
-            workspaceAgents,
-            (node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId(),
-            namedConversations,
-          )
+        ? terminalAgentTabName(workspaceAgents, agentIdOfNode(node), namedConversations)
         : null,
     [namedConversations, workspaceAgents],
   )
   const renameable = useCallback(
     (node: TabNode) =>
       node.getComponent() === 'agent'
-        ? terminalTabName(node) !== null ||
-          isFirstChatAgent(
-            (node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId(),
-            namedConversations,
-          )
+        ? terminalTabName(node) !== null || isFirstChatAgent(agentIdOfNode(node), namedConversations)
         : node.getComponent() !== 'file-editor' && node.getComponent() !== PANE_TAB_COMPONENT,
     [namedConversations, terminalTabName],
   )
@@ -780,8 +764,7 @@ function WorkspaceLayoutBody({
       const agentId = agentIdOfTab(selected, terminalSessionsRef.current)
       if (agentId) setLastActiveAgent(workspaceId, agentId)
       if (selected.getComponent() !== 'agent') return
-      const config = selected.getConfig() as { agentId?: string } | undefined
-      setFocusedAgent(workspaceId, config?.agentId ?? selected.getId())
+      setFocusedAgent(workspaceId, agentIdOfNode(selected))
     },
     [setFocusedAgent, setLastActiveAgent, workspaceId],
   )
@@ -790,7 +773,6 @@ function WorkspaceLayoutBody({
   const modelRef = useRef<Model | null>(null)
   const renameInputRef = useRef<HTMLInputElement>(null)
   const skipNextRenameCommitRef = useRef(false)
-  const hideTabWithoutCleanupRef = useRef(new Set<string>())
   const killOnUnmountSessionIdsRef = useRef(new Set<string>())
   const [renamingTabId, setRenamingTabId] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
@@ -955,14 +937,13 @@ function WorkspaceLayoutBody({
             .then((answer) => {
               if (!answer.ok) refused(answer.message)
             })
-            .catch((error: unknown) => refused(error instanceof Error ? error.message : String(error)))
+            .catch((error: unknown) => refused(errorMessage(error)))
         }
       } else {
         model?.doAction(Actions.renameTab(node.getId(), nextName))
 
         if (node.getComponent() === 'agent') {
-          const config = node.getConfig() as { agentId?: string } | undefined
-          updateAgent(workspaceId, config?.agentId ?? node.getId(), { name: nextName })
+          updateAgent(workspaceId, agentIdOfNode(node), { name: nextName })
         }
       }
     }
@@ -979,9 +960,7 @@ function WorkspaceLayoutBody({
 
       if (node.getComponent() !== 'agent') return
 
-      const config = node.getConfig() as { agentId?: string } | undefined
-      const agentId = config?.agentId ?? node.getId()
-      const agent = workspaceAgents[agentId]
+      const agent = workspaceAgents[agentIdOfNode(node)]
       if (agent?.name && node.getName() !== agent.name) {
         model.doAction(Actions.renameTab(node.getId(), agent.name))
       }
@@ -1042,12 +1021,12 @@ function WorkspaceLayoutBody({
       switch (component) {
         case 'agent':
           return (
-            <ChatCardHost workspaceId={workspaceId} agentId={config?.agentId ?? node.getId()}>
+            <ChatCardHost workspaceId={workspaceId} agentId={agentIdOfNode(node)}>
               {timedPanel(
                 'AgentPanel',
                 <AgentPanel
                   workspaceId={workspaceId}
-                  agentId={config?.agentId ?? node.getId()}
+                  agentId={agentIdOfNode(node)}
                   sessionId={config?.sessionId}
                   shouldKillTerminalOnUnmount={shouldKillTerminalOnUnmount}
                 />,
@@ -1196,7 +1175,7 @@ function WorkspaceLayoutBody({
       }
 
       if (node.getComponent() === 'agent') {
-        const agentId = config?.agentId ?? node.getId()
+        const agentId = agentIdOfNode(node)
         const agent = workspaceAgents[agentId]
         const sessionIds = new Set<string>()
         if (config?.sessionId) sessionIds.add(config.sessionId)
@@ -1224,7 +1203,7 @@ function WorkspaceLayoutBody({
 
       if (node.getComponent() === 'terminal') {
         const terminalId = config?.terminalId ?? node.getId()
-        const sessionIds = new Set<string>([`terminal-${terminalId}`])
+        const sessionIds = new Set<string>([shellSessionIdOf(node)])
         terminalSessions
           .filter(
             (session) =>
@@ -1242,25 +1221,28 @@ function WorkspaceLayoutBody({
     [closeFile, terminalSessions, updateAgent, workspaceAgents, workspaceId],
   )
 
+  const closeTab = useCallback(
+    (node: TabNode) => {
+      const close = () => {
+        cleanupNode(node)
+        modelRef.current?.doAction(Actions.deleteTab(node.getId()))
+      }
+      if (!guardsExtensionEditorClose(workspaceId, node, close)) close()
+    },
+    [cleanupNode, workspaceId],
+  )
+
+  // What the layout itself asks for. The model's own doAction does not come
+  // through here, so closing or hiding a tab by it runs no cleanup of its own.
   const handleAction = useCallback(
     (action: Action) => {
       if (action.type === Actions.DELETE_TAB) {
+        // The whole close is `closeTab`'s: a file open in an extension's editor
+        // hands over its edits, and asks about any that would be lost, first.
         const node = modelRef.current?.getNodeById(action.data.node)
-        // A file open in an extension's editor hands over its edits (and asks
-        // about any that would be lost) before its tab goes.
-        if (
-          node instanceof TabNode &&
-          guardsExtensionEditorClose(workspaceId, node, () => closeTabWithCleanupRef.current(node))
-        )
+        if (node instanceof TabNode) {
+          closeTab(node)
           return undefined
-        const nodeId = node?.getId() ?? String(action.data.node ?? '')
-        const preserveRuntime = (action.data as Record<string, unknown>).__builddogPreserveRuntime === true
-        if (preserveRuntime) {
-          hideTabWithoutCleanupRef.current.delete(nodeId)
-        } else if (hideTabWithoutCleanupRef.current.has(nodeId)) {
-          hideTabWithoutCleanupRef.current.delete(nodeId)
-        } else if (node instanceof TabNode) {
-          cleanupNode(node)
         }
       }
 
@@ -1281,16 +1263,6 @@ function WorkspaceLayoutBody({
         }
       }
 
-      if (action.type === Actions.RENAME_TAB) {
-        const node = modelRef.current?.getNodeById(action.data.node)
-        if (node instanceof TabNode && node.getComponent() === 'agent') {
-          const config = node.getConfig() as { agentId?: string } | undefined
-          const agentId = config?.agentId ?? node.getId()
-          const nextName = String(action.data.text ?? '').trim()
-          if (nextName) updateAgent(workspaceId, agentId, { name: nextName })
-        }
-      }
-
       if (action.type === Actions.DELETE_TABSET) {
         const node = modelRef.current?.getNodeById(action.data.node)
         if (node instanceof TabSetNode) {
@@ -1304,28 +1276,10 @@ function WorkspaceLayoutBody({
 
       return action
     },
-    [cleanupNode, setActiveFile, updateAgent, workspaceId],
+    [cleanupNode, closeTab, setActiveFile, workspaceId],
   )
 
-  const closeTabWithCleanup = useCallback(
-    (node: TabNode, guarded = false) => {
-      if (!guarded && guardsExtensionEditorClose(workspaceId, node, () => closeTabWithCleanup(node, true))) return
-      cleanupNode(node)
-      const model = modelRef.current
-      if (model) model.doAction(Actions.deleteTab(node.getId()))
-    },
-    [cleanupNode, workspaceId],
-  )
-  const closeTabWithCleanupRef = useRef((node: TabNode) => closeTabWithCleanup(node, true))
-  closeTabWithCleanupRef.current = (node: TabNode) => closeTabWithCleanup(node, true)
-
-  // The tools' tabs follow the store: a tool closed elsewhere loses its tab
-  // here without being closed a second time. The model's own doAction does
-  // not reach the layout's action handler, so nothing here runs a cleanup.
-  const removeToolTabQuietly = useCallback((model: Model, nodeId: string) => {
-    model.doAction(Actions.deleteTab(nodeId))
-  }, [])
-  const onPaneLayoutChange = usePaneTabDocking(workspaceId, modelRef.current, removeToolTabQuietly)
+  const onPaneLayoutChange = usePaneTabDocking(workspaceId, modelRef.current)
   const paneTabs = useWorkspaceStore((s) => selectChatViewOfWorkspace(s, workspaceId)?.paneState?.tabs)
   const paneDiffCount = usePaneDiffCount(workspaceId)
   const agentPresentPaneTabIds = useAgentPresentTabIds(workspaceId, paneTabs ?? [])
@@ -1336,9 +1290,9 @@ function WorkspaceLayoutBody({
 
       event.preventDefault()
       event.stopPropagation()
-      closeTabWithCleanup(node)
+      closeTab(node)
     },
-    [closeTabWithCleanup],
+    [closeTab],
   )
 
   // FlexLayout does nothing with a press on the tab already selected, so the
@@ -1376,10 +1330,10 @@ function WorkspaceLayoutBody({
       // A copy: each close takes its tab out of the list the strip hands back.
       ;[...parent.getChildren()].forEach((child) => {
         if (!(child instanceof TabNode) || child.getId() === node.getId() || !child.isEnableClose()) return
-        closeTabWithCleanup(child)
+        closeTab(child)
       })
     },
-    [closeTabWithCleanup],
+    [closeTab],
   )
 
   const hideAllAgentTabs = useCallback(() => {
@@ -1392,14 +1346,12 @@ function WorkspaceLayoutBody({
       }
     })
     agentNodeIds.forEach((nodeId) => {
-      hideTabWithoutCleanupRef.current.add(nodeId)
       model.doAction(Actions.deleteTab(nodeId))
     })
   }, [])
 
   const hideTab = useCallback((node: TabNode) => {
     if (node.getComponent() !== 'agent') return
-    hideTabWithoutCleanupRef.current.add(node.getId())
     const parent = node.getParent()
     const model = modelRef.current
     if (model) model.doAction(Actions.deleteTab(node.getId()))
@@ -1440,9 +1392,8 @@ function WorkspaceLayoutBody({
         if (candidate instanceof TabNode && candidate.getComponent() === 'agent') agentTabCount += 1
       })
 
-      const config = node.getConfig() as
-        { highlightColor?: HighlightColor; agentId?: string; remoteAgentId?: string } | undefined
-      const tabAgentId = node.getComponent() === 'agent' ? (config?.agentId ?? node.getId()) : null
+      const config = node.getConfig() as { highlightColor?: HighlightColor; remoteAgentId?: string } | undefined
+      const tabAgentId = node.getComponent() === 'agent' ? agentIdOfNode(node) : null
       const store = useWorkspaceStore.getState()
       const tabAgent = tabAgentId
         ? store.workspaces.find((workspace) => workspace.id === workspaceId)?.agents[tabAgentId]
@@ -1455,50 +1406,35 @@ function WorkspaceLayoutBody({
       // leave nothing here to bring it back from, and the tools apps give
       // chats are this computer's apps', not that machine's.
       const remoteChatId = node.getComponent() === MESH_CONVERSATION_COMPONENT ? (config?.remoteAgentId ?? null) : null
-      if (remoteChatId) {
-        const view = mountedChatViewFor(workspaceId, remoteChatId)
-        setTabMenu({
-          x: event.clientX,
-          y: event.clientY,
-          node,
-          canHideTab: false,
-          canHideAllTabs: agentTabCount > 0,
-          canCloseOtherTabs: otherClosableTabs.length > 0,
-          isTerminal: false,
-          currentColor: config?.highlightColor ?? null,
-          resumableChatId: null,
-          agentId: null,
-          chatId: remoteChatId,
-          chatExport: view?.exportChat ? { empty: view.hasMessages?.() === false } : null,
-          remoteExport: view?.exportChat ?? null,
-          canMoveToNewWindow: offerMoveToNewWindow && onMoveToWindow !== undefined,
-        })
-        return
-      }
+      const view = remoteChatId ? mountedChatViewFor(workspaceId, remoteChatId) : undefined
+      const localChatId = tabAgentId && tabAgent?.runtimeKind === 'conversation' ? tabAgentId : null
 
       setTabMenu({
         x: event.clientX,
         y: event.clientY,
         node,
-        canHideTab: node.getComponent() === 'agent',
+        canHideTab: tabAgentId !== null,
         canHideAllTabs: agentTabCount > 0,
         canCloseOtherTabs: otherClosableTabs.length > 0,
         isTerminal: node.getComponent() === 'terminal',
         currentColor: config?.highlightColor ?? null,
         resumableChatId: tabAgentId && chatResumesInTerminal(tabAgent, store.pluginCatalogEntries) ? tabAgentId : null,
         agentId: tabAgentId,
-        chatId: tabAgentId && tabAgent?.runtimeKind === 'conversation' ? tabAgentId : null,
-        chatExport:
-          tabAgentId && tabAgent?.runtimeKind === 'conversation' && chatExportSupported()
-            ? { empty: chatHasMessages(workspaceId, tabAgentId, conversationSessionsRef.current) === false }
+        chatId: remoteChatId ?? localChatId,
+        chatExport: view?.exportChat
+          ? { empty: view.hasMessages?.() === false }
+          : localChatId && chatExportSupported()
+            ? { empty: chatHasMessages(workspaceId, localChatId, conversationSessionsRef.current) === false }
             : null,
+        remoteExport: view?.exportChat ?? null,
         paneTabId: paneTabIdOfNode(node),
         canPopOutFile:
           node.getComponent() === 'file-editor' &&
           node.isEnableClose() &&
           Boolean((node.getConfig() as { filePath?: string } | undefined)?.filePath) &&
           canPopOutPane(),
-        canMoveToNewWindow: offerMoveToNewWindow && onMoveToWindow !== undefined && node.getComponent() === 'agent',
+        canMoveToNewWindow:
+          offerMoveToNewWindow && onMoveToWindow !== undefined && (tabAgentId !== null || remoteChatId !== null),
       })
     },
     [workspaceId, onMoveToWindow, offerMoveToNewWindow],
@@ -1672,10 +1608,7 @@ function WorkspaceLayoutBody({
       // is not inside the tabset in FlexLayout's DOM, so the label is the only
       // place the strip can learn what it sits over.
       const tabComponent = node.getComponent()
-      const tabAgent =
-        tabComponent === 'agent'
-          ? workspaceAgents[(node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId()]
-          : undefined
+      const tabAgent = tabComponent === 'agent' ? workspaceAgents[agentIdOfNode(node)] : undefined
       const tabSurface =
         tabComponent === NEW_AGENT_TAB_COMPONENT ||
         tabComponent === MESH_CONVERSATION_COMPONENT ||
@@ -1739,25 +1672,19 @@ function WorkspaceLayoutBody({
       // state. Covers plain terminals and agent terminals; editors and panels have
       // no liveness and stay normal weight. Uses the same session lookup the status
       // dot below uses, so weight and dot never disagree.
-      const tabComponentId = node.getComponent()
       let liveTabSession: TerminalSessionSnapshot | undefined
-      if (tabComponentId === 'terminal') {
-        const cfg = node.getConfig() as { terminalId?: string } | undefined
-        liveTabSession = terminalSessions.find((s) => s.sessionId === `terminal-${cfg?.terminalId ?? node.getId()}`)
-      } else if (tabComponentId === 'agent') {
-        const cfg = node.getConfig() as { agentId?: string; sessionId?: string } | undefined
-        const aId = cfg?.agentId ?? node.getId()
-        const sId = cfg?.sessionId ?? workspaceAgents[aId]?.cliSessionId
+      if (tabComponent === 'terminal') {
+        const sessionId = shellSessionIdOf(node)
+        liveTabSession = terminalSessions.find((s) => s.sessionId === sessionId)
+      } else if (tabComponent === 'agent') {
+        const sId = (node.getConfig() as { sessionId?: string } | undefined)?.sessionId ?? tabAgent?.cliSessionId
         liveTabSession = sId ? terminalSessions.find((s) => s.sessionId === sId) : undefined
       }
       const tabConversation =
-        tabComponentId === 'agent'
-          ? conversationSessions.find(
-              (session) =>
-                session.agentId === ((node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId()),
-            )
+        tabComponent === 'agent'
+          ? conversationSessions.find((session) => session.agentId === agentIdOfNode(node))
           : undefined
-      const meshConfig = isMeshConversationPane(tabComponentId)
+      const meshConfig = isMeshConversationPane(tabComponent)
         ? (node.getConfig() as
             | {
                 connectionId?: string
@@ -1783,11 +1710,8 @@ function WorkspaceLayoutBody({
 
       // A remote pane's tab says its agent's name, and the machine mark after
       // it says where it runs (`remotePaneTabLabel`).
-      if (isMeshConversationPane(tabComponentId) && countOpenTabs(modelRef.current) > 1)
-        renderValues.content = remotePaneTabLabel(
-          node.getName(),
-          (node.getConfig() as { machineName?: string } | undefined)?.machineName,
-        )
+      if (isMeshConversationPane(tabComponent) && countOpenTabs(modelRef.current) > 1)
+        renderValues.content = remotePaneTabLabel(node.getName(), meshConfig?.machineName)
 
       // A chat's tab says its chat's title, never the name that the app gave its
       // agent (`agentDisplayTitle`), and the title is the tab's accessible name
@@ -1795,9 +1719,9 @@ function WorkspaceLayoutBody({
       // the tab in step with its agent. A launch surface that "+" opened is
       // named for the agent it will start, and is not a chat until it does.
       const tabTitle =
-        tabComponentId === 'agent'
+        tabComponent === 'agent'
           ? agentTabTitle(node)
-          : tabComponentId === NEW_AGENT_TAB_COMPONENT &&
+          : tabComponent === NEW_AGENT_TAB_COMPONENT &&
               (node.getConfig() as { agentName?: string } | undefined)?.agentName
             ? copy.workspace.workspaceLayout.newAgent
             : (meshFacts?.title ?? null)
@@ -1807,10 +1731,7 @@ function WorkspaceLayoutBody({
       }
 
       // The chat a tab holds, whose stack of subagents it follows.
-      const tabChatAgentId =
-        tabComponentId === 'agent'
-          ? ((node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId())
-          : (meshConfig?.remoteAgentId ?? null)
+      const tabChatAgentId = tabComponent === 'agent' ? agentIdOfNode(node) : (meshConfig?.remoteAgentId ?? null)
 
       // The selected tab of a strip on the top row is the pill floating on the
       // card (owner rulings 2026-11-07 and 2026-11-08): the chat's name, centred,
@@ -1900,7 +1821,7 @@ function WorkspaceLayoutBody({
         return
       }
 
-      if (node.getComponent() === 'file-editor') {
+      if (tabComponent === 'file-editor') {
         const config = node.getConfig() as { filePath?: string } | undefined
         const file = editorOpenFiles.find((openFile) => openFile.path === config?.filePath)
         const agentHere = config?.filePath ? agentFileTrail.marks.has(normalizePathKey(config.filePath)) : false
@@ -1929,10 +1850,16 @@ function WorkspaceLayoutBody({
         return
       }
 
-      if (node.getComponent() !== 'agent') {
-        const componentId = node.getComponent()
-        if (componentId === 'terminal') {
-          const config = node.getConfig() as { highlightColor?: HighlightColor; terminalId?: string } | undefined
+      // The machine a tab's chat runs on when that is not this computer. The pill
+      // says the chat's name alone.
+      const homeMachineMark =
+        workspaceMachineIdentity && workspaceMachineName && !pill
+          ? tabMachineMark(workspaceMachineIdentity, workspaceMachineName)
+          : null
+
+      if (tabComponent !== 'agent') {
+        if (tabComponent === 'terminal') {
+          const config = node.getConfig() as { highlightColor?: HighlightColor } | undefined
           if (config?.highlightColor) {
             const swatch = getHighlightSwatch(config.highlightColor)
             renderValues.leading = (
@@ -1952,22 +1879,18 @@ function WorkspaceLayoutBody({
             worktreeGitRoot ? { cwd: worktreeGitRoot, branch: worktreeBranch } : null,
             worktreeMissing,
           )
-          const terminalId = config?.terminalId ?? node.getId()
-          const session = terminalSessions.find((s) => s.sessionId === `terminal-${terminalId}`)
-          const indicator = renderTerminalRecencyIndicator(session)
-          if (indicator) {
+          const indicator = renderTerminalRecencyIndicator(liveTabSession)
+          if (indicator || homeMachineMark) {
             renderValues.content = (
               <span className="inline-flex min-w-0 items-center gap-1.5">
                 {tabContent}
-                {workspaceMachineIdentity && workspaceMachineName && !pill
-                  ? tabMachineMark(workspaceMachineIdentity, workspaceMachineName)
-                  : null}
+                {homeMachineMark}
                 {pill ? null : indicator}
               </span>
             )
             return
           }
-        } else if (isMeshConversationPane(componentId)) {
+        } else if (isMeshConversationPane(tabComponent)) {
           // A pane on another machine's conversation is a chat, and its tab is
           // a chat's tab: the CLI's mark before its name, the working mark or
           // how long since its last turn after, and the same card on hover
@@ -1979,12 +1902,13 @@ function WorkspaceLayoutBody({
           // tab wears the chat glyph and no clock.
           const machineName = meshConfig?.machineName
           const cli = meshFacts?.cli ?? null
-          const runtimeLabel = cli ? `${labelForCliRuntime(cli)} chat` : null
           renderValues.leading = (
-            <span
-              className={`${TAB_CHIP_CLASS} text-[color:var(--text-muted)]`}
-              title={runtimeLabel ?? copy.workspace.workspaceLayout.chat}
-              aria-label={runtimeLabel ?? copy.workspace.workspaceLayout.chat}
+            <TabRuntimeChip
+              title={
+                cli
+                  ? copy.workspace.workspaceLayout.cliChat(labelForCliRuntime(cli))
+                  : copy.workspace.workspaceLayout.chat
+              }
             >
               <ViewedAgentTabLogo
                 workspaceId={workspaceId}
@@ -1997,7 +1921,7 @@ function WorkspaceLayoutBody({
                   <ChatGlyph className={TAB_CHIP_GLYPH_CLASS} />
                 )}
               </ViewedAgentTabLogo>
-            </span>
+            </TabRuntimeChip>
           )
           const identity = machineName
             ? resolveMachineIdentity({ kind: 'paired', name: machineName }, machineMarks)
@@ -2052,24 +1976,14 @@ function WorkspaceLayoutBody({
           )
           return
         }
-        // A terminal in a workspace on another machine says which one.
-        if (componentId === 'terminal' && workspaceMachineIdentity && workspaceMachineName && !pill) {
-          renderValues.content = (
-            <span className="inline-flex min-w-0 items-center gap-1.5">
-              {tabContent}
-              {tabMachineMark(workspaceMachineIdentity, workspaceMachineName)}
-            </span>
-          )
-          return
-        }
         renderValues.content = tabContent
         return
       }
 
-      const config = node.getConfig() as { agentId?: string; sessionId?: string } | undefined
-      const agentId = config?.agentId ?? node.getId()
-      const agent = workspaceAgents[agentId]
-      const conversation = conversationSessions.find((session) => session.agentId === agentId)
+      const config = node.getConfig() as { sessionId?: string } | undefined
+      const agentId = agentIdOfNode(node)
+      const agent = tabAgent
+      const conversation = tabConversation
       const conversationPhase = conversation ? conversationSummaryPhase(conversation) : null
       const agentSessionId = conversation?.sessionId ?? config?.sessionId ?? agent?.cliSessionId
       const agentSession = agentSessionId ? terminalSessions.find((s) => s.sessionId === agentSessionId) : undefined
@@ -2088,42 +2002,25 @@ function WorkspaceLayoutBody({
         agent?.runtimeKind === 'conversation'
           ? cliForConversationProvider(conversation?.providerId ?? agent.conversation?.providerId)
           : null
-      if (agent?.runtimeKind === 'conversation' && conversationCli) {
-        const runtimeLabel = `${labelForCliRuntime(conversationCli)} chat`
-        renderValues.leading = (
-          <span
-            className={`${TAB_CHIP_CLASS} text-[color:var(--text-muted)]`}
-            title={runtimeLabel}
-            aria-label={runtimeLabel}
-          >
+      if (agent?.runtimeKind === 'conversation') {
+        renderValues.leading = conversationCli ? (
+          <TabRuntimeChip title={copy.workspace.workspaceLayout.cliChat(labelForCliRuntime(conversationCli))}>
             <ViewedAgentTabLogo workspaceId={workspaceId} rootAgentId={agentId} className={TAB_CHIP_GLYPH_CLASS}>
               <CliIcon cli={conversationCli} className={TAB_CHIP_GLYPH_CLASS} />
             </ViewedAgentTabLogo>
-          </span>
-        )
-      } else if (agent?.runtimeKind === 'conversation') {
-        renderValues.leading = (
-          <span
-            className={`${TAB_CHIP_CLASS} text-[color:var(--text-muted)]`}
-            title={copy.workspace.workspaceLayout.chat}
-            aria-label={copy.workspace.workspaceLayout.chatAgent}
-          >
+          </TabRuntimeChip>
+        ) : (
+          <TabRuntimeChip title={copy.workspace.workspaceLayout.chat} label={copy.workspace.workspaceLayout.chatAgent}>
             <ChatGlyph className={TAB_CHIP_GLYPH_CLASS} />
-          </span>
+          </TabRuntimeChip>
         )
       } else if (agent?.cli) {
-        // The tab's otherwise-empty leading slot carries the runtime brand mark (Claude Code / Codex / OpenCode) — the
-        // at-a-glance "which harness" signal. The exact model lives in the hover
-        // popout, since models carry no icon.
-        const runtimeLabel = `${labelForCliRuntime(agent.cli)} runtime`
+        // The at-a-glance "which harness" mark; the exact model is on the card,
+        // since models carry no icon.
         renderValues.leading = (
-          <span
-            className={`${TAB_CHIP_CLASS} text-[color:var(--text-muted)]`}
-            title={runtimeLabel}
-            aria-label={runtimeLabel}
-          >
+          <TabRuntimeChip title={copy.workspace.workspaceLayout.cliRuntime(labelForCliRuntime(agent.cli))}>
             <CliIcon cli={agent.cli} className={TAB_CHIP_GLYPH_CLASS} />
-          </span>
+          </TabRuntimeChip>
         )
       } else {
         renderValues.leading = null
@@ -2264,9 +2161,6 @@ function WorkspaceLayoutBody({
       // The tab's card is about the tab's OWN agent, so the session snapshot it
       // reads is that agent's — the ledger, the subagent count and the context
       // reading all belong to one session and none of them merge.
-      const agentSnapshot = agentSessionId
-        ? terminalSessions.find((session) => session.sessionId === agentSessionId)
-        : undefined
       const agentIdentity: AgentTabIdentity = {
         name: tabTitle ?? node.getName(),
         status: identityStatus,
@@ -2284,9 +2178,9 @@ function WorkspaceLayoutBody({
           // The tab anchor shows the same head as the sidebar anchor because
           // both feed one card: the pull requests are this agent's session's,
           // exactly as its context reading is.
-          pullRequests: agentSnapshot?.pullRequests ?? [],
-          activeSubagents: agentSnapshot?.activeSubagents ?? 0,
-          contextUsage: agentSnapshot?.contextUsage ?? null,
+          pullRequests: agentSession?.pullRequests ?? [],
+          activeSubagents: agentSession?.activeSubagents ?? 0,
+          contextUsage: agentSession?.contextUsage ?? null,
         },
       }
 
@@ -2303,12 +2197,10 @@ function WorkspaceLayoutBody({
           // the agent was launched onto. Nothing draws it — the card carries no
           // checkout — it only keys the ask, so a session that moves branch is
           // asked about again instead of being answered from the old reading.
-          lookupBranch={agentSnapshot?.observedCheckout?.branch ?? null}
+          lookupBranch={agentSession?.observedCheckout?.branch ?? null}
         >
           {tabNameSpan}
-          {workspaceMachineIdentity && workspaceMachineName && !pill
-            ? tabMachineMark(workspaceMachineIdentity, workspaceMachineName)
-            : null}
+          {homeMachineMark}
           {pill ? null : trailing}
         </AgentTabIdentityPopover>
       )
@@ -2317,8 +2209,6 @@ function WorkspaceLayoutBody({
       agentFileTrail,
       commitRename,
       editorOpenFiles,
-      hideTab,
-      moduleOverrides,
       renameValue,
       renamingTabId,
       openTabContextMenu,

@@ -20186,9 +20186,6 @@ export const en = {
       },
       // src/renderer/src/components/workspace/pane/WorkspacePaneBody.tsx
       workspacePaneBody: {
-        panelUnavailable: 'Panel unavailable',
-        itsFeatureMayBeOff:
-          "This pane isn't available. Its extension may be disabled, or the tab needs to be reopened.",
         shownInASeparateWindow: 'Shown in a separate window',
         theDiffIsInAnother: 'This diff is in another repository, so it can’t be shown on this device yet.',
         showWindow: 'Show window',
@@ -20797,6 +20794,8 @@ export const en = {
       terminal: (label: unknown) => `${label} terminal`,
       chat: 'Chat',
       idle: 'Idle',
+      cliChat: (cli: string) => `${cli} chat`,
+      cliRuntime: (cli: string) => `${cli} runtime`,
       chatAgent: 'Chat agent',
       newAgent: 'New agent',
       openModuleSettings: 'Open extension settings',
