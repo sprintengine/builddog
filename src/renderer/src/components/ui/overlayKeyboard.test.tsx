@@ -4,9 +4,11 @@
 // surface, and a surface that closes hands focus back to what opened it.
 import React, { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { Modal } from './Modal'
+import { OverflowMenu } from './OverflowMenu'
+import { Select } from './Select'
 
 let root: Root | null = null
 
@@ -60,4 +62,34 @@ test('Escape closes only the topmost of two stacked dialogs', async () => {
   expect(names()).toEqual(['Machines'])
   await press('Escape')
   expect(names()).toEqual([])
+})
+
+test('choosing a menu item hands focus back to the trigger', async () => {
+  const onSelect = vi.fn()
+  await render(<OverflowMenu ariaLabel="More actions" items={[{ id: 'rename', label: 'Rename', onSelect }]} />)
+  const trigger = document.querySelector<HTMLButtonElement>('button')!
+  await act(async () => trigger.click())
+  const item = document.querySelector<HTMLButtonElement>('[role="menuitem"]')!
+  item.focus()
+  await act(async () => item.click())
+  expect(onSelect).toHaveBeenCalledTimes(1)
+  expect(document.querySelector('[role="menu"]')).toBe(null)
+  expect(document.activeElement).toBe(trigger)
+})
+
+test('a select opens with its chosen option scrolled into view, inside its own height cap', async () => {
+  const seen: string[] = []
+  Element.prototype.scrollIntoView = function (this: Element) {
+    seen.push(this.textContent ?? '')
+  }
+  try {
+    const items = Array.from({ length: 40 }, (_, index) => ({ value: `v${index}`, label: `Option ${index}` }))
+    await render(<Select ariaLabel="Font" items={items} value="v30" onChange={() => undefined} />)
+    await act(async () => document.querySelector<HTMLButtonElement>('[role="combobox"]')!.click())
+    expect(seen).toContain('Option 30')
+    // An inline max-height would beat the listbox's own `max-h-[240px]`.
+    expect(document.querySelector<HTMLElement>('[role="listbox"]')!.style.maxHeight).toBe('')
+  } finally {
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+  }
 })

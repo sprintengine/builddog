@@ -103,7 +103,6 @@ export function Select<V extends string = string>({
   }, [items, value])
   const [activeIndex, setActiveIndex] = useState<number>(initialActive >= 0 ? initialActive : 0)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
-  const listboxRef = useRef<HTMLElement | null>(null)
   const typeaheadRef = useRef<{ buffer: string; timer: number | null }>({ buffer: '', timer: null })
   const listboxId = useId()
 
@@ -122,12 +121,6 @@ export function Select<V extends string = string>({
     setOpen(false)
     if (restoreFocus) triggerRef.current?.focus()
   }, [])
-
-  useEffect(() => {
-    if (!open) return
-    const node = listboxRef.current?.querySelector<HTMLLIElement>(`[data-option-index="${activeIndex}"]`)
-    node?.scrollIntoView({ block: 'nearest' })
-  }, [open, activeIndex])
 
   useEffect(() => {
     return () => {
@@ -239,9 +232,11 @@ export function Select<V extends string = string>({
       popupRole="listbox"
       className={className}
       surfaceAs="ul"
-      surfaceClassName={`max-h-[240px] min-w-[var(--popover-trigger-width)] overflow-y-auto ${MENU_LIST_CLASS}`}
+      surfaceClassName={`max-h-[240px] min-w-[var(--popover-trigger-width)] ${MENU_LIST_CLASS}`}
+      // Focus stays on the trigger; what opening does is show the active option.
+      // The inline callback is new on every render, so it follows the arrow keys too.
       onOpenAutoFocus={(surface) => {
-        listboxRef.current = surface
+        surface.querySelector(`[data-option-index="${activeIndex}"]`)?.scrollIntoView?.({ block: 'nearest' })
       }}
       renderTrigger={({ ref, triggerProps }) => (
         <button
