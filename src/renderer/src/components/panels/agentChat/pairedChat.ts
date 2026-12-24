@@ -28,7 +28,8 @@ import {
   commanded,
   createStudioConversationParts,
   outcome,
-  upload,
+  stageUploads,
+  type StagedUploads,
 } from './studioChat'
 import { copy } from '../../../../../shared/copy'
 import { readyEnvironmentForSend } from '../../../studio/chatContainers'
@@ -100,30 +101,6 @@ export function createPairedChatTransport(input: {
       ask(client, method, { ...params, key: ref, commandId: randomId() } as unknown as StudioMethodParams<M>),
     )
 
-  // What a send carries beside its words goes up first, on the same connection.
-  const staged = async (
-    attachments: ConversationSendTurnInput['attachments'],
-    files: ConversationSendTurnInput['files'],
-  ): Promise<string[]> => {
-    const ids: string[] = []
-    for (const picture of attachments ?? []) ids.push(await upload(client, picture))
-    for (const file of files ?? []) {
-      const read = await window.api.readAttachedFile(file.path)
-      if (!read.ok) throw new Error(read.message)
-      ids.push(
-        await upload(
-          client,
-          { mediaType: 'application/octet-stream', dataBase64: read.dataBase64, name: read.name },
-          'attachment',
-        ),
-      )
-    }
-    return ids
-  }
-  const giveBack = (uploadIds: string[]) => {
-    if (uploadIds.length) void ask(client, 'uploads.discard', { uploadIds }).catch(() => undefined)
-  }
-
   const send = async (
     turn: Pick<
       ConversationSendTurnInput,
@@ -141,18 +118,20 @@ export function createPairedChatTransport(input: {
       | 'commandId'
     > & { queue?: boolean; leaves?: () => boolean },
   ): Promise<Result> => {
-    let uploadIds: string[] = []
+    let staged: StagedUploads
     try {
       // A message is what starts a chat's container that rests (`chatContainers.ts`).
       await readyEnvironmentForSend(target.route)
-      uploadIds = await staged(turn.attachments, turn.files)
+      // What it carries beside its words goes up first, on the same connection.
+      staged = await stageUploads(client, turn)
     } catch (error) {
       return failed(error)
     }
     if (turn.leaves?.() === false) {
-      giveBack(uploadIds)
+      staged.giveBack()
       return { ok: false, message: copy.panels.agentChatView.stoppedBeforeItWent }
     }
+    const uploadIds = [...staged.pictures, ...staged.files]
     const params = {
       key: ref,
       commandId: turn.commandId ?? randomId(),
@@ -176,7 +155,7 @@ export function createPairedChatTransport(input: {
         ? askUntilAnswered(client, 'conversation.send', params)
         : askToSend(client, 'conversation.send', params),
     )
-    if (!sent.ok) giveBack(uploadIds)
+    if (!sent.ok) staged.giveBack()
     return sent
   }
 
