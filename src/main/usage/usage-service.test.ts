@@ -312,8 +312,7 @@ test('a quick report answers from the cache at once and says a read is running; 
       onEntry(entry('s2', 5))
       return { sources: [], groups: 2, changed: 1, removed: [] }
     },
-    // No network: the prices are the bundled table, with nothing to fetch.
-    { pricing: { get: async () => prices, peek: async () => ({ pricing: prices, refreshing: false }) } },
+    { pricing: async () => prices },
   )
   const window = { from: H0, to: H0 + HOUR }
   const input = (rows: Array<{ tokens: { input: number } }>): number =>

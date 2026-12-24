@@ -1,11 +1,10 @@
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { availableParallelism, homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 
 import { conversationWorkingRoot, type AgentState } from '../../shared/agent-state'
-import { usageAgentOf, type UsageReportRequest, type UsageReportResult } from '../../shared/usage-report'
 import type {
   ModuleUsageRegistry,
   UsageGroupBy,
@@ -17,10 +16,10 @@ import { agentConfigDir, localAgentConfigContext } from '../../server/platform/a
 import { conversationStorageSegment } from '../conversation-index'
 import { chatKey } from '../../server/db/chat-logs'
 import { STUDIO_DATABASE_FILENAME } from '../../server/db/database'
+import { writeFileAtomic } from '../../server/platform/atomic-file'
 import { workspaceStorePath } from '../workspace-store'
 import { aggregateUsage, type UsageSpeedRow } from './usage-aggregate'
-import { createPricingStore, type PricingStore, type UsagePricing } from './usage-pricing'
-import { buildUsageReport } from './usage-report'
+import { loadShippedPricing, type UsagePricing } from './usage-pricing'
 import {
   runUsageScan,
   type UsageCacheEntry,
@@ -28,11 +27,12 @@ import {
   type UsageScanRoots,
   type UsageStudioDir,
 } from './usage-scan'
+import type { UsageScanWorkerRequest } from './usage-scan-worker'
 import { copy } from '../../shared/copy'
 
 // Token usage of every agent session on this machine, for modules
 // (SDK `getUsageService`, permission `usage:read`, checked by the host's gate) and for the app's own
-// usage dashboard (`report`, priced; usage-report.ts).
+// usage dashboard (`localRows`, which usage-mesh.ts joins with other machines' and prices).
 //
 // Reading is lazy and incremental. Nothing happens at startup: the first query
 // loads the cache this service keeps in the app's data folder and scans, and a
@@ -70,8 +70,8 @@ export type UsageServiceDeps = {
   workerPath?: string | null
   /** Overrides how a scan runs (tests). */
   runScan?: UsageScanRunner
-  /** Overrides where prices come from (tests); defaults to the live list kept under `usage/`. */
-  pricing?: PricingStore
+  /** Overrides where prices come from (tests); defaults to the list that ships with the app. */
+  pricing?: () => Promise<UsagePricing>
   now?: () => number
   staleMs?: number
   pollMs?: number
@@ -86,14 +86,12 @@ export type UsageLocalRows = {
 
 export type UsageService = {
   registry: ModuleUsageRegistry
-  /** The dashboard's priced report over a window; `refresh` scans now and fetches prices again. */
-  report(request: UsageReportRequest): Promise<UsageReportResult>
   /**
    * This machine's rows over a window and the price list, for a report that
    * adds other machines' rows to them. `quick` answers at once from the last
-   * read and the prices at hand, starting a read behind the answer when one is
-   * due, and `scanning` then says the figures may move; `wait` answers after
-   * the read and the price fetch that are running or due.
+   * read, starting a read behind the answer when one is due, and `scanning`
+   * then says the figures may move; `wait` answers after the read that is
+   * running or due.
    */
   localRows(request: {
     from: number
@@ -157,7 +155,7 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
   const activeWorkers = new Set<Worker>()
 
   const cachePath = (): string => join(deps.dataDir(), 'usage', 'scan-cache.json')
-  const pricing = deps.pricing ?? createPricingStore()
+  const pricing = deps.pricing ?? loadShippedPricing
 
   function load(): Promise<void> {
     loaded ??= (async () => {
@@ -176,14 +174,10 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
   async function save(): Promise<void> {
     const path = cachePath()
     const file: CacheFile = { version: CACHE_VERSION, scannedAt, entries: [...entries.values()] }
-    const temporary = `${path}.${process.pid}.tmp`
     try {
       await mkdir(dirname(path), { recursive: true })
-      await writeFile(temporary, JSON.stringify(file), 'utf8')
-      await rename(temporary, path)
+      await writeFileAtomic(path, JSON.stringify(file))
     } catch (error) {
-      // A failed write or rename leaves the temporary behind.
-      await rm(temporary, { force: true }).catch(() => undefined)
       // The cache is a speed-up; failing to keep it costs the next run a full read.
       console.warn('[usage] could not write the scan cache:', error)
     }
@@ -309,7 +303,8 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
     const invalid = invalidQuery(input)
     if (invalid) return { ok: false, code: 'invalid_input', message: invalid }
     if (disposed) return { ok: false, code: 'unavailable', message: copy.main.usage.usageService.theAppIsShuttingDown }
-    await ready()
+    await load()
+    await startDue()
     return {
       ok: true,
       rows: aggregateUsage(entries.values(), input, { workspaces: workspaceRefs(), chatTitle }),
@@ -319,16 +314,17 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
   }
 
   /**
-   * The first read of a run waits for a scan, so it never answers from a
-   * cache that may be days old; later ones answer at once and start a scan in
-   * the background when the last is stale. A read joins a scan already running
-   * rather than queueing another; `fresh` waits for one that starts now.
+   * Start the read that is due: one now when `fresh`, else the run's first, or
+   * one behind the answer when the last is stale. Resolves what the caller
+   * should wait for, so the first answer of a run never comes from a cache
+   * that may be days old; null means the figures at hand will do. A first read
+   * joins a scan already running rather than queueing another.
    */
-  async function ready(fresh = false): Promise<void> {
-    await load()
-    if (fresh) await scan()
-    else if (!scannedThisRun) await (running ?? scan())
-    else if (!running && (scannedAt === null || now() - scannedAt > staleMs)) void scan()
+  function startDue(fresh = false): Promise<void> | null {
+    if (fresh) return scan()
+    if (!scannedThisRun) return running ?? scan()
+    if (!running && now() - (scannedAt ?? 0) > staleMs) void scan()
+    return null
   }
 
   const workspaceRefs = () =>
@@ -346,11 +342,6 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
     sources: sources.map((source) => ({ ...source })),
   })
 
-  /** Start a read of the logs when none has run this run, or the last is stale, and none is running. */
-  function scanIfDue(): void {
-    if (!running && (!scannedThisRun || scannedAt === null || now() - scannedAt > staleMs)) void scan()
-  }
-
   async function localRows(request: {
     from: number
     to: number
@@ -358,39 +349,14 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
     quick?: boolean
     wait?: boolean
   }): Promise<UsageLocalRows & { pricing: UsagePricing; scanning: boolean }> {
+    await load()
     const refresh = request.refresh === true
-    if (!refresh && request.quick) {
-      // The page opens on what was last counted; the read and the price list follow.
-      await load()
-      scanIfDue()
-      const { pricing: prices, refreshing } = await pricing.peek()
-      return { ...pricedRows(request.from, request.to), pricing: prices, scanning: running !== null || refreshing }
-    }
-    if (!refresh && request.wait) {
-      await load()
-      scanIfDue()
-      const [prices] = await Promise.all([pricing.get(), running ?? Promise.resolve()])
-      return { ...pricedRows(request.from, request.to), pricing: prices, scanning: false }
-    }
-    const [prices] = await Promise.all([pricing.get(), ready(refresh)])
-    return { ...pricedRows(request.from, request.to), pricing: prices, scanning: false }
-  }
-
-  async function report(request: UsageReportRequest): Promise<UsageReportResult> {
-    const invalid = invalidWindow(request)
-    if (invalid) return { ok: false, message: invalid }
-    if (disposed) return { ok: false, message: copy.main.usage.usageService.theAppIsShuttingDown }
-    const { rows: every, pricing: prices, scanning } = await localRows(request)
-    const { from, to } = request
-    const agents = request.agents?.length ? new Set(request.agents) : null
-    const rows = agents ? every.filter((row) => agents.has(usageAgentOf(row.providerId ?? ''))) : every
-    return {
-      ok: true,
-      report: {
-        ...buildUsageReport({ rows, from, to, scannedAt, sources, pricing: prices }),
-        ...(scanning ? { scanning: true } : {}),
-      },
-    }
+    const pending = startDue(refresh)
+    // `quick`: the page opens on what was last counted, and the read follows.
+    const quick = !refresh && request.quick === true
+    if (!quick) await (request.wait ? running : pending)
+    const prices = await pricing()
+    return { ...pricedRows(request.from, request.to), pricing: prices, scanning: quick && running !== null }
   }
 
   async function peerRows(request: {
@@ -400,10 +366,7 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
     wait?: boolean
   }): Promise<UsageLocalRows & { scanning: boolean }> {
     await load()
-    let pending: Promise<void> | null = null
-    if (request.refresh) pending = scan()
-    else if (!scannedThisRun) pending = running ?? scan()
-    else if (!running && (scannedAt === null || now() - scannedAt > staleMs)) void scan()
+    const pending = startDue(request.refresh)
     if (pending && request.wait) {
       let timer: ReturnType<typeof setTimeout> | undefined
       await Promise.race([
@@ -439,7 +402,6 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
 
   return {
     registry: { query, onChanged },
-    report,
     localRows,
     peerRows,
     refresh: scan,
@@ -644,6 +606,7 @@ function runInWorker(
     worker.on('exit', (code) =>
       finish(() => reject(new Error(copy.main.usage.usageService.theUsageScanWorkerStopped(code)))),
     )
-    worker.postMessage({ type: 'scan', roots, previous, ...(part ? { part } : {}), ...(known ? { known } : {}) })
+    const request: UsageScanWorkerRequest = { roots, previous, part, known }
+    worker.postMessage(request)
   })
 }
