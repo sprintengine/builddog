@@ -98,12 +98,10 @@ import { combinedAgentActivity, conversationFinishedAt, conversationLastInputAt 
 import type {
   AgentCli,
   AgentExecution,
-  AgentId,
   Workspace,
   WorkspaceId,
   WorkspaceMode,
   WorkspaceWindowId,
-  WorkspaceWorktree,
 } from '../../../../shared/workspace'
 import { useCliModelManifest } from '../../store/cliModelManifestStore'
 import { agentWorktreePaths, workspaceProjectRoot, worktreeIdFromPath } from '../../utils/workspaceWorktree'
@@ -172,10 +170,14 @@ import { DoorNavPeek } from '../extensions/ExtensionDoorPage'
 import { clampSidebarWidth } from './sidebarWidth'
 import { extensionBriefMarkdown } from '../../../../shared/extension-scaffold'
 import { createWorkspaceChatOpener } from './manager/workspaceChatOpener'
-import { confirmNewChatWith, type NewChatExtension } from './manager/newChatConfirm'
+import {
+  confirmNewChatWith,
+  type NewChatConfirmRequest,
+  type NewChatDoorConfirm,
+  type NewChatStart,
+} from './manager/newChatConfirm'
 import { openSessionItem } from './manager/openSessionItem'
 import { obtainNewChatWorktree, prepareNewChatWorktree, takeReadyNewChatWorktree } from '../../utils/newChatWorktree'
-import type { AgentState } from '../../../../shared/agent-state'
 import { chatAgentsOfferedIn } from './manager/chatAgentsOffered'
 import { chatHereOfRows, openChatLink } from './manager/chatLinkOpener'
 import {
@@ -581,7 +583,6 @@ const NEW_CHAT_STARTED_TOAST_ID = 'new-chat-started-in-background'
 const SOLO_CHAT_TEMPLATE = LAYOUT_TEMPLATES.find((template) => template.id === 'solo') ?? null
 
 /** What New chat's door confirms: the launch, the machine it picked, and the layout template it picked. */
-type NewChatDoorConfirm = AgentComposerConfirm & { hostId?: ExecutionHostId | null; layoutTemplateId?: string }
 const MENU_ACCELERATOR_COMMAND_IDS = [
   'app.settings.open',
   'pane.toggle',
@@ -1562,14 +1563,6 @@ export default function WorkspaceManager() {
     return () => window.removeEventListener('keydown', onKey)
   }, [activeGlobalSurfaceEntry, surfaceRegionEl, leaveGlobalSurface])
 
-  const pickNewChatName = useCallback(
-    (folderPath: string | null): string =>
-      nextNewChatName(
-        workspaces.filter((workspace) => workspace.folderPath === folderPath).map((workspace) => workspace.name),
-      ),
-    [workspaces],
-  )
-
   // Agent CLIs offered across every renderer picker (sidebar New chat, top-bar
   // spawn menu, New workspace roster). Driven by the installed-plugin catalog
   // from T2 plus any configured cliRuntimes, so the lists scale with installed
@@ -1714,203 +1707,160 @@ export default function WorkspaceManager() {
     [hasAdoptedAgentConfig, markAgentConfigAdopted, setAgentConfigAdoptionResult],
   )
 
-  // Create a fresh single-agent "solo chat" workspace. `folderPath === undefined`
-  // inherits the active workspace's folder (the plain New chat default); an
-  // explicit value (sidebar) targets that folder. `seedAgent` opens a specific
-  // agent (terminal/general/conversation) in the new workspace, seeded at
-  // creation so it is race-free before first render. Shared by createNewChat and
-  // the Open-in-new-chat handlers.
-  //
-  // `newChatHostRef` is the machine the New chat door stands on while one of
-  // its launches is being made (set and cleared by confirmNewChatNow), null
-  // at every other moment.
-  const newChatHostRef = useRef<ExecutionHostId | null>(null)
-  // The layout template that the New chat door's launch opens its chat on,
-  // held as `newChatHostRef` is, and null at every other moment: a chat made
-  // anywhere else opens on its conversation alone.
-  const newChatLayoutTemplateRef = useRef<string | null>(null)
   // ⌘⏎ from New chat (`chat.new.launchInBackground`): the chats it creates
   // out of sight, held mounted until their agent is under way and watched
   // for a failure the person, still on New chat, would not see (newChatStay.ts).
   const newChatStayRef = useRef<NewChatStay | null>(null)
   newChatStayRef.current ??= createNewChatStay()
   const newChatStay = newChatStayRef.current
-  const createSoloChatWorkspace = useCallback(
-    (opts: {
-      folderPath?: string | null
-      templateAgentCli?: AgentCli | null
-      seedAgent?: SoloChatSeed
-      name?: string
-      // Marks the new solo chat as worktree-backed (connector chats). `folderPath`
-      // must already point at the worktree so resolveWorkspaceWorktree resolves the
-      // Git view/glyph to it.
-      worktree?: WorkspaceWorktree
-      // The machine it runs on. Absent: the New chat door's pick when one is
-      // confirming, else the active workspace's when the folder is inherited
-      // from it, else the distribution the folder lives in, else this machine.
-      hostId?: ExecutionHostId | null
-      // ⌘⏎ from New chat: created without coming to the front (newChatStay.ts).
-      background?: boolean
-    }): WorkspaceId | null => {
-      if (!SOLO_CHAT_TEMPLATE) {
-        publishDiagnosticSync({
-          level: 'error',
-          source: 'workspace',
-          title: appCopy.workspace.workspaceManager.newChatUnavailable,
-          message: appCopy.workspace.workspaceManager.theSoloLayoutTemplateIs,
-        })
-        return null
-      }
-      const targetFolderPath = opts.folderPath === undefined ? (activeWorkspace?.folderPath ?? null) : opts.folderPath
-      const hostId =
-        opts.hostId ??
-        newChatHostRef.current ??
-        (opts.folderPath === undefined ? activeWorkspace?.hostId : null) ?? // chat-locality-allow: New chat runs its terminals where the chat in front runs them
-        hostIdForFolder(targetFolderPath)
-      // No chat of this computer seeded with a chat agent its runtime would refuse.
-      const refused = soloChatRefusal(hostId, opts.seedAgent)
-      if (refused) {
-        showToast({ tone: 'error', title: appCopy.workspace.workspaceManager.chatNotStarted, description: refused })
-        return null
-      }
-      // The id is returned so a caller that must reach the agent it just seeded
-      // can find it without racing the mount.
-      const createdId = addWorkspace(SOLO_CHAT_TEMPLATE, {
-        name: opts.name ?? pickNewChatName(targetFolderPath),
-        folderPath: targetFolderPath,
-        windowId: workspaceWindowId,
-        templateAgentCli: opts.templateAgentCli,
-        seedAgent: opts.seedAgent,
-        ...(opts.worktree ? { worktree: opts.worktree } : {}),
-        ...(hostId ? { hostId } : {}),
-        ...(opts.background ? { activate: false as const } : {}),
+  // Create the single-agent "solo chat" workspace that a New chat confirm asked
+  // for, on the machine and the layout template its door stood on. `seedAgent`
+  // is its agent, seeded at creation so it is race-free before first render.
+  const createSoloChatWorkspace = (
+    confirm: NewChatDoorConfirm,
+    { folderPath, worktree, background, pendingWorktree }: NewChatStart,
+    seedAgent: SoloChatSeed,
+    templateAgentCli?: AgentCli,
+  ): WorkspaceId | null => {
+    if (!SOLO_CHAT_TEMPLATE) {
+      publishDiagnosticSync({
+        level: 'error',
+        source: 'workspace',
+        title: appCopy.workspace.workspaceManager.newChatUnavailable,
+        message: appCopy.workspace.workspaceManager.theSoloLayoutTemplateIs,
       })
-      // The template is laid out now, before the chat's layout is first drawn.
-      if (createdId && newChatLayoutTemplateRef.current)
-        applyLayoutTemplate(createdId, newChatLayoutTemplateRef.current)
-      if (createdId && opts.background) {
-        newChatStay.started(createdId)
-        setStartingInBackgroundIds(newChatStay.starting())
-      }
-      // A real workspace root now exists — for a fresh profile this is the first
-      // one — which is the earliest point an existing agent config can be
-      // adopted. Guarded once-per-profile inside; a chat with no project, or a
-      // remote one, has no local root and passes null, which is skipped quietly.
-      runFirstRunAgentConfigAdoption(targetFolderPath)
-      closeSettingsOverlay()
-      return createdId
-    },
-    [
-      activeWorkspace?.folderPath,
-      activeWorkspace?.hostId, // chat-locality-allow: New chat's terminal host follows the chat in front
-      addWorkspace,
-      closeSettingsOverlay,
-      newChatStay,
-      pickNewChatName,
-      runFirstRunAgentConfigAdoption,
-      workspaceWindowId,
-    ],
-  )
+      return null
+    }
+    // With no folder yet, the machine is the one the project is on.
+    const hostId = confirm.hostId ?? hostIdForFolder(pendingWorktree?.projectFolder ?? folderPath)
+    // No chat of this computer seeded with a chat agent its runtime would refuse.
+    const refused = soloChatRefusal(hostId, seedAgent)
+    if (refused) {
+      showToast({ tone: 'error', title: appCopy.workspace.workspaceManager.chatNotStarted, description: refused })
+      return null
+    }
+    const createdId = addWorkspace(SOLO_CHAT_TEMPLATE, {
+      name: nextNewChatName(
+        workspaces.filter((workspace) => workspace.folderPath === folderPath).map((workspace) => workspace.name),
+      ),
+      folderPath,
+      windowId: workspaceWindowId,
+      templateAgentCli,
+      seedAgent,
+      ...(worktree ? { worktree } : {}),
+      ...(hostId ? { hostId } : {}),
+      ...(background ? { activate: false as const } : {}),
+    })
+    // The template is laid out now, before the chat's layout is first drawn.
+    if (createdId && confirm.layoutTemplateId) applyLayoutTemplate(createdId, confirm.layoutTemplateId)
+    if (createdId && background) {
+      newChatStay.started(createdId)
+      setStartingInBackgroundIds(newChatStay.starting())
+    }
+    // A real workspace root now exists — for a fresh profile this is the first
+    // one — which is the earliest point an existing agent config can be
+    // adopted. Guarded once-per-profile inside; a chat with no project, or a
+    // remote one, has no local root and passes null, which is skipped quietly.
+    runFirstRunAgentConfigAdoption(folderPath)
+    closeSettingsOverlay()
+    return createdId
+  }
 
-  const createNewChat = useCallback(
-    (
-      folderPath?: string | null,
-      cli?: AgentCli,
-      skills?: WorkspaceSkill[],
-      // What the launch surface typed. A new chat is a solo workspace whose agent
-      // starts itself, so the prompt rides its seed patch rather than a tab.
-      startupPrompt?: string,
-      // The chat lives in a worktree the door just made: `folderPath` IS that
-      // worktree, and the marker carries its branch for the Git view and row.
-      worktree?: WorkspaceWorktree,
-      // The model the composer is standing on. Always handed over from the
-      // confirm so the terminal starts on the chip, not on a later re-read of
-      // the remembered defaults. `null` is the CLI's own default.
-      selectedModel?: string | null,
-      // The effort of that same row. Same contract as the model: present on the
-      // confirm, `null` for the CLI's own default.
-      selectedReasoning?: string | null,
-      // A bundled skill the startup prompt already invokes: the launch carries
-      // it, and nothing is parked at the prompt the way an attached skill's
-      // invocation is.
-      promptSkillId?: string,
-      // ⌘⏎ from New chat: created without coming to the front.
-      background?: boolean,
-    ): { workspaceId: WorkspaceId; agentId: AgentId } | null => {
-      const chosenCli = cli && cli.trim() ? cli.trim() : null
-      // A plain New chat rides the app's remembered CLI unless the caller named
-      // one. The result is clamped to an installed catalog entry so a stale value
-      // cannot seed a chat with an uninstalled plugin id; explicit picks come
-      // from the catalog already.
-      const templateAgentCli = resolveTemplateAgentCli(chosenCli, lastSelectedCli, agentCliCatalog)
-      // A New chat seeds an agent that starts itself, so on a machine with no
-      // agent CLI it would create a workspace around a binary that is not here.
-      // The install is the honest answer to "start a chat" instead.
-      if (!resolveLaunchableAgentCli(templateAgentCli, agentCliCatalog)) {
-        openSettingsOverlay({ initialTab: AGENTS_SETTINGS_TAB })
-        return null
-      }
-      // Ride the remembered model when it belongs to the spawning CLI. Seeded via
-      // an agentPatch (no tabName, so the layout is untouched). The patch always
-      // carries the composer's permission preset.
-      const cliModel =
-        selectedModel !== undefined
-          ? (selectedModel ?? undefined)
-          : resolveSurfaceModel(templateAgentCli, lastSelectedAgentModel ?? undefined)
-      const cliReasoning =
-        selectedReasoning !== undefined
-          ? (selectedReasoning ?? undefined)
-          : resolveCliReasoning(templateAgentCli, lastSelectedAgentModel ?? undefined)
-      const workspaceId = createSoloChatWorkspace({
-        folderPath,
-        templateAgentCli,
-        ...(worktree ? { worktree } : {}),
-        ...(background ? { background } : {}),
-        seedAgent: {
-          agentPatch: {
-            ...(cliModel ? { cliModel } : {}),
-            ...(cliReasoning ? { cliReasoning } : {}),
-            cliPermissionPreset: resolveCliPermissionPreset(templateAgentCli, agentSpawnPermissionPreset),
-            ...cliPermissionModePatch(templateAgentCli),
-            ...(startupPrompt ? { cliStartupPrompt: startupPrompt } : {}),
-            ...skillsSpawnAgentPatch(
-              skills ?? [],
-              pluginCatalogEntries.find((entry) => entry.id === templateAgentCli)?.skillIntegration,
-            ),
-            ...(promptSkillId ? { spawnSkillId: promptSkillId } : {}),
-          },
+  // A terminal agent in a fresh chat: it starts itself, so the prompt rides its
+  // seed patch rather than a tab.
+  const startTerminalAgentChat = (
+    confirm: Extract<NewChatDoorConfirm, { kind: 'general' }>,
+    start: NewChatStart,
+  ): WorkspaceId | null => {
+    const chosenCli = confirm.cli.trim() || null
+    // The pick is clamped to an installed catalog entry so a stale value cannot
+    // seed a chat with an uninstalled plugin id.
+    const templateAgentCli = resolveTemplateAgentCli(chosenCli, lastSelectedCli, agentCliCatalog)
+    // On a machine with no agent CLI this would create a workspace around a
+    // binary that is not here. The install is the honest answer to "start a
+    // chat" instead.
+    if (!resolveLaunchableAgentCli(templateAgentCli, agentCliCatalog)) {
+      openSettingsOverlay({ initialTab: AGENTS_SETTINGS_TAB })
+      return null
+    }
+    // The confirm names the model and effort of the row the composer stood on,
+    // `null` for the CLI's own default; one that names neither rides the
+    // remembered ones when they belong to the spawning CLI.
+    const cliModel =
+      confirm.model !== undefined
+        ? confirm.model
+        : resolveSurfaceModel(templateAgentCli, lastSelectedAgentModel ?? undefined)
+    const cliReasoning =
+      confirm.reasoning !== undefined
+        ? confirm.reasoning
+        : resolveCliReasoning(templateAgentCli, lastSelectedAgentModel ?? undefined)
+    const workspaceId = createSoloChatWorkspace(
+      confirm,
+      start,
+      {
+        agentPatch: {
+          ...(cliModel ? { cliModel } : {}),
+          ...(cliReasoning ? { cliReasoning } : {}),
+          cliPermissionPreset: resolveCliPermissionPreset(templateAgentCli, agentSpawnPermissionPreset),
+          ...cliPermissionModePatch(templateAgentCli),
+          ...(start.startupPrompt ? { cliStartupPrompt: start.startupPrompt } : {}),
+          ...skillsSpawnAgentPatch(
+            confirm.skills ?? [],
+            pluginCatalogEntries.find((entry) => entry.id === templateAgentCli)?.skillIntegration,
+          ),
         },
-      })
-      // Remember an explicit pick as the app-wide default CLI: a New chat is the
-      // app's own agent, so the CLI it was started on is the answer every surface
-      // without a remembered CLI of its own falls back to.
-      if (chosenCli) setLastSelectedCli(chosenCli)
-      // The use of its project is counted by the caller (the New chat
-      // confirm), once for every kind of chat it starts.
-      // The solo template carries exactly one agent tab, and the seed patch above
-      // was merged onto it at creation, so the lone agent record IS this chat's
-      // agent. Read back rather than guessed: `addWorkspace` minted its id, which
-      // is not the template's placeholder.
-      if (!workspaceId) return null
-      const created = useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === workspaceId)
-      const agentId = Object.keys(created?.agents ?? {})[0]
-      return agentId ? { workspaceId, agentId } : null
-    },
-    [
-      agentCliCatalog,
-      agentSpawnPermissionPreset,
-      createSoloChatWorkspace,
-      openSettingsOverlay,
-      pluginCatalogEntries,
-      lastSelectedAgentModel,
-      lastSelectedCli,
-      setLastSelectedCli,
-    ],
-  )
+      },
+      templateAgentCli,
+    )
+    // Remember an explicit pick as the app-wide default CLI: a New chat is the
+    // app's own agent, so the CLI it was started on is the answer every surface
+    // without a remembered CLI of its own falls back to.
+    if (chosenCli) setLastSelectedCli(chosenCli)
+    return workspaceId
+  }
 
-  // The isolated connector-chat runtime (a worktree per connector, single-
-  // server MCP) left with the Skills & MCPs picker: MCP picks are synced into
-  // the workspace's CLI config on pick and the agent starts in the workspace.
+  // A chat agent in a fresh chat: the conversation runtime patch instead of a
+  // CLI. The seed names no tab, so the solo workspace names the agent from the
+  // shared pool as it does a terminal agent's. The prompt rides the seed as the
+  // chat's first message.
+  const startConversationChat = (
+    confirm: Extract<NewChatDoorConfirm, { kind: 'conversation' }>,
+    start: NewChatStart,
+  ): WorkspaceId | null => {
+    const seed = conversationNewChatSeed(confirm, {
+      prompt: start.startupPrompt,
+      images: start.startupImages,
+      files: start.startupFiles,
+      permissionPreset: resolveCliPermissionPreset(confirm.cli, agentSpawnPermissionPreset),
+      ...cliPermissionModeLaunch(confirm.cli),
+    })
+    if (!seed) return null
+    const workspaceId = createSoloChatWorkspace(confirm, start, {
+      agentPatch: {
+        ...seed.agentPatch,
+        ...(start.pendingWorktree ? { chatPendingWorktree: start.pendingWorktree } : {}),
+      },
+    })
+    const made = useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === workspaceId)
+    newChatAgentMade(Object.keys(made?.agents ?? {})[0])
+    return workspaceId
+  }
+
+  // Each start also remembers its kind, so the next New chat opens on it.
+  const startNewChat = (confirm: NewChatDoorConfirm, start: NewChatStart): WorkspaceId | null => {
+    setLastNewChatAgent({ kind: confirm.kind })
+    switch (confirm.kind) {
+      case 'terminal':
+        return createSoloChatWorkspace(confirm, start, {
+          terminal: { terminalId: `terminal-${nanoid(6)}` },
+          tabName: appCopy.workspace.workspaceManager.terminal,
+        })
+      case 'general':
+        return startTerminalAgentChat(confirm, start)
+      case 'conversation':
+        return startConversationChat(confirm, start)
+    }
+  }
 
   const openSettings = useCallback(
     (checkForUpdates = false, targetTab: string | null = null) => {
@@ -3177,117 +3127,6 @@ export default function WorkspaceManager() {
     addTerminalTab(windowActiveWorkspaceId, newId, appCopy.workspace.workspaceManager.terminal)
   }
 
-  // Open-in-new-chat: spawn the chosen agent in a fresh solo-chat workspace
-  // instead of the active workspace. `folderPath === undefined` inherits the
-  // active workspace's folder (the top bar's Open-in-new-chat); the sidebar New
-  // chat picker passes the right-clicked folder. Each mirrors its in-workspace
-  // spawn counterpart, but seeds the agent at creation time via
-  // createSoloChatWorkspace so it lands race-free before the new model mounts.
-  const openGeneralInNewChat = (
-    cli?: AgentCli,
-    folderPath?: string | null,
-    skills?: WorkspaceSkill[],
-    startupPrompt?: string,
-    worktree?: WorkspaceWorktree,
-    // The rest of the row the composer is standing on (see `createNewChat`).
-    selectedModel?: string | null,
-    selectedReasoning?: string | null,
-    background?: boolean,
-  ) =>
-    createNewChat(
-      folderPath,
-      cli,
-      skills,
-      startupPrompt,
-      worktree,
-      selectedModel,
-      selectedReasoning,
-      undefined,
-      background,
-    )
-
-  const openTerminalInNewChat = (folderPath?: string | null, background?: boolean): WorkspaceId | null =>
-    createSoloChatWorkspace({
-      folderPath,
-      seedAgent: {
-        terminal: { terminalId: `terminal-${nanoid(6)}` },
-        tabName: appCopy.workspace.workspaceManager.terminal,
-      },
-      ...(background ? { background } : {}),
-    })
-
-  // A chat agent in a fresh chat: same seed mechanism as the CLI paths, with the
-  // conversation runtime patch instead of a CLI. The seed names no tab, so the
-  // solo workspace names the agent from the shared pool as it does a terminal
-  // agent's. The prompt rides the seed as the chat's first message.
-  const openConversationInNewChat = (
-    folderPath: string | null | undefined,
-    confirm: Parameters<typeof conversationNewChatSeed>[0] & { cli?: AgentCli },
-    startupPrompt?: string,
-    // The worktree New chat made for it: `folderPath` is already the worktree,
-    // and the marker files the chat under the project it was cut from.
-    worktree?: WorkspaceWorktree,
-    startupImages?: string[],
-    // Its files attached by path, sent as the first message's `files`.
-    startupFiles?: string[],
-    background?: boolean,
-    // Opened before its worktree: `folderPath` is null, the marker names the
-    // project alone, and the agent waits on this (utils/newChatWorktree.ts).
-    pendingWorktree?: NonNullable<AgentState['chatPendingWorktree']>,
-  ): WorkspaceId | null => {
-    const seed = conversationNewChatSeed(confirm, {
-      prompt: startupPrompt,
-      images: startupImages,
-      files: startupFiles,
-      permissionPreset: resolveCliPermissionPreset(confirm.cli, agentSpawnPermissionPreset),
-      ...cliPermissionModeLaunch(confirm.cli),
-    })
-    if (!seed) return null
-    return createSoloChatWorkspace({
-      folderPath,
-      seedAgent: {
-        agentPatch: { ...seed.agentPatch, ...(pendingWorktree ? { chatPendingWorktree: pendingWorktree } : {}) },
-      },
-      ...(worktree ? { worktree } : {}),
-      ...(background ? { background } : {}),
-      // With no folder yet, the machine is the one the project is on.
-      ...(pendingWorktree ? { hostId: pendingWorktree.hostId ?? hostIdForFolder(pendingWorktree.projectFolder) } : {}),
-    })
-  }
-
-  // New-chat picks: each spawns the chosen agent in a fresh chat AND remembers
-  // the choice as the default for a plain "New chat in project" click, so the
-  // sidebar can show what will spawn and repeat it without reopening the picker.
-  // Shared by the sidebar new-chat picker and the top bar's Open-in-new-chat.
-  const pickNewChatTerminal = (folderPath?: string | null, background?: boolean): WorkspaceId | null => {
-    setLastNewChatAgent({ kind: 'terminal' })
-    return openTerminalInNewChat(folderPath, background)
-  }
-  const pickNewChatGeneral = (
-    cli?: AgentCli,
-    folderPath?: string | null,
-    skills?: WorkspaceSkill[],
-    startupPrompt?: string,
-    worktree?: WorkspaceWorktree,
-    selectedModel?: string | null,
-    selectedReasoning?: string | null,
-    background?: boolean,
-  ): WorkspaceId | null => {
-    setLastNewChatAgent({ kind: 'general' })
-    return (
-      openGeneralInNewChat(
-        cli,
-        folderPath,
-        skills,
-        startupPrompt,
-        worktree,
-        selectedModel,
-        selectedReasoning,
-        background,
-      )?.workspaceId ?? null
-    )
-  }
-
   // Open the pre-creation New Chat panel. `folderPath === undefined` inherits the
   // active workspace's folder (the plain New chat button); an explicit value
   // scopes the chat to that project (folder/workspace-row menus). `connector`
@@ -3786,10 +3625,6 @@ export default function WorkspaceManager() {
   useEffect(() => {
     if (activeGlobalSurfaceEntry) setNewChatPanelState(null)
   }, [activeGlobalSurfaceEntry])
-  // Map the composer's confirm to the existing new-chat spawn handlers (which
-  // persist lastNewChatAgent and seed the solo workspace), then close the panel.
-  // `folderPathOverride` is the project the door's own selector picked;
-  // omitting it falls back to the panel's scope.
   // One confirm at a time: minting a worktree takes real seconds on a large
   // repo (copyIncludedFiles), and a second Enter during that window used to
   // mint a second worktree and a second chat.
@@ -3797,168 +3632,74 @@ export default function WorkspaceManager() {
   // Answers the chat it created, or null when it created none: a confirm
   // already running, a worktree or an extension project that could not be
   // made (each says why).
-  const confirmNewChat = async (
-    confirm: NewChatDoorConfirm,
-    folderPathOverride?: string | null,
-    startupPrompt?: string,
-    extension?: NewChatExtension,
-    // A chat's staged images, sent as images with `startupPrompt`.
-    startupImages?: string[],
-    // A chat's files attached by path, sent as its first message's `files`.
-    startupFiles?: string[],
-    // ⌘⏎: the chat starts out of sight and New chat stays up for the next one.
-    background?: boolean,
-  ): Promise<WorkspaceId | null> => {
+  const confirmNewChat = async (request: NewChatConfirmRequest): Promise<WorkspaceId | null> => {
     if (newChatConfirmInFlight.current) return null
     newChatConfirmInFlight.current = true
+    const { hostId } = request.confirm
     try {
-      return await confirmNewChatNow(
-        confirm,
-        folderPathOverride,
-        startupPrompt,
-        extension,
-        startupImages,
-        startupFiles,
-        background,
+      return await confirmNewChatWith(
+        {
+          makeExtension: async ({ id, folder }, prompt) => {
+            const made = await extensionsApi
+              .extensionScaffoldCreate({
+                id,
+                ...(folder ? { folder } : {}),
+                ideaMarkdown: extensionBriefMarkdown(id, prompt),
+              })
+              .catch((caught: unknown) => ({
+                ok: false as const,
+                message:
+                  caught instanceof Error ? caught.message : appCopy.workspace.workspaceManager.theProjectCouldNotBe,
+              }))
+            if (made.ok) return made.folder
+            showToast({
+              tone: 'error',
+              title: appCopy.workspace.workspaceManager.wasNotCreated(id),
+              description: made.message,
+            })
+            return null
+          },
+          // The one New chat made while the person typed, when it can be taken.
+          makeWorktree: (folder, name) => obtainNewChatWorktree(folder, name, hostId),
+          takeReadyWorktree: (folder, name) => takeReadyNewChatWorktree(folder, name, hostId),
+          makeProjectlessFolder: async (prompt) => {
+            try {
+              return await workspaceSyncApi.createProjectlessChatFolder(prompt)
+            } catch (caught) {
+              showToast({
+                tone: 'error',
+                title: appCopy.workspace.workspaceManager.theChatWasNotStarted,
+                description:
+                  caught instanceof Error ? caught.message : appCopy.workspace.workspaceManager.itsFolderCouldNotBe,
+              })
+              return null
+            }
+          },
+          start: startNewChat,
+          prepareWorktree: (workspaceId) => void prepareNewChatWorktree(workspaceId),
+          titleFromPrompt: (workspaceId, prompt) =>
+            void generatedWorkspaceTitleRequester().titleFromPrompt(workspaceId, prompt),
+          recordProjectUse: (folder) => {
+            recordProjectUse(folder)
+            // Last opened on the machine that New chat stood on.
+            if (hostId) useWorkspaceStore.getState().rememberProjectFolder(folder, hostId)
+          },
+          closePanel: closeNewChatPanel,
+          refuseElsewhere: (folder) =>
+            showToast({
+              tone: 'error',
+              title: appCopy.workspace.workspaceManager.chatNotStarted,
+              description: isPairedPath(folder)
+                ? appCopy.workspace.workspaceManager.thatFolderIsOnAPairedComputer
+                : appCopy.workspace.workspaceManager.thatFolderIsOnAnSshMachine,
+            }),
+        },
+        request,
       )
     } finally {
       newChatConfirmInFlight.current = false
     }
   }
-  const confirmNewChatNow = async (
-    confirm: NewChatDoorConfirm,
-    folderPathOverride?: string | null,
-    startupPrompt?: string,
-    extension?: NewChatExtension,
-    startupImages?: string[],
-    startupFiles?: string[],
-    background?: boolean,
-  ): Promise<WorkspaceId | null> => {
-    const scopedFolder = folderPathOverride !== undefined ? folderPathOverride : (newChatPanelState?.folderPath ?? null)
-    // The machine the door's dropdown stands on, and the layout template it
-    // picked, ride every creation below (they all end in
-    // createSoloChatWorkspace), then let go.
-    newChatHostRef.current = confirm.hostId ?? null
-    newChatLayoutTemplateRef.current = confirm.layoutTemplateId ?? null
-    try {
-      return await confirmNewChatOnHost(
-        confirm,
-        scopedFolder,
-        startupPrompt,
-        extension,
-        startupImages,
-        startupFiles,
-        background,
-      )
-    } finally {
-      newChatHostRef.current = null
-      newChatLayoutTemplateRef.current = null
-    }
-  }
-  const confirmNewChatOnHost = async (
-    confirm: NewChatDoorConfirm,
-    scopedFolder: string | null,
-    startupPrompt?: string,
-    extension?: NewChatExtension,
-    startupImages?: string[],
-    startupFiles?: string[],
-    background?: boolean,
-  ): Promise<WorkspaceId | null> =>
-    confirmNewChatWith(
-      {
-        makeExtension: async ({ id, folder }, prompt) => {
-          const made = await extensionsApi
-            .extensionScaffoldCreate({
-              id,
-              ...(folder ? { folder } : {}),
-              ideaMarkdown: extensionBriefMarkdown(id, prompt),
-            })
-            .catch((caught: unknown) => ({
-              ok: false as const,
-              message:
-                caught instanceof Error ? caught.message : appCopy.workspace.workspaceManager.theProjectCouldNotBe,
-            }))
-          if (made.ok) return made.folder
-          showToast({
-            tone: 'error',
-            title: appCopy.workspace.workspaceManager.wasNotCreated(id),
-            description: made.message,
-          })
-          return null
-        },
-        // The one New chat made while the person typed, when it can be taken.
-        makeWorktree: (folder, name) => obtainNewChatWorktree(folder, name, newChatHostRef.current),
-        takeReadyWorktree: (folder, name) => takeReadyNewChatWorktree(folder, name, newChatHostRef.current),
-        makeProjectlessFolder: async (prompt) => {
-          try {
-            return await workspaceSyncApi.createProjectlessChatFolder(prompt)
-          } catch (caught) {
-            showToast({
-              tone: 'error',
-              title: appCopy.workspace.workspaceManager.theChatWasNotStarted,
-              description:
-                caught instanceof Error ? caught.message : appCopy.workspace.workspaceManager.itsFolderCouldNotBe,
-            })
-            return null
-          }
-        },
-        startTerminal: pickNewChatTerminal,
-        startGeneral: (general, folderPath, prompt, worktree, inBackground) =>
-          pickNewChatGeneral(
-            general.cli,
-            folderPath,
-            general.skills,
-            prompt,
-            worktree,
-            general.model,
-            general.reasoning,
-            inBackground,
-          ),
-        startConversation: (conversation, folderPath, prompt, worktree, images, files, inBackground, pending) => {
-          setLastNewChatAgent({ kind: 'conversation' })
-          const workspaceId = openConversationInNewChat(
-            folderPath,
-            conversation,
-            prompt,
-            worktree,
-            images,
-            files,
-            inBackground,
-            pending,
-          )
-          const made = useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === workspaceId)
-          newChatAgentMade(Object.keys(made?.agents ?? {})[0])
-          return workspaceId
-        },
-        prepareWorktree: (workspaceId) => void prepareNewChatWorktree(workspaceId),
-        titleFromPrompt: (workspaceId, prompt) =>
-          void generatedWorkspaceTitleRequester().titleFromPrompt(workspaceId, prompt),
-        recordProjectUse: (folder) => {
-          recordProjectUse(folder)
-          // Last opened on the machine that New chat stood on.
-          if (newChatHostRef.current) useWorkspaceStore.getState().rememberProjectFolder(folder, newChatHostRef.current)
-        },
-        closePanel: closeNewChatPanel,
-        refuseElsewhere: (folder) =>
-          showToast({
-            tone: 'error',
-            title: appCopy.workspace.workspaceManager.chatNotStarted,
-            description: isPairedPath(folder)
-              ? appCopy.workspace.workspaceManager.thatFolderIsOnAPairedComputer
-              : appCopy.workspace.workspaceManager.thatFolderIsOnAnSshMachine,
-          }),
-      },
-      {
-        confirm,
-        scopedFolder,
-        startupPrompt,
-        extension,
-        startupImages,
-        startupFiles,
-        background,
-        hostId: newChatHostRef.current,
-      },
-    )
 
   // ⌘⏎ from New chat started `workspaceId` out of sight (or did not, and has
   // said why): the toast is the way to it for the person who wants to look
@@ -5577,16 +5318,16 @@ export default function WorkspaceManager() {
                                 // Each closes the panel (and forgets the draft)
                                 // itself, unless ⌘⏎ started it out of sight.
                                 const background = stay === true
-                                const start = async () =>
-                                  confirmNewChat(
+                                const start = () =>
+                                  confirmNewChat({
                                     confirm,
-                                    newChatPanelState.folderPath,
-                                    prompt,
+                                    scopedFolder: newChatPanelState.folderPath,
+                                    startupPrompt: prompt,
                                     extension,
-                                    images,
-                                    files,
+                                    startupImages: images,
+                                    startupFiles: files,
                                     background,
-                                  )
+                                  })
                                 // One confirm at a time, as for ⏎: refused before it
                                 // starts, and the panel hands the prompt back.
                                 if (background)
