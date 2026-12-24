@@ -1,25 +1,12 @@
 import assert from 'node:assert/strict'
 
 import type { MarketplacePluginEntry } from '../../../../../shared/marketplace/manifest'
-import {
-  buildConnectorEntries,
-  connectorEntryAsComposerConnector,
-  connectorFacet,
-  registryEntriesForKinds,
-  searchConnectors,
-  sectionConnectors,
-} from './connectorsFacets'
+import { buildConnectorEntries, connectorFacet, searchConnectors, sectionConnectors } from './connectorsFacets'
 import { test } from 'vitest'
 
 test('connectorsFacets', async () => {
-  // The Connectors surface must turn the registry's mcp/skills plugins into one
-  // faceted grid, and never collapse a failed read into a silent empty grid: a failure is an
-  // explicit error, and "empty" means the registry truly lists nothing (distinct
-  // from a search that matched nothing).
-  //
-  // It merged a second source until the third-party retirement
-  // (2026-09-08) — the bundled MCP catalogue, whose rows browsed here and could
-  // launch before install when they carried a driving skill. Both are gone.
+  // The Connectors surface turns the registry's skills plugins into one grid,
+  // grouped by category and searchable.
 
   function plugin(overrides: Partial<MarketplacePluginEntry> = {}): MarketplacePluginEntry {
     return {
@@ -62,14 +49,9 @@ test('connectorsFacets', async () => {
     const entries = buildConnectorEntries([plugin()])
     assert.equal(entries.length, 1)
     const stripe = entries[0]
-    assert.equal(stripe.source, 'registry')
     assert.equal(stripe.key, 'registry:stripe-mcp')
     assert.deepEqual(stripe.componentLabels, ['Skill pack'])
     assert.equal(stripe.facet, 'Payments')
-    // Browsing a registry row never makes it installed, and never launchable:
-    // install is the only route to a launch.
-    assert.equal(stripe.installed, false)
-    assert.equal(stripe.canLaunch, false)
   }
 
   // A skills entry is listed in the Plugins catalogue; a cli-only entry has its
@@ -78,11 +60,13 @@ test('connectorsFacets', async () => {
     const entries = buildConnectorEntries([
       plugin({ id: 'review-skills', provides: ['skills'] }),
       plugin({ id: 'cli-only', provides: ['cli'] }),
+      plugin({ id: 'full-stack', provides: ['skills', 'cli'] }),
     ])
     assert.deepEqual(
       entries.map((entry) => entry.id),
-      ['review-skills'],
+      ['review-skills', 'full-stack'],
     )
+    assert.equal(entries[0].plugin.id, 'review-skills', 'the detail panel gets the plugin itself')
   }
 
   // --- search ----------------------------------------------------------------
@@ -169,45 +153,6 @@ test('connectorsFacets', async () => {
 
   // No entries → no sections (the tab's empty/no-match sentence owns that copy).
   assert.deepEqual(sectionConnectors([]), [])
-
-  // "New chat" hands the host the connector itself, not a bare id: the composer's
-  // attachment chip needs the display name at open, with no second read. It
-  // carries no icon — the chip falls back to the brand mark keyed off the id.
-  {
-    const [entry] = buildConnectorEntries([plugin({ id: 'railway-mcp', name: 'Railway' })])
-    assert.deepEqual(connectorEntryAsComposerConnector(entry), { id: 'railway-mcp', name: 'Railway' })
-  }
-
-  // --- registry entries by kind ---------------------------------
-  // The Plugins catalogue lists skills entries (Claude Code plugins); cli
-  // entries keep their own canvas. Same normalized row shape from one builder.
-  {
-    const reviewSkills = plugin({ id: 'review-skills', name: 'Review', provides: ['skills'] })
-    const cursorCli = plugin({ id: 'cursor-cli', name: 'Cursor', provides: ['cli'] })
-    const stack = plugin({ id: 'full-stack', name: 'Full stack', provides: ['skills', 'cli'] })
-    const all = [plugin(), reviewSkills, cursorCli, stack]
-
-    assert.deepEqual(
-      registryEntriesForKinds(all, ['skills']).map((entry) => entry.id),
-      ['stripe-mcp', 'review-skills', 'full-stack'],
-    )
-    assert.deepEqual(
-      registryEntriesForKinds(all, ['cli']).map((entry) => entry.id),
-      ['cursor-cli', 'full-stack'],
-    )
-    // The catalogue path is the same builder with skills: a cli-only one is
-    // not listed.
-    assert.deepEqual(
-      buildConnectorEntries(all).map((entry) => entry.id),
-      ['stripe-mcp', 'review-skills', 'full-stack'],
-    )
-    // Kind entries are never launchable and keep the registry install route.
-    const [skillsEntry] = registryEntriesForKinds([reviewSkills], ['skills'])
-    assert.equal(skillsEntry.canLaunch, false)
-    assert.equal(skillsEntry.source, 'registry')
-    assert.ok(skillsEntry.plugin)
-    assert.deepEqual(skillsEntry.componentLabels, ['Skill pack'])
-  }
 
   console.log('connectors-facets guard passed')
 })

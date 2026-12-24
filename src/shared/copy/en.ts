@@ -8447,10 +8447,6 @@ export const en = {
       connectorRow: {
         showDetailsFor: (name: unknown) => `Show details for ${name}`,
         get: 'Get',
-        added: 'Added',
-        add: (name: unknown) => `Add ${name}`,
-        add2: 'Add',
-        newChat: 'New chat',
       },
       // src/renderer/src/components/panels/ConnectorsPanel/connectorsFacets.ts
       connectorsFacets: {
@@ -8460,29 +8456,9 @@ export const en = {
         productivity: 'Productivity',
         data: 'Data',
       },
-      // src/renderer/src/components/panels/ConnectorsPanel/ExtensionUpdateBanner.tsx
-      extensionUpdateBanner: {
-        trustAndUpdate: 'Trust and update',
-        cancel: 'Cancel',
-      },
-      // src/renderer/src/components/panels/ConnectorsPanel/extensionUpdates.ts
-      extensionUpdates: {
-        updateToV: (latestVersion: unknown) => `Update to v${latestVersion}`,
-        updateAll: 'Update all',
-        updateFromTo: (installedVersion: unknown, latestVersion: unknown) =>
-          ` update · v${installedVersion} → v${latestVersion}`,
-        updatesAvailableExtensions: (count: unknown) => `Updates available · ${count} extensions`,
-        couldntCheckForUpdates: 'Couldn’t check for updates',
-      },
       // src/renderer/src/components/panels/ConnectorsPanel/InstalledExtensionsInventory.tsx
       installedExtensionsInventory: {
         couldNotListInstalledModules: 'Couldn’t list installed extensions.',
-        updateTheAppAndRestart: "This window can't update extensions.",
-        thisUpdateIsnTIn: "This update isn't in the marketplace right now.",
-        checking: (name: unknown) => `Checking ${name}…`,
-        updating: (name: unknown) => `Updating ${name}…`,
-        theUpdateCouldNotBe: 'Couldn’t finish the update.',
-        updatedToV: (name: unknown, version: unknown) => `${name} updated to v${version}.`,
         loadingInstalledExtensions: 'Loading installed extensions…',
         updateTheAppAndRestart2: "Installed extensions can't be listed in this window.",
         nothingInstalledMatches: (value: unknown) => `Nothing installed matches “${value}”.`,
@@ -8496,8 +8472,6 @@ export const en = {
         couldNotListInstalledModules2: 'Couldn’t list installed extensions.',
         couldNotListInstalledAgent: 'Couldn’t list installed agent CLIs.',
         couldNotListInstalledSkills: 'Couldn’t list installed skills.',
-        couldNotCheckForUpdates: 'Couldn’t check for updates.',
-        couldNotVerifyThisUpdate: 'Couldn’t verify this update.',
         active: 'Active',
         notActive: 'Not active',
       },

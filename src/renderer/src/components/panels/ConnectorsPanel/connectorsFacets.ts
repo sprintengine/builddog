@@ -13,12 +13,9 @@
 // `'catalog'` entry source; launching now requires a server the person
 // installed.
 
-import type { AgentComposerConnector } from '../../workspace/agentComposer/useAgentComposer'
-import type { MarketplacePluginEntry, MarketplaceProvidesKind } from '../../../../../shared/marketplace/manifest'
+import type { MarketplacePluginEntry } from '../../../../../shared/marketplace/manifest'
 import { componentKindLabels } from '../../settings/storefrontView'
 import { copy } from '../../../../../shared/copy'
-
-type ConnectorSource = 'registry'
 
 // The category an entry lands in, which is the heading it renders under.
 //
@@ -31,14 +28,12 @@ type ConnectorSource = 'registry'
 // dropped one: an unmapped category still renders, under "More".
 export type NamedFacet = 'Infrastructure' | 'Payments' | 'Productivity' | 'Data' | 'Other'
 
-// One row/tile in the surface, normalized across both sources so the grid,
-// search, and facet logic never branch on source.
+// One row in the surface: a registry plugin with what the grid groups and
+// searches by worked out.
 export type ConnectorEntry = {
-  // `${source}:${id}` — source-qualified since the grid had two populations,
-  // and kept so a key never collides if it has two again.
+  // Prefixed so a key never collides with another population's in the grid.
   key: string
   id: string
-  source: ConnectorSource
   name: string
   category: string
   summary?: string
@@ -47,14 +42,8 @@ export type ConnectorEntry = {
   // via storefrontView's shared COMPONENT_KIND_LABEL map.
   componentLabels: string[]
   facet: NamedFacet
-  // A launchable connector: one the user has installed (enabled in MCP
-  // settings). Registry rows are not installed by browsing them, so they report
-  // `false` here and route through the storefront install flow instead.
-  canLaunch: boolean
-  installed: boolean
-  // The raw plugin so the panel can hand the existing tiles/detail their native
-  // shape without re-deriving it.
-  plugin?: MarketplacePluginEntry
+  // The raw plugin so the panel can hand the detail its native shape.
+  plugin: MarketplacePluginEntry
 }
 
 // Ordered category → facet rules; first match wins. Keyed to the category words
@@ -81,14 +70,6 @@ const FACET_RULES: ReadonlyArray<{ facet: NamedFacet; test: RegExp }> = [
   },
 ]
 
-// The connector "New chat" payload. Identity plus the display bits the
-// composer's attachment chip shows — the spawn still resolves the server itself
-// from the id. No `icon`: the chip falls back to the brand icon keyed off the
-// id, so an entry with no artwork of its own still renders.
-export function connectorEntryAsComposerConnector(entry: ConnectorEntry): AgentComposerConnector {
-  return { id: entry.id, name: entry.name }
-}
-
 export function connectorFacet(category: string): NamedFacet {
   const value = category.trim()
   // not-copy: a facet name is a key that code compares, and the section heading reads its title from the catalogue.
@@ -100,44 +81,24 @@ export function connectorFacet(category: string): NamedFacet {
 
 /**
  * The Plugins catalogue's entries: the registry's skills plugins (Claude Code
- * plugins). Registry rows that added MCP servers are gone: an extension
- * contributes those now.
- *
- * This took a second `catalog` population until the third-party retirement
- * (2026-09-08) and is kept as its own function rather than collapsed
- * into `registryEntriesForKinds`, because it names the catalogue's rule where
- * the door's other canvases name theirs.
- *
- * An extension is not here: it installs from a folder, not from the registry.
+ * plugins). Agent CLIs have their own canvas, and an extension is not here
+ * either: it installs from a folder, not from the registry.
  */
 export function buildConnectorEntries(plugins: MarketplacePluginEntry[]): ConnectorEntry[] {
-  return registryEntriesForKinds(plugins, ['skills'])
-}
-
-// Registry plugins presented as normalized entries for a set of component
-// kinds. The Plugins catalogue uses skills — one row shape, one
-// detail/install flow, no parallel presentation model.
-export function registryEntriesForKinds(
-  plugins: MarketplacePluginEntry[],
-  kinds: readonly MarketplaceProvidesKind[],
-): ConnectorEntry[] {
   return plugins
-    .filter((plugin) => plugin.provides.some((kind) => kinds.includes(kind)))
+    .filter((plugin) => plugin.provides.includes('skills'))
     .map((plugin) => {
       // not-copy: a plugin with no category is filed under the Other facet, which code compares, and nothing shows the category itself.
       const category = plugin.category.trim() || 'Other'
       return {
         key: `registry:${plugin.id}`,
         id: plugin.id,
-        source: 'registry',
         name: plugin.name,
         category,
         summary: plugin.summary,
         tags: [...(plugin.categories ?? []), ...(plugin.tags ?? [])],
         componentLabels: componentKindLabels(plugin.provides),
         facet: connectorFacet(category),
-        canLaunch: false,
-        installed: false,
         plugin,
       }
     })

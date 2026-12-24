@@ -51,7 +51,6 @@ import { ConnectorEntryRow, ConnectorRow } from '../../../../panels/ConnectorsPa
 import { InstalledExtensionsInventory } from '../../../../panels/ConnectorsPanel/InstalledExtensionsInventory'
 import {
   buildConnectorEntries,
-  connectorEntryAsComposerConnector,
   searchConnectors,
   sectionConnectors,
   type ConnectorEntry,
@@ -814,7 +813,6 @@ export function PluginsCatalogue({
             registryUrl={connectors.registryUrl}
             selected={openRow?.kind === 'connector' && openRow.key === entry.key}
             onOpen={() => setOpenRow({ kind: 'connector', key: entry.key })}
-            onLaunch={entry.canLaunch ? () => onLaunchConnector(connectorEntryAsComposerConnector(entry)) : undefined}
           />
         )
       }
@@ -986,7 +984,7 @@ export function PluginsCatalogue({
         />
       )
     },
-    [addScannedServer, artworkByPlugin, connectors, onLaunchConnector, openPluginRow, openRow, readyScan, sourceById],
+    [addScannedServer, artworkByPlugin, connectors, openPluginRow, openRow, readyScan, sourceById],
   )
 
   // ── Head, notices, body, detail ────────────────────────────────────────────
@@ -1132,8 +1130,7 @@ export function PluginsCatalogue({
             mcpServers={mcpServers}
             moduleOverrides={moduleOverrides}
             workspaceRoot={workspaceRoot}
-            registryPlugins={registry}
-            kinds={['mcp']}
+            kind="mcp"
             sourceGrouping={{ sources: sources.sources, records: sources.installedPlugins }}
             paging={{ noun: appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.mCPServer, query }}
             onLaunchConnector={onLaunchConnector}

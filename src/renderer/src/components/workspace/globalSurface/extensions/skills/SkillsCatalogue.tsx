@@ -589,7 +589,7 @@ export function SkillsCatalogue({
             mcpServers={[]}
             moduleOverrides={moduleOverrides}
             workspaceRoot={workspaceRoot}
-            kinds={['skill']}
+            kind="skill"
             sourceGrouping={{ sources: sources.sources, records: sources.installedPlugins }}
             paging={{ noun: 'skill', query }}
             onRemoveSkill={(dirName) => void removeSkill(dirName)}

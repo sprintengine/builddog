@@ -1,26 +1,16 @@
-// The installed-extensions inventory, relocated from the (removed) Settings →
-// Extensions tab into the Connectors surface. It is the aggregated roll-up
-// of everything installed across the extension primitives — MCP servers,
-// skills and capability modules — so the Connectors "Installed" view has one
-// honest "what do I have" surface. Agent CLIs are not among them: they live in
-// Settings ▸ Agents (owner ruling 2026-09-25). Rows render the same
+// The Installed tab of the Extensions door's catalogues: MCP servers in the
+// Plugins view, skills in the Skills view. Extensions and agent CLIs have their
+// own lists in Settings (owner ruling 2026-09-25). Rows render the same
 // ConnectorRow as Browse so the whole surface reads as one system. The
 // list-building lives in the DOM-free `extensionsInstalled` view-model for unit
-// coverage; this component owns the IPC loading and rendering, and its per-row
-// actions (launch / remove) only delegate to handlers the host
-// already owns — a primitive with no handler simply shows no action.
+// coverage; this component owns the reads and rendering, and its per-row
+// actions (launch / remove) only delegate to handlers the host already owns.
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 
 import type { ModuleEnablementOverrides, ThirdPartyModuleListResult } from '../../../../../shared/modules/manifest'
-import type {
-  InstalledPluginRecord,
-  MarketplaceUpdateStatesResult,
-  WorkspaceSkill,
-} from '../../../../../shared/electron-api'
+import type { InstalledPluginRecord, WorkspaceSkill } from '../../../../../shared/electron-api'
 import type { SkillSource } from '../../../../../shared/skills'
-import type { MarketplacePluginEntry } from '../../../../../shared/marketplace/manifest'
-import type { ExtensionTrustReviewData } from '../../extensions/ExtensionTrustReview'
 import type { AgentComposerConnector } from '../../workspace/agentComposer/useAgentComposer'
 import type { PluginRegistryListEntry } from '../../../../../shared/plugin-manifest'
 import type { McpServerConfig } from '../../../../../shared/workspace'
@@ -46,13 +36,9 @@ import { showToast } from '../../../store/toastStore'
 import { ExtensionIcon } from '../../ui/ExtensionIcon'
 import { SkillMark } from '../../ui/SkillMark'
 import { mcpIconSlug } from '../../ui/mcpIconSlug'
-import { PluginIcon } from '../../settings/BrowseStorefront'
-import { APPROVAL_PRESENTATION } from '../../settings/ThirdPartyModuleList'
-import { classifyVerification, summarizeInstallResult } from '../../settings/installFlow'
 import {
   deriveInstalledExtensions,
   NO_LONGER_IN_SOURCE,
-  type ExtensionKind,
   type ExtensionsInstalledView,
   type InstalledExtension,
   type LoadedSource,
@@ -65,8 +51,6 @@ import {
 } from '../../workspace/globalSurface/extensions/catalogue/cataloguePaging'
 import { groupInstalledBySource } from '../../workspace/globalSurface/extensions/catalogue/installedGroups'
 import { ConnectorRow, ConnectorSectionHeading } from './ConnectorRow'
-import { ModuleUpdateBanner, type ModuleUpdateFlow, type ModuleUpdateNotice } from './ExtensionUpdateBanner'
-import { cliOnlyRegistryIds, deriveManageUpdateBanner } from './extensionUpdates'
 import { errorMessage } from '../../../../../shared/errors'
 import { agentSkillsApi } from '../../../studio/agentSkills'
 import { extensionsApi, windowHasStudio } from '../../../studio/extensions'
@@ -85,26 +69,30 @@ type InventoryActions = {
   onUseSkillInNewAgent?: (skill: WorkspaceSkill) => void
 }
 
-// The banner's update run: what is being verified/updated now, what is queued
-// behind it ("Update all"), and the trust re-classification pause. Internal —
-// the banner renders the derived ModuleUpdateFlow.
-type ModuleUpdateRun =
-  | { status: 'idle' }
-  | { status: 'busy'; label: string }
-  | {
-      status: 'needs-trust'
-      entry: MarketplacePluginEntry
-      queue: string[]
-      review: ExtensionTrustReviewData
-      trustToken: string
-    }
+// What one mount lists, and how its rows are grouped and walked.
+type InventoryListing = {
+  /**
+   * Which primitive this mount is the inventory OF. The Extensions door's
+   * catalogues each show one — the Plugins view's Installed tab lists MCP
+   * servers, Skills lists skills — because a tab that says "Installed" beside
+   * "Plugins" must not answer with skills.
+   */
+  kind: 'mcp' | 'skill'
+  /**
+   * Rows are grouped by SOURCE rather than by kind (source-tabs ruling,
+   * 2026-09-05). The receipts say which source installed what; `sources` gives
+   * each one its tab name so the heading and the tab beside it read the same.
+   */
+  sourceGrouping: { sources: readonly SkillSource[]; records: readonly InstalledPluginRecord[] }
+  /** The rows are walked a page at a time, with the shared pager at the foot. */
+  paging: { noun: string; query?: string }
+}
 
 export function InstalledExtensionsInventory({
   mcpServers,
   moduleOverrides,
   workspaceRoot,
-  registryPlugins,
-  kinds,
+  kind,
   sourceGrouping,
   paging,
   ...actions
@@ -114,37 +102,13 @@ export function InstalledExtensionsInventory({
   mcpServers: McpServerConfig[]
   moduleOverrides: ModuleEnablementOverrides
   workspaceRoot: string | null
-  // The marketplace registry entries the surface already loaded: the update
-  // action needs the full entry (updateFromRegistry input), and cli-only
-  // entries are excluded from the banner's delta claims.
-  registryPlugins?: MarketplacePluginEntry[]
-  /**
-   * Which primitives this mount is the inventory OF. The Extensions door's
-   * catalogues each show one — the Plugins view's Installed tab lists MCP
-   * servers, Skills lists skills — because a tab that says "Installed" beside
-   * "Plugins" must not answer with skills.
-   * Omitted, every group renders, which is the whole-inventory mount.
-   */
-  kinds?: readonly ExtensionKind[]
-  /**
-   * Group by SOURCE rather than by kind (source-tabs ruling, 2026-09-05). The
-   * receipts say which source installed what; `sources` gives each one its tab
-   * name so the heading and the tab beside it read the same.
-   */
-  sourceGrouping?: { sources: readonly SkillSource[]; records: readonly InstalledPluginRecord[] }
-  /** Walk the rows a page at a time, with the shared pager at the foot. */
-  paging?: { noun: string; query?: string }
-} & InventoryActions) {
+} & InventoryListing &
+  InventoryActions) {
   const [modules, setModules] = useState<LoadedSource<ThirdPartyModuleListResult>>({ status: 'loading' })
   const [skills, setSkills] = useState<LoadedSource<WorkspaceSkill[]>>({ status: 'loading' })
   // The CLI plugin list is not a group of rows: it is what a skill row's "Use
   // in agent" reads to render each CLI's own skill invocation.
   const [clis, setClis] = useState<LoadedSource<PluginRegistryListEntry[]>>({ status: 'loading' })
-  // null until the first read lands (or forever on a build predating the API):
-  // no update claim either way. Never rendered as "up to date".
-  const [updateStates, setUpdateStates] = useState<MarketplaceUpdateStatesResult | null>(null)
-  const [updateRun, setUpdateRun] = useState<ModuleUpdateRun>({ status: 'idle' })
-  const [updateNotice, setUpdateNotice] = useState<ModuleUpdateNotice | null>(null)
 
   const loadModules = useCallback(async () => {
     if (!windowHasStudio()) {
@@ -195,10 +159,6 @@ export function InstalledExtensionsInventory({
   }, [])
 
   const loadSkills = useCallback(async () => {
-    if (typeof agentSkillsApi.workspaceSkillsList !== 'function') {
-      setSkills({ status: 'unsupported' })
-      return
-    }
     try {
       // The skills installed for every project are as much "installed" as the
       // folder's: every agent reads them, with or without a folder open.
@@ -215,30 +175,10 @@ export function InstalledExtensionsInventory({
     }
   }, [workspaceRoot])
 
-  // Update detection. A thrown read is a failed check and renders
-  // couldn't-check — never silence that reads as "up to date".
-  const loadUpdateStates = useCallback(async (forceRefresh = false) => {
-    if (!windowHasStudio()) return
-    try {
-      setUpdateStates(
-        await extensionsApi.readMarketplacePluginUpdateStates(forceRefresh ? { forceRefresh: true } : undefined),
-      )
-    } catch (error) {
-      setUpdateStates({
-        ok: false,
-        message: errorMessage(
-          error,
-          appCopy.panels.connectorsPanel.installedExtensionsInventory.couldNotCheckForUpdates,
-        ),
-      })
-    }
-  }, [])
-
   useEffect(() => {
     void loadModules()
     void loadClis()
-    void loadUpdateStates()
-  }, [loadModules, loadClis, loadUpdateStates])
+  }, [loadModules, loadClis])
 
   // Skills are workspace-scoped, so re-list when the active workspace changes
   // (loadSkills closes over workspaceRoot).
@@ -246,151 +186,6 @@ export function InstalledExtensionsInventory({
     setSkills({ status: 'loading' })
     void loadSkills()
   }, [loadSkills])
-
-  // After any update lands, the module list and the detection re-read together
-  // so the banner and the row settle to current in one pass, no app restart.
-  const settleAfterUpdate = useCallback(async () => {
-    await Promise.all([loadModules(), loadUpdateStates(true)])
-  }, [loadModules, loadUpdateStates])
-
-  // Walk the pending updates one at a time. The pre-update verify re-runs
-  // trust classification: a version now signed by a different key (or
-  // unsigned where it was signed) pauses on the disclosure prompt or blocks —
-  // never a silent grant. A block or error stops the walk; the banner still
-  // names what remains. A trust grant re-enters the walk with `grant` set for
-  // the entry the user just approved — the token its verify issued — skipping
-  // a second verify.
-  const processUpdateQueue = useCallback(
-    async (ids: string[], grant?: { id: string; trustToken: string }) => {
-      let updated = false
-      let pending = ids
-      while (pending.length > 0) {
-        const [id, ...rest] = pending
-        pending = rest
-        const entry = registryPlugins?.find((plugin) => plugin.id === id)
-        if (!entry || !windowHasStudio() || !windowHasStudio()) {
-          setUpdateRun({ status: 'idle' })
-          setUpdateNotice({
-            tone: 'error',
-            message: entry
-              ? appCopy.panels.connectorsPanel.installedExtensionsInventory.updateTheAppAndRestart
-              : appCopy.panels.connectorsPanel.installedExtensionsInventory.thisUpdateIsnTIn,
-          })
-          if (updated) await settleAfterUpdate()
-          return
-        }
-
-        let trustToken: string | undefined
-        if (grant?.id === id) {
-          trustToken = grant.trustToken
-          grant = undefined
-        } else {
-          setUpdateRun({
-            status: 'busy',
-            label: appCopy.panels.connectorsPanel.installedExtensionsInventory.checking(entry.name),
-          })
-          let verify
-          try {
-            verify = await extensionsApi.verifyMarketplacePlugin({ id: entry.id })
-          } catch (error) {
-            setUpdateRun({ status: 'idle' })
-            setUpdateNotice({
-              tone: 'error',
-              message: errorMessage(
-                error,
-                appCopy.panels.connectorsPanel.installedExtensionsInventory.couldNotVerifyThisUpdate,
-              ),
-            })
-            if (updated) await settleAfterUpdate()
-            return
-          }
-          const outcome = classifyVerification(verify)
-          if (outcome.kind === 'blocked') {
-            setUpdateRun({ status: 'idle' })
-            setUpdateNotice({
-              tone: outcome.classification === 'invalid' ? 'error' : 'warn',
-              message: outcome.message,
-            })
-            if (updated) await settleAfterUpdate()
-            return
-          }
-          if (outcome.kind === 'needs-trust') {
-            setUpdateRun({
-              status: 'needs-trust',
-              entry,
-              queue: pending,
-              review: outcome.review,
-              trustToken: outcome.trustToken,
-            })
-            if (updated) await settleAfterUpdate()
-            return
-          }
-          trustToken = outcome.trustToken
-        }
-
-        setUpdateRun({
-          status: 'busy',
-          label: appCopy.panels.connectorsPanel.installedExtensionsInventory.updating(entry.name),
-        })
-        try {
-          const result = await extensionsApi.updateMarketplacePluginFromRegistry({
-            id: entry.id,
-            ...(trustToken ? { trustToken } : {}),
-            workspaceRoot: workspaceRoot ?? undefined,
-          })
-          if (!result.ok) {
-            const summary = summarizeInstallResult(result)
-            setUpdateRun({ status: 'idle' })
-            setUpdateNotice({
-              tone: summary.status === 'blocked' && summary.classification === 'unsigned' ? 'warn' : 'error',
-              message:
-                summary.status === 'blocked' || summary.status === 'error'
-                  ? summary.message
-                  : appCopy.panels.connectorsPanel.installedExtensionsInventory.theUpdateCouldNotBe,
-            })
-            await settleAfterUpdate()
-            return
-          }
-          updated = true
-          setUpdateNotice({
-            tone: 'good',
-            message: appCopy.panels.connectorsPanel.installedExtensionsInventory.updatedToV(entry.name, result.version),
-          })
-        } catch (error) {
-          setUpdateRun({ status: 'idle' })
-          setUpdateNotice({
-            tone: 'error',
-            message: errorMessage(
-              error,
-              appCopy.panels.connectorsPanel.installedExtensionsInventory.theUpdateCouldNotBe,
-            ),
-          })
-          await settleAfterUpdate()
-          return
-        }
-      }
-      setUpdateRun({ status: 'idle' })
-      if (updated) await settleAfterUpdate()
-    },
-    [registryPlugins, workspaceRoot, settleAfterUpdate],
-  )
-
-  const startBannerUpdate = useCallback(
-    (ids: string[]) => {
-      setUpdateNotice(null)
-      void processUpdateQueue(ids)
-    },
-    [processUpdateQueue],
-  )
-
-  const banner = useMemo(
-    () => deriveManageUpdateBanner(updateStates, cliOnlyRegistryIds(registryPlugins ?? [])),
-    [updateStates, registryPlugins],
-  )
-  const updateFlow: ModuleUpdateFlow =
-    updateRun.status === 'needs-trust'
-      ? { status: 'needs-trust', review: updateRun.review, publisher: updateRun.entry.publisher }
-      : updateRun
 
   const view = deriveInstalledExtensions({
     mcpServers,
@@ -402,30 +197,11 @@ export function InstalledExtensionsInventory({
   return (
     <InstalledView
       view={view}
-      kinds={kinds}
+      kind={kind}
       sourceGrouping={sourceGrouping}
       paging={paging}
       actions={actions}
       skillUse={{ workspaceRoot, clis: clis.status === 'ok' ? clis.value : [] }}
-      moduleUpdateSlot={
-        <ModuleUpdateBanner
-          banner={banner}
-          flow={updateFlow}
-          notice={updateNotice}
-          onUpdate={() => {
-            if (banner.kind === 'updates') startBannerUpdate(banner.updates.map((update) => update.id))
-          }}
-          onTrustConfirm={() => {
-            if (updateRun.status === 'needs-trust') {
-              void processUpdateQueue([updateRun.entry.id, ...updateRun.queue], {
-                id: updateRun.entry.id,
-                trustToken: updateRun.trustToken,
-              })
-            }
-          }}
-          onCancelTrust={() => setUpdateRun({ status: 'idle' })}
-        />
-      }
     />
   )
 }
@@ -452,23 +228,15 @@ function NoticeList({ notices }: { notices: SourceNotice[] }) {
 
 function InstalledView({
   view,
-  kinds,
+  kind,
   sourceGrouping,
   paging,
   actions,
   skillUse,
-  moduleUpdateSlot,
-}: {
+}: InventoryListing & {
   view: ExtensionsInstalledView
-  kinds?: readonly ExtensionKind[]
-  sourceGrouping?: { sources: readonly SkillSource[]; records: readonly InstalledPluginRecord[] }
-  paging?: { noun: string; query?: string }
   actions: InventoryActions
   skillUse: SkillUseContext
-  // The update banner: one calm line above the Capability modules
-  // group — per the owner ruling it lives here and only here, never on rows,
-  // never on the Skills surface.
-  moduleUpdateSlot?: ReactNode
 }) {
   // The page of a paged mount. Held here rather than by the caller because the
   // rows arrive here — over IPC, after the caller has already rendered — and a
@@ -498,40 +266,24 @@ function InstalledView({
     return <NoticeList notices={view.notices} />
   }
 
-  const allGroups = view.status === 'ready' ? view.groups : []
-  const kinded = kinds ? allGroups.filter((group) => kinds.includes(group.kind)) : allGroups
+  const listed = view.status === 'ready' ? (view.groups.find((group) => group.kind === kind)?.items ?? []) : []
   // The search field in the chrome row says it filters the open tab, and
   // Installed is a tab: a field that visibly narrowed every other tab and left
   // this one alone would be the one place its own label is untrue.
-  const needle = (paging?.query ?? '').trim().toLowerCase()
-  const kindGroups = needle
-    ? kinded
-        .map((group) => ({
-          ...group,
-          items: group.items.filter((item) =>
-            `${item.name} ${item.summary ?? ''} ${item.chips.join(' ')}`.toLowerCase().includes(needle),
-          ),
-        }))
-        .filter((group) => group.items.length > 0)
-    : kinded
-  // Rows carry their kind, so a source-grouped mount still knows where the
-  // module banner belongs.
-  const kindsPresent = new Set(kindGroups.map((group) => group.kind))
-  const groups = sourceGrouping
-    ? groupInstalledBySource({
-        rows: kindGroups.flatMap((group) => group.items),
-        sources: sourceGrouping.sources,
-        records: sourceGrouping.records,
-      }).map((group) => ({ key: group.key, label: group.label, items: group.items }))
-    : kindGroups.map((group) => ({ key: group.kind, label: group.label, items: group.items }))
+  const query = paging.query ?? ''
+  const needle = query.trim().toLowerCase()
+  const rows = needle
+    ? listed.filter((item) =>
+        `${item.name} ${item.summary ?? ''} ${item.chips.join(' ')}`.toLowerCase().includes(needle),
+      )
+    : listed
+  const groups = groupInstalledBySource({ rows, ...sourceGrouping })
 
   if (groups.length === 0) {
     return needle ? (
       <EmptyState
         density="list"
-        title={appCopy.panels.connectorsPanel.installedExtensionsInventory.nothingInstalledMatches(
-          paging?.query?.trim() ?? '',
-        )}
+        title={appCopy.panels.connectorsPanel.installedExtensionsInventory.nothingInstalledMatches(query.trim())}
       />
     ) : (
       <EmptyState
@@ -542,70 +294,47 @@ function InstalledView({
     )
   }
 
-  const page = paging
-    ? deriveCataloguePage({
-        groups: groups.map((group) => ({ key: group.key, label: group.label, count: group.items.length })),
-        page: stepCataloguePage(position, paging.query ?? '').page,
-        pageSize: CATALOGUE_PAGE_SIZE,
-        query: paging.query,
-        noun: paging.noun,
-      })
-    : null
-  const visible = page
-    ? page.groups.map((slice) => {
-        const group = groups.find((candidate) => candidate.key === slice.key)
-        return {
-          key: slice.key,
-          label: slice.continued
-            ? appCopy.panels.connectorsPanel.installedExtensionsInventory.continued(slice.label)
-            : slice.label,
-          count: slice.total,
-          kind: group?.items[0]?.kind,
-          items: (group?.items ?? []).slice(slice.start, slice.end),
-        }
-      })
-    : groups.map((group) => ({
-        key: group.key,
-        label: group.label,
-        count: group.items.length,
-        kind: group.items[0]?.kind,
-        items: group.items,
-      }))
+  const page = deriveCataloguePage({
+    groups: groups.map((group) => ({ key: group.key, label: group.label, count: group.items.length })),
+    page: stepCataloguePage(position, query).page,
+    pageSize: CATALOGUE_PAGE_SIZE,
+    query: paging.query,
+    noun: paging.noun,
+  })
 
   return (
     <div className="space-y-5">
       {view.status === 'ready' && view.notices.length > 0 ? <NoticeList notices={view.notices} /> : null}
       <div className="space-y-5">
-        {visible.map((group) => (
-          <section key={group.key} className="space-y-2">
-            <ConnectorSectionHeading label={group.label} count={group.count} />
-            {!sourceGrouping && group.kind === 'module' ? moduleUpdateSlot : null}
-            {/* The Browse card, row for row: one two-column list card of the
+        {page.groups.map((slice) => {
+          const label = slice.continued
+            ? appCopy.panels.connectorsPanel.installedExtensionsInventory.continued(slice.label)
+            : slice.label
+          const items = groups.find((group) => group.key === slice.key)?.items ?? []
+          return (
+            <section key={slice.key} className="space-y-2">
+              <ConnectorSectionHeading label={label} count={slice.total} />
+              {/* The Browse card, row for row: one two-column list card of the
                 same row the marketplace renders, so Installed reads as the
                 same surface turned to face what is already here. */}
-            <SettingCard as="ul" ariaLabel={group.label} columns={2}>
-              {group.items.map((item) => (
-                <li key={item.key}>
-                  <InstalledRow item={item} actions={actions} skillUse={skillUse} />
-                </li>
-              ))}
-            </SettingCard>
-          </section>
-        ))}
+              <SettingCard as="ul" ariaLabel={label} columns={2}>
+                {items.slice(slice.start, slice.end).map((item) => (
+                  <li key={item.key}>
+                    <InstalledRow item={item} actions={actions} skillUse={skillUse} />
+                  </li>
+                ))}
+              </SettingCard>
+            </section>
+          )
+        })}
       </div>
-      {/* One banner for the whole list, not one per group: the module update
-          banner is a fact about the mount, and a source-grouped list has no
-          single group to hang it on. */}
-      {sourceGrouping && kindsPresent.has('module') ? moduleUpdateSlot : null}
-      {page ? (
-        <Pager
-          page={page.page}
-          pageCount={page.pageCount}
-          rangeLabel={page.rangeLabel}
-          onPageChange={(next) => setPosition({ key: paging?.query ?? '', page: next })}
-          ariaLabel={appCopy.panels.connectorsPanel.installedExtensionsInventory.installedS(paging?.noun ?? 'item')}
-        />
-      ) : null}
+      <Pager
+        page={page.page}
+        pageCount={page.pageCount}
+        rangeLabel={page.rangeLabel}
+        onPageChange={(next) => setPosition({ key: query, page: next })}
+        ariaLabel={appCopy.panels.connectorsPanel.installedExtensionsInventory.installedS(paging.noun)}
+      />
     </div>
   )
 }
@@ -626,57 +355,41 @@ function InstalledRow({
   actions: InventoryActions
   skillUse: SkillUseContext
 }) {
-  const launchable = item.kind === 'mcp' && item.enabled === true
-
   const rowActions: ReactNode[] = []
-  if (item.kind === 'mcp') {
-    if (launchable && actions.onLaunchConnector) {
-      rowActions.push(
-        <PrimaryButton
-          key="launch"
-          size="sm"
-          onClick={() => actions.onLaunchConnector!({ id: item.id, name: item.name })}
-        >
-          {appCopy.panels.connectorsPanel.installedExtensionsInventory.newChat}
-        </PrimaryButton>,
-      )
-    }
-    if (actions.onRemoveMcpServer) {
-      rowActions.push(
-        <RevealedAction key="remove">
-          <Tooltip content={appCopy.panels.connectorsPanel.installedExtensionsInventory.remove} placement="top">
-            <CloseIconButton
-              onClick={() => actions.onRemoveMcpServer!(item.id)}
-              aria-label={appCopy.panels.connectorsPanel.installedExtensionsInventory.remove2(item.name)}
-            />
-          </Tooltip>
-        </RevealedAction>,
-      )
-    }
-  } else if (item.kind === 'skill') {
-    if (skillUse.workspaceRoot) {
-      rowActions.push(
-        <UseSkillMenu
-          key="use"
-          skillId={item.id}
-          name={item.name}
-          skillUse={skillUse}
-          onNewAgent={actions.onUseSkillInNewAgent}
-        />,
-      )
-    }
-    if (actions.onRemoveSkill) {
-      rowActions.push(
-        <RevealedAction key="remove">
-          <Tooltip content={appCopy.panels.connectorsPanel.installedExtensionsInventory.remove} placement="top">
-            <CloseIconButton
-              onClick={() => actions.onRemoveSkill!(item.id)}
-              aria-label={appCopy.panels.connectorsPanel.installedExtensionsInventory.remove2(item.name)}
-            />
-          </Tooltip>
-        </RevealedAction>,
-      )
-    }
+  if (item.kind === 'mcp' && item.enabled && actions.onLaunchConnector) {
+    rowActions.push(
+      <PrimaryButton
+        key="launch"
+        size="sm"
+        onClick={() => actions.onLaunchConnector!({ id: item.id, name: item.name })}
+      >
+        {appCopy.panels.connectorsPanel.installedExtensionsInventory.newChat}
+      </PrimaryButton>,
+    )
+  }
+  if (item.kind === 'skill' && skillUse.workspaceRoot) {
+    rowActions.push(
+      <UseSkillMenu
+        key="use"
+        skillId={item.id}
+        name={item.name}
+        skillUse={skillUse}
+        onNewAgent={actions.onUseSkillInNewAgent}
+      />,
+    )
+  }
+  const remove = item.kind === 'mcp' ? actions.onRemoveMcpServer : actions.onRemoveSkill
+  if (remove) {
+    rowActions.push(
+      <RevealedAction key="remove">
+        <Tooltip content={appCopy.panels.connectorsPanel.installedExtensionsInventory.remove} placement="top">
+          <CloseIconButton
+            onClick={() => remove(item.id)}
+            aria-label={appCopy.panels.connectorsPanel.installedExtensionsInventory.remove2(item.name)}
+          />
+        </Tooltip>
+      </RevealedAction>,
+    )
   }
 
   return (
@@ -685,17 +398,15 @@ function InstalledRow({
       icon={
         item.kind === 'mcp' ? (
           <ExtensionIcon slug={mcpIconSlug(item.id)} name={item.name} size={36} />
-        ) : item.kind === 'skill' ? (
+        ) : (
           // The mark a skill wears in every place: its plugin's, else its glyph.
           <SkillMark name={item.name} pluginArtwork={item.pluginArtwork} size={36} />
-        ) : (
-          <PluginIcon iconUrl={null} name={item.name} size={36} />
         )
       }
       name={item.name}
       summary={item.summary}
       chips={item.chips}
-      status={item.kind === 'mcp' || (item.kind === 'module' && item.approval) ? <RowStatus item={item} /> : undefined}
+      status={item.kind === 'mcp' ? <McpServerStatus item={item} /> : undefined}
       actions={rowActions.length > 0 ? rowActions : undefined}
     />
   )
@@ -712,37 +423,22 @@ function RevealedAction({ children }: { children: ReactNode }) {
   )
 }
 
-// The row's decision-relevant status — approval for extensions,
-// active/inactive for MCP servers — as a StatusDot always paired with its text
-// label, so status is never colour-only. Skills have no such axis
-// (presence is the only state), so they carry no dot.
-function RowStatus({ item }: { item: InstalledExtension }) {
-  if (item.kind === 'module' && item.approval) {
-    const approval = APPROVAL_PRESENTATION[item.approval]
-    return (
-      <>
-        {/* Decorative: the adjacent label already names the approval state. */}
-        <StatusDot tone={approval.tone} />
-        {approval.label}
-      </>
-    )
-  }
-  if (item.kind === 'mcp') {
-    return (
-      <>
-        <StatusDot tone={item.enabled ? 'good' : 'neutral'} />
-        {item.enabled
-          ? appCopy.panels.connectorsPanel.installedExtensionsInventory.active
-          : appCopy.panels.connectorsPanel.installedExtensionsInventory.notActive}
-        {/* A server its source has stopped declaring keeps working, so the
-            active state still leads; the sentence after it is why Sync will not
-            be refreshing it any more.
-           */}
-        {item.missingFromSource ? ` · ${NO_LONGER_IN_SOURCE}` : null}
-      </>
-    )
-  }
-  return null
+// Whether an MCP server is active, as a StatusDot always paired with its text
+// label, so status is never colour-only. Skills have no such axis (presence is
+// the only state), so they carry no status.
+function McpServerStatus({ item }: { item: InstalledExtension }) {
+  return (
+    <>
+      <StatusDot tone={item.enabled ? 'good' : 'neutral'} />
+      {item.enabled
+        ? appCopy.panels.connectorsPanel.installedExtensionsInventory.active
+        : appCopy.panels.connectorsPanel.installedExtensionsInventory.notActive}
+      {/* A server its source has stopped declaring keeps working, so the
+          active state still leads; the sentence after it is why Sync will not
+          be refreshing it any more. */}
+      {item.missingFromSource ? ` · ${NO_LONGER_IN_SOURCE}` : null}
+    </>
+  )
 }
 
 // "Use in agent" on a skill row: the shared kit menu over the shared flow
