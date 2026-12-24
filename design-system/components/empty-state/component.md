@@ -14,10 +14,10 @@ component to consume it.
 
 Two densities, because the five hand-rolls were doing two different jobs:
 
-| Density          | Where                                                             | Shape                     |
-| ---------------- | ----------------------------------------------------------------- | ------------------------- |
+| Density | Where | Shape |
+|---|---|---|
 | `pane` (default) | a region with nothing in it — no workspace open, nothing selected | fills the height, centred |
-| `list`           | a list that came back empty                                       | top-aligned and compact   |
+| `list` | a list that came back empty | top-aligned and compact |
 
 Title in `text.muted`, optional body in `text.subtle`, optional glyph in the
 `icon.size.lg` slot the token's own comment reserves for exactly this, and at
