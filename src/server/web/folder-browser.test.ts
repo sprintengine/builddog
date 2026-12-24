@@ -49,3 +49,17 @@ test('refuses a folder on an SSH machine in words, never reading this disk for i
   expect(listing.ok).toBe(false)
   expect(listing.ok ? '' : listing.message).toMatch(/SSH machine/)
 })
+
+test('a link to a file is left out, and does not make a whole list read as cut short', async () => {
+  symlinkSync(join(home, 'notes.txt'), join(home, 'linked-notes.txt'))
+  symlinkSync(join(home, 'app'), join(home, 'linked-app'))
+  const listing = await browseFolders({}, home)
+  expect(listing.ok && listing.entries.map((entry) => entry.name)).toEqual(['app', 'linked-app', 'node_modules'])
+  expect(listing.ok && listing.truncated).toBe(false)
+})
+
+test('a folder with more than a thousand folders says that it was cut short', async () => {
+  for (let index = 0; index <= 1000; index += 1) mkdirSync(join(home, 'app', `folder-${index}`))
+  const listing = await browseFolders({ path: join(home, 'app') }, home)
+  expect(listing.ok && [listing.entries.length, listing.truncated]).toEqual([1000, true])
+})

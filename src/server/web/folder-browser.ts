@@ -61,14 +61,18 @@ export async function browseFolders(
     .filter((name) => showHidden || !name.startsWith('.'))
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }))
   const entries: FolderBrowserEntry[] = []
+  let truncated = false
   for (const name of visible) {
-    if (entries.length >= MAX_ENTRIES) break
     const full = join(path, name)
     try {
       // A link is listed only when it leads to a folder.
       if (!(await stat(full)).isDirectory()) continue
     } catch {
       continue
+    }
+    if (entries.length >= MAX_ENTRIES) {
+      truncated = true
+      break
     }
     entries.push({
       name,
@@ -78,5 +82,5 @@ export async function browseFolders(
     })
   }
   const parent = dirname(path) === path ? null : dirname(path)
-  return { ok: true, path, parent, home, entries, truncated: visible.length > entries.length }
+  return { ok: true, path, parent, home, entries, truncated }
 }
