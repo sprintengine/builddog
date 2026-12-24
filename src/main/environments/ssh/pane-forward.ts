@@ -403,7 +403,7 @@ export class SshPaneForward {
     let raw = false
     const up = (chunk: Buffer) => {
       if (raw) {
-        upstream.write(chunk)
+        if (!upstream.write(chunk)) socket.pause()
         return
       }
       if (left <= 0) {
@@ -413,7 +413,7 @@ export class SshPaneForward {
       }
       const piece = chunk.length > left ? chunk.subarray(0, left) : chunk
       left -= piece.length
-      upstream.write(piece)
+      if (!upstream.write(piece)) socket.pause()
       if (chunk.length > piece.length) end()
     }
     if (rest.length > 0) up(rest)
@@ -424,6 +424,7 @@ export class SshPaneForward {
       if (!socket.write(chunk)) upstream.pause()
     }
     socket.on('drain', () => upstream.resume())
+    upstream.on('drain', () => socket.resume())
     upstream.on('data', (chunk: Buffer) => {
       if (final) {
         down(chunk)
