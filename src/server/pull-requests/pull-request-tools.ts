@@ -1,6 +1,12 @@
 import type { BranchPullRequest } from '../../shared/git/pull-request'
 import { classifyPullRequestUrl, parsePullRequestUrl } from '../../shared/git/pr-url'
-import { toolError, toolSuccess, type McpToolRegistration, type McpToolResult } from '../../shared/modules/mcp-tools'
+import {
+  toolError,
+  toolSuccess,
+  type McpConnectionContext,
+  type McpToolRegistration,
+  type McpToolResult,
+} from '../../shared/modules/mcp-tools'
 import { gatewayConversation } from '../tools/client-tool-gateway'
 import type { NoteOpenedOutcome, PullRequestConversationKey, WatchOutcome } from './pull-request-record'
 import { copy } from '../../shared/copy'
@@ -123,6 +129,16 @@ function resolveTarget(value: unknown, mine: readonly BranchPullRequest[]): Targ
   }
 }
 
+/**
+ * The conversation the connection's launch token proved, not the ids it
+ * declared: any local connection can declare an agent id, and a link or a
+ * watch made under one would land on somebody else's conversation.
+ */
+function callerOf(context: McpConnectionContext | undefined): PullRequestConversationKey | null {
+  const chat = gatewayConversation(context)
+  return chat ? { workspaceId: chat.workspaceId, agentId: chat.agentId } : null
+}
+
 export function createPullRequestTools(deps: PullRequestToolsDeps): McpToolRegistration[] {
   return [
     {
@@ -151,12 +167,8 @@ export function createPullRequestTools(deps: PullRequestToolsDeps): McpToolRegis
       },
       mutates: true,
       handler: async (args, context) => {
-        // The conversation the connection's launch token proved, not the ids
-        // it declared: any local connection can declare an agent id, and a
-        // link written under one would put a server or a pull request on
-        // somebody else's conversation.
-        const conversation = gatewayConversation(context)
-        if (!conversation) {
+        const key = callerOf(context)
+        if (!key) {
           return toolError(
             'not_a_conversation',
             copy.server.pullRequests.pullRequestTools.onlyAnAgentBuildDogStartedCanLink,
@@ -170,10 +182,10 @@ export function createPullRequestTools(deps: PullRequestToolsDeps): McpToolRegis
         }
         const unknownHost = await refuseUnknownGitHubHost(deps, args.url.trim())
         if (unknownHost) return unknownHost
-        const outcome = await deps.link(
-          { workspaceId: conversation.workspaceId, agentId: conversation.agentId },
-          { url: args.url.trim(), ...(typeof args.title === 'string' ? { title: args.title } : {}) },
-        )
+        const outcome = await deps.link(key, {
+          url: args.url.trim(),
+          ...(typeof args.title === 'string' ? { title: args.title } : {}),
+        })
         if (!outcome.ok) return toolError(outcome.code, outcome.message)
         const { pullRequest } = outcome
         return toolSuccess({
@@ -211,16 +223,13 @@ export function createPullRequestTools(deps: PullRequestToolsDeps): McpToolRegis
       },
       mutates: true,
       handler: async (args, context) => {
-        // The conversation the launch token proved, as for linking: a watch
-        // made under a declared id would wake somebody else's chat.
-        const conversation = gatewayConversation(context)
-        if (!conversation) {
+        const key = callerOf(context)
+        if (!key) {
           return toolError(
             'not_a_conversation',
             copy.server.pullRequests.pullRequestTools.onlyAnAgentBuildDogStartedCanHave,
           )
         }
-        const key = { workspaceId: conversation.workspaceId, agentId: conversation.agentId }
         if (!deps.isChat(key)) {
           return toolError('not_a_chat', copy.server.pullRequests.pullRequestTools.buildDogWakesAChatWith)
         }
@@ -252,11 +261,10 @@ export function createPullRequestTools(deps: PullRequestToolsDeps): McpToolRegis
       },
       mutates: true,
       handler: async (args, context) => {
-        const conversation = gatewayConversation(context)
-        if (!conversation) {
+        const key = callerOf(context)
+        if (!key) {
           return toolError('not_a_conversation', copy.server.pullRequests.pullRequestTools.onlyAnAgentBuildDogStarted)
         }
-        const key = { workspaceId: conversation.workspaceId, agentId: conversation.agentId }
         const mine = deps.pullRequestsOf(key)
         const urls =
           args.pullRequest === undefined
