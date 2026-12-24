@@ -13,6 +13,7 @@ import { findMarketplaceResourcePath } from './resources'
 import { readStudioEnv } from '../../shared/studio-env'
 import { managedFeedIsOff, managedFeedUrl } from '../../server/policy/feed-policy'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 export const DEFAULT_MARKETPLACE_REGISTRY_URL = `https://raw.githubusercontent.com/${MARKETPLACE_CANONICAL_SOURCE.owner}/${MARKETPLACE_CANONICAL_SOURCE.repo}/${MARKETPLACE_CANONICAL_SOURCE.ref}/marketplace.json`
 const MARKETPLACE_REGISTRY_CACHE_FILENAME = 'marketplace-registry-cache.json'
@@ -84,7 +85,7 @@ export class MarketplaceRegistryClient {
   constructor(options: MarketplaceRegistryClientOptions) {
     this.registryUrl = options.registryUrl ?? DEFAULT_MARKETPLACE_REGISTRY_URL
     this.cachePath = options.cachePath
-    this.fetcher = options.fetcher ?? defaultFetch
+    this.fetcher = options.fetcher ?? ((url, init) => fetch(url, init))
     this.timeoutMs = options.timeoutMs ?? DEFAULT_MARKETPLACE_REGISTRY_TIMEOUT_MS
     this.now = options.now ?? (() => new Date())
     this.packagedSeedPath = options.packagedSeedPath
@@ -126,7 +127,7 @@ export class MarketplaceRegistryClient {
         'offline',
         registryUrl,
         cache,
-        copy.main.marketplace.registryClient.registryIsOffline(formatError(error)),
+        copy.main.marketplace.registryClient.registryIsOffline(errorMessage(error)),
       )
     }
 
@@ -173,7 +174,7 @@ export class MarketplaceRegistryClient {
         'offline',
         registryUrl,
         cache,
-        copy.main.marketplace.registryClient.registryResponseCouldNotBeRead(formatError(error)),
+        copy.main.marketplace.registryClient.registryResponseCouldNotBeRead(errorMessage(error)),
       )
     }
 
@@ -412,16 +413,4 @@ function parseHttpsUrl(value: string): { ok: true; url: URL } | { ok: false; mes
 
 function isTransientStatus(status: number): boolean {
   return status === 408 || status === 425 || status === 429 || status >= 500
-}
-
-async function defaultFetch(url: string, init: RequestInit): Promise<Response> {
-  if (typeof globalThis.fetch !== 'function') {
-    // not-copy: The Electron main process always has fetch, so this guard fires only in a runtime that the app does not ship.
-    throw new Error('fetch is not available in this runtime.')
-  }
-  return globalThis.fetch(url, init)
-}
-
-function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

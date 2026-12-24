@@ -31,6 +31,7 @@ import { resolveInstalledSkillHarnesses } from './skill-harness-targets'
 import { consumeTrustToken, issueTrustToken, type TrustGrant } from './trust-tokens'
 import { readMarketplaceUpdateStates } from './update-detection'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The marketplace as a Studio serves it (`marketplace.*`, extensions.ts in the
 // Studio protocol): its registry, each installed entry against it, reviewing
@@ -132,7 +133,7 @@ export function createStudioMarketplace(deps: StudioMarketplaceDeps): StudioMark
         state: 'fetch-error',
         registryUrl: configuredMarketplaceRegistryUrl(),
         stale: false,
-        message: formatError(error),
+        message: errorMessage(error),
       }
     }
   }
@@ -194,7 +195,7 @@ export function createStudioMarketplace(deps: StudioMarketplaceDeps): StudioMark
           input ?? {},
         )
       } catch (error) {
-        return { ok: false, message: formatError(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     },
 
@@ -214,7 +215,7 @@ export function createStudioMarketplace(deps: StudioMarketplaceDeps): StudioMark
           trustToken: issueTrustToken({ entryId: entry.id, pin: result.pin, entry }),
         }
       } catch (error) {
-        return invalidVerifyResult(formatError(error))
+        return invalidVerifyResult(errorMessage(error))
       }
     },
 
@@ -222,7 +223,7 @@ export function createStudioMarketplace(deps: StudioMarketplaceDeps): StudioMark
       try {
         return installed(await installOrUpdate(input, pipeline().lifecycle.install))
       } catch (error) {
-        return { ok: false, message: formatError(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     },
 
@@ -230,7 +231,7 @@ export function createStudioMarketplace(deps: StudioMarketplaceDeps): StudioMark
       try {
         return installed(await installOrUpdate(input, pipeline().lifecycle.update))
       } catch (error) {
-        return { ok: false, message: formatError(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     },
 
@@ -244,7 +245,7 @@ export function createStudioMarketplace(deps: StudioMarketplaceDeps): StudioMark
         if (result.ok) changed()
         return result
       } catch (error) {
-        return { ok: false, message: formatError(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     },
   }
@@ -289,8 +290,4 @@ function invalidVerifyResult(message: string): MarketplacePluginVerifyResult {
 function withoutPin(result: MarketplacePluginVerifyResult): MarketplacePluginVerifyResult {
   const { pin: _pin, ...rest } = result
   return rest
-}
-
-function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

@@ -26,6 +26,7 @@ import {
   type SkillSearchHit,
 } from '../../shared/skills'
 import type { SkillFetch } from './github-tree'
+import { errorMessage } from '../../shared/errors'
 
 /** Verified 2026-07-28: code search 10/min and authenticated only; repo search 30/min authenticated, 10 anonymous. */
 const GITHUB_API_ORIGIN = 'https://api.github.com'
@@ -224,7 +225,7 @@ async function fetchSearch(
   accept: string,
   options: SkillDiscoveryOptions,
 ): Promise<SearchResponse> {
-  const fetcher = options.fetcher ?? defaultFetch
+  const fetcher = options.fetcher ?? fetch
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_DISCOVER_TIMEOUT_MS)
   try {
@@ -246,7 +247,7 @@ async function fetchSearch(
           'unavailable',
           timedOut
             ? copy.main.skills.discover.gitHubDidNotAnswerThe
-            : copy.main.skills.discover.couldNotReachGitHub(error instanceof Error ? error.message : String(error)),
+            : copy.main.skills.discover.couldNotReachGitHub(errorMessage(error)),
         ),
       }
     }
@@ -428,10 +429,4 @@ function repoUrl(repo: string): string {
 
 function isPresent<T>(value: T | null): value is T {
   return value !== null
-}
-
-async function defaultFetch(url: string, init: RequestInit): Promise<Response> {
-  // not-copy: Electron always provides fetch, so only a broken runtime could raise this.
-  if (typeof globalThis.fetch !== 'function') throw new Error('fetch is not available.')
-  return globalThis.fetch(url, init)
 }

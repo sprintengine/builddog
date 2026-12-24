@@ -103,6 +103,7 @@ import {
 } from './sync'
 import { readStudioEnv } from '../../shared/studio-env'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // How many entry documents a scan reads to fill in names and descriptions. The
 // listing is what makes a source browsable, so this runs at scan time and the
@@ -374,7 +375,7 @@ export function createSkillsService(
         })
         return mergedIntoBuiltin ? { ok: true, source, scan, mergedIntoBuiltin: true } : { ok: true, source, scan }
       } catch (error) {
-        const message = describeFetchError(error)
+        const message = errorMessage(error)
         skillSourceLog('source-add', { id, outcome: 'failed', message })
         return { ok: false, message }
       }
@@ -425,7 +426,7 @@ export function createSkillsService(
         await store.putSource(source, scan)
         return { ok: true, source, scan }
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : String(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     },
 
@@ -443,7 +444,7 @@ export function createSkillsService(
       try {
         removed = await store.removeSource(id)
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
+        const message = errorMessage(error)
         skillSourceLog('source-remove', { id, outcome: 'failed', message })
         return { ok: false, message }
       }
@@ -476,7 +477,7 @@ export function createSkillsService(
         } catch (error) {
           // A folder that outgrew the walk's cap since it was added: the reason
           // is the reader's to see, not a rejected IPC call.
-          return { ok: false, message: error instanceof Error ? error.message : String(error) }
+          return { ok: false, message: errorMessage(error) }
         }
       }
       if (source.kind !== 'github') {
@@ -498,7 +499,7 @@ export function createSkillsService(
           const seed = await studioMarketplaceSeed()
           if (seed) return { ok: true, source, scan: seed }
         }
-        return { ok: false, message: describeFetchError(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     },
 
@@ -514,7 +515,7 @@ export function createSkillsService(
         }
         return { ok: true, path: found.file.path, content: bytes.toString('utf8') }
       } catch (error) {
-        return { ok: false, message: describeFetchError(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     },
 
@@ -614,7 +615,7 @@ export function createSkillsService(
         rescan.source = { ...rescan.source, headSha: rescan.source.commitSha, headCheckedAt: new Date().toISOString() }
         await store.putSource(rescan.source, rescan.scan)
       } catch (error) {
-        return { ok: false, message: describeFetchError(error) }
+        return { ok: false, message: errorMessage(error) }
       }
 
       const changes = diffScannedSkills(previous, rescan.scan)
@@ -696,7 +697,7 @@ export function createSkillsService(
     } catch (error) {
       // A failed sync leaves the list exactly as it was and says why, the same
       // rule the repository path follows.
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
+      return { ok: false, message: errorMessage(error) }
     }
     const synced: SkillSource = { ...source, scannedAt: new Date().toISOString() }
     await store.putSource(synced, scan)
@@ -804,7 +805,7 @@ export function createSkillsService(
       await store.putSource(source, nextScan)
       return { ok: true, source, scan: nextScan, plugin: updated }
     } catch (error) {
-      return { ok: false, message: describeFetchError(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   }
 
@@ -987,7 +988,7 @@ export function createSkillsService(
           readFile: (file) => readFileInside(root, join(root, ...file.path.split('/'))),
         }
       } catch (error) {
-        return { ok: false, message: describeFetchError(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     }
     if (bytesRepo === '' || splitSkillRepo(bytesRepo) === null) {
@@ -1012,7 +1013,7 @@ export function createSkillsService(
         },
       }
     } catch (error) {
-      return { ok: false, message: describeFetchError(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   }
 
@@ -1318,7 +1319,7 @@ function apiSkillRepoReader(github: SkillGithubOptions): SkillRepoReader {
 function linkedPluginReaderOver(context: RepoContext): LinkedPluginRepoReader {
   const { reader, transport } = context
   const rethrow = (error: unknown): never => {
-    throw new LinkedPluginReadError(describeFetchError(error), linkedFailureKind(error, transport))
+    throw new LinkedPluginReadError(errorMessage(error), linkedFailureKind(error, transport))
   }
   return {
     resolveCommit: (repo, ref) => reader.resolveCommit(repo, ref).catch(rethrow),
@@ -1518,11 +1519,6 @@ function linkedFailureKind(error: unknown, transport: SkillRepoTransport): 'rate
   if (!(error instanceof SkillFetchError)) return 'unreadable'
   if (error.rateLimit?.exhausted === true) return 'rate-limited'
   return error.statusCode === undefined ? 'offline' : 'unreadable'
-}
-
-function describeFetchError(error: unknown): string {
-  if (error instanceof SkillFetchError) return error.message
-  return error instanceof Error ? error.message : String(error)
 }
 
 type InstalledPluginRecordShape = import('../../shared/electron-api').InstalledPluginRecord

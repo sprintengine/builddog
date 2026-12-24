@@ -59,6 +59,7 @@ import { runGitCommand } from '../git-utils'
 import { CLAUDE_SETTINGS_RELATIVE_PATH } from './install-plugin'
 import { isRecord } from '../../shared/records'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The plugin's id — the directory it lives in, and the name in its manifest.
 // Declared in shared/ because the catalogues need it too (they must not offer
@@ -278,7 +279,7 @@ export async function readStudioPluginTemplate(
   } catch (error) {
     return {
       ok: false,
-      message: copy.main.skills.studioPlugin.theBuildDogPluginManifestIsNotValidJSON(describe(error)),
+      message: copy.main.skills.studioPlugin.theBuildDogPluginManifestIsNotValidJSON(errorMessage(error)),
     }
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
@@ -358,7 +359,7 @@ export async function materialiseStudioPluginInto(input: {
     return { ok: true, root: destination }
   } catch (error) {
     await rm(staging, { recursive: true, force: true }).catch(() => undefined)
-    return { ok: false, message: copy.main.skills.studioPlugin.theBuildDogPluginCouldNot(describe(error)) }
+    return { ok: false, message: copy.main.skills.studioPlugin.theBuildDogPluginCouldNot(errorMessage(error)) }
   }
 }
 
@@ -617,7 +618,7 @@ export async function installStudioPlugin(options: StudioPluginInstallOptions): 
       await mkdir(dirname(options.tokens.agentStateReporterPath), { recursive: true })
       await copyFile(options.agentStateReporterSourcePath, options.tokens.agentStateReporterPath)
     } catch (error) {
-      return { ok: false, message: copy.main.skills.studioPlugin.theAgentStateReporterCould(describe(error)) }
+      return { ok: false, message: copy.main.skills.studioPlugin.theAgentStateReporterCould(errorMessage(error)) }
     }
   }
 
@@ -699,7 +700,7 @@ export async function installStudioPlugin(options: StudioPluginInstallOptions): 
         })
       } catch (error) {
         // not-copy: The only caller writes these warnings to the diagnostics log file, which no window shows.
-        warnings.push(`The agent-state hook could not be registered: ${describe(error)}`)
+        warnings.push(`The agent-state hook could not be registered: ${errorMessage(error)}`)
       }
     }
   }
@@ -937,7 +938,7 @@ async function readJsonObject(
     raw = await readFile(path, 'utf8')
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ok: true, value: {}, raw: '' }
-    return { ok: false, message: copy.main.skills.studioPlugin.couldNotBeRead(path, describe(error)) }
+    return { ok: false, message: copy.main.skills.studioPlugin.couldNotBeRead(path, errorMessage(error)) }
   }
   if (raw.trim() === '') return { ok: true, value: {}, raw }
   try {
@@ -947,7 +948,7 @@ async function readJsonObject(
   } catch (error) {
     // A file that does not parse is someone's work in progress; writing over it
     // would destroy whatever they were typing.
-    return { ok: false, message: copy.main.skills.studioPlugin.isNotValidJSONSo(path, describe(error)) }
+    return { ok: false, message: copy.main.skills.studioPlugin.isNotValidJSONSo(path, errorMessage(error)) }
   }
 }
 
@@ -969,10 +970,6 @@ async function writeJsonObject(
     await rename(temp, path)
     return { ok: true }
   } catch (error) {
-    return { ok: false, message: copy.main.skills.studioPlugin.couldNotBeWritten(path, describe(error)) }
+    return { ok: false, message: copy.main.skills.studioPlugin.couldNotBeWritten(path, errorMessage(error)) }
   }
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

@@ -13,6 +13,7 @@ import { detectCli, detectCliBatch, invalidateLoginShellPath, resolveInstallPlat
 import { userShellProbeSupported } from './login-shell-path'
 import { runtimeHostId, type ExecutionHostId } from '../shared/execution-host'
 import { listPluginRegistryEntries } from './plugin-registry-instance'
+import { errorMessage } from '../shared/errors'
 
 // Binary detection starts a process per installed CLI (its `--version`), on
 // macOS and Linux after one login shell per app session has said what PATH the
@@ -269,7 +270,7 @@ function probeFailure(
     version: null,
     resolvedPath: null,
     hostId: runtimeHostId(runtime),
-    error: error instanceof Error ? error.message : String(error),
+    error: errorMessage(error),
   }
 }
 

@@ -46,6 +46,7 @@ import { LAUNCH_SKILL_COPY_MARKER } from './launch-integration'
 import { ledgerKey, type IntegrationLedger, type IntegrationLedgerEntry } from './ledger'
 import { removeMarkedBlock, WORKTREE_EXCLUDE_FILE, WORKTREE_EXCLUDE_START } from './worktree-exclude'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 type RunGit = (cwd: string, args: string[]) => Promise<GitCommandResult>
 
@@ -273,10 +274,6 @@ const COMMITTED_TEXT: Partial<Record<LedgerKind, readonly string[]>> = {
   'mcp-approval': [STUDIO_MCP_SERVER_ID],
 }
 
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 /**
  * Whether git tracks a file, or anything inside a directory. Fails closed: an
  * answer other than "not a repository" or an empty listing counts as tracked,
@@ -332,7 +329,7 @@ async function editJson(
     try {
       raw = await readFile(path, 'utf8')
     } catch (error) {
-      return (error as NodeJS.ErrnoException).code === 'ENOENT' ? skip(ALREADY_GONE) : skip(message(error))
+      return (error as NodeJS.ErrnoException).code === 'ENOENT' ? skip(ALREADY_GONE) : skip(errorMessage(error))
     }
     let parsed: unknown
     try {
@@ -738,7 +735,7 @@ export async function removeIntegrations(
       try {
         result = await removeEntry(entry, deps, options)
       } catch (error) {
-        result = { status: 'failed', reason: message(error) }
+        result = { status: 'failed', reason: errorMessage(error) }
       }
     }
     const item = toItem(entry)

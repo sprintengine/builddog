@@ -23,6 +23,7 @@ import { runtimeHostId, type ExecutionHostId } from '../shared/execution-host'
 import type { CliModelDiscoveryInput } from '../shared/ipc/cli-model-discovery'
 import { copy } from '../shared/copy'
 import { discoverAndBroadcastCliModels } from './model-discovery/discovery-pass'
+import { errorMessage } from '../shared/errors'
 
 type Runtime = Partial<CliRuntimeSettings> | undefined
 
@@ -162,7 +163,7 @@ export function createCliRuntimes(
             }
           } catch (error) {
             item.state = 'failed'
-            item.error = error instanceof Error ? error.message : String(error)
+            item.error = errorMessage(error)
           }
           tell()
         }
@@ -202,7 +203,7 @@ export function createCliRuntimes(
       try {
         return await readAdvisories(input)
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : String(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     },
     setVersionChecksEnabled: (enabled) => (options.setChecksEnabled ?? setCliVersionChecksEnabled)(enabled),

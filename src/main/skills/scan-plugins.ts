@@ -49,6 +49,7 @@ import { scanSkillTree, type SkillTreeEntry } from './scan'
 import { isRecord } from '../../shared/records'
 import { mapWithLimit } from '../../shared/concurrency'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 export const CLAUDE_PLUGIN_MANIFEST_PATH = '.claude-plugin/plugin.json'
 export const CLAUDE_MARKETPLACE_MANIFEST_PATH = '.claude-plugin/marketplace.json'
@@ -589,7 +590,7 @@ function hostnameOf(value: string): string {
 }
 
 function describeLinkedFailure(group: { repo: string; sha: string }, error: unknown): string {
-  const detail = error instanceof Error ? error.message : String(error)
+  const detail = errorMessage(error)
   const at = group.sha === '' ? group.repo : `${group.repo} at ${group.sha.slice(0, 7)}`
   return `${at} could not be read: ${detail}`
 }

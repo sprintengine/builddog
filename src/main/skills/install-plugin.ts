@@ -65,6 +65,7 @@ import { installSkill, uninstallSkill, type SkillInstallProvenance } from './ins
 import { installPluginDirectory, uninstallPluginDirectory, type PluginDirectoryFile } from './plugin-directory'
 import { isRecord } from '../../shared/records'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The mapping is shared with the renderer's own "Add this server" row, so both
 // stamp the same provenance; re-exported here because this module was where it
@@ -598,7 +599,7 @@ async function readClaudeSettings(
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ok: true, settings: {} }
     return {
       ok: false,
-      message: copy.main.skills.installPlugin.couldNotBeRead(CLAUDE_SETTINGS_RELATIVE_PATH, describe(error)),
+      message: copy.main.skills.installPlugin.couldNotBeRead(CLAUDE_SETTINGS_RELATIVE_PATH, errorMessage(error)),
     }
   }
   if (raw.trim() === '') return { ok: true, settings: {} }
@@ -613,7 +614,7 @@ async function readClaudeSettings(
     // it would destroy whatever they were typing.
     return {
       ok: false,
-      message: copy.main.skills.installPlugin.isNotValidJSONSo(CLAUDE_SETTINGS_RELATIVE_PATH, describe(error)),
+      message: copy.main.skills.installPlugin.isNotValidJSONSo(CLAUDE_SETTINGS_RELATIVE_PATH, errorMessage(error)),
     }
   }
 }
@@ -631,7 +632,7 @@ async function writeClaudeSettings(
   } catch (error) {
     return {
       ok: false,
-      message: copy.main.skills.installPlugin.couldNotBeWritten(CLAUDE_SETTINGS_RELATIVE_PATH, describe(error)),
+      message: copy.main.skills.installPlugin.couldNotBeWritten(CLAUDE_SETTINGS_RELATIVE_PATH, errorMessage(error)),
     }
   }
 }
@@ -666,8 +667,4 @@ function claudeOnlyComponents(plugin: ScannedPlugin): string {
   if (c.hooks.length > 0) parts.push(copy.main.skills.installPlugin.hooks)
   if (c.lspServers.length > 0) parts.push(copy.main.skills.installPlugin.lspServers)
   return parts.join(', ')
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

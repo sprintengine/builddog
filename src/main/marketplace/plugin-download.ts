@@ -8,6 +8,7 @@ import type { MarketplacePluginEntry } from '../../shared/marketplace'
 import { findMarketplaceResourcePath, type MarketplaceResourceResolver } from './resources'
 import { verifyBundledSkillFolder } from './skill-content'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // Staging a Claude Code plugin's skills for a review or an install. Nothing
 // here touches the network: the skill content ships with the app, beside the
@@ -202,8 +203,8 @@ export async function downloadClaudeCodePluginSource(
     stage = null // ownership transfers to the caller, which removes it
     return result
   } catch (error) {
-    log('claude-plugin:stage-failed', { entryId: entry.id, message: formatError(error) })
-    return { ok: false, sourceUrl, message: formatError(error) }
+    log('claude-plugin:stage-failed', { entryId: entry.id, message: errorMessage(error) })
+    return { ok: false, sourceUrl, message: errorMessage(error) }
   } finally {
     if (stage) await rm(stage, { recursive: true, force: true }).catch(() => undefined)
   }
@@ -231,8 +232,4 @@ async function stagedSkillDirs(skillsRoot: string): Promise<string[]> {
 
 function sha256Hex(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex')
-}
-
-function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

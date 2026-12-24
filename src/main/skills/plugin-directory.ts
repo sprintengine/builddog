@@ -42,6 +42,7 @@ import { DEFAULT_SKILL_INSTALL_MAX_FILES, DEFAULT_SKILL_INSTALL_MAX_TOTAL_BYTES,
 import { isPathStrictlyInside } from '../path-containment'
 import { workspaceStorePath } from '../workspace-store'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 /** Where a source's plugins land inside a workspace's store. */
 export const PLUGIN_STORE_DIR = 'claude-plugins'
@@ -232,7 +233,7 @@ export async function installPluginDirectory(
     return { ok: true, dirName, root: destination, fileCount: options.files.length }
   } catch (error) {
     await rm(`${destination}.${process.pid}.tmp`, { recursive: true, force: true }).catch(() => undefined)
-    return { ok: false, message: error instanceof Error ? error.message : String(error) }
+    return { ok: false, message: errorMessage(error) }
   } finally {
     if (stage) await rm(stage, { recursive: true, force: true }).catch(() => undefined)
   }
@@ -273,7 +274,7 @@ export async function uninstallPluginDirectory(options: {
     return { ok: true, removedPaths: [stored], warnings: [] }
   } catch (error) {
     if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return { ok: true, removedPaths: [], warnings: [] }
-    return { ok: false, message: error instanceof Error ? error.message : String(error) }
+    return { ok: false, message: errorMessage(error) }
   }
 }
 

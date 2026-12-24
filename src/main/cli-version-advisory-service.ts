@@ -49,6 +49,7 @@ import {
 import { planUpdateCommand } from './cli-update-plan'
 import { detectCli } from './cli-runtime-install'
 import { getPluginManifest, listPluginRegistryEntries } from './plugin-registry-instance'
+import { errorMessage } from '../shared/errors'
 
 /** One machine whose CLIs are checked, with each CLI's command on it. */
 export type CliMachine = {
@@ -374,7 +375,7 @@ export async function readCliVersionAdvisories(
     if (changed && options.notify !== false) (options.broadcast ?? service.broadcast)(result)
     return result
   } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : String(error) }
+    return { ok: false, message: errorMessage(error) }
   }
 }
 

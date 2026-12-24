@@ -38,6 +38,7 @@ import { parseSkillRepoRef, resolveSkillRepoCommit, skillRepoName, type SkillGit
 import type { SkillRepoReader, SkillRepoTransport } from './repo-reader'
 import type { SkillSourceStore } from './source-store'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 export type SourceUpdateCheckerDeps = {
   store: SkillSourceStore
@@ -132,7 +133,7 @@ export function createSourceUpdateChecker(deps: SourceUpdateCheckerDeps): Source
       try {
         headSha = await resolveHead(source, token)
       } catch (error) {
-        failures.push({ sourceId: source.id, message: error instanceof Error ? error.message : String(error) })
+        failures.push({ sourceId: source.id, message: errorMessage(error) })
         continue
       }
       // Read again after the round trip: a check takes seconds across several

@@ -22,6 +22,7 @@ import { isPathStrictlyInside } from '../path-containment'
 import { skillDirStaysInRoot } from './skill-dir-containment'
 import { copyConfinedDirectory, realFolderPath } from '../confined-file'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 /** Reads one file's bytes from whichever source the skill came from. */
 type SkillFileReader = (file: SkillFileRef) => Promise<Buffer>
@@ -284,7 +285,7 @@ export async function installSkill(options: InstallSkillOptions): Promise<SkillI
       fileCount: plan.files.length,
     }
   } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : String(error) }
+    return { ok: false, message: errorMessage(error) }
   } finally {
     if (stage) await rm(stage, { recursive: true, force: true }).catch(() => undefined)
   }
@@ -333,7 +334,7 @@ export async function uninstallSkill(options: {
       removedPaths.push(path)
     } catch (error) {
       if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') continue
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   }
   return { ok: true, dirName, removedPaths }
