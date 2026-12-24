@@ -8,6 +8,7 @@ import { normalizeTailnetScopes, type TailnetScope } from '../../../shared/tailn
 import type { MeshConnection } from '../../../shared/tailnet-mesh'
 import { isRecord } from '../../../shared/records'
 import { isEnvironmentId } from '../../../../packages/studio-protocol/src/environment'
+import { errorMessage } from '../../../shared/errors'
 
 // The tokens THIS machine holds for OTHER machines.
 //
@@ -123,7 +124,7 @@ export function createTailnetMeshStore(options: {
       (error: unknown) => {
         sealing.delete(entry)
         options.log?.(
-          `Could not seal the token for ${entry.machineName}, so its pairing lasts until the app quits: ${message(error)}`,
+          `Could not seal the token for ${entry.machineName}, so its pairing lasts until the app quits: ${errorMessage(error)}`,
         )
       },
     )
@@ -147,7 +148,7 @@ export function createTailnetMeshStore(options: {
     } catch (error) {
       // Diagnostics only. Losing a last-connected timestamp must not fail the
       // browse a person is waiting on.
-      options.log?.(`Could not write the paired machines (${context}): ${message(error)}`)
+      options.log?.(`Could not write the paired machines (${context}): ${errorMessage(error)}`)
     }
   }
 
@@ -290,7 +291,7 @@ function openToken(sealed: string, cipher: SecretCipher | null, log?: (message: 
     const token = cipher.open(Buffer.from(sealed, 'base64'))
     return token.length > 0 ? token : null
   } catch (error) {
-    log?.(`Could not open a sealed token of a paired machine; it is kept for a later launch: ${message(error)}`)
+    log?.(`Could not open a sealed token of a paired machine; it is kept for a later launch: ${errorMessage(error)}`)
     return null
   }
 }
@@ -339,8 +340,4 @@ const PAIRED_VIA: ReadonlySet<string> = new Set(['link', 'request', 'reverse', '
 
 function readPairedVia(value: unknown): MeshConnection['pairedVia'] {
   return typeof value === 'string' && PAIRED_VIA.has(value) ? (value as MeshConnection['pairedVia']) : 'unknown'
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

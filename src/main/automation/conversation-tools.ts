@@ -55,6 +55,7 @@ import {
 import { copy } from '../../shared/copy'
 import type { ConversationImageAttachment } from '../../../packages/conversation-timeline/src/attachments'
 import { readImages } from './conversation-images'
+import { errorMessage } from '../../shared/errors'
 
 /**
  * Starting a chat is a mutation: audited, and on the tailnet it needs
@@ -670,7 +671,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
             const started = deps.createInContainer(input).catch((error: unknown): ContainerChatOutcome => ({
               ok: false,
               code: 'conversation_start_failed',
-              message: error instanceof Error ? error.message : String(error),
+              message: errorMessage(error),
             }))
             pending = started
             containerCreates.set(key, started)
@@ -721,7 +722,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
             const prompt = typeof args.prompt === 'string' ? args.prompt : null
             projectlessFolder = await (deps.makeProjectlessFolder ?? createProjectlessChatFolder)(prompt)
           } catch (error) {
-            const message = error instanceof Error ? error.message : String(error)
+            const message = errorMessage(error)
             return toolError('launch_failed', copy.main.automation.conversationTools.theChatsFolderCouldNot(message))
           }
         }

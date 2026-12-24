@@ -64,6 +64,7 @@ import type { TerminalOutputTail } from '../terminal-output-tail'
 import { terminalPlainText } from './terminal-plain-text'
 import type { MachineSchedule, MachineScheduleAction, MachineSchedules } from '../../shared/machine-schedules'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The automation tool surface: agent.launch / agent.status, the terminals,
 // scheduled agents and the extensions this desktop runs. (The
@@ -654,7 +655,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       }
       record.starting = true
       const launched = await startConfiguredAgent({ ...plan, agentId }, worktree).catch((error: unknown) =>
-        failure('launch_failed', error instanceof Error ? error.message : String(error)),
+        failure('launch_failed', errorMessage(error)),
       )
       if ('content' in launched) {
         const error = (launched.structuredContent as { error?: { code?: string; message?: string } } | undefined)?.error
@@ -1875,8 +1876,7 @@ export function createExtensionReadTools(backends: ExtensionReadBackends): McpTo
     } catch (error) {
       // The bundled half of the answer is still exact; say what is missing
       // rather than pretending no third-party module is installed.
-      thirdPartyUnavailable =
-        error instanceof Error ? error.message : copy.main.automation.automationTools.theInstalledExtensionFolderCould
+      thirdPartyUnavailable = errorMessage(error, copy.main.automation.automationTools.theInstalledExtensionFolderCould)
     }
     const installedById = new Map((installed?.modules ?? []).map((module) => [module.manifest.id, module] as const))
     const records: ModuleRecord[] = snapshot.modules.map((entry) => {

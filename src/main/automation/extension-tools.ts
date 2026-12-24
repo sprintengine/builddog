@@ -14,6 +14,7 @@ import {
 import { toolError, type McpToolRegistration, type McpToolResult } from '../../shared/modules/mcp-tools'
 import type { createExtensionScaffoldHandlers } from '../extension-scaffold'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // How an agent builds a BuildDog extension: `extension.create`
 // makes the project, and `extension.guide` is the manual, a topic at a time.
@@ -88,10 +89,7 @@ function readTopic(deps: ExtensionToolsDeps, id: string): string | McpToolResult
   } catch (error) {
     return toolError(
       'guide_unavailable',
-      copy.main.automation.extensionTools.theExtensionGuideCouldNot(
-        deps.guideRoot(),
-        error instanceof Error ? error.message : String(error),
-      ),
+      copy.main.automation.extensionTools.theExtensionGuideCouldNot(deps.guideRoot(), errorMessage(error)),
     )
   }
 }

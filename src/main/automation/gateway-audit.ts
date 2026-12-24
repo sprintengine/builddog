@@ -4,6 +4,7 @@ import { join } from 'path'
 
 import { isStudioBuiltInToolset } from '../../../packages/studio-protocol/src/public'
 import type { McpConnectionMetadata, McpToolResult } from './mcp-socket-server'
+import { errorMessage } from '../../shared/errors'
 
 /** The client that ran a client tool: who answered for the agent. */
 export type GatewayAuditServedBy = { clientId: string; clientName: string; instanceId: string; kind: string }
@@ -207,12 +208,12 @@ export function createGatewayAuditStore(options: {
         }
         line = `${JSON.stringify(record)}\n`
       } catch (error) {
-        options.log?.(`BuildDog MCP mutation audit write failed: ${message(error)}`)
+        options.log?.(`BuildDog MCP mutation audit write failed: ${errorMessage(error)}`)
         return
       }
       queue = queue.then(() =>
         writeLine(line).catch(async (error: unknown) => {
-          options.log?.(`BuildDog MCP mutation audit write failed: ${message(error)}`)
+          options.log?.(`BuildDog MCP mutation audit write failed: ${errorMessage(error)}`)
           // Drop the stream: the next record reopens it rather than writing
           // into one that has already failed.
           await closeStream().catch(() => undefined)
@@ -362,8 +363,4 @@ async function rotate(path: string, backups: number): Promise<void> {
     await rename(`${path}.${index}`, `${path}.${index + 1}`).catch(() => undefined)
   }
   await rename(path, `${path}.1`).catch(() => undefined)
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

@@ -16,6 +16,7 @@ import {
 import { asRecord } from '../../../shared/records'
 import { isEnvironmentId } from '../../../../packages/studio-protocol/src/environment'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // The outbound client for tailnet remote control: the half that DIALS
 // another machine's listener. Everything else under `tailnet/` answers calls;
@@ -170,7 +171,7 @@ export async function pairWithMachine(input: {
       code: 'unreachable',
       message: copy.main.automation.tailnet.tailnetRemoteClient.couldNotReach(
         formatTailnetEndpoint(input.endpoint),
-        message(error),
+        errorMessage(error),
       ),
     }
   }
@@ -236,7 +237,7 @@ export async function requestPairingFromMachine(input: {
       code: 'unreachable',
       message: copy.main.automation.tailnet.tailnetRemoteClient.couldNotReach(
         formatTailnetEndpoint(input.endpoint),
-        message(error),
+        errorMessage(error),
       ),
     }
   }
@@ -299,7 +300,7 @@ export async function collectPairingFromMachine(input: {
       code: 'unreachable',
       message: copy.main.automation.tailnet.tailnetRemoteClient.couldNotReach(
         formatTailnetEndpoint(input.endpoint),
-        message(error),
+        errorMessage(error),
       ),
     }
   }
@@ -408,7 +409,10 @@ export async function readRemoteIdentity(input: {
 const UNAUTHORIZED_MESSAGE = copy.main.automation.tailnet.tailnetRemoteClient.thatMachineNoLongerAccepts
 
 function describeUnreachable(endpoint: TailnetEndpoint, error: unknown): string {
-  return copy.main.automation.tailnet.tailnetRemoteClient.didNotAnswer(formatTailnetEndpoint(endpoint), message(error))
+  return copy.main.automation.tailnet.tailnetRemoteClient.didNotAnswer(
+    formatTailnetEndpoint(endpoint),
+    errorMessage(error),
+  )
 }
 
 function readScopes(value: unknown): TailnetScope[] {
@@ -417,8 +421,4 @@ function readScopes(value: unknown): TailnetScope[] {
 
 function isPort(value: number): boolean {
   return Number.isInteger(value) && value > 0 && value <= 65535
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

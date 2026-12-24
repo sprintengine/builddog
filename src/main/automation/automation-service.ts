@@ -26,6 +26,7 @@ import { createTailnetMeshService, type TailnetMeshService } from './tailnet/tai
 import { createTailnetRemoteService, type TailnetRemoteService } from './tailnet/tailnet-service'
 import type { TailnetContainerRelay, TailnetStudioHost } from './tailnet/tailnet-studio-endpoint'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // Owns the always-on Studio MCP gateway lifecycle, local socket endpoint, and
 // discovery files external clients read to find it. Nothing turns the gateway off.
@@ -99,10 +100,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
         listener(value)
       } catch (error) {
         // not-copy: this warning goes only to the diagnostics log file, which no window shows.
-        warn(
-          'Tailnet remote control',
-          `A change could not be delivered: ${error instanceof Error ? error.message : String(error)}`,
-        )
+        warn('Tailnet remote control', `A change could not be delivered: ${errorMessage(error)}`)
       }
     }
   }
@@ -280,7 +278,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
       // socket while status incorrectly reports stopped.
       await next.stop().catch(() => {})
       removeServerInfo(userDataDir)
-      lastError = copy.main.automation.automationService.automationServerFailedToStart(message(error))
+      lastError = copy.main.automation.automationService.automationServerFailedToStart(errorMessage(error))
       // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       warn('Automation server start failed', lastError)
     }
@@ -330,7 +328,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
       }
       httpError = null
     } catch (error) {
-      httpError = copy.main.automation.automationService.theHTTPEndpointDidNot2(message(error))
+      httpError = copy.main.automation.automationService.theHTTPEndpointDidNot2(errorMessage(error))
       // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       warn('BuildDog MCP over HTTP', httpError)
     }
@@ -375,7 +373,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
       try {
         await current.stop()
       } catch (error) {
-        lastError = copy.main.automation.automationService.automationServerFailedToStop(message(error))
+        lastError = copy.main.automation.automationService.automationServerFailedToStop(errorMessage(error))
         // not-copy: this warning goes only to the diagnostics log file, which no window shows.
         warn('Automation server stop failed', lastError)
       }
@@ -539,8 +537,4 @@ function removeServerInfo(userDataDir: string): void {
   } catch {
     // Best-effort: a stale info file is detectable via its recorded pid.
   }
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

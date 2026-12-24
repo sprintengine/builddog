@@ -2,6 +2,7 @@ import { isAbsolute } from 'node:path'
 
 import { isGuestDevice, toolError, toolSuccess, type McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // `visual.extension_shot`: a picture of one of an extension's surfaces as
 // Studio draws it, for its author and their agent (`builddog-extension
@@ -96,7 +97,7 @@ export function createExtensionShotTool(
         })
         return toolSuccess(result)
       } catch (error) {
-        return toolError('shot_failed', error instanceof Error ? error.message : String(error))
+        return toolError('shot_failed', errorMessage(error))
       }
     },
   }

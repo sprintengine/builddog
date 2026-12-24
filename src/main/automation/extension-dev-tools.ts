@@ -27,6 +27,7 @@ import type { ModuleLifecycle } from '../modules/module-lifecycle'
 import { extensionDevEvents, type ExtensionDevEvents } from '../../server/extensions/dev/dev-events'
 import type { SurfacePanelHub } from '../../server/extensions/surfaces/surface-hub'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The extension dev loop, as tools on the Studio's gateway: what
 // `builddog-extension dev …` calls over the local socket, and what an
@@ -494,7 +495,7 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
           ])
           return toolSuccess({ moduleId, point, answer: answer ?? null })
         } catch (error) {
-          return toolError('extension_hook_failed', error instanceof Error ? error.message : String(error))
+          return toolError('extension_hook_failed', errorMessage(error))
         }
       },
     },

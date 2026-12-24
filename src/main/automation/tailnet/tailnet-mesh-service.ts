@@ -45,6 +45,7 @@ import {
   type RemoteIdentity,
 } from './tailnet-remote-client'
 import { powerActivity, type PowerActivity } from '../../power-activity'
+import { errorMessage } from '../../../shared/errors'
 
 // The Mesh: this Studio driving other machines.
 //
@@ -377,7 +378,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
         code: 'pairing_not_saved',
         message: copy.server.tailnetMesh.pairedWithButTheCredential(
           formatTailnetEndpoint(parsed.endpoint),
-          message(error),
+          errorMessage(error),
         ),
       }
     }
@@ -423,7 +424,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
       try {
         options.revokeReverseDevice?.(request.reverse.deviceId)
       } catch (error) {
-        options.log?.(`Could not revoke reverse device ${request.reverse.deviceId}: ${message(error)}`)
+        options.log?.(`Could not revoke reverse device ${request.reverse.deviceId}: ${errorMessage(error)}`)
       }
     }
   }
@@ -496,7 +497,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
         // the device exists over there now, and nothing here can name it. The
         // reverse device stays, though — the other machine now holds its token
         // and will list it, so it must be revocable by name here.
-        const detail = copy.server.tailnetMesh.approvedTheRequestButThe(request.view.machineName, message(error))
+        const detail = copy.server.tailnetMesh.approvedTheRequestButThe(request.view.machineName, errorMessage(error))
         endRequest(request, true, { ok: false, code: 'pairing_not_saved', message: detail })
         announceRequest(request, 'failed', { detail })
         return
@@ -675,7 +676,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
         pairedVia: 'reverse',
       })
     } catch (error) {
-      options.log?.(`Could not keep the reverse pairing from ${input.askerName}: ${message(error)}`)
+      options.log?.(`Could not keep the reverse pairing from ${input.askerName}: ${errorMessage(error)}`)
       return null
     }
     if (existing) {
@@ -711,7 +712,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
         pairedVia: 'introduction',
       })
     } catch (error) {
-      options.log?.(`Could not keep the introduction to ${introduction.machineName}: ${message(error)}`)
+      options.log?.(`Could not keep the introduction to ${introduction.machineName}: ${errorMessage(error)}`)
       return null
     }
     // What the introducing machine said the place is, until the machine answers for itself.
@@ -802,7 +803,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
           try {
             listener(connection.id)
           } catch (error) {
-            options.log?.(`A listener to a reachable machine failed: ${message(error)}`)
+            options.log?.(`A listener to a reachable machine failed: ${errorMessage(error)}`)
           }
         }
         // The answer is in: a check asked from here on is a new one, not a
@@ -1018,7 +1019,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
         try {
           listener(removed)
         } catch (error) {
-          options.log?.(`A listener to a forgotten pairing failed: ${message(error)}`)
+          options.log?.(`A listener to a forgotten pairing failed: ${errorMessage(error)}`)
         }
       }
     }
@@ -1067,7 +1068,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
         } catch (error) {
           // The outbound half is still worth ending: half a pairing removed is
           // better than none, and the caller sees which half by the nulls.
-          options.log?.(`Could not revoke device ${deviceId}: ${message(error)}`)
+          options.log?.(`Could not revoke device ${deviceId}: ${errorMessage(error)}`)
         }
       }
       const forgotten = connectionId ? forgetConnection(connectionId) : null
@@ -1137,8 +1138,4 @@ function defaultDeviceName(): string {
   } catch {
     return ''
   }
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

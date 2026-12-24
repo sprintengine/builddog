@@ -31,6 +31,7 @@ import { gatewayConversation } from '../../server/tools/client-tool-gateway'
 import { createDraftRuns } from '../ipc/text-generation-draft'
 import type { DraftInputOutcome } from '../pull-request-create'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The chat's "Create PR" on the machine that holds the chat (owner ruling
 // 2026-10-18: apart from the machine's mark, a remote chat looks and behaves
@@ -203,10 +204,6 @@ function pinArg(args: Record<string, unknown>): { pin: PullRequestCheckoutPin | 
 
 const isResult = (value: object): value is McpToolResult => 'content' in value
 
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 /** A chat a step cannot run for here: no such chat, or no checkout of it on this machine. */
 export type ChatPullRequestRefusal = { ok: false; refused: { code: string; message: string } }
 
@@ -287,7 +284,7 @@ export function createConversationPullRequests(deps: ConversationPullRequestTool
       if (isChatPullRequestRefusal(chat)) return chat
       return deps.creator
         .push(chat.root, pin)
-        .catch((error: unknown): PushForPullRequestOutcome => ({ ok: false, message: describe(error) }))
+        .catch((error: unknown): PushForPullRequestOutcome => ({ ok: false, message: errorMessage(error) }))
     },
     async create(key, input, pin) {
       const chat = checkout(key)
@@ -298,13 +295,13 @@ export function createConversationPullRequests(deps: ConversationPullRequestTool
       }
       const outcome = await deps.creator
         .create(chat.root, text, pin)
-        .catch((error: unknown): CreatePullRequestOutcome => ({ ok: false, message: describe(error) }))
+        .catch((error: unknown): CreatePullRequestOutcome => ({ ok: false, message: errorMessage(error) }))
       if (!outcome.ok || outcome.kind !== 'created') return outcome
       // Recorded here, where the chat's record is; a failure to record is
       // said with the address, since the pull request exists either way.
       const linked = await deps
         .link({ conversation: key, url: outcome.url, title: text.title })
-        .catch((error: unknown) => ({ ok: false as const, message: describe(error) }))
+        .catch((error: unknown) => ({ ok: false as const, message: errorMessage(error) }))
       return {
         ...outcome,
         recorded: linked.ok,

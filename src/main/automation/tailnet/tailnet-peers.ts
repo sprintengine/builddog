@@ -9,6 +9,7 @@ import { runTailscale } from './tailscale-cli'
 import { isRecord } from '../../../shared/records'
 import { mapWithLimit } from '../../../shared/concurrency'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // Which machines are on this tailnet, and which of them answer as a Studio.
 //
@@ -115,7 +116,10 @@ export function parseTailscaleStatus(raw: string): ParsedStatus {
   try {
     parsed = JSON.parse(raw)
   } catch (error) {
-    return { ok: false, reason: copy.main.automation.tailnet.tailnetPeers.tailscaleReportedAStatusThis(message(error)) }
+    return {
+      ok: false,
+      reason: copy.main.automation.tailnet.tailnetPeers.tailscaleReportedAStatusThis(errorMessage(error)),
+    }
   }
   if (!isRecord(parsed)) {
     return { ok: false, reason: copy.main.automation.tailnet.tailnetPeers.tailscaleReportedAStatusThis2 }
@@ -287,8 +291,4 @@ export function readHealthPayload(body: string): TailnetPeerStudio | null {
     transportVersion: transportVersion as number,
     protocolVersions: versions.map((entry) => entry.slice(0, 64)),
   }
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

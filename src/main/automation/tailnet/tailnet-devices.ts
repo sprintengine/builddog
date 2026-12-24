@@ -17,6 +17,7 @@ import {
 } from '../../../shared/tailnet'
 import { isRecord } from '../../../shared/records'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // Possession-based device pairing for the tailnet listener (epic Decision 3).
 //
@@ -399,7 +400,7 @@ export function createTailnetDeviceStore(options: {
         try {
           listener(deviceId)
         } catch (error) {
-          options.log?.(`Tailnet revoke listener threw: ${message(error)}`)
+          options.log?.(`Tailnet revoke listener threw: ${errorMessage(error)}`)
         }
       }
     return [...gone]
@@ -566,7 +567,7 @@ export function createTailnetDeviceStore(options: {
       } catch (error) {
         // Held in memory for this run regardless. A binding that did not reach
         // disk is made again on the next launch's first call.
-        options.log?.(`Tailnet device binding write failed: ${message(error)}`)
+        options.log?.(`Tailnet device binding write failed: ${errorMessage(error)}`)
       }
       return { ok: true }
     },
@@ -605,7 +606,7 @@ export function createTailnetDeviceStore(options: {
         try {
           listener(updated)
         } catch (error) {
-          options.log?.(`Tailnet scope listener threw: ${message(error)}`)
+          options.log?.(`Tailnet scope listener threw: ${errorMessage(error)}`)
         }
       }
       return updated
@@ -638,7 +639,7 @@ export function createTailnetDeviceStore(options: {
       } catch (error) {
         // Diagnostics, not authorization: a failed write must not fail the
         // request the device is making.
-        options.log?.(`Tailnet device last-seen write failed: ${message(error)}`)
+        options.log?.(`Tailnet device last-seen write failed: ${errorMessage(error)}`)
       }
     },
 
@@ -899,7 +900,7 @@ export function createTailnetDeviceStore(options: {
         try {
           persist()
         } catch (error) {
-          options.log?.(`Tailnet device binding write failed: ${message(error)}`)
+          options.log?.(`Tailnet device binding write failed: ${errorMessage(error)}`)
         }
       }
       pairRequests.delete(id)
@@ -1073,8 +1074,4 @@ function originOf(origin: TailnetDeviceOrigin): TailnetDeviceOrigin {
   return origin.kind === 'introduced' && origin.introducer
     ? { kind: origin.kind, by, introducer: origin.introducer.slice(0, 120) }
     : { kind: origin.kind, by }
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

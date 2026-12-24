@@ -88,6 +88,7 @@ import {
   type PerMessageDeflate,
 } from './websocket-deflate'
 import { copy as appCopy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // The opt-in tailnet listener: the same ~60-tool gateway surface the local
 // socket serves, reachable from another machine on the tailnet.
@@ -420,7 +421,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
         options.fileUploads?.forgetDevice(tailnetStudioClientId(deviceId))
         options.fileUploads?.forgetDevice(deviceId)
       } catch (error) {
-        options.log?.(`tailnet uploads of a removed device were not removed: ${message(error)}`)
+        options.log?.(`tailnet uploads of a removed device were not removed: ${errorMessage(error)}`)
       }
     })
     // A narrowed grant needs no push to the RPC stream or the Studio socket:
@@ -438,7 +439,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
   function createListener(via: TailnetListenerKind): Server {
     const next = createServer((request, response) => {
       void handleRequest(request, response, via).catch((error) => {
-        options.log?.(`tailnet gateway request failed: ${message(error)}`)
+        options.log?.(`tailnet gateway request failed: ${errorMessage(error)}`)
         writeJson(response, 500, {
           error: {
             code: 'internal_error',
@@ -449,7 +450,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     })
     next.on('upgrade', (request, socket, head) => {
       void handleUpgrade(request, socket, head, via).catch((error) => {
-        options.log?.(`tailnet gateway upgrade failed: ${message(error)}`)
+        options.log?.(`tailnet gateway upgrade failed: ${errorMessage(error)}`)
         rejectUpgrade(socket, 500, 'internal_error')
       })
     })
@@ -1075,12 +1076,12 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       if (outcome.kind === 'error') return jsonRpcErrorResponse(id, outcome.code, outcome.errorMessage)
       return { jsonrpc: '2.0', id, result: outcome.value }
     } catch (error) {
-      options.log?.(`tailnet tool dispatch threw: ${message(error)}`)
+      options.log?.(`tailnet tool dispatch threw: ${errorMessage(error)}`)
       if (isNotification) return null
       return jsonRpcErrorResponse(
         id,
         JSONRPC_INTERNAL_ERROR,
-        appCopy.main.automation.tailnet.tailnetGatewayServer.internalError(message(error)),
+        appCopy.main.automation.tailnet.tailnetGatewayServer.internalError(errorMessage(error)),
       )
     }
   }
@@ -1409,7 +1410,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
             return handleStreamMessage(session, text)
           })
           .catch((error: unknown) => {
-            options.log?.(`tailnet stream message failed: ${message(error)}`)
+            options.log?.(`tailnet stream message failed: ${errorMessage(error)}`)
           })
           .finally(() => {
             session.queued -= 1
@@ -1608,7 +1609,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     }
     const minted = await relay
       .ticket(environmentId, { deviceId: device.id, name: device.name, ...grant })
-      .catch((error: unknown) => ({ ok: false as const, code: 'unavailable', message: message(error) }))
+      .catch((error: unknown) => ({ ok: false as const, code: 'unavailable', message: errorMessage(error) }))
     if (!minted.ok) {
       writeJson(response, minted.code === 'unknown_route' ? 404 : 503, {
         error: { code: minted.code, message: minted.message },
@@ -1678,7 +1679,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       stream = await relay.open(environmentId)
     } catch (error) {
       relaySockets.delete(entry)
-      options.log?.(`tailnet carry to ${environmentId} did not open: ${message(error)}`)
+      options.log?.(`tailnet carry to ${environmentId} did not open: ${errorMessage(error)}`)
       return rejectUpgrade(socket, 503, 'environment_unavailable')
     }
     // Revoked, or gone, while it opened.
@@ -1943,7 +1944,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
         chunks.push(buffer)
       }
     } catch (error) {
-      writeJson(response, 400, { error: { code: 'body_read_failed', message: message(error) } })
+      writeJson(response, 400, { error: { code: 'body_read_failed', message: errorMessage(error) } })
       return undefined
     }
     if (response.headersSent) return undefined
@@ -2290,8 +2291,4 @@ function parseUrl(url: string | undefined): URL {
   } catch {
     return new URL('/', 'http://tailnet.invalid')
   }
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
