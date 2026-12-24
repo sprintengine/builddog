@@ -12714,13 +12714,13 @@ export const en = {
       secureStorageIsUnavailableSo:
         'BuildDog can’t save this safely on this computer, so it will forget it when you quit.',
     },
-    // src/renderer/src/components/settings/settingsRegistry.ts
     // src/renderer/src/components/settings/SettingsSearchField.tsx
     settingsSearch: {
       search: 'Search',
       searchSettings: 'Search settings',
       noSettingsFound: 'No settings found',
     },
+    // src/renderer/src/components/settings/SettingsPanel.tsx
     settingsRegistry: {
       keepRunningWhenTheLast: 'Keep running when the last window closes',
       pauseIdleTerminalsAfter: 'Pause idle terminals after',

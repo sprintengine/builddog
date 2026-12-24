@@ -1,13 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useMemo, useState } from 'react'
 
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { showToast } from '../../store/toastStore'
 import { formatRelativeMsAgo } from '../../utils/relativeTime'
-import { Checkbox, EmptyState, GhostButton, Input, OutlineButton, Tooltip } from '../ui'
+import { Checkbox, EmptyState, GhostButton, OutlineButton, Tooltip } from '../ui'
 import { DangerButton } from '../ui/Buttons'
-import { SettingCard, SettingToggle, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
+import { CommittedNumberInput, SettingCard, SettingToggle, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
 import { settingsPagePartId } from './settingsSections'
-import { isImeKey } from '../../utils/imeKey'
 import {
   MAX_AUTO_SETTLE_AFTER_DAYS,
   MIN_AUTO_SETTLE_AFTER_DAYS,
@@ -24,6 +23,29 @@ import { copy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
 
 const SETTLED_PAGE = 100
+
+/** How many quiet days settle a chat with Auto-settle on. */
+function AutoSettleDaysRow() {
+  const days = normalizeAutoSettleAfterDays(useWorkspaceStore((s) => s.appSettings.autoSettleAfterDays))
+  const setDays = useWorkspaceStore((s) => s.setAutoSettleAfterDays)
+  return (
+    <SettingsRow
+      label={copy.settings.settledChatsSettingsTab.settleAfterQuietDays}
+      help={copy.settings.settledChatsSettingsTab.appliesToChatsWithAutoSettle}
+      htmlFor="auto-settle-after-days"
+    >
+      <CommittedNumberInput
+        id="auto-settle-after-days"
+        min={MIN_AUTO_SETTLE_AFTER_DAYS}
+        max={MAX_AUTO_SETTLE_AFTER_DAYS}
+        value={days}
+        onCommit={setDays}
+      />
+    </SettingsRow>
+  )
+}
+
+const quietDays = (days: number): string => (days === 1 ? 'a day' : `${days} days`)
 
 /**
  * Settings ▸ Chats ▸ Settled chats (owner, 2026-09-28): where a chat goes once
@@ -43,52 +65,6 @@ const SETTLED_PAGE = 100
  * takes every settled chat, the ones folded under "Show more" included, and
  * the confirmation counts them.
  */
-/**
- * How many quiet days settle a chat with Auto-settle on. Typed, and kept on
- * leaving the field or Enter; a blank entry goes back to what is kept, and an
- * out-of-range one to the nearest day in range.
- */
-function AutoSettleDaysRow() {
-  const days = normalizeAutoSettleAfterDays(useWorkspaceStore((s) => s.appSettings.autoSettleAfterDays))
-  const setDays = useWorkspaceStore((s) => s.setAutoSettleAfterDays)
-  const [draft, setDraft] = useState(String(days))
-  useEffect(() => setDraft(String(days)), [days])
-  const commit = () => {
-    const parsed = draft.trim() === '' ? NaN : Number(draft)
-    const next = Number.isFinite(parsed) ? normalizeAutoSettleAfterDays(parsed) : days
-    setDays(next)
-    setDraft(String(next))
-  }
-  return (
-    <SettingsRow
-      label={copy.settings.settledChatsSettingsTab.settleAfterQuietDays}
-      help={copy.settings.settledChatsSettingsTab.appliesToChatsWithAutoSettle}
-      htmlFor="auto-settle-after-days"
-    >
-      <Input
-        id="auto-settle-after-days"
-        type="number"
-        inputMode="numeric"
-        min={MIN_AUTO_SETTLE_AFTER_DAYS}
-        max={MAX_AUTO_SETTLE_AFTER_DAYS}
-        step={1}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (isImeKey(event)) return
-          if (event.key === 'Enter') event.currentTarget.blur()
-        }}
-        size="md"
-        fullWidth={false}
-        className="w-20 text-right tabular-nums"
-      />
-    </SettingsRow>
-  )
-}
-
-const quietDays = (days: number): string => (days === 1 ? 'a day' : `${days} days`)
-
 export function SettledChatsSection({
   onOpenChat,
   onOpenEnvironmentChat,

@@ -78,6 +78,7 @@ import {
   SettingsRow,
   SettingsSectionTitle,
   SettingToggle,
+  CommittedNumberInput,
 } from './SettingsAtoms'
 import {
   resolveVersionControlRow,
@@ -118,7 +119,6 @@ import {
 } from '../AppIcons'
 import { GlobalSurfaceShell } from '../workspace/globalSurface/GlobalSurfaceShell'
 import { useSurfaceBackNav } from '../workspace/globalSurface/surfaceBackNav'
-import { getSettingDescriptor, type SettingDescriptor } from './settingsRegistry'
 import { buildSettingsSearchIndex, searchSettings, spotlightSettings } from './settingsSearch'
 import { SettingsSearchField } from './SettingsSearchField'
 import { TicketTrackerSection } from './TicketTrackerSection'
@@ -129,7 +129,6 @@ import { subscribeAppUpdateState, useAppUpdateStore } from '../../store/appUpdat
 import type { SettingsUpdateBadge } from '../../utils/settingsUpdateBadges'
 import { sourceUpdateCadenceLine, type SkillRepoTransport } from '../../../../shared/skills'
 import { clientSupports, hostPlatform } from '../../clientCapabilities'
-import { isImeKey } from '../../utils/imeKey'
 import { ResidentsSettingsTab } from './ResidentsSettingsTab'
 import { DictationSettingsTab } from './DictationSettingsTab'
 import { DogGlyph } from '../dog/DogGlyph'
@@ -278,122 +277,42 @@ function isSettingsTabId(value: unknown): value is SettingsTabId {
   return (SETTINGS_TAB_IDS as readonly unknown[]).includes(value)
 }
 
-// This module used to declare `INPUT_CLASS` and `ROW_INPUT_CLASS` — and so did
-// the Providers page that stood here (a copy of the first) and `ProjectKnowledgeList` (a
-// DIFFERENT field under the second's name: `--bg-surface` and full-width against
-// this one's `--bg-app` and content-sized). All four are `ui/Input` now,
-// in its default material, and the settings inset is its `md` step.
-//
-// What stays here is per-field CONTENT, not chrome. `font-mono` because a row
-// input holds an identifier (a command, a model id, a token) rather than prose,
-// and the two textarea shapes below, which differ by what the author is writing.
-const MONO_FIELD = 'font-mono'
+// `font-mono` because the token field holds an identifier rather than prose.
 // Row controls are sized to their expected content, never stretched to the panel
 // — 240px is the standard row measure. Passed with `fullWidth={false}` because
 // Tailwind resolves two width utilities by stylesheet order, not string order.
 const ROW_FIELD = 'w-60 max-w-full font-mono'
-
-function RegistrySwitchRow({
-  descriptor,
-  checked,
-  onChange,
-  disabled,
-}: {
-  descriptor: SettingDescriptor
-  checked: boolean
-  onChange: (next: boolean) => void
-  disabled?: boolean
-}) {
-  if (descriptor.field.type !== 'switch') return null
-  return <SettingToggle label={descriptor.label} enabled={checked} onChange={onChange} disabled={disabled} />
-}
-
-// One number field of a registry setting. Edits live in local string state so
-// a half-typed or briefly-empty value isn't clamped/rounded out from under the
-// user; the store (which clamps to the field's min/max) is written on blur or
-// Enter. A blank/invalid commit reverts to the persisted value. `labelled` names
-// the field by its descriptor when no row label points at it.
-function CommittedNumberInput({
-  descriptor,
-  value,
-  onCommit,
-  labelled = false,
-}: {
-  descriptor: SettingDescriptor
-  value: number
-  onCommit: (value: number) => void
-  labelled?: boolean
-}) {
-  const [draft, setDraft] = useState<string>(String(value))
-  useEffect(() => {
-    setDraft(String(value))
-  }, [value])
-  if (descriptor.field.type !== 'number') return null
-  const { min, max, step } = descriptor.field
-  const commit = (): void => {
-    // Revert a blank/whitespace field to the persisted value — `Number('')` is 0
-    // (finite), which would otherwise clamp to the field floor rather than
-    // restore what the user had.
-    const parsed = draft.trim() === '' ? NaN : Number(draft)
-    if (!Number.isFinite(parsed)) {
-      setDraft(String(value))
-      return
-    }
-    // Clamp locally with the field's own bounds (they mirror the store
-    // normalizer): when the clamped result equals the stored value the store
-    // write is a no-op — no re-render, no sync effect — so the draft must be
-    // corrected here or it keeps displaying the out-of-range text.
-    const clamped = Math.max(min ?? -Infinity, Math.min(max ?? Infinity, Math.round(parsed)))
-    onCommit(clamped)
-    setDraft(String(clamped))
-  }
-  return (
-    <Input
-      id={descriptor.id}
-      aria-label={labelled ? descriptor.label : undefined}
-      type="number"
-      inputMode="numeric"
-      min={min}
-      max={max}
-      step={step}
-      value={draft}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={commit}
-      onKeyDown={(event) => {
-        if (isImeKey(event)) return
-        if (event.key === 'Enter') event.currentTarget.blur()
-      }}
-      size="md"
-      fullWidth={false}
-      className={`w-20 text-right ${MONO_FIELD}`}
-    />
-  )
-}
 
 // Terminal memory, read as one sentence: "Pause idle terminals after 30
 // minutes, except the 3 most recent". The count of recent terminals that are
 // never paused was a row of its own until Settings was regrouped (owner,
 // 2026-12-13); it folded into this row and keeps its own stored value, so a
 // person who had changed it keeps the same behaviour.
-function TerminalMemoryRow({
-  minutesDescriptor,
-  keepDescriptor,
-}: {
-  minutesDescriptor: SettingDescriptor
-  keepDescriptor: SettingDescriptor
-}) {
+function TerminalMemoryRow() {
   const minutes = useWorkspaceStore((s) => s.appSettings.terminalIdleSuspendMinutes)
   const setMinutes = useWorkspaceStore((s) => s.setTerminalIdleSuspendMinutes)
   const count = useWorkspaceStore((s) => s.appSettings.terminalKeepRecentAlive)
   const setCount = useWorkspaceStore((s) => s.setTerminalKeepRecentAlive)
+  const words = appCopy.settings.settingsRegistry
   return (
-    <SettingsRow label={minutesDescriptor.label} htmlFor={minutesDescriptor.id}>
-      <CommittedNumberInput descriptor={minutesDescriptor} value={minutes} onCommit={setMinutes} />
-      <span className="text-body text-[color:var(--text-muted)]">
-        {appCopy.settings.settingsRegistry.minutesExceptThe}
-      </span>
-      <CommittedNumberInput descriptor={keepDescriptor} value={count} onCommit={setCount} labelled />
-      <span className="text-body text-[color:var(--text-muted)]">{appCopy.settings.settingsRegistry.mostRecent}</span>
+    <SettingsRow label={words.pauseIdleTerminalsAfter} htmlFor="terminal-idle-suspend-minutes">
+      <CommittedNumberInput
+        id="terminal-idle-suspend-minutes"
+        min={1}
+        max={1440}
+        value={minutes}
+        onCommit={setMinutes}
+      />
+      <span className="text-body text-[color:var(--text-muted)]">{words.minutesExceptThe}</span>
+      <CommittedNumberInput
+        id="terminal-keep-recent-alive"
+        ariaLabel={words.alwaysKeepRunning}
+        min={0}
+        max={20}
+        value={count}
+        onCommit={setCount}
+      />
+      <span className="text-body text-[color:var(--text-muted)]">{words.mostRecent}</span>
     </SettingsRow>
   )
 }
@@ -1133,10 +1052,6 @@ export default function SettingsPanel({
     return spotlightSettings(bodyRef.current, spotlightLayerRef.current, spotlightLabels)
   }, [spotlightLabels])
 
-  const idleSuspendDescriptor = getSettingDescriptor('terminal-idle-suspend-minutes')
-  const keepRecentAliveDescriptor = getSettingDescriptor('terminal-keep-recent-alive')
-  const backgroundModeDescriptor = getSettingDescriptor('keep-running-in-background')
-
   const onSettingsTabKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
       const keyToIndex: Record<string, number> = {
@@ -1417,13 +1332,11 @@ export default function SettingsPanel({
                 onChange={(enabled) => void setAutoDownload(enabled)}
               />
             ) : null}
-            {backgroundModeDescriptor ? (
-              <RegistrySwitchRow
-                descriptor={backgroundModeDescriptor}
-                checked={keepRunningInBackground}
-                onChange={(enabled) => setKeepRunningInBackground(enabled)}
-              />
-            ) : null}
+            <SettingToggle
+              label={appCopy.settings.settingsRegistry.keepRunningWhenTheLast}
+              enabled={keepRunningInBackground}
+              onChange={setKeepRunningInBackground}
+            />
             <QuitConfirmationSetting />
             <KeepAwakeSetting />
           </SettingCard>
@@ -1660,9 +1573,7 @@ export default function SettingsPanel({
           <SettingsPageHeader title={appCopy.settings.settingsPanel.advanced} />
           {/* What most people never change (owner, 2026-12-13). */}
           <SettingCard>
-            {idleSuspendDescriptor && keepRecentAliveDescriptor ? (
-              <TerminalMemoryRow minutesDescriptor={idleSuspendDescriptor} keepDescriptor={keepRecentAliveDescriptor} />
-            ) : null}
+            <TerminalMemoryRow />
             {/* One switch for every machine: main compares each machine's
                 installed CLIs against the registry, and this turns all of it
                 off. */}
