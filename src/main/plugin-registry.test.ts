@@ -49,7 +49,7 @@ test('plugin-registry', async () => {
     const registry = createPluginRegistry({
       bundledRoot: BUNDLED_ROOT,
     })
-    const report = await registry.load()
+    const report = registry.loadSync()
     assert.deepEqual(
       report.rejected,
       [],
@@ -165,7 +165,7 @@ test('plugin-registry', async () => {
     const registry = createPluginRegistry({
       bundledRoot: BUNDLED_ROOT,
     })
-    await registry.load()
+    registry.loadSync()
 
     const expected: Record<string, { resumeSession: boolean; sessionIdFromCaller: boolean }> = {
       'claude-code': { resumeSession: true, sessionIdFromCaller: true },
@@ -259,7 +259,7 @@ test('plugin-registry', async () => {
     const registry = createPluginRegistry({
       bundledRoot: BUNDLED_ROOT,
     })
-    await registry.load()
+    registry.loadSync()
     const plugin = registry.get('claude-code')
     assert.ok(plugin)
 
@@ -298,7 +298,7 @@ test('plugin-registry', async () => {
     const registry = createPluginRegistry({
       bundledRoot: BUNDLED_ROOT,
     })
-    await registry.load()
+    registry.loadSync()
     const plugin = registry.get('codex')
     assert.ok(plugin)
 
@@ -315,7 +315,7 @@ test('plugin-registry', async () => {
     const registry = createPluginRegistry({
       bundledRoot: BUNDLED_ROOT,
     })
-    await registry.load()
+    registry.loadSync()
     const plugin = registry.get('grok')
     assert.ok(plugin)
 
@@ -361,7 +361,7 @@ test('plugin-registry', async () => {
     const registry = createPluginRegistry({
       bundledRoot: BUNDLED_ROOT,
     })
-    await registry.load()
+    registry.loadSync()
     return registry
   }
 
@@ -487,7 +487,7 @@ test('plugin-registry', async () => {
     const registry = createPluginRegistry({
       bundledRoot: FIXTURE_ROOT,
     })
-    const report = await registry.load()
+    const report = registry.loadSync()
     assert.deepEqual(
       report.rejected,
       [],
@@ -612,7 +612,7 @@ test('plugin-registry', async () => {
       'utf-8',
     )
     const registry = createPluginRegistry({ bundledRoot: userRoot })
-    const report = await registry.load()
+    const report = registry.loadSync()
     const mismatch = report.rejected.find((r) => r.manifestPath.includes('wrong-dir-name'))
     assert.ok(mismatch, 'mismatched directory should be rejected')
     assert.match(mismatch!.issues[0].message, /does not match its containing directory/)
@@ -744,7 +744,7 @@ test('plugin-registry', async () => {
   // CLI catalogue.
   async function testProviderManifestLoadsThroughProviderListOnly(): Promise<void> {
     const registry = createPluginRegistry({ bundledRoot: BUNDLED_ROOT })
-    const report = await registry.load()
+    const report = registry.loadSync()
     assert.deepEqual(report.rejected, [])
     assert.equal(registry.get('claude-agent'), undefined)
     assert.ok(registry.getConversationProvider('claude-agent'))
@@ -815,7 +815,7 @@ test('plugin-registry', async () => {
     const registry = createPluginRegistry({
       bundledRoot,
     })
-    const report = await registry.load()
+    const report = registry.loadSync()
     assert.deepEqual(report.rejected, [])
     const provider = registry.getConversationProvider('bundled-adapter')
     assert.ok(provider)
@@ -841,7 +841,7 @@ test('plugin-registry', async () => {
     await writeFile(join(userRoot, 'entry-tampered-adapter', 'dist', 'provider.js'), 'tampered-entry', 'utf-8')
 
     const registry = createPluginRegistry({ bundledRoot: userRoot })
-    const report = await registry.load()
+    const report = registry.loadSync()
     assert.deepEqual(report.rejected, [])
     const provider = registry.getConversationProvider('entry-tampered-adapter')
     assert.ok(provider)
