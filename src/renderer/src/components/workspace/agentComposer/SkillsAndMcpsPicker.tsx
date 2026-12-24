@@ -830,7 +830,8 @@ function PickerRowView({
         {finish ? <McpSignInFinish finish={finish} onFinished={onFinished} /> : null}
         {error ? (
           <span className="block text-meta text-[color:var(--tone-error)]" role="alert">
-            {row.kind === 'skill' ? words.couldntInstall : words.couldntAdd} — {error}
+            {/* A sign-in or a reconnect adds nothing: its own words say what went wrong. */}
+            {action ? error : `${row.kind === 'skill' ? words.couldntInstall : words.couldntAdd} — ${error}`}
           </span>
         ) : null}
       </span>
