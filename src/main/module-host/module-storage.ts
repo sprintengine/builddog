@@ -358,17 +358,12 @@ export function createModuleStorageRegistry(options: {
         const path = join(dir.dir, `${input.key}.json`)
         await ready(dir)
         try {
-          await readFile(path, 'utf8')
-        } catch (error) {
-          const code = (error as NodeJS.ErrnoException).code
-          if (code === 'ENOENT' || code === 'ENOTDIR') return { ok: true as const, deleted: false }
-          return failure<{ deleted: boolean }>('io_error', errorMessage(error))
-        }
-        try {
           await rm(path)
           await announceOwnWrite(dir.dir, input.key)
           return { ok: true as const, deleted: true }
         } catch (error) {
+          const code = (error as NodeJS.ErrnoException).code
+          if (code === 'ENOENT' || code === 'ENOTDIR') return { ok: true as const, deleted: false }
           return failure<{ deleted: boolean }>('io_error', errorMessage(error))
         }
       })
