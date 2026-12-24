@@ -17,9 +17,10 @@
 // The gating reads a cache kept here in main, under userData, rather than only
 // the renderer's persisted copy: a renderer reload must not re-probe every CLI,
 // and the boot pass runs before any renderer has sent its copy.
-import { mkdir, readFile, rename, writeFile } from 'fs/promises'
+import { mkdir, readFile } from 'fs/promises'
 import { dirname, join } from 'path'
 
+import { writeFileAtomic } from '../../server/platform/atomic-file'
 import { studioPlatform } from '../../server/platform/platform'
 import type { AgentCliAvailabilityMap, CliRuntimeSettings } from '../../shared/electron-api'
 import { isWslHostId, type ExecutionHostId } from '../../shared/execution-host'
@@ -37,6 +38,7 @@ import { listPluginRegistryEntries } from '../plugin-registry-instance'
 import { CLI_MODEL_PROBES } from './probes'
 import { CliModelProbeError, type ArgvRunOutcome, type CliModelProbe } from './probe-types'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 export const MODEL_DISCOVERY_TIMEOUT_MS = 20_000
 export const MODEL_CATALOG_FRESH_FOR_MS = 60 * 60 * 1000
@@ -138,10 +140,8 @@ export function createFileModelDiscoveryCache(resolvePath: () => string): ModelD
         const next = apply({ ...(await load()) })
         current = Promise.resolve(next)
         const path = resolvePath()
-        const temp = `${path}.${process.pid}.tmp`
         await mkdir(dirname(path), { recursive: true })
-        await writeFile(temp, `${JSON.stringify({ version: CACHE_FILE_VERSION, catalogs: next }, null, 2)}\n`, 'utf8')
-        await rename(temp, path)
+        await writeFileAtomic(path, `${JSON.stringify({ version: CACHE_FILE_VERSION, catalogs: next }, null, 2)}\n`)
       })
       queue = run.catch(() => undefined)
       return run
@@ -240,7 +240,7 @@ const inFlight = new Map<string, Promise<ProbeOutcome>>()
 
 function describeError(error: unknown, displayName: string): string {
   if (error instanceof CliModelProbeError) return error.message
-  const detail = error instanceof Error ? error.message : String(error)
+  const detail = errorMessage(error)
   return copy.main.modelDiscovery.service.modelsCouldNotBeListed(displayName, detail)
 }
 
