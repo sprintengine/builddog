@@ -8,6 +8,8 @@ import { ChipCaretGlyph } from './agentSpawnShared'
 import { engineNames } from './useAgentComposer'
 import { copy } from '../../../../../shared/copy'
 
+const words = copy.workspace.agentComposer.enginePicker
+
 // The engine chip: the CLI's own mark and the model's name, opening the model
 // picker (a CLI rail, the CLI's named models, the effort control and the
 // permission control on its trailing row). ONE component, because the New agent
@@ -86,7 +88,7 @@ export function EnginePickerChip({
     <Popover
       open={open}
       onOpenChange={onOpenChange}
-      ariaLabel={copy.workspace.agentComposer.enginePicker.engine(names.cliLabel)}
+      ariaLabel={words.engine(names.cliLabel)}
       popupRole="menu"
       placement={placement}
       renderTrigger={({ ref, triggerProps, togglePopover, closePopover }) => {
@@ -108,11 +110,7 @@ export function EnginePickerChip({
             // Named, not left to its contents: the chip is a mark plus a
             // truncated label, and it is the only way to the model, effort and
             // permissions the picker holds.
-            aria-label={
-              warn
-                ? copy.workspace.agentComposer.enginePicker.engine2(label, warn)
-                : copy.workspace.agentComposer.enginePicker.engine3(label)
-            }
+            aria-label={warn ? words.engine2(label, warn) : words.engine3(label)}
             data-engine-warn={warn ? 'true' : undefined}
             {...triggerProps}
           >
@@ -125,7 +123,7 @@ export function EnginePickerChip({
             <ChipCaretGlyph />
           </ChipButton>
         )
-        const tip = shortcutLabel ? copy.workspace.agentComposer.enginePicker.modelAndPermissions(shortcutLabel) : null
+        const tip = shortcutLabel ? words.modelAndPermissions(shortcutLabel) : null
         const content = warn ? (tip ? `${warn} · ${tip}` : warn) : tip
         return content ? (
           <Tooltip content={content} placement="top">
@@ -140,7 +138,7 @@ export function EnginePickerChip({
           own picker rather than as a second control beside the chip, and the
           permission preset sits on the same trailing row (owner, 2026-09-05). */}
       <CliModelPopoverSurface
-        ariaLabel={copy.workspace.agentComposer.enginePicker.agentRuntime}
+        ariaLabel={words.agentRuntime}
         options={options}
         currentCli={cli}
         effectiveModelFor={(target) => (target === cli ? model : undefined)}
@@ -148,7 +146,7 @@ export function EnginePickerChip({
         onSelectReasoning={onSelectReasoning}
         showReasoning
         showReasoningLevels={effortOffered}
-        reasoningAriaLabel={copy.workspace.agentComposer.enginePicker.reasoningEffort}
+        reasoningAriaLabel={words.reasoningEffort}
         onSelectCli={onSelectCli}
         onSelectModel={onSelectModel}
         permissions={permissions}

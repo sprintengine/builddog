@@ -8,6 +8,8 @@ import type { CliPermissionPreset } from '../../../../../shared/workspace'
 import type { CliPermissionModeSpec } from '../../../../../shared/cli-permission-mode'
 import { copy } from '../../../../../shared/copy'
 
+const words = copy.workspace.agentComposer.agentSpawnShared
+
 // Shared, presentation-only pieces of the agent spawn surfaces (the compact
 // SpawnPicker and the New Chat panel). Kept in one hookless module so every
 // surface can import them without pulling in the composer's store hook.
@@ -40,30 +42,30 @@ export const AGENT_SPAWN_PERMISSION_OPTIONS: PermissionModeOption[] = [
   {
     id: 'manual',
     value: 'manual',
-    label: copy.workspace.agentComposer.agentSpawnShared.manual,
-    summary: copy.workspace.agentComposer.agentSpawnShared.asksBeforeEveryEditAnd,
-    title: copy.workspace.agentComposer.agentSpawnShared.asksBeforeEditsCommandsWeb,
+    label: words.manual,
+    summary: words.asksBeforeEveryEditAnd,
+    title: words.asksBeforeEditsCommandsWeb,
   },
   {
     id: 'auto',
     value: 'auto',
-    label: copy.workspace.agentComposer.agentSpawnShared.auto,
-    summary: copy.workspace.agentComposer.agentSpawnShared.editsGoThroughCommandsAnd,
-    title: copy.workspace.agentComposer.agentSpawnShared.editsTheWorkspaceFreelyCommands,
+    label: words.auto,
+    summary: words.editsGoThroughCommandsAnd,
+    title: words.editsTheWorkspaceFreelyCommands,
   },
   {
     id: 'bypass',
     value: 'bypass',
-    label: copy.workspace.agentComposer.agentSpawnShared.bypassPermissions,
-    summary: copy.workspace.agentComposer.agentSpawnShared.skipEveryPromptTrustedRepos,
-    title: copy.workspace.agentComposer.agentSpawnShared.neverAsksUseOnlyIn,
+    label: words.bypassPermissions,
+    summary: words.skipEveryPromptTrustedRepos,
+    title: words.neverAsksUseOnlyIn,
   },
   {
     id: 'none',
     value: 'none',
-    label: copy.workspace.agentComposer.agentSpawnShared.noFlag,
-    summary: copy.workspace.agentComposer.agentSpawnShared.theCLIsDefaultNoPermission,
-    title: copy.workspace.agentComposer.agentSpawnShared.usesTheCLISConfigured,
+    label: words.noFlag,
+    summary: words.theCLIsDefaultNoPermission,
+    title: words.usesTheCLISConfigured,
   },
 ]
 
@@ -71,10 +73,10 @@ export const AGENT_SPAWN_PERMISSION_OPTIONS: PermissionModeOption[] = [
 // over the union so a preset added later fails the build here rather than
 // rendering a blank chip.
 export const PRESET_CHIP_LABEL: Record<CliPermissionPreset, string> = {
-  none: copy.workspace.agentComposer.agentSpawnShared.noFlag,
-  manual: copy.workspace.agentComposer.agentSpawnShared.manual,
-  auto: copy.workspace.agentComposer.agentSpawnShared.auto,
-  bypass: copy.workspace.agentComposer.agentSpawnShared.bypass,
+  none: words.noFlag,
+  manual: words.manual,
+  auto: words.auto,
+  bypass: words.bypass,
 }
 
 const GENERIC_OPTION = Object.fromEntries(

@@ -32,6 +32,8 @@ import { filesApi } from '../../../studio/files'
 import { gitApi } from '../../../studio/git'
 import { copy } from '../../../../../shared/copy'
 
+const words = copy.workspace.agentComposer.projectScopePicker
+
 // "Which project is this about?", as one chip.
 //
 // It was a local function inside `NewAgentPanel` until the Design door needed
@@ -68,7 +70,7 @@ export function ProjectScopePicker({
   onBrowse,
   onClone,
   importFromGit = true,
-  ariaLabel = copy.workspace.agentComposer.projectScopePicker.projectThisAgentRunsIn,
+  ariaLabel = words.projectThisAgentRunsIn,
   color,
   unfiled,
   identities,
@@ -231,16 +233,13 @@ export function ProjectScopePicker({
       if (onClone) return onClone(request)
       const cloned = await gitApi.cloneRepository(request).catch((caught: unknown): ProjectCloneResult => ({
         ok: false,
-        message:
-          caught instanceof Error
-            ? caught.message
-            : copy.workspace.agentComposer.projectScopePicker.couldNotCloneTheRepository,
+        message: caught instanceof Error ? caught.message : words.couldNotCloneTheRepository,
       }))
       if (!cloned.ok) return cloned
       useWorkspaceStore.getState().rememberProjectFolder(cloned.path)
       showToast({
         tone: 'good',
-        title: copy.workspace.agentComposer.projectScopePicker.cloned(basename(cloned.path) || cloned.path),
+        title: words.cloned(basename(cloned.path) || cloned.path),
         description: cloned.path,
       })
       onSelect(cloned.path)
@@ -256,10 +255,7 @@ export function ProjectScopePicker({
       const made = await gitApi.createNewProject(request).catch((caught: unknown): NewProjectResult => ({
         ok: false,
         reason: 'failed',
-        message:
-          caught instanceof Error
-            ? caught.message
-            : copy.workspace.agentComposer.projectScopePicker.couldNotCreateTheProject,
+        message: caught instanceof Error ? caught.message : words.couldNotCreateTheProject,
       }))
       if (!made.ok) return made
       // A project made here is listed from now on, as a clone is, whether or
@@ -270,14 +266,12 @@ export function ProjectScopePicker({
         made.warning
           ? {
               tone: 'warn',
-              title: copy.workspace.agentComposer.projectScopePicker.created(label),
+              title: words.created(label),
               description: made.warning,
             }
           : {
               tone: 'good',
-              title: made.repository
-                ? copy.workspace.agentComposer.projectScopePicker.createdAndPublishedIt(label)
-                : copy.workspace.agentComposer.projectScopePicker.created(label),
+              title: made.repository ? words.createdAndPublishedIt(label) : words.created(label),
               description: made.repository ? made.repository.htmlUrl : made.path,
             },
       )

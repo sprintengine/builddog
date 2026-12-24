@@ -261,8 +261,11 @@ import type { RemoteExtensionsPlace } from './SkillsAndMcpsPicker'
 import { RemoteInlineSkillPicker } from '../../panels/agentChat/composerContextPicker'
 import { FileTypeGlyph } from '../../ui/FileTypeGlyph'
 import { copy as appCopy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 import { useSizeAttributes, type SizeAttributes } from '../../../hooks/useSizeAttributes'
 import { newChatWorktreeName } from '../../../../../shared/new-chat-memory'
+
+const panelWords = appCopy.workspace.agentComposer.newAgentPanel
 
 export type NewAgentLaunch = AgentComposerConfirm & {
   /** The agent's startup prompt. Empty means "start with nothing typed". */
@@ -322,16 +325,19 @@ export type SlowFolderHint = { message: string; fasterHost: ExecutionHostId; fas
  */
 export function slowFolderHint(hostId: ExecutionHostId, folder: string | null | undefined): SlowFolderHint | null {
   if (!folder) return null
-  const words = appCopy.workspace.agentComposer.newAgentPanel
   if (distroOfHostId(hostId) && /^[A-Za-z]:[\\/]/u.test(folder)) {
-    return { message: words.onTheWindowsFileSystem, fasterHost: LOCAL_HOST_ID, fasterLabel: words.runOnThisPc }
+    return {
+      message: panelWords.onTheWindowsFileSystem,
+      fasterHost: LOCAL_HOST_ID,
+      fasterLabel: panelWords.runOnThisPc,
+    }
   }
   const folderDistro = hostId === LOCAL_HOST_ID ? distroOfUncPath(folder) : null
   if (folderDistro) {
     return {
-      message: words.onTheWslFileSystem,
+      message: panelWords.onTheWslFileSystem,
       fasterHost: wslHostId(folderDistro),
-      fasterLabel: words.runInWsl(folderDistro),
+      fasterLabel: panelWords.runInWsl(folderDistro),
     }
   }
   return null
@@ -1167,7 +1173,7 @@ export default function NewAgentPanel({
         const failed: EnvironmentBrowse = {
           route: target.route,
           reachable: false,
-          unreachableReason: error instanceof Error ? error.message : String(error),
+          unreachableReason: errorMessage(error),
           unauthorized: false,
           workspaces: [],
           gaps: [],
@@ -1756,11 +1762,7 @@ export default function NewAgentPanel({
         )
       } catch (error) {
         // Shown verbatim under the box.
-        setAttachNote(
-          error instanceof Error
-            ? error.message
-            : appCopy.workspace.agentComposer.newAgentPanel.couldNotAttachThatImage,
-        )
+        setAttachNote(errorMessage(error, panelWords.couldNotAttachThatImage))
       } finally {
         setAttachingCount((count) => count - 1)
       }
@@ -2068,10 +2070,7 @@ export default function NewAgentPanel({
         if (cancelled) return
         setCommandLine({
           status: 'error',
-          message:
-            error instanceof Error
-              ? error.message
-              : appCopy.workspace.agentComposer.newAgentPanel.couldNotReadThisAgent,
+          message: errorMessage(error, panelWords.couldNotReadThisAgent),
         })
       })
     return () => {
@@ -2119,7 +2118,7 @@ export default function NewAgentPanel({
   const [allIdeas, setAllIdeas] = React.useState(false)
   const extensionNameProblem =
     extensionFolder && extensionName === ''
-      ? appCopy.workspace.agentComposer.newAgentPanel.nameTheFolderWithLetters
+      ? panelWords.nameTheFolderWithLetters
       : extensionName === ''
         ? null
         : extensionIdProblem(extensionName)
@@ -2163,15 +2162,12 @@ export default function NewAgentPanel({
     ? extensionNameProblem
     : extensionTargetState === 'taken'
       ? extensionFolder
-        ? appCopy.workspace.agentComposer.newAgentPanel.alreadyHasFilesInIt(basename(extensionFolder))
-        : appCopy.workspace.agentComposer.newAgentPanel.theExtensionsFolderAlreadyHas(extensionName)
+        ? panelWords.alreadyHasFilesInIt(basename(extensionFolder))
+        : panelWords.theExtensionsFolderAlreadyHas(extensionName)
       : extensionTargetState === 'installed'
-        ? appCopy.workspace.agentComposer.newAgentPanel.anExtensionNamedIsAlreadyInstalled(
-            extensionName,
-            Boolean(extensionFolder),
-          )
+        ? panelWords.anExtensionNamedIsAlreadyInstalled(extensionName, Boolean(extensionFolder))
         : extensionTargetState === 'no_parent'
-          ? appCopy.workspace.agentComposer.newAgentPanel.thatFolderIsNotThere
+          ? panelWords.thatFolderIsNotThere
           : null
   // Everything the extension needs before ⏎: a name that is free (or an
   // extension to carry on), and something to build.
@@ -2267,8 +2263,8 @@ export default function NewAgentPanel({
     if (!picked || isRemoteNoProject(picked) || (folder !== null && folderProblem)) {
       showToast({
         tone: 'warn',
-        title: appCopy.workspace.agentComposer.newAgentPanel.chooseAProject,
-        description: folderProblem ?? appCopy.workspace.agentComposer.newAgentPanel.schedulesOnRunInA(machineName),
+        title: panelWords.chooseAProject,
+        description: folderProblem ?? panelWords.schedulesOnRunInA(machineName),
       })
       return
     }
@@ -2276,8 +2272,8 @@ export default function NewAgentPanel({
     if (!body) {
       showToast({
         tone: 'warn',
-        title: appCopy.workspace.agentComposer.newAgentPanel.sayWhatItShouldDo,
-        description: appCopy.workspace.agentComposer.newAgentPanel.eachRunStartsFromThis,
+        title: panelWords.sayWhatItShouldDo,
+        description: panelWords.eachRunStartsFromThis,
       })
       promptRef.current?.focus()
       return
@@ -2285,8 +2281,8 @@ export default function NewAgentPanel({
     if (once !== null && once <= Date.now()) {
       showToast({
         tone: 'warn',
-        title: appCopy.workspace.agentComposer.newAgentPanel.pickATimeAhead,
-        description: appCopy.workspace.agentComposer.newAgentPanel.thatTimeHasAlreadyPassed,
+        title: panelWords.pickATimeAhead,
+        description: panelWords.thatTimeHasAlreadyPassed,
       })
       return
     }
@@ -2318,7 +2314,7 @@ export default function NewAgentPanel({
       if (!result.ok) {
         showToast({
           tone: 'error',
-          title: appCopy.workspace.agentComposer.newAgentPanel.notScheduled,
+          title: panelWords.notScheduled,
           description: result.message,
         })
         return
@@ -2330,8 +2326,8 @@ export default function NewAgentPanel({
     } catch (error) {
       showToast({
         tone: 'error',
-        title: appCopy.workspace.agentComposer.newAgentPanel.notScheduled,
-        description: error instanceof Error ? error.message : String(error),
+        title: panelWords.notScheduled,
+        description: errorMessage(error),
       })
     } finally {
       setScheduleBusy(false)
@@ -2346,8 +2342,8 @@ export default function NewAgentPanel({
     if (!body) {
       showToast({
         tone: 'warn',
-        title: appCopy.workspace.agentComposer.newAgentPanel.sayWhatItShouldDo,
-        description: appCopy.workspace.agentComposer.newAgentPanel.eachRunStartsFromThis,
+        title: panelWords.sayWhatItShouldDo,
+        description: panelWords.eachRunStartsFromThis,
       })
       promptRef.current?.focus()
       return
@@ -2355,8 +2351,8 @@ export default function NewAgentPanel({
     if (once !== null && once <= Date.now()) {
       showToast({
         tone: 'warn',
-        title: appCopy.workspace.agentComposer.newAgentPanel.pickATimeAhead,
-        description: appCopy.workspace.agentComposer.newAgentPanel.thatTimeHasAlreadyPassed,
+        title: panelWords.pickATimeAhead,
+        description: panelWords.thatTimeHasAlreadyPassed,
       })
       return
     }
@@ -2389,7 +2385,7 @@ export default function NewAgentPanel({
       if (!result.ok) {
         showToast({
           tone: 'error',
-          title: appCopy.workspace.agentComposer.newAgentPanel.notSaved,
+          title: panelWords.notSaved,
           description: result.message,
         })
         return
@@ -2400,8 +2396,8 @@ export default function NewAgentPanel({
     } catch (error) {
       showToast({
         tone: 'error',
-        title: appCopy.workspace.agentComposer.newAgentPanel.notSaved,
-        description: error instanceof Error ? error.message : String(error),
+        title: panelWords.notSaved,
+        description: errorMessage(error),
       })
     } finally {
       setScheduleBusy(false)
@@ -2429,8 +2425,8 @@ export default function NewAgentPanel({
     if (projectless) {
       showToast({
         tone: 'warn',
-        title: appCopy.workspace.agentComposer.newAgentPanel.chooseAProject,
-        description: appCopy.workspace.agentComposer.newAgentPanel.schedulesOnRunInA(machineName),
+        title: panelWords.chooseAProject,
+        description: panelWords.schedulesOnRunInA(machineName),
       })
       return
     }
@@ -2462,7 +2458,7 @@ export default function NewAgentPanel({
       if (!result.ok) {
         showToast({
           tone: 'error',
-          title: appCopy.workspace.agentComposer.newAgentPanel.notScheduled,
+          title: panelWords.notScheduled,
           description: result.message,
         })
         return
@@ -2473,8 +2469,8 @@ export default function NewAgentPanel({
     } catch (error) {
       showToast({
         tone: 'error',
-        title: appCopy.workspace.agentComposer.newAgentPanel.notScheduled,
-        description: error instanceof Error ? error.message : String(error),
+        title: panelWords.notScheduled,
+        description: errorMessage(error),
       })
     } finally {
       setScheduleBusy(false)
@@ -2495,8 +2491,8 @@ export default function NewAgentPanel({
     if (!folder) {
       showToast({
         tone: 'warn',
-        title: appCopy.workspace.agentComposer.newAgentPanel.chooseAProject,
-        description: appCopy.workspace.agentComposer.newAgentPanel.aScheduledAgentStartsIts,
+        title: panelWords.chooseAProject,
+        description: panelWords.aScheduledAgentStartsIts,
       })
       return
     }
@@ -2505,8 +2501,8 @@ export default function NewAgentPanel({
     if (!body) {
       showToast({
         tone: 'warn',
-        title: appCopy.workspace.agentComposer.newAgentPanel.sayWhatItShouldDo,
-        description: appCopy.workspace.agentComposer.newAgentPanel.eachRunStartsFromThis,
+        title: panelWords.sayWhatItShouldDo,
+        description: panelWords.eachRunStartsFromThis,
       })
       promptRef.current?.focus()
       return
@@ -2514,8 +2510,8 @@ export default function NewAgentPanel({
     if (once !== null && once <= Date.now()) {
       showToast({
         tone: 'warn',
-        title: appCopy.workspace.agentComposer.newAgentPanel.pickATimeAhead,
-        description: appCopy.workspace.agentComposer.newAgentPanel.thatTimeHasAlreadyPassed,
+        title: panelWords.pickATimeAhead,
+        description: panelWords.thatTimeHasAlreadyPassed,
       })
       return
     }
@@ -2552,9 +2548,7 @@ export default function NewAgentPanel({
       if (!result.ok) {
         showToast({
           tone: 'error',
-          title: editing
-            ? appCopy.workspace.agentComposer.newAgentPanel.notSaved
-            : appCopy.workspace.agentComposer.newAgentPanel.notScheduled,
+          title: editing ? panelWords.notSaved : panelWords.notScheduled,
           description: result.message,
         })
         return
@@ -2564,10 +2558,8 @@ export default function NewAgentPanel({
     } catch (error) {
       showToast({
         tone: 'error',
-        title: editing
-          ? appCopy.workspace.agentComposer.newAgentPanel.notSaved
-          : appCopy.workspace.agentComposer.newAgentPanel.notScheduled,
-        description: error instanceof Error ? error.message : String(error),
+        title: editing ? panelWords.notSaved : panelWords.notScheduled,
+        description: errorMessage(error),
       })
     } finally {
       setScheduleBusy(false)
@@ -2584,21 +2576,21 @@ export default function NewAgentPanel({
         ran.ok
           ? {
               tone: 'good',
-              title: appCopy.workspace.agentComposer.newAgentPanel.started,
+              title: panelWords.started,
               description: remoteScheduleActionWords('run', editingRemote.machineName),
             }
-          : { tone: 'error', title: appCopy.workspace.agentComposer.newAgentPanel.didNotRun, description: ran.message },
+          : { tone: 'error', title: panelWords.didNotRun, description: ran.message },
       )
       return
     }
     const result = await schedulesApi.runScheduledAgentNow(editing.id).catch((error: unknown) => ({
       ok: false as const,
-      message: error instanceof Error ? error.message : String(error),
+      message: errorMessage(error),
     }))
     if (!result.ok) {
       showToast({
         tone: 'error',
-        title: appCopy.workspace.agentComposer.newAgentPanel.didNotRun,
+        title: panelWords.didNotRun,
         description: result.message,
       })
     } else if (!result.run.ok) {
@@ -2610,8 +2602,8 @@ export default function NewAgentPanel({
       // runs below as soon as this window hears of it — the place to open it.
       showToast({
         tone: 'good',
-        title: appCopy.workspace.agentComposer.newAgentPanel.started,
-        description: appCopy.workspace.agentComposer.newAgentPanel.itsChatIsFirstUnder,
+        title: panelWords.started,
+        description: panelWords.itsChatIsFirstUnder,
       })
     }
   }
@@ -2628,16 +2620,12 @@ export default function NewAgentPanel({
       result.ok
         ? {
             tone: 'neutral',
-            title: paused
-              ? appCopy.workspace.agentComposer.newAgentPanel.schedulePaused
-              : appCopy.workspace.agentComposer.newAgentPanel.scheduleResumed,
+            title: paused ? panelWords.schedulePaused : panelWords.scheduleResumed,
             description: remoteScheduleActionWords(action, editingRemote.machineName),
           }
         : {
             tone: 'error',
-            title: paused
-              ? appCopy.workspace.agentComposer.newAgentPanel.notPaused
-              : appCopy.workspace.agentComposer.newAgentPanel.notResumed,
+            title: paused ? panelWords.notPaused : panelWords.notResumed,
             description: result.message,
           },
     )
@@ -2704,7 +2692,7 @@ export default function NewAgentPanel({
       if (files.length > 0 || images.length > 0 || confirm.skills?.length) {
         showToast({
           tone: 'warn',
-          title: appCopy.workspace.agentComposer.newAgentPanel.thatChatCannotTravelYet,
+          title: panelWords.thatChatCannotTravelYet,
           description: words.removeTheAttachedFilesPicturesAndSkills,
         })
         return
@@ -2762,7 +2750,7 @@ export default function NewAgentPanel({
       if (folder !== null && folderProblem) {
         showToast({
           tone: 'warn',
-          title: appCopy.workspace.agentComposer.newAgentPanel.whichFolder,
+          title: panelWords.whichFolder,
           description: folderProblem,
         })
         return
@@ -2823,11 +2811,11 @@ export default function NewAgentPanel({
       const refuse = (description: string) =>
         showToast({
           tone: 'warn',
-          title: appCopy.workspace.agentComposer.newAgentPanel.chatNotStartedIn(machineName),
+          title: panelWords.chatNotStartedIn(machineName),
           description,
         })
       if (!onLaunchRemote) {
-        refuse(appCopy.workspace.agentComposer.newAgentPanel.aChatThereStartsOnItsServer)
+        refuse(panelWords.aChatThereStartsOnItsServer)
         return
       }
       if (remoteLaunching) return
@@ -3022,11 +3010,7 @@ export default function NewAgentPanel({
           })),
         )
       } catch (error) {
-        setAttachNote(
-          error instanceof Error
-            ? error.message
-            : appCopy.workspace.agentComposer.newAgentPanel.couldNotBringThatPrompt,
-        )
+        setAttachNote(errorMessage(error, panelWords.couldNotBringThatPrompt))
         return false
       }
       // New chat has no mention cards: a mentioned file comes back as its path.
@@ -3168,14 +3152,14 @@ export default function NewAgentPanel({
   // The skills picker is where skills are offered; the inline `$`/`/`
   // type-ahead still works, it just no longer needs advertising.
   const placeholder = scheduled
-    ? appCopy.workspace.agentComposer.newAgentPanel.whatEachRunShouldDo
+    ? panelWords.whatEachRunShouldDo
     : extensionMode
-      ? appCopy.workspace.agentComposer.newAgentPanel.describeTheExtension
+      ? panelWords.describeTheExtension
       : selection.kind === 'general'
-        ? appCopy.workspace.agentComposer.newAgentPanel.describeTheTaskItRuns
+        ? panelWords.describeTheTaskItRuns
         : selection.kind === 'conversation'
           ? CHAT_COMPOSER_PLACEHOLDER
-          : appCopy.workspace.agentComposer.newAgentPanel.describeTheTask
+          : panelWords.describeTheTask
   // No agent CLI at all, or (for a chat agent) none with a chat runtime: the
   // same install route either way, because installing a CLI is the answer to
   // both.
@@ -3543,9 +3527,7 @@ export default function NewAgentPanel({
   )
   const scheduleShown = scheduleOffered || editing !== null
   const scheduleDisabled =
-    selection.kind !== 'conversation' && !editing
-      ? appCopy.workspace.agentComposer.newAgentPanel.onlyAConversationCanRunOnASchedule
-      : null
+    selection.kind !== 'conversation' && !editing ? panelWords.onlyAConversationCanRunOnASchedule : null
   // The "+" menu's Schedule row and its pages: a time or a repeat picked there
   // makes the launch a scheduled agent on it, as the tag's own editor would.
   // A scheduled agent being edited stays one, so its pages offer no way out.
@@ -3640,7 +3622,7 @@ export default function NewAgentPanel({
     >
       <FolderIdentityIcon folderPath={null} className="icon-xs shrink-0" color={null} />
       <span className="min-w-0 truncate">
-        {remoteProjectOfFolder([], editing.folderPath)?.name ?? appCopy.workspace.agentComposer.newAgentPanel.project}
+        {remoteProjectOfFolder([], editing.folderPath)?.name ?? panelWords.project}
       </span>
     </span>
   ) : inChatProject ? (
@@ -3678,7 +3660,7 @@ export default function NewAgentPanel({
   ) : canChooseProject ? (
     <>
       <ProjectScopePicker
-        label={projectLabel ?? appCopy.workspace.agentComposer.newAgentPanel.chooseAProject}
+        label={projectLabel ?? panelWords.chooseAProject}
         // The branch has its own place on the strip.
         branch={null}
         options={projectOptions ?? []}
@@ -3703,15 +3685,13 @@ export default function NewAgentPanel({
         <Tooltip
           content={
             withoutProjectKeys[0]
-              ? appCopy.workspace.agentComposer.newAgentPanel.runsInAFolderOf(
-                  renderKeybinding(withoutProjectKeys[0], keyPlatform),
-                )
-              : appCopy.workspace.agentComposer.newAgentPanel.runsInAFolderOf2
+              ? panelWords.runsInAFolderOf(renderKeybinding(withoutProjectKeys[0], keyPlatform))
+              : panelWords.runsInAFolderOf2
           }
           placement="top"
         >
           <LinkButton ink="quiet" className="shrink-0 px-1 text-meta" onClick={onStartWithoutProject}>
-            {appCopy.workspace.agentComposer.newAgentPanel.orStartWithoutAProject}
+            {panelWords.orStartWithoutAProject}
           </LinkButton>
         </Tooltip>
       ) : null}
@@ -3772,24 +3752,24 @@ export default function NewAgentPanel({
       ? renderKeybinding(launchInBackgroundKeys[0], keyPlatform)
       : null
   const launchInBackgroundHint = launchInBackgroundLabel
-    ? appCopy.workspace.agentComposer.newAgentPanel.startsItAndKeepsNew(launchInBackgroundLabel)
+    ? panelWords.startsItAndKeepsNew(launchInBackgroundLabel)
     : null
   const sendTip =
     selection.kind === 'terminal'
-      ? appCopy.workspace.agentComposer.newAgentPanel.opensAShellInThis
+      ? panelWords.opensAShellInThis
       : extensionMode
-        ? appCopy.workspace.agentComposer.newAgentPanel.makesTheExtensionAndStarts(
+        ? panelWords.makesTheExtensionAndStarts(
             extensionName,
             extensionFolder ? basename(extensionFolder) : null,
             engineNames.cliLabel,
           )
         : isChatLaunch
-          ? appCopy.workspace.agentComposer.newAgentPanel.startsAsAChat(engineNames.cliLabel)
+          ? panelWords.startsAsAChat(engineNames.cliLabel)
           : commandLine.status === 'ready'
             ? commandLine.preview.display
             : commandLine.status === 'error'
               ? commandLine.message
-              : appCopy.workspace.agentComposer.newAgentPanel.readingThisAgentsLaunchCommand
+              : panelWords.readingThisAgentsLaunchCommand
 
   // A theme with a painting shows it behind the greeting (`.new-chat-ground` in
   // index.css). Where the pane holds something to read on its own ground
@@ -3805,7 +3785,7 @@ export default function NewAgentPanel({
     >
       {showCloseButton ? (
         <div className="absolute right-3 top-3">
-          <CloseIconButton onClick={onClose} aria-label={appCopy.workspace.agentComposer.newAgentPanel.cancel} />
+          <CloseIconButton onClick={onClose} aria-label={panelWords.cancel} />
         </div>
       ) : null}
       {/* The greeting, centred both ways in the space above the box (owner,
@@ -3820,7 +3800,7 @@ export default function NewAgentPanel({
           <>
             <ExtensionsGlyph className="new-chat-greeting-hound icon-lg shrink-0 text-[color:var(--text-strong)]" />
             <h1 className="new-chat-greeting-line mt-2.5 shrink-0 text-center text-title font-semibold tracking-[-0.01em] text-[color:var(--text-strong)]">
-              {appCopy.workspace.agentComposer.newAgentPanel.whatShouldYourExtensionDo}
+              {panelWords.whatShouldYourExtensionDo}
             </h1>
           </>
         ) : terminalUnavailable ? null : containerSetup ? (
@@ -3838,16 +3818,8 @@ export default function NewAgentPanel({
         {terminalUnavailable ? (
           <EmptyState
             density="list"
-            title={
-              chatUnavailable
-                ? appCopy.workspace.agentComposer.newAgentPanel.noAgentCLIOnThis
-                : appCopy.workspace.agentComposer.newAgentPanel.noAgentCLIIsInstalled
-            }
-            body={
-              chatUnavailable
-                ? appCopy.workspace.agentComposer.newAgentPanel.installOneThatCanRun
-                : appCopy.workspace.agentComposer.newAgentPanel.installOneToStartAn
-            }
+            title={chatUnavailable ? panelWords.noAgentCLIOnThis : panelWords.noAgentCLIIsInstalled}
+            body={chatUnavailable ? panelWords.installOneThatCanRun : panelWords.installOneToStartAn}
             action={<CliInstallCta />}
           />
         ) : null}
@@ -3888,9 +3860,7 @@ export default function NewAgentPanel({
             {extensionMode && extensionNote ? (
               <ComposerTrayRow tone="error">{extensionNote}</ComposerTrayRow>
             ) : extensionMode && extensionTargetState === 'extension' ? (
-              <ComposerTrayRow>
-                {appCopy.workspace.agentComposer.newAgentPanel.alreadyExistsOnThisMachine(extensionName)}
-              </ComposerTrayRow>
+              <ComposerTrayRow>{panelWords.alreadyExistsOnThisMachine(extensionName)}</ComposerTrayRow>
             ) : null}
             {scheduled && lastRunFailure ? (
               <ScheduleFailureRow failure={lastRunFailure} onDismiss={() => setLastRunFailure(null)} />
@@ -4050,12 +4020,10 @@ export default function NewAgentPanel({
                 placeholder={suggestion.running ? '' : placeholder}
                 adoptInput={bootComposer ? adoptBootInput : undefined}
                 contentAttributes={{
-                  'aria-label': appCopy.workspace.agentComposer.newAgentPanel.whatThisAgentShouldDo,
+                  'aria-label': panelWords.whatThisAgentShouldDo,
                   // Said once, as part of the field: a screen reader hears no
                   // suggestion being typed (the one drawn is hidden from it).
-                  'aria-description': suggestionsOffered
-                    ? appCopy.workspace.agentComposer.newAgentPanel.suggestionsAcceptWithTab
-                    : undefined,
+                  'aria-description': suggestionsOffered ? panelWords.suggestionsAcceptWithTab : undefined,
                   ...stashPicker.comboboxProps,
                 }}
                 className="max-h-[280px] min-h-[66px] w-full font-mono text-body"
@@ -4070,9 +4038,7 @@ export default function NewAgentPanel({
                 >
                   {suggestion.text}
                   <span className="composer-suggestion-caret" />
-                  <span className="ml-3 whitespace-nowrap font-sans text-meta">
-                    {appCopy.workspace.agentComposer.newAgentPanel.tabToAccept}
-                  </span>
+                  <span className="ml-3 whitespace-nowrap font-sans text-meta">{panelWords.tabToAccept}</span>
                 </div>
               ) : null}
             </div>
@@ -4118,9 +4084,7 @@ export default function NewAgentPanel({
                 <AttachmentChip
                   glyph={<StartAsGlyph kind={selection.kind} className="icon-xs shrink-0" />}
                   label={startAsLabel(selection.kind)}
-                  removeLabel={appCopy.workspace.agentComposer.newAgentPanel.startAsAConversationInstead(
-                    startAsLabel(selection.kind).toLowerCase(),
-                  )}
+                  removeLabel={panelWords.startAsAConversationInstead(startAsLabel(selection.kind).toLowerCase())}
                   onRemove={() => startAs('conversation')}
                 />
               ) : (
@@ -4138,8 +4102,8 @@ export default function NewAgentPanel({
             {extensionMode ? (
               <AttachmentChip
                 glyph={<ExtensionsGlyph className="icon-xs text-[color:var(--accent-primary)]" />}
-                label={appCopy.workspace.agentComposer.newAgentPanel.extension}
-                removeLabel={appCopy.workspace.agentComposer.newAgentPanel.startAPlainChatInstead}
+                label={panelWords.extension}
+                removeLabel={panelWords.startAPlainChatInstead}
                 onRemove={() => setMode('chat')}
               />
             ) : null}
@@ -4160,7 +4124,7 @@ export default function NewAgentPanel({
                     key={`skill-${skill.id}`}
                     glyph={<StarGlyph filled className="icon-xs text-[color:var(--accent-primary)]" />}
                     label={skill.name}
-                    removeLabel={appCopy.workspace.agentComposer.newAgentPanel.removeSkill(skill.name)}
+                    removeLabel={panelWords.removeSkill(skill.name)}
                     onRemove={() => composer.setSkills(composer.skills.filter((entry) => entry.id !== skill.id))}
                   />
                 ))}
@@ -4171,7 +4135,7 @@ export default function NewAgentPanel({
                       <ExtensionIcon slug={mcpIconSlug(server.id)} name={server.name} icon={server.icon} size={13} />
                     }
                     label={server.name}
-                    removeLabel={appCopy.workspace.agentComposer.newAgentPanel.removeMCPServer(server.name)}
+                    removeLabel={panelWords.removeMCPServer(server.name)}
                     onRemove={() =>
                       composer.setMcpServers(composer.mcpServers.filter((entry) => entry.id !== server.id))
                     }
@@ -4223,9 +4187,7 @@ export default function NewAgentPanel({
               <>
                 <Tooltip
                   content={
-                    editing.pausedAt !== undefined
-                      ? appCopy.workspace.agentComposer.newAgentPanel.missedRunsWonTBe
-                      : appCopy.workspace.agentComposer.newAgentPanel.stopsFutureRunsARunning
+                    editing.pausedAt !== undefined ? panelWords.missedRunsWonTBe : panelWords.stopsFutureRunsARunning
                   }
                   placement="top"
                 >
@@ -4234,13 +4196,11 @@ export default function NewAgentPanel({
                     data-schedule-editor-pause={editing.pausedAt !== undefined ? 'resume' : 'pause'}
                     onClick={() => void setEditingPaused(editing, editing.pausedAt === undefined)}
                   >
-                    {editing.pausedAt !== undefined
-                      ? appCopy.workspace.agentComposer.newAgentPanel.resume
-                      : appCopy.workspace.agentComposer.newAgentPanel.pause}
+                    {editing.pausedAt !== undefined ? panelWords.resume : panelWords.pause}
                   </GhostButton>
                 </Tooltip>
                 <GhostButton size="xs" onClick={() => void runSavedNow()}>
-                  {appCopy.workspace.agentComposer.newAgentPanel.runNow}
+                  {panelWords.runNow}
                 </GhostButton>
               </>
             ) : null}
@@ -4259,14 +4219,11 @@ export default function NewAgentPanel({
               content={
                 scheduled ? (
                   editing ? (
-                    appCopy.workspace.agentComposer.newAgentPanel.saveThePromptScheduleAnd
+                    panelWords.saveThePromptScheduleAnd
                   ) : once !== null ? (
-                    appCopy.workspace.agentComposer.newAgentPanel.startsAChatOnce(
-                      engineNames.cliLabel,
-                      sendTimeWords(once, Date.now()),
-                    )
+                    panelWords.startsAChatOnce(engineNames.cliLabel, sendTimeWords(once, Date.now()))
                   ) : (
-                    appCopy.workspace.agentComposer.newAgentPanel.startsAChatOnEach(engineNames.cliLabel)
+                    panelWords.startsAChatOnEach(engineNames.cliLabel)
                   )
                 ) : launchInBackgroundHint ? (
                   <>
@@ -4290,9 +4247,7 @@ export default function NewAgentPanel({
                   aria-keyshortcuts="Enter"
                   className="shrink-0 gap-1.5 pl-3 pr-2.5"
                 >
-                  {editing
-                    ? appCopy.workspace.agentComposer.newAgentPanel.save
-                    : appCopy.workspace.agentComposer.newAgentPanel.schedule}
+                  {editing ? panelWords.save : panelWords.schedule}
                   <SendGlyph className="icon-sm" />
                 </SendButton>
               ) : isTerminalLaunch ? (
@@ -4303,12 +4258,12 @@ export default function NewAgentPanel({
                   size="sm"
                   onClick={() => launch(prompt)}
                   disabled={!canLaunch}
-                  aria-label={appCopy.workspace.agentComposer.newAgentPanel.openTerminal}
+                  aria-label={panelWords.openTerminal}
                   // not-copy: a key name that assistive tech reads as a shortcut, not a word that is shown.
                   aria-keyshortcuts="Enter"
                   className="shrink-0 gap-1.5 pl-3 pr-2.5"
                 >
-                  {appCopy.workspace.agentComposer.newAgentPanel.openTerminal}
+                  {panelWords.openTerminal}
                   <SendGlyph className="icon-sm" />
                 </SendButton>
               ) : (
@@ -4321,7 +4276,7 @@ export default function NewAgentPanel({
                   // The static New chat box finds this button in its copy and
                   // shows it ready while its field holds words, as this one does.
                   data-composer-send=""
-                  aria-label={appCopy.workspace.agentComposer.newAgentPanel.startAgent}
+                  aria-label={panelWords.startAgent}
                   // not-copy: a key name that assistive tech reads as a shortcut, not a word that is shown.
                   aria-keyshortcuts="Enter"
                   className="w-control-sm shrink-0 px-0"
@@ -4469,15 +4424,13 @@ export default function NewAgentPanel({
         {/* Extension mode's cards fill the box and start nothing: the words
             are the person's to change, and the chat needs a name first. */}
         {extensionMode && !terminalUnavailable ? (
-          <section aria-label={appCopy.workspace.agentComposer.newAgentPanel.extensionIdeas} className="mt-6">
+          <section aria-label={panelWords.extensionIdeas} className="mt-6">
             <div className="mb-2 flex items-baseline justify-between gap-3">
               <h2 className="m-0 text-meta font-medium text-[color:var(--text-subtle)]">
-                {appCopy.workspace.agentComposer.newAgentPanel.startFromAnIdea}
+                {panelWords.startFromAnIdea}
               </h2>
               <LinkButton ink="quiet" onClick={() => setAllIdeas((current) => !current)}>
-                {allIdeas
-                  ? appCopy.workspace.agentComposer.newAgentPanel.showFewer
-                  : appCopy.workspace.agentComposer.newAgentPanel.showAll(EXTENSION_IDEAS.length)}
+                {allIdeas ? panelWords.showFewer : panelWords.showAll(EXTENSION_IDEAS.length)}
               </LinkButton>
             </div>
             <div ref={ideasSized} className="grid grid-cols-1 gap-2 data-[columns=2]:grid-cols-2">

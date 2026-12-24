@@ -37,6 +37,8 @@ import { formatRelativeMsAgo } from '../../../utils/relativeTime'
 import { listMakesWay, repositoriesMatching, useGitHubRepositories } from '../newWorkspace/githubRepositories'
 import { copy } from '../../../../../shared/copy'
 
+const words = copy.workspace.agentComposer.projectSourceMenu
+
 // The New-chat project selector's body, on the sliding menu (owner ruling
 // 2026-12-03, "one sliding menu everywhere"): the projects used last under a
 // search field, then Open a folder…, and the two ways to a project that is not
@@ -179,7 +181,6 @@ export function ProjectSourceMenu({
     </MenuOption>
   )
 
-  const words = copy.workspace.agentComposer.projectSourceMenu
   const sourcesShown = Boolean(onBrowse || onClone || onCreateProject || onStartWithoutProject)
   // The first page. The hosting Popover surface is the `role="menu"`; this is
   // the list layer inside it (menu spec anatomy), never a second menu.
@@ -413,7 +414,6 @@ export function CloneStep({
   const folderName = folderDraft ?? (source ? suggestedWorkspaceFolderName(source.repoName) : '')
   const parentDir = parentOverride ?? defaultParent
   const canClone = Boolean(source) && Boolean(folderName.trim()) && Boolean(parentDir) && !cloning
-  const words = copy.workspace.agentComposer.projectSourceMenu
   const github = useGitHubRepositories(sources, urlDraft, openLink)
   const matches = repositoriesMatching(github.repositories, urlDraft)
   // The list stands under the field until a URL is pasted or a row is picked;
@@ -436,7 +436,7 @@ export function CloneStep({
     if (!source || cloning) return
     if (!parentDir) {
       // Only a true cold start with no default parent from the app lands here.
-      setCloneError({ message: copy.workspace.agentComposer.projectSourceMenu.chooseWhereToCloneIt })
+      setCloneError({ message: words.chooseWhereToCloneIt })
       return
     }
     const id = nextCloneId()
@@ -474,9 +474,7 @@ export function CloneStep({
     setCloneError(null)
   }
 
-  const parentLabel = parentDir
-    ? `${basename(parentDir) || parentDir}/`
-    : copy.workspace.agentComposer.projectSourceMenu.chooseAFolder
+  const parentLabel = parentDir ? `${basename(parentDir) || parentDir}/` : words.chooseAFolder
   const urlNote =
     tried && resolution.error ? <span className="text-[color:var(--tone-error)]">{resolution.error}</span> : null
   const rowId = `${fieldId}-repository`
@@ -485,7 +483,7 @@ export function CloneStep({
     // to clone; the browser leaves a key that ends an IME composition alone.
     <form
       noValidate
-      aria-label={copy.workspace.agentComposer.projectSourceMenu.importFromGit}
+      aria-label={words.importFromGit}
       className="flex w-full flex-col gap-3 px-2.5 pb-2.5 pt-1"
       onSubmit={(event) => {
         event.preventDefault()
@@ -498,12 +496,12 @@ export function CloneStep({
           that a text is no repository, once Clone is pressed. */}
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
         <label htmlFor={`${fieldId}-url`} className="text-meta text-[color:var(--text-muted)]">
-          {copy.workspace.agentComposer.projectSourceMenu.repository}
+          {words.repository}
         </label>
         <Input
           id={`${fieldId}-url`}
           size="sm"
-          aria-label={copy.workspace.agentComposer.projectSourceMenu.repositoryURL}
+          aria-label={words.repositoryURL}
           data-sliding-menu-autofocus="true"
           value={urlDraft}
           onChange={(event) => {
@@ -543,27 +541,27 @@ export function CloneStep({
         ) : null}
         {source?.insecure ? (
           <p className="col-start-2 -mt-1 px-0.5 text-micro leading-4 text-[color:var(--tone-warn)]">
-            {copy.workspace.agentComposer.projectSourceMenu.notEncryptedCodeAndAny}
+            {words.notEncryptedCodeAndAny}
           </p>
         ) : null}
         {source && !listShown ? (
           <>
             <label htmlFor={`${fieldId}-branch`} className="text-meta text-[color:var(--text-muted)]">
-              {copy.workspace.agentComposer.projectSourceMenu.branch}
+              {words.branch}
             </label>
             <Input
               id={`${fieldId}-branch`}
               size="sm"
               value={branchDraft ?? source?.branch ?? ''}
               onChange={(event) => setBranchDraft(event.target.value)}
-              placeholder={copy.workspace.agentComposer.projectSourceMenu.defaultBranch}
+              placeholder={words.defaultBranch}
               spellCheck={false}
               autoComplete="off"
               disabled={Boolean(cloning)}
               className="font-mono"
             />
             <label htmlFor={`${fieldId}-folder`} className="text-meta text-[color:var(--text-muted)]">
-              {copy.workspace.agentComposer.projectSourceMenu.cloneInto}
+              {words.cloneInto}
             </label>
             <div className="flex min-w-0 items-center gap-1.5">
               {/* The parent is shown by its last name only; the whole path is
@@ -572,22 +570,14 @@ export function CloneStep({
               path is typed, and it opens on the place its projects are in. */}
               {chooseFolder ? (
                 <Tooltip
-                  content={
-                    parentDir
-                      ? copy.workspace.agentComposer.projectSourceMenu.changeWhereItIsCloned(parentDir)
-                      : copy.workspace.agentComposer.projectSourceMenu.chooseWhereToCloneIt2
-                  }
+                  content={parentDir ? words.changeWhereItIsCloned(parentDir) : words.chooseWhereToCloneIt2}
                   wrapperClassName="min-w-0 max-w-[45%] shrink"
                 >
                   <OutlineButton
                     size="sm"
                     onClick={() => void chooseParent()}
                     disabled={Boolean(cloning)}
-                    aria-label={
-                      parentDir
-                        ? copy.workspace.agentComposer.projectSourceMenu.changeWhereItIsCloned2(parentDir)
-                        : copy.workspace.agentComposer.projectSourceMenu.chooseWhereToCloneIt2
-                    }
+                    aria-label={parentDir ? words.changeWhereItIsCloned2(parentDir) : words.chooseWhereToCloneIt2}
                     className="w-full min-w-0"
                   >
                     <span className="min-w-0 truncate">{parentLabel}</span>
@@ -601,8 +591,8 @@ export function CloneStep({
                     setParentOverride(event.target.value)
                     setCloneError(null)
                   }}
-                  placeholder={copy.workspace.agentComposer.projectSourceMenu.parentFolder}
-                  aria-label={copy.workspace.agentComposer.projectSourceMenu.chooseWhereToCloneIt2}
+                  placeholder={words.parentFolder}
+                  aria-label={words.chooseWhereToCloneIt2}
                   title={parentDir ?? undefined}
                   spellCheck={false}
                   autoComplete="off"
@@ -618,7 +608,7 @@ export function CloneStep({
                   setFolderDraft(event.target.value)
                   setCloneError(null)
                 }}
-                placeholder={copy.workspace.agentComposer.projectSourceMenu.folderName}
+                placeholder={words.folderName}
                 spellCheck={false}
                 autoComplete="off"
                 disabled={Boolean(cloning)}
@@ -709,7 +699,7 @@ export function CloneStep({
                 onDone()
               }}
             >
-              {copy.workspace.agentComposer.projectSourceMenu.openIt}
+              {words.openIt}
             </GhostButton>
           ) : null}
         </div>
@@ -736,13 +726,11 @@ export function CloneStep({
       <div className="flex items-center justify-end gap-1.5">
         {cloning ? (
           <GhostButton size="sm" onClick={() => void cloning.sources.cancelClone(cloning.id).catch(() => undefined)}>
-            {copy.workspace.agentComposer.projectSourceMenu.cancel}
+            {words.cancel}
           </GhostButton>
         ) : null}
         <PrimaryButton type="submit" size="sm" disabled={!canClone || listShown}>
-          {cloning
-            ? copy.workspace.agentComposer.projectSourceMenu.cloning
-            : copy.workspace.agentComposer.projectSourceMenu.clone}
+          {cloning ? words.cloning : words.clone}
         </PrimaryButton>
       </div>
     </form>
