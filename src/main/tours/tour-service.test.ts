@@ -311,6 +311,23 @@ test('a tour’s prompt meets the prompt hooks: typed as changed, or not at all 
   assert.ok(h.writes[0]?.data.endsWith('Why three lines? (checked)\x1b[201~'))
 })
 
+test('a second question asked while the first is still with a prompt hook waits its turn', async () => {
+  const held: Array<() => void> = []
+  const h = harness({
+    hookPrompt: (_session, text) => new Promise((resolve) => held.push(() => resolve({ ok: true, text }))),
+  })
+  const tour = await created(h)
+  h.setTerminals([session({ agentState: { phase: 'idle', since: 0, source: 'hook' } })])
+  const first = h.service.ask('ws-1', tour.id, 'options', 'Why three lines?')
+  await waitFor(() => held[0])
+  const second = h.service.ask('ws-1', tour.id, 'options', 'Why not four?')
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  for (const release of held) release()
+  const states = (await Promise.all([first, second])).map((asked) => asked.ok && asked.value.state)
+  assert.deepEqual(states, ['sent', 'queued'])
+  assert.equal(h.writes.length, 1, 'only one is typed into the turn')
+})
+
 test('a question waits while the author is working or blocked on a prompt, and goes when its turn ends', async () => {
   const h = harness()
   const tour = await created(h)

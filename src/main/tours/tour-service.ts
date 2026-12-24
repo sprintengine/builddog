@@ -656,7 +656,11 @@ export function createTourService(deps: TourServiceDeps) {
     if (!session) return { ok: false, message: copy.main.tours.tourService.theAgentThatWroteThis, authorGone: true }
     const text = tourAskText({ tour, step: live.value.steps[index], index, of: live.value.steps.length, question })
     const entry: TourAsk = { id: deps.newId(), stepId, text, state: 'queued', at: deps.now() }
-    if (isReady(session) && !hasSentAsk(tour.workspaceId, session.agentId ?? '')) {
+    const sendsNow = isReady(session) && !hasSentAsk(tour.workspaceId, session.agentId ?? '')
+    // On record before it is typed: a prompt hook can take a while, and a
+    // question asked meanwhile has to see that this one is on its way.
+    tour.asks = [...tour.asks, entry].slice(-MAX_ASKS)
+    if (sendsNow) {
       entry.state = 'sent'
       const refused = await send(session, text)
       if (refused) {
@@ -664,7 +668,6 @@ export function createTourService(deps: TourServiceDeps) {
         entry.error = refused
       }
     }
-    tour.asks = [...tour.asks, entry].slice(-MAX_ASKS)
     await persist(tour)
     return { ok: true, value: entry }
   }
