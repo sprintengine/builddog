@@ -14,8 +14,7 @@ import {
 // row can read it without the popover's body (machine rows, pair-request
 // cards, the tailnet panel model) riding into the boot chunk: the popover
 // itself is behind a `React.lazy` boundary in `AccountSurfaces` and only
-// arrives when someone opens it. `RemotePopover` re-exports all four, so the
-// module that owns the surface is still the one you can import them from.
+// arrives when someone opens it.
 
 /**
  * The width of the account menu's Remote page: a machine's row holds its name,
