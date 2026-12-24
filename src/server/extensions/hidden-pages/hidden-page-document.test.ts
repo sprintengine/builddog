@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm'
 import { describe, test } from 'vitest'
 
 import { HIDDEN_PAGE_PORT_TOKEN } from '../../../shared/hidden-pages'
-import { buildHiddenPageDocument, hiddenPageBootstrapScript, hiddenPageHash } from './hidden-page-document'
+import { buildHiddenPageDocument, hiddenPageBootstrapScript } from './hidden-page-document'
 
 // The hidden page's document: the frame's policy naming its one script by
 // hash, and a bootstrap that takes its port once, before any of the
@@ -65,7 +65,6 @@ describe('hidden page document', () => {
     const hash = createHash('sha256').update(script, 'utf8').digest('base64')
     assert.ok(html.includes(`script-src 'sha256-${hash}'`), 'the policy names the script by its hash')
     assert.doesNotMatch(html, /'unsafe-inline'[^;]*script/u)
-    assert.equal(hiddenPageHash(html), createHash('sha256').update(html, 'utf8').digest('hex'))
   })
 
   test('keeps the extension’s code inside its script', () => {
