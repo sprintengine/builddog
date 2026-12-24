@@ -2275,7 +2275,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           ...(message.mode ? { mode: message.mode } : {}),
         },
         undefined,
-        images.length ? { carried: { images, files: [] } } : undefined,
+        {
+          ...(images.length ? { carried: { images, files: [] } } : {}),
+          ...(message.limit ? { limit: message.limit } : {}),
+        },
       )
       return sent.ok
         ? { ok: true }

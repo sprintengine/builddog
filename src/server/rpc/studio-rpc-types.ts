@@ -127,6 +127,8 @@ export type StudioConversationBackend = {
      * the command runs. Absent, none.
      */
     limit?: ConversationWirePermissionPreset,
+    /** Beside `limit`: a chat on `none` is refused too. */
+    strictLimit?: true,
   ): Promise<StudioCommandOutcome>
   /**
    * End the conversation's live session, if it has one, under the command id
@@ -146,6 +148,8 @@ export type StudioConversationBackend = {
     launchCommandId: string,
     /** Who asked: the chat keeps it, and its hooks run as them. */
     startedBy: AgentStarter,
+    /** The ceiling that the request was held to, when it is below full access: its start is held to it too. */
+    limit?: ConversationWirePermissionPreset,
   ): Promise<{ ok: true; conversation: StudioCreatedConversation } | { ok: false; code: string; message: string }>
   /**
    * What a client is shown of anything read from a conversation — an event, a

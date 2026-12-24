@@ -15,17 +15,18 @@ import type {
   ConversationEvent,
   ConversationEventType,
   ConversationMessageOrigin,
+  ConversationPermissionPreset,
 } from '../../shared/conversation-runtime'
 import { residentRoutineMessage } from '../../shared/residents'
 import { createStudioScheduledMessages, studioHeldMessages } from './studio-scheduled-messages'
-import { createConversationGatewayHost } from './conversation-host'
+import { createConversationGatewayHost, type ConversationCommandOptions } from './conversation-host'
 
 // The queue of a chat, as the devices that share it act on it: each message a
 // turn of its own, a command never in a running turn, one sent now or moved.
 // The runtime, the host and the scheduled messages are the real ones; the
 // provider holds each turn open until the test ends it.
 
-async function fixture(options: { steer: boolean; saved?: string }) {
+async function fixture(options: { steer: boolean; saved?: string; preset?: ConversationPermissionPreset }) {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'conversation-queue-'))
   const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
   const turns: Array<{ message: string; end: (asking?: boolean) => void }> = []
@@ -54,6 +55,7 @@ async function fixture(options: { steer: boolean; saved?: string }) {
         } as ConversationEvent)
       return base.startSession(input)
     },
+    setPermissionPreset: async () => ({ ok: true }),
     stopBackgroundTasks: async (sessionId) => {
       stoppedTasks.push(sessionId)
       own!('session_updated', { backgroundTasks: [] })
@@ -140,7 +142,7 @@ async function fixture(options: { steer: boolean; saved?: string }) {
     ...key,
     providerId: adapter.id,
     modelId: 'mock-model',
-    permissionPreset: 'bypass',
+    permissionPreset: options.preset ?? 'bypass',
   })
   assert.ok(started.ok)
   let list: ConversationQueuedMessage[] = []
@@ -164,6 +166,16 @@ async function fixture(options: { steer: boolean; saved?: string }) {
     /** The same chat reached by an agent's tools, or by the app itself, rather than by a person. */
     asAgent: (command: ConversationCommand, reason: ConversationMessageOrigin['reason'] = 'agent-message') =>
       hostAs({ sendOrigin: { kind: 'studio', reason } }).command(key, 'agent', `command-${++ids}`, command),
+    /** An agent's message that waits for the turn's end, held to a limit. */
+    limited: (text: string, options: ConversationCommandOptions) =>
+      hostAs({ sendOrigin: { kind: 'studio', reason: 'agent-message' } }).command(
+        key,
+        'agent',
+        `command-${++ids}`,
+        queue(text),
+        undefined,
+        options,
+      ),
     texts: () => list.map((message) => message.text),
     held: () => list.filter((message) => message.onHold).map((message) => message.text),
     saved: async () => {
@@ -574,5 +586,47 @@ test('a Stop between turns ends the background work, and holds no message that i
     assert.equal((await nextTurn(chat, 3)).message, 'Later')
   } finally {
     await chat.cleanup()
+  }
+})
+
+test("an agent's held message keeps its limit, and does not run in a chat that was raised beyond it", async () => {
+  const chat = await fixture({ steer: false, preset: 'auto' })
+  let saved: string | null
+  try {
+    void chat.command({ kind: 'send', message: 'Fix the tests' })
+    const first = await nextTurn(chat, 1)
+    assert.equal((await chat.limited('Deploy it', { limit: 'auto', strictLimit: true })).ok, true)
+    saved = await chat.saved()
+    // The person's own message has no limit.
+    await chat.command(queue('Then the docs'))
+    assert.equal((await chat.command({ kind: 'setPermissionPreset', preset: 'bypass' })).ok, true)
+    first.end()
+    const second = await nextTurn(chat, 2)
+    assert.equal(second.message, 'Then the docs')
+    assert.deepEqual(chat.texts(), ['Deploy it'])
+    assert.match(chat.of('Deploy it').failure ?? '', /runs on "bypass", looser than the "auto"/u)
+    second.end()
+  } finally {
+    await chat.cleanup()
+  }
+  // Over a restart, in a chat that runs at each level since.
+  for (const [preset, runs] of [
+    ['bypass', false],
+    ['none', false],
+    ['auto', true],
+  ] as const) {
+    const again = await fixture({ steer: false, saved: saved!, preset })
+    try {
+      if (runs) (await nextTurn(again, 1)).end()
+      else {
+        await vi.waitFor(() => {
+          again.later()
+          assert.ok(again.of('Deploy it').failure, preset)
+        })
+        assert.equal(again.turns.length, 0)
+      }
+    } finally {
+      await again.cleanup()
+    }
   }
 })

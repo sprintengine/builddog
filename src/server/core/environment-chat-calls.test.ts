@@ -188,6 +188,26 @@ test("a paired desktop's chat is named by its chat and agent alone, never by a f
   assert.deepEqual(asked[1]?.params.ref, { workspaceId: 'w1', agentId: 'a1' })
 })
 
+test('a strict limit goes only to a machine that says it holds one', async () => {
+  const { clients, asked } = pairedDesktop(() => ({ conversation: { workspaceId: 'w2', agentId: 'a1' } }))
+  const wanted: Array<string | null | undefined> = []
+  const watched: EnvironmentClients = {
+    ...clients,
+    clientFor: (route, capability) => (wanted.push(capability), clients.clientFor(route, capability)),
+  }
+  const key = { workspaceId: 'w1', agentId: 'a1', workspaceRoot: '' }
+  await environmentCommand(watched, PAIRED, key, 'c', { kind: 'send', message: 'x' } as never, 'auto', true)
+  assert.deepEqual(wanted, ['strict-caller-limit'])
+  assert.deepEqual([asked[0]?.params.limit, asked[0]?.params.strictLimit], ['auto', true])
+
+  const environments = chatEnvironments({ clients: watched, ownEnvironmentId: () => 'own', routesOf: null })
+  await environments.launch(PAIRED, { workspaceId: 'w1', prompt: 'Go.', limit: 'auto', strictLimit: true })
+  assert.equal(wanted[1], 'strict-caller-limit')
+  assert.equal(asked[1]?.params.limit, 'auto')
+  // The create itself has no such member.
+  assert.equal(asked[1]?.params.strictLimit, undefined)
+})
+
 test('what a pairing was not granted is refused in words that say whose grant it is', async () => {
   const { clients } = pairedDesktop(() => {
     throw new StudioError('scope_required', 'This app\'s grant does not include "conversation:operate".')

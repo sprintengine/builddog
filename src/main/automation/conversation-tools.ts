@@ -46,6 +46,7 @@ import {
 import {
   capLaunchPermissionPreset,
   gatewayCallerStarter,
+  dogBotOf,
   launchPermissionCeiling,
   resolveNamedPermissionMode,
   type AgentPermissionResolver,
@@ -112,6 +113,8 @@ export type EnvironmentLaunchRequest = Omit<
    * below `bypass`. Absent for a caller with none.
    */
   limit?: CliPermissionPreset
+  /** The machine must hold the chat to `limit` as `strict-caller-limit` says, for a dog bot. */
+  strictLimit?: true
 } & ({ workspaceId: string; noProject?: undefined } | { noProject: true; workspaceId?: undefined })
 
 /** The other environments this computer reaches, as the conversation tools ask them (environment-chat-calls.ts). */
@@ -619,6 +622,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         const ceiling = launchPermissionCeiling(context, deps.resolveAgentPermissionPreset)
         const capped = capLaunchPermissionPreset(namedMode?.ok ? namedMode.permissionPreset : permissionPreset, ceiling)
         if ('refused' in capped) return toolError(capped.refused.code, capped.refused.message)
+        const limit = ceiling && !isMostPermissiveCliPermissionPreset(ceiling) ? ceiling : undefined
         // Where the chat starts: this core, or the machine the environment (or,
         // until the copies go, a copy's record) says holds the project.
         const place = await placeOf({ environmentId, chatId: noProject ? null : workspaceId }, context)
@@ -643,6 +647,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
           ...(capped.permissionPreset ? { permissionPreset: capped.permissionPreset } : {}),
           ...(namedMode?.ok && namedMode.permissionMode ? { permissionMode: namedMode.permissionMode } : {}),
           ...(args.mode === 'plan' || args.mode === 'ask' ? { mode: args.mode } : {}),
+          ...(limit ? { limit } : {}),
         }
         // The project, under its id where it is; a new chat of its own there when asked for.
         const project = {
@@ -678,7 +683,6 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
           return containerAnswer(made.conversation, containerPlace, made.setup)
         }
         if (place.route && deps.environments) {
-          const limit = ceiling && !isMostPermissiveCliPermissionPreset(ceiling) ? ceiling : undefined
           if (images.length && !deps.firstMessageThere)
             return toolError(
               'unavailable',
@@ -689,7 +693,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
           const launchedThere = await deps.environments.launch(place.route, {
             ...(images.length ? unprompted : request),
             ...(noProject ? { noProject: true as const } : project),
-            ...(limit ? { limit } : {}),
+            ...(dogBotOf(context) ? { strictLimit: true as const } : {}),
           })
           if (images.length && launchedThere.ok) {
             const first = await deps.firstMessageThere!({

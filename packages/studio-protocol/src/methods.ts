@@ -286,8 +286,12 @@ type CommandParams<K extends ConversationCommand['kind']> = Addressed<
  * narrower of this and the connection's ceiling, and checks it again as the
  * command runs. Absent, the connection's ceiling alone. Only for a Studio that
  * says `caller-limit`; one before it would ignore it.
+ *
+ * With `strictLimit` a chat on `none`, which runs on its CLI's own
+ * configuration, is beyond the limit too. Only for a Studio that says
+ * `strict-caller-limit`.
  */
-export type StudioCallerLimit = { limit?: ConversationWirePermissionPreset }
+export type StudioCallerLimit = { limit?: ConversationWirePermissionPreset; strictLimit?: true }
 
 /**
  * What the runtime and the launch may refuse a command or a create with, in
@@ -627,6 +631,7 @@ const refuse = (code: StudioParamsRefusalCode, message: string): StudioParamsRef
 
 const KEY_REQUIRED = '"key" names the conversation: { workspaceId, agentId, workspaceRoot? }.'
 const COMMAND_ID = '"commandId" must be a string of 1 to 200 characters.'
+const STRICT_LIMIT = '"strictLimit", when given, is true.'
 const LIMIT = '"limit", when given, is a permission preset: "none", "manual", "auto" or "bypass".'
 
 /**
@@ -642,8 +647,9 @@ export function parseStudioCommand(
   const key = parseStudioConversationKey(params.key)
   if (!key) return refuse('invalid_params', KEY_REQUIRED)
   if (!id(params.commandId)) return refuse('invalid_params', COMMAND_ID)
-  const { key: _key, commandId, limit, ...members } = params
+  const { key: _key, commandId, limit, strictLimit, ...members } = params
   if (limit !== undefined && !isConversationWirePermissionPreset(limit)) return refuse('invalid_params', LIMIT)
+  if (strictLimit !== undefined && strictLimit !== true) return refuse('invalid_params', STRICT_LIMIT)
   const frame = { type: 'command', commandId, command: { ...members, kind: STUDIO_COMMAND_METHODS[method] } }
   const parsed = parseConversationClientMessage(frame)
   if (!parsed || parsed.type !== 'command') {
@@ -655,7 +661,13 @@ export function parseStudioCommand(
         : rejection.message,
     )
   }
-  return { key, commandId: parsed.commandId, command: parsed.command, ...(limit === undefined ? {} : { limit }) }
+  return {
+    key,
+    commandId: parsed.commandId,
+    command: parsed.command,
+    ...(limit === undefined ? {} : { limit }),
+    ...(strictLimit ? { strictLimit } : {}),
+  }
 }
 
 /**
@@ -679,6 +691,7 @@ function commandParams<K extends ConversationCommand['kind']>(
       commandId: parsed.commandId,
       ...members,
       ...(parsed.limit === undefined ? {} : { limit: parsed.limit }),
+      ...(parsed.strictLimit ? { strictLimit: parsed.strictLimit } : {}),
     } as CommandParams<K>)
   }
 }
@@ -776,7 +789,10 @@ export type StudioConversationCreate = StudioNewChatOptions &
       })
   )
 
-export type StudioConversationCreateParams = StudioConversationCreate & { commandId: string } & StudioCallerLimit
+export type StudioConversationCreateParams = StudioConversationCreate & { commandId: string } & Pick<
+    StudioCallerLimit,
+    'limit'
+  >
 
 const EFFORT_ID = /^[a-z][a-z0-9_-]{0,31}$/iu
 

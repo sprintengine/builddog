@@ -11,6 +11,8 @@ import type { ConversationEvent, ConversationSessionSummary } from '../../shared
 import { ATTACHABLE_IMAGE_TYPES, MAX_ATTACHMENTS_PER_TURN } from '../../shared/conversation-attachments'
 import { conversationTurnOpen } from '../../shared/conversation/phase'
 import { isRecord } from '../../shared/records'
+import { parseCliPermissionPreset } from '../../shared/cli-permission-preset'
+import type { CallerLimit } from '../../shared/permission-ceiling'
 import { USAGE_LIMIT_PROVIDERS, type UsageLimitProvider } from '../../shared/usage-limits'
 import {
   isId,
@@ -163,6 +165,8 @@ type Pending = ScheduledMessage & {
    * as it was joined, since its lines no longer say where each one began.
    */
   sources?: string[]
+  /** A held message of an agent's: the limit that it is held to when it goes. Kept in the file. */
+  held?: CallerLimit
 }
 
 export type ScheduledMessagesStorage = {
@@ -194,14 +198,15 @@ export type ScheduledMessagesDeps = {
    * Send a turn through the chat's normal send path, resuming its session
    * when none is live, with what a held message carries beside its words.
    * `steer` sends it into the turn that is running; one that the turn cannot
-   * take is answered `busy`, and the message keeps its place here.
+   * take is answered `busy`, and the message keeps its place here. `held` is
+   * the limit of whoever wrote it, which the chat may since run beyond.
    */
   send: (
     chat: ScheduledMessageChat,
     text: string,
     commandId: string,
     carried?: ScheduledMessageCarried,
-    options?: { steer: true },
+    options?: { steer?: true; held?: CallerLimit },
   ) => Promise<ScheduledMessageSendResult>
   /**
    * A held message that carried pictures or files has gone: `sent` into its
@@ -234,6 +239,7 @@ export type ScheduledMessages = {
    * `carried` is what it brings beside its words, its pictures already copied
    * to this disk. A message from the person lets go what their Stop holds back;
    * one that is not (`byPerson` false) goes ahead of it and leaves it held.
+   * `held` is the limit of whoever wrote it, which it is held to when it goes.
    */
   hold(
     chat: ScheduledMessageChat,
@@ -241,6 +247,7 @@ export type ScheduledMessages = {
     source: string,
     carried?: ScheduledMessageCarried,
     byPerson?: boolean,
+    held?: CallerLimit,
   ): ScheduledMessageHoldResult
   /**
    * Send a held message ahead of the others its chat waits on: into the turn
@@ -344,10 +351,12 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
 
   function state(): ScheduledMessagesState {
     return {
-      messages: messages.map(({ retryAt: _retryAt, attempt: _attempt, sources: _sources, carried, ...entry }) => {
-        const carries = carriesOf(carried)
-        return { ...entry, ...(carries ? { carries } : {}) }
-      }),
+      messages: messages.map(
+        ({ retryAt: _retryAt, attempt: _attempt, sources: _sources, held: _held, carried, ...entry }) => {
+          const carries = carriesOf(carried)
+          return { ...entry, ...(carries ? { carries } : {}) }
+        },
+      ),
     }
   }
 
@@ -513,7 +522,9 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
         // with its refusal.
         `${SEND_COMMAND_PREFIX}${entry.id}${entry.attempt ? `:${entry.attempt}` : ''}`,
         entry.carried,
-        ...(steer ? [{ steer: true } as const] : []),
+        ...(steer || entry.held
+          ? [{ ...(steer ? { steer: true as const } : {}), ...(entry.held ? { held: entry.held } : {}) }]
+          : []),
       )
     } catch (error) {
       result = { ok: false, message: error instanceof Error ? error.message : String(error) }
@@ -653,6 +664,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     source: string,
     carrying?: ScheduledMessageCarried,
     byPerson = true,
+    held: CallerLimit = {},
   ): ScheduledMessageHoldResult {
     const text = input.trim()
     const carried = carrying && carriesOf(carrying) ? carrying : undefined
@@ -688,6 +700,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
       queued: true,
       sources: [source],
       ...(carried ? { carried } : {}),
+      ...(held.limit ? { held } : {}),
     }
     // A new message after a Stop goes ahead of what the Stop held back, which
     // follows it when the person wrote it.
@@ -920,6 +933,15 @@ function readPending(raw: unknown): Pending[] {
         ? { sources: [...raw.sources] }
         : {}),
       ...(carried ? { carried } : {}),
+      // A limit that cannot be read is the strictest one, never none.
+      ...(isRecord(raw.held)
+        ? {
+            held: {
+              limit: parseCliPermissionPreset(raw.held.limit) ?? 'manual',
+              ...(raw.held.strictLimit === true ? { strictLimit: true as const } : {}),
+            },
+          }
+        : {}),
     },
   ]
 }

@@ -134,6 +134,8 @@ export type ConversationChatControl = {
     commandId: string,
     command: ConversationCommand,
     limit?: ConversationPermissionPreset,
+    /** Beside `limit`: a chat on `none` is refused too (`isBeyondLimit`). */
+    strictLimit?: true,
   ): Promise<ConversationGatewayCommandResult>
   /**
    * Pictures put where the chat lives for its next send, as a person's are:
@@ -429,6 +431,8 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
               ...(steer ? { steer: true as const } : hold ? { queue: true as const } : {}),
             },
             limit,
+            // A chat left to its CLI's own configuration may have full access.
+            limit && dogBotOf(context) ? true : undefined,
           )
         }
         // A chat free now takes the message at once, as the agent's own (the

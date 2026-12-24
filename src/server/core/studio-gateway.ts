@@ -29,6 +29,8 @@ import {
   movesWorkspaceList,
 } from '../../main/automation/conversation-lifecycle'
 import { gatewayCallerStarter, launchPermissionCeiling } from '../../main/automation/launch-permission-cap'
+import { detectAgentCliAvailability } from '../../main/cli-availability'
+import type { AgentCliAvailabilityMap } from '../../shared/workspace'
 import { tailnetDeviceGrant } from '../../main/automation/tailnet/tailnet-studio-endpoint'
 import { activeInvoker, ownerInvoker, type ExtensionInvoker } from '../../main/module-host/extension-invocation'
 import { bindDevToolsToCaller } from '../../main/automation/extension-dev-tools'
@@ -733,7 +735,34 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
         found.chat.route === null
           ? (core.selfMachine().name ?? null)
           : (machines.find((entry) => entry.environmentId === environmentId)?.displayName ?? null)
-      return { chat: formatChatAddress(address), title: found.chat.title, machine }
+      const asked = typeof args.agentId === 'string' ? args.agentId : null
+      const presets = (await chats.threadsOn(found.chat.route))
+        .filter((row) => row.workspaceId === found.chat.workspaceId && (asked === null || row.agentId === asked))
+        .map((row) => row.permissionPreset ?? 'none')
+      const ownSettings = presets.includes('none') && !presets.includes('bypass')
+      return {
+        chat: formatChatAddress(address),
+        title: found.chat.title,
+        machine,
+        ...(ownSettings ? { ownSettings: true as const } : {}),
+      }
+    },
+    /** Which agent CLIs are installed on a machine, by its environment id, or here for null; null when it does not say. */
+    installedClis: async (environmentId: string | null): Promise<Record<string, boolean> | null> => {
+      const place = await environments.place({ environmentId, chatId: null })
+      if (!place.ok) return null
+      let found: AgentCliAvailabilityMap
+      if (place.route === null) {
+        found = await detectAgentCliAvailability({ cliRuntimes: core.agentLaunchSettings.get().cliRuntimes })
+      } else {
+        const reached = await reachedClients?.clientFor(place.route)
+        const answer = reached?.ok
+          ? await reached.client.request('cliPlugins.availability', {}).catch(() => null)
+          : null
+        if (!answer?.ok) return null
+        found = answer.availability
+      }
+      return Object.fromEntries(Object.values(found).map(({ cli, installed }) => [cli, installed]))
     },
     /** Hear that the chat or workspace list may read differently now (`conversations.changed`). */
     onListChanged: listChanges.listen,
@@ -812,6 +841,8 @@ function studioChatControl(
   stageImages: NonNullable<ConversationChatControl['stageImages']>
   /** A chat on the environment that a route reaches, by its id there. */
   findAt(route: string, chatId: string): ReturnType<ConversationChatControl['find']>
+  /** The chats' agents as a machine lists them, or this core for null, each with the preset it runs or resumes on. */
+  threadsOn(route: string | null): Promise<Array<{ workspaceId: string; agentId: string; permissionPreset?: string }>>
 } {
   let host: ReturnType<StudioCore['createConversationHost']> | null = null
   const hostOf = () => (host ??= core.createConversationHost({ origin: LAUNCH_NOTICE_ORIGIN }))
@@ -905,6 +936,15 @@ function studioChatControl(
   }
   return {
     findAt: (route, chatId) => there(route, chatId),
+    threadsOn: async (route) => {
+      if (!route) return hostOf().list()
+      const reached = await clients?.clientFor(route)
+      if (!reached?.ok) return []
+      return reached.client.request('conversation.list', {}).then(
+        (answer) => answer.conversations,
+        () => [],
+      )
+    },
     find: async (ref, options) => {
       const place = await environments.place(ref)
       if (!place.ok) return place
@@ -926,9 +966,10 @@ function studioChatControl(
     // Held to the caller's limit where the chat is: by this core's host, or by
     // the Studio on the machine that holds it, which is sent the limit only if
     // it says it holds a call to one (`caller-limit`).
-    command: async ({ route, key }, clientId, commandId, command, limit) => {
-      if (!route) return hostOf().command(key, clientId, commandId, command, undefined, limit ? { limit } : undefined)
-      return environmentCommand(clients, route, key, commandId, command, limit)
+    command: async ({ route, key }, clientId, commandId, command, limit, strictLimit) => {
+      if (route) return environmentCommand(clients, route, key, commandId, command, limit, strictLimit)
+      const held = limit ? { limit, ...(strictLimit ? { strictLimit } : {}) } : undefined
+      return hostOf().command(key, clientId, commandId, command, undefined, held)
     },
     // A chat here takes them as the host takes a paired device's: written to
     // a file, and registered for this chat and this caller's next send.

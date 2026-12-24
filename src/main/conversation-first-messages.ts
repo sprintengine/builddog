@@ -3,6 +3,7 @@ import { mkdir, readdir, rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
 import type { ConversationImageAttachment, ConversationPromptHookAs } from '../shared/conversation-runtime'
+import type { CliPermissionPreset } from '../shared/cli-permission-preset'
 import type { StudioDatabase } from '../server/db/database'
 import { writeFileAtomic } from '../server/platform/atomic-file'
 
@@ -54,6 +55,8 @@ export type PendingFirstMessage = {
    * a `recovery`. Absent, a person typed it, and it is never hooked.
    */
   from?: 'studio' | 'extension' | 'agent'
+  /** The ceiling of whoever started the chat, which the message is held to when it is sent again too. */
+  limit?: CliPermissionPreset
   /** Its pictures, written to the disk before it was listed. */
   images?: PendingFirstMessageImage[]
   /** When it was kept, for the diagnostics. */

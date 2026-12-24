@@ -7,6 +7,10 @@ import { afterEach, test } from 'vitest'
 
 import { ConversationRuntime } from './conversation-runtime'
 import { ACP_PROFILES, createAcpConversationProvider } from './providers/acp-conversation-provider'
+import { createConversationGatewayHost } from '../server/core/conversation-host'
+import { createConversationLaunchService } from './conversation-launch-service'
+import { conversationProviderForCli } from '../shared/conversation-harness'
+import { emptyAgentLaunchSettings } from '../shared/launch-settings'
 import { copy } from '../shared/copy'
 import { AgentFailureError } from './providers/agent-failure-error'
 import type { ConversationProviderAdapter, MockAdapterSessionInput } from './providers/conversation-provider-adapter'
@@ -409,15 +413,105 @@ test('a session that no flag gets past the refusal, and that fails for a reason 
   assert.deepEqual(notices(chat.events), [])
 })
 
-test("a turn held to a caller's limit stricter than no flag is not sent again with no flag", async () => {
-  // `none` passes the CLI no setting, which may let it do more than Manual:
-  // a send held to Manual fails as it is rather than run that way.
-  const chat = await start({ turn: 'flag' }, 'manual')
-  assert.ok(chat.started.ok)
-  await chat.runtime.sendTurn({ sessionId: chat.started.session.sessionId, message: 'go', limit: 'manual' })
+test("a turn held to a caller's limit below full access is not sent again with no flag", async () => {
+  // `none` passes the CLI no setting, which may let it do everything: a send
+  // held to a limit fails as it is rather than run that way.
+  for (const limit of ['manual', 'auto'] as const) {
+    const chat = await start({ turn: 'flag' }, limit)
+    assert.ok(chat.started.ok)
+    await chat.runtime.sendTurn({ sessionId: chat.started.session.sessionId, message: 'go', limit })
 
-  assert.deepEqual(chat.provider.turns, ['manual'])
-  assert.deepEqual(chat.provider.presets, [])
-  assert.equal(chat.events.filter((next) => next.type === 'turn_failed').length, 1)
-  assert.deepEqual(notices(chat.events), [])
+    assert.deepEqual(chat.provider.turns, [limit])
+    assert.deepEqual(chat.provider.presets, [])
+    assert.equal(chat.events.filter((next) => next.type === 'turn_failed').length, 1)
+    assert.deepEqual(notices(chat.events), [])
+  }
+})
+
+// The launch, the runtime and the Cursor and Kimi Code providers are the real
+// ones: a CLI that was started here would have been started on its own settings.
+test("a chat that is launched under a caller's limit never starts on its CLI's own settings", async () => {
+  for (const [cli, reason] of [
+    ['cursor', copy.shared.conversationHarness.cursorEditsFilesWithoutAsking],
+    ['kimi-code', copy.shared.conversationHarness.kimiCodeEditsFilesIn],
+  ] as const) {
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-permission-limit-'))
+    roots.add(workspaceRoot)
+    const providerId = conversationProviderForCli(cli)!
+    let spawned = 0
+    const runtime = new ConversationRuntime({
+      database: testChatDatabase(),
+      adapters: [
+        createAcpConversationProvider(
+          ACP_PROFILES.find((profile) => profile.id === providerId)!,
+          {
+            detect: async () => process.execPath,
+            buildEnv: async () => ({}),
+            spawnChild: (() => {
+              spawned += 1
+              throw new Error('not in this test')
+            }) as never,
+          },
+        ),
+      ],
+      getProviderById: () => undefined,
+      secretStore: { getStatus: async () => ({ ok: false, message: 'unused' }) },
+    })
+    runtimes.add(runtime)
+    const service = createConversationLaunchService({
+      getWorkspace: () => ({ id: 'ws-1', folderPath: workspaceRoot, agents: {} }),
+      getLaunchSettings: () => emptyAgentLaunchSettings(),
+      writeAgent: () => ({ ok: true }),
+      listWorkspaces: () => [],
+      createWorkspace: () => ({ ok: false, message: 'not in this test' }),
+      removeWorkspace: () => undefined,
+      startSession: (input) => runtime.startSession(input),
+      send: (input) => runtime.sendTurn(input),
+      ensureSkillInstalled: async () => ({ ok: true, status: 'installed' }),
+    })
+    const launch = (limit?: 'auto') =>
+      service.launch({
+        workspaceId: 'ws-1',
+        cli,
+        prompt: 'Go.',
+        permissionPreset: 'manual',
+        ...(limit ? { limit } : {}),
+      })
+
+    const held = await launch('auto')
+    assert.equal(held.ok, false)
+    assert.ok(!held.ok && held.message.startsWith(reason), JSON.stringify(held))
+    assert.equal(spawned, 0, `${cli} was not started`)
+    // The person's own start is tried on the CLI's own settings, as before.
+    await launch()
+    assert.equal(spawned, 1)
+  }
+})
+
+test("a stopped chat that a caller's message resumes under a limit never starts on its CLI's own settings", async () => {
+  const refuses: Refuses = {}
+  const chat = await start(refuses, 'auto')
+  assert.ok(chat.started.ok)
+  const { sessionId, workspaceId, agentId } = chat.started.session
+  assert.ok((await chat.runtime.sendTurn({ sessionId, message: 'hello' })).ok)
+  assert.ok((await chat.runtime.stopSession({ sessionId })).ok)
+  const workspaceRoot = [...roots].at(-1)!
+  const key = { workspaceRoot, workspaceId, agentId }
+  const host = createConversationGatewayHost(
+    chat.runtime,
+    () => workspaceRoot,
+    () => [{ workspaceRoot, workspaceId }],
+    () => 'auto',
+    () => null,
+    async () => null,
+  )
+  refuses.start = 'marked'
+  const sent = await host.command(key, 'agent', 'c1', { kind: 'send', message: 'go' }, undefined, { limit: 'auto' })
+  assert.equal(sent.ok, false)
+  assert.equal(sent.message, 'Cursor cannot be held to Manual.')
+  assert.deepEqual(chat.provider.starts, ['auto', 'auto'])
+  // The person's own message starts it as before.
+  assert.ok((await host.command(key, 'phone', 'c2', { kind: 'send', message: 'go' })).ok)
+  assert.equal(chat.provider.starts.at(-1), 'none')
+  await host.dispose?.()
 })

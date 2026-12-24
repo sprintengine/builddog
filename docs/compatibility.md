@@ -142,7 +142,10 @@ serves `caller-limit` (2026-12-03) takes `limit` on every command method and on
 `conversation.create`: the loosest preset the caller may drive a chat at (an
 agent another machine calls for over its owner connection), which it holds the
 call to beside the connection's own ceiling, and checks again as the command
-runs. An agent on a desktop drives a chat on a paired desktop the same way
+runs. One that also serves `strict-caller-limit` (2026-12-24) never starts such
+a chat on its CLI's own configuration, holds a queued message to its limit when
+it goes, and takes `strictLimit`, with which a chat on `none` is refused too. A
+desktop sends a dog bot's calls to no older BuildDog. An agent on a desktop drives a chat on a paired desktop the same way
 (2026-12-11): the same methods, with the same `limit`, on the connection the
 desktop's pairing already opens (`/tailnet/v1/studio`), so nothing was added to
 the wire and no capability gates it beyond those each method already has. The

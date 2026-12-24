@@ -117,7 +117,7 @@ export function createStudioScheduledMessages(deps: StudioScheduledMessagesDeps)
         commandId,
         options?.steer ? { ...command, steer: true } : command,
         undefined,
-        { carried: held, ...(options?.steer ? { heldAlready: true as const } : {}) },
+        { carried: held, ...options?.held, ...(options?.steer ? { heldAlready: true as const } : {}) },
       )
     },
     release: (carried, sent) => releaseCarried(deps.dataDir, carried, sent, deps.log),
@@ -181,10 +181,10 @@ export function studioHeldMessages(scheduled: () => ScheduledMessages, dataDir: 
       : null
   }
   return {
-    async hold(chat, text, source, attachments, byPerson) {
+    async hold(chat, text, source, attachments, byPerson, held) {
       if (!attachments || (!attachments.images.length && !attachments.files.length)) {
-        const held = scheduled().hold(chat, text, source, attachments && carriedWords(attachments), byPerson)
-        return held.ok ? { ok: true } : { ok: false, message: held.reason }
+        const kept = scheduled().hold(chat, text, source, attachments && carriedWords(attachments), byPerson, held)
+        return kept.ok ? { ok: true } : { ok: false, message: kept.reason }
       }
       if (scheduled().heldFrom(source) !== null) return { ok: true }
       const folder = join(dataDir, HELD_MESSAGE_PICTURES_DIRNAME, randomUUID())
@@ -210,11 +210,11 @@ export function studioHeldMessages(scheduled: () => ScheduledMessages, dataDir: 
           ),
         }
       }
-      const held = scheduled().hold(chat, text, source, carried, byPerson)
+      const kept = scheduled().hold(chat, text, source, carried, byPerson, held)
       // Refused, or held already under this command: what was made for it goes.
-      if (!held.ok || held.repeat) {
+      if (!kept.ok || kept.repeat) {
         await rm(folder, { recursive: true, force: true }).catch(() => undefined)
-        if (!held.ok)
+        if (!kept.ok)
           for (const file of attachments.files) {
             try {
               releaseTailnetUpload(uploadsRoot, file.path, true)
@@ -223,7 +223,7 @@ export function studioHeldMessages(scheduled: () => ScheduledMessages, dataDir: 
             }
           }
       }
-      return held.ok ? { ok: true } : { ok: false, message: held.reason }
+      return kept.ok ? { ok: true } : { ok: false, message: kept.reason }
     },
     heldBefore(source) {
       return scheduled().heldFrom(source) !== null
