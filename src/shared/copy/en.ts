@@ -5199,6 +5199,7 @@ export const en = {
     // src/main/terminal-runtime.ts
     terminalRuntime: {
       aTerminalIsStartingIn: 'a terminal is starting in it',
+      closedBeforeItStarted: 'This terminal was closed before it started.',
       thisAgentTerminalDidNot: 'This terminal doesn’t say which agent to start, so nothing was started.',
       cannotTakeThisTerminalsStartup: (label: unknown) => `This terminal's startup script can't run on ${label}.`,
       couldntWriteThisTerminalsStartup: (label: unknown, error: unknown) =>

@@ -4301,8 +4301,27 @@ test('terminal-runtime', async () => {
         false,
       )
 
-      // Not withdrawn: it starts as ever.
+      // Its tab closed while it was starting: no process is left running with no tab.
       withdrawn = null
+      syncGate = new Promise<void>((resolve) => (releaseSync = resolve))
+      const closing = runtime.sessions.spawnTerminal(mockSender, {
+        sessionId: 'session_closed_agent',
+        cols: 120,
+        rows: 30,
+        cwd: workspaceRoot,
+        cli: 'claude-code',
+        kind: 'agent',
+        shellOnly: false,
+        mcpSettings: { syncEnabled: false, servers: {} } satisfies McpSettings,
+      })
+      await delay(20)
+      assert.equal((await leases.holders(workspaceRoot)).length, 1, 'past the folder wait')
+      runtime.sessions.killTerminal('session_closed_agent')
+      releaseSync()
+      assert.equal((await closing).ok, false)
+      assert.equal(mockPty.spawnCalls.length, 0, 'no process spawned for a closed tab')
+
+      // Not withdrawn: it starts as ever.
       syncGate = null
       const started = await runtime.sessions.spawnTerminal(
         mockSender,

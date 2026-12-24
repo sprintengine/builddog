@@ -436,8 +436,8 @@ let onObservedCheckoutResolved: TerminalRuntimeOptions['onObservedCheckoutResolv
 let onAgentToolCall: TerminalRuntimeOptions['onAgentToolCall']
 let onAgentSessionExit: TerminalRuntimeOptions['onAgentSessionExit']
 let leases: WorktreeLeases = worktreeLeases
-// Launches waiting for their folder's hold, by session (`spawnTerminal`).
-const spawnWaits = new Map<string, AbortController>()
+// Launches whose process has not started yet, by session (`spawnTerminal`).
+const pendingSpawns = new Map<string, AbortController>()
 
 // Whether a CLI can report authoritative agent state: true exactly when its
 // plugin manifest declares an `agentStateSpec` (the capability that also drives
@@ -524,7 +524,7 @@ export function createTerminalRuntime(options: TerminalRuntimeOptions): Terminal
       suspendTerminal: suspendTerminal,
       resumeTerminal: resumeTerminal,
       killTerminal(sessionId) {
-        spawnWaits.get(sessionId)?.abort()
+        pendingSpawns.get(sessionId)?.abort()
         disposeTerminal(sessionId)
       },
       setIdleSuspendThresholdMs: setIdleSuspendThresholdMs,
@@ -1897,7 +1897,7 @@ export function listTerminalRoots(): TerminalRootInfo[] {
 
 async function shutdownTerminalRuntime(): Promise<void> {
   stopStaleTerminalSweep()
-  for (const stop of spawnWaits.values()) stop.abort()
+  for (const stop of pendingSpawns.values()) stop.abort()
   await disposeAllTerminals()
   // A prompt that arrived just before quit is still being written.
   await agentPrompts?.flush()
@@ -3061,27 +3061,29 @@ async function spawnTerminal(
 ): Promise<TerminalSpawnResult> {
   const existing = terminals.get(payload.sessionId)
   if ((existing && !existing.isDisposed) || !payload.cwd) return spawnTerminalNow(viewer, payload, options.mayStart)
-  // Killing the session (or quitting) while it waits abandons the launch.
+  // Closing the terminal (or quitting) before its process starts abandons the
+  // launch: there is no session to dispose of yet, so nothing else would stop it.
   const stop = new AbortController()
-  spawnWaits.get(payload.sessionId)?.abort()
-  spawnWaits.set(payload.sessionId, stop)
-  let folderHold: Awaited<ReturnType<WorktreeLeases['acquireShared']>>
+  pendingSpawns.get(payload.sessionId)?.abort()
+  pendingSpawns.set(payload.sessionId, stop)
+  const mayStart = () =>
+    options.mayStart?.() ?? (stop.signal.aborted ? copy.main.terminalRuntime.closedBeforeItStarted : null)
   try {
-    folderHold = await leases.acquireShared(payload.cwd, {
+    const folderHold = await leases.acquireShared(payload.cwd, {
       reason: copy.main.terminalRuntime.aTerminalIsStartingIn,
       signal: stop.signal,
     })
+    if ('busy' in folderHold) return { ok: false, sessionId: payload.sessionId, message: folderHold.busy, exitCode: 1 }
+    try {
+      // Withdrawn while it waited for the folder: nothing is started.
+      const withdrawn = mayStart()
+      if (withdrawn) return { ok: false, sessionId: payload.sessionId, message: withdrawn, exitCode: 1 }
+      return await spawnTerminalNow(viewer, payload, mayStart)
+    } finally {
+      folderHold.release()
+    }
   } finally {
-    if (spawnWaits.get(payload.sessionId) === stop) spawnWaits.delete(payload.sessionId)
-  }
-  if ('busy' in folderHold) return { ok: false, sessionId: payload.sessionId, message: folderHold.busy, exitCode: 1 }
-  try {
-    // Withdrawn while it waited for the folder: nothing is started.
-    const withdrawn = options.mayStart?.() ?? null
-    if (withdrawn) return { ok: false, sessionId: payload.sessionId, message: withdrawn, exitCode: 1 }
-    return await spawnTerminalNow(viewer, payload, options.mayStart)
-  } finally {
-    folderHold.release()
+    if (pendingSpawns.get(payload.sessionId) === stop) pendingSpawns.delete(payload.sessionId)
   }
 }
 
