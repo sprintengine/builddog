@@ -323,6 +323,11 @@ async function syncForFormat(input: SyncForFormatInput): Promise<{
   }
 }
 
+/** Servers to add, or a file that may hold ones to take out: an empty config is never created. */
+async function hasWork(path: string, servers: McpServerConfig[], knownServerIds: string[]): Promise<boolean> {
+  return servers.length > 0 || (knownServerIds.length > 0 && (await pathExists(path)))
+}
+
 async function syncCodex(input: SyncForFormatInput): Promise<{
   target: McpSyncTarget
   issues: McpValidationIssue[]
@@ -342,7 +347,7 @@ async function syncCodex(input: SyncForFormatInput): Promise<{
     return { target: { client, path: '', serverIds }, issues: [] }
   }
   const target = { client, path: resolved, serverIds }
-  if (write && (servers.length > 0 || knownServerIds.length > 0)) {
+  if (write && (await hasWork(resolved, servers, knownServerIds))) {
     return withConfigFileLock(resolved, () => writeCodexConfig(input, resolved, target))
   }
   return { target, issues: [] }
@@ -405,7 +410,7 @@ async function syncClaude(input: SyncForFormatInput): Promise<{
     }
   }
   const target = { client, path, serverIds: workspaceServers.map((server) => server.id) }
-  if (write && (workspaceServers.length > 0 || knownServerIds.length > 0)) {
+  if (write && (await hasWork(path, workspaceServers, knownServerIds))) {
     // Held across the write, the read-back and the approval so no other sync of
     // this `.mcp.json` lands between writing the entry and verifying it.
     const writeIssues = await withConfigFileLock(path, () => writeClaudeConfig(input, path, workspaceServers))
@@ -625,7 +630,7 @@ async function syncOpencode(input: SyncForFormatInput): Promise<{
     return { target: { client, path, serverIds }, issues }
   }
 
-  if (write && (writableServers.length > 0 || knownServerIds.length > 0)) {
+  if (write && (await hasWork(path, writableServers, knownServerIds))) {
     const writeIssues = await withConfigFileLock(path, () => writeOpencodeConfig(input, path, writableServers))
     issues.push(...writeIssues)
   }
@@ -640,8 +645,6 @@ async function writeOpencodeConfig(
   const { knownServerIds, pruneUnlisted, client } = input
   const prepared = await prepareWritableConfigFile(path, client)
   if (!prepared.ok) return [prepared.issue]
-  // Nothing to add and no file to prune from: do not create an empty config.
-  if (!prepared.existed && writableServers.length === 0) return []
   let existing: Record<string, unknown> = {}
   if (prepared.existed) {
     const parsed = parseJsonObject(prepared.previous)
