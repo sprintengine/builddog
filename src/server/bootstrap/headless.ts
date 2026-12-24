@@ -119,15 +119,12 @@ const signInsLoaded = (): Promise<SignIns> =>
     ({ createSignIns, resolveOnPath }) => (signInTable ??= createSignIns({ resolve: resolveOnPath })),
   )
 
-/** What a WSL distribution's Studio relays to the desktop that holds it, beside its Studio. */
-export type DistributionRelays = { agentState: AgentStateRelay }
-
 /** Hand an admitted front-door connection to what it asked for. */
 export function serveFrontDoorPurpose(
   server: Pick<StudioServer, 'core' | 'rpc'>,
   purpose: FrontDoorPurpose,
   stream: Duplex,
-  relays: DistributionRelays | null = null,
+  agentStateRelay: AgentStateRelay | null,
 ): void {
   // A window's socket: the window listener admits it, or not, by the ticket
   // it minted for it.
@@ -138,7 +135,7 @@ export function serveFrontDoorPurpose(
   // The desktop's WSL terminal agents' reports. Only a distribution's Studio
   // relays them; anywhere else the stream is ended at once.
   if (purpose === 'agent-state') {
-    if (relays) relays.agentState.attach(stream)
+    if (agentStateRelay) agentStateRelay.attach(stream)
     else stream.destroy()
     return
   }
@@ -240,7 +237,10 @@ export const startHeadlessServer: ServerStart = async ({ envelope, log, requestE
     await listener.start()
     if (listener.isRunning()) agentStateListener = listener
   }
-  const relays: DistributionRelays | null = agentStateRelay ? { agentState: agentStateRelay } : null
+  const stopRelay = async () => {
+    agentStateRelay?.close()
+    await agentStateListener?.stop()
+  }
   const detached = envelope.detached
   const idle =
     detached && detached.idleMs !== null
@@ -260,14 +260,17 @@ export const startHeadlessServer: ServerStart = async ({ envelope, log, requestE
         tokenHash: envelope.owner.tokenHash,
         runDir: envelope.runDir,
         loopback: door.loopback,
-        onAdmitted: (purpose, stream) => serveFrontDoorPurpose(server, purpose, stream, relays),
+        onAdmitted: (purpose, stream) => serveFrontDoorPurpose(server, purpose, stream, agentStateRelay),
         ...(idle ? { onOpenCount: (count: number) => idle.connections(count) } : {}),
         log,
       })
+      if (doors.port === null && doors.socketPath === null)
+        throw Object.assign(new Error(copy.server.bootstrap.headless.neitherOfTheFrontDoors), {
+          exitCode: SERVER_EXIT.temporary,
+        })
     } catch (error) {
       idle?.dispose()
-      agentStateRelay?.close()
-      await agentStateListener?.stop()
+      await stopRelay()
       await server.stop()
       throw error
     }
@@ -278,15 +281,6 @@ export const startHeadlessServer: ServerStart = async ({ envelope, log, requestE
       agentStateSocket: agentStateListener?.socketPath ?? null,
       sessionDir: serverOptions.terminalHost?.sessionDir ?? null,
       pidDir: serverOptions.terminalHost?.pidDir ?? null,
-    }
-    if (doors.port === null && doors.socketPath === null) {
-      await doors.close()
-      agentStateRelay?.close()
-      await agentStateListener?.stop()
-      await server.stop()
-      throw Object.assign(new Error(copy.server.bootstrap.headless.neitherOfTheFrontDoors), {
-        exitCode: SERVER_EXIT.temporary,
-      })
     }
   }
 
@@ -326,8 +320,7 @@ export const startHeadlessServer: ServerStart = async ({ envelope, log, requestE
       // The front door first, so nothing new arrives while the core closes.
       // not-copy: A shutdown leg's name, which only the log reads and which code matches by name.
       if (doors) await runShutdownLegs([['front door', () => doors?.close()]], onLeg)
-      agentStateRelay?.close()
-      await agentStateListener?.stop()
+      await stopRelay()
       serverOptions.machine?.close()
       await server.stop(onLeg)
     },
