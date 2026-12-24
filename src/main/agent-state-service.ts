@@ -3,6 +3,7 @@ import { join } from 'path'
 import { privateSocketDirectory } from './private-socket-dir'
 import type { PluginAgentStateSpec } from '../shared/plugin-manifest'
 import type { TerminalPathStyle } from '../shared/electron-api'
+import { errorMessage } from '../shared/errors'
 import {
   installAgentStateReporter,
   isMachineScopedRegistration,
@@ -124,7 +125,7 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
       writes.map(([path, { kind, createdFile }]) =>
         removeAgentStateRegistrationAt(path, kind, { deleteIfEmpty: createdFile }).catch((error) => {
           // not-copy: this warning goes only to the diagnostics log file, which no window shows.
-          warn('Agent-state hook not removed at quit', `${path}: ${message(error)}`)
+          warn('Agent-state hook not removed at quit', `${path}: ${errorMessage(error)}`)
           return 'skipped' as const
         }),
       ),
@@ -267,7 +268,7 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
       next.catch(() => {}),
     )
     // not-copy: this warning goes only to the diagnostics log file, which no window shows.
-    await next.catch((error) => warn('Agent-state hook install threw', message(error)))
+    await next.catch((error) => warn('Agent-state hook install threw', errorMessage(error)))
   }
 
   // Take a launch-injected CLI's workspace registration back out, once per
@@ -313,7 +314,7 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
       next.catch(() => {}),
     )
     // not-copy: this warning goes only to the diagnostics log file, which no window shows.
-    await next.catch((error) => warn('Agent-state workspace tidy threw', message(error)))
+    await next.catch((error) => warn('Agent-state workspace tidy threw', errorMessage(error)))
   }
 
   return {
@@ -341,8 +342,4 @@ export function resolveAgentStateSocketPath(userDataDir: string): string {
 
 function profileHash(userDataDir: string): string {
   return createHash('sha256').update(userDataDir).digest('hex').slice(0, 12)
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

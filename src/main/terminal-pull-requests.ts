@@ -2,6 +2,7 @@ import { connect, type StudioClient, type StudioTransportFactory } from '../../p
 import type { StudioPullRequest, StudioPullRequestOwner } from '../../packages/studio-protocol/src/public'
 import type { BranchPullRequest } from '../shared/git/pull-request'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
+import { errorMessage } from '../shared/errors'
 
 // The pull request marks of the desktop's terminal agents, read from the
 // Studio server like every other client reads them (owner ruling 2026-10-03:
@@ -223,7 +224,7 @@ export function createTerminalPullRequests(options: {
       } catch (error) {
         if (!reported)
           options.log?.(
-            `The terminals' pull request client did not connect yet, and keeps trying: ${error instanceof Error ? error.message : String(error)}`,
+            `The terminals' pull request client did not connect yet, and keeps trying: ${errorMessage(error)}`,
           )
         reported = true
       }

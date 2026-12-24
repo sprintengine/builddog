@@ -32,6 +32,7 @@
 import { createHash } from 'node:crypto'
 
 import type { SessionPrompt } from '../shared/ipc/terminal'
+import { errorMessage } from '../shared/errors'
 import type { StudioDatabase } from '../server/db/database'
 import { appendLivePeekPrompt } from './conversation-peek/service'
 import { parseSessionPrompts } from './terminal-session'
@@ -119,7 +120,7 @@ export function createAgentPromptStore(options: {
       title,
       // not-copy: this only goes to the diagnostics log file, which no window shows.
       message: 'Agent prompt store operation failed.',
-      details: error instanceof Error ? error.message : String(error),
+      details: errorMessage(error),
     })
   }
 

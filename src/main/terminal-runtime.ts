@@ -145,6 +145,7 @@ import { deliverTerminalEvent, type TerminalViewer } from '../server/terminals/t
 import { readTerminalOutputTail, type TerminalOutputTail } from './terminal-output-tail'
 import { worktreeLeases, type WorktreeLeases } from './worktree-leases'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 import { chatAgentSetup } from '../server/platform/agent-setup-mode'
 import type { AgentSetupMode } from '../../packages/studio-protocol/src/agent-sync'
 
@@ -2298,7 +2299,7 @@ function scheduleObservedCheckoutResolution(session: TerminalSession, options: {
       logMainPerfEvent('TerminalRuntime', 'observed-checkout-resolve-failed', {
         sessionId: session.sessionId,
         cwd: target.cwd,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       })
       if (!session.isDisposed && terminals.get(session.sessionId) === session) broadcastTerminalSessionsChanged(session)
     })
