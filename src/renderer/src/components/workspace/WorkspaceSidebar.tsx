@@ -1067,18 +1067,34 @@ function WorkspaceSidebar({
 
   const renameInputRef = useRef<HTMLInputElement>(null)
   const sidebarRef = useRef<HTMLElement>(null)
-  // Roving-tabindex tree: `rovingKey` is the row (by its render key) that holds
-  // the single tab stop. Arrow/Home/End move focus between the treeitems that
-  // are actually in the DOM (folded/collapsed rows are absent), so navigation
-  // follows what the user sees. treeRef scopes the query to this tree.
+  // treeRef scopes the tree's queries to it.
   const treeRef = useRef<HTMLElement>(null)
-  const [rovingKey, setRovingKey] = useState<string | null>(null)
 
   const getTreeRows = useCallback((): HTMLElement[] => {
     const root = treeRef.current
     if (!root) return []
     return Array.from(root.querySelectorAll<HTMLElement>('[role="treeitem"]'))
   }, [])
+
+  // Roving tabindex: exactly one of the tree's rows is in the tab order. Every
+  // row, whatever kind it is, renders itself out of it (`tabIndex={-1}`) and
+  // the tree puts one back in here, so a kind of row that forgot to take part
+  // cannot leave the list with no way in from the keyboard.
+  const tabStopRef = useRef<HTMLElement | null>(null)
+  const moveTabStop = (row: HTMLElement) => {
+    if (tabStopRef.current) tabStopRef.current.tabIndex = -1
+    row.tabIndex = 0
+    tabStopRef.current = row
+  }
+  // Seed or repair it after any render: when no row has it (first paint) or the
+  // row that did has left the DOM (folded, closed, or drawn anew somewhere
+  // else), it goes to the current row if there is one, else the first.
+  useEffect(() => {
+    if (tabStopRef.current?.isConnected) return
+    const rows = getTreeRows()
+    const row = rows.find((el) => el.getAttribute('aria-current') === 'true') ?? rows[0]
+    if (row) moveTabStop(row)
+  })
 
   // Every other machine's chats as the rail draws them, read when a gesture
   // needs them; set where they are worked out, below.
@@ -1322,58 +1338,59 @@ function WorkspaceSidebar({
     if (node) node.scrollTop = treeScrollTopRef.current
   }, [contextRailActive])
 
-  const handleTreeRowKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLDivElement>, workspaceId: WorkspaceId | null, activate?: () => void) => {
-      // Only the row itself steers the tree; keys from a focused child control
-      // (rename input, row-action buttons) keep their own behavior.
-      if (event.target !== event.currentTarget) return
-      // The keyboard's menu key and Shift+F10 open the row's menu, which is
-      // the only way to it from the keyboard now that rows have no "More
-      // actions" button. Chromium turns them into a context-menu event only
-      // on some systems (not Shift+F10 on a Mac), so the row raises one
-      // itself, under its own leading edge, and each row's right-click
-      // handler opens the menu it always did.
-      if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
-        event.preventDefault()
-        const bounds = event.currentTarget.getBoundingClientRect()
-        event.currentTarget.dispatchEvent(
-          new MouseEvent('contextmenu', {
-            bubbles: true,
-            cancelable: true,
-            clientX: bounds.left + bounds.height,
-            clientY: bounds.bottom,
-          }),
-        )
-        return
-      }
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault()
-        // A Remote band row with no workspace here yet activates by attaching
-        // (`activate`); every other row selects its workspace.
-        if (activate) activate()
-        else if (workspaceId) onSelectWorkspace(workspaceId)
-        return
-      }
-      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Home' && event.key !== 'End') {
-        return
-      }
-      const rows = getTreeRows()
-      if (rows.length === 0) return
+  const handleTreeKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    // Escape lets go of a selection of several chats, from any row.
+    if (event.key === 'Escape' && bulk.selected) {
       event.preventDefault()
-      const currentIndex = rows.indexOf(event.currentTarget)
-      let nextIndex = currentIndex
-      if (event.key === 'ArrowDown') nextIndex = currentIndex + 1
-      else if (event.key === 'ArrowUp') nextIndex = currentIndex - 1
-      else if (event.key === 'Home') nextIndex = 0
-      else if (event.key === 'End') nextIndex = rows.length - 1
-      nextIndex = Math.max(0, Math.min(nextIndex, rows.length - 1))
-      const target = rows[nextIndex]
-      if (!target) return
-      target.focus()
-      setRovingKey(target.dataset.rowKey ?? null)
-    },
-    [getTreeRows, onSelectWorkspace],
-  )
+      bulk.clear()
+      return
+    }
+    // Only the row itself steers the tree; keys from a focused child control
+    // (rename input, row-action buttons) keep their own behavior.
+    const row = event.target as HTMLElement
+    if (row.getAttribute('role') !== 'treeitem') return
+    // The keyboard's menu key and Shift+F10 open the row's menu, which is
+    // the only way to it from the keyboard now that rows have no "More
+    // actions" button. Chromium turns them into a context-menu event only
+    // on some systems (not Shift+F10 on a Mac), so the row raises one
+    // itself, under its own leading edge, and each row's right-click
+    // handler opens the menu it always did.
+    if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+      event.preventDefault()
+      const bounds = row.getBoundingClientRect()
+      row.dispatchEvent(
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          clientX: bounds.left + bounds.height,
+          clientY: bounds.bottom,
+        }),
+      )
+      return
+    }
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      row.click()
+      return
+    }
+    // Arrow/Home/End move between the rows that are actually in the DOM
+    // (folded rows are absent), so navigation follows what the person sees.
+    const rows = getTreeRows()
+    const index = rows.indexOf(row)
+    const next =
+      event.key === 'ArrowDown'
+        ? (rows[index + 1] ?? row)
+        : event.key === 'ArrowUp'
+          ? (rows[index - 1] ?? row)
+          : event.key === 'Home'
+            ? rows[0]
+            : event.key === 'End'
+              ? rows.at(-1)
+              : undefined
+    if (!next) return
+    event.preventDefault()
+    next.focus()
+  }
   // True while the user is dragging the resize handle — suppresses the width
   // glide so the rail tracks the pointer instead of lagging behind a 150ms
   // transition.
@@ -2634,27 +2651,6 @@ function WorkspaceSidebar({
     return () => window.removeEventListener(PANEL_COMMAND_EVENT, onPanelCommand)
   }, [settleFromCommand, starFromCommand, regenerateTitleFromCommand])
 
-  // Seed / repair the single tab stop. When no row owns it (first paint) or the
-  // owning row has left the DOM (folder collapsed, workspace closed), hand it to
-  // the active row if present, else the first row.
-  useEffect(() => {
-    const rows = getTreeRows()
-    if (rows.length === 0) return
-    if (rovingKey && rows.some((el) => el.dataset.rowKey === rovingKey)) return
-    const activeRow = rows.find((el) => el.getAttribute('aria-current') === 'true')
-    setRovingKey((activeRow ?? rows[0]).dataset.rowKey ?? null)
-  }, [
-    getTreeRows,
-    rovingKey,
-    localRailWorkspaces,
-    groups,
-    starredWorkspaces,
-    collapsedFolders,
-    expandedShelves,
-    activeWorkspaceId,
-    globalSurfaceActive,
-  ])
-
   useEffect(() => {
     if (renamingId && renameInputRef.current) {
       renameInputRef.current.focus()
@@ -3114,8 +3110,6 @@ function WorkspaceSidebar({
   const stableSettleWorkspaceById = useStableCallback(settleWorkspaceById)
   const stableSetWorkspaceSettled = useStableCallback(setWorkspaceSettled)
   const stableOpenPaneTab = useStableCallback(openPaneTab)
-  const stableSetRovingKey = useStableCallback(setRovingKey)
-  const stableHandleTreeRowKeyDown = useStableCallback(handleTreeRowKeyDown)
   const stableHandleRowDragStart = useStableCallback(handleRowDragStart)
   const stableHandleRowDragOver = useStableCallback(handleRowDragOver)
   const stableHandleRowDrop = useStableCallback(handleRowDrop)
@@ -3136,8 +3130,6 @@ function WorkspaceSidebar({
       settleWorkspaceById: stableSettleWorkspaceById,
       setWorkspaceSettled: stableSetWorkspaceSettled,
       openPaneTab: stableOpenPaneTab,
-      setRovingKey: stableSetRovingKey,
-      handleTreeRowKeyDown: stableHandleTreeRowKeyDown,
       handleRowDragStart: stableHandleRowDragStart,
       handleRowDragOver: stableHandleRowDragOver,
       handleRowDrop: stableHandleRowDrop,
@@ -3160,8 +3152,6 @@ function WorkspaceSidebar({
       stableSettleWorkspaceById,
       stableSetWorkspaceSettled,
       stableOpenPaneTab,
-      stableSetRovingKey,
-      stableHandleTreeRowKeyDown,
       stableHandleRowDragStart,
       stableHandleRowDragOver,
       stableHandleRowDrop,
@@ -3231,7 +3221,6 @@ function WorkspaceSidebar({
         chatLinePullRequestsByAgent={conversationLinePullRequests[workspace.id]}
         rowLocalServers={workspaceLocalServers[workspace.id]}
         moduleOverrides={moduleOverrides}
-        isRovingTarget={rovingKey === rowKey}
         bulkSelected={bulk.selected ? bulk.selected.has(workspace.id) : undefined}
         anyRenaming={renamingId !== null}
         renaming={renamingId === workspace.id}
@@ -3435,9 +3424,7 @@ function WorkspaceSidebar({
           data-remote-conversation={conversation.key}
           data-marquee=""
           data-remote-activity={conversation.activity}
-          tabIndex={rovingKey === rowKey ? 0 : -1}
-          onFocus={() => setRovingKey(rowKey)}
-          onKeyDown={(event) => handleTreeRowKeyDown(event, null, open)}
+          tabIndex={-1}
           onClick={(event) => {
             // Shift and Cmd select instead of opening, as on a local row.
             if (!renamingRemote && bulk.click(event, conversation.key)) return
@@ -3452,7 +3439,7 @@ function WorkspaceSidebar({
             settle()
           }}
           // The local rows' menu gesture: a right-click, or the context-menu
-          // key and Shift+F10 on the focused row, which `handleTreeRowKeyDown`
+          // key and Shift+F10 on the focused row, which `handleTreeKeyDown`
           // turns into this same event. On a selected row it is the selection's.
           onContextMenu={(event) => {
             event.preventDefault()
@@ -4539,12 +4526,10 @@ function WorkspaceSidebar({
           className={`flex-1 overflow-y-auto pb-2 ${homeHidden ? 'hidden' : ''}`}
           role="tree"
           aria-multiselectable="true"
-          // Escape lets go of a selection of several chats, from any row.
-          onKeyDown={(event) => {
-            if (event.key === 'Escape' && bulk.selected) {
-              event.preventDefault()
-              bulk.clear()
-            }
+          onKeyDown={handleTreeKeyDown}
+          onFocus={(event) => {
+            const row = (event.target as HTMLElement).closest<HTMLElement>('[role="treeitem"]')
+            if (row) moveTabStop(row)
           }}
           data-control-tab-scope
           // Read by Primary+1…9, which count these rows as drawn
@@ -5089,12 +5074,6 @@ type WorkspaceRowHandlers = {
   settleWorkspaceById: (workspaceId: WorkspaceId) => void
   setWorkspaceSettled: (workspaceId: WorkspaceId, settled: boolean) => void
   openPaneTab: ReturnType<typeof useWorkspaceStore.getState>['openPaneTab']
-  setRovingKey: (key: string) => void
-  handleTreeRowKeyDown: (
-    event: React.KeyboardEvent<HTMLDivElement>,
-    workspaceId: WorkspaceId | null,
-    open?: () => void,
-  ) => void
   handleRowDragStart: (event: React.DragEvent, workspace: Workspace, fKey: string) => void
   handleRowDragOver: (event: React.DragEvent, workspace: Workspace, fKey: string) => void
   handleRowDrop: (event: React.DragEvent, workspace: Workspace, fKey: string) => void
@@ -5132,7 +5111,6 @@ type WorkspaceRowProps = {
   chatLinePullRequestsByAgent: ConversationPullRequests | undefined
   rowLocalServers: WorkspaceLocalServers[string] | undefined
   moduleOverrides: ReturnType<typeof useWorkspaceStore.getState>['appSettings']['modules']
-  isRovingTarget: boolean
   /** In a selection of several chats; undefined while there is none, so no row claims a selected state. */
   bulkSelected?: boolean
   anyRenaming: boolean
@@ -5169,7 +5147,6 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   chatLinePullRequestsByAgent,
   rowLocalServers,
   moduleOverrides,
-  isRovingTarget,
   bulkSelected,
   anyRenaming,
   renaming,
@@ -5183,8 +5160,6 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
     setWorkspaceSnoozed,
     settleWorkspaceById,
     setWorkspaceSettled,
-    setRovingKey,
-    handleTreeRowKeyDown,
     handleRowDragStart,
     handleRowDragOver,
     handleRowDrop,
@@ -6039,13 +6014,9 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
       data-workspace-id={workspace.id}
       // A pointer anywhere on the row slides a title too long to fit (utils/truncateMarquee).
       data-marquee=""
-      // Roving tabindex: exactly one treeitem is in the tab order at a time,
-      // and Arrow/Home/End move focus between rows (handleTreeRowKeyDown).
-      tabIndex={isRovingTarget ? 0 : -1}
-      onFocus={() => {
-        setRovingKey(rowKey)
-        intendToOpenWorkspace(workspace.id)
-      }}
+      // The tree puts one row in the tab order (`tabStopRef`).
+      tabIndex={-1}
+      onFocus={() => intendToOpenWorkspace(workspace.id)}
       // A pointer resting on the row reads its chat ahead of the click.
       onPointerEnter={() => intendToOpenWorkspace(workspace.id)}
       onPointerLeave={() => cancelOpenIntent(workspace.id)}
@@ -6054,7 +6025,6 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
       onPointerDown={(event) => {
         if (event.button === 0) openingWorkspace(workspace.id)
       }}
-      onKeyDown={(event) => handleTreeRowKeyDown(event, workspace.id)}
       // Drag-to-reorder is the tree's: it rewrites the stored order of a
       // folder's chats, and the flat stream is ordered by the clock, so a
       // drag there would move a row you cannot see moving. Dropping a

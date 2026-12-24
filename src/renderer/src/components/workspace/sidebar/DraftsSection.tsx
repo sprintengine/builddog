@@ -103,10 +103,7 @@ function DraftRow({
       data-new-chat-draft={id}
       onClick={onOpen}
       onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          onOpen()
-        } else if (event.key === 'Delete' || event.key === 'Backspace') {
+        if (event.key === 'Delete' || event.key === 'Backspace') {
           event.preventDefault()
           onDelete()
         }

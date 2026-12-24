@@ -24,6 +24,7 @@ import { farViewOf, windowViewsOf } from '../../utils/windowViews.test-helper'
 import { CHAT_JUMP_HINT_DELAY_MS } from './sidebar/chatJumpHints'
 import { dispatchPanelCommandEvent } from '../../utils/panelCommands'
 import { serializeTabDragPayload, TAB_DRAG_MIME } from '../../utils/tabDragPayload'
+import { resetNewChatDraftsForTests, writeNewChatDraft } from './agentComposer/newChatDraft'
 import WorkspaceSidebar from './WorkspaceSidebar'
 
 // What the keyboard and a selection of several chats do with a chat on
@@ -248,6 +249,7 @@ afterEach(() => {
   host.remove()
   followEnvironmentChats([])
   resetPendingChatChanges()
+  resetNewChatDraftsForTests()
   useWorkspaceStore.setState(storeAtFirst, true)
   useToastStore.setState({ toasts: [] } as never)
 })
@@ -633,5 +635,37 @@ test('a double click in the rename field selects a word and keeps what was typed
     act(() => void field.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
     expect(field.value).toBe('Typed so far')
     act(() => void field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  }
+})
+
+const pressOn = (key: string, init: KeyboardEventInit = {}) =>
+  act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...init })))
+const tabStops = () => [...host.querySelectorAll<HTMLElement>('[role="treeitem"]')].filter((row) => row.tabIndex === 0)
+
+test('the arrow keys go through a kept draft and back, and it is the way in when it is the only row', async () => {
+  act(() => void writeNewChatDraft('window-1', { prompt: 'Ask about the release' }))
+  const over = { onOpenDraft: () => {} }
+  await draw(LOCAL(), 'w1', over)
+  act(() => rowOf('Build box chat').focus())
+  pressOn('ArrowDown')
+  const draft = host.querySelector<HTMLElement>('[data-new-chat-draft]')!
+  expect(document.activeElement).toBe(draft)
+  expect(tabStops()).toEqual([draft])
+  pressOn('ArrowUp')
+  expect(document.activeElement).toBe(rowOf('Build box chat'))
+  expect(tabStops()).toEqual([rowOf('Build box chat')])
+
+  listed = { [WSL]: [], [SSH]: [] }
+  await readAgain(WSL)
+  await readAgain(SSH)
+  await draw([], null, over)
+  expect(tabStops()).toEqual([host.querySelector('[data-new-chat-draft]')])
+})
+
+test('changing how the chats are grouped keeps one row in the tab order', async () => {
+  await draw(LOCAL(), 'w1')
+  for (const view of ['projects', 'all', 'status'] as const) {
+    act(() => useWorkspaceStore.setState({ chatListView: view } as never))
+    expect(tabStops()).toHaveLength(1)
   }
 })
