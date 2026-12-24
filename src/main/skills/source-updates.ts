@@ -135,15 +135,20 @@ export function createSourceUpdateChecker(deps: SourceUpdateCheckerDeps): Source
         failures.push({ sourceId: source.id, message: error instanceof Error ? error.message : String(error) })
         continue
       }
-      const changed = source.commitSha !== '' && headSha !== source.commitSha
-      const knownBefore = source.headSha === headSha
+      // Read again after the round trip: a check takes seconds across several
+      // sources, and one removed or synced meanwhile must not be written back
+      // as it was when the check began.
+      const current = await deps.store.getSource(source.id)
+      if (!current) continue
+      const changed = current.commitSha !== '' && headSha !== current.commitSha
+      const knownBefore = current.headSha === headSha
       if (changed && !knownBefore) newlyChanged.push(source.id)
       // Written on every check that ran, not only on a head that moved: the
       // timestamp is what the window above reads, so a source whose head has
       // not budged in a week must still record that it was asked.
       await deps.store.putSource(
-        { ...source, headSha, headCheckedAt: now().toISOString() },
-        await deps.store.getScan(source.id),
+        { ...current, headSha, headCheckedAt: now().toISOString() },
+        await deps.store.getScan(current.id),
       )
       entries.push({ sourceId: source.id, name: source.repo || source.name, headSha, changed, checked: true })
     }
