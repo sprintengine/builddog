@@ -36,7 +36,8 @@ const tap = async (t, el) => { el.classList.add('tap'); await t.wait(480); el.cl
 
 function start() {
   const seat = `<div class="pane"><div class="seat">${SEATS}</div></div>`
-  A.innerHTML = `${sb}<div class="ph-top">${back}<b>Dog bots</b><span class="up rnd">${ICON.plus}</span></div><div class="pl-list">${Object.entries(LINES).map(([id, s]) => `<p data-id="${id}" class="${id === 'maple' ? 'strong' : ''}">${faceHtml(id)}<span><b>${name(id)}</b><u>${s}</u></span></p>`).join('')}</div>`
+  A.innerHTML = `${sb}<div class="ph-top">${back}<b>Dog bots</b><span class="up rnd">${ICON.plus}</span></div><div class="pl-list">${Object.entries(LINES).map(([id, s]) => `<p data-id="${id}" class="${id === 'maple' ? 'strong' : ''}">${faceHtml(id)}<span><b></b><u>${s}</u></span></p>`).join('')}</div>`
+  for (const id of Object.keys(LINES)) $(`[data-id=${id}] b`, A).textContent = name(id)
   B.innerHTML = `${sb}<div class="ph-top">${back}<span class="up ph-pill">${faceHtml('maple')}Maple${ICON.chevron}</span><span class="up rnd">${ICON.schedule}</span></div>
     <div class="pl-chat"><div class="up pl-rt"><b>${ICON.schedule}Look for concert tickets</b>Find two seats together.</div><div class="up pl-say">Row C has two seats together.</div><div class="up pl-web">${seat}<div class="help">${ASKS}<span class="pb">Take control</span></div></div><div class="pl-foot">${faceHtml('maple')}<span></span></div></div><div class="up pl-cmp">Reply…<span class="rnd">${ICON.send}</span></div>`
   C.className = 'fs'; C.innerHTML = `${sb}<div class="ph-top">${back}<span class="up ph-pill">tickets.example.com</span></div><div class="pl-stage">${seat}<u class="fing"></u><u class="fing"></u></div><div class="up pl-hand"><div>${faceHtml('maple')}<span class="st"></span><span class="up rnd">${keys}</span></div><span class="pb"></span></div>`

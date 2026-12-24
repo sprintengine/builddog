@@ -27,7 +27,7 @@
 /* The window that a dog opens: its page in the app, 680 by 470, or 400 by 500 on a phone. It is glass, and
    the hero's painting shows through it. Every word in it stands on a plate of its own. The glass stays where it
    is while the pages in it change, so that the browser blurs what is behind it once and not on every frame. */
-.bot-win { --glass: rgba(255, 250, 240, .2); --rim: rgba(255, 252, 245, .78); grid-area: win; align-self: center; position: relative; width: 100%; aspect-ratio: 680 / 470; }
+.bot-win { scroll-margin: 14px; --glass: rgba(255, 250, 240, .2); --rim: rgba(255, 252, 245, .78); grid-area: win; align-self: center; position: relative; width: 100%; aspect-ratio: 680 / 470; }
 .bot-win::after { content: ''; position: absolute; left: 0; bottom: -11px; width: 28px; height: 12px; margin-left: -14px; background: var(--rim); clip-path: path('M0 0H28Q24 0 21.5 3L16.5 10Q14 13 11.5 10L6.5 3Q4 0 0 0Z'); transform: translateX(var(--bx, 200px)); transition: transform .5s cubic-bezier(.3, .9, .3, 1.05); }
 .bw { position: absolute; left: 0; top: 0; width: 680px; height: 470px; transform-origin: 0 0; border-radius: 18px; border: 1.5px solid var(--rim); background: var(--glass); -webkit-backdrop-filter: blur(9px) saturate(1.1); backdrop-filter: blur(9px) saturate(1.1); box-shadow: 0 34px 60px -34px rgba(6, 24, 60, .7), inset 0 1px 0 rgba(255, 255, 255, .5); color: var(--tx); font-size: 14px; line-height: 1.42; text-align: left; overflow: hidden; }
 /* Without the blur, the pane is a little more solid instead. */

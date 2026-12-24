@@ -3,7 +3,7 @@
 // clips (dog-clips.js), and plays what a few of them do in a glass window over
 // the hero's painting.
 // Pressing a dog plays its own scene. Nothing here needs WebGL.
-import { $, $$, calm, dots, g, lights, phone, player, point, cur } from './window.js'
+import { $, $$, calm, dots, g, lights, player, point, cur } from './window.js'
 import { clip, faceHtml as small } from './dog-clips.js'
 
 const host = $('#bots'), win = $('.bot-win', host), bw = $('.bw', win)
@@ -24,11 +24,12 @@ const html = (el, s) => { el.insertAdjacentHTML('beforeend', s); return el.lastE
 let S // the parts of the window that is open
 function open(id) {
   bw.className = 'bw lt'; bw.setAttribute('aria-label', `${name(id)}’s page in BuildDog`)
-  bw.innerHTML = `<div class="bw-in"><div class="bw-top">${lights}<span class="pl bwho">${small(id)}${name(id)}</span><span class="pl ib net">${globe}</span><span class="pl ib clk">${ICON.schedule}</span></div>
-    <div class="thr"></div><div class="pl bw-cmp"><span class="tx">Message ${name(id)}</span><span class="snd">${ICON.send}</span></div>
+  bw.innerHTML = `<div class="bw-in"><div class="bw-top">${lights}<span class="pl bwho">${small(id)}<span></span></span><span class="pl ib net">${globe}</span><span class="pl ib clk">${ICON.schedule}</span></div>
+    <div class="thr"></div><div class="pl bw-cmp"><span class="tx"></span><span class="snd">${ICON.send}</span></div>
     <div class="web"><div class="frm"><div class="adr">${ICON.back}${ICON.forward}${reload}<span></span></div><div class="hole"></div></div><div class="pl hnd">${small(id)}<span class="st"></span><span class="pb out"></span></div></div>
     <div class="pl rts"></div></div>${cur}`
   S = { id, thr: $('.thr', bw), web: $('.web', bw), tx: $('.tx', bw), rts: $('.rts', bw) }
+  $('.bwho > span:last-child', bw).textContent = name(id); S.tx.textContent = `Message ${name(id)}`
   for (const [k, b] of Object.entries(bots)) { b.classList.toggle('on', k === id); if (does[k] !== 'waiting-for-input' && k !== id) set(k, 'waiting-for-input'); needs(k, false) }
   aim()
 }
@@ -121,7 +122,10 @@ const P = player(win), show = (id, on) => P.play(async (t) => { open(id); await 
 for (const id of Object.keys(bots)) set(id, 'waiting-for-input')
 open('biscuit'); set('biscuit', 'working'); size()
 show('biscuit', calm ? [] : ['juniper', 'radar', 'pixel'])
+// A scene waits while its window is off the screen, so a press brings the window into view. `nearest` moves nothing
+// when all of it shows already. On a screen that is too short for all of it, the middle says the most.
+const look = () => win.scrollIntoView({ block: win.offsetHeight > innerHeight ? 'center' : 'nearest', behavior: calm ? 'auto' : 'smooth' })
 for (const [id, b] of Object.entries(bots)) {
   b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') jump(id) })
-  b.addEventListener('click', () => { jump(id); show(id); if (phone.matches && win.getBoundingClientRect().bottom > innerHeight) win.scrollIntoView({ block: 'end', behavior: calm ? 'auto' : 'smooth' }) })
+  b.addEventListener('click', () => { jump(id); show(id); look() })
 }
