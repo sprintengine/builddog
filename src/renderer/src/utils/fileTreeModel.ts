@@ -97,6 +97,10 @@ export const FILE_TREE_WATCH_DEBOUNCE_MS = 150
 // "not ignored" folder pays would cost more than it saves.
 const WHOLE_FOLDER_IGNORE_CHECK_MIN_ENTRIES = 200
 
+function sameListing(a: readonly FileTreeEntry[], b: readonly FileTreeEntry[]): boolean {
+  return a.length === b.length && a.every((entry, at) => entry.path === b[at].path && entry.isDir === b[at].isDir)
+}
+
 type Holder = { model: FileTreeModel; refs: number; dispose: () => void }
 
 const registry = new Map<string, Holder>()
@@ -232,6 +236,10 @@ function createFileTreeModel(rootPath: string, api: FileTreeModelApi): Holder {
   }
 
   const store = (dirPath: string, entries: FileTreeEntry[]) => {
+    // A refresh re-reads every open folder, and most of them come back as they
+    // were: the listing held stays, so no view draws its rows again for it.
+    const held = dirPath === rootPath ? snapshot.rootEntries : snapshot.childrenByPath[dirPath]
+    if (held && sameListing(held, entries) && !(dirPath === rootPath && snapshot.rootError)) return
     if (dirPath === rootPath) {
       setSnapshot({ rootEntries: entries, rootError: null })
     } else {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, test, vi } from 'vitest'
@@ -17,6 +17,19 @@ vi.mock('./ripgrep-binary', async (importActual) => {
     programOnPath: async (name: string) => (binary.git ? actual.programOnPath(name) : null),
     markRipgrepUnusable: (message: string) => {
       binary.current = { ok: false, message }
+    },
+  }
+})
+
+const disk = vi.hoisted(() => ({ foldersRead: [] as string[] }))
+
+vi.mock('fs/promises', async (importActual) => {
+  const actual = await importActual<typeof import('fs/promises')>()
+  return {
+    ...actual,
+    opendir: (path: string) => {
+      disk.foldersRead.push(path)
+      return actual.opendir(path)
     },
   }
 })
@@ -145,6 +158,54 @@ test('mention walks honor nested ignore precedence, exceptions and excluded pare
   }
 })
 
+test('a mention reads again only the folders that changed, and always finds what was just made', async () => {
+  const real = await project('mentions-held')
+  await writeFile(join(real, 'src', '.gitignore'), '*.log\n')
+  // Reached through a link, whose own times say nothing about the folder.
+  const root = join(scratch, 'mentions-held-link')
+  await symlink(real, root, 'dir')
+  const found = async (query: string) => {
+    disk.foldersRead = []
+    const result = await searchFiles(++sender, { rootPath: root, query, purpose: 'mention' })
+    assert.ok(result.ok)
+    return {
+      paths: relativeNames(
+        root,
+        result.results.map((entry) => entry.path),
+      ),
+      read: disk.foldersRead.map((path) => path.slice(root.length + 1).replace(/\\/g, '/')).sort(),
+    }
+  }
+  // As if everything on disk had been written a while ago: what changed only just now is not kept.
+  const clock = vi.spyOn(Date, 'now')
+  const later = (ms: number) => clock.mockImplementation(() => performance.timeOrigin + performance.now() + ms)
+  try {
+    later(0)
+    await found('fresh')
+    assert.deepEqual((await found('fresh')).read, ['', 'src', 'src/deep'], 'too recent to be trusted')
+    later(60_000)
+    await found('fresh')
+    assert.deepEqual(await found('fresh'), { paths: [], read: [] }, 'nothing changed, so nothing is read')
+
+    await writeFile(join(real, 'src', 'deep', 'fresh.ts'), '')
+    assert.deepEqual(await found('fresh'), { paths: ['src/deep/fresh.ts'], read: ['src/deep'] })
+    await writeFile(join(real, 'fresh.md'), '')
+    assert.deepEqual(await found('fresh'), { paths: ['fresh.md', 'src/deep/fresh.ts'], read: [''] })
+    await rename(join(real, 'src', 'deep', 'fresh.ts'), join(real, 'src', 'deep', 'stale.ts'))
+    assert.deepEqual((await found('fresh')).paths, ['fresh.md'])
+    await rm(join(real, 'src', 'deep'), { recursive: true })
+    assert.deepEqual((await found('stale')).paths, [])
+
+    await mkdir(join(real, 'src', 'new'))
+    await writeFile(join(real, 'src', 'new', 'fresh.log'), '')
+    assert.deepEqual((await found('fresh')).paths, ['fresh.md'], 'ignored')
+    await writeFile(join(real, 'src', '.gitignore'), '*.tmp\n')
+    assert.deepEqual((await found('fresh')).paths, ['fresh.md', 'src/new/fresh.log'], 'an edited ignore file counts')
+  } finally {
+    clock.mockRestore()
+  }
+})
+
 test('mention recency participates before the fifty-result cap', async () => {
   const root = await project('mention-recency')
   await Promise.all(
@@ -269,6 +330,26 @@ test('without a ripgrep, git finds the same text at the same places, in a reposi
   await rm(join(root, 'ignored'), { recursive: true })
   await rm(join(root, 'tracked-but-ignored.log'))
   assert.deepEqual(await both(root, 'needle'), everywhere)
+  binary.current = null
+})
+
+test('a match in a very long line is found at its place and sent as the part around it, not the whole line', async () => {
+  const root = await project('long-line')
+  // Longer than many reads of the search program's output, with more hits after the first.
+  const lead = '"}},{\\"match\\":'.repeat(40_000)
+  await writeFile(join(root, 'bundle.js'), `first\r\n${lead}lodestar😀${'x.lodestar;'.repeat(20_000)}\r\nlodestar\r\n`)
+  for (const engine of ['ripgrep', 'git']) {
+    binary.current = engine === 'git' ? { ok: false, message: 'none here' } : null
+    const found = await searchContent(++sender, { rootPath: root, query: 'lodestar' })
+    assert.ok(found.ok, found.ok ? '' : found.message)
+    assert.equal(found.engine, engine)
+    const [long, short] = found.results
+    assert.equal(found.results.length, 2)
+    assert.deepEqual([long.lineNumber, long.column, long.matchText], [2, lead.length + 1, 'lodestar'])
+    assert.equal(long.lineText.length, 300)
+    assert.ok(long.lineText.startsWith(`${lead.slice(-60)}lodestar😀x.lodestar;`), long.lineText)
+    assert.deepEqual([short.lineNumber, short.lineText], [3, 'lodestar'], 'a short line is sent whole')
+  }
   binary.current = null
 })
 
