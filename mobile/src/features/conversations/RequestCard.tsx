@@ -1,0 +1,396 @@
+import { useRef, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import type { ConversationCommand, ConversationRequestDecision } from "../../../../packages/conversation-protocol/src/public";
+import { CircleButton } from "../../components/CircleButton";
+import { ChevronIcon, iconSize } from "../../components/glyphs";
+import { MarkdownDocument } from "../../components/document/MarkdownDocument";
+import { SourceBlock } from "../../components/document/SourceBlock";
+import { PrimaryButton } from "../../components/PrimaryButton";
+import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
+import { monoFontFamily } from "../../theme/fonts";
+import { radius, raisedCard, raisedControl, space, typography, type Theme } from "../../theme/tokens";
+import { questionAnswers, questionStep } from "./questionStepLogic";
+import { recordValue, stringValue } from "./conversationLogic";
+import type { PendingRequest } from "../../../../packages/conversation-timeline/src/public";
+import { copy as appCopy } from "../../../../src/shared/copy";
+
+// What a chat waits on: a permission or a plan above the composer, and a
+// question at the end of the conversation.
+
+type RequestPager = { index: number; count: number; onGo: (index: number) => void };
+
+/** A request card's head: what is asked for, and the steps between several requests. */
+function RequestHead({ title, pager }: { title: string; pager?: RequestPager }) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View style={styles.requestHead}>
+      <Text accessibilityRole="header" style={styles.requestTitle}>
+        {title}
+      </Text>
+      {pager ? (
+        <>
+          <CircleButton
+            disabled={pager.index === 0}
+            icon={<ChevronIcon direction="left" size={iconSize.sm} tone="textPrimary" />}
+            label={appCopy.phone.conversations.conversationScreen.previousRequest}
+            onPress={() => pager.onGo(pager.index - 1)}
+            size={32}
+          />
+          <Text style={styles.requestCount}>
+            {pager.index + 1} / {pager.count}
+          </Text>
+          <CircleButton
+            disabled={pager.index >= pager.count - 1}
+            icon={<ChevronIcon direction="right" size={iconSize.sm} tone="textPrimary" />}
+            label={appCopy.phone.conversations.conversationScreen.nextRequest}
+            onPress={() => pager.onGo(pager.index + 1)}
+            size={32}
+          />
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+export function PendingCard({
+  pending,
+  command,
+  enabled,
+  agentName,
+  error,
+  plans,
+  onOpenPlan,
+  onBypass,
+  pager,
+}: {
+  pending: PendingRequest;
+  command: (input: ConversationCommand) => boolean;
+  enabled: boolean;
+  agentName: string;
+  /** Why the desktop refused the last answer to this request. */
+  error?: string;
+  /** The desktop takes `resolvePlan`, so a plan is answered as a plan. */
+  plans: boolean;
+  onOpenPlan?: () => void;
+  /** Allows this request and switches the chat to bypass; absent where that is not on offer. */
+  onBypass?: () => void;
+  /** Where this request stands among several that wait, and the way to the others. */
+  pager?: RequestPager;
+}) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  // The request as the shared projection read it off its event.
+  const p = pending.entry;
+  const [picks, setPicks] = useState<Record<string, string[]>>({});
+  const [freeText, setFreeText] = useState<Record<string, string>>({});
+  // The part of a several-part question on show. The card is keyed by the
+  // request, so a new question starts again at its first part.
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const scroll = useRef<ScrollView>(null);
+  const questions = Array.isArray(p.questions)
+    ? p.questions.map(recordValue)
+    : [];
+  const labels = questions.map((question) => stringValue(question.question));
+  const answers = questionAnswers(labels, picks, freeText);
+  const step = questionStep({
+    step: questionIndex,
+    answers: labels.map((label) => answers[label]),
+    header: stringValue(questions[Math.min(questionIndex, questions.length - 1)]?.header),
+  });
+  const goToPart = (index: number) => {
+    setQuestionIndex(index);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  };
+  const resolve = (decision: ConversationRequestDecision) =>
+    command({ kind: "resolveApproval", requestId: pending.id, decision });
+  // A plan's own answer where the desktop takes one; otherwise a plan is
+  // answered as an approval (`once` carries it out).
+  const answerPlan = (approve: boolean) =>
+    plans
+      ? command({ kind: "resolvePlan", requestId: pending.id, decision: approve ? "approve" : "reject" })
+      : resolve(approve ? "once" : "deny");
+  // A plan is read on its own page; the dock only asks for the decision.
+  if (p.requestKind === "plan")
+    return (
+      <View style={styles.requestCard}>
+        <RequestHead pager={pager} title={appCopy.phone.conversations.conversationScreen.reviewThePlan} />
+        <Text style={styles.requestText}>
+          {appCopy.phone.conversations.conversationScreen.willStartOnItOnce(agentName)}
+        </Text>
+        {p.originAgentId ? (
+          <Text style={styles.meta}>{appCopy.phone.conversations.conversationScreen.requestedByASubagent}</Text>
+        ) : null}
+        {onOpenPlan ? null : (
+          <View style={styles.planInline}>
+            <ScrollView>
+              <MarkdownDocument body={stringValue(p.plan)} variant="chat" onLinkBlocked={() => {}} />
+            </ScrollView>
+          </View>
+        )}
+        <View style={styles.requestAnswers}>
+          <PrimaryButton label={appCopy.phone.conversations.conversationScreen.approvePlan} disabled={!enabled} onPress={() => answerPlan(true)} />
+          <View style={styles.requestPair}>
+            {onOpenPlan ? (
+              <View style={styles.grow}>
+                <PrimaryButton label={appCopy.phone.conversations.conversationScreen.openPlan} variant="secondary" onPress={onOpenPlan} />
+              </View>
+            ) : null}
+            <View style={styles.grow}>
+              <PrimaryButton label={appCopy.phone.conversations.conversationScreen.deny} variant="danger" disabled={!enabled} onPress={() => answerPlan(false)} />
+            </View>
+          </View>
+        </View>
+      </View>
+    );
+  return (
+    <View style={styles.requestCard}>
+      <RequestHead
+        pager={pager}
+        title={
+          p.requestKind === "question"
+            ? appCopy.phone.conversations.conversationScreen.yourInputIsNeeded
+            : appCopy.phone.conversations.conversationScreen.permissionNeeded
+        }
+      />
+      {/* What is asked scrolls; the answers under it are always in sight. A
+          question is part of the conversation, which scrolls for it. */}
+      <ScrollView
+        ref={scroll}
+        scrollEnabled={p.requestKind !== "question"}
+        style={p.requestKind === "question" ? null : styles.requestBody} contentContainerStyle={styles.requestBodyContent} keyboardShouldPersistTaps="handled">
+      {/* A question's summary is one of its questions, which the part below
+          already says; above a later part it named the first part instead. */}
+      {p.requestKind === "question" ? null : (
+        <Text style={styles.requestText}>
+          {stringValue(p.summary) || stringValue(p.action)}
+        </Text>
+      )}
+      {p.originAgentId ? (
+        <Text style={styles.meta}>{appCopy.phone.conversations.conversationScreen.requestedByASubagent}</Text>
+      ) : null}
+      {p.requestKind !== "question" && typeof recordValue(p.input).command === "string" ? (
+        // A command is read as the command, wrapped: as JSON its one long
+        // string ran off the card's edge with nothing to say it went on.
+        <View style={styles.commandBox}>
+          <View style={styles.commandBody}>
+            <Text selectable style={styles.commandText}>
+              {stringValue(recordValue(p.input).command)}
+            </Text>
+          </View>
+        </View>
+      ) : p.requestKind !== "question" && p.input ? (
+        <SourceBlock
+          content={JSON.stringify(p.input, null, 2)}
+          language="json"
+        />
+      ) : null}
+      {p.requestKind === "question" ? (
+        <>
+          {questions.slice(step.index, step.index + 1).map((question) => {
+            const label = stringValue(question.question);
+            const options = Array.isArray(question.options)
+              ? question.options.map(recordValue)
+              : [];
+            return (
+              <View key={`${step.index}:${label}`} style={styles.message}>
+                {step.meta ? <Text style={styles.meta}>{step.meta}</Text> : null}
+                <MarkdownDocument body={label} variant="chat" onLinkBlocked={() => {}} />
+                {options.map((option) => {
+                  const answer = stringValue(option.label);
+                  const selected = (picks[label] ?? []).includes(answer);
+                  return (
+                    <Pressable
+                      key={answer}
+                      accessibilityRole={
+                        question.multiSelect ? "checkbox" : "radio"
+                      }
+                      accessibilityState={{
+                        checked: selected,
+                        disabled: !enabled,
+                      }}
+                      disabled={!enabled}
+                      style={[styles.option, selected && styles.selected]}
+                      onPress={() =>
+                        setPicks((previous) => {
+                          const picked = previous[label] ?? [];
+                          return {
+                            ...previous,
+                            [label]: question.multiSelect
+                              ? selected
+                                ? picked.filter((entry) => entry !== answer)
+                                : [...picked, answer]
+                              : selected
+                                ? []
+                                : [answer],
+                          };
+                        })
+                      }
+                    >
+                      <Text style={styles.text}>{answer}</Text>
+                      {option.description ? (
+                        <Text style={styles.meta}>
+                          {stringValue(option.description)}
+                        </Text>
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+                {question.allowFreeText !== false ? (
+                  <TextInput
+                    accessibilityLabel={appCopy.phone.conversations.conversationScreen.answer(label)}
+                    editable={enabled}
+                    value={freeText[label] ?? ""}
+                    onChangeText={(value) =>
+                      setFreeText((previous) => ({
+                        ...previous,
+                        [label]: value,
+                      }))
+                    }
+                    placeholder={appCopy.phone.conversations.conversationScreen.yourAnswer}
+                    placeholderTextColor={colors.textSubtle}
+                    style={styles.answer}
+                  />
+                ) : null}
+              </View>
+            );
+          })}
+        </>
+      ) : null}
+      </ScrollView>
+      {p.requestKind === "question" ? (
+          <View style={styles.requestPair}>
+            {step.back ? (
+              <PrimaryButton
+                label={appCopy.phone.conversations.conversationScreen.back}
+                variant="secondary"
+                disabled={!enabled}
+                onPress={() => goToPart(step.index - 1)}
+              />
+            ) : null}
+            <PrimaryButton
+              label={appCopy.phone.conversations.conversationScreen.dismiss}
+              variant="ghost"
+              disabled={!enabled}
+              onPress={() => resolve("deny")}
+            />
+            <View style={styles.grow}>
+              <PrimaryButton
+                label={step.label}
+                disabled={!enabled || !step.primaryEnabled}
+                onPress={() =>
+                  step.primary === "next"
+                    ? goToPart(step.index + 1)
+                    : command({
+                        kind: "answerQuestion",
+                        requestId: pending.id,
+                        answers,
+                      })
+                }
+              />
+            </View>
+          </View>
+      ) : (
+        <View style={styles.requestAnswers}>
+          <PrimaryButton
+            label={appCopy.phone.conversations.conversationScreen.allowOnce}
+            disabled={!enabled}
+            onPress={() => resolve("once")}
+          />
+          {/* Not offered when the desktop says the request cannot be
+              remembered: a compound shell command cannot be, and the button
+              only ever came back with "This request can only be allowed
+              once." A request that says nothing is offered the button. */}
+          {p.rememberable !== false && p.suppressAlwaysAllowRule !== true && p.defaultToNo !== true ? (
+            <PrimaryButton
+              label={stringValue(p.rememberLabel) || appCopy.phone.conversations.conversationScreen.allowForThisConversation}
+              variant="secondary"
+              disabled={!enabled}
+              onPress={() => resolve("conversation")}
+            />
+          ) : null}
+          {onBypass ? (
+            <PrimaryButton
+              label={appCopy.phone.conversations.conversationScreen.bypassPermissions}
+              accessibilityLabel={appCopy.phone.conversations.conversationScreen.allowThenBypassPermissionsFor}
+              variant="secondary"
+              disabled={!enabled}
+              onPress={onBypass}
+            />
+          ) : null}
+          <PrimaryButton
+            label={appCopy.phone.conversations.conversationScreen.deny}
+            variant="danger"
+            disabled={!enabled}
+            onPress={() => resolve("deny")}
+          />
+        </View>
+      )}
+      {error ? (
+        <Text accessibilityRole="alert" style={styles.cardError}>
+          {error}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+const createStyles = (theme: Theme) => {
+  const { colors, depth } = theme;
+  return StyleSheet.create({
+    message: { gap: space.sm },
+    text: { ...typography.body, color: colors.textPrimary },
+    meta: { ...typography.meta, color: colors.textMuted },
+    commandBox: {
+      ...raisedControl(theme),
+      borderRadius: radius.overlay,
+      overflow: "hidden",
+    },
+    commandBody: { paddingHorizontal: space.lg, paddingVertical: space.sm },
+    commandText: { fontFamily: monoFontFamily, fontSize: 12.5, lineHeight: 19, color: colors.textDefault },
+    grow: { flex: 1 },
+    cardError: { ...typography.meta, color: colors.toneError, paddingTop: space.sm },
+    // A request is what a chat waits on, so it is the brightest and highest
+    // thing on the screen, with its answers stacked at the card's full width.
+    requestCard: {
+      gap: space.lg,
+      padding: space.xl,
+      ...raisedCard(theme),
+      borderRadius: radius.composer,
+      boxShadow: depth.float,
+    },
+    requestHead: { flexDirection: "row", alignItems: "center", gap: space.xs, minHeight: 32 },
+    requestTitle: {
+      flex: 1,
+      ...typography.heading,
+      fontSize: 17,
+      lineHeight: 22,
+      color: colors.textPrimary,
+    },
+    requestCount: { ...typography.meta, color: colors.textMuted, fontVariant: ["tabular-nums"] },
+    requestText: { ...typography.body, color: colors.textDefault },
+    requestBody: { flexGrow: 0, maxHeight: 220 },
+    requestBodyContent: { gap: space.md },
+    requestAnswers: { gap: space.sm },
+    requestPair: { flexDirection: "row", gap: space.sm },
+    planInline: { maxHeight: 240 },
+    option: {
+      padding: space.md,
+      ...raisedControl(theme),
+      borderRadius: radius.control,
+    },
+    // The fill alone was a shade off the card's own, too close to read as a
+    // pick at a glance; the focus ring's green says it.
+    selected: {
+      backgroundColor: colors.bgSelected,
+      borderColor: colors.borderFocus,
+    },
+    answer: {
+      ...typography.body,
+      color: colors.textPrimary,
+      ...raisedControl(theme),
+      borderRadius: radius.control,
+      padding: space.md,
+      minHeight: 44,
+    },
+  });
+};

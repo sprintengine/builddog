@@ -1,4 +1,4 @@
-import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Alert,
   AppState,
@@ -15,7 +15,6 @@ import {
 import {
   CONVERSATION_MAX_IMAGES,
   type ConversationCommand,
-  type ConversationRequestDecision,
   type ConversationWirePermissionPreset as ConversationPermissionPreset,
   type ConversationSubagent,
   type ConversationListedThread as ConversationThread,
@@ -26,16 +25,9 @@ import { chatSessionOf, desktopIdOf } from "./containerChats";
 import type { ConversationApi, ConversationConnectionState } from "../../api/desktopConversations";
 import { BottomSheet } from "../../components/BottomSheet";
 import { CircleButton } from "../../components/CircleButton";
-import { CopyButton } from "../../components/CopyButton";
-import {
-  CheckIcon,
-  ChevronIcon,
-  ScheduleIcon,
-  iconSize,
-} from "../../components/glyphs";
+import { ChevronIcon, ScheduleIcon, iconSize } from "../../components/glyphs";
 import { SheetOption } from "../../components/SheetOption";
-import { MarkdownDocument, type QuoteMark } from "../../components/document/MarkdownDocument";
-import { SourceBlock } from "../../components/document/SourceBlock";
+import type { QuoteMark } from "../../components/document/MarkdownDocument";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { ScreenFrame, useScreenBottomInset } from "../../components/Screen";
@@ -52,13 +44,10 @@ import { flushComposerDrafts, loadComposerDrafts, peekComposerDraft, saveCompose
 import { draftKey } from "./composerDrafts";
 import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { monoFontFamily } from "../../theme/fonts";
 import {
-  controlSize,
   floatingControl,
   fontWeight,
   radius,
-  raisedCard,
   raisedControl,
   space,
   touchSlop,
@@ -104,51 +93,29 @@ import { useChatEditorShown } from "./editorShown";
 import type { ResidentLook, StudioEditorShown } from "../../../../packages/studio-protocol/src/public";
 import { SentPhotoSquares } from "./SentPhotoSquares";
 import { ChatPage, type ChatPageRow } from "./ChatPage";
+import { PendingCard } from "./RequestCard";
+import { ConversationItem, UnreadDivider, UserBubble, drawsSubagentSignIn } from "./TranscriptRow";
 import { serverWords, usageMeta, usageReset, usageSub, usageTone, usageWindow } from "./chatPanelLogic";
 import { phoneChatActivity } from "./chatActivity";
 import { rememberSentPhoto, sentPhotoUri } from "./sentPhotos";
 import { AttachedFileCards } from "./AttachedFileCards";
-import { STUDIO_NAME } from "./studioNotice";
-import { askedInTranscript, declinedWithWords, questionAnswers, questionStep } from "./questionStepLogic";
+import { askedInTranscript, declinedWithWords } from "./questionStepLogic";
 import {
   cliModelLabel,
-  compactionLabel,
-  handoffLabel,
   composerActionKind,
   DEFAULT_MODEL_ID,
   modelControl,
   modelLabel,
   permissionChoices,
   permissionLabel,
-  planBody,
-  planTitle,
-  recordValue,
   retryLabel,
   rowStreaming,
   SEND_SETTLE_MS,
   streamingTurn,
-  stringValue,
   turnChangesLabel,
-  turnMetaParts,
 } from "./conversationLogic";
-import type {
-  ChangedTurn,
-  ConversationRow,
-  PendingRequest,
-} from "../../../../packages/conversation-timeline/src/public";
-import {
-  AgentLaneCard,
-  FailedTurnCard,
-  type PhoneChatSignIn,
-  SubagentStartRow,
-  ChatSignIn,
-  ThinkingRow,
-  ToolGroup,
-  AgentNoticeRow,
-  SideQuestionRow,
-  ReasoningBox,
-  type StepDetailSource,
-} from "./conversationParts";
+import type { ChangedTurn, ConversationRow } from "../../../../packages/conversation-timeline/src/public";
+import { type PhoneChatSignIn, ChatSignIn, type StepDetailSource } from "./conversationParts";
 import { markUnreadOffered } from "./chatLifecycleLogic";
 import { chatOpenedKey, cliForChatProvider } from "./conversationListLogic";
 import { afterSignIn, signInFailureRowId } from "./chatSignInLogic";
@@ -164,7 +131,7 @@ import { usePublishConversation } from "./liveConversation";
 import { PlaceLight, PlaceLightProvider, usePlaceLight } from "./placeLight";
 import { rowLight } from "./chatPlaceLogic";
 import { useChatRequest } from "./useChatRequest";
-import { ComposerQuoteChips, QuotedWords, QuotePicker, QuoteReplyButton, QuoteSheet } from "./QuoteViews";
+import { ComposerQuoteChips, QuotedWords, QuotePicker, QuoteSheet } from "./QuoteViews";
 import {
   joinQuoteDraft,
   withExtensionQuote,
@@ -193,7 +160,6 @@ import {
   isSubagentStart,
   parentRelation,
   subagentCounts,
-  subagentStartFacts,
   subagentThread,
   workingLabel,
   subagentSignedOut,
@@ -208,10 +174,9 @@ import {
   promptCacheReadingKey,
   promptCacheState,
 } from "./promptCache";
-import { CompactGlyph } from "./toolGlyphs";
 import { chatOpenedSince, unreadDividerRowId, unreadDividerTurn } from "./unreadDivider";
 import { useChatVisits } from "./useChatVisits";
-import { messageCopyText, replyCopyText } from "./copyText";
+import { replyCopyText } from "./copyText";
 import { jumpMark, jumpToLatest, newRepliesSince, transcriptScrollable, type JumpMark } from "./jumpToLatest";
 import { usePhoneConversation } from "./usePhoneConversation";
 import { heldMove, pendingLine, queuedBubbles, queuedCarryLine, queuedLine, resumeOffered, type QueuedBubble } from "./queuedSends";
@@ -229,7 +194,6 @@ import {
 import { copy as appCopy } from "../../../../src/shared/copy";
 import { errorMessage } from "../../../../src/shared/errors";
 import { leadingSlashCommand } from "../../../../src/shared/conversation/commands";
-import { noticePlace } from "../../../../src/shared/subagent-sign-in-place";
 import * as Crypto from "expo-crypto";
 import type { PhoneThisChat } from "./ChatActionsSheet";
 import { forkAgentId, phoneActionMessages, phoneChatActions, type ChatActionMessage } from "./chatActionsLogic";
@@ -239,12 +203,7 @@ import { longPasteIn } from "../../../../src/shared/long-paste";
 import { ChatSkillsSheet } from "./ChatSkillsSheet";
 import { ChatMcpSheet, usePhoneMcpServers } from "./ChatMcpSheet";
 import { phoneMcpPill, readMcpSignInAnswer, type McpSignIn } from "./chatMcpLogic";
-import {
-  chatActionCommands,
-  commandIntoDraft,
-  mcpServersReportedBy,
-  readAnsweredQuestion,
-} from "../../../../packages/conversation-timeline/src/public";
+import { chatActionCommands, commandIntoDraft, mcpServersReportedBy } from "../../../../packages/conversation-timeline/src/public";
 import { skillIntoDraft, skillsPillCount, type SkillsRead } from "./chatSkillsLogic";
 import { rememberSkillUse } from "../../storage/skillUses";
 import type { PhonePanel } from "../panels/panelLogic";
@@ -2860,34 +2819,6 @@ export function ConversationScreen({
   );
 }
 
-/** The person's bubble, with Copy at its foot on the open side, and the pictures they sent above the words. */
-function UserBubble({
-  copyText,
-  words,
-  images,
-  sent,
-  onOpenQuote,
-}: {
-  /** What Copy copies: the message as it was sent. */
-  copyText: string;
-  /** What the bubble says. */
-  words: string;
-  images: ComponentProps<typeof SentPhotoSquares>["images"];
-  sent: ComponentProps<typeof SentPhotoSquares>["sent"];
-  onOpenQuote?: (quote: ChatQuoteToken) => void;
-}) {
-  const styles = useThemedStyles(createStyles);
-  return (
-    <View style={styles.userLine}>
-      {messageCopyText(copyText) ? <CopyButton label={appCopy.phone.conversations.conversationScreen.copyMessage} text={messageCopyText(copyText)} /> : null}
-      <View style={styles.user}>
-        {images.length ? <SentPhotoSquares images={images} sent={sent} /> : null}
-        {words ? <QuotedWords text={words} style={styles.userText} onOpenQuote={onOpenQuote} /> : null}
-      </View>
-    </View>
-  );
-}
-
 /**
  * A chat that New has sent to a desktop that has not answered yet: the
  * person's message in their bubble, and under the chat's name one line that
@@ -2945,299 +2876,6 @@ function signInSteps(
     wait: (id) => calls.wait(id),
     cancel: (id) => calls.cancel(id),
   };
-}
-
-/** Whether a subagent's sign-in is drawn in this row. */
-function drawsSubagentSignIn(row: ConversationRow, places: ReadonlyMap<string, ConversationSubagent>): boolean {
-  if (places.size === 0) return false;
-  if (row.kind === "tools") return row.tools.some((tool) => places.has(tool.id));
-  return row.kind === "studio" && Boolean(row.notices?.some((_, index) => places.has(noticePlace(row.id, index))));
-}
-
-/**
- * One transcript row. Memoised: the list draws every mounted row whenever the
- * screen renders (a keystroke, the clock, a delta to the last reply), and a
- * row whose props are unchanged is the row it was, its Markdown unparsed.
- */
-const ConversationItem = memo(function ConversationItem({
-  row,
-  streaming,
-  thread,
-  replyText,
-  source,
-  now,
-  cli,
-  onOpenAgent,
-  onOpenPlan,
-  onOpenChanges,
-  subagents,
-  onOpenSubagent,
-  onOpenAgents,
-  onOpenQuote,
-  onQuoteReply,
-  marks,
-  signIn,
-  signInSubagent,
-  signInPlaces,
-}: {
-  /** Where the chat shows its subagents' sign-ins; only a row that draws one is handed it. */
-  signInPlaces?: ReadonlyMap<string, ConversationSubagent>;
-  /** The sign-in of a subagent's CLI, where the phone can offer it; only a row that draws one is handed it. */
-  signInSubagent?: (subagent: ConversationSubagent) => PhoneChatSignIn | undefined;
-  /** The agent's own sign-in; only the latest failed turn of an agent that is not signed in is handed it. */
-  signIn?: PhoneChatSignIn;
-  /** The passages quotes mark in this reply; only an agent's reply is handed them. */
-  marks?: readonly QuoteMark[];
-  /** A sent message's quote, opened in its sheet; only a person's message draws one. */
-  onOpenQuote?: (quote: ChatQuoteToken) => void;
-  /** Quote from a finished turn's reply; only a turn's footer offers it. */
-  onQuoteReply?: (turn: string) => void;
-  /** The chat's subagents; only a row that starts one is handed them. */
-  subagents?: ConversationSubagent[];
-  onOpenSubagent?: (subagent: ConversationSubagent) => void;
-  onOpenAgents?: () => void;
-  row: ConversationRow;
-  /** A reply, or a fold of its work, still arriving. */
-  streaming: boolean;
-  /** Only a turn's footer reads it. */
-  thread?: ConversationThread;
-  /** What a turn's footer copies as its reply; only a footer is handed it. */
-  replyText?: (turn: string) => string;
-  source: StepDetailSource;
-  /** Only an agent's card reads it. */
-  now?: number;
-  /** The harness the chat runs on; only an agent's card reads it. */
-  cli: string | null;
-  onOpenAgent?: (laneId: string) => void;
-  onOpenPlan?: (requestId: string) => void;
-  onOpenChanges?: (turnSeq: number) => void;
-}) {
-  const styles = useThemedStyles(createStyles);
-  const { colors } = useTheme();
-  const { live, onNotice } = source;
-  // Held, so the reply's Markdown is not parsed again for a new handler.
-  const onLinkBlocked = useCallback(
-    () => onNotice(appCopy.phone.conversations.conversationScreen.thisLinkCannotBeOpened),
-    [onNotice],
-  );
-  if (row.kind === "message") {
-    if (row.role === "user") {
-      // The person's bubble, with Copy at its foot on the open side: beside
-      // it rather than under it, so a message costs no extra line. Pictures
-      // or files alone have no words to copy. The pictures they sent sit in
-      // the bubble above the words, as on the desktop; a bubble of pictures
-      // alone has no line of words under them.
-      const images = row.images ?? [];
-      const bubble = (words: string) => (
-        <UserBubble
-          copyText={row.text}
-          words={words}
-          images={images}
-          sent={source.sentImages ?? null}
-          onOpenQuote={onOpenQuote}
-        />
-      );
-      // The person's words, then the files they attached by path under them.
-      // A message of files alone has no bubble: its cards say it all.
-      return row.files?.length ? (
-        <View style={styles.userWithFiles}>
-          {row.text || images.length ? bubble(row.text) : null}
-          <AttachedFileCards files={row.files} />
-        </View>
-      ) : (
-        bubble(row.text || (images.length ? "" : appCopy.phone.conversations.conversationScreen.imageAttachment))
-      );
-    }
-    if (row.failure)
-      return (
-        <FailedTurnCard title={row.failure.title} sentence={row.failure.sentence} detail={row.failure.detail} signIn={signIn} />
-      );
-    return (
-      <View style={styles.message}>
-        <MarkdownDocument
-          body={row.text}
-          variant="chat"
-          reply
-          streaming={streaming}
-          onLinkBlocked={onLinkBlocked}
-          files={source.files}
-          message={row.id}
-          marks={marks}
-        />
-      </View>
-    );
-  }
-  const signInsAt = (places: readonly string[]) =>
-    places.flatMap((place) => {
-      const subagent = signInPlaces?.get(place);
-      const offered = subagent && signInSubagent?.(subagent);
-      return offered ? [<ChatSignIn key={subagent.providerId} signIn={offered} />] : [];
-    });
-  // A message Studio sent the chat itself: its quiet line under Studio's name,
-  // as the desktop draws it, never the person's bubble and nothing to act on.
-  // News about agents the chat launched: a step per agent, its reply behind
-  // the disclosure, as the desktop draws it.
-  if (row.kind === "studio" && row.notices?.length)
-    return (
-      <View accessibilityLabel={appCopy.phone.conversations.conversationScreen.said(STUDIO_NAME)}>
-        {row.notices.map((notice, index) => (
-          <Fragment key={`${notice.agentId ?? notice.name}:${index}`}>
-            <AgentNoticeRow notice={notice} at={row.at} onNotice={onNotice} files={source.files} message={`${row.id}:${index}`} />
-            {signInsAt([noticePlace(row.id, index)])}
-          </Fragment>
-        ))}
-      </View>
-    );
-  if (row.kind === "studio")
-    return (
-      <Text accessibilityLabel={appCopy.phone.conversations.conversationScreen.said2(STUDIO_NAME, row.text)} selectable style={styles.meta}>
-        <Text style={styles.studioName}>{STUDIO_NAME}</Text>
-        {` · ${row.text}`}
-      </Text>
-    );
-  if (row.kind === "reasoning")
-    return row.box ? (
-      <ReasoningBox texts={row.texts ?? [row.text]} live={streaming} onNotice={onNotice} />
-    ) : (
-      <ThinkingRow text={row.text} live={streaming} onNotice={onNotice} />
-    );
-  if (row.kind === "tools") {
-    const starts = row.tools.filter(isSubagentStart);
-    if (!starts.length) return <ToolGroup tools={row.tools} source={source} />;
-    const rest = row.tools.filter((tool) => !isSubagentStart(tool));
-    const chatCli = cli;
-    return (
-      <View>
-        {starts.map((tool) => {
-          const { subagentId } = subagentStartFacts(tool, chatCli);
-          const started = subagentId ? subagents?.find((candidate) => candidate.agentId === subagentId) : undefined;
-          return (
-            <View key={tool.id}>
-            <PlaceLight ids={[tool.id]} />
-            <SubagentStartRow
-              tool={tool}
-              chatCli={chatCli}
-              subagent={started}
-              now={Date.now()}
-              onOpen={started && onOpenSubagent ? () => onOpenSubagent(started) : onOpenAgents}
-            />
-            </View>
-          );
-        })}
-        {signInsAt(starts.map((tool) => tool.id))}
-        {rest.length ? <ToolGroup tools={rest} source={source} /> : null}
-      </View>
-    );
-  }
-  if (row.kind === "agent")
-    return (
-      <AgentLaneCard
-        lane={row.lane}
-        now={now ?? Date.now()}
-        cli={cli}
-        onOpen={onOpenAgent ? () => onOpenAgent(row.lane.id) : undefined}
-      />
-    );
-  if (row.kind === "compaction") {
-    const label = compactionLabel(row);
-    return (
-      <View accessibilityRole="text" accessibilityLabel={label} style={styles.divider}>
-        <View style={styles.rule} />
-        <CompactGlyph color={colors.textSubtle} size={iconSize.xs - 1} />
-        <Text style={styles.dividerText}>{label}</Text>
-        <View style={styles.rule} />
-      </View>
-    );
-  }
-  if (row.kind === "handoff") {
-    const label = handoffLabel(row);
-    return (
-      <View accessibilityRole="text" accessibilityLabel={label} style={styles.divider}>
-        <View style={styles.rule} />
-        <Text style={styles.dividerText}>{label}</Text>
-        <View style={styles.rule} />
-      </View>
-    );
-  }
-  if (row.kind === "sideQuestion")
-    return (
-      <SideQuestionRow question={row.question} answer={row.answer} truncated={row.truncated} onNotice={source.onNotice} files={source.files} message={row.id} />
-    );
-  if (row.kind === "command")
-    return row.note ? (
-      <Text style={styles.meta}>{row.output}</Text>
-    ) : (
-      <View style={styles.commandBox}>
-        <Text style={styles.commandHead}>{row.command ? `/${row.command}` : appCopy.phone.conversations.conversationScreen.commandOutput}</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.commandBody}>
-          <Text selectable style={styles.commandText}>
-            {row.output}
-          </Text>
-        </ScrollView>
-      </View>
-    );
-  if (row.kind === "meta") {
-    const parts = [
-      ...turnMetaParts(row, thread),
-      new Date(row.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    ];
-    const line = <Text style={styles.turnMeta}>{parts.join(" · ")}</Text>;
-    const turn = row.turn;
-    // The finished turn's footer is where its reply is copied from, as on the
-    // desktop: one Copy per turn, there only once the reply is whole.
-    return row.reply && turn && replyText ? (
-      <View style={styles.metaLine}>
-        {line}
-        {onQuoteReply ? <QuoteReplyButton onPress={() => onQuoteReply(turn)} /> : null}
-        <CopyButton label={appCopy.phone.conversations.conversationScreen.copyReply} text={() => replyText(turn)} />
-      </View>
-    ) : (
-      line
-    );
-  }
-  if (row.kind === "question") return <AnsweredQuestions row={row} />;
-  if (row.kind === "plan")
-    return <PlanCard row={row} onOpen={onOpenPlan ? () => onOpenPlan(row.requestId) : undefined} />;
-  // A turn that changed files: how many, and the lines in and out, when the
-  // desktop counted them. With a checkpoint the files and their diffs are a
-  // screen of their own, pushed over the chat as the agents are; asking needs
-  // the desktop, so the row waits for the chat to be live. Without one the
-  // counts are all there is to say.
-  const changed = row.changes ? turnChangesLabel(row.changes) : null;
-  const turnSeq = row.turnSeq;
-  if (turnSeq === undefined || !onOpenChanges)
-    return changed ? <Text style={styles.turnMeta}>{changed}</Text> : null;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !live }}
-      accessibilityHint={appCopy.phone.conversations.conversationScreen.opensTheFilesThisTurn}
-      disabled={!live}
-      hitSlop={space.xs}
-      onPress={() => onOpenChanges(turnSeq)}
-      style={({ pressed }) => [styles.changes, pressed ? styles.changesPressed : null, live ? null : styles.changesDisabled]}
-    >
-      <Text style={styles.changesText}>{changed ?? appCopy.phone.conversations.conversationScreen.viewChangedFiles}</Text>
-      <ChevronIcon direction="right" size={iconSize.xs} tone="textSubtle" />
-    </Pressable>
-  );
-});
-
-/**
- * Where the replies the reader has not seen yet begin (`unreadDivider.ts`):
- * the compaction divider's seam, so it reads as the transcript's own
- * furniture rather than a banner. The word is short because the place says
- * the rest.
- */
-function UnreadDivider() {
-  const styles = useThemedStyles(createStyles);
-  return (
-    <View accessibilityRole="text" accessibilityLabel={appCopy.phone.conversations.conversationScreen.newSinceYouLastLooked} style={styles.divider}>
-      <View style={styles.rule} />
-      <Text style={styles.dividerText}>{appCopy.phone.conversations.conversationScreen.new}</Text>
-      <View style={styles.rule} />
-    </View>
-  );
 }
 
 /** The queued messages over the transcript's foot. More than a few scroll, so that they never cover the chat. */
@@ -3410,426 +3048,6 @@ const JumpToLatest = memo(function JumpToLatest({
   );
 });
 
-const PLAN_STATUS: Record<"approved" | "denied" | "cancelled", string> = {
-  approved: appCopy.phone.conversations.conversationScreen.approved,
-  denied: appCopy.phone.conversations.conversationScreen.denied,
-  cancelled: appCopy.phone.conversations.conversationScreen.notAnswered,
-};
-/**
- * A plan's place in the conversation: its title and opening lines, fading
- * out, and "Open plan" for the whole of it as a page. A plan is a document,
- * and a long one unrolled between replies would push everything else away.
- */
-function PlanCard({
-  row,
-  onOpen,
-}: {
-  row: Extract<ConversationRow, { kind: "plan" }>;
-  onOpen?: () => void;
-}) {
-  const styles = useThemedStyles(createStyles);
-  const { colors } = useTheme();
-  const body = planBody(row.plan);
-  return (
-    <View style={styles.plan}>
-      <View style={styles.planHead}>
-        <Text style={styles.badge}>{appCopy.phone.conversations.conversationScreen.pLAN}</Text>
-        <Text numberOfLines={2} style={styles.planTitle}>
-          {planTitle(row.plan) ?? appCopy.phone.conversations.conversationScreen.proposedPlan}
-        </Text>
-      </View>
-      {body ? (
-        <View style={styles.planBody}>
-          <MarkdownDocument body={body} variant="chat" onLinkBlocked={() => {}} />
-          {/* The fade: the opening lines, then the page for the rest. */}
-          <View pointerEvents="none" style={styles.fade}>
-            {[0.35, 0.7, 0.95].map((opacity) => (
-              <View key={opacity} style={[styles.fadeBand, { backgroundColor: colors.bgSurfaceRaised, opacity }]} />
-            ))}
-          </View>
-        </View>
-      ) : null}
-      <View style={styles.planFoot}>
-        {onOpen ? <PrimaryButton label={appCopy.phone.conversations.conversationScreen.openPlan} variant="secondary" onPress={onOpen} /> : null}
-        {row.status !== "pending" ? <Text style={styles.meta}>{PLAN_STATUS[row.status]}</Text> : null}
-      </View>
-    </View>
-  );
-}
-
-/**
- * A settled question where it was asked: what was asked and what was picked. A
- * tap shows every option that was offered, as on the desktop.
- */
-function AnsweredQuestions({ row }: { row: Extract<ConversationRow, { kind: "question" }> }) {
-  const styles = useThemedStyles(createStyles);
-  const [open, setOpen] = useState<Record<number, boolean>>({});
-  const outcome =
-    row.status === "denied"
-      ? appCopy.phone.conversations.conversationScreen.skipped
-      : row.status === "cancelled"
-        ? appCopy.phone.conversations.conversationScreen.notAnswered
-        : null;
-  return (
-    <View style={styles.message}>
-      {row.questions.map((question, index) => {
-        const answer = row.answers?.[question.question];
-        const { picked, words } = answer ? readAnsweredQuestion(question, answer) : { picked: [], words: "" };
-        const shown = open[index] ? question.options : picked;
-        return (
-          <Pressable
-            key={question.question}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open[index] === true }}
-            disabled={question.options.length === 0}
-            onPress={() => setOpen((current) => ({ ...current, [index]: !current[index] }))}
-            style={styles.answered}
-          >
-            <View style={styles.answeredLine}>
-              <Text style={[styles.requestText, styles.grow]}>{question.question}</Text>
-              {question.options.length ? (
-                <ChevronIcon direction={open[index] ? "down" : "right"} size={iconSize.xs} tone="textSubtle" />
-              ) : null}
-            </View>
-            {shown.map((option) => (
-              <View key={option.label} style={styles.answeredLine}>
-                <View style={styles.grow}>
-                  <Text style={picked.includes(option) ? styles.answeredPick : styles.meta}>{option.label}</Text>
-                  {open[index] && option.description ? <Text style={styles.meta}>{option.description}</Text> : null}
-                </View>
-                {picked.includes(option) ? <CheckIcon size={iconSize.sm} tone="accentPrimary" /> : null}
-              </View>
-            ))}
-            {words ? (
-              <View style={styles.answeredLine}>
-                <Text style={[styles.answeredPick, styles.grow]}>{words}</Text>
-                <CheckIcon size={iconSize.sm} tone="accentPrimary" />
-              </View>
-            ) : null}
-            {!answer && outcome ? <Text style={styles.meta}>{outcome}</Text> : null}
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-type RequestPager = { index: number; count: number; onGo: (index: number) => void };
-
-/** A request card's head: what is asked for, and the steps between several requests. */
-function RequestHead({ title, pager }: { title: string; pager?: RequestPager }) {
-  const styles = useThemedStyles(createStyles);
-  return (
-    <View style={styles.requestHead}>
-      <Text accessibilityRole="header" style={styles.requestTitle}>
-        {title}
-      </Text>
-      {pager ? (
-        <>
-          <CircleButton
-            disabled={pager.index === 0}
-            icon={<ChevronIcon direction="left" size={iconSize.sm} tone="textPrimary" />}
-            label={appCopy.phone.conversations.conversationScreen.previousRequest}
-            onPress={() => pager.onGo(pager.index - 1)}
-            size={32}
-          />
-          <Text style={styles.requestCount}>
-            {pager.index + 1} / {pager.count}
-          </Text>
-          <CircleButton
-            disabled={pager.index >= pager.count - 1}
-            icon={<ChevronIcon direction="right" size={iconSize.sm} tone="textPrimary" />}
-            label={appCopy.phone.conversations.conversationScreen.nextRequest}
-            onPress={() => pager.onGo(pager.index + 1)}
-            size={32}
-          />
-        </>
-      ) : null}
-    </View>
-  );
-}
-
-function PendingCard({
-  pending,
-  command,
-  enabled,
-  agentName,
-  error,
-  plans,
-  onOpenPlan,
-  onBypass,
-  pager,
-}: {
-  pending: PendingRequest;
-  command: (input: ConversationCommand) => boolean;
-  enabled: boolean;
-  agentName: string;
-  /** Why the desktop refused the last answer to this request. */
-  error?: string;
-  /** The desktop takes `resolvePlan`, so a plan is answered as a plan. */
-  plans: boolean;
-  onOpenPlan?: () => void;
-  /** Allows this request and switches the chat to bypass; absent where that is not on offer. */
-  onBypass?: () => void;
-  /** Where this request stands among several that wait, and the way to the others. */
-  pager?: RequestPager;
-}) {
-  const styles = useThemedStyles(createStyles);
-  const { colors } = useTheme();
-  // The request as the shared projection read it off its event.
-  const p = pending.entry;
-  const [picks, setPicks] = useState<Record<string, string[]>>({});
-  const [freeText, setFreeText] = useState<Record<string, string>>({});
-  // The part of a several-part question on show. The card is keyed by the
-  // request, so a new question starts again at its first part.
-  const [questionIndex, setQuestionIndex] = useState(0);
-  const scroll = useRef<ScrollView>(null);
-  const questions = Array.isArray(p.questions)
-    ? p.questions.map(recordValue)
-    : [];
-  const labels = questions.map((question) => stringValue(question.question));
-  const answers = questionAnswers(labels, picks, freeText);
-  const step = questionStep({
-    step: questionIndex,
-    answers: labels.map((label) => answers[label]),
-    header: stringValue(questions[Math.min(questionIndex, questions.length - 1)]?.header),
-  });
-  const goToPart = (index: number) => {
-    setQuestionIndex(index);
-    scroll.current?.scrollTo({ y: 0, animated: false });
-  };
-  const resolve = (decision: ConversationRequestDecision) =>
-    command({ kind: "resolveApproval", requestId: pending.id, decision });
-  // A plan's own answer where the desktop takes one; otherwise a plan is
-  // answered as an approval (`once` carries it out).
-  const answerPlan = (approve: boolean) =>
-    plans
-      ? command({ kind: "resolvePlan", requestId: pending.id, decision: approve ? "approve" : "reject" })
-      : resolve(approve ? "once" : "deny");
-  // A plan is read on its own page; the dock only asks for the decision.
-  if (p.requestKind === "plan")
-    return (
-      <View style={styles.requestCard}>
-        <RequestHead pager={pager} title={appCopy.phone.conversations.conversationScreen.reviewThePlan} />
-        <Text style={styles.requestText}>
-          {appCopy.phone.conversations.conversationScreen.willStartOnItOnce(agentName)}
-        </Text>
-        {p.originAgentId ? (
-          <Text style={styles.meta}>{appCopy.phone.conversations.conversationScreen.requestedByASubagent}</Text>
-        ) : null}
-        {onOpenPlan ? null : (
-          <View style={styles.planInline}>
-            <ScrollView>
-              <MarkdownDocument body={stringValue(p.plan)} variant="chat" onLinkBlocked={() => {}} />
-            </ScrollView>
-          </View>
-        )}
-        <View style={styles.requestAnswers}>
-          <PrimaryButton label={appCopy.phone.conversations.conversationScreen.approvePlan} disabled={!enabled} onPress={() => answerPlan(true)} />
-          <View style={styles.requestPair}>
-            {onOpenPlan ? (
-              <View style={styles.grow}>
-                <PrimaryButton label={appCopy.phone.conversations.conversationScreen.openPlan} variant="secondary" onPress={onOpenPlan} />
-              </View>
-            ) : null}
-            <View style={styles.grow}>
-              <PrimaryButton label={appCopy.phone.conversations.conversationScreen.deny} variant="danger" disabled={!enabled} onPress={() => answerPlan(false)} />
-            </View>
-          </View>
-        </View>
-      </View>
-    );
-  return (
-    <View style={styles.requestCard}>
-      <RequestHead
-        pager={pager}
-        title={
-          p.requestKind === "question"
-            ? appCopy.phone.conversations.conversationScreen.yourInputIsNeeded
-            : appCopy.phone.conversations.conversationScreen.permissionNeeded
-        }
-      />
-      {/* What is asked scrolls; the answers under it are always in sight. A
-          question is part of the conversation, which scrolls for it. */}
-      <ScrollView
-        ref={scroll}
-        scrollEnabled={p.requestKind !== "question"}
-        style={p.requestKind === "question" ? null : styles.requestBody} contentContainerStyle={styles.requestBodyContent} keyboardShouldPersistTaps="handled">
-      {/* A question's summary is one of its questions, which the part below
-          already says; above a later part it named the first part instead. */}
-      {p.requestKind === "question" ? null : (
-        <Text style={styles.requestText}>
-          {stringValue(p.summary) || stringValue(p.action)}
-        </Text>
-      )}
-      {p.originAgentId ? (
-        <Text style={styles.meta}>{appCopy.phone.conversations.conversationScreen.requestedByASubagent}</Text>
-      ) : null}
-      {p.requestKind !== "question" && typeof recordValue(p.input).command === "string" ? (
-        // A command is read as the command, wrapped: as JSON its one long
-        // string ran off the card's edge with nothing to say it went on.
-        <View style={styles.commandBox}>
-          <View style={styles.commandBody}>
-            <Text selectable style={styles.commandText}>
-              {stringValue(recordValue(p.input).command)}
-            </Text>
-          </View>
-        </View>
-      ) : p.requestKind !== "question" && p.input ? (
-        <SourceBlock
-          content={JSON.stringify(p.input, null, 2)}
-          language="json"
-        />
-      ) : null}
-      {p.requestKind === "question" ? (
-        <>
-          {questions.slice(step.index, step.index + 1).map((question) => {
-            const label = stringValue(question.question);
-            const options = Array.isArray(question.options)
-              ? question.options.map(recordValue)
-              : [];
-            return (
-              <View key={`${step.index}:${label}`} style={styles.message}>
-                {step.meta ? <Text style={styles.meta}>{step.meta}</Text> : null}
-                <MarkdownDocument body={label} variant="chat" onLinkBlocked={() => {}} />
-                {options.map((option) => {
-                  const answer = stringValue(option.label);
-                  const selected = (picks[label] ?? []).includes(answer);
-                  return (
-                    <Pressable
-                      key={answer}
-                      accessibilityRole={
-                        question.multiSelect ? "checkbox" : "radio"
-                      }
-                      accessibilityState={{
-                        checked: selected,
-                        disabled: !enabled,
-                      }}
-                      disabled={!enabled}
-                      style={[styles.option, selected && styles.selected]}
-                      onPress={() =>
-                        setPicks((previous) => {
-                          const picked = previous[label] ?? [];
-                          return {
-                            ...previous,
-                            [label]: question.multiSelect
-                              ? selected
-                                ? picked.filter((entry) => entry !== answer)
-                                : [...picked, answer]
-                              : selected
-                                ? []
-                                : [answer],
-                          };
-                        })
-                      }
-                    >
-                      <Text style={styles.text}>{answer}</Text>
-                      {option.description ? (
-                        <Text style={styles.meta}>
-                          {stringValue(option.description)}
-                        </Text>
-                      ) : null}
-                    </Pressable>
-                  );
-                })}
-                {question.allowFreeText !== false ? (
-                  <TextInput
-                    accessibilityLabel={appCopy.phone.conversations.conversationScreen.answer(label)}
-                    editable={enabled}
-                    value={freeText[label] ?? ""}
-                    onChangeText={(value) =>
-                      setFreeText((previous) => ({
-                        ...previous,
-                        [label]: value,
-                      }))
-                    }
-                    placeholder={appCopy.phone.conversations.conversationScreen.yourAnswer}
-                    placeholderTextColor={colors.textSubtle}
-                    style={styles.answer}
-                  />
-                ) : null}
-              </View>
-            );
-          })}
-        </>
-      ) : null}
-      </ScrollView>
-      {p.requestKind === "question" ? (
-          <View style={styles.requestPair}>
-            {step.back ? (
-              <PrimaryButton
-                label={appCopy.phone.conversations.conversationScreen.back}
-                variant="secondary"
-                disabled={!enabled}
-                onPress={() => goToPart(step.index - 1)}
-              />
-            ) : null}
-            <PrimaryButton
-              label={appCopy.phone.conversations.conversationScreen.dismiss}
-              variant="ghost"
-              disabled={!enabled}
-              onPress={() => resolve("deny")}
-            />
-            <View style={styles.grow}>
-              <PrimaryButton
-                label={step.label}
-                disabled={!enabled || !step.primaryEnabled}
-                onPress={() =>
-                  step.primary === "next"
-                    ? goToPart(step.index + 1)
-                    : command({
-                        kind: "answerQuestion",
-                        requestId: pending.id,
-                        answers,
-                      })
-                }
-              />
-            </View>
-          </View>
-      ) : (
-        <View style={styles.requestAnswers}>
-          <PrimaryButton
-            label={appCopy.phone.conversations.conversationScreen.allowOnce}
-            disabled={!enabled}
-            onPress={() => resolve("once")}
-          />
-          {/* Not offered when the desktop says the request cannot be
-              remembered: a compound shell command cannot be, and the button
-              only ever came back with "This request can only be allowed
-              once." A request that says nothing is offered the button. */}
-          {p.rememberable !== false && p.suppressAlwaysAllowRule !== true && p.defaultToNo !== true ? (
-            <PrimaryButton
-              label={stringValue(p.rememberLabel) || appCopy.phone.conversations.conversationScreen.allowForThisConversation}
-              variant="secondary"
-              disabled={!enabled}
-              onPress={() => resolve("conversation")}
-            />
-          ) : null}
-          {onBypass ? (
-            <PrimaryButton
-              label={appCopy.phone.conversations.conversationScreen.bypassPermissions}
-              accessibilityLabel={appCopy.phone.conversations.conversationScreen.allowThenBypassPermissionsFor}
-              variant="secondary"
-              disabled={!enabled}
-              onPress={onBypass}
-            />
-          ) : null}
-          <PrimaryButton
-            label={appCopy.phone.conversations.conversationScreen.deny}
-            variant="danger"
-            disabled={!enabled}
-            onPress={() => resolve("deny")}
-          />
-        </View>
-      )}
-      {error ? (
-        <Text accessibilityRole="alert" style={styles.cardError}>
-          {error}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
 const createStyles = (theme: Theme) => {
   const { colors, depth } = theme;
   return StyleSheet.create({
@@ -3904,7 +3122,6 @@ const createStyles = (theme: Theme) => {
     skeletonReply: { gap: space.md },
     skeletonLine: { height: 22 - space.md, borderRadius: radius.control },
     transcript: { paddingHorizontal: space["2xl"], paddingVertical: space.lg, gap: space.lg },
-    message: { gap: space.sm },
     // The person's words, raised off the conversation as a control is.
     user: {
       alignSelf: "flex-end",
@@ -3917,43 +3134,13 @@ const createStyles = (theme: Theme) => {
       gap: space.xs,
     },
     userText: { ...typography.body, lineHeight: 22, color: colors.textPrimary },
-    // The bubble and its Copy, held to the right: the bubble keeps its 84%.
-    userLine: { flexDirection: "row", justifyContent: "flex-end", alignItems: "flex-end", gap: space["2xs"] },
-    userWithFiles: { gap: space.xs },
-    studioName: { fontWeight: fontWeight.medium, color: colors.textSubtle },
-    text: { ...typography.body, color: colors.textPrimary },
     meta: { ...typography.meta, color: colors.textMuted },
     // A scheduled message in the tray: when it goes, then its words.
     scheduledRow: { ...typography.meta, color: colors.textDefault },
     scheduledWhen: { color: colors.textMuted, fontWeight: fontWeight.medium },
     metaLine: { flexDirection: "row", alignItems: "center", gap: space.xs },
-    turnMeta: {
-      ...typography.meta,
-      fontSize: 12.5,
-      color: colors.textSubtle,
-      fontVariant: ["tabular-nums"],
-    },
-    divider: { flexDirection: "row", alignItems: "center", gap: space.md },
-    rule: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.borderDefault },
-    dividerText: { ...typography.meta, fontSize: 12.5, color: colors.textSubtle, flexShrink: 1 },
     // The divider and the row it stands above, a transcript's gap apart.
     unreadCell: { gap: space.lg },
-    commandBox: {
-      ...raisedControl(theme),
-      borderRadius: radius.overlay,
-      overflow: "hidden",
-    },
-    commandHead: {
-      fontFamily: monoFontFamily,
-      fontSize: 12.5,
-      color: colors.textSubtle,
-      paddingHorizontal: space.lg,
-      paddingVertical: space.xs,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.borderSubtle,
-    },
-    commandBody: { paddingHorizontal: space.lg, paddingVertical: space.sm },
-    commandText: { fontFamily: monoFontFamily, fontSize: 12.5, lineHeight: 19, color: colors.textDefault },
     working: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.xs },
     workingText: { ...typography.body, fontSize: 14, color: colors.toneGood },
     workingTime: { ...typography.body, fontSize: 14, color: colors.textSubtle, fontVariant: ["tabular-nums"] },
@@ -3962,19 +3149,6 @@ const createStyles = (theme: Theme) => {
     // nothing moves when one starts or ends.
     residentFoot: { flexDirection: "row", alignItems: "flex-end", gap: space.sm, paddingTop: space.sm },
     residentStatus: { flex: 1 },
-    changes: {
-      alignSelf: "flex-start",
-      flexDirection: "row",
-      alignItems: "center",
-      gap: space.xs,
-      minHeight: controlSize.xs,
-      paddingHorizontal: space.lg,
-      ...raisedControl(theme),
-      borderRadius: radius.control,
-    },
-    changesPressed: { backgroundColor: colors.controlFillPressed },
-    changesDisabled: { opacity: 0.5 },
-    changesText: { ...typography.body, fontSize: 14, fontWeight: fontWeight.medium, color: colors.textPrimary },
     link: {
       ...typography.body,
       fontSize: 14,
@@ -4052,95 +3226,7 @@ const createStyles = (theme: Theme) => {
       paddingTop: space.sm,
       gap: space.sm,
     },
-    grow: { flex: 1 },
-    cardError: { ...typography.meta, color: colors.toneError, paddingTop: space.sm },
-    // A request is what a chat waits on, so it is the brightest and highest
-    // thing on the screen, with its answers stacked at the card's full width.
-    requestCard: {
-      gap: space.lg,
-      padding: space.xl,
-      ...raisedCard(theme),
-      borderRadius: radius.composer,
-      boxShadow: depth.float,
-    },
-    requestHead: { flexDirection: "row", alignItems: "center", gap: space.xs, minHeight: 32 },
-    requestTitle: {
-      flex: 1,
-      ...typography.heading,
-      fontSize: 17,
-      lineHeight: 22,
-      color: colors.textPrimary,
-    },
-    requestCount: { ...typography.meta, color: colors.textMuted, fontVariant: ["tabular-nums"] },
-    requestText: { ...typography.body, color: colors.textDefault },
-    requestBody: { flexGrow: 0, maxHeight: 220 },
-    requestBodyContent: { gap: space.md },
-    requestAnswers: { gap: space.sm },
-    requestPair: { flexDirection: "row", gap: space.sm },
-    planInline: { maxHeight: 240 },
     hidden: { display: "none" },
-    answered: { gap: space.sm, padding: space.lg, ...raisedCard(theme) },
-    answeredLine: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
-    answeredPick: { ...typography.body, fontWeight: fontWeight.emphasis, color: colors.textPrimary },
-    option: {
-      padding: space.md,
-      ...raisedControl(theme),
-      borderRadius: radius.control,
-    },
-    // The fill alone was a shade off the card's own, too close to read as a
-    // pick at a glance; the focus ring's green says it.
-    selected: {
-      backgroundColor: colors.bgSelected,
-      borderColor: colors.borderFocus,
-    },
-    answer: {
-      ...typography.body,
-      color: colors.textPrimary,
-      ...raisedControl(theme),
-      borderRadius: radius.control,
-      padding: space.md,
-      minHeight: 44,
-    },
-    plan: {
-      ...raisedCard(theme),
-      overflow: "hidden",
-    },
-    planHead: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: space.sm,
-      paddingHorizontal: space.lg,
-      paddingTop: space.lg,
-      paddingBottom: space["2xs"],
-    },
-    badge: {
-      ...typography.micro,
-      letterSpacing: 0.4,
-      color: colors.accentPrimary,
-      backgroundColor: colors.accentPrimarySoft,
-      borderRadius: radius.control,
-      overflow: "hidden",
-      paddingHorizontal: space.xs,
-      paddingVertical: space["3xs"],
-    },
-    planTitle: {
-      ...typography.body,
-      fontSize: 16,
-      fontWeight: fontWeight.emphasis,
-      color: colors.textPrimary,
-      flexShrink: 1,
-    },
-    planBody: { maxHeight: 118, overflow: "hidden", paddingHorizontal: space.lg },
-    fade: { position: "absolute", left: 0, right: 0, bottom: 0 },
-    fadeBand: { height: 14 },
-    planFoot: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: space.sm,
-      paddingHorizontal: space.lg,
-      paddingTop: space["2xs"],
-      paddingBottom: space.lg,
-    },
   });
 };
 
