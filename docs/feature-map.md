@@ -626,6 +626,7 @@ for an SSH machine's chat, whose shells its own server lists, and for a chat on 
 carries this window to (`relay:`), over the carried connection. A CLI agent's
 terminal there is not drawn here: it would need a record of the agent. The phone has no terminals. Tests:
 `src/renderer/src/studio/terminals.test.ts`, `src/renderer/src/studio/terminals.paired.test.ts`,
+`src/renderer/src/studio/terminals.reconnect.test.ts` (a pane whose connection drops is sent only what it missed),
 `src/renderer/src/components/panels/agentChat/paneChat.test.ts`,
 `src/renderer/src/components/panels/agentChat/paneChat.shells.test.tsx`,
 `src/renderer/src/hooks/terminalSessionsStore.elsewhere.test.ts`,
