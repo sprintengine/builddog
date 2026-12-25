@@ -783,7 +783,6 @@ export function AppNavigator() {
               "residentId" in target ? navigation.navigate("Resident", target) : navigation.navigate("Conversation", target)
             }
             residents={residents}
-            onPruneRead={notices.prune}
             openedAt={openedAt}
             readIds={notices.readIds}
             chats={chats}

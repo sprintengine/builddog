@@ -1,14 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import type { DeviceNotesStore } from "../../storage/sessionStore";
-import { pruneReadIds, type Notice } from "./noticesLogic";
+import { pruneReadIds } from "./noticesLogic";
 
 export interface NoticesValue {
   /** Can-wait notices this phone has marked read. The only persisted state. */
   readIds: string[];
   markAllRead: (ids: string[]) => void;
-  /** Drops read ids whose notices no longer exist, so the set cannot grow forever. */
-  prune: (notices: readonly Notice[]) => void;
 }
 
 const NoticesContext = createContext<NoticesValue | null>(null);
@@ -49,7 +47,7 @@ export function NoticesProvider({ store, children }: { store: DeviceNotesStore |
       // secure storage is unavailable. There it simply does not survive a
       // relaunch, which is better than not clearing at all.
       setReadIds((current) => {
-        const next = [...new Set([...current, ...ids])];
+        const next = pruneReadIds([...new Set([...current, ...ids])], Date.now());
         void store?.saveReadNoticeIds(next);
         return next;
       });
@@ -57,26 +55,7 @@ export function NoticesProvider({ store, children }: { store: DeviceNotesStore |
     [store],
   );
 
-  const prune = useCallback(
-    (notices: readonly Notice[]) => {
-      setReadIds((current) => {
-        const next = pruneReadIds(current, notices);
-        if (next.length === current.length) return current;
-        void store?.saveReadNoticeIds(next);
-        return next;
-      });
-    },
-    [store],
-  );
-
-  const value = useMemo<NoticesValue>(
-    () => ({
-      readIds,
-      markAllRead,
-      prune,
-    }),
-    [markAllRead, prune, readIds],
-  );
+  const value = useMemo<NoticesValue>(() => ({ readIds, markAllRead }), [markAllRead, readIds]);
 
   return <NoticesContext.Provider value={value}>{children}</NoticesContext.Provider>;
 }
