@@ -10,7 +10,7 @@ import {
   type ConversationSubagentStatus,
   type ConversationListedThread as ConversationThread,
 } from "../../../../packages/conversation-protocol/src/public";
-import type { AgentLane, ConversationRow } from "../../../../packages/conversation-timeline/src/public";
+import { formatStepDuration, type AgentLane, type ConversationRow } from "../../../../packages/conversation-timeline/src/public";
 import { customAgentNameFromId, isCustomAgentCli } from "../../../../packages/studio-protocol/src/custom-agents";
 import { formatTokenCount } from "./promptCache";
 import { copy } from "../../../../src/shared/copy";
@@ -326,18 +326,9 @@ export function laneGlyphState(lane: AgentLane): AgentGlyphState {
   return 'done'
 }
 
-/**
- * How long a step or an agent took, on one clock: tenths under a second,
- * whole seconds under a minute, then minutes and seconds ("1m 29s"). A whole
- * minute drops its "0s".
- */
+/** How long a step or an agent took, on the transcript's one clock ("7h 0m 50s"). A whole minute drops its "0s". */
 export function formatDuration(ms: number): string {
-  if (ms < 950) return `${Math.max(0.1, ms / 1000).toFixed(1)}s`
-  // Rounded once, before it is split: 1m 59.7s must not read "1m 60s".
-  const seconds = Math.round(ms / 1000)
-  if (seconds < 60) return `${seconds}s`
-  const rest = seconds % 60
-  return rest ? `${Math.floor(seconds / 60)}m ${rest}s` : `${Math.floor(seconds / 60)}m`
+  return formatStepDuration(ms).replace(/ 0s$/u, '')
 }
 /** A running clock: whole seconds from the first, since the first seconds are the interesting ones. */
 export function formatElapsed(ms: number): string {

@@ -99,6 +99,7 @@ test("durations and clocks read the way the desktop reads them", () => {
   assert.equal(formatDuration(300), "0.3s");
   assert.equal(formatDuration(119_700), "2m");
   assert.equal(formatDuration(134_000), "2m 14s");
+  assert.equal(formatDuration(25_250_000), "7h 0m 50s", "past an hour it counts hours, as the running clock does");
   assert.equal(formatElapsed(252_000), "4m 12s");
   assert.equal(formatElapsed(-5), "0s");
   assert.equal(agentTypeDescription("Explore", {}), "A read-only helper that searches the code and reports back.");
