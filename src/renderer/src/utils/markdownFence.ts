@@ -11,6 +11,8 @@
 // real text replaces that line in the tree it builds. Everything downstream
 // renders the same tree it would have rendered from a full parse.
 
+import type { Element } from 'hast'
+
 const OPENER = /^( {0,3})(`{3,}|~{3,})([^\n]*)$/u
 const CLOSER = /^ {0,3}(`+|~+)[ \t]*$/u
 const BLANK = /^[ \t]*$/u
@@ -84,5 +86,19 @@ export function remarkFencedCodeValue(value: string) {
   return () => (tree: CodeNode) => {
     const code = tree.children?.[0]
     if (code?.type === 'code') code.value = value
+  }
+}
+
+/** What a rendered `<pre>` holds: its code without the final newline, the fence's language and its meta. */
+export function fencedCode(pre: Element | undefined): { code: string; language?: string; meta?: string } | null {
+  const node = pre?.children.find((child) => child.type === 'element' && child.tagName === 'code')
+  if (node?.type !== 'element') return null
+  const text = node.children.map((child) => (child.type === 'text' ? child.value : '')).join('')
+  const classes = node.properties.className
+  const language = Array.isArray(classes) ? classes.find((value) => String(value).startsWith('language-')) : undefined
+  return {
+    code: text.replace(/\n$/u, ''),
+    language: language === undefined ? undefined : String(language).slice('language-'.length),
+    meta: (node.data as { meta?: string } | undefined)?.meta,
   }
 }

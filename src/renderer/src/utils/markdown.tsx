@@ -13,7 +13,7 @@ import { OverflowMenu } from '../components/ui/OverflowMenu'
 import { copyToClipboardWithToast } from './copyToClipboardWithToast'
 import type { GitLineChange } from './gitDiff'
 import { tableCsv, tableHtml, tableMarkdown, tableTsv } from './markdownTableClipboard'
-import { remarkFencedCodeValue, singleFencedCode } from './markdownFence'
+import { fencedCode, remarkFencedCodeValue, singleFencedCode } from './markdownFence'
 import { isMarkdownFragmentHref, MARKDOWN_FRAGMENT_PREFIX, markdownFragmentTarget } from './markdownHeadingIds'
 import { DisplayMath, InlineMath, isMathLanguage } from './markdownMath'
 import { MARKDOWN_PLUGINS, MATH_PLUGINS, repairReplyMarkdown, USER_TEXT_PLUGINS } from './markdownPlugins'
@@ -694,37 +694,22 @@ function markdownComponents(options: MarkdownRenderOptions): Components {
     )
   }
 
+  const heading = (Tag: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6') =>
+    function Heading({ node, children, className, id }: MarkdownComponentProps<'h1'>) {
+      return (
+        <Tag id={documentId(id)} className={joinClasses(className, scale[Tag], changedBlockClass(node, lineChanges))}>
+          {children}
+        </Tag>
+      )
+    }
+
   const components: Components = {
-    h1: ({ node, children, className, id }: MarkdownComponentProps<'h1'>) => (
-      <h1 id={documentId(id)} className={joinClasses(className, scale.h1, changedBlockClass(node, lineChanges))}>
-        {children}
-      </h1>
-    ),
-    h2: ({ node, children, className, id }: MarkdownComponentProps<'h2'>) => (
-      <h2 id={documentId(id)} className={joinClasses(className, scale.h2, changedBlockClass(node, lineChanges))}>
-        {children}
-      </h2>
-    ),
-    h3: ({ node, children, className, id }: MarkdownComponentProps<'h3'>) => (
-      <h3 id={documentId(id)} className={joinClasses(className, scale.h3, changedBlockClass(node, lineChanges))}>
-        {children}
-      </h3>
-    ),
-    h4: ({ node, children, className, id }: MarkdownComponentProps<'h4'>) => (
-      <h4 id={documentId(id)} className={joinClasses(className, scale.h4, changedBlockClass(node, lineChanges))}>
-        {children}
-      </h4>
-    ),
-    h5: ({ node, children, className, id }: MarkdownComponentProps<'h5'>) => (
-      <h5 id={documentId(id)} className={joinClasses(className, scale.h5, changedBlockClass(node, lineChanges))}>
-        {children}
-      </h5>
-    ),
-    h6: ({ node, children, className, id }: MarkdownComponentProps<'h6'>) => (
-      <h6 id={documentId(id)} className={joinClasses(className, scale.h6, changedBlockClass(node, lineChanges))}>
-        {children}
-      </h6>
-    ),
+    h1: heading('h1'),
+    h2: heading('h2'),
+    h3: heading('h3'),
+    h4: heading('h4'),
+    h5: heading('h5'),
+    h6: heading('h6'),
     p: ({ node, children, className }: MarkdownComponentProps<'p'>) => (
       <p className={joinClasses(className, scale.p, changedBlockClass(node, lineChanges))}>{prose(children)}</p>
     ),
@@ -816,19 +801,12 @@ function markdownComponents(options: MarkdownRenderOptions): Components {
       ),
     pre: ({ node, children, className }: MarkdownComponentProps<'pre'>) => {
       const Code = options.codeBlock
-      const codeNode = node?.children.find((child) => child.type === 'element' && child.tagName === 'code')
+      const fenced = fencedCode(node)
       const plain = (
         <pre className={joinClasses(className, scale.pre, changedBlockClass(node, lineChanges))}>{children}</pre>
       )
-      if (codeNode?.type !== 'element' || (!Code && !options.math)) return plain
-      const text = codeNode.children.map((child) => (child.type === 'text' ? child.value : '')).join('')
-      const classes = codeNode.properties.className
-      const languageClass = Array.isArray(classes)
-        ? classes.find((value) => String(value).startsWith('language-'))
-        : undefined
-      const language = languageClass ? String(languageClass).slice(9) : undefined
-      const meta = (codeNode.data as { meta?: string } | undefined)?.meta
-      const code = text.replace(/\n$/, '')
+      if (!fenced || (!Code && !options.math)) return plain
+      const { code, language, meta } = fenced
       const block = (note?: string) =>
         Code ? (
           <StreamingCode
