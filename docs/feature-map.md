@@ -2229,7 +2229,8 @@ tall card that floats over the chat, and a door's glyph brings that door's list 
 keyboard pop-out in `src/renderer/src/components/workspace/sidebarHoverReveal.tsx` and `.sidebar-reveal` in
 `src/renderer/src/assets/index.css`, which the window's left edge also calls); the update glyph in `AppUpdateRailButton.tsx` and `appUpdateRail.ts`. Restart
 to update waits for the agents that are working, ten minutes at most, and a press while it waits is Update now
-(`src/main/update-service.ts`, counted by `whatQuitStops` in `src/main/app-services.ts`). The
+(`src/main/update-service.ts`, counted by `whatQuitStops` in `src/main/app-services.ts`). A check or a download
+whose server goes quiet for a minute fails, and can be tried again (`src/main/update-request-timeout.ts`). The
 account button's face (the app's logo; there is nothing to sign in to) in `src/renderer/src/components/brand/BrandMark.tsx`. The account menu is a sliding menu
 (`AccountControl` in `SidebarAccountBar.tsx`): Usage opens its page, and Remote, Sessions and Processes slide to
 their lists, built in `AccountSurfaces.tsx` from `src/renderer/src/components/workspace/topbar/RemotePopover.tsx`, `SessionsPopover.tsx` and
