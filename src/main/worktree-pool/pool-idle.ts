@@ -5,7 +5,7 @@ import { UNCLAIMED_LEASE_MS, type SlotKeeper, type SlotRecord } from './pool-sto
 import { operationInProgress, patchesAlreadyIn, readSlotGitDir, readSlotStatus, resolvePoolBaseRef } from './slot-git'
 import type { PoolContext, PoolRuntime } from './pool-context'
 import { isOurLock, lockReasonOf, slotWork } from './pool-slot-steps'
-import { evictSlot } from './pool-eviction'
+import { evictSlot, keptForIgnoredFiles } from './pool-eviction'
 import { recheckHeld, returnSlot } from './pool-return'
 import { copy } from '../../shared/copy'
 
@@ -139,6 +139,8 @@ export type IdleVerdict =
        * else may hold it then is not asked yet.
        */
       readyInMs?: number
+      /** Set when only its ignored files keep it, as the person's setting asks. */
+      forIgnoredFiles?: true
     }
 
 /** `12 minutes`, `3 hours`, `2 days`. */
@@ -202,7 +204,9 @@ export async function freeWithoutRecord(
  * otherwise the first reason it stays, worded to follow the slot's name in a
  * list ("app-03 (agent/fix-login): 2 uncommitted changes"). The cheap
  * questions are asked first: git runs only for a slot nothing else keeps.
- * Reads only; the caller gives it back ({@link giveBack}).
+ * Reads only; the caller gives it back ({@link giveBack}). `removing`: the
+ * caller removes the slot once it is given back, so ignored files that the
+ * person chose to keep hold it here, leased, rather than after its return.
  */
 export async function judgeIdle(
   ctx: PoolContext,
@@ -210,6 +214,7 @@ export async function judgeIdle(
   slot: SlotRecord,
   facts: IdleFacts,
   idleMs: number,
+  removing: boolean,
 ): Promise<IdleVerdict> {
   const lease = slot.lease
   if (slot.state !== 'leased' || !lease || pool.busy.has(slot.id)) return { ok: false, reason: 'busy' }
@@ -317,6 +322,13 @@ export async function judgeIdle(
   if (!status.ok) return no(copy.main.worktreePool.poolIdle.gitStatusFailed(status.message))
   const { changes } = await slotWork(ctx, pool, slot.path, status.status, { keeping: !nobody })
   if (changes > 0) return no(copy.main.worktreePool.poolIdle.uncommittedChanges(changes))
+  // A slot's ignored files are the pool's, which a lease hands on as they are
+  // and an eviction lets go (pool-eviction.ts `evictSlot`), so they keep it
+  // only when the person chose that (`keepIgnoredFiles`) and it would be
+  // removed: an agent's own lease always is (`giveBack`). A chat's slot that is
+  // only parked keeps its files, and the chat comes back to them.
+  const keptFor = removing || agentId !== null ? await keptForIgnoredFiles(ctx, pool, slot) : null
+  if (keptFor !== null) return { ok: false, reason: keptFor, forIgnoredFiles: true }
   // On another branch than the lease's, it is given back on that one: the
   // branch its agent moved to is where the work is, and where the chat comes
   // back to (`giveBack`). A detached HEAD has no branch to come back to.
@@ -338,9 +350,6 @@ export async function judgeIdle(
   if (!hidden.ok) return no(hidden.message)
   if (hidden.paths.length > 0)
     return no(copy.main.worktreePool.poolIdle.editsHiddenFromGitStatus(hidden.paths.slice(0, 3).join(', ')))
-  // A slot's ignored files are the pool's, which a lease hands on as they are
-  // and an eviction lets go (pool-eviction.ts `evictSlot`), so they do not
-  // keep it.
   return {
     ok: true,
     keeper: { branch, agentId, workspaceId: lease.workspaceId, since: now },
@@ -431,7 +440,8 @@ function standing(slot: SlotRecord): string {
     }
     return copy.main.worktreePool.poolIdle.heldForYouToLookAt(held?.detail ?? held?.reason)
   }
-  if (slot.state === 'idle') return copy.main.worktreePool.poolIdle.aTerminalIsOpenIn
+  // Idle, and no lease took it: its ignored files keep it, or something is in it.
+  if (slot.state === 'idle') return slot.kept ?? copy.main.worktreePool.poolIdle.aTerminalIsOpenIn
   return copy.main.worktreePool.poolIdle.busyState(slot.state)
 }
 
@@ -444,6 +454,8 @@ function standing(slot: SlotRecord): string {
  * nor one in use. Otherwise every slot with the reason it is held, so the
  * refusal says what the person could free, and, when a slot is held only by
  * the idle period, which one may come free first and when (`soonest`).
+ * `forIgnoredFiles`: the person's choice to keep ignored files holds at least
+ * one of them.
  */
 export async function makeRoom(
   ctx: PoolContext,
@@ -451,7 +463,13 @@ export async function makeRoom(
   /** A place at a path of the caller's own is wanted (a chat coming back), so an idle slot is no use: it is removed. */
   options: { place?: boolean } = {},
 ): Promise<
-  { ok: true; idle?: true } | { ok: false; reasons: string[]; soonest: { slot: string; inMs: number } | null }
+  | { ok: true; idle?: true }
+  | {
+      ok: false
+      reasons: string[]
+      soonest: { slot: string; inMs: number } | null
+      forIgnoredFiles: boolean
+    }
 > {
   const reasons = new Map<string, string>()
   // not-copy: This reason goes only into the pool's log line about the eviction, which no window shows.
@@ -478,20 +496,22 @@ export async function makeRoom(
     if (evicted === true) return { ok: true }
     reasons.set(slot.id, `${name}: ${evicted}`)
   }
-  const { idleReturnMinutes } = await ctx.getSettings()
+  const { idleReturnMinutes, keepIgnoredFiles } = await ctx.getSettings()
   const idleMs = Math.min(idleReturnMinutes * 60_000, ON_DEMAND_IDLE_MS)
   const leased = pool.record.slots
     .filter((slot) => slot.state === 'leased' && slot.lease)
     .sort((a, b) => (a.lastUsedAt ?? a.createdAt) - (b.lastUsedAt ?? b.createdAt))
   let facts: IdleFacts | null = null
   let soonest: { slot: string; inMs: number } | null = null
+  let forIgnoredFiles = false
   for (const slot of leased) {
     if (ctx.stopped) break
     facts ??= await readIdleFacts(ctx)
     const name = label(slot, facts)
-    const verdict = await judgeIdle(ctx, pool, slot, facts, idleMs)
+    const verdict = await judgeIdle(ctx, pool, slot, facts, idleMs, true)
     if (!verdict.ok) {
       reasons.set(slot.id, `${name}: ${verdict.reason}`)
+      if (verdict.forIgnoredFiles) forIgnoredFiles = true
       if (verdict.readyInMs !== undefined && (!soonest || verdict.readyInMs < soonest.inMs)) {
         soonest = { slot: slot.id, inMs: verdict.readyInMs }
       }
@@ -504,5 +524,8 @@ export async function makeRoom(
   for (const slot of pool.record.slots) {
     if (!reasons.has(slot.id)) reasons.set(slot.id, `${label(slot, facts)}: ${standing(slot)}`)
   }
-  return { ok: false, reasons: [...reasons.values()], soonest }
+  if (keepIgnoredFiles && pool.record.slots.some((slot) => slot.state === 'idle' && slot.kept !== null)) {
+    forIgnoredFiles = true
+  }
+  return { ok: false, reasons: [...reasons.values()], soonest, forIgnoredFiles }
 }

@@ -37,6 +37,7 @@ const SETTINGS: WorktreePoolSettings = {
   maxSlots: 12,
   diskLimitGb: null,
   idleReturnMinutes: 120,
+  keepIgnoredFiles: false,
   dependencyInstall: {},
 }
 
@@ -157,14 +158,15 @@ test('an owner reads and sets the pool, acts on a slot and hears the pool move; 
   const owner = await client(started.path, OWNER_TOKEN)
   const repoRoot = '/Users/dev/app'
   assert.deepEqual(resultOf(await owner.request('worktrees.poolSettings', {})), SETTINGS)
-  const set = { commandId: 'set-once', patch: { keepIdle: 5, unknown: true } }
+  const set = { commandId: 'set-once', patch: { keepIdle: 5, keepIgnoredFiles: true, unknown: true } }
   const changed = resultOf<WorktreePoolSettings>(await owner.request('worktrees.setPoolSettings', set))
   assert.equal(changed.keepIdle, 5)
+  assert.equal(changed.keepIgnoredFiles, true)
   assert.deepEqual(resultOf(await owner.request('worktrees.setPoolSettings', set)), changed)
   // Asked once, and only with what a pool's settings hold.
   assert.deepEqual(
     pool.asked.filter(([what]) => what === 'updateSettings'),
-    [['updateSettings', { keepIdle: 5 }]],
+    [['updateSettings', { keepIdle: 5, keepIgnoredFiles: true }]],
   )
   assert.deepEqual(resultOf(await owner.request('worktrees.poolSnapshot', { repoRoot })), {
     snapshot: pool.snapshot(repoRoot),

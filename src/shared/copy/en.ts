@@ -5421,6 +5421,8 @@ export const en = {
         editsHiddenFromGitStatus: (paths: unknown) => `changes that git status doesn’t show: ${paths}`,
         itHasEditsGitStatus: 'It has changes that git status doesn’t show, so BuildDog kept it.',
         couldNotCheckItsIgnored: 'could not check its ignored files',
+        itHasIgnoredFiles: (shown: string, more: number) =>
+          `it has ignored files that may be someone’s work: ${shown}${more > 0 ? ` and ${more} more` : ''}`,
         foundWhileEvicting2: (detail: unknown) => `found while removing it: ${detail}`,
         itsSubmodulesHoldWorkThat: (detail: unknown) =>
           `Its submodules have work that isn’t saved anywhere else (${detail}), so BuildDog kept it.`,
@@ -5520,8 +5522,13 @@ export const en = {
         couldNotCheckOutAgain: (branch: unknown) => `Could not check out ${branch} again.`,
         anotherBuildDogIsUsingThisPool: 'Another copy of BuildDog is managing this project’s worktrees.',
         anotherBuildDogIsUsingThisWorktreePool: 'Another copy of BuildDog is managing this project’s worktrees.',
-        thePoolIsFull: (maxSlots: number, held: string, soonest: { slot: string; minutes: number } | null) =>
-          `All ${maxSlots} worktrees are in use. ${held}.${soonest ? ` ${soonest.slot} may come free in ${soonest.minutes} minute${soonest.minutes === 1 ? '' : 's'}, if nothing else is using it.` : ''} Commit and push finished work, close chats you don’t need, or raise the limit in Settings ▸ Worktrees.`,
+        thePoolIsFull: (
+          maxSlots: number,
+          held: string,
+          soonest: { slot: string; minutes: number } | null,
+          forIgnoredFiles: boolean,
+        ) =>
+          `All ${maxSlots} worktrees are in use. ${held}.${soonest ? ` ${soonest.slot} may come free in ${soonest.minutes} minute${soonest.minutes === 1 ? '' : 's'}, if nothing else is using it.` : ''} Commit and push finished work, close chats you don’t need, or raise the limit in Settings ▸ Worktrees.${forIgnoredFiles ? ' To free worktrees kept for their ignored files, clear those files or turn off “Keep worktrees that have ignored files” there.' : ''}`,
         thePoolAlreadyHasWorktrees: (maxSlots: number) =>
           `This project already has ${maxSlots} worktrees, which is the limit.`,
         theWorktreeThisChatUsedIsHeld:
@@ -12767,6 +12774,13 @@ export const en = {
       perProject: 'per project',
       giveBackIdleWorktreesAfter: 'Reuse idle worktrees after',
       diskLimit: 'Disk limit',
+      keepWorktreesWithIgnoredFiles: 'Keep worktrees that have ignored files',
+      whenOffIgnoredFilesAreDeleted:
+        'When this is off, ignored files, including .env, are deleted with the worktree. Dependencies and build output always are.',
+      deleteKeptIgnoredFiles: 'Stop keeping ignored files?',
+      keptWorktreesCanBeDeleted: (count: number) =>
+        `BuildDog kept ${count} worktree${count === 1 ? '' : 's'} for ${count === 1 ? 'its' : 'their'} ignored files. It may delete ${count === 1 ? 'it' : 'them'} now, with those files. This can’t be undone.`,
+      turnOff: 'Turn off',
       gB2: (diskLimitGb: unknown) => `${diskLimitGb} GB`,
       location: 'Location',
       show: 'Show',
@@ -12823,8 +12837,8 @@ export const en = {
       removeFromThePool: 'Remove worktree…',
       notMeasuredYet: 'Not measured yet.',
       couldNotReadThePoolsSettings: (message: string) => `Couldn't load the worktree settings: ${message}`,
-      readyWorktreesRemovedNow: (count: number, freed: string | null) =>
-        `Removes ${count} spare worktree${count === 1 ? '' : 's'} now${freed ? `, freeing up to ${freed}` : ''}. Any that are in use, have changes or hold a chat's history stay.`,
+      readyWorktreesRemovedNow: (count: number, freed: string | null, keepsIgnored: boolean) =>
+        `Removes ${count} spare worktree${count === 1 ? '' : 's'} now${freed ? `, freeing up to ${freed}` : ''}. Any that are in use, have changes${keepsIgnored ? ', have ignored files that may be work' : ''} or hold a chat's history stay.`,
       deletesTheFolderAndFrees: (freed: string | null) =>
         `Deletes the folder${freed ? ` and frees ${freed}` : ''}. It has no uncommitted changes.`,
       deletesTheirFoldersAndFrees: (freed: string | null) =>

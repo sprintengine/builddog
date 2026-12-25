@@ -96,6 +96,12 @@ test('the idle period defaults to two hours and is kept to whole minutes between
   assert.equal(settings.idleReturnMinutes, 30)
 })
 
+test('worktrees with ignored files are kept only when a person turned that on', () => {
+  assert.equal(normalizePoolSettings(null).keepIgnoredFiles, false)
+  assert.equal(normalizePoolSettings({ keepIdle: 2 }).keepIgnoredFiles, false, 'settings saved before it are off')
+  assert.equal(normalizePoolSettings({ keepIgnoredFiles: true }).keepIgnoredFiles, true)
+})
+
 test('a record keeps a slot parked for its chat and the paths kept for chats; a mark no state can have is dropped', async () => {
   const keeper = { branch: 'agent/chat', agentId: null, workspaceId: null, since: 1 }
   const slot = (id: string, state: string) => ({

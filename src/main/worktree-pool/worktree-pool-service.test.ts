@@ -4043,3 +4043,167 @@ test('worktree.cleanup names the ignored files that go with a worktree, before a
   }
   assert.equal(after.get(plain.path), 'nobody uses it and everything in it is saved elsewhere, so it was removed')
 })
+
+// ── The setting that keeps ignored files ───────────────────────────────────
+
+const ENV = 'KEY=typed-by-the-person\n'
+const KEPT_REASON = 'it has ignored files that may be someone’s work: .env'
+const KEPT_MESSAGE = 'It has ignored files that may be someone’s work (.env), so BuildDog kept it.'
+
+/** A pool whose person chose to keep the worktrees that have ignored files. */
+async function keepingPool(options: Parameters<typeof makeService>[0] = {}) {
+  const harness = makeService(options)
+  assert.equal((await harness.service.getSettings()).keepIgnoredFiles, false, 'off unless a person turns it on')
+  await harness.service.updateSettings({ keepIgnoredFiles: true })
+  return harness
+}
+
+async function assertKept(harness: Harness, path: string): Promise<void> {
+  const slot = await slotAt(harness, slotIdOf(path))
+  assert.deepEqual([slot.state, slot.kept], ['idle', KEPT_REASON])
+  assert.equal(await readFile(join(path, '.env'), 'utf8'), ENV)
+}
+
+test('keeping ignored files: no limit and no request removes a ready slot that has an .env, until it is cleared', async () => {
+  const harness = await keepingPool({ measure: fakeMeasure(GB) })
+  const edited = await lease(harness, 'edited')
+  const plain = await lease(harness, 'plain')
+  await writeFile(join(edited.path, '.env'), ENV)
+  await mkdir(join(plain.path, 'node_modules'))
+  await writeFile(join(plain.path, 'node_modules', 'made-again.js'), '\n')
+  await returnAll(harness)
+
+  // The disk limit. What an install makes again keeps nothing.
+  await harness.service.measure()
+  await harness.service.updateSettings({ diskLimitGb: 0.5 })
+  assert.equal(await exists(plain.path), false)
+  await assertKept(harness, edited.path)
+  // The idle limit.
+  await harness.service.updateSettings({ diskLimitGb: null, keepIdle: 0 })
+  await assertKept(harness, edited.path)
+  // Unused for a day.
+  await harness.service.updateSettings({ keepIdle: 3 })
+  await sweep(harness, [], 48)
+  await assertKept(harness, edited.path)
+  // Reuse turned off.
+  await harness.service.updateSettings({ enabled: false })
+  await assertKept(harness, edited.path)
+  // A person's own Remove.
+  const evict = { kind: 'evict', repoRoot: repo, slotId: slotIdOf(edited.path) } as const
+  assert.deepEqual(await harness.service.action(evict), { ok: false, message: KEPT_MESSAGE })
+
+  const cleared = await harness.service.action({ ...evict, kind: 'clear-ignored' })
+  assert.equal(cleared.ok, true)
+  assert.equal((await slotAt(harness, evict.slotId)).kept, null)
+  assert.equal((await harness.service.action(evict)).ok, true)
+  assert.equal(await exists(edited.path), false)
+})
+
+test('keeping ignored files: a slot that has some goes to no other lease, and a full pool says why and what to do', async () => {
+  const harness = await keepingPool({ chats: [] })
+  await harness.service.updateSettings({ maxSlots: 2 })
+  const first = await lease(harness, 'first')
+  await writeFile(join(first.path, '.env'), ENV)
+  await returnAll(harness)
+
+  const second = await lease(harness, 'second')
+  assert.notEqual(second.path, first.path)
+  await assertKept(harness, first.path)
+  await writeFile(join(second.path, '.env'), ENV)
+  await returnAll(harness)
+
+  const refused = await harness.service.lease({ repoRoot: repo, name: 'third' })
+  assert.equal(refused.ok ? null : refused.reason, 'full')
+  const message = refused.ok ? '' : refused.message
+  assert.ok(message.includes(`app-01: ${KEPT_REASON}`), message)
+  assert.ok(message.includes(`app-02: ${KEPT_REASON}`), message)
+  assert.match(message, /clear those files or turn off “Keep worktrees that have ignored files” there\.$/)
+  await assertKept(harness, first.path)
+  await assertKept(harness, second.path)
+
+  // Either way out frees the pool: clearing one, or turning the setting off.
+  await harness.service.action({ kind: 'clear-ignored', repoRoot: repo, slotId: 'app-02' })
+  assert.equal((await lease(harness, 'third')).path, second.path)
+  await harness.service.updateSettings({ keepIgnoredFiles: false })
+  assert.equal((await slotAt(harness, 'app-01')).kept, null, 'nothing says that it is kept any more')
+  assert.equal((await lease(harness, 'fourth')).path, first.path)
+})
+
+test('keeping ignored files: a parked slot stays for its chat, and so does one a full pool would have taken', async () => {
+  const harness = await keepingPool({ chats: [] })
+  await harness.service.updateSettings({ maxSlots: 2 })
+  const parked = await lease(harness, 'parked')
+  harness.chats!.push(chatOn(parked, 'ws-1'))
+  await writeFile(join(parked.path, '.env'), ENV)
+  await sweep(harness, [parked.path], 3)
+  assert.equal((await slotAt(harness, 'app-01')).parked?.branch, parked.branch, 'parked as ever: nothing is lost by it')
+  const leased = await lease(harness, 'leased')
+  harness.chats!.push(chatOn(leased, 'ws-2'))
+  await writeFile(join(leased.path, '.env'), ENV)
+  harness.clock.offset += 2 * HOUR
+
+  const refused = await harness.service.lease({ repoRoot: repo, name: 'third' })
+  const message = refused.ok ? '' : refused.message
+  assert.ok(message.includes(`app-01 (${parked.branch}): ${KEPT_MESSAGE}`), message)
+  assert.ok(message.includes(`app-02 (${leased.branch}): ${KEPT_REASON}`), message)
+  assert.match(message, /turn off “Keep worktrees that have ignored files”/)
+  assert.equal((await slotAt(harness, 'app-02')).state, 'leased', 'not taken off its branch for nothing')
+
+  const back = await harness.service.reclaim({ path: parked.path, branch: parked.branch, owner: parked.branch })
+  assert.equal(back?.ok, true)
+  assert.equal(await readFile(join(parked.path, '.env'), 'utf8'), ENV)
+})
+
+test('keeping ignored files: worktree.cleanup keeps every worktree that has some, and its dry run says the same', async () => {
+  const harness = await keepingPool({ chats: [] })
+  const parked = await lease(harness, 'parked')
+  harness.chats!.push(chatOn(parked, 'ws-2'))
+  await writeFile(join(parked.path, '.env'), ENV)
+  await sweep(harness, [parked.path], 3)
+  const chat = await lease(harness, 'chat')
+  const own = await harness.service.lease({
+    repoRoot: repo,
+    name: 'own',
+    owner: 'agent-1',
+    agentId: 'agent-1',
+    workspaceId: 'ws-main',
+  })
+  assert.ok(own.ok)
+  const nobody = await lease(harness, 'nobody')
+  const plain = await lease(harness, 'plain')
+  harness.chats!.push(
+    chatOn(chat, 'ws-1'),
+    chatOn({ path: repo, branch: '' }, 'ws-main', { branch: null, agentIds: ['agent-1'] }),
+  )
+  for (const path of [chat.path, own.path, nobody.path]) await writeFile(join(path, '.env'), ENV)
+  harness.clock.offset += 2 * HOUR
+  // An agent's own lease is removed when the sweep takes it back, so it is not taken back.
+  const agents = { agentIds: new Set(['agent-1']), agentKeys: new Set([agentLeaseKey('ws-main', 'agent-1')]) }
+  const swept = await sweep(harness, [chat.path, parked.path, nobody.path, plain.path], 0, agents)
+  assert.equal(swept.find((entry) => entry.path === own.path)?.detail, KEPT_REASON)
+  assert.equal((await slotAt(harness, slotIdOf(own.path))).state, 'leased')
+
+  const cleanup = cleanupToolOf(harness, [
+    { ...chatInCheckout(), agents: { 'agent-1': {} } },
+    ...[chat, parked].map((leased, index) => ({
+      ...chatInCheckout(),
+      id: `ws-${index + 1}`,
+      folderPath: leased.path,
+      worktree: { branch: leased.branch, repoRoot: repo },
+    })),
+  ])
+  const answered = async (dryRun: boolean) => {
+    const [project] = (await cleanup({ dryRun })).projects
+    assert.deepEqual(
+      project.removed.map((entry) => entry.path),
+      [plain.path],
+    )
+    return project.kept.map((entry) => `${entry.path} ${entry.branch} ${entry.reason}`).sort()
+  }
+  const before = await answered(true)
+  assert.equal(before.length, 4)
+  for (const line of before) assert.match(line, /ignored files that may be someone’s work.*\.env/)
+  assert.deepEqual(await answered(false), before)
+  for (const path of [chat.path, parked.path, own.path, nobody.path])
+    assert.equal(await readFile(join(path, '.env'), 'utf8'), ENV)
+})

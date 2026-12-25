@@ -663,9 +663,20 @@ export function createWorktreePoolService(deps: WorktreePoolServiceDeps) {
   }
 
   async function updateSettings(patch: Partial<WorktreePoolSettings>): Promise<WorktreePoolSettings> {
-    const next = normalizePoolSettings({ ...(await getSettings()), ...patch })
+    const before = await getSettings()
+    const next = normalizePoolSettings({ ...before, ...patch })
     settings = next
     await deps.store.writeSettings(next)
+    if (before.keepIgnoredFiles && !next.keepIgnoredFiles) {
+      // Ignored files keep no slot any more, so none may go on saying that they do.
+      for (const pool of pools.values()) {
+        if (pool.instance !== 'held' || !pool.record.slots.some((slot) => slot.kept !== null)) continue
+        await withPool(pool, async () => {
+          for (const slot of pool.record.slots) slot.kept = null
+          await persist(pool)
+        })
+      }
+    }
     // A lower limit takes effect now, and the caller (Settings) sees the pools
     // it leaves behind.
     for (const pool of pools.values()) {

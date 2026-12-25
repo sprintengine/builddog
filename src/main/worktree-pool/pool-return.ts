@@ -16,7 +16,7 @@ import { WORKTREE_POOL_OWNER } from '../worktree-leases'
 import { type PoolContext, type PoolRuntime, holdIdle, tail, messageOf } from './pool-context'
 import type { WorktreePoolSweepEntry, WorktreePoolReturnInput } from './worktree-pool-service'
 import { lockReasonOf, isOurLock, hold, holdAfterFailure, forgetSlotsGoneFromDisk, slotWork } from './pool-slot-steps'
-import { evictOverLimit, evictSlot, measureSlot, enforceDiskLimit } from './pool-eviction'
+import { evictOverLimit, evictSlot, ignoredFilesKeepIt, measureSlot, enforceDiskLimit } from './pool-eviction'
 import { freeWithoutRecord, giveBack, judgeIdle, readIdleFacts, shownReason, type IdleFacts } from './pool-idle'
 import { copy } from '../../shared/copy'
 
@@ -377,7 +377,7 @@ export async function returnUnused(
       .map((path) => pathSpellings(path)),
   )
   if (!input.dryRun) await forgetGoneKeepers(ctx, pool, protectedSpellings, input)
-  const { idleReturnMinutes } = await ctx.getSettings()
+  const { idleReturnMinutes, keepIgnoredFiles } = await ctx.getSettings()
   const idleMs = input.nothingInProgress ? 0 : idleReturnMinutes * 60_000
   const givenBackHow = input.nothingInProgress
     ? copy.main.worktreePool.poolReturn.cleanPushedAndNotInUse
@@ -415,7 +415,7 @@ export async function returnUnused(
         })
       }
       facts ??= await readIdleFacts(ctx)
-      const verdict = await judgeIdle(ctx, pool, slot, facts, idleMs)
+      const verdict = await judgeIdle(ctx, pool, slot, facts, idleMs, input.nothingInProgress === true)
       if (!verdict.ok) {
         entries.push({ ...base, verdict: 'in-use', detail: verdict.reason })
         continue
@@ -468,6 +468,11 @@ export async function returnUnused(
       const ignored = input.nothingInProgress
         ? await ignoredPathsAtRisk(pool.record.repoRoot, slot.path, ctx.git)
         : null
+      // Given back, and then kept by the pass below: said as that pass says it.
+      if (keepIgnoredFiles && ignored?.ok && ignored.paths.length > 0) {
+        entries.push({ ...base, verdict: 'in-use', detail: ignoredFilesKeepIt(ignored.paths).message })
+        continue
+      }
       const detail =
         ignored?.ok && ignored.paths.length > 0 ? { detail: withIgnored(givenBackHow, ignored.paths, true) } : {}
       entries.push({ ...base, verdict: 'returned', ...detail })
@@ -532,7 +537,8 @@ function withIgnored(how: string, paths: readonly string[], dryRun: boolean): st
  * with changes stays parked for its chat rather than being held. The
  * eviction checks everything again, and more (commits no branch has, hidden
  * edits), under the path's hold. A dry run only reads. The ignored files that
- * go with the slot are named in the entry, in a dry run too. `givenBackNow`:
+ * go with the slot are named in the entry, in a dry run too, and so are the
+ * ones that keep it when the person chose that. `givenBackNow`:
  * it was a lease until this clean-up took it back.
  */
 async function removeIdleSlot(
@@ -569,6 +575,10 @@ async function removeIdleSlot(
       ? words.parkedForItsChat
       : words.aReadySpare
   const how = withIgnored(why, ignored.paths, dryRun)
+  // The eviction below says the same, and marks the slot kept.
+  if (dryRun && ignored.paths.length > 0 && (await ctx.getSettings()).keepIgnoredFiles) {
+    return kept(ignoredFilesKeepIt(ignored.paths).message)
+  }
   if (dryRun) return { ...base, verdict: 'evicted', detail: how }
   // not-copy: This reason goes only into the pool's log line about the eviction, which no window shows.
   const removed = await evictSlot(ctx, pool, slot, 'asked for by worktree.cleanup')

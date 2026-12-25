@@ -336,10 +336,35 @@ runs git.
   slots go least recently used first, across every pool; a leased or held slot
   is never removed, so the pools can stay over it. Worktrees outside the pool do
   not count.
-- **Removing.** A ready slot is removed through the pool, and its ignored files go with it: a lease hands them on as they are, so they are the pool's and not someone's work. The log names the ones that may exist nowhere else (an edited `.env`, an unknown file), and so do the dry run and the answer of `worktree.cleanup`. A worktree outside the pool is kept for such files, as the agent worktree cleanup does, until they are cleared; what the app and the agent CLIs wrote there (an older build's `.builddog/`, installed skills, `.mcp.json`) and a linked `node_modules` never keep it, except the history of a chat still on record that an older build left there (`.builddog/conversations/<chat>/`: a settled chat's slot is given back while the chat stays, and is reclaimed when it is reopened), which keeps it until the chat is deleted or the store's one-time move has taken it into the project's store in the person's home, where this build writes every chat's history, and which clearing its ignored files leaves alone; a kept slot says why on the page; anything else through
+- **Removing.** A ready slot is removed through the pool, and by default its ignored files go with it: a lease hands them on as they are, so they are the pool's and not someone's work. The log names the ones that may exist nowhere else (an edited `.env`, an unknown file), and so do the dry run and the answer of `worktree.cleanup`. A worktree outside the pool is kept for such files, as the agent worktree cleanup does, until they are cleared; what the app and the agent CLIs wrote there (an older build's `.builddog/`, installed skills, `.mcp.json`) and a linked `node_modules` never keep it, except the history of a chat still on record that an older build left there (`.builddog/conversations/<chat>/`: a settled chat's slot is given back while the chat stays, and is reclaimed when it is reopened), which keeps it until the chat is deleted or the store's one-time move has taken it into the project's store in the person's home, where this build writes every chat's history, and which clearing its ignored files leaves alone; a kept slot says why on the page; anything else through
   `removeGitWorktree`, which refuses a dirty tree. Neither deletes a branch. A
   worktree an open chat works in, one with changes, and one locked by another
   profile cannot be removed from the page, and each says why.
+- **Keeping ignored files** (`keepIgnoredFiles`, off by default). The default
+  stays because build output that no rule knows once kept every slot, so a full
+  pool never shrank. A person who writes files such as `.env` in worktrees can
+  turn this on. `ignoredPathsAtRisk` decides what counts, as it does for a
+  worktree outside the pool. The rule is that a slot with such files is never
+  removed, and never goes to a new lease:
+  - `evictSlot` keeps it and names the files, whatever asked: the idle limit, a
+    day unused, the disk limit, room for a lease, `worktree.cleanup`, reuse
+    turned off, or a person's Remove. A dry run says the same.
+  - A lease passes over it, because the next agent could overwrite the files,
+    and takes another slot or makes one.
+  - A chat's slot is still parked when it sits idle, since parking deletes
+    nothing, and the chat comes back to its files. A slot that would be removed
+    as soon as it is given back (an agent's own lease, room for a lease,
+    `worktree.cleanup`) stays leased instead.
+  - Kept slots count towards `maxSlots`. When they fill the pool, a new chat
+    gets a plain worktree outside it, as with any full pool. `worktree.lease`
+    is refused, and the refusal names the files and the two ways out: clear the
+    ignored files, or turn the setting off.
+  - "Clear ignored files" works as before, and frees the slot. Turning the
+    setting off lets the kept slots go by the default rule at once, so the page
+    asks first when there are any.
+  - An older chat whose slot was reused since can still reopen in it, and finds
+    the later files there. Nothing is overwritten: a branch that tracks one of
+    them is refused.
 - **Free up space** offers only what loses nothing: ready slots beyond the most
   recently used one per project, clean merged worktrees outside the pool, and
   clearing a kept slot's ignored files (`git clean -dX`, at the price of the

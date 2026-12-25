@@ -38,6 +38,7 @@ import { type PoolContext, type PoolRuntime, holdIdle, tail, messageOf, failureO
 import type { LeaseBase, WorktreePoolLeaseInput, WorktreePoolLeaseResult } from './worktree-pool-service'
 import { hold, holdAfterFailure, forgetSlotsGoneFromDisk, reservationAt } from './pool-slot-steps'
 import { findLease } from './pool-return'
+import { keptForIgnoredFiles } from './pool-eviction'
 import { makeRoom } from './pool-idle'
 import { copy } from '../../shared/copy'
 
@@ -538,8 +539,9 @@ export async function lease(ctx: PoolContext, input: WorktreePoolLeaseInput): Pr
   // chat finds its worktree still free to reclaim (`reclaim`). A slot parked
   // for a chat that still exists is never one of them: that chat comes back
   // to it. A full pool makes room instead (`makeRoom`).
-  // Idle slots passed over for this lease (a terminal sits in one): it stays
-  // idle, and picking it again would never get past it.
+  // Idle slots passed over for this lease (a terminal sits in one, or it has
+  // ignored files that the person chose to keep, which the next agent could
+  // overwrite): it stays idle, and picking it again would never get past it.
   const passedOver = new Set<string>()
   for (let attempt = 0; attempt <= POOL_MAX_SLOTS; attempt += 1) {
     let created = false
@@ -586,6 +588,7 @@ export async function lease(ctx: PoolContext, input: WorktreePoolLeaseInput): Pr
                     maxSlots,
                     held.join('; '),
                     soonest && minutes !== null ? { slot: soonest.slot, minutes } : null,
+                    !room.ok && room.forIgnoredFiles,
                   )
                 : copy.main.worktreePool.poolLease.thePoolAlreadyHasWorktrees(maxSlots),
             ...(retryInMs !== undefined ? { retryInMs } : {}),
@@ -622,6 +625,16 @@ export async function lease(ctx: PoolContext, input: WorktreePoolLeaseInput): Pr
           passedOver.add(slot.id)
           await ctx.withPool(pool, async () => {
             slot!.state = 'idle'
+            await ctx.persist(pool)
+          })
+          continue
+        }
+        const keptFor = await keptForIgnoredFiles(ctx, pool, slot)
+        if (keptFor !== null) {
+          passedOver.add(slot.id)
+          await ctx.withPool(pool, async () => {
+            slot!.state = 'idle'
+            slot!.kept = keptFor
             await ctx.persist(pool)
           })
           continue

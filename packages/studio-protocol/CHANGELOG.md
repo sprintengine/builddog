@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (keep worktrees that have ignored files)
+
+- `WorktreePoolSettings.keepIgnoredFiles`: a pool worktree with ignored files
+  that may be someone's work is not removed, and goes to no other chat or agent.
+  Off by default. `worktrees.setPoolSettings` takes it like the other settings.
+
 ### Removed (exports that nothing used)
 
 - `environmentDescriptorOf`, `sameEnvironmentRoute`, `sameChatAddress`,
