@@ -466,6 +466,39 @@ function ensureWorkspaceWindow(
   return windowState
 }
 
+/** Put a chat's view in one window and take it out of every other. */
+function placeChatInWindow(
+  state: WorkspacesSliceCarrier,
+  chat: ChatViewKey,
+  windowId: WorkspaceWindowId,
+): WorkspaceWindowState {
+  const target = ensureWorkspaceWindow(state, windowId)
+  for (const windowState of state.workspaceWindows) {
+    if (windowState.id === windowId) continue
+    windowState.chats = windowState.chats.filter((key) => key !== chat)
+    if (windowState.activeChat === chat) windowState.activeChat = windowState.chats[0] ?? null
+  }
+  if (!target.chats.includes(chat)) target.chats.push(chat)
+  return target
+}
+
+/** Hand `chats` to the fallback window, which shows one if it showed none, and drop the closed window. */
+function closeWindowInto(
+  state: WorkspacesSliceCarrier,
+  windowId: WorkspaceWindowId,
+  fallbackWindowId: WorkspaceWindowId,
+  chats: readonly ChatViewKey[],
+): WorkspaceWindowState {
+  const shown = state.workspaceWindows.find((windowState) => windowState.id === windowId)?.activeChat
+  const fallback = ensureWorkspaceWindow(state, fallbackWindowId)
+  for (const key of chats) {
+    if (!fallback.chats.includes(key)) fallback.chats.push(key)
+  }
+  fallback.activeChat ??= shown && fallback.chats.includes(shown) ? shown : (fallback.chats[0] ?? null)
+  state.workspaceWindows = state.workspaceWindows.filter((windowState) => windowState.id !== windowId)
+  return fallback
+}
+
 function normalizeBounds(bounds: WorkspaceWindowState['bounds'] | null | undefined): WorkspaceWindowState['bounds'] {
   if (!bounds) return null
   const { x, y, width, height } = bounds
@@ -712,6 +745,24 @@ export function createWorkspacesSlice(
         })
     })
   }
+  // Name a chat and lock the name: a hand-typed one is final, and auto-titling
+  // must never overwrite it, even when it is the name the chat already had.
+  // `nameFor` refuses with null or an empty name. Returns the name it gave.
+  const nameChat = (id: WorkspaceId, nameFor: (ws: Workspace) => string | null): string | null => {
+    let named: string | null = null
+    let before: Pick<Workspace, 'name' | 'titleLocked'> = { name: '' }
+    set((state) => {
+      const ws = state.workspaces.find((w) => w.id === id)
+      const name = ws && nameFor(ws)
+      if (!name) return
+      before = { name: ws.name, titleLocked: ws.titleLocked }
+      ws.name = name
+      ws.titleLocked = true
+      named = name
+    })
+    if (named !== null) askChatChange(id, { kind: 'rename', name: named }, { name: named, titleLocked: true }, before)
+    return named
+  }
   const adoptRest = (workspaceId: WorkspaceId, rest: WorkspaceLifecycleSnapshot): void => {
     const { settledAt, settledOverride, snoozedUntil } = rest
     set((state) => {
@@ -804,8 +855,6 @@ export function createWorkspacesSlice(
         windowState.displayId = typeof placement.displayId === 'number' ? placement.displayId : null
         windowState.lastFocusedAt = Date.now()
       })
-      // Local state is the functional path; storage-event sync still mirrors it
-      // to other windows as rollback. Also broadcast the placement through main.
       // Callers pass only their own window id, and these calls already arrive
       // pre-debounced by the 250 ms window placement debounce in
       // window-factory.ts/window-ipc.ts, so dispatch frequency stays bounded.
@@ -825,25 +874,10 @@ export function createWorkspacesSlice(
         const closing = state.workspaceWindows.find((windowState) => windowState.id === windowId)
         if (!closing) return
         resolvedFallbackWindowId = fallbackWindowId ?? state.primaryWorkspaceWindowId
-        const target = ensureWorkspaceWindow(
-          state,
-          resolvedFallbackWindowId,
-          resolvedFallbackWindowId !== state.primaryWorkspaceWindowId ? 'detached' : 'primary',
-        )
-        for (const key of closing.chats) {
-          if (!target.chats.includes(key)) target.chats.push(key)
-        }
-        if (!target.activeChat && target.chats.length > 0) {
-          target.activeChat =
-            closing.activeChat && target.chats.includes(closing.activeChat)
-              ? closing.activeChat
-              : (target.chats[0] ?? null)
-        }
-        state.workspaceWindows = state.workspaceWindows.filter((windowState) => windowState.id !== windowId)
+        closeWindowInto(state, windowId, resolvedFallbackWindowId, closing.chats)
         normalizeWindowAssignments(state)
       })
-      // Broadcast the detached-window close through main (functional path stays
-      // local + storage-event rollback). Only dispatch when a close actually
+      // Broadcast the detached-window close through main. Only when a close actually
       // happened: a non-existent or primary window short-circuits above.
       if (resolvedFallbackWindowId) {
         void workspaceSyncClient.dispatchCloseWorkspaceWindow(windowId, resolvedFallbackWindowId)
@@ -860,17 +894,7 @@ export function createWorkspacesSlice(
       set((state) => {
         const chat = chatViewOfWorkspace(state, workspaceId)?.key
         if (!chat) return
-        const target = ensureWorkspaceWindow(
-          state,
-          targetWindowId,
-          targetWindowId === state.primaryWorkspaceWindowId ? 'primary' : 'detached',
-        )
-        for (const windowState of state.workspaceWindows) {
-          if (windowState.id === targetWindowId) continue
-          windowState.chats = windowState.chats.filter((key) => key !== chat)
-          if (windowState.activeChat === chat) windowState.activeChat = windowState.chats[0] ?? null
-        }
-        if (!target.chats.includes(chat)) target.chats.push(chat)
+        const target = placeChatInWindow(state, chat, targetWindowId)
         target.activeChat = chat
         target.lastFocusedAt = Date.now()
         const currentWindowId = getCurrentWorkspaceWindowIdForSlice()
@@ -962,30 +986,16 @@ export function createWorkspacesSlice(
     // Applies an accepted/broadcast moved_to_window event without re-dispatching.
     // Only claims this renderer's active chat when this renderer owns the
     // destination window.
-    applyWorkspaceMovedEvent: ({ chat, fromWindowId, toWindowId, makeActive, createdAt, isCurrentWindowTarget }) =>
+    applyWorkspaceMovedEvent: ({ chat, toWindowId, makeActive, createdAt, isCurrentWindowTarget }) =>
       set((state) => {
         if (!chatViewByKey(state, chat)) return
-        const target = ensureWorkspaceWindow(
-          state,
-          toWindowId,
-          toWindowId === state.primaryWorkspaceWindowId ? 'primary' : 'detached',
-        )
-        for (const windowState of state.workspaceWindows) {
-          if (windowState.id === toWindowId) continue
-          windowState.chats = windowState.chats.filter((key) => key !== chat)
-          if (windowState.activeChat === chat) windowState.activeChat = windowState.chats[0] ?? null
-        }
-        if (!target.chats.includes(chat)) target.chats.push(chat)
+        const target = placeChatInWindow(state, chat, toWindowId)
         if (makeActive) {
           target.activeChat = chat
           if (Number.isFinite(createdAt)) target.lastFocusedAt = createdAt
           if (isCurrentWindowTarget) state.activeChat = chat
         } else if (!target.activeChat) {
           target.activeChat = target.chats[0] ?? null
-        }
-        if (fromWindowId && fromWindowId !== toWindowId) {
-          const source = state.workspaceWindows.find((windowState) => windowState.id === fromWindowId)
-          if (source && source.activeChat === chat) source.activeChat = source.chats[0] ?? null
         }
         normalizeWindowAssignments(state)
       }),
@@ -1002,24 +1012,8 @@ export function createWorkspacesSlice(
         const closing = state.workspaceWindows.find((windowState) => windowState.id === windowId)
         const routed = movedChats.length > 0 ? movedChats : (closing?.chats ?? [])
         if (!closing && routed.length === 0) return
-        const fallback = ensureWorkspaceWindow(
-          state,
-          fallbackWindowId,
-          fallbackWindowId !== state.primaryWorkspaceWindowId ? 'detached' : 'primary',
-        )
-        for (const key of routed) {
-          if (!fallback.chats.includes(key)) fallback.chats.push(key)
-        }
-        if (!fallback.activeChat && fallback.chats.length > 0) {
-          fallback.activeChat =
-            closing?.activeChat && fallback.chats.includes(closing.activeChat)
-              ? closing.activeChat
-              : (fallback.chats[0] ?? null)
-        }
+        const fallback = closeWindowInto(state, windowId, fallbackWindowId, routed)
         if (Number.isFinite(createdAt)) fallback.lastFocusedAt = createdAt
-        if (closing) {
-          state.workspaceWindows = state.workspaceWindows.filter((windowState) => windowState.id !== windowId)
-        }
         normalizeWindowAssignments(state)
       }),
 
@@ -1485,8 +1479,7 @@ export function createWorkspacesSlice(
     addWorkspace: (template, options) => {
       let id = nanoid()
       // Captured so creation is broadcast through main as a workspace.created
-      // event. Local creation stays the functional path; storage-event sync is
-      // the rollback. Fire-and-forget after the synchronous set().
+      // event. Fire-and-forget after the synchronous set().
       let createdEventPayload: {
         workspace: Workspace & { layoutModel: IJsonModel }
         windowId: WorkspaceWindowId
@@ -1715,21 +1708,7 @@ export function createWorkspacesSlice(
     // converges on main's broadcast. The lock travels with the name — without
     // it the winning rename would still be auto-titled over.
     renameWorkspace: (id, name) => {
-      let accepted: string | null = null
-      let before: Pick<Workspace, 'name' | 'titleLocked'> | null = null
-      set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
-        if (!ws) return
-        before = { name: ws.name, titleLocked: ws.titleLocked }
-        ws.name = name.trim() || ws.name
-        // A hand-typed name is final: auto-titling must never overwrite it, and
-        // the lock is set even when the rename was a no-op (the user retyping
-        // the same name is still them settling on it).
-        ws.titleLocked = true
-        accepted = ws.name
-      })
-      if (accepted && before)
-        askChatChange(id, { kind: 'rename', name: accepted }, { name: accepted, titleLocked: true }, before)
+      nameChat(id, (ws) => name.trim() || ws.name)
     },
 
     // Name a still-default workspace after the first real prompt sent inside it.
@@ -1740,46 +1719,20 @@ export function createWorkspacesSlice(
     // Takes the raw prompt rather than a finished title so the derivation stays
     // in one place and a rejected prompt (an app-injected skill drop, filler)
     // leaves the workspace unlocked for the next one.
-    autoTitleWorkspaceFromPrompt: (id, prompt) => {
-      let accepted: string | null = null
-      let before: Pick<Workspace, 'name' | 'titleLocked'> | null = null
-      set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
-        if (!ws || ws.titleLocked) return
-        const title = deriveWorkspaceTitle(prompt)
-        if (!title) return
-        before = { name: ws.name, titleLocked: ws.titleLocked }
-        ws.name = title
-        ws.titleLocked = true
-        accepted = title
-      })
-      if (accepted && before)
-        askChatChange(id, { kind: 'rename', name: accepted }, { name: accepted, titleLocked: true }, before)
-      return accepted
-    },
+    autoTitleWorkspaceFromPrompt: (id, prompt) =>
+      nameChat(id, (ws) => (ws.titleLocked ? null : deriveWorkspaceTitle(prompt))),
 
     applyGeneratedWorkspaceTitle: (id, rawTitle, replacing) => {
       // The service guards its answer, but this is a public action, and the
       // two beside it (rename, auto-title) each refuse an empty name themselves.
       const title = rawTitle.trim()
-      if (!title) return false
-      let landed = false
-      let before: Pick<Workspace, 'name' | 'titleLocked'> | null = null
-      set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
-        if (!ws) return
+      const named = nameChat(id, (ws) => {
         // `titleLocked` is the one gate every other path uses for "still the
         // app's name"; a hand rename and an explicit name at birth both set it.
         const stillOurs = replacing !== null ? ws.name === replacing : !ws.titleLocked
-        if (!stillOurs || ws.name === title) return
-        before = { name: ws.name, titleLocked: ws.titleLocked }
-        ws.name = title
-        ws.titleLocked = true
-        landed = true
+        return stillOurs && ws.name !== title ? title : null
       })
-      if (landed && before)
-        askChatChange(id, { kind: 'rename', name: title }, { name: title, titleLocked: true }, before)
-      return landed
+      return named !== null
     },
 
     setActiveWorkspace: (id) => {
