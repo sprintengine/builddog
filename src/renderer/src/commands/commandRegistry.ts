@@ -1220,8 +1220,6 @@ export const COMMAND_REGISTRY = [
   }),
 ] as const satisfies readonly CommandDefinition[]
 
-export type CommandId = (typeof COMMAND_REGISTRY)[number]['id']
-
 export function getCommandDefinition(commandId: string): CommandDefinition | undefined {
   return COMMAND_REGISTRY.find((commandDefinition) => commandDefinition.id === commandId)
 }

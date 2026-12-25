@@ -12,7 +12,7 @@ import { schedulesApi } from '../studio/schedules'
 import { followPushedState } from './pushedState'
 
 const EMPTY: ScheduledAgentView[] = []
-let agents: ScheduledAgentView[] = EMPTY
+let agents = EMPTY
 let pausedAll: ScheduledAgentsPause | null = null
 let started = false
 const listeners = new Set<() => void>()
@@ -27,7 +27,7 @@ function start(): void {
     read: () => schedulesApi.listScheduledAgents(),
     subscribe: (take) => schedulesApi.onScheduledAgentsChanged(take),
     take: (next) => {
-      agents = next
+      agents = Array.isArray(next) ? next : EMPTY
       tell()
     },
   })
