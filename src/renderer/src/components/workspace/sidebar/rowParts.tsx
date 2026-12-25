@@ -2,13 +2,14 @@
 // attention pulse, the machine and schedule marks, the project
 // line, the branch chip, the working timer and the number key's hint.
 
-import { KbdChord, LinkButton, MachineGlyph, MachineKindGlyph, RowButton, Tooltip, WorkingMark } from '../../ui'
+import { isImeKey } from '../../../utils/imeKey'
+import { Input, KbdChord, LinkButton, MachineGlyph, MachineKindGlyph, RowButton, Tooltip, WorkingMark } from '../../ui'
 import { platformKeybindingsFromApiPlatform } from '../../../commands/effectiveKeybindings'
 import { useChatJumpHint } from './chatJumpHints'
 import { machineNameOf, type MachineRef } from '../../../../../shared/machine-identity'
 import { useMachineIdentity, useMachineName } from '../../../hooks/useMachineIdentity'
 import { useChangePulse } from '../../../hooks/useChangePulse'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { shortMachineName } from '../../remote/machineRowModel'
 import { FolderTypeIcon, NoProjectGlyph, ScheduleGlyph } from '../../AppIcons'
 import { projectlessScopeOf } from '../../../../../shared/projectless-chats'
@@ -585,6 +586,54 @@ export function ConnectionFold({
           </span>
         )
       }
+    />
+  )
+}
+
+/**
+ * The field a chat's name is typed in, in its row. The kit's field, spliced
+ * into a row that has already decided its height: `size="none"` spends no ramp
+ * step, so the inset and the row's own type step stay here as layout. The
+ * default variant is the right ground — `--bg-field` IS `--bg-surface-raised`
+ * on an opaque window — and brings the border, the radius, the hover edge lift
+ * and the one focus ring with it.
+ */
+export function RenameField({
+  name,
+  value,
+  inputRef,
+  handlers,
+}: {
+  /** The name it has, for the field's label. */
+  name: string
+  value: string
+  /** Set while the field is on screen: a click on a row waits for it. */
+  inputRef: React.RefObject<HTMLInputElement | null>
+  handlers: { typeRename: (value: string) => void; commitRename: () => void; cancelRename: () => void }
+}) {
+  useEffect(() => {
+    inputRef.current?.focus()
+    inputRef.current?.select()
+  }, [inputRef])
+  return (
+    <Input
+      ref={inputRef}
+      size="none"
+      fullWidth={false}
+      aria-label={copy.workspace.workspaceSidebar.rename(name)}
+      value={value}
+      onChange={(event) => handlers.typeRename(event.target.value)}
+      onBlur={handlers.commitRename}
+      onClick={(event) => event.stopPropagation()}
+      // A double click selects a word here; on the row it starts the rename again.
+      onDoubleClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        if (isImeKey(event)) return
+        if (event.key === 'Enter') handlers.commitRename()
+        if (event.key === 'Escape') handlers.cancelRename()
+        event.stopPropagation()
+      }}
+      className="min-w-0 flex-1 px-1.5 py-0 text-heading"
     />
   )
 }

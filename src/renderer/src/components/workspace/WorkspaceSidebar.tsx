@@ -81,7 +81,6 @@ import {
 } from './sidebarWidth'
 import {
   IconButton,
-  Input,
   LifecycleGlyph,
   RowButton,
   StarGlyph,
@@ -122,6 +121,7 @@ import { useRelativeNow, useRelativeNowFor } from '../../hooks/useRelativeNow'
 import { chatMachineName, useChatMachineRef, useMachineNamer } from '../../hooks/useMachineIdentity'
 import { shortMachineName } from '../remote/machineRowModel'
 import { useStableCallback } from '../../hooks/useStableCallback'
+import { useStableHandlers } from './sidebar/useStableHandlers'
 import { useRemoteSessions } from './otherMachines/useRemoteSessions'
 import { useEnvironments } from '../../hooks/useEnvironments'
 import { chatTransferMachines, moveChatToMachine, type ChatTransferMachine } from './otherMachines/chatTransfers'
@@ -246,6 +246,7 @@ import {
   ProjectLine,
   ConnectionFold,
   RemoteLastKnownMark,
+  RenameField,
   RowPieces,
   ScheduledRunGlyph,
   SETTLE_TICK_GLYPH,
@@ -272,7 +273,6 @@ import {
   type ChatMoveProject,
 } from './sidebar/contextMenus'
 import { cancelNextMiddleButtonRelease } from '../../utils/middleButtonRelease'
-import { isImeKey } from '../../utils/imeKey'
 import { schedulesApi } from '../../studio/schedules'
 import { workspaceSyncApi, workspaceSyncReachable } from '../../studio/workspaceSync'
 import { copy as appCopy } from '../../../../shared/copy'
@@ -287,6 +287,8 @@ type TerminalRecency = {
   // nothing in the workspace is working.
   workingSince: number | null
 }
+
+type DropSide = 'before' | 'after'
 
 type WorkspaceDetachPlacement = {
   screenX: number
@@ -475,6 +477,22 @@ function didWorkspaceDragLeaveSidebar(event: React.DragEvent, sidebar: HTMLEleme
   return clientOutside || screenOutside
 }
 
+/** Which side of the row or header under the pointer a dragged one would land on. */
+function dropSideOf(event: React.DragEvent): DropSide {
+  const rect = event.currentTarget.getBoundingClientRect()
+  return event.clientY - rect.top < rect.height / 2 ? 'before' : 'after'
+}
+
+/**
+ * The tab a drag holds: its live model's, which has the most up-to-date
+ * className and config, or the drag's own copy when the source model was
+ * unmounted between drag start and drop.
+ */
+function tabSpecOf(payload: TabDragPayload): CrossWorkspaceTabSpec {
+  const { component, name, config, className } = payload
+  return extractTabSpec(payload.sourceWorkspaceId, payload.tabId) ?? { component, name, config, className }
+}
+
 function tabDragAgentId(payload: TabDragPayload): string | null {
   const agentId = payload.config?.agentId
   return typeof agentId === 'string' && agentId ? agentId : null
@@ -593,7 +611,6 @@ function WorkspaceSidebar({
   const setActiveWorkspace = useWorkspaceStore((s) => s.setActiveWorkspace)
   // A file on the conversation peek's changed-files list opens in the workspace
   // pane's Diff tab — the same tab, and the same focus, a Git panel row opens.
-  const openPaneTab = useWorkspaceStore((s) => s.openPaneTab)
   const updateLayout = useWorkspaceStore((s) => s.updateLayout)
   const moveAgentToWorkspace = useWorkspaceStore((s) => s.moveAgentToWorkspace)
   const moveOpenFileToWorkspace = useWorkspaceStore((s) => s.moveOpenFileToWorkspace)
@@ -1045,15 +1062,11 @@ function WorkspaceSidebar({
   // Which Snoozed shelves are open. Session-only and closed by default: the
   // shelf is where rows go to stop asking for attention.
   const [expandedShelves, setExpandedShelves] = useState<Record<string, boolean>>({})
-  const [renamingId, setRenamingId] = useState<WorkspaceId | null>(null)
-  const [renameValue, setRenameValue] = useState('')
-  const [contextMenu, setContextMenu] = useState<{ workspaceId: WorkspaceId; x: number; y: number } | null>(null)
-  // The menu of a chat on a paired machine that no window here holds, by its row's key.
-  const [remoteMenu, setRemoteMenu] = useState<{ key: string; x: number; y: number } | null>(null)
-  // A paired machine's chat no window here holds, being renamed in its row
-  // (`chat-lifecycle`): its key there, and what has been typed.
-  const [renamingRemote, setRenamingRemote] = useState<{ key: string; value: string } | null>(null)
-  const remoteRenameInputRef = useRef<HTMLInputElement>(null)
+  // The chat being renamed in its row, on whichever machine it lives, by its
+  // key (`RailChat.key`), and what has been typed.
+  const [renaming, setRenaming] = useState<{ key: string; value: string } | null>(null)
+  // The chat whose row menu is open, by the same key.
+  const [chatMenu, setChatMenu] = useState<{ key: string; x: number; y: number } | null>(null)
   const [folderMenu, setFolderMenu] = useState<{ folderKey: string; x: number; y: number } | null>(null)
   const [pendingTypeAction, setPendingTypeAction] = useState<{
     workspaceId: WorkspaceId
@@ -1491,14 +1504,9 @@ function WorkspaceSidebar({
   const dragRef = useRef<
     { type: 'workspace'; id: WorkspaceId; folderKey: string } | { type: 'folder'; folderKey: string } | null
   >(null)
-  const [dropIndicator, setDropIndicator] = useState<
-    | { kind: 'workspace'; targetId: WorkspaceId; position: 'before' | 'after' }
-    | { kind: 'folder'; targetKey: string; position: 'before' | 'after' }
-    | null
-  >(null)
-  const [tabDropTarget, setTabDropTarget] = useState<
-    { kind: 'new' } | { kind: 'workspace'; id: WorkspaceId } | { kind: 'folder'; key: string } | null
-  >(null)
+  // What a drag is over: `workspace:<id>`, `folder:<key>`, or `new` for New chat.
+  const [dropIndicator, setDropIndicator] = useState<{ target: string; side: DropSide } | null>(null)
+  const [tabDropTarget, setTabDropTarget] = useState<string | null>(null)
 
   // Every environment's chats, this computer's
   // included: each paired desktop's, SSH machine's and WSL distribution's, and
@@ -1978,6 +1986,10 @@ function WorkspaceSidebar({
     if (unseenDoneIds.has(workspace.id) || unreadOnLeaveRef.current.has(workspace.id)) return false
     return latestFinishOf(workspace, conversationsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATIONS) !== null
   }
+  const markUnread = (workspace: Workspace) => {
+    if (workspace.id === frontWorkspaceId) unreadOnLeaveRef.current.add(workspace.id)
+    else markWorkspaceUnread(workspace.id)
+  }
   const canMarkRemoteUnread = (conversation: RemoteConversation): boolean =>
     !conversation.lastKnown &&
     !unreadOnLeaveRef.current.has(conversation.key) &&
@@ -2273,8 +2285,7 @@ function WorkspaceSidebar({
     return {
       transfer: chatTransferMachines({ route, workspaceId }),
       onTransfer: (machine: ChatTransferMachine) => {
-        setContextMenu(null)
-        setRemoteMenu(null)
+        setChatMenu(null)
         void moveChatToMachine({ route, workspaceId, agentId }, title, machine)
       },
     }
@@ -2652,60 +2663,39 @@ function WorkspaceSidebar({
     return () => window.removeEventListener(PANEL_COMMAND_EVENT, onPanelCommand)
   }, [settleFromCommand, starFromCommand, regenerateTitleFromCommand])
 
-  useEffect(() => {
-    if (renamingId && renameInputRef.current) {
-      renameInputRef.current.focus()
-      renameInputRef.current.select()
-    }
-  }, [renamingId])
-
-  const startRename = useCallback((workspace: Workspace) => {
-    setRenamingId(workspace.id)
-    setRenameValue(workspace.name)
-  }, [])
-
-  /** The same for a paired machine's chat; false where that machine takes no name from here. */
-  const startRemoteRename = useCallback((conversation: RemoteConversation): boolean => {
+  // False where the chat takes no name from here.
+  const startRename = (key: string): boolean => {
+    const conversation = remoteByKey.get(key)
     // A machine that cannot be reached would refuse the name once it was typed.
-    if (!conversation.manage.rename || conversation.lastKnown) return false
-    setRenamingRemote({ key: conversation.key, value: conversation.title })
+    if (conversation && (!conversation.manage.rename || conversation.lastKnown)) return false
+    const name = conversation?.title ?? workspaceById.get(key)?.name
+    if (name === undefined) return false
+    setRenaming({ key, value: name })
     return true
-  }, [])
+  }
+  const commitRename = () => {
+    setRenaming(null)
+    if (!renaming) return
+    const conversation = remoteByKey.get(renaming.key)
+    if (conversation) renameRemoteChat(conversation, renaming.value)
+    else renameWorkspace(renaming.key, renaming.value)
+  }
 
   // F2 renames the open chat in its row, on whichever machine it lives.
+  const renameFromKey = useStableCallback((event: KeyboardEvent) => {
+    if (event.key !== 'F2') return
+    const target = event.target as HTMLElement | null
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
+    if (renaming || !activeWorkspaceId) return
+    const key = workspaceById.has(activeWorkspaceId)
+      ? activeWorkspaceId
+      : drawnRemote.find((each) => each.layerId === activeWorkspaceId)?.key
+    if (key && startRename(key)) event.preventDefault()
+  })
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'F2') return
-      const target = event.target as HTMLElement | null
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
-      if (renamingId || !activeWorkspaceId) return
-      const workspace = workspaceById.get(activeWorkspaceId)
-      const conversation = workspace ? undefined : drawnRemote.find((each) => each.layerId === activeWorkspaceId)
-      if (workspace) startRename(workspace)
-      else if (!conversation || !startRemoteRename(conversation)) return
-      event.preventDefault()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [activeWorkspaceId, renamingId, workspaceById, drawnRemote, startRename, startRemoteRename])
-
-  const commitRename = useCallback(() => {
-    if (renamingId) renameWorkspace(renamingId, renameValue)
-    setRenamingId(null)
-  }, [renamingId, renameValue, renameWorkspace])
-  // Another environment's chat, renamed from its row where its environment keeps its name.
-  const commitRemoteRename = () => {
-    const renaming = renamingRemote
-    setRenamingRemote(null)
-    const conversation = renaming ? drawnRemote.find((candidate) => candidate.key === renaming.key) : undefined
-    if (!renaming || !conversation?.manage.rename) return
-    renameRemoteChat(conversation, renaming.value)
-  }
-  useEffect(() => {
-    if (!renamingRemote?.key) return
-    remoteRenameInputRef.current?.focus()
-    remoteRenameInputRef.current?.select()
-  }, [renamingRemote?.key])
+    window.addEventListener('keydown', renameFromKey)
+    return () => window.removeEventListener('keydown', renameFromKey)
+  }, [renameFromKey])
 
   const runWorkspaceTypeRowAction = useCallback(
     async (workspaceId: WorkspaceId, action: WorkspaceTypeRowAction) => {
@@ -2744,9 +2734,7 @@ function WorkspaceSidebar({
     }
     event.preventDefault()
     event.dataTransfer.dropEffect = 'move'
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-    const position: 'before' | 'after' = event.clientY - rect.top < rect.height / 2 ? 'before' : 'after'
-    setDropIndicator({ kind: 'workspace', targetId: targetWorkspace.id, position })
+    setDropIndicator({ target: `workspace:${targetWorkspace.id}`, side: dropSideOf(event) })
   }
 
   const handleRowDrop = (event: React.DragEvent, targetWorkspace: Workspace, fKey: string) => {
@@ -2756,12 +2744,10 @@ function WorkspaceSidebar({
     if (!drag || drag.type !== 'workspace') return
     if (drag.folderKey !== fKey) return
     event.preventDefault()
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-    const position: 'before' | 'after' = event.clientY - rect.top < rect.height / 2 ? 'before' : 'after'
     if (drag.id === targetWorkspace.id) return
 
     const folderWorkspaces = workspaces.filter((w) => keyOf(w) === fKey)
-    const localOrderedIds = reorderWithinFolder(folderWorkspaces, drag.id, targetWorkspace.id, position)
+    const localOrderedIds = reorderWithinFolder(folderWorkspaces, drag.id, targetWorkspace.id, dropSideOf(event))
 
     // Stitch: rebuild the global workspace order, replacing the contiguous block
     // for this folder with the new local order while leaving every other folder
@@ -2793,9 +2779,7 @@ function WorkspaceSidebar({
     if (!drag || drag.type !== 'folder') return
     event.preventDefault()
     event.dataTransfer.dropEffect = 'move'
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-    const position: 'before' | 'after' = event.clientY - rect.top < rect.height / 2 ? 'before' : 'after'
-    setDropIndicator({ kind: 'folder', targetKey: fKey, position })
+    setDropIndicator({ target: `folder:${fKey}`, side: dropSideOf(event) })
   }
 
   const handleFolderDrop = (event: React.DragEvent, fKey: string) => {
@@ -2805,9 +2789,7 @@ function WorkspaceSidebar({
     if (!drag || drag.type !== 'folder') return
     event.preventDefault()
     if (drag.folderKey === fKey) return
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-    const position: 'before' | 'after' = event.clientY - rect.top < rect.height / 2 ? 'before' : 'after'
-    const newOrder = reorderFolders(workspaces, drag.folderKey, fKey, position, keyOf)
+    const newOrder = reorderFolders(workspaces, drag.folderKey, fKey, dropSideOf(event), keyOf)
     reorderWorkspaces(newOrder)
   }
 
@@ -2821,154 +2803,105 @@ function WorkspaceSidebar({
     setTabDropTarget(null)
   }
 
-  const migrateTabSideEffects = useCallback(
-    (payload: TabDragPayload, destWorkspaceId: WorkspaceId) => {
-      if (payload.sourceWorkspaceId === destWorkspaceId) return
-      if (payload.component === 'agent') {
-        const agentId = tabDragAgentId(payload)
-        if (agentId) {
-          moveAgentToWorkspace(payload.sourceWorkspaceId, destWorkspaceId, agentId)
-        }
-        return
-      }
-      if (payload.component === 'file-editor') {
-        const filePath = payload.config && typeof payload.config.filePath === 'string' ? payload.config.filePath : null
-        if (filePath) {
-          moveOpenFileToWorkspace(payload.sourceWorkspaceId, destWorkspaceId, filePath)
-        }
-      }
-    },
-    [moveAgentToWorkspace, moveOpenFileToWorkspace],
-  )
+  const migrateTabSideEffects = (payload: TabDragPayload, destWorkspaceId: WorkspaceId) => {
+    if (payload.component === 'agent') {
+      const agentId = tabDragAgentId(payload)
+      if (agentId) moveAgentToWorkspace(payload.sourceWorkspaceId, destWorkspaceId, agentId)
+    } else if (payload.component === 'file-editor') {
+      const filePath = payload.config?.filePath
+      if (filePath && typeof filePath === 'string')
+        moveOpenFileToWorkspace(payload.sourceWorkspaceId, destWorkspaceId, filePath)
+    }
+  }
 
-  const handleTabDragOverNew = useCallback((event: React.DragEvent) => {
+  // A tab dragged over a row, a project's header or New chat, which offers to
+  // take it; the target it leaves lets go only of its own mark.
+  const offerTabDrop = (event: React.DragEvent, target: string) => {
     if (!dataTransferHasTabDrag(event.dataTransfer)) return
     event.preventDefault()
     event.dataTransfer.dropEffect = 'move'
-    setTabDropTarget({ kind: 'new' })
-  }, [])
-
-  const handleTabDragLeaveNew = useCallback(() => {
-    setTabDropTarget((current) => (current?.kind === 'new' ? null : current))
-  }, [])
+    setTabDropTarget(target)
+  }
+  const leaveTabDrop = (target: string) => setTabDropTarget((current) => (current === target ? null : current))
+  /** The tab dropped here, taken from the drag; null when the drag held none. */
+  const takeTabDrop = (event: React.DragEvent): TabDragPayload | null => {
+    const payload = readTabDragPayload(event.dataTransfer)
+    setTabDropTarget(null)
+    if (!payload) return null
+    event.preventDefault()
+    event.stopPropagation()
+    return payload
+  }
 
   // Extract a dragged tab into a brand-new workspace. `folderPath` decides which
   // project the new workspace belongs to: the source workspace's folder when the
   // tab is dropped on the "New chat" target, or the folder's own path when it is
   // dropped straight onto a project header.
-  const extractTabIntoNewWorkspace = useCallback(
-    (payload: TabDragPayload, folderPath: string | null) => {
-      // Prefer the live-model spec (has the most up-to-date className/config)
-      // and fall back to the drag payload if the source model has been
-      // unmounted between drag start and drop.
-      const liveSpec = extractTabSpec(payload.sourceWorkspaceId, payload.tabId) ?? null
-      const spec: CrossWorkspaceTabSpec = liveSpec ?? {
-        component: payload.component,
-        name: payload.name,
-        config: payload.config,
-        className: payload.className,
-      }
+  const extractTabIntoNewWorkspace = (payload: TabDragPayload, folderPath: string | null) => {
+    const syntheticTemplate: LayoutTemplate = {
+      id: `extracted-tab-${Date.now()}`,
+      name: payload.name || appCopy.workspace.workspaceSidebar.workspace,
+      description: '',
+      layout: buildSingleTabLayoutModel(tabSpecOf(payload)),
+    }
 
-      const syntheticTemplate: LayoutTemplate = {
-        id: `extracted-tab-${Date.now()}`,
-        name: payload.name || appCopy.workspace.workspaceSidebar.workspace,
-        description: '',
-        layout: buildSingleTabLayoutModel(spec),
-      }
+    const newWorkspaceId = addWorkspaceFromStore(syntheticTemplate, {
+      name: payload.name || undefined,
+      folderPath,
+      windowId: workspaceWindowId,
+      // The tab is an agent that already exists: it moves in with the create,
+      // under its own id, rather than the new chat minting a stranger for its
+      // tab or being created in main with a tab and no agent.
+      moveLayoutAgentsFrom: payload.sourceWorkspaceId,
+    })
 
-      const newWorkspaceId = addWorkspaceFromStore(syntheticTemplate, {
-        name: payload.name || undefined,
-        folderPath,
-        windowId: workspaceWindowId,
-        // The tab is an agent that already exists: it moves in with the create,
-        // under its own id, rather than the new chat minting a stranger for its
-        // tab or being created in main with a tab and no agent.
-        moveLayoutAgentsFrom: payload.sourceWorkspaceId,
+    if (payload.component !== 'agent') migrateTabSideEffects(payload, newWorkspaceId)
+    removeTab(payload.sourceWorkspaceId, payload.tabId, { preserveRuntime: true })
+  }
+
+  const handleTabDropOnNew = (event: React.DragEvent) => {
+    const payload = takeTabDrop(event)
+    if (payload) extractTabIntoNewWorkspace(payload, workspaceById.get(payload.sourceWorkspaceId)?.folderPath ?? null)
+  }
+
+  const handleTabDropOnRow = (event: React.DragEvent, workspace: Workspace) => {
+    const payload = takeTabDrop(event)
+    // No-op if dropped on the source workspace itself.
+    if (!payload || payload.sourceWorkspaceId === workspace.id) return
+    // An agent keeps its id when it moves, so one whose id the destination
+    // already has (two chats that each began with an `agent-1`) cannot go
+    // there: the move would overwrite that chat's own agent. Refused before
+    // anything changes, so the tab stays where it was.
+    const movingAgentId = payload.component === 'agent' ? tabDragAgentId(payload) : null
+    const destination = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === workspace.id)
+    if (movingAgentId && destination?.agents[movingAgentId]) {
+      showToast({
+        tone: 'error',
+        title: appCopy.workspace.workspaceSidebar.agentNotMoved,
+        description: appCopy.workspace.workspaceSidebar.alreadyHasThisAgentDrop(workspace.name),
       })
+      return
+    }
 
-      if (payload.component !== 'agent') migrateTabSideEffects(payload, newWorkspaceId)
-      removeTab(payload.sourceWorkspaceId, payload.tabId, { preserveRuntime: true })
-    },
-    [addWorkspaceFromStore, migrateTabSideEffects, workspaceWindowId],
-  )
+    const spec = tabSpecOf(payload)
 
-  const handleTabDropOnNew = useCallback(
-    (event: React.DragEvent) => {
-      const payload = readTabDragPayload(event.dataTransfer)
-      setTabDropTarget(null)
-      if (!payload) return
-      event.preventDefault()
-      event.stopPropagation()
+    const destinationModel = getModel(workspace.id)
+    if (destinationModel) {
+      addTabAsNewColumn(workspace.id, spec)
+    } else {
+      // Destination is unmounted; mutate persisted JSON so the new tab is
+      // present when the layout next mounts. The store's layout, not the
+      // row's: rows render from a projection that ignores layout changes.
+      const currentLayout = chatViewOfWorkspace(useWorkspaceStore.getState(), workspace.id)?.layoutModel
+      if (!currentLayout) return
+      const nextLayout = appendTabAsNewColumnInJson(currentLayout, spec)
+      updateLayout(workspace.id, nextLayout)
+    }
 
-      const sourceWorkspace = workspaceById.get(payload.sourceWorkspaceId) ?? null
-      extractTabIntoNewWorkspace(payload, sourceWorkspace?.folderPath ?? null)
-    },
-    [extractTabIntoNewWorkspace, workspaceById],
-  )
-
-  const handleTabDragOverRow = useCallback((event: React.DragEvent, workspace: Workspace) => {
-    if (!dataTransferHasTabDrag(event.dataTransfer)) return
-    event.preventDefault()
-    event.dataTransfer.dropEffect = 'move'
-    setTabDropTarget({ kind: 'workspace', id: workspace.id })
-  }, [])
-
-  const handleTabDragLeaveRow = useCallback((workspaceId: WorkspaceId) => {
-    setTabDropTarget((current) => (current?.kind === 'workspace' && current.id === workspaceId ? null : current))
-  }, [])
-
-  const handleTabDropOnRow = useCallback(
-    (event: React.DragEvent, workspace: Workspace) => {
-      const payload = readTabDragPayload(event.dataTransfer)
-      setTabDropTarget(null)
-      if (!payload) return
-      event.preventDefault()
-      event.stopPropagation()
-
-      // No-op if dropped on the source workspace itself.
-      if (payload.sourceWorkspaceId === workspace.id) return
-      // An agent keeps its id when it moves, so one whose id the destination
-      // already has (two chats that each began with an `agent-1`) cannot go
-      // there: the move would overwrite that chat's own agent. Refused before
-      // anything changes, so the tab stays where it was.
-      const movingAgentId = payload.component === 'agent' ? tabDragAgentId(payload) : null
-      const destination = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === workspace.id)
-      if (movingAgentId && destination?.agents[movingAgentId]) {
-        showToast({
-          tone: 'error',
-          title: appCopy.workspace.workspaceSidebar.agentNotMoved,
-          description: appCopy.workspace.workspaceSidebar.alreadyHasThisAgentDrop(workspace.name),
-        })
-        return
-      }
-
-      const liveSpec = extractTabSpec(payload.sourceWorkspaceId, payload.tabId) ?? null
-      const spec: CrossWorkspaceTabSpec = liveSpec ?? {
-        component: payload.component,
-        name: payload.name,
-        config: payload.config,
-        className: payload.className,
-      }
-
-      const destinationModel = getModel(workspace.id)
-      if (destinationModel) {
-        addTabAsNewColumn(workspace.id, spec)
-      } else {
-        // Destination is unmounted; mutate persisted JSON so the new tab is
-        // present when the layout next mounts. The store's layout, not the
-        // row's: rows render from a projection that ignores layout changes.
-        const currentLayout = chatViewOfWorkspace(useWorkspaceStore.getState(), workspace.id)?.layoutModel
-        if (!currentLayout) return
-        const nextLayout = appendTabAsNewColumnInJson(currentLayout, spec)
-        updateLayout(workspace.id, nextLayout)
-      }
-
-      migrateTabSideEffects(payload, workspace.id)
-      removeTab(payload.sourceWorkspaceId, payload.tabId, { preserveRuntime: true })
-      setActiveWorkspace(workspace.id)
-    },
-    [migrateTabSideEffects, setActiveWorkspace, updateLayout],
-  )
+    migrateTabSideEffects(payload, workspace.id)
+    removeTab(payload.sourceWorkspaceId, payload.tabId, { preserveRuntime: true })
+    setActiveWorkspace(workspace.id)
+  }
 
   // Dropping a tab on a project header extracts it into a NEW workspace filed
   // under that project — the gesture that reads as obvious once a project row is
@@ -2976,37 +2909,16 @@ function WorkspaceSidebar({
   // entirely (its handlers bail unless a folder-reorder drag is in flight). A
   // missing folder is refused: it cannot host a new workspace, matching the
   // folder context menu, which hides "New workspace" for the same reason.
-  const handleTabDragOverFolder = useCallback((event: React.DragEvent, group: FolderGroup) => {
-    if (!dataTransferHasTabDrag(event.dataTransfer)) return
-    if (group.missing || group.remote) return
-    event.preventDefault()
-    event.dataTransfer.dropEffect = 'move'
-    setTabDropTarget({ kind: 'folder', key: group.key })
-  }, [])
+  // So is one that lives on another machine: there is no folder here to file
+  // the tab under, and the drop would make a folderless chat under a header
+  // that names that machine's project.
+  const takesTabDrop = (group: FolderGroup) => !group.missing && !group.remote
+  const handleTabDropOnFolder = (event: React.DragEvent, group: FolderGroup) => {
+    if (!takesTabDrop(group)) return
+    const payload = takeTabDrop(event)
+    if (payload) extractTabIntoNewWorkspace(payload, group.fullPath)
+  }
 
-  const handleTabDragLeaveFolder = useCallback((groupKey: string) => {
-    setTabDropTarget((current) => (current?.kind === 'folder' && current.key === groupKey ? null : current))
-  }, [])
-
-  const handleTabDropOnFolder = useCallback(
-    (event: React.DragEvent, group: FolderGroup) => {
-      const payload = readTabDragPayload(event.dataTransfer)
-      setTabDropTarget(null)
-      if (!payload) return
-      // A remote group has no local folder to file a tab under; accepting the
-      // drop would create a folderless local workspace under a header that
-      // names another machine.
-      if (group.missing || group.remote) return
-      event.preventDefault()
-      event.stopPropagation()
-      extractTabIntoNewWorkspace(payload, group.fullPath)
-    },
-    [extractTabIntoNewWorkspace],
-  )
-
-  // Everything a row can do, as callbacks whose identity never changes: each
-  // runs the latest closure, so a row that skipped a render still acts on the
-  // sidebar's current state (the drag in flight, the rename being typed).
   // Several chats selected at once (Shift- and Cmd-click), for the menu that
   // acts on all of them (sidebar/sidebarBulkSelection.ts), whichever machine
   // each is on. Each is asked of its own machine, as its own row's menu asks it.
@@ -3025,17 +2937,6 @@ function WorkspaceSidebar({
   useEffect(() => {
     pruneBulk(new Set([...localRailWorkspaces.map((workspace) => workspace.id), ...remoteByKey.keys()]))
   }, [pruneBulk, localRailWorkspaces, remoteByKey])
-  const stableBulkClick = useStableCallback(bulk.click)
-  // A right-click on a row in the selection acts on the selection; on any
-  // other row it ends the selection and opens that row's own menu.
-  const stableRowContextMenu = useStableCallback((workspaceId: WorkspaceId, x: number, y: number) => {
-    if (bulk.isSelected(workspaceId)) {
-      setBulkMenu({ x, y })
-      return
-    }
-    bulk.clear()
-    setContextMenu({ workspaceId, x, y })
-  })
   // What each item of that menu reaches among the other machines' chats: what
   // the chat's own machine takes from here, and nothing while the machine
   // cannot be reached.
@@ -3081,9 +2982,7 @@ function WorkspaceSidebar({
     }
     if (action === 'mark-unread') {
       for (const workspace of chats) {
-        if (!canMarkWorkspaceUnread(workspace)) continue
-        if (workspace.id === frontWorkspaceId) unreadOnLeaveRef.current.add(workspace.id)
-        else markWorkspaceUnread(workspace.id)
+        if (canMarkWorkspaceUnread(workspace)) markUnread(workspace)
       }
       for (const each of remote.filter(remoteTakes.markUnread)) markRemoteUnread(each)
       return
@@ -3105,66 +3004,47 @@ function WorkspaceSidebar({
     }
     bulk.clear()
   }
-  const stableSetWorkspaceSnoozed = useStableCallback(setWorkspaceSnoozed)
-  const stableSettleWorkspaceById = useStableCallback(settleWorkspaceById)
-  const stableSetWorkspaceSettled = useStableCallback(setWorkspaceSettled)
-  const stableOpenPaneTab = useStableCallback(openPaneTab)
-  const stableHandleRowDragStart = useStableCallback(handleRowDragStart)
-  const stableHandleRowDragOver = useStableCallback(handleRowDragOver)
-  const stableHandleRowDrop = useStableCallback(handleRowDrop)
-  const stableHandleDragEnd = useStableCallback(handleDragEnd)
-  const stableHandleTabDragOverRow = useStableCallback(handleTabDragOverRow)
-  const stableHandleTabDragLeaveRow = useStableCallback(handleTabDragLeaveRow)
-  const stableHandleTabDropOnRow = useStableCallback(handleTabDropOnRow)
-  const stableOnSelectWorkspace = useStableCallback(onSelectWorkspace)
-  const stableStartRename = useStableCallback(startRename)
-  const stableCommitRename = useStableCallback(commitRename)
-  const stableSetRenameValue = useStableCallback(setRenameValue)
-  const stableSetRenamingId = useStableCallback(setRenamingId)
-  const rowHandlers = useMemo<WorkspaceRowHandlers>(
-    () => ({
-      bulkClick: stableBulkClick,
-      rowContextMenu: stableRowContextMenu,
-      setWorkspaceSnoozed: stableSetWorkspaceSnoozed,
-      settleWorkspaceById: stableSettleWorkspaceById,
-      setWorkspaceSettled: stableSetWorkspaceSettled,
-      openPaneTab: stableOpenPaneTab,
-      handleRowDragStart: stableHandleRowDragStart,
-      handleRowDragOver: stableHandleRowDragOver,
-      handleRowDrop: stableHandleRowDrop,
-      handleDragEnd: stableHandleDragEnd,
-      handleTabDragOverRow: stableHandleTabDragOverRow,
-      handleTabDragLeaveRow: stableHandleTabDragLeaveRow,
-      handleTabDropOnRow: stableHandleTabDropOnRow,
-      onSelectWorkspace: stableOnSelectWorkspace,
-      startRename: stableStartRename,
-      commitRename: stableCommitRename,
-      setRenameValue: stableSetRenameValue,
-      setRenamingId: stableSetRenamingId,
-      renameInputRef,
-    }),
-    // Every entry is stable by construction; the list is here for the linter.
-    [
-      stableBulkClick,
-      stableRowContextMenu,
-      stableSetWorkspaceSnoozed,
-      stableSettleWorkspaceById,
-      stableSetWorkspaceSettled,
-      stableOpenPaneTab,
-      stableHandleRowDragStart,
-      stableHandleRowDragOver,
-      stableHandleRowDrop,
-      stableHandleDragEnd,
-      stableHandleTabDragOverRow,
-      stableHandleTabDragLeaveRow,
-      stableHandleTabDropOnRow,
-      stableOnSelectWorkspace,
-      stableStartRename,
-      stableCommitRename,
-      stableSetRenameValue,
-      stableSetRenamingId,
-    ],
-  )
+  // Everything a row can do, as handlers whose identity never changes: each
+  // runs the latest closure, so a row that skipped a render still acts on the
+  // sidebar's current state (the drag in flight, the rename being typed).
+  const rowHandlers: ChatRowHandlers = useStableHandlers({
+    clickRow: (event: React.MouseEvent, key: string, open: () => void) => {
+      // Shift and Cmd select instead of opening (sidebarBulkSelection.ts).
+      if (!renaming && bulk.click(event, key)) return
+      // A rename keeps the click while its field is on screen. A field that
+      // went with its row (a folded project, a list that moved) never blurs,
+      // so the rename ends here as a blur would have ended it; held, it left
+      // every chat in the list unclickable.
+      if (renaming && renameInputRef.current) return
+      if (renaming) commitRename()
+      open()
+    },
+    // A right-click on a row in the selection acts on the selection; on any
+    // other row it ends the selection and opens that row's own menu.
+    openRowMenu: (key: string, x: number, y: number) => {
+      if (bulk.isSelected(key)) {
+        setBulkMenu({ x, y })
+        return
+      }
+      bulk.clear()
+      setChatMenu({ key, x, y })
+    },
+    startRename,
+    typeRename: (value: string) => setRenaming((current) => current && { ...current, value }),
+    commitRename,
+    cancelRename: () => setRenaming(null),
+    setWorkspaceSnoozed,
+    settleWorkspaceById,
+    setWorkspaceSettled,
+    handleRowDragStart,
+    handleRowDragOver,
+    handleRowDrop,
+    handleDragEnd,
+    offerTabDrop,
+    leaveTabDrop,
+    handleTabDropOnRow,
+    onSelectWorkspace,
+  })
 
   // Each row is its own memoized component (`WorkspaceRow`, below). It is
   // handed the values that are about ITS workspace, picked out of the
@@ -3207,10 +3087,8 @@ function WorkspaceSidebar({
         wokeAt={wokeAtOf(workspace)}
         unseenDoneMark={unseenDoneIds.has(workspace.id)}
         resident={residentWorkspaceIds.has(workspace.id)}
-        dropMark={
-          dropIndicator?.kind === 'workspace' && dropIndicator.targetId === workspace.id ? dropIndicator.position : null
-        }
-        isTabDropTarget={tabDropTarget?.kind === 'workspace' && tabDropTarget.id === workspace.id}
+        dropMark={dropIndicator?.target === `workspace:${workspace.id}` ? dropIndicator.side : null}
+        isTabDropTarget={tabDropTarget === `workspace:${workspace.id}`}
         liveSessions={sessionsByWorkspaceId.get(workspace.id) ?? NO_SESSIONS}
         peekSessions={peekSessionsByWorkspaceId.get(workspace.id) ?? NO_SESSIONS}
         conversationSessions={conversationsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATIONS}
@@ -3220,9 +3098,8 @@ function WorkspaceSidebar({
         rowLocalServers={workspaceLocalServers[workspace.id]}
         moduleOverrides={moduleOverrides}
         bulkSelected={bulk.selected ? bulk.selected.has(workspace.id) : undefined}
-        anyRenaming={renamingId !== null}
-        renaming={renamingId === workspace.id}
-        renameValue={renamingId === workspace.id ? renameValue : ''}
+        renameValue={renaming?.key === workspace.id ? renaming.value : null}
+        renameInputRef={renameInputRef}
         pieceLayout={resolvedRowLayout}
         handlers={rowHandlers}
       />
@@ -3420,12 +3297,8 @@ function WorkspaceSidebar({
           data-marquee=""
           data-remote-activity={conversation.activity}
           tabIndex={-1}
-          onClick={(event) => {
-            // Shift and Cmd select instead of opening, as on a local row.
-            if (!renamingRemote && bulk.click(event, conversation.key)) return
-            open()
-          }}
-          onDoubleClick={() => startRemoteRename(conversation)}
+          onClick={(event) => rowHandlers.clickRow(event, conversation.key, open)}
+          onDoubleClick={() => startRename(conversation.key)}
           onMouseDown={(event) => {
             if (event.button !== 1) return
             event.preventDefault()
@@ -3438,12 +3311,7 @@ function WorkspaceSidebar({
           // turns into this same event. On a selected row it is the selection's.
           onContextMenu={(event) => {
             event.preventDefault()
-            if (bulk.isSelected(conversation.key)) {
-              setBulkMenu({ x: event.clientX, y: event.clientY })
-              return
-            }
-            bulk.clear()
-            setRemoteMenu({ key: conversation.key, x: event.clientX, y: event.clientY })
+            rowHandlers.openRowMenu(conversation.key, event.clientX, event.clientY)
           }}
           // design-tokens-allow: alignment — the same 26px inset as the workspace rows, so a remote title sits on the content column; the flat stream's rows start at the project line instead
           className={`interactive group relative mx-1.5 my-0.5 flex min-h-control-sm cursor-pointer select-none flex-col justify-center gap-0.5 rounded-sm border-l-[4px] border-l-transparent py-1 pr-1.5 text-heading ${
@@ -3503,25 +3371,12 @@ function WorkspaceSidebar({
                     {/* Weight marks a running turn, or one that wants you, the way
                     `workspaceRowEmphasis` weights a local row. Renamed in place,
                     as a local row is, where its machine keeps the name. */}
-                    {renamingRemote?.key === conversation.key ? (
-                      <Input
-                        ref={remoteRenameInputRef}
-                        size="none"
-                        fullWidth={false}
-                        aria-label={appCopy.workspace.workspaceSidebar.rename(conversation.title)}
-                        value={renamingRemote.value}
-                        onChange={(event) => setRenamingRemote({ key: conversation.key, value: event.target.value })}
-                        onBlur={commitRemoteRename}
-                        onClick={(event) => event.stopPropagation()}
-                        // A double click selects a word here; on the row it starts the rename again.
-                        onDoubleClick={(event) => event.stopPropagation()}
-                        onKeyDown={(event) => {
-                          if (isImeKey(event)) return
-                          if (event.key === 'Enter') commitRemoteRename()
-                          if (event.key === 'Escape') setRenamingRemote(null)
-                          event.stopPropagation()
-                        }}
-                        className="min-w-0 flex-1 px-1.5 py-0 text-heading"
+                    {renaming?.key === conversation.key ? (
+                      <RenameField
+                        name={conversation.title}
+                        value={renaming.value}
+                        inputRef={renameInputRef}
+                        handlers={rowHandlers}
                       />
                     ) : (
                       <TruncatedText
@@ -3539,7 +3394,7 @@ function WorkspaceSidebar({
                       <RowPieces pieces={placed.afterTitle} project={flatProject} machine={machine} dim={false} />
                     ) : null}
                     {/* A layout without the status still says that the list is last-known. */}
-                    {conversation.lastKnown && placed.statusLine < 0 && renamingRemote?.key !== conversation.key ? (
+                    {conversation.lastKnown && placed.statusLine < 0 && renaming?.key !== conversation.key ? (
                       <RemoteLastKnownMark
                         lastKnown={conversation.lastKnown}
                         machineName={conversation.machineName}
@@ -3990,9 +3845,8 @@ function WorkspaceSidebar({
           ]),
         )
       : null
-    const dropMark =
-      dropIndicator?.kind === 'folder' && dropIndicator.targetKey === group.key ? dropIndicator.position : null
-    const isFolderTabDropTarget = tabDropTarget?.kind === 'folder' && tabDropTarget.key === group.key
+    const dropMark = dropIndicator?.target === `folder:${group.key}` ? dropIndicator.side : null
+    const isFolderTabDropTarget = tabDropTarget === `folder:${group.key}`
     return (
       <section key={group.key} role="group" className="relative pt-1">
         {/* The header container carries drag + context-menu; the disclosure
@@ -4004,12 +3858,12 @@ function WorkspaceSidebar({
           onDragStart={(event) => handleFolderDragStart(event, group.key)}
           onDragOver={(event) => {
             if (dataTransferHasTabDrag(event.dataTransfer)) {
-              handleTabDragOverFolder(event, group)
+              if (takesTabDrop(group)) offerTabDrop(event, `folder:${group.key}`)
               return
             }
             handleFolderDragOver(event, group.key)
           }}
-          onDragLeave={() => handleTabDragLeaveFolder(group.key)}
+          onDragLeave={() => leaveTabDrop(`folder:${group.key}`)}
           onDrop={(event) => {
             if (dataTransferHasTabDrag(event.dataTransfer)) {
               handleTabDropOnFolder(event, group)
@@ -4159,6 +4013,215 @@ function WorkspaceSidebar({
         </header>
         {renderFolderBody(group, visibleWorkspaces, collapsed, folderBodyId)}
       </section>
+    )
+  }
+
+  // One chat's row menu, whichever machine it lives on. Star, Auto-settle,
+  // Auto compact and the swatches keep it open to show the change; anything
+  // else closes it.
+  const renderChatMenu = () => {
+    if (!chatMenu) return null
+    const workspace = railWorkspaceById.get(chatMenu.key)
+    const conversation = workspace ? undefined : remoteByKey.get(chatMenu.key)
+    const close = () => setChatMenu(null)
+    const shared = { x: chatMenu.x, y: chatMenu.y, isDetachedWindow, now, onClose: close }
+    if (workspace) {
+      // A chat a schedule here started: its menu pauses (or resumes)
+      // that schedule. Only while the schedule is still in the list.
+      const schedule = scheduledAgents.find((entry) => entry.id === workspace.scheduledAgentId)
+      const autoCompact = autoCompactSwitchOf(workspace, autoCompactByDefault)
+      const chatLink = chatLinkOfRow(workspace, environments)
+      const watched = watchedPullRequestOfRow(workspace.id)
+      return (
+        // This computer's chat: the one chat menu, as its row draws it, with
+        // what the window holds of it.
+        <EnvironmentChatContextMenu
+          {...shared}
+          title={workspace.name}
+          machineName={WINDOW_STUDIO_TARGET.name}
+          starred={isStarred(workspace.highlight)}
+          color={workspace.highlight?.color ?? null}
+          snoozedUntil={typeof workspace.snoozedUntil === 'number' ? workspace.snoozedUntil : null}
+          autoSettle={workspace.autoSettleEnabled === true}
+          chatLink={chatLink}
+          autoCompact={autoCompact}
+          canMarkUnread={canMarkWorkspaceUnread(workspace)}
+          local={{
+            workspace,
+            moduleOverrides,
+            schedule: schedule ? { paused: schedule.pausedAt !== undefined } : null,
+            canDelete: onDeleteSettledChat !== undefined,
+          }}
+          canSettle
+          marks
+          working={rowIsWorking(workspace.id)}
+          watchedPullRequestNumber={watched?.pr.number ?? null}
+          move={localMoveOffer(workspace)}
+          onMove={(folder) => {
+            close()
+            // Asked of this computer's own Studio, as another machine's chat is
+            // of that machine's: the row files under its new project once the
+            // move is made and the list says so.
+            changeRemoteChat(
+              {
+                key: workspace.id,
+                route: WINDOW_STUDIO_TARGET.route,
+                machineName: WINDOW_STUDIO_TARGET.name,
+                workspaceId: workspace.id,
+                title: workspace.name,
+              },
+              { kind: 'move', folder },
+            )
+          }}
+          {...transferOffer(
+            WINDOW_STUDIO_ROUTE,
+            workspace.id,
+            workspace.name,
+            Object.entries(workspace.agents ?? {}).flatMap(([id, agent]) =>
+              agent?.runtimeKind === 'conversation' && !isSubagentRecord(agent) ? [id] : [],
+            ),
+          )}
+          onPickColor={(color) => setWorkspaceHighlight(workspace.id, { color })}
+          onSelect={(action) => {
+            if (action === 'toggle-star') {
+              setWorkspaceHighlight(workspace.id, { starred: !isStarred(workspace.highlight) })
+              return
+            }
+            if (action === 'toggle-auto-settle') {
+              setWorkspaceAutoSettle(workspace.id, workspace.autoSettleEnabled !== true)
+              return
+            }
+            // The chat's own choice from here on, the other way from what it
+            // reads as now, whether that came from the default or from it.
+            if (action === 'toggle-auto-compact') {
+              if (autoCompact?.claude) setWorkspaceAutoCompact(workspace.id, !autoCompact.on)
+              return
+            }
+            if (action === 'clear-color') {
+              if (isStarred(workspace.highlight)) setWorkspaceHighlight(workspace.id, { color: null })
+              else clearWorkspaceHighlight(workspace.id)
+              return
+            }
+            close()
+            if (action.startsWith('type-action:')) {
+              const actionId = action.slice('type-action:'.length)
+              const typeAction = workspaceTypeRowActions(workspace, moduleOverrides).find(
+                (candidate) => candidate.id === actionId,
+              )
+              if (typeAction?.confirm) setPendingTypeAction({ workspaceId: workspace.id, action: typeAction })
+              else if (typeAction) void runWorkspaceTypeRowAction(workspace.id, typeAction)
+            } else if (action === 'delete-settled') onDeleteSettledChat?.(workspace.id)
+            else if (action === 'open') onSelectWorkspace(workspace.id)
+            else if (action === 'mark-unread') markUnread(workspace)
+            else if (action === 'rename') startRename(workspace.id)
+            else if (action === 'regenerate-title') regenerateTitles([workspace], [])
+            else if (action === 'stop-watching') {
+              if (watched)
+                void (async () => {
+                  for (const agentId of watched.agentIds) {
+                    const stopped = await unwatchPullRequest({ workspaceId: workspace.id, agentId }, watched.pr.url)
+                    if (!stopped.ok || stopped.watched) return
+                  }
+                })()
+            } else if (action === 'copy-link') {
+              if (chatLink) void copyToClipboardWithToast(chatLink)
+            } else if (action === 'new-chat') {
+              // The item says "New chat in project", and the project is the
+              // header this row files under — for a worktree row, the checkout
+              // it was cut from, not the worktree itself. One rule decides both
+              // whether the item is offered and where it goes.
+              const newChatTarget = newChatProjectTarget(workspace)
+              if (newChatTarget) onNewChatInFolder(newChatTarget)
+            } else if (action === 'reveal') {
+              if (workspace.folderPath) onRevealFolder(workspace.folderPath)
+            } else if (action === 'move-to-new-window') onMoveWorkspaceToNewWindow(workspace.id)
+            else if (action === 'move-to-main-window') onMoveWorkspaceToMainWindow(workspace.id)
+            else if (action === 'toggle-settle') {
+              if (isSettledWorkspace(workspace)) setWorkspaceSettled(workspace.id, false)
+              else settleWorkspaceById(workspace.id)
+            } else if (action === 'wake') setWorkspaceSnoozed(workspace.id, null)
+            else if (action === 'toggle-schedule-pause') {
+              if (schedule) void setScheduledAgentPaused(schedule, schedule.pausedAt === undefined)
+            } else if (action.startsWith('snooze:')) {
+              const wakeAt = snoozeWakeAt(action, Date.now())
+              if (wakeAt !== null) snoozeWorkspaceById(workspace.id, wakeAt)
+            }
+          }}
+        />
+      )
+    }
+    if (!conversation) return null
+    const chatLink = conversation.environmentId
+      ? chatLinkFor({ environmentId: conversation.environmentId, chatId: conversation.workspaceId })
+      : null
+    const watched = remoteWatchedPullRequest(conversation)
+    const newChatTarget = remoteNewChatTargetOf(conversation)
+    return (
+      <EnvironmentChatContextMenu
+        {...shared}
+        title={conversation.title}
+        machineName={nameMachine(conversation.machine, shortMachineName(conversation.machineName))}
+        canSettle={conversation.lifecycle}
+        marks={conversation.rowMenu}
+        manage={conversation.manage}
+        canRegenerateTitle={canRegenerateRemoteTitle(conversation)}
+        autoCompact={conversation.autoCompact}
+        watchedPullRequestNumber={watched?.number ?? null}
+        canNewChat={newChatTarget !== null}
+        canMarkUnread={canMarkRemoteUnread(conversation)}
+        chatLink={chatLink}
+        starred={conversation.highlight?.starred === true}
+        color={conversation.highlight?.color ?? null}
+        snoozedUntil={conversation.snoozedUntil}
+        autoSettle={conversation.autoSettle}
+        working={conversation.activity === 'working'}
+        move={remoteMoveOffer(conversation)}
+        onMove={(folder) => {
+          close()
+          changeRemoteChat(conversation, { kind: 'move', folder })
+        }}
+        {...transferOffer(
+          conversation.route,
+          conversation.workspaceId,
+          conversation.title,
+          conversation.lastKnown ? [] : conversation.agents.map((agent) => agent.remoteAgentId),
+        )}
+        onPickColor={(color) => changeRemoteChatMarks(conversation, conversation, { color })}
+        onSelect={(action) => {
+          if (action === 'toggle-star' || action === 'toggle-auto-settle' || action === 'clear-color') {
+            changeRemoteChatMarks(conversation, conversation, action)
+            return
+          }
+          if (action === 'toggle-auto-compact') {
+            if (conversation.autoCompact?.claude) toggleRemoteAutoCompact(conversation, conversation.autoCompact)
+            return
+          }
+          close()
+          if (action === 'rename') startRename(conversation.key)
+          else if (action === 'regenerate-title') regenerateTitles([], [conversation])
+          else if (action === 'new-chat') {
+            if (newChatTarget) startRemoteNewChat(newChatTarget)
+          } else if (action === 'stop-watching') {
+            if (watched)
+              changeRemoteChat(conversation, {
+                kind: 'unwatch-pull-request',
+                agentId: watched.agentId,
+                url: watched.url,
+              })
+          } else if (action === 'open') onOpenRemoteSession?.(openSpecOfConversation(conversation))
+          else if (action === 'toggle-settle') settleRemoteConversation(conversation)
+          else if (action === 'mark-unread') markRemoteUnread(conversation)
+          else if (action === 'copy-link') {
+            if (chatLink) void copyToClipboardWithToast(chatLink)
+          } else if (action === 'move-to-new-window' || action === 'move-to-main-window')
+            onOpenRemoteSession?.(
+              openSpecOfConversation(conversation),
+              action === 'move-to-new-window' ? 'new-window' : 'main-window',
+            )
+          else if (action === 'wake' || action.startsWith('snooze:'))
+            changeRemoteChatMarks(conversation, conversation, action as ChatMarkChange)
+        }}
+      />
     )
   }
 
@@ -4329,17 +4392,17 @@ function WorkspaceSidebar({
                 explicitly withheld: this row is not somewhere you are. */}
               <RowButton
                 density="nav"
-                selected={tabDropTarget?.kind === 'new'}
+                selected={tabDropTarget === 'new'}
                 aria-current={undefined}
                 onClick={onNewChat}
-                onDragOver={handleTabDragOverNew}
-                onDragLeave={handleTabDragLeaveNew}
+                onDragOver={(event) => offerTabDrop(event, 'new')}
+                onDragLeave={() => leaveTabDrop('new')}
                 onDrop={handleTabDropOnNew}
                 className="min-w-0 flex-1 text-heading font-medium"
               >
                 <NewChatIcon className="icon-sm pointer-events-none shrink-0" />
                 <span className="min-w-0 flex-1 truncate">
-                  {tabDropTarget?.kind === 'new'
+                  {tabDropTarget === 'new'
                     ? appCopy.workspace.workspaceSidebar.dropToExtract
                     : appCopy.workspace.workspaceSidebar.newChat}
                 </span>
@@ -4452,306 +4515,7 @@ function WorkspaceSidebar({
           onSelect={runBulkAction}
         />
       ) : null}
-      {contextMenu && railWorkspaceById.has(contextMenu.workspaceId) ? (
-        // This computer's chat: the one chat menu, as its row draws it, with
-        // what the window holds of it.
-        <EnvironmentChatContextMenu
-          x={contextMenu.x}
-          y={contextMenu.y}
-          {...(() => {
-            const workspace = railWorkspaceById.get(contextMenu.workspaceId)!
-            // A chat a schedule here started: its menu pauses (or resumes)
-            // that schedule. Only while the schedule is still in the list.
-            const scheduledAgentId = workspace.scheduledAgentId
-            const agent = scheduledAgentId ? scheduledAgents.find((entry) => entry.id === scheduledAgentId) : null
-            return {
-              title: workspace.name,
-              starred: isStarred(workspace.highlight),
-              color: workspace.highlight?.color ?? null,
-              snoozedUntil: typeof workspace.snoozedUntil === 'number' ? workspace.snoozedUntil : null,
-              autoSettle: workspace.autoSettleEnabled === true,
-              chatLink: chatLinkOfRow(workspace, environments),
-              autoCompact: autoCompactSwitchOf(workspace, autoCompactByDefault),
-              canMarkUnread: canMarkWorkspaceUnread(workspace),
-              local: {
-                workspace,
-                moduleOverrides,
-                schedule: agent ? { paused: agent.pausedAt !== undefined } : null,
-                canDelete: onDeleteSettledChat !== undefined,
-              },
-            }
-          })()}
-          machineName={WINDOW_STUDIO_TARGET.name}
-          move={(() => {
-            const workspace = railWorkspaceById.get(contextMenu.workspaceId)
-            return workspace ? localMoveOffer(workspace) : null
-          })()}
-          onMove={(folder) => {
-            const workspace = railWorkspaceById.get(contextMenu.workspaceId)
-            setContextMenu(null)
-            if (!workspace) return
-            // Asked of this computer's own Studio, as another machine's chat is
-            // of that machine's: the row files under its new project once the
-            // move is made and the list says so.
-            changeRemoteChat(
-              {
-                key: workspace.id,
-                route: WINDOW_STUDIO_TARGET.route,
-                machineName: WINDOW_STUDIO_TARGET.name,
-                workspaceId: workspace.id,
-                title: workspace.name,
-              },
-              { kind: 'move', folder },
-            )
-          }}
-          {...(() => {
-            const workspace = railWorkspaceById.get(contextMenu.workspaceId)
-            return workspace
-              ? transferOffer(
-                  WINDOW_STUDIO_ROUTE,
-                  workspace.id,
-                  workspace.name,
-                  Object.entries(workspace.agents ?? {}).flatMap(([id, agent]) =>
-                    agent?.runtimeKind === 'conversation' && !isSubagentRecord(agent) ? [id] : [],
-                  ),
-                )
-              : {}
-          })()}
-          canSettle
-          marks
-          isDetachedWindow={isDetachedWindow}
-          now={now}
-          working={rowIsWorking(contextMenu.workspaceId)}
-          watchedPullRequestNumber={watchedPullRequestOfRow(contextMenu.workspaceId)?.pr.number ?? null}
-          onClose={() => setContextMenu(null)}
-          onSelect={(action) => {
-            const workspace = railWorkspaceById.get(contextMenu.workspaceId)
-            if (!workspace) {
-              setContextMenu(null)
-              return
-            }
-            if (action === 'delete-settled') {
-              setContextMenu(null)
-              onDeleteSettledChat?.(workspace.id)
-              return
-            }
-            if (action.startsWith('type-action:')) {
-              const actionId = action.slice('type-action:'.length)
-              const typeAction = workspaceTypeRowActions(workspace, moduleOverrides).find(
-                (candidate) => candidate.id === actionId,
-              )
-              setContextMenu(null)
-              if (!typeAction) return
-              if (typeAction.confirm) {
-                setPendingTypeAction({ workspaceId: workspace.id, action: typeAction })
-                return
-              }
-              void runWorkspaceTypeRowAction(workspace.id, typeAction)
-              return
-            }
-            if (action === 'open') {
-              onSelectWorkspace(workspace.id)
-              setContextMenu(null)
-              return
-            }
-            if (action === 'mark-unread') {
-              setContextMenu(null)
-              if (workspace.id === frontWorkspaceId) unreadOnLeaveRef.current.add(workspace.id)
-              else markWorkspaceUnread(workspace.id)
-              return
-            }
-            if (action === 'rename') {
-              startRename(workspace)
-              setContextMenu(null)
-              return
-            }
-            if (action === 'regenerate-title') {
-              setContextMenu(null)
-              regenerateTitles([workspace], [])
-              return
-            }
-            if (action === 'stop-watching') {
-              const watched = watchedPullRequestOfRow(workspace.id)
-              if (watched)
-                void (async () => {
-                  for (const agentId of watched.agentIds) {
-                    const stopped = await unwatchPullRequest({ workspaceId: workspace.id, agentId }, watched.pr.url)
-                    if (!stopped.ok || stopped.watched) return
-                  }
-                })()
-              setContextMenu(null)
-              return
-            }
-            if (action === 'copy-link') {
-              const link = chatLinkOfRow(workspace, environments)
-              if (link) void copyToClipboardWithToast(link)
-              setContextMenu(null)
-              return
-            }
-            // The item says "New chat in project", and the project is the
-            // header this row files under — for a worktree row, the checkout
-            // it was cut from, not the worktree itself. One rule decides both
-            // whether the item is offered and where it goes.
-            const newChatTarget = newChatProjectTarget(workspace)
-            if (action === 'new-chat' && newChatTarget) {
-              onNewChatInFolder(newChatTarget)
-              setContextMenu(null)
-              return
-            }
-            if (action === 'reveal' && workspace.folderPath) {
-              onRevealFolder(workspace.folderPath)
-              setContextMenu(null)
-              return
-            }
-            if (action === 'move-to-new-window') {
-              onMoveWorkspaceToNewWindow(workspace.id)
-              setContextMenu(null)
-              return
-            }
-            if (action === 'move-to-main-window') {
-              onMoveWorkspaceToMainWindow(workspace.id)
-              setContextMenu(null)
-              return
-            }
-            if (action === 'toggle-star') {
-              setWorkspaceHighlight(workspace.id, {
-                starred: !isStarred(workspace.highlight),
-              })
-              return
-            }
-            if (action === 'toggle-auto-settle') {
-              setWorkspaceAutoSettle(workspace.id, workspace.autoSettleEnabled !== true)
-              return
-            }
-            // The chat's own choice from here on, the other way from what it
-            // reads as now, whether that came from the default or from it.
-            if (action === 'toggle-auto-compact') {
-              const current = autoCompactSwitchOf(workspace, autoCompactByDefault)
-              if (current?.claude) setWorkspaceAutoCompact(workspace.id, !current.on)
-              return
-            }
-            if (action === 'toggle-settle') {
-              if (isSettledWorkspace(workspace)) setWorkspaceSettled(workspace.id, false)
-              else settleWorkspaceById(workspace.id)
-              setContextMenu(null)
-              return
-            }
-            if (action === 'wake') {
-              setWorkspaceSnoozed(workspace.id, null)
-              setContextMenu(null)
-              return
-            }
-            if (action === 'toggle-schedule-pause') {
-              const agent = scheduledAgents.find((entry) => entry.id === workspace.scheduledAgentId)
-              if (agent) void setScheduledAgentPaused(agent, agent.pausedAt === undefined)
-              setContextMenu(null)
-              return
-            }
-            if (action.startsWith('snooze:')) {
-              const wakeAt = snoozeWakeAt(action, Date.now())
-              if (wakeAt !== null) snoozeWorkspaceById(workspace.id, wakeAt)
-              setContextMenu(null)
-              return
-            }
-            if (action === 'clear-color') {
-              if (isStarred(workspace.highlight)) {
-                setWorkspaceHighlight(workspace.id, { color: null })
-              } else {
-                clearWorkspaceHighlight(workspace.id)
-              }
-              return
-            }
-          }}
-          onPickColor={(color) => setWorkspaceHighlight(contextMenu.workspaceId, { color })}
-        />
-      ) : null}
-
-      {/* Context menu (another environment's chat) */}
-      {remoteMenu
-        ? (() => {
-            const conversation = drawnRemote.find((candidate) => candidate.key === remoteMenu.key)
-            if (!conversation) return null
-            const target = conversation
-            const chatLink = conversation.environmentId
-              ? chatLinkFor({ environmentId: conversation.environmentId, chatId: conversation.workspaceId })
-              : null
-            return (
-              <EnvironmentChatContextMenu
-                x={remoteMenu.x}
-                y={remoteMenu.y}
-                title={conversation.title}
-                machineName={nameMachine(conversation.machine, shortMachineName(conversation.machineName))}
-                canSettle={conversation.lifecycle}
-                marks={conversation.rowMenu}
-                manage={conversation.manage}
-                canRegenerateTitle={canRegenerateRemoteTitle(conversation)}
-                autoCompact={conversation.autoCompact}
-                watchedPullRequestNumber={remoteWatchedPullRequest(conversation)?.number ?? null}
-                canNewChat={remoteNewChatTargetOf(conversation) !== null}
-                canMarkUnread={canMarkRemoteUnread(conversation)}
-                isDetachedWindow={isDetachedWindow}
-                chatLink={chatLink}
-                starred={conversation.highlight?.starred === true}
-                color={conversation.highlight?.color ?? null}
-                snoozedUntil={conversation.snoozedUntil}
-                autoSettle={conversation.autoSettle}
-                now={now}
-                working={conversation.activity === 'working'}
-                move={remoteMoveOffer(conversation)}
-                onMove={(folder) => {
-                  setRemoteMenu(null)
-                  changeRemoteChat(target, { kind: 'move', folder })
-                }}
-                {...transferOffer(
-                  conversation.route,
-                  conversation.workspaceId,
-                  conversation.title,
-                  conversation.lastKnown ? [] : conversation.agents.map((agent) => agent.remoteAgentId),
-                )}
-                onClose={() => setRemoteMenu(null)}
-                onSelect={(action) => {
-                  // Star, Auto-settle and the swatches keep the menu open to
-                  // show the change, as on a local row; the rest close it.
-                  if (action === 'toggle-star' || action === 'toggle-auto-settle' || action === 'clear-color') {
-                    changeRemoteChatMarks(target, conversation, action)
-                    return
-                  }
-                  if (action === 'toggle-auto-compact') {
-                    if (conversation.autoCompact?.claude) toggleRemoteAutoCompact(target, conversation.autoCompact)
-                    return
-                  }
-                  setRemoteMenu(null)
-                  if (action === 'rename') startRemoteRename(conversation)
-                  else if (action === 'regenerate-title') regenerateTitles([], [conversation])
-                  else if (action === 'new-chat') {
-                    const project = remoteNewChatTargetOf(conversation)
-                    if (project) startRemoteNewChat(project)
-                  } else if (action === 'stop-watching') {
-                    const watched = remoteWatchedPullRequest(conversation)
-                    if (watched)
-                      changeRemoteChat(target, {
-                        kind: 'unwatch-pull-request',
-                        agentId: watched.agentId,
-                        url: watched.url,
-                      })
-                  } else if (action === 'open') onOpenRemoteSession?.(openSpecOfConversation(conversation))
-                  else if (action === 'toggle-settle') settleRemoteConversation(conversation)
-                  else if (action === 'mark-unread') markRemoteUnread(conversation)
-                  else if (action === 'copy-link') {
-                    if (chatLink) void copyToClipboardWithToast(chatLink)
-                  } else if (action === 'move-to-new-window' || action === 'move-to-main-window')
-                    onOpenRemoteSession?.(
-                      openSpecOfConversation(conversation),
-                      action === 'move-to-new-window' ? 'new-window' : 'main-window',
-                    )
-                  else if (action === 'wake' || action.startsWith('snooze:'))
-                    changeRemoteChatMarks(target, conversation, action as ChatMarkChange)
-                }}
-                onPickColor={(color) => changeRemoteChatMarks(target, conversation, { color })}
-              />
-            )
-          })()
-        : null}
+      {renderChatMenu()}
 
       {/* Folder context menu */}
       {folderMenu ? (
@@ -4943,29 +4707,26 @@ type RowGitSummaries = ReturnType<typeof useSidebarGitSummaries>
 const SETTLE_FLOURISH_MS = 1200
 const NO_GIT_SUMMARIES: RowGitSummaries = {}
 
-/** What a row does, held in one object whose identity never changes. */
-type WorkspaceRowHandlers = {
-  /** A click on the row: true when Shift or Cmd made it a selection change, and the row stays shut. */
-  bulkClick: (event: React.MouseEvent, workspaceId: WorkspaceId) => boolean
-  /** A right-click on the row: the selection's menu when the row is in it, else the row's own. */
-  rowContextMenu: (workspaceId: WorkspaceId, x: number, y: number) => void
+/** What a row can ask of the sidebar, held in one object whose identity never changes. */
+type ChatRowHandlers = {
+  /** A click on a chat's row: a selection change with Shift or Cmd, else `open`. */
+  clickRow: (event: React.MouseEvent, key: string, open: () => void) => void
+  openRowMenu: (key: string, x: number, y: number) => void
+  startRename: (key: string) => boolean
+  typeRename: (value: string) => void
+  commitRename: () => void
+  cancelRename: () => void
   setWorkspaceSnoozed: (workspaceId: WorkspaceId, until: number | null) => void
   settleWorkspaceById: (workspaceId: WorkspaceId) => void
   setWorkspaceSettled: (workspaceId: WorkspaceId, settled: boolean) => void
-  openPaneTab: ReturnType<typeof useWorkspaceStore.getState>['openPaneTab']
   handleRowDragStart: (event: React.DragEvent, workspace: Workspace, fKey: string) => void
   handleRowDragOver: (event: React.DragEvent, workspace: Workspace, fKey: string) => void
   handleRowDrop: (event: React.DragEvent, workspace: Workspace, fKey: string) => void
   handleDragEnd: (event: React.DragEvent) => void
-  handleTabDragOverRow: (event: React.DragEvent, workspace: Workspace) => void
-  handleTabDragLeaveRow: (workspaceId: WorkspaceId) => void
+  offerTabDrop: (event: React.DragEvent, target: string) => void
+  leaveTabDrop: (target: string) => void
   handleTabDropOnRow: (event: React.DragEvent, workspace: Workspace) => void
   onSelectWorkspace: (workspaceId: WorkspaceId) => void
-  startRename: (workspace: Workspace) => void
-  commitRename: () => void
-  setRenameValue: (value: string) => void
-  setRenamingId: (workspaceId: WorkspaceId | null) => void
-  renameInputRef: React.RefObject<HTMLInputElement | null>
 }
 
 type WorkspaceRowProps = {
@@ -4978,7 +4739,7 @@ type WorkspaceRowProps = {
   wokeAt: number | null
   unseenDoneMark: boolean
   resident: boolean
-  dropMark: 'before' | 'after' | null
+  dropMark: DropSide | null
   isTabDropTarget: boolean
   liveSessions: TerminalSessionSnapshot[]
   peekSessions: TerminalSessionSnapshot[]
@@ -4992,12 +4753,12 @@ type WorkspaceRowProps = {
   moduleOverrides: ReturnType<typeof useWorkspaceStore.getState>['appSettings']['modules']
   /** In a selection of several chats; undefined while there is none, so no row claims a selected state. */
   bulkSelected?: boolean
-  anyRenaming: boolean
-  renaming: boolean
-  renameValue: string
+  /** What has been typed for the chat's new name; null while it is not being renamed. */
+  renameValue: string | null
+  renameInputRef: React.RefObject<HTMLInputElement | null>
   /** The lines every row draws (`sidebar/chatRowLayout.ts`): one object, which changes only with the setting. */
   pieceLayout: ResolvedChatRowLayout
-  handlers: WorkspaceRowHandlers
+  handlers: ChatRowHandlers
 }
 
 /**
@@ -5027,15 +4788,12 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   rowLocalServers,
   moduleOverrides,
   bulkSelected,
-  anyRenaming,
-  renaming,
   renameValue,
+  renameInputRef,
   pieceLayout,
   handlers,
 }: WorkspaceRowProps) {
   const {
-    bulkClick,
-    rowContextMenu,
     setWorkspaceSnoozed,
     settleWorkspaceById,
     setWorkspaceSettled,
@@ -5043,15 +4801,9 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
     handleRowDragOver,
     handleRowDrop,
     handleDragEnd,
-    handleTabDragOverRow,
-    handleTabDragLeaveRow,
+    offerTabDrop,
+    leaveTabDrop,
     handleTabDropOnRow,
-    onSelectWorkspace,
-    startRename,
-    commitRename,
-    setRenameValue,
-    setRenamingId,
-    renameInputRef,
   } = handlers
   // Every time this row draws, read off the clock: a tick that leaves all of
   // them as they were leaves the row alone, which on a list of rows idle for
@@ -5671,31 +5423,8 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
           ruling C, and the whole slot — logo and glyph — moved up to the
           header (`FolderIdentityIcon`). Mode identity still reads from the
           row accent and the trailing run glyph. */}
-        {renaming ? (
-          // The kit's field, spliced into a row that has already decided its
-          // height: `size="none"` spends no ramp step, so the inset and the
-          // row's own type step stay here as layout. `variant="default"` is
-          // the right ground — `--bg-field` IS `--bg-surface-raised` on an
-          // opaque window — and brings the border, the radius, the hover edge
-          // lift and the one focus ring with it.
-          <Input
-            ref={renameInputRef}
-            size="none"
-            fullWidth={false}
-            value={renameValue}
-            onChange={(event) => setRenameValue(event.target.value)}
-            onBlur={commitRename}
-            onClick={(event) => event.stopPropagation()}
-            // A double click selects a word here; on the row it starts the rename again.
-            onDoubleClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => {
-              if (isImeKey(event)) return
-              if (event.key === 'Enter') commitRename()
-              if (event.key === 'Escape') setRenamingId(null)
-              event.stopPropagation()
-            }}
-            className="min-w-0 flex-1 px-1.5 py-0 text-heading"
-          />
+        {renameValue !== null ? (
+          <RenameField name={workspace.name} value={renameValue} inputRef={renameInputRef} handlers={handlers} />
         ) : (
           titleCluster
         )}
@@ -5704,7 +5433,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
             On the title line rather than the meta line because it is about
             the chat as a whole and is live state, which a parked row with no
             second line still has. Drawn only while one is up. */}
-        {rowLocalServers && !renaming ? (
+        {rowLocalServers && renameValue === null ? (
           <LocalServersRowMark workspaceId={workspace.id} servers={rowLocalServers} dim={emphasis === 'quiet'} />
         ) : null}
 
@@ -5908,20 +5637,20 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
       // folder's chats, and the flat stream is ordered by the clock, so a
       // drag there would move a row you cannot see moving. Dropping a
       // TERMINAL onto a chat is untouched — that is not about order.
-      draggable={!anyRenaming && !flatProject}
+      draggable={renameValue === null && !flatProject}
       onDragStart={(event) => {
         if (flatProject) return
         handleRowDragStart(event, workspace, fKey)
       }}
       onDragOver={(event) => {
         if (dataTransferHasTabDrag(event.dataTransfer)) {
-          handleTabDragOverRow(event, workspace)
+          offerTabDrop(event, `workspace:${workspace.id}`)
           return
         }
         if (flatProject) return
         handleRowDragOver(event, workspace, fKey)
       }}
-      onDragLeave={() => handleTabDragLeaveRow(workspace.id)}
+      onDragLeave={() => leaveTabDrop(`workspace:${workspace.id}`)}
       onDrop={(event) => {
         if (dataTransferHasTabDrag(event.dataTransfer)) {
           handleTabDropOnRow(event, workspace)
@@ -5931,21 +5660,8 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
         handleRowDrop(event, workspace, fKey)
       }}
       onDragEnd={handleDragEnd}
-      onClick={(event) => {
-        // Shift and Cmd select instead of opening (sidebarBulkSelection.ts).
-        if (!anyRenaming && bulkClick(event, workspace.id)) return
-        // A rename keeps the click while its field is on screen. A field that
-        // went with its row (a folded project, a list that moved) never blurs,
-        // so the rename ends here as a blur would have ended it; held, it left
-        // every chat in the list unclickable.
-        if (anyRenaming && renameInputRef.current) return
-        if (anyRenaming) commitRename()
-        onSelectWorkspace(workspace.id)
-      }}
-      onDoubleClick={(event) => {
-        event.stopPropagation()
-        startRename(workspace)
-      }}
+      onClick={(event) => handlers.clickRow(event, workspace.id, () => handlers.onSelectWorkspace(workspace.id))}
+      onDoubleClick={() => handlers.startRename(workspace.id)}
       onMouseDown={(event) => {
         if (event.button === 1) {
           event.preventDefault()
@@ -5956,7 +5672,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
       }}
       onContextMenu={(event) => {
         event.preventDefault()
-        rowContextMenu(workspace.id, event.clientX, event.clientY)
+        handlers.openRowMenu(workspace.id, event.clientX, event.clientY)
       }}
       // design-tokens-allow: alignment — 26px inset after the 4px highlight rail puts the row title on the sidebar's 36px content column (see the layout note below); the flat stream has no folder header to sit under, so its rows give the indent back and start on the column's own 16px edge, where New chat starts
       // Two-line row: a column now — line 1 is the title
