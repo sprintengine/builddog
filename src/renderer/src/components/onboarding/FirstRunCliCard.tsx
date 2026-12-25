@@ -4,7 +4,11 @@ import { useWorkspaceStore } from '../../store/workspaceStore'
 import { CliProviderStateLine, GhostButton, PrimaryButton, ProviderRow, Spinner, resolveCliProviderState } from '../ui'
 import CliIcon from '../CliIcon'
 import { CliInstallControl, type CliInstallProgress } from '../settings/CliInstallControl'
-import { cliRuntimeForPlugin, orderInstalledPlugins } from '../workspace/newWorkspace/cliRuntimeOptions'
+import {
+  cliRuntimeForPlugin,
+  orderInstalledPlugins,
+  shownCliVersion,
+} from '../workspace/newWorkspace/cliRuntimeOptions'
 import { FirstRunCard } from './FirstRunCard'
 import { copy as appCopy } from '../../../../shared/copy'
 
@@ -94,7 +98,7 @@ export default function FirstRunCliCard({ onDismiss }: { onDismiss: () => void }
                 icon={<CliIcon cli={plugin.id} className="size-icon-lg text-[color:var(--text-default)]" />}
                 health={state.tone}
                 name={plugin.displayName}
-                version={state.version}
+                version={shownCliVersion(plugin.id, state.version)}
                 // The state line reports the install while one runs: it is the
                 // same fact the row is already stating, in the same place,
                 // named by the method actually running.
