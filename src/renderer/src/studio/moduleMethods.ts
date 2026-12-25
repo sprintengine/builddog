@@ -16,16 +16,9 @@ import { randomId } from '../../../shared/random-id'
 type Answer = ModuleCallAnswer<ModuleMethodContract>
 
 /** What a thrown request said: the protocol's code when it carried one. */
-function refusalOf(error: unknown): { code: string; message: string } {
-  const code = (error as { code?: unknown } | null)?.code
-  return {
-    code: typeof code === 'string' && code ? code : 'unavailable',
-    message: errorMessage(error),
-  }
-}
-
 function refusal(error: unknown): Answer {
-  return { ok: false, ...refusalOf(error) }
+  const code = (error as { code?: unknown } | null)?.code
+  return { ok: false, code: typeof code === 'string' && code ? code : 'unavailable', message: errorMessage(error) }
 }
 
 /** One call over a client: the protocol's entry for its access, the module's answer as it came. */

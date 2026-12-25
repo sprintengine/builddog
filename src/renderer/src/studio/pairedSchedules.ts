@@ -33,6 +33,7 @@ import {
   type PairedMachine,
 } from './environmentStudio'
 import { copy } from '../../../shared/copy'
+import { asRecord } from '../../../shared/records'
 
 // A paired machine's scheduled agents, asked by this window of that machine's
 // Studio itself (`schedules.*`): listed on `workspaces:read`, made, changed,
@@ -278,9 +279,8 @@ function instantOf(value: unknown): number | null {
 
 function attachmentsOf(value: unknown): Array<{ id: string; name: string }> {
   return (Array.isArray(value) ? value : []).flatMap((entry) => {
-    if (!entry || typeof entry !== 'object') return []
-    const attachment = entry as Record<string, unknown>
-    if (typeof attachment.id !== 'string' || !attachment.id) return []
+    const attachment = asRecord(entry)
+    if (typeof attachment?.id !== 'string' || !attachment.id) return []
     return [{ id: attachment.id, name: typeof attachment.name === 'string' ? attachment.name : attachment.id }]
   })
 }
@@ -288,9 +288,8 @@ function attachmentsOf(value: unknown): Array<{ id: string; name: string }> {
 /** The pictures and files a schedule there keeps, as it lists them. */
 function keptFilesOf(value: unknown): ScheduledAgentFile[] {
   return (Array.isArray(value) ? value : []).slice(0, 100).flatMap((entry) => {
-    if (!entry || typeof entry !== 'object') return []
-    const file = entry as Record<string, unknown>
-    if (typeof file.id !== 'string' || !file.id || typeof file.name !== 'string') return []
+    const file = asRecord(entry)
+    if (typeof file?.id !== 'string' || !file.id || typeof file.name !== 'string') return []
     if (file.kind !== 'picture' && file.kind !== 'file') return []
     return [
       {
@@ -317,11 +316,12 @@ function scheduleDraftOf(
   input: Partial<MeshCreateScheduledAgentInput | MeshUpdateScheduledAgentInput>,
   required: { prompt: string; cron: string; cli: string },
 ): Omit<StudioScheduleDraft, 'workspaceId'> {
-  const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null)
   const preset = input.permissionPreset ? parseCliPermissionPreset(input.permissionPreset) : null
   const once = typeof input.once === 'number' && Number.isSafeInteger(input.once) && input.once >= 0 ? input.once : null
   const timezone = text(input.timezone)
   const model = text(input.model)
+  const skills = scheduleIds(input.skills)
+  const mcpServers = scheduleIds(input.mcpServers)
   return {
     prompt: required.prompt,
     cron: required.cron,
@@ -335,16 +335,16 @@ function scheduleDraftOf(
         ? { worktreeName: input.worktreeName.trim() }
         : { worktree: true }
       : {}),
-    ...(scheduleIds(input.skills).length > 0 ? { skills: scheduleIds(input.skills) } : {}),
-    ...(scheduleIds(input.mcpServers).length > 0 ? { mcpServers: scheduleIds(input.mcpServers) } : {}),
+    ...(skills.length > 0 ? { skills } : {}),
+    ...(mcpServers.length > 0 ? { mcpServers } : {}),
     ...(input.layoutTemplate !== undefined ? { layoutTemplate: input.layoutTemplate } : {}),
   }
 }
 
 /** The layout template that a schedule there keeps, as it lists it; null for none or one that does not read. */
 function layoutTemplateOf(value: unknown): ScheduledAgentLayoutTemplate | null {
-  if (!value || typeof value !== 'object') return null
-  const template = value as Record<string, unknown>
+  const template = asRecord(value)
+  if (!template) return null
   const layout = parseStudioChatLayout(template.layout)
   return typeof template.id === 'string' && template.id && layout ? { id: template.id, layout } : null
 }
@@ -356,15 +356,13 @@ function layoutTemplateOf(value: unknown): ScheduledAgentLayoutTemplate | null {
  * an id, a prompt, a cron.
  */
 export function scheduledAgentViewOf(value: unknown): ScheduledAgentView | null {
-  if (!value || typeof value !== 'object') return null
-  const agent = value as Record<string, unknown>
-  const schedule =
-    agent.schedule && typeof agent.schedule === 'object' ? (agent.schedule as Record<string, unknown>) : null
+  const agent = asRecord(value)
+  if (!agent) return null
+  const schedule = asRecord(agent.schedule)
   if (typeof agent.id !== 'string' || !agent.id || typeof agent.prompt !== 'string') return null
   if (!schedule || typeof schedule.cron !== 'string') return null
   const once = instantOf(schedule.once)
-  const lastRunRecord =
-    agent.lastRun && typeof agent.lastRun === 'object' ? (agent.lastRun as Record<string, unknown>) : null
+  const lastRunRecord = asRecord(agent.lastRun)
   const lastRunAt = instantOf(lastRunRecord?.at)
   let lastRun: ScheduledAgentLastRun | null = null
   if (lastRunRecord && lastRunAt !== null) {
@@ -387,6 +385,9 @@ export function scheduledAgentViewOf(value: unknown): ScheduledAgentView | null 
     }
   }
   const pausedAt = instantOf(agent.pausedAt)
+  const attachments = keptFilesOf(agent.attachments)
+  const layoutTemplate = layoutTemplateOf(agent.layoutTemplate)
+  const worktree = asRecord(agent.worktree)
   const text = (entry: unknown) => (typeof entry === 'string' && entry ? entry : undefined)
   return {
     id: agent.id,
@@ -405,12 +406,9 @@ export function scheduledAgentViewOf(value: unknown): ScheduledAgentView | null 
     permissionPreset: agent.permissionPreset ? parseCliPermissionPreset(agent.permissionPreset) : null,
     skills: attachmentsOf(agent.skills),
     mcpServers: attachmentsOf(agent.mcpServers),
-    ...(keptFilesOf(agent.attachments).length > 0 ? { attachments: keptFilesOf(agent.attachments) } : {}),
-    worktree:
-      agent.worktree && typeof agent.worktree === 'object'
-        ? { name: text((agent.worktree as Record<string, unknown>).name) ?? '' }
-        : null,
-    ...(layoutTemplateOf(agent.layoutTemplate) ? { layoutTemplate: layoutTemplateOf(agent.layoutTemplate) } : {}),
+    ...(attachments.length > 0 ? { attachments } : {}),
+    worktree: worktree ? { name: text(worktree.name) ?? '' } : null,
+    ...(layoutTemplate ? { layoutTemplate } : {}),
     ownerModuleId: text(agent.ownerModuleId) ?? null,
     createdAt: instantOf(agent.createdAt) ?? 0,
     updatedAt: instantOf(agent.updatedAt) ?? 0,

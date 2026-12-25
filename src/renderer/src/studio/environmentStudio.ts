@@ -379,10 +379,34 @@ export async function withEnvironmentStudio<T>(
   } = {},
 ): Promise<T> {
   const api = options.api ?? window.api
-  if (options.fresh && (setups.get(api)?.connect || target.route !== WINDOW_STUDIO_ROUTE))
-    return withFreshEnvironmentStudio(api, target, work, options.timeoutMs ?? ASK_TIMEOUT_MS)
+  if (options.fresh && (setups.get(api)?.connect || target.route !== WINDOW_STUDIO_ROUTE)) {
+    const opening = dial(api, target.route, () => undefined)
+    try {
+      return await askWithin(target, opening, work, options)
+    } finally {
+      opening.then(
+        (client) => client.close(),
+        () => undefined,
+      )
+    }
+  }
   const entry = use(api, target.route)
   entry.asking += 1
+  try {
+    return await askWithin(target, entry.opening, work, options)
+  } finally {
+    entry.asking -= 1
+    settle(api, target.route, entry)
+  }
+}
+
+/** One ask on a connection that may still be opening, given up on after its time. */
+async function askWithin<T>(
+  target: EnvironmentTarget,
+  opening: Promise<StudioClient>,
+  work: (client: StudioClient) => Promise<T>,
+  options: { timeoutMs?: number; onlyWhenConnected?: boolean },
+): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   // An ask answered "did not answer in time" is over: its work never starts
   // afterwards, when a connection that took that long opens at last.
@@ -393,7 +417,7 @@ export async function withEnvironmentStudio<T>(
     new UnansweredError('unavailable', copy.studio.environmentStudio.didNotAnswerInTime(target.name))
   try {
     return await Promise.race([
-      entry.opening.then((client) => {
+      opening.then((client) => {
         if (over) throw unanswered()
         if (options.onlyWhenConnected && client.state !== 'open') throw away()
         started = true
@@ -409,43 +433,6 @@ export async function withEnvironmentStudio<T>(
     ])
   } finally {
     clearTimeout(timer)
-    entry.asking -= 1
-    settle(api, target.route, entry)
-  }
-}
-
-/** One ask on a connection made for it alone, closed once the ask is over. */
-async function withFreshEnvironmentStudio<T>(
-  api: EnvironmentApi,
-  target: EnvironmentTarget,
-  work: (client: StudioClient) => Promise<T>,
-  timeoutMs: number,
-): Promise<T> {
-  const opening = dial(api, target.route, () => undefined)
-  let timer: ReturnType<typeof setTimeout> | undefined
-  // As on the held connection: an ask that is over never starts later.
-  let over = false
-  const unanswered = () =>
-    new UnansweredError('unavailable', copy.studio.environmentStudio.didNotAnswerInTime(target.name))
-  try {
-    return await Promise.race([
-      opening.then((client) => {
-        if (over) throw unanswered()
-        return work(client)
-      }),
-      new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => {
-          over = true
-          reject(unanswered())
-        }, timeoutMs)
-      }),
-    ])
-  } finally {
-    clearTimeout(timer)
-    opening.then(
-      (client) => client.close(),
-      () => undefined,
-    )
   }
 }
 

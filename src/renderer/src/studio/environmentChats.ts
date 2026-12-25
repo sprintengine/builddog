@@ -121,13 +121,7 @@ export type EnvironmentRows = {
   /** What this device may do with its chats, as its newest list said. Absent before a list. */
   access?: MeshConversationAccess
   /** What of its chats' records its Studio keeps for this one, as the newest browse that reached it said. */
-  chatRecord?: {
-    lifecycle: boolean
-    unwatchPullRequest: boolean
-    move?: boolean
-    regenerateTitle?: boolean
-    transfer?: boolean
-  }
+  chatRecord?: EnvironmentBrowse['chatRecord']
   /** Epoch ms of the newest read that listed its chats (or got a refusal that is the answer); absent before one. */
   listedAt?: number
   /**
@@ -704,14 +698,8 @@ export function createEnvironmentChatSource(
       (kept) => {
         if (!kept || readLive || closed) return
         // Drawn where nothing has been read yet; a read that answers replaces it.
-        publishRows((rows) => ({
-          ...rows,
-          browse: rows.browse ?? kept.browse,
-          ...(rows.conversations || !kept.conversations ? {} : { conversations: kept.conversations }),
-          ...(rows.access !== undefined || kept.access === undefined ? {} : { access: kept.access }),
-          ...(rows.chatRecord || !kept.chatRecord ? {} : { chatRecord: kept.chatRecord }),
-          ...(rows.listedAt !== undefined || kept.listedAt === undefined ? {} : { listedAt: kept.listedAt }),
-        }))
+        const { listAskedAt: _askedAt, ...known } = kept
+        publishRows((rows) => ({ ...known, ...rows, browse: rows.browse ?? known.browse }))
       },
       () => undefined,
     )
@@ -788,6 +776,15 @@ export function createEnvironmentChatSource(
     read()
     readRows()
   }
+  const unfollow = (): void => {
+    if (timer !== null) clearTimeout(timer)
+    timer = null
+    if (changeTimer !== null) clearTimeout(changeTimer)
+    changeTimer = null
+    clearUnanswered()
+    following?.()
+    following = null
+  }
 
   return {
     route: target.route,
@@ -818,13 +815,7 @@ export function createEnvironmentChatSource(
     watchOpen,
     rest() {
       if (closed) return
-      if (timer !== null) clearTimeout(timer)
-      timer = null
-      if (changeTimer !== null) clearTimeout(changeTimer)
-      changeTimer = null
-      clearUnanswered()
-      following?.()
-      following = null
+      unfollow()
       release()
       markStale()
     },
@@ -832,18 +823,12 @@ export function createEnvironmentChatSource(
       if (closed) return
       closed = true
       tellId()
-      if (timer !== null) clearTimeout(timer)
-      timer = null
-      if (changeTimer !== null) clearTimeout(changeTimer)
-      changeTimer = null
-      clearUnanswered()
+      unfollow()
       // What was read is kept for the next start, not lost with the source.
       if (saveTimer !== null) {
         clearTimeout(saveTimer)
         save()
       }
-      following?.()
-      following = null
       listeners.clear()
       openListeners.clear()
       release()

@@ -1,4 +1,5 @@
 import { parseChatAddress } from '../../../../packages/studio-protocol/src/environment'
+import { asRecord } from '../../../shared/records'
 
 // The machines the person removed from this computer (an SSH machine
 // forgotten, a container deleted, a desktop unpaired), each with when. Kept in
@@ -11,8 +12,6 @@ import { parseChatAddress } from '../../../../packages/studio-protocol/src/envir
 
 export const FORGOTTEN_ENVIRONMENTS_KEY = 'builddog-forgotten-environments'
 
-type Forgotten = Record<string, number>
-
 function storage(): Storage | null {
   try {
     return typeof window === 'undefined' ? null : (window.localStorage ?? null)
@@ -22,34 +21,37 @@ function storage(): Storage | null {
   }
 }
 
-/** The environments removed, by when; an unreadable record reads as none. */
-export function forgottenEnvironments(): Forgotten {
-  const raw = storage()?.getItem(FORGOTTEN_ENVIRONMENTS_KEY)
+/** A kept record of times by environment id; an unreadable one reads as none. */
+function readTimes(key: string): Record<string, number> {
+  const raw = storage()?.getItem(key)
   if (!raw) return {}
   try {
-    const parsed: unknown = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
-    const forgotten: Forgotten = {}
-    for (const [id, at] of Object.entries(parsed)) if (typeof at === 'number') forgotten[id] = at
-    return forgotten
+    return Object.fromEntries(
+      Object.entries(asRecord(JSON.parse(raw)) ?? {}).filter(
+        (entry): entry is [string, number] => typeof entry[1] === 'number',
+      ),
+    )
   } catch {
     return {}
   }
 }
 
-function write(forgotten: Forgotten): void {
+function writeTimes(key: string, times: Record<string, number>): void {
   try {
-    storage()?.setItem(FORGOTTEN_ENVIRONMENTS_KEY, JSON.stringify(forgotten))
+    storage()?.setItem(key, JSON.stringify(times))
   } catch {
-    // A full store cannot record the removal; what was cleared is still gone.
+    // A full store: what was cleared is still gone, and a removal applied again clears nothing new.
   }
 }
+
+/** The environments removed, by when. */
+export const forgottenEnvironments = (): Record<string, number> => readTimes(FORGOTTEN_ENVIRONMENTS_KEY)
 
 /** Record environments as removed, now. */
 export function markEnvironmentsForgotten(environmentIds: Iterable<string>, at: number): void {
   const forgotten = forgottenEnvironments()
   for (const id of environmentIds) forgotten[id] = at
-  write(forgotten)
+  writeTimes(FORGOTTEN_ENVIRONMENTS_KEY, forgotten)
 }
 
 // The removals this computer's windows have let go of, by Studio and when
@@ -61,31 +63,15 @@ const APPLIED_REMOVALS_KEY = 'builddog-applied-removals'
 /** How long an applied removal is remembered: as long as the Studio keeps the removal itself. */
 const APPLIED_REMOVAL_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
-/** When each Studio's latest removal this computer applied was; an unreadable record reads as none. */
-export function appliedRemovals(): Record<string, number> {
-  const raw = storage()?.getItem(APPLIED_REMOVALS_KEY)
-  if (!raw) return {}
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
-    const applied: Record<string, number> = {}
-    for (const [id, at] of Object.entries(parsed)) if (typeof at === 'number') applied[id] = at
-    return applied
-  } catch {
-    return {}
-  }
-}
+/** When each Studio's latest removal this computer applied was. */
+export const appliedRemovals = (): Record<string, number> => readTimes(APPLIED_REMOVALS_KEY)
 
 /** Record removals as applied here, and let go of the ones past the bound. */
 export function markRemovalsApplied(environmentIds: Iterable<string>, at: number, now = Date.now()): void {
   const applied = appliedRemovals()
   for (const id of environmentIds) applied[id] = Math.max(applied[id] ?? 0, at)
   for (const [id, when] of Object.entries(applied)) if (when < now - APPLIED_REMOVAL_TTL_MS) delete applied[id]
-  try {
-    storage()?.setItem(APPLIED_REMOVALS_KEY, JSON.stringify(applied))
-  } catch {
-    // A full store: the removal may be applied again, which clears nothing new.
-  }
+  writeTimes(APPLIED_REMOVALS_KEY, applied)
 }
 
 /** Let an environment back in: a list of its chats asked for after its removal answered. */
@@ -94,7 +80,7 @@ export function rememberEnvironment(environmentId: string, askedAt: number): voi
   const at = forgotten[environmentId]
   if (at === undefined || at >= askedAt) return
   delete forgotten[environmentId]
-  write(forgotten)
+  writeTimes(FORGOTTEN_ENVIRONMENTS_KEY, forgotten)
 }
 
 /**
