@@ -10503,6 +10503,7 @@ export const en = {
         chatItemNotHere: 'That part of the chat isn’t there any more.',
         quoteTooLong: 'That’s too much text to put in the message box.',
         fileNotHere: 'Files open on the desktop, not on this phone.',
+        loading: 'Opening the view',
       },
       // mobile/src/features/doors/DoorScreen.tsx: a door of one of the desktop's WSL distributions or SSH machines, which names that machine.
       onMachine: {

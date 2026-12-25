@@ -168,9 +168,9 @@ export function SettingsGroupLabel({ children }: { children: string }) {
 }
 
 /** The one grey line under the one row that needs explaining. */
-export function SettingsNote({ children }: { children: string }) {
+export function SettingsNote({ children, centered = false }: { children: string; centered?: boolean }) {
   const styles = useThemedStyles(createStyles);
-  return <Text style={styles.note}>{children}</Text>;
+  return <Text style={[styles.note, centered ? styles.noteCentered : null]}>{children}</Text>;
 }
 
 const createStyles = (theme: Theme) => {
@@ -255,6 +255,9 @@ const createStyles = (theme: Theme) => {
       color: colors.textSubtle,
       paddingHorizontal: space["2xs"],
       paddingTop: space["2xs"],
+    },
+    noteCentered: {
+      textAlign: "center",
     },
   });
 };
