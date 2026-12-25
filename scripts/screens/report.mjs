@@ -47,8 +47,6 @@ export function writeReport(outDir, run) {
     )
     .join('')
 
-  const missing = run.uncovered
-  const missingList = (items) => (items.length ? items.map((item) => escape(item)).join(', ') : 'none')
   const failed = run.screens.filter((screen) => screen.failures.length)
   const summary =
     `<p>${run.screens.length} screens, ${run.screens.reduce((sum, screen) => sum + screen.shots.length, 0)} pictures, ` +
@@ -56,12 +54,7 @@ export function writeReport(outDir, run) {
     (failed.length
       ? `<p class="bad">Failed: ${failed.map((screen) => `<a href="#${escape(screen.name)}">${escape(screen.name)}</a>`).join(', ')}</p>`
       : '') +
-    `<details><summary>Not captured yet</summary>` +
-    `<p>Settings sections: ${missingList(missing.settings)}</p>` +
-    `<p>Setup steps: ${missingList(missing.setup)}</p>` +
-    `<p>Pane kinds: ${missingList(missing.panes)}</p>` +
-    `<p>Dialogs (${missing.dialogs.length}): ${missingList(missing.dialogs.map((entry) => entry.name))}</p>` +
-    `</details>`
+    `<p>Shown by no screen: ${run.uncovered.length ? run.uncovered.map(escape).join(', ') : 'none'}</p>`
 
   const html = `<!doctype html>
 <html lang="en">

@@ -183,18 +183,41 @@ required to merge, as `.github/main-ruleset.json` lists them:
 The web client smoke, the phone app, the Android APK and the SSH machine
 suites run beside them and are expected green too.
 
-### Screenshots of every screen
+### Every screen, before and after
 
 `npm run screens`, after `npm run build`, starts the built desktop app on a
 throwaway profile and home folder of its own, makes a few chats with the
-stand-in agent, and screenshots every screen in `scripts/screens/screens.mjs`
-in light and dark, at a small and a large window. It also walks first-run
-setup on a fresh profile. The pictures, `results.json` and an `index.html` to
-look through them go to `../.builddog-screens/<time>/` beside the checkout,
-never into it. The report also lists the Settings sections, setup steps, pane
-kinds and dialogs that no screen shows yet. Container screens use the
-machine's Docker and are skipped without it. It runs by hand, not in CI;
-`scripts/screens/run.mjs` lists its options.
+stand-in agent, and takes every screen in `scripts/screens/screens/` in light
+and dark, at a small and a large window: its picture, its accessibility tree
+and the errors it put in the console. It also walks first-run setup on a fresh
+profile. The results go to `../.builddog-screens/<time>/` beside the checkout,
+never into it. Container screens use the machine's Docker and are skipped
+without it.
+
+To see what a change does to the screens, walk both builds and compare them:
+
+```
+npm run screens -- --app ../main-checkout --passes 2 --out ../before
+npm run screens -- --passes 2 --out ../after
+npm run screens:compare -- ../before ../after --out ../changes
+```
+
+`../changes/index.html` shows the screens that changed, and only those, before
+beside after. The two passes tell what moves by itself, which is left out.
+
+The **Nightly screens** workflow does the same every night, for main against
+the night before, and by hand for any branch (Actions, Nightly screens, Run
+workflow) against the commit that it left main at. It never runs on a pull
+request. It fails for a screen that can no longer be reached or that puts a new
+error in the console, and reports a changed one without failing.
+
+**A new screen needs a screen here.** `npm run lint` reads the app's Settings
+sections, pane kinds, pages, windows and dialogs from the source,
+and fails for one that no screen covers. Add it to the file for its part of the
+app in `scripts/screens/screens/`, and name what it shows in `covers`;
+`scripts/screens/screens.mjs` says how. A part that a throwaway profile cannot
+reach goes in `scripts/screens/not-pictured.mjs` with the reason. The phone app
+is not walked.
 
 ## The design-system rule
 

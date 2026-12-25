@@ -378,6 +378,10 @@ let lastPersistedSlice: SettingsEnvelopeState | null = null
 // Set while `adoptStoredSettings` applies settings another window saved: they
 // are already on disk, so the write the store would make of them is skipped.
 let adoptingStoredSettings = false
+// Set while the settings are being read back from the backup. Until they are,
+// this window holds defaults, and saving those would put them where the
+// person's settings belong: here, and a moment later in the backup itself.
+let readingBackup = false
 
 /**
  * Write the pending settings change now, if there is one. Runs on the coalesce
@@ -389,6 +393,8 @@ export function flushWorkspaceSettingsWrite(): void {
     clearTimeout(settingsWriteTimer)
     settingsWriteTimer = null
   }
+  // It stays pending, and is written once the backup has been read.
+  if (readingBackup) return
   const pending = pendingSettingsWrite
   pendingSettingsWrite = null
   if (!pending || typeof window === 'undefined') return
@@ -505,8 +511,10 @@ const workspaceStateStorage: PersistStorage<SettingsEnvelopeState> = {
 
 // Run after the synchronous hydrate completes. When this window's settings
 // key is missing or does not read (its storage was cleared or damaged), the
-// settings come back from the backup in the data folder, unless a settings
-// change landed while the backup was being read. The workspace list is never
+// settings come back from the backup in the data folder. A setting that this
+// window changed while the backup was being read keeps its new value; the app
+// itself changes some on every start, such as the modules it turns on, so a
+// change is no reason to leave the rest behind. The workspace list is never
 // taken from the backup: it is the server's, and this window mirrors it from
 // the server. Either way exactly one `[workspaceStore] hydration` log entry
 // fires per cold load, with the final storageSource (`localStorage`,
@@ -529,6 +537,8 @@ async function attemptBackupRecovery(): Promise<void> {
     return
   }
 
+  const before = partializeWorkspaceStoreState(useWorkspaceStore.getState())
+  readingBackup = true
   try {
     const result = await workspaceSyncApi.workspaceBackupRead()
     if (!result.ok) {
@@ -540,7 +550,7 @@ async function attemptBackupRecovery(): Promise<void> {
     }
     const settings = backupSettingsOf(result.payload.data)
     const recovered = parseSettingsEnvelopeState(settings)
-    // A settings change made while the backup was being read is newer.
+    // Settings that another window saved while the backup was being read are newer.
     if (!settings || !recovered || readSettingsKey().envelope) {
       emitHydrationDiagnostic()
       return
@@ -553,14 +563,56 @@ async function attemptBackupRecovery(): Promise<void> {
       // Best-effort write-back; the in-memory recovery still proceeds.
     }
     hydrationContext.storageSource = 'backup'
-    useWorkspaceStore.setState((current) => mergeStoredSettings(recovered, current))
+    useWorkspaceStore.setState((current) =>
+      keepSettingsChangedSince(before, current, mergeStoredSettings(recovered, current)),
+    )
     // The dedup baseline is what is stored now, so the next settings write is compared with it.
     lastWrittenSettingsSerialized = null
   } catch (error) {
     hydrationContext.recoveryError = error instanceof Error ? error.message : 'unknown_recovery_error'
+  } finally {
+    readingBackup = false
+    if (pendingSettingsWrite && settingsWriteTimer === null) {
+      settingsWriteTimer = setTimeout(flushWorkspaceSettingsWrite, SETTINGS_WRITE_COALESCE_MS)
+    }
   }
 
   emitHydrationDiagnostic()
+}
+
+/** `recovered`, with each setting that differs between `before` and `current` as `current` has it. */
+function keepSettingsChangedSince(
+  before: SettingsEnvelopeState,
+  current: WorkspaceStore,
+  recovered: WorkspaceStore,
+): WorkspaceStore {
+  const now = partializeWorkspaceStoreState(current)
+  const kept = Object.fromEntries(
+    SETTINGS_ENVELOPE_FIELDS.map((key) => [key, withChanges(before[key], now[key], recovered[key])]),
+  )
+  return { ...recovered, ...kept }
+}
+
+/**
+ * `recovered` with what changed from `before` to `now` laid over it. Records
+ * are compared entry by entry, so that one module turned on, say, does not
+ * take the other modules' recovered settings with it.
+ */
+function withChanges(before: unknown, now: unknown, recovered: unknown): unknown {
+  if (Object.is(before, now)) return recovered
+  if (!isPlainRecord(before) || !isPlainRecord(now) || !isPlainRecord(recovered)) {
+    return JSON.stringify(before) === JSON.stringify(now) ? recovered : now
+  }
+  const result = { ...recovered }
+  for (const key of new Set([...Object.keys(before), ...Object.keys(now)])) {
+    if (key in now) result[key] = withChanges(before[key], now[key], recovered[key])
+    else delete result[key]
+  }
+  return result
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function emitHydrationDiagnostic(): void {
