@@ -32,7 +32,8 @@ export function studioPullRequestCreationDeps(core: StudioCore): ConversationPul
         // One that the managed policy refuses counts as missing, so that an allowed one drafts.
         (cli) => (agentPolicyRefusal(cli) ? false : knownCliAvailability({ cliRuntimes })[cli]?.installed),
       )
-      return engine ? { engine, cliRuntimes, writingStyle: settings.writingStyle } : null
+      if (!engine) return settings.enabled ? 'no-cli' : 'off'
+      return { engine, cliRuntimes, writingStyle: settings.writingStyle }
     },
     generate: (request) => generatePullRequestText(request),
     link: async (input) => {

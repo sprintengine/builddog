@@ -3959,6 +3959,8 @@ export const en = {
         thatChatHasNoFolder: 'That chat has no folder here.',
         textGenerationIsOffOn:
           'Text generation is off on this machine (Settings → Agents → Text generation), so write the title and description yourself.',
+        noAgentHereCanWrite:
+          'BuildDog needs Claude Code or Codex on this machine to write these for you, so write the title and description yourself.',
         thePullRequestIsOpen: (url: unknown, message: unknown) =>
           `The pull request is open (${url}), but it could not be recorded: ${message}`,
         mustBeANonEmpty: (key: unknown) => `"${key}" must be a non-empty string.`,
