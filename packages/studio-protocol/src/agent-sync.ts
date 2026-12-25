@@ -1,3 +1,4 @@
+import { COMMAND_ID, type Commanded, id } from './checks.js'
 import {
   studioNoParams,
   studioParams,
@@ -119,8 +120,6 @@ export type AgentSetupImportOffer = { state: 'offered' | 'done'; runtimes: Agent
 
 /** How many runtimes an import may name. */
 export const AGENT_SETUP_IMPORT_MAX_RUNTIMES = 16
-
-type Commanded<T> = { commandId: string } & T
 
 export type StudioAgentSyncMethodMap = {
   /**
@@ -249,12 +248,6 @@ export function readContainerAgentSetups(value: unknown): ContainerAgentSetups |
   return { home: v.home, setups }
 }
 
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
-
-const COMMAND = '"commandId" must be a string of 1 to 200 characters.'
-
 // Choosing the setup changes which files every agent here reads: the
 // person's own decision, from any of their own devices.
 const SETUP_CHOSEN_HERE =
@@ -282,7 +275,7 @@ export const STUDIO_AGENT_SYNC_METHODS: StudioMethodTable<StudioAgentSyncMethodM
     capability: STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
     owner: SETUP_CHOSEN_HERE,
     params: (value) => {
-      if (!id(value.commandId)) return refuse(COMMAND)
+      if (!id(value.commandId)) return refuse(COMMAND_ID)
       if (!isAgentSetupMode(value.setup)) return refuse('"setup" is "builddog" or "global".')
       return studioParams({ commandId: value.commandId, setup: value.setup })
     },
@@ -300,7 +293,7 @@ export const STUDIO_AGENT_SYNC_METHODS: StudioMethodTable<StudioAgentSyncMethodM
     capability: STUDIO_AGENT_SETUP_IMPORT_CAPABILITY,
     owner: IMPORTED_HERE,
     params: (value) => {
-      if (!id(value.commandId)) return refuse(COMMAND)
+      if (!id(value.commandId)) return refuse(COMMAND_ID)
       const runtimes = value.runtimes
       if (
         !Array.isArray(runtimes) ||
@@ -317,7 +310,7 @@ export const STUDIO_AGENT_SYNC_METHODS: StudioMethodTable<StudioAgentSyncMethodM
     capability: STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
     owner: SETUP_SENT_IN,
     params: (value) => {
-      if (!id(value.commandId)) return refuse(COMMAND)
+      if (!id(value.commandId)) return refuse(COMMAND_ID)
       if (!id(value.uploadId)) return refuse('"uploadId" names the upload that holds the setups.')
       return studioParams({ commandId: value.commandId, uploadId: value.uploadId })
     },

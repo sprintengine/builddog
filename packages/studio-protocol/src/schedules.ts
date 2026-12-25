@@ -1,10 +1,10 @@
+import { type Commanded, commandedBy, id, NAMES_COMMAND } from './checks.js'
 import {
   studioNoParams,
   studioParams,
-  studioParamsRefused,
+  studioParamsRefused as refuse,
   type StudioMethodDefinition,
   type StudioMethodTable,
-  type StudioParamsRefusal,
   type StudioParsed,
   type StudioTopicTable,
 } from './contract.js'
@@ -221,8 +221,6 @@ export type StudioScheduleDraftMembers = {
  */
 export type StudioScheduleChange = { id: string } & Partial<StudioScheduleDraftMembers> & StudioSchedulePlace
 
-type Commanded<T> = T & { commandId: string }
-
 /** The refusals a schedule's change may answer with beyond every method's. */
 export type StudioScheduleRefusalCode =
   'not_found' | 'unknown_workspace' | 'workspace_folder_missing' | 'no_cli_selected'
@@ -280,8 +278,6 @@ export type StudioSchedulesTopicMap = {
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-const refuse = (message: string): StudioParamsRefusal => studioParamsRefused(message)
-
 /** The longest prompt a schedule carries, as a message a person typed. */
 export const STUDIO_SCHEDULE_MAX_PROMPT = 100_000
 /** The most skills or MCP servers one schedule attaches. */
@@ -291,9 +287,6 @@ export const STUDIO_SCHEDULE_MAX_FILES = 16
 
 const PRESETS: readonly CliPermissionPreset[] = ['none', 'manual', 'auto', 'bypass']
 
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
 function short(value: unknown, max = 200): value is string {
   return typeof value === 'string' && value.length <= max
 }
@@ -432,15 +425,7 @@ function draftMembers(value: Record<string, unknown>): StudioParsed<Partial<Stud
   return studioParams(draft)
 }
 
-function commanded<P>(
-  read: (value: Record<string, unknown>) => StudioParsed<P>,
-): (value: Record<string, unknown>) => StudioParsed<Commanded<P>> {
-  return (value) => {
-    if (!id(value.commandId)) return refuse('"commandId" names this command: a string of 1 to 200 characters.')
-    const parsed = read(value)
-    return parsed.ok ? studioParams({ ...parsed.params, commandId: value.commandId }) : parsed
-  }
-}
+const commanded = commandedBy(id, NAMES_COMMAND)
 
 /** A draft for `schedules.create`, or why not. */
 export function parseStudioScheduleDraft(value: Record<string, unknown>): StudioParsed<StudioScheduleDraft> {

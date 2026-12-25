@@ -1,3 +1,4 @@
+import { cleanId, NAMES_COMMAND, record } from './checks.js'
 import {
   studioNoParams,
   studioParams,
@@ -280,10 +281,6 @@ export function isSharedSshDestination(value: unknown): value is string {
   return !host.startsWith('-') && !host.startsWith('.')
 }
 
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 /** One entry as another machine sent it, with the members it does not define dropped; null when it is not one. */
 export function readSharedPlaceEntry(value: unknown): SharedPlaceEntry | null {
   if (!record(value)) return null
@@ -378,14 +375,8 @@ export function readPlaceIntroduction(value: unknown, placeId: EnvironmentId): P
   return { ...admission, placeId, machineName: value.machineName }
 }
 
-const COMMAND_ID = '"commandId" names this command: a string of 1 to 200 characters.'
-
-function commandId(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200 && !value.includes('\0')
-}
-
 function introduceParams(value: Record<string, unknown>): StudioParsed<{ commandId: string; placeId: EnvironmentId }> {
-  if (!commandId(value.commandId)) return refuse(COMMAND_ID)
+  if (!cleanId(value.commandId)) return refuse(NAMES_COMMAND)
   if (!isEnvironmentId(value.placeId)) return refuse('"placeId" is the environment id of a place in the shared list.')
   return studioParams({ commandId: value.commandId, placeId: value.placeId })
 }
@@ -393,7 +384,7 @@ function introduceParams(value: Record<string, unknown>): StudioParsed<{ command
 function recordParams(
   value: Record<string, unknown>,
 ): StudioParsed<{ commandId: string; kind: SharedPlaceRecordKind; id: string; at?: number }> {
-  if (!commandId(value.commandId)) return refuse(COMMAND_ID)
+  if (!cleanId(value.commandId)) return refuse(NAMES_COMMAND)
   if (value.kind !== 'revoke' && value.kind !== 'forget') return refuse('"kind" is "revoke" or "forget".')
   if (typeof value.id !== 'string' || !ID.test(value.id))
     return refuse('"id" is the tailnet node of a revoked device, or the environment id of a forgotten place.')
@@ -413,7 +404,7 @@ function nodeText(value: unknown): value is string | null {
 function admitParams(
   value: Record<string, unknown>,
 ): StudioParsed<{ commandId: string; deviceName: string; node: PlaceAdmissionNode }> {
-  if (!commandId(value.commandId)) return refuse(COMMAND_ID)
+  if (!cleanId(value.commandId)) return refuse(NAMES_COMMAND)
   if (!name(value.deviceName)) return refuse('"deviceName" is the name of the device that is introduced.')
   const node = value.node
   if (

@@ -1,10 +1,10 @@
+import { type Commanded, commandedBy, id, NAMES_COMMAND, record } from './checks.js'
 import {
   studioNoParams,
   studioParams,
-  studioParamsRefused,
+  studioParamsRefused as refuse,
   type StudioMethodDefinition,
   type StudioMethodTable,
-  type StudioParamsRefusal,
   type StudioParsed,
   type StudioTopicTable,
 } from './contract.js'
@@ -527,8 +527,6 @@ export const CONVERSATION_IMPORT_MAX_SESSIONS = 500
 
 // ── The methods ─────────────────────────────────────────────────────────────
 
-type Commanded<P> = P & { commandId: string }
-
 export type StudioChatStoresMethodMap = {
   /** The usage limits as the Studio last heard them; `usageLimits.changed` tells every change after. */
   'usageLimits.get': { params: Record<string, never>; result: UsageLimitsState }
@@ -562,18 +560,7 @@ export type StudioChatStoresTopicMap = {
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-const refuse = (message: string): StudioParamsRefusal => studioParamsRefused(message)
-
-const COMMAND_ID = '"commandId" names this command: a string of 1 to 200 characters.'
 const CHAT = '"workspaceId" and "agentId" name the chat.'
-
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
 
 function time(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
@@ -586,15 +573,7 @@ function words(value: unknown): string | null {
   return text && text.length <= MAX_SCHEDULED_MESSAGE_LENGTH ? text : null
 }
 
-function commanded<P>(
-  read: (value: Record<string, unknown>) => StudioParsed<P>,
-): (value: Record<string, unknown>) => StudioParsed<Commanded<P>> {
-  return (value) => {
-    if (!id(value.commandId)) return refuse(COMMAND_ID)
-    const parsed = read(value)
-    return parsed.ok ? studioParams({ ...parsed.params, commandId: value.commandId }) : parsed
-  }
-}
+const commanded = commandedBy(id, NAMES_COMMAND)
 
 function chat(value: Record<string, unknown>): StudioParsed<ScheduledMessageChat> {
   return id(value.workspaceId) && id(value.agentId)

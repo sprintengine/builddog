@@ -1,3 +1,4 @@
+import { id, integer, record } from './checks.js'
 import {
   CONVERSATION_MAX_CLIENT_FRAME_BYTES,
   CONVERSATION_MAX_FRAME_BYTES,
@@ -383,15 +384,6 @@ export type StudioByeCode = (typeof STUDIO_BYE_CODES)[number]
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
-function integer(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-}
 function version(value: unknown): value is number {
   return integer(value) && value >= 1
 }
@@ -574,13 +566,6 @@ function environment(value: unknown): StudioEnvironment | null {
   }
 }
 
-/**
- * Validate one frame from a Studio, keeping only the members the envelope
- * defines. Null for a frame of an unknown type, or of a known type in the
- * wrong shape; `isKnownStudioServerFrameType` tells the two apart. A stream
- * frame whose inner conversation frame does not parse is refused whole, so a
- * client never advances a cursor past an event it could not read.
- */
 function managedPolicy(value: unknown): StudioManagedPolicy | undefined {
   if (!record(value) || !text(value.organization, 200) || !text(value.fingerprint, 64) || !record(value.document))
     return undefined
@@ -593,6 +578,13 @@ function managedPolicy(value: unknown): StudioManagedPolicy | undefined {
   }
 }
 
+/**
+ * Validate one frame from a Studio, keeping only the members the envelope
+ * defines. Null for a frame of an unknown type, or of a known type in the
+ * wrong shape; `isKnownStudioServerFrameType` tells the two apart. A stream
+ * frame whose inner conversation frame does not parse is refused whole, so a
+ * client never advances a cursor past an event it could not read.
+ */
 export function parseStudioServerFrame(value: unknown): StudioParsedServerFrame | null {
   if (!isKnownStudioServerFrameType(value)) return null
   const frame = value as Record<string, unknown>

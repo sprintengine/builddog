@@ -1,3 +1,4 @@
+import { cleanId, type Commanded, commandedBy, NAMES_COMMAND } from './checks.js'
 import {
   studioNoParams,
   studioParams,
@@ -50,8 +51,6 @@ export type WebTabLoopbackName = '127.0.0.1' | 'localhost'
 export const STUDIO_WEB_TAB_OWNER =
   'It shows the browser this machine’s folders and the ports its agents listen on, which only its owner may see.'
 
-type Commanded<P> = P & { commandId: string }
-
 export type StudioWebTabMethodMap = {
   /** One folder's listing: a project is marked; hidden entries only when asked. Absent `path` is the home. */
   'webFolders.browse': { params: { path?: string; showHidden?: boolean }; result: FolderBrowserListing }
@@ -77,21 +76,7 @@ export type StudioWebTabTopicMap = {
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-const COMMAND_ID = '"commandId" names this command: a string of 1 to 200 characters.'
-
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200 && !value.includes('\0')
-}
-
-function commanded<P>(
-  read: (value: Record<string, unknown>) => StudioParsed<P>,
-): (value: Record<string, unknown>) => StudioParsed<Commanded<P>> {
-  return (value) => {
-    if (!id(value.commandId)) return refuse(COMMAND_ID)
-    const parsed = read(value)
-    return parsed.ok ? studioParams({ ...parsed.params, commandId: value.commandId }) : parsed
-  }
-}
+const commanded = commandedBy(cleanId, NAMES_COMMAND)
 
 const browse = (value: Record<string, unknown>): StudioParsed<{ path?: string; showHidden?: boolean }> => {
   if (
@@ -135,7 +120,9 @@ export const STUDIO_WEB_TAB_METHODS: StudioMethodTable<StudioWebTabMethodMap> = 
   'webPreviews.close': {
     ...owner('workspaces:operate', true),
     params: commanded((value) =>
-      id(value.previewId) ? studioParams({ previewId: value.previewId }) : refuse('"previewId" names the preview.'),
+      cleanId(value.previewId)
+        ? studioParams({ previewId: value.previewId })
+        : refuse('"previewId" names the preview.'),
     ),
   },
 }

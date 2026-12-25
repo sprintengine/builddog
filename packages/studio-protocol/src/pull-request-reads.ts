@@ -1,10 +1,4 @@
-import {
-  studioParams,
-  studioParamsRefused,
-  type StudioMethodTable,
-  type StudioParamsRefusal,
-  type StudioParsed,
-} from './contract.js'
+import { studioParams, studioParamsRefused as refuse, type StudioMethodTable, type StudioParsed } from './contract.js'
 import { STUDIO_PULL_REQUEST_READS_CAPABILITY } from './handshake.js'
 
 // One pull request read in full, by its GitHub URL, for a client that shows
@@ -98,8 +92,6 @@ export type StudioPullRequestReadsMethodMap = {
     result: StudioPullRequestDiffPage
   }
 }
-
-const refuse = (message: string): StudioParamsRefusal => studioParamsRefused(message)
 
 /** A pull request URL a client may name: GitHub's own shape, checked again where it is read. */
 const MAX_PULL_REQUEST_URL_CHARS = 500

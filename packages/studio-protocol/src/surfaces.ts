@@ -1,9 +1,9 @@
+import { record } from './checks.js'
 import { isStudioSecretName, STUDIO_SECRET_LIMITS } from './agent-secrets.js'
 import {
   studioParams,
-  studioParamsRefused,
+  studioParamsRefused as refuse,
   type StudioMethodTable,
-  type StudioParamsRefusal,
   type StudioParsed,
   type StudioTopicTable,
 } from './contract.js'
@@ -185,11 +185,6 @@ export const STUDIO_SURFACE_LIMITS = {
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-const refuse = (message: string, code?: 'too_large'): StudioParamsRefusal => studioParamsRefused(message, code)
-
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 function id(value: unknown, max = 200): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= max
 }

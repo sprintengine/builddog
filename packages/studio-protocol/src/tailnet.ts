@@ -1,3 +1,4 @@
+import { cleanId, cleanText, type Commanded, commandedBy, NAMES_COMMAND } from './checks.js'
 import {
   studioNoParams,
   studioParams,
@@ -85,8 +86,6 @@ export const STUDIO_MESH_OWNER = 'It lists and forgets the machines this one is 
 export const STUDIO_MESH_WINDOW =
   'It pairs this machine with another, and shows the code read out to the person there while it waits, so it is decided at BuildDog’s own desktop window.'
 
-type Commanded<P> = P & { commandId: string }
-
 export type StudioTailnetMethodMap = {
   /** The listener: on or off, its address, paired devices, the offer (never its code) and the requests waiting. */
   'tailnet.status': { params: Record<string, never>; result: TailnetRemoteStatus }
@@ -155,14 +154,6 @@ export type StudioTailnetTopicMap = {
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-const COMMAND_ID = '"commandId" names this command: a string of 1 to 200 characters.'
-
-function text(value: unknown, max: number): value is string {
-  return typeof value === 'string' && value.length <= max && !value.includes('\0')
-}
-function id(value: unknown): value is string {
-  return text(value, 200) && value.length > 0
-}
 function scopes(value: unknown): value is TailnetScope[] {
   return (
     Array.isArray(value) &&
@@ -174,15 +165,7 @@ function port(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0 && value < 65536
 }
 
-function commanded<P>(
-  read: (value: Record<string, unknown>) => StudioParsed<P>,
-): (value: Record<string, unknown>) => StudioParsed<Commanded<P>> {
-  return (value) => {
-    if (!id(value.commandId)) return refuse(COMMAND_ID)
-    const parsed = read(value)
-    return parsed.ok ? studioParams({ ...parsed.params, commandId: value.commandId }) : parsed
-  }
-}
+const commanded = commandedBy(cleanId, NAMES_COMMAND)
 
 const SCOPES = `"scopes" lists what to grant, each one of ${TAILNET_SCOPES.join(', ')}.`
 
@@ -191,25 +174,26 @@ const switched = commanded((value) =>
   typeof value.enabled === 'boolean' ? studioParams({ enabled: value.enabled }) : refuse('"enabled" is true or false.'),
 )
 const named = commanded((value) =>
-  id(value.id) ? studioParams({ id: value.id }) : refuse('"id" names the one to change.'),
+  cleanId(value.id) ? studioParams({ id: value.id }) : refuse('"id" names the one to change.'),
 )
 const offer = commanded((value): StudioParsed<{ scopes?: TailnetScope[] }> => {
   if (value.scopes === undefined) return studioParams({})
   return scopes(value.scopes) ? studioParams({ scopes: value.scopes }) : refuse(SCOPES)
 })
 const approve = commanded((value): StudioParsed<{ id: string; scopes: TailnetScope[]; code: string }> => {
-  if (!id(value.id)) return refuse('"id" names the request.')
+  if (!cleanId(value.id)) return refuse('"id" names the request.')
   if (!scopes(value.scopes)) return refuse(SCOPES)
-  if (!text(value.code, 32)) return refuse('"code" is the six digits on the asking machine’s screen.')
+  if (!cleanText(value.code, 32)) return refuse('"code" is the six digits on the asking machine’s screen.')
   return studioParams({ id: value.id, scopes: value.scopes, code: value.code })
 })
 const widened = commanded((value): StudioParsed<{ id: string; scopes: TailnetScope[] }> => {
-  if (!id(value.id)) return refuse('"id" names the device.')
+  if (!cleanId(value.id)) return refuse('"id" names the device.')
   return scopes(value.scopes) ? studioParams({ id: value.id, scopes: value.scopes }) : refuse(SCOPES)
 })
 const forgotten = commanded((value): StudioParsed<{ deviceId?: string; connectionId?: string }> => {
-  if (value.deviceId !== undefined && !id(value.deviceId)) return refuse('"deviceId" names that machine’s device here.')
-  if (value.connectionId !== undefined && !id(value.connectionId))
+  if (value.deviceId !== undefined && !cleanId(value.deviceId))
+    return refuse('"deviceId" names that machine’s device here.')
+  if (value.connectionId !== undefined && !cleanId(value.connectionId))
     return refuse('"connectionId" names this machine’s connection there.')
   if (value.deviceId === undefined && value.connectionId === undefined)
     return refuse('Name the machine’s "deviceId" here, its "connectionId" there, or both.')
@@ -229,13 +213,13 @@ const unshared = commanded((value) =>
     : refuse('"servePort" is the port it is published at.'),
 )
 const pairing = commanded((value) =>
-  text(value.pairingUrl, 4096) && value.pairingUrl.length > 0
+  cleanText(value.pairingUrl, 4096) && value.pairingUrl.length > 0
     ? studioParams({ pairingUrl: value.pairingUrl })
     : refuse('"pairingUrl" is the link the other machine showed.'),
 )
 const asking = commanded(
   (value): StudioParsed<{ endpoint: string; scopes?: TailnetScope[]; reverseScopes?: TailnetScope[] }> => {
-    if (!text(value.endpoint, 512) || value.endpoint.length === 0)
+    if (!cleanText(value.endpoint, 512) || value.endpoint.length === 0)
       return refuse('"endpoint" is the machine’s address and port.')
     if (value.scopes !== undefined && !scopes(value.scopes)) return refuse(SCOPES)
     if (value.reverseScopes !== undefined && !scopes(value.reverseScopes))
@@ -248,10 +232,10 @@ const asking = commanded(
   },
 )
 const request = commanded((value) =>
-  id(value.requestId) ? studioParams({ requestId: value.requestId }) : refuse('"requestId" names the request.'),
+  cleanId(value.requestId) ? studioParams({ requestId: value.requestId }) : refuse('"requestId" names the request.'),
 )
 const connection = commanded((value) =>
-  id(value.connectionId) ? studioParams({ connectionId: value.connectionId }) : refuse('"connectionId" names it.'),
+  cleanId(value.connectionId) ? studioParams({ connectionId: value.connectionId }) : refuse('"connectionId" names it.'),
 )
 
 // ── The table ───────────────────────────────────────────────────────────────

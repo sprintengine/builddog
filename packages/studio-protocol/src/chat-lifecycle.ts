@@ -1,3 +1,4 @@
+import { id, integer, NAMES_COMMAND } from './checks.js'
 import {
   CONVERSATION_HIGHLIGHT_COLORS,
   isConversationHighlightColor,
@@ -49,9 +50,6 @@ const SEEN =
   '"seen" is the chat as its row was drawn: { settledAt, snoozedUntil } (epoch ms or null) and activityAt (epoch ms).'
 const LAST_INPUT_AT = '"lastInputAt" is the person\'s last keystroke in the chat, in epoch milliseconds.'
 
-const epochMs = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-
 /** `seen` and, on a settle, `lastInputAt`, each absent when not sent; refused when sent malformed. */
 export function studioChatSeenParams(
   value: Record<string, unknown>,
@@ -62,13 +60,13 @@ export function studioChatSeenParams(
     const seen = value.seen
     if (typeof seen !== 'object' || seen === null) return refuse(SEEN)
     const { settledAt, snoozedUntil, activityAt } = seen as Record<string, unknown>
-    if (!(settledAt === null || epochMs(settledAt))) return refuse(SEEN)
-    if (!(snoozedUntil === null || epochMs(snoozedUntil))) return refuse(SEEN)
-    if (!epochMs(activityAt)) return refuse(SEEN)
+    if (!(settledAt === null || integer(settledAt))) return refuse(SEEN)
+    if (!(snoozedUntil === null || integer(snoozedUntil))) return refuse(SEEN)
+    if (!integer(activityAt)) return refuse(SEEN)
     out.seen = { settledAt, snoozedUntil, activityAt }
   }
   if (withInput && value.lastInputAt !== undefined) {
-    if (!epochMs(value.lastInputAt)) return refuse(LAST_INPUT_AT)
+    if (!integer(value.lastInputAt)) return refuse(LAST_INPUT_AT)
     out.lastInputAt = value.lastInputAt
   }
   return studioParams(out)
@@ -252,22 +250,19 @@ export type StudioChatLifecycleMethodMap = {
 export type StudioChatLifecycleMethod = keyof StudioChatLifecycleMethodMap
 
 const WORKSPACE_ID = '"workspaceId" names the chat\'s workspace, as the conversation list gives it.'
-const COMMAND_ID = '"commandId" names this command: a string of 1 to 200 characters.'
 
 type Held = Pick<StudioMethodDefinition<never>, 'scope' | 'mutation' | 'capability'>
 const reading: Held = { scope: 'conversation:read', mutation: false, capability: STUDIO_CHAT_LIFECYCLE_CAPABILITY }
 const operating: Held = { scope: 'conversation:operate', mutation: true, capability: STUDIO_CHAT_LIFECYCLE_CAPABILITY }
 
 function chat(value: Record<string, unknown>): StudioParsed<Chat> {
-  return typeof value.workspaceId === 'string' && value.workspaceId && value.workspaceId.length <= 200
-    ? studioParams({ workspaceId: value.workspaceId })
-    : refuse(WORKSPACE_ID)
+  return id(value.workspaceId) ? studioParams({ workspaceId: value.workspaceId }) : refuse(WORKSPACE_ID)
 }
 
 function commanded(value: Record<string, unknown>): StudioParsed<Commanded> {
   const at = chat(value)
   if (!at.ok) return at
-  if (typeof value.commandId !== 'string' || !value.commandId || value.commandId.length > 200) return refuse(COMMAND_ID)
+  if (!id(value.commandId)) return refuse(NAMES_COMMAND)
   return studioParams({ ...at.params, commandId: value.commandId })
 }
 

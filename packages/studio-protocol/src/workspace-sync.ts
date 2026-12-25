@@ -1,3 +1,4 @@
+import { type Commanded, commandedBy, type Fields, id, NAMES_COMMAND, record } from './checks.js'
 import {
   studioNoParams,
   studioParams,
@@ -38,9 +39,6 @@ import { STUDIO_WORKSPACE_SYNC_CAPABILITY } from './handshake.js'
 /** Why only an owner reaches the workspace registry. */
 export const STUDIO_WORKSPACE_SYNC_OWNER =
   "It is the desktop's own windows' registry of workspaces and windows, with their layout and placement, which only those windows mirror and change; another device reads the workspaces with workspaces.list and changes a chat's record with the conversation lifecycle methods."
-
-type Fields = Record<string, unknown>
-type Commanded<T> = T & { commandId: string }
 
 /** One recorded change to the registry, as `src/shared/workspace-sync.ts` defines it. */
 export type StudioWorkspaceSyncEvent = {
@@ -118,22 +116,11 @@ export type StudioWorkspaceSyncTopicMap = {
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-const isRecord = (value: unknown): value is Fields =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-const id = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 200
-const COMMAND_WORDS = '"commandId" names this command: a string of 1 to 200 characters.'
+const commanded = commandedBy(id, NAMES_COMMAND)
 
-function commanded<P>(read: (value: Fields) => StudioParsed<P>): (value: Fields) => StudioParsed<Commanded<P>> {
-  return (value) => {
-    if (!id(value.commandId)) return refuse(COMMAND_WORDS)
-    const parsed = read(value)
-    return parsed.ok ? studioParams({ ...parsed.params, commandId: value.commandId }) : parsed
-  }
-}
-
-function record<K extends string>(name: K, words: string) {
+function named<K extends string>(name: K, words: string) {
   return (value: Fields): StudioParsed<{ [P in K]: Fields }> =>
-    isRecord(value[name]) ? studioParams({ [name]: value[name] } as { [P in K]: Fields }) : refuse(words)
+    record(value[name]) ? studioParams({ [name]: value[name] } as { [P in K]: Fields }) : refuse(words)
 }
 
 /** How many chats one list of the chats on screen may name: far more than a desktop has windows. */
@@ -156,18 +143,18 @@ export const STUDIO_WORKSPACE_SYNC_METHODS: StudioMethodTable<StudioWorkspaceSyn
     ...writing,
     params: commanded((value) => {
       if (!id(value.windowId)) return refuse('"windowId" names the window the change is made in.')
-      if (!isRecord(value.command) || typeof value.command.type !== 'string')
+      if (!record(value.command) || typeof value.command.type !== 'string')
         return refuse('"command" is one registry change, with its "type".')
       return studioParams({ windowId: value.windowId, command: value.command })
     }),
   },
   'workspaceSync.setSettledChatsSettings': {
     ...writing,
-    params: commanded(record('settings', '"settings" is the Settled chats settings.')),
+    params: commanded(named('settings', '"settings" is the Settled chats settings.')),
   },
   'workspaceSync.setModuleRunStates': {
     ...writing,
-    params: commanded(record('states', '"states" maps each module chat to its run state, or null.')),
+    params: commanded(named('states', '"states" maps each module chat to its run state, or null.')),
   },
   'workspaceSync.setShownChats': {
     ...writing,
@@ -186,7 +173,7 @@ export const STUDIO_WORKSPACE_SYNC_METHODS: StudioMethodTable<StudioWorkspaceSyn
     params: commanded((value) => {
       const payload = value.payload
       if (
-        !isRecord(payload) ||
+        !record(payload) ||
         typeof payload.version !== 'number' ||
         typeof payload.writtenAt !== 'string' ||
         !('data' in payload)

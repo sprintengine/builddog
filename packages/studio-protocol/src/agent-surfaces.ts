@@ -1,3 +1,4 @@
+import { id } from './checks.js'
 import {
   studioParams,
   studioParamsRefused as refuse,
@@ -88,8 +89,6 @@ export type StudioAgentSurfacesTopicMap = {
   /** One surface that a chat's agent drew, while subscribed. */
   'agentSurfaces.surface': { params: StudioAgentSurfaceRef; payload: StudioAgentSurfacePush; stream: 'push' }
 }
-
-const id = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 200
 
 export const STUDIO_AGENT_SURFACES_METHODS: StudioMethodTable<StudioAgentSurfacesMethodMap> = {
   'agentSurfaces.act': {

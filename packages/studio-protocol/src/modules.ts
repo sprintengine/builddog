@@ -1,3 +1,4 @@
+import { id, record } from './checks.js'
 import {
   studioParams,
   studioParamsRefused,
@@ -544,12 +545,8 @@ export type StudioExtensionInstallSource =
 /** A manifest id, as the module kernel accepts one. */
 const MAX_MODULE_ID_CHARS = 200
 
-function moduleId(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= MAX_MODULE_ID_CHARS
-}
-
 function parseCall(value: Record<string, unknown>) {
-  if (!moduleId(value.moduleId)) return studioParamsRefused('"moduleId" is the module\'s manifest id.')
+  if (!id(value.moduleId)) return studioParamsRefused('"moduleId" is the module\'s manifest id.')
   if (!isStudioModuleMethodName(value.method))
     return studioParamsRefused(
       `"method" is a name the module declared: a lower-case letter, then letters, digits, dots and dashes, at most ${STUDIO_MODULE_METHOD_MAX_CHARS}.`,
@@ -559,7 +556,6 @@ function parseCall(value: Record<string, unknown>) {
   return studioParams(call)
 }
 
-const MAX_COMMAND_ID_CHARS = 200
 /** The longest contribution or theme id. */
 const MAX_SURFACE_ID_CHARS = 200
 /** The longest approval fingerprint: `sha256-` and its digest. */
@@ -568,9 +564,7 @@ const MAX_FINGERPRINT_CHARS = 128
 const MAX_PATH_CHARS = 4096
 
 function commandIdOf(value: Record<string, unknown>): StudioParsed<string> {
-  return typeof value.commandId === 'string' &&
-    value.commandId.length > 0 &&
-    value.commandId.length <= MAX_COMMAND_ID_CHARS
+  return id(value.commandId)
     ? studioParams(value.commandId)
     : studioParamsRefused('"commandId" is the client\'s id for this command.')
 }
@@ -584,7 +578,7 @@ const lifecycle = {
 } as const
 
 function namedModule(value: Record<string, unknown>): StudioParsed<{ moduleId: string; commandId: string }> {
-  if (!moduleId(value.moduleId)) return studioParamsRefused('"moduleId" is the module\'s manifest id.')
+  if (!id(value.moduleId)) return studioParamsRefused('"moduleId" is the module\'s manifest id.')
   const command = commandIdOf(value)
   if (!command.ok) return command
   return studioParams({ moduleId: value.moduleId, commandId: command.params })
@@ -599,7 +593,7 @@ function shortText(value: unknown, max: number): value is string {
 
 /** A catalogue entry's git source, as its page showed it. */
 function catalogueSourceOf(value: unknown): StudioCatalogueSource | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+  if (!record(value)) return null
   const source = value as Record<string, unknown>
   if (!shortText(source.url, MAX_URL_CHARS) || !shortText(source.ref, 256)) return null
   if (source.path !== undefined && !shortText(source.path, 512)) return null
@@ -635,12 +629,7 @@ export const STUDIO_MODULES_METHODS: StudioMethodTable<StudioModulesMethodMap> =
     params: (value) => {
       const call = parseCall(value)
       if (!call.ok) return call
-      if (
-        typeof value.commandId !== 'string' ||
-        value.commandId.length === 0 ||
-        value.commandId.length > MAX_COMMAND_ID_CHARS
-      )
-        return studioParamsRefused('"commandId" is the client\'s id for this command.')
+      if (!id(value.commandId)) return studioParamsRefused('"commandId" is the client\'s id for this command.')
       return studioParams({ ...call.params, commandId: value.commandId })
     },
   },
@@ -668,7 +657,7 @@ export const STUDIO_MODULES_METHODS: StudioMethodTable<StudioModulesMethodMap> =
       if (value.uploadId !== undefined) {
         if (value.path !== undefined)
           return studioParamsRefused('An install names a "path" or an "uploadId", not both.')
-        if (typeof value.uploadId !== 'string' || value.uploadId.length === 0 || value.uploadId.length > 200)
+        if (!id(value.uploadId))
           return studioParamsRefused('"uploadId" names the extension\'s archive, sent with `uploads.begin`.')
         return studioParams({ uploadId: value.uploadId, commandId: command.params })
       }
@@ -743,8 +732,7 @@ export const STUDIO_MODULES_METHODS: StudioMethodTable<StudioModulesMethodMap> =
       const command = commandIdOf(value)
       if (!command.ok) return command
       const from = value.from
-      if (typeof from !== 'object' || from === null || Array.isArray(from))
-        return studioParamsRefused('"from" is `{ catalogue, id }` or `{ git, ref?, path? }`.')
+      if (!record(from)) return studioParamsRefused('"from" is `{ catalogue, id }` or `{ git, ref?, path? }`.')
       const source = from as Record<string, unknown>
       if (source.git !== undefined) {
         if (!shortText(source.git, MAX_URL_CHARS))
@@ -833,7 +821,7 @@ export const STUDIO_MODULES_METHODS: StudioMethodTable<StudioModulesMethodMap> =
     mutation: false,
     capability: STUDIO_EXTENSION_FRAMES_CAPABILITY,
     params: (value) => {
-      if (!moduleId(value.moduleId)) return studioParamsRefused('"moduleId" is the extension\'s install key.')
+      if (!id(value.moduleId)) return studioParamsRefused('"moduleId" is the extension\'s install key.')
       if (
         value.point !== 'panels' &&
         value.point !== 'doors' &&
@@ -841,8 +829,7 @@ export const STUDIO_MODULES_METHODS: StudioMethodTable<StudioModulesMethodMap> =
         value.point !== 'customEditors'
       )
         return studioParamsRefused('"point" is panels, doors, settingsSections or customEditors.')
-      if (typeof value.id !== 'string' || value.id.length === 0 || value.id.length > MAX_SURFACE_ID_CHARS)
-        return studioParamsRefused('"id" is the contribution\'s id in extension.json.')
+      if (!id(value.id)) return studioParamsRefused('"id" is the contribution\'s id in extension.json.')
       if (value.theme !== undefined && (typeof value.theme !== 'string' || value.theme.length > MAX_SURFACE_ID_CHARS))
         return studioParamsRefused('"theme" is a theme\'s id, when given.')
       return studioParams({
@@ -858,11 +845,10 @@ export const STUDIO_MODULES_METHODS: StudioMethodTable<StudioModulesMethodMap> =
     mutation: false,
     capability: STUDIO_EXTENSION_HOST_CAPABILITY,
     params: (value) => {
-      if (!moduleId(value.moduleId)) return studioParamsRefused('"moduleId" is the extension\'s install key.')
+      if (!id(value.moduleId)) return studioParamsRefused('"moduleId" is the extension\'s install key.')
       if (value.kind !== 'syntax' && value.kind !== 'theme' && value.kind !== 'railIcon')
         return studioParamsRefused('"kind" is syntax, theme or railIcon.')
-      if (typeof value.id !== 'string' || value.id.length === 0 || value.id.length > MAX_SURFACE_ID_CHARS)
-        return studioParamsRefused('"id" is the contribution\'s id in extension.json.')
+      if (!id(value.id)) return studioParamsRefused('"id" is the contribution\'s id in extension.json.')
       return studioParams({ moduleId: value.moduleId, kind: value.kind, id: value.id })
     },
   },
@@ -873,7 +859,7 @@ export const STUDIO_MODULES_METHODS: StudioMethodTable<StudioModulesMethodMap> =
     mutation: false,
     capability: STUDIO_EXTENSION_HOST_CAPABILITY,
     params: (value) =>
-      moduleId(value.moduleId)
+      id(value.moduleId)
         ? studioParams({ moduleId: value.moduleId })
         : studioParamsRefused('"moduleId" is the extension\'s install key.'),
   },
@@ -903,7 +889,7 @@ export const STUDIO_MODULES_METHODS: StudioMethodTable<StudioModulesMethodMap> =
     mutation: true,
     capability: STUDIO_EXTENSION_FRAMES_CAPABILITY,
     params: (value) => {
-      if (!moduleId(value.moduleId)) return studioParamsRefused('"moduleId" is the extension\'s install key.')
+      if (!id(value.moduleId)) return studioParamsRefused('"moduleId" is the extension\'s install key.')
       if (typeof value.frame !== 'string' || !/^[0-9a-f]{64}$/u.test(value.frame))
         return studioParamsRefused('"frame" is the hash of the frame document the call came from.')
       if (typeof value.method !== 'string' || !/^[a-z][a-zA-Z.]{0,63}$/u.test(value.method))
@@ -929,8 +915,7 @@ export const STUDIO_MODULES_METHODS: StudioMethodTable<StudioModulesMethodMap> =
       if (!command.ok) return command
       const snapshot = value.snapshot
       // The Studio's own reader holds every member to its shape; here, that there is one.
-      if (snapshot === null || typeof snapshot !== 'object' || Array.isArray(snapshot))
-        return studioParamsRefused('"snapshot" is the module registry the window resolved.')
+      if (!record(snapshot)) return studioParamsRefused('"snapshot" is the module registry the window resolved.')
       return studioParams({ snapshot: snapshot as ModuleRegistrySnapshot, commandId: command.params })
     },
   },
@@ -943,12 +928,7 @@ export const STUDIO_MODULES_TOPICS: StudioTopicTable<StudioModulesTopicMap> = {
     push: true,
     params: (value) => {
       if (value.moduleId === undefined) return studioParams({})
-      if (
-        typeof value.moduleId !== 'string' ||
-        value.moduleId.length === 0 ||
-        value.moduleId.length > MAX_MODULE_ID_CHARS
-      )
-        return studioParamsRefused('"moduleId" is a module id, when given.')
+      if (!id(value.moduleId)) return studioParamsRefused('"moduleId" is a module id, when given.')
       return studioParams({ moduleId: value.moduleId })
     },
   },
@@ -957,12 +937,7 @@ export const STUDIO_MODULES_TOPICS: StudioTopicTable<StudioModulesTopicMap> = {
     capability: STUDIO_EXTENSION_FRAMES_CAPABILITY,
     push: true,
     params: (value) => {
-      if (
-        typeof value.moduleId !== 'string' ||
-        value.moduleId.length === 0 ||
-        value.moduleId.length > MAX_MODULE_ID_CHARS
-      )
-        return studioParamsRefused('"moduleId" is a module id.')
+      if (!id(value.moduleId)) return studioParamsRefused('"moduleId" is a module id.')
       if (typeof value.event !== 'string' || !/^[a-z]+(?:\.[a-z]+){1,3}$/.test(value.event))
         return studioParamsRefused('"event" names one of BuildDog\'s events.')
       return studioParams({ moduleId: value.moduleId, event: value.event })
@@ -987,8 +962,7 @@ export const STUDIO_MODULES_TOPICS: StudioTopicTable<StudioModulesTopicMap> = {
     params: (value) => {
       for (const field of ['moduleId', 'doorId'] as const) {
         const given = value[field]
-        if (typeof given !== 'string' || given.length === 0 || given.length > MAX_MODULE_ID_CHARS)
-          return studioParamsRefused(`"${field}" names an extension's door.`)
+        if (!id(given)) return studioParamsRefused(`"${field}" names an extension's door.`)
       }
       return studioParams({ moduleId: value.moduleId as string, doorId: value.doorId as string })
     },

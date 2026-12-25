@@ -1,3 +1,4 @@
+import { COMMAND_ID, id, integer, record } from './checks.js'
 import {
   CONVERSATION_SEND_MODES,
   explainRejectedConversationMessage,
@@ -18,6 +19,7 @@ import {
   type ConversationWirePermissionPreset,
 } from './conversation.js'
 import {
+  studioNoParams,
   studioParams,
   studioParamsRefused,
   type StudioAnswerOf,
@@ -351,11 +353,10 @@ export type StudioContainerPlace = { kind: 'local' } | { kind: 'ssh'; machine: s
 
 /** A place as a client sends it, checked; null for anything else. */
 export function parseStudioContainerPlace(value: unknown): StudioContainerPlace | null {
-  if (value === null || typeof value !== 'object') return null
-  const record = value as Record<string, unknown>
-  if (record.kind === 'local') return { kind: 'local' }
-  if (record.kind === 'ssh' && typeof record.machine === 'string' && /^[A-Za-z0-9_-]{1,64}$/u.test(record.machine))
-    return { kind: 'ssh', machine: record.machine }
+  if (!record(value)) return null
+  if (value.kind === 'local') return { kind: 'local' }
+  if (value.kind === 'ssh' && typeof value.machine === 'string' && /^[A-Za-z0-9_-]{1,64}$/u.test(value.machine))
+    return { kind: 'ssh', machine: value.machine }
   return null
 }
 
@@ -608,17 +609,10 @@ export type StudioParsedCommand = {
   command: ConversationCommand
 } & StudioCallerLimit
 
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
-function integer(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-}
 const refuse = (code: StudioParamsRefusalCode, message: string): StudioParamsRefusal =>
   studioParamsRefused(message, code)
 
 const KEY_REQUIRED = '"key" names the conversation: { workspaceId, agentId, workspaceRoot? }.'
-const COMMAND_ID = '"commandId" must be a string of 1 to 200 characters.'
 const STRICT_LIMIT = '"strictLimit", when given, is true.'
 const LIMIT = '"limit", when given, is a permission preset: "none", "manual", "auto" or "bypass".'
 
@@ -720,8 +714,6 @@ function command<K extends ConversationCommand['kind'], M extends StudioCommandM
 ): StudioMethodDefinition<{ params: CommandParams<K>; result: unknown }> {
   return { ...spec, params: commandParams(method, kind) }
 }
-
-const noParams = (): StudioParsed<Record<string, never>> => studioParams({})
 
 /**
  * How New chat starts one, beyond the contract's create: as a chat of its own
@@ -888,9 +880,9 @@ export function parseStudioConversationCreate(
 }
 
 const STUDIO_CONVERSATION_METHODS: StudioMethodTable<StudioConversationMethodMap> = {
-  'server.info': { ...read(null), params: noParams },
-  'server.ping': { ...read(null), params: noParams },
-  'conversation.list': { ...read(), params: noParams },
+  'server.info': { ...read(null), params: studioNoParams },
+  'server.ping': { ...read(null), params: studioNoParams },
+  'conversation.list': { ...read(), params: studioNoParams },
   'conversation.create': {
     scope: 'conversation:create',
     mutation: true,
@@ -1256,10 +1248,6 @@ export function studioRefusedGrantName(spec: StudioSpec, permission: StudioPermi
 
 export type { StudioParamsRefusal } from './contract.js'
 export type StudioParsedParams<M extends StudioMethod> = StudioParsed<StudioMethodParams<M>>
-
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 /** Validate a request's params by its method's own validator, keeping only the members the method defines. */
 export function parseStudioMethodParams<M extends StudioMethod>(method: M, params: unknown): StudioParsedParams<M> {

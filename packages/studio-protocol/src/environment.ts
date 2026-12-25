@@ -135,18 +135,7 @@ export function isEnvironmentRoute(route: unknown): route is EnvironmentRoute {
 /** A route as one string: `local`, `wsl:Ubuntu`, `ssh:<id>`, `tailnet:<id>`, `relay:<id>.<environmentId>`. Throws on a route no parse would give. */
 export function formatEnvironmentRoute(route: EnvironmentRoute): string {
   if (!isEnvironmentRoute(route)) throw new Error(`Not an environment route: ${JSON.stringify(route)}`)
-  switch (route.kind) {
-    case 'local':
-      return 'local'
-    case 'wsl':
-      return `wsl:${route.distro}`
-    case 'ssh':
-      return `ssh:${route.machine}`
-    case 'tailnet':
-      return `tailnet:${route.connection}`
-    case 'relay':
-      return `relay:${route.via}.${route.environment}`
-  }
+  return routeKey(route)
 }
 
 /** The route a string names, or null for anything `formatEnvironmentRoute` would not have written. */
