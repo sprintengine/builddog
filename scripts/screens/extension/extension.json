@@ -1,0 +1,13 @@
+{
+  "manifestVersion": 1,
+  "id": "token-count",
+  "version": "1.0.0",
+  "engines": { "studio": ">=0.14.0" },
+  "tier": "ui",
+  "name": "Token count",
+  "description": "Counts the tokens in a project. The screen walk installs it to show what an extension adds.",
+  "contributes": {
+    "panels": [{ "id": "count", "title": "Token count", "icon": "check", "entry": "panel.js", "ui": "html" }],
+    "doors": [{ "id": "overview", "title": "Token overview", "entry": "door.js" }]
+  }
+}

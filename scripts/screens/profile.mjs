@@ -194,6 +194,7 @@ export function prepareWorld(root, work, { firstRun = false } = {}) {
     node: process.execPath,
     git: which('git'),
     docker: which('docker'),
+    ssh: which('ssh'),
   }
   for (const [name, target] of Object.entries(links)) {
     if (target && !existsSync(join(bin, name))) symlinkSync(target, join(bin, name))
