@@ -911,7 +911,15 @@ export default function WorkspaceManager() {
   // A row pressed in a door's list in the sidebar shows the door's page, as a
   // section of Settings does.
   const doorNavPresses = useDoorNav(activeGlobalSurface ?? '').presses
+  // Neither the window's own start nor the New chat that it opens by itself a
+  // moment later (`autoOpenNewChat` below) is a person's move, so neither
+  // closes a sidebar that the person opened while the window was loading.
+  const keepNarrowSidebarRef = useRef(true)
   useEffect(() => {
+    if (keepNarrowSidebarRef.current) {
+      keepNarrowSidebarRef.current = false
+      return
+    }
     setNarrowSidebarShown(false)
   }, [narrowViewport, windowActiveWorkspaceId, newChatPanelOpen, activeGlobalSurface, settingsSection, doorNavPresses])
   // The collapsed sidebar shown beside the rail, called from Home or from the
@@ -2264,7 +2272,10 @@ export default function WorkspaceManager() {
 
   useEffect(() => {
     // No explicit folder: a parked draft's project resumes, else no project.
-    if (autoOpenNewChat) presentNewChatPanelRef.current()
+    if (!autoOpenNewChat) return
+    // Only when this opens it: over an open door nothing changes to use the mark up.
+    keepNarrowSidebarRef.current = newChatPanelStateRef.current === null
+    presentNewChatPanelRef.current()
   }, [autoOpenNewChat])
 
   // A window with no chats is about to open on New chat, once the CLI probe
