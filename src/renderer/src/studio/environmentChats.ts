@@ -299,18 +299,19 @@ export function createEnvironmentChatSource(
     if (hold) return hold
     const taken = holdOf(target)
     hold = taken
+    // A connection says that it is open just before it hands its client over:
+    // that first open is told once, when the client is here to be asked.
+    let handedOver = false
     stopState = taken.onState((next) => {
       const wasOpen = state === 'open'
       state = next
-      if (next === 'open' && !wasOpen) {
-        tellId()
-        for (const listener of [...openListeners]) listener()
-      }
+      if (next === 'open' && !wasOpen && handedOver) tellOpen()
       if (next !== 'open') markStale()
     })
     taken.client.then(
       (client) => {
         if (hold !== taken) return
+        handedOver = true
         current = client
         if (snapshot.refusal) {
           const { refusal: _cleared, ...rest } = snapshot
@@ -318,8 +319,7 @@ export function createEnvironmentChatSource(
         }
         if (client.state === 'open') {
           state = 'open'
-          tellId()
-          for (const listener of [...openListeners]) listener()
+          tellOpen()
         }
         const letGo = () => {
           if (hold !== taken) return
@@ -337,6 +337,11 @@ export function createEnvironmentChatSource(
       },
     )
     return taken
+  }
+
+  const tellOpen = (): void => {
+    tellId()
+    for (const listener of [...openListeners]) listener()
   }
 
   const release = (): void => {
@@ -744,12 +749,9 @@ export function createEnvironmentChatSource(
   const follow = (): void => {
     if (following || closed) return
     const stopSessions = readsSessions
-      ? services.sessions.onLifecycleEvent(
-          (event) => {
-            if (movesSessionList(event)) schedule()
-          },
-          () => read(),
-        )
+      ? services.sessions.onLifecycleEvent((event) => {
+          if (movesSessionList(event)) schedule()
+        })
       : () => undefined
     const stopChanges =
       services.followPush?.({
@@ -758,9 +760,11 @@ export function createEnvironmentChatSource(
         capability: STUDIO_CONVERSATIONS_CAPABILITY,
         onPayload: (change) => noteChange(change.what === 'workspaces' ? 'browse' : 'conversations'),
       }) ?? (() => undefined)
-    // The first open is the first read's; each one after is the environment back, which may have missed a push.
+    // The first open is the first read's, which waits on it; each one after is
+    // the environment back, which may have missed a push.
     let opened = false
     const stopOpen = watchOpen(() => {
+      if (opened || !reading) read()
       if (opened) noteChange(...EVERY_PART)
       opened = true
     })
