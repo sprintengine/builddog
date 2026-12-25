@@ -626,6 +626,7 @@ for an SSH machine's chat, whose shells its own server lists, and for a chat on 
 carries this window to (`relay:`), over the carried connection. A CLI agent's
 terminal there is not drawn here: it would need a record of the agent. The phone has no terminals. Tests:
 `src/renderer/src/studio/terminals.test.ts`, `src/renderer/src/studio/terminals.paired.test.ts`,
+`src/renderer/src/studio/terminals.reconnect.test.ts` (a pane whose connection drops is sent only what it missed),
 `src/renderer/src/components/panels/agentChat/paneChat.test.ts`,
 `src/renderer/src/components/panels/agentChat/paneChat.shells.test.tsx`,
 `src/renderer/src/hooks/terminalSessionsStore.elsewhere.test.ts`,
@@ -2234,7 +2235,8 @@ tall card that floats over the chat, and a door's glyph brings that door's list 
 keyboard pop-out in `src/renderer/src/components/workspace/sidebarHoverReveal.tsx` and `.sidebar-reveal` in
 `src/renderer/src/assets/index.css`, which the window's left edge also calls); the update glyph in `AppUpdateRailButton.tsx` and `appUpdateRail.ts`. Restart
 to update waits for the agents that are working, ten minutes at most, and a press while it waits is Update now
-(`src/main/update-service.ts`, counted by `whatQuitStops` in `src/main/app-services.ts`). The
+(`src/main/update-service.ts`, counted by `whatQuitStops` in `src/main/app-services.ts`). A check or a download
+whose server goes quiet for a minute fails, and can be tried again (`src/main/update-request-timeout.ts`). The
 account button's face (the app's logo; there is nothing to sign in to) in `src/renderer/src/components/brand/BrandMark.tsx`. The account menu is a sliding menu
 (`AccountControl` in `SidebarAccountBar.tsx`): Usage opens its page, and Remote, Sessions and Processes slide to
 their lists, built in `AccountSurfaces.tsx` from `src/renderer/src/components/workspace/topbar/RemotePopover.tsx`, `SessionsPopover.tsx` and

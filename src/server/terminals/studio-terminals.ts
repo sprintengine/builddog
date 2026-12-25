@@ -70,7 +70,12 @@ export type StudioTerminals = {
   write(input: { sessionId: string; data: string; writer: string; seq: number }, clientId: string): boolean
   ack(sessionId: string, units: number, caller: StudioTerminalCaller): void
   resize(sessionId: string, cols: number, rows: number): void
-  setVisible(sessionId: string, visible: boolean, freshPane: boolean, caller: StudioTerminalCaller): void
+  setVisible(
+    sessionId: string,
+    visible: boolean,
+    options: TerminalVisibilityOptions | undefined,
+    caller: StudioTerminalCaller,
+  ): void
   suspend(sessionId: string): void
   close(sessionId: string): void
   setReapExempt(sessionId: string, exempt: boolean): void
@@ -162,13 +167,8 @@ export function createStudioTerminals(options: StudioTerminalsOptions): StudioTe
       if (viewer) runtime.ackTerminalOutput(sessionId, units, viewer)
     },
     resize: (sessionId, cols, rows) => runtime.resizeTerminal(sessionId, cols, rows),
-    setVisible(sessionId, visible, freshPane, caller) {
-      runtime.setTerminalVisible(
-        sessionId,
-        visible,
-        viewerOf(sessionId, caller) ?? stranger(),
-        freshPane ? { freshPane: true } : undefined,
-      )
+    setVisible(sessionId, visible, visibility, caller) {
+      runtime.setTerminalVisible(sessionId, visible, viewerOf(sessionId, caller) ?? stranger(), visibility)
     },
     suspend: (sessionId) => runtime.suspendTerminal(sessionId),
     close: (sessionId) => runtime.killTerminal(sessionId),

@@ -148,6 +148,7 @@ import { copy } from '../shared/copy'
 import { errorMessage } from '../shared/errors'
 import { chatAgentSetup } from '../server/platform/agent-setup-mode'
 import type { AgentSetupMode } from '../../packages/studio-protocol/src/agent-sync'
+import type { TerminalStreamPosition } from '../../packages/studio-protocol/src/public'
 
 // The native pty module, loaded the first time a terminal starts rather than
 // when this file is: the Studio server runs this runtime in every process it
@@ -802,7 +803,10 @@ function setTerminalVisible(
   // its place was sent. Forget that, so the reveal below (now or later) paints
   // it in full instead of "catching up" an empty xterm by zero bytes.
   const freshPane = options?.freshPane === true
-  if (freshPane) {
+  // A pane shown again on a new connection says what it holds, which outranks
+  // what was handed to its last one: the end of that may never have arrived.
+  const holds = visible && !freshPane ? options?.after : undefined
+  if (freshPane || holds) {
     session.rendererDeliveredOffset = undefined
     session.rendererDeliveredTo = undefined
   }
@@ -818,6 +822,10 @@ function setTerminalVisible(
   const adopted = Boolean(viewer && session.viewer !== viewer && (session.suspended || session.viewer.isGone()))
   if (adopted && viewer) {
     session.viewer = viewer
+  }
+  if (holds && holds.stream === session.output.generation) {
+    session.rendererDeliveredOffset = holds.offset
+    session.rendererDeliveredTo = session.viewer
   }
   // While a terminal is hidden the agent keeps running and we keep appending to
   // the retained replay buffer, but we stop forwarding output to its (frozen)
@@ -840,27 +848,36 @@ function setTerminalVisible(
   // a couple of megabytes, and a workspace switch should not repaint it.
   const shouldReplay =
     becameVisible ||
-    (visible && (freshPane || adopted || (session.suspended === true && !rendererHoldsSessionOutput(session))))
+    (visible &&
+      (freshPane ||
+        holds !== undefined ||
+        adopted ||
+        (session.suspended === true && !rendererHoldsSessionOutput(session))))
   if (becameVisible) {
     // Drop any batch buffered-but-not-forwarded while hidden: it is already in
     // the retained replay we are about to send, so forwarding it after the
     // replay would duplicate the tail.
     terminalOutput.flush(sessionId, 'visibility')
   } else if (shouldReplay) {
-    // A fresh pane shown without a hidden→visible edge: the replay below holds
-    // whatever batch was queued for the pane it replaces.
+    // A pane painted without a hidden→visible edge: what it is sent below holds
+    // whatever batch was queued for it, or for the pane it replaces.
     terminalOutput.discard(sessionId)
   }
   recordTerminalVisibility(session, visible)
   // A pane going hidden or coming back has nothing in flight worth waiting on:
   // a hidden one receives nothing, and a revealed one is about to be caught up.
-  // Nor has a fresh one: it has been sent nothing yet.
-  if (visible !== wasVisible || freshPane) terminalOutput.resetRendererFlow(sessionId)
+  // Nor has a fresh one, or one on a new connection: that has been sent nothing yet.
+  if (visible !== wasVisible || freshPane || holds) terminalOutput.resetRendererFlow(sessionId)
   if (shouldReplay) {
-    const catchUp = becameVisible ? revealCatchUp(session) : null
+    const catchUp = becameVisible || holds ? revealCatchUp(session) : null
     if (catchUp !== null) {
       if (catchUp) {
-        deliverTerminalEvent(session.viewer, { type: 'data', data: catchUp })
+        const from = session.rendererDeliveredOffset as number
+        deliverTerminalEvent(session.viewer, {
+          type: 'data',
+          data: catchUp,
+          at: { ...streamEnd(session), from },
+        })
         // Only a live pty has a flow to hold back; a dead one's state is gone.
         if (isTerminalProcessAlive(session)) terminalOutput.noteRendererSent(sessionId, catchUp.length)
       }
@@ -880,7 +897,7 @@ function setTerminalVisible(
       const replay = session.replaySnapshot ?? materializeTerminalReplay(session)
       noteRendererCaughtUp(session)
       if (replay) {
-        deliverTerminalEvent(session.viewer, { type: 'replay', data: replay })
+        deliverTerminalEvent(session.viewer, { type: 'replay', data: replay, at: streamEnd(session) })
         logMainPerfEvent('TerminalRuntime', 'terminal-replay-sent', {
           sessionId,
           workspaceId: session.workspaceId,
@@ -897,8 +914,9 @@ function setTerminalVisible(
 }
 
 /**
- * What a live pane that is being revealed missed while it was hidden — the
- * output past the last byte it was sent — or null when it has to be repainted
+ * What a live pane that is being revealed missed while it was hidden, or
+ * while its connection was down — the output past the last byte it was sent,
+ * or past what it says it holds — or null when it has to be repainted
  * from the whole retained window instead.
  *
  * The reveal used to resend all of it, up to 2.5 MB, and the pane reset and
@@ -928,6 +946,11 @@ function revealCatchUp(session: TerminalSession): string | null {
   if (deliveredOffset === session.output.endOffset) return ''
   if (session.suspended || session.replaySnapshot) return null
   return session.output.readFrom(deliveredOffset)
+}
+
+/** Where the session's output ends: what a pane holds once it is replayed to or caught up. */
+function streamEnd(session: TerminalSession): TerminalStreamPosition {
+  return { stream: session.output.generation, offset: session.output.endOffset }
 }
 
 /** Whether the session's current pane was sent its output, by this window. */
@@ -3163,7 +3186,7 @@ async function spawnTerminalNow(
     terminalOutput.resetRendererFlow(sessionId)
     noteRendererCaughtUp(existingSession)
     if (replay) {
-      deliverTerminalEvent(viewer, { type: 'replay', data: replay })
+      deliverTerminalEvent(viewer, { type: 'replay', data: replay, at: streamEnd(existingSession) })
       logMainPerfEvent('TerminalRuntime', 'terminal-replay-sent', {
         sessionId,
         workspaceId: workspaceId ?? existingSession.workspaceId,

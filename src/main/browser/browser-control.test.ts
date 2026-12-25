@@ -295,6 +295,11 @@ test('browser-control', async () => {
           wc.debugger.commands.map((c) => c.method),
           ['Runtime.enable', 'Log.enable', 'Network.enable', 'Page.enable'],
         )
+        assert.deepEqual(
+          wc.debugger.commands.find((c) => c.method === 'Network.enable')?.params,
+          { maxPostDataSize: 0, maxTotalBufferSize: 0, maxResourceBufferSize: 0 },
+          'no request or response body is kept in the page',
+        )
         for (let i = 0; i < CONSOLE_BUFFER_MAX + 5; i += 1) {
           wc.debugger.emit('message', {}, 'Runtime.consoleAPICalled', {
             type: i % 2 ? 'error' : 'log',

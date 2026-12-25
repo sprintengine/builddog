@@ -903,6 +903,7 @@ function TerminalViewOnThisComputer({
         pendingResumeInputRef.current.push({ kind: 'keys', data })
         return
       }
+      outputQueue.noteInput()
       writeTerminal(sessionId, data)
       terminalDiagnostics.recordInputDispatch(data)
     })

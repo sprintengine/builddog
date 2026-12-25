@@ -441,21 +441,37 @@ function trimmedCellLength(line: IBufferLine, cols: number): number {
   return 0
 }
 
-export function readWrappedLogicalLine(
-  terminal: Terminal,
-  bufferLineNumber: number,
-): { text: string; segments: TerminalFileLinkSegment[] } | null {
+/**
+ * How far from the asked row a wrapped line is read, in cells: longer than any
+ * path. A one-line JSON answer or a minified file can wrap over thousands of
+ * rows, and xterm asks again for each row the pointer enters.
+ */
+const WRAPPED_LINE_REACH = 4096
+
+/**
+ * The line that the row is part of, its wrapped rows joined, as far as
+ * `WRAPPED_LINE_REACH` to either side. `cutAbove` and `cutBelow` say that the
+ * line goes on past the rows that were read.
+ */
+export function readWrappedLogicalLine(terminal: Terminal, bufferLineNumber: number): LogicalLine | null {
   const buffer = terminal.buffer.active
   const currentLine = buffer.getLine(bufferLineNumber - 1)
   if (!currentLine) return null
 
+  const reach = Math.ceil(WRAPPED_LINE_REACH / terminal.cols)
   let startY = bufferLineNumber
+  let cutAbove = false
   while (startY > 1 && buffer.getLine(startY - 1)?.isWrapped) {
+    cutAbove = bufferLineNumber - startY >= reach
+    if (cutAbove) break
     startY -= 1
   }
 
   let endY = bufferLineNumber
+  let cutBelow = false
   while (buffer.getLine(endY)?.isWrapped) {
+    cutBelow = endY - bufferLineNumber >= reach
+    if (cutBelow) break
     endY += 1
   }
 
@@ -464,7 +480,7 @@ export function readWrappedLogicalLine(
   for (let y = startY; y <= endY; y += 1) {
     const line = buffer.getLine(y - 1)
     if (!line) break
-    const isLast = y === endY
+    const isLast = y === endY && !cutBelow
     const row = readLineWithColumns(line, isLast, 0, terminal.cols)
     segments.push({
       y,
@@ -476,7 +492,7 @@ export function readWrappedLogicalLine(
     text += row.text
   }
 
-  return { text, segments }
+  return { text, segments, ...(cutAbove ? { cutAbove } : {}), ...(cutBelow ? { cutBelow } : {}) }
 }
 
 // =============================================================================
@@ -540,7 +556,7 @@ const HARD_WRAP_CHECK_DEADLINE_MS = 300
 const HARD_WRAP_CHECK_TTL_MS = 2_000
 const HARD_WRAP_CHECK_CACHE_SIZE = 64
 
-type LogicalLine = { text: string; segments: TerminalFileLinkSegment[] }
+type LogicalLine = { text: string; segments: TerminalFileLinkSegment[]; cutAbove?: boolean; cutBelow?: boolean }
 
 function firstRowOf(line: LogicalLine): number {
   return line.segments[0]?.y ?? 0
@@ -603,7 +619,7 @@ function readHardWrapChain(terminal: Terminal, hovered: LogicalLine): LogicalLin
   for (let joins = 0; joins < MAX_HARD_WRAP_JOINS; joins += 1) {
     const top = chain[0]!
     const aboveY = firstRowOf(top) - 1
-    if (aboveY < 1) break
+    if (aboveY < 1 || top.cutAbove) break
     const above = readWrappedLogicalLine(terminal, aboveY)
     if (!above || !canJoin(above, top, cols)) break
     chain.unshift(above)
@@ -611,6 +627,7 @@ function readHardWrapChain(terminal: Terminal, hovered: LogicalLine): LogicalLin
 
   for (let joins = 0; joins < MAX_HARD_WRAP_JOINS; joins += 1) {
     const bottom = chain.at(-1)!
+    if (bottom.cutBelow) break
     const below = readWrappedLogicalLine(terminal, lastRowOf(bottom) + 1)
     if (!below || !canJoin(bottom, below, cols)) break
     chain.push(below)

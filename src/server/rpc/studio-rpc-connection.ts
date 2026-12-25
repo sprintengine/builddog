@@ -36,6 +36,7 @@ import {
   type StudioTopicParams,
   type StudioTopicPayload,
   type StudioWelcomeFrame,
+  type TerminalOutputEvent,
 } from '../../../packages/studio-protocol/src/public'
 import { refusedOutsideWindow, WINDOW_ONLY } from './studio-browser-reach'
 import type { StudioAccessDomain } from './studio-access'
@@ -265,7 +266,7 @@ type LiveEntry = {
   delta?: { key: string; event: ConversationEvent }
   partialToolUseId?: string
   /** A terminal's `data` push: the next one for the same subscription joins it while it waits. */
-  terminalData?: { data: string }
+  terminalData?: Extract<TerminalOutputEvent, { type: 'data' }>
   /**
    * Asked again as it is about to be written: false drops it. For a payload
    * whose authority can lapse while it waits behind a slow reader (an
@@ -1161,14 +1162,20 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         if (tail?.kind === 'live' && tail.sub === id && tail.terminalData) {
           const grown = Buffer.byteLength(JSON.stringify(event.data)) - 2
           if (queuedBytes(id) + grown > MAX_TERMINAL_QUEUED_BYTES) return repaint()
-          tail.terminalData.data += event.data
+          const joined = tail.terminalData
+          joined.data += event.data
+          const { at } = event
+          if (joined.at && at && joined.at.stream === at.stream && joined.at.offset === at.from)
+            joined.at = { ...at, from: joined.at.from }
+          else delete joined.at
           tail.json = undefined
           tail.bytes += grown
           liveBytes += grown
           if (liveBytes > ((replaying.get(id) ?? 0) > 0 ? MAX_LIVE_BYTES_BEHIND_REPLAY : MAX_LIVE_BYTES)) resync()
           return
         }
-        const payload = { type: 'data' as const, data: event.data }
+        // Its own copy: the merge above edits it in place.
+        const payload = { ...event }
         const json = JSON.stringify({ t: 'push', sub: id, payload })
         if (queuedBytes(id) + Buffer.byteLength(json) > MAX_TERMINAL_QUEUED_BYTES) return repaint()
         enqueueLive({ t: 'push', sub: id, payload }, id, json)
