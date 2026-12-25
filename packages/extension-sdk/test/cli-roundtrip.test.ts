@@ -181,6 +181,22 @@ test('pack refuses an invalid manifest, naming the field and the fix', () => {
   assert.equal(run.status, 1)
   assert.match(run.stderr, /contributes\.panels\[0\]\.entry: names "dist\/notes\.js", which does not exist/)
 
+  // A hidden page's entry and a door's rail glyph are files that extension.json names too.
+  const base = validManifest()
+  const unshipped = writeExtensionFixture({
+    ...base,
+    contributes: {
+      ...(base.contributes as object),
+      doors: [{ id: 'all', title: 'All notes', entry: 'dist/notes.js', railIcon: 'rail.svg' }],
+      hiddenPages: [{ id: 'measure', entry: 'dist/measure.js' }],
+    },
+  })
+  const packed = runCli(['pack', unshipped, '--out', join(workDir, `packed-${fixtureCount++}`)])
+  assert.match(packed.stderr, /contributes\.hiddenPages\[0\]\.entry: names "dist\/measure\.js"/)
+  assert.match(packed.stderr, /contributes\.doors\[0\]\.railIcon: names "rail\.svg"/)
+  assert.equal(packed.status, 1)
+  assert.match(runCli(['sign', unshipped, '--key', keyPath]).stderr, /contributes\.hiddenPages\[0\]\.entry/)
+
   const empty = join(workDir, `extension-${fixtureCount++}`)
   mkdirSync(empty)
   const none = runCli(['pack', empty])

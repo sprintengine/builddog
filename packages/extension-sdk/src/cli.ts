@@ -28,10 +28,10 @@ import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
+import { declaredExtensionFiles } from './extension-files.js'
 import {
   EXTENSION_MANIFEST_FILENAME,
   EXTENSION_SIGNATURE_FILENAME,
-  EXTENSION_SURFACE_POINTS,
   parseExtensionManifest,
   type ExtensionManifest,
 } from './extension-manifest.js'
@@ -192,30 +192,6 @@ function readManifest(extensionDir: string): { manifestPath: string; manifest: E
   return { manifestPath, manifest: result.manifest }
 }
 
-/** Every file extension.json names: the worker, each surface's entry, the images. */
-function declaredFiles(manifest: ExtensionManifest): Array<{ path: string; file: string }> {
-  const files: Array<{ path: string; file: string }> = []
-  if (manifest.main) files.push({ path: 'main', file: manifest.main })
-  for (const point of EXTENSION_SURFACE_POINTS) {
-    manifest.contributes[point].forEach((surface, index) => {
-      // A surface panel has no entry: its worker draws it.
-      if (surface.entry !== undefined) files.push({ path: `contributes.${point}[${index}].entry`, file: surface.entry })
-    })
-  }
-  manifest.contributes.syntaxes.forEach((syntax, index) => {
-    files.push({ path: `contributes.syntaxes[${index}].path`, file: syntax.path })
-    if (syntax.configuration)
-      files.push({ path: `contributes.syntaxes[${index}].configuration`, file: syntax.configuration })
-  })
-  manifest.contributes.themes.forEach((theme, index) =>
-    files.push({ path: `contributes.themes[${index}].path`, file: theme.path }),
-  )
-  if (manifest.icon) files.push({ path: 'icon', file: manifest.icon })
-  if (manifest.cover) files.push({ path: 'cover', file: manifest.cover })
-  manifest.screenshots?.forEach((file, index) => files.push({ path: `screenshots[${index}]`, file }))
-  return files
-}
-
 function readSignature(extensionDir: string): ExtensionSignature | null {
   const path = join(extensionDir, EXTENSION_SIGNATURE_FILENAME)
   if (!existsSync(path)) return null
@@ -274,7 +250,7 @@ function pack(args: string[]): void {
   const sourceDir = resolve(extensionDir)
   const { manifest } = readManifest(sourceDir)
 
-  const missing: ThirdPartyManifestIssue[] = declaredFiles(manifest)
+  const missing: ThirdPartyManifestIssue[] = declaredExtensionFiles(manifest)
     .filter(({ file }) => !existsSync(join(sourceDir, file)))
     .map(({ path, file }) => ({ path, message: `names "${file}", which does not exist.` }))
   if (missing.length > 0) fail(`Files extension.json names are missing in ${sourceDir}:`, missing)
@@ -372,7 +348,7 @@ function signCommand(args: string[]): void {
   // as pack leaves them out, so the packed copy matches what was signed.
   const digests = computeModuleFileDigestsSync(root, { walk: 'pack' })
   if (!digests.ok) fail(`Files in ${root} cannot be signed:`, digests.issues)
-  const missing: ThirdPartyManifestIssue[] = declaredFiles(manifest)
+  const missing: ThirdPartyManifestIssue[] = declaredExtensionFiles(manifest)
     .filter(({ file }) => digests.files[file] === undefined)
     .map(({ path, file }) => ({ path, message: `names "${file}", which is not in the extension.` }))
   if (missing.length > 0) fail(`Files extension.json names are missing in ${root}:`, missing)
