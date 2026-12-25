@@ -41,10 +41,13 @@ export function useChatImages(
   const served = offers.stepPictures;
   const { workspaceId, agentId } = key;
   return useMemo(
-    () => (served && api ? {
+    () =>
+      served && api
+        ? {
             load: (toolUseId, image) =>
               api.picture({ workspaceId, agentId, toolUseId, ...(image === undefined ? {} : { image }) }),
-          } : null),
+          }
+        : null,
     [served, api, workspaceId, agentId],
   );
 }
@@ -101,12 +104,13 @@ export function useLoadedPicture(
   key: string | null,
   load: (() => Promise<LoadedPictureFile>) | null,
 ): { uri: string | null; problem: ConversationImageProblem | null } {
-  const [state, setState] = useState(() => ({
+  const known = () => ({
     key,
     uri: key ? (knownFiles.get(key) ?? null) : null,
     problem: key ? (knownProblems.get(key) ?? null) : null,
-  }));
-  const current = state.key === key ? state : { key, uri: key ? (knownFiles.get(key) ?? null) : null, problem: key ? (knownProblems.get(key) ?? null) : null };
+  });
+  const [state, setState] = useState(known);
+  const current = state.key === key ? state : known();
   useEffect(() => {
     if (!key || !load || current.uri || current.problem) return;
     let live = true;
