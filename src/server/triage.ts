@@ -3,7 +3,10 @@ import { readdir, readFile } from 'node:fs/promises'
 import { arch, homedir, release } from 'node:os'
 import { join, posix, win32 } from 'node:path'
 
+import { agentPolicyRefusal, withPolicyAgentEnv } from '../main/agent-policy'
 import { redactSecrets } from '../main/redact-secrets'
+import { policyPermissionCap } from '../shared/policy/policy-limits'
+import { machinePolicy } from './policy/machine-policy'
 import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from './platform/agent-config-dirs'
 import { copy } from '../shared/copy'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
@@ -145,6 +148,30 @@ export function triageFacts(studioVersion: string): TriageFacts {
   return { studioVersion, node: process.versions.node, platform: process.platform, osRelease: release(), arch: arch() }
 }
 
+// The flags that hold each agent to asking before every change. Triage names no
+// permission level of its own, and a launch that names none starts at the
+// strictest one under any cap (`capPermissionPreset`).
+const ASKS_FIRST: Readonly<Record<TriageAgent, readonly string[]>> = {
+  claude: ['--permission-mode', 'default'],
+  codex: ['--ask-for-approval', 'on-request', '--sandbox', 'read-only'],
+}
+
+/** How triage starts the agent under this machine's managed policy, or why the policy refuses it. */
+export function triageLaunch(
+  agent: TriageAgent,
+  prompt: string,
+  env: NodeJS.ProcessEnv,
+): { ok: true; args: string[]; env: NodeJS.ProcessEnv } | { ok: false; message: string } {
+  const cli = agent === 'claude' ? 'claude-code' : 'codex'
+  const refused = agentPolicyRefusal(cli)
+  if (refused) return { ok: false, message: refused }
+  return {
+    ok: true,
+    args: [...(policyPermissionCap(machinePolicy()) ? ASKS_FIRST[agent] : []), prompt],
+    env: withPolicyAgentEnv(cli, env),
+  }
+}
+
 /**
  * Gather and either print the prompt or start the agent with it, in this
  * terminal. Resolves with the exit code.
@@ -167,15 +194,22 @@ export async function runTriage(input: {
     input.write(`${prompt}\n`)
     return 0
   }
+  // The agent uses its config folder in BuildDog's setup, as every agent
+  // that BuildDog starts does.
+  const runtimeCli = input.agent === 'claude' ? 'claude-code' : 'codex'
+  const launch = triageLaunch(input.agent, prompt, {
+    ...process.env,
+    ...prepareAgentConfigLaunchEnv(runtimeCli, localAgentConfigContext(home)),
+  })
+  if (!launch.ok) {
+    input.write(`${launch.message}\n`)
+    return 1
+  }
   // The prompt is the agent's first message, as an argument: both CLIs take
   // one and open their interactive session on it. Never through a shell,
   // which would read the log's text as a command line.
   return new Promise<number>((resolve) => {
-    // The agent uses its config folder in BuildDog's setup, as every agent
-    // that BuildDog starts does.
-    const runtimeCli = input.agent === 'claude' ? 'claude-code' : 'codex'
-    const env = { ...process.env, ...prepareAgentConfigLaunchEnv(runtimeCli, localAgentConfigContext(home)) }
-    const child = spawn(input.agent, [prompt], { stdio: 'inherit', env })
+    const child = spawn(input.agent, launch.args, { stdio: 'inherit', env: launch.env })
     child.once('error', (error) => {
       input.write(`${copy.server.triage.couldNotStart(input.agent, error.message)}\n`)
       resolve(1)
