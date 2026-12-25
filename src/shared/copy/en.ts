@@ -14622,7 +14622,6 @@ export const en = {
       failedToReplayMissedWorkspace: 'Failed to replay missed workspace sync events after a sequence gap.',
       workspaceSyncReplayAfterSequence: (previousSequence: unknown, sequence: unknown) =>
         `Lost workspace sync between updates ${previousSequence} and ${sequence}.`,
-      failedToReadTheWorkspace: 'Failed to read the workspace sync snapshot after replay recovery.',
       workspaceSyncAPIIsUnavailable: 'Workspace sync API is unavailable; skipped noncontiguous workspace sync event.',
       failedToReadTheWorkspace2: 'Failed to read the workspace sync snapshot after a reconnect.',
       workspaceSyncEventApplicationFailed: 'Workspace sync event application failed.',

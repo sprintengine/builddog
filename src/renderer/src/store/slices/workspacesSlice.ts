@@ -50,6 +50,8 @@ import { copy } from '../../../../shared/copy'
 import { defaultAgent, defaultEditorState, pickWorkspaceAgentName } from './agentsSlice'
 import { defaultWorkspaceWorktreeState, releaseWorktreeEntriesOwnedBy } from './worktreesSlice'
 import {
+  getCurrentWorkspaceWindowIdForSlice,
+  PRIMARY_WORKSPACE_WINDOW_ID,
   workspaceSyncClient,
   type ChatViewOpenedApply,
   type ChatViewClosedApply,
@@ -98,20 +100,8 @@ function thisWindowSpeaksFor(state: WorkspacesSliceCarrier, workspaceId: Workspa
 }
 // TerminalSessionSnapshot is a global ambient type from src/renderer/src/env.d.ts.
 
-const PRIMARY_WORKSPACE_WINDOW_ID: WorkspaceWindowId = 'primary'
-
-// This renderer's own window id, derived from the URL like workspaceStore and
-// workspaceSyncClient. Used to decide whether a move targets this renderer's
-// window (refocus the moved workspace) or another window (keep global active on
-// the window this renderer displays). Guarded for the non-DOM test environment.
-export function getCurrentWorkspaceWindowIdForSlice(): WorkspaceWindowId {
-  if (typeof window === 'undefined') return PRIMARY_WORKSPACE_WINDOW_ID
-  try {
-    return new URL(window.location.href).searchParams.get('windowId')?.trim() || PRIMARY_WORKSPACE_WINDOW_ID
-  } catch {
-    return PRIMARY_WORKSPACE_WINDOW_ID
-  }
-}
+// Where the callers outside the store read this window's id.
+export { getCurrentWorkspaceWindowIdForSlice }
 
 /** Whether a record field still holds what a change set it to: its marks are compared by value. */
 function sameField(held: unknown, asked: unknown): boolean {

@@ -1,3 +1,4 @@
+import { errorMessage as errorText } from '../../../shared/errors'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { logPerfEvent } from '../utils/perfDiagnostics'
 import { isWindowVisible, onWindowVisibilityChange } from '../utils/windowActivity'
@@ -254,13 +255,13 @@ async function refreshGitStatusSubscription(
         cause,
         repoRoot: subscription.repoRoot,
         elapsedMs: Math.round(performance.now() - startedAt),
-        message: error instanceof Error ? error.message : String(error),
+        message: errorText(error),
         subscriberCount: subscription.subscribers.size,
       })
       subscription.status = null
       subscription.directoryStatus = {}
       subscription.signature = ''
-      subscription.errorMessage = error instanceof Error ? error.message : String(error)
+      subscription.errorMessage = errorText(error)
       notifyGitStatusSubscribers(subscription)
     } finally {
       subscription.refreshPromise = null

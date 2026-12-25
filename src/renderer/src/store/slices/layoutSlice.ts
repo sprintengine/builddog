@@ -1,8 +1,7 @@
 import type { IJsonModel } from 'flexlayout-react'
-import { workspaceSyncClient } from '../workspaceSyncClient'
+import { getCurrentWorkspaceWindowIdForSlice, workspaceSyncClient } from '../workspaceSyncClient'
 import type { Workspace, WorkspaceId, WorkspaceWindowState } from '../../../../shared/workspace'
 import { chatViewOfWorkspace, type WindowChatView } from '../windowChatViews'
-import { getCurrentWorkspaceWindowIdForSlice } from './workspacesSlice'
 
 // A chat's layout lives on its view (`chatViews`, by key); the layout slice
 // owns the layout-mutation action (updateLayout).

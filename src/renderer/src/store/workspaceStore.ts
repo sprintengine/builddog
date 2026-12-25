@@ -17,11 +17,7 @@ import { clampSidebarWidth } from '../components/workspace/sidebarWidth'
 import { normalizeChatRowLayout } from '../components/workspace/sidebar/chatRowLayout'
 import { createWorkspacePaneSlice, type WorkspacePaneSliceActions } from './slices/workspacePaneSlice'
 import { createFocusedAgentSlice, type FocusedAgentSlice } from './slices/focusedAgentSlice'
-import {
-  createWorkspacesSlice,
-  getCurrentWorkspaceWindowIdForSlice,
-  type WorkspacesSlice,
-} from './slices/workspacesSlice'
+import { createWorkspacesSlice, type WorkspacesSlice } from './slices/workspacesSlice'
 import { createLayoutSlice, type LayoutSlice } from './slices/layoutSlice'
 import { createAgentsSlice, type AgentsSlice, defaultAgent } from './slices/agentsSlice'
 import { createWorktreesSlice, type WorktreesSlice } from './slices/worktreesSlice'
@@ -37,6 +33,7 @@ import { isPlaceholderAgentName } from '../utils/agentNames'
 import { applyAgentPatch, applyWorkspaceFieldsPatch } from '../../../shared/workspace-sync'
 import {
   configureWorkspaceSyncClient,
+  getCurrentWorkspaceWindowIdForSlice,
   workspaceSyncClient,
   type AgentTerminalLaunchStateApply,
   type AgentTerminalSessionApply,

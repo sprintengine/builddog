@@ -11,6 +11,7 @@
 // The lists follow status: main prunes on every read, so this refreshes
 // whenever the tree is re-read (`useGitTreeRevision`) rather than polling.
 
+import { errorMessage } from '../../../shared/errors'
 import { useCallback, useEffect, useState } from 'react'
 import {
   activeChangelist as pickActive,
@@ -90,7 +91,7 @@ async function runChangelistCall(
     return {
       ok: false,
       changelists: subscription.lists,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     }
   }
 }
