@@ -1,4 +1,4 @@
-import { remoteControlRefusal } from '../../../server/policy/remote-control-policy'
+import { pairedMachinesRefusal, remoteControlRefusal } from '../../../server/policy/remote-control-policy'
 import { join } from 'node:path'
 
 import type { McpConnectionContext, McpToolRegistration } from '../../../shared/modules/mcp-tools'
@@ -1044,7 +1044,11 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
       // machine would use, which is the convention the other machines follow.
       // A scan works with the local listener off — you can look for somewhere
       // to connect to without having opened your own door.
-      return peerScanner.scan({ port: loadSettings().port })
+      const port = loadSettings().port
+      const refused = pairedMachinesRefusal()
+      if (refused)
+        return Promise.resolve({ tailscaleAvailable: false, unavailableReason: refused, probedPort: port, peers: [] })
+      return peerScanner.scan({ port })
     },
 
     resolvePeerName(address): Promise<string | null> {

@@ -83,7 +83,12 @@ for them. Each goes only where the person pointed it.
   CLIs may run, `limits.agents.env` pins their environment, and
   `limits.agentTelemetry.enabled: false` starts each one with the switches that
   turn its telemetry off. Only some CLIs document such a switch, and
-  docs/managed-policy.md says which.
+  docs/managed-policy.md says which. BuildDog also starts a CLI by itself, with
+  no chat open in front of the person: to write the title of a chat, to ask
+  which models the CLI offers, and to ask Claude Code and Codex where the
+  account's usage limits stand when the person looks at them. The request for a
+  title sends the text that the title is written from. Reading the usage limits
+  sends no message.
 - **MCP servers.** BuildDog writes the MCP servers that the person chose into
   each CLI's configuration, and the CLI connects to them. BuildDog itself does
   not connect to them.
@@ -93,8 +98,10 @@ for them. Each goes only where the person pointed it.
   documents. The policy's allow list keeps a CLI from being installed in a
   container or started.
 - **Container chats.** The container image comes from
-  `ghcr.io/sprintengine/builddog-container`, or is built from a Node image
-  pinned by digest. Inside it, the agents are installed from npm at pinned
+  `ghcr.io/sprintengine/builddog-container`, or is built on this machine from a
+  Node image pinned by digest. That build downloads packages from Debian, and
+  GitHub's CLI from its releases on `github.com`, whose SHA-256 is checked.
+  Inside the container, the agents are installed from npm at pinned
   versions, Cursor and Kimi Code from the vendors' versioned downloads with
   their published SHA-256 checked, and Muse from the vendor's script, because
   that vendor publishes no versioned build. Policy:
@@ -105,8 +112,16 @@ for them. Each goes only where the person pointed it.
   Google, whose SHA-256 is checked. The browser in it then connects to whatever
   sites the agents and the person open. When a dog bot uses a key for a web API
   that the person gave it, the desktop itself makes that request, over https and
-  only to the sites that the person saw on the card. Policy:
-  `limits.longLivedAgents.enabled: false`.
+  only to the sites that the person saw on the card. When the person turns it
+  on, dog bots also read, start and write to chats on the machines that this
+  one reaches, over the same connections as the rest of the app. Policy:
+  `limits.longLivedAgents.enabled: false`, or
+  `limits.longLivedAgents.workWithChats: false` for the other chats alone.
+- **Web requests with a secret.** An agent in any chat can ask the person for a
+  password or a key to use on named websites. If the person gives it, BuildDog
+  makes the agent's requests to those sites itself, over https and only to the
+  sites that the person saw on the card. The agent never sees the value, which
+  is kept for 24 hours at most. No policy key turns this off.
 - **WSL and SSH machines.** BuildDog downloads Node.js from `nodejs.org` for the
   server that it installs there, at a pinned version whose SHA-256 is checked,
   and connects over the person's own SSH configuration.
@@ -119,22 +134,44 @@ for them. Each goes only where the person pointed it.
   the person's own `gh`, which keeps checking the open ones every one to ten
   minutes while their chats are recent. The token is never put into an agent's
   environment by BuildDog.
+- **Installing GitHub's CLI.** When the person asks for it in setup, BuildDog
+  installs `gh` with Homebrew. Without Homebrew, it asks `api.github.com` for
+  the latest release and downloads it from `github.com`, and checks it against
+  the checksums that GitHub publishes.
 - **Git.** Fetch, pull and push run on the remotes of the person's own
   repositories, when the person or an agent asks.
+- **A project's knowledge base on GitHub.** When the person chooses a repository
+  as a project's knowledge base, BuildDog clones it from `github.com` with the
+  person's own `gh` or git credentials, and pulls it before a chat in that
+  project starts. No policy key turns this off.
 - **The browser pane.** It loads the sites that the person or an agent opens,
   like a browser does. Policy: `limits.browser.enabled: false`.
 - **Extensions.** An extension that runs a worker runs as a program of its own
   and can reach the network. Extensions that only draw a panel reach nothing
   outside BuildDog. An extension's calls to GitHub and to services whose keys
   it stores go through BuildDog, which holds the token and sends it only to the
-  host that the key was saved for. Policy: `limits.extensions` (off, an allow
-  list, catalogue only, no development loading, no workers).
+  host that the key was saved for. The files of an extension are fetched with
+  git from the repository that its catalogue entry names, when it is installed
+  and when it updates. A mirror of the catalogue moves the lists and not these
+  files, unless its entries name other repositories. Policy: `limits.extensions`
+  (off, an allow list, catalogue only, no development loading, no workers).
 - **Remote control.** When the person turns it on, BuildDog reaches paired
   machines over the tailnet with each machine's device token, checks every five
   minutes that they can be reached while a window is looking, lists the
   tailnet's machines through the `tailscale` command, and reads the paired
-  machines' usage counts for the usage page. Policy:
-  `limits.remoteControl.enabled: false`.
+  machines' usage counts for the usage page. A window opens the paired
+  machines' chats over the same connection. Policy:
+  `limits.remoteControl.enabled: false`, which stops everything in this point
+  and in the next two.
+- **Settings shared with the home machine.** When the person has chosen one of
+  their paired desktops as the home machine, each of the others compares its
+  settings with it and copies what changed, in both directions. That covers
+  the person's preferences and the setup files of the agent CLIs:
+  instructions, skills, hooks and MCP servers, with any keys that those files
+  hold. Each desktop has a switch to keep its own settings.
+- **Moving a chat to another machine.** When the person moves a chat to another
+  of their paired machines, its transcript, its pictures and its git work go to
+  that machine.
 - **Dependencies of a worktree.** When a project has opted in, BuildDog runs the
   project's own package manager to install dependencies in a new worktree.
 

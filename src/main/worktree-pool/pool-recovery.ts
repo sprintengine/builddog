@@ -110,6 +110,7 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
             detail: copy.main.worktreePool.poolRecovery.theAppStoppedDuringAn,
             changedPaths: null,
             branch: entry.branch,
+            leaseBranch: slot.held?.leaseBranch ?? null,
             since: ctx.now(),
           }
           slot.op = null
@@ -194,6 +195,7 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
               detail: copy.main.worktreePool.poolRecovery.foundInThePoolContainer,
               changedPaths: null,
               branch: entry.branch,
+              leaseBranch: null,
               since: ctx.now(),
             },
     }

@@ -20,6 +20,7 @@ type ViewOptions = {
   version?: string
   development?: boolean
   killed?: boolean
+  policyBlocked?: boolean
   signature?: ThirdPartyModuleView['signature']
 }
 
@@ -32,6 +33,7 @@ function view(key: string, options: ViewOptions = {}): ThirdPartyModuleView {
     signature: options.signature ?? 'unsigned',
     launch: { status: 'runs_worker', hasMainEntry: true, expectedToLoad: true },
     ...(options.development ? { development: { folder: `/Users/dev/${id}`, overrides: false } } : {}),
+    ...(options.policyBlocked ? { policyBlocked: true } : {}),
     ...(options.killed ? { killed: { reason: 'unsafe' } } : {}),
   } as unknown as ThirdPartyModuleView
 }
@@ -46,6 +48,7 @@ test('what a container is given: installed, switched on and approved on the desk
     view('local.waiting', { approval: { state: 'pending', fingerprint: 'sha256-new' } }),
     view('local.draft', { development: true }),
     view('local.killed', { killed: true }),
+    view('acme.blocked', { policyBlocked: true }),
     view('local.broken', { signature: 'invalid' }),
     view('local.builddog-tools'),
     view('acme.notes'),
@@ -123,7 +126,11 @@ test('what is done in a container: copy what differs, approve what waits as appr
 
 function setup(
   inContainer: (installed: string) => ThirdPartyModuleView,
-  options: { there?: ThirdPartyModuleView[]; carriedBefore?: string[] } = {},
+  options: {
+    there?: ThirdPartyModuleView[]
+    carriedBefore?: string[]
+    here?: ThirdPartyModuleView[]
+  } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), 'carry-'))
   mkdirSync(join(root, 'local.tasks', 'dist'), { recursive: true })
@@ -134,7 +141,9 @@ function setup(
   const remembered: string[][] = []
   const desktop = {
     request: async (method: string) =>
-      method === 'extension.installed' ? { machine: 'mac-mini', modules: [view('local.tasks')] } : { modules: [] },
+      method === 'extension.installed'
+        ? { machine: 'mac-mini', modules: options.here ?? [view('local.tasks')] }
+        : { modules: [] },
   }
   const appended: Buffer[] = []
   const container = {
@@ -240,4 +249,17 @@ test("a desktop whose server is not connected carries nothing, and the container
   })
   await extensions.carry('0123456789abcdef')
   assert.match(logged[0] ?? '', /not connected/u)
+})
+
+test('an extension that the policy blocks later is switched off in the container at the next carry', async () => {
+  const { extensions, calls } = setup(() => view('local.notes'), {
+    here: [view('acme.notes', { policyBlocked: true })],
+    there: [view('local.notes')],
+    carriedBefore: ['local.notes'],
+  })
+  await extensions.carry('0123456789abcdef')
+  assert.deepEqual(
+    calls.slice(2).map(([method, params]) => [method, params.moduleId, params.enabled]),
+    [['extension.setEnabled', 'local.notes', false]],
+  )
 })

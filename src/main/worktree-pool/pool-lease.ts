@@ -805,6 +805,16 @@ async function catchUpHolding(
 }
 
 /**
+ * Whether a held slot's work is that of the chat whose record names `branch`:
+ * it was held from that chat's lease, whatever its agent had checked out by
+ * then, or with that branch checked out (a chat opened on a held worktree
+ * records the branch that it found there).
+ */
+function heldFor(slot: SlotRecord, branch: string): boolean {
+  return slot.state === 'held' && (slot.held?.leaseBranch === branch || slot.held?.branch === branch)
+}
+
+/**
  * Give a returned slot back to the chat it was returned from, on the
  * chat's own branch, at the path the chat records: a settled chat reopened
  * after the cleanup handed its worktree back, or a chat whose slot was given
@@ -816,9 +826,10 @@ async function catchUpHolding(
  * ({@link recreateAtReservedPath}): the chat's records and its CLI's
  * sessions name that path, so the chat comes back to it, not to another.
  *
- * Only an idle slot can be reclaimed. One leased to another agent since, or
- * held with someone's changes, is refused with the reason; a branch that no
- * longer exists is refused for good.
+ * An idle slot can be reclaimed, and so can one held with this chat's own
+ * work ({@link heldFor}). One leased to another agent since, or held with
+ * someone else's changes, is refused with the reason; a branch that no longer
+ * exists is refused for good.
  */
 export async function reclaim(
   ctx: PoolContext,
@@ -868,22 +879,23 @@ export async function reclaim(
   }
   if (began.kind === 'refused') {
     const other = began.other
-    // Held with the chat's own branch still checked out (a return that found
-    // its work uncommitted): that is this chat's worktree, as it left it, and
-    // the chat opens on it so the work can be committed or discarded there.
+    // Held from this chat's lease, or with its branch checked out (a return
+    // that found its work uncommitted), and still on the branch it was held
+    // on: that is this chat's worktree, as it left it, and the chat opens on
+    // it so the work can be committed or discarded there.
     // It is leased to the chat again, so the Worktree manager no longer offers
     // to discard or return a folder the open chat works in, and the chat's
     // own return later holds it again if the work is still uncommitted.
-    if (other.state === 'held' && other.held?.branch === branch) {
+    if (heldFor(other, branch)) {
       const taken = await ctx.withPool(pool, async () => {
-        if (other.state !== 'held' || other.held?.branch !== branch || pool.busy.has(other.id)) return false
+        if (!heldFor(other, branch) || pool.busy.has(other.id)) return false
         pool.busy.add(other.id)
         return true
       })
       if (taken) {
         try {
           const status = await readSlotStatus(ctx.git, other.path)
-          if (status.ok && status.status.branch === branch) {
+          if (status.ok && status.status.branch !== null && status.status.branch === other.held?.branch) {
             await ctx.git(pool.record.repoRoot, ['worktree', 'unlock', other.path])
             const locked = await lockAgentWorktree(pool.record.repoRoot, other.path, input.owner, ctx.git)
             if (!locked.ok) ctx.log(`${other.path}: could not lock (${tail(locked.message)}); reclaiming anyway`)

@@ -245,6 +245,10 @@ were settled:
   and all. Leases take the least recently used idle slot, so a just-settled
   chat's slot is the last to go to someone else; if it has gone, the chat is
   told why.
+  A slot held with the chat's uncommitted work opens for that chat as it was
+  left. The held record keeps the branch of the lease beside the one that was
+  checked out, since an agent may have switched, and the chat's record names
+  the lease's.
 - **Pool size.** Up to three idle slots per repository are kept (setting
   `keepIdle`); a return beyond that removes the least recently used. A
   repository's pool holds at most `maxSlots` (default 12, at most 32), leased

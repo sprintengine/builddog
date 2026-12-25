@@ -121,8 +121,9 @@ export function createAutomationService(options: AutomationServiceOptions) {
   let studioHost: TailnetStudioHost | null = null
   let containerRelay: TailnetContainerRelay | null = null
   // The outbound half. Independent of the listener above: driving
-  // another machine does not require having opened your own door, and a build
-  // with remote control off can still be a Mesh client.
+  // another machine does not require having opened your own door, so a machine
+  // whose person has remote control off can still be a Mesh client. One whose
+  // managed policy turns remote control off cannot (tailnet-mesh-service.ts).
   let mesh: TailnetMeshService | null = null
 
   // The loopback HTTP door to the same gateway (mcp-http-server.ts), for an

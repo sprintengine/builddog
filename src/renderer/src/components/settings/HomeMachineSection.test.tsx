@@ -185,6 +185,11 @@ test.each<[string, Partial<HomeMachineWaiting>, string[]]>([
     ],
   ],
   [
+    'not allowed by the policy',
+    { reason: 'away', count: 1, items: named('Dictation'), message: 'Acme has turned off remote control.' },
+    ['Acme has turned off remote control.', 'Changes to Dictation are waiting.'],
+  ],
+  [
     'the home machine is too old',
     { reason: 'needs_update', count: 1, items: named('Dictation') },
     ['BuildDog on mac-mini is too old to share settings', 'Update it there. Changes to Dictation are waiting.'],

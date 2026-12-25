@@ -14,6 +14,7 @@ import { LastKnownBanner } from './lastKnownBanner'
 
 const ROUTE = 'ssh:m_box'
 let state: EnvironmentEntry['connection']['state'] = 'offline'
+let refusal: string | null = null
 const environmentsRetry = vi.fn(async () => undefined)
 let root: Root | null = null
 let host: HTMLElement | null = null
@@ -26,7 +27,7 @@ const entries = (): EnvironmentEntry[] =>
       routes: [{ kind: 'ssh', machine: 'm_box' }],
       machine: {},
       descriptor: null,
-      connection: { state, detail: null, lastReachedAt: null },
+      connection: { state, detail: refusal, lastReachedAt: null, ...(refusal ? { notAllowed: true } : {}) },
       compatibility: {},
     },
   ] as unknown as EnvironmentEntry[]
@@ -34,6 +35,7 @@ const entries = (): EnvironmentEntry[] =>
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   resetEnvironmentsForTests()
+  refusal = null
   environmentsRetry.mockClear()
   Object.assign(window, {
     api: { environmentsList: async () => entries(), onEnvironmentsChanged: () => () => undefined, environmentsRetry },
@@ -96,4 +98,12 @@ test('a conversation saved yesterday is said so mid-sentence', async () => {
   expect((await draw(yesterday.getTime())).textContent).toContain(
     `as of yesterday ${formatClockTime(yesterday.getTime())}.`,
   )
+})
+
+test('a machine that the managed policy forbids says so, with no Reconnect', async () => {
+  state = 'offline'
+  refusal = 'Acme has turned off remote control on this machine.'
+  const shown = await draw(Date.now() - 60_000)
+  expect(shown.textContent).toContain(`${refusal} Showing the conversation as of`)
+  expect(shown.textContent).not.toContain('Reconnect')
 })

@@ -162,14 +162,23 @@ function installedModule(
   ctx: ExtensionStandingContext,
 ): InstalledModule {
   const publisher = parseExtensionInstallKey(folderName)!.publisher
-  return {
-    key: folderName,
-    publisher,
-    manifest: capabilityManifestOf(folderName, publisher, extension),
-    extension,
-    moduleRoot,
-    standing: classifyExtension(moduleRoot, folderName, extension, ctx),
-  }
+  return heldToPolicy(
+    {
+      key: folderName,
+      publisher,
+      manifest: capabilityManifestOf(folderName, publisher, extension),
+      extension,
+      moduleRoot,
+      standing: classifyExtension(moduleRoot, folderName, extension, ctx),
+    },
+    ctx,
+  )
+}
+
+/** An extension whose standing says so when the managed policy does not allow it. */
+function heldToPolicy(module: InstalledModule, ctx: ExtensionStandingContext): InstalledModule {
+  const policyBlocked = ctx.blockedByPolicy?.(module)
+  return policyBlocked ? { ...module, standing: { ...module.standing, policyBlocked } } : module
 }
 
 /** One development folder as read now: its extension and how it stands, or why it holds none. */
@@ -251,7 +260,7 @@ export function withDevelopmentFolders(
       development: { order, overrides: at >= 0 },
     }
     if (at >= 0) modules.splice(at, 1)
-    modules.push(module)
+    modules.push(heldToPolicy(module, ctx))
   })
   return { modules, rejected: refused }
 }

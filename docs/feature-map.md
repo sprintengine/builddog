@@ -1131,7 +1131,10 @@ the view and its key in `src/shared/chat-views.ts`, the registry's views and the
 `reconcileRemovedEnvironments` in `src/renderer/src/studio/environmentOwnedData.ts`). Opening any machine's chat by its address:
 `openEnvironmentChatAt` in `src/renderer/src/components/workspace/WorkspaceManager.tsx`; a view's tabs from the agents its
 machine lists in `src/renderer/src/components/workspace/otherMachines/listedChatAgents.ts`, and the heal of a paired view's
-own panes into agent tabs (`layoutHealedOwnChatTabs`) in `src/renderer/src/utils/modelRegistry.ts`. Doc:
+own panes into agent tabs (`layoutHealedOwnChatTabs`) in `src/renderer/src/utils/modelRegistry.ts`. A chat's open tools are
+saved with its layout (`updateLayout` in `src/renderer/src/store/slices/layoutSlice.ts`, and
+`src/renderer/src/store/saveToolChanges.ts` for a change that moves no tab); a terminal tab that is read back is drawn by
+`src/renderer/src/components/workspace/pane/PaneTerminal.tsx`. Doc:
 `docs/data-folder.md`. Tests: `src/shared/chat-views.test.ts`,
 `src/main/workspace-sync-service.test.ts`, `src/renderer/src/store/workspaceSyncClient.test.ts`,
 `src/renderer/src/components/workspace/WorkspaceLayout.pairedView.test.tsx`.

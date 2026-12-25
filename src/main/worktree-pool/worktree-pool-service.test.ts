@@ -12,11 +12,13 @@ import { lockAgentWorktree, setAgentWorktreeLockProfile } from '../agent-worktre
 import { createGitWorktree, removeGitWorktree, restoreGitWorktree } from '../git'
 import { listGitWorktrees } from '../git-worktree-list'
 import { installWorktreePool } from './active-pool'
+import { createChatFolderGuard } from './chat-folder-guard'
 import { createDependencyInstaller, DEPENDENCY_INSTALL_RECORD, installDependencyInstaller } from './dependency-install'
 import { databaseWith, testDatabaseAt } from '../../../tests/studio-database'
 import { acquireInstanceLock, createPoolStore, POOL_RECORD_VERSION, poolIdFor, type PoolRecord } from './pool-store'
 import { agentLeaseKey } from '../../shared/ipc/worktree-pool'
 import type { McpConnectionContext } from '../../shared/modules/mcp-tools'
+import { packWork, unpackWork } from '../../server/chat-transfer/transfer-git'
 import { bindGatewayConversation } from '../../server/tools/client-tool-gateway'
 import { defaultSlotGitRunner, parseSlotStatus, type SlotGitRunner } from './slot-git'
 import type { MeasureDiskUsage } from './disk-usage'
@@ -2324,6 +2326,97 @@ test('a slot held with its chat’s uncommitted work opens for that chat, and fo
 
   // Returned again with the work still uncommitted, it is held again.
   await returnAll(harness)
+  assert.equal((await slotAt(harness, 'app-01')).state, 'held')
+  assert.equal(await readFile(join(chat.path, 'wip.txt'), 'utf8'), 'unsaved\n')
+})
+
+/** The last word before a turn, for a chat whose record names `path` and `branch`. */
+function guardFor(harness: Harness, path: string, branch: string) {
+  const guard = createChatFolderGuard({
+    pool: () => harness.service,
+    chat: () => ({ folderPath: path, worktree: { branch, repoRoot: repo } }),
+    restore: restoreGitWorktree,
+  })
+  return () => guard({ workspaceId: 'ws-1', workspaceRoot: path })
+}
+
+/** A settled chat's held slot: its agent switched from the lease's branch to `feat/x`, and left work uncommitted. */
+async function heldOnAnotherBranch(harness: Harness) {
+  installWorktreePool(harness.service)
+  const chat = await lease(harness, 'chat')
+  await git(chat.path, 'switch', '-q', '-c', 'feat/x')
+  await writeFile(join(chat.path, 'wip.txt'), 'unsaved\n')
+  await returnAll(harness)
+  const slot = await slotAt(harness, 'app-01')
+  assert.equal(slot.state, 'held')
+  assert.equal(slot.held?.branch, 'feat/x')
+  return chat
+}
+
+test('a settled chat whose agent switched branches is reopened on its uncommitted work, after a restart too', async () => {
+  const first = makeService()
+  const chat = await heldOnAnotherBranch(first)
+  await first.service.shutdown()
+  // What the slot remembers of its lease is in the record, not in memory.
+  const harness = makeService()
+  installWorktreePool(harness.service)
+  // Looked at again while still dirty, it stays held for the same chat.
+  await returnAll(harness)
+  assert.equal((await slotAt(harness, 'app-01')).state, 'held')
+
+  assert.deepEqual(await guardFor(harness, chat.path, 'agent/chat')(), { ok: true })
+  assert.equal(await readFile(join(chat.path, 'wip.txt'), 'utf8'), 'unsaved\n')
+  assert.equal(await git(chat.path, 'symbolic-ref', '--short', 'HEAD'), 'feat/x', 'the tree stays as the chat left it')
+  const slot = await slotAt(harness, 'app-01')
+  assert.equal(slot.state, 'leased')
+  assert.equal(slot.lease?.branch, 'agent/chat')
+  await harness.service.shutdown()
+})
+
+test('a chat that was moved away and back opens in its held worktree when its agent had switched branches', async () => {
+  const harness = makeService()
+  installWorktreePool(harness.service)
+  const chat = await lease(harness, 'chat')
+  await git(chat.path, 'switch', '-q', '-c', 'feat/x')
+  await writeFile(join(chat.path, 'wip.txt'), 'unsaved\n')
+  const bundle = join(caseDir, 'move.bundle')
+  const { root, ...work } = await packWork({ folder: chat.path, id: 'move', outFile: bundle })
+  // The chat that was left behind is settled, and a sweep finds its worktree unused.
+  await returnAll(harness)
+  assert.equal((await slotAt(harness, 'app-01')).state, 'held')
+
+  const back = await unpackWork({
+    projectFolder: repo,
+    id: 'move',
+    bundle,
+    work,
+    worktreePath: join(caseDir, 'not-made'),
+    left: [{ path: root, branch: work.branch, tip: work.tip, tree: work.tree }],
+    owner: 'agent-back',
+  })
+  assert.equal(back.reused, true)
+  // The chat that arrives keeps the record of the one that left, which names the lease's branch.
+  assert.deepEqual(await guardFor(harness, chat.path, 'agent/chat')(), { ok: true })
+  assert.equal(await readFile(join(chat.path, 'wip.txt'), 'utf8'), 'unsaved\n')
+  assert.equal((await slotAt(harness, 'app-01')).state, 'leased')
+})
+
+test('a held worktree is never given to an earlier chat of the same slot, nor once its branch was changed', async () => {
+  const harness = makeService()
+  installWorktreePool(harness.service)
+  const earlier = await lease(harness, 'earlier')
+  await returnAll(harness)
+  const chat = await heldOnAnotherBranch(harness)
+  assert.equal(chat.path, earlier.path, 'the slot was reused')
+
+  const refused = await guardFor(harness, chat.path, 'agent/earlier')()
+  assert.equal(refused.ok, false)
+  assert.match(refused.ok ? '' : refused.message, /still has unsaved changes/)
+  assert.equal((await slotAt(harness, 'app-01')).state, 'held')
+
+  // Someone took the tree to another branch while it was held: it is no longer as the chat left it.
+  await git(chat.path, 'switch', '-q', '-c', 'someone/else')
+  assert.equal((await guardFor(harness, chat.path, 'agent/chat')()).ok, false)
   assert.equal((await slotAt(harness, 'app-01')).state, 'held')
   assert.equal(await readFile(join(chat.path, 'wip.txt'), 'utf8'), 'unsaved\n')
 })

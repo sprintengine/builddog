@@ -7,11 +7,13 @@ import {
   readInstallRecordsSync,
   readKillListCacheSync,
 } from '../../server/extensions/catalogue/catalogue-files'
+import { installedExtensionBlock } from '../../server/extensions/extension-policy'
 
 // Everything an installed extension's standing is decided against, read fresh
 // from this machine: the person's approvals, the trusted publisher keys, and
-// the development folders registered here, the kill list, and where each was
-// installed from (an install nobody watched asks the person).
+// the development folders registered here, the kill list, where each was
+// installed from (an install nobody watched asks the person), and the
+// machine's managed policy.
 // One reader, so no caller can classify an extension against part of it.
 export function readExtensionStandingContextSync(dataDir: string): ExtensionStandingContext {
   const installs = readInstallRecordsSync(dataDir)
@@ -28,5 +30,6 @@ export function readExtensionStandingContextSync(dataDir: string): ExtensionStan
         record.origin.kind === 'catalogue' && record.origin.catalogue === OFFICIAL_CATALOGUE ? 'official' : 'other',
       ]),
     ),
+    blockedByPolicy: (installed) => installedExtensionBlock(installed, installs),
   }
 }

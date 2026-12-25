@@ -23,14 +23,17 @@ import type { EnvironmentListFailure } from '../../../studio/environmentChatsFre
  * Why a machine's rows are a last-known list: it no longer takes this
  * device (`signed-out`), it does not answer (`not-answering`), its Studio and
  * this one share no protocol (`outdated`), or it is not running and is not
- * started just to list its chats (`not-connected`, a WSL distribution).
+ * started just to list its chats (`not-connected`, a WSL distribution), or this
+ * computer's managed policy forbids connecting to it (`not-allowed`).
  */
-type RemoteLastKnownReason = 'signed-out' | 'not-answering' | 'outdated' | 'not-connected'
+type RemoteLastKnownReason = 'signed-out' | 'not-answering' | 'outdated' | 'not-connected' | 'not-allowed'
 
 export type RemoteLastKnown = {
   reason: RemoteLastKnownReason
   /** When its chats were last read whole; null when this window never has. */
   since: number | null
+  /** The policy's words, for `not-allowed`. */
+  why?: string
 }
 
 /**
@@ -94,6 +97,8 @@ export function remoteLastKnownWords(
       return said(words.notConnected, words.notConnected, false, words.isNotRunning(machineName))
     case 'outdated':
       return said(words.outOfDate, words.outOfDate, false, words.shareNoProtocol(machineName))
+    case 'not-allowed':
+      return said(words.notAllowed, words.notAllowed, false, lastKnown.why ?? words.isNotAnswering(machineName))
     case 'not-answering':
       return said(words.notAnswering, words.notAnswering, false, words.isNotAnswering(machineName))
   }

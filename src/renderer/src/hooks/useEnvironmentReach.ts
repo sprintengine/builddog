@@ -21,6 +21,8 @@ export type EnvironmentReach =
   | { kind: 'connecting'; name: string }
   /** Tried and not answering. */
   | { kind: 'offline'; name: string }
+  /** This computer's managed policy forbids the connection, in its words. */
+  | { kind: 'not-allowed'; name: string; why: string }
   /** Not connected, and not being tried: stopped, or disconnected by hand. */
   | { kind: 'not-connected'; name: string }
   /** It needs the person to sign in again. */
@@ -51,6 +53,8 @@ export function environmentReachOf(
   if (entry.chatContainer?.stopped) return { kind: 'container-stopped', name: called }
   if (entry.chatContainer && entry.connection.state === 'connecting')
     return { kind: 'container-starting', name: called }
+  if (entry.connection.notAllowed && entry.connection.detail)
+    return { kind: 'not-allowed', name: called, why: entry.connection.detail }
   switch (entry.connection.state) {
     case 'up':
       return { kind: 'up', name: called }
@@ -73,6 +77,7 @@ export function environmentReachOf(
  */
 export function environmentReachWords(reach: EnvironmentReach | null, away: boolean, name: string): string | null {
   if (!away) return null
+  if (reach?.kind === 'not-allowed') return reach.why
   const called = reach?.name || name
   switch (reach?.kind ?? 'up') {
     case 'up':

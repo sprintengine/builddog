@@ -406,6 +406,8 @@ export type UsageReportMachine = {
   fetchedAt: number | null
   /** What went wrong, in the words of the side that knows; null when nothing did. */
   detail: string | null
+  /** This desktop's managed policy forbids asking the machine. `detail` says so. */
+  notAllowed?: true
   costUsd: number
   tokens: number
   sessions: number

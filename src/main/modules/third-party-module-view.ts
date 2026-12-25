@@ -52,6 +52,7 @@ export function toThirdPartyModuleView(
     launch: launchViewFor(module, run, enablementOverrides),
     mcpTools: run.mcpTools(module.key),
     ...(module.standing.killed ? { killed: module.standing.killed } : {}),
+    ...(module.standing.policyBlocked ? { policyBlocked: true as const } : {}),
     ...ignoredSkillKeysView(module),
     ...(module.development
       ? {
@@ -113,6 +114,14 @@ function mainEntryLaunchView(
       message: standing.tampered
         ? copy.main.modules.thirdPartyModuleView.itsFilesDoNotMatch
         : copy.main.modules.thirdPartyModuleView.itsSignatureIsInvalidSo,
+    }
+  }
+  if (standing.policyBlocked) {
+    return {
+      status: 'launch_error',
+      hasMainEntry,
+      expectedToLoad: false,
+      message: copy.main.modules.moduleLifecycle.yourOrganisationDoesNotAllow,
     }
   }
   if (!isExtensionRunnable(standing)) {

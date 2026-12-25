@@ -108,7 +108,13 @@ export type WorkspaceSyncCommand =
     }
   | {
       type: 'workspace.update_layout'
-      payload: { chat: ChatViewKey; layoutModel: ChatView['layoutModel']; editedAt: number }
+      payload: {
+        chat: ChatViewKey
+        layoutModel: ChatView['layoutModel']
+        /** The tools open in the chat, which the layout's tool tabs name. Absent, the stored ones stay as they are. */
+        paneState?: ChatView['paneState']
+        editedAt: number
+      }
     }
   | {
       type: 'workspace.update_fields'
@@ -562,6 +568,7 @@ function applyWorkspaceLayout(
   const view = findChatView(state, payload.chat)
   if (!view) return
   view.layoutModel = payload.layoutModel
+  if (payload.paneState) view.paneState = payload.paneState
   view.layoutEditedAt = payload.editedAt
 }
 
