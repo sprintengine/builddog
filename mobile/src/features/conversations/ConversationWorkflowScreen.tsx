@@ -21,7 +21,7 @@ import { ChevronIcon, CliLogo, iconSize, WorkflowGlyph } from "../../components/
 import { useReducedMotion } from "../../components/motion";
 import { useNow } from "../../components/useNow";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { fontWeight, radius, raisedCard, space, typography, type Theme } from "../../theme/tokens";
+import { fontWeight, radius, raisedCard, space, typography, withAlpha, type Theme } from "../../theme/tokens";
 import { monoFontFamily } from "../../theme/fonts";
 import { copy } from "../../../../src/shared/copy";
 import { chatThreadCli } from "./launchLogic";
@@ -143,7 +143,7 @@ export function ConversationWorkflowScreen({
   return (
     <Screen title={workflow.name ?? words.workflow} onBack={onBack} {...(back ? { backLabel: back } : {})}>
       <View style={styles.header}>
-        <View style={[styles.icon, { backgroundColor: `${colors.pillWorkflow}29` }]}>
+        <View style={[styles.icon, { backgroundColor: withAlpha(colors.pillWorkflow, 0.16) }]}>
           <WorkflowGlyph size={iconSize.md} ink={colors.pillWorkflow} />
         </View>
         <View style={styles.headerText}>
@@ -295,7 +295,7 @@ function WorkflowBar({ workflow }: { workflow: ConversationWorkflow }) {
         segment === "running" ? (
           <Animated.View
             key={index}
-            style={[styles.segment, { backgroundColor: `${colors.pillWorkflow}73`, opacity: breath }]}
+            style={[styles.segment, { backgroundColor: withAlpha(colors.pillWorkflow, 0.45), opacity: breath }]}
           />
         ) : (
           <View
