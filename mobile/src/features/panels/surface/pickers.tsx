@@ -11,15 +11,13 @@ import { ModelPickerSheet } from "../../conversations/ModelPickerSheet";
 import type { CliRuntime } from "../../conversations/launchLogic";
 import { keptEffort, modelLevels, newChatProviders } from "../../conversations/modelPickerLogic";
 import { formatScheduleTime, parseScheduleTime } from "../../scheduled/scheduleEditor";
-import { minutesOfDay, withMinutesOfDay } from "../../scheduled/sendTime";
+import { minutesOfDay, withDayOffset, withMinutesOfDay } from "../../scheduled/sendTime";
 import {
   callbackOf,
   dayWords,
   decodeAgentChoice,
   encodeAgentChoice,
   pickedAgentChoice,
-  shiftDays,
-  todayAt,
   withinBounds,
   type AgentChoice,
 } from "../panelLogic";
@@ -179,7 +177,7 @@ export function DateTimeInputView({ node }: Props) {
           accessibilityRole="button"
           accessibilityState={{ disabled: locked }}
           disabled={locked}
-          onPress={() => commit(todayAt(Date.now(), DEFAULT_MINUTES))}
+          onPress={() => commit(withMinutesOfDay(Date.now(), DEFAULT_MINUTES))}
           style={({ pressed }) => [styles.trigger, { borderColor: border }, pressed ? { backgroundColor: colors.bgHover } : null, locked ? styles.off : null]}
         >
           <Text style={[typography.meta, { color: colors.textMuted }]}>{copy.phone.panels.chooseDay}</Text>
@@ -187,11 +185,11 @@ export function DateTimeInputView({ node }: Props) {
       ) : (
         <View style={styles.dateRow}>
           <View style={[styles.day, raisedControl(theme), { borderColor: border }, locked ? styles.off : null]}>
-            <DayStep label={copy.phone.scheduled.scheduleSheet.theDayBefore} direction="left" disabled={locked} onPress={() => commit(shiftDays(at, -1))} />
+            <DayStep label={copy.phone.scheduled.scheduleSheet.theDayBefore} direction="left" disabled={locked} onPress={() => commit(withDayOffset(at, -1))} />
             <Text accessibilityLabel={t.day(label)} style={[typography.meta, styles.dayWords, { color: colors.textPrimary }]}>
               {dayWords(at, now, view.locale)}
             </Text>
-            <DayStep label={copy.phone.scheduled.scheduleSheet.theDayAfter} direction="right" disabled={locked} onPress={() => commit(shiftDays(at, 1))} />
+            <DayStep label={copy.phone.scheduled.scheduleSheet.theDayAfter} direction="right" disabled={locked} onPress={() => commit(withDayOffset(at, 1))} />
           </View>
           <TimeOfDay
             minutes={minutesOfDay(at)}
