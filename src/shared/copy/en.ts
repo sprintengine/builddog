@@ -7277,7 +7277,6 @@ export const en = {
         forkFromHere: 'Fork from here',
         thisChatCannotBeForked: 'This chat can’t be forked here.',
         forkedButCouldntFindIt: 'Forked, but couldn’t find it. Reload the window.',
-        theOtherMachine: 'the other machine',
       },
       // src/renderer/src/components/panels/agentChat/LaneChatView.tsx
       laneChatView: {

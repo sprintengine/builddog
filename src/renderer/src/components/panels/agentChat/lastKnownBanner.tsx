@@ -1,6 +1,7 @@
 import React from 'react'
 
 import { copy as appCopy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 import { useEnvironmentReach } from '../../../hooks/useEnvironmentReach'
 import { retryEnvironmentRoute } from '../../../hooks/useEnvironments'
 import { useEnvironmentMachineName } from '../../../hooks/useMachineIdentity'
@@ -57,7 +58,7 @@ export function LastKnownBanner({
                 showToast({
                   tone: 'error',
                   title: appCopy.studio.chatContainers.theContainerDidNotStart,
-                  description: error instanceof Error ? error.message : String(error),
+                  description: errorMessage(error),
                 }),
               )
             }

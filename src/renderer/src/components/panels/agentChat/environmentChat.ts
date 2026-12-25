@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-import type { StudioClient } from '../../../../../../packages/client-runtime/src/public'
+import { errorMessage } from '../../../../../shared/errors'
 import { environmentChatSourceFor, type EnvironmentChatSource } from '../../../studio/environmentChats'
 import type { EnvironmentTarget } from '../../../studio/environmentStudio'
 import { routeStudioClient } from '../../../../../shared/machine-studio-client'
@@ -26,11 +26,6 @@ import { installAgentInChatContainer, readyEnvironmentForSend } from '../../../s
 // drive the distribution mounts); its client respells at the edge
 // (`machine-studio-client.ts`).
 
-/** The client the window's callers read, its paths spelled as this computer spells them on a route that needs it. */
-export function windowClientOfRoute(client: StudioClient, route: string): StudioClient {
-  return routeStudioClient(client, route)
-}
-
 const transports = new Map<string, { source: EnvironmentChatSource; transport: ConversationTransport }>()
 
 /** The chat transport of one environment, made on the first ask and kept with its source. */
@@ -38,7 +33,8 @@ export function environmentConversationTransport(target: EnvironmentTarget): Con
   const source = environmentChatSourceFor(target)
   const known = transports.get(target.route)
   if (known && known.source === source) return known.transport
-  const client = async () => windowClientOfRoute(await source.client(), target.route)
+  // Its paths spelled as this computer spells them, on a route that needs it.
+  const client = async () => routeStudioClient(await source.client(), target.route)
   // The chat runs over there: a file attached here goes up to it, never as a path of this disk.
   const made = createStudioConversationParts(client, { filesFromThisDisk: true })
   // A message is what starts a chat's container that rests (`chatContainers.ts`).
@@ -73,7 +69,7 @@ export function environmentConversationTransport(target: EnvironmentTarget): Con
         })
         return { ok: true }
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : String(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     },
     // Every Create PR step over there, in the chat's own checkout.
@@ -90,14 +86,13 @@ export function environmentConversationTransport(target: EnvironmentTarget): Con
  * window again, since what the chat may do is read off it.
  */
 export function useEnvironmentConversationTransport(target: EnvironmentTarget | null): ConversationTransport | null {
-  const route = target?.route ?? null
   const source = target ? environmentChatSourceFor(target) : null
   useSyncExternalStore(
     (listener) => (source ? source.watchOpen(listener) : () => undefined),
     () => source?.welcome() ?? null,
     () => source?.welcome() ?? null,
   )
-  return target && route ? environmentConversationTransport(target) : null
+  return target ? environmentConversationTransport(target) : null
 }
 
 /**
