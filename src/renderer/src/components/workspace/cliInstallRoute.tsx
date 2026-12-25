@@ -4,6 +4,8 @@ import { RowButton } from '../ui'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { buildAgentCliCatalog, installableCliSummary } from './newWorkspace/cliRuntimeOptions'
 import { copy } from '../../../../shared/copy'
+import { policyAllowsAgent } from '../../../../shared/policy/policy-limits'
+import { useManagedPolicy } from '../../studio/managedPolicy'
 
 // The app's one CLI install surface: Settings → Agents, the same ProviderRow
 // install rows the first-run card shows. Every "there is no agent CLI here"
@@ -28,13 +30,16 @@ function useOpenCliInstall(): () => void {
 
 function useInstallableCliSummary(): string {
   const pluginCatalogEntries = useWorkspaceStore((s) => s.pluginCatalogEntries)
+  const policy = useManagedPolicy()?.policy ?? null
   return useMemo(
-    // The unfiltered registry catalog: what can be installed, not what is.
+    // The registry catalog without the CLIs that the managed policy refuses: what can be installed, not what is.
     () =>
       installableCliSummary(
-        buildAgentCliCatalog(pluginCatalogEntries).flatMap((option) => (option.chatOnly ? [] : [option.label])),
+        buildAgentCliCatalog(pluginCatalogEntries).flatMap((option) =>
+          option.chatOnly || !policyAllowsAgent(policy, option.value) ? [] : [option.label],
+        ),
       ),
-    [pluginCatalogEntries],
+    [pluginCatalogEntries, policy],
   )
 }
 

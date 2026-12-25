@@ -14,7 +14,7 @@ import { cliForConversationProvider, conversationProviderForCli } from '../../sh
 import { agentSignInName } from '../../../packages/client-runtime/src/public'
 import { createSubagentSignIns } from '../../main/subagent-sign-in'
 import { isMintedAgentId } from '../../shared/agent-ids'
-import { getWorkspaceChangeSummary } from '../../main/workspace-change-summary'
+import { getWorkspaceChangeSummary, lastKnownCheckoutSummary } from '../../main/workspace-change-summary'
 import { isMachinePath } from '../../shared/machine-paths'
 import { isWorkspaceTombstoned } from '../../shared/workspace-registry'
 import { canonicalRoute, shownChatIdsByRoute } from '../../shared/workspace-sync'
@@ -32,6 +32,7 @@ import {
   type AgentPermissionResolver,
 } from '../../main/automation/launch-permission-cap'
 import { createConversationGatewayHost } from './conversation-host'
+import { createListedChangeCounts } from './listed-change-counts'
 import {
   CONVERSATION_COMMANDS_CACHE_FILE,
   createConversationCommandsDiskCache,
@@ -612,6 +613,13 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // This core's own terminals, read where they run: one starting in a slot
     // holds it until it is live, through the same holds the pool takes.
     listTerminalSessions: () => agentTerminals?.list() ?? [],
+    // What a desktop's windows have in front here, as settling reads it. Set
+    // below too. Only a server that a desktop owns waits to hear: a WSL
+    // distribution's, an SSH machine's or a chat container's, whose kind is
+    // `ssh` too. A standalone one goes by its own windows and browsers.
+    shownElsewhere: () =>
+      settlement.shownElsewhere() ??
+      (options.hostKind === 'wsl' || options.hostKind === 'ssh' ? null : new Set<string>()),
   })
 
   // The conversation runtime: chat sessions and the providers and agent CLI
@@ -1342,6 +1350,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
             message.workspaceId === chat.workspaceId && message.agentId === chat.agentId && isStillAhead(message),
         ),
     ...systemWorkspaces,
+    setChoices: (workspaceId, choices) => {
+      workspaceSyncService.updateWorkspaceFields(workspaceId, choices, 'system')
+    },
     settle: (workspaceId, settled) => void conversationLifecycle.settle(workspaceId, settled, 'system'),
     send: async (chat, message, commandId) => {
       const host = createConversationHost({ origin: { kind: 'studio', reason: 'chat-transfer' } })
@@ -1475,6 +1486,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     platform: process.platform,
     marks: agentLaunchSettings.get().machineMarks,
   })
+  const listedChangeCounts = createListedChangeCounts({
+    lastKnown: lastKnownCheckoutSummary,
+    read: (checkoutPath) => getWorkspaceChangeSummary({ checkoutPath }),
+    resolve: resolveCheckoutForCwd,
+  })
   const listMarks = {
     // What a paired desktop's management of each chat reads: whether it
     // compacts by itself, by its own Auto compact switch or by this
@@ -1520,9 +1536,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         resolveCheckoutForCwd,
       ),
     // The chat's own folder (its worktree, when the agent works in one),
-    // counted from the sidebar's shared reading.
-    checkoutsOf: (keys: Array<{ workspaceId: string; agentId: string; live: boolean }>) =>
-      conversationCheckoutsOf(
+    // with the last counts that the sidebar's shared reading holds. The list
+    // never waits for git: what is stale is read behind it.
+    checkoutsOf: async (keys: Array<{ workspaceId: string; agentId: string; live: boolean }>) => {
+      const found = await conversationCheckoutsOf(
         keys,
         ({ workspaceId, agentId }) => {
           const record = workspaceRegistry.getRecord(workspaceId)
@@ -1533,8 +1550,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           const agentWorktree = agent?.execution?.mode === 'worktree' && Boolean(agent.execution.cwd?.trim())
           return { path, worktree: agentWorktree || Boolean(record.worktree) }
         },
-        (checkoutPath) => getWorkspaceChangeSummary({ checkoutPath }),
-      ),
+        listedChangeCounts.known,
+      )
+      listedChangeCounts.readBehind()
+      return found
+    },
   }
   // A chat's rest and its person-clocks, written for a paired device to the
   // same record the sidebar writes (conversation-lifecycle.ts). Busy is
@@ -2435,7 +2455,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           settledChats: settledChatsSettings,
           usageLimitResumes: {
             ready: usageLimitResumesRead,
-            setAuto: (enabled) => void usageLimitResumes.update({ kind: 'auto', enabled }),
+            setAuto: (enabled) => void usageLimitResumes.update({ kind: 'auto', enabled }, { handed: true }),
           },
         })
 
@@ -2628,6 +2648,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     chatTransfers,
     resolveAgentPermissionPreset,
     createConversationHost,
+    /** The change counts on the list of chats, which are read behind it (listed-change-counts.ts). */
+    listedChangeCounts,
     /** This machine's own kind and colour, as a paired device draws it. */
     selfMachine: () => tailnetSelfMachine(machineContext()),
     conversationLifecycle,

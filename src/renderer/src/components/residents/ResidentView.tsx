@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useEffect, useMemo, useState, type JSX } from 'react'
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 
 import type { Resident, ResidentComputer } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
@@ -26,7 +26,12 @@ import { ResidentChatContext } from './residentChat'
 const AgentChatView = React.lazy(() => import('../panels/AgentChatView'))
 const words = copy.residents
 
-type Opening = { phase: 'opening' } | { phase: 'open'; chat: Resident['chat'] } | { phase: 'failed'; message: string }
+type Opening =
+  | { phase: 'opening' }
+  | { phase: 'open'; chat: Resident['chat'] }
+  | { phase: 'failed'; message: string }
+  /** The agents' computer was deleted while the chat was open. */
+  | { phase: 'deleted' }
 
 // One agent: its chat on its painting, its routines, and its browser. Opening
 // it wakes the computer that the agents share, and makes it the first time, so
@@ -71,6 +76,19 @@ export function ResidentView({
   useEffect(() => {
     if (ready) setShown(true)
   }, [ready])
+
+  // Deleting the computer from another window or desktop takes the open chat
+  // away. Opening it again would make a new computer, so that waits for the person.
+  const hasChat = resident.chat !== null
+  const hadChat = useRef(hasChat)
+  useEffect(() => {
+    const went = hadChat.current && !hasChat
+    hadChat.current = hasChat
+    if (!went || opening.phase !== 'open') return
+    setOpening({ phase: 'deleted' })
+    setShown(false)
+    setWatching(false)
+  }, [hasChat, opening.phase])
 
   const [view, setView] = useComputerView(environment, id, computer.state === 'running')
 
@@ -169,6 +187,14 @@ export function ResidentView({
           <span className="max-w-full">{computer.problem ?? opening.message}</span>
           <OutlineButton size="md" onClick={open}>
             {words.tryAgain}
+          </OutlineButton>
+        </Plate>
+      ) : opening.phase === 'deleted' ? (
+        <Plate>
+          <span className="font-semibold text-[color:var(--text-strong)]">{words.computerWasDeleted}</span>
+          <span>{words.chatWentWithIt(name)}</span>
+          <OutlineButton size="md" onClick={open}>
+            {words.startAgain}
           </OutlineButton>
         </Plate>
       ) : (

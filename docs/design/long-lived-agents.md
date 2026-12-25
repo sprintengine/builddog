@@ -139,6 +139,9 @@ app's main process. The desktop's server asks it through
   home go, and its instructions say so. One that is working is updated at a
   later wake, and one whose new image could not be built runs on as it was. A
   policy that changes whether there is a browser makes it again in the same way.
+- **Delete the computer.** A client that shows a chat when the computer is
+  deleted from elsewhere says so, with a button that starts again. It never
+  opens the chat by itself, because that would make a new computer.
 - **Delete.** Deleting an agent removes its chat, folder and routines. The
   container and its volumes stay until the person presses "Delete the dog
   bots' computer" in Settings, which first says what goes.

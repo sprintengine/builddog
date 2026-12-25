@@ -247,9 +247,10 @@ async function countLines(absolutePath: string): Promise<number> {
  *
  * It caches the SUMMARY, not the span: a span carries the whole per-file list,
  * which nothing here reads and which would then be retained per checkout for the
- * life of the process. Expired entries are dropped on the next read rather than
- * left in the map, so what is retained is bounded by the checkouts currently
- * being polled and not by every checkout ever polled.
+ * life of the process. An expired entry stays as the last reading that is known
+ * (`lastKnown`), which the list of chats answers with while a fresh one is read.
+ * It is dropped by a later read once it is an hour old, so what is retained is
+ * bounded by the checkouts being polled and not by every checkout ever polled.
  *
  * A read is shared while in flight and held for `holdMs` after it settles, which
  * covers a sweep's serial tail at the poll's concurrency of four; the next sweep
@@ -270,6 +271,13 @@ export type CheckoutSummaryShare = {
    * is kept — it started after the change or it is about to be replaced.
    */
   invalidate: (checkoutPath: string) => void
+  /**
+   * The last reading there is, however old, without starting one:
+   * - `held`: the reading that `read` would answer with now;
+   * - `old`: its hold ran out, and nothing says that the checkout moved;
+   * - `due`: the checkout moved since, or it is being read, or never was.
+   */
+  lastKnown: (checkoutPath: string) => { summary: WorkspaceChangeSummary | null; standing: 'held' | 'old' | 'due' }
 }
 
 /**
@@ -288,7 +296,9 @@ export type CheckoutSummaryShare = {
  * only ever serves readers asking about a checkout that has NOT changed — the
  * Remote band, the phone, two windows showing one checkout.
  */
-const CHECKOUT_SUMMARY_HOLD_MS = 22_500
+export const CHECKOUT_SUMMARY_HOLD_MS = 22_500
+/** How long a reading past its hold is kept as the last one known. */
+const CHECKOUT_SUMMARY_KNOWN_MS = 60 * 60_000
 /**
  * How many checkouts are read at once, across every caller of the share. The
  * sidebar queued its own reads four wide; the network path fanned out to every
@@ -316,6 +326,10 @@ export function createCheckoutSummaryShare(
     promise: Promise<WorkspaceChangeSummary>
     startedAt: number
     settledAt: number | null
+    /** What it read or, until it has, what the reading before it did. */
+    known: WorkspaceChangeSummary | null
+    /** The checkout moved after it was read, or it could not be read again. */
+    moved: boolean
   }
   const reads = new Map<string, Entry>()
 
@@ -346,6 +360,7 @@ export function createCheckoutSummaryShare(
   }
 
   function shareable(entry: Entry, at: number): boolean {
+    if (entry.moved) return false
     return entry.settledAt === null ? at - entry.startedAt < inFlightMaxMs : at - entry.settledAt < holdMs
   }
 
@@ -357,7 +372,13 @@ export function createCheckoutSummaryShare(
     invalidate(checkoutPath) {
       const key = keyOf(checkoutPath)
       const entry = reads.get(key)
-      if (entry && entry.settledAt !== null) reads.delete(key)
+      if (entry && entry.settledAt !== null) entry.moved = true
+    },
+    lastKnown(checkoutPath) {
+      const entry = reads.get(keyOf(checkoutPath))
+      if (!entry) return { summary: null, standing: 'due' }
+      const standing = entry.settledAt === null || entry.moved ? 'due' : shareable(entry, now()) ? 'held' : 'old'
+      return { summary: entry.known, standing }
     },
     read(checkoutPath) {
       const key = keyOf(checkoutPath)
@@ -366,18 +387,27 @@ export function createCheckoutSummaryShare(
       // so this costs nothing and keeps a closed workspace's entry from being
       // retained until the process ends.
       for (const [existingKey, entry] of reads) {
-        if (!shareable(entry, at)) reads.delete(existingKey)
+        if (at - (entry.settledAt ?? entry.startedAt) >= CHECKOUT_SUMMARY_KNOWN_MS) reads.delete(existingKey)
       }
       const existing = reads.get(key)
-      if (existing) return existing.promise
+      if (existing && shareable(existing, at)) return existing.promise
 
-      const entry: Entry = { promise: limitedRead(checkoutPath), startedAt: at, settledAt: null }
+      const entry: Entry = {
+        promise: limitedRead(checkoutPath),
+        startedAt: at,
+        settledAt: null,
+        known: existing?.known ?? null,
+        moved: false,
+      }
       entry.promise.then(
-        () => {
+        (summary) => {
+          entry.known = summary
           entry.settledAt = now()
         },
         () => {
-          if (reads.get(key) === entry) reads.delete(key)
+          // Forgotten, so the next ask reads again; the reading before it stands.
+          entry.settledAt = now()
+          entry.moved = true
         },
       )
       reads.set(key, entry)
@@ -387,6 +417,11 @@ export function createCheckoutSummaryShare(
 }
 
 const defaultCheckoutSummaries = createCheckoutSummaryShare(readCheckoutSummary)
+
+/** The last reading of a checkout that every caller shares, without starting one. */
+export function lastKnownCheckoutSummary(checkoutPath: string): ReturnType<CheckoutSummaryShare['lastKnown']> {
+  return defaultCheckoutSummaries.lastKnown(checkoutPath)
+}
 
 /** Drop the held reading for a checkout whose git files just moved. */
 export function invalidateCheckoutSummary(checkoutPath: string): void {

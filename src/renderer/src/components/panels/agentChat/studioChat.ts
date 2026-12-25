@@ -841,6 +841,7 @@ export function createStudioConversationParts(
             ...(input.skills?.length ? { skills: input.skills.map((skill) => skill.id) } : {}),
             ...(input.mentions?.length ? { mentions: input.mentions } : {}),
             queue: true,
+            ...(input.declines === undefined ? {} : { declines: input.declines }),
             // One for every try: a hold whose answer was lost is held there
             // once, not once there and again here when the view keeps it.
             commandId: commandId(),

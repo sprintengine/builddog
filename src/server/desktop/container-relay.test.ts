@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
+import { PassThrough } from 'node:stream'
 import { test } from 'vitest'
 
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
-import { carriedMachineOfRoutes, containerNamed, createContainerRelay } from './container-relay'
+import { carriedDistribution, carriedMachineOfRoutes, containerNamed, createContainerRelay } from './container-relay'
 
 // The desktop's side of carrying a device to a server that it holds, on its
 // own: what it does when the server there does not answer, and which of its
@@ -60,4 +61,55 @@ test('an environment id that two containers both report names neither of them', 
   assert.equal(containerNamed([], ENV), null)
   // An agent in the other container made its server say this one's id.
   assert.equal(containerNamed([container, { ...container, machine: 'fedcba9876543210' }], ENV), null)
+})
+
+/** A distribution's manager that records its holds; `running` is whether its server runs. */
+function heldManager(open: () => Promise<PassThrough>) {
+  const holds = new Set<string>()
+  const state = { running: true }
+  const connection = { owner: { state: 'open' }, open }
+  const manager = {
+    current: () => (state.running ? connection : null),
+    hold: (_distro: string, key: string) => void holds.add(key),
+    release: (_distro: string, key: string) => void holds.delete(key),
+  } as unknown as Parameters<typeof carriedDistribution>[0]
+  return { manager, holds, state }
+}
+
+test('a distribution is held once for each open device socket, however each one ends', async () => {
+  const { manager, holds } = heldManager(async () => new PassThrough())
+  const server = carriedDistribution(manager, 'Ubuntu')!
+  const ends: Array<(stream: PassThrough) => void> = [
+    (stream) => void stream.resume().end(),
+    (stream) => void stream.destroy(),
+    (stream) => void stream.on('error', () => undefined).destroy(new Error('reset')),
+  ]
+  const streams = await Promise.all(ends.map(() => server.open() as Promise<PassThrough>))
+  assert.equal(holds.size, 3)
+  for (const [index, end] of ends.entries()) {
+    const closed = new Promise((resolve) => streams[index]!.once('close', resolve))
+    end(streams[index]!)
+    await closed
+    assert.equal(holds.size, 2 - index)
+  }
+})
+
+test('a distribution is not left held by a socket that never opened, and a stopped one is not held at all', async () => {
+  const refused = heldManager(async () => Promise.reject(new Error('no answer')))
+  await assert.rejects(carriedDistribution(refused.manager, 'Ubuntu')!.open(), /no answer/u)
+  assert.equal(refused.holds.size, 0)
+  const gone = heldManager(async () => {
+    const stream = new PassThrough()
+    stream.destroy()
+    return stream
+  })
+  await carriedDistribution(gone.manager, 'Ubuntu')!.open()
+  assert.equal(gone.holds.size, 0)
+  // A hold starts a stopped server, and nothing is started from afar.
+  const stopped = heldManager(async () => assert.fail('nothing is opened'))
+  const server = carriedDistribution(stopped.manager, 'Ubuntu')!
+  stopped.state.running = false
+  await assert.rejects(server.open())
+  assert.equal(carriedDistribution(stopped.manager, 'Ubuntu'), null)
+  assert.equal(stopped.holds.size, 0)
 })

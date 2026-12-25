@@ -65,7 +65,8 @@ the tasks of every machine.
   - "New …" goes to the lead server, which is the client's own machine when
     it has the door, and otherwise the first one that answers. A row's menu
     goes to the row's own server, through its frame.
-  - A server that is away keeps its last rows, dimmed.
+  - A server that is away keeps its last rows, dimmed. A server that answers
+    that it no longer has the door is let go with its rows.
   - A client that cannot draw another server's frame lists only the rows of
     the servers whose frames it can draw.
 - **The extension decides only what merges.** It never reaches another

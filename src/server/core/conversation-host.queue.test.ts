@@ -443,6 +443,24 @@ test('words that decline a request go next, ahead of the queue, where the agent 
   }
 })
 
+test('words queued for a request that is declined already go ahead of the queue', async () => {
+  const chat = await fixture({ steer: false })
+  try {
+    void chat.command({ kind: 'send', message: 'Fix the tests' })
+    const first = await nextTurn(chat, 1)
+    await chat.command(queue('Later'))
+    assert.equal(
+      (await chat.command({ kind: 'send', message: 'Not like that', queue: true, declines: 'ask' })).ok,
+      true,
+    )
+    assert.deepEqual(chat.texts(), ['Not like that', 'Later'])
+    first.end()
+    assert.equal((await nextTurn(chat, 2)).message, 'Not like that')
+  } finally {
+    await chat.cleanup()
+  }
+})
+
 test('a restart keeps a held queue held', async () => {
   const before = await stopped()
   const saved = await before.saved()

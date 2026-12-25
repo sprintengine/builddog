@@ -40,3 +40,23 @@ test('a paired machine that reads Manual and Auto as No flag is not offered eith
     },
   )
 })
+
+test('a level above the managed policy’s cap is dimmed with the organisation that set it', () => {
+  const managed = {
+    policy: { version: 1 as const, organization: 'Acme', limits: { agents: { maxPermissionMode: 'manual' as const } } },
+    organization: 'Acme',
+    supportUrl: null,
+  }
+  const reason = 'Acme doesn’t allow this level.'
+  assert.deepEqual(
+    chatPermissionRefusals({ cli: 'claude-code', allowed: ['manual'], permissionModes: true, managed }),
+    { none: reason, auto: reason, bypass: reason },
+  )
+})
+
+test('an empty list offers nothing', () => {
+  assert.deepEqual(
+    Object.keys(chatPermissionRefusals({ cli: 'grok', allowed: [], permissionModes: true }) ?? {}).sort(),
+    ['auto', 'bypass', 'manual', 'none'],
+  )
+})

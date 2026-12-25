@@ -20,10 +20,12 @@ import {
 // One more thing travels the other way. A chat's "Always resume at reset" is
 // answered by the chat's own server, which turns its own switch on. The
 // desktop's switch is the person's one switch, so when a server that this
-// desktop told "off" says that its switch is on, this desktop turns its own on,
-// and the next push carries it to every server. A change that a push of this
-// desktop's own caused is not read back this way: it is ignored while a push to
-// that server is under way, and the frames of one connection arrive in order.
+// desktop told "off" says that somebody turned its switch on there
+// (`turnedOnHere`), this desktop turns its own on, and the next push carries it
+// to every server. A switch that is on because another desktop handed it over
+// is nobody's new choice, and is not read back: that desktop may only have been
+// asleep since the switch was turned off here. Nor is anything read back while
+// a push to that server is under way.
 
 export type PersonSettingsPushDeps = {
   /** The person's settings as this desktop holds them now, for the server at a route. */
@@ -113,7 +115,7 @@ export function createPersonSettingsPush(deps: PersonSettingsPushDeps): PersonSe
           {
             onPayload: (state) => {
               if (
-                state.autoResume &&
+                state.turnedOnHere &&
                 entry.sentAutoResume === false &&
                 entry.inFlight === 0 &&
                 followed.get(route) === entry &&

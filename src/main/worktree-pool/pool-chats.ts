@@ -26,6 +26,9 @@ type ChatRecord = Pick<
  * being removed. A settled chat nobody has open counts as deleted (owner
  * ruling 2026-10-08) and is left out, so its slot goes back as it always did.
  *
+ * `shown` is the chats on screen, or null while that is not known yet. Then
+ * any chat may be, so a settled one counts too and each says `open: 'unknown'`.
+ *
  * Null for a registry with no chats at all: as likely one that could not be
  * read as a machine with none, and read as "no chat uses these" it would let
  * every slot go.
@@ -35,12 +38,12 @@ export function poolChatsOf(
     WorkspaceSyncState,
     'activeChat' | 'workspaceWindows' | 'chatViews'
   >,
+  shown: ReadonlySet<WorkspaceId> | null = shownWorkspaceIds(state),
 ): PoolChat[] | null {
   if (state.workspaces.length === 0) return null
-  const open: ReadonlySet<WorkspaceId> = shownWorkspaceIds(state)
   const chats: PoolChat[] = []
   for (const workspace of state.workspaces) {
-    const onScreen = open.has(workspace.id)
+    const onScreen = shown === null ? 'unknown' : shown.has(workspace.id)
     if (isSettledWorkspace(workspace) && !onScreen) continue
     const paths = new Set<string>()
     const agentWorktrees: Array<{ path: string; branch: string }> = []

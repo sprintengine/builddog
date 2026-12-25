@@ -30,6 +30,9 @@ import { createSurfacePanelSession } from './surfacePanelSession'
 import type { SurfacePanelClient } from '../../../../../../packages/surface-reader/src/session'
 import { SurfacePanelView } from './SurfacePanelView'
 
+// The window's Studio is looked up by its bridge, for the managed policy.
+;(window as unknown as { api?: object }).api ??= {}
+
 let cleanup: (() => void) | null = null
 afterEach(() => {
   cleanup?.()

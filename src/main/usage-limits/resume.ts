@@ -333,7 +333,8 @@ export type UsageLimitResumer = {
   /** Chats may have been deleted: forget their resumes. */
   prune(): void
   state(): UsageLimitResumeState
-  update(update: UsageLimitResumeUpdate): UsageLimitResumeState
+  /** `handed` is a switch that came with a person's settings from another machine, which nobody turned on here. */
+  update(update: UsageLimitResumeUpdate, options?: { handed?: boolean }): UsageLimitResumeState
   onChanged(listener: (state: UsageLimitResumeState) => void): () => void
   /**
    * The app is about to stop: write down each chat whose turn is open and
@@ -375,6 +376,8 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
 
   // On unless the person turned it off: a stop that was not their choice is resumed.
   let autoResume = true
+  /** It is on because somebody turned it on here (`UsageLimitResumeState.turnedOnHere`). */
+  let turnedOnHere = false
   const pending = new Map<string, PendingResume>()
   // The sub-agents of each chat's CLI, by the tool call that started each, and
   // when the chat's open turn began: what a limit hit reads to name the
@@ -425,6 +428,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
   function state(): UsageLimitResumeState {
     return {
       autoResume,
+      ...(turnedOnHere ? { turnedOnHere: true as const } : {}),
       // A resume under way is not a notice any more.
       notices: [...pending.values()].flatMap((entry): UsageLimitResumeNotice[] => {
         if (entry.inFlight !== undefined) return []
@@ -995,8 +999,11 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
         entry.fireAt = fireTimeFor(entry.resetsAt)
   }
 
-  function update(input: UsageLimitResumeUpdate): UsageLimitResumeState {
+  function update(input: UsageLimitResumeUpdate, options: { handed?: boolean } = {}): UsageLimitResumeState {
     if (input.kind === 'auto') {
+      const here = input.enabled && !options.handed
+      const said = here !== turnedOnHere
+      turnedOnHere = here
       if (autoResume !== input.enabled) {
         autoResume = input.enabled
         // On, it schedules every chat already waiting on a reset still ahead,
@@ -1019,7 +1026,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
               entry.dueSince = undefined
             }
         changed()
-      }
+      } else if (said) changed()
       return state()
     }
     const key = chatKey(input)

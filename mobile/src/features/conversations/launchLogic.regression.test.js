@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { PERMISSION_PRESET_OPTIONS, newChatWorktreeOffered, offeredPermissionPresets, readCliRuntimes, rememberedWorktreeOn } = require("../../../.mobile-test-build/mobile/src/features/conversations/launchLogic.js");
+const { PERMISSION_PRESET_OPTIONS, listedPresets, newChatWorktreeOffered, offeredPermissionPresets, readCliRuntimes, rememberedWorktreeOn } = require("../../../.mobile-test-build/mobile/src/features/conversations/launchLogic.js");
 
 test("cli.runtime.list is read strictly: only launchable CLIs, only named models", () => {
   const runtimes = readCliRuntimes({
@@ -55,8 +55,8 @@ test("Manual and Auto are offered only where the desktop runs them, and only wha
   assert.deepEqual(ids({ fourPresets: true }), ["manual", "auto", "bypass", "none"]);
   // A CLI that names no setting for Auto does not get it offered.
   assert.deepEqual(ids({ fourPresets: true, listed: ["none", "bypass", "manual"] }), ["manual", "bypass", "none"]);
-  // An empty list is the desktop not saying, never "nothing may run".
-  assert.deepEqual(ids({ fourPresets: true, listed: [] }), ["manual", "auto", "bypass", "none"]);
+  // An empty list is a managed policy that allows none of the CLI's levels.
+  assert.deepEqual(ids({ fourPresets: true, listed: [] }), []);
   // The preset a chat runs on is always in its menu.
   assert.deepEqual(ids({ fourPresets: false, current: "auto" }), ["auto", "bypass", "none"]);
 });
@@ -70,6 +70,26 @@ test("cli.runtime.list names the presets each CLI can launch with, where the des
   });
   assert.deepEqual(listed.permissionPresets, ["none", "auto", "bypass"]);
   assert.equal("permissionPresets" in older, false);
+  // An empty list is said; one that names only presets this phone does not know is not.
+  const [none, unknown] = readCliRuntimes({
+    clis: [
+      { id: "cursor", agentSelectable: true, permissionPresets: [] },
+      { id: "codex", agentSelectable: true, permissionPresets: ["yolo"] },
+    ],
+  });
+  assert.deepEqual(none.permissionPresets, []);
+  assert.equal("permissionPresets" in unknown, false);
+});
+
+test("with no CLI chosen, New offers what some CLI on the desktop lists", () => {
+  const capped = [
+    { id: "claude-code", permissionPresets: ["manual", "auto"] },
+    { id: "cursor", permissionPresets: ["auto"] },
+  ];
+  assert.deepEqual(listedPresets(capped, null), ["manual", "auto"]);
+  assert.deepEqual(listedPresets(capped, "cursor"), ["auto"]);
+  assert.equal(listedPresets([], null), undefined);
+  assert.equal(listedPresets([...capped, { id: "codex" }], null), undefined);
 });
 
 test("a CLI's chat that cannot run a preset is not offered it where the desktop listed nothing", () => {

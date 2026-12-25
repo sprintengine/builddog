@@ -1,3 +1,6 @@
+import { CLI_PERMISSION_PRESETS, type CliPermissionPreset } from '../../shared/cli-permission-preset'
+import { policyAllowsPermissionLevel, policyPermissionCap } from '../../shared/policy/policy-limits'
+import { machinePolicy } from '../policy/machine-policy'
 import { isFirstChatAgent, isSubagentRecord, type AgentState } from '../../shared/agent-state'
 import { fitEffort, modelEfforts, pickedModelTraits, speedForModel } from '../../shared/chat-model-traits'
 import type {
@@ -117,6 +120,16 @@ const FORK_AGENT_ID = /^[A-Za-z0-9][\w.-]{0,199}$/u
  */
 const IMAGE_PATH_TTL_MS = 10 * 60_000
 const MAX_IMAGE_PATHS = 256
+/** The presets that a client may offer: the provider's, without those above the managed policy's cap. */
+const offeredPresets = (runs: readonly CliPermissionPreset[] | undefined) => {
+  const policy = machinePolicy()
+  // A provider that names none runs them all, which only a cap has to spell out.
+  if (!runs && !policyPermissionCap(policy)) return {}
+  return {
+    permissionPresets: (runs ?? CLI_PERMISSION_PRESETS).filter((preset) => policyAllowsPermissionLevel(policy, preset)),
+  }
+}
+
 const wireCapabilities = (capabilities: ConversationSessionSummary['capabilities'] | undefined) =>
   capabilities
     ? {
@@ -126,7 +139,7 @@ const wireCapabilities = (capabilities: ConversationSessionSummary['capabilities
         planMode: capabilities.planMode,
         interrupt: capabilities.interrupt,
         checkpoints: capabilities.checkpoints === true,
-        ...(capabilities.permissionPresets ? { permissionPresets: [...capabilities.permissionPresets] } : {}),
+        ...offeredPresets(capabilities.permissionPresets),
         ...(capabilities.permissionModes ? { permissionModes: [...capabilities.permissionModes] } : {}),
         // Whether a `send` that says `steer` can go into the turn now running
         // (`conversation-steer-sends`); a client offers Steer only where it can.
@@ -564,10 +577,11 @@ export type ConversationListMarks = {
   /**
    * Where each chat works, keyed `workspaceId:agentId`: whether in a worktree
    * of its project, and, for a chat whose session is `live`, the files its
-   * checkout carries. Counted from the shared reading the sidebar's lines
-   * take, held for a few seconds, so a list asked for again runs no git; and
-   * only for a live chat, as the sidebar draws a line only for one. A chat
-   * left out, or a count that could not be read, lists without it.
+   * checkout carries. They are the last counts known from the shared reading
+   * the sidebar's lines take, so a list never waits for git; stale ones are
+   * read behind it, and the list is told as changed when one moved. Only for a
+   * live chat, as the sidebar draws a line only for one. A chat left out, or a
+   * count that could not be read or is not known yet, lists without it.
    */
   checkoutsOf?: (
     keys: Array<{ workspaceId: string; agentId: string; live: boolean }>,
@@ -2375,10 +2389,15 @@ export function createConversationGatewayHost(
         if (!read.ok) return read
         // A long-lived agent's routine comes over the desktop's connection as a person's words do.
         const byPerson = !registry.sendOrigin && !readResidentRoutineMessage(send.message)
+        const waiting = heldMessages.list(chat)[0]
         const holding = await heldMessages.hold(chat, send.message, heldSource, read.carried, byPerson, bound)
         // Its pictures are in the held message now, and its files are its own:
         // their staged copies and references go, as a sent message's do.
         if (holding.ok) for (const id of send.uploadIds ?? []) spendUpload(id)
+        // What the person wrote as they declined a request goes next, ahead of
+        // what already waits.
+        const reply = send.declines && waiting ? heldMessages.list(chat).at(-1) : undefined
+        if (holding.ok && waiting && reply && reply.id !== waiting.id) heldMessages.move(chat, reply.id, waiting.id)
         return holding
       }
       // A queued message is held here and sent from here when the turn ends,
@@ -2407,12 +2426,7 @@ export function createConversationGatewayHost(
           return { ok: false, code: 'busy', retryAfterMs: SEND_BUSY_RETRY_MS, message: reason }
         const stale = staleHold()
         if (stale) return stale
-        const waiting = held.list(chat)[0]
         const holding = await holdMessage(command, held)
-        // What the person wrote as they declined a request goes next, ahead of
-        // what already waits.
-        const reply = command.declines && waiting ? held.list(chat).at(-1) : undefined
-        if (holding.ok && waiting && reply && reply.id !== waiting.id) held.move(chat, reply.id, waiting.id)
         return holding.ok
           ? { ok: true, notice: copy.server.core.conversationHost.soItIsQueuedAnd(reason.replace(/\.$/u, '')) }
           : holding

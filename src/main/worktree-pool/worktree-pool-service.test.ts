@@ -123,6 +123,8 @@ function makeService(
   const live = options.live ?? []
   /** Where a chat's session works now (a turn, a live child); also live, as `liveWorkPaths` has them. */
   const sessions: string[] = []
+  /** The agents whose own terminal is open. */
+  const terminalAgents: Array<{ workspaceId: string; agentId: string }> = []
   /** Paths the pool said it gave back while their chat or agent still exists. */
   const givenBack: string[] = []
   /** The same, with the branch each is kept on and the branch its lease was on. */
@@ -149,6 +151,7 @@ function makeService(
     ...(options.fetchBackoffMs !== undefined ? { fetchBackoffMs: options.fetchBackoffMs } : {}),
     livePaths: () => [...live, ...sessions],
     liveSessionPaths: () => sessions,
+    liveTerminalAgents: () => terminalAgents,
     leases: options.leases ?? createWorktreeLeases(),
     ...(chats ? { chats: () => chats } : {}),
     onGivenBack: ({ path, branch, leaseBranch }) => {
@@ -168,7 +171,7 @@ function makeService(
       },
     },
   })
-  return { service, live, sessions, givenBack, givenBackOn, chats, clock }
+  return { service, live, sessions, terminalAgents, givenBack, givenBackOn, chats, clock }
 }
 
 type Harness = ReturnType<typeof makeService>
@@ -3645,6 +3648,42 @@ test('worktree.cleanup removes the pool’s ready spares, except one a terminal 
   assert.equal(next.path, third.path, 'the spare that was kept is leased first')
   const another = await lease(harness, 'another')
   assert.equal(another.created, true, 'and the pool makes a new slot when it needs one')
+})
+
+test('worktree.cleanup keeps a worktree that a terminal agent leased while its terminal is open', async () => {
+  const harness = makeService({ chats: [] })
+  harness.chats!.push(chatOn({ path: repo, branch: '' }, 'ws-1', { branch: null, agentIds: ['agent-1', 'agent-2'] }))
+  const leased = await harness.service.lease({
+    repoRoot: repo,
+    name: 'by-terminal',
+    owner: 'agent-1',
+    agentId: 'agent-1',
+    workspaceId: 'ws-1',
+  })
+  assert.ok(leased.ok)
+  // Its terminal stays in the chat's own folder, outside the worktree.
+  harness.live.push(repo)
+  harness.terminalAgents.push({ workspaceId: 'ws-1', agentId: 'agent-1' })
+  const cleanup = cleanupToolOf(harness, [
+    { ...chatInCheckout(), id: 'ws-1', agents: { 'agent-1': {}, 'agent-2': {} } },
+  ])
+  const kept = [[leased.path, 'BuildDog manages this worktree: the agent that took it still has its terminal open']]
+  for (const dryRun of [false, true]) {
+    const answer = await cleanup({ dryRun })
+    assert.deepEqual(answer.projects[0].removed, [])
+    assert.deepEqual(
+      answer.projects[0].kept.map((entry) => [entry.path, entry.reason]),
+      kept,
+    )
+  }
+  assert.equal(await exists(leased.path), true)
+
+  // Another agent's terminal in the same folder does not hold it.
+  harness.terminalAgents.splice(0, 1, { workspaceId: 'ws-1', agentId: 'agent-2' })
+  assert.deepEqual(
+    (await cleanup({})).projects[0].removed.map((entry) => entry.path),
+    [leased.path],
+  )
 })
 
 test('worktree.cleanup keeps a ready spare that a person opened as a chat which is open on screen', async () => {

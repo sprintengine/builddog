@@ -269,6 +269,7 @@ export const SETTINGS_ENVELOPE_FIELDS = [
   'diffOpensInWindow',
   'diffView',
   'checkCliVersions',
+  'checkCliVersionsChosen',
 ] as const
 
 function extractSettingsFields(state: SettingsEnvelopeState): SettingsEnvelopeState {
@@ -301,6 +302,7 @@ function partializeWorkspaceStoreState(s: WorkspaceStore): SettingsEnvelopeState
     diffOpensInWindow: s.diffOpensInWindow,
     diffView: s.diffView,
     checkCliVersions: s.checkCliVersions,
+    checkCliVersionsChosen: s.checkCliVersionsChosen,
   }
 }
 

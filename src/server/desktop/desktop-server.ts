@@ -110,6 +110,7 @@ import type { ResidentsComputerPort } from '../residents/computer-port'
 import { createResidentsService, type ResidentsService } from '../residents/residents-service'
 import { createContainerChatRows } from './container-chat-rows'
 import {
+  carriedDistribution,
   carriedMachineOfRoutes,
   containerNamed,
   createContainerRelay,
@@ -623,19 +624,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   // while it is connected.
   const wslManager = core.wslServers?.manager ?? null
   const runningServer = async (machine: CarriedMachine): Promise<CarriedServer | null> => {
-    if (machine.kind === 'wsl') {
-      // The raw owner connection, whose welcome names the distribution's own server.
-      const connection = wslManager?.current(machine.distro) ?? null
-      if (!connection || connection.owner.state === 'closed') return null
-      return {
-        owner: connection.owner,
-        open: async () => {
-          const now = wslManager?.current(machine.distro) ?? null
-          if (!now) throw new Error(copy.server.desktop.containerRelay.notRunning)
-          return now.open('ws')
-        },
-      }
-    }
+    if (machine.kind === 'wsl') return wslManager ? carriedDistribution(wslManager, machine.distro) : null
     const route = `ssh:${machine.machine}`
     try {
       const { client } = await shellEnvironments.owner(route, { running: true })

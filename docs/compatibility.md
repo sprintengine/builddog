@@ -296,7 +296,9 @@ session, stops it from taking messages and packs its conversation and its work,
 and answers `busy` while its agent works. It answers `conflict` while the chat
 has a message scheduled for later, which would otherwise stay behind. `read` gives the package in parts of
 512 KB, `receive` takes them on the other machine and answers how many bytes it
-holds, and `arrive` makes the worktree and the chat there. `finish` then tells
+holds, and `arrive` makes the worktree and the chat there. The chat keeps its
+model, permissions, Auto compact, Auto-settle, highlight and skills, except a
+skill that the other machine lacks. `finish` then tells
 the first machine where the chat went, and `cancel` gives the chat back.
 `check` says whether a transfer has arrived. Every step may be asked again
 after a dropped connection, under the transfer's one id. A client gives a chat

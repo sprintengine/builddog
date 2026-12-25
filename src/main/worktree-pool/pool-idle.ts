@@ -70,8 +70,8 @@ export type PoolChat = {
   otherPaths: string[]
   /** Those of them that were cut for one sub-agent, which can be brought back to it on the branch. */
   agentWorktrees?: ReadonlyArray<{ path: string; branch: string }>
-  /** A window shows it now. */
-  open: boolean
+  /** A window shows it now. 'unknown' while a server waits to hear what a desktop shows, which keeps its slot too. */
+  open: boolean | 'unknown'
   /** When anything last happened in it: a message, a finished turn, terminal output, a visit. */
   lastActiveAt: number | null
   /** What the sidebar calls it, so a refusal can say whose a slot is. */
@@ -88,6 +88,8 @@ export type IdleFacts = {
   sessions: string[][]
   /** Every other live path: terminals and the checkouts they observe. */
   live: string[][]
+  /** The agents whose own terminal is open now, wherever it is. */
+  terminalAgents: ReadonlyArray<{ workspaceId: string; agentId: string }>
 }
 
 export async function readIdleFacts(ctx: PoolContext): Promise<IdleFacts> {
@@ -111,7 +113,15 @@ export async function readIdleFacts(ctx: PoolContext): Promise<IdleFacts> {
       : null,
     sessions: await spelled((await ctx.deps.liveSessionPaths?.()) ?? []),
     live: await spelled((await ctx.deps.livePaths?.()) ?? []),
+    terminalAgents: ctx.deps.liveTerminalAgents?.() ?? [],
   }
+}
+
+/** Why chats that a window shows, or may show, keep a slot; null when none does. */
+export function shownReason(chats: ReadonlyArray<{ chat: Pick<PoolChat, 'open'> }>): string | null {
+  if (chats.some(({ chat }) => chat.open === true)) return copy.main.worktreePool.poolIdle.itsChatIsOpenOn
+  if (chats.some(({ chat }) => chat.open)) return copy.main.worktreePool.poolIdle.itsChatMayBeOpen
+  return null
 }
 
 export type IdleVerdict =
@@ -247,10 +257,20 @@ export async function judgeIdle(
     if (chat.branch !== lease.branch)
       return no(copy.main.worktreePool.poolIdle.itsChatRecordsNot(chat.branch, lease.branch))
   }
-  if (chats.some(({ chat }) => chat.open) || agentChat?.chat.open)
-    return no(copy.main.worktreePool.poolIdle.itsChatIsOpenOn)
+  const shown = shownReason([...chats, ...(agentChat ? [agentChat] : [])])
+  if (shown) return no(shown)
   if (agentChat?.folder && facts.sessions.some((session) => insideAny(session, agentChat.folder!))) {
     return no(copy.main.worktreePool.poolIdle.itsAgentsChatHasA)
+  }
+  // Asked to clean up now (`worktree.cleanup`), no idle period stands between
+  // a terminal agent and the slot that it leased a moment ago, so its open
+  // terminal does. With a period to wait, that is what tells an agent at work
+  // from a terminal left open: its output counts as the chat's activity.
+  if (
+    idleMs === 0 &&
+    facts.terminalAgents.some((agent) => agent.agentId === lease.agentId && agent.workspaceId === lease.workspaceId)
+  ) {
+    return no(copy.main.worktreePool.poolIdle.itsAgentsTerminalIsOpen)
   }
   const now = ctx.now()
   if (!lease.claimed && now - lease.leasedAt < UNCLAIMED_LEASE_MS)

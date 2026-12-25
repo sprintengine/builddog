@@ -23,14 +23,22 @@ test('a locked setting shows the policy’s value and the organisation that lock
   const managed = welcomeManagedPolicy(
     welcomeWith({ version: 1, organization: 'Acme', settings: { checkCliVersions: { value: false, locked: true } } }),
   )
-  assert.deepEqual(policedSetting(managed, 'checkCliVersions', true, true), { value: false, lockedBy: 'Acme' })
+  assert.deepEqual(policedSetting(managed, 'checkCliVersions', true, true, true), { value: false, lockedBy: 'Acme' })
 })
 
 test('an unlocked setting is the default only until the person chooses', () => {
-  const managed = welcomeManagedPolicy(
+  const off = welcomeManagedPolicy(
     welcomeWith({ version: 1, organization: 'Acme', settings: { checkCliVersions: { value: false } } }),
   )
-  assert.deepEqual(policedSetting(managed, 'checkCliVersions', true, true), { value: false, lockedBy: null })
-  assert.deepEqual(policedSetting(managed, 'checkCliVersions', false, true), { value: false, lockedBy: null })
-  assert.deepEqual(policedSetting(null, 'checkCliVersions', true, true), { value: true, lockedBy: null })
+  assert.deepEqual(policedSetting(off, 'checkCliVersions', true, true, false), { value: false, lockedBy: null })
+  // Turning the check back on is a choice, though it is the app's default too.
+  assert.deepEqual(policedSetting(off, 'checkCliVersions', true, true, true), { value: true, lockedBy: null })
+  assert.deepEqual(policedSetting(null, 'checkCliVersions', true, true, false), { value: true, lockedBy: null })
+})
+
+test('a stored value that differs from the default is a choice, whichever build stored it', () => {
+  const on = welcomeManagedPolicy(
+    welcomeWith({ version: 1, organization: 'Acme', settings: { checkCliVersions: { value: true } } }),
+  )
+  assert.deepEqual(policedSetting(on, 'checkCliVersions', false, true, false), { value: false, lockedBy: null })
 })

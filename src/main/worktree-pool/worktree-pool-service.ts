@@ -192,6 +192,11 @@ export type WorktreePoolServiceDeps = {
    */
   liveSessionPaths?: () => string[] | Promise<string[]>
   /**
+   * The agents whose own terminal is open now. One that leased a slot works in
+   * it from wherever its terminal is, so the terminal's folder does not say so.
+   */
+  liveTerminalAgents?: () => ReadonlyArray<{ workspaceId: string; agentId: string }>
+  /**
    * A slot was given back while its chat or agent still exists (pool-idle.ts):
    * the chat whose folder it is is marked, so opening it brings its worktree
    * back (`worktree.reclaimedAt`). `branch` is the one it is kept on, which

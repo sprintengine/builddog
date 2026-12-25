@@ -1870,7 +1870,10 @@ export class ConversationRuntime {
       declining = null
     }
     const steerRefused = isSessionBusy(session) ? steerRefusal(session, adapter, declining) : null
-    if (steerRefused) return steerBusy(steerRefused)
+    // An agent that takes no message in its turn refuses this one for as long as
+    // the turn runs, so its sender queues it now and does not ask again.
+    if (steerRefused)
+      return { ...steerBusy(steerRefused), ...(takesSteers(session, adapter) ? {} : { untilTurnEnds: true as const }) }
     const turnSkills = opensWithCommand ? [] : [...(session.pendingSkills ?? []), ...(input.skills ?? [])]
     let skills: ResolvedConversationSkills
     let mentions: Awaited<ReturnType<typeof resolveConversationMentions>>
@@ -6420,6 +6423,33 @@ export class ConversationRuntime {
   }
 
   /**
+   * Those of a chat's skills that a message in `workspaceRoot` could carry: the
+   * others would have it refused. Each is resolved as a message's own are, which
+   * installs one that BuildDog ships.
+   */
+  async usableSkills(input: {
+    providerId: string
+    workspaceRoot: string
+    skills: readonly string[]
+  }): Promise<string[]> {
+    const mode = this.getAdapterForProviderId(input.providerId)?.capabilities?.skills ?? 'none'
+    const usable: string[] = []
+    for (const id of input.skills)
+      try {
+        await this.resolveSkills({
+          workspaceRoot: input.workspaceRoot,
+          skills: [{ id }],
+          mode,
+          cli: cliForConversationProvider(input.providerId),
+        })
+        usable.push(id)
+      } catch {
+        // This machine lacks it.
+      }
+    return usable
+  }
+
+  /**
    * Write the history of a chat that came from another machine into a new
    * chat here, ending in a handoff to a new session of the same agent: the
    * session it had is on the machine that it left. Its pictures are kept
@@ -6807,6 +6837,10 @@ function subagentRelayMessage(taskId: string, words: string): string {
   return `${STUDIO_NOTICE_PREFIX} The person wrote to one of your subagents. Pass it on now with the SendMessage tool, to: '${taskId}', summary: 'a message from the person', and the message below word for word. Do nothing else, and answer only with one short line saying it went or why it could not.\n\nMessage:\n${words}`
 }
 
+function takesSteers(session: RuntimeSession, adapter: ConversationProviderAdapter): boolean {
+  return session.capabilities?.steer === true && adapter.steer !== undefined
+}
+
 // Why a busy session cannot take a steer, or null when it can: the provider
 // has to take messages mid-turn, a turn has to be running to take it, and a
 // card the agent is blocked on is answered first — a message would only queue
@@ -6819,7 +6853,7 @@ function steerRefusal(
   // The request that the message answers, which so does not keep it out.
   declining: string | null = null,
 ): string | null {
-  if (session.capabilities?.steer !== true || !adapter.steer) return copy.main.conversationRuntime.thisAgentCannotTakeA
+  if (!takesSteers(session, adapter)) return copy.main.conversationRuntime.thisAgentCannotTakeA
   // No turn running: the one the message was aimed at ended on its way here
   // (a handover that waited behind the turn's last events, or Stop).
   if (!session.activeTurnId) return copy.main.conversationRuntime.theAgentHasJustFinished

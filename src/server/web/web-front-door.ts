@@ -24,6 +24,8 @@ import { WEB_RUN_FILENAME, readWebRunFile, type WebRunFile } from './web-run-fil
 import { serveWebOnTailnet, type WebTailscaleServe } from './web-tailscale-serve'
 import { createWebUploads } from './web-uploads'
 import { copy } from '../../shared/copy'
+import { machinePolicy } from '../policy/machine-policy'
+import { remoteControlRefusal } from '../policy/remote-control-policy'
 
 // The web client's side of a standalone server (phase 9): the web listener,
 // the browser sessions it admits, and what a web tab reaches through it. Off
@@ -87,6 +89,19 @@ const sessionAuthenticator = (sessions: WebSessionStore, sessionId: string): Stu
   recordSeen: () => sessions.recordSeen(sessionId),
 })
 
+/**
+ * Hold the web client to a managed policy that switches remote control off: it
+ * is not served on a public origin, and the browsers that paired from another
+ * computer are forgotten, as paired devices are. A browser on this machine
+ * keeps working. Throws the refusal in words.
+ */
+export function holdWebToPolicy(sessions: Pick<WebSessionStore, 'list' | 'revoke'>, origins: readonly string[]): void {
+  if (!remoteControlRefusal()) return
+  for (const session of sessions.list()) if (session.route !== 'loopback') sessions.revoke(session.id)
+  if (origins.length > 0)
+    throw new Error(copy.server.web.webFrontDoor.publicOriginOffByPolicy(machinePolicy()!.organization))
+}
+
 export async function startWebFrontDoor(input: {
   core: StudioCore
   gateway: StudioGateway
@@ -103,6 +118,7 @@ export async function startWebFrontDoor(input: {
     environmentId: input.environmentId,
     log: input.log,
   })
+  holdWebToPolicy(sessions, input.options.publicOrigins)
 
   const domains = provideServerChat({
     core,

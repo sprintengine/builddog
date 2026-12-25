@@ -4,9 +4,13 @@ import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
 import { gunzip, gzip } from 'node:zlib'
 
-import { parseConversationWireEvent } from '../../../packages/conversation-protocol/src/public'
+import {
+  isConversationHighlightColor,
+  parseConversationWireEvent,
+} from '../../../packages/conversation-protocol/src/public'
 import { STUDIO_CHAT_TRANSFER_MAX_BYTES } from '../../../packages/studio-protocol/src/public'
 import type { ConversationEvent } from '../../shared/conversation-runtime'
+import type { WorkspaceHighlight } from '../../shared/workspace'
 import { copy } from '../../shared/copy'
 import { ChatTransferError, type PackedWork } from './transfer-git'
 import { isRecord } from '../../shared/records'
@@ -25,6 +29,12 @@ export type TransferManifest = {
     reasoningEffort?: string
     mode?: 'plan' | 'ask'
     fast?: true
+    /** The person's own choices for the chat; absent where it follows the default, which each machine has its own of. */
+    autoCompact?: boolean
+    autoSettle?: boolean
+    highlight?: WorkspaceHighlight
+    /** The skills that go with every message, by id. */
+    skills?: string[]
   }
   work: PackedWork
   /** The chat's folder inside the repository, with forward slashes; empty for its root. */
@@ -101,6 +111,9 @@ function parseManifest(value: unknown): TransferManifest | null {
     if (!read) return null
     parsed.push(read as ConversationEvent)
   }
+  const marked = isRecord(chat.highlight) ? chat.highlight : null
+  const color = marked && isConversationHighlightColor(marked.color) ? marked.color : null
+  const highlight = marked && (marked.starred === true || color) ? { starred: marked.starred === true, color } : null
   const pictures: TransferManifest['attachments'] = {}
   for (const [ref, picture] of Object.entries(attachments))
     if (isRecord(picture) && isText(picture.mediaType) && typeof picture.dataBase64 === 'string')
@@ -116,6 +129,10 @@ function parseManifest(value: unknown): TransferManifest | null {
       ...(isText(chat.reasoningEffort) ? { reasoningEffort: chat.reasoningEffort } : {}),
       ...(chat.mode === 'plan' || chat.mode === 'ask' ? { mode: chat.mode } : {}),
       ...(chat.fast === true ? { fast: true as const } : {}),
+      ...(typeof chat.autoCompact === 'boolean' ? { autoCompact: chat.autoCompact } : {}),
+      ...(typeof chat.autoSettle === 'boolean' ? { autoSettle: chat.autoSettle } : {}),
+      ...(highlight ? { highlight } : {}),
+      ...(Array.isArray(chat.skills) ? { skills: chat.skills.filter((id) => isText(id)) } : {}),
     },
     work: { branch: work.branch as string | null, tip: work.tip, snapshot: work.snapshot, tree: work.tree },
     subfolder,

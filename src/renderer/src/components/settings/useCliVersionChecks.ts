@@ -10,5 +10,6 @@ import { useWorkspaceStore } from '../../store/workspaceStore'
 export function useCliVersionChecks(): PolicedSetting {
   const managed = useManagedPolicy()
   const stored = useWorkspaceStore((s) => s.checkCliVersions)
-  return policedSetting(managed, 'checkCliVersions', stored, DEFAULT_CHECK_CLI_VERSIONS)
+  const chosen = useWorkspaceStore((s) => s.checkCliVersionsChosen)
+  return policedSetting(managed, 'checkCliVersions', stored, DEFAULT_CHECK_CLI_VERSIONS, chosen)
 }

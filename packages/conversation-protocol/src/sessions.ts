@@ -158,8 +158,8 @@ export type ConversationSessionActionResult =
   // that arrived while a turn runs, to send again after `retryAfterMs`, and
   // `ceiling_exceeded`, a command held to a `limit` for a chat that runs
   // looser than it. `untilTurnEnds` is on a `busy` that no retry gets past
-  // while the turn runs: a message that opens with a slash command, sent to
-  // go into the turn. Its sender queues it.
+  // while the turn runs: a message sent to go into the turn that opens with a
+  // slash command, or whose agent takes no message in a turn. Its sender queues it.
   | {
       ok: false
       message: string

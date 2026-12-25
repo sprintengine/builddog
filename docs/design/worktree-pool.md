@@ -219,10 +219,18 @@ were settled:
   there again when it is opened, and the pool makes new spares when a lease
   needs them. A worktree that BuildDog did not make is left alone. The
   projects it covers are the ones on record and every project that has a pool
-  here, so a pool whose chats are all gone is cleaned too. Every other rule
+  here, so a pool whose chats are all gone is cleaned too. On a server that a desktop
+  owns (a WSL distribution's, an SSH machine's or a chat container's), what is
+  on screen is what that desktop says, which it does as soon as it connects.
+  Until one has said, every chat keeps its worktree, for an hour after the
+  server started. If no desktop connects, the server cleans up after that. A
+  standalone server does not wait: it goes by its own windows and browsers.
+  Every other rule
   holds: a running or open chat, an agent turn, a terminal, uncommitted or
   untracked changes and unpushed commits keep a worktree, and a parked slot
-  with changes stays parked for its chat. `dryRun` reports without changing
+  with changes stays parked for its chat. Since no idle period protects it here,
+  a slot that a terminal agent leased also stays while that agent's terminal is
+  open, wherever the terminal is. `dryRun` reports without changing
   anything. The answer lists each worktree that went and each one that
   stayed, with the reason. Each machine's server cleans only its own pool, as
   `worktree.lease` leases only from it.

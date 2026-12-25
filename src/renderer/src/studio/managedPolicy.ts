@@ -57,20 +57,22 @@ export type PolicedSetting = { value: boolean; lockedBy: string | null }
 
 /**
  * A setting's value under the policy of this window's Studio. A locked value
- * wins over the person's. An unlocked value is only the default, so it is
- * used while the person's setting still holds the app's own default, which is
- * taken to mean that they have not chosen.
+ * wins over the person's. An unlocked value is only the default, for a person
+ * who has not chosen. A stored value that differs from the app's default is
+ * always a choice. One that equals it is a choice only when `chosen` says so,
+ * because builds from before that was recorded stored the default for everyone.
  */
 export function policedSetting(
   managed: WindowManagedPolicy | null,
   key: PolicySettingKey,
   stored: boolean,
   appDefault: boolean,
+  chosen: boolean,
 ): PolicedSetting {
   const policy = managed?.policy ?? null
   const setting = policySetting(policy, key)
   return {
-    value: settingUnderPolicy(policy, key, stored === appDefault ? undefined : stored, appDefault),
+    value: settingUnderPolicy(policy, key, chosen || stored !== appDefault ? stored : undefined, appDefault),
     lockedBy: setting?.locked ? managed!.organization : null,
   }
 }

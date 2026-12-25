@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
@@ -55,7 +55,7 @@ function agent(sent: Sent[], hold: { until?: Promise<void> }): ConversationProvi
     id: PROVIDER,
     displayName: 'Claude Code',
     sessions: 'stateful',
-    capabilities: { images: true, handoff: true } as ConversationProviderAdapter['capabilities'],
+    capabilities: { images: true, handoff: true, skills: 'native' } as ConversationProviderAdapter['capabilities'],
     listModels: () => ['model'],
     startSession: (input) => {
       before.set(input.sessionId, input.handoffSeed)
@@ -119,6 +119,8 @@ async function machine(dir: string, name: string, origin: string) {
       })
       return { ok: true, workspaceId: id }
     },
+    setChoices: (id, { highlight, ...choices }) =>
+      void Object.assign(records.get(id)!, choices, highlight ? { highlight } : {}),
     removeWorkspace: (id) => void records.delete(id),
     settle: (id, settled) => {
       records.get(id)!.settled = settled
@@ -274,6 +276,39 @@ test('a chat goes on on the other machine with its messages, picture and work, a
   assert.equal(laptop.records.get(back.chat.workspaceId)!.worktree, null)
   assert.equal(await readFile(join(laptop.root, 'more.txt'), 'utf8'), 'more\n')
   assert.match(laptop.sent[1]!.before ?? '', /Look at this/u)
+})
+
+test('a chat keeps the choices that were made for it, and the skills that the other machine has too', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  const skill = join(laptop.root, '.claude', 'skills', 'house-style')
+  await mkdir(skill, { recursive: true })
+  await writeFile(join(skill, 'SKILL.md'), '---\nname: house-style\ndescription: How we write.\n---\nWrite plainly.\n')
+  const record = laptop.records.get('chat')!
+  Object.assign(record, {
+    autoCompactEnabled: false,
+    autoSettleEnabled: true,
+    highlight: { starred: true, color: 'green' },
+  })
+  record.agents.agent!.conversationSkills = ['house-style', 'only-on-the-laptop']
+  assert.ok((await laptop.say(chat, 'Hello'))?.ok)
+
+  const out = await move(laptop, desk, chat)
+  await settledTurns(desk, 1)
+  const there = desk.records.get(out.chat.workspaceId)!
+  assert.equal(there.autoCompactEnabled, false)
+  assert.equal(there.autoSettleEnabled, true)
+  assert.deepEqual(there.highlight, { starred: true, color: 'green' })
+  assert.deepEqual(there.agents[out.chat.agentId]!.conversationSkills, ['house-style'])
+
+  // A chat that follows the defaults goes on following them, those of the machine that it is on.
+  const plain = await setup()
+  const other = plain.laptop.newChat()
+  assert.ok((await plain.laptop.say(other, 'Hello'))?.ok)
+  const moved = await move(plain.laptop, plain.desk, other)
+  const follows = plain.desk.records.get(moved.chat.workspaceId)!
+  assert.ok(!('autoCompactEnabled' in follows) && !('autoSettleEnabled' in follows) && !('highlight' in follows))
+  assert.equal(follows.agents[moved.chat.agentId]!.conversationSkills, undefined)
 })
 
 test('arriving twice makes one chat, and a move that was cut short goes on under the same id', async () => {

@@ -27,6 +27,8 @@ import {
   MAX_WRITING_STYLE_INSTRUCTIONS_LENGTH,
   type WritingStyleMode,
 } from '../../../../shared/text-generation/writing-style'
+import { policyAllowsAgent } from '../../../../shared/policy/policy-limits'
+import { useManagedPolicy } from '../../studio/managedPolicy'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import type { AgentCli } from '../../../../shared/workspace'
 import { CliModelPickerButton, Select, Textarea, type SelectItem } from '../ui'
@@ -54,7 +56,9 @@ export function TextGenerationSettingsSection(): JSX.Element {
   const cliAvailability = useWorkspaceStore((s) => s.cliAvailability)
   const cliAvailabilityStatus = useWorkspaceStore((s) => s.cliAvailabilityStatus)
 
-  // Installed CLIs with a backend, in catalog order. Availability filtering
+  const policy = useManagedPolicy()?.policy ?? null
+
+  // Installed CLIs with a backend that the managed policy allows, in catalog order. Availability filtering
   // hides only an explicit not-installed, like every deployment picker.
   const options = useMemo(
     () =>
@@ -64,8 +68,16 @@ export function TextGenerationSettingsSection(): JSX.Element {
         cliRuntimes,
         { map: cliAvailability, status: cliAvailabilityStatus },
         cliModelCatalog,
-      ).filter((option) => supportsTextGeneration(option.value)),
-    [pluginCatalogStatus, pluginCatalogEntries, cliRuntimes, cliAvailability, cliAvailabilityStatus, cliModelCatalog],
+      ).filter((option) => supportsTextGeneration(option.value) && policyAllowsAgent(policy, option.value)),
+    [
+      policy,
+      pluginCatalogStatus,
+      pluginCatalogEntries,
+      cliRuntimes,
+      cliAvailability,
+      cliAvailabilityStatus,
+      cliModelCatalog,
+    ],
   )
 
   // What a title request made right now would run on: the stored choice when
@@ -75,9 +87,9 @@ export function TextGenerationSettingsSection(): JSX.Element {
       resolveTextGenerationEngine(
         { ...textGeneration, enabled: true },
         options.map((option) => option.value),
-        (cli) => cliAvailability?.[cli]?.installed,
+        (cli) => policyAllowsAgent(policy, cli) && cliAvailability?.[cli]?.installed,
       ),
-    [textGeneration, options, cliAvailability],
+    [policy, textGeneration, options, cliAvailability],
   )
 
   const stored = textGeneration.engine
