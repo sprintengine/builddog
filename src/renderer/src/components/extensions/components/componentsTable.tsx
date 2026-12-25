@@ -261,13 +261,11 @@ export function TableView({ node }: { node: ComponentNode; path: string }): JSX.
               return (
                 <Table.Head
                   key={column.key}
+                  aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
                   numeric={column.align === 'end'}
                   className={ALIGN_CLASS[column.align ?? 'start']}
                 >
-                  <span
-                    aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
-                    className="block truncate"
-                  >
+                  <span className="block truncate">
                     {column.sortable ? (
                       <GhostButton size="inline" onClick={() => sortBy(column)}>
                         {column.label}

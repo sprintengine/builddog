@@ -47,6 +47,8 @@ test('rows are drawn in the order given, booleans as a check mark', () => {
 
 test('a header click asks for a sort; the panel sorts', () => {
   drawn = draw(table({ sort: { column: 'name', direction: 'asc' } }))
+  // On the header cell itself, which is where a screen reader looks for it.
+  expect(drawn.host.querySelector('th')!.getAttribute('aria-sort')).toBe('ascending')
   const header = [...drawn.host.querySelectorAll('thead button')].find((each) => each.textContent?.startsWith('Name'))!
   click(header)
   expect(drawn.sent).toEqual([{ callback: 'sort', args: [{ column: 'name', direction: 'desc' }] }])
