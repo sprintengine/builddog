@@ -55,7 +55,7 @@ import {
   type AttachSource,
   type PickedImage,
 } from "./composerOptions";
-import { chatLaunchAvailability, chatOpenedKey, startedProjectKey } from "./conversationListLogic";
+import { chatListWithin, chatLaunchAvailability, chatOpenedKey, startedProjectKey } from "./conversationListLogic";
 import { newChatStartKey, type NewChatStart } from "./folderPickLogic";
 import { pickChatImages } from "./pickChatImage";
 import { pickChatFile } from "./pickChatFile";
@@ -622,6 +622,15 @@ export function NewChatScreen({
     void rememberRecentSetup({ cli: selection.cli, model: selection.model, effort: pickedEffort, fast: pickedFast, access: preset });
   };
 
+  // The agent and how it runs, as a launch takes them.
+  const pickedSetup = {
+    cli: selection.cli ?? undefined,
+    cliModel: selection.cli ? (selection.model ?? undefined) : undefined,
+    effort: pickedEffort ?? undefined,
+    fast: pickedFast || undefined,
+    permissionPreset: preset ?? undefined,
+  };
+
   const startChat = async (paired: MobileSession, draft: string, options: { worktree: boolean }) => {
     const text = draft.trim();
     // The chat list's + opens New here next, however New came to this place.
@@ -638,12 +647,8 @@ export function NewChatScreen({
       ...(launchFolder ? { folder: launchFolder } : {}),
       ...(startIn.kind === "none" ? { noProject: true } : {}),
       newChat: true,
-      cli: selection.cli ?? undefined,
-      cliModel: selection.cli ? (selection.model ?? undefined) : undefined,
-      effort: pickedEffort ?? undefined,
-      fast: pickedFast || undefined,
+      ...pickedSetup,
       worktree: options.worktree,
-      permissionPreset: preset ?? undefined,
     };
     let conversation: LaunchedConversation;
     let opening: { text: string; uploads: { id: string; name: string }[] } | null = null;
@@ -733,11 +738,7 @@ export function NewChatScreen({
         newChat: true,
         container: true,
         prompt: text,
-        cli: selection.cli ?? undefined,
-        cliModel: selection.cli ? (selection.model ?? undefined) : undefined,
-        effort: pickedEffort ?? undefined,
-        fast: pickedFast || undefined,
-        permissionPreset: preset ?? undefined,
+        ...pickedSetup,
       },
       { onContainerSetup: setSetupSteps },
     );
@@ -1306,25 +1307,11 @@ export function NewChatScreen({
  * The listed thread for a chat that has just started, or null when the list
  * is slow or failed. Never throws: the tool's own answer is enough to open on.
  */
-async function listedThread(
-  session: MobileSession,
-  conversation: LaunchedConversation,
-): Promise<ConversationThread | null> {
-  const api = createDesktopConversationsApi(studioTargetOf(session));
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), LISTED_THREAD_WAIT_MS);
-  });
-  try {
-    return await Promise.race([
-      api.list().then((threads) => findLaunchedThread(threads, conversation)),
-      timeout,
-    ]);
-  } catch {
-    return null;
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
+function listedThread(session: MobileSession, conversation: LaunchedConversation): Promise<ConversationThread | null> {
+  const listed = createDesktopConversationsApi(studioTargetOf(session))
+    .list()
+    .then((threads) => findLaunchedThread(threads, conversation));
+  return chatListWithin(listed, LISTED_THREAD_WAIT_MS).catch(() => null);
 }
 
 const createStyles = (theme: Theme) => {
