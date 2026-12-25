@@ -1,4 +1,4 @@
-import { keepTestApprovalsIn } from '../../../tests/studio-database'
+import { keepTestApprovalsIn, removeTestFolder } from '../../../tests/studio-database'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -53,10 +53,10 @@ vi.mock('./module-signature', async (importOriginal) => {
 // before its extension's access grew uses none of the new access.
 
 const dirs: string[] = []
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers()
   __setFolderWatchForTest()
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+  for (const dir of dirs.splice(0)) await removeTestFolder(dir)
 })
 
 const V1 = '1'.repeat(64)
