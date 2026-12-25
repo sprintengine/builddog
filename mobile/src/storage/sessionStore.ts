@@ -155,6 +155,28 @@ export function readStoredIdList(value: string | null): string[] {
   }
 }
 
+/** One choice kept as a word: what is stored, or what this run last chose where nothing can be stored. */
+function storedChoice<T extends string>(
+  adapter: SessionStorageAdapter | null,
+  key: string,
+  initial: T,
+  read: (stored: string | null) => T,
+) {
+  let chosen = initial;
+  return {
+    async get(): Promise<T> {
+      const activeAdapter = await getAvailableAdapter(adapter);
+      if (activeAdapter) chosen = read(await activeAdapter.getItem(key));
+      return chosen;
+    },
+    async save(choice: T): Promise<void> {
+      chosen = choice;
+      const activeAdapter = await getAvailableAdapter(adapter);
+      if (activeAdapter) await activeAdapter.setItem(key, choice);
+    },
+  };
+}
+
 export interface DeviceNotesStore {
   getChatsOpened(): Promise<Record<string, number>>;
   markChatOpened(key: string, at: number): Promise<Record<string, number>>;
@@ -201,10 +223,10 @@ export const createDeviceNotesStore = (adapter: SessionStorageAdapter | null): D
   // had opened, so every chat seen before it drew green again.
   let chatsOpenedLoad: Promise<void> | null = null;
   let cachedReadIds: string[] = [];
-  let cachedGrouping: ChatGrouping = "recent";
-  let cachedRowStyle: ChatRowStyle = "full";
-  let cachedLineDetail: ChatLineDetail = "project";
-  let cachedFollowUp: FollowUpBehavior = "steer";
+  const grouping = storedChoice<ChatGrouping>(adapter, chatGroupingKey, "recent", readChatGrouping);
+  const rowStyle = storedChoice<ChatRowStyle>(adapter, chatRowStyleKey, "full", readChatRowStyle);
+  const lineDetail = storedChoice<ChatLineDetail>(adapter, chatLineDetailKey, "project", readChatLineDetail);
+  const followUp = storedChoice<FollowUpBehavior>(adapter, followUpBehaviorKey, "steer", readFollowUpBehavior);
   // One write of the opened-at map at a time. Marks made while one is going
   // out are written together by the one after it: a fresh pairing marks every
   // chat it lists as first seen, and wrote the keychain once per chat.
@@ -281,51 +303,14 @@ export const createDeviceNotesStore = (adapter: SessionStorageAdapter | null): D
       const activeAdapter = await getAvailableAdapter(adapter);
       if (activeAdapter) await activeAdapter.setItem(noticesReadKey, JSON.stringify(cachedReadIds));
     },
-    async getChatGrouping() {
-      const activeAdapter = await getAvailableAdapter(adapter);
-      if (!activeAdapter) return cachedGrouping;
-      cachedGrouping = readChatGrouping(await activeAdapter.getItem(chatGroupingKey));
-      return cachedGrouping;
-    },
-    async saveChatGrouping(grouping) {
-      cachedGrouping = grouping;
-      const activeAdapter = await getAvailableAdapter(adapter);
-      if (!activeAdapter) return;
-      await activeAdapter.setItem(chatGroupingKey, grouping);
-    },
-    async getChatRowStyle() {
-      const activeAdapter = await getAvailableAdapter(adapter);
-      if (!activeAdapter) return cachedRowStyle;
-      cachedRowStyle = readChatRowStyle(await activeAdapter.getItem(chatRowStyleKey));
-      return cachedRowStyle;
-    },
-    async saveChatRowStyle(style) {
-      cachedRowStyle = style;
-      const activeAdapter = await getAvailableAdapter(adapter);
-      if (activeAdapter) await activeAdapter.setItem(chatRowStyleKey, style);
-    },
-    async getChatLineDetail() {
-      const activeAdapter = await getAvailableAdapter(adapter);
-      if (!activeAdapter) return cachedLineDetail;
-      cachedLineDetail = readChatLineDetail(await activeAdapter.getItem(chatLineDetailKey));
-      return cachedLineDetail;
-    },
-    async saveChatLineDetail(detail) {
-      cachedLineDetail = detail;
-      const activeAdapter = await getAvailableAdapter(adapter);
-      if (activeAdapter) await activeAdapter.setItem(chatLineDetailKey, detail);
-    },
-    async getFollowUpBehavior() {
-      const activeAdapter = await getAvailableAdapter(adapter);
-      if (!activeAdapter) return cachedFollowUp;
-      cachedFollowUp = readFollowUpBehavior(await activeAdapter.getItem(followUpBehaviorKey));
-      return cachedFollowUp;
-    },
-    async saveFollowUpBehavior(behavior) {
-      cachedFollowUp = behavior;
-      const activeAdapter = await getAvailableAdapter(adapter);
-      if (activeAdapter) await activeAdapter.setItem(followUpBehaviorKey, behavior);
-    },
+    getChatGrouping: grouping.get,
+    saveChatGrouping: grouping.save,
+    getChatRowStyle: rowStyle.get,
+    saveChatRowStyle: rowStyle.save,
+    getChatLineDetail: lineDetail.get,
+    saveChatLineDetail: lineDetail.save,
+    getFollowUpBehavior: followUp.get,
+    saveFollowUpBehavior: followUp.save,
   };
 };
 
