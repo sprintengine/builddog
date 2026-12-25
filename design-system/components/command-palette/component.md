@@ -306,3 +306,6 @@ of the shell's tone), `Tabs` for the strip, `FileTypeGlyph` and
 `ExtensionIcon` for the marks, `KbdChord` for the chords,
 `FocusTrap` for the modality claim, `TruncatedText` for both text lines, and
 `acquireTerminalRepaintPause` for the hold that makes the glass affordable.
+The rows are memoised components of their own in
+`src/renderer/src/components/palette/PaletteResultRow.tsx`, so moving the
+highlight draws the row it left and the row it reached, not the whole list.

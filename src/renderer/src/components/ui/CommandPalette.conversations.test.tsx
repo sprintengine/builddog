@@ -55,6 +55,18 @@ vi.mock('../workspace/useConversationPullRequests', () => ({
   useConversationPullRequests: () => fixtures.pullRequests,
 }))
 
+const drawn = vi.hoisted(() => ({ chats: [] as string[] }))
+vi.mock('../palette/ConversationResultRow', async (original) => {
+  const real = await original<typeof import('../palette/ConversationResultRow')>()
+  return {
+    ...real,
+    ConversationResultRow: (props: React.ComponentProps<typeof real.ConversationResultRow>) => {
+      drawn.chats.push(props.title)
+      return real.ConversationResultRow(props)
+    },
+  }
+})
+
 import CommandPalette from './CommandPalette'
 import { installStudioLoopback } from '../../../../../tests/studio-chat-loopback'
 vi.mock('../../studio/agentSkills', () => import('../../studio/agentSkills.double'))
@@ -405,4 +417,17 @@ test("this computer's chats are rows from its own Studio's list, the ones this w
   } finally {
     fixtures.state.setActiveWorkspaceForWindow = () => {}
   }
+})
+
+test('an arrow key draws only the two chats the highlight moves between', async () => {
+  await render()
+  await type('o')
+  await answer('o', {})
+  expect(options()).toHaveLength(3)
+  drawn.chats = []
+  await act(async () => {
+    field().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+  })
+  expect(options()[1]!.getAttribute('aria-selected')).toBe('true')
+  expect(drawn.chats).toHaveLength(2)
 })

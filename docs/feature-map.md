@@ -1080,7 +1080,9 @@ the server tree that WSL, SSH machines and containers run carries no ripgrep (`s
 
 **Git and pull requests**: `src/server/git/studio-git.ts`, `src/server/pull-requests/`, the panel
 `src/renderer/src/components/panels/GitPanel.tsx`, the window's client `src/renderer/src/studio/git.ts` (a checkout on
-another machine is followed on its own server). A chat's Create PR
+another machine is followed on its own server). What tells an open view to read a checkout again is
+`src/main/git-repo-watch.ts`, held by `src/server/git/checkout-watch.ts`; a chat's turn that worked in its checkout is
+said by `src/server/git/chat-checkout-activity.ts`. A chat's Create PR
 (`src/renderer/src/components/panels/agentChat/createPullRequest.tsx`) is asked of the server that holds the chat,
 whichever machine that is (`src/renderer/src/components/panels/agentChat/pullRequestHost.ts`,
 `src/server/pull-requests/pull-request-creation.ts`), and what fails on another machine is said with its name. Wire:
@@ -1092,8 +1094,9 @@ folder errors in `src/server/db/database.ts`, chat history (logs and receipts) i
 `src/server/db/chat-logs.ts`, the chat records (the workspace registry's rows) and the windows' views of chats (`chat_views`)
 in `src/main/workspace-registry-store.ts`,
 stores kept whole as one row (schedules, scheduled messages, usage-limit resumes) in `src/server/db/snapshot-storage.ts`,
-the layout in `src/server/db/migrations.ts`. Doc: `docs/data-folder.md`. Tests: `src/server/db/database.test.ts`,
-`src/server/db/chat-logs.test.ts`.
+the layout in `src/server/db/migrations.ts`, the space deleted chats took given back to the disk in
+`src/server/db/free-space.ts`. Doc: `docs/data-folder.md`. Tests: `src/server/db/database.test.ts`,
+`src/server/db/chat-logs.test.ts`, `src/server/db/free-space.test.ts`.
 
 **The data folder's format** (`format.json`): a folder an older build wrote is set aside whole, beside it under a dated
 name, and the start goes on with an empty one; a newer build's folder is refused. The rule in
@@ -1301,6 +1304,8 @@ processes by the identity agents pass down, in `src/server/processes/` (`agent-p
 `agent-process-reader.ts` reads `ps` and `lsof`, or the proc filesystem on Linux, `agent-process-domain.ts` lists and stops). Wire:
 `processes.*` (`packages/studio-protocol/src/processes.ts`). Tests: `src/server/processes/agent-process-scan.test.ts`,
 `src/server/processes/agent-process-domain.test.ts`, `src/server/rpc/studio-processes.test.ts`.
+The window reads the list only while the account menu can show it
+(`src/renderer/src/components/workspace/topbar/useProcesses.ts`, `useProcesses.test.tsx`).
 Built-in browser tabs in the same list (`browserTabs.*`): listed and closed by `src/main/browser/browser-manager.ts`
 (`listAllTabs`, `requestClose`), served through `src/server/processes/browser-tabs.ts`; tabs unused for a day are closed
 by `src/main/browser/browser-tab-auto-close.ts`. Tests: `src/main/browser/browser-tab-auto-close.test.ts`,

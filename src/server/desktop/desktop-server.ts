@@ -839,14 +839,13 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   }
 
   // What the shell mirrors (6.3, ServerStateMirror), pushed as it changes.
-  const registryView = (): ServerMirrorRegistry => ({
-    state: workspaceRegistry.getState(),
-    snapshot: workspaceSyncService.getSnapshot(),
-  })
+  const registryView = (): ServerMirrorRegistry => ({ snapshot: workspaceSyncService.getSnapshot() })
   const launchSettingsView = (): ServerMirrorLaunchSettings => ({
     settings: agentLaunchSettings.get(),
     record: agentLaunchSettings.getRecord(),
   })
+  // Sent at once, before the change's own event and before any later call to
+  // the shell: what hears of a change reads the mirror in the same moment.
   workspaceRegistry.subscribe(() => rpc.emit(SERVER_EVENTS.mirrorRegistry, registryView()))
   workspaceSyncService.subscribeEvents((event) => rpc.emit(SERVER_EVENTS.mirrorWorkspaceEvent, event))
   // A paired desktop this Studio stops driving, whoever asked (Settings, the

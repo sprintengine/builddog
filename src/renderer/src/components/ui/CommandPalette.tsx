@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { selectActiveWorkspaceId, selectChatViewOfWorkspace } from '../../store/windowChatViews'
 import { ScrollArea } from './ScrollArea'
@@ -33,16 +33,10 @@ import {
   type PaletteCommandGroup,
   type PaletteScope,
 } from '../commandPaletteSearch'
-import {
-  usePaletteProviders,
-  type PaletteCommand,
-  type PaletteResultProvider,
-  type PaletteRowMark,
-} from '../palette/paletteProvider'
+import { usePaletteProviders, type PaletteCommand, type PaletteResultProvider } from '../palette/paletteProvider'
 import {
   createExtensionsProvider,
   EXTENSION_ROWS_PER_GROUP,
-  PALETTE_ROW_ICON_SIZE,
   type ExtensionPluginRow,
   type ExtensionSkillRow,
   type ExtensionSourceRow,
@@ -59,8 +53,6 @@ import { useEnvironmentChatRows } from '../workspace/otherMachines/useEnvironmen
 import { chatSearchPlaces } from '../palette/chatSearchPlaces'
 import { paletteBackdropIsConversation } from '../palette/paletteBackdrop'
 import {
-  chatMatchReason,
-  chatPullRequestShown,
   chatSearchKeywords,
   environmentChatFacts,
   type EnvironmentChatFacts,
@@ -90,10 +82,7 @@ import {
 import { requestTerminalFocus, type TerminalFocusTarget } from '../../utils/terminalFocusRequest'
 import { acquireTerminalRepaintPause } from '../../utils/terminalRepaintPause'
 import { isLiveTerminal, useTerminalSessions } from '../../hooks/useTerminalSessions'
-import { ChatGlyph, GeneralSettingsIcon, NewChatIcon, RemoteMachineGlyph, WorkspaceTypeIcon } from '../AppIcons'
-import { ConversationResultRow } from '../palette/ConversationResultRow'
-import { shapeSnippet, snippetSpeaker } from '../palette/conversationSnippet'
-import CliIcon from '../CliIcon'
+import { PaletteChatRow, PaletteFileHeading, PaletteResultRow, PaletteTextRow } from '../palette/PaletteResultRow'
 import { getExtensionsSurfaceHost } from '../workspace/globalSurface/extensions/extensionsSurfaceHost'
 import { dispatchExtensionsSurfaceTarget } from '../workspace/globalSurface/extensions/extensionsSurfaceTarget'
 import { showToast } from '../../store/toastStore'
@@ -109,12 +98,7 @@ import { layoutTemplatePaletteCommands } from '../palette/layoutTemplateCommands
 import { applyLayoutTemplateToChat } from '../workspace/pane/layoutTemplateActions'
 import { WorkingMark } from './WorkingMark'
 import { SearchGlyph } from './CommonGlyphs'
-import { ExtensionIcon } from './ExtensionIcon'
-import { SkillMark } from './SkillMark'
-import { FileTypeGlyph } from './FileTypeGlyph'
-import { TruncatedText } from './index'
 import { FocusTrap } from './FocusTrap'
-import { KbdChord } from './KbdChord'
 import { Tabs, type TabItem } from './Tabs'
 import {
   INSTALLED_SKILLS_RESULTS_ID,
@@ -129,6 +113,7 @@ import { agentSkillsApi } from '../../studio/agentSkills'
 import { filesApi } from '../../studio/files'
 import { copy as appCopy } from '../../../../shared/copy'
 
+const NO_PULL_REQUESTS: readonly BranchPullRequest[] = []
 const NO_LAYOUT_TEMPLATES: readonly ChatLayoutTemplate[] = []
 
 // The four canonical source groups the global-search palette organizes results
@@ -1469,77 +1454,44 @@ export default function CommandPalette({
     }
   }
 
-  const renderChatRow = (command: Command, mark: Extract<PaletteRowMark, { kind: 'chat' }>): React.ReactNode => {
+  // One function for every row and every render: a memoised row whose callback
+  // changed would be drawn again on each move. The index is read as it is now.
+  const flatIndexRef = useRef(flatIndexById)
+  flatIndexRef.current = flatIndexById
+  const highlightRow = useCallback((commandId: string) => {
+    setSelected(flatIndexRef.current.get(commandId) ?? -1)
+  }, [])
+
+  // How many lines matched in each file, for its heading.
+  const hitsByPath = useMemo(() => {
+    const hits = new Map<string, number>()
+    for (const { group, path } of visible) {
+      if (group === 'content' && path !== undefined) hits.set(path, (hits.get(path) ?? 0) + 1)
+    }
+    return hits
+  }, [visible])
+
+  const renderChatRow = (command: Command, chatId: string, selected: boolean): React.ReactNode => {
     // This computer's chat by its id, another environment's by its address.
-    const listed = chatRows.get(mark.workspaceId)
-    const chat = listed?.facts ?? null
-    const pullRequests = listed
-      ? listed.here
-        ? (chatPullRequests.get(mark.workspaceId) ?? [])
-        : listed.facts.pullRequests
-      : []
-    // The pull request the query names when it names one, so a search for
-    // `#482` shows which chat holds it; otherwise the one the sidebar shows.
-    const pullRequest = chatPullRequestShown(pullRequests, query)
-    const q = query.trim()
-    const said = command.conversationMatch
-    const shaped = said ? shapeSnippet(said.snippet, q) : null
-    const reason =
-      !shaped && chat
-        ? chatMatchReason({ name: command.label, folderPath: chat.folderPath, pullRequests, branch: chat.branch }, q)
-        : null
+    const listed = chatRows.get(chatId)
+    const agent = chatAgentMark(chatId)
     return (
-      <ConversationResultRow
-        title={command.label}
-        query={q}
-        project={chat?.project ?? null}
-        pullRequest={pullRequest ? { number: pullRequest.number, state: pullRequest.state } : null}
-        line={
-          shaped && said
-            ? { speaker: snippetSpeaker(said.from), text: shaped, more: said.count - 1 }
-            : reason
-              ? { text: reason.text }
-              : null
-        }
+      <PaletteChatRow
+        key={command.id}
+        command={command}
+        selected={selected}
+        selectedRef={selectedRowRef}
+        onHighlight={highlightRow}
+        query={query.trim()}
+        facts={listed?.facts ?? null}
+        pullRequests={(listed?.here ? chatPullRequests.get(chatId) : listed?.facts.pullRequests) ?? NO_PULL_REQUESTS}
         // A type mark only where chats share the list with files, skills and
         // actions; in the Conversations tab every row is a chat.
-        mark={scope === 'conversations' ? null : renderMark(mark)}
+        marked={scope !== 'conversations'}
+        agentCli={agent.cli}
+        agentChat={agent.chat}
       />
     )
-  }
-
-  const renderMark = (mark: PaletteRowMark): React.ReactNode => {
-    switch (mark.kind) {
-      case 'new-chat':
-        return <NewChatIcon className="icon-sm shrink-0" />
-      case 'go-to-file':
-        return <FileTypeGlyph kind="generic" className="icon-sm shrink-0" />
-      case 'search':
-        return <SearchGlyph className="icon-sm shrink-0" />
-      case 'settings':
-        return <GeneralSettingsIcon className="icon-sm shrink-0" />
-      case 'remote':
-        return <RemoteMachineGlyph className="icon-sm shrink-0" />
-      case 'chat': {
-        const agent = chatAgentMark(mark.workspaceId)
-        return (
-          // The sidebar's provider chip, so a chat is recognised here by the
-          // same mark it wears there.
-          <span
-            aria-hidden="true"
-            className="flex size-icon-sm shrink-0 items-center justify-center rounded-full border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)]"
-          >
-            {agent.cli ? (
-              <CliIcon cli={agent.cli} className="icon-xs" />
-            ) : agent.chat ? (
-              <ChatGlyph className="icon-xs text-[color:var(--text-muted)]" />
-            ) : (
-              <WorkspaceTypeIcon mode={mark.mode} className="icon-xs text-[color:var(--text-muted)]" />
-            )}
-          </span>
-        )
-      }
-    }
   }
 
   const activeOptionId =
@@ -1710,159 +1662,38 @@ export default function CommandPalette({
                       {group.label}
                     </div>
                     {group.items.map((command, position) => {
-                      const index = flatIndexById.get(command.id) ?? -1
-                      const isSelected = index === highlighted
-                      const textHit = group.key === 'content' && command.path !== undefined
-                      // A text hit sits under its file, the way a search tool
-                      // lists them: one heading per file — its kind glyph, its
-                      // name, its folder, how many lines matched — then the
-                      // lines, each with its number in the gutter. The heading
-                      // is not an option: Enter acts on a line, never a file.
-                      const previous = position > 0 ? group.items[position - 1] : undefined
-                      const heading =
-                        textHit && previous?.path !== command.path ? (
-                          <div
-                            key={`${command.path}-heading`}
-                            role="presentation"
-                            className="flex items-center gap-2 px-4 pb-1 pt-2 text-meta text-[color:var(--text-default)]"
-                          >
-                            <FileTypeGlyph name={command.file ?? ''} tone="kind" className="icon-sm shrink-0" />
-                            <span className="shrink-0 font-medium">{command.file}</span>
-                            <TruncatedText
-                              as="span"
-                              text={parentDirectory(command.path ?? '')}
-                              className="min-w-0 text-[color:var(--text-subtle)]"
-                            />
-                            <span className="ml-auto shrink-0 tabular-nums text-micro text-[color:var(--text-muted)]">
-                              {group.items.filter((item) => item.path === command.path).length}
-                            </span>
-                          </div>
-                        ) : null
-                      if (textHit) {
+                      const isSelected = flatIndexById.get(command.id) === highlighted
+                      if (group.key === 'content' && command.path !== undefined) {
+                        const heads = position === 0 || group.items[position - 1]?.path !== command.path
                         return (
                           <React.Fragment key={command.id}>
-                            {heading}
-                            <div
-                              ref={isSelected ? selectedRowRef : undefined}
-                              id={`palette-option-${command.id}`}
-                              role="option"
-                              aria-selected={isSelected}
-                              onClick={command.run}
-                              onMouseEnter={() => setSelected(index)}
-                              className={`flex cursor-pointer items-center gap-3 py-1 pl-4 pr-4 font-mono text-meta transition-colors ${
-                                isSelected
-                                  ? 'bg-[color:var(--bg-selected)] text-[color:var(--text-strong)]'
-                                  : 'text-[color:var(--text-default)] hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-strong)]'
-                              }`}
-                            >
-                              <span className="w-10 shrink-0 text-right tabular-nums text-[color:var(--text-disabled)]">
-                                {command.line}
-                              </span>
-                              <TruncatedText as="span" text={command.label} className="min-w-0 flex-1" />
-                            </div>
+                            {heads ? (
+                              <PaletteFileHeading
+                                file={command.file ?? ''}
+                                path={command.path}
+                                hits={hitsByPath.get(command.path) ?? 0}
+                              />
+                            ) : null}
+                            <PaletteTextRow
+                              command={command}
+                              selected={isSelected}
+                              selectedRef={selectedRowRef}
+                              onHighlight={highlightRow}
+                            />
                           </React.Fragment>
                         )
                       }
-                      // A chat is drawn the way the sidebar draws it — title,
-                      // project, pull request, and the line that says why it
-                      // matched — rather than as a launcher row with its path
-                      // under it.
                       if (command.mark?.kind === 'chat') {
-                        return (
-                          <div
-                            key={command.id}
-                            ref={isSelected ? selectedRowRef : undefined}
-                            id={`palette-option-${command.id}`}
-                            role="option"
-                            aria-selected={isSelected}
-                            onClick={command.run}
-                            onMouseEnter={() => setSelected(index)}
-                            className={`flex cursor-pointer items-center gap-2.5 px-4 py-2 transition-colors ${
-                              isSelected
-                                ? 'bg-[color:var(--bg-selected)] text-[color:var(--text-strong)]'
-                                : 'text-[color:var(--text-default)] hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-strong)]'
-                            }`}
-                          >
-                            {renderChatRow(command, command.mark)}
-                          </div>
-                        )
+                        return renderChatRow(command, command.mark.workspaceId, isSelected)
                       }
-                      const badge = command.badge
                       return (
-                        <div
+                        <PaletteResultRow
                           key={command.id}
-                          ref={isSelected ? selectedRowRef : undefined}
-                          id={`palette-option-${command.id}`}
-                          role="option"
-                          aria-selected={isSelected}
-                          onClick={command.run}
-                          onMouseEnter={() => setSelected(index)}
-                          // The row's ink is the sidebar's: `text.default` at
-                          // rest, `text.strong` under the cursor. It shipped at
-                          // `text.muted`, which put the one thing a person came
-                          // to read a step below its own heading.
-                          className={`flex cursor-pointer items-center gap-2.5 px-4 py-2 transition-colors ${
-                            isSelected
-                              ? 'bg-[color:var(--bg-selected)] text-[color:var(--text-strong)]'
-                              : 'text-[color:var(--text-default)] hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-strong)]'
-                          }`}
-                        >
-                          {/* The row's mark. A file wears the kind glyph the File
-                            Explorer draws for the same name, in its kind's hue
-                            — the tile is how a list of forty hits is scanned
-                            before it is read. A skill or plugin wears its own
-                            artwork, down the same ladder the Extensions door
-                            draws (glyph → logo → the publishing account's
-                            avatar → monogram), so a row reads the same in both
-                            places. A command or a chat wears none: the verb is
-                            the whole row. */}
-                          {command.file ? (
-                            <FileTypeGlyph name={command.file} tone="kind" className="icon-sm shrink-0" />
-                          ) : command.mark ? (
-                            renderMark(command.mark)
-                          ) : command.icon?.skill ? (
-                            <SkillMark name={command.label} size={PALETTE_ROW_ICON_SIZE} logo={command.icon} />
-                          ) : command.icon ? (
-                            <ExtensionIcon name={command.label} size={PALETTE_ROW_ICON_SIZE} {...command.icon} />
-                          ) : null}
-                          <div className="min-w-0 flex-1">
-                            <div className="flex min-w-0 items-center gap-2">
-                              {/* A content hit's label is a line of source, not a
-                                title: it reads in mono at body size, with the
-                                file:line beneath it as the locator. */}
-                              <TruncatedText
-                                as="div"
-                                text={command.label}
-                                className={`min-w-0 ${command.group === 'content' ? 'font-mono text-meta' : 'text-heading'}`}
-                              />
-                              {/* Where it came from, or that you already have it —
-                                the one fact a cross-source list cannot leave
-                                out, because the same skill name appears in
-                                several marketplaces. */}
-                              {badge ? (
-                                <span className="shrink-0 rounded-[var(--radius-xs)] bg-[color:var(--bg-surface-raised)] px-1.5 py-0.5 text-micro text-[color:var(--text-subtle)]">
-                                  {badge}
-                                </span>
-                              ) : null}
-                            </div>
-                            {command.description && (
-                              <TruncatedText
-                                as="div"
-                                text={command.description}
-                                className={`mt-0.5 text-micro text-[color:var(--text-disabled)] ${command.group === 'content' ? 'font-mono' : ''}`}
-                              />
-                            )}
-                          </div>
-                          {command.shortcut && (
-                            // The chord arrives already rendered for this
-                            // platform ("⌘K"), so it is one capsule, not a parse.
-                            <KbdChord
-                              keys={[command.shortcut]}
-                              ariaLabel={command.shortcut}
-                              className="ml-3 shrink-0"
-                            />
-                          )}
-                        </div>
+                          command={command}
+                          selected={isSelected}
+                          selectedRef={selectedRowRef}
+                          onHighlight={highlightRow}
+                        />
                       )
                     })}
                   </div>
@@ -1874,10 +1705,4 @@ export default function CommandPalette({
       </FocusTrap>
     </div>
   )
-}
-
-/** The folder a workspace-relative path sits in; empty at the root. */
-function parentDirectory(path: string): string {
-  const slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
-  return slash === -1 ? '' : path.slice(0, slash)
 }

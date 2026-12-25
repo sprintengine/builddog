@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { memo, useCallback, useEffect, useRef } from 'react'
 import type { ConversationCommand } from '../../../../../shared/conversation/commands'
 import { MenuOption, Popover, ScrollArea, Spinner, TruncatedText } from '../../ui'
 import { renderChatSkillMention } from '../../../utils/skillInvocation'
@@ -105,6 +105,64 @@ export type SlashCommandMenuStatus = {
   reportedCount: number
 }
 
+// Memoised: the highlight moves by rendering the menu, and a CLI with skills and
+// plugins lists over a hundred commands, so a move draws two rows, not all.
+const SlashCommandRow = memo(function SlashCommandRow({
+  id,
+  command,
+  index,
+  selected,
+  cliLabel,
+  onHighlight,
+  onPick,
+}: {
+  id: string
+  command: ConversationCommand
+  index: number
+  selected: boolean
+  cliLabel: string
+  /** This and `onPick` are the same functions on every render. */
+  onHighlight: (index: number) => void
+  onPick: (command: ConversationCommand) => void
+}) {
+  return (
+    <MenuOption
+      id={id}
+      role="option"
+      selected={selected}
+      tabIndex={-1}
+      onPointerDown={(event) => event.preventDefault()}
+      onMouseMove={() => {
+        if (!selected) onHighlight(index)
+      }}
+      onClick={() => onPick(command)}
+      trailing={
+        <span className="shrink-0 text-micro text-[color:var(--text-subtle)]">
+          {commandSourceLabel(command.source, cliLabel)}
+        </span>
+      }
+    >
+      <span className="flex min-w-0 items-baseline gap-2">
+        <span className="shrink-0 font-mono font-medium text-[color:var(--text-strong)]">
+          {commandInsertText(command).trim()}
+        </span>
+        {command.argumentHint ? (
+          <span className="max-w-[30%] shrink-0 truncate font-mono text-[color:var(--text-subtle)]">
+            {command.argumentHint}
+          </span>
+        ) : null}
+        {command.description ? (
+          <TruncatedText
+            as="span"
+            text={command.description}
+            className="min-w-0 flex-1 text-[color:var(--text-muted)]"
+          />
+        ) : null}
+      </span>
+    </MenuOption>
+  )
+})
+
 export function SlashCommandMenu({
   listId,
   optionId,
@@ -133,6 +191,12 @@ export function SlashCommandMenu({
   useEffect(() => {
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
   }, [activeIndex, rows])
+  // The chat hands over new callbacks each time it renders. The rows take these
+  // instead, which never change and reach the latest ones.
+  const latest = useRef({ onActiveIndexChange, onPick })
+  latest.current = { onActiveIndexChange, onPick }
+  const highlight = useCallback((index: number) => latest.current.onActiveIndexChange(index), [])
+  const pick = useCallback((command: ConversationCommand) => latest.current.onPick(command), [])
   const trimmed = query.trim()
   const notice = status.error ? (
     <p role="status" className="px-2.5 py-2 text-meta text-[color:var(--tone-error)]">
@@ -183,41 +247,16 @@ export function SlashCommandMenu({
               line or the key hints inside it would be read as options. */}
           <div role="listbox" id={listId} aria-label={copy.panels.agentChat.slashCommandMenu.commands}>
             {rows.map((command, index) => (
-              <MenuOption
+              <SlashCommandRow
                 key={`${command.source}:${command.name}`}
                 id={optionId(index)}
-                role="option"
+                command={command}
+                index={index}
                 selected={index === activeIndex}
-                tabIndex={-1}
-                onPointerDown={(event) => event.preventDefault()}
-                onMouseMove={() => {
-                  if (index !== activeIndex) onActiveIndexChange(index)
-                }}
-                onClick={() => onPick(command)}
-                trailing={
-                  <span className="shrink-0 text-micro text-[color:var(--text-subtle)]">
-                    {commandSourceLabel(command.source, status.cliLabel)}
-                  </span>
-                }
-              >
-                <span className="flex min-w-0 items-baseline gap-2">
-                  <span className="shrink-0 font-mono font-medium text-[color:var(--text-strong)]">
-                    {commandInsertText(command).trim()}
-                  </span>
-                  {command.argumentHint ? (
-                    <span className="max-w-[30%] shrink-0 truncate font-mono text-[color:var(--text-subtle)]">
-                      {command.argumentHint}
-                    </span>
-                  ) : null}
-                  {command.description ? (
-                    <TruncatedText
-                      as="span"
-                      text={command.description}
-                      className="min-w-0 flex-1 text-[color:var(--text-muted)]"
-                    />
-                  ) : null}
-                </span>
-              </MenuOption>
+                cliLabel={status.cliLabel}
+                onHighlight={highlight}
+                onPick={pick}
+              />
             ))}
           </div>
           {notice}

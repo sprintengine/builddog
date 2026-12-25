@@ -9,7 +9,13 @@ import { promisify } from 'node:util'
 import { test } from 'vitest'
 
 import type { GitCheckoutChange } from '../shared/ipc/git'
-import { classifyGitDirEntry, createGitRepoWatch, readCheckoutState, resolveGitDirs } from './git-repo-watch'
+import {
+  classifyGitDirEntry,
+  createGitRepoWatch,
+  isCheckpointRef,
+  readCheckoutState,
+  resolveGitDirs,
+} from './git-repo-watch'
 
 type FakeDirWatch = { dir: string; recursive: boolean; fire: (filename: string | null) => void; closed: boolean }
 
@@ -347,8 +353,72 @@ async function realRepo(initArgs: string[] = []) {
     await new Promise((resolve) => setTimeout(resolve, 300))
     changes.length = 0
   }
-  return { scratch, repo, git, watch, refsReported, settle, cleanup }
+  return { scratch, repo, git, watch, changes, refsReported, settle, cleanup }
 }
+
+test('only a name that says so is a chat checkpoint', () => {
+  for (const name of [
+    'builddog',
+    'builddog/checkpoints',
+    'builddog/checkpoints/0123abcd',
+    'builddog/checkpoints/0123abcd/4-pre',
+    'builddog/checkpoints/0123abcd/4-post.lock',
+    'builddog\\checkpoints\\0123abcd\\4-pre',
+  ])
+    assert.equal(isCheckpointRef(name), true, name)
+  for (const name of [
+    null,
+    '',
+    'heads',
+    'heads/main',
+    'heads/builddog/checkpoints/x',
+    'builddog/transfer/x',
+    'builddog-2',
+    'builddog/checkpoints-2/x',
+    'stash',
+    'remotes/origin/main.lock',
+  ])
+    assert.equal(isCheckpointRef(name), false, String(name))
+})
+
+test('a chat checkpoint leaves every checkout alone, unless the watch cannot name what moved', async () => {
+  const { watch, dir, emitted, flush } = harness()
+  await watch.retain('/Users/dev/app')
+  await watch.retain('/Users/dev/wt-a')
+  const refs = dir('/Users/dev/app/.git/refs')
+  refs.fire('builddog/checkpoints/0123abcd/4-pre.lock')
+  refs.fire('builddog/checkpoints/0123abcd/4-pre')
+  flush()
+  assert.equal(emitted.length, 0)
+  refs.fire(null)
+  flush()
+  assert.equal(emitted[0].length, 2, 'no name: it may have been any ref')
+  refs.fire('builddog/checkpoints/0123abcd/4-post')
+  refs.fire('heads/main')
+  flush()
+  assert.equal(emitted[1].length, 2, 'a branch that moved beside a checkpoint is still told')
+})
+
+test('a real checkpoint write is not reported, and a branch right after it is', async () => {
+  const real = await realRepo()
+  assert.ok(real)
+  try {
+    const worktree = join(real.scratch, 'wt-1')
+    await real.git('worktree', 'add', '-q', '--detach', worktree)
+    await real.watch.retain(real.repo)
+    await real.watch.retain(worktree)
+    await real.settle()
+    // The first makes the folders, the second only a file in them.
+    await real.git('update-ref', 'refs/builddog/checkpoints/0123abcd/4-pre', 'HEAD')
+    await real.git('update-ref', 'refs/builddog/checkpoints/0123abcd/4-post', 'HEAD')
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    assert.deepEqual(real.changes, [])
+    await real.git('branch', 'feature')
+    assert.ok(await real.refsReported(), 'the new branch reached the views')
+  } finally {
+    await real.cleanup()
+  }
+})
 
 test('a branch created in a reftable repository is reported', async () => {
   const real = await realRepo(['--ref-format=reftable'])

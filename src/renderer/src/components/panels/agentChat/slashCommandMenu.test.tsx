@@ -120,7 +120,8 @@ async function renderMenu(
   const { SlashCommandMenu } = await import('./slashCommandMenu')
   const onPick = vi.fn()
   const root = createRoot(dom.window.document.createElement('div'))
-  await act(async () =>
+  // Every render hands over callbacks of its own, as the chat does.
+  const render = (extra: Partial<typeof props> = {}) =>
     root.render(
       createElement(SlashCommandMenu, {
         listId: 'commands',
@@ -130,17 +131,19 @@ async function renderMenu(
         status: { cliLabel: 'Claude Code', loading: false, answered: true, reportedCount: props.rows.length },
         skillsHint: false,
         onActiveIndexChange: () => undefined,
-        onPick,
+        onPick: (picked) => onPick(picked),
         onDismiss: () => undefined,
         ...props,
+        ...extra,
       }),
-    ),
-  )
+    )
+  await act(async () => render())
   const body = dom.window.document.body
   return {
     body,
     act,
     onPick,
+    rerender: (extra: Partial<typeof props>) => act(async () => render(extra)),
     async unmount() {
       await act(async () => root.unmount())
       dom.window.close()
@@ -252,6 +255,30 @@ test('a row shows what choosing it inserts: a Codex skill as its $ mention', asy
     const rows = Array.from(menu.body.querySelectorAll('[role="option"]'))
     expect(rows[0].textContent).toMatch(/^\$release-notes/)
     expect(rows[1].textContent).toMatch(/^\/compact/)
+  } finally {
+    await menu.unmount()
+  }
+})
+
+test('moving the highlight draws the row it left and the row it reached, and no other', async () => {
+  const drawn = new Set<string>()
+  const counted = (name: string): ConversationCommand => ({
+    source: 'cli',
+    name,
+    // Read by the row each time that it draws.
+    get argumentHint() {
+      drawn.add(name)
+      return undefined
+    },
+  })
+  const rows = Array.from({ length: 30 }, (_, index) => counted(`command-${index}`))
+  const menu = await renderMenu({ rows })
+  try {
+    expect(drawn.size).toBe(30)
+    drawn.clear()
+    await menu.rerender({ activeIndex: 1 })
+    expect(menu.body.querySelector('[aria-selected="true"]')?.id).toBe('commands-1')
+    expect([...drawn].sort()).toEqual(['command-0', 'command-1'])
   } finally {
     await menu.unmount()
   }

@@ -10,6 +10,7 @@ import {
   isLinkedWorktree,
   parseNameStatusZ,
   parseNumstatZ,
+  splitRawAndNumstatZ,
   readBranchName,
   readBranchSpan,
   resolveBranchBase,
@@ -269,6 +270,18 @@ test('git-branch-span', async () => {
       const statuses = parseNameStatusZ('U\0a.txt\0M\0a.txt\0')
       assert.equal(statuses.size, 1)
       assert.equal(statuses.get('a.txt'), 'updated')
+    })
+
+    await run('one raw and numstat output splits into what each pass alone would print', () => {
+      const raw = (status: string) => `:100644 100644 1111111 0000000 ${status}\0`
+      const numstat = '1\t0\t\0old.ts\0:new.ts\0' + '4\t2\t:odd name\0' + '-\t-\tlogo.png\0'
+      const split = splitRawAndNumstatZ(
+        `${raw('R088')}old.ts\0:new.ts\0${raw('M')}:odd name\0${raw('A')}logo.png\0${numstat}`,
+      )
+      assert.equal(split.nameStatus, 'R088\0old.ts\0:new.ts\0M\0:odd name\0A\0logo.png\0')
+      assert.equal(split.numstat, numstat)
+      assert.deepEqual(splitRawAndNumstatZ(''), { nameStatus: '', numstat: '' })
+      assert.deepEqual(splitRawAndNumstatZ(`${raw('M')}cut`), { nameStatus: '', numstat: '' })
     })
 
     await run('empty and malformed name-status output yield an empty map, never a throw', () => {

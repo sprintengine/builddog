@@ -2,6 +2,8 @@ import { createHash } from 'crypto'
 import { watch as fsWatch, type FSWatcher } from 'fs'
 import { isAbsolute, join, resolve } from 'path'
 import type { GitCheckoutChange, GitCheckoutChangeKind } from '../shared/ipc/git'
+import { distroOfUncPath } from '../shared/host-paths'
+import { CHECKPOINT_REFS_PREFIX } from './conversation-checkpoints'
 import { runGitCommand } from './git-run'
 
 /**
@@ -24,7 +26,8 @@ import { runGitCommand } from './git-run'
  * - `refs` — a ref moved: a branch or tag written under `refs/`, a
  *   `packed-refs` rewrite, a HEAD switch, or a worktree added or removed. The
  *   graph, branches, stashes and worktree list are stale, for every checkout of
- *   the repository, because they all share one ref store.
+ *   the repository, because they all share one ref store. A chat's own turn
+ *   checkpoints are the exception (`isCheckpointRef`): no view shows them.
  *
  * What it watches, per repository, all non-recursive except `refs/`:
  *
@@ -42,7 +45,8 @@ import { runGitCommand } from './git-run'
  * Edits to files in the WORKING tree are not visible here — git has not seen
  * them either until something stats them. Those reach the views through the
  * workspace watcher (useGitStatus), through an agent's turn ending in the
- * checkout (`noteActivity`, fed by the observed-checkout resolver), and through
+ * checkout (`noteActivity`, fed by the observed-checkout resolver for a terminal
+ * agent and by server/git/chat-checkout-activity.ts for a chat), and through
  * the slow fallback below.
  *
  * Two rules keep it cheap:
@@ -150,6 +154,24 @@ export function classifyGitDirEntry(filename: string | null, isCommonDir: boolea
   // none of them changes what a view shows (a fetch that moved a ref is seen
   // under refs/).
   return null
+}
+
+/**
+ * Whether `filename`, as the watch on a repository's `refs/` reports it, is a
+ * chat's turn checkpoint, its lock file, or a folder that holds only those.
+ * Every turn that runs a tool writes two of them, and every linked worktree
+ * shares them, so counting them as a moved ref sent every open checkout of the
+ * repository back to git twice a turn for refs that no view lists. What the
+ * turn did to its own checkout is said by `noteActivity` when it ends.
+ *
+ * Only a name that says so: a watch that gives no name, or the name of a folder
+ * above these, may stand for any ref. The reftable backend's events name no ref
+ * and never come here.
+ */
+export function isCheckpointRef(filename: string | null): boolean {
+  if (!filename) return false
+  const ref = `refs/${filename.replace(/\\/g, '/')}/`
+  return ref.startsWith(CHECKPOINT_REFS_PREFIX) || CHECKPOINT_REFS_PREFIX.startsWith(ref)
 }
 
 /** The part of `fs.FSWatcher` this module uses, so a watch run elsewhere (a WSL distribution's Studio's) can stand in. */
@@ -260,6 +282,15 @@ export function createGitRepoWatch(deps: GitRepoWatchDeps) {
     for (const record of checkouts.values()) {
       const dirs = record.dirs
       if (!dirs) continue
+      // A WSL distribution's chats run on its own server, which does not note
+      // their activity here, so their checkpoints still count as a change.
+      if (
+        key === checkoutKey(join(dirs.commonDir, 'refs')) &&
+        isCheckpointRef(filename) &&
+        distroOfUncPath(dir) === null
+      ) {
+        return
+      }
       if (
         key === checkoutKey(join(dirs.commonDir, 'refs')) ||
         key === checkoutKey(join(dirs.commonDir, 'reftable')) ||
