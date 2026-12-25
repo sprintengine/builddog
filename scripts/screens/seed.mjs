@@ -18,7 +18,7 @@ export const SEED_CHATS = [
   },
   { key: 'tool', messages: [{ text: '!tool', until: 'I pretended to read README.md.' }] },
   { key: 'edit', messages: [{ text: '!edit', until: 'I pretended to keep' }] },
-  { key: 'fail', messages: [{ text: '!fail', until: 'failed this turn on purpose' }] },
+  { key: 'fail', messages: [{ text: '!fail', until: 'finish this turn' }] },
   // Going on to the next chat answers its question: Escape turns it down.
   { key: 'permission', messages: [{ text: '!permission', until: 'echo hello' }] },
 ]

@@ -135,6 +135,10 @@ function steady(text) {
     .replace(/\b\d{1,2}:\d{2}(:\d{2})?(\s?[AP]M)?\b/gi, '<time>')
     .replace(/\b(127\.0\.0\.1|localhost):\d+/g, '$1:<port>')
     .replace(/\b\d+(\.\d+)?\s?(ms|s|sec|secs|seconds?|m|min|mins|minutes?|h|hours?)\b/g, '<age>')
+    .replace(
+      /\b(\w+day, )?(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}\b/g,
+      '<date>',
+    )
     .replace(/\bjust now\b/gi, '<age>')
 }
 
