@@ -173,18 +173,14 @@ export class ConversationTranscriptReader {
    * `id`, as stored. Within a merged run of deltas that is the span from the
    * delta `id` names (the run's first, or where a catch-up's cursor fell)
    * through the one numbered `seq` (the run's last, or a live delta's own).
-   * Read back from the end as far as it takes. Undefined when the log has no
-   * such event.
+   * Read by its number, not back from the end: a row is keyed by its last
+   * number, so the first row at or after `seq` is the only one that can hold
+   * it. Undefined when the log has no such event.
    */
-  eventAt(root: string, path: string, seq: number, id: string): Promise<ConversationEvent | undefined> {
-    return this.read(root, path, async (records) => {
-      for await (const record of records) {
-        if (record.lastSeq < seq) return undefined
-        if (record.firstSeq > seq) continue
-        return spanOf(record, seq, id)
-      }
-      return undefined
-    })
+  async eventAt(root: string, path: string, seq: number, id: string): Promise<ConversationEvent | undefined> {
+    const [row] = await this.history.oldest(path, root, seq - 1, 1)
+    const record = row && toRecord(row)
+    return record && record.firstSeq <= seq ? spanOf(record, seq, id) : undefined
   }
 
   /**

@@ -165,3 +165,21 @@ test('an event is read back whole by the sequence and id it was sent under, a me
   expect(await read(9, 'event-9')).toBeUndefined()
   expect(await read(2, 'delta-4')).toBeUndefined()
 })
+
+test('an old event is read by its number: one row, however long the chat has grown since', async () => {
+  await seedChatLog(path, root, turns(1, 200))
+  const logs = createChatLogs({ database: testChatDatabase() })
+  let read = 0
+  const counted = async <T>(rows: Promise<T[]>) => {
+    const answer = await rows
+    read += answer.length
+    return answer
+  }
+  const reader = new ConversationTranscriptReader({
+    info: logs.info,
+    newest: (...args) => counted(logs.newest(...args)),
+    oldest: (...args) => counted(logs.oldest(...args)),
+  })
+  expect(await reader.eventAt(root, path, 1, 'event-1')).toMatchObject({ seq: 1, payload: { text: 'question 1' } })
+  expect(read).toBe(1)
+})
