@@ -17839,6 +17839,15 @@ export const en = {
       step: (index: number, title: string, state: string | null) =>
         `Step ${index}: ${title}${state ? ` (${state})` : ''}`,
       tourReady: (title: unknown) => `Tour ready: ${title}`,
+      meta: (steps: number, files: number, author: string | null, closed: boolean) =>
+        [
+          `${steps} ${steps === 1 ? 'step' : 'steps'}`,
+          `${files} ${files === 1 ? 'file' : 'files'}`,
+          author ? `by ${author}` : null,
+          closed ? 'closed' : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
       notNow: 'Not now',
       fileCaveat: (file: string) => `${file} · caveat`,
       tour: 'Tour',
@@ -17850,6 +17859,7 @@ export const en = {
     // src/renderer/src/components/ui/TourStrip.tsx
     tourStrip: {
       stepOf: (value: unknown, count: unknown) => `Step ${value} of ${count}`,
+      stepNoun: (count: number) => (count === 1 ? 'step' : 'steps'),
       tourSteps: 'Tour steps',
       agentPointsToStep: 'Agent points to step ',
       pauseTour: 'Pause tour',

@@ -484,7 +484,7 @@ export function MenuSwatchRow({ label, value, onPick, onClear, onItemKeyDown, sw
     <>
       {label ? <div className={`${MENU_GROUP_LABEL_CLASS} pb-1 pt-1.5`}>{label}</div> : null}
       <div className="flex items-center gap-1 px-2 pb-1.5">
-        <SwatchTooltip describe={swatchTooltip} color={null} name="Clear color">
+        <SwatchTooltip describe={swatchTooltip} color={null} name={appCopy.ui.contextMenu.clearColor}>
           <button
             type="button"
             // The strip is a HORIZONTAL radio group of 20px circles. `menuitemradio` is what ARIA
