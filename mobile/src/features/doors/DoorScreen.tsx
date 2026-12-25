@@ -201,6 +201,10 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
     void navKey;
     return joined ? createJoinedFrameDoor({ onMachine: copy.modules.machineDoors.onMachine }) : null;
   }, [joined, navKey]);
+  // The servers that answered that they no longer have the door. One that did not answer may still have it.
+  const withoutKey = JSON.stringify(
+    origins.map(doorOriginKey).filter((key) => listed[key]?.ok && !holding.some((origin) => doorOriginKey(origin) === key)),
+  );
   const [shownKey, setShownKey] = useState<string | null>(null);
   const frameOrigin = surface
     ? null
@@ -282,8 +286,11 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
 
   // A joined frame door's servers, the list that each one's worker set, and the joined list and page that follow.
   useEffect(() => {
-    join?.setServers(holding.map((origin) => ({ key: doorOriginKey(origin), name: doorOriginName(origin) })));
-  }, [join, holding]);
+    join?.setServers(
+      holding.map((origin) => ({ key: doorOriginKey(origin), name: doorOriginName(origin) })),
+      JSON.parse(withoutKey) as string[],
+    );
+  }, [join, holding, withoutKey]);
   useEffect(() => {
     if (!join) return;
     const stops = holding.map((origin) => {

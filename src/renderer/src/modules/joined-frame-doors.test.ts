@@ -150,3 +150,19 @@ test('a page of the chosen row’s server that is drawn again is told that row f
   attachDoorNavFrame(local, (event, payload) => again.push([event, payload]), joinedFrameChosen(SURFACE, 'local'))
   assert.deepEqual(again, [['nav.select', { id: 'b1' }]])
 })
+
+test('an extension removed on one machine takes its rows with it, and one whose machine is away keeps them', async () => {
+  await joinedDoor()
+  const labels = () => getDoorNav(SURFACE).nav!.items.map((item) => [item.label, item.away === true])
+  setDoorServers(new Map())
+  assert.deepEqual(labels(), [
+    ['B1', false],
+    ['B2', false],
+    ['B1', true],
+  ])
+  setDoorServers(new Map(), new Map([[doorServersKey(CANVAS, 'boards'), [AIR]]]))
+  assert.deepEqual(labels(), [
+    ['B1', false],
+    ['B2', false],
+  ])
+})

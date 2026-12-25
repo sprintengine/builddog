@@ -5,7 +5,7 @@ import type { CapabilityManifest, ExtensionContributionsResult } from '../../../
 import type { EnvironmentEntry } from '../../../shared/environments'
 import type { EnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
 import { loadExtensionContributions } from './extension-contributions'
-import { getDoorServers } from './door-servers'
+import { getDoorServers, getServersWithoutDoor } from './door-servers'
 import { retireExtensionSurfaces } from './extension-surfaces'
 import {
   doorMachinesOf,
@@ -330,6 +330,30 @@ test("this desktop's own joined frame door keeps its door, and the other machine
   )
   run.stop()
   retireExtensionSurfaces('local.canvas')
+})
+
+test('a machine is said to be without a joined door once it answers so, and never while it is away or reconnecting', () => {
+  const at = (state: EnvironmentEntry['connection']['state']) =>
+    environment('dev-macbook-air', { kind: 'tailnet', connection: 'pair-3' }, state)
+  const run = harness([at('up')], null, { joinFrames: () => undefined })
+  loadExtensionContributions(run.kernel, { extensions: [canvasExtension(true, 'local.boards')], failures: {} }, true)
+  const without = () => getServersWithoutDoor('local.boards', 'boards')
+  const answer = (contributions: ExtensionContributionsResult) => run.deliveries.get('tailnet:pair-3')!(contributions)
+  assert.deepEqual(without(), [], 'it has not answered yet')
+  answer({ extensions: [canvasExtension(true, 'local.boards')], failures: {} })
+  assert.deepEqual(without(), [])
+  // It reconnects, goes away, and is reached again before it has answered.
+  for (const state of ['connecting', 'offline', 'connecting', 'up'] as const) {
+    run.setEnvironments([at(state)])
+    assert.deepEqual(without(), [], state)
+  }
+  // Its copy could not be read: that is no removal.
+  answer({ extensions: [], failures: { 'local.boards': 'ui.js could not be read.' } })
+  assert.deepEqual(without(), [])
+  answer({ extensions: [], failures: {} })
+  assert.deepEqual(without(), ['tailnet:pair-3'])
+  run.stop()
+  retireExtensionSurfaces('local.boards')
 })
 
 test("where the window cannot draw another machine's frames, a joined door lists only its own server", () => {

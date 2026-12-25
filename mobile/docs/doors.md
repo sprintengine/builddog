@@ -144,7 +144,8 @@ menu goes to the row's own server, whose frame is drawn and told the row
 first. The frame's `studio.nav.set` does not change the list, which is the
 workers', but the row that it selects is followed. A frame that is drawn
 again is told the row that is chosen on its server first. A server that
-stops answering keeps its last rows, dimmed and without presses. Such a door
+stops answering keeps its last rows, dimmed and without presses, and one that
+answers that it no longer has the door leaves with its rows. Such a door
 of a desktop that is not the owner's own stays a door of that desktop alone,
 and its list is that desktop's worker's.
 
