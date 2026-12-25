@@ -42,7 +42,7 @@ export default [
     // The diff window that the editor window's own list of files opens.
     name: 'window-diff',
     group: 'Windows',
-    covers: ['component:DiffViewerWindow'],
+    covers: ['component:DiffViewer'],
     run: async (ui) => {
       const editor = await openEditorWindow(ui)
       const src = filesTree(editor).getByRole('treeitem', { name: / src/ })
