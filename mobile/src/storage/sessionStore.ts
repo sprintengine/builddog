@@ -346,6 +346,18 @@ export function pruneChatsOpened(entries: Record<string, number>): Record<string
 /** The paired desktops (schema v3). */
 export const createSessionListStore = (adapter: SessionStorageAdapter | null) => {
   let cachedList: StoredSessionList = emptySessionList;
+  // One change at a time: each reads the list and writes it back whole, so two
+  // at once would drop whatever the first of them changed.
+  let changes: Promise<unknown> = Promise.resolve();
+  const change = (next: (list: StoredSessionList) => StoredSessionList): Promise<StoredSessionList> => {
+    const done = changes.then(async () => {
+      const list = await load();
+      const changed = next(list);
+      return changed === list ? list : persist(changed);
+    });
+    changes = done.catch(() => undefined);
+    return done;
+  };
 
   const persist = async (next: StoredSessionList) => {
     const list = withRemovedPlaceIds(next.sessions, next.activeDeviceId, next.removedPlaceIds ?? []);
@@ -370,55 +382,46 @@ export const createSessionListStore = (adapter: SessionStorageAdapter | null) =>
 
   return {
     getSessionList: load,
-    async upsertSession(session: MobileSession) {
-      const list = await load();
-      return persist({
+    upsertSession: (session: MobileSession) =>
+      change((list) => ({
         ...list,
         sessions: upsertSessionIntoList(list.sessions, session),
         activeDeviceId: session.deviceId,
-      });
-    },
+      })),
     /** Keep a pairing that the phone was introduced to, and leave the desktop in front as it was. */
-    async addSession(session: MobileSession) {
-      const list = await load();
-      return persist({
+    addSession: (session: MobileSession) =>
+      change((list) => ({
         ...list,
         sessions: upsertSessionIntoList(list.sessions, session),
         activeDeviceId: list.activeDeviceId ?? session.deviceId,
-      });
-    },
-    async updateSession(session: MobileSession) {
-      const list = await load();
-      return persist({
+      })),
+    updateSession: (session: MobileSession) =>
+      change((list) => ({
         ...list,
         sessions: list.sessions.map((candidate) => (candidate.deviceId === session.deviceId ? session : candidate)),
-      });
-    },
+      })),
     /**
      * Remove a pairing. `remember` is for the person removing the desktop on
      * this phone: its environment id is kept in `removedPlaceIds`, so that no
      * introduction brings it back.
      */
-    async removeSession(deviceId: string, options: { remember?: boolean } = {}) {
-      const list = await load();
-      const removed = list.sessions.find((candidate) => candidate.deviceId === deviceId);
-      const sessions = list.sessions.filter((candidate) => candidate.deviceId !== deviceId);
-      const removedPlaceIds = list.removedPlaceIds ?? [];
-      return persist({
-        schemaVersion: 3,
-        sessions,
-        activeDeviceId: list.activeDeviceId === deviceId ? sessions[0]?.deviceId ?? null : list.activeDeviceId,
-        removedPlaceIds:
-          options.remember && removed?.environmentId ? [...removedPlaceIds, removed.environmentId] : removedPlaceIds,
-      });
-    },
-    async setActiveSession(deviceId: string) {
-      const list = await load();
-      if (!list.sessions.some((candidate) => candidate.deviceId === deviceId)) {
-        return list;
-      }
-      return persist({ ...list, activeDeviceId: deviceId });
-    },
+    removeSession: (deviceId: string, options: { remember?: boolean } = {}) =>
+      change((list) => {
+        const removed = list.sessions.find((candidate) => candidate.deviceId === deviceId);
+        const sessions = list.sessions.filter((candidate) => candidate.deviceId !== deviceId);
+        const removedPlaceIds = list.removedPlaceIds ?? [];
+        return {
+          schemaVersion: 3,
+          sessions,
+          activeDeviceId: list.activeDeviceId === deviceId ? sessions[0]?.deviceId ?? null : list.activeDeviceId,
+          removedPlaceIds:
+            options.remember && removed?.environmentId ? [...removedPlaceIds, removed.environmentId] : removedPlaceIds,
+        };
+      }),
+    setActiveSession: (deviceId: string) =>
+      change((list) =>
+        list.sessions.some((candidate) => candidate.deviceId === deviceId) ? { ...list, activeDeviceId: deviceId } : list,
+      ),
   };
 };
 
