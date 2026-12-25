@@ -351,7 +351,7 @@ import {
   type WorkspaceLayoutRetentionReason,
 } from './workspaceLayoutRetention'
 import { restoreDetachedWorkspaceWindowsOnStartup } from './workspaceWindowRestore'
-import { LAYOUT_TEMPLATES } from '../../layouts/templates'
+import { LAYOUT_TEMPLATES } from '../../../../shared/layouts/templates'
 import { collectWorkspaceTypeSupervisors } from '../../modules/workspace-type-supervisors'
 import { WorkspaceTypeSupervisorHost } from '../../modules/WorkspaceTypeSupervisorHost'
 import { RendererCommandDispatcher } from '../../commands/commandDispatcher'
