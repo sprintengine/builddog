@@ -222,6 +222,10 @@ test('pack copies an installable folder, never key material, and the copy still 
 
   assert.equal(runCli(['pack', dir, '--out', outDir]).status, 1, 'an existing output needs --force')
   assert.equal(runCli(['pack', dir, '--out', outDir, '--force']).status, 0)
+  writeFileSync(join(outDir, 'dist', 'old.js'), 'export {}\n')
+  const again = runCli(['pack', dir, '--out', outDir, '--force'])
+  assert.equal(again.status, 0)
+  assert.match(again.stderr, /dist\/old\.js.*is not in the extension/, 'a file left by an earlier pack is named')
   const inside = runCli(['pack', dir, '--out', join(dir, 'packed')])
   assert.equal(inside.status, 1)
   assert.match(inside.stderr, /outside the extension folder/)

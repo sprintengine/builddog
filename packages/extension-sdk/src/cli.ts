@@ -326,6 +326,11 @@ function pack(args: string[]): void {
     },
   })
   for (const name of skipped) console.warn(`Skipped ${name}: never packed into an extension.`)
+  // --force copies over what is there: name what an earlier pack left that the extension no longer has.
+  const packed = values.force ? Object.keys(computeModuleFileDigestsSync(outDir, { walk: 'pack' }).files) : []
+  for (const file of packed)
+    if (!existsSync(join(sourceDir, file)))
+      console.warn(`${join(outDir, file)} is not in the extension: delete it before you share the folder.`)
   const signedNote = signature ? 'signed' : 'UNSIGNED — run `builddog-extension sign` before distributing'
   console.log(`Packed ${manifest.id} ${manifest.version} (${signedNote}) to ${outDir}`)
 }
