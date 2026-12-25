@@ -47,7 +47,8 @@ import { changeLocalChat, restLocalChat } from '../localChatRecord'
 import { showToast } from '../toastStore'
 import type { MeshConversationChange } from '../../../../shared/tailnet-mesh'
 import { copy } from '../../../../shared/copy'
-import { releaseWorktreeEntriesOwnedBy } from './worktreesSlice'
+import { defaultAgent, defaultEditorState, pickWorkspaceAgentName } from './agentsSlice'
+import { defaultWorkspaceWorktreeState, releaseWorktreeEntriesOwnedBy } from './worktreesSlice'
 import {
   workspaceSyncClient,
   type ChatViewOpenedApply,
@@ -65,7 +66,6 @@ import type {
   AgentId,
   AgentState,
   AppSettings,
-  EditorState,
   LayoutTemplate,
   GitPanelView,
   Workspace,
@@ -77,7 +77,6 @@ import type {
   WorkspaceId,
   WorkspaceWindowId,
   WorkspaceWindowState,
-  WorkspaceWorktreeState,
 } from '../../../../shared/workspace'
 import { deriveWorkspaceTitle, isDefaultWorkspaceName } from '../../../../shared/workspace-title'
 
@@ -388,20 +387,6 @@ interface WorkspacesSliceActions {
 
 export type WorkspacesSlice = WorkspacesSliceState & WorkspacesSliceActions
 
-// Cross-slice helpers passed in by workspaceStore.ts. Each is the same module-
-// scope function used inline today; deferring its move to the matching slice
-// (agents/layout/run-state/worktrees). When those slices land, the deps
-// shrink. This explicit DI keeps workspacesSlice import-cycle-free.
-export interface WorkspacesSliceDependencies {
-  defaultAgent: (id: AgentId, name?: string) => AgentState
-  defaultEditorState: () => EditorState
-  defaultWorkspaceWorktreeState: () => WorkspaceWorktreeState
-  normalizeAgentState: (agent: AgentState) => AgentState
-  normalizeWorkspaceWorktreeState: (input: Partial<WorkspaceWorktreeState> | null | undefined) => WorkspaceWorktreeState
-  pickWorkspaceAgentName: (agents: Workspace['agents']) => string
-  isPathOrChild: (path: string, parentPath: string) => boolean
-}
-
 // activeGlobalSurface is owned by the settings slice but cleared here: activating
 // a workspace must return the card region from a door-routed full-page surface to
 // that workspace (the sidebar's one-selected-thing invariant, global-surfaces
@@ -692,7 +677,6 @@ function collectTemplateAgentTabs(layout: IJsonModel): Array<{ id: AgentId; name
 
 export function createWorkspacesSlice(
   set: WorkspacesSliceSet,
-  deps: WorkspacesSliceDependencies,
   // The current state, for the actions that have to DECIDE before they
   // write: a `set` whose draft goes untouched still notifies every
   // subscriber through this store's middleware, and a refused agent move
@@ -1584,7 +1568,7 @@ export function createWorkspacesSlice(
             // distinctive name from a user-saved template survives.
             const templateName = agent.name && !isPlaceholderAgentName(agent.name) ? agent.name : undefined
             const base = {
-              ...deps.defaultAgent(agent.id, templateName ?? deps.pickWorkspaceAgentName(agents)),
+              ...defaultAgent(agent.id, templateName ?? pickWorkspaceAgentName(agents)),
               cli: templateAgentCli,
             }
             // The solo-chat template has a single agent tab; merge the seed patch
@@ -1620,7 +1604,7 @@ export function createWorkspacesSlice(
           ...(options?.worktree ? { worktree: options.worktree } : {}),
           templateId: template.id,
           agents,
-          worktreeState: deps.defaultWorkspaceWorktreeState(),
+          worktreeState: defaultWorkspaceWorktreeState(),
           createdAt: Date.now(),
         }
         // Its chat's view, keyed as this window can tell before the registry
@@ -1636,7 +1620,7 @@ export function createWorkspacesSlice(
         if (!chatViewByKey(state, chat)) {
           state.chatViews.push(
             windowChatView(made, {
-              editorState: deps.defaultEditorState(),
+              editorState: defaultEditorState(),
               fileExplorerState: defaultWorkspaceFileExplorerState(),
             }),
           )
@@ -2035,7 +2019,7 @@ export function createWorkspacesSlice(
         if (sourceEditor.activeFilePath === path) {
           sourceEditor.activeFilePath = sourceEditor.openFiles.at(-1)?.path ?? null
         }
-        if (!dest.editorState) dest.editorState = deps.defaultEditorState()
+        if (!dest.editorState) dest.editorState = defaultEditorState()
         const destEditor = dest.editorState
         const existing = destEditor.openFiles.findIndex((file) => file.path === path)
         if (existing !== -1) {

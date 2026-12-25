@@ -1242,6 +1242,10 @@ function clearSettingsRequest(state: SettingsSliceCarrier): void {
 }
 
 export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
+  const patchAppearance = (patch: Partial<AppearanceSettings>): void =>
+    set((state) => {
+      state.appSettings.appearance = normalizeAppearanceSettings({ ...state.appSettings.appearance, ...patch })
+    })
   // Hoisted out of the object literal so the named conveniences below can call
   // it rather than restate it: a restated copy is how two openers drift.
   const showGlobalSurface = (state: SettingsSliceCarrier, surfaceId: string): void => {
@@ -1994,124 +1998,21 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
         state.appSettings.keepRunningInBackground = enabled === true
       }),
 
-    setAppearanceTheme: (theme) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          theme,
-        })
-      }),
-
+    setAppearanceTheme: (theme) => patchAppearance({ theme }),
     setAppearanceSystemTheme: (side, theme) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          [side === 'light' ? 'systemLightTheme' : 'systemDarkTheme']: theme,
-        })
-      }),
-
-    setAppearanceWindowMaterial: (material) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          windowMaterial: material,
-        })
-      }),
-
-    setAppearanceChatContrast: (contrast) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          chatContrast: contrast,
-        })
-      }),
-
-    setAppearanceChatWidth: (width) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          chatWidth: width,
-        })
-      }),
-
-    setAppearanceClockFormat: (format) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          clockFormat: format,
-        })
-      }),
-
-    setAppearanceReplyStreaming: (mode) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          replyStreaming: mode,
-        })
-      }),
-
-    setAppearanceAgentCharacters: (enabled) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          agentCharacters: enabled,
-        })
-      }),
-
-    setAppearanceDog: (enabled) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          dog: enabled,
-        })
-      }),
-
-    setAppearanceUsageLimits: (enabled) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          usageLimits: enabled,
-        })
-      }),
-
-    setAppearanceChatPills: (shown) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          chatPills: shown,
-        })
-      }),
-
-    setAppearanceComposerTrayMinimised: (minimised) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          composerTrayMinimised: minimised,
-        })
-      }),
-
-    setAppearanceQuietProjectIcons: (enabled) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          quietProjectIcons: enabled,
-        })
-      }),
-
-    setAppearanceInterfaceFont: (family) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          interfaceFont: family,
-        })
-      }),
-
-    setAppearanceCodeFont: (family) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          codeFont: family,
-        })
-      }),
+      patchAppearance({ [side === 'light' ? 'systemLightTheme' : 'systemDarkTheme']: theme }),
+    setAppearanceWindowMaterial: (material) => patchAppearance({ windowMaterial: material }),
+    setAppearanceChatContrast: (contrast) => patchAppearance({ chatContrast: contrast }),
+    setAppearanceChatWidth: (width) => patchAppearance({ chatWidth: width }),
+    setAppearanceClockFormat: (format) => patchAppearance({ clockFormat: format }),
+    setAppearanceReplyStreaming: (mode) => patchAppearance({ replyStreaming: mode }),
+    setAppearanceAgentCharacters: (enabled) => patchAppearance({ agentCharacters: enabled }),
+    setAppearanceDog: (enabled) => patchAppearance({ dog: enabled }),
+    setAppearanceUsageLimits: (enabled) => patchAppearance({ usageLimits: enabled }),
+    setAppearanceChatPills: (shown) => patchAppearance({ chatPills: shown }),
+    setAppearanceComposerTrayMinimised: (minimised) => patchAppearance({ composerTrayMinimised: minimised }),
+    setAppearanceQuietProjectIcons: (enabled) => patchAppearance({ quietProjectIcons: enabled }),
+    setAppearanceInterfaceFont: (family) => patchAppearance({ interfaceFont: family }),
+    setAppearanceCodeFont: (family) => patchAppearance({ codeFont: family }),
   }
 }

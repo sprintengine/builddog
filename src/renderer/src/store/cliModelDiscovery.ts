@@ -53,18 +53,19 @@ function defaultApi(): CliModelDiscoveryApi | null {
 // a cache read, so this only keeps a burst of focus changes from asking at all.
 const FOCUS_ASK_EVERY_MS = 5 * 60 * 1000
 
-/** Ask each installed CLI for its models now, whatever is cached: Re-check, after CLIs were detected again. */
-export async function forceCliModelRefresh(
+async function discover(
   store: CliModelDiscoveryStore,
-  api: CliModelDiscoveryApi | null = defaultApi(),
+  api: CliModelDiscoveryApi | null,
+  options: { force?: boolean; clis?: string[] },
 ): Promise<CliModelDiscoveryResult | null> {
   if (!api) return null
   const { cliModelCatalog, cliRuntimes } = store.getState().appSettings
   try {
     const result = await api.cliModelsDiscover({
       cliRuntimes,
-      force: true,
       ...(cliModelCatalog ? { previous: cliModelCatalog } : {}),
+      ...(options.force ? { force: true } : {}),
+      ...(options.clis ? { clis: options.clis } : {}),
     })
     applyResult(store, result)
     return result
@@ -73,33 +74,22 @@ export async function forceCliModelRefresh(
   }
 }
 
+/** Ask each installed CLI for its models now, whatever is cached: Re-check, after CLIs were detected again. */
+export function forceCliModelRefresh(
+  store: CliModelDiscoveryStore,
+  api: CliModelDiscoveryApi | null = defaultApi(),
+): Promise<CliModelDiscoveryResult | null> {
+  return discover(store, api, { force: true })
+}
+
 export function startCliModelDiscovery(
   store: CliModelDiscoveryStore,
   api: CliModelDiscoveryApi | null = defaultApi(),
   activity: Pick<WindowActivity, 'get' | 'subscribe'> = windowActivity(),
   now: () => number = Date.now,
 ): CliModelDiscoveryHandle {
-  const unsubscribe =
-    api && typeof api.onCliModelsChanged === 'function'
-      ? api.onCliModelsChanged((result) => applyResult(store, result))
-      : () => {}
-
-  const refreshCliModels: CliModelDiscoveryHandle['refreshCliModels'] = async (options = {}) => {
-    if (!api) return null
-    const { cliModelCatalog, cliRuntimes } = store.getState().appSettings
-    try {
-      const result = await api.cliModelsDiscover({
-        cliRuntimes,
-        ...(cliModelCatalog ? { previous: cliModelCatalog } : {}),
-        ...(options.force ? { force: true } : {}),
-        ...(options.clis ? { clis: options.clis } : {}),
-      })
-      applyResult(store, result)
-      return result
-    } catch {
-      return null
-    }
-  }
+  const unsubscribe = api?.onCliModelsChanged((result) => applyResult(store, result))
+  const refreshCliModels: CliModelDiscoveryHandle['refreshCliModels'] = (options = {}) => discover(store, api, options)
 
   // What a CLI lists can change with no event here (a new sign-in, a model
   // rolled out), so coming back to the window looks again; main answers from
@@ -118,7 +108,7 @@ export function startCliModelDiscovery(
   return {
     refreshCliModels,
     stop: () => {
-      unsubscribe()
+      unsubscribe?.()
       stopWatching()
     },
   }

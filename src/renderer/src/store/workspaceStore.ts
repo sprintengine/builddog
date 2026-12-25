@@ -21,24 +21,10 @@ import {
   createWorkspacesSlice,
   getCurrentWorkspaceWindowIdForSlice,
   type WorkspacesSlice,
-  type WorkspacesSliceDependencies,
 } from './slices/workspacesSlice'
 import { createLayoutSlice, type LayoutSlice } from './slices/layoutSlice'
-import {
-  createAgentsSlice,
-  type AgentsSlice,
-  defaultAgent,
-  defaultEditorState,
-  isPathOrChild,
-  normalizeAgentState,
-  pickWorkspaceAgentName,
-} from './slices/agentsSlice'
-import {
-  createWorktreesSlice,
-  defaultWorkspaceWorktreeState,
-  normalizeWorkspaceWorktreeState,
-  type WorktreesSlice,
-} from './slices/worktreesSlice'
+import { createAgentsSlice, type AgentsSlice, defaultAgent } from './slices/agentsSlice'
+import { createWorktreesSlice, type WorktreesSlice } from './slices/worktreesSlice'
 import { createCliAvailabilitySlice, type CliAvailabilitySlice } from './slices/cliAvailabilitySlice'
 import { createPluginsSlice, type PluginsSlice } from './slices/pluginsSlice'
 import { createCliVersionAdvisorySlice, type CliVersionAdvisorySlice } from './slices/cliVersionAdvisorySlice'
@@ -98,16 +84,6 @@ export interface WorkspaceStore
     WorkspacePaneSliceActions,
     FocusedAgentSlice,
     WorkspacesSlice {}
-
-const workspacesSliceDeps: WorkspacesSliceDependencies = {
-  defaultAgent,
-  defaultEditorState,
-  defaultWorkspaceWorktreeState,
-  normalizeAgentState,
-  normalizeWorkspaceWorktreeState,
-  pickWorkspaceAgentName,
-  isPathOrChild,
-}
 
 // Module-level hydration context: getItem populates it during async hydrate;
 // onRehydrateStorage reads it once after the store finishes hydrating and emits
@@ -619,7 +595,7 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
       ...createCliVersionAdvisorySlice(set),
       ...createWorkspacePaneSlice(set),
       ...createFocusedAgentSlice(set),
-      ...createWorkspacesSlice(set, workspacesSliceDeps, get),
+      ...createWorkspacesSlice(set, get),
     })),
     {
       name: WORKSPACE_STORAGE_KEY,
