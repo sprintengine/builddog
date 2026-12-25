@@ -25,15 +25,16 @@ interface LifecycleGlyphProps extends GlyphProps {
   state: LifecycleState;
   /** Animate the in-progress gauge. Set false to freeze it (not a live run). */
   live?: boolean;
+  /** The ink to draw in, in place of the state's own tone. */
+  color?: string;
 }
 
-export function LifecycleGlyph({ state, live = true, size = iconSize.sm, label }: LifecycleGlyphProps) {
+export function LifecycleGlyph({ state, live = true, size = iconSize.sm, label, color }: LifecycleGlyphProps) {
   const { colors } = useTheme();
-  const color = colors[LIFECYCLE_TONE[state]];
   const spinning = state === "in_progress" && live;
 
   const glyph = (
-    <GlyphFrame viewBox="0 0 16 16" color={color} size={size} label={label}>
+    <GlyphFrame viewBox="0 0 16 16" color={color ?? colors[LIFECYCLE_TONE[state]]} size={size} label={label}>
       <LifecycleShapes state={state} knockout={colors.bgApp} />
     </GlyphFrame>
   );
