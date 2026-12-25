@@ -32,6 +32,8 @@ import { parseSentImages } from "./sentPhotos";
 import { phoneShownToUser, type ShownCards } from "./shownSteps";
 import { withoutStudioNoticePrefix } from "./studioNotice";
 import { copy } from "../../../../src/shared/copy";
+import { basename } from "../../../../src/shared/paths";
+import { isRecord } from "../../../../src/shared/records";
 
 /**
  * How long the composer's button stays Send after a send, before an empty box
@@ -91,7 +93,7 @@ export function parseAppLink(value: string): AppLink | null {
 }
 export const stringValue = (value: unknown) => typeof value === "string" ? value : "";
 export const recordValue = (value: unknown): Record<string, unknown> =>
-  value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  isRecord(value) ? value : {};
 
 /** Sequence is authoritative; ids also deduplicate pre-sequence legacy history. */
 export function mergeConversationEvents(current: ConversationEvent[], incoming: ConversationEvent[]) {
@@ -284,9 +286,6 @@ export function turnChangesLabel(changes: TurnChanges): string {
 
 // ── Quiet tool steps ───────────────────────────────────────────────────────
 
-function basename(path: string) {
-  return path.split(/[\\/]/).at(-1) || path;
-}
 /**
  * One step as a quiet row draws it: the kind's glyph, a verb ("Read",
  * "Searching"), the thing it acted on in mono, and at the end how it went

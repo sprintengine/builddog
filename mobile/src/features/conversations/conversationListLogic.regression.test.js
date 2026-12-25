@@ -39,7 +39,6 @@ const {
   groupChatsByConnection,
   groupChatsByProject,
   chatSections,
-  cliForChatProvider,
   formatChatSettledAt,
   matchesChatSearch,
   moveTargets,
@@ -52,6 +51,7 @@ const {
   resolveChatLink,
   routesInPlaceOfTop,
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/conversationListLogic.js");
+const { cliForChatProvider } = require("../../../.mobile-test-build/mobile/src/features/conversations/launchLogic.js");
 
 // A fixed Tuesday at noon, local time, so weekday readings do not depend on
 // the day the suite runs.

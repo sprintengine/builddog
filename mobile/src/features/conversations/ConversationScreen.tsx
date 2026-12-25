@@ -149,7 +149,7 @@ import {
   type StepDetailSource,
 } from "./conversationParts";
 import { markUnreadOffered } from "./chatLifecycleLogic";
-import { chatOpenedKey, cliForChatProvider } from "./conversationListLogic";
+import { chatOpenedKey } from "./conversationListLogic";
 import { afterSignIn, signInFailureRowId } from "./chatSignInLogic";
 import { agentSignInName } from "../../../../packages/client-runtime/src/public";
 import { dictatedDraft, joinDictation, messageWithDictation } from "../dictation/dictationLogic";
@@ -216,7 +216,7 @@ import { usePhoneConversation } from "./usePhoneConversation";
 import { heldMove, pendingLine, queuedBubbles, queuedCarryLine, queuedLine, resumeOffered, type QueuedBubble } from "./queuedSends";
 import { sideQuestionOf } from "./sideQuestion";
 import { toolDetailChat } from "./toolOutput";
-import { chatThreadCli, type CliRuntime } from "./launchLogic";
+import { chatThreadCli, cliForChatProvider, type CliRuntime } from "./launchLogic";
 import { ModelPickerSheet } from "./ModelPickerSheet";
 import type { ConversationRequestDecision } from "../../../../packages/conversation-protocol/src/public";
 import {

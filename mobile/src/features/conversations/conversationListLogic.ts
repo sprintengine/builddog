@@ -12,9 +12,6 @@ import { isDogFolder } from "../../../../src/shared/dog-folder";
 import { formatTimestamp } from "../../components/formatTimestamp";
 import { projectFolderOf } from "../projects/worktreeProjectLogic";
 
-// Where it lived first; the launch rules need it too, without importing this file.
-export { cliForChatProvider };
-
 // The Chats list, as rules: which mark a row wears, what its trailing seat
 // says, which surface it draws, and whether it sits under "Earlier". Kept free
 // of React Native so the regression suite runs the same rules the screen does.
@@ -134,6 +131,14 @@ export function chatModelName(thread: ConversationThread): string {
   return modelLabel(thread);
 }
 
+/** The phases of a chat that works or waits on the person: it is not at rest. */
+const LIVE_PHASES: ReadonlySet<ConversationThread["phase"]> = new Set([
+  "running",
+  "starting",
+  "waiting_for_approval",
+  "waiting_for_input",
+]);
+
 /** Chats under their project, as the desktop sidebar's project view shows them. */
 export interface ChatProjectGroup {
   key: string;
@@ -167,16 +172,21 @@ export function groupChatsByProject(rows: readonly ChatListRow[], now: number): 
       };
       groups.set(key, group);
     }
-    if (group.projectHue === null && row.projectHue != null) group.projectHue = row.projectHue;
+    group.projectHue ??= row.projectHue ?? null;
     group.rows.push(row);
   }
-  const latest = (group: ChatProjectGroup) => Math.max(...group.rows.map(chatRecencyAt));
-  const list = [...groups.values()];
-  for (const group of list) {
-    const { recent, earlier } = chatSections(group.rows, now);
-    group.rows = [...recent, ...earlier];
-  }
-  return list.sort((a, b) => latest(b) - latest(a));
+  return groupsInOrder(groups, now);
+}
+
+/** Groups with the one last written in first, each one's chats in the recent list's order. */
+function groupsInOrder<Group extends { rows: ChatListRow[] }>(groups: ReadonlyMap<string, Group>, now: number): Group[] {
+  return [...groups.values()]
+    .map((group) => {
+      const { recent, earlier } = chatSections(group.rows, now);
+      return { group: { ...group, rows: [...recent, ...earlier] }, latest: Math.max(...group.rows.map(chatRecencyAt)) };
+    })
+    .sort((a, b) => b.latest - a.latest)
+    .map(({ group }) => group);
 }
 
 /**
@@ -214,13 +224,7 @@ export function groupChatsByConnection(rows: readonly ChatListRow[], now: number
     if (group) group.rows.push(row);
     else groups.set(key, { key, name, rows: [row] });
   }
-  const latest = (group: ChatConnectionGroup) => Math.max(...group.rows.map(chatRecencyAt));
-  const list = [...groups.values()];
-  for (const group of list) {
-    const { recent, earlier } = chatSections(group.rows, now);
-    group.rows = [...recent, ...earlier];
-  }
-  return list.sort((a, b) => latest(b) - latest(a));
+  return groupsInOrder(groups, now);
 }
 
 /**
@@ -675,7 +679,8 @@ export function chatRowState(thread: ChatAttentionThread, input: ChatAttentionIn
   }
 }
 
-const WEEKDAYS = [copy.phone.conversations.conversationListLogic.sun, copy.phone.conversations.conversationListLogic.mon, copy.phone.conversations.conversationListLogic.tue, copy.phone.conversations.conversationListLogic.wed, copy.phone.conversations.conversationListLogic.thu, copy.phone.conversations.conversationListLogic.fri, copy.phone.conversations.conversationListLogic.sat] as const;
+/** The days of the week, short, from Sunday. */
+export const WEEKDAYS = [copy.phone.conversations.conversationListLogic.sun, copy.phone.conversations.conversationListLogic.mon, copy.phone.conversations.conversationListLogic.tue, copy.phone.conversations.conversationListLogic.wed, copy.phone.conversations.conversationListLogic.thu, copy.phone.conversations.conversationListLogic.fri, copy.phone.conversations.conversationListLogic.sat] as const;
 const MONTHS = [copy.phone.conversations.conversationListLogic.jan, copy.phone.conversations.conversationListLogic.feb, copy.phone.conversations.conversationListLogic.mar, copy.phone.conversations.conversationListLogic.apr, copy.phone.conversations.conversationListLogic.may, copy.phone.conversations.conversationListLogic.jun, copy.phone.conversations.conversationListLogic.jul, copy.phone.conversations.conversationListLogic.aug, copy.phone.conversations.conversationListLogic.sep, copy.phone.conversations.conversationListLogic.oct, copy.phone.conversations.conversationListLogic.nov, copy.phone.conversations.conversationListLogic.dec] as const;
 
 /**
@@ -712,13 +717,7 @@ export function chatSections(
   const recent: ChatListRow[] = [];
   const earlier: ChatListRow[] = [];
   for (const row of rows) {
-    const phase = row.thread.phase;
-    const live =
-      phase === "running" ||
-      phase === "starting" ||
-      phase === "waiting_for_approval" ||
-      phase === "waiting_for_input" ||
-      chatWorksInBackground(row.thread);
+    const live = LIVE_PHASES.has(row.thread.phase) || chatWorksInBackground(row.thread);
     if (!live && now - chatRecencyAt(row) > CHAT_EARLIER_AFTER_MS) earlier.push(row);
     else recent.push(row);
   }
@@ -962,8 +961,7 @@ export function chatListFailureKind(error: unknown): ChatListStaleKind | null {
  */
 export function lastKnownChatRow(row: ChatListRow): ChatListRow {
   const { phase, backgroundWork } = row.thread;
-  const live =
-    phase === "running" || phase === "starting" || phase === "waiting_for_approval" || phase === "waiting_for_input";
+  const live = LIVE_PHASES.has(phase);
   if (!live && !backgroundWork) return row;
   return { ...row, thread: { ...row.thread, phase: live ? "idle" : phase, backgroundWork: undefined } };
 }

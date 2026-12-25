@@ -5,6 +5,8 @@ import {
   secretAskCall,
   type RowTool,
 } from "../../../../packages/conversation-timeline/src/public";
+import { basename } from "../../../../src/shared/paths";
+import { isRecord } from "../../../../src/shared/records";
 import { clipLines, EXPANDED_LINES, type ClippedText } from "./toolOutput";
 
 // The steps an agent took to show the person something, drawn as cards of
@@ -64,27 +66,21 @@ export type FileViewHighlight = { from: number; to: number; note?: string };
 /** One file a `file.view` call showed: its path on the chat's machine, its name, and the lines to look at. */
 export type FileViewFile = { path: string; name: string; highlights: FileViewHighlight[] };
 
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
 function parsed(output: string | undefined): Record<string, unknown> | null {
   if (!output) return null;
   try {
     const value: unknown = JSON.parse(output);
-    return record(value) ? value : null;
+    return isRecord(value) ? value : null;
   } catch {
     return null;
   }
 }
 
-const nameOf = (path: string) => path.split(/[\\/]/u).filter(Boolean).pop() ?? path;
-
 function highlightsOf(value: unknown): FileViewHighlight[] {
   if (!Array.isArray(value)) return [];
   const ranges: FileViewHighlight[] = [];
   for (const item of value) {
-    if (!record(item) || typeof item.from !== "number" || !Number.isFinite(item.from)) continue;
+    if (!isRecord(item) || typeof item.from !== "number" || !Number.isFinite(item.from)) continue;
     const from = Math.max(1, Math.trunc(item.from));
     const to = typeof item.to === "number" && Number.isFinite(item.to) ? Math.max(from, Math.trunc(item.to)) : from;
     const note = typeof item.note === "string" && item.note.trim() ? item.note.trim() : undefined;
@@ -106,11 +102,11 @@ export function fileViewFiles(tool: Pick<RowTool, "output" | "status">): FileVie
   if (!answer || !Array.isArray(answer.files)) return [];
   const files: FileViewFile[] = [];
   for (const item of answer.files) {
-    if (!record(item) || typeof item.path !== "string" || !item.path) continue;
+    if (!isRecord(item) || typeof item.path !== "string" || !item.path) continue;
     if (files.some((file) => file.path === item.path)) continue;
     files.push({
       path: item.path,
-      name: typeof item.name === "string" && item.name ? item.name : nameOf(item.path),
+      name: typeof item.name === "string" && item.name ? item.name : basename(item.path),
       highlights: highlightsOf(item.highlights),
     });
   }

@@ -14,6 +14,7 @@ import { formatStepDuration, type AgentLane, type ConversationRow } from "../../
 import { customAgentNameFromId, isCustomAgentCli } from "../../../../packages/studio-protocol/src/custom-agents";
 import { formatTokenCount } from "./promptCache";
 import { copy } from "../../../../src/shared/copy";
+import { isRecord } from "../../../../src/shared/records";
 import { placeSubagentSignIns, type SubagentMention } from "../../../../src/shared/subagent-sign-in-place";
 
 export type SubagentTone = "working" | "waiting" | "failed" | "quiet";
@@ -285,10 +286,7 @@ export function subagentStartFacts(
   tool: { input?: unknown; output?: unknown },
   chatCli: string | null,
 ): { subagentId: string | null; cli: string | null; words: string } {
-  const input =
-    tool.input && typeof tool.input === "object" && !Array.isArray(tool.input)
-      ? (tool.input as Record<string, unknown>)
-      : {};
+  const input = isRecord(tool.input) ? tool.input : {};
   const output = typeof tool.output === "string" ? tool.output : "";
   let subagentId: string | null = null;
   try {
