@@ -612,6 +612,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // This core's own terminals, read where they run: one starting in a slot
     // holds it until it is live, through the same holds the pool takes.
     listTerminalSessions: () => agentTerminals?.list() ?? [],
+    // What a desktop's windows have in front here, as settling reads it. Set below too.
+    shownElsewhere: () => settlement.shownElsewhere(),
   })
 
   // The conversation runtime: chat sessions and the providers and agent CLI

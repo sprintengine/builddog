@@ -51,6 +51,12 @@ type SweepRecords = { workspaces: readonly CleanupWorkspace[] } & Pick<
 export type AgentWorktreeSweepsDeps = {
   /** The registry's records as they are now: read again for each project. */
   records(): SweepRecords
+  /**
+   * The chats on screen, or null while that is not known yet: then every chat
+   * may be, and each keeps its worktree. Left out: what this Studio's own
+   * windows show.
+   */
+  shown?(records: SweepRecords): ReadonlySet<string> | null
   cleanup(input: AgentWorktreeCleanupRun): Promise<AgentWorktreeCleanupReport>
   /** Forget a cleanup that ran past its time limit, so that the next sweep does not wait on it. */
   abandon?(input: AgentWorktreeCleanupRun): void
@@ -131,7 +137,8 @@ export function createAgentWorktreeSweeps(deps: AgentWorktreeSweepsDeps) {
     extra: Pick<AgentWorktreeCleanupRun, 'dryRun' | 'nothingInProgress' | 'agentWorktreesOnly'>,
   ): Promise<AgentWorktreeCleanupReport> {
     const records = deps.records()
-    const plan = agentWorktreeCleanupPlan(records.workspaces, shownWorkspaceIds(records))
+    const shown = deps.shown ? deps.shown(records) : shownWorkspaceIds(records)
+    const plan = agentWorktreeCleanupPlan(records.workspaces, shown ?? records.workspaces.map(({ id }) => id))
     const input: AgentWorktreeCleanupRun = {
       repoRoot,
       protectedPaths: plan.protectedPaths,

@@ -5470,6 +5470,7 @@ export const en = {
         anAgentOfAChat: 'an agent from a chat in another folder is using it',
         aChatIsOpenedOn: 'a chat has it open as an ordinary folder',
         itsChatIsOpenOn: 'its chat is open on screen',
+        itsChatMayBeOpen: 'no desktop has connected yet to say whether its chat is open on screen',
         itsAgentsChatHasA: 'its chat’s agent is working',
         itsAgentsTerminalIsOpen: 'the agent that took it still has its terminal open',
         leasedMomentsAgo: 'taken moments ago',

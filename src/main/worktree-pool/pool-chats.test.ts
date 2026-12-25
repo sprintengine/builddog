@@ -86,6 +86,25 @@ test('a chat on screen in any window is open; a settled one counts only while so
   assert.equal(byId.get('plain')?.lastActiveAt, null)
 })
 
+test('while what is on screen is not known, every chat may be open, a settled one too', () => {
+  const chats = poolChatsOf(
+    {
+      workspaces: [chat('one'), chat('settled', { settledAt: 5 })],
+      activeChat: null,
+      workspaceWindows: [],
+      chatViews: [],
+    },
+    null,
+  )!
+  assert.deepEqual(
+    chats.map(({ workspaceId, open }) => [workspaceId, open]),
+    [
+      ['one', 'unknown'],
+      ['settled', 'unknown'],
+    ],
+  )
+})
+
 test('each chat carries its name, so a refusal can say whose a slot is', () => {
   const [named, unnamed] = poolChatsOf({
     workspaces: [chat('named', { name: 'Fix the login' } as Partial<Records[number]>), chat('unnamed')],

@@ -25,6 +25,7 @@ import {
   type WorktreeDependencyInstallView,
   type WorktreePoolSnapshot,
 } from '../../shared/ipc/worktree-pool'
+import { shownWorkspaceIds } from '../../shared/workspace-sync'
 import type { StudioPlatform } from '../platform/platform'
 
 // The worktree pool, its dependency installs and the `worktree.*` tools, as
@@ -73,7 +74,22 @@ export type StudioWorktreePoolDeps = {
    * (worktree-leases.ts) until it is, which every step here meets.
    */
   listTerminalSessions?: () => ReadonlyArray<WorktreeTerminalPaths>
+  /**
+   * The chats here that a desktop's windows have in front, or null while no
+   * desktop has said yet (studio-settlement.ts). Read lazily, as above. Left
+   * out: this Studio's own windows are all there are.
+   */
+  shownElsewhere?: () => ReadonlySet<string> | null
 }
+
+/**
+ * How long after its start a server that holds no windows waits for a desktop
+ * to say which chats are on screen. Until then every chat may be, and keeps
+ * its worktree. A desktop that is awake says so within a minute of the
+ * server's start. After this no desktop is taken to be watching, so that a
+ * server which none ever connects to still cleans up.
+ */
+export const SHOWN_ELSEWHERE_WAIT_MS = 60 * 60_000
 
 /**
  * How long the pool and its installs may wait for steps in flight when a
@@ -119,6 +135,14 @@ export function createStudioWorktreePool(deps: StudioWorktreePoolDeps) {
       ...(await liveConversationPaths()),
     ]
   }
+  const startedAt = Date.now()
+  // The chats that are on screen, here or on a desktop that owns this server;
+  // null while a desktop may still say. The pool and the cleanup ask this one.
+  const shownChats = (state: Parameters<typeof shownWorkspaceIds>[0]): ReadonlySet<string> | null => {
+    const elsewhere = deps.shownElsewhere ? deps.shownElsewhere() : new Set<string>()
+    if (elsewhere === null && Date.now() - startedAt < SHOWN_ELSEWHERE_WAIT_MS) return null
+    return new Set([...shownWorkspaceIds(state), ...(elsewhere ?? [])])
+  }
   // Who hears a pool move or an install run: the protocol's
   // `worktrees.poolChanged` and `worktrees.installChanged` streams, one
   // listener per connection that follows them.
@@ -157,7 +181,10 @@ export function createStudioWorktreePool(deps: StudioWorktreePoolDeps) {
     // What a slot given back while its chat lives is weighed against
     // (worktree-pool/pool-idle.ts): which chats work in it, whether one is on
     // screen, and when each was last active.
-    chats: () => poolChatsOf(workspaceSyncService.getSnapshot().state),
+    chats: () => {
+      const { state } = workspaceSyncService.getSnapshot()
+      return poolChatsOf(state, shownChats(state))
+    },
     // The chat whose worktree it was is marked as the cleanup's report marks
     // it (`chatsReclaimedBy`), so opening it brings the worktree back: a slot
     // a lease gave back to make room is in no report. Given back on the
@@ -180,6 +207,7 @@ export function createStudioWorktreePool(deps: StudioWorktreePoolDeps) {
   // "Clean up" asks for the same sweep through `worktrees.cleanupAgents`.
   const sweeps = createAgentWorktreeSweeps({
     records: () => workspaceSyncService.getSnapshot().state,
+    shown: shownChats,
     cleanup: (input) => cleanupAgentWorktreesOnce(input, { livePaths: liveWorkPaths, pool }),
     abandon: abandonAgentWorktreeCleanup,
     // Pools of projects that no chat mentions any more, which `worktree.cleanup` covers too.

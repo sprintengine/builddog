@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { afterAll, beforeAll, test } from 'vitest'
+import { afterAll, beforeAll, test, vi } from 'vitest'
 
 import { defaultAgent } from '../../shared/agent-state'
 import type { ConversationEvent } from '../../shared/conversation-runtime'
@@ -21,6 +21,7 @@ import { createNodeStudioPlatform, resetStudioPlatform } from '../platform/platf
 import { prepareStudioDatabase, STUDIO_DATABASE_FILENAME } from '../db/database'
 import { createStudioCore } from './studio-core'
 import { createStudioGateway } from './studio-gateway'
+import { SHOWN_ELSEWHERE_WAIT_MS } from './studio-worktree-pool'
 import { studioPullRequestWakes } from './studio-pull-request-wakes'
 
 // The worktree pool is the Studio core's, in every mode (studio-worktree-pool.ts):
@@ -234,6 +235,102 @@ test('a core keeps the pool: a returned slot is brought back on its branch befor
     )
   } finally {
     await core.shutdown()
+  }
+})
+
+/** The newest chat is the one that the server's own record has in front, so a case makes another after its own. */
+function chatInFront(core: ReturnType<typeof serverCore>, repo: string): void {
+  const made = core.workspaceSyncService.createWorkspace(
+    { name: 'front', folderPath: repo, templateId: SOLO_CHAT_TEMPLATE_ID },
+    'system',
+  )
+  assert.ok(made.ok)
+}
+
+test('a server that a desktop owns keeps a chat’s worktree until it hears what is on screen, and while a desktop shows the chat', async () => {
+  const repo = await project('shown')
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const core = serverCore(join(scratch, 'shown', 'data'))
+  const gateway = createStudioGateway(core)
+  try {
+    const cleanup = gateway.ownTools().find((tool) => tool.name === 'worktree.cleanup')!
+    /** What the clean-up says of the chat's worktree: why it stays, or that it went. */
+    const said = async (path: string) => {
+      const answer = await cleanup.handler({}, provenAgent('ws-caller', 'agent-caller'))
+      const [found] = (
+        answer.structuredContent as {
+          projects: Array<{ removed: Array<{ path: string }>; kept: Array<{ path: string; reason: string }> }>
+        }
+      ).projects
+      if (found.removed.some((entry) => entry.path === path)) return 'removed'
+      return found.kept.find((entry) => entry.path === path)?.reason
+    }
+    const chat = async (name: string) => {
+      const leased = await core.worktrees.pool.lease({ repoRoot: repo, name, owner: name })
+      assert.ok(leased.ok)
+      const made = core.workspaceSyncService.createWorkspace(
+        {
+          name,
+          folderPath: leased.path,
+          templateId: SOLO_CHAT_TEMPLATE_ID,
+          worktree: { branch: leased.branch, repoRoot: repo },
+        },
+        'system',
+      )
+      assert.ok(made.ok)
+      return { path: leased.path, id: made.result.workspace.id }
+    }
+
+    const first = await chat('first')
+    chatInFront(core, repo)
+    // The clock stands still, and git writes files by the real one.
+    vi.setSystemTime(Date.now() + 60_000)
+    assert.match((await said(first.path)) ?? '', /no desktop has connected yet/)
+    core.settlement.setShownElsewhere('desktop', [first.id])
+    assert.match((await said(first.path)) ?? '', /its chat is open on screen/)
+    core.settlement.setShownElsewhere('desktop', [])
+    assert.equal(await said(first.path), 'removed')
+  } finally {
+    await gateway.shutdown()
+    await core.shutdown()
+    vi.useRealTimers()
+  }
+})
+
+test('a server that no desktop ever connects to still cleans up, once it has waited for one', async () => {
+  const repo = await project('unseen')
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const core = serverCore(join(scratch, 'unseen', 'data'))
+  const gateway = createStudioGateway(core)
+  try {
+    const cleanup = gateway.ownTools().find((tool) => tool.name === 'worktree.cleanup')!
+    const removed = async () => {
+      const answer = await cleanup.handler({}, provenAgent('ws-caller', 'agent-caller'))
+      return (
+        answer.structuredContent as { projects: Array<{ removed: Array<{ path: string }> }> }
+      ).projects[0].removed.map((entry) => entry.path)
+    }
+    const leased = await core.worktrees.pool.lease({ repoRoot: repo, name: 'chat', owner: 'chat' })
+    assert.ok(leased.ok)
+    const made = core.workspaceSyncService.createWorkspace(
+      {
+        name: 'chat',
+        folderPath: leased.path,
+        templateId: SOLO_CHAT_TEMPLATE_ID,
+        worktree: { branch: leased.branch, repoRoot: repo },
+      },
+      'system',
+    )
+    assert.ok(made.ok)
+    chatInFront(core, repo)
+    vi.setSystemTime(Date.now() + SHOWN_ELSEWHERE_WAIT_MS - 60_000)
+    assert.deepEqual(await removed(), [])
+    vi.setSystemTime(Date.now() + 2 * 60_000)
+    assert.deepEqual(await removed(), [leased.path])
+  } finally {
+    await gateway.shutdown()
+    await core.shutdown()
+    vi.useRealTimers()
   }
 })
 

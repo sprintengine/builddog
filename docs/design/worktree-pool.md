@@ -219,7 +219,10 @@ were settled:
   there again when it is opened, and the pool makes new spares when a lease
   needs them. A worktree that BuildDog did not make is left alone. The
   projects it covers are the ones on record and every project that has a pool
-  here, so a pool whose chats are all gone is cleaned too. Every other rule
+  here, so a pool whose chats are all gone is cleaned too. On a server that a desktop
+  owns, what is on screen is what that desktop says. Until one has said, every
+  chat keeps its worktree, for an hour after the server started. A server that
+  no desktop connects to cleans up after that. Every other rule
   holds: a running or open chat, an agent turn, a terminal, uncommitted or
   untracked changes and unpushed commits keep a worktree, and a parked slot
   with changes stays parked for its chat. Since no idle period protects it here,
