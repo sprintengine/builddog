@@ -860,6 +860,19 @@ function threadCapabilities(value: unknown): ConversationThread['capabilities'] 
   }
 }
 
+/**
+ * The preset a listed chat or a sub-agent runs at, and the CLI's own mode. A
+ * preset this client does not know is left out rather than guessed at, and a
+ * mode only means something beside the preset it belongs to.
+ */
+function permission(value: Record<string, unknown>): Pick<ConversationThread, 'permissionPreset' | 'permissionMode'> {
+  if (!isConversationWirePermissionPreset(value.permissionPreset)) return {}
+  return {
+    permissionPreset: value.permissionPreset,
+    ...(isConversationPermissionModeId(value.permissionMode) ? { permissionMode: value.permissionMode } : {}),
+  }
+}
+
 /** One sub-agent of a `subagents` frame, or null for one this client cannot read. */
 function subagent(value: unknown): ConversationSubagent | null {
   if (!record(value)) return null
@@ -888,13 +901,7 @@ function subagent(value: unknown): ConversationSubagent | null {
     task: value.task,
     startedAt: value.startedAt,
     ...(value.sessionId === undefined ? {} : { sessionId: value.sessionId as string }),
-    // As a listed chat's: a preset this client does not know is left out, and
-    // a mode only means something beside the preset it belongs to.
-    ...(isConversationWirePermissionPreset(value.permissionPreset) ? { permissionPreset: value.permissionPreset } : {}),
-    ...(isConversationWirePermissionPreset(value.permissionPreset) &&
-    isConversationPermissionModeId(value.permissionMode)
-      ? { permissionMode: value.permissionMode }
-      : {}),
+    ...permission(value),
     ...(capabilities ? { capabilities } : {}),
     ...(clock(value.endedAt) ? { endedAt: value.endedAt } : {}),
     ...(text(value.error) && value.error ? { error: value.error } : {}),
@@ -965,13 +972,7 @@ function thread(value: unknown): ConversationListedThread | null {
     turnCount: value.turnCount,
     lastSeq: value.lastSeq,
     ...(value.sessionId === undefined ? {} : { sessionId: value.sessionId as string }),
-    // A preset this client does not know is left out rather than guessed at.
-    ...(isConversationWirePermissionPreset(value.permissionPreset) ? { permissionPreset: value.permissionPreset } : {}),
-    // A mode only means something beside the preset it belongs to.
-    ...(isConversationWirePermissionPreset(value.permissionPreset) &&
-    isConversationPermissionModeId(value.permissionMode)
-      ? { permissionMode: value.permissionMode }
-      : {}),
+    ...permission(value),
     ...(isConversationReasoningEffortId(value.reasoningEffort) ? { reasoningEffort: value.reasoningEffort } : {}),
     ...(value.fast === true ? { fast: true as const } : {}),
     ...(models ? { models } : {}),
