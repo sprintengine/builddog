@@ -4,6 +4,7 @@ import type { UsagePeerMode, UsageReport, UsageReportRequest } from '../../../..
 import { windowChatStores, type ChatStoresApi } from '../../studio/chatStores'
 import { usageWindow, type UsageRange, type UsageWindow } from './usageDashboardModel'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // The dashboard's report for a range, asked of main when the range is shown
 // and again on refresh. The last answer per range is kept for this session of
@@ -124,7 +125,7 @@ export function useUsageReport(
           const third = await round('await', false)
           if (current() && third.ok) take(third.report)
         } catch (cause: unknown) {
-          if (current()) setError(cause instanceof Error ? cause.message : String(cause))
+          if (current()) setError(errorMessage(cause))
         } finally {
           if (current()) {
             setLoading(false)

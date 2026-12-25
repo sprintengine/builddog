@@ -28,6 +28,7 @@ import { setTerminalRepaintPauseReporter } from './utils/terminalRepaintPause'
 import { bindScrollbarReveal } from './utils/scrollbarReveal'
 import { bindTruncateMarquee } from './utils/truncateMarquee'
 import { bindWindowActivityAttribute } from './utils/windowActivity'
+import { errorMessage } from '../../shared/errors'
 
 // Boot measurement. `timeOrigin` is this document's navigation start,
 // so the pair below brackets everything that happens before a line of app code
@@ -99,7 +100,7 @@ window.addEventListener('error', (event) => {
 window.addEventListener('unhandledrejection', (event) => {
   const reason = event.reason
   console.error('[RendererUnhandledRejection]', {
-    message: reason instanceof Error ? reason.message : String(reason),
+    message: errorMessage(reason),
     stack: reason instanceof Error ? reason.stack : undefined,
   })
 })

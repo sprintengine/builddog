@@ -9,6 +9,7 @@ import { Input } from '../components/ui/Input'
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../components/ui/Modal'
 import { RowButton } from '../components/ui/RowButton'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // The folder picker a web tab shows where a desktop window opens the OS's own
 // (phase 9 spec, 4.1 #7, 6.5). The folders are the server's, listed by the
@@ -47,7 +48,7 @@ export function FolderBrowserDialog({
           setError(null)
         } else setError(next.message)
       } catch (failure) {
-        if (ticket === asked.current) setError(failure instanceof Error ? failure.message : String(failure))
+        if (ticket === asked.current) setError(errorMessage(failure))
       } finally {
         if (ticket === asked.current) setLoading(false)
       }

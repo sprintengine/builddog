@@ -3,9 +3,9 @@ import { useState, type JSX, type ReactNode } from 'react'
 import type { Resident } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
 import { ownDesktopName, residentsApi, type ResidentDesktop, type ResidentHome } from '../../studio/residents'
-import { showToast } from '../../store/toastStore'
 import { ContextMenu, MenuItem, RowButton, useConfirmDialog } from '../ui'
 import { ComposerPlusGlyph } from '../ui/ComposerGlyphs'
+import { residentProblem } from './ResidentBrowser'
 import { ResidentFigure, residentClip } from './ResidentFigure'
 import { goToResidentsPlace, type ResidentsPlace } from './residentsPlace'
 
@@ -68,11 +68,7 @@ export function ResidentsList({
     try {
       await residentsApi.remove(desktop.target, resident.id)
     } catch (error) {
-      showToast({
-        tone: 'error',
-        title: words.couldNotDelete(resident.name),
-        description: error instanceof Error ? error.message : String(error),
-      })
+      residentProblem(words.couldNotDelete(resident.name), error)
     }
   }
 
@@ -148,7 +144,7 @@ function ListRow({
   name,
   computer,
   line,
-  strong = false,
+  strong,
   selected,
   onClick,
   onMenu,
@@ -157,28 +153,24 @@ function ListRow({
   name: string
   /** The computer that it lives on, where that is not the one that new ones are made on. */
   computer?: string
-  line?: string
+  line: string
   /** There is something here that the person has not seen or has to do. */
-  strong?: boolean
+  strong: boolean
   selected: boolean
   onClick: () => void
-  onMenu?: (x: number, y: number) => void
+  onMenu: (x: number, y: number) => void
   face: ReactNode
 }): JSX.Element {
   return (
     <RowButton
       selected={selected}
       onClick={onClick}
-      {...(onMenu
-        ? {
-            onContextMenu: (event: React.MouseEvent<HTMLButtonElement>) => {
-              event.preventDefault()
-              // From the keyboard the menu key gives no point, so it opens on the row.
-              const box = event.currentTarget.getBoundingClientRect()
-              onMenu(event.clientX || box.left + FACE, event.clientY || box.bottom)
-            },
-          }
-        : {})}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        // From the keyboard the menu key gives no point, so it opens on the row.
+        const box = event.currentTarget.getBoundingClientRect()
+        onMenu(event.clientX || box.left + FACE, event.clientY || box.bottom)
+      }}
       className="flex items-center gap-3"
     >
       {face}
@@ -189,13 +181,11 @@ function ListRow({
             <span className="min-w-0 truncate text-meta text-[color:var(--text-muted)]">{computer}</span>
           ) : null}
         </span>
-        {line ? (
-          <span
-            className={`block truncate text-meta ${strong ? 'text-[color:var(--text-strong)]' : 'text-[color:var(--text-muted)]'}`}
-          >
-            {line}
-          </span>
-        ) : null}
+        <span
+          className={`block truncate text-meta ${strong ? 'text-[color:var(--text-strong)]' : 'text-[color:var(--text-muted)]'}`}
+        >
+          {line}
+        </span>
       </span>
     </RowButton>
   )

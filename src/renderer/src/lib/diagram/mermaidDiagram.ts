@@ -23,6 +23,7 @@
 // once more before the page keeps it (`sanitizeDiagramSvg`).
 
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 type Mermaid = typeof import('mermaid').default
 type Purify = typeof import('dompurify').default
@@ -690,7 +691,7 @@ async function render({ mermaid, purify }: Engine, source: string): Promise<Diag
     return { svg: sanitizeDiagramSvg(purify, svg) }
   } catch (error) {
     if (error instanceof RemoteImageRefused) return { error: LOADS_FROM_ELSEWHERE }
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorMessage(error)
     // Mermaid loads each kind of diagram's code as it is first drawn; that
     // failing is the network's doing, not the diagram's.
     return CHUNK_LOAD_FAILED.test(message) ? { error: message, retry: true } : { error: message }
