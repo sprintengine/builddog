@@ -202,7 +202,9 @@ function runSearch<Match, Engine>(
     }
     if (key) activeSearches.set(key, child)
     const results: Match[] = []
-    let stdoutBuffer = ''
+    // The unfinished line, as the chunks it came in: a line of many megabytes
+    // is put together once, when it ends, not searched again on every chunk.
+    let unfinished: string[] = []
     let stderrBuffer = ''
     let settled = false
 
@@ -228,10 +230,14 @@ function runSearch<Match, Engine>(
     child.stdout.setEncoding('utf8')
     child.stdout.on('data', (chunk: string) => {
       if (settled) return
-      stdoutBuffer += chunk
-      const lines = stdoutBuffer.split(/\r?\n/u)
-      stdoutBuffer = lines.pop() ?? ''
-      lines.forEach(consumeLine)
+      const lines = chunk.split('\n')
+      const rest = lines.pop() ?? ''
+      if (lines.length > 0) {
+        lines[0] = unfinished.join('') + lines[0]
+        unfinished = []
+        for (const line of lines) consumeLine(line.endsWith('\r') ? line.slice(0, -1) : line)
+      }
+      unfinished.push(rest)
     })
 
     child.stderr.setEncoding('utf8')
@@ -248,7 +254,7 @@ function runSearch<Match, Engine>(
 
     child.on('close', (code) => {
       if (cancelledSearches.has(child)) return finish(noMatches(engine))
-      consumeLine(stdoutBuffer)
+      consumeLine(unfinished.join(''))
       if (code === 0 || code === 1) finish({ ok: true, results, truncated: false, engine })
       else finish({ ok: false, message: stderrBuffer.trim() || run.exited(code), engine })
     })
@@ -301,6 +307,33 @@ async function searchRootProblem(rootPath: string): Promise<string | null> {
   }
 }
 
+/** The most of a matching line that is sent: a palette row shows less than this. */
+const LINE_TEXT_MAX = 300
+/** What is kept before a match that sits too far along its line to show from the start. */
+const LINE_TEXT_LEAD = 60
+
+/** A line as a result shows it: whole when it is short, else the part around its first match. */
+function lineExcerpt(text: string, matchText: string): string {
+  if (text.length <= LINE_TEXT_MAX) return text
+  const at = Math.max(0, text.indexOf(matchText))
+  const from = at + matchText.length <= LINE_TEXT_MAX ? 0 : Math.max(0, at - LINE_TEXT_LEAD)
+  // Without half of a character that the cut went through.
+  return text.slice(from, from + LINE_TEXT_MAX).replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/g, '')
+}
+
+/**
+ * A match line of `rg --json` with only its first submatch. ripgrep lists every
+ * hit on the line, which on a minified bundle is tens of thousands of objects
+ * to parse, and a result uses the first. The two markers cannot be read out of
+ * the matched text, where every quote is escaped.
+ */
+function withFirstSubmatchOnly(line: string): string {
+  const submatches = line.indexOf('"submatches":[{')
+  if (submatches === -1) return line
+  const next = line.indexOf('},{"match":', submatches)
+  return next === -1 ? line : `${line.slice(0, next)}}]}}`
+}
+
 function toContentSearchEntry(rootPath: string, message: unknown): ContentSearchEntry | null {
   if (!message || typeof message !== 'object') return null
   const envelope = message as {
@@ -327,7 +360,13 @@ function toContentSearchEntry(rootPath: string, message: unknown): ContentSearch
 
   if (!relativePath || lineNumber < 1) return null
 
-  return { ...searchEntryPaths(rootPath, relativePath), lineNumber, column, lineText, matchText }
+  return {
+    ...searchEntryPaths(rootPath, relativePath),
+    lineNumber,
+    column,
+    lineText: lineExcerpt(lineText, matchText),
+    matchText,
+  }
 }
 
 function ripgrepContentRun(
@@ -350,7 +389,7 @@ function ripgrepContentRun(
   ]
   return ripgrepRun(binaryPath, rootPath, args, (line) => {
     try {
-      return toContentSearchEntry(rootPath, JSON.parse(line))
+      return toContentSearchEntry(rootPath, JSON.parse(withFirstSubmatchOnly(line)))
     } catch {
       return null
     }
@@ -400,7 +439,7 @@ function gitContentRun(
         ...searchEntryPaths(rootPath, path),
         lineNumber: Number(lineNumber),
         column: Number(column),
-        lineText: text.join('\0'),
+        lineText: lineExcerpt(text.join('\0'), query),
         matchText: query,
       }
     },

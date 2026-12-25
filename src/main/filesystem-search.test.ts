@@ -272,6 +272,26 @@ test('without a ripgrep, git finds the same text at the same places, in a reposi
   binary.current = null
 })
 
+test('a match in a very long line is found at its place and sent as the part around it, not the whole line', async () => {
+  const root = await project('long-line')
+  // Longer than many reads of the search program's output, with more hits after the first.
+  const lead = '"}},{\\"match\\":'.repeat(40_000)
+  await writeFile(join(root, 'bundle.js'), `first\r\n${lead}lodestar😀${'x.lodestar;'.repeat(20_000)}\r\nlodestar\r\n`)
+  for (const engine of ['ripgrep', 'git']) {
+    binary.current = engine === 'git' ? { ok: false, message: 'none here' } : null
+    const found = await searchContent(++sender, { rootPath: root, query: 'lodestar' })
+    assert.ok(found.ok, found.ok ? '' : found.message)
+    assert.equal(found.engine, engine)
+    const [long, short] = found.results
+    assert.equal(found.results.length, 2)
+    assert.deepEqual([long.lineNumber, long.column, long.matchText], [2, lead.length + 1, 'lodestar'])
+    assert.equal(long.lineText.length, 300)
+    assert.ok(long.lineText.startsWith(`${lead.slice(-60)}lodestar😀x.lodestar;`), long.lineText)
+    assert.deepEqual([short.lineNumber, short.lineText], [3, 'lodestar'], 'a short line is sent whole')
+  }
+  binary.current = null
+})
+
 test('a ripgrep that cannot be started is given up on: file names are walked, text is searched with git', async () => {
   const root = await project('unspawnable')
   // A path through a regular file, as a binary inside app.asar is to the OS.
