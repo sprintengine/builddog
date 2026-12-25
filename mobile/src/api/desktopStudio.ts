@@ -89,6 +89,15 @@ export function studioTargetOf(session: DesktopTarget): DesktopTarget {
   };
 }
 
+/**
+ * How long a desktop may leave the ping that a return to the app sends
+ * unanswered before its connection is made again. The system usually drops a
+ * phone's sockets while the app is away and says nothing, so this is shorter
+ * than the heartbeat's own wait, with room for a private network that takes a
+ * few seconds to come back itself.
+ */
+const RETURN_PING_MS = 5_000;
+
 type NativeSocket = new (
   url: string,
   protocols: string | string[] | undefined,
@@ -317,6 +326,8 @@ export function desktopStudio(target: DesktopTarget, options: DesktopStudioOptio
       if (state === "open" && connected) heard(key, connected.welcome);
       for (const listener of [...(stateListeners.get(key) ?? [])]) listener(state, error);
     },
+    // The phone draws no terminals, so a connection that stalls while someone waits can be replaced early.
+    heartbeat: { wakeTimeoutMs: RETURN_PING_MS, whileWaiting: true },
     transport: webSocketTransport({
       ticket: () => mintTicket(target, fetchImpl),
       WebSocket: options.WebSocket ?? noOriginWebSocket,
@@ -393,6 +404,16 @@ export function desktopWelcome(target: DesktopTarget): StudioWelcomeFrame | null
 /** Hear each new welcome from this desktop, while the returned stop is not called. */
 export function onDesktopWelcome(target: DesktopTarget, listener: () => void): () => void {
   return listen(welcomeListeners, clientKey(target), listener);
+}
+
+/**
+ * The app is back from a real spell in the background: ask each open
+ * connection whether it still answers, and make it again if not. One that is
+ * waiting out a delay between tries connects now. The runtime does this by
+ * itself in a browser, from events that React Native does not have.
+ */
+export function wakeDesktopStudios(): void {
+  for (const opening of clients.values()) opening.then((client) => client.wake(), () => undefined);
 }
 
 /** Close every desktop's connection: the phone unpaired, or a test is done. */
