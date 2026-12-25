@@ -2283,7 +2283,7 @@ client learns it from the server's welcome (`policy` in `packages/studio-protoco
 `src/renderer/src/studio/managedPolicy.ts` and `src/renderer/src/studio/policyFeatures.ts`. Where each key is held:
 updates in `src/main/update-service.ts`; the spellchecker in `src/main/spellcheck-policy.ts`; the browser in
 `src/main/window-factory.ts` and `src/main/automation/browser-tools.ts`; containers in
-`src/main/environments/container/container-policy.ts`; agent launches, their environment and their permission cap
+`src/main/environments/container/container-policy.ts`; SSH machines in `src/main/environments/ssh/ssh-policy.ts`; agent launches, their environment and their permission cap
 in `src/main/agent-policy.ts`, `src/main/terminal-launch.ts`, `src/main/conversation-runtime.ts` and
 `src/server/core/studio-cli-runtimes.ts`; the hosted feeds in `src/server/policy/feed-policy.ts`; extensions in
 `src/server/extensions/extension-policy.ts` and `src/server/extensions/extension-plan.ts` (the `policy_blocked`

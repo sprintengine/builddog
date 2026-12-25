@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
+import { setMachinePolicyForTests } from '../../../server/policy/machine-policy'
 import { openLearnedSshPlace, type LearnedSshMachines } from './learned-ssh'
 import type { SshEnvironments } from './ssh-environments'
 
@@ -86,4 +87,24 @@ test('a destination that ssh could misread is refused, and nothing is tried', as
   const misread = await openLearnedSshPlace({ place: { ...PLACE, ssh: '-oProxyCommand=x' }, machines: fake.fake })
   assert.equal(misread.ok, false)
   assert.deepEqual(fake.added, [])
+})
+
+test('while the policy turns SSH machines off, nothing is tried and the reason is said', async () => {
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { sshMachines: { enabled: false } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    const m = machines({ saved: [{ id: 'kept', destination: 'dev@build-box', environmentId: PLACE.id }] })
+    const outcome = await openLearnedSshPlace({ place: PLACE, machines: m.fake })
+    assert.deepEqual(outcome, {
+      ok: false,
+      reason: 'Acme doesn’t let BuildDog connect to SSH machines from this computer.',
+    })
+    assert.deepEqual([m.added, m.forgotten], [[], []])
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
 })

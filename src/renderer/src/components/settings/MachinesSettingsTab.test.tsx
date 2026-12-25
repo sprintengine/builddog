@@ -23,6 +23,11 @@ const fixtures = vi.hoisted(() => ({
   shared: null as unknown,
 }))
 vi.mock('../../hooks/useSharedPlaces', () => ({ useSharedPlaces: () => fixtures.shared }))
+const managed = vi.hoisted(() => ({ policy: null as unknown }))
+vi.mock('../../studio/managedPolicy', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../studio/managedPolicy')>()),
+  useManagedPolicy: () => (managed.policy ? { policy: managed.policy, organization: 'Acme', supportUrl: null } : null),
+}))
 vi.mock('../../store/workspaceStore', () => ({
   useWorkspaceStore: (select: (state: typeof fixtures.state) => unknown) => select(fixtures.state),
 }))
@@ -342,6 +347,16 @@ test('where containers can be made and adding an SSH machine both show in the de
   expect(host.textContent).not.toContain('New container')
   expect(host.textContent).toContain('Colima is installed but not running. Start it to make containers.')
   expect([...host.querySelectorAll('button')].some((button) => button.textContent === 'Start Colima')).toBe(true)
+
+  // A policy that turns SSH machines off is said in place of adding one.
+  managed.policy = { version: 1, organization: 'Acme', limits: { sshMachines: { enabled: false } } }
+  try {
+    await again()
+    expect(host.textContent).not.toContain('Add an SSH machine')
+    expect(host.textContent).toContain('Acme doesn’t let BuildDog connect to SSH machines from this computer.')
+  } finally {
+    managed.policy = null
+  }
 })
 
 test('every machine but this one wears its mark, and the mark itself opens its name, kind and colour', async () => {

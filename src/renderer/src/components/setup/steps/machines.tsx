@@ -9,6 +9,7 @@ import type { TailnetRemoteStatus, TailnetScope } from '../../../../../shared/ta
 import { mergeMachines, relativeSeen } from '../../../../../shared/tailnet-machines'
 import type { TailnetPeerScan } from '../../../../../shared/tailnet-peers'
 import { sshMachineRef, useMachineNamer } from '../../../hooks/useMachineIdentity'
+import { windowPolicyAllows } from '../../../studio/policyFeatures'
 import { tailnetApi } from '../../../studio/tailnet'
 import { isImeKey } from '../../../utils/imeKey'
 import { machineRowNameRef } from '../../remote/MachineRow'
@@ -90,7 +91,7 @@ function Wrapped({ children }: { children: React.ReactNode }) {
 
 function MachinesBody() {
   const sshApi = window.api?.containersEnabled === true ? window.api : null
-  const sshOn = sshApi !== null
+  const sshOn = sshApi !== null && windowPolicyAllows('sshMachines')
 
   const [status, setStatus] = useState<TailnetRemoteStatus | null>(null)
   const [scan, setScan] = useState<TailnetPeerScan | null>(null)

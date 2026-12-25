@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, test, vi } from 'vitest'
 
+import { setMachinePolicyForTests } from '../../../server/policy/machine-policy'
 import { conversationProviderForCli } from '../../../shared/conversation-harness'
 import { DEFAULT_SSH_ENVIRONMENT_SETTINGS, SSH_ENV_CHANNELS } from '../../../shared/ssh-environments'
 import { redactDiagnostics, SshEnvironments } from './ssh-environments'
@@ -308,4 +309,78 @@ test('a closed window’s document is revoked on every machine that gave it a ti
   } finally {
     store.shutdown()
   }
+})
+
+test('a policy that turns SSH machines off keeps the saved ones, starts no ssh and says why', async () => {
+  const userDataDir = join(dir, 'policy-data')
+  const ran = join(dir, 'ssh-ran')
+  const fakeSsh = join(dir, 'fake-ssh')
+  writeFileSync(fakeSsh, `#!/bin/sh\necho "$@" >> '${ran}'\nexit 255\n`, { mode: 0o700 })
+  const store = new SshEnvironments({
+    userDataDir,
+    app: { version: '0.4.0', channel: 'latest' },
+    packaged: false,
+    resourcesDir: null,
+    appRoot: null,
+    isDefaultProfile: true,
+    startedBy: 'Studio on dev-macbook-air',
+    broadcast: () => undefined,
+    sshBinary: fakeSsh,
+    localRunner: () => {
+      throw new Error('Docker on this computer was asked')
+    },
+  })
+  const saved = (id: string, container?: { host: object }) =>
+    ({
+      id,
+      label: id,
+      destination: id,
+      resolved: null,
+      environmentId: null,
+      settings: { ...DEFAULT_SSH_ENVIRONMENT_SETTINGS },
+      addedAt: 1,
+      ...(container ? { container: { name: id, chat: { workspaceId: null }, ...container } } : {}),
+    }) as unknown as Parameters<typeof store.addContainer>[0]
+  store.addContainer(saved('box'))
+  store.addContainer(saved('there', { host: { kind: 'ssh', machine: 'box' } }))
+  store.addContainer(saved('here', { host: { kind: 'local' } }))
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { sshMachines: { enabled: false } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    const words = 'Acme doesn’t let BuildDog connect to SSH machines from this computer.'
+    const refused = { ok: false, message: words }
+    assert.deepEqual(await store.add({ destination: 'other' }), refused)
+    for (const id of ['box', 'there']) {
+      assert.deepEqual(await store.connect(id), refused)
+      assert.deepEqual(await store.stopServer(id), refused)
+      assert.deepEqual(await store.upgradeServer(id), refused)
+      assert.equal(await store.connectQuietly(id, 1_000), false)
+      await assert.rejects(store.openStream(`ssh:${id}`, 'studio'), { message: words })
+      assert.deepEqual(await store.ownerClient(id), { ok: false, code: 'unavailable', message: words })
+      const ticket = await store.windowTicket(id, { windowKey: 'w', origin: 'app://x' })
+      assert.deepEqual(ticket, { ok: false, code: 'unavailable', message: words })
+    }
+    assert.deepEqual(await store.startChatContainer('there'), refused)
+    assert.deepEqual(await store.stopChatContainer('there'), refused)
+    assert.deepEqual(await store.forget('there'), refused)
+    assert.throws(() => store.hostRunner({ kind: 'ssh', machine: 'box' })('true'), { message: words })
+    assert.equal(existsSync(ran), false, 'ssh was never started')
+
+    const [box, there, here] = store.list()
+    for (const each of [box, there]) {
+      assert.equal(each?.notAllowed, true)
+      assert.equal(each?.stateText, words)
+      assert.equal(each?.action, null)
+    }
+    assert.equal(here?.notAllowed, undefined, 'a container on this computer needs no ssh')
+    assert.equal(here?.action, 'connect')
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
+  assert.equal(store.list()[0]?.action, 'connect')
+  assert.equal((await store.forget('there', { recordOnly: true })).ok, true)
 })

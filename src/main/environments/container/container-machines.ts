@@ -24,6 +24,7 @@ import {
 import { agentRecipe, containerAgentOfCli, type AgentRecipe } from './container-agents'
 import { mirrorName } from './container-repos'
 import { containerPolicyRefusal } from './container-policy'
+import { sshMachinesRefusal } from '../ssh/ssh-policy'
 import { agentPolicyRefusal } from '../../agent-policy'
 import { cloneAddress, cloneFolderName, parseDockerStatus } from './container-scripts'
 import type { DockerDriver, DockerEngine, StepEnd } from './docker-driver'
@@ -244,6 +245,8 @@ export class ContainerMachines {
 
   private async dockerStatus(host: ContainerHost, context: string | null, quiet = false): Promise<DockerStatus> {
     const where = this.deps.hostLabel(host)
+    const refused = host.kind === 'ssh' ? sshMachinesRefusal() : null
+    if (refused) return { ...parseDockerStatus('', where), words: refused }
     const planned = await this.plannedImage()
     const plan = planned.ok
       ? { image: { tag: planned.image.tag, agents: planned.image.agents, refused: planned.image.refused } }
@@ -621,7 +624,7 @@ export class ContainerMachines {
       onStep?: (words: string) => void
     } = {},
   ): Promise<ContainerCreateResult> {
-    const refused = containerPolicyRefusal()
+    const refused = containerPolicyRefusal() ?? (request.host.kind === 'ssh' ? sshMachinesRefusal() : null)
     if (refused) return { ok: false, message: refused }
     const where = this.deps.hostLabel(request.host)
     const label = request.label.trim().slice(0, 60)

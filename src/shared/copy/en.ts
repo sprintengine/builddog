@@ -2453,6 +2453,11 @@ export const en = {
       },
       ssh: {
         // src/main/environments/ssh/learned-ssh.ts: why a learned SSH machine did not open.
+        // ssh-policy.ts, and the window's own words for the same policy.
+        sshPolicy: {
+          offByPolicy: (organization: string) =>
+            `${organization} doesn’t let BuildDog connect to SSH machines from this computer.`,
+        },
         learnedSsh: {
           answersAsAnother: (label: string) =>
             `${label} isn’t the same BuildDog that your other machine shares, so it wasn’t added.`,
@@ -13293,6 +13298,9 @@ export const en = {
           'The home machine, which is the one of a person’s paired desktops that the others share settings with.',
         homeMachineEnabled:
           'Whether this machine may send settings to another desktop, or take settings from one, through the home machine. The settings include the setups of the agent CLIs: their instructions, skills, hooks and MCP servers.',
+        sshMachines: 'SSH machines, on which a desktop installs a BuildDog server to run chats and terminals there.',
+        sshMachinesEnabled:
+          'Whether people may add SSH machines to BuildDog and connect to them. When it is false, the machines that are saved already are kept and not connected.',
         containers: 'Chats that run inside a container on this machine.',
         containersEnabled: 'Whether container chats may be used.',
         longLivedAgents: 'Dog bots, each with a chat of its own that never ends, on a computer that they share.',

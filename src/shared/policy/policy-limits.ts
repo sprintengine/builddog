@@ -16,6 +16,7 @@ export type PolicyFeature =
   | 'extensions'
   | 'remoteControl'
   | 'homeMachine'
+  | 'sshMachines'
   | 'containers'
   | 'longLivedAgents'
   | 'browser'

@@ -9,6 +9,7 @@ import { errorMessage } from '../../../../shared/errors'
 import { clientSupports } from '../../clientCapabilities'
 import { useMachineNamer } from '../../hooks/useMachineIdentity'
 import { useSharedPlaces } from '../../hooks/useSharedPlaces'
+import { windowPolicyAllows } from '../../studio/policyFeatures'
 import { writePlaceRecord } from '../../studio/sharedPlaces'
 import { GhostButton, MachineKindGlyph, ProviderRow, ProviderStateId, WorkingMark } from '../ui'
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
@@ -111,7 +112,7 @@ export function useOpenLearnedPlace(): {
     void window.api
       .sshEnvironmentOpenLearned({ id: place.id, name: place.name, ssh: place.ssh })
       .then((opened) => {
-        if (!opened.ok) setScreen({ place, reason: opened.reason, canRetry: true })
+        if (!opened.ok) setScreen({ place, reason: opened.reason, canRetry: windowPolicyAllows('sshMachines') })
       })
       .catch((error: unknown) => setScreen({ place, reason: errorMessage(error), canRetry: true }))
       .finally(() => mark(place.id, false))

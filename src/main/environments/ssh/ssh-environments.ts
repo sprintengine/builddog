@@ -44,6 +44,7 @@ import {
   type SshDestination,
 } from './ssh-command'
 import { SshEnvironment, type SshServerConnection } from './ssh-environment'
+import { sshMachinesRefusal } from './ssh-policy'
 import { isResidentsContainer, type ContainerHost } from '../../../shared/containers'
 import { dockerCommand, removalOutcome } from '../container/container-scripts'
 import {
@@ -355,7 +356,26 @@ export class SshEnvironments {
     this.persist()
   }
 
+  /**
+   * Why the managed policy refuses a session with a machine or a container,
+   * in words, or null when it allows one. A container on an SSH machine is
+   * reached over ssh, so it needs both.
+   */
+  private policyRefusal(id: string): string | null {
+    const saved = this.get(id)
+    if (!saved) return null
+    return (saved.container ? containerPolicyRefusal() : null) ?? this.sshRefusal(saved)
+  }
+
+  /** The same for ssh alone: null for a container on this computer, which is reached without it. */
+  private sshRefusal(saved: SavedSshEnvironment): string | null {
+    return saved.container?.host.kind === 'local' ? null : sshMachinesRefusal()
+  }
+
+  /** Where ssh goes for a machine. Every session asks here first, so none starts while the policy refuses. */
   private destinationOf(id: string): SshDestination {
+    const refused = sshMachinesRefusal()
+    if (refused) throw new Error(refused)
     const saved = this.get(id)
     const parsed = saved ? parseDestination(saved.destination) : null
     if (!parsed?.ok) throw new Error(copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo)
@@ -531,6 +551,20 @@ export class SshEnvironments {
 
   list(): SshEnvironmentSummary[] {
     return this.saved.map((saved) => {
+      const refused = this.sshRefusal(saved)
+      if (refused)
+        return {
+          ...saved,
+          state: 'idle',
+          stateText: refused,
+          working: false,
+          action: null,
+          server: null,
+          protocol: null,
+          notes: [],
+          gh: null,
+          notAllowed: true,
+        }
       const view = this.machines.get(saved.id)?.summary()
       const preparing = this.preparing.get(saved.id)
       // A container being made says what it is doing; one whose making was cut short says so.
@@ -594,6 +628,8 @@ export class SshEnvironments {
   }
 
   async add(input: { destination: string; label?: string }): Promise<SshEnvironmentResult & { id?: string }> {
+    const refused = sshMachinesRefusal()
+    if (refused) return { ok: false, message: refused }
     const resolved = await this.resolve(input.destination)
     if (!resolved.ok) return resolved
     if (this.saved.some((entry) => entry.destination === resolved.destination))
@@ -636,8 +672,7 @@ export class SshEnvironments {
   async connect(id: string): Promise<SshEnvironmentResult> {
     const machine = this.machine(id)
     if (!machine) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo2 }
-    // A container is not connected while the managed policy turns containers off.
-    const refused = this.get(id)?.container ? containerPolicyRefusal() : null
+    const refused = this.policyRefusal(id)
     if (refused) return { ok: false, message: refused }
     // The long-lived agents' container is woken by their computer alone, which checks the switch and the image first.
     if (this.stopped(id) && isResidentsContainer(this.get(id)))
@@ -671,6 +706,8 @@ export class SshEnvironments {
   async stopServer(id: string): Promise<SshEnvironmentResult> {
     const machine = this.machine(id)
     if (!machine) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo2 }
+    const refused = this.policyRefusal(id)
+    if (refused) return { ok: false, message: refused }
     return this.asked(() => machine.stopServer())
   }
 
@@ -678,6 +715,8 @@ export class SshEnvironments {
   async upgradeServer(id: string): Promise<SshEnvironmentResult> {
     const machine = this.machine(id)
     if (!machine) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo2 }
+    const refused = this.policyRefusal(id)
+    if (refused) return { ok: false, message: refused }
     return this.asked(() => machine.upgradeOnce())
   }
 
@@ -688,8 +727,10 @@ export class SshEnvironments {
    */
   async openStream(key: string, purpose: 'studio' | 'ws'): Promise<{ stream: Duplex; label: string }> {
     const machine = this.machineFor(key)
-    if (this.stopped(key.startsWith('ssh:') ? key.slice(4) : key))
-      throw new Error(copy.main.environments.ssh.sshEnvironments.thisChatsContainerIsStopped)
+    const id = key.startsWith('ssh:') ? key.slice(4) : key
+    const refused = this.policyRefusal(id)
+    if (refused) throw new Error(refused)
+    if (this.stopped(id)) throw new Error(copy.main.environments.ssh.sshEnvironments.thisChatsContainerIsStopped)
     const connection = await machine.connect({ interactive: false })
     return { stream: await connection.open(purpose), label: connection.label }
   }
@@ -710,6 +751,8 @@ export class SshEnvironments {
     const refused = (code: string, message: string) => ({ ok: false as const, code, message })
     const saved = this.get(id)
     if (!saved) return refused('unknown_route', words.thatSSHMachineIsNo)
+    const notAllowed = this.policyRefusal(id)
+    if (notAllowed) return refused('unavailable', notAllowed)
     if (this.stopped(id)) return refused('unavailable', words.thisChatsContainerIsStopped)
     if (!this.connection(id) && !(await this.connectQuietly(id, 20_000)))
       return refused('unavailable', words.isNotConnectedConnectIt(saved.label))
@@ -904,7 +947,7 @@ export class SshEnvironments {
     if (!machine) return false
     // A chat's container stopped while its chat rests: nothing in the background starts it.
     if (this.stopped(id)) return false
-    if (this.get(id)?.container && containerPolicyRefusal()) return false
+    if (this.policyRefusal(id)) return false
     // The agents' computer is listed before Docker has made it, and a window asks for each machine that is listed.
     if (isResidentsContainer(this.get(id)) && this.get(id)?.container?.provisioning) return false
     if (machine.current()) return true
@@ -964,6 +1007,9 @@ export class SshEnvironments {
       for (const entry of hosted) this.dropRecord(entry.id)
     }
     if (saved?.container) {
+      // Docker is asked over ssh for one on an SSH machine. Its record alone can still go (`recordOnly`).
+      const refused = this.sshRefusal(saved)
+      if (refused) return { ok: false, message: refused }
       // A container Studio made goes with its record: Docker removes it, and
       // only when it carries Studio's label (container-scripts.ts). Docker
       // not answering keeps the record, so the container is not lost track of.
@@ -1003,7 +1049,7 @@ export class SshEnvironments {
   async stopChatContainer(id: string): Promise<SshEnvironmentResult> {
     if (!this.get(id)?.container?.chat)
       return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
-    const refused = containerPolicyRefusal()
+    const refused = this.policyRefusal(id)
     if (refused) return { ok: false, message: refused }
     return this.stopContainer(id)
   }
@@ -1057,6 +1103,8 @@ export class SshEnvironments {
   }
 
   private async startContainer(id: string, ms: number): Promise<SshEnvironmentResult> {
+    const refused = this.policyRefusal(id)
+    if (refused) return { ok: false, message: refused }
     if (this.stopped(id)) this.updateContainer(id, { stopped: false })
     if (this.connection(id)) return { ok: true }
     this.starting.add(id)

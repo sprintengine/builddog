@@ -124,7 +124,8 @@ for them. Each goes only where the person pointed it.
   is kept for 24 hours at most. No policy key turns this off.
 - **WSL and SSH machines.** BuildDog downloads Node.js from `nodejs.org` for the
   server that it installs there, at a pinned version whose SHA-256 is checked,
-  and connects over the person's own SSH configuration.
+  and connects over the person's own SSH configuration. Policy:
+  `limits.sshMachines.enabled: false` stops all of this for SSH machines.
 - **GitHub.** With the token that the person saved, or the one from their
   shell or from `gh`, BuildDog calls `api.github.com` to list repositories,
   create a repository, search for skills and read skill repositories, and uses
