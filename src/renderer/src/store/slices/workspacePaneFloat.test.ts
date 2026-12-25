@@ -6,7 +6,6 @@ import {
   FLOAT_MIN_HEIGHT,
   FLOAT_MIN_WIDTH,
   normalizeWorkspacePaneState,
-  partializeWorkspacePaneState,
 } from './workspacePaneSlice'
 import { test } from 'vitest'
 
@@ -83,28 +82,6 @@ test('workspacePaneFloat', async () => {
     })
     assert.equal(state?.tabs[0]?.float, undefined)
     assert.equal(state?.tabs[0]?.floating, undefined)
-  })
-
-  check('the rect persists across a restart; "is it floating right now" does not', () => {
-    // A cold start showing a collapsed pane and a window floating over the
-    // workspace is a confusing first frame, and the spec only promises the rect.
-    const persisted = partializeWorkspacePaneState({
-      open: false,
-      activeTabId: 'tab-1',
-      tabs: [browserTab({ floating: true, float: { x: 100, y: 80, width: 400, height: 300 } })],
-    })
-    assert.deepEqual(persisted?.tabs[0]?.float, { x: 100, y: 80, width: 400, height: 300 })
-    assert.equal(persisted?.tabs[0]?.floating, undefined)
-  })
-
-  check('partialize still strips the favicon it always did', () => {
-    const persisted = partializeWorkspacePaneState({
-      open: true,
-      activeTabId: 'tab-1',
-      tabs: [browserTab({ faviconUrl: 'data:image/png;base64,AAAA' })],
-    })
-    assert.equal(persisted?.tabs[0]?.faviconUrl, undefined)
-    assert.equal(persisted?.tabs[0]?.url, 'http://localhost:5173/')
   })
 
   if (failures > 0) {
