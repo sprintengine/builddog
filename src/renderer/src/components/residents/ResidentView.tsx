@@ -165,7 +165,8 @@ export function ResidentView({
       ) : opening.phase === 'failed' ? (
         <Plate>
           <span className="font-semibold text-[color:var(--text-strong)]">{words.couldNotOpen(name)}</span>
-          <span>{computer.problem ?? opening.message}</span>
+          {/* A reason can carry a path with no space to break at. */}
+          <span className="max-w-full">{computer.problem ?? opening.message}</span>
           <OutlineButton size="md" onClick={open}>
             {words.tryAgain}
           </OutlineButton>
@@ -201,7 +202,7 @@ function ResidentChatPane({
 
 function Plate({ children }: { children: React.ReactNode }): JSX.Element {
   return (
-    <div className="resident-plate m-auto flex w-96 max-w-[calc(100%-2rem)] flex-col items-start gap-3 p-5 text-body text-[color:var(--text-default)]">
+    <div className="resident-plate m-auto flex w-96 max-w-[calc(100%-2rem)] flex-col items-start gap-3 p-5 text-body text-[color:var(--text-default)] [overflow-wrap:anywhere]">
       {children}
     </div>
   )
