@@ -140,11 +140,6 @@ type Pending = {
   path: string
 }
 
-/**
- * A board's lane ids, and its card ids across all its lanes, must be unique:
- * a move names a card and two lanes by id. What repeats, read from the raw
- * children before they are checked, or null.
- */
 /** A raw child's type, before it is checked. */
 function rawType(node: unknown): unknown {
   return isPlainObject(node) ? node.type : undefined
@@ -172,6 +167,11 @@ function menuStructure(type: string, parentType: string | null, rawChildren: unk
   return menus > 1 ? `a ${type} has one context menu, not more` : null
 }
 
+/**
+ * A board's lane ids, and its card ids across all its lanes, must be unique:
+ * a move names a card and two lanes by id. What repeats, read from the raw
+ * children before they are checked, or null.
+ */
 function repeatedBoardId(rawChildren: unknown[]): string | null {
   const lanes = new Set<string>()
   const cards = new Set<string>()
