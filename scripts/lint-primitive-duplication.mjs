@@ -10,11 +10,8 @@
 //       `src/renderer/src/components/ui/StatusDot.tsx`. AppIcons.StatusDot
 //       was deleted in T9; re-introducing a sibling export is a regression.
 //
-//   (b) no-native-select — bare `<select>` elements are forbidden outside an
-//       explicit allow-list. Use `ui/Select` instead, which is keyboard-
-//       complete and tone-correct. Allow-list entries are kept inline here;
-//       each entry MUST carry a comment pointing to the Phase D consumer
-//       task that will migrate it.
+//   (b) no-native-select — bare `<select>` elements are forbidden. Use
+//       `ui/Select` instead, which is keyboard-complete and tone-correct.
 //
 //   (c) no-radial-gradient — no `radial-gradient(...)`. Hierarchy comes from
 //       typography, spacing, and hairlines, not radial decoration. There is
@@ -35,7 +32,7 @@
 //   (f) no-bespoke-popover-shell — `popover-enter` anchored shell classes
 //       outside the canonical Popover/Tooltip primitives are forbidden. Use
 //       `ui/Popover` for interactive anchored menus, listboxes, and dialog
-//       popovers. Existing graph overlay debt is baselined so new shells fail.
+//       popovers.
 //
 //   (g) no-bespoke-absolute-popover-role — `<div role="listbox|menu|dialog"
 //       className="…absolute…">` opening tags outside the canonical Popover /
@@ -86,11 +83,12 @@
 //                                       # rewrite the raw-primitive ratchet
 //                                       # DOWNWARD; refuses if anything grew
 
-import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs'
-import { resolve, join, sep } from 'node:path'
+import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+import { lineStarts, locationOf, walkFiles } from './lib/source-files.mjs'
 
 const SCAN_ROOT = 'src/renderer/src'
-const ALLOWED_EXT = new Set(['.tsx', '.ts'])
 // Review-only surface, plus build output that may leak into a worktree.
 const EXCLUDED_DIRS = new Set(['__preview__', 'node_modules', 'dist', 'out'])
 
@@ -112,28 +110,6 @@ const TERMINAL_POPOVER_PATH = 'src/renderer/src/components/ui/TerminalPopover.ts
 // for its panel — that's exactly the shape rule (g) flags, so the canonical
 // primitive needs to be exempt.
 const DRAWER_PATH = 'src/renderer/src/components/ui/Drawer.tsx'
-
-// Native <select> allow-list — EMPTY, and it stays empty.
-//
-// It used to hold `settings/SettingsPanel.tsx`, pending a Settings migration to
-// `ui/Select`. That migration landed: the file carries no `<select>` today. The
-// entry outliving the debt it described is the failure mode this whole file is
-// about — a per-FILE allow-list admits not just the control it was written for
-// but every control added to that file afterwards, silently, forever. So the
-// entry is gone rather than left at zero.
-//
-// If a native `<select>` is ever genuinely unavoidable, the answer is a change
-// to `ui/Select`, not a name added back here.
-const NATIVE_SELECT_ALLOW = []
-
-const nativeSelectAllow = new Set(NATIVE_SELECT_ALLOW.map((entry) => entry.path))
-
-// Existing non-primitive popover-enter uses that predate the final gate. This
-// map must shrink as owning surfaces migrate to ui/Popover. T24 drained the
-// last two entries (graph legend + minimap) by reclassifying them as inline
-// disclosures (flow-positioned, no outside-click, no Escape) so the baseline
-// is now empty: any new popover-enter outside Popover/Tooltip fails the guard.
-const BESPOKE_POPOVER_BASELINE = new Map([])
 
 // Documented exemption marker for rule (g). Honour per-line markers exactly
 // like the design-token lint does: same-line or up to two preceding lines.
@@ -233,37 +209,13 @@ const POPOVER_ENTER = /\bpopover-enter\b/g
 const ABS_POPOVER_ROLE_TAG = /<div\b[^>]*?\brole=["'](listbox|menu|dialog)["'][^>]*?>/gs
 const ABS_IN_CLASSNAME = /className=["`][^"`]*\babsolute\b[^"`]*["`]/
 
-function walk(absoluteRoot, repoRoot) {
-  const out = []
-  if (!existsSync(absoluteRoot)) return out
-  const entries = readdirSync(absoluteRoot, { withFileTypes: true })
-  for (const entry of entries) {
-    const full = join(absoluteRoot, entry.name)
-    if (entry.isDirectory()) {
-      if (EXCLUDED_DIRS.has(entry.name)) continue
-      out.push(...walk(full, repoRoot))
-    } else if (entry.isFile()) {
-      const dot = entry.name.lastIndexOf('.')
-      if (dot < 0) continue
-      const ext = entry.name.slice(dot)
-      if (!ALLOWED_EXT.has(ext)) continue
-      // Test files describe primitives by name; they intentionally reference
-      // marker attributes and class signatures as assertion needles. They do
-      // not construct UI, so exempt them from primitive-duplication checks.
-      if (entry.name.includes('.test.')) continue
-      const relative = full
-        .slice(repoRoot.length + 1)
-        .split(sep)
-        .join('/')
-      out.push(relative)
-    }
-  }
-  return out
-}
+// Test files describe primitives by name; they intentionally reference marker
+// attributes and class signatures as assertion needles. They do not construct
+// UI, so exempt them from primitive-duplication checks.
+const isSource = (name) => /\.tsx?$/.test(name) && !name.includes('.test.')
 
 const repoRoot = process.cwd()
-const scanRootAbs = resolve(repoRoot, SCAN_ROOT)
-const FILES = walk(scanRootAbs, repoRoot).sort()
+const FILES = [...walkFiles(repoRoot, SCAN_ROOT, isSource, EXCLUDED_DIRS)].sort()
 
 if (FILES.length === 0) {
   process.stdout.write(
@@ -275,18 +227,6 @@ if (FILES.length === 0) {
 }
 
 const findings = []
-
-function recordFinding({ rule, path, line, column, match, canonical }) {
-  findings.push({ rule, path, line, column, match, canonical })
-}
-
-function locationOf(source, offset) {
-  const upTo = source.slice(0, offset)
-  const lineNumber = upTo.split('\n').length
-  const lastNewline = upTo.lastIndexOf('\n')
-  const column = offset - lastNewline
-  return { line: lineNumber, column }
-}
 
 // Track files that export StatusDot for rule (a).
 const statusdotExporters = []
@@ -306,71 +246,32 @@ for (const path of FILES) {
     statusdotExporters.push(path)
   }
 
-  // (b) Native <select> elements outside the allow-list.
-  if (!nativeSelectAllow.has(path)) {
-    NATIVE_SELECT.lastIndex = 0
-    let match
-    while ((match = NATIVE_SELECT.exec(source))) {
-      const { line, column } = locationOf(source, match.index)
-      recordFinding({
-        rule: 'no-native-select',
-        path,
-        line,
-        column,
-        match: match[0],
-        canonical: "use ui/Select from 'src/renderer/src/components/ui/Select.tsx'",
-      })
+  // Records every match of `pattern` in the file under `rule`.
+  const starts = lineStarts(source)
+  const flag = (rule, pattern, canonical) => {
+    for (const match of source.matchAll(pattern)) {
+      findings.push({ rule, path, ...locationOf(starts, match.index), match: match[0].split('\n')[0], canonical })
     }
   }
+
+  // (b) Native <select> elements. No file is allowed one: if a native `<select>`
+  // is ever genuinely unavoidable, the answer is a change to `ui/Select`.
+  flag('no-native-select', NATIVE_SELECT, "use ui/Select from 'src/renderer/src/components/ui/Select.tsx'")
 
   // (c) radial-gradient, anywhere.
-  {
-    RADIAL_GRADIENT.lastIndex = 0
-    let match
-    while ((match = RADIAL_GRADIENT.exec(source))) {
-      const { line, column } = locationOf(source, match.index)
-      recordFinding({
-        rule: 'no-radial-gradient',
-        path,
-        line,
-        column,
-        match: match[0],
-        canonical: 'use solid token-backed backgrounds',
-      })
-    }
-  }
+  flag('no-radial-gradient', RADIAL_GRADIENT, 'use solid token-backed backgrounds')
 
   // (d) StatusDot imported from AppIcons.
-  STATUSDOT_FROM_APP_ICONS.lastIndex = 0
-  let importMatch
-  while ((importMatch = STATUSDOT_FROM_APP_ICONS.exec(source))) {
-    const { line, column } = locationOf(source, importMatch.index)
-    recordFinding({
-      rule: 'no-statusdot-from-app-icons',
-      path,
-      line,
-      column,
-      match: importMatch[0].split('\n')[0],
-      canonical: "import { StatusDot } from '.../components/ui/StatusDot'",
-    })
-  }
+  flag(
+    'no-statusdot-from-app-icons',
+    STATUSDOT_FROM_APP_ICONS,
+    "import { StatusDot } from '.../components/ui/StatusDot'",
+  )
 
   // (e) Hand-rolled task-card shapes outside TaskCard.tsx and BoardLane.tsx
   // (BoardLane queries the canonical data-attribute by design — see header).
   if (path !== TASKCARD_PATH && path !== BOARDLANE_PATH) {
-    TASKCARD_DATA_ATTR.lastIndex = 0
-    let attrMatch
-    while ((attrMatch = TASKCARD_DATA_ATTR.exec(source))) {
-      const { line, column } = locationOf(source, attrMatch.index)
-      recordFinding({
-        rule: 'no-hand-rolled-task-card',
-        path,
-        line,
-        column,
-        match: attrMatch[0],
-        canonical: 'use ui/TaskCard (variant="row" | "card")',
-      })
-    }
+    flag('no-hand-rolled-task-card', TASKCARD_DATA_ATTR, 'use ui/TaskCard (variant="row" | "card")')
     // Class-signature backup: a card-shape tag whose className contains both
     // the canonical border rail and radius. We inspect a small window after
     // the opening tag so we catch multi-line className attributes.
@@ -384,8 +285,8 @@ for (const path of FILES) {
       const tagEnd = lookahead.indexOf('>')
       const tagBody = tagEnd > 0 ? lookahead.slice(0, tagEnd) : lookahead
       if (tagBody.includes('border-l-2') && tagBody.includes('rounded-sm') && !tagBody.includes('border-transparent')) {
-        const { line, column } = locationOf(source, start)
-        recordFinding({
+        const { line, column } = locationOf(starts, start)
+        findings.push({
           rule: 'no-hand-rolled-task-card',
           path,
           line,
@@ -399,26 +300,7 @@ for (const path of FILES) {
 
   // (f) Bespoke popover shells outside the canonical primitives.
   if (path !== POPOVER_PATH && path !== TOOLTIP_PATH && path !== TERMINAL_POPOVER_PATH) {
-    let popoverShellCount = 0
-    const popoverShellFindings = []
-    POPOVER_ENTER.lastIndex = 0
-    let popoverMatch
-    while ((popoverMatch = POPOVER_ENTER.exec(source))) {
-      popoverShellCount += 1
-      const { line, column } = locationOf(source, popoverMatch.index)
-      popoverShellFindings.push({
-        rule: 'no-bespoke-popover-shell',
-        path,
-        line,
-        column,
-        match: popoverMatch[0],
-        canonical: "use ui/Popover from 'src/renderer/src/components/ui/Popover.tsx'",
-      })
-    }
-    const allowed = BESPOKE_POPOVER_BASELINE.get(path) ?? 0
-    if (popoverShellCount > allowed) {
-      popoverShellFindings.slice(allowed).forEach(recordFinding)
-    }
+    flag('no-bespoke-popover-shell', POPOVER_ENTER, "use ui/Popover from 'src/renderer/src/components/ui/Popover.tsx'")
   }
 
   // (g) Bespoke absolute-shell + ARIA popover role pattern outside the
@@ -435,20 +317,10 @@ for (const path of FILES) {
     while ((roleMatch = ABS_POPOVER_ROLE_TAG.exec(source))) {
       const tagText = roleMatch[0]
       if (!ABS_IN_CLASSNAME.test(tagText)) continue
-      const { line, column } = locationOf(source, roleMatch.index)
-      const lineText = sourceLines[line - 1] ?? ''
-      const prev1 = line >= 2 ? (sourceLines[line - 2] ?? '') : ''
-      const prev2 = line >= 3 ? (sourceLines[line - 3] ?? '') : ''
-      const prev3 = line >= 4 ? (sourceLines[line - 4] ?? '') : ''
-      if (
-        lineText.includes(PRIMITIVE_DUP_ALLOW_MARKER) ||
-        prev1.includes(PRIMITIVE_DUP_ALLOW_MARKER) ||
-        prev2.includes(PRIMITIVE_DUP_ALLOW_MARKER) ||
-        prev3.includes(PRIMITIVE_DUP_ALLOW_MARKER)
-      ) {
-        continue
-      }
-      recordFinding({
+      const { line, column } = locationOf(starts, roleMatch.index)
+      const nearby = sourceLines.slice(Math.max(0, line - 4), line)
+      if (nearby.some((text) => text.includes(PRIMITIVE_DUP_ALLOW_MARKER))) continue
+      findings.push({
         rule: 'no-bespoke-absolute-popover-role',
         path,
         line,
@@ -468,7 +340,7 @@ for (const path of FILES) {
       primitive.pattern.lastIndex = 0
       let rawMatch
       while ((rawMatch = primitive.pattern.exec(code))) {
-        const { line, column } = locationOf(source, rawMatch.index)
+        const { line, column } = locationOf(starts, rawMatch.index)
         rawPrimitiveHits.push({
           area: areaOf(path),
           path,
@@ -576,7 +448,7 @@ for (const area of [...new Set([...Object.keys(rawBaseline), ...Object.keys(actu
     // one is new — walk order is not edit order. It reports the tags past the
     // allowance and says so, rather than pointing confidently at the wrong line.
     for (const hit of hits.slice(allowed)) {
-      recordFinding({
+      findings.push({
         rule: 'no-raw-primitive',
         path: hit.path,
         line: hit.line,
@@ -592,7 +464,7 @@ for (const area of [...new Set([...Object.keys(rawBaseline), ...Object.keys(actu
       })
     }
   } else if (hits.length < allowed) {
-    recordFinding({
+    findings.push({
       rule: 'no-raw-primitive',
       path: RAW_PRIMITIVE_BASELINE_PATH,
       line: 1,
@@ -610,7 +482,7 @@ for (const area of [...new Set([...Object.keys(rawBaseline), ...Object.keys(actu
 if (statusdotExporters.length > 1) {
   for (const path of statusdotExporters) {
     if (path === STATUSDOT_PATH) continue
-    recordFinding({
+    findings.push({
       rule: 'no-duplicate-statusdot',
       path,
       line: 1,
@@ -623,7 +495,7 @@ if (statusdotExporters.length > 1) {
   // Exactly one export but in the wrong file — still a duplicate-shaped
   // problem because someone moved the primitive away from its canonical
   // location.
-  recordFinding({
+  findings.push({
     rule: 'no-duplicate-statusdot',
     path: statusdotExporters[0],
     line: 1,
@@ -657,15 +529,9 @@ if (!QUIET && findings.length > 0) {
 process.stdout.write('\nPrimitive-duplication guard summary\n')
 process.stdout.write(`  scope: ${SCAN_ROOT} (recursive, .tsx/.ts, ${FILES.length} files)\n`)
 process.stdout.write(
-  `  no-native-select allow-list: ${NATIVE_SELECT_ALLOW.length} consumer file(s) (the list is retired; it stays empty)\n`,
-)
-process.stdout.write(
   `  no-raw-primitive ratchet: ${rawPrimitiveHits.length} raw element(s) across ` +
     `${rawByArea.size} area(s), allowance ${Object.values(rawBaseline).reduce((sum, n) => sum + n, 0)} ` +
     `(${RAW_PRIMITIVE_BASELINE_PATH}, drains only)\n`,
-)
-process.stdout.write(
-  `  no-bespoke-popover-shell baseline: ${[...BESPOKE_POPOVER_BASELINE.values()].reduce((sum, count) => sum + count, 0)} legacy shell(s)\n`,
 )
 const ruleOrder = [
   'no-duplicate-statusdot',
