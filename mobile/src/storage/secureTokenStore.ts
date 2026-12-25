@@ -31,7 +31,6 @@ const secureStorageAdapter: SessionStorageAdapter = rememberAvailability({
     SecureStore.setItemAsync(key, value, {
       keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
     }),
-  deleteItem: SecureStore.deleteItemAsync,
 });
 
 export const createSecureSessionListStore = (): SecureSessionListStore => createSessionListStore(secureStorageAdapter);

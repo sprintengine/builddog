@@ -339,7 +339,8 @@ export function desktopStudio(target: DesktopTarget, options: DesktopStudioOptio
   return opening;
 }
 
-function listen<T>(table: Map<string, Set<T>>, key: string, listener: T): () => void {
+/** Add a listener under a key until the returned stop is called. */
+export function listen<T>(table: Map<string, Set<T>>, key: string, listener: T): () => void {
   const listeners = table.get(key) ?? new Set<T>();
   table.set(key, listeners);
   listeners.add(listener);

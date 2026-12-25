@@ -17,7 +17,6 @@ export interface SessionStorageAdapter {
   isAvailable(): Promise<boolean>;
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<void>;
-  deleteItem(key: string): Promise<void>;
 }
 
 // The `multicode.mobile.*` prefix of the storage keys is invisible: nothing

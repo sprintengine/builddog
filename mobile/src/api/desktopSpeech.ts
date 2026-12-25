@@ -6,7 +6,7 @@ import {
   type StudioWelcomeFrame,
 } from "../../../packages/studio-protocol/src/public";
 import { uploadPieces } from "../features/dictation/machineDictationLogic";
-import { desktopStudio, onDesktopStudioBack, watchDesktopStudio, type DesktopTarget } from "./desktopStudio";
+import { desktopStudio, listen, onDesktopStudioBack, watchDesktopStudio, type DesktopTarget } from "./desktopStudio";
 import { copy } from "../../../src/shared/copy";
 
 // Dictation through a paired desktop: what the phone asks of the desktop's
@@ -82,14 +82,7 @@ export function desktopSpeechNow(target: DesktopTarget): Heard | null {
 
 /** Hear each change to what a desktop offers for dictation, while the returned stop is not called. */
 export function onDesktopSpeech(target: DesktopTarget, listener: () => void): () => void {
-  const key = keyOf(speechTarget(target));
-  const set = listeners.get(key) ?? new Set();
-  listeners.set(key, set);
-  set.add(listener);
-  return () => {
-    set.delete(listener);
-    if (set.size === 0 && listeners.get(key) === set) listeners.delete(key);
-  };
+  return listen(listeners, keyOf(speechTarget(target)), listener);
 }
 
 /**
