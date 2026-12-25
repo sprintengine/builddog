@@ -20,6 +20,7 @@
 // - `needs: 'docker'` skips a screen when Docker is not running.
 
 import chat from './screens/chat.mjs'
+import git from './screens/git.mjs'
 import newChat from './screens/new-chat.mjs'
 import pages from './screens/pages.mjs'
 import palette from './screens/palette.mjs'
@@ -27,4 +28,4 @@ import pane from './screens/pane.mjs'
 import settings from './screens/settings.mjs'
 import sidebar from './screens/sidebar.mjs'
 
-export const SCREENS = [...newChat, ...chat, ...sidebar, ...palette, ...pane, ...pages, ...settings]
+export const SCREENS = [...newChat, ...chat, ...sidebar, ...palette, ...pane, ...git, ...pages, ...settings]

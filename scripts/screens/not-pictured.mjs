@@ -7,4 +7,6 @@ export const NOT_PICTURED = {
   'component:SettingsPage': 'The page around the sections: every Settings screen shows it.',
   'component:ToastHost': 'Toasts come when they like, so the walk dismisses them before each picture.',
   'component:FolderBrowserDialog': 'Only the web client draws it, and the walk drives the desktop app.',
+  'component:WorkspaceManager':
+    'It draws only a dialog given to registerModalSurface, and nothing in the app calls that.',
 }
