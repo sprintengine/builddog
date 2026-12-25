@@ -11,6 +11,7 @@ import {
   type FileTreeEntry,
 } from './fileTreeEntries'
 import { filesApi } from '../studio/files'
+import { errorMessage } from '../../../shared/errors'
 
 // The data side of a file tree, one per ROOT and shared by every view of that
 // root in this window: the directory listings read so far, one watch on the
@@ -289,7 +290,7 @@ function createFileTreeModel(rootPath: string, api: FileTreeModelApi): Holder {
         } catch (error) {
           if (disposed) return
           if (dirPath === rootPath) {
-            setSnapshot({ rootError: error instanceof Error ? error.message : String(error) })
+            setSnapshot({ rootError: errorMessage(error) })
             return
           }
           forget(dirPath)

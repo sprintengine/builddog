@@ -3,6 +3,7 @@ import type { PluginSkillInvocation, PluginSkillSupport } from '../../../shared/
 import { plainSkillInvocation, resolveSkillInvocation } from '../../../shared/skill-invocation'
 import { agentSkillsApi } from '../studio/agentSkills'
 import { copy as appCopy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // The `{ support, harnessId, invocation }` shape common to PluginSkillCatalog
 // (renderer plugin list) and PluginSkillIntegration (main manifest).
@@ -149,7 +150,7 @@ export async function ensureSkillForAgent(input: {
   } catch (error) {
     return {
       ok: false,
-      message: error instanceof Error ? error.message : appCopy.utils.skillInvocation.unableToInstallTheSkill,
+      message: errorMessage(error, appCopy.utils.skillInvocation.unableToInstallTheSkill),
     }
   }
 }
