@@ -7,7 +7,7 @@ import { copy } from "../../../../../src/shared/copy";
 import { CheckIcon, ChevronIcon } from "../../../components/glyphs";
 import { useTheme } from "../../../theme/ThemeProvider";
 import { controlSize, fontWeight, iconSize, radius, space, typography } from "../../../theme/tokens";
-import { MAX_HEIGHT_POINTS, callbackOf, nextSort, toggledSelection, treeItemOpens, visibleColumns, visibleTreeRows } from "../panelLogic";
+import { MAX_HEIGHT_POINTS, callbackOf, formatRelativeTime, nextSort, toggledSelection, treeItemOpens, visibleColumns, visibleTreeRows } from "../panelLogic";
 import { RelativeTimeText } from "./content";
 import { stringProp, useNodeValue, usePanelView } from "./context";
 import { PanelIcon } from "./icons";
@@ -70,12 +70,12 @@ function CellContent({ cell, locale, color }: { cell: Cell | undefined; locale: 
 }
 
 /** A row's words for a screen reader: each shown column's name and value. */
-function rowWords(row: Row, columns: readonly Column[]): string {
+function rowWords(row: Row, columns: readonly Column[], locale: string): string {
   return columns
     .map((column) => {
       const cell = row.cells[column.key];
       if (cell === undefined || cell === null) return null;
-      const value = typeof cell === "boolean" ? (cell ? t.yes : t.no) : typeof cell === "object" ? "" : String(cell);
+      const value = typeof cell === "boolean" ? (cell ? t.yes : t.no) : typeof cell === "object" ? formatRelativeTime(cell.at, Date.now(), cell.format ?? "long", locale) : String(cell);
       return value ? `${column.label} ${value}` : null;
     })
     .filter((part): part is string => part !== null)
@@ -178,7 +178,7 @@ export function TableView({ node }: { node: ComponentNode; path: string }) {
     return (
       <Pressable
         key={row.key}
-        accessibilityLabel={rowWords(row, shown)}
+        accessibilityLabel={rowWords(row, shown, view.locale)}
         accessibilityState={{ selected: mode === "none" ? undefined : isSelected, disabled: row.disabled === true }}
         accessibilityActions={acts ? [{ name: "longpress", label: ACT }] : []}
         onAccessibilityAction={(event) => {
