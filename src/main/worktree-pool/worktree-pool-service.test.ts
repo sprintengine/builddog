@@ -3855,3 +3855,59 @@ test('the clean-up keeps the branch that a chat’s agent moved to, asked for or
     await harness.service.shutdown()
   }
 })
+
+test('worktree.cleanup names the ignored files that go with a worktree, before and after, and never says that they are saved', async () => {
+  const harness = makeService({ chats: [] })
+  const parked = await lease(harness, 'parked')
+  harness.chats!.push(chatOn(parked, 'ws-2'))
+  await sweep(harness, [parked.path], 3)
+  assert.equal((await slotAt(harness, slotIdOf(parked.path))).parked?.branch, parked.branch)
+  const chat = await lease(harness, 'chat')
+  const own = await harness.service.lease({
+    repoRoot: repo,
+    name: 'own',
+    owner: 'agent-1',
+    agentId: 'agent-1',
+    workspaceId: 'ws-main',
+  })
+  assert.ok(own.ok)
+  const nobody = await lease(harness, 'nobody')
+  const plain = await lease(harness, 'plain')
+  harness.chats!.push(
+    chatOn(chat, 'ws-1'),
+    chatOn({ path: repo, branch: '' }, 'ws-main', { branch: null, agentIds: ['agent-1'] }),
+  )
+  const paths = [chat.path, parked.path, own.path, nobody.path, plain.path]
+  for (const path of [chat.path, parked.path, own.path, nobody.path])
+    await writeFile(join(path, '.env'), 'KEY=typed-by-the-person\n')
+  await mkdir(join(plain.path, 'node_modules'))
+  await writeFile(join(plain.path, 'node_modules', 'made-again.js'), '\n')
+  harness.clock.offset += 2 * HOUR
+  const cleanup = cleanupToolOf(harness, [
+    { ...chatInCheckout(), agents: { 'agent-1': {} } },
+    ...[chat, parked].map((leased, index) => ({
+      ...chatInCheckout(),
+      id: `ws-${index + 1}`,
+      folderPath: leased.path,
+      worktree: { branch: leased.branch, repoRoot: repo },
+    })),
+  ])
+
+  const hows = async (dryRun: boolean) => {
+    const [project] = (await cleanup({ dryRun })).projects
+    assert.deepEqual(project.removed.map((entry) => entry.path).sort(), [...paths].sort())
+    return new Map(project.removed.map((entry) => [entry.path, entry.how]))
+  }
+  const before = await hows(true)
+  for (const path of [chat.path, parked.path, own.path, nobody.path])
+    assert.match(before.get(path)!, /One thing that git ignores would be deleted with it, .*: \.env$/)
+  assert.doesNotMatch(before.get(plain.path)!, /git ignores/, 'what an install makes again is not named')
+
+  const after = await hows(false)
+  for (const path of [chat.path, parked.path, own.path, nobody.path]) {
+    assert.match(after.get(path)!, /One thing that git ignores went with it, .*: \.env$/)
+    assert.doesNotMatch(after.get(path)!, /saved elsewhere/)
+    assert.equal(await exists(path), false)
+  }
+  assert.equal(after.get(plain.path), 'nobody uses it and everything in it is saved elsewhere, so it was removed')
+})

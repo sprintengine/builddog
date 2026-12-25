@@ -5564,7 +5564,12 @@ export const en = {
         cleanPushedAndNotInUse: 'clean, pushed and not in use. Its branch is kept',
         aReadySpare: 'a spare, ready for the next chat',
         givenBackAndRemoved: 'nobody uses it and everything in it is saved elsewhere, so it was removed',
+        nobodyUsesItSoItWasRemoved: 'nobody uses it, so it was removed',
         parkedForItsChat: 'its chat isn’t running. The worktree comes back in the same place when you open the chat',
+        ignoredFilesWouldGo: (how: string, files: string, count: number) =>
+          `${how}. ${count === 1 ? 'One thing' : `${count} things`} that git ignores would be deleted with it, and may not be saved anywhere else: ${files}`,
+        ignoredFilesWent: (how: string, files: string, count: number) =>
+          `${how}. ${count === 1 ? 'One thing' : `${count} things`} that git ignores went with it, and may not be saved anywhere else: ${files}`,
         lockedBySomeoneElse: (lock: string) => `locked by someone else (${lock || 'no reason given'})`,
         statusFailed: (message: string) => `status failed: ${message}`,
       },
