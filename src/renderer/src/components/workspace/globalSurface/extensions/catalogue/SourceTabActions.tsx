@@ -31,6 +31,7 @@ import { skillSourceCommitsUrl } from '../skills/skillsSurfaceModel'
 import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { copy } from '../../../../../../../shared/copy'
+import { isGithubDotComPage } from '../../../../../../../shared/skill-repo'
 
 /**
  * Whether the overflow offers "Remove source" for this source.
@@ -219,7 +220,9 @@ export function SourceTabActions({
             ? [
                 {
                   id: 'open',
-                  label: copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.openOnGitHub,
+                  label: isGithubDotComPage(commitsUrl)
+                    ? copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.openOnGitHub
+                    : copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.openInBrowser,
                   onSelect: () => void window.api.openExternal(commitsUrl),
                 },
               ]

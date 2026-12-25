@@ -179,10 +179,17 @@ test("the draft is written with this machine's settings, and refused in words wh
   assert.equal(drafts[0]?.engine.cli, 'claude-code')
   assert.deepEqual(drafts[0]?.input.style, DEFAULT_WRITING_STYLE)
 
-  const off = harness({ draftEngine: () => null })
-  const refused = await off.tool('draft').handler({ workspaceId: 'ws-1', agentId: 'agent-1' }, DEVICE)
-  assert.equal(errorCode(refused), 'text_generation_off')
-  assert.deepEqual(off.drafts, [])
+  // Nothing to turn on when it is on and no agent here can write: the words say which it is.
+  for (const [none, words] of [
+    ['off', /^Text generation is off/],
+    ['no-cli', /needs Claude Code or Codex on this machine/],
+  ] as const) {
+    const without = harness({ draftEngine: () => none })
+    const refused = await without.tool('draft').handler({ workspaceId: 'ws-1', agentId: 'agent-1' }, DEVICE)
+    assert.equal(errorCode(refused), 'text_generation_off')
+    assert.match(JSON.stringify(refused), new RegExp(words.source.replace('^', '')))
+    assert.deepEqual(without.drafts, [])
+  }
 })
 
 test('a draft is stopped by its caller, by the id it gave', async () => {

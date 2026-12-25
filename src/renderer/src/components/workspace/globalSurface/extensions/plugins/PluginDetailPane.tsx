@@ -45,6 +45,7 @@ import {
 import { shortCommit } from '../skills/skillsSurfaceModel'
 import { UseSkillInAgentAction } from '../UseSkillInAgentAction'
 import { copy } from '../../../../../../../shared/copy'
+import { isGithubDotComPage } from '../../../../../../../shared/skill-repo'
 
 const words = copy.workspace.globalSurface.extensions.plugins.pluginDetailPane
 
@@ -342,7 +343,7 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
         <ModalFooter>
           {external ? (
             <GhostButton size="md" className="mr-auto" onClick={() => void window.api.openExternal(external)}>
-              {words.openOnGitHub}
+              {isGithubDotComPage(external) ? words.openOnGitHub : words.openInBrowser}
             </GhostButton>
           ) : (
             <span className="mr-auto" />
