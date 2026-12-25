@@ -22,6 +22,7 @@ import {
   withEnvironmentStudio,
   type EnvironmentTarget,
 } from './environmentStudio'
+import { followOnHold } from './followOnHold'
 import { gitApi } from './git'
 import { cancelForgeSignIn, listForgeRepositories, startForgeSignIn, waitForForgeSignIn } from './forgeSetup'
 import { filesApi } from './files'
@@ -117,18 +118,13 @@ export function environmentProjectSources(target: EnvironmentTarget): ProjectSou
     },
     onCloneProgress: (listener) => {
       const held = holdEnvironmentStudio(target)
-      let stop: (() => void) | null = null
-      let ended = false
-      void held.client.then(
-        (client) => {
-          if (ended || !client.supports(STUDIO_GIT_CAPABILITY)) return
-          stop = client.subscribe('github.cloneProgress', {}, { onPayload: listener })
-        },
-        () => undefined,
+      const stop = followOnHold(held, (client) =>
+        client.supports(STUDIO_GIT_CAPABILITY)
+          ? client.subscribe('github.cloneProgress', {}, { onPayload: listener })
+          : null,
       )
       return () => {
-        ended = true
-        stop?.()
+        stop()
         held.release()
       }
     },

@@ -11,6 +11,7 @@ import {
 import { copy } from '../../../shared/copy'
 import { errorMessage } from '../../../shared/errors'
 import { environmentCommandId, holdEnvironmentStudio, type EnvironmentTarget } from './environmentStudio'
+import { followOnHold } from './followOnHold'
 import { extensionsApi } from './extensions'
 
 // Where an extension's frame gets its document, sends its host calls and
@@ -58,21 +59,7 @@ export function holdMachineFrameStudio(
       throw new Error(copy.studio.extensions.thisCopyOfBuildDogDoes(method))
     return client
   }
-  // A push is followed once the connection is open; the client follows it again on each new connection.
-  const follow = (start: (client: StudioClient) => () => void): (() => void) => {
-    let stop: (() => void) | null = null
-    let ended = false
-    held.client.then(
-      (client) => {
-        if (!ended) stop = start(client)
-      },
-      () => undefined,
-    )
-    return () => {
-      ended = true
-      stop?.()
-    }
-  }
+  const follow = (start: (client: StudioClient) => () => void) => followOnHold(held, start)
   return {
     client: held.client,
     frame: async (request) => (await framing('extension.frame')).request('extension.frame', request),

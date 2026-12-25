@@ -18,7 +18,6 @@ import {
 import { isMachinePath, plainPathOf } from '../../../shared/machine-paths'
 import { followWindowStudioPush } from './windowStudioPush'
 import { askStudioAtPath, askStudioOfPaths, followMachinePush } from './paneStudio'
-import { watchWindowStudio, windowStudioState } from './windowStudioClient'
 import { uploadInPieces } from './uploadInPieces'
 import { copy } from '../../../shared/copy'
 import { randomId } from '../../../shared/random-id'
@@ -189,6 +188,11 @@ export const filesApi: FilesApi = {
   },
   watchPath: async (path, cb, options = {}) => {
     const params = { path, ...(options.includeIgnored === true ? { includeIgnored: true } : {}) }
+    // The stream replays nothing: what changed while the connection was down is
+    // never heard. Back up, the watcher is told to read everything again
+    // (`overflow`), as it is for a burst too large to list, so an editor or a
+    // tree is not left showing a file as it was.
+    const rereadAll = () => cb({ eventType: 'rename', path: null, paths: [], overflow: true })
     // A folder on another machine is watched there, by its own Studio. A
     // folder that is not there is refused by that Studio, and its views go on
     // without a watch, as they do here.
@@ -211,8 +215,7 @@ export const filesApi: FilesApi = {
                 }
               : event,
           ),
-        // Back up, the watcher is told to read everything again, as below.
-        onReopen: () => cb({ eventType: 'rename', path: null, paths: [], overflow: true }),
+        onReopen: rereadAll,
       })
       return async () => stop()
     }
@@ -224,26 +227,9 @@ export const filesApi: FilesApi = {
       params,
       capability: STUDIO_FILE_SYSTEM_CAPABILITY,
       onPayload: cb,
+      onReopen: rereadAll,
     })
-    // The stream replays nothing: what changed while the window's connection
-    // was down is never heard. Back up, the watcher is told to read everything
-    // again (`overflow`), as it is for a burst too large to list, so an editor
-    // or a tree is not left showing a file as it was.
-    const api = typeof window === 'undefined' ? undefined : window.api
-    let down = false
-    const unwatch = api
-      ? watchWindowStudio(api, () => {
-          if (windowStudioState(api) !== 'open') down = true
-          else if (down) {
-            down = false
-            cb({ eventType: 'rename', path: null, paths: [], overflow: true })
-          }
-        })
-      : () => undefined
-    return async () => {
-      unwatch()
-      stop()
-    }
+    return async () => stop()
   },
   defaultWorkspaceParentDir: async () => (await call('files.defaultWorkspaceParent', {})).path,
 }

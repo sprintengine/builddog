@@ -47,7 +47,6 @@ import {
 import { followWindowStudioPush } from './windowStudioPush'
 import { isMachinePath } from '../../../shared/machine-paths'
 import { askStudioOfPaths, followMachinePush } from './paneStudio'
-import { watchWindowStudio, windowStudioState } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
 import { randomId } from '../../../shared/random-id'
 
@@ -186,44 +185,25 @@ export const gitApi: GitApi = {
       // connection was down is never heard. Back up, its views are told to
       // read everything again, as the slow sweep tells them.
       const reread = () => tell({ checkoutKey: key, kinds: ['worktree', 'refs'], reason: 'fallback' })
-      let stop: () => void
-      let unwatch: () => void = () => undefined
-      if (isMachinePath(checkoutPath)) {
-        // A checkout on another machine is followed there, by its own Studio,
-        // and its changes are told by the key this window follows it by.
-        stop = followMachinePush({
-          path: checkoutPath,
-          topic: 'git.checkoutChanged',
-          params: { checkoutPath },
-          capability: STUDIO_GIT_CAPABILITY,
-          onPayload: (change) => tell({ ...change, checkoutKey: key }),
-          onReopen: reread,
-        })
-      } else {
-        stop = followWindowStudioPush({
-          topic: 'git.checkoutChanged',
-          params: { checkoutPath: key },
-          capability: STUDIO_GIT_CAPABILITY,
-          onPayload: tell,
-        })
-        const api = typeof window === 'undefined' ? undefined : window.api
-        let down = false
-        if (api)
-          unwatch = watchWindowStudio(api, () => {
-            if (windowStudioState(api) !== 'open') down = true
-            else if (down) {
-              down = false
-              reread()
-            }
+      // A checkout on another machine is followed there, by its own Studio,
+      // and its changes are told by the key this window follows it by.
+      const stop = isMachinePath(checkoutPath)
+        ? followMachinePush({
+            path: checkoutPath,
+            topic: 'git.checkoutChanged',
+            params: { checkoutPath },
+            capability: STUDIO_GIT_CAPABILITY,
+            onPayload: (change) => tell({ ...change, checkoutKey: key }),
+            onReopen: reread,
           })
-      }
-      follow = {
-        listeners,
-        stop: () => {
-          unwatch()
-          stop()
-        },
-      }
+        : followWindowStudioPush({
+            topic: 'git.checkoutChanged',
+            params: { checkoutPath: key },
+            capability: STUDIO_GIT_CAPABILITY,
+            onPayload: tell,
+            onReopen: reread,
+          })
+      follow = { listeners, stop }
       checkoutFollows.set(key, follow)
     }
     follow.listeners.add(cb)

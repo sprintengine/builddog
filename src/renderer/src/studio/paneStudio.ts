@@ -20,6 +20,7 @@ import {
   withEnvironmentStudio,
   type EnvironmentTarget,
 } from './environmentStudio'
+import { followOnHold } from './followOnHold'
 import { windowStudioClient } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
 
@@ -237,32 +238,18 @@ export function followMachinePush<T extends StudioPushTopic>(input: {
   const route = machineRouteOfPath(input.path)
   if (!route) return () => undefined
   const hold = holdEnvironmentStudio(machineTargetOf(route))
-  let ended = false
-  let stop: (() => void) | null = null
-  hold.client.then(
+  const stop = followOnHold(
+    hold,
     (client) => {
-      if (ended || !client.supports(input.capability) || !studioGrantAllowsTopic(client.grant, input.topic)) return
+      if (!client.supports(input.capability) || !studioGrantAllowsTopic(client.grant, input.topic)) return null
       const spelling = paneSpellingOf(route, () => client.welcome.environment.driveMountRoot)
-      if (!spelling) return
-      stop = client.subscribe(input.topic, machinePanePathsIn(spelling, input.params), {
-        onPayload: input.onPayload,
-      })
+      if (!spelling) return null
+      return client.subscribe(input.topic, machinePanePathsIn(spelling, input.params), { onPayload: input.onPayload })
     },
-    () => undefined,
+    input.onReopen,
   )
-  let down = false
-  const unwatch = hold.onState((state) => {
-    if (state !== 'open') down = true
-    else if (down) {
-      down = false
-      input.onReopen()
-    }
-  })
   return () => {
-    if (ended) return
-    ended = true
-    stop?.()
-    unwatch()
+    stop()
     hold.release()
   }
 }
