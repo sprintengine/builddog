@@ -100,6 +100,8 @@ function buildHarness() {
   for (const rel of [
     GUARD,
     PRIMITIVE_GUARD,
+    'scripts/lib/classify-source.mjs',
+    'scripts/lib/source-files.mjs',
     APP_CSS,
     TOKENS_JSON,
     BUNDLE_CSS,

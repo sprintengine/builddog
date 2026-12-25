@@ -148,7 +148,7 @@ function socketSaying(origin: string | null): StudioWebSocketConstructor {
 async function deviceClient(
   r: Rig,
   token: string,
-  options: { origin?: string; states?: StudioClientState[] } = {},
+  options: { origin?: string; states?: StudioClientState[]; reconnect?: false } = {},
 ): Promise<StudioClient> {
   const client = await connect({
     client: { name: 'Phone' },
@@ -163,7 +163,7 @@ async function deviceClient(
         }
       },
     }),
-    reconnect: { initialDelayMs: 20, maxDelayMs: 100 },
+    reconnect: options.reconnect ?? { initialDelayMs: 20, maxDelayMs: 100 },
     ...(options.states ? { onStateChange: (state: StudioClientState) => options.states!.push(state) } : {}),
   })
   cleanups.push(() => client.close())
@@ -371,19 +371,23 @@ test('every window of a paired desktop keeps a socket of its own; past the cap t
   const r = await rig()
   const desktop = r.pair(['workspace:read', 'conversation:read'], 'mac-mini')
   // A desktop with many windows, each reading this machine, and its server's own client beside them.
+  // None of them reconnects: the window let go would come back after a random wait and push out the next.
   const windows: Array<{ client: StudioClient; states: StudioClientState[] }> = []
   for (let index = 0; index < MAX_SOCKETS_PER_DEVICE; index++) {
     const states: StudioClientState[] = []
-    windows.push({ client: await deviceClient(r, desktop.token, { origin: 'file://', states }), states })
+    windows.push({
+      client: await deviceClient(r, desktop.token, { origin: 'file://', states, reconnect: false }),
+      states,
+    })
   }
   // Every one of them is answered: none was let go to make room for another.
   for (const { client } of windows) assert.ok(await client.rpc['workspaces.list']({}))
-  assert.ok(windows.every(({ states }) => !states.includes('reconnecting')))
+  assert.ok(windows.every(({ states }) => !states.includes('closed')))
   // One more than the cap: the oldest is closed, and the newest works.
   const extra = await deviceClient(r, desktop.token, { origin: 'file://' })
   assert.ok(await extra.rpc['workspaces.list']({}))
-  await until(() => windows[0]!.states.includes('reconnecting'), 'the oldest socket to be let go')
-  assert.ok(windows.slice(1).every(({ states }) => !states.includes('reconnecting')))
+  await until(() => windows[0]!.states.includes('closed'), 'the oldest socket to be let go')
+  assert.ok(windows.slice(1).every(({ states }) => !states.includes('closed')))
 })
 
 /** A tool stream opened as a device (no origin), answering its close code once it closes. */

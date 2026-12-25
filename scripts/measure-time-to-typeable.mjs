@@ -36,8 +36,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { gitCommit, writeMetricsFile } from './perf/compare.mjs'
-import { MOCK_KEYCHAIN } from './perf/launch-env.mjs'
+import { gitCommit, median, writeMetricsFile } from './perf/compare.mjs'
+import { electronBinary, MOCK_KEYCHAIN } from './perf/launch-env.mjs'
 
 // The app can still be writing to its profile for a moment after it has
 // closed, which made a single attempt fail now and then with ENOTEMPTY.
@@ -63,16 +63,6 @@ for (let i = 2; i < process.argv.length; i += 1) {
   else fail(`unknown argument: ${process.argv[i]}`)
 }
 if (!Number.isInteger(runs) || runs < 1) fail('--runs must be a positive integer')
-
-// The measured checkout's own Electron, so that its native modules match the
-// runtime that loads them; this harness's copy when the checkout has none.
-function electronBinary() {
-  try {
-    return createRequire(join(appRoot, 'package.json'))('electron')
-  } catch {
-    return require('electron')
-  }
-}
 
 function fail(message) {
   console.error(`[measure-time-to-typeable] ${message}`)
@@ -103,7 +93,7 @@ async function launch(profileDir) {
   // it until then); see src/shared/startup-timeline.ts.
   env.BUILDDOG_STARTUP_TIMELINE = '1'
   const app = await electronDriver.launch({
-    executablePath: electronBinary(),
+    executablePath: electronBinary(appRoot),
     args: [MOCK_KEYCHAIN, appRoot],
     env,
     cwd: appRoot,
@@ -360,13 +350,6 @@ async function handoff(profileDir) {
   }
 }
 
-function median(values) {
-  const sorted = values.filter((value) => typeof value === 'number').sort((a, b) => a - b)
-  if (sorted.length === 0) return null
-  const middle = Math.floor(sorted.length / 2)
-  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
-}
-
 // The metrics file names, in the shape that the perf scripts share.
 const METRIC_NAMES = {
   boxTypeable: 'typeable.box_ms',
@@ -375,10 +358,15 @@ const METRIC_NAMES = {
   typeableOnScreen: 'typeable.typeable_on_screen_ms',
 }
 
+// A phase that a run did not reach has no figure in it.
+function medianOf(samples, key) {
+  return median(samples.map((sample) => sample[key]).filter((value) => typeof value === 'number'))
+}
+
 function writeMetrics(samples) {
   const metrics = {}
   for (const [key, name] of Object.entries(METRIC_NAMES)) {
-    const value = median(samples.map((sample) => sample[key]))
+    const value = medianOf(samples, key)
     if (value !== null) metrics[name] = { value, unit: 'ms' }
   }
   const target = resolve(ROOT, jsonPath)
@@ -403,7 +391,7 @@ try {
     ['composerFocused', 'CodeMirror composer focused'],
     ['typeableOnScreen', 'typeable with the window on screen'],
   ]) {
-    console.log(`  ${String(median(samples.map((sample) => sample[key]))).padStart(6)}  ${label}`)
+    console.log(`  ${String(medianOf(samples, key)).padStart(6)}  ${label}`)
   }
   if (jsonPath) writeMetrics(samples)
 

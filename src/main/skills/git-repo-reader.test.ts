@@ -30,6 +30,10 @@ import {
 } from './git-repo-reader'
 import { test } from 'vitest'
 
+// The fetch that git itself starts to fill in a partial clone counts as not
+// asked for by the person, and git refuses `file://` there unless it is allowed.
+process.env.GIT_ALLOW_PROTOCOL = 'file'
+
 test('git-repo-reader', async () => {
   const POSIX = process.platform !== 'win32'
 

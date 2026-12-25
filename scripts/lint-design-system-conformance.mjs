@@ -198,7 +198,10 @@
 //   node scripts/lint-design-system-conformance.mjs --quiet
 
 import { readFileSync, existsSync, readdirSync } from 'node:fs'
-import { resolve, join, sep } from 'node:path'
+import { resolve } from 'node:path'
+
+import { classifySource, KIND_CODE, KIND_COMMENT, KIND_REGEX, KIND_STRING } from './lib/classify-source.mjs'
+import { lineOf, lineStarts, locationOf, walkFiles } from './lib/source-files.mjs'
 
 const SOURCE_ROOT = 'src/renderer/src'
 const APP_CSS_PATH = 'src/renderer/src/assets/index.css'
@@ -206,7 +209,6 @@ const BUNDLE_CSS_PATH = 'design-system/foundations/tokens.css'
 const TOKENS_JSON_PATH = 'design-system/foundations/tokens.tokens.json'
 const DISABLED_CONTRAST_BASELINE_PATH = 'scripts/design-system-conformance/disabled-contrast.json'
 
-const SOURCE_EXT = new Set(['.tsx', '.ts'])
 // Review-only surfaces. `design-system/` is never scanned at all: the bundle
 // legitimately declares the values the app must not restate.
 const EXCLUDED_DIRS = new Set(['__preview__'])
@@ -328,236 +330,6 @@ function readBundleDimensions() {
 }
 
 const bundleDimensions = readBundleDimensions()
-
-/* ------------------------------------------------------------------ *
- * Lexing helpers
- * ------------------------------------------------------------------ */
-
-const KIND_CODE = 0
-const KIND_COMMENT = 1
-const KIND_STRING = 2
-const KIND_REGEX = 3
-
-// Words after which a `/` opens a regex literal rather than dividing.
-const REGEX_AFTER_KEYWORD = new Set([
-  'return',
-  'typeof',
-  'instanceof',
-  'in',
-  'of',
-  'new',
-  'delete',
-  'void',
-  'case',
-  'do',
-  'else',
-  'yield',
-  'await',
-  'throw',
-])
-
-const IDENT_CHAR = /[\w$]/
-
-// End offset (exclusive, flags included) of a regex literal opening at
-// `start`, or -1 when it does not close on the same line. A regex literal
-// cannot span a newline, so bailing there bounds the damage of a `/` the
-// heuristic below reads wrong to a single line.
-function regexLiteralEnd(source, start) {
-  let i = start + 1
-  let inClass = false
-  while (i < source.length) {
-    const ch = source[i]
-    if (ch === '\n') return -1
-    if (ch === '\\') {
-      i += 2
-      continue
-    }
-    if (ch === '[') inClass = true
-    else if (ch === ']') inClass = false
-    else if (ch === '/' && !inClass) {
-      i += 1
-      while (i < source.length && /[dgimsuvy]/.test(source[i])) i += 1
-      return i
-    }
-    i += 1
-  }
-  return -1
-}
-
-// Classify every offset as code, comment, string body, or regex body. Template
-// interpolations (`${…}`) are code, so a class context built from a template
-// literal still sees the identifiers spliced into it.
-//
-// Regex literals are their own kind because their bodies read as markup: the
-// pattern `/<button[^>]*type="button"[^>]*>Logic<\/button>/` is a string
-// describing a button, not a button, and reading it as an opening tag invented
-// a `focus-ring-missing` finding on it (audit 2026-09-02). A production file
-// carrying such a pattern would ship a red lint for markup it does not render.
-// Regex bodies are tracked only at the top level of the file; a regex written
-// inside a `${…}` interpolation is rare enough to leave to the template walker.
-function classifySource(source) {
-  const kinds = new Uint8Array(source.length)
-  // Stack of template-literal depths so `${ `nested` }` unwinds correctly.
-  const templateStack = []
-  let i = 0
-  // Last significant (non-whitespace) code character, the one before it, and
-  // the identifier that ended at it — enough to tell a regex literal from a
-  // division without a real parser.
-  let prev = ''
-  let prevPrev = ''
-  let prevWord = ''
-  const settle = (ch, word = '') => {
-    prevPrev = prev
-    prev = ch
-    prevWord = word
-  }
-  while (i < source.length) {
-    const ch = source[i]
-    const next = source[i + 1]
-    if (ch === '/' && next === '/') {
-      const end = source.indexOf('\n', i)
-      const stop = end === -1 ? source.length : end
-      kinds.fill(KIND_COMMENT, i, stop)
-      i = stop
-      continue
-    }
-    if (ch === '/' && next === '*') {
-      const end = source.indexOf('*/', i + 2)
-      const stop = end === -1 ? source.length : end + 2
-      kinds.fill(KIND_COMMENT, i, stop)
-      i = stop
-      continue
-    }
-    if (ch === "'" || ch === '"') {
-      const start = i
-      i += 1
-      while (i < source.length) {
-        if (source[i] === '\\') {
-          i += 2
-          continue
-        }
-        if (source[i] === ch || source[i] === '\n') break
-        i += 1
-      }
-      const stop = Math.min(source.length, i + 1)
-      kinds.fill(KIND_STRING, start + 1, Math.max(start + 1, stop - 1))
-      i = stop
-      settle(ch)
-      continue
-    }
-    if (ch === '`') {
-      i = scanTemplate(source, i, kinds, templateStack)
-      settle('`')
-      continue
-    }
-    if (ch === '/') {
-      let opensRegex
-      if (prev === '') opensRegex = true
-      else if (IDENT_CHAR.test(prev)) opensRegex = REGEX_AFTER_KEYWORD.has(prevWord)
-      else if (prev === ')' || prev === ']' || prev === '}') opensRegex = false
-      else if (prev === '"' || prev === "'" || prev === '`' || prev === '/') opensRegex = false
-      // `=>` opens one; a bare `>` closes a JSX tag, after which a `/` is text.
-      else if (prev === '>') opensRegex = prevPrev === '='
-      // `</` is a JSX closing tag, never a regex.
-      else if (prev === '<') opensRegex = false
-      else opensRegex = true
-      const end = opensRegex ? regexLiteralEnd(source, i) : -1
-      if (end > 0) {
-        kinds.fill(KIND_REGEX, i, end)
-        i = end
-        settle('/')
-        continue
-      }
-      settle('/')
-      i += 1
-      continue
-    }
-    if (IDENT_CHAR.test(ch)) {
-      const start = i
-      while (i < source.length && IDENT_CHAR.test(source[i])) i += 1
-      const word = source.slice(start, i)
-      settle(word[word.length - 1], word)
-      continue
-    }
-    if (!/\s/.test(ch)) settle(ch)
-    i += 1
-  }
-  return kinds
-}
-
-// Walk a template literal from its opening backtick, marking the literal
-// segments as string and leaving `${…}` interpolations as code.
-function scanTemplate(source, openIndex, kinds, templateStack) {
-  let i = openIndex + 1
-  let segmentStart = i
-  while (i < source.length) {
-    const ch = source[i]
-    if (ch === '\\') {
-      i += 2
-      continue
-    }
-    if (ch === '`') {
-      kinds.fill(KIND_STRING, segmentStart, i)
-      return i + 1
-    }
-    if (ch === '$' && source[i + 1] === '{') {
-      kinds.fill(KIND_STRING, segmentStart, i)
-      templateStack.push(1)
-      i += 2
-      let depth = 1
-      while (i < source.length && depth > 0) {
-        const inner = source[i]
-        if (inner === '{') depth += 1
-        else if (inner === '}') depth -= 1
-        else if (inner === '`') {
-          i = scanTemplate(source, i, kinds, templateStack)
-          continue
-        } else if (inner === "'" || inner === '"') {
-          const quote = inner
-          const start = i
-          i += 1
-          while (i < source.length) {
-            if (source[i] === '\\') {
-              i += 2
-              continue
-            }
-            if (source[i] === quote || source[i] === '\n') break
-            i += 1
-          }
-          kinds.fill(KIND_STRING, start + 1, Math.min(source.length, i))
-          i = Math.min(source.length, i + 1)
-          continue
-        }
-        i += 1
-      }
-      templateStack.pop()
-      segmentStart = i
-      continue
-    }
-    i += 1
-  }
-  kinds.fill(KIND_STRING, segmentStart, source.length)
-  return source.length
-}
-
-function lineStarts(source) {
-  const starts = [0]
-  for (let i = 0; i < source.length; i += 1) {
-    if (source[i] === '\n') starts.push(i + 1)
-  }
-  return starts
-}
-
-function lineOf(starts, index) {
-  let lo = 0
-  let hi = starts.length - 1
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1
-    if (starts[mid] <= index) lo = mid
-    else hi = mid - 1
-  }
-  return lo + 1
-}
 
 /* ------------------------------------------------------------------ *
  * Class-context resolution
@@ -1657,30 +1429,7 @@ const FIX_HINT = {
  * Scan
  * ------------------------------------------------------------------ */
 
-function walkSource(absoluteRoot, root) {
-  const out = []
-  if (!existsSync(absoluteRoot)) return out
-  for (const entry of readdirSync(absoluteRoot, { withFileTypes: true })) {
-    const full = join(absoluteRoot, entry.name)
-    if (entry.isDirectory()) {
-      if (EXCLUDED_DIRS.has(entry.name)) continue
-      out.push(...walkSource(full, root))
-      continue
-    }
-    if (!entry.isFile()) continue
-    if (/\.test\.[cm]?[jt]sx?$/.test(entry.name)) continue
-    if (entry.name.endsWith('.d.ts')) continue
-    const dot = entry.name.lastIndexOf('.')
-    if (dot < 0 || !SOURCE_EXT.has(entry.name.slice(dot))) continue
-    out.push(
-      full
-        .slice(root.length + 1)
-        .split(sep)
-        .join('/'),
-    )
-  }
-  return out
-}
+const isSource = (name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$|\.d\.ts$/.test(name)
 
 const args = process.argv.slice(2)
 const REPORT_ONLY = args.includes('--report')
@@ -1700,9 +1449,7 @@ const violations = []
 const markerErrors = []
 
 function push(rule, file, index, text) {
-  const line = lineOf(file.starts, index)
-  const lineStart = file.starts[line - 1]
-  violations.push({ rule, path: file.path, line, column: index - lineStart + 1, text })
+  violations.push({ rule, path: file.path, ...locationOf(file.starts, index), text })
 }
 
 function pushAt(rule, path, line, text) {
@@ -1728,7 +1475,7 @@ function collectMarkerLines(path, lines) {
   return marked
 }
 
-const sourceFiles = walkSource(resolve(repoRoot, SOURCE_ROOT), repoRoot).sort()
+const sourceFiles = [...walkFiles(repoRoot, SOURCE_ROOT, isSource, EXCLUDED_DIRS)].sort()
 const markerLinesByPath = new Map()
 
 for (const path of sourceFiles) {

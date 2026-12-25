@@ -44,11 +44,12 @@
 // `--root <dir>` scans that tree instead of this checkout (the guard's own
 // probes, scripts/testing/chat-locality-guard-probes.mjs).
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
-const rootFlag = process.argv.indexOf('--root')
-const root = rootFlag !== -1 ? process.argv[rootFlag + 1] : process.cwd()
+import { finish, scanRoot, walkFiles } from './lib/source-files.mjs'
+
+const root = scanRoot()
 
 const R = 'src/renderer/src'
 const PANELS = [`${R}/components/panels`, `${R}/web/embed`]
@@ -129,25 +130,15 @@ const ROUTE_KIND_FILES = new Set([
   `${R}/hooks/useMachineIdentity.ts`,
 ])
 
-function* walk(dir) {
-  if (!existsSync(dir)) return
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry)
-    if (statSync(full).isDirectory()) yield* walk(full)
-    else if (/\.tsx?$/.test(entry)) yield full
-  }
-}
-
 const violations = []
 let scanned = 0
 for (const scope of SCOPES) {
   for (const dir of scope.dirs) {
-    for (const file of walk(join(root, dir))) {
+    for (const path of walkFiles(root, dir, (name) => /\.tsx?$/.test(name))) {
       scanned += 1
-      const path = relative(root, file).split(sep).join('/')
       // A test reads what the file it tests reads.
       const subject = path.replace(/(\.[\w-]+)?\.test(\.tsx?)$/, '$2')
-      readFileSync(file, 'utf8')
+      readFileSync(join(root, path), 'utf8')
         .split('\n')
         .forEach((line, index) => {
           // A reviewed exception says why on its line.
@@ -162,9 +153,7 @@ for (const scope of SCOPES) {
   }
 }
 
-if (violations.length > 0) {
-  console.error('Chat locality gate failed:')
-  for (const violation of violations) console.error(`  ${violation}`)
-  process.exit(1)
-}
-console.log(`lint-chat-locality: ok (${scanned} files across the renderer's chat code; 0 violations)`)
+finish(violations, {
+  failed: 'Chat locality gate failed',
+  passed: `lint-chat-locality: ok (${scanned} files across the renderer's chat code; 0 violations)`,
+})

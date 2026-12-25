@@ -24,9 +24,8 @@
 //   7. `no-statusdot-from-app-icons` — importing `StatusDot` from an
 //      `AppIcons` module. The canonical primitive is `ui/StatusDot`; the
 //      AppIcons re-export was deleted in T9 and must never come back.
-//   8. New native renderer dialogs (`confirm`, `prompt`, `alert`, or their
-//      `window.*` forms). Existing call sites are temporarily baselined for
-//      migration tasks; any count increase fails this guard.
+//   8. Native renderer dialogs (`confirm`, `prompt`, `alert`, or their
+//      `window.*` forms). Use the shared ConfirmDialog flow.
 //   9. `no-native-tooltip-on-control` — native `title=` attribute on an
 //      interactive control (`<button>`, `<a>`, `<IconButton>`,
 //      `<PrimaryButton>`, `<GhostButton>`). The canonical hover/focus tooltip
@@ -62,11 +61,13 @@
 // a per-file summary, so a review or a work log can quote precise counts
 // without re-running the script.
 
-import { readFileSync, existsSync, readdirSync } from 'node:fs'
-import { resolve, join, sep } from 'node:path'
+import { readFileSync, existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+import { classifySource, KIND_CODE } from './lib/classify-source.mjs'
+import { lineStarts, locationOf, walkFiles } from './lib/source-files.mjs'
 
 const SCAN_ROOT = 'src/renderer/src/components'
-const ALLOWED_EXT = new Set(['.tsx', '.ts'])
 // Directories never linted; review-only surfaces.
 const EXCLUDED_DIRS = new Set(['__preview__'])
 
@@ -161,172 +162,6 @@ const NATIVE_DIALOG = /(?<![\w$.])(?:window\s*\.\s*)?(?:confirm|prompt|alert)\s*
 const INTERACTIVE_TAG_OPEN =
   /<(button|a|IconButton|PrimaryButton|SendButton|GhostButton|OutlineButton|DangerButton|CloseIconButton)\b/g
 
-// Offset kinds for the tag walk. The walker used to track only quotes and
-// brace depth, which made it comment-blind three ways (audit 2026-09-02): an
-// apostrophe in a `//` comment opened a quote that never closed and the tag was
-// silently skipped; a `>` in a `//` comment ended the tag early; and a `}` or
-// `{` inside a regex literal moved the brace depth, so
-// `<button onClick={() => s.replace(/}/g, '')} title="x" />` escaped. Lexing
-// once and letting the walker consider only CODE offsets closes all three.
-//
-// Template literals are treated as one opaque string span, `${…}` included.
-// That is deliberate: an interpolation's braces balance each other, so ignoring
-// both halves keeps the tag's brace depth correct, and no JSX opening tag is
-// ever authored inside one.
-const K_CODE = 0
-const K_STRING = 1
-const K_COMMENT = 2
-const K_REGEX = 3
-
-// Words after which a `/` opens a regex literal rather than dividing.
-const REGEX_AFTER_KEYWORD = new Set([
-  'return',
-  'typeof',
-  'instanceof',
-  'in',
-  'of',
-  'new',
-  'delete',
-  'void',
-  'case',
-  'do',
-  'else',
-  'yield',
-  'await',
-  'throw',
-])
-
-const IDENT_CHAR = /[\w$]/
-
-// End offset (exclusive, flags included) of a regex literal opening at
-// `start`, or -1 when it does not close on the same line — a regex literal
-// cannot span a newline, so bailing there bounds the damage of a `/` this
-// heuristic reads wrong to a single line.
-function regexLiteralEnd(source, start) {
-  let i = start + 1
-  let inClass = false
-  while (i < source.length) {
-    const ch = source[i]
-    if (ch === '\n') return -1
-    if (ch === '\\') {
-      i += 2
-      continue
-    }
-    if (ch === '[') inClass = true
-    else if (ch === ']') inClass = false
-    else if (ch === '/' && !inClass) {
-      i += 1
-      while (i < source.length && /[dgimsuvy]/.test(source[i])) i += 1
-      return i
-    }
-    i += 1
-  }
-  return -1
-}
-
-// Classify every offset as code, comment, string, or regex body. Only CODE
-// offsets are structural: everything else is text the tag walk must step over
-// without reading a quote, a brace, or a `>` out of it.
-function lexKinds(source) {
-  const kinds = new Uint8Array(source.length)
-  let i = 0
-  // Last significant (non-whitespace) code character, the one before it, and
-  // the identifier that ended at it — enough to tell a regex literal from a
-  // division without a real parser.
-  let prev = ''
-  let prevPrev = ''
-  let prevWord = ''
-  const settle = (ch, word = '') => {
-    prevPrev = prev
-    prev = ch
-    prevWord = word
-  }
-  while (i < source.length) {
-    const ch = source[i]
-    const next = source[i + 1]
-    if (ch === '/' && next === '/') {
-      const nl = source.indexOf('\n', i)
-      const stop = nl === -1 ? source.length : nl
-      kinds.fill(K_COMMENT, i, stop)
-      i = stop
-      continue
-    }
-    if (ch === '/' && next === '*') {
-      const close = source.indexOf('*/', i + 2)
-      const stop = close === -1 ? source.length : close + 2
-      kinds.fill(K_COMMENT, i, stop)
-      i = stop
-      continue
-    }
-    if (ch === '"' || ch === "'") {
-      const start = i
-      i += 1
-      while (i < source.length) {
-        if (source[i] === '\\') {
-          i += 2
-          continue
-        }
-        if (source[i] === ch || source[i] === '\n') break
-        i += 1
-      }
-      const stop = Math.min(source.length, i + 1)
-      kinds.fill(K_STRING, start, stop)
-      i = stop
-      settle(ch)
-      continue
-    }
-    if (ch === '`') {
-      const start = i
-      i += 1
-      while (i < source.length) {
-        if (source[i] === '\\') {
-          i += 2
-          continue
-        }
-        if (source[i] === '`') break
-        i += 1
-      }
-      const stop = Math.min(source.length, i + 1)
-      kinds.fill(K_STRING, start, stop)
-      i = stop
-      settle('`')
-      continue
-    }
-    if (ch === '/') {
-      let opensRegex
-      if (prev === '') opensRegex = true
-      else if (IDENT_CHAR.test(prev)) opensRegex = REGEX_AFTER_KEYWORD.has(prevWord)
-      else if (prev === ')' || prev === ']' || prev === '}') opensRegex = false
-      else if (prev === '"' || prev === "'" || prev === '`' || prev === '/') opensRegex = false
-      // `=>` opens one; a bare `>` closes a JSX tag, after which a `/` is text.
-      else if (prev === '>') opensRegex = prevPrev === '='
-      // `</` is a JSX closing tag, never a regex.
-      else if (prev === '<') opensRegex = false
-      else opensRegex = true
-      const end = opensRegex ? regexLiteralEnd(source, i) : -1
-      if (end > 0) {
-        kinds.fill(K_REGEX, i, end)
-        i = end
-        settle('/')
-        continue
-      }
-      settle('/')
-      i += 1
-      continue
-    }
-    if (IDENT_CHAR.test(ch)) {
-      const start = i
-      while (i < source.length && IDENT_CHAR.test(source[i])) i += 1
-      const word = source.slice(start, i)
-      settle(word[word.length - 1], word)
-      continue
-    }
-    if (!/\s/.test(ch)) settle(ch)
-    i += 1
-  }
-  return kinds
-}
-
 // Walk from a `<` to the `>` that closes the opening tag, respecting brace
 // depth so a `>` inside an attribute value does not end the tag. Comment,
 // string, and regex offsets are stepped over: their contents are text, and a
@@ -334,7 +169,7 @@ function lexKinds(source) {
 function openingTagEndIndex(source, open, kinds) {
   let depth = 0
   for (let i = open + 1; i < source.length && i - open < 6000; i += 1) {
-    if (kinds[i] !== K_CODE) continue
+    if (kinds[i] !== KIND_CODE) continue
     const ch = source[i]
     if (ch === '{') depth += 1
     // Clamped, never negative. A stray `}` at depth 0 inside an opening tag is
@@ -354,11 +189,11 @@ function openingTagEndIndex(source, open, kinds) {
 // comment, a string, or a regex literal is prose or a fixture, not a control,
 // and is not scanned at all.
 function* nativeTitleOnInteractive(source) {
-  const kinds = lexKinds(source)
+  const kinds = classifySource(source, { opaqueTemplates: true })
   INTERACTIVE_TAG_OPEN.lastIndex = 0
   let open
   while ((open = INTERACTIVE_TAG_OPEN.exec(source))) {
-    if (kinds[open.index] !== K_CODE) continue
+    if (kinds[open.index] !== KIND_CODE) continue
     const end = openingTagEndIndex(source, open.index, kinds)
     if (end < 0) continue
     const tag = source.slice(open.index, end + 1)
@@ -367,10 +202,10 @@ function* nativeTitleOnInteractive(source) {
     const attr = /(?<=\s)title\s*=/g
     let m
     while ((m = attr.exec(tag))) {
-      if (kinds[open.index + m.index] !== K_CODE) continue
+      if (kinds[open.index + m.index] !== KIND_CODE) continue
       let depth = 0
       for (let i = 0; i < m.index; i += 1) {
-        if (kinds[open.index + i] !== K_CODE) continue
+        if (kinds[open.index + i] !== KIND_CODE) continue
         const ch = tag[i]
         if (ch === '{') depth += 1
         else if (ch === '}') depth = Math.max(0, depth - 1)
@@ -380,13 +215,6 @@ function* nativeTitleOnInteractive(source) {
     INTERACTIVE_TAG_OPEN.lastIndex = end + 1
   }
 }
-
-// Baselined files still hold legacy native dialog calls that are scheduled for
-// migration in the app-wide audit plan. Entries are removed as their owning
-// task completes so the guard catches any re-addition.
-// Empty: all renderer native-dialog call sites have been migrated to the
-// shared ConfirmDialog flow.
-const NATIVE_DIALOG_BASELINE = new Map([])
 
 // no-ad-hoc-icon-size: flag <svg ... className="...h-3 w-3 / h-3.5 w-3.5 /
 // h-4 w-4 / h-[Npx] w-[Npx] ..." ...> opening tags. App-shell icons should use
@@ -400,15 +228,6 @@ const NATIVE_DIALOG_BASELINE = new Map([])
 const SVG_TAG = /<svg\b[^>]*?>/gs
 const AD_HOC_ICON_SIZE_INSIDE_TAG =
   /\bh-(?:3|3\.5|4|\[[\d.]+(?:px|rem|em)?\])\s+w-(?:3|3\.5|4|\[[\d.]+(?:px|rem|em)?\])\b/
-
-// Baselined ad-hoc icon-size counts per file. T25 drained the renderer tree
-// of every h-3 w-3 / h-3.5 w-3.5 / h-4 w-4 / h-[Npx] w-[Npx] svg literal so
-// this map is intentionally empty: any new ad-hoc icon size anywhere in the
-// renderer is a violation. StatusDot keeps its own 6 px contract; brand
-// marks (PATH_EXEMPTIONS) and ANSI terminal output (PATH_EXEMPTIONS) are out
-// of this vocabulary by
-// design and are handled through the file-level exemption list, not here.
-const AD_HOC_ICON_SIZE_BASELINE = new Map([])
 
 const RULES = {
   hex: { regex: HEX_LITERAL, name: 'no-inline-hex' },
@@ -449,30 +268,6 @@ for (const entry of PATH_EXEMPTIONS) {
 const args = new Set(process.argv.slice(2))
 const REPORT_ONLY = args.has('--report')
 const QUIET = args.has('--quiet')
-
-function walkComponents(absoluteRoot, repoRoot) {
-  const out = []
-  if (!existsSync(absoluteRoot)) return out
-  const entries = readdirSync(absoluteRoot, { withFileTypes: true })
-  for (const entry of entries) {
-    const full = join(absoluteRoot, entry.name)
-    if (entry.isDirectory()) {
-      if (EXCLUDED_DIRS.has(entry.name)) continue
-      out.push(...walkComponents(full, repoRoot))
-    } else if (entry.isFile()) {
-      const dot = entry.name.lastIndexOf('.')
-      if (dot < 0) continue
-      const ext = entry.name.slice(dot)
-      if (!ALLOWED_EXT.has(ext)) continue
-      const relative = full
-        .slice(repoRoot.length + 1)
-        .split(sep)
-        .join('/')
-      out.push(relative)
-    }
-  }
-  return out
-}
 
 /**
  * Blank out comment bodies, preserving every offset and newline.
@@ -539,9 +334,17 @@ function maskComments(source) {
   return out.join('')
 }
 
+// Whether a line (0-based) carries an allow marker, or one of the 2 lines above
+// it does. JSX className strings cannot host `//` comments inline, so the
+// conventional placement is a JS comment one or two lines above the violating
+// attribute (often directly above the opening tag of a multi-line element). Two
+// lines is tight enough to keep markers visually adjacent to the violation.
+function allowedByMarker(lines, index) {
+  return lines.slice(Math.max(0, index - 2), index + 1).some((line) => line.includes(ALLOW_MARKER))
+}
+
 const repoRoot = process.cwd()
-const scanRootAbs = resolve(repoRoot, SCAN_ROOT)
-const TARGET_FILES = walkComponents(scanRootAbs, repoRoot).sort()
+const TARGET_FILES = [...walkFiles(repoRoot, SCAN_ROOT, (name) => /\.tsx?$/.test(name), EXCLUDED_DIRS)].sort()
 
 let totalViolations = 0
 const perFile = []
@@ -550,6 +353,7 @@ for (const relativePath of TARGET_FILES) {
   const fullPath = resolve(repoRoot, relativePath)
   const source = readFileSync(fullPath, 'utf8')
   const lines = source.split('\n')
+  const starts = lineStarts(source)
   // Same offsets, comment bodies blanked. `lines` stays raw for the
   // allow-marker scan (markers live in comments); the RULES regexes run over
   // this so prose about a pattern is not counted as the pattern.
@@ -579,72 +383,33 @@ for (const relativePath of TARGET_FILES) {
   }
   const findings = []
 
-  // File-scoped check for StatusDot-from-AppIcons. It is intentionally NOT
-  // honourable via PATH_EXEMPTIONS — there is no legitimate reason to import
-  // the deleted alias.
-  STATUSDOT_FROM_APP_ICONS.lastIndex = 0
-  let importMatch
-  while ((importMatch = STATUSDOT_FROM_APP_ICONS.exec(source))) {
+  // File-scoped checks for StatusDot-from-AppIcons and native dialogs. They are
+  // intentionally NOT honourable via markers or PATH_EXEMPTIONS — there is no
+  // legitimate reason to import the deleted alias or to open a native dialog.
+  for (const match of source.matchAll(STATUSDOT_FROM_APP_ICONS)) {
     counts.statusdotFromAppIcons += 1
-    const upTo = source.slice(0, importMatch.index)
-    const lineNumber = upTo.split('\n').length
-    const lastNewline = upTo.lastIndexOf('\n')
-    const column = importMatch.index - lastNewline
     findings.push({
       rule: 'no-statusdot-from-app-icons',
-      line: lineNumber,
-      column,
-      text: importMatch[0].split('\n')[0],
+      ...locationOf(starts, match.index),
+      text: match[0].split('\n')[0],
     })
   }
-
-  NATIVE_DIALOG.lastIndex = 0
-  let nativeDialogMatch
-  while ((nativeDialogMatch = NATIVE_DIALOG.exec(source))) {
+  for (const match of source.matchAll(NATIVE_DIALOG)) {
     counts.nativeDialog += 1
-    const upTo = source.slice(0, nativeDialogMatch.index)
-    const lineNumber = upTo.split('\n').length
-    const lastNewline = upTo.lastIndexOf('\n')
-    const column = nativeDialogMatch.index - lastNewline
-    findings.push({
-      rule: 'no-native-window-dialog',
-      line: lineNumber,
-      column,
-      text: nativeDialogMatch[0],
-    })
+    findings.push({ rule: 'no-native-window-dialog', ...locationOf(starts, match.index), text: match[0] })
   }
 
   // File-scoped check for ad-hoc icon sizing inside <svg ...> opening tags.
   // The SVG_TAG regex tolerates multi-line tag bodies; the inner check fires
   // when the tag carries one of the legacy h-N w-N pairs. Per-line
   // `design-tokens-allow:` markers honour the exemption when an SVG truly
-  // needs a non-canonical size (rare). The baseline is tallied per file; any
-  // count above baseline is a violation.
-  {
-    SVG_TAG.lastIndex = 0
-    let svgMatch
-    while ((svgMatch = SVG_TAG.exec(source))) {
-      const tagText = svgMatch[0]
-      if (!AD_HOC_ICON_SIZE_INSIDE_TAG.test(tagText)) continue
-      const upTo = source.slice(0, svgMatch.index)
-      const lineNumber = upTo.split('\n').length
-      const lastNewline = upTo.lastIndexOf('\n')
-      const column = svgMatch.index - lastNewline
-      const lineText = lines[lineNumber - 1] ?? ''
-      const prev1 = lineNumber >= 2 ? (lines[lineNumber - 2] ?? '') : ''
-      const prev2 = lineNumber >= 3 ? (lines[lineNumber - 3] ?? '') : ''
-      if (lineText.includes(ALLOW_MARKER) || prev1.includes(ALLOW_MARKER) || prev2.includes(ALLOW_MARKER)) {
-        continue
-      }
-      if (exemptAbsorbs('no-ad-hoc-icon-size')) continue
-      counts.adHocIconSize += 1
-      findings.push({
-        rule: 'no-ad-hoc-icon-size',
-        line: lineNumber,
-        column,
-        text: '<svg ... h-N w-N>',
-      })
-    }
+  // needs a non-canonical size (rare).
+  for (const match of source.matchAll(SVG_TAG)) {
+    if (!AD_HOC_ICON_SIZE_INSIDE_TAG.test(match[0])) continue
+    const at = locationOf(starts, match.index)
+    if (allowedByMarker(lines, at.line - 1) || exemptAbsorbs('no-ad-hoc-icon-size')) continue
+    counts.adHocIconSize += 1
+    findings.push({ rule: 'no-ad-hoc-icon-size', ...at, text: '<svg ... h-N w-N>' })
   }
 
   // File-scoped check for native `title=` on interactive controls. JSX
@@ -653,28 +418,11 @@ for (const relativePath of TARGET_FILES) {
   // (not the tag opening) so the developer lands on the violation. Per-line
   // `design-tokens-allow:` markers and `PATH_EXEMPTIONS` honour the
   // exemption.
-  {
-    for (const titleMatch of nativeTitleOnInteractive(source)) {
-      const titleIndex = titleMatch.titleIndex
-      const upTo = source.slice(0, titleIndex)
-      const lineNumber = upTo.split('\n').length
-      const lastNewline = upTo.lastIndexOf('\n')
-      const column = titleIndex - lastNewline
-      const lineText = lines[lineNumber - 1] ?? ''
-      const prev1 = lineNumber >= 2 ? (lines[lineNumber - 2] ?? '') : ''
-      const prev2 = lineNumber >= 3 ? (lines[lineNumber - 3] ?? '') : ''
-      if (lineText.includes(ALLOW_MARKER) || prev1.includes(ALLOW_MARKER) || prev2.includes(ALLOW_MARKER)) {
-        continue
-      }
-      if (exemptAbsorbs('no-native-tooltip-on-control')) continue
-      counts.nativeTitleOnInteractive += 1
-      findings.push({
-        rule: 'no-native-tooltip-on-control',
-        line: lineNumber,
-        column,
-        text: `<${titleMatch.tagName} ... title=`,
-      })
-    }
+  for (const { tagName, titleIndex } of nativeTitleOnInteractive(source)) {
+    const at = locationOf(starts, titleIndex)
+    if (allowedByMarker(lines, at.line - 1) || exemptAbsorbs('no-native-tooltip-on-control')) continue
+    counts.nativeTitleOnInteractive += 1
+    findings.push({ rule: 'no-native-tooltip-on-control', ...at, text: `<${tagName} ... title=` })
   }
 
   // Compute block-marker mask: `design-tokens-allow-block: <reason>` opens an
@@ -692,22 +440,15 @@ for (const relativePath of TARGET_FILES) {
     if (inBlock && line.includes(blockEndMarker)) inBlock = false
   }
 
-  lines.forEach((line, index) => {
+  codeLines.forEach((codeLine, index) => {
     if (blockMask[index]) return
-    if (line.includes(ALLOW_MARKER)) return
-    // Accept a marker within the immediately preceding 2 lines — JSX className
-    // strings cannot host `//` comments inline, so the conventional placement
-    // is a JS comment one or two lines above the violating attribute (often
-    // directly above the opening tag of a multi-line element). Two lines is
-    // tight enough to keep markers visually adjacent to the violation.
-    if (index > 0 && lines[index - 1].includes(ALLOW_MARKER)) return
-    if (index > 1 && lines[index - 2].includes(ALLOW_MARKER)) return
+    if (allowedByMarker(lines, index)) return
     const lineNumber = index + 1
 
     for (const [key, rule] of Object.entries(RULES)) {
       rule.regex.lastIndex = 0
       let match
-      while ((match = rule.regex.exec(codeLines[index] ?? ''))) {
+      while ((match = rule.regex.exec(codeLine))) {
         if (exemptAbsorbs(rule.name)) continue
         counts[key] += 1
         findings.push({
@@ -738,40 +479,14 @@ for (const relativePath of TARGET_FILES) {
     })
   }
 
-  const nativeDialogAllowed = NATIVE_DIALOG_BASELINE.get(relativePath) ?? 0
-  const nativeDialogViolations = Math.max(0, counts.nativeDialog - nativeDialogAllowed)
-  const adHocIconSizeAllowed = AD_HOC_ICON_SIZE_BASELINE.get(relativePath) ?? 0
-  const adHocIconSizeViolations = Math.max(0, counts.adHocIconSize - adHocIconSizeAllowed)
-  const fileTotal =
-    counts.hex +
-    counts.tracking +
-    counts.radial +
-    counts.gradient +
-    counts.inlineDot +
-    counts.glowShadow +
-    counts.statusdotFromAppIcons +
-    counts.nativeTitleOnInteractive +
-    nativeDialogViolations +
-    adHocIconSizeViolations +
-    staleCaps
-  perFile.push({
-    path: relativePath,
-    counts,
-    total: fileTotal,
-    nativeDialogAllowed,
-    adHocIconSizeAllowed,
-  })
+  const fileTotal = Object.values(counts).reduce((sum, n) => sum + n, 0) + staleCaps
+  perFile.push({ path: relativePath, counts, total: fileTotal })
   totalViolations += fileTotal
 
-  const visibleFindings = findings.filter((finding) => {
-    if (finding.rule === 'no-native-window-dialog') return nativeDialogViolations > 0
-    if (finding.rule === 'no-ad-hoc-icon-size') return adHocIconSizeViolations > 0
-    return true
-  })
-  if (!QUIET && visibleFindings.length > 0) {
-    visibleFindings.sort((a, b) => a.line - b.line || a.column - b.column)
+  if (!QUIET && findings.length > 0) {
+    findings.sort((a, b) => a.line - b.line || a.column - b.column)
     process.stdout.write(`\n${relativePath}\n`)
-    for (const finding of visibleFindings) {
+    for (const finding of findings) {
       process.stdout.write(`  ${finding.line}:${finding.column}  ${finding.rule}  ${finding.text}\n`)
     }
   }
@@ -811,6 +526,7 @@ const cssAbsPath = resolve(repoRoot, THEME_CSS_PATH)
 if (existsSync(cssAbsPath)) {
   const cssSource = readFileSync(cssAbsPath, 'utf8')
   const cssLines = cssSource.split('\n')
+  const cssStarts = lineStarts(cssSource)
   // Mark every offset that sits inside a `:root[data-theme=...]` block. We
   // detect those blocks by selector regex and then walk the brace depth to
   // find the matching closing brace. Any hex outside this masked range is a
@@ -872,22 +588,9 @@ if (existsSync(cssAbsPath)) {
   let hexMatch
   while ((hexMatch = CSS_HEX_LITERAL.exec(cssSource))) {
     if (allowMask[hexMatch.index]) continue
-    const upTo = cssSource.slice(0, hexMatch.index)
-    const lineNumber = upTo.split('\n').length
-    const lineText = cssLines[lineNumber - 1] ?? ''
-    const prev1 = lineNumber >= 2 ? (cssLines[lineNumber - 2] ?? '') : ''
-    const prev2 = lineNumber >= 3 ? (cssLines[lineNumber - 3] ?? '') : ''
-    if (lineText.includes(ALLOW_MARKER) || prev1.includes(ALLOW_MARKER) || prev2.includes(ALLOW_MARKER)) {
-      continue
-    }
-    const lastNewline = upTo.lastIndexOf('\n')
-    const column = hexMatch.index - lastNewline
-    cssFindings.push({
-      rule: 'no-themable-hex-outside-root',
-      line: lineNumber,
-      column,
-      text: hexMatch[0],
-    })
+    const at = locationOf(cssStarts, hexMatch.index)
+    if (allowedByMarker(cssLines, at.line - 1)) continue
+    cssFindings.push({ rule: 'no-themable-hex-outside-root', ...at, text: hexMatch[0] })
     cssViolations += 1
   }
   if (!QUIET && cssFindings.length > 0) {
@@ -919,7 +622,7 @@ if (!QUIET) {
       adHocIconSize,
     } = entry.counts
     process.stdout.write(
-      `  ${entry.path}: hex=${hex} uppercase-tracking=${tracking} radial-gradient=${radial} bg-gradient-to=${gradient} inline-status-dot=${inlineDot} glow-shadow=${glowShadow} statusdot-from-app-icons=${statusdotFromAppIcons} native-dialog=${nativeDialog}/${entry.nativeDialogAllowed} native-tooltip-on-control=${nativeTitleOnInteractive} ad-hoc-icon-size=${adHocIconSize}/${entry.adHocIconSizeAllowed}\n`,
+      `  ${entry.path}: hex=${hex} uppercase-tracking=${tracking} radial-gradient=${radial} bg-gradient-to=${gradient} inline-status-dot=${inlineDot} glow-shadow=${glowShadow} statusdot-from-app-icons=${statusdotFromAppIcons} native-dialog=${nativeDialog} native-tooltip-on-control=${nativeTitleOnInteractive} ad-hoc-icon-size=${adHocIconSize}\n`,
     )
   }
 }

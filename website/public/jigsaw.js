@@ -61,7 +61,7 @@ const R = () => Math.min(cw, ch) * 0.46
 function step(dt, now) {
   let busy = held ? 1 : 0; const rad = R(), loose = []
   for (const p of pieces) {
-    if (p.mode === 'fly') { busy = 1; p.t += dt * 1000; const k = clamp(p.t / p.ms, 0, 1), e = 1 - Math.pow(1 - k, 3), o = k > 0.75 ? 0 : 0; p.dx = p.from[0] * (1 - e) + o; p.dy = p.from[1] * (1 - e) - Math.sin(k * Math.PI) * Math.min(90, Math.abs(p.from[0]) * 0.12); p.rot = p.from[2] * (1 - e); if (k >= 1) { p.dx = p.dy = p.rot = 0; set(p, 'home'); p.el.animate([{ scale: 1.06 }, { scale: 1 }], 160) } pose(p) }
+    if (p.mode === 'fly') { busy = 1; p.t += dt * 1000; const k = clamp(p.t / p.ms, 0, 1), e = 1 - Math.pow(1 - k, 3); p.dx = p.from[0] * (1 - e); p.dy = p.from[1] * (1 - e) - Math.sin(k * Math.PI) * Math.min(90, Math.abs(p.from[0]) * 0.12); p.rot = p.from[2] * (1 - e); if (k >= 1) { p.dx = p.dy = p.rot = 0; set(p, 'home'); p.el.animate([{ scale: 1.06 }, { scale: 1 }], 160) } pose(p) }
     else if (p.mode === 'loose') { loose.push(p); if (!p.rest) { busy = 1; p.vy += 2500 * dt; p.dx += p.vx * dt; p.dy += p.vy * dt; p.rot += p.vr * dt } }
   }
   for (let i = 0; i < loose.length; i++) for (let j = i + 1; j < loose.length; j++) { const a = loose[i], b = loose[j]; if (a.rest && b.rest) continue; const dx = b.x + b.dx - a.x - a.dx, dy = b.y + b.dy - a.y - a.dy, q = Math.hypot(dx, dy) || 1, over = rad * 1.75 - q; if (over > 0) { const nx = dx / q, ny = dy / q, m = over * 0.5; a.dx -= nx * m; a.dy -= ny * m; b.dx += nx * m; b.dy += ny * m; const v = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (v < 0) { const f = v * 0.6; a.vx += f * nx; a.vy += f * ny; b.vx -= f * nx; b.vy -= f * ny; if (v < -160) a.rest = b.rest = 0 } } }

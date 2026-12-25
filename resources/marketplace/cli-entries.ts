@@ -106,8 +106,7 @@ export function buildCliSeedEntries(repoRoot: string): CliSeedBuild {
 
 // Rewrite the seed index's inline-CLI section: existing inline-CLI entries are
 // replaced wholesale, everything else rides through byte-verbatim, and the
-// generated entries land at the end (after the carried repo-authored entries,
-// matching generate-connector-catalogue.mjs's projection-then-carried order).
+// generated entries land at the end, after the entries it carries over.
 export function spliceCliSeedEntries(indexSource: string, entries: MarketplacePluginEntry[]): string {
   const index = JSON.parse(indexSource) as { plugins: Array<Record<string, unknown>> }
   const kept = index.plugins.filter((plugin) => plugin.cli === undefined)

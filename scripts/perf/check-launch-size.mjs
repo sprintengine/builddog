@@ -14,11 +14,11 @@
 // about 2 percent above the current size in bytes, so that a build which only
 // moves within that margin still passes. A count of chunks is held exactly.
 
-import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { gitCommit } from './compare.mjs'
 import { measureLaunch } from './launch-size.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -42,14 +42,6 @@ function parseArgs(argv) {
     } else fail(`unknown argument: ${arg}`)
   }
   return parsed
-}
-
-function gitCommit() {
-  try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim() || null
-  } catch {
-    return null
-  }
 }
 
 function readCeilings() {
@@ -82,7 +74,7 @@ if (args.json) {
   // `resolve`, not `join`: an absolute --json path must land where it says.
   const target = resolve(ROOT, args.json)
   mkdirSync(dirname(target), { recursive: true })
-  writeFileSync(target, `${JSON.stringify({ schema: 1, commit: gitCommit(), metrics }, null, 2)}\n`)
+  writeFileSync(target, `${JSON.stringify({ schema: 1, commit: gitCommit(ROOT), metrics }, null, 2)}\n`)
   console.log(`[launch-size] wrote ${target}`)
 }
 

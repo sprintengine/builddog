@@ -61,10 +61,12 @@
 // usual shapes; a string kept in a local variable first is left to review.
 
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, extname, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseSync } from 'oxc-parser'
+
+import { lineOf, lineStarts, toPosix, walkFiles } from './lib/source-files.mjs'
 
 const repoRoot = resolve(import.meta.dirname, '..')
 const CATALOG = 'src/shared/copy/en.ts'
@@ -152,11 +154,6 @@ const NOT_WORDS = new Set([
   'code',
 ])
 
-/** A path as the baseline keys it, on every platform. */
-export function toPosix(path) {
-  return path.replace(/\\/g, '/')
-}
-
 function propertyName(node) {
   if (!node) return null
   if (node.type === 'Identifier') return node.name
@@ -236,30 +233,10 @@ export function isExcludedFile(path) {
   return file.split('/').some((part) => EXCLUDED_DIRS.has(part))
 }
 
-function walkFiles(path) {
-  const abs = join(repoRoot, path)
-  let entries
-  try {
-    entries = readdirSync(abs, { withFileTypes: true })
-  } catch {
-    return isExcludedFile(path) ? [] : [toPosix(path)]
-  }
-  const out = []
-  for (const entry of entries) {
-    const child = toPosix(join(path, entry.name))
-    if (entry.isDirectory()) {
-      if (!EXCLUDED_DIRS.has(entry.name)) out.push(...walkFiles(child))
-    } else if (!isExcludedFile(child)) {
-      out.push(child)
-    }
-  }
-  return out
-}
-
-function lineOf(source, offset) {
-  let line = 1
-  for (let i = 0; i < offset; i++) if (source.charCodeAt(i) === 10) line++
-  return line
+// A root is a folder or, as `mobile/App.tsx` is, one file.
+function sourceFiles(root) {
+  const files = statSync(join(repoRoot, root)).isFile() ? [root] : walkFiles(repoRoot, root, () => true, EXCLUDED_DIRS)
+  return [...files].filter((file) => !isExcludedFile(file))
 }
 
 // A template literal as it reads, with each `${…}` kept as written.
@@ -419,12 +396,12 @@ function unwrap(node) {
 // A plain marker that reaches a function, a class or more than
 // MAX_MARKED_LINES lines covers nothing and is refused; `not-copy-block:` is
 // the explicit form for a block that is not copy as a whole.
-function notCopyRanges(program, comments, source) {
+function notCopyRanges(program, comments, starts) {
   const markers = comments
     .map((comment) => {
       const match = NOT_COPY.exec(comment.value)
       return match
-        ? { end: comment.end, line: lineOf(source, comment.start), block: Boolean(match[1]), reason: match[2] }
+        ? { end: comment.end, line: lineOf(starts, comment.start), block: Boolean(match[1]), reason: match[2] }
         : null
     })
     .filter(Boolean)
@@ -448,7 +425,7 @@ function notCopyRanges(program, comments, source) {
   const refused = []
   for (const range of ranges) {
     if (range.stop < 0) continue
-    const lines = lineOf(source, range.stop) - lineOf(source, range.start) + 1
+    const lines = lineOf(starts, range.stop) - lineOf(starts, range.start) + 1
     const wide = declaresCode(range.node) ? 'a function or a class' : lines > MAX_MARKED_LINES ? `${lines} lines` : null
     if (!range.block && wide) refused.push({ line: range.line, reason: range.reason, wide })
     else
@@ -507,8 +484,9 @@ function sentenceShapes(node, lit, add) {
 export function scanSourceMarked(path, source) {
   const file = toPosix(path)
   const { program, comments } = parseSync(file, source)
+  const starts = lineStarts(source)
   const toolDefinitions = TOOL_DEFINITION_FILE.test(file)
-  const { ranges: covered, refused } = notCopyRanges(program, comments ?? [], source)
+  const { ranges: covered, refused } = notCopyRanges(program, comments ?? [], starts)
   const found = []
   const marked = []
   const seen = new Set()
@@ -517,7 +495,7 @@ export function scanSourceMarked(path, source) {
     if (seen.has(hit.start) || !looksLikeCopy(text, plain)) return
     if (sentence && !sentenceLike(hit.words ?? text)) return
     seen.add(hit.start)
-    const entry = { file, line: lineOf(source, hit.start), kind, text }
+    const entry = { file, line: lineOf(starts, hit.start), kind, text }
     const range = covered.find((r) => hit.start >= r.start && hit.start < r.stop)
     if (range) marked.push({ ...entry, reason: range.reason, ...(range.block ? { block: range.line } : {}) })
     else found.push(entry)
@@ -635,6 +613,7 @@ export function baseBaseline(ref, required, run = git) {
 function catalogCopy() {
   const source = readFileSync(join(repoRoot, CATALOG), 'utf8')
   const { program } = parseSync(CATALOG, source)
+  const starts = lineStarts(source)
   const out = []
   const walk = (object, path) => {
     for (const prop of object.properties) {
@@ -644,12 +623,10 @@ function catalogCopy() {
       const value = prop.value
       if (value.type === 'ObjectExpression') {
         walk(value, here)
-      } else if (value.type === 'ArrowFunctionExpression') {
-        for (const hit of literals(value.body, source))
-          out.push({ key: here.join('.'), line: lineOf(source, hit.start), text: hit.text })
       } else {
-        for (const hit of literals(value, source))
-          out.push({ key: here.join('.'), line: lineOf(source, hit.start), text: hit.text })
+        const words = value.type === 'ArrowFunctionExpression' ? value.body : value
+        for (const hit of literals(words, source))
+          out.push({ key: here.join('.'), line: lineOf(starts, hit.start), text: hit.text })
       }
     }
   }
@@ -667,8 +644,7 @@ function cell(text) {
 
 function main() {
   const min = Number.parseInt(argValue('--min') ?? '0', 10) || 0
-  const catalog = catalogCopy().sort((a, b) => b.text.length - a.text.length)
-  const scanned = ROOTS.flatMap(walkFiles).map(scanFile)
+  const scanned = ROOTS.flatMap(sourceFiles).map(scanFile)
   const inline = scanned.flatMap((s) => s.found).sort((a, b) => b.text.length - a.text.length)
   const byPlace = (a, b) => a.file.localeCompare(b.file) || a.line - b.line
   const allMarked = scanned.flatMap((s) => s.marked).sort(byPlace)
@@ -749,6 +725,7 @@ function main() {
     return
   }
 
+  const catalog = catalogCopy().sort((a, b) => b.text.length - a.text.length)
   if (process.argv.includes('--json')) {
     const json = JSON.stringify(
       {

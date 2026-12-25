@@ -37,29 +37,9 @@
 // missing/invalid bundle or missing derived tokens.css exits 2.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 
-const VENDOR_NAMESPACE = 'com.builddog'
-
-class BuildFailure extends Error {
-  constructor(message, code = 1) {
-    super(message)
-    this.code = code
-  }
-}
-
-function fail(message, code = 1) {
-  throw new BuildFailure(message, code)
-}
-
-// Exit via stream flush: under Electron utilityProcess the parent IPC port
-// keeps the event loop alive (the script never exits on its own) and a bare
-// process.exit() truncates buffered pipe output. Flushing both stdio streams
-// before the hard exit is correct under plain `node` too.
-function exitAfterFlush(code) {
-  process.stdout.write('', () => process.stderr.write('', () => process.exit(code)))
-}
+import { cssVariableName, fail, findBundleRoot, readTokens, run, tokenModes, tokenVendor } from './bundle.mjs'
 
 function escapeHtml(text) {
   return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -81,29 +61,8 @@ function assertEmbedName(name, sourceLabel) {
 
 // --- Tokens ----------------------------------------------------------------------
 
-function collectTokens(node, path, out) {
-  if (typeof node !== 'object' || node === null || Array.isArray(node)) return out
-  if ('$value' in node) {
-    out.push({ path: path.join('.'), node })
-    return out
-  }
-  for (const [key, child] of Object.entries(node)) collectTokens(child, [...path, key], out)
-  return out
-}
-
-function cssVariableName(tokenPath) {
-  return `--${tokenPath.replace(/\./g, '-')}`
-}
-
-function tokenVendor(token) {
-  const extensions = token.node.$extensions
-  const vendor = typeof extensions === 'object' && extensions !== null ? extensions[VENDOR_NAMESPACE] : undefined
-  return typeof vendor === 'object' && vendor !== null ? vendor : null
-}
-
 function tokenIsModeVarying(token) {
-  const vendor = tokenVendor(token)
-  const modes = vendor && typeof vendor.modes === 'object' && vendor.modes !== null ? vendor.modes : null
+  const modes = tokenModes(token)
   return modes !== null && JSON.stringify(modes.dark) !== JSON.stringify(modes.light)
 }
 
@@ -470,17 +429,10 @@ function sourceDetails(label, source) {
 // --- Main ------------------------------------------------------------------------
 
 function main() {
-  const rootArg = process.argv.slice(2).find((arg) => !arg.startsWith('--'))
-  const scriptDir = dirname(fileURLToPath(import.meta.url))
-  const bundleRoot = resolve(rootArg ?? join(scriptDir, '..'))
-
-  const manifestPath = join(bundleRoot, 'design-system.json')
-  if (!existsSync(manifestPath)) {
-    fail(`Not a design-system bundle (no design-system.json): ${bundleRoot}`, 2)
-  }
+  const bundleRoot = findBundleRoot()
   let manifest
   try {
-    manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    manifest = JSON.parse(readFileSync(join(bundleRoot, 'design-system.json'), 'utf8'))
   } catch (error) {
     fail(`design-system.json is not valid JSON: ${error.message}`, 2)
   }
@@ -492,17 +444,7 @@ function main() {
   }
   const tokensCss = readFileSync(tokensCssPath, 'utf8')
 
-  const tokensJsonPath = join(bundleRoot, 'foundations', 'tokens.tokens.json')
-  if (!existsSync(tokensJsonPath)) {
-    fail(`Missing foundations/tokens.tokens.json in bundle: ${bundleRoot}`, 2)
-  }
-  let tokensDocument
-  try {
-    tokensDocument = JSON.parse(readFileSync(tokensJsonPath, 'utf8'))
-  } catch (error) {
-    fail(`foundations/tokens.tokens.json is not valid JSON: ${error.message}`, 2)
-  }
-  const tokens = collectTokens(tokensDocument, [], [])
+  const tokens = readTokens(bundleRoot)
 
   // Components: union of the registered set and what is on disk, so a freshly
   // added directory surfaces on the next regeneration even before its manifest
@@ -1093,13 +1035,9 @@ ${mainMarkup}
 
   mkdirSync(join(bundleRoot, 'catalog'), { recursive: true })
   writeFileSync(join(bundleRoot, 'catalog', 'index.html'), html)
-  return `wrote catalog/index.html (${components.length} components, ${patterns.length} patterns, ${glyphs.length} glyphs)\n`
+  return {
+    output: `wrote catalog/index.html (${components.length} components, ${patterns.length} patterns, ${glyphs.length} glyphs)\n`,
+  }
 }
 
-try {
-  process.stdout.write(main())
-  exitAfterFlush(0)
-} catch (error) {
-  process.stderr.write(`${error.message}\n`)
-  exitAfterFlush(error instanceof BuildFailure ? error.code : 1)
-}
+run(main)
