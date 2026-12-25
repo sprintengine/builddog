@@ -12,7 +12,6 @@
 // `MachineGlyph` renders from.
 
 import type { ThemeColors } from "../../theme/tokens";
-import { copy } from "../../../../src/shared/copy";
 
 /**
  * The kinds a machine is drawn as, in the desktop's order. Phones and tablets
@@ -30,19 +29,6 @@ export const MACHINE_KINDS = [
   "wsl",
 ] as const;
 export type MachineKind = (typeof MACHINE_KINDS)[number];
-
-/** What each kind is called where a surface spells it out. */
-export const MACHINE_KIND_LABELS: Record<MachineKind, string> = {
-  laptop: copy.phone.components.glyphs.machineMarks.laptop,
-  desktop: copy.phone.components.glyphs.machineMarks.desktop,
-  mini: copy.phone.components.glyphs.machineMarks.mini,
-  tower: copy.phone.components.glyphs.machineMarks.tower,
-  server: copy.phone.components.glyphs.machineMarks.server,
-  cloud: copy.phone.components.glyphs.machineMarks.cloudVM,
-  container: copy.phone.components.glyphs.machineMarks.container,
-  board: copy.phone.components.glyphs.machineMarks.board,
-  wsl: "WSL",
-};
 
 /**
  * The colours a machine can wear: the seven mark hues, then a neutral. The

@@ -54,7 +54,6 @@ export function AgentGlyph({
   state,
   size = iconSize.sm,
   label,
-  character,
 }: {
   /** What the character is picked by: the id of the call that spawned the agent. */
   agentId: string;
@@ -62,8 +61,6 @@ export function AgentGlyph({
   size?: number;
   /** Accessible name; omit when adjacent text already names the agent and its state. */
   label?: string;
-  /** A specific character instead of the season's pick (previews). */
-  character?: AgentCharacterId;
 }) {
   const { colors } = useTheme();
   const characters = useAgentCharacters();
@@ -81,7 +78,7 @@ export function AgentGlyph({
     return <LifecycleGlyph label={label} size={size} state={PLAIN_SHAPE[state]} />;
   }
 
-  const id = character ?? pickAgentCharacter(agentId);
+  const id = pickAgentCharacter(agentId);
   const drawing = AGENT_CHARACTERS[id];
   const color = colors[INK[state]];
 

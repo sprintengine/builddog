@@ -16,8 +16,8 @@ import { copy } from "../../../src/shared/copy";
 // column of working chats hops together and the phone runs one animation
 // however many marks there are. Reduced motion holds the dots at rest: "•••".
 
-export const WORKING_MARK_FRAMES = 12;
-export const WORKING_MARK_PERIOD_MS = 1500;
+const WORKING_MARK_FRAMES = 12;
+const WORKING_MARK_PERIOD_MS = 1500;
 
 // The desktop's geometry, in its 14-unit frame.
 const FRAME = 14;
@@ -81,13 +81,10 @@ function useSharedClock(running: boolean): Animated.Value | null {
 
 export function WorkingMark({
   size = 12,
-  color,
   label = copy.phone.components.workingMark.working,
 }: {
   /** The mark's box in points. 12 draws the desktop's 14px mark at phone scale. */
   size?: number;
-  /** Dot ink. Defaults to the theme's success green, the desktop's working ink. */
-  color?: string;
   /** Accessible name, e.g. "Agent working". */
   label?: string;
 }) {
@@ -96,7 +93,6 @@ export function WorkingMark({
   const clock = useSharedClock(!reducedMotion);
   const scale = size / FRAME;
   const diameter = DOT_R * 2 * scale;
-  const ink = color ?? colors.toneGood;
 
   const lifted = useMemo(
     () =>
@@ -122,7 +118,7 @@ export function WorkingMark({
             width: diameter,
             height: diameter,
             borderRadius: diameter / 2,
-            backgroundColor: ink,
+            backgroundColor: colors.toneGood,
             transform: lifted[dot],
           }}
         />

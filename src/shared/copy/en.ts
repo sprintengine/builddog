@@ -9274,10 +9274,6 @@ export const en = {
       popout: {
         backFrom: (page: string) => `Back from ${page}`,
       },
-      // mobile/src/components/Chip.tsx
-      chip: {
-        saysTheFullName: 'Shows the full name.',
-      },
       // mobile/src/components/CopyButton.tsx
       copyButton: {
         copied: 'Copied',
@@ -9352,89 +9348,11 @@ export const en = {
         // mobile/src/components/glyphs/AgentGlyph.tsx
         agentGlyph: {
           agentWorking: 'Agent working',
-          // mobile/src/components/glyphs/agentGlyph/characters.tsx
-          characters: {
-            robot: 'Robot',
-            bubble: 'Bubble',
-            octopus: 'Octopus',
-            owl: 'Owl',
-            ghost: 'Ghost',
-            pumpkin: 'Pumpkin',
-            blackCat: 'Black cat',
-            elf: 'Elf',
-            santa: 'Santa',
-          },
-        },
-        preview: {
-          // mobile/src/components/glyphs/__preview__/GlyphSheet.tsx
-          glyphSheet: {
-            glyphPack: (theme: string) => `Glyph pack — ${theme}`,
-            lifecycle: 'Lifecycle',
-            shapeCarriesTheStateTone: 'Shape carries the state; tone only reinforces it.',
-            inProgressLive: 'In progress · live',
-            status: 'Status',
-            aShapePerToneNever: 'A shape per tone, never a dot. Working is the working mark.',
-            agentCharacters: 'Agent characters',
-            everyDrawingInEveryState: 'Every drawing in every state; the season picks one per agent.',
-            chromeTabs: 'Chrome — tabs',
-            mutedAtRestOneAccent: 'Muted at rest, one accent when active.',
-            settings: 'Settings',
-            settingsActive: 'Settings · active',
-            chromeControls: 'Chrome — controls',
-            chevronUp: 'Chevron up',
-            chevronRight: 'Chevron right',
-            chevronDown: 'Chevron down',
-            chevronLeft: 'Chevron left',
-            filter: 'Filter',
-            gear: 'Gear',
-            close: 'Close',
-            expand: 'Expand',
-            collapse: 'Collapse',
-            search: 'Search',
-            sizeRamp: 'Size ramp',
-            xs14Sm16Md: 'xs 14 · sm 16 · md 18 · lg 22',
-            skillMarks: 'Skill marks',
-            aWordInTheName: 'A word in the name picks a glyph; a name no word matches is hashed to a quieter shape.',
-            working: 'working',
-          },
-        },
-        // mobile/src/components/glyphs/lifecycleTone.ts
-        lifecycleTone: {
-          toDo: 'To do',
-          idea: 'Idea',
-          ready: 'Ready',
-          inProgress: 'In progress',
-          paused: 'Paused',
-          inReview: 'In review',
-          needsInput: 'Needs input',
-          recorded: 'Recorded',
-          done: 'Done',
-          canceled: 'Canceled',
-          approvedAutomatically: 'Approved automatically',
-          completeNotMerged: 'Complete · not merged',
-          merged: 'Merged',
-          archived: 'Archived',
-          failed: 'Failed',
-        },
-        // mobile/src/components/glyphs/machineMarks.ts
-        machineMarks: {
-          laptop: 'Laptop',
-          desktop: 'Desktop',
-          mini: 'Mini',
-          tower: 'Tower',
-          server: 'Server',
-          cloudVM: 'Cloud VM',
-          container: 'Container',
-          board: 'Board',
         },
       },
       // mobile/src/components/ScreenHeader.tsx
       screenHeader: {
         goBack: 'Go back',
-      },
-      // mobile/src/components/SidePanel.tsx
-      sidePanel: {
-        close: (title: unknown) => `Close ${title}`,
       },
       // mobile/src/components/BuildDogMark.tsx
       buildDogMonogram: {
@@ -9443,10 +9361,6 @@ export const en = {
       // mobile/src/components/BuildDogLogo.tsx
       buildDogLogo: {
         buildDog: 'BuildDog',
-      },
-      // mobile/src/components/StaleSnapshotBanner.tsx
-      staleSnapshotBanner: {
-        showingTheLastUpdate: 'Showing the last update',
       },
       // mobile/src/components/Toast.tsx
       toast: {
@@ -9457,10 +9371,6 @@ export const en = {
         unavailable: 'Unavailable',
         unknown: 'Unknown',
         justNow: 'just now',
-      },
-      // mobile/src/components/Popover.tsx
-      popover: {
-        closeMenu: 'Close menu',
       },
       // mobile/src/components/Skeleton.tsx
       skeleton: {
@@ -10759,13 +10669,6 @@ export const en = {
       },
     },
     fleet: {
-      // mobile/src/features/fleet/DesktopRow.tsx
-      desktopRow: {
-        activeDesktop: ', active desktop',
-        revokedByTheDesktopPair: 'The desktop removed this phone’s access. Pair again to reconnect.',
-        removeFromThisPhone: (desktopName: unknown) => `Remove ${desktopName} from this phone`,
-        removeFromPhone: 'Remove from phone',
-      },
       // mobile/src/features/fleet/fleetLogic.ts
       fleetLogic: {
         sessionExpired: 'Session expired',

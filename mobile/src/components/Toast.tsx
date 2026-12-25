@@ -50,7 +50,7 @@ const ToastContext = createContext<ToastApi | null>(null);
  * stay twice as long as an acknowledgement, because they are the ones worth
  * reading, and a press holds any toast for as long as it is being read.
  */
-export const TOAST_AUTO_DISMISS_MS: Record<ToastTone, number> = {
+const TOAST_AUTO_DISMISS_MS: Record<ToastTone, number> = {
   neutral: 5_000,
   success: 5_000,
   warn: 10_000,
