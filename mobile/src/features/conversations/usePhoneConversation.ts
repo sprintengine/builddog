@@ -6,6 +6,7 @@ import {
   type ChatRead,
   type ConversationApi,
   type ConversationStream,
+  type ConversationStreamFrame,
   type ConversationConnectionState,
   type ConversationThread,
 } from "../../api/desktopConversations";
@@ -75,6 +76,7 @@ import {
 } from "./queuedSends";
 import { studioTargetOf } from "../../api/desktopStudio";
 import { copy as appCopy } from "../../../../src/shared/copy";
+import { errorMessage } from "../../../../src/shared/errors";
 import { watchForeground } from "../../components/appForeground";
 
 /**
@@ -161,34 +163,34 @@ function pageHeld(events: ConversationEvent[]) {
   );
   return oldest !== null && oldest > 1 ? oldest : null;
 }
-// A change to the chat itself (its model, its permission preset) waiting on
-// the desktop's answer. The thread takes the change only once it is accepted.
-type PendingThreadChange = {
-  patch: Partial<Pick<ConversationThread, "modelId" | "permissionPreset" | "fast" | "reasoningEffort">>;
-  /** Said when the desktop refuses without a reason. */
-  refused: string;
-  /** Said when the link drops before the desktop answered. */
+type CommandResult = Extract<ConversationStreamFrame, { type: "commandResult" }>;
+/** What is said of a command that the desktop did not carry out, or may not have. */
+type CommandWords = {
+  /** The desktop refused it. */
+  refused: (frame: Extract<CommandResult, { ok: false }>) => string;
+  /** The link dropped before the desktop answered. */
   lost: string;
-  settle: (result: ModelSwitchResult) => void;
 };
-function abandonThreadChanges(
-  pending: Map<string, PendingThreadChange>,
-  lost?: string,
-) {
-  for (const entry of pending.values())
-    entry.settle({ ok: false, message: lost ?? entry.lost });
-  pending.clear();
-}
-/** How taking back a message the desktop holds ended: given back, or refused with why. */
-export type CancelHeldResult = { ok: true } | { ok: false; message: string };
-/** How an agent's Stop ended: the desktop took it (the agent then reports its end), or refused it with why. */
-export type StopAgentResult = { ok: true } | { ok: false; message: string };
+type CommandAnswer = { ok: true; frame: Extract<CommandResult, { ok: true }> } | { ok: false; message: string };
+type WaitingCommand = { words: CommandWords; settle: (answer: CommandAnswer) => void };
+/** The desktop's reason, else `fallback`; `sessionLost` where the refusal is that the chat's server restarted. */
+const refusal =
+  (fallback: string, sessionLost?: string): CommandWords["refused"] =>
+  (frame) =>
+    sessionLost && conversationSessionWasLost(frame) ? sessionLost : (frame.message ?? refusalText(frame.code, fallback));
+/** How a command ended: the desktop took it, or refused it with why. */
+type CommandOutcome = { ok: true } | { ok: false; message: string };
+const outcomeOf = (answer: CommandAnswer): CommandOutcome => (answer.ok ? { ok: true } : answer);
 /** How one of the chat's own actions ended: the desktop's answer, or why it did not. */
-export type ChatActionResult = { ok: true; answer: Record<string, unknown> } | { ok: false; message: string };
+type ChatActionResult = { ok: true; answer: Record<string, unknown> } | { ok: false; message: string };
 /** How a model switch or preset change ended: accepted (with the desktop's caveat, if any) or refused with why. */
-export type ModelSwitchResult =
-  | { ok: true; notice?: string }
-  | { ok: false; message: string };
+type ThreadChangeResult = { ok: true; notice?: string } | { ok: false; message: string };
+const without = (ids: ReadonlySet<string>, id: string): ReadonlySet<string> => {
+  if (!ids.has(id)) return ids;
+  const next = new Set(ids);
+  next.delete(id);
+  return next;
+};
 export function usePhoneConversation(
   session: MobileSession | undefined,
   thread: ConversationThread,
@@ -249,7 +251,7 @@ export function usePhoneConversation(
   const [usageLimits, setUsageLimits] = useState<ConversationUsageLimitSnapshot[]>([]);
   // Messages offered to the desktop to hold that its list does not name yet.
   const [handing, setHanding] = useState<HandingSend[]>([]);
-  const [pendingActionIds, setPendingActionIds] = useState<Set<string>>(
+  const [pendingActionIds, setPendingActionIds] = useState<ReadonlySet<string>>(
     new Set(),
   );
   // Why the desktop refused an answer to a request, by request id. Said on the
@@ -277,18 +279,8 @@ export function usePhoneConversation(
   // once they keep failing (`cacheSaveHealth.ts`). One per chat opened.
   const cacheHealth = useRef(createCacheSaveHealth());
   const actionRequests = useRef(new Map<string, string>());
-  // Model switches and preset changes waiting on their commandResult, by command id.
-  const threadChanges = useRef(new Map<string, PendingThreadChange>());
-  // Held messages being taken back, sent now or moved, by command id.
-  const cancellations = useRef(new Map<string, (result: CancelHeldResult) => void>());
-  // Scheduled messages being made, sent now or taken back, by command id.
-  const scheduledActions = useRef(new Map<string, (result: CancelHeldResult) => void>());
-  // Agents being stopped by their own Stop (`stopSubagent`), by command id.
-  const agentStops = useRef(new Map<string, { laneId: string; settle: (result: StopAgentResult) => void }>());
-  const agentMessages = useRef(new Map<string, (result: StopAgentResult) => void>());
-  // The chat's own actions from the "+" (hand off, rewind, fork) waiting
-  // on their answer, by command id.
-  const chatActionAnswers = useRef(new Map<string, (result: ChatActionResult) => void>());
+  // Commands whose caller waits on the desktop's answer, by command id.
+  const waitingCommands = useRef(new Map<string, WaitingCommand>());
   // The lanes whose Stop is on its way or taken, until the agent reports its
   // end (its lane stops running) or the desktop refuses: the Stop says
   // "Stopping" meanwhile, and is not sent twice.
@@ -686,23 +678,13 @@ export function usePhoneConversation(
   useEffect(() => {
     lifecycle.current++;
     let disposed = false;
-    // The map outlives every effect run; held here so the cleanup settles the
-    // same one the handlers below fill.
-    const switches = threadChanges.current;
-    const takingBack = cancellations.current;
-    const scheduling = scheduledActions.current;
-    const stopping = agentStops.current;
-    // An agent's Stop that will not be answered now: its lane offers Stop again.
-    const abandonAgentStops = (message: string) => {
-      for (const { settle } of stopping.values()) settle({ ok: false, message });
-      stopping.clear();
-      for (const settle of agentMessages.current.values()) settle({ ok: false, message });
-      agentMessages.current.clear();
-      // A hand-off, rewind or fork sent before the drop may still have landed;
-      // the transcript says so once it catches up.
-      for (const settle of chatActionAnswers.current.values())
-        settle({ ok: false, message: appCopy.phone.conversations.chatActions.disconnectedBeforeAnswering });
-      chatActionAnswers.current.clear();
+    // Commands that will not be answered now, each told why. One sent before a
+    // drop may still have landed: what the desktop sends after the redial says
+    // so. An agent whose Stop was among them offers it again.
+    const waiting = waitingCommands.current;
+    const abandonCommands = (message?: string) => {
+      for (const { words, settle } of waiting.values()) settle({ ok: false, message: message ?? words.lost });
+      waiting.clear();
       setStoppingAgentIds(new Set());
     };
     let current: ConversationStream | null = null;
@@ -849,22 +831,7 @@ export function usePhoneConversation(
               if (next !== "live") {
                 actionRequests.current.clear();
                 setPendingActionIds(new Set());
-                // A change sent before the drop may still have been applied;
-                // the list read on reconnect says where the chat stands.
-                abandonThreadChanges(switches);
-                // As may a message taken back: the list the desktop sends
-                // after the redial says whether it still holds it.
-                for (const settle of takingBack.values())
-                  settle({ ok: false, message: appCopy.phone.conversations.usePhoneConversation.theDesktopDisconnectedCheckThe });
-                takingBack.clear();
-                // The list the desktop sends after the redial says whether a
-                // schedule, a send-now or a take-back landed.
-                for (const settle of scheduling.values())
-                  settle({ ok: false, message: appCopy.phone.conversations.usePhoneConversation.theDesktopDisconnectedCheckScheduled });
-                scheduling.clear();
-                // A Stop sent before the drop may still have landed; the
-                // agent's lane says so once the transcript catches up.
-                abandonAgentStops(appCopy.phone.conversations.usePhoneConversation.theDesktopDisconnectedBefore);
+                abandonCommands();
               }
             }
           },
@@ -1051,11 +1018,7 @@ export function usePhoneConversation(
               ) {
                 const requestId = frame.event.payload?.requestId;
                 if (typeof requestId === "string")
-                  setPendingActionIds((previous) => {
-                    const next = new Set(previous);
-                    next.delete(requestId);
-                    return next;
-                  });
+                  setPendingActionIds((previous) => without(previous, requestId));
               }
             } else if (frame.type === "usageLimits") {
               setUsageLimits(frame.limits);
@@ -1100,83 +1063,10 @@ export function usePhoneConversation(
                 }
                 return next;
               });
-            } else if (
-              frame.type === "commandResult" &&
-              takingBack.has(frame.commandId)
-            ) {
-              const settle = takingBack.get(frame.commandId)!;
-              takingBack.delete(frame.commandId);
-              settle(frame.ok ? { ok: true } : { ok: false, message: cancelRefusal(frame.message) });
-            } else if (frame.type === "commandResult" && scheduling.has(frame.commandId)) {
-              const settle = scheduling.get(frame.commandId)!;
-              scheduling.delete(frame.commandId);
-              settle(
-                frame.ok
-                  ? { ok: true }
-                  : { ok: false, message: frame.message ?? refusalText(frame.code, appCopy.phone.conversations.usePhoneConversation.theDesktopDidNotTake) },
-              );
-            } else if (frame.type === "commandResult" && chatActionAnswers.current.has(frame.commandId)) {
-              const settle = chatActionAnswers.current.get(frame.commandId)!;
-              chatActionAnswers.current.delete(frame.commandId);
-              settle(
-                frame.ok
-                  ? { ok: true, answer: frame as unknown as Record<string, unknown> }
-                  : {
-                      ok: false,
-                      message: conversationSessionWasLost(frame)
-                        ? appCopy.phone.conversations.usePhoneConversation.theChatSServerRestarted
-                        : (frame.message ?? refusalText(frame.code, appCopy.phone.conversations.chatActions.refused)),
-                    },
-              );
-            } else if (frame.type === "commandResult" && agentMessages.current.has(frame.commandId)) {
-              const settle = agentMessages.current.get(frame.commandId)!;
-              agentMessages.current.delete(frame.commandId);
-              settle(
-                frame.ok
-                  ? { ok: true }
-                  : { ok: false, message: frame.message ?? refusalText(frame.code, appCopy.phone.conversations.usePhoneConversation.theDesktopCouldNotPass) },
-              );
-            } else if (frame.type === "commandResult" && stopping.has(frame.commandId)) {
-              const { laneId, settle } = stopping.get(frame.commandId)!;
-              stopping.delete(frame.commandId);
-              if (frame.ok) settle({ ok: true });
-              else {
-                // Refused: the agent works on, and its lane offers Stop again.
-                setStoppingAgentIds((previous) => {
-                  const next = new Set(previous);
-                  next.delete(laneId);
-                  return next;
-                });
-                settle({
-                  ok: false,
-                  message: conversationSessionWasLost(frame)
-                    ? appCopy.phone.conversations.usePhoneConversation.theChatSServerRestarted
-                    : (frame.message ?? refusalText(frame.code, appCopy.phone.conversations.usePhoneConversation.theDesktopCouldNotStop)),
-                });
-              }
-            } else if (
-              frame.type === "commandResult" &&
-              switches.has(frame.commandId)
-            ) {
-              const pending = switches.get(frame.commandId)!;
-              switches.delete(frame.commandId);
-              if (frame.ok) {
-                setEffectiveThread((previous) => ({
-                  ...previous,
-                  ...pending.patch,
-                }));
-                refreshMetadata();
-                pending.settle({
-                  ok: true,
-                  ...(frame.notice ? { notice: frame.notice } : {}),
-                });
-              } else
-                pending.settle({
-                  ok: false,
-                  message: conversationSessionWasLost(frame)
-                    ? appCopy.phone.conversations.usePhoneConversation.theChatSServerRestarted2
-                    : (frame.message ?? refusalText(frame.code, pending.refused)),
-                });
+            } else if (frame.type === "commandResult" && waiting.has(frame.commandId)) {
+              const { words, settle } = waiting.get(frame.commandId)!;
+              waiting.delete(frame.commandId);
+              settle(frame.ok ? { ok: true, frame } : { ok: false, message: words.refused(frame) });
             } else if (frame.type === "commandResult") {
               const requestId = actionRequests.current.get(frame.commandId);
               const reason = frame.ok
@@ -1216,11 +1106,7 @@ export function usePhoneConversation(
               }).catch(() => {});
               if (requestId) {
                 actionRequests.current.delete(frame.commandId);
-                setPendingActionIds((previous) => {
-                  const next = new Set(previous);
-                  next.delete(requestId);
-                  return next;
-                });
+                setPendingActionIds((previous) => without(previous, requestId));
               }
             }
           },
@@ -1252,9 +1138,7 @@ export function usePhoneConversation(
     void start().catch((error) => {
       if (!disposed) {
         setState("offline");
-        setNotice(
-          error instanceof Error ? error.message : appCopy.phone.conversations.usePhoneConversation.conversationUnavailable,
-        );
+        setNotice(errorMessage(error, appCopy.phone.conversations.usePhoneConversation.conversationUnavailable));
       }
     });
     return () => {
@@ -1278,12 +1162,7 @@ export function usePhoneConversation(
       // screen of this chat need not read the disk to open.
       else if (memoryKey !== null && outboxKnown && chatOpens.get(memoryKey) === openNumber) quietOutboxes.add(memoryKey);
       actionRequests.current.clear();
-      abandonThreadChanges(switches, appCopy.phone.conversations.usePhoneConversation.conversationClosed);
-      for (const settle of takingBack.values()) settle({ ok: false, message: appCopy.phone.conversations.usePhoneConversation.conversationClosed });
-      takingBack.clear();
-      for (const settle of scheduling.values()) settle({ ok: false, message: appCopy.phone.conversations.usePhoneConversation.conversationClosed });
-      scheduling.clear();
-      abandonAgentStops(appCopy.phone.conversations.usePhoneConversation.conversationClosed);
+      abandonCommands(appCopy.phone.conversations.usePhoneConversation.conversationClosed);
     };
   }, [
     api,
@@ -1318,31 +1197,35 @@ export function usePhoneConversation(
     }
     return commandId;
   }, []);
-  // Send a change to the chat itself. Settles when the desktop answers; the
-  // thread shows the change only once the desktop has accepted it.
-  const changeThread = useCallback(
-    (
-      input: Extract<ConversationCommand, { kind: "setModel" | "setPermissionPreset" | "setFastMode" | "setReasoningEffort" }>,
-      change: Omit<PendingThreadChange, "settle">,
-    ): Promise<ModelSwitchResult> =>
-      new Promise<ModelSwitchResult>((resolve) => {
-        if (!stream.current) {
-          resolve({ ok: false, message: appCopy.phone.conversations.usePhoneConversation.conversationIsNotConnectedYet });
-          return;
-        }
-        let commandId: string;
+  // Send a command and wait on the desktop's answer to it.
+  const ask = useCallback(
+    (input: ConversationCommand, words: CommandWords): Promise<CommandAnswer> =>
+      new Promise((settle) => {
+        if (!stream.current) return settle({ ok: false, message: appCopy.phone.conversations.usePhoneConversation.conversationIsNotConnectedYet });
         try {
-          commandId = stream.current.command(input);
+          waitingCommands.current.set(stream.current.command(input), { words, settle });
         } catch (error) {
-          resolve({
-            ok: false,
-            message: error instanceof Error ? error.message : change.refused,
-          });
-          return;
+          settle({ ok: false, message: errorMessage(error, appCopy.phone.conversations.usePhoneConversation.reconnectBeforeUsingThisAction) });
         }
-        threadChanges.current.set(commandId, { ...change, settle: resolve });
       }),
     [],
+  );
+  // Send a change to the chat itself. The thread shows it only once the
+  // desktop has accepted it.
+  const changeThread = useCallback(
+    async (
+      input: Extract<ConversationCommand, { kind: "setModel" | "setPermissionPreset" | "setFastMode" | "setReasoningEffort" }>,
+      patch: Partial<Pick<ConversationThread, "modelId" | "permissionPreset" | "fast" | "reasoningEffort">>,
+      words: { refused: string; lost: string },
+    ): Promise<ThreadChangeResult> => {
+      const answer = await ask(input, { ...words, refused: refusal(words.refused, appCopy.phone.conversations.usePhoneConversation.theChatSServerRestarted2) });
+      if (!answer.ok) return answer;
+      setEffectiveThread((previous) => ({ ...previous, ...patch }));
+      refreshMetadata();
+      const { notice } = answer.frame;
+      return { ok: true, ...(notice ? { notice } : {}) };
+    },
+    [ask, refreshMetadata],
   );
   // Switch the chat to another model of its CLI, or of the agent `cli` names,
   // which the chat then moves to. The list read that follows says the rest.
@@ -1350,8 +1233,8 @@ export function usePhoneConversation(
     (modelId: string, cli?: string) =>
       changeThread(
         { kind: "setModel", modelId, ...(cli ? { cli } : {}) },
+        { modelId },
         {
-          patch: { modelId },
           refused: appCopy.phone.conversations.usePhoneConversation.theDesktopRefusedTheModel,
           lost: appCopy.phone.conversations.usePhoneConversation.theDesktopDisconnectedBefore2,
         },
@@ -1363,8 +1246,8 @@ export function usePhoneConversation(
     (on: boolean) =>
       changeThread(
         { kind: "setFastMode", on },
+        { fast: on ? true : undefined },
         {
-          patch: { fast: on ? true : undefined },
           refused: appCopy.phone.conversations.usePhoneConversation.theDesktopRefusedFast,
           lost: appCopy.phone.conversations.usePhoneConversation.theDesktopDisconnectedBeforeFast,
         },
@@ -1376,8 +1259,8 @@ export function usePhoneConversation(
     (effort: string | null) =>
       changeThread(
         { kind: "setReasoningEffort", ...(effort ? { effort } : {}) },
+        { reasoningEffort: effort ?? undefined },
         {
-          patch: { reasoningEffort: effort ?? undefined },
           refused: appCopy.phone.conversations.usePhoneConversation.theDesktopRefusedEffort,
           lost: appCopy.phone.conversations.usePhoneConversation.theDesktopDisconnectedBeforeEffort,
         },
@@ -1389,8 +1272,8 @@ export function usePhoneConversation(
     (preset: ConversationPermissionPreset) =>
       changeThread(
         { kind: "setPermissionPreset", preset },
+        { permissionPreset: preset },
         {
-          patch: { permissionPreset: preset },
           refused: appCopy.phone.conversations.usePhoneConversation.theDesktopRefusedThePermission,
           lost: appCopy.phone.conversations.usePhoneConversation.theDesktopDisconnectedBefore3,
         },
@@ -1514,27 +1397,16 @@ export function usePhoneConversation(
   // desktop answers; its next `queued` frame then says what it holds. Refused
   // once the message is on its way into the chat.
   const heldCommand = useCallback(
-    (
+    async (
       command: Extract<ConversationCommand, { kind: "cancelQueued" | "sendQueuedNow" | "moveQueued" | "resumeQueued" }>,
-    ): Promise<CancelHeldResult> =>
-      new Promise<CancelHeldResult>((resolve) => {
-        if (!stream.current) {
-          resolve({ ok: false, message: appCopy.phone.conversations.usePhoneConversation.conversationIsNotConnectedYet });
-          return;
-        }
-        let commandId: string;
-        try {
-          commandId = stream.current.command(command);
-        } catch (error) {
-          resolve({
-            ok: false,
-            message: error instanceof Error ? error.message : appCopy.phone.conversations.usePhoneConversation.reconnectBeforeUsingThisAction,
-          });
-          return;
-        }
-        cancellations.current.set(commandId, resolve);
-      }),
-    [],
+    ): Promise<CommandOutcome> =>
+      outcomeOf(
+        await ask(command, {
+          refused: (frame) => cancelRefusal(frame.message),
+          lost: appCopy.phone.conversations.usePhoneConversation.theDesktopDisconnectedCheckThe,
+        }),
+      ),
+    [ask],
   );
   const cancelHeld = useCallback((queuedId: string) => heldCommand({ kind: "cancelQueued", queuedId }), [heldCommand]);
   const sendHeldNow = useCallback((queuedId: string) => heldCommand({ kind: "sendQueuedNow", queuedId }), [heldCommand]);
@@ -1547,27 +1419,16 @@ export function usePhoneConversation(
   // back (`conversation-scheduled-sends`). Settles when the desktop answers;
   // its next `scheduled` frame then says what it keeps.
   const scheduledCommand = useCallback(
-    (
+    async (
       command: Extract<ConversationCommand, { kind: "scheduleSend" | "sendScheduledNow" | "cancelScheduled" }>,
-    ): Promise<CancelHeldResult> =>
-      new Promise<CancelHeldResult>((resolve) => {
-        if (!stream.current) {
-          resolve({ ok: false, message: appCopy.phone.conversations.usePhoneConversation.conversationIsNotConnectedYet });
-          return;
-        }
-        let commandId: string;
-        try {
-          commandId = stream.current.command(command);
-        } catch (error) {
-          resolve({
-            ok: false,
-            message: error instanceof Error ? error.message : appCopy.phone.conversations.usePhoneConversation.reconnectBeforeUsingThisAction,
-          });
-          return;
-        }
-        scheduledActions.current.set(commandId, resolve);
-      }),
-    [],
+    ): Promise<CommandOutcome> =>
+      outcomeOf(
+        await ask(command, {
+          refused: refusal(appCopy.phone.conversations.usePhoneConversation.theDesktopDidNotTake),
+          lost: appCopy.phone.conversations.usePhoneConversation.theDesktopDisconnectedCheckScheduled,
+        }),
+      ),
+    [ask],
   );
   const scheduleMessage = useCallback(
     (message: string, sendAt: number) => scheduledCommand({ kind: "scheduleSend", message, sendAt }),
@@ -1596,69 +1457,49 @@ export function usePhoneConversation(
   // leaving the chat and its turn running. Settles when the desktop answers;
   // the agent then reports its own end, which stops its lane running.
   const stopAgent = useCallback(
-    (laneId: string): Promise<StopAgentResult> =>
-      new Promise<StopAgentResult>((resolve) => {
-        if (!stream.current) {
-          resolve({ ok: false, message: appCopy.phone.conversations.usePhoneConversation.conversationIsNotConnectedYet });
-          return;
-        }
-        let commandId: string;
-        try {
-          commandId = stream.current.command({ kind: "stopSubagent", toolUseId: laneId });
-        } catch (error) {
-          resolve({
-            ok: false,
-            message: error instanceof Error ? error.message : appCopy.phone.conversations.usePhoneConversation.reconnectBeforeUsingThisAction,
-          });
-          return;
-        }
-        agentStops.current.set(commandId, { laneId, settle: resolve });
-        setStoppingAgentIds((previous) => new Set(previous).add(laneId));
-      }),
-    [],
+    async (laneId: string): Promise<CommandOutcome> => {
+      const asked = ask(
+        { kind: "stopSubagent", toolUseId: laneId },
+        {
+          refused: refusal(appCopy.phone.conversations.usePhoneConversation.theDesktopCouldNotStop, appCopy.phone.conversations.usePhoneConversation.theChatSServerRestarted),
+          lost: appCopy.phone.conversations.usePhoneConversation.theDesktopDisconnectedBefore,
+        },
+      );
+      setStoppingAgentIds((previous) => new Set(previous).add(laneId));
+      const answer = await asked;
+      // Refused: the agent works on, and its lane offers Stop again.
+      if (!answer.ok) setStoppingAgentIds((previous) => without(previous, laneId));
+      return outcomeOf(answer);
+    },
+    [ask],
   );
   // Pass the person's words to one agent, through the chat's model. Settles
   // when the desktop answers; the words then show on the agent's lane.
   const messageAgent = useCallback(
-    (laneId: string, message: string): Promise<StopAgentResult> =>
-      new Promise<StopAgentResult>((resolve) => {
-        if (!stream.current) {
-          resolve({ ok: false, message: appCopy.phone.conversations.usePhoneConversation.conversationIsNotConnectedYet });
-          return;
-        }
-        try {
-          const commandId = stream.current.command({ kind: "messageSubagent", toolUseId: laneId, message });
-          agentMessages.current.set(commandId, resolve);
-        } catch (error) {
-          resolve({
-            ok: false,
-            message: error instanceof Error ? error.message : appCopy.phone.conversations.usePhoneConversation.reconnectBeforeUsingThisAction,
-          });
-        }
-      }),
-    [],
+    async (laneId: string, message: string): Promise<CommandOutcome> =>
+      outcomeOf(
+        await ask(
+          { kind: "messageSubagent", toolUseId: laneId, message },
+          {
+            refused: refusal(appCopy.phone.conversations.usePhoneConversation.theDesktopCouldNotPass),
+            lost: appCopy.phone.conversations.usePhoneConversation.theDesktopDisconnectedBefore,
+          },
+        ),
+      ),
+    [ask],
   );
   // One of the chat's own actions from the "+", or one on its MCP servers,
   // answered when the desktop has carried it out: the answer's members for a
   // fork (where it is) and a sign-in (its page).
   const chatAction = useCallback(
-    (input: Extract<ConversationCommand, { kind: "handoff" | "rewind" | "fork" | "mcpServerAction" }>): Promise<ChatActionResult> =>
-      new Promise<ChatActionResult>((resolve) => {
-        if (!stream.current) {
-          resolve({ ok: false, message: appCopy.phone.conversations.usePhoneConversation.conversationIsNotConnectedYet });
-          return;
-        }
-        try {
-          const commandId = stream.current.command(input);
-          chatActionAnswers.current.set(commandId, resolve);
-        } catch (error) {
-          resolve({
-            ok: false,
-            message: error instanceof Error ? error.message : appCopy.phone.conversations.usePhoneConversation.reconnectBeforeUsingThisAction,
-          });
-        }
-      }),
-    [],
+    async (input: Extract<ConversationCommand, { kind: "handoff" | "rewind" | "fork" | "mcpServerAction" }>): Promise<ChatActionResult> => {
+      const answer = await ask(input, {
+        refused: refusal(appCopy.phone.conversations.chatActions.refused, appCopy.phone.conversations.usePhoneConversation.theChatSServerRestarted),
+        lost: appCopy.phone.conversations.chatActions.disconnectedBeforeAnswering,
+      });
+      return answer.ok ? { ok: true, answer: answer.frame } : answer;
+    },
+    [ask],
   );
   const cancelQueued = useCallback(
     (commandId: string): Promise<void> => {
@@ -1750,7 +1591,7 @@ export function usePhoneConversation(
   // the chat's own `side_question` event, which the transcript draws, so all
   // that is told here is why there is none.
   const askSideQuestion = useCallback(
-    async (question: string): Promise<CancelHeldResult> => {
+    async (question: string): Promise<CommandOutcome> => {
       try {
         const answer = (await request({ type: "askSideQuestion", question })) as { ok?: unknown; message?: unknown };
         if (answer.ok !== false) return { ok: true };
@@ -1762,7 +1603,7 @@ export function usePhoneConversation(
               : appCopy.phone.conversations.usePhoneConversation.theDesktopCouldNotAnswer,
         };
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : String(error) };
+        return { ok: false, message: errorMessage(error) };
       }
     },
     [request],
@@ -1803,11 +1644,7 @@ export function usePhoneConversation(
       } else throw new Error(appCopy.phone.conversations.usePhoneConversation.couldNotLoadOlderMessages);
     } catch (error) {
       if (owner === lifecycle.current)
-        setNotice(
-          error instanceof Error
-            ? error.message
-            : appCopy.phone.conversations.usePhoneConversation.couldNotLoadOlderMessages,
-        );
+        setNotice(errorMessage(error, appCopy.phone.conversations.usePhoneConversation.couldNotLoadOlderMessages));
     }
   }, [page.beforeCursor, request, persistLatest, held]);
   // Events the desktop sent cut to fit one frame (`wireClipped`): the screen
@@ -1835,7 +1672,7 @@ export function usePhoneConversation(
       void persistLatest(held()).catch(() => {});
     } catch (error) {
       if (owner === lifecycle.current)
-        setNotice(error instanceof Error ? error.message : appCopy.phone.conversations.usePhoneConversation.couldNotReadItIn);
+        setNotice(errorMessage(error, appCopy.phone.conversations.usePhoneConversation.couldNotReadItIn));
     }
   }, [request, persistLatest, held]);
   // Background work the desktop lists for the chat, which the transcript
