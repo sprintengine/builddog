@@ -8099,6 +8099,8 @@ export const en = {
       startContainer: 'Start',
       connectingShowingLastKnown: (machineName: unknown, savedAt: unknown) =>
         `Connecting to ${machineName}. Showing the conversation as of ${savedAt}.`,
+      notAllowedShowingLastKnown: (why: string, savedAt: unknown) =>
+        `${why} Showing the conversation as of ${savedAt}.`,
       turnedAwayShowingLastKnown: (machineName: unknown, savedAt: unknown) =>
         `${machineName} didn’t accept this device. Showing the conversation as of ${savedAt}.`,
       reconnect: 'Reconnect',
@@ -13264,9 +13266,9 @@ export const en = {
           'Whether extensions that run their own code in a worker may run. Such extensions have full network access.',
         extensionsAutoUpdate: 'Whether installed extensions update themselves from the catalogue.',
         remoteControl:
-          'Remote control, which reaches this machine from paired desktops, phones and browsers over a tailnet.',
+          'Remote control, which reaches this machine from paired desktops, phones and browsers over a tailnet, and reaches paired desktops from this machine.',
         remoteControlEnabled:
-          'Whether the tailnet gateway, sharing over Tailscale Serve, sharing a dev server and pairing may be used. Turning it off also forgets the paired devices.',
+          'Whether the tailnet gateway, sharing over Tailscale Serve, sharing a dev server, pairing, and connections from this machine to the machines that it is paired with may be used. Turning it off also forgets the devices that were paired with this machine.',
         containers: 'Chats that run inside a container on this machine.',
         containersEnabled: 'Whether container chats may be used.',
         longLivedAgents: 'Dog bots, each with a chat of its own that never ends, on a computer that they share.',
@@ -14594,6 +14596,8 @@ export const en = {
       writableByOthers: 'Accounts other than the administrator (root) can change the policy.',
       remoteControlOff: (organization: string) =>
         `${organization} has turned off remote control on this machine, so you can’t reach, share or pair it over Tailscale.`,
+      pairedMachinesOff: (organization: string) =>
+        `${organization} has turned off remote control on this machine, so it can’t connect to your other machines over Tailscale.`,
       folderNotRoots: (folder: string) =>
         `The folder ${folder} must belong to the administrator (root), and no other account may be able to change it.`,
     },
@@ -19755,6 +19759,7 @@ export const en = {
         isNotRunning: (machine: unknown) => `${machine} is stopped. Connect it to refresh its chat list.`,
         outOfDate: 'Out of date',
         notAnswering: 'Offline',
+        notAllowed: 'Not allowed',
         pairAgain: 'pair again',
         pairAgainWith: (machine: unknown) => `Pair again with ${machine} in Settings`,
         refusedThisDevice: (machine: unknown) => `${machine} revoked this device's pairing.`,

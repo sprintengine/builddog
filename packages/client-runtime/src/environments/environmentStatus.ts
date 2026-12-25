@@ -18,6 +18,8 @@ export type EnvironmentConnection = {
   lastReachedAt: number | null
   /** What fixes a `signed-out` machine, in the owner's words ("Pair again", "Sign in"). */
   remedy?: string
+  /** The asking machine's managed policy forbids the connection. `detail` says so, and trying again cannot help. */
+  notAllowed?: true
 }
 
 export type EnvironmentConnectionState =
@@ -70,6 +72,14 @@ export type EnvironmentStatus = {
 
 export function environmentStatus(entry: EnvironmentStatusInput, now: number = Date.now()): EnvironmentStatus {
   const { connection, compatibility } = entry
+  if (connection.notAllowed)
+    return {
+      kind: 'offline',
+      tone: 'neutral',
+      words: connection.detail ?? 'Not allowed',
+      action: null,
+      actionLabel: null,
+    }
   // A server whose protocol window does not overlap ours answers nothing
   // useful, whatever the socket does: say why, and where it is fixed. Work
   // under way on it (an SSH machine's server being updated) says so instead,

@@ -75,6 +75,7 @@ function waitingWords(waiting: HomeMachineWaiting, desktop: string, home: string
   })
   switch (waiting.reason) {
     case 'away':
+      if (waiting.message) return say(waiting.message, held)
       return say(words.away(first(desktop), home), held, words.awayNext(home))
     case 'not_paired':
       return say(

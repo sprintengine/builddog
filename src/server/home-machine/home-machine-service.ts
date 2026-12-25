@@ -28,6 +28,7 @@ import { sendUpload } from '../../main/environments/container/container-extensio
 import { copy } from '../../shared/copy'
 import { tailnetDeviceIsOwners } from '../../shared/tailnet'
 import { compareItem, NO_BASE, type Base, type Checksum } from './compare'
+import { pairedMachinesRefusal } from '../policy/remote-control-policy'
 import { createHomeMachineStore } from './home-store'
 import { covers, isKnownItem, itemName, setupFileOf, type ItemSnapshot, type MachineItems } from './items'
 import { createReplacedItems, type ReplacedItems } from './replaced-items'
@@ -632,8 +633,9 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
       const message = errorMessage(error)
       options.log?.(message)
       const reason = error instanceof HomeAway ? 'away' : error instanceof HomeOutdated ? 'needs_update' : null
+      const refusal = reason === 'away' ? pairedMachinesRefusal() : null
       waiting = reason
-        ? [waitingFor(reason, unsent(await items.snapshot()))]
+        ? [waitingFor(reason, unsent(await items.snapshot()), refusal ? { message: refusal } : {})]
         : [waitingFor('cannot_write', [], { message })]
     }
     return false

@@ -31,10 +31,7 @@ import {
 } from '../../../../../../packages/studio-protocol/src/environment'
 import { workspaceProjectRootOf } from '../../../utils/workspaceWorktree'
 import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
-import {
-  environmentStatus,
-  type EnvironmentStatusKind,
-} from '../../../../../../packages/client-runtime/src/environments/environmentStatus'
+import { environmentStatus } from '../../../../../../packages/client-runtime/src/environments/environmentStatus'
 import { copy as appCopy } from '../../../../../shared/copy'
 import { remoteLastKnownOf, type RemoteLastKnown } from './remoteListFreshness'
 import type { EnvironmentListFailure } from '../../../studio/environmentChatsFreshness'
@@ -546,11 +543,18 @@ export function chatLayersByAddress(
 /** How an environment's rows stand: a last-known list, and why, or null while its newest read stands. */
 function lastKnownOfSource(
   source: EnvironmentChatSourceView,
-  status: EnvironmentStatusKind | null,
+  environment: EnvironmentEntry | null,
 ): RemoteLastKnown | null {
+  const connection = environment?.connection
+  if (connection?.notAllowed)
+    return {
+      reason: 'not-allowed',
+      since: source.entry.listedAt ?? null,
+      ...(connection.detail ? { why: connection.detail } : {}),
+    }
   // A resting environment is not asked: its rows are its last-known list.
   if (!source.live) return { reason: 'not-connected', since: source.entry.listedAt ?? null }
-  return remoteLastKnownOf(source.entry, status)
+  return remoteLastKnownOf(source.entry, environment ? environmentStatus(environment).kind : null)
 }
 
 const latestOf = (values: Array<number | null | undefined>): number | null => {
@@ -777,8 +781,7 @@ export function environmentChatRows(input: {
     if (source.environmentId && drawnBy.get(source.environmentId) !== source.route) continue
     const { entry } = source
     const browse = entry.browse
-    const status = environment ? environmentStatus(environment).kind : null
-    const lastKnown = lastKnownOfSource(source, status)
+    const lastKnown = lastKnownOfSource(source, environment)
     const writes: RemoteRowWrites = {
       lifecycle: remoteLifecycleWritable(entry),
       manage: remoteManageWritable(entry),

@@ -20,14 +20,14 @@ export function residentLine(resident: Pick<Resident, 'state' | 'needs' | 'lastL
 }
 
 /** Why a new one can't be made now, where it can't. */
-export function noNewOneWords({ name, state }: ResidentHome): string | null {
+export function noNewOneWords({ name, state, why }: ResidentHome): string | null {
   switch (state) {
     case 'off':
       return name ? words.offOn(name) : words.offTitle
     case 'policy':
       return name ? words.notAllowedOn(name) : words.notAllowed
     case 'away':
-      return words.homeAway(name ?? '')
+      return why ?? words.homeAway(name ?? '')
     case 'old':
       return words.homeTooOld(name ?? '')
     default:

@@ -267,6 +267,7 @@ export function usageMachineLine(
   asking: boolean,
   formatAt: (at: number) => string,
 ): UsageMachineLine {
+  if (machine.notAllowed && machine.detail) return { text: machine.detail, tone: 'warn', pending: false }
   switch (machine.status) {
     case 'local':
       return { text: copy.usage.usageDashboardModel.thisMachine, tone: 'muted', pending: false }
