@@ -191,6 +191,9 @@ test('agentsSlice', async () => {
   assert.equal(carrier.chatViews[0].editorState?.openFiles[0]?.isDirty, false)
   directSlice.remapOpenFiles('ws-direct', '/tmp', '/var/tmp')
   assert.equal(carrier.chatViews[0].editorState?.activeFilePath, '/var/tmp/agent.ts')
+  // A file renamed to another kind is read as that kind from then on.
+  directSlice.remapOpenFiles('ws-direct', '/var/tmp/agent.ts', '/var/tmp/agent.md')
+  assert.equal(carrier.chatViews[0].editorState?.openFiles[0]?.language, 'markdown')
   directSlice.removeOpenFilesForPath('ws-direct', '/var/tmp')
   assert.deepEqual(carrier.chatViews[0].editorState?.openFiles, [])
 

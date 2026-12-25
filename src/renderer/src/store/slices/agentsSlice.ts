@@ -451,6 +451,7 @@ export function createAgentsSlice(set: AgentsSliceSet): AgentsSlice {
           const suffix = file.path === fromPath ? '' : file.path.slice(fromPath.length)
           file.path = `${toPath}${suffix}`
           file.name = file.path.split(/[/\\]/).filter(Boolean).pop() ?? file.name
+          file.language = detectLanguage(file.name)
         })
 
         if (ws.editorState.activeFilePath === fromPath) {
