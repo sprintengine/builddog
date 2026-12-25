@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'child_process'
-import { opendir, stat } from 'fs/promises'
+import { lstat, opendir, stat } from 'fs/promises'
 import { basename, dirname, join, sep } from 'path'
+import type { Stats } from 'fs'
 import type {
   ContentSearchEntry,
   ContentSearchResult,
@@ -202,7 +203,9 @@ function runSearch<Match, Engine>(
     }
     if (key) activeSearches.set(key, child)
     const results: Match[] = []
-    let stdoutBuffer = ''
+    // The unfinished line, as the chunks it came in: a line of many megabytes
+    // is put together once, when it ends, not searched again on every chunk.
+    let unfinished: string[] = []
     let stderrBuffer = ''
     let settled = false
 
@@ -228,10 +231,14 @@ function runSearch<Match, Engine>(
     child.stdout.setEncoding('utf8')
     child.stdout.on('data', (chunk: string) => {
       if (settled) return
-      stdoutBuffer += chunk
-      const lines = stdoutBuffer.split(/\r?\n/u)
-      stdoutBuffer = lines.pop() ?? ''
-      lines.forEach(consumeLine)
+      const lines = chunk.split('\n')
+      const rest = lines.pop() ?? ''
+      if (lines.length > 0) {
+        lines[0] = unfinished.join('') + lines[0]
+        unfinished = []
+        for (const line of lines) consumeLine(line.endsWith('\r') ? line.slice(0, -1) : line)
+      }
+      unfinished.push(rest)
     })
 
     child.stderr.setEncoding('utf8')
@@ -248,7 +255,7 @@ function runSearch<Match, Engine>(
 
     child.on('close', (code) => {
       if (cancelledSearches.has(child)) return finish(noMatches(engine))
-      consumeLine(stdoutBuffer)
+      consumeLine(unfinished.join(''))
       if (code === 0 || code === 1) finish({ ok: true, results, truncated: false, engine })
       else finish({ ok: false, message: stderrBuffer.trim() || run.exited(code), engine })
     })
@@ -301,6 +308,33 @@ async function searchRootProblem(rootPath: string): Promise<string | null> {
   }
 }
 
+/** The most of a matching line that is sent: a palette row shows less than this. */
+const LINE_TEXT_MAX = 300
+/** What is kept before a match that sits too far along its line to show from the start. */
+const LINE_TEXT_LEAD = 60
+
+/** A line as a result shows it: whole when it is short, else the part around its first match. */
+function lineExcerpt(text: string, matchText: string): string {
+  if (text.length <= LINE_TEXT_MAX) return text
+  const at = Math.max(0, text.indexOf(matchText))
+  const from = at + matchText.length <= LINE_TEXT_MAX ? 0 : Math.max(0, at - LINE_TEXT_LEAD)
+  // Without half of a character that the cut went through.
+  return text.slice(from, from + LINE_TEXT_MAX).replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/g, '')
+}
+
+/**
+ * A match line of `rg --json` with only its first submatch. ripgrep lists every
+ * hit on the line, which on a minified bundle is tens of thousands of objects
+ * to parse, and a result uses the first. The two markers cannot be read out of
+ * the matched text, where every quote is escaped.
+ */
+function withFirstSubmatchOnly(line: string): string {
+  const submatches = line.indexOf('"submatches":[{')
+  if (submatches === -1) return line
+  const next = line.indexOf('},{"match":', submatches)
+  return next === -1 ? line : `${line.slice(0, next)}}]}}`
+}
+
 function toContentSearchEntry(rootPath: string, message: unknown): ContentSearchEntry | null {
   if (!message || typeof message !== 'object') return null
   const envelope = message as {
@@ -327,7 +361,13 @@ function toContentSearchEntry(rootPath: string, message: unknown): ContentSearch
 
   if (!relativePath || lineNumber < 1) return null
 
-  return { ...searchEntryPaths(rootPath, relativePath), lineNumber, column, lineText, matchText }
+  return {
+    ...searchEntryPaths(rootPath, relativePath),
+    lineNumber,
+    column,
+    lineText: lineExcerpt(lineText, matchText),
+    matchText,
+  }
 }
 
 function ripgrepContentRun(
@@ -350,7 +390,7 @@ function ripgrepContentRun(
   ]
   return ripgrepRun(binaryPath, rootPath, args, (line) => {
     try {
-      return toContentSearchEntry(rootPath, JSON.parse(line))
+      return toContentSearchEntry(rootPath, JSON.parse(withFirstSubmatchOnly(line)))
     } catch {
       return null
     }
@@ -400,7 +440,7 @@ function gitContentRun(
         ...searchEntryPaths(rootPath, path),
         lineNumber: Number(lineNumber),
         column: Number(column),
-        lineText: text.join('\0'),
+        lineText: lineExcerpt(text.join('\0'), query),
         matchText: query,
       }
     },
@@ -660,6 +700,70 @@ const WALKER_EXCLUDED_NAMES = new Set(FILE_SEARCH_DEFAULT_EXCLUDES)
 
 type MentionIgnoreLayer = { prefix: string; rules: Ignore; priority: number }
 
+/** One folder as the mention walk last read it, and what tells that it still reads so. */
+type MentionFolder = {
+  stamp: string
+  /** The rules it was read under. A parent read again hands down new ones, and this folder is read again too. */
+  inherited: readonly MentionIgnoreLayer[]
+  layers: readonly MentionIgnoreLayer[]
+  ruleFiles: Array<{ path: string; stamp: string }>
+  ruleBytes: number
+  /** Every entry on disk, the ones left out included. */
+  visited: number
+  entries: Array<{ path: string; isDir: boolean }>
+}
+
+const MENTION_RULE_FILES = ['.gitignore', '.ignore', '.rgignore']
+const NO_MENTION_RULES: readonly MentionIgnoreLayer[] = []
+/** The coarsest clock of a file system that a project is likely to be on (FAT's). */
+const STAMP_SETTLES_MS = 2_000
+
+/**
+ * What changes when a folder gains, loses or renames an entry, or a file is
+ * written. Null while the last change is so recent that another could leave
+ * the same times behind: what was read then is not kept.
+ */
+function diskStamp({ dev, ino, size, mtimeMs, ctimeMs }: Stats): string | null {
+  if (Date.now() - Math.max(mtimeMs, ctimeMs) < STAMP_SETTLES_MS) return null
+  return `${dev}:${ino}:${size}:${mtimeMs}:${ctimeMs}`
+}
+
+/**
+ * The folders that the mention walk has read, per root. Every search still
+ * walks the project, so a file that an agent has just made is found, but a
+ * folder that has not changed costs one look at its times instead of a read of
+ * its entries and a match of each against the ignore rules. No watcher is
+ * asked, because on Linux it sees the root folder alone.
+ */
+const mentionFolders = new Map<string, { folders: Map<string, MentionFolder>; idleTimer: NodeJS.Timeout }>()
+
+function mentionFoldersOf(rootPath: string): Map<string, MentionFolder> {
+  const held = mentionFolders.get(rootPath)
+  if (held) clearTimeout(held.idleTimer)
+  const folders = held?.folders ?? new Map<string, MentionFolder>()
+  const idleTimer = setTimeout(() => mentionFolders.delete(rootPath), FILE_LIST_IDLE_MS)
+  idleTimer.unref?.()
+  mentionFolders.set(rootPath, { folders, idleTimer })
+  return folders
+}
+
+async function mentionFolderIsCurrent(
+  rootPath: string,
+  path: string,
+  held: MentionFolder,
+  inherited: readonly MentionIgnoreLayer[],
+): Promise<boolean> {
+  if (held.inherited !== inherited) return false
+  try {
+    if (diskStamp(await stat(join(rootPath, path))) !== held.stamp) return false
+    for (const rule of held.ruleFiles)
+      if (diskStamp(await lstat(join(rootPath, rule.path))) !== rule.stamp) return false
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Mention search ranks the whole bounded walk, not an arbitrary first page.
  * Each ignore file stays relative to its own directory. Later/deeper rules
  * override matching ancestors; ignore-file precedence follows the search engine.
@@ -677,12 +781,20 @@ async function searchMentionPaths(
       .slice(0, 1000)
       .filter(([, stamp]) => typeof stamp === 'number' && Number.isFinite(stamp)),
   )
-  const pending: Array<{ path: string; layers: MentionIgnoreLayer[] }> = [{ path: '', layers: [] }]
+  const folders = mentionFoldersOf(rootPath)
+  const pending: Array<{ path: string; layers: readonly MentionIgnoreLayer[] }> = [
+    { path: '', layers: NO_MENTION_RULES },
+  ]
   const matches: MentionCandidate[] = []
   let visited = 0,
     ruleBytes = 0,
     truncated = false
   const deadline = Date.now() + 5000
+  const take = ({ path, isDir }: { path: string; isDir: boolean }, layers: readonly MentionIgnoreLayer[]) => {
+    if (isDir) pending.push({ path, layers })
+    if (mentionMatchTier(path, query) > 0)
+      matches.push({ path, kind: isDir ? 'folder' : 'file', recentAt: visits.get(path) })
+  }
   while (pending.length) {
     if (superseded()) return noMatches('walker')
     if (visited >= 50_000 || Date.now() > deadline) {
@@ -690,19 +802,35 @@ async function searchMentionPaths(
       break
     }
     const directory = pending.pop()!
-    const layers = [...directory.layers]
+    const held = folders.get(directory.path)
+    if (held && (await mentionFolderIsCurrent(rootPath, directory.path, held, directory.layers))) {
+      visited += held.visited
+      ruleBytes += held.ruleBytes
+      if (ruleBytes > 1024 * 1024) truncated = true
+      else for (const entry of held.entries) take(entry, held.layers)
+      continue
+    }
+    folders.delete(directory.path)
+    // Taken before the folder is read, so that a change made meanwhile shows.
+    const stamp = await stat(join(rootPath, directory.path)).then(diskStamp, () => null)
+    const own: MentionIgnoreLayer[] = []
+    const ruleFiles: Array<{ path: string; stamp: string | null }> = []
+    const ruleBytesBefore = ruleBytes
     let readableRules = true
-    for (const [priority, name] of ['.gitignore', '.ignore', '.rgignore'].entries()) {
+    for (const [priority, name] of MENTION_RULE_FILES.entries()) {
+      const path = join(directory.path, name)
       let file
       try {
-        file = await openConfinedExistingFile(rootPath, join(directory.path, name))
+        const ruleStamp = diskStamp(await lstat(join(rootPath, path)))
+        file = await openConfinedExistingFile(rootPath, path)
         const body = await readBoundedConversationFile(file, 64 * 1024)
         ruleBytes += body.length
         if (ruleBytes > 1024 * 1024) {
           readableRules = false
           break
         }
-        layers.push({
+        ruleFiles.push({ path, stamp: ruleStamp })
+        own.push({
           prefix: directory.path ? `${directory.path}/` : '',
           rules: ignore({ ignorecase: false }).add(body.toString('utf8')),
           priority,
@@ -718,18 +846,25 @@ async function searchMentionPaths(
       truncated = true
       continue
     }
-    layers.sort((a, b) => a.priority - b.priority)
+    // A folder with no rules of its own hands on the very ones it was given, so
+    // that a change in it does not have every folder below it read again.
+    const layers =
+      own.length === 0 ? directory.layers : [...directory.layers, ...own].sort((a, b) => a.priority - b.priority)
     let dir
     try {
       dir = await opendir(join(rootPath, directory.path))
     } catch {
       continue
     }
+    const visitedBefore = visited
+    const entries: MentionFolder['entries'] = []
+    let whole = true
     try {
       for await (const entry of dir) {
         if (superseded()) return noMatches('walker')
         if (++visited > 50_000 || Date.now() > deadline) {
           truncated = true
+          whole = false
           break
         }
         if (entry.name.startsWith('.') || entry.isSymbolicLink()) continue
@@ -743,13 +878,24 @@ async function searchMentionPaths(
           else if (match.unignored) ignored = false
         }
         if (ignored) continue
-        if (isDir) pending.push({ path, layers })
-        if (mentionMatchTier(path, query) > 0)
-          matches.push({ path, kind: isDir ? 'folder' : 'file', recentAt: visits.get(path) })
+        entries.push({ path, isDir })
+        take({ path, isDir }, layers)
       }
     } catch {
       truncated = true
+      whole = false
     }
+    const settled = ruleFiles.filter((rule): rule is { path: string; stamp: string } => rule.stamp !== null)
+    if (whole && stamp !== null && settled.length === ruleFiles.length)
+      folders.set(directory.path, {
+        stamp,
+        inherited: directory.layers,
+        layers,
+        ruleFiles: settled,
+        ruleBytes: ruleBytes - ruleBytesBefore,
+        visited: visited - visitedBefore,
+        entries,
+      })
   }
   return {
     ok: true,

@@ -1,9 +1,22 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { claudeProjectDirName, ensureResumableTranscript, transcriptCheckNote } from './claude-transcript-integrity'
+
+const readWhole = vi.hoisted(() => vi.fn())
+
+vi.mock('node:fs/promises', async (importActual) => {
+  const actual = await importActual<typeof import('node:fs/promises')>()
+  return {
+    ...actual,
+    readFile: (...args: Parameters<typeof actual.readFile>) => {
+      readWhole(args[0])
+      return actual.readFile(...args)
+    },
+  }
+})
 
 const cwd = '/Users/dev/acme-app'
 const sessionId = '11111111-2222-3333-4444-555555555555'
@@ -46,6 +59,30 @@ test('an intact chain is left as it is, and its saved cost total is read', async
   expect(check).toEqual({ kind: 'ok', savedCostUsd: 4.5 })
   expect(readFileSync(path, 'utf8')).toBe(before)
   expect(transcriptCheckNote(check)).toBeNull()
+})
+
+test('a long session is checked a piece at a time, and a parent written after its child is no gap', async () => {
+  // Each line spans several reads of the file, and is cut inside a character.
+  const text = 'é😀'.repeat(50_000)
+  const rows = [
+    { type: 'user', uuid: 'a', parentUuid: null, text },
+    { type: 'assistant', uuid: 'c', parentUuid: 'b', text },
+    { type: 'assistant', uuid: 'b', parentUuid: 'a', text },
+    { type: 'cost-state', totalCostUSD: 1.25 },
+  ]
+  const path = writeSession(rows)
+  readWhole.mockClear()
+  expect(await ensureResumableTranscript(configDir, cwd, sessionId)).toEqual({ kind: 'ok', savedCostUsd: 1.25 })
+  expect(readWhole).not.toHaveBeenCalled()
+
+  writeSession([...rows, { type: 'user', uuid: 'e', parentUuid: 'lost', text }])
+  expect(await ensureResumableTranscript(configDir, cwd, sessionId)).toMatchObject({
+    kind: 'repaired',
+    links: 1,
+    savedCostUsd: 1.25,
+  })
+  expect(parents(path)).toEqual([null, 'b', 'a', null, 'b'])
+  expect(readFileSync(path, 'utf8').split('\n').filter(Boolean).at(-1)).toContain(text)
 })
 
 test('an entry whose parent was never written is relinked to the entry before it, with a backup kept', async () => {
