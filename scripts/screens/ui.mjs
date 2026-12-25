@@ -191,6 +191,7 @@ export function makeUi(app, page, world = null) {
  * that is still loading, would otherwise read as a change in the next run.
  */
 export async function captureWindow(app, page) {
+  await hideAges(page)
   const window = await (APP_OF.get(page) ?? app).browserWindow(page)
   const base64 = await window.evaluate(async (win) => {
     const until = Date.now() + 3000
@@ -206,6 +207,19 @@ export async function captureWindow(app, page) {
   return Buffer.from(base64, 'base64')
 }
 
+// How long ago something was, which depends on how long the walk took to get
+// here. The words keep their place and are not drawn (`stopMotion`'s sheet).
+async function hideAges(page) {
+  await page.evaluate(() => {
+    for (const old of document.querySelectorAll('[data-screen-age]')) old.removeAttribute('data-screen-age')
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    while (texts.nextNode()) {
+      if (/^\s*(now|just now|\d+\s?[smh]( ago)?)\s*$/i.test(texts.currentNode.data))
+        texts.currentNode.parentElement?.setAttribute('data-screen-age', '')
+    }
+  })
+}
+
 /**
  * Stops motion in a window: animations end at once and the caret is not drawn.
  * It is a constructed stylesheet, because the app's content policy refuses a
@@ -219,7 +233,8 @@ export async function stopMotion(page) {
       '*,*::before,*::after{animation-duration:1ms!important;animation-delay:0s!important;' +
         'animation-iteration-count:1!important;transition-duration:0s!important;' +
         'transition-delay:0s!important;caret-color:transparent!important}' +
-        '.cm-cursor{visibility:hidden!important}',
+        '.cm-cursor{visibility:hidden!important}' +
+        '[data-screen-age]{color:transparent!important}',
     )
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
   })

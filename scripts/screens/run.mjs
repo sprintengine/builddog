@@ -300,7 +300,10 @@ async function captureSetup(options, pass) {
       const tree = join(treesDir, `${name}.yml`)
       writeFileSync(tree, `${await accessibilityTree(page)}\n`)
       result.trees.push({ size: slug, file: relative(outDir, tree) })
-      for (const theme of options.themes) {
+      // The last step has no button and goes by itself, so there is time for one theme.
+      const buttons = await Promise.all(SETUP_ADVANCE.map((label) => ui.button(label).count()))
+      const themes = buttons.some(Boolean) ? options.themes : options.themes.slice(0, 1)
+      for (const theme of themes) {
         await setTheme(app, page, theme)
         const file = join(shotsDir, `${name}--${theme}.png`)
         writeFileSync(file, await captureWindow(app, page))

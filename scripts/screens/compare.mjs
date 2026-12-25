@@ -143,7 +143,7 @@ export function comparePictures(before, after) {
   return { changed: isChange ? count : 0, noise: noisy / changed.length, diff: isChange ? PNG.sync.write(diff) : null }
 }
 
-// Ages, clock times, ids and ports, which no two runs share.
+// Ages, clock times, ids, ports and what a process weighs, which no two runs share.
 function steady(text) {
   return text
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '<id>')
@@ -155,6 +155,9 @@ function steady(text) {
       /\b(\w+day, )?(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}\b/g,
       '<date>',
     )
+    .replace(/[+−-]?\d+(\.\d+)?\s?(B|KB|MB|GB|KiB|MiB|GiB|%)(?!\w)/g, '<amount>')
+    .replace(/\bProcess \d+/g, 'Process <id>')
+    .replace(/\/(conversations|handoffs)\/[\w.-]+/g, '/$1/<id>')
     .replace(/\bjust now\b/gi, '<age>')
 }
 

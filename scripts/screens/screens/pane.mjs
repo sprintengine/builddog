@@ -27,6 +27,8 @@ export default [
       await ui.openChat('reply')
       await openPane(ui, label)
       // The Git pane opens on the tab it was last left on.
+      // The empty browser tab takes its page's name once that has loaded.
+      if (label === 'Browser') await ui.waitFor(ui.page.getByRole('tab', { name: 'about:blank' }))
       if (label === 'Git') await ui.page.getByRole('tab', { name: 'Changes' }).first().click()
     },
     after: closeTool,

@@ -43,10 +43,10 @@ const GIT_IDENTITY = {
   GIT_COMMITTER_EMAIL: 'dev@example.com',
 }
 
-// Each commit is dated a set number of days back, so that two runs show the
-// same "3 days ago" however long each took to get here.
+// Each commit is dated the start of a day, a set number of days back, so that
+// two runs on one day show the same dates and make the same commit ids.
 export function git(cwd, daysAgo, ...args) {
-  const date = `${Math.floor(Date.now() / 1000) - daysAgo * 86_400 - 3600} +0000`
+  const date = `${(Math.floor(Date.now() / 86_400_000) - daysAgo) * 86_400} +0000`
   const dates = { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date }
   execFileSync('git', args, { cwd, stdio: 'ignore', env: { ...process.env, ...GIT_IDENTITY, ...dates } })
 }

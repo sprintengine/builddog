@@ -74,6 +74,11 @@ test('a renamed control shows in the tree, and an age or a line that only one pa
   assert.deepEqual(compareTrees(before, after), { removed: ['- button "Save"'], added: ['- button "Keep"'] })
 })
 
+test('an amount of memory does not show in the tree, and a count does', () => {
+  const [before, after] = [['- text: 230 MB\n- text: 3 agents'], ['- text: 221 MB\n- text: 4 agents']]
+  assert.deepEqual(compareTrees(before, after), { removed: ['- text: 3 agents'], added: ['- text: 4 agents'] })
+})
+
 test('a screen gets the verdict that its steps, its errors and its picture earn', () => {
   const stuck = { failures: ['l: a button never came'] }
   const good = { same: {}, changed: {}, broken: {}, noisy: {}, slipped: {}, never: stuck, mended: stuck, gone: {} }
