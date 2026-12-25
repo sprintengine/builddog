@@ -4,38 +4,24 @@ export type GitConflictBlock = {
   index: number
   startOffset: number
   endOffset: number
-  oursLabel: string
-  theirsLabel: string
   ours: string
   theirs: string
 }
 
 type MarkerMatch = {
   kind: 'start' | 'separator' | 'end'
-  label: string
   start: number
   end: number
 }
 
-const markerPattern = /^(<<<<<<<[ \t]*(.*)|=======[ \t]*|>>>>>>>[ \t]*(.*))$/gm
+const markerPattern = /^(?:<<<<<<<.*|=======[ \t]*|>>>>>>>.*)$/gm
 
 function findMarkers(content: string): MarkerMatch[] {
-  const markers: MarkerMatch[] = []
-  markerPattern.lastIndex = 0
-  let match: RegExpExecArray | null
-
-  while ((match = markerPattern.exec(content)) !== null) {
-    const text = match[1] ?? ''
-    const kind = text.startsWith('<<<<<<<') ? 'start' : text.startsWith('>>>>>>>') ? 'end' : 'separator'
-    markers.push({
-      kind,
-      label: (match[2] ?? match[3] ?? '').trim(),
-      start: match.index,
-      end: markerPattern.lastIndex,
-    })
-  }
-
-  return markers
+  return Array.from(content.matchAll(markerPattern), ({ 0: text, index }) => ({
+    kind: text.startsWith('<') ? 'start' : text.startsWith('>') ? 'end' : 'separator',
+    start: index,
+    end: index + text.length,
+  }))
 }
 
 export function parseGitConflictBlocks(content: string): GitConflictBlock[] {
@@ -52,8 +38,6 @@ export function parseGitConflictBlocks(content: string): GitConflictBlock[] {
       index: blocks.length,
       startOffset: start.start,
       endOffset: end.end,
-      oursLabel: start.label || copy.utils.gitConflictMarkers.pulledVersion,
-      theirsLabel: end.label || copy.utils.gitConflictMarkers.yourStashedChanges,
       ours: content
         .slice(start.end, separator.start)
         .replace(/^\r?\n/, '')

@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import type { ConversationThread } from '../../../shared/conversation-index'
-import { layoutHasConversation, openConversationHistory, openConversationMatch } from './conversationHistoryNavigation'
+import { openConversationHistory, openConversationMatch } from './conversationHistoryNavigation'
 import { useWorkspaceStore } from '../store/workspaceStore'
 import { revealAgentTerminalTab } from './agentTabReveal'
 import { installStudioLoopback } from '../../../../tests/studio-chat-loopback'
@@ -43,20 +43,6 @@ test('reopening history seeds the original identity and does not launch a termin
     name: 'Saved chat',
   })
   expect(openConversationHistory('missing', thread)).toBe(false)
-})
-
-test('an open agent tab is excluded from the closed-history stream', () => {
-  const layout = {
-    layout: {
-      type: 'row',
-      children: [
-        { type: 'tabset', children: [{ type: 'tab', component: 'agent', config: { agentId: 'existing-agent' } }] },
-      ],
-    },
-  }
-  expect(layoutHasConversation(layout, 'existing-agent')).toBe(true)
-  expect(layoutHasConversation(layout, 'another-agent')).toBe(false)
-  expect(layoutHasConversation(undefined, 'existing-agent')).toBe(false)
 })
 
 test('a search match in an agent the chat still has jumps to it without renaming it', async () => {

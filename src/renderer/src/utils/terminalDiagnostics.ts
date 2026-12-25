@@ -9,7 +9,6 @@ type TerminalDiagnosticsInput = {
   agentId?: string
   terminalId?: string
   kind: 'agent' | 'terminal'
-  rendererMode?: 'default' | 'webgl'
 }
 
 type TerminalDiagnosticsCounters = {
@@ -22,12 +21,6 @@ type TerminalDiagnosticsCounters = {
   inputBytes: number
   inputDispatchCount: number
   inputDispatchBytes: number
-  inputWriteCount: number
-  inputWriteBytes: number
-  inputWriteSlowCount: number
-  inputWriteErrorCount: number
-  inputWriteMaxMs: number
-  inputWriteTotalMs: number
   outputEventCount: number
   outputBytes: number
   outputWriteCount: number
@@ -39,7 +32,6 @@ type TerminalDiagnosticsCounters = {
 }
 
 const TERMINAL_DIAGNOSTIC_FLUSH_MS = 1_000
-const SLOW_TERMINAL_INPUT_WRITE_MS = 50
 const SLOW_TERMINAL_OUTPUT_WRITE_MS = 32
 
 function emptyCounters(): TerminalDiagnosticsCounters {
@@ -53,12 +45,6 @@ function emptyCounters(): TerminalDiagnosticsCounters {
     inputBytes: 0,
     inputDispatchCount: 0,
     inputDispatchBytes: 0,
-    inputWriteCount: 0,
-    inputWriteBytes: 0,
-    inputWriteSlowCount: 0,
-    inputWriteErrorCount: 0,
-    inputWriteMaxMs: 0,
-    inputWriteTotalMs: 0,
     outputEventCount: 0,
     outputBytes: 0,
     outputWriteCount: 0,
@@ -90,7 +76,6 @@ export function createTerminalDiagnostics(input: TerminalDiagnosticsInput) {
       recordContainerKeydown: (_event: KeyboardEvent) => {},
       recordInput: (_data: string) => {},
       recordInputDispatch: (_data: string) => {},
-      recordInputWrite: (_data: string, _startedAt: number, _ok: boolean) => {},
       recordOutputWrite: (_data: string, _elapsedMs: number) => {},
       recordFileLinkDrop: (_drop: TerminalFileLinkDrop) => {},
       flush: () => {},
@@ -107,7 +92,6 @@ export function createTerminalDiagnostics(input: TerminalDiagnosticsInput) {
     workspaceId: input.workspaceId,
     agentId: input.agentId,
     terminalId: input.terminalId,
-    rendererMode: input.rendererMode ?? 'default',
   }
 
   const flush = (reason: 'interval' | 'dispose' = 'interval') => {
@@ -115,37 +99,16 @@ export function createTerminalDiagnostics(input: TerminalDiagnosticsInput) {
 
     const now = performance.now()
     const elapsedMs = Math.max(now - lastFlushAt, 1)
-    const inputWriteAvgMs = counters.inputWriteCount > 0 ? counters.inputWriteTotalMs / counters.inputWriteCount : 0
-    const outputWriteAvgMs = counters.outputWriteCount > 0 ? counters.outputWriteTotalMs / counters.outputWriteCount : 0
+    const { outputWriteTotalMs, ...counts } = counters
 
     logPerfEvent(input.scope, 'terminal-profile', {
       ...commonPayload,
       reason,
       windowMs: Math.round(elapsedMs),
-      keydownCount: counters.keydownCount,
-      spaceKeydownCount: counters.spaceKeydownCount,
-      containerKeydownCount: counters.containerKeydownCount,
-      containerSpaceKeydownCount: counters.containerSpaceKeydownCount,
-      focusCount: counters.focusCount,
-      inputEventCount: counters.inputEventCount,
-      inputBytes: counters.inputBytes,
-      inputDispatchCount: counters.inputDispatchCount,
-      inputDispatchBytes: counters.inputDispatchBytes,
-      inputWriteCount: counters.inputWriteCount,
-      inputWriteBytes: counters.inputWriteBytes,
-      inputWriteSlowCount: counters.inputWriteSlowCount,
-      inputWriteErrorCount: counters.inputWriteErrorCount,
-      inputWriteAvgMs: round(inputWriteAvgMs),
-      inputWriteMaxMs: round(counters.inputWriteMaxMs),
-      outputEventCount: counters.outputEventCount,
-      outputBytes: counters.outputBytes,
-      outputBytesPerSecond: Math.round((counters.outputBytes * 1000) / elapsedMs),
-      outputWriteCount: counters.outputWriteCount,
-      outputWriteSlowCount: counters.outputWriteSlowCount,
-      outputWriteAvgMs: round(outputWriteAvgMs),
-      outputWriteMaxMs: round(counters.outputWriteMaxMs),
-      fileLinkDropNoRootCount: counters.fileLinkDropNoRootCount,
-      fileLinkDropNoRangeCount: counters.fileLinkDropNoRangeCount,
+      ...counts,
+      outputBytesPerSecond: Math.round((counts.outputBytes * 1000) / elapsedMs),
+      outputWriteAvgMs: round(counts.outputWriteCount > 0 ? outputWriteTotalMs / counts.outputWriteCount : 0),
+      outputWriteMaxMs: round(counts.outputWriteMaxMs),
     })
 
     counters = emptyCounters()
@@ -177,19 +140,6 @@ export function createTerminalDiagnostics(input: TerminalDiagnosticsInput) {
     recordInputDispatch: (data: string) => {
       counters.inputDispatchCount += 1
       counters.inputDispatchBytes += byteLength(data)
-    },
-    recordInputWrite: (data: string, startedAt: number, ok: boolean) => {
-      const elapsedMs = performance.now() - startedAt
-      counters.inputWriteCount += 1
-      counters.inputWriteBytes += byteLength(data)
-      counters.inputWriteTotalMs += elapsedMs
-      counters.inputWriteMaxMs = Math.max(counters.inputWriteMaxMs, elapsedMs)
-      if (elapsedMs >= SLOW_TERMINAL_INPUT_WRITE_MS) {
-        counters.inputWriteSlowCount += 1
-      }
-      if (!ok) {
-        counters.inputWriteErrorCount += 1
-      }
     },
     recordOutputWrite: (data: string, elapsedMs: number) => {
       const bytes = byteLength(data)

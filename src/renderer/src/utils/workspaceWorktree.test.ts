@@ -3,8 +3,6 @@ import assert from 'node:assert/strict'
 import {
   agentWorktreePaths,
   connectorMcpSettings,
-  connectorWorktreeBranch,
-  connectorWorktreeSlug,
   findHealthyWorktreeScope,
   resolveWorkspaceTerminalCwd,
   resolveWorkspaceWorktree,
@@ -134,12 +132,6 @@ test('workspaceWorktree', async () => {
   }
 
   // --- connector chats ---
-
-  // 18. Branch + slug are derived from the connector id and a unique suffix.
-  {
-    assert.equal(connectorWorktreeBranch('railway', 'a1b2c3d4'), 'connector/railway-a1b2c3d4')
-    assert.equal(connectorWorktreeSlug('railway', 'a1b2c3d4'), 'railway-a1b2c3d4')
-  }
 
   // 19. Worktree paths land under the repo's shared `.builddog-worktrees/<repo>`
   //     container (worktreeContainerPath — the single source the Worktree manager
