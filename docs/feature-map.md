@@ -2288,7 +2288,7 @@ in `src/main/agent-policy.ts`, `src/main/terminal-launch.ts`, `src/main/conversa
 `src/server/core/studio-cli-runtimes.ts`; the hosted feeds in `src/server/policy/feed-policy.ts`; extensions in
 `src/server/extensions/extension-policy.ts` and `src/server/extensions/extension-plan.ts` (the `policy_blocked`
 reason); remote control in `src/server/policy/remote-control-policy.ts` and
-`src/main/automation/tailnet/tailnet-service.ts`; the CLI version check in `src/main/cli-version-advisory-service.ts`
+`src/main/automation/tailnet/tailnet-service.ts`; the home machine in `src/server/policy/home-machine-policy.ts`; the CLI version check in `src/main/cli-version-advisory-service.ts`
 and the window's switch in `src/renderer/src/components/settings/useCliVersionChecks.ts`. What a picker offers under the
 policy of the machine that the agent will run on is `src/renderer/src/components/workspace/newWorkspace/policyCliOptions.ts`,
 with that machine's policy from `src/renderer/src/studio/machineManagedPolicy.ts`. The server CLI's `policy check`,

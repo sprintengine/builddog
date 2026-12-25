@@ -182,6 +182,7 @@ BuildDog server cannot check where they came from.
 | Key                                    | Type          | Default                      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | -------------------------------------- | ------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `limits.remoteControl.enabled`         | true or false | true                         | Whether this machine may be reached from paired desktops, phones and browsers: the tailnet gateway, sharing over Tailscale Serve, sharing a dev server, and pairing. It also decides whether this machine may connect to the desktops that it is paired with. Turning it off forgets the devices that were paired with this machine. It keeps this machine's own pairings to other desktops, so they work again when it is allowed again. |
+| `limits.homeMachine.enabled`           | true or false | true                         | Whether this machine may share settings with the person's other desktops through the home machine, in either direction. When it is false, this machine asks no other desktop for settings and sends it none, and it refuses a desktop that asks to read or write them here. The person's choice of home machine is kept, so it works again when it is allowed again.                                                                      |
 | `limits.containers.enabled`            | true or false | true                         | Whether chats may run inside a container on this machine.                                                                                                                                                                                                                                                                                                                                                                                 |
 | `limits.longLivedAgents.enabled`       | true or false | true                         | Whether dog bots, the person's long-lived agents, may be used. They also need `limits.containers.enabled`, and have a browser only where `limits.browser.enabled` allows it.                                                                                                                                                                                                                                                              |
 | `limits.longLivedAgents.workWithChats` | true or false | true                         | Whether dog bots may read, start and write to the person's other chats, on every machine that this one reaches. When it is allowed, it is still off until the person turns it on.                                                                                                                                                                                                                                                         |
@@ -197,6 +198,19 @@ browser on another computer. It forgets the browsers that were paired from one.
 A browser on the machine itself keeps working. If someone puts a proxy of their
 own in front of the server, BuildDog can only tell that a browser is elsewhere
 when the proxy sends the usual forwarding headers.
+
+Two features carry a person's settings from one machine to another, and
+`limits.homeMachine.enabled` stops only the first:
+
+- The home machine keeps a person's own desktops the same. It works between
+  desktops that are paired over the tailnet, and a desktop may be one that you
+  do not manage. The settings include the setups of the agent CLIs: their
+  instructions, skills, hooks and MCP servers, with any keys that those files
+  hold.
+- A desktop also gives its settings to the BuildDog servers that it starts
+  itself, on WSL distributions, on SSH machines and in containers, so that chats
+  there run as they do on the desktop. This goes in one direction, never reaches
+  another desktop, and goes on when the home machine is switched off.
 
 On Windows and Linux, the spellchecker downloads its dictionaries from a
 Google server the first time that it needs them. On macOS it uses the system's

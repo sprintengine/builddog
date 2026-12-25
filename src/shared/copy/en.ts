@@ -13289,6 +13289,10 @@ export const en = {
           'Remote control, which reaches this machine from paired desktops, phones and browsers over a tailnet, and reaches paired desktops from this machine.',
         remoteControlEnabled:
           'Whether the tailnet gateway, sharing over Tailscale Serve, sharing a dev server, pairing, and connections from this machine to the machines that it is paired with may be used. Turning it off also forgets the devices that were paired with this machine.',
+        homeMachine:
+          'The home machine, which is the one of a person’s paired desktops that the others share settings with.',
+        homeMachineEnabled:
+          'Whether this machine may send settings to another desktop, or take settings from one, through the home machine. The settings include the setups of the agent CLIs: their instructions, skills, hooks and MCP servers.',
         containers: 'Chats that run inside a container on this machine.',
         containersEnabled: 'Whether container chats may be used.',
         longLivedAgents: 'Dog bots, each with a chat of its own that never ends, on a computer that they share.',
@@ -14621,6 +14625,10 @@ export const en = {
         `${organization} has turned off remote control on this machine, so you can’t reach, share or pair it over Tailscale.`,
       pairedMachinesOff: (organization: string) =>
         `${organization} has turned off remote control on this machine, so it can’t connect to your other machines over Tailscale.`,
+      homeMachineOff: (organization: string) =>
+        `${organization} has turned off sharing settings with your other computers on this machine.`,
+      homeMachineOffThere: (organization: string, machine: string) =>
+        `${organization} doesn’t let ${machine} share settings with your other computers.`,
       folderNotRoots: (folder: string) =>
         `The folder ${folder} must belong to the administrator (root), and no other account may be able to change it.`,
     },

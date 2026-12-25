@@ -9,6 +9,7 @@ import {
   readHomeMachineSent,
   type HomeMachineReplaced,
   type HomeMachineState,
+  type StudioManagedPolicy,
 } from '../../../packages/studio-protocol/src/public'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { createAgentLaunchSettingsStore } from '../../main/launch-settings-store'
@@ -41,6 +42,8 @@ export type Desktop = {
   away: boolean
   /** The desktop's BuildDog is from before the home machine. */
   old: boolean
+  /** The managed policy that this desktop's BuildDog tells the others of when they connect. */
+  policy: StudioManagedPolicy | undefined
   /** What this desktop was granted by each other one, by its name; the owner's own unless a test says. */
   scopes: Map<string, string[]>
   /** The methods that this desktop asked others, in order. */
@@ -116,7 +119,7 @@ export function desktops<const N extends string>(...names: N[]): Record<N, Deskt
           throw new Error(`unexpected ${method}`)
       }
     }
-    return { supports: () => !to.old, request } as unknown as StudioClient
+    return { supports: () => !to.old, welcome: { policy: to.policy }, request } as unknown as StudioClient
   }
 
   for (const name of names) {
@@ -144,6 +147,7 @@ export function desktops<const N extends string>(...names: N[]): Record<N, Deskt
       tailnetName: name,
       away: false,
       old: false,
+      policy: undefined,
       scopes: new Map(),
       asked: [],
       onAsk: null,

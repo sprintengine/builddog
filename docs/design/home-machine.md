@@ -179,7 +179,8 @@ The home machine cannot be set that way.
 Something can wait for one of these reasons (`HomeMachineWaitingReason`):
 
 - `away`: the home machine did not answer, or its answer could not be read. It
-  carries no message, and the details are in the log.
+  carries no message then, and the details are in the log. With a message, a
+  managed policy on this desktop or on the home machine forbids the sync.
 - `needs_update`: the home machine answers, but its BuildDog has no
   `home-machine` capability.
 - `not_paired`: this desktop has no pairing of the owner's own to it.
@@ -194,6 +195,13 @@ in a toast, which opens the backup folder. One that no window was open to hear i
 held until one is, joined with any others, and the log names every file and the
 folder. There are no questions to answer.
 The phone shows the same and can choose the home machine.
+
+A managed policy can switch the home machine off (`limits.homeMachine.enabled`
+in [managed-policy.md](../managed-policy.md)). The managed desktop then syncs
+nothing, refuses every `homeMachine.*` method but `homeMachine.state`, and keeps
+the choice. Its state carries `notAllowed`, which Settings and the phone show in
+place of the controls. Another desktop whose home machine is the managed one
+reads that from the policy in its welcome, and says so under `away`.
 
 ## What this replaces
 

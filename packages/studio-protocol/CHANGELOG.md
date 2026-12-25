@@ -11,6 +11,14 @@
   family's methods, such as `StudioTerminalsMethod` (`StudioMethod` names every
   method). The wire is unchanged.
 
+### Added (a managed policy that switches the home machine off)
+
+- `HomeMachineState.notAllowed`: the desktop's managed policy does not let it
+  share settings, in words for the person. Every `homeMachine.*` method but
+  `homeMachine.state` is then refused `unavailable`.
+- `HomeMachineWaiting.message` also comes with `away` when it is the home
+  machine whose policy does this.
+
 ### Added (who turned the usage-limit resume switch on)
 
 - `UsageLimitResumeState.turnedOnHere`: `true` while the switch is on because a

@@ -94,7 +94,7 @@ export type HomeMachineNamedItem = { id: string; name: string }
 
 /** Why something waits. */
 export type HomeMachineWaitingReason =
-  /** The home machine did not answer, or, with a message, this desktop's managed policy forbids asking it. */
+  /** The home machine did not answer, or, with a message, a managed policy here or on it forbids asking it. */
   | 'away'
   /** The home machine answers, but its BuildDog is too old to be one. */
   | 'needs_update'
@@ -140,6 +140,12 @@ export type HomeMachineState = {
   lastSyncedAt: number | null
   /** The desktops that can be chosen: this one, and each one that it is paired with as the owner's own. */
   candidates: HomeMachineCandidate[]
+  /**
+   * This desktop's managed policy does not let it share settings, in words for
+   * the person. Nothing syncs and every other method is refused, and the choice
+   * above is kept for when it is allowed again.
+   */
+  notAllowed?: string
 }
 
 /** What one sync wrote over here, each kept first in the backup folder. */

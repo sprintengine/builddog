@@ -28,6 +28,7 @@ import { sendUpload } from '../../main/environments/container/container-extensio
 import { copy } from '../../shared/copy'
 import { tailnetDeviceIsOwners } from '../../shared/tailnet'
 import { compareItem, NO_BASE, type Base, type Checksum } from './compare'
+import { homeMachineRefusal, peerHomeMachineRefusal } from '../policy/home-machine-policy'
 import { pairedMachinesRefusal } from '../policy/remote-control-policy'
 import { createHomeMachineStore } from './home-store'
 import { covers, isKnownItem, itemName, setupFileOf, type ItemSnapshot, type MachineItems } from './items'
@@ -126,6 +127,8 @@ const MAX_ROUNDS = 5
 
 /** The home machine could not be asked, or gave no answer that reads. */
 class HomeAway extends Error {}
+/** The home machine's own managed policy does not let it share settings. The message says so in words for the person. */
+class HomeNotAllowed extends Error {}
 /** The home machine answers, but its BuildDog does not know what a home machine is. */
 class HomeOutdated extends Error {}
 /** The choice changed, or this desktop stopped taking part, while a sync ran. */
@@ -241,6 +244,8 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
     const here = choice?.environmentId === selfId()
     const active = choice !== null && (here || takesPart)
     const waits = active ? (waiting ?? []) : []
+    const refusal = homeMachineRefusal()
+    // `start` and `look` do nothing under the policy, so nothing is up to date and nothing waits.
     return {
       home: choice ? { ...choice, here } : null,
       takesPart: here || takesPart,
@@ -248,6 +253,7 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
       waiting: waits,
       lastSyncedAt: here ? null : lastSyncedAt,
       candidates: found,
+      ...(refusal ? { upToDate: false, waiting: [], notAllowed: refusal } : {}),
     }
   }
 
@@ -325,12 +331,18 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
     work: (client: StudioClient) => Promise<T>,
     timeoutMs?: number,
   ): Promise<T> => {
-    // The mesh passes on only the words of an error, so what the machine supports comes back as an answer.
+    const refusal = homeMachineRefusal()
+    if (refusal) throw new HomeAway(refusal)
+    // The mesh passes on only the words of an error, so what the machine supports and allows comes back as an answer.
     const answer = await options
       .peers()
       .ask(
         peer.id,
-        async (client) => (client.supports(STUDIO_HOME_MACHINE_CAPABILITY) ? { value: await work(client) } : null),
+        async (client): Promise<{ value: T } | { notAllowed: string } | null> => {
+          if (!client.supports(STUDIO_HOME_MACHINE_CAPABILITY)) return null
+          const notAllowed = peerHomeMachineRefusal(client.welcome.policy, peer.machineName)
+          return notAllowed ? { notAllowed } : { value: await work(client) }
+        },
         timeoutMs,
       )
       .catch((error: unknown) => {
@@ -338,6 +350,7 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
       })
     // not-copy: only the log has this. The window has words of its own for `needs_update`.
     if (!answer) throw new HomeOutdated(`${peer.machineName} does not support ${STUDIO_HOME_MACHINE_CAPABILITY}`)
+    if ('notAllowed' in answer) throw new HomeNotAllowed(answer.notAllowed)
     return answer.value
   }
 
@@ -632,8 +645,10 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
       if (error instanceof SyncStopped) return !stopped
       const message = errorMessage(error)
       options.log?.(message)
-      const reason = error instanceof HomeAway ? 'away' : error instanceof HomeOutdated ? 'needs_update' : null
-      const refusal = reason === 'away' ? pairedMachinesRefusal() : null
+      const notAllowed = error instanceof HomeNotAllowed
+      const reason =
+        error instanceof HomeAway || notAllowed ? 'away' : error instanceof HomeOutdated ? 'needs_update' : null
+      const refusal = notAllowed ? message : reason === 'away' ? pairedMachinesRefusal() : null
       waiting = reason
         ? [waitingFor(reason, unsent(await items.snapshot()), refusal ? { message: refusal } : {})]
         : [waitingFor('cannot_write', [], { message })]
@@ -665,6 +680,7 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
   }
 
   const look = async (): Promise<void> => {
+    if (homeMachineRefusal()) return
     await store.load()
     if (stopped || !store.read().choice) return
     try {
@@ -738,6 +754,7 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
       return () => replaced.delete(listener)
     },
     start() {
+      if (homeMachineRefusal()) return
       stops.push(
         options.peers().onReached((connectionId) => {
           const peer = ownersPeers().find((each) => each.id === connectionId)

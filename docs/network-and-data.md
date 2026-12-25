@@ -168,7 +168,9 @@ for them. Each goes only where the person pointed it.
   settings with it and copies what changed, in both directions. That covers
   the person's preferences and the setup files of the agent CLIs:
   instructions, skills, hooks and MCP servers, with any keys that those files
-  hold. Each desktop has a switch to keep its own settings.
+  hold. Each desktop has a switch to keep its own settings. Policy:
+  `limits.homeMachine.enabled: false` stops it in both directions on the managed
+  machine.
 - **Moving a chat to another machine.** When the person moves a chat to another
   of their paired machines, its transcript, its pictures and its git work go to
   that machine.

@@ -88,7 +88,7 @@ export function showHomeMachineReplacedToast(replaced: HomeMachineReplaced, desk
 /** Suggest choosing a home machine, once ever, and take the toast down when one is chosen. */
 export function suggestHomeMachine(state: HomeMachineState): void {
   const { dismissToast } = useToastStore.getState()
-  if (state.home) return dismissToast(SUGGESTION)
+  if (state.home || state.notAllowed) return dismissToast(SUGGESTION)
   const store = useWorkspaceStore.getState()
   if (store.appSettings.homeMachineSuggested || !state.takesPart || !state.candidates.some((each) => !each.here)) return
   store.markHomeMachineSuggested()

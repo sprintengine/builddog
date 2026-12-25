@@ -57,6 +57,7 @@ const EXAMPLE_VALUES: Readonly<Record<string, unknown>> = {
   'limits.extensions.allowWorkers': false,
   'limits.extensions.autoUpdate': true,
   'limits.remoteControl.enabled': false,
+  'limits.homeMachine.enabled': false,
   'limits.containers.enabled': false,
   'limits.longLivedAgents.enabled': false,
   'limits.longLivedAgents.workWithChats': false,

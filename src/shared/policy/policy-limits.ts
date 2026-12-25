@@ -15,6 +15,7 @@ export type PolicyFeature =
   | 'updates'
   | 'extensions'
   | 'remoteControl'
+  | 'homeMachine'
   | 'containers'
   | 'longLivedAgents'
   | 'browser'
