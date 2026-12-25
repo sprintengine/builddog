@@ -31,6 +31,7 @@
 // says about itself.
 
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 import type { ModuleFocusTabInput } from './workspace-tabs'
 import type { SurfaceChatQuoted, SurfaceChatShown } from '../../../../packages/surface-reader/src/session'
 import type { JsonValue } from '../../../../packages/extension-sdk/src/json-value'
@@ -329,7 +330,7 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
     try {
       answer(id, { result: await carryOut(method, params) })
     } catch (error) {
-      answer(id, { code: 'invalid_params', message: error instanceof Error ? error.message : String(error) })
+      answer(id, { code: 'invalid_params', message: errorMessage(error) })
     }
   }
 
@@ -382,7 +383,7 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
       } else if (message.kind === 'req' && id !== null && typeof message.method === 'string') {
         waiting.add(id)
         void request(id, message.method, message.params).catch((error: unknown) =>
-          answer(id, { code: 'unavailable', message: error instanceof Error ? error.message : String(error) }),
+          answer(id, { code: 'unavailable', message: errorMessage(error) }),
         )
       } else if (message.kind === 'cancel' && id !== null) {
         if (waiting.has(id)) cancelled.add(id)

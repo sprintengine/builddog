@@ -8,6 +8,7 @@ import {
 } from '../../../../packages/extension-sdk/src/extension-manifest'
 import type { ExtensionCommandContext } from '../../../../packages/extension-sdk/src/index'
 import type { ExtensionManifestView } from '../../../shared/modules/manifest'
+import { errorMessage } from '../../../shared/errors'
 import { runAppCommand } from '../commands/appCommandRunner'
 import { getCommandDefinition } from '../commands/commandRegistry'
 import type { RendererHost } from './renderer-host'
@@ -246,7 +247,7 @@ async function runReplacement(replacement: ExtensionReplacement, runBuiltIn: () 
       clearTimeout(timer)
     } else builtIn(`did not run: ${answer.message}`)
   } catch (error) {
-    builtIn(`failed: ${error instanceof Error ? error.message : String(error)}`)
+    builtIn(`failed: ${errorMessage(error)}`)
   } finally {
     clearTimeout(forget)
     inFlight.delete(token)

@@ -1,4 +1,5 @@
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 import type { ExtensionCommandContext } from '../../../../packages/extension-sdk/src/index'
 import type { CapabilityManifest, ExtensionContributionsResult } from '../../../shared/modules/manifest'
 import { sanitizeEntryMessage } from '../../../shared/modules/entry-messages'
@@ -460,7 +461,9 @@ function registerContributions(
     const Glyph = item.icon ? extensionGlyph(item.icon) : null
     // Always the extension's name, whatever the author's words, so an item
     // never passes for one of Studio's own.
-    const tooltip = item.tooltip ? `${item.tooltip}, from ${extension.name}` : extension.name
+    const tooltip = item.tooltip
+      ? copy.modules.extensionContributions.tooltipFrom(item.tooltip, extension.name)
+      : extension.name
     const label = (
       <>
         {Glyph ? <Glyph className="icon-sm" /> : null}
@@ -576,7 +579,7 @@ export function loadExtensionContributions(
       loaded.push(entry.manifest)
     } catch (error) {
       forgetExtensionReplacements(entry.id)
-      recordError(entry.id, error instanceof Error ? error.message : String(error))
+      recordError(entry.id, errorMessage(error))
     }
   }
   return loaded

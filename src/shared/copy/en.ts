@@ -6507,6 +6507,7 @@ export const en = {
     },
     // src/renderer/src/modules/extension-contributions.tsx
     extensionContributions: {
+      tooltipFrom: (tooltip: string, extension: string) => `${tooltip}, from ${extension}`,
       notAvailableHere: (title: unknown) => `${title} is not available here.`,
       didNotRun: (title: unknown) => `${title} did not run.`,
       theExtensionsContributionsCouldNot: 'Couldn’t add what this extension provides.',
@@ -6529,6 +6530,8 @@ export const en = {
     },
     // src/renderer/src/modules/ModuleContributionBoundary.tsx
     moduleContributionBoundary: {
+      couldNotBeDrawn: 'The contribution failed to render.',
+      crashed: (surface: string, message: string) => `${surface} crashed: ${message}`,
       hitAProblemAndStopped: (label: unknown) => `${label} hit a problem and stopped.`,
       from: (moduleId: unknown) => `From ${moduleId}`,
       tryAgain: 'Try again',
