@@ -93,8 +93,8 @@ export type ConversationPullRequestToolsDeps = {
       pin?: PullRequestCheckoutPin,
     ): Promise<CreatePullRequestOutcome>
   }
-  /** The engine this machine's settings draft with; null when text generation is off or no CLI can. */
-  draftEngine(): PullRequestDraftEngine | null
+  /** The engine this machine's settings draft with, or why there is none: it is off, or no CLI here can. */
+  draftEngine(): PullRequestDraftEngine | 'off' | 'no-cli'
   generate(request: PullRequestTextRequest): Promise<PullRequestTextResult>
   /** Record the pull request as the chat's, as the shell's "Create PR" records it (`pullRequests.link`). */
   link(input: {
@@ -253,11 +253,14 @@ export function createConversationPullRequests(deps: ConversationPullRequestTool
       const chat = checkout(key)
       if (isChatPullRequestRefusal(chat)) return chat
       const engine = deps.draftEngine()
-      if (!engine)
+      if (engine === 'off' || engine === 'no-cli')
         return {
           ok: false,
           code: 'text_generation_off',
-          message: copy.main.automation.conversationPullRequestTools.textGenerationIsOffOn,
+          message:
+            engine === 'off'
+              ? copy.main.automation.conversationPullRequestTools.textGenerationIsOffOn
+              : copy.main.automation.conversationPullRequestTools.noAgentHereCanWrite,
         }
       const result = await drafts.run(
         draftId === null ? null : draftKey(caller, key, draftId),

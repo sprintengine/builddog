@@ -57,7 +57,7 @@ function fakeCreation(options: { engine?: boolean; recorded?: boolean } = {}) {
     },
     draftEngine: () =>
       options.engine === false
-        ? null
+        ? 'off'
         : { engine: { cli: 'claude-code', model: '' }, writingStyle: 'repository' as never },
     generate: async () => ({ ok: true, value: { title: 'feat: marks', body: 'Body' }, ms: 1 }),
     link: async (input) => {

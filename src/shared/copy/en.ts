@@ -3959,6 +3959,8 @@ export const en = {
         thatChatHasNoFolder: 'That chat has no folder here.',
         textGenerationIsOffOn:
           'Text generation is off on this machine (Settings → Agents → Text generation), so write the title and description yourself.',
+        noAgentHereCanWrite:
+          'BuildDog needs Claude Code or Codex on this machine to write these for you, so write the title and description yourself.',
         thePullRequestIsOpen: (url: unknown, message: unknown) =>
           `The pull request is open (${url}), but it could not be recorded: ${message}`,
         mustBeANonEmpty: (key: unknown) => `"${key}" must be a non-empty string.`,
@@ -18842,6 +18844,7 @@ export const en = {
             moreActions: 'More actions',
             checkForUpdates: 'Check for updates',
             openOnGitHub: 'Open on GitHub',
+            openInBrowser: 'Open in browser',
             removeSource: 'Remove source',
             updateAvailable: 'An update is available. Sync to get it.',
             upToDate: 'This source is up to date.',
@@ -18940,6 +18943,7 @@ export const en = {
             hooksRunOnYourMachine:
               'This plugin has hooks, which are commands that run while the agent works. Nobody has checked them, so they won’t be installed.',
             openOnGitHub: 'Open on GitHub',
+            openInBrowser: 'Open in browser',
             remove: (name: unknown) => `Remove ${name}`,
             install: (name: unknown) => `Install ${name}`,
             remove2: (value: unknown) => `Remove ${value}`,

@@ -16,6 +16,7 @@ import {
   resolveCliReasoning,
   resolveTemplateAgentCli,
   selectAgentCliCatalog,
+  shownCliVersion,
   withoutUnkeyedRuntimes,
 } from './cliRuntimeOptions'
 import type { AgentCliAvailabilityMap, PluginCatalogEntry } from '../../../../../shared/workspace'
@@ -835,4 +836,9 @@ test('an agent that the person added is a chat option here, and has no place in 
       ['acp-far', 'Far tool'],
     ],
   )
+})
+
+test('the bare shell shows no version, whatever its sh answered, and an agent shows its own', () => {
+  assert.equal(shownCliVersion('generic-shell', '/usr/bin/sh: 0: Illegal option --'), null)
+  assert.equal(shownCliVersion('codex', 'codex-cli 1.2.3'), 'codex-cli 1.2.3')
 })

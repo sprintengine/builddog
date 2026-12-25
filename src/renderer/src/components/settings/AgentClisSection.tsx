@@ -31,6 +31,7 @@ import {
   cliRuntimeForPlugin,
   cliRuntimeOnMachine,
   orderInstalledPlugins,
+  shownCliVersion,
 } from '../workspace/newWorkspace/cliRuntimeOptions'
 import { orderInstalledFirst, type AgentsMachine, type MachineCliAvailability } from './agentsMachine'
 import { CliInstallControl } from './CliInstallControl'
@@ -47,13 +48,6 @@ import { windowChatServices } from '../panels/agentChat/windowChat'
 import type { ConversationSecretStatusResult } from '../../../../shared/electron-api'
 import { copy as appCopy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
-
-// The bare shell runtime is the machine's own `sh`, not a CLI this app
-// installs or updates. Asked `--version`, bash answers with its whole banner
-// ("GNU bash, version 3.2.57(1)-release (arm64-apple-…") and other shells
-// with whatever they print, so its row names the binary and leaves the
-// version slot empty rather than showing a sentence in it.
-const BARE_SHELL_CLI = 'generic-shell'
 
 // Row inputs hold an identifier (a command, a model id, a key), so they are
 // mono; sized to the standard 240px row measure rather than stretched to the
@@ -465,7 +459,7 @@ export function AgentClisSection({
                   // likely-installed CLI into the background.
                   recessed={state.health === 'missing'}
                   name={plugin.displayName}
-                  version={plugin.id === BARE_SHELL_CLI ? null : state.version}
+                  version={shownCliVersion(plugin.id, state.version)}
                   stateLine={
                     <>
                       <CliProviderStateLine
