@@ -574,6 +574,101 @@ test('a line that goes silent is made again at once, though its own close is nev
   assert.deepEqual(states, ['open', 'reconnecting', 'open'])
 })
 
+// A line that goes silent while something waits for an answer. The clock is
+// faked, so a slow machine cannot make a healthy line look dead; the frames
+// still cross in the event loop's own turns, which `turns` hands them.
+
+const turns = async (done: () => boolean, what: string) => {
+  for (let tries = 0; !done() && tries < 5_000; tries++) await new Promise((resolve) => setImmediate(resolve))
+  assert.ok(done(), `waited for ${what}`)
+}
+
+/** A client on the default heartbeat, its clock faked, and every frame of `held` kept back from it. */
+async function clocked(options: Partial<ConnectOptions> = {}) {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  cleanups.push(() => void vi.useRealTimers())
+  const slow = { held: false }
+  const target = window({
+    rewrite: (frame) => (slow.held && frame.t === 'res' && String(frame.id).startsWith('r') ? { t: 'held' } : frame),
+  })
+  let client: StudioClient | null = null
+  void connected(target, options).then((value) => (client = value))
+  for (let tries = 0; client === null && tries < 200; tries++) {
+    vi.advanceTimersByTime(1)
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+  assert.ok(client)
+  const pings = () => target.sent.filter((frame) => frame.t === 'req' && frame.method === 'server.ping').length
+  return { target, slow, client: client as StudioClient, pings }
+}
+
+test('a request that a silent line leaves waiting gets the line replaced after 13 s, not at the end of a quiet spell', async () => {
+  const { target, client, pings } = await clocked()
+  target.silence()
+  const answered = client.request('server.info', {})
+  await turns(() => target.sent.some((frame) => frame.method === 'server.info'), 'the request')
+  vi.advanceTimersByTime(2_900)
+  assert.equal(pings(), 0)
+  vi.advanceTimersByTime(100)
+  await turns(() => pings() === 1, 'the early ping')
+  vi.advanceTimersByTime(9_900)
+  assert.equal(client.state, 'open', 'the ping has its whole time')
+  vi.advanceTimersByTime(100)
+  assert.equal(client.state, 'reconnecting')
+  vi.advanceTimersByTime(1_000)
+  await turns(() => client.state === 'open', 'the new connection')
+  await answered
+  assert.equal(target.tickets.length, 2)
+
+  // Silent again within minutes: the line may only be slow, so this time it
+  // has the whole quiet spell and its ping, and cannot be cut short in turn.
+  target.silence()
+  void client.request('server.info', {}).catch(() => undefined)
+  vi.advanceTimersByTime(29_000)
+  assert.equal(client.state, 'open')
+  vi.advanceTimersByTime(12_000)
+  assert.equal(client.state, 'reconnecting')
+})
+
+test('a request that is only slow is pinged once, and its connection stays', async () => {
+  const { target, slow, client, pings } = await clocked()
+  slow.held = true
+  void client.request('server.info', {}).catch(() => undefined)
+  await turns(() => target.sent.some((frame) => frame.method === 'server.info'), 'the request')
+  vi.advanceTimersByTime(3_000)
+  await turns(() => pings() === 1, 'the early ping')
+  // The ping's answer crosses.
+  for (let turn = 0; turn < 50; turn++) await new Promise((resolve) => setImmediate(resolve))
+  vi.advanceTimersByTime(25_000)
+  assert.equal(pings(), 1)
+  assert.equal(client.state, 'open')
+  assert.equal(target.tickets.length, 1)
+})
+
+test('a long request still going out does not get its line pinged early', async () => {
+  const { target, client, pings } = await clocked()
+  target.silence()
+  void client
+    .request('uploads.append', { uploadId: 'u', offset: 0, dataBase64: 'A'.repeat(200_000) })
+    .catch(() => undefined)
+  void client.request('server.info', {}).catch(() => undefined)
+  vi.advanceTimersByTime(20_000)
+  await turns(() => target.sent.some((frame) => frame.method === 'server.info'), 'the request')
+  assert.equal(pings(), 0)
+  assert.equal(client.state, 'open')
+})
+
+test('a wake’s ping can be given less time than the heartbeat’s', async () => {
+  const { target, client, pings } = await clocked({ heartbeat: { wakeTimeoutMs: 5_000 } })
+  target.silence()
+  client.wake()
+  await turns(() => pings() === 1, 'the wake’s ping')
+  vi.advanceTimersByTime(4_900)
+  assert.equal(target.tickets.length, 1)
+  vi.advanceTimersByTime(100)
+  await turns(() => target.tickets.length === 2, 'the line given up')
+})
+
 test('a server restarted on another port is found again by the next ticket, and its streams resume', async () => {
   const target = window()
   const client = await connected(target)
