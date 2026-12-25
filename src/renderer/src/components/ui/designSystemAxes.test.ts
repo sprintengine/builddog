@@ -212,19 +212,9 @@ test('designSystemAxes', async () => {
       // became the kit's `KbdChord` — the drift its own spec had recorded.
       'components/ui': 1,
     },
-    // `utils/highlight.ts` is 14 of the 17: per-language terminal highlight rings,
-    // each a tuned inset glow in the language's own hue. They are content colour
-    // rather than surface elevation, and they have no token because the system
-    // does not ship a language palette — recorded here rather than allowlisted,
-    // so they stay visible as a debt with a known reason.
-    shadow: {
-      utils: 14,
-      // 3 → 2 when the agent composer's nested engine flyout gave up its
-      // hardcoded `0 18px 50px rgba(0,0,0,0.55)` for the shared floating chrome.
-      // The two that remained were inset hairlines, not elevation;
-      // 2 → 1 when the title bar's spawn split-button was deleted with its
-      // frame. Locked in rather than left as headroom.
-    },
+    // 14 → 0 when the highlight swatches gave up the glow and icon-rail shadows
+    // that no row wore. Locked in rather than left as headroom.
+    shadow: {},
     // 18 → 16 and backlog 1 → 0 when the overlay shells took their layer from the
     // `--z-*` tokens: the overlay dialogs gave up `z-50`, and the
     // agent composer's nested engine flyout named the popover
