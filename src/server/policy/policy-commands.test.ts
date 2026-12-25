@@ -12,7 +12,7 @@ import {
   runPolicyTemplates,
   type PolicyCheckDeps,
 } from './policy-commands'
-import { ManagedPolicyError, policyFingerprint, type MachinePolicy } from './policy-source'
+import { ManagedPolicyError, policyFingerprint, readMachinePolicy, type MachinePolicy } from './policy-source'
 import { validateManagedPolicy } from '../../shared/policy/policy-validate'
 
 function collect(): { lines: string[]; line: (text: string) => void } {
@@ -144,6 +144,31 @@ test('policy show says when nothing runs, and fails on a policy that would stop 
     1,
   )
   assert.match(broken.lines.join('\n'), /will not start/u)
+})
+
+test('policy show finds no policy in a registry key that holds only empty keys', async () => {
+  const key = 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\BuildDog\\limits'
+  const output = collect()
+  const code = await runPolicyShow(['/data'], output, {
+    readPolicy: () =>
+      readMachinePolicy({
+        platform: 'win32',
+        inspect: async () => null,
+        readText: async () => '',
+        run: async () => ({ code: 0, stdout: `\r\n${key}\r\n\r\n` }),
+        userName: () => 'dev',
+      }),
+    holder: () => null,
+    loaded: async () => null,
+  })
+  assert.equal(code, 0)
+  const without = collect()
+  await runPolicyShow(['/data'], without, {
+    readPolicy: async () => ({ state: 'unmanaged' }),
+    holder: () => null,
+    loaded: async () => null,
+  })
+  assert.deepEqual(output.lines, without.lines)
 })
 
 test('policy show looks in the desktop app’s data folder and the server’s', () => {

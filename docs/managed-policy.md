@@ -62,6 +62,12 @@ The registry holds the policy as a tree:
   such as `limits\agents\env\claude-code`, with one `REG_SZ` value for each
   variable.
 
+To withdraw the policy, remove its values. Group Policy can leave the key
+`BuildDog` behind, with empty keys below it. BuildDog treats a key that holds no
+value anywhere as no policy, and starts as it does on a machine that you do not
+manage. A single value that is left anywhere below the key still counts as a
+policy, and BuildDog does not start when that policy is not complete.
+
 ### Linux
 
 Write the policy as JSON to `/etc/builddog/policy.json`. The file must belong

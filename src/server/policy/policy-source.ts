@@ -73,8 +73,8 @@ export type PolicySourceDeps = {
   /** The facts about a path without following a link, or null when there is nothing there. */
   inspect: (path: string) => Promise<FileFacts | null>
   readText: (path: string) => Promise<string>
-  /** Run a program and give back what it printed, or null when it exited with an error. */
-  run: (file: string, args: readonly string[]) => Promise<{ code: number; stdout: string }>
+  /** Run a program and give back its exit code and what it printed. */
+  run: (file: string, args: readonly string[]) => Promise<{ code: number; stdout: string; stderr?: string }>
   /** The signed-in user's short name, for a macOS profile installed for that user. */
   userName: () => string
   /**
@@ -110,9 +110,9 @@ export function nodePolicySourceDeps(options: { packaged: boolean; env?: NodeJS.
           file,
           [...args],
           { encoding: 'utf8', windowsHide: true, maxBuffer: 4 * 1024 * 1024, timeout: RUN_TIMEOUT_MS },
-          (error, stdout) => {
+          (error, stdout, stderr) => {
             const code = error ? (typeof error.code === 'number' ? error.code : 1) : 0
-            resolve({ code, stdout: stdout ?? '' })
+            resolve({ code, stdout: stdout ?? '', stderr: stderr ?? '' })
           },
         )
         // PowerShell can wait for the end of its input before it exits.
@@ -266,11 +266,41 @@ function regExePath(): string {
   return win32.join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'reg.exe')
 }
 
+/** A line that names the policy's key or a key below it, as both readers print one. */
+const POLICY_KEY_LINE = /^HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\BuildDog(?:\\|$)/iu
+/** The default value of a key where none is set, such as `(Default)    REG_SZ    (value not set)`. Windows translates both. */
+const UNSET_DEFAULT_LINE = /^ {4}\([^)]+\) {4}REG_SZ {4}\([^)]+\)$/u
+
+/**
+ * What a reader's output says of a key that may hold no policy. Group Policy
+ * can leave the key behind, with empty keys below it, when a policy is
+ * withdrawn.
+ *
+ * - `empty`: it names at least one key and prints nothing else.
+ * - `unset-default`: the only other lines look like a default value that is
+ *   not set. Text that someone wrote can look the same.
+ * - `values`: anything else, which includes a line that `parseRegQuery` cannot
+ *   read. The key then holds a policy, and is checked as one.
+ */
+function whatKeyHolds(output: string): 'empty' | 'unset-default' | 'values' {
+  const lines = output.split(/\r?\n/u).filter((line) => line.trim() !== '')
+  const others = lines.filter((line) => !POLICY_KEY_LINE.test(line))
+  if (others.length === 0) return lines.length > 0 ? 'empty' : 'values'
+  return others.every((line) => UNSET_DEFAULT_LINE.test(line.trimEnd())) ? 'unset-default' : 'values'
+}
+
 async function readWindowsRegistry(deps: PolicySourceDeps): Promise<MachinePolicy> {
   const location = POLICY_REGISTRY_KEY
   const queried = await deps.run(regExePath(), ['query', location, '/s', '/reg:64'])
   let output = queried.stdout
-  if (queried.code !== 0 || !/^HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\BuildDog/imu.test(output)) {
+  const listsKey = queried.code === 0 && /^HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\BuildDog/imu.test(output)
+  const holds = whatKeyHolds(output)
+  if (listsKey && holds === 'empty' && !queried.stderr?.trim()) return { state: 'unmanaged' }
+  // PowerShell decides where reg.exe leaves a doubt: it failed, it complained
+  // about a key, or it printed a default value that may not be set. It decides
+  // for a key with nothing at all in it as well, for which reg.exe prints
+  // no line that names the key.
+  if (!listsKey || holds !== 'values') {
     // reg.exe exits with 1 when the key does not exist, and also when it
     // fails. The machine is unmanaged only when reg.exe can list the key's
     // parent and the key is not in the list.
@@ -283,6 +313,7 @@ async function readWindowsRegistry(deps: PolicySourceDeps): Promise<MachinePolic
     if (second.state === 'absent') return { state: 'unmanaged' }
     if (second.state === 'failed') return refuse(location, copy.server.policy.unreadable(queried.stdout.trim()))
     output = second.output
+    if (whatKeyHolds(output) === 'empty') return { state: 'unmanaged' }
   }
   const tree = parseRegQuery(output, location)
   return managed(registryToPolicy(tree, MANAGED_POLICY_SCHEMA), { kind: 'windows-registry', location })
