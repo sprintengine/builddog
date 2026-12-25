@@ -23,6 +23,12 @@ adoptExtensionsDouble(() => (window as unknown as { api?: object }).api)
 vi.mock('../../studio/agentSettings', () => import('../../studio/agentSettings.double'))
 const { agentSettingsDouble } = await import('../../studio/agentSettings.double')
 
+const managed = vi.hoisted(() => ({ policy: null as unknown }))
+vi.mock('../../studio/managedPolicy', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../studio/managedPolicy')>()),
+  useManagedPolicy: () => (managed.policy ? { policy: managed.policy, organization: 'Acme', supportUrl: null } : null),
+}))
+
 let listing: HostsListResult
 let appUpdate: AppUpdateState
 // What a WSL machine's list reads back; nothing unless a case says so.
@@ -137,6 +143,7 @@ let root: Root
 let host: HTMLDivElement
 
 beforeEach(() => {
+  managed.policy = null
   rememberAgentsMachine('local')
   wslAvailability = {}
   detectInputs.length = 0
@@ -266,6 +273,20 @@ test('Re-check asks main to detect every machine again, then reads both lists ba
   expect(detectInputs.every((input) => !(input as { force?: boolean }).force)).toBe(true)
   // The models too, once the CLIs have been found again.
   expect(discoverInputs.some((input) => input.force === true)).toBe(true)
+})
+
+test('a policy that locks the version check off shows no update, and Re-check forces no comparison', async () => {
+  managed.policy = { settings: { checkCliVersions: { value: false, locked: true } } }
+  // What the person chose earlier, and what was found then, are both still here.
+  useWorkspaceStore.setState({ checkCliVersions: true, cliVersionAdvisories: BEHIND })
+  await act(async () => root.render(<Panel initialTab="agents" />))
+  await settle()
+  expect(navBadge('agents')).toBe(null)
+  expect(Array.from(host.querySelectorAll('button')).some((button) => button.textContent === 'Update now')).toBe(false)
+
+  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Re-check every CLI now"]')!.click())
+  await settle()
+  expect(advisoryInputs.at(-1)).toEqual({ detect: true })
 })
 
 test('a dismissed CLI update loses every badge but keeps its Update button', async () => {

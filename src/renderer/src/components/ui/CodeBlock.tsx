@@ -91,14 +91,46 @@ const TokenLine = memo(function TokenLine({ line }: { line: CodeLine }) {
   )
 })
 
-function HighlightedSource({ code, language, streaming }: { code: string; language: string; streaming?: boolean }) {
+/** Coloured lines, then the text after them, which has no colours yet. */
+function SourceLines({ lines, rest }: { lines: CodeLine[]; rest: string }) {
+  return (
+    <code>
+      {lines.map((line, index) => (
+        <React.Fragment key={index}>
+          <TokenLine line={line} />
+          {index < lines.length - 1 ? '\n' : null}
+        </React.Fragment>
+      ))}
+      {rest}
+    </code>
+  )
+}
+
+/** Where the first `lines` lines of `code` end, or the end of the code when it has no more. */
+function endOfLines(code: string, lines: number): number {
+  let end = -1
+  for (let line = 0; line < lines; line++) {
+    end = code.indexOf('\n', end + 1)
+    if (end < 0) return code.length
+  }
+  return end
+}
+
+type SourceProps = {
+  code: string
+  streaming?: boolean
+  /** How many lines to colour; the rest is drawn as plain text. All of them when unset. */
+  colouredLines?: number
+}
+
+function HighlightedSource({ code, language, streaming, colouredLines }: SourceProps & { language: string }) {
   // An extension's language arriving (or leaving) after the block was drawn
   // draws it again in that language.
   useSyncExternalStore(subscribeContributedSyntaxes, contributedSyntaxesVersion, contributedSyntaxesVersion)
   const normalized = normalizeCodeLanguage(language)
   if (normalized && isContributedLanguage(normalized))
-    return <ContributedSource code={code} language={normalized} streaming={streaming} />
-  return <BundledSource code={code} normalized={normalized} streaming={streaming} />
+    return <ContributedSource code={code} language={normalized} streaming={streaming} colouredLines={colouredLines} />
+  return <BundledSource code={code} normalized={normalized} streaming={streaming} colouredLines={colouredLines} />
 }
 
 /**
@@ -106,7 +138,7 @@ function HighlightedSource({ code, language, streaming }: { code: string; langua
  * then coloured; plain for good if its grammar failed. Tokenized once the
  * block is complete, never on the window's thread.
  */
-function ContributedSource({ code, language, streaming }: { code: string; language: string; streaming?: boolean }) {
+function ContributedSource({ code, language, streaming, colouredLines }: SourceProps & { language: string }) {
   const [lines, setLines] = useState<{ code: string; lines: CodeLine[] } | null>(null)
   useEffect(() => {
     if (streaming) return
@@ -124,27 +156,11 @@ function ContributedSource({ code, language, streaming }: { code: string; langua
     }
   }, [code, language, streaming])
   if (!lines || lines.code !== code) return <code>{code}</code>
-  return (
-    <code>
-      {lines.lines.map((line, index) => (
-        <React.Fragment key={index}>
-          <TokenLine line={line} />
-          {index < lines.lines.length - 1 ? '\n' : null}
-        </React.Fragment>
-      ))}
-    </code>
-  )
+  if (colouredLines === undefined) return <SourceLines lines={lines.lines} rest="" />
+  return <SourceLines lines={lines.lines.slice(0, colouredLines)} rest={code.slice(endOfLines(code, colouredLines))} />
 }
 
-function BundledSource({
-  code,
-  normalized,
-  streaming,
-}: {
-  code: string
-  normalized: string | null
-  streaming?: boolean
-}) {
+function BundledSource({ code, normalized, streaming, colouredLines }: SourceProps & { normalized: string | null }) {
   const tokenizer = useRef<{ language: string; value: IncrementalCodeTokenizer } | null>(null)
   const [ready, setReady] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
@@ -166,26 +182,19 @@ function BundledSource({
     }
   }, [normalized])
   if (!normalized || failed) return <code>{code}</code>
-  const cached = !streaming ? cachedCodeLines(normalized, code) : undefined
+  const end = colouredLines === undefined ? code.length : endOfLines(code, colouredLines)
+  const head = code.slice(0, end)
+  const cached = !streaming ? cachedCodeLines(normalized, head) : undefined
   const current = tokenizer.current
   const lines =
-    cached ?? (ready === normalized && current?.language === normalized ? current.value.update(code, !streaming) : null)
+    cached ?? (ready === normalized && current?.language === normalized ? current.value.update(head, !streaming) : null)
   if (!lines)
     return (
       <code aria-busy="true" style={{ visibility: 'hidden' }}>
         {code}
       </code>
     )
-  return (
-    <code>
-      {lines.map((line, index) => (
-        <React.Fragment key={index}>
-          <TokenLine line={line} />
-          {index < lines.length - 1 ? '\n' : null}
-        </React.Fragment>
-      ))}
-    </code>
-  )
+  return <SourceLines lines={lines} rest={code.slice(end)} />
 }
 
 class CodeBoundary extends Component<{ children: ReactNode; code: string }, { failed: boolean }> {
@@ -355,7 +364,14 @@ export function CodeBlock(props: CodeBlockProps) {
       >
         <pre ref={preRef}>
           <CodeBoundary code={code}>
-            <HighlightedSource code={code} language={title.highlightLanguage} streaming={streaming} />
+            {/* The lines a fold hides are there to be found and copied, not
+                seen, so they get their colours when the block is opened. */}
+            <HighlightedSource
+              code={code}
+              language={title.highlightLanguage}
+              streaming={streaming}
+              colouredLines={folded ? COLLAPSE_AFTER_LINES : undefined}
+            />
           </CodeBoundary>
         </pre>
       </div>

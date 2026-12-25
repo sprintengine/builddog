@@ -1,6 +1,9 @@
-import { useMemo } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 
-import { parseEnvironmentRoute } from '../../../../../../packages/studio-protocol/src/environment'
+import {
+  parseEnvironmentRoute,
+  type EnvironmentRoute,
+} from '../../../../../../packages/studio-protocol/src/environment'
 import type { EnvironmentTarget } from '../../../studio/environmentStudio'
 import { pairedRoute, pairedTarget } from '../../../studio/environmentStudio'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -11,6 +14,7 @@ import { environmentOfRoute } from '../../../../../shared/environments'
 import { chatTargetOfRecord, type ChatView } from '../../../../../shared/chat-views'
 import { hostIdForFolder, LOCAL_HOST_ID, wslHostId, type ExecutionHostId } from '../../../../../shared/execution-host'
 import { readRemoteChat, useRemoteChat } from './remoteChatRegistry'
+import { serverRunsTerminals, watchServerTerminals } from '../../../studio/serverTerminals'
 import { terminalsOn, type Terminals } from '../../../studio/terminals'
 import { chatShellsOf, useWorkspaceTerminalSessionsOn } from '../../../hooks/useTerminalSessions'
 import { copy } from '../../../../../shared/copy'
@@ -104,12 +108,14 @@ export type PaneReach = {
    * machine's, opens one on that machine, through its own server (`server`),
    * in the chat's folder there. An SSH machine's server runs them with the
    * terminal module that its install put beside it, and says so to this
-   * window; one without that module refuses them in words. A machine that a
-   * paired desktop carries this window to (its WSL distribution, SSH machine
-   * or container) opens them the same way, over the carried connection. Null
-   * for an address that names no such machine.
+   * window. A machine that a paired desktop carries this window to (its WSL
+   * distribution, SSH machine or container) opens them the same way, over the
+   * carried connection. Null for an address that names no such machine, and
+   * for one whose server says that it runs no terminals (`noTerminal`).
    */
   terminal: PaneTerminalReach | null
+  /** Why no terminal opens beside the chat, and where one does, when its server says that it runs none. */
+  noTerminal?: string
 }
 
 /** Where a chat's terminals run: on this computer's server, or on another machine's. */
@@ -133,12 +139,24 @@ export function chatHostIdOf(route: string | null, folderPath: string | null | u
   return hostIdForFolder(folderPath) ?? LOCAL_HOST_ID
 }
 
-/** What this window opens beside a chat, read off its address alone. */
+/** What a chat whose server runs no terminals says: where they open instead, when that is known. */
+function noTerminalOn(route: EnvironmentRoute, machine: string): string {
+  const entry = environmentOfRoute(currentEnvironments(), route)
+  // The desktop that holds a distribution opens its terminals itself.
+  return entry?.carriedMachine === 'wsl' && entry.machine.kind === 'paired'
+    ? copy.panels.agentChat.paneChat.terminalsOpenOnlyOn(entry.machine.name)
+    : copy.panels.agentChat.paneChat.noTerminalsOn(machine)
+}
+
+/** What this window opens beside a chat, read off its address and what its server says that it runs. */
 export function paneReachOf(chat: Pick<PaneChat, 'environment' | 'chatId'>): PaneReach {
   if (!chat.environment) return { machine: null, files: true, terminal: {} }
   const route = parseEnvironmentRoute(chat.environment.route)
   const machine = chat.environment.name
   if (route?.kind === 'wsl') return { machine, files: true, terminal: { hostId: wslHostId(route.distro) } } // chat-locality-allow: a distribution's terminal runs through wsl.exe here
+  // What the chat's server says decides, whatever kind of machine it is.
+  if (route && !serverRunsTerminals(chat.environment.route))
+    return { machine, files: true, terminal: null, noTerminal: noTerminalOn(route, machine) }
   const server = { target: chat.environment, chatId: chat.chatId }
   if (route?.kind === 'ssh') return { machine, files: true, terminal: { server } } // chat-locality-allow: an SSH machine's own server runs its chats' terminals
   if (route?.kind === 'tailnet') return { machine, files: true, terminal: { server } } // chat-locality-allow: a paired desktop's own server runs its chats' terminals, files and git
@@ -157,9 +175,14 @@ export function usePaneReach(workspaceId: string, agentId: string | null = null)
   const route = listed ? (listed.route ?? pairedRoute(listed.key.connectionId)) : null
   const machineName = listed?.machineName ?? ''
   const listedChatId = listed?.key.workspaceId ?? ''
+  const asked = route ?? chat.environment?.route ?? null
+  const readRuns = (): boolean => asked === null || serverRunsTerminals(asked)
+  const runsTerminals = useSyncExternalStore(watchServerTerminals, readRuns, readRuns)
   return useMemo(
     () => paneReachOf(route ? { environment: { route, name: machineName }, chatId: listedChatId } : chat),
-    [chat, route, machineName, listedChatId],
+    // runsTerminals: `paneReachOf` reads it, so the answer changes with it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [chat, route, machineName, listedChatId, runsTerminals],
   )
 }
 

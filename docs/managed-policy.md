@@ -51,9 +51,11 @@ The registry holds the policy as a tree:
 - `true` and `false` are a `REG_DWORD` of 1 and 0. A whole number is a
   `REG_DWORD` too.
 - Text is a `REG_SZ`.
-- A list is a subkey with one `REG_SZ` value for each entry, named 1, 2, 3 and
-  so on, which is how an ADMX list writes it. A `REG_MULTI_SZ` value is read as
-  a list too.
+- A list is a subkey with one `REG_SZ` value for each entry. The ADMX template
+  names the values 1, 2, 3 and so on. An older copy of the template made Windows
+  name each value after its entry instead, such as a value `codex` that holds
+  `codex`. BuildDog reads both, so a policy made with the older template keeps
+  working. A `REG_MULTI_SZ` value is read as a list too.
 - The environment variables for an agent CLI are a subkey named after the CLI,
   such as `limits\agents\env\claude-code`, with one `REG_SZ` value for each
   variable.

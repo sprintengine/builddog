@@ -378,3 +378,14 @@ test('a chat cleared after it was told is told again, once', async () => {
   await chat.send('three')
   expect(chat.sent).toEqual([`${NOTES.instruction}\n\none`, '/clear', `${NOTES.instruction}\n\ntwo`, 'three'])
 })
+
+test("a dog bot's own instructions are no knowledge base: one set for its folder tells it of none", async () => {
+  const chat = await openChat()
+  chat.set({ instruction: 'You are Biscuit.' })
+  await chat.send('one')
+  // The setting changed under the chat, which is still given its own instructions alone.
+  chat.set({ instruction: 'You are Biscuit, still.' })
+  await chat.send('two')
+  await chat.send('three')
+  expect(chat.sent).toEqual(['one', 'two', 'three'])
+})

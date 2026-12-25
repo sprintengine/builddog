@@ -4,6 +4,7 @@ import {
   chatFindQuery,
   chatFindSegments,
   chatFindStatus,
+  createFindFolder,
   findInChat,
   firstMatchFrom,
   foldForFind,
@@ -200,4 +201,18 @@ test('a long line of brackets that never close is read in one pass', () => {
   expect(markdownSearchText(log)).toBe(log)
   expect(markdownSearchText(unclosed)).toBe(unclosed)
   expect(performance.now() - started).toBeLessThan(1_000)
+})
+
+test('a text folded whole is what folding it one character at a time gives, for every character', () => {
+  const oneByOne = (text: string) => {
+    const folder = createFindFolder<null>()
+    for (let index = 0; index < text.length; index++) folder.push(text[index]!, null)
+    return folder.result().text
+  }
+  let every = ''
+  for (let code = 0; code <= 0xffff; code++) every += `${String.fromCharCode(code)}A `
+  expect(foldForFind(every)).toBe(oneByOne(every))
+  // Lowercased whole, a word's last sigma would be another letter than the page's.
+  for (const text of ['  ΟΔΟΣ \n\t İstanbul\u00a0', '𐐀Σ É', '\u3000', ''])
+    expect(foldForFind(text)).toBe(oneByOne(text))
 })

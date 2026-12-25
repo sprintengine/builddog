@@ -992,16 +992,18 @@ export function ChatsProvider({
     [lifecycleFor, refresh, sayRefused],
   );
   // The servers a chat can move between: every one whose chats are listed here
-  // and that has said its environment id and that it serves moves.
+  // and that has said its environment id and that it serves moves. A machine
+  // says so in a welcome of its own, after its desktop's.
+  const placeOffersOf = useChatOffersOf(chatClients.map((client) => client.session), offersOverride);
   const transferPlaces = useMemo(
     (): TransferPlace[] =>
       chatClients.flatMap(({ session, machine }) => {
         const environmentId = machine?.environmentId ?? session.environmentId;
-        return environmentId && offersOf(session).transfer
-          ? [{ deviceId: session.deviceId, name: session.desktopName, environmentId, target: studioTargetOf(session) }]
+        return environmentId && placeOffersOf(session).transfer
+          ? [{ deviceId: session.deviceId, name: machine?.name ?? session.desktopName, environmentId, target: studioTargetOf(session) }]
           : [];
       }),
-    [chatClients, offersOf],
+    [chatClients, placeOffersOf],
   );
   const transferPlaceName = useCallback(
     (to: { environmentId: string }) =>

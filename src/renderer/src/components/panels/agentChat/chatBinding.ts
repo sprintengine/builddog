@@ -39,6 +39,7 @@ export type ChatAgentFields = Pick<
   | 'cliPermissionPreset'
   | 'cliPermissionMode'
   | 'conversationMode'
+  | 'subagentReadOnly'
   | 'conversationReasoningEffort'
   | 'conversationFast'
   | 'conversationSkills'

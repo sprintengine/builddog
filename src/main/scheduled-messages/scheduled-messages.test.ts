@@ -10,7 +10,7 @@ import { savedStoreRecord, snapshotStorageAt } from '../../../tests/studio-datab
 
 import type { ConversationEvent, ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { parseScheduledMessageUpdate } from '../../../packages/studio-protocol/src/public'
-import { limitResetSendAt } from '../../shared/scheduled-messages'
+import { isStillAhead, limitResetSendAt } from '../../shared/scheduled-messages'
 import {
   createScheduledMessages,
   type ScheduledMessageCarried,
@@ -254,10 +254,12 @@ test('a chat in a turn when the message comes due gets it once the turn ends, an
   const h = harness()
   await started(h)
   h.scheduled.update({ kind: 'schedule', ...CHAT, text: 'Now the tests.', sendAt: h.now() + HOUR })
+  assert.equal(isStillAhead(h.scheduled.state().messages[0]!), true)
   h.working()
   await h.advance(HOUR)
   assert.equal(h.sent.length, 0, 'never into a running turn')
   assert.equal(h.scheduled.state().messages[0]?.waitingSince, h.now(), 'it says it waits')
+  assert.equal(isStillAhead(h.scheduled.state().messages[0]!), false, 'due, it goes with the end of the turn')
   h.idle()
   h.emit({ type: 'turn_completed' })
   await h.advance(2_000)
@@ -278,6 +280,7 @@ test('a busy refusal is waited out like a busy chat; any other is kept, with Ret
   assert.equal(h.sent.length, 2, 'looked at again')
   const failed = h.scheduled.state().messages[0]
   assert.equal(failed?.failure, 'The chat has no folder on this machine', 'refused: kept, saying why')
+  assert.equal(isStillAhead(failed!), false)
   await h.advance(HOUR)
   assert.equal(h.sent.length, 2, 'a refused one is not sent again on its own')
   h.answerSends(() => ({ ok: true }))

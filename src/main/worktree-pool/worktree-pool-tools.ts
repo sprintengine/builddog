@@ -177,7 +177,9 @@ function cleanupTool(
       'every project on the machine that you run on, including projects that no chat mentions any more, or ' +
       'the one that `project` names. Other machines have worktrees of their own, which an agent there cleans ' +
       'up. Call it with `dryRun: true` first to see what it would do. The answer lists, for each project, ' +
-      'every worktree it removed and every one it kept, with the reason.',
+      'every worktree it removed and every one it kept, with the reason. Files that git ignores are deleted with ' +
+      'their worktree, and the answer names the ones that may exist nowhere else, such as an edited `.env`. When ' +
+      'the dry run names any, tell the person and ask before you go on.',
     inputSchema: {
       type: 'object',
       properties: {

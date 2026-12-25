@@ -226,7 +226,7 @@ export function useChatOffersOf(
   override?: PhoneChatOffers | null,
 ): (target: DesktopTarget) => PhoneChatOffers {
   const [heard, setHeard] = useState(0);
-  const keys = targets.map((target) => `${target.baseUrl}\n${target.deviceToken}`).join("\n\n");
+  const keys = targets.map((target) => JSON.stringify(studioTargetOf(target))).join("\n");
   useEffect(() => {
     const stops = targets.map((target) =>
       onDesktopWelcome(studioTargetOf(target), () => setHeard((count) => count + 1)),

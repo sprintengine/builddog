@@ -5565,7 +5565,12 @@ export const en = {
         cleanPushedAndNotInUse: 'clean, pushed and not in use. Its branch is kept',
         aReadySpare: 'a spare, ready for the next chat',
         givenBackAndRemoved: 'nobody uses it and everything in it is saved elsewhere, so it was removed',
+        nobodyUsesItSoItWasRemoved: 'nobody uses it, so it was removed',
         parkedForItsChat: 'its chat isn’t running. The worktree comes back in the same place when you open the chat',
+        ignoredFilesWouldGo: (how: string, files: string, count: number) =>
+          `${how}. ${count === 1 ? 'One thing' : `${count} things`} that git ignores would be deleted with it, and may not be saved anywhere else: ${files}`,
+        ignoredFilesWent: (how: string, files: string, count: number) =>
+          `${how}. ${count === 1 ? 'One thing' : `${count} things`} that git ignores went with it, and may not be saved anywhere else: ${files}`,
         lockedBySomeoneElse: (lock: string) => `locked by someone else (${lock || 'no reason given'})`,
         statusFailed: (message: string) => `status failed: ${message}`,
       },
@@ -7997,6 +8002,10 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/paneChat.ts
       paneChat: {
         remoteMachine: 'Remote machine',
+        terminalsOpenOnlyOn: (desktop: string) =>
+          `Terminals for this chat open only on ${desktop}. Open the chat there to use one.`,
+        noTerminalsOn: (machine: string) =>
+          `BuildDog on ${machine} can’t run terminals. Open one on that machine itself.`,
       },
       // src/renderer/src/components/panels/agentChat/sessionRecovery.ts
       sessionRecovery: {
@@ -14523,8 +14532,11 @@ export const en = {
       wentTo: (machine: string) => `This chat went to ${machine}. Continue it there.`,
       onItsWayTo: (machine: string) => `This chat is on its way to ${machine}.`,
       messageWaits: 'A message is still waiting to go to the agent.',
+      messageScheduled: 'This chat has a scheduled message. Send it now or delete it, then move the chat.',
       startAgain: 'The move was cut short. Try again.',
       cliMissing: (cli: string) => `${cli} is not installed on that machine.`,
+      cliNotAllowed: (organization: string, cli: string) =>
+        `${organization} manages BuildDog on that machine and doesn’t allow ${cli} there.`,
       notServed: 'This BuildDog cannot move chats between machines.',
     },
     // src/server/policy/policy-commands.ts and policy-templates.ts: the server CLI's `policy` commands, for IT.

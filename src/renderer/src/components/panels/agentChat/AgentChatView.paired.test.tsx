@@ -1864,6 +1864,24 @@ test('a chat over there shows the Knowledge pill for its project there, and its 
   }
 })
 
+test("a dog bot's chat offers no knowledge base and shows no Knowledge pill, since the bot is never given one", async () => {
+  const chat = await mountRemote({
+    access: 'operate',
+    knowledgeBase: 'served',
+    knowledgeBaseThere: { kind: 'folder', path: '/Users/dev/notes/studio-knowledge' },
+    resident: { face: { name: 'Biscuit', look: LOOK }, foot: null, keepsKeys: false },
+  })
+  try {
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(chat.document.querySelector('[data-chat-pill="knowledge"]')).toBeNull()
+    await optionsMenu(chat)
+    expect(chat.document.querySelector('[data-composer-knowledge="true"]')).toBeNull()
+    expect(chat.studio.calls.filter((call) => call.method.startsWith('knowledgeBase.'))).toEqual([])
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('a chat over there whose project has no knowledge base there, or whose machine predates them, has no Knowledge pill', async () => {
   for (const knowledgeBase of ['served', 'outdated'] as const) {
     const chat = await mountRemote({ access: 'operate', knowledgeBase })
@@ -3235,6 +3253,62 @@ test('a machine that does not offer model switching keeps the chat on its model,
     const rows = Array.from(chat.document.querySelectorAll<HTMLElement>('[data-model-row="true"]'))
     expect(rows.some((row) => row.textContent?.includes('Sonnet'))).toBe(false)
     expect(chat.far['conversation.setModel']).not.toHaveBeenCalled()
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test("another chat's work over there does not have this one read that machine's list again", async () => {
+  const chat = await mountRemote({ access: 'operate' })
+  const settle = () => chat.act(async () => new Promise((resolve) => setTimeout(resolve, 700)))
+  const other = { sessionId: 'other-session', workspaceId: 'other-workspace', agentId: 'other-agent' }
+  const sessions = [{ ...other, providerId: 'claude-agent', modelId: 'opus', status: 'ready', createdAt: 1 }]
+  let moved = 1
+  chat.far['session.list'].mockImplementation(
+    () => ({ ok: true, sessions: sessions.map((each) => ({ ...each, updatedAt: moved++ })) }) as never,
+  )
+  try {
+    await settle()
+    const reads = () => chat.far['conversation.list'].mock.calls.length
+    let before = reads()
+    chat.studio.push('conversation.events', { ...other, type: 'session_updated' })
+    await settle()
+    expect(reads() - before, 'its session moving').toBe(0)
+    before = reads()
+    chat.studio.push('conversation.events', { ...other, type: 'turn_started' })
+    chat.studio.push('conversations.changed', { what: 'conversations' })
+    await settle()
+    expect(reads() - before, 'its turn starting: the one read of the window').toBe(1)
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test("the machine's list as the window reads it reaches the pane, and so does a change that only its session tells", async () => {
+  const listed: { branch: string } = { branch: 'agent/one' }
+  const chat = await mountRemote({ access: 'operate', listed })
+  const settle = () => chat.act(async () => new Promise((resolve) => setTimeout(resolve, 700)))
+  try {
+    await settle()
+    expect(chat.host.textContent).toContain('agent/one')
+    listed.branch = 'agent/two'
+    chat.studio.push('conversations.changed', { what: 'conversations' })
+    await settle()
+    expect(chat.host.textContent).toContain('agent/two')
+    // Someone changes the chat at that machine: it tells of the session alone.
+    listed.branch = 'agent/three'
+    chat.far['session.list'].mockImplementation(
+      () =>
+        ({ ok: true, sessions: [{ ...ref, sessionId: 'remote-session', updatedAt: 9, modelId: 'sonnet' }] }) as never,
+    )
+    chat.studio.push('conversation.events', { ...ref, sessionId: 'remote-session', type: 'session_updated' })
+    await settle()
+    expect(chat.host.textContent).toContain('agent/three')
+    // Or of what it holds alone.
+    listed.branch = 'agent/four'
+    chat.studio.push('conversations.changed', { what: 'workspaces' })
+    await settle()
+    expect(chat.host.textContent).toContain('agent/four')
   } finally {
     await chat.unmount()
   }

@@ -10,6 +10,7 @@ import {
   settingsUpdateBadges,
   type SettingsUpdateBadges,
 } from '../../utils/settingsUpdateBadges'
+import { useCliVersionChecks } from './useCliVersionChecks'
 
 // The Settings update badges, read from the stores that already hold their
 // facts: the CLI version advisories of every machine and this machine's
@@ -19,7 +20,7 @@ import {
 // derivation (settingsUpdateBadges.ts).
 export function useSettingsUpdateBadges(): SettingsUpdateBadges {
   const advisories = useWorkspaceStore((s) => s.cliVersionAdvisories)
-  const checkCliVersions = useWorkspaceStore((s) => s.checkCliVersions)
+  const checkCliVersions = useCliVersionChecks().value
   const cliAvailability = useWorkspaceStore((s) => s.cliAvailability)
   const appUpdateState = useAppUpdateStore((s) => s.state)
   const dismissed = useNotificationStore((s) => s.dismissedUpdates)

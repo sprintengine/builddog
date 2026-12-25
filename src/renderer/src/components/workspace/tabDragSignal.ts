@@ -43,7 +43,8 @@ function fromHex(hex: string): string | null {
 function readTab(value: unknown): DraggedTab | null {
   if (!value || typeof value !== 'object') return null
   const tab = value as Record<string, unknown>
-  if (tab.kind === 'file' || tab.kind === 'chat') return { kind: tab.kind }
+  if (tab.kind === 'file') return tab.onServer === true ? { kind: 'file', onServer: true } : { kind: 'file' }
+  if (tab.kind === 'chat') return { kind: 'chat' }
   if (tab.kind === 'tool' && typeof tab.paneTabId === 'string' && typeof tab.poppedOut === 'boolean')
     return { kind: 'tool', paneTabId: tab.paneTabId, poppedOut: tab.poppedOut }
   return null
@@ -68,6 +69,16 @@ export function readTabDragSignal(types: readonly string[]): TabDragSignal | nul
   } catch {
     return null
   }
+}
+
+/**
+ * Whether a drag carries a tab of another window. The window that the tab came
+ * from decides where it goes when its drag ends (`tabDropTarget.ts`), so a
+ * drop target in this window leaves it alone, or the tab would go twice.
+ */
+export function isTabOfAnotherWindow(types: readonly string[], windowId: string): boolean {
+  const signal = readTabDragSignal(types)
+  return signal !== null && signal.windowId !== windowId
 }
 
 /**

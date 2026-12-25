@@ -161,6 +161,27 @@ test('the registry is read into the policy by the types that the schema gives ea
   })
 })
 
+test('a list whose values are named after their entries is read, as the first ADMX template wrote one', () => {
+  const root = 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\BuildDog\\limits'
+  const output = [
+    `${root}\\agents\\allow`,
+    '    (Default)    REG_SZ    ',
+    '    claude-code    REG_SZ    claude-code',
+    '    codex    REG_SZ    codex',
+    `${root}\\extensions\\allow`,
+    '    acme/*    REG_SZ    acme/*',
+    '    2    REG_SZ    sprintengine.canvas',
+    '    1    REG_SZ    sprintengine.board',
+  ].join('\r\n')
+  const tree = parseRegQuery(output, 'HKLM\\SOFTWARE\\Policies\\BuildDog')
+  assert.deepEqual(registryToPolicy(tree, MANAGED_POLICY_SCHEMA), {
+    limits: {
+      agents: { allow: ['claude-code', 'codex'] },
+      extensions: { allow: ['sprintengine.board', 'sprintengine.canvas', 'acme/*'] },
+    },
+  })
+})
+
 test('a Windows policy in the registry is read and checked', async () => {
   const read = await readMachinePolicy(deps({ platform: 'win32', run: async () => ({ code: 0, stdout: regOutput }) }))
   assert.ok(read.state === 'managed')

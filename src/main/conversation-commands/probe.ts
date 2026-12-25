@@ -1,5 +1,6 @@
 import type { ConversationCommand } from '../../shared/conversation/commands'
 import type { ConversationCliRuntimeOverrides } from '../../shared/conversation-runtime'
+import { agentPolicyRefusal } from '../agent-policy'
 import { CLAUDE_COMMANDS_CLI } from './claude'
 import { publishConversationCommands } from './registry'
 import { copy } from '../../shared/copy'
@@ -18,7 +19,8 @@ const HANDSHAKE_COMMAND_CLIS = new Set(['grok'])
  * (its ACP handshake carries the list). Cursor, OpenCode and Kimi Code
  * list theirs only inside a session, which would leave an empty chat in their own
  * history, so they publish once a chat's session opens. Resolves null for a
- * CLI with no such way, or when asking failed (the failure is published).
+ * CLI with no such way, or when asking failed (the failure is published), as
+ * it does for a CLI that the managed policy refuses.
  */
 export async function probeConversationCommands(input: {
   cli: string
@@ -26,6 +28,8 @@ export async function probeConversationCommands(input: {
   cliRuntimes?: ConversationCliRuntimeOverrides
 }): Promise<ConversationCommand[] | null> {
   try {
+    const refused = agentPolicyRefusal(input.cli)
+    if (refused) throw new Error(refused)
     if (input.cli === CLAUDE_COMMANDS_CLI) {
       const { probeClaudeConversationCommands } = await import('./claude')
       const commands = await probeClaudeConversationCommands(input)

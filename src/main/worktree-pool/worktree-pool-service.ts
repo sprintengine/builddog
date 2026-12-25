@@ -282,6 +282,11 @@ export type WorktreePoolSweepEntry = {
   branch: string | null
   verdict: 'in-use' | 'unclaimed' | 'returned' | 'held' | 'postponed' | 'evicted'
   detail?: string
+  /**
+   * The branch that a chat's slot was given back on, which its chat comes back
+   * to. It is not `branch` when the agent had moved off the lease's own.
+   */
+  comesBackOn?: string
 }
 
 export type WorktreePoolReturnInput = {

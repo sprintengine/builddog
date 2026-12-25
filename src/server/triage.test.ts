@@ -6,7 +6,8 @@ import { join, resolve } from 'node:path'
 import { afterAll, test } from 'vitest'
 
 import { noWebListener, parseServerArgs } from './main'
-import { readTriageEntries, triageEntry, triageLogDirectories, triagePrompt } from './triage'
+import { setMachinePolicyForTests } from './policy/machine-policy'
+import { readTriageEntries, triageEntry, triageLaunch, triageLogDirectories, triagePrompt } from './triage'
 
 const scratch = mkdtempSync(join(tmpdir(), 'se-triage-'))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
@@ -121,4 +122,36 @@ test('pair and mcp-token say why they cannot reach the server, and name one runn
     noWebListener('pair', '/srv/studio', holder('server')),
     /studio-server pair asks the server's web listener/u,
   )
+})
+
+test('triage starts no agent that the managed policy refuses, and holds the others to it', () => {
+  const env = { PATH: '/bin', CLAUDE_CODE_USE_BEDROCK: '0' }
+  assert.deepEqual(triageLaunch('claude', 'the prompt', env), { ok: true, args: ['the prompt'], env })
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: {
+      version: 1,
+      organization: 'Acme',
+      limits: {
+        agents: {
+          allow: ['claude-code'],
+          env: { 'claude-code': { CLAUDE_CODE_USE_BEDROCK: '1' } },
+          maxPermissionMode: 'auto',
+        },
+      },
+    },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    const refused = triageLaunch('codex', 'the prompt', env)
+    assert.match(refused.ok ? '' : refused.message, /Acme manages BuildDog on this computer and doesn’t allow codex/u)
+    assert.deepEqual(triageLaunch('claude', 'the prompt', env), {
+      ok: true,
+      args: ['--permission-mode', 'default', 'the prompt'],
+      env: { PATH: '/bin', CLAUDE_CODE_USE_BEDROCK: '1' },
+    })
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
 })

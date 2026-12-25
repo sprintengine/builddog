@@ -227,7 +227,7 @@ export function RibbonDiffEditor({
       // wrap a line to different heights, and a tour's callout is a view zone
       // on one side only, so anchoring only the edges of the changes would let
       // the lines between them drift apart.
-      const lines = unchangedLineAnchors(blocks, lastLine(left), measureOf(left), measureOf(right))
+      const lines = unchangedLineAnchors(blocks, lastLine(left), measureOf(left), measureOf(right), shownFolds)
       anchors = scrollAnchors(
         edges,
         {

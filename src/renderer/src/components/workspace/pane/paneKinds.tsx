@@ -40,6 +40,8 @@ export type PaneKindDefinition = {
   modalSurfaceId?: string
   // Set when the kind is an installed extension's panel: the tab it opens.
   extensionPanel?: { key: string; panel: string }
+  // Set when the kind cannot open beside this chat: its row is off and says why.
+  unavailable?: string
 }
 
 /** An installed extension's panel, as the "+" menu offers it. */
@@ -225,6 +227,14 @@ export function composePaneKinds(
     })
   }
   return kinds
+}
+
+/** The same list where the chat's server runs no terminals: its Terminal row is off, and says where one opens. */
+export function withoutTerminal(kinds: PaneKindDefinition[], reason: string | undefined): PaneKindDefinition[] {
+  if (!reason) return kinds
+  return kinds.map((definition) =>
+    definition.kind === 'terminal' ? { ...definition, unavailable: reason } : definition,
+  )
 }
 
 // A tab's own row. Only ever asked about TAB kinds (a contributed row opens a

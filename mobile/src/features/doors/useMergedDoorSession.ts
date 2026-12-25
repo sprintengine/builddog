@@ -15,7 +15,7 @@ import { createTailnetWorkspacesApi } from "../../api/tailnetWorkspaces";
 import { useChats } from "../conversations/ChatsContext";
 import type { CliRuntime } from "../conversations/launchLogic";
 import { askToOpenLink } from "../panels/askToOpenLink";
-import { doorOriginKey, doorOriginName, doorTargetOf } from "./machineDoors";
+import { doorChatDeviceId, doorOriginKey, doorOriginName, doorTargetOf } from "./machineDoors";
 import { NO_ORIGINS, useSameOrigins, type SessionOrigin } from "./useSameOrigins";
 
 // One surface door, merged from every server that has it
@@ -27,9 +27,8 @@ import { NO_ORIGINS, useSameOrigins, type SessionOrigin } from "./useSameOrigins
 // left out, and all of them when the door closes.
 //
 // A press goes to the server that the layer sends it to, through that
-// server's own session. Only a session over a desktop's own server can open a
-// chat on the phone, since a chat on one of the desktop's machines is not
-// among the desktop's chats.
+// server's own session, and a chat that it opens is that server's
+// (`doorChatDeviceId`).
 
 export type MergedDoor = {
   /** The merged session; null while the door is not a surface door, or before it opens. */
@@ -70,7 +69,7 @@ export function useMergedDoorSession({
   extensionId: string;
   doorId: string;
   extensionName: string;
-  /** Opens a chat of a desktop; absent where the phone cannot open the door's chats. */
+  /** Opens a chat of a desktop or of one of its machines; absent where the phone cannot open the door's chats. */
   onOpenChat?: (target: PressedChat & { deviceId: string }) => void;
 }): MergedDoor {
   const { apiFor } = useChats();
@@ -145,11 +144,8 @@ export function useMergedDoorSession({
             // The links that a person allowed are kept for this server's extension, not for one of the same id elsewhere.
             openUrl: (url) =>
               void askToOpenLink({ deviceId: key, extensionId, extensionName: latest.current.extensionName }, url),
-            ...(opensChats && origin.machine === null
-              ? {
-                  openChat: (chat: PressedChat) =>
-                    latest.current.onOpenChat?.({ deviceId: origin.session.deviceId, ...chat }),
-                }
+            ...(opensChats
+              ? { openChat: (chat: PressedChat) => latest.current.onOpenChat?.({ deviceId: doorChatDeviceId(origin), ...chat }) }
               : {}),
             locale,
             warn: (message) => console.warn(`The door ${doorId} of ${extensionId} on ${doorOriginName(origin)}: ${message}`),

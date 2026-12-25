@@ -16,11 +16,11 @@ import { paneTabItem, paneTabLabel } from '../paneTabItem'
 import { useAgentPresentTabIds } from '../agentPresence'
 import { closePaneTabAndItsTerminal, paneTerminalSessionId } from '../paneTerminals'
 import { WorkspacePaneBody } from '../WorkspacePaneBody'
-import { composePaneKinds, type PaneLaunchKind } from '../paneKinds'
+import { composePaneKinds, withoutTerminal, type PaneLaunchKind } from '../paneKinds'
 import { WorkspacePaneAddMenu } from '../WorkspacePaneAddMenu'
 import { diffShowsInWindow, popOutAddKinds } from './panePopOutHost'
 import { redirectPaneWrites } from './panePopOutRedirect'
-import { paneTerminalsNow } from '../../../panels/agentChat/paneChat'
+import { paneTerminalsNow, usePaneReach } from '../../../panels/agentChat/paneChat'
 import { copy as appCopy } from '../../../../../../shared/copy'
 import { DiffWindowChromeContext, type DiffWindowChrome } from '../../../auxWindows/diffWindowChrome'
 
@@ -93,15 +93,19 @@ export default function PanePopOutWindow({ popOutId, workspaceId }: Props) {
   // without a reload, as in the pane.
   const [moduleRegistryGeneration, setModuleRegistryGeneration] = useState(0)
   useEffect(() => onThirdPartyRendererModulesLoaded(() => setModuleRegistryGeneration((n) => n + 1)), [])
+  const { noTerminal } = usePaneReach(workspaceId)
   const addKinds = useMemo(
     () =>
       popOutAddKinds(
-        composePaneKinds(getRendererHost().getModalSurfaceLaunchers(), (moduleId) =>
-          selectModuleEnabled(moduleOverrides, moduleId),
+        withoutTerminal(
+          composePaneKinds(getRendererHost().getModalSurfaceLaunchers(), (moduleId) =>
+            selectModuleEnabled(moduleOverrides, moduleId),
+          ),
+          noTerminal,
         ),
       ),
     // moduleRegistryGeneration: a late third-party load re-derives the list.
-    [moduleOverrides, moduleRegistryGeneration],
+    [moduleOverrides, moduleRegistryGeneration, noTerminal],
   )
 
   const act = useCallback(

@@ -31,6 +31,7 @@ import {
   type StudioServerOptions,
 } from './studio-server'
 import { copy } from '../shared/copy'
+import { loadMachinePolicy } from './policy/machine-policy'
 import {
   defaultPolicyShowDataDirs,
   nodePolicyShowDeps,
@@ -519,26 +520,31 @@ async function main(argv: string[]): Promise<number> {
     return 0
   }
   if (command.kind === 'bootstrap') return serveOverStdio()
-  if (command.kind === 'triage')
+  // Read as an installed build reads it, unless plain Node runs this from a
+  // checkout, where a development policy file is honoured as the app built
+  // from that checkout honours it. The installed app's binary, run as Node,
+  // always reads as an installed build.
+  const packaged = defaultAppRoot() === null || process.versions.electron !== undefined
+  if (command.kind === 'triage') {
+    // It starts an agent, so this machine's managed policy comes first. One
+    // that cannot be applied stops it, as it stops the server.
+    try {
+      if (!command.print) await loadMachinePolicy({ packaged })
+    } catch (error) {
+      say(error instanceof Error ? error.message : String(error))
+      return EXIT_FAILED
+    }
     return runTriage({
       ...command,
       studioVersion: versionFrom(defaultAppRoot()),
       write: (text) => process.stdout.write(text),
     })
+  }
   if (command.kind === 'pair') return pairBrowser(command.dataDir, command.origin)
   const output = { line: (text: string) => process.stdout.write(`${text}\n`) }
   if (command.kind === 'policy-check') return runPolicyCheck(command.file, output)
   if (command.kind === 'policy-templates') return runPolicyTemplates(command.dir, output)
-  if (command.kind === 'policy-show')
-    // Read as an installed build reads it, unless plain Node runs this from a
-    // checkout, where a development policy file is honoured as the app built
-    // from that checkout honours it. The installed app's binary, run as Node,
-    // always reads as an installed build.
-    return runPolicyShow(
-      command.dataDirs,
-      output,
-      nodePolicyShowDeps({ packaged: defaultAppRoot() === null || process.versions.electron !== undefined }),
-    )
+  if (command.kind === 'policy-show') return runPolicyShow(command.dataDirs, output, nodePolicyShowDeps({ packaged }))
   if (command.kind === 'mcp-token') return mintMcpToken(command.dataDir, command.name)
   if (command.kind === 'embed' || command.kind === 'embed-list' || command.kind === 'embed-revoke')
     return runEmbed(command)

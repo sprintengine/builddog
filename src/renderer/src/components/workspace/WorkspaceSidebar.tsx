@@ -61,6 +61,7 @@ import {
   removeTab,
   type CrossWorkspaceTabSpec,
 } from '../../utils/modelRegistry'
+import { isTabOfAnotherWindow } from './tabDragSignal'
 import { dataTransferHasTabDrag, readTabDragPayload, type TabDragPayload } from '../../utils/tabDragPayload'
 import { useRelativeNow } from '../../hooks/useRelativeNow'
 import { useMachineNamer } from '../../hooks/useMachineIdentity'
@@ -2401,6 +2402,7 @@ function WorkspaceSidebar({
   // take it; the target it leaves lets go only of its own mark.
   const offerTabDrop = (event: React.DragEvent, target: string) => {
     if (!dataTransferHasTabDrag(event.dataTransfer)) return
+    if (isTabOfAnotherWindow(event.dataTransfer.types, workspaceWindowId)) return
     event.preventDefault()
     event.dataTransfer.dropEffect = 'move'
     setTabDropTarget(target)
@@ -2410,7 +2412,7 @@ function WorkspaceSidebar({
   const takeTabDrop = (event: React.DragEvent): TabDragPayload | null => {
     const payload = readTabDragPayload(event.dataTransfer)
     setTabDropTarget(null)
-    if (!payload) return null
+    if (!payload || isTabOfAnotherWindow(event.dataTransfer.types, workspaceWindowId)) return null
     event.preventDefault()
     event.stopPropagation()
     return payload
@@ -2701,7 +2703,6 @@ function WorkspaceSidebar({
         key={rowKey}
         conversation={conversation}
         options={stableRowOptions(rowKey, options)}
-        now={now}
         active={!globalSurfaceActive && conversation.layerId !== null && conversation.layerId === activeWorkspaceId}
         finishUnseen={remoteRowFinishUnseen(conversation, now)}
         shells={shellSessionsByRoute.get(conversation.route) ?? NO_SESSIONS}

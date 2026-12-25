@@ -1,3 +1,4 @@
+import { agentPolicyRefusal } from '../../main/agent-policy'
 import {
   chatCheckoutFromRegistry,
   type ConversationPullRequestToolsDeps,
@@ -28,7 +29,8 @@ export function studioPullRequestCreationDeps(core: StudioCore): ConversationPul
       const engine = resolveTextGenerationEngine(
         settings,
         listPluginRegistryEntries().map((entry) => entry.id),
-        (cli) => knownCliAvailability({ cliRuntimes })[cli]?.installed,
+        // One that the managed policy refuses counts as missing, so that an allowed one drafts.
+        (cli) => (agentPolicyRefusal(cli) ? false : knownCliAvailability({ cliRuntimes })[cli]?.installed),
       )
       return engine ? { engine, cliRuntimes, writingStyle: settings.writingStyle } : null
     },

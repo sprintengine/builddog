@@ -48,6 +48,19 @@ test('what a cover holds starts exactly where the band ends', () => {
   expect(clearance?.replace(/^pt-/, 'h-')).toBe(band)
 })
 
+test('the close-tab key leaves a covered chat’s tabs alone, and is still taken', () => {
+  const source = readFileSync(join(__dirname, 'WorkspaceManager.tsx'), 'utf8')
+  const handler = source.slice(source.indexOf("if (commandId === 'layout.tab.close') {"))
+  const covered = handler.indexOf('if (chatCovered) return true')
+  // Before anything that closes a tab, or ends the terminal in it.
+  expect(covered).toBeGreaterThan(0)
+  expect(covered).toBeLessThan(handler.indexOf('closePaneTabAndItsTerminal('))
+  expect(covered).toBeLessThan(handler.indexOf('closeActiveToolTab('))
+  expect(source).toMatch(
+    /const chatCovered = newChatPanelOpen \|\| startingInFront !== null \|\| Boolean\(activeGlobalSurface\)/,
+  )
+})
+
 test('New chat and a door take the card from the top', () => {
   const source = readFileSync(join(__dirname, 'WorkspaceManager.tsx'), 'utf8')
   // The New chat door (a scheduled agent's editor opens in it) and a door page.

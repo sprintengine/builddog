@@ -1,6 +1,6 @@
 import { agentLeaseKey, type WorktreePoolHeldReason } from '../../shared/ipc/worktree-pool'
 import { worktreeBranchName } from '../../shared/worktree-branch'
-import { insideAny, pathSpellings } from '../agent-worktree-keep-checks'
+import { ignoredPathsAtRisk, insideAny, pathSpellings } from '../agent-worktree-keep-checks'
 import { comparablePath } from '../../shared/host-paths'
 import { UNCLAIMED_LEASE_MS, type ReservedPath, type SlotKeeper, type SlotLease, type SlotRecord } from './pool-store'
 import {
@@ -420,8 +420,15 @@ export async function returnUnused(
         entries.push({ ...base, verdict: 'in-use', detail: verdict.reason })
         continue
       }
+      // An agent's own lease goes for good: only a chat comes back to its branch.
+      const comesBackOn = verdict.keeper?.agentId === null ? { comesBackOn: verdict.keeper.branch } : {}
+      // Removed at once, rather than parked or left ready: its ignored files go too.
+      const removedToo =
+        input.nothingInProgress === true || (verdict.keeper !== null && verdict.keeper.agentId !== null)
+      const ignored = removedToo ? await ignoredPathsAtRisk(pool.record.repoRoot, slot.path, ctx.git) : null
+      const goes = ignored?.ok ? ignored.paths : []
       if (input.dryRun) {
-        entries.push({ ...base, verdict: 'returned', detail: givenBackHow })
+        entries.push({ ...base, verdict: 'returned', detail: withIgnored(givenBackHow, goes, true), ...comesBackOn })
         continue
       }
       // not-copy: This reason goes only into the pool's log lines about the return, which no window shows.
@@ -434,7 +441,10 @@ export async function returnUnused(
           ? {
               ...base,
               verdict: 'returned',
-              detail: verdict.keeper ? givenBackHow : copy.main.worktreePool.poolReturn.nobodyOnRecordCanCome,
+              detail: verdict.keeper
+                ? withIgnored(givenBackHow, goes, false)
+                : copy.main.worktreePool.poolReturn.nobodyOnRecordCanCome,
+              ...comesBackOn,
             }
           : outcome === 'held'
             ? { ...base, verdict: 'held', detail: after?.held?.detail ?? after?.held?.reason }
@@ -455,7 +465,12 @@ export async function returnUnused(
       continue
     }
     if (input.dryRun) {
-      entries.push({ ...base, verdict: 'returned' })
+      const ignored = input.nothingInProgress
+        ? await ignoredPathsAtRisk(pool.record.repoRoot, slot.path, ctx.git)
+        : null
+      const detail =
+        ignored?.ok && ignored.paths.length > 0 ? { detail: withIgnored(givenBackHow, ignored.paths, true) } : {}
+      entries.push({ ...base, verdict: 'returned', ...detail })
       continue
     }
     const outcome = await returnSlot(ctx, pool, slot)
@@ -474,14 +489,15 @@ export async function returnUnused(
       if (ctx.stopped) break
       if (slot.state !== 'idle' || pool.busy.has(slot.id)) continue
       facts ??= await readIdleFacts(ctx)
-      const entry = await removeIdleSlot(ctx, pool, slot, facts, input.dryRun === true)
       const earlier = entries.findIndex((each) => comparablePath(each.path) === comparablePath(slot.path))
+      const entry = await removeIdleSlot(ctx, pool, slot, facts, {
+        dryRun: input.dryRun === true,
+        givenBackNow: earlier >= 0,
+      })
       if (earlier >= 0) {
+        entry.comesBackOn = entries[earlier].comesBackOn
         // Given back a moment ago: it was a lease, not a spare.
-        if (entry.verdict === 'evicted') {
-          entry.branch = entries[earlier].branch
-          entry.detail = copy.main.worktreePool.poolReturn.givenBackAndRemoved
-        }
+        if (entry.verdict === 'evicted') entry.branch = entries[earlier].branch
         entries.splice(earlier, 1)
       }
       entries.push(entry)
@@ -491,6 +507,17 @@ export async function returnUnused(
   // a day goes now, not at the next return, which may never come.
   if (!input.dryRun && !ctx.stopped) await evictOverLimit(ctx, pool)
   return entries
+}
+
+/** The most ignored files that a clean-up names; past it, only their number. */
+const IGNORED_NAMED_MAX = 10
+
+/** `how`, with the ignored files that go with the worktree named, since nothing else has them. */
+function withIgnored(how: string, paths: readonly string[], dryRun: boolean): string {
+  if (paths.length === 0) return how
+  const words = copy.main.worktreePool.poolReturn
+  const named = `${paths.slice(0, IGNORED_NAMED_MAX).join(', ')}${paths.length > IGNORED_NAMED_MAX ? ', …' : ''}`
+  return dryRun ? words.ignoredFilesWouldGo(how, named, paths.length) : words.ignoredFilesWent(how, named, paths.length)
 }
 
 /**
@@ -504,14 +531,16 @@ export async function returnUnused(
  * changes. Those are read first without touching the slot, so a parked slot
  * with changes stays parked for its chat rather than being held. The
  * eviction checks everything again, and more (commits no branch has, hidden
- * edits), under the path's hold. A dry run only reads.
+ * edits), under the path's hold. A dry run only reads. The ignored files that
+ * go with the slot are named in the entry, in a dry run too. `givenBackNow`:
+ * it was a lease until this clean-up took it back.
  */
 async function removeIdleSlot(
   ctx: PoolContext,
   pool: PoolRuntime,
   slot: SlotRecord,
   facts: IdleFacts,
-  dryRun: boolean,
+  { dryRun, givenBackNow }: { dryRun: boolean; givenBackNow: boolean },
 ): Promise<WorktreePoolSweepEntry> {
   const base = { path: slot.path, branch: slot.parked?.branch ?? slot.lastBranch }
   const kept = (detail: string): WorktreePoolSweepEntry => ({ ...base, verdict: 'in-use', detail })
@@ -530,9 +559,17 @@ async function removeIdleSlot(
   if (status.status.changedPaths > 0) {
     return kept(copy.main.worktreePool.poolIdle.uncommittedChanges(status.status.changedPaths))
   }
-  const how = slot.parked
-    ? copy.main.worktreePool.poolReturn.parkedForItsChat
-    : copy.main.worktreePool.poolReturn.aReadySpare
+  const ignored = await ignoredPathsAtRisk(pool.record.repoRoot, slot.path, ctx.git)
+  if (!ignored.ok) return kept(copy.main.worktreePool.poolEviction.couldNotCheckItsIgnoredSoKept)
+  const words = copy.main.worktreePool.poolReturn
+  const why = givenBackNow
+    ? ignored.paths.length > 0
+      ? words.nobodyUsesItSoItWasRemoved
+      : words.givenBackAndRemoved
+    : slot.parked
+      ? words.parkedForItsChat
+      : words.aReadySpare
+  const how = withIgnored(why, ignored.paths, dryRun)
   if (dryRun) return { ...base, verdict: 'evicted', detail: how }
   // not-copy: This reason goes only into the pool's log line about the eviction, which no window shows.
   const removed = await evictSlot(ctx, pool, slot, 'asked for by worktree.cleanup')

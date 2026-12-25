@@ -240,11 +240,18 @@ async function connect(base: string, authorization: string, handlers: AcpSideCha
   }
   const follow = async (stream: ReadableStream<Uint8Array>) => {
     const decoder = new TextDecoder()
-    let held = ''
+    // An event that is still coming, as the chunks it came in. One that carries
+    // a picture is many megabytes, so it is put together once, when it ends,
+    // not searched again on every chunk.
+    let held: string[] = []
     for await (const chunk of stream) {
-      held += decoder.decode(chunk, { stream: true })
-      const events = held.split('\n\n')
-      held = events.pop() ?? ''
+      const text = decoder.decode(chunk, { stream: true })
+      if (!text) continue
+      const endsAcross = text.startsWith('\n') && held.at(-1)?.endsWith('\n')
+      held.push(text)
+      if (!endsAcross && !text.includes('\n\n')) continue
+      const events = held.join('').split('\n\n')
+      held = [events.pop() ?? '']
       for (const raw of events)
         try {
           read(raw)

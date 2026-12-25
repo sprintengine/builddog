@@ -89,6 +89,7 @@ test('a machine whose first connection fails is still followed once it answers',
       'extension.list': { modules: [{ id: 'local.tasks', enabled: true }] },
     }
     const client = {
+      supports: () => true,
       closed: new Promise<void>(() => undefined),
       close: () => undefined,
       request: async (method: string) => answers[method],

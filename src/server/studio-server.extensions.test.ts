@@ -935,7 +935,11 @@ test('a surface panel of a standalone server is drawn and changed by every clien
       'the other window has a viewer again too',
       30_000,
     )
-    assert.ok(two.cards('done').includes('Ship it'), 'the other window is drawn again from the new snapshot')
+    // The viewer is named before its snapshot arrives, so the board is waited for, as the first window's is.
+    await eventually(
+      async () => two.cards('done').includes('Ship it'),
+      'the other window is drawn again from the new snapshot',
+    )
     assert.equal(two.ended(), null)
 
     // A panel that sends more than a client takes is refused at the door, and its viewer is told in one sentence.

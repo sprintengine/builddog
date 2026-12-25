@@ -15,6 +15,7 @@ import { afterAll, beforeAll, test, vi } from 'vitest'
 
 import { agentSignInClis } from '../../../packages/client-runtime/src/public'
 import { codexSharedLoginFolder, LOGINS_ENV } from '../../main/environments/container/container-logins'
+import { setMachinePolicyForTests } from '../policy/machine-policy'
 import {
   signInFailureReason,
   createSignIns,
@@ -397,4 +398,38 @@ test('a sign-in that a chat asked for is heard once by that chat, and one that f
   table.cancel(cancelled.id)
   await table.wait(cancelled.id)
   assert.deepEqual(heard, ['child'])
+})
+
+test('the managed policy refuses the sign-in of an agent that it does not allow, and pins the others’ variables', async () => {
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: {
+      version: 1,
+      organization: 'Acme',
+      limits: { agents: { allow: ['cursor'], env: { cursor: { ACME_PINNED: 'yes' } } } },
+    },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    const started: Array<{ file: string; env: NodeJS.ProcessEnv }> = []
+    const signIns = createSignIns({
+      resolve: async (binary) => join(dir, binary),
+      env: () => ({ ...process.env, ACME_PINNED: 'no' }),
+      spawn: ((file: string, _args: string[], options: { env: NodeJS.ProcessEnv }) => {
+        started.push({ file, env: options.env })
+        throw new Error('stopped here')
+      }) as never,
+    })
+    const refused = await signIns.start('codex')
+    assert.match(refused.ok ? '' : refused.message, /Acme manages BuildDog on this computer and doesn’t allow codex/u)
+    assert.equal(started.length, 0)
+    await signIns.start('cursor')
+    assert.equal(started.at(-1)?.env.ACME_PINNED, 'yes')
+    // A code host's tool is not an agent, so the list is not about it.
+    await signIns.start('github')
+    assert.equal(started.length, 2)
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
 })

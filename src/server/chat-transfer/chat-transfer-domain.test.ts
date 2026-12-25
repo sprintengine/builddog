@@ -13,6 +13,7 @@ import type { ConversationProviderAdapter } from '../../main/providers/conversat
 import { defaultAgent, type AgentState } from '../../shared/agent-state'
 import type { ConversationEvent } from '../../shared/conversation-runtime'
 import { openTestDatabase } from '../../../tests/studio-database'
+import { setMachinePolicyForTests } from '../policy/machine-policy'
 import { createChatTransferDomain, type ChatTransferChatRecord } from './chat-transfer-domain'
 
 // Two machines, each a clone of one repository with a runtime, a database and
@@ -85,7 +86,7 @@ async function machine(dir: string, name: string, origin: string) {
   const sent: Sent[] = []
   const hold: { until?: Promise<void> } = {}
   const told: string[] = []
-  const flags = { installed: true, failCreate: false }
+  const flags = { installed: true, failCreate: false, scheduled: false }
   const dataDir = join(dir, `${name}-data`)
   const database = openTestDatabase(await mkdtemp(join(dir, `${name}-db-`)))
   const runtime: ConversationRuntime = new ConversationRuntime({
@@ -105,6 +106,7 @@ async function machine(dir: string, name: string, origin: string) {
     runtime,
     readPictures: (events) => readChatPictures(runtime, events),
     messageWaiting: () => false,
+    messageScheduled: () => flags.scheduled,
     createWorkspace: (request) => {
       if (flags.failCreate) return { ok: false, message: 'The disk is full.' }
       const id = `${name}-${++made}`
@@ -364,4 +366,52 @@ test('a chat waits for its agent, and one outside git or without the CLI there i
   assert.ok(!outside.ok && /git repository/u.test(outside.message))
   await rm(bare, { recursive: true, force: true })
   assert.equal(await there(bare), false)
+})
+
+test('a machine whose managed policy refuses the chat’s agent turns the chat away, and it stays where it was', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  await laptop.say(chat, 'Hello')
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { agents: { allow: ['codex'] } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    const said = /Acme manages BuildDog on that machine and doesn’t allow claude-code there/u
+    assert.match((await desk.transfers.check('x', 'claude-code')).refused ?? '', said)
+    assert.equal((await desk.transfers.check('x', 'codex')).refused, undefined)
+
+    // The same answer to a client that did not ask first.
+    const begun = await laptop.transfers.begin(chat, desk.place)
+    assert.ok(begun.ok)
+    const { transferId, bytes } = begun.value
+    const chunk = await laptop.transfers.read(transferId, 0)
+    assert.ok(chunk.ok)
+    await desk.transfers.receive(transferId, 0, Buffer.from(chunk.value.dataBase64, 'base64'))
+    const arrived = await desk.transfers.arrive({ transferId, bytes, workspaceId: 'project', from: laptop.place })
+    assert.ok(!arrived.ok && said.test(arrived.message))
+    assert.deepEqual(desk.told, [])
+    assert.ok((await laptop.transfers.cancel(chat)).ok)
+    assert.equal(await laptop.transfers.away(chat), null)
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
+})
+
+test('a chat with a message scheduled for later does not move, says why at once, and still takes messages', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  await laptop.say(chat, 'Hello')
+  laptop.flags.scheduled = true
+  const refused = await laptop.transfers.begin(chat, desk.place)
+  // A client waits and asks again for as long as the answer is `busy`.
+  assert.ok(!refused.ok && refused.code === 'conflict')
+  assert.match(refused.message, /has a scheduled message\. Send it now or delete it/u)
+  assert.equal(await laptop.transfers.away(chat), null)
+  assert.ok((await laptop.say(chat, 'Go on'))?.ok)
+
+  laptop.flags.scheduled = false
+  assert.ok((await laptop.transfers.begin(chat, desk.place)).ok)
 })

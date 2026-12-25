@@ -20,7 +20,9 @@ See `CONTRIBUTING.md` and `docs/compatibility.md` first.
 ## Chats and conversations
 
 **Chat view** (the transcript of one chat): `src/renderer/src/components/panels/AgentChatView.tsx`,
-the rows in `src/renderer/src/components/panels/agentChat/timelineRows.tsx`, the projection and
+the rows in `src/renderer/src/components/panels/agentChat/timelineRows.tsx`, the height the list guesses for a row
+that is not drawn yet by the classes in `src/renderer/src/components/panels/agentChat/transcriptRowSize.ts`
+(`transcriptRowSize.test.ts`), the projection and
 folds in `packages/conversation-timeline/src/` (`conversationProjection.ts`, `turnFolds.ts`). Runtime:
 `src/main/conversation-runtime.ts`, providers in `src/main/providers/`. Transport (where the view's
 calls go, for every machine): `src/renderer/src/components/panels/agentChat/conversationTransport.ts`
@@ -52,7 +54,9 @@ command's output, which follows its newest line, in
 `mobile/src/components/document/SiteMark.tsx` on the phone. What a link or a picture names is read by
 `src/shared/links/` on both screens. The phone's side is `mobile/src/features/conversations/replyFileLogic.ts` and
 `ReplyFiles.tsx`, with `ReplyMedia.tsx` for a video or a sound; a file opens in `ConversationEditorFilesScreen.tsx`. Markdown is drawn by
-`src/renderer/src/utils/markdown.tsx` and `mobile/src/components/document/MarkdownDocument.tsx`. They share the marker of
+`src/renderer/src/utils/markdown.tsx` and `mobile/src/components/document/MarkdownDocument.tsx`. The desktop keeps the
+parsed trees of the messages it drew last (`src/renderer/src/utils/markdownTreeCache.ts`), so scrolling back to one does
+not parse it again. The two share the marker of
 an alert (`src/shared/conversation/markdownAlerts.ts`) and the few HTML tags that a reply may use
 (`src/shared/conversation/replyTags.ts`, read into each parser by `src/renderer/src/utils/markdownReplyTags.ts` and
 `mobile/src/components/document/rich/replyFolds.ts`).
@@ -611,7 +615,11 @@ one build for each kind of machine in its `pty` folder (`writePtyTargets` in `sc
 builds from the npm package, the Linux ones compiled at release on Ubuntu 24.04 runners of each processor in
 `.github/workflows/release.yml`), and `buildInstallArchive` in `src/main/environments/ssh/ssh-install.ts` sends the
 machine's own as `node_modules/node-pty/`. A machine with no build, or a glibc older than 2.34, runs without terminals,
-and its notes in Settings say why (`terminalsNote`). Where a chat's terminals run is `paneReachOf` in
+and its notes in Settings say why (`terminalsNote`). A WSL
+distribution's own server never runs them, so a chat there that a paired desktop carries this window to opens none:
+only the desktop that holds the distribution does. What each server says of itself when this window connects
+(`src/renderer/src/studio/serverTerminals.ts`) decides whether the pane's "+" menu offers Terminal, and a chat without
+one says where to open it. Tests: `src/renderer/src/components/panels/agentChat/paneTerminalsElsewhere.test.tsx`. Where a chat's terminals run is `paneReachOf` in
 `src/renderer/src/components/panels/agentChat/paneChat.ts`; the client of one Studio's terminals, the window's or
 another environment's (`terminalsOn`), is `src/renderer/src/studio/terminals.ts`; the pane is
 `src/renderer/src/components/panels/PlainTerminalPanel.tsx`, and the folder there is `useChatFolderThere` in

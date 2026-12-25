@@ -153,8 +153,6 @@ export type EnvironmentChatSource = {
    * asked of it, so only its last-known rows are drawn. Returns the unsubscriber.
    */
   watch(listener: () => void): () => void
-  /** Hear each of the environment's lifecycle events, and each reconnect. Returns the unsubscriber. */
-  onLifecycleEvent(listener: (event: ConversationEvent) => void, onReconnected?: () => void): () => void
   /** Read both lists again now, whatever the clock says. */
   refresh(): void
   /**
@@ -797,10 +795,6 @@ export function createEnvironmentChatSource(
     watch(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)
-    },
-    onLifecycleEvent(listener, onReconnected) {
-      follow()
-      return services.sessions.onLifecycleEvent(listener, onReconnected)
     },
     refresh() {
       read()

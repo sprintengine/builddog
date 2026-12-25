@@ -90,9 +90,9 @@ export type OpenSurfacePanel = {
   /** Called only from a press that stood still. */
   openUrl(url: string): void;
   /**
-   * Opens a chat of this desktop in the phone's own chat screen. Absent where
-   * the phone cannot open the surface's chats, as for a door of one of the
-   * desktop's machines, and a press that names a chat then says so.
+   * Opens a chat of this server in the phone's own chat screen. Absent where
+   * the phone cannot open the surface's chats, and a press that names a chat
+   * then says so.
    */
   openChat?(chat: PressedChat): void;
   locale?: string;

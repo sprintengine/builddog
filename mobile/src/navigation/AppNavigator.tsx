@@ -775,8 +775,6 @@ export function AppNavigator() {
             onBack={() => navigation.goBack()}
             // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpenDoor={(door) => navigation.push("Door", door)}
-            // The door hands this only a press that went to a desktop's own server: a chat on one of the desktop's
-            // machines is not among the desktop's chats, so a machine's door opens none.
             onOpenChat={(target) => openPressedChat(navigation, target)}
           />
         )}
