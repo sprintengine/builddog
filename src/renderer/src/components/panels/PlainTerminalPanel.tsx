@@ -1,4 +1,5 @@
 import { NotOnMachineYet } from '../environments/NotOnMachineYet'
+import { EmptyState } from '../ui/EmptyState'
 import { terminalsOfReach, usePaneReach } from './agentChat/paneChat'
 import { shellWaitsForFolder, useChatFolderThere, usePaneFolder } from './agentChat/paneFolder'
 import React, { useEffect, useRef, useState } from 'react'
@@ -614,10 +615,11 @@ function PlainTerminalPanelOnItsMachine({
  * A terminal is a pty on the machine its chat runs on: this computer's, on
  * the host the chat runs on (a WSL distribution's through `wsl.exe`, picked
  * by the chat's route), or a paired desktop's, through that desktop's own
- * server. A chat whose terminals cannot be opened yet (an SSH machine's) says so.
+ * server. A chat whose terminals cannot be opened from here says so, and where they open.
  */
 export default function PlainTerminalPanel(props: Props) {
   const reach = usePaneReach(props.workspaceId)
+  if (reach.noTerminal) return <EmptyState title={reach.noTerminal} />
   if (!reach.terminal && reach.machine)
     return <NotOnMachineYet what={appCopy.panels.plainTerminalPanel.terminals} machine={reach.machine} />
   return <PlainTerminalPanelOnItsMachine {...props} />

@@ -611,7 +611,11 @@ one build for each kind of machine in its `pty` folder (`writePtyTargets` in `sc
 builds from the npm package, the Linux ones compiled at release on Ubuntu 24.04 runners of each processor in
 `.github/workflows/release.yml`), and `buildInstallArchive` in `src/main/environments/ssh/ssh-install.ts` sends the
 machine's own as `node_modules/node-pty/`. A machine with no build, or a glibc older than 2.34, runs without terminals,
-and its notes in Settings say why (`terminalsNote`). Where a chat's terminals run is `paneReachOf` in
+and its notes in Settings say why (`terminalsNote`). A WSL
+distribution's own server never runs them, so a chat there that a paired desktop carries this window to opens none:
+only the desktop that holds the distribution does. What each server says of itself when this window connects
+(`src/renderer/src/studio/serverTerminals.ts`) decides whether the pane's "+" menu offers Terminal, and a chat without
+one says where to open it. Tests: `src/renderer/src/components/panels/agentChat/paneTerminalsElsewhere.test.tsx`. Where a chat's terminals run is `paneReachOf` in
 `src/renderer/src/components/panels/agentChat/paneChat.ts`; the client of one Studio's terminals, the window's or
 another environment's (`terminalsOn`), is `src/renderer/src/studio/terminals.ts`; the pane is
 `src/renderer/src/components/panels/PlainTerminalPanel.tsx`, and the folder there is `useChatFolderThere` in

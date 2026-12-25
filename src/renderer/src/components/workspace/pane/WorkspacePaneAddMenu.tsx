@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react'
 
 import { NewChatIcon } from '../../AppIcons'
-import { IconButton, MenuDivider, MenuItem, Popover, Tooltip } from '../../ui'
+import { DescribedMenuItem, IconButton, MenuDivider, MenuItem, Popover, Tooltip } from '../../ui'
 import { MENU_LIST_CLASS } from '../../ui/menuClasses'
 import type { PaneKindDefinition, PaneLaunchKind } from './paneKinds'
 import { copy } from '../../../../../shared/copy'
@@ -90,7 +90,9 @@ export function WorkspacePaneAddMenu({
       const letter = event.key.toUpperCase()
       // A contributed row that lost a letter collision has none
       // (composePaneKinds), so the empty string must never match a keypress.
-      const match = kinds.find((definition) => definition.letter !== '' && definition.letter === letter)
+      const match = kinds.find(
+        (definition) => !definition.unavailable && definition.letter !== '' && definition.letter === letter,
+      )
       if (match) {
         event.preventDefault()
         pick(match.kind)
@@ -140,29 +142,41 @@ export function WorkspacePaneAddMenu({
             {kinds.length > 0 ? <MenuDivider /> : null}
           </>
         ) : null}
-        {kinds.map(({ kind, label, letter, Glyph }) => (
-          // The kit's menu item, which is what `MENU_ITEM_CLASS` was standing in
-          // for here. The letter rides `trailing` rather than `shortcut`: the
-          // hint is decoration the row's own key handler acts on, so it stays
-          // `aria-hidden` and out of the row's accessible name, which the
-          // shortcut slot would not do.
-          <MenuItem
-            key={kind}
-            onClick={() => pick(kind)}
-            icon={<Glyph className="icon-sm shrink-0 text-[color:var(--text-subtle)]" />}
-            trailing={
-              // Omitted entirely for a row with no shortcut, rather than an
-              // empty slot pretending there is a key to press.
-              letter ? (
-                <span aria-hidden="true" className="font-mono text-micro text-[color:var(--text-disabled)]">
-                  {letter}
-                </span>
-              ) : undefined
-            }
-          >
-            {label}
-          </MenuItem>
-        ))}
+        {kinds.map(({ kind, label, letter, Glyph, unavailable }) =>
+          unavailable ? (
+            <DescribedMenuItem
+              key={kind}
+              disabled
+              onClick={() => undefined}
+              tooltip={unavailable}
+              icon={<Glyph className="icon-sm shrink-0 text-[color:var(--text-subtle)]" />}
+            >
+              {label}
+            </DescribedMenuItem>
+          ) : (
+            // The kit's menu item, which is what `MENU_ITEM_CLASS` was standing in
+            // for here. The letter rides `trailing` rather than `shortcut`: the
+            // hint is decoration the row's own key handler acts on, so it stays
+            // `aria-hidden` and out of the row's accessible name, which the
+            // shortcut slot would not do.
+            <MenuItem
+              key={kind}
+              onClick={() => pick(kind)}
+              icon={<Glyph className="icon-sm shrink-0 text-[color:var(--text-subtle)]" />}
+              trailing={
+                // Omitted entirely for a row with no shortcut, rather than an
+                // empty slot pretending there is a key to press.
+                letter ? (
+                  <span aria-hidden="true" className="font-mono text-micro text-[color:var(--text-disabled)]">
+                    {letter}
+                  </span>
+                ) : undefined
+              }
+            >
+              {label}
+            </MenuItem>
+          ),
+        )}
       </div>
     </Popover>
   )

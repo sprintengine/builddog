@@ -17,6 +17,7 @@ import {
 import type { ElectronApi } from '../../../shared/electron-api'
 import type { EnvironmentEntry } from '../../../shared/environments'
 import { routeStudioClient } from '../../../shared/machine-studio-client'
+import { noteServerTerminals } from './serverTerminals'
 import { watchWindowStudio, windowHasStudio, windowStudioClient, windowStudioState } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
 import { randomId } from '../../../shared/random-id'
@@ -312,11 +313,19 @@ function open(api: EnvironmentApi, route: string): Held {
     })
     return windowStudioClient(windowApi)
   }
-  const opening =
+  // Its server may have been updated while the connection was down, so it is read on every connect.
+  const noteWhatItRuns = (): void => {
+    void opening.then(
+      (client) => noteServerTerminals(route, client),
+      () => undefined,
+    )
+  }
+  const opening: Promise<StudioClient> =
     !setup.connect && route === WINDOW_STUDIO_ROUTE
       ? ownStudio()
       : dial(api, route, (state, error) => {
           noteConnectionState(route, state, error)
+          if (state === 'open') noteWhatItRuns()
           tell(state)
           // Parked on its credential: the route is gone there. Nothing to wait for.
           if (state === 'parked' && error && error.code !== 'offline' && registry.held.get(route) === entry)
@@ -340,6 +349,7 @@ function open(api: EnvironmentApi, route: string): Held {
     if (registry.held.get(route) === entry) close(api, route)
   }
   opening.then((client) => client.closed.then(forget, forget), forget)
+  noteWhatItRuns()
   return entry
 }
 

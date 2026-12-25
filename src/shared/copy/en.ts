@@ -8001,6 +8001,10 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/paneChat.ts
       paneChat: {
         remoteMachine: 'Remote machine',
+        terminalsOpenOnlyOn: (desktop: string) =>
+          `Terminals for this chat open only on ${desktop}. Open the chat there to use one.`,
+        noTerminalsOn: (machine: string) =>
+          `BuildDog on ${machine} can’t run terminals. Open one on that machine itself.`,
       },
       // src/renderer/src/components/panels/agentChat/sessionRecovery.ts
       sessionRecovery: {

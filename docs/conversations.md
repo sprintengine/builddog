@@ -1913,7 +1913,9 @@ checked on the desktop against the text the editor last read, so a newer
 version there is never written over without the "changed on disk" question.
 A machine that a paired desktop carries this window to (a `relay:` route: its
 WSL distribution, SSH machine or container) has the same Files, Git and
-terminals, asked of that machine's own server over the carried connection. Its
+terminals, asked of that machine's own server over the carried connection. A
+server that runs no terminals, as a WSL distribution's does not, gets none here,
+and the chat says where they open instead. Its
 paths name the pairing and the machine,
 `paired://<pairing>.<environment id>/home/dev/app`, and the grant is the one
 that this device holds on the desktop.

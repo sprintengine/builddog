@@ -5,9 +5,9 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import type { WorkspacePaneTabKind } from '../../../../../shared/workspace'
 import { extensionPanelRows } from '../../extensions/extensionPanelRows'
 import { useMachineSurfacePanelRows } from '../../extensions/surfaces/machinePanelRows'
-import { usePaneChat } from '../../panels/agentChat/paneChat'
+import { usePaneChat, usePaneReach } from '../../panels/agentChat/paneChat'
 import { PANEL_COMMAND_EVENT } from '../../../utils/panelCommands'
-import { composePaneKinds, type PaneKindDefinition, type PaneLaunchKind } from './paneKinds'
+import { composePaneKinds, withoutTerminal, type PaneKindDefinition, type PaneLaunchKind } from './paneKinds'
 import { openDiffTab } from './popout/panePopOutHost'
 import { WorkspacePaneAddMenu } from './WorkspacePaneAddMenu'
 import { showChatStrip } from './paneDockActions'
@@ -40,7 +40,8 @@ function usePaneKinds(workspaceId: string) {
   // A chat on another machine has that machine's panels beside it.
   const paneChat = usePaneChat(workspaceId)
   const machinePanels = useMachineSurfacePanelRows(paneChat.environment)
-  return useMemo(
+  const { noTerminal } = usePaneReach(workspaceId)
+  const kinds = useMemo(
     () =>
       composePaneKinds(
         // A module's own surface is this window's, and shows nothing of a chat on another machine.
@@ -52,6 +53,7 @@ function usePaneKinds(workspaceId: string) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [moduleOverrides, moduleRegistryGeneration, machinePanels],
   )
+  return useMemo(() => withoutTerminal(kinds, noTerminal), [kinds, noTerminal])
 }
 
 /**
