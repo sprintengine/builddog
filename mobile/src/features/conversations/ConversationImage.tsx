@@ -71,7 +71,7 @@ export function useSentImages(
 }
 
 /** The one quiet line a picture that did not load leaves in its place. */
-export function conversationImageProblemText(problem: ConversationImageProblem): string {
+function conversationImageProblemText(problem: ConversationImageProblem): string {
   switch (problem) {
     case "gone":
       return appCopy.phone.conversations.conversationImage.thisImageIsNoLonger;

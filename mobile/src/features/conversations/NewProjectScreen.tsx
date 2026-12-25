@@ -43,7 +43,7 @@ export function NewProjectScreen({
   /** Walk the desktop's folders for another one to put it in. */
   onChooseParent: () => void;
   /** It was made, at this full path on the desktop. */
-  onCreated: (project: { path: string; name: string; warning: string | null }) => void;
+  onCreated: (project: { path: string; name: string }) => void;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -89,7 +89,7 @@ export function NewProjectScreen({
       setState({ status: "editing" });
       // The folder is made either way; a step after it that did not happen is said, and the chat goes ahead.
       if (made.data.warning) toast.show(made.data.warning, "warn");
-      onCreated({ path: made.data.path, name: trimmed, warning: made.data.warning });
+      onCreated({ path: made.data.path, name: trimmed });
     } finally {
       creating.current = false;
     }

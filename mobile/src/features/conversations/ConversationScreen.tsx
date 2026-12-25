@@ -315,7 +315,7 @@ function TranscriptSkeleton({ style }: { style?: StyleProp<ViewStyle> }) {
 }
 
 /** What the chat of a long-lived agent has of its own: its face, its painting, and what stands in it. */
-export type ConversationResident = {
+type ConversationResident = {
   name: string;
   look: ResidentLook;
   /** Its painting, which the chat stands on in every theme. */
@@ -1374,10 +1374,9 @@ export function ConversationScreen({
   // files, where the desktop takes them (any agent reads a file by its
   // path). The phone starts conversations only, so "Start as" has no second
   // choice and is not drawn.
-  const scheduleOffered = chat.holdsScheduled;
   const optionRows = composerOptions({
     startAs: { offered: PHONE_START_AS, selected: "conversation" },
-    schedule: scheduleOffered ? { on: sendAt !== null, busy: uploading } : null,
+    schedule: chat.holdsScheduled ? { on: sendAt !== null, busy: uploading } : null,
     attach: chatAttach(activeThread, filesOffered, { held: uploads.length, max: CONVERSATION_MAX_IMAGES, busy: uploading }),
   });
   const stoppable = chat.busy && !!activeThread.capabilities?.interrupt;
@@ -4083,30 +4082,6 @@ const createStyles = (theme: Theme) => {
     dock: {
       paddingHorizontal: space.lg,
       paddingTop: space.sm,
-      gap: space.sm,
-    },
-    notice: {
-      gap: space.sm,
-      padding: space.lg,
-      borderRadius: radius.overlay,
-      borderWidth: 1,
-      borderColor: withAlpha(colors.toneWarn, 0.45),
-      backgroundColor: colors.toneWarnSoft,
-      boxShadow: depth.lift,
-    },
-    noticeTitle: { flexDirection: "row", alignItems: "center", gap: space.sm },
-    noticeTitleText: {
-      ...typography.body,
-      fontSize: 14.5,
-      fontWeight: fontWeight.emphasis,
-      color: colors.toneWarn,
-    },
-    noticeText: { ...typography.meta, color: colors.textDefault },
-    chipPressed: { backgroundColor: colors.bgHover },
-    actions: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      alignItems: "center",
       gap: space.sm,
     },
     grow: { flex: 1 },

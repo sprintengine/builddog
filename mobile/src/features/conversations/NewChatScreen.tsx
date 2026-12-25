@@ -233,9 +233,6 @@ export function NewChatScreen({
   // A schedule runs in a project or a folder: under no project there is none to name.
   const scheduleOffered =
     !!onScheduled && !!session && canOperateSchedules(session) && target.start.kind !== "none";
-  // A one-time run is `schedule.create`'s `once`: every desktop that takes a
-  // schedule from the phone takes a one-time one.
-  const onceOffered = scheduleOffered;
 
   const [prompt, setPrompt] = useState("");
   // The prompt is a draft until Start, so dictation can fill it; the words are
@@ -555,15 +552,14 @@ export function NewChatScreen({
   // The "+"'s Schedule page, as the desktop's "+" menu has it: a quick time
   // makes New a scheduled agent that runs once then; Custom… opens the
   // schedule's own sheet, on what is set or a one-time run at the next whole
-  // hour (the desktop's default repeat where a desktop takes no one-time run);
-  // Don't schedule starts a chat again.
+  // hour; Don't schedule starts a chat again.
   const openSchedule = () => {
-    if (!scheduled) setScheduled({ cron: DEFAULT_SCHEDULE_CRON, once: onceOffered ? defaultSendAt(Date.now()) : null });
+    if (!scheduled) setScheduled({ cron: DEFAULT_SCHEDULE_CRON, once: defaultSendAt(Date.now()) });
     setSheet("schedule");
     if (state.status === "error") setState({ status: "editing" });
   };
   const scheduleMenu: PhoneScheduleMenu | null =
-    scheduleOffered && onceOffered
+    scheduleOffered
       ? {
           target: "chat",
           currentAt: scheduled?.once ?? null,
@@ -576,12 +572,10 @@ export function NewChatScreen({
         }
       : null;
 
-  // Another machine may not take a one-time run, or let this phone schedule at all.
+  // Another machine may not let this phone schedule at all.
   useEffect(() => {
-    if (!scheduled) return;
     if (!scheduleOffered) setScheduled(null);
-    else if (scheduled.once !== null && !onceOffered) setScheduled({ cron: scheduled.cron, once: null });
-  }, [scheduled, scheduleOffered, onceOffered]);
+  }, [scheduleOffered]);
 
   const scheduleRun = async (paired: MobileSession, draft: string, picked: PickedSchedule, options: { worktree: boolean }) => {
     if (picked.once !== null && picked.once <= Date.now()) {
@@ -1297,7 +1291,7 @@ export function NewChatScreen({
         <ScheduleSheet
           onChange={setScheduled}
           onClose={() => setSheet(null)}
-          onceOffered={onceOffered}
+          onceOffered
           schedule={scheduled}
           timezone={timezone}
           visible={sheet === "schedule"}

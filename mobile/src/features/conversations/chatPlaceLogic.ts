@@ -51,7 +51,7 @@ export function locateChatPlace(
   return index < 0 ? null : { at: "row", index, lit: rowLight(rows[index].id) };
 }
 
-export type PlaceStep =
+type PlaceStep =
   | { do: "go"; place: ChatPlace }
   /** Nothing yet: the chat is still opening, or a page is on its way. */
   | { do: "wait" }

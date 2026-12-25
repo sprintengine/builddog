@@ -84,7 +84,7 @@ export const PULL_REQUEST_TONE: Record<ConversationPullRequestState, keyof Theme
 };
 
 /** The word for a state, as a spoken label says it. */
-export const PULL_REQUEST_STATE_WORDS: Record<ConversationPullRequestState, string> = {
+const PULL_REQUEST_STATE_WORDS: Record<ConversationPullRequestState, string> = {
   open: copy.phone.conversations.chatMarks.open,
   merged: copy.phone.conversations.chatMarks.merged,
   // "closed" alone reads as resolved; the cross is drawing that it did NOT land.

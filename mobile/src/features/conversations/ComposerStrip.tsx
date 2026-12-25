@@ -36,7 +36,7 @@ export type ComposerStripEntry = {
   overflow: (actions: { open: () => void; close: () => void }) => ReactNode;
 };
 
-export type StripPopoutPlace = { anchor: () => View | null; onClose: () => void };
+type StripPopoutPlace = { anchor: () => View | null; onClose: () => void };
 
 /** The "⋮", among the ids that can be open. */
 const MORE = "⋮";

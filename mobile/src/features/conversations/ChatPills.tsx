@@ -162,7 +162,7 @@ function wash(hex: string, ground: string, amount: number): string {
     .join("")}`;
 }
 
-export type ChatPillsProps = {
+type ChatPillsProps = {
   facts: PhonePillFacts;
   shown: boolean;
   onShownChange: (shown: boolean) => void;

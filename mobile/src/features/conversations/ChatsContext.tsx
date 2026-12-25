@@ -75,7 +75,7 @@ import { chatLinkFor } from "../../../../packages/studio-protocol/src/public";
 import { copy } from "../../../../src/shared/copy";
 
 /** One paired desktop whose projects this phone may read. */
-export interface ChatDesktop {
+interface ChatDesktop {
   deviceId: string;
   name: string;
   /** Whether New may start a chat here: it streams chats and this phone may operate them. */
@@ -259,7 +259,7 @@ export interface ChatsValue {
 export const ChatsContext = createContext<ChatsValue | null>(null);
 
 /** How long a settle's or a snooze's Undo stays on offer: long enough to reach, short enough not to linger. */
-export const UNDO_TOAST_MS = 5_000;
+const UNDO_TOAST_MS = 5_000;
 
 const chatKey = (row: ChatListRow) => JSON.stringify([row.deviceId, row.thread.workspaceId, row.thread.agentId]);
 

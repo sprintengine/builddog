@@ -62,7 +62,7 @@ export function useChatFileViews(
 }
 
 /** What a card needs of the chat around it. */
-export type ShownCardSource = {
+type ShownCardSource = {
   /** The chat's shown files; null where the desktop does not serve them. */
   fileViews?: ChatFileViews | null;
   /** What the chat's agent asks the person for; null where the desktop does not keep it. */
