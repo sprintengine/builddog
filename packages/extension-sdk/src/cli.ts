@@ -44,6 +44,7 @@ import {
   verifyExtensionSignature,
   type ExtensionSignature,
 } from './signing.js'
+import { errorMessage } from './values.js'
 
 const USAGE = `builddog-extension — pack, sign, and verify BuildDog extensions
 
@@ -482,4 +483,4 @@ async function main([command, ...rest]: string[]): Promise<void> {
   }
 }
 
-main(process.argv.slice(2)).catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)))
+main(process.argv.slice(2)).catch((error: unknown) => fail(errorMessage(error)))

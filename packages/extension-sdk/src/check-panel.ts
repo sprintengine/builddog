@@ -20,6 +20,7 @@ import { installTypeScriptHooks, placeInFolder } from './source-hooks.js'
 import { ownSdkPackages } from './own-sdk.js'
 import type { FakeExtensionManifest } from './testing.js'
 import { runSurfaceScenario, type PanelScenarioResult, type SurfaceCheckScenario } from './testing-surfaces.js'
+import { errorMessage } from './values.js'
 
 const [root = '', manifestPath = '', panelsJson = '[]'] = process.argv.slice(2)
 
@@ -46,7 +47,7 @@ const SCENARIO_EXTENSIONS = ['.ts', '.tsx', '.mts', '.js', '.jsx', '.mjs']
 /** `file:line:column message`, at the first frame in the extension's own files. */
 function described(error: unknown): string {
   const place = placeInFolder(error, root)
-  const message = error instanceof Error ? error.message : String(error)
+  const message = errorMessage(error)
   return place && !message.startsWith(place) ? `${place} ${message}` : message
 }
 

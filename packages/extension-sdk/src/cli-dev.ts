@@ -10,6 +10,7 @@ import { CliError, type Output } from './cli-output.js'
 import { connectBuildDog, WAITING_WORDS, withStudio, type Approval, type BuildDogTools } from './cli-studio.js'
 import { checkExtension, panelCheckWords, validateExtensionFolder } from './cli-authoring.js'
 import { EXTENSION_MANIFEST_FILENAME, parseExtensionManifest } from './extension-manifest.js'
+import { errorMessage } from './values.js'
 
 type LoadAnswer = { moduleId: string; path: string; added: boolean; approval: Approval; latestEvent?: number }
 type Launch = { status?: string; message?: string; mainLoaded?: boolean }
@@ -472,7 +473,7 @@ export async function devWatch(
       const live = await liveStatus(studio, path).catch((error: unknown) => ({
         ok: false,
         status: 'unknown',
-        message: error instanceof Error ? error.message : String(error),
+        message: errorMessage(error),
       }))
       const liveWords = live.ok ? '' : `live: ${live.status}${live.message ? ` (${live.message})` : ''}`
       try {
@@ -497,10 +498,10 @@ export async function devWatch(
             type: 'check',
             key,
             ok: false,
-            offline: { ok: false, error: error instanceof Error ? error.message : String(error), issues },
+            offline: { ok: false, error: errorMessage(error), issues },
             live,
           },
-          `✗ check: ${[liveWords, error instanceof Error ? error.message : String(error)].filter(Boolean).join('; ')}`,
+          `✗ check: ${[liveWords, errorMessage(error)].filter(Boolean).join('; ')}`,
         )
       }
     }
@@ -516,10 +517,7 @@ export async function devWatch(
           `📷 ${String(picture.path)}${picture.settled ? '' : ' (not settled)'}`,
         )
       } catch (error) {
-        output.line(
-          { type: 'shot_failed', key, message: error instanceof Error ? error.message : String(error) },
-          `shot failed: ${error instanceof Error ? error.message : String(error)}`,
-        )
+        output.line({ type: 'shot_failed', key, message: errorMessage(error) }, `shot failed: ${errorMessage(error)}`)
       }
     }
   }

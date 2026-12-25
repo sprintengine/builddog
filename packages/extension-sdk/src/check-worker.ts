@@ -14,6 +14,7 @@ import { activateOf, collectConsole, finish } from './check-child.js'
 import { installTypeScriptHooks, placeInFolder } from './source-hooks.js'
 import { ownSdkPackages } from './own-sdk.js'
 import { createFakeMainHost, type FakeExtensionManifest } from './testing.js'
+import { errorMessage } from './values.js'
 
 const [root = '', main = '', manifestPath = ''] = process.argv.slice(2)
 
@@ -38,7 +39,7 @@ async function run(): Promise<void> {
     const place = placeInFolder(error, root)
     finish({
       ok: false,
-      error: `${place ? `${place} ` : ''}${error instanceof Error ? error.message : String(error)}`,
+      error: `${place ? `${place} ` : ''}${errorMessage(error)}`,
       logs,
     })
   }

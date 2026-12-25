@@ -15,6 +15,7 @@ import { homedir } from 'node:os'
 import { join, posix } from 'node:path'
 
 import { CliError } from './cli-output.js'
+import { errorMessage } from './values.js'
 
 const INFO_FILENAME = 'builddog-mcp-info.json'
 const PROTOCOL_VERSION = '2025-06-18'
@@ -105,7 +106,7 @@ function discover(dataDir: string): Discovered {
   } catch (error) {
     return {
       dataDir,
-      problem: `its discovery file could not be read (${error instanceof Error ? error.message : String(error)})`,
+      problem: `its discovery file could not be read (${errorMessage(error)})`,
     }
   }
 }
@@ -144,10 +145,7 @@ async function reachSocket(
     try {
       return { socket: await openSocket(found.socketPath), dataDir: found.dataDir }
     } catch (error) {
-      problems.set(
-        found.dataDir,
-        `its socket did not answer (${error instanceof Error ? error.message : String(error)})`,
-      )
+      problems.set(found.dataDir, `its socket did not answer (${errorMessage(error)})`)
     }
   }
   const tried = candidates.map((found) => `${found.dataDir}: ${problems.get(found.dataDir)}.`)

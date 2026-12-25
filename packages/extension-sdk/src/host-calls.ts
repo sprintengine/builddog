@@ -11,6 +11,7 @@
 
 import type { ExtensionManifest, ExtensionSurfacePoint } from './extension-manifest.js'
 import { EXTENSION_FRAME_METHODS, EXTENSION_MAIN_HOST_METHODS } from './services.js'
+import { lineAndColumn } from './values.js'
 
 export type HostCallIssue = { file: string; line: number; column: number; message: string }
 
@@ -107,11 +108,6 @@ function literalAt(source: string, quote: number): string | null {
   return source[quote + 1 + name.length] === mark ? name : null
 }
 
-function place(source: string, offset: number): { line: number; column: number } {
-  const before = source.slice(0, offset).split('\n')
-  return { line: before.length, column: (before.at(-1)?.length ?? 0) + 1 }
-}
-
 const DOT = String.raw`\s*\??\.\s*`
 // Matched on the code alone (codeOnly); the method's literal is read from the source at the quote.
 const HOST_CALL = new RegExp(String.raw`\bstudio${DOT}host${DOT}call\s*\(\s*(?=['"\x60])`, 'gu')
@@ -132,7 +128,7 @@ export function surfaceHostCallIssues(
 ): HostCallIssue[] {
   const code = codeOnly(source)
   const issues: HostCallIssue[] = []
-  const at = (offset: number, message: string) => issues.push({ file, ...place(code, offset), message })
+  const at = (offset: number, message: string) => issues.push({ file, ...lineAndColumn(code, offset), message })
   const literal = (match: RegExpMatchArray) => literalAt(source, match.index! + match[0].length)
   const named = 'studio.host.call'
   const detected = new Set([...code.matchAll(HOST_HAS)].map(literal).filter((name) => name !== null))
@@ -174,7 +170,7 @@ export function workerHostCallIssues(file: string, source: string, manifest: Hos
     if (!asks(manifest, requirement.extension))
       issues.push({
         file,
-        ...place(code, match.index),
+        ...lineAndColumn(code, match.index),
         message: `studio.${method}() needs the "${requirement.extension}" permission, which extension.json does not ask for.`,
       })
   }

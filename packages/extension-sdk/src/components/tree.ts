@@ -25,6 +25,7 @@ import {
   type ComponentName,
   type PropSpec,
 } from './catalog.js'
+import { isPlainObject } from '../values.js'
 
 /** A component Studio does not draw (a newer catalogue, a typo, a missing required prop, data over its cap). */
 export type UnsupportedNode = { type: 'Unsupported'; key?: string; props: { name: string }; children: [] }
@@ -63,12 +64,6 @@ function slotChildren(policy: ComponentChildPolicy): readonly string[] | undefin
   return Object.hasOwn(COMPONENT_SLOT_CHILDREN, policy)
     ? COMPONENT_SLOT_CHILDREN[policy as keyof typeof COMPONENT_SLOT_CHILDREN]
     : undefined
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const prototype: unknown = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
 }
 
 /** Whether a raw node says `visible: false`. */

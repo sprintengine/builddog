@@ -25,7 +25,6 @@ import {
 } from './extension-manifest.js'
 import { EXTENSION_PERMISSIONS, type ExtensionPermission } from './permissions.js'
 import {
-  isPlainObject,
   nodeJsonSchema,
   readNodeTolerant,
   referenceRows,
@@ -36,6 +35,7 @@ import {
   type ObjectNode,
   type SchemaNode,
 } from './manifest-schema.js'
+import { isRecord } from './values.js'
 
 /** The catalogue format this Studio reads. Raised only for a change an older Studio cannot ignore. */
 export const CATALOGUE_VERSION = 1
@@ -371,7 +371,7 @@ function catalogueIssues(catalogue: Catalogue): ManifestIssue[] {
 
 /** Check a catalogue as its own checks should: every problem is an issue. */
 export function validateCatalogue(value: unknown): CatalogueResult {
-  if (!isPlainObject(value)) return { ok: false, issues: [{ path: '', message: 'A catalogue must be a JSON object.' }] }
+  if (!isRecord(value)) return { ok: false, issues: [{ path: '', message: 'A catalogue must be a JSON object.' }] }
   const issues: ManifestIssue[] = []
   const cleaned = validateNode(CATALOGUE_FIELDS, value, '', issues) as Catalogue | undefined
   if (issues.length > 0 || !cleaned) return { ok: false, issues }
@@ -385,7 +385,7 @@ export function validateCatalogue(value: unknown): CatalogueResult {
 
 /** Why a catalogue is in a format this Studio cannot read, before reading anything else of it. */
 export function catalogueVersionProblem(raw: unknown): string | null {
-  const version = isPlainObject(raw) ? raw.catalogueVersion : undefined
+  const version = isRecord(raw) ? raw.catalogueVersion : undefined
   if (typeof version === 'number' && Number.isInteger(version) && version > CATALOGUE_VERSION)
     return `uses catalogue format ${version}; update BuildDog to browse this catalogue.`
   if (version !== CATALOGUE_VERSION) return 'is not an extension catalogue (no `catalogueVersion: 1`).'
@@ -461,8 +461,7 @@ export function catalogueContributions(manifest: Pick<ExtensionManifest, 'contri
   for (const kind of CATALOGUE_CONTRIBUTION_KINDS) {
     const items = (manifest.contributes as Record<string, unknown>)[kind]
     if (!Array.isArray(items)) continue
-    for (const item of items)
-      if (isPlainObject(item)) out.push({ kind, name: contributionName(kind, item).slice(0, 160) })
+    for (const item of items) if (isRecord(item)) out.push({ kind, name: contributionName(kind, item).slice(0, 160) })
   }
   return out
 }
@@ -701,14 +700,14 @@ export const KILL_LIST_FIELDS: ObjectNode = {
  * distrust, so a list Studio half understands over-kills, never under-kills.
  */
 export function readKillList(raw: unknown): { ok: true; list: KillList } | { ok: false; message: string } {
-  if (!isPlainObject(raw) || raw.killListVersion !== 1) return { ok: false, message: 'It is not a kill list.' }
+  if (!isRecord(raw) || raw.killListVersion !== 1) return { ok: false, message: 'It is not a kill list.' }
   const generatedAt = raw.generatedAt
   if (typeof generatedAt !== 'string' || !DATETIME_RE.test(generatedAt) || Number.isNaN(Date.parse(generatedAt)))
     return { ok: false, message: 'Its `generatedAt` is not a date-time.' }
   if (!Array.isArray(raw.extensions)) return { ok: false, message: 'It has no `extensions` list.' }
   const byId = new Map<string, KillListEntry>()
   for (const item of raw.extensions.slice(0, KILL_LIST_ENTRY_LIMIT)) {
-    if (!isPlainObject(item)) continue
+    if (!isRecord(item)) continue
     const id = readNodeTolerant(KILL_ENTRY_NODE.fields.id!.node, item.id)
     if (typeof id !== 'string') continue
     const reason = readNodeTolerant(KILL_ENTRY_NODE.fields.reason!.node, item.reason)
@@ -787,7 +786,7 @@ export const OWNER_RECORDS_FIELDS: ObjectNode = {
 
 /** Read the owner records, keeping what reads. */
 export function readOwnerRecords(raw: unknown): OwnerRecords | null {
-  if (!isPlainObject(raw) || raw.ownersVersion !== 1) return null
+  if (!isRecord(raw) || raw.ownersVersion !== 1) return null
   const owners = readNodeTolerant(OWNER_RECORDS_FIELDS.fields.owners!.node, raw.owners) as OwnerRecord[] | undefined
   return owners ? { ownersVersion: 1, owners } : null
 }
@@ -825,7 +824,7 @@ export const RELEASE_LOCK_FIELDS: ObjectNode = {
 
 /** Read the release lock, keeping what reads; the first record of a version wins. */
 export function readReleaseLock(raw: unknown): ReleaseLock | null {
-  if (!isPlainObject(raw) || raw.lockVersion !== 1) return null
+  if (!isRecord(raw) || raw.lockVersion !== 1) return null
   const releases = readNodeTolerant(RELEASE_LOCK_FIELDS.fields.releases!.node, raw.releases) as
     ReleaseLockEntry[] | undefined
   if (!releases) return null

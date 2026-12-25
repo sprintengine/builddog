@@ -16,6 +16,8 @@
 //
 // Plain TypeScript with no dependencies: every client's reader imports it.
 
+import { isPlainObject } from '../values.js'
+
 /** Caps on one render. Generous for a panel, small enough to check on every render. */
 export const COMPONENT_LIMITS = {
   maxNodes: 5000,
@@ -133,12 +135,6 @@ const parser = (schema: JsonSchema, parse: (value: unknown) => Parsed): Parser =
 
 const ok = (value: unknown): Parsed => ({ ok: true, value })
 const no: Parsed = { ok: false }
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const prototype: unknown = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
-}
 
 const str = (options: {
   min?: number
