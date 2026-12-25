@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { afterEach, test } from 'vitest'
 
 import { extensionManifest, writeExtensionFolder } from '../../../tests/extension-folder'
-import { keepTestApprovalsIn } from '../../../tests/studio-database'
+import { keepTestApprovalsIn, removeTestFolder } from '../../../tests/studio-database'
 import { buildTar } from '../hosts/wsl-install'
 import { packExtensionFolder, unpackExtensionArchive } from './extension-archive'
 import { createModuleLifecycle, EXTENSION_UPLOADS_FOLDER } from './module-lifecycle'
@@ -20,8 +20,8 @@ import { NO_EXTENSION_RUN } from './third-party-module-view'
 // is the one that the same folder gets.
 
 const dirs: string[] = []
-afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+afterEach(async () => {
+  for (const dir of dirs.splice(0)) await removeTestFolder(dir)
 })
 
 function scratch(): string {

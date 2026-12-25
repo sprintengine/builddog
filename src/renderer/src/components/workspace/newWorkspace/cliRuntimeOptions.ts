@@ -487,3 +487,14 @@ export function filterCatalogByAvailability(
 
   return annotated.filter((option) => availabilityMap[option.value]?.installed !== false)
 }
+
+/**
+ * The version to show beside a CLI's name. The bare shell runtime is the
+ * machine's own `sh`, not a CLI this app installs or updates. Asked
+ * `--version`, bash answers with its whole banner ("GNU bash, version
+ * 3.2.57(1)-release (arm64-apple-…") and Debian's sh with an error, so its
+ * row names the binary and shows no version.
+ */
+export function shownCliVersion(cli: AgentCli, version: string | null): string | null {
+  return cli === 'generic-shell' ? null : version
+}
