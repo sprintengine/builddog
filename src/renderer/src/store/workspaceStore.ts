@@ -577,6 +577,39 @@ function mergePersistedAppSettings(
   return withLaunchSettings(normalized, launchSettingsFromAppSettings(current), workspaces)
 }
 
+/**
+ * The state with a stored settings envelope laid over it, whether it was read
+ * from this window's storage or from the backup. The registry fields that an
+ * older envelope still holds are main's, and `workspacePaneWidth` is the width
+ * of a pane column that is gone: only the settings fields are taken.
+ */
+function mergeStoredSettings(stored: unknown, current: WorkspaceStore): WorkspaceStore {
+  const settings = (stored ?? {}) as Partial<SettingsEnvelopeState>
+  const kept = Object.fromEntries(
+    SETTINGS_ENVELOPE_FIELDS.filter((key) => settings[key] !== undefined).map((key) => [key, settings[key]]),
+  )
+  return {
+    ...current,
+    ...kept,
+    sidebarCollapsed:
+      typeof settings.sidebarCollapsed === 'boolean' ? settings.sidebarCollapsed : current.sidebarCollapsed,
+    // A value this build does not know (an older or newer name for a rail
+    // shape) falls back to the default rather than leaving the rail in a shape
+    // nothing renders.
+    chatListView: isChatListView(settings.chatListView) ? settings.chatListView : current.chatListView,
+    // A stored layout is repaired rather than dropped, so one piece a later
+    // build added does not cost the person the rest of their rows.
+    chatRowLayout: normalizeChatRowLayout(settings.chatRowLayout) ?? current.chatRowLayout,
+    sidebarWidth:
+      typeof settings.sidebarWidth === 'number' ? clampSidebarWidth(settings.sidebarWidth) : current.sidebarWidth,
+    appSettings: mergePersistedAppSettings(
+      settings.appSettings as Partial<AppSettings> | undefined,
+      current.appSettings,
+      current.workspaces,
+    ),
+  }
+}
+
 function preserveAgentTerminalMetadata(
   incomingWorkspace: Workspace,
   currentWorkspace: Workspace | undefined,
@@ -939,19 +972,7 @@ async function attemptBackupRecovery(): Promise<void> {
       // Best-effort write-back; the in-memory recovery still proceeds.
     }
     hydrationContext.storageSource = 'backup'
-    useWorkspaceStore.setState((current) => {
-      const workspaces = current.workspaces as Workspace[]
-      const appSettings =
-        recovered.appSettings !== undefined
-          ? normalizeAppSettings(recovered.appSettings as Partial<AppSettings>, workspaces)
-          : current.appSettings
-      return {
-        ...current,
-        // The launch fields are main's: this window keeps its copy of main's record over a backup's.
-        appSettings: withLaunchSettings(appSettings, launchSettingsFromAppSettings(current.appSettings), workspaces),
-        ...(typeof recovered.sidebarCollapsed === 'boolean' ? { sidebarCollapsed: recovered.sidebarCollapsed } : {}),
-      }
-    })
+    useWorkspaceStore.setState((current) => mergeStoredSettings(recovered, current))
     // The dedup baseline is what is stored now, so the next settings write is compared with it.
     lastWrittenSettingsSerialized = null
   } catch (error) {
@@ -1007,54 +1028,7 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
       // a migrate function, because without one it drops a stored state whose
       // version is not the current one.
       migrate: (persisted) => persisted,
-      merge: (persisted, current) => {
-        const state = persisted as
-          | Partial<{
-              // The registry fields are main's; they are read here only to be left out.
-              workspaces?: unknown
-              activeWorkspaceId?: unknown
-              workspaceWindows?: unknown
-              primaryWorkspaceWindowId?: unknown
-              workspaceRegistryEmptyState?: unknown
-              appSettings?: Partial<AppSettings>
-              sidebarCollapsed?: boolean
-              chatListView?: string
-              chatRowLayout?: unknown
-              sidebarWidth?: number
-              // The width of the pane column that every tool now docks in
-              // place of. A settings file from before still has it, and it is
-              // dropped here.
-              workspacePaneWidth?: unknown
-            }>
-          | undefined
-        // Only the settings are this window's: the registry comes from main.
-        const {
-          workspaces: _workspaces,
-          activeWorkspaceId: _active,
-          workspaceWindows: _windows,
-          primaryWorkspaceWindowId: _primary,
-          workspaceRegistryEmptyState: _empty,
-          workspacePaneWidth: _paneWidth,
-          ...persistedRest
-        } = state ?? {}
-        const workspaces = current.workspaces
-        return {
-          ...current,
-          ...persistedRest,
-          sidebarCollapsed:
-            typeof state?.sidebarCollapsed === 'boolean' ? state.sidebarCollapsed : current.sidebarCollapsed,
-          // A value this build does not know (an older or newer name for a
-          // rail shape) falls back to the default rather than leaving the rail
-          // in a shape nothing renders.
-          chatListView: isChatListView(state?.chatListView) ? state.chatListView : current.chatListView,
-          // A stored layout is repaired rather than dropped, so one piece a
-          // later build added does not cost the person the rest of their rows.
-          chatRowLayout: normalizeChatRowLayout(state?.chatRowLayout) ?? current.chatRowLayout,
-          sidebarWidth:
-            typeof state?.sidebarWidth === 'number' ? clampSidebarWidth(state.sidebarWidth) : current.sidebarWidth,
-          appSettings: mergePersistedAppSettings(state?.appSettings, current.appSettings, workspaces),
-        }
-      },
+      merge: (persisted, current) => mergeStoredSettings(persisted, current),
       partialize: partializeWorkspaceStoreState,
       // Hydration diagnostic emission moved to attemptBackupRecovery so the
       // single canonical entry reflects the final storageSource and any
