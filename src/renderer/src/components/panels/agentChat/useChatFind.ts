@@ -161,7 +161,14 @@ export function useChatFind(input: UseChatFindInput): ChatFind {
     // Open whatever folds the match away, then scroll once the fold has laid
     // out: the frame after next, when the opened height is real.
     if (range) revealMatch(range.startContainer)
-    requestAnimationFrame(() => requestAnimationFrame(bringIntoView))
+    // What opened may draw its text anew (a code block colours the lines it hid),
+    // so the match is looked up again before it is scrolled to.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        paint()
+        bringIntoView()
+      }),
+    )
   }, [bringIntoView, foundRanges, owner])
 
   const frameRef = useRef(0)

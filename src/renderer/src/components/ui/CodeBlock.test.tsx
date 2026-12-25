@@ -3,7 +3,7 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { loadCodeLanguage, normalizeCodeLanguage } from '../../lib/highlight/codeHighlight'
+import { cachedCodeLines, loadCodeLanguage, normalizeCodeLanguage } from '../../lib/highlight/codeHighlight'
 import { revealMatch } from '../../utils/revealMatch'
 import { CodeBlock, COLLAPSE_AFTER_LINES, type CodeBlockProps } from './CodeBlock'
 
@@ -123,13 +123,13 @@ test('a long settled block folds, keeps every line in the DOM, and opens on requ
 })
 
 test('a find that lands on a folded line opens the block', async () => {
-  // The grammar is loaded first, so the block is drawn highlighted, a token to a span.
+  // The grammar is loaded first, so the block is drawn highlighted, down to where the fold hides it.
   await loadCodeLanguage(normalizeCodeLanguage('ts')!)
   await mount({ code: lines(40), language: 'ts' })
   // The deepest last node of the source: text on the last, folded-away line.
   let lastLine: Node = block().querySelector('pre')!
   while (lastLine.lastChild) lastLine = lastLine.lastChild
-  expect(lastLine.textContent).toBe('40')
+  expect(lastLine.textContent).toMatch(/40$/)
   await act(async () => revealMatch(lastLine))
   expect(host!.querySelector('[data-folded]')).toBeNull()
   expect(host!.querySelector('[aria-expanded]')!.textContent).toBe('Show less')
@@ -141,6 +141,28 @@ test('a long block that streamed in stays open when it settles', async () => {
   await rerender({ code: lines(40), language: 'ts', streaming: false })
   expect(host!.querySelector('[data-folded]')).toBeNull()
   expect(host!.querySelector('[aria-expanded]')!.textContent).toBe('Show less')
+})
+
+test('a folded block colours only the lines it can show, and the rest once it is opened', async () => {
+  await loadCodeLanguage('typescript')
+  const code = Array.from({ length: 60 }, (_, index) => `const folded${index} = ${index}`).join('\n')
+  await mount({ code, language: 'ts' })
+  const source = () => host!.querySelector('code:not([aria-busy])')!
+  await vi.waitFor(() => expect(source()).not.toBeNull())
+  const coloured = () => Array.from(source().querySelectorAll('span'), (span) => span.textContent).join('')
+  expect(source().textContent).toBe(code)
+  expect(coloured()).toContain('folded19')
+  expect(coloured()).not.toContain('folded20')
+  expect(cachedCodeLines('typescript', code)).toBeUndefined()
+
+  const toggle = Array.from(host!.querySelectorAll('button')).find((button) =>
+    button.textContent?.includes('Show all'),
+  )!
+  await act(async () => toggle.click())
+  expect(source().textContent).toBe(code)
+  expect(coloured()).toContain('folded59')
+  // As if it had been read in one go.
+  expect(cachedCodeLines('typescript', code)).toHaveLength(60)
 })
 
 test('a surface can turn folding off', async () => {
