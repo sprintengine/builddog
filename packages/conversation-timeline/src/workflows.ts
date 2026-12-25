@@ -362,25 +362,6 @@ export function workflowPillOf(workflows: readonly ConversationWorkflow[]): Work
   return { workflow, done: counts.done, total: counts.total, running: counts.running, failed }
 }
 
-/** A workflow agent still at work, for the Agents pill: tagged with the workflow it belongs to. */
-export type LiveWorkflowAgent = { workflow: ConversationWorkflow; agent: ConversationWorkflowAgent }
-
-/** Every running agent of every workflow, oldest workflow first. */
-export function liveWorkflowAgents(workflows: readonly ConversationWorkflow[]): LiveWorkflowAgent[] {
-  return workflows.flatMap((workflow) =>
-    workflow.agents.filter((agent) => agent.state === 'running').map((agent) => ({ workflow, agent })),
-  )
-}
-
-/** The workflow a lane belongs to, and its agent there, where it is one of a workflow's. */
-export function workflowOfLane(workflows: readonly ConversationWorkflow[], laneId: string): LiveWorkflowAgent | null {
-  for (const workflow of workflows) {
-    const agent = workflow.agents.find((candidate) => candidate.laneId === laneId)
-    if (agent) return { workflow, agent }
-  }
-  return null
-}
-
 /** The background tasks that are not a workflow with its own pill: what the Running pill lists. */
 export function withoutWorkflowTasks<Task extends { taskId: string }>(
   tasks: readonly Task[],

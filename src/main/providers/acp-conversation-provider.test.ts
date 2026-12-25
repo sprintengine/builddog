@@ -43,7 +43,7 @@ import type {
 import type { ConversationCommandCatalog } from '../../shared/conversation/commands'
 import { conversationCommandsFor, onConversationCommandsChanged } from '../conversation-commands/registry'
 import { projectConversation } from '../../../packages/conversation-timeline/src/conversationProjection'
-import { deriveTodoProgress } from '../../../packages/conversation-timeline/src/todoProgress'
+import { deriveTaskList } from '../../../packages/conversation-timeline/src/chatPills'
 import { inferAgentFailure } from '../../../packages/conversation-timeline/src/agentFailure'
 
 // A separate process speaks JSON-RPC over real stdio, including agent-to-client
@@ -1192,19 +1192,19 @@ test("another ACP agent's raw output that is not OpenCode's shape is passed on u
   ])
     expect(acpRawOutputText(raw, [])).toBe(raw)
 })
-// What the strip above the composer reads off a turn's events, the person's
+// What the Tasks pill reads off a turn's events, the person's
 // message first as the runtime records it.
-function todoProgressOf(events: ConversationEvent[], live = true) {
+function taskListOf(events: ConversationEvent[], live = true) {
   const shown = [
     { ...events[0]!, type: 'user_message' as const, payload: { turnId: 'turn', text: 'plan it' } },
     ...events,
   ]
-  return deriveTodoProgress(
+  return deriveTaskList(
     projectConversation(shown.map((event, index) => ({ ...event, id: `evt_${index}`, seq: index + 1 }))).entries,
     live,
   )
 }
-test("OpenCode's todowrite checklist is a todo call, kept one after the call is retitled, and reaches the todo strip", async () => {
+test("OpenCode's todowrite checklist is a todo call, kept one after the call is retitled, and reaches the task list", async () => {
   const f = await fixture()
   try {
     const events = await turn(f, 'todowrite')
@@ -1214,7 +1214,7 @@ test("OpenCode's todowrite checklist is a todo call, kept one after the call is 
     expect(started.at(-1)?.payload?.input).toMatchObject({
       todos: [{ content: 'Read the config', status: 'completed' }, {}, {}],
     })
-    expect(todoProgressOf(events)).toMatchObject({
+    expect(taskListOf(events)).toMatchObject({
       steps: [
         { label: 'Read the config', status: 'completed' },
         { label: 'Write the test', status: 'in_progress' },
@@ -1237,7 +1237,7 @@ test('an agent that sends a plan update beside its todowrite call shows one list
     )
     // The plan came last, with the second step ticked: the strip counts its
     // three steps, not the six of both lists.
-    expect(todoProgressOf(events)).toMatchObject({ completed: 2, total: 3, current: 'Run the suite' })
+    expect(taskListOf(events)).toMatchObject({ completed: 2, total: 3, current: 'Run the suite' })
   } finally {
     await f.cleanup()
   }
@@ -1346,7 +1346,7 @@ test("Cursor's checklist, subagent and new file read as what they are", async ()
       },
     ])
     expect(payloads(list, 'tool_started').map((payload) => payload.kind)).toEqual(['todo', 'todo'])
-    expect(deriveTodoProgress(projectConversation(list).entries, true)).toMatchObject({
+    expect(deriveTaskList(projectConversation(list).entries, true)).toMatchObject({
       completed: 1,
       total: 3,
       current: 'Step 2',

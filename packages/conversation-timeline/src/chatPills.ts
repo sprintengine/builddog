@@ -19,10 +19,9 @@ export type ChatStatusPillId = (typeof CHAT_STATUS_PILLS)[number]
 
 /**
  * The agent's own task list, for the Tasks pill: the latest list it wrote,
- * anywhere in the chat. Unlike the checklist that rode the composer tray
- * (`deriveTodoProgress`), it is kept after the agent stops working and after
- * the next message, done or not, until the agent writes a new one: the pill
- * is where the list is read back, not a progress bar for the running turn.
+ * anywhere in the chat. It is kept after the agent stops working and after the
+ * next message, done or not, until the agent writes a new one: the pill is
+ * where the list is read back, not a progress bar for the running turn.
  * `live` is whether the turn that wrote it is still running.
  */
 export function deriveTaskList(entries: readonly TranscriptEntry[], activeTurn: boolean): TodoProgress | null {

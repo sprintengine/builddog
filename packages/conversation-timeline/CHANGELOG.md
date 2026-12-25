@@ -58,7 +58,7 @@
 
 ### Added (runs that the agent scheduled)
 
-- `readBackgroundTasks` and `describeBackgroundTasks` know the `scheduled` kind.
+- `readBackgroundTasks` knows the `scheduled` kind.
   It never counts as work that wakes the agent (`backgroundTasksWakeAgent`), so
   a chat that waits for its next run reads as resting.
 
@@ -124,7 +124,7 @@
   workflow that ended (or whose process did, at `session_started`) has no
   agent still queued or running. `workflowBoard`, `workflowPhaseMarks`,
   `workflowSegments`, `workflowAgentLine`, `workflowPillOf`,
-  `liveWorkflowAgents`, `workflowOfLane` and `withoutWorkflowTasks` lay it out
+  and `withoutWorkflowTasks` lay it out
   as the board and the pills draw it. `CHAT_STATUS_PILLS` gains `workflow`,
   after `agents`.
 - A Workflow call is no longer read as an agent lane because it has children:
@@ -266,10 +266,9 @@
 - The projection carries `backgroundTasks`: the shells, monitors and workflows
   the session's process still runs after its turn ended, as the latest
   `session_updated` listed them, emptied when a session starts.
-  `readBackgroundTasks` is the reader, `backgroundTasksWakeAgent` says whether
+  `readBackgroundTasks` is the reader, and `backgroundTasksWakeAgent` says whether
   any will wake the agent (a monitor with a deadline or a task does; a command
-  does not), and `describeBackgroundTasks` names them in one line ("Waiting on
-  monitor: CI checks", "Running: npm run dev").
+  does not).
 
 - A tool entry carries `images`, the pictures its step returned, read from
   a `tool_output`'s `images` member (paths that are text, at most eight,

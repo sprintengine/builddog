@@ -50,14 +50,6 @@ export function childAgentLanes(lane: TranscriptToolEntry): TranscriptToolEntry[
   return (lane.children ?? []).filter((child) => child.subagentLane === true)
 }
 
-/** The lane an agent's approval came from, among `lanes`: its id is the agent's own, its task id. */
-export function laneOfOriginAgent(
-  lanes: readonly TranscriptToolEntry[],
-  originAgentId: string | undefined,
-): TranscriptToolEntry | undefined {
-  return originAgentId ? lanes.find((lane) => lane.agent?.taskId === originAgentId) : undefined
-}
-
 // The words an agent said in one stretch of its steps: each before the first
 // step it started after, as a turn's prose sits before the tools it explains,
 // and the rest after the last step.

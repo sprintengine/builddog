@@ -29,13 +29,9 @@ export type IncrementalConversationState = {
   projection: ConversationProjection
   userTurns: UserTurn[]
   // What has been folded: `events[0, length)`. The array can be longer than
-  // that: a later state of the same lineage appended to it in place, or it is
-  // the caller's array a batch was read from.
+  // that when it is the caller's own, which a batch was read from.
   events: readonly ConversationEvent[]
   length: number
-  // Whether `events` belongs to this lineage, so an append may go into it in
-  // place. A caller's array (a session snapshot) is never written to.
-  ownsEvents: boolean
   reasoning: Map<string, ReasoningWindow>
   entryIndexes: Map<string, number>
   // Moves on every change except a streamed token. What is derived from the
@@ -80,10 +76,6 @@ function entryKey(entry: TranscriptEntry): string {
 
 function indexEntries(entries: TranscriptEntry[]): Map<string, number> {
   return new Map(entries.map((entry, index) => [entryKey(entry), index]))
-}
-
-function folded(state: Pick<IncrementalConversationState, 'events' | 'length'>): readonly ConversationEvent[] {
-  return state.length === state.events.length ? state.events : state.events.slice(0, state.length)
 }
 
 // Each turn's latest reasoning run: a run closed by prose or a tool call is
@@ -240,7 +232,6 @@ export function createConversationProjectionState(
     userTurns,
     events,
     length: events.length,
-    ownsEvents: false,
     reasoning: reasoningWindows(events, options),
     entryIndexes: indexEntries(projection.entries),
     structureRevision: 0,
@@ -253,19 +244,13 @@ function rebuild(
   state: IncrementalConversationState,
   events: readonly ConversationEvent[],
   userTurns: UserTurn[],
-  ownsEvents: boolean,
   batch: Batch | null = null,
 ): IncrementalConversationState {
   const next = createConversationProjectionState(events, userTurns, state.options)
   const projection = reconcileProjection(state.projection, next.projection)
   if (batch) batch.entries = projection.entries
-  return {
-    ...next,
-    ownsEvents,
-    projection,
-    entryIndexes: indexEntries(projection.entries),
-    structureRevision: state.structureRevision + 1,
-  }
+  // Every entry stands where the fold put it, so the fold's own index holds.
+  return { ...next, projection, structureRevision: state.structureRevision + 1 }
 }
 
 function writableEntries(state: IncrementalConversationState, batch: Batch | null): TranscriptEntry[] {
@@ -536,7 +521,6 @@ function step(
   state: IncrementalConversationState,
   events: readonly ConversationEvent[],
   index: number,
-  ownsEvents: boolean,
   batch: Batch | null,
 ): IncrementalConversationState {
   const event = events[index]!
@@ -557,36 +541,21 @@ function step(
       ...state,
       events,
       length,
-      ownsEvents,
       projection,
       reasoning,
       structureRevision: token ? state.structureRevision : state.structureRevision + 1,
     }
   }
   const prefix = length === events.length ? events : events.slice(0, length)
-  return rebuild(state, prefix, state.userTurns, ownsEvents && prefix === events, batch)
+  return rebuild(state, prefix, state.userTurns, batch)
 }
 
+/** Fold one more event. A state already holding later ones is left as it was: the two share nothing they write to. */
 export function applyEvent(
   state: IncrementalConversationState,
   event: ConversationEvent,
 ): IncrementalConversationState {
-  // Append in place when this state is its lineage's tip; a branch (or a
-  // caller's array) is copied once, and owned from then on.
-  const events =
-    state.ownsEvents && state.events.length === state.length
-      ? (state.events as ConversationEvent[])
-      : state.events.slice(0, state.length)
-  events.push(event)
-  return step(state, events, state.length, true, null)
-}
-
-export function prependEvents(
-  state: IncrementalConversationState,
-  olderEvents: ConversationEvent[],
-): IncrementalConversationState {
-  if (!olderEvents.length) return state
-  return rebuild(state, [...olderEvents, ...folded(state)], state.userTurns, true)
+  return step(state, [...state.events.slice(0, state.length), event], state.length, null)
 }
 
 // Events appended after what `state` holds: token by token while the batch is
@@ -596,7 +565,7 @@ function applyAppended(
   events: readonly ConversationEvent[],
 ): IncrementalConversationState {
   const start = state.length
-  if (events.length - start === 1) return step(state, events, start, false, null)
+  if (events.length - start === 1) return step(state, events, start, null)
   if (events.length - start <= MAX_INCREMENTAL_BATCH) {
     let refolds = 0
     for (let index = start; index < events.length && refolds <= MAX_BATCH_REFOLDS; index++)
@@ -604,11 +573,11 @@ function applyAppended(
     if (refolds <= MAX_BATCH_REFOLDS) {
       const batch: Batch = { entries: null }
       let next = state
-      for (let index = start; index < events.length; index++) next = step(next, events, index, false, batch)
+      for (let index = start; index < events.length; index++) next = step(next, events, index, batch)
       return next
     }
   }
-  return rebuild(state, events, state.userTurns, false)
+  return rebuild(state, events, state.userTurns)
 }
 
 /** Reconcile a paged snapshot or live window without replaying each snapshot event. */
@@ -617,14 +586,13 @@ export function syncConversationProjection(
   events: readonly ConversationEvent[],
   userTurns: UserTurn[],
 ): IncrementalConversationState {
-  if (state.userTurns !== userTurns) return rebuild(state, events, userTurns, false)
+  if (state.userTurns !== userTurns) return rebuild(state, events, userTurns)
   const oldLength = state.length
   if (events === state.events && events.length === oldLength) return state
   const last = oldLength > 0 ? state.events[oldLength - 1] : undefined
   if (oldLength > 0 && events.length > oldLength && events[oldLength - 1] === last) return applyAppended(state, events)
   // Anything else — a page of earlier turns, a log compacted or replaced — is
   // folded whole, keeping the rows that came out the same.
-  if (events.length !== oldLength || (oldLength > 0 && events.at(-1) !== last))
-    return rebuild(state, events, userTurns, false)
+  if (events.length !== oldLength || (oldLength > 0 && events.at(-1) !== last)) return rebuild(state, events, userTurns)
   return state
 }

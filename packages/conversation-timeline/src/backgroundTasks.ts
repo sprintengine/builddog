@@ -48,36 +48,3 @@ export function readBackgroundTasks(payload: unknown): ConversationBackgroundTas
 export function backgroundTasksWakeAgent(tasks: readonly ConversationBackgroundTask[] | undefined): boolean {
   return (tasks ?? []).some((task) => task.kind === 'task' || (task.kind === 'monitor' && !task.persistent))
 }
-
-const NOUNS: Record<ConversationBackgroundTaskKind, { order: number; one: string; many: string }> = {
-  monitor: { order: 0, one: 'monitor', many: 'monitors' },
-  task: { order: 1, one: 'background task', many: 'background tasks' },
-  command: { order: 2, one: 'command', many: 'commands' },
-  scheduled: { order: 3, one: 'scheduled run', many: 'scheduled runs' },
-}
-
-/**
- * The line that names the work: "Waiting on monitor: CI checks",
- * "Running: npm run dev", "Waiting on 2 monitors and 1 command". It waits
- * while something will wake the agent, and only runs when nothing will. A
- * description follows a colon because the agent words it, as often an order
- * to itself ("Watch CI for PR #42") as a name, and either reads after one.
- */
-export function describeBackgroundTasks(tasks: readonly ConversationBackgroundTask[]): string | null {
-  if (tasks.length === 0) return null
-  const waiting = backgroundTasksWakeAgent(tasks)
-  if (tasks.length === 1) {
-    const [only] = tasks
-    const noun = NOUNS[only.kind].one
-    if (only.kind === 'scheduled') return only.description ? `Scheduled: ${only.description}` : '1 scheduled run'
-    if (waiting) return only.description ? `Waiting on ${noun}: ${only.description}` : `Waiting on a ${noun}`
-    return only.description ? `Running: ${only.description}` : `Running a ${noun}`
-  }
-  const counts = new Map<ConversationBackgroundTaskKind, number>()
-  for (const task of tasks) counts.set(task.kind, (counts.get(task.kind) ?? 0) + 1)
-  const groups = [...counts]
-    .sort(([a], [b]) => NOUNS[a].order - NOUNS[b].order)
-    .map(([kind, count]) => `${count} ${count === 1 ? NOUNS[kind].one : NOUNS[kind].many}`)
-  const joined = groups.length === 1 ? groups[0] : `${groups.slice(0, -1).join(', ')} and ${groups.at(-1)}`
-  return `${waiting ? 'Waiting on' : 'Running'} ${joined}`
-}
