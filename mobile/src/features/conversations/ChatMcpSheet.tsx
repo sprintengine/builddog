@@ -129,11 +129,20 @@ export function ChatMcpSheet({
   const matches = useMemo(() => mcpServersMatching(servers, query, (server) => shownName(server.id)), [servers, query]);
   // The first server opens by itself, as the desktop's card selects it; a search opens every match.
   const opened = (id: string, index: number) => (query.trim() ? true : openId === null ? index === 0 : openId === id);
-  const close = () => {
+  const reset = () => {
     setQuery("");
     setOpenId(null);
+  };
+  const close = () => {
+    reset();
     onClose();
   };
+  const pickSkill = onPickSkill
+    ? (skill: Skill) => {
+        reset();
+        onPickSkill(skill);
+      }
+    : undefined;
   const stateInk = (server: ChatMcpServer) =>
     server.status === "needs-auth" ? colors.toneWarn : server.status === "failed" ? colors.toneError : colors.textSubtle;
   return (
@@ -190,7 +199,7 @@ export function ChatMcpSheet({
                 query={query.trim()}
                 reported={reported}
                 skills={skills}
-                onPickSkill={onPickSkill}
+                onPickSkill={pickSkill}
               />
             ) : null}
           </View>
@@ -312,7 +321,11 @@ function ServerDetail({
         : !server.status && !reported
           ? words.toolsNotListed
           : null;
-    return said ? <Text style={styles.said}>{said}</Text> : null;
+    return said ? (
+      <View style={styles.detail}>
+        <Text style={styles.said}>{said}</Text>
+      </View>
+    ) : null;
   }
   const known = mcpToolsKnown(server);
   return (
@@ -395,7 +408,7 @@ function createStyles(theme: Theme) {
       borderWidth: 1,
       borderColor: colors.borderDefault,
     },
-    said: { ...typography.meta, color: colors.textMuted, paddingLeft: 28 + space.md, paddingBottom: space.sm },
+    said: { ...typography.meta, color: colors.textMuted },
     section: { paddingTop: space.xs, gap: space["2xs"] },
     chips: { flexDirection: "row", flexWrap: "wrap", gap: space.xs },
     chip: {
