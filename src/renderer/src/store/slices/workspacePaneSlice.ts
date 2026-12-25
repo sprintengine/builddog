@@ -186,6 +186,7 @@ function normalizeTab(input: unknown): WorkspacePaneTab | null {
   if (tab.kind === 'terminal') {
     if (typeof raw.terminalId !== 'string' || raw.terminalId.trim().length === 0) return null
     tab.terminalId = raw.terminalId
+    if (raw.attachOnly === true) tab.attachOnly = true
   }
   if (tab.kind === 'document') {
     // A document tab reads one file and has no picker to fall back to, so a
@@ -357,6 +358,26 @@ function normalizeRecentUrls(input: unknown): string[] {
     if (out.length >= BROWSER_MAX_RECENT_URLS) break
   }
   return out
+}
+
+/**
+ * What is saved of the open tools. Left out is what belongs to this session:
+ * the favicon, whether a tab floats or sits in a pop-out window, and in a diff
+ * what an agent pointed at, the step that was open and a tour. A terminal's
+ * shell may have ended by the time that its tab is read back.
+ */
+export function partializeWorkspacePaneState(input: unknown): WorkspacePaneState | undefined {
+  const record = normalizeWorkspacePaneState(input)
+  if (!record) return undefined
+  return {
+    ...record,
+    tabs: record.tabs.map(({ faviconUrl: _favicon, floating: _floating, poppedOut: _poppedOut, ...tab }) => {
+      if (tab.kind === 'terminal') return { ...tab, attachOnly: true }
+      if (!tab.diff) return tab
+      const { reveal: _reveal, kept: _kept, tour: _tour, tourOffer: _offer, ...diff } = tab.diff
+      return { ...tab, diff }
+    }),
+  }
 }
 
 export type WorkspacePaneOpenInput = {

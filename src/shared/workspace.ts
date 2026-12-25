@@ -672,6 +672,10 @@ export type WorkspacePaneTab = {
   faviconUrl?: string
   // Terminal only: the pty id the tab owns; closing the tab kills it.
   terminalId?: string
+  // Terminal only: the tab was read back from storage, so it shows its shell
+  // if that still runs and never starts one by itself (PaneTerminal.tsx).
+  // Partialize sets it; the person starting a new shell clears it.
+  attachOnly?: boolean
   // Diff only: the repository the viewer reads, the file it opened on, and
   // which side. `repoRoot` is the opener's repository — the Git panel's active
   // scope, which is not always the workspace's own worktree — and the pane

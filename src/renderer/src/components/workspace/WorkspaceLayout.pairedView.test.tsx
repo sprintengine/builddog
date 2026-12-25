@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 
 import { JSDOM } from 'jsdom'
 import { afterEach, beforeAll, test, vi } from 'vitest'
-import { chatViewOfWorkspace } from '../../store/windowChatViews'
+import { chatViewOfWorkspace, windowChatView } from '../../store/windowChatViews'
+import { partializeWorkspacePaneState } from '../../store/slices/workspacePaneSlice'
+import { chatViewBody, parseChatView } from '../../../../shared/chat-views'
 import { farViewOf, windowViewsOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
 // A paired desktop's chat is opened here by its address (`chat_view.open`):
@@ -613,4 +615,42 @@ test('a chat whose tabs a window closed keeps the New chat floor, agents or not'
     },
   })
   assert.equal(newChatOpened(), 1)
+})
+
+test('the tools docked beside a chat come back with it after a restart, a paired chat too', async () => {
+  const { React, createRoot, WorkspaceLayout, useWorkspaceStore } = modules
+  const { act } = React
+  const agent: JsonTab = { type: 'tab', id: 'agent-1', name: 'Rex', component: 'agent', config: { agentId: 'agent-1' } }
+  for (const paired of [false, true]) {
+    const { layerId, unmount } = await mount({ layoutModel: layoutOf([agent]), paired })
+    act(() => {
+      useWorkspaceStore.getState().openPaneTab(layerId, { kind: 'library' })
+    })
+    await settle()
+    const docked = savedTabs(layerId).map((tab) => tab.id)
+    assert.equal(docked.length, 2, 'the tool is docked')
+    const view = chatViewOfWorkspace(useWorkspaceStore.getState(), layerId)!
+    unmount()
+
+    // The row as the registry keeps it, read back as a start reads it.
+    const row = chatViewBody({ ...view, paneState: partializeWorkspacePaneState(view.paneState) })
+    const back = windowChatView(parseChatView(JSON.parse(row), view.key)!)
+    useWorkspaceStore.setState((state) => ({
+      chatViews: state.chatViews.map((each) => (each.key === view.key ? back : each)),
+    }))
+    const container = dom.window.document.createElement('div')
+    dom.window.document.body.appendChild(container)
+    const root = createRoot(container)
+    act(() => root.render(React.createElement(WorkspaceLayout, { workspaceId: layerId, onNewAgentTab: () => {} })))
+    await settle()
+    cleanups.push(() => {
+      act(() => root.unmount())
+      container.remove()
+    })
+    assert.deepEqual(
+      savedTabs(layerId).map((tab) => tab.id),
+      docked,
+    )
+    assert.equal(container.querySelectorAll('.flexlayout__tab_button').length, 2, 'both tabs are drawn')
+  }
 })

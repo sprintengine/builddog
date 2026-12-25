@@ -187,6 +187,16 @@ test("the window's actions reach only the tabs it holds", async () => {
   assert.equal(tabs.find((tab) => tab.id === 'files')?.title, undefined)
 })
 
+test('a new shell asked for in the window reaches the tab, which then starts one', async () => {
+  await seed({ ...TABS, tabs: TABS.tabs.map((tab) => (tab.id === 'term' ? { ...tab, attachOnly: true } : tab)) })
+  await mountHost(new Set([WS, OTHER]))
+  const popOutId = await popOut(['term'])
+  const kept = async () => (await pane())?.tabs.find((tab) => tab.id === 'term')?.attachOnly
+  assert.equal(await kept(), true, 'a change to the tools keeps the mark')
+  send(popOutId, { type: 'update', tabId: 'term', patch: { attachOnly: false } })
+  assert.equal(await kept(), undefined)
+})
+
 test('a tab opened from the window joins it, in front', async () => {
   await seed(structuredClone(TABS))
   await mountHost(new Set([WS, OTHER]))

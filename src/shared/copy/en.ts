@@ -19669,6 +19669,13 @@ export const en = {
         loadingPane: 'Loading pane',
         theOtherMachine: 'the other machine',
       },
+      // src/renderer/src/components/workspace/pane/PaneTerminal.tsx
+      paneTerminal: {
+        ended: 'This terminal has ended.',
+        startAgain: 'Start a new terminal',
+        notReached: 'This terminal can’t be reached right now.',
+        checking: 'Loading terminal',
+      },
       // src/renderer/src/components/workspace/pane/layoutTemplates.ts
       layoutTemplates: {
         conversationOnly: 'Conversation only',

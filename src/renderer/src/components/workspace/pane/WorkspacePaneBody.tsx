@@ -29,6 +29,9 @@ import { defaultDiffSource } from './defaultDiffSource'
 import { useLayoutTabDragging, usePaneSlotRects } from './usePaneSlotRects'
 import { PANE_TAB_LAYER_ATTRIBUTE } from './paneDockActions'
 import { paneTabLabel } from './paneTabItem'
+import { PaneTerminal } from './PaneTerminal'
+import { useManagedPolicy } from '../../../studio/managedPolicy'
+import { policyAllows } from '../../../../../shared/policy/policy-limits'
 
 // The pane's content region: one layer per tab that needs to stay mounted
 // (terminal, browser) plus the active tab. Inactive retained layers are
@@ -38,7 +41,6 @@ import { paneTabLabel } from './paneTabItem'
 // <webview> guest cannot survive `visibility: hidden`.
 
 const FileExplorer = React.lazy(() => import('../../panels/FileExplorer'))
-const PlainTerminalPanel = React.lazy(() => import('../../panels/PlainTerminalPanel'))
 // The diff viewer's own UI (Monaco itself is fetched after the first paint, see
 // utils/monacoLoader.ts); lazy so a pane without a Diff tab never evaluates it.
 const DiffViewer = React.lazy(() =>
@@ -113,6 +115,12 @@ function PaneExtensionPanel({
 }
 
 const UNAVAILABLE = <PanelUnavailable className="bg-[color:var(--bg-surface)]" />
+
+/** A browser tab kept from before a managed policy turned the browser off loads no page. */
+function BrowserIfAllowed({ children }: { children: React.ReactNode }) {
+  const policy = useManagedPolicy()
+  return policyAllows(policy?.policy ?? null, 'browser') ? children : UNAVAILABLE
+}
 
 /**
  * Where a popped-out tab's body would be. The body is mounted in the tab's own
@@ -405,14 +413,22 @@ function PaneTabPanel({ workspaceId, tab, active, onDiffCountChange }: PaneTabPa
       )
     }
     case 'terminal':
-      return tab.terminalId ? <PlainTerminalPanel workspaceId={workspaceId} terminalId={tab.terminalId} /> : UNAVAILABLE
+      return tab.terminalId ? (
+        <PaneTerminal workspaceId={workspaceId} tab={tab} terminalId={tab.terminalId} />
+      ) : (
+        UNAVAILABLE
+      )
     case 'browser':
       // A browser tab has no browser pane to drive; it shows the server's dev
       // servers through previews instead (phase 9 spec, 3.6).
-      return clientSupports('previews') && !clientSupports('browser-pane') ? (
-        <PreviewTab active={active} />
-      ) : (
-        <BrowserTab workspaceId={workspaceId} tab={tab} active={active} />
+      return (
+        <BrowserIfAllowed>
+          {clientSupports('previews') && !clientSupports('browser-pane') ? (
+            <PreviewTab active={active} />
+          ) : (
+            <BrowserTab workspaceId={workspaceId} tab={tab} active={active} />
+          )}
+        </BrowserIfAllowed>
       )
     case 'document':
       return <DocumentTab tab={tab} active={active} />

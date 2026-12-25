@@ -745,6 +745,9 @@ function validateUpdateLayout(
       payload: {
         chat,
         layoutModel: structuredClone(payload.layoutModel) as unknown as ChatView['layoutModel'],
+        ...(isRecord(payload.paneState) && Array.isArray(payload.paneState.tabs)
+          ? { paneState: structuredClone(payload.paneState) as unknown as NonNullable<ChatView['paneState']> }
+          : {}),
         editedAt,
       },
     },

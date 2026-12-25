@@ -18,7 +18,12 @@ vi.mock('./FloatingPlayer', () => ({
   FloatingPlayerChrome: () => null,
   useFloatRect: (tab: WorkspacePaneTab | null) => (tab ? { left: 10, top: 10, width: 320, height: 200 } : null),
 }))
-vi.mock('./browser/BrowserTab', () => ({ BrowserTab: () => null }))
+vi.mock('./browser/BrowserTab', () => ({ BrowserTab: () => React.createElement('div', { 'data-page': '' }) }))
+const managed = vi.hoisted(() => ({ policy: null as unknown }))
+vi.mock('../../../studio/managedPolicy', async (original) => ({
+  ...(await original<object>()),
+  useManagedPolicy: () => managed.policy,
+}))
 // A tab body that mounts is visible by its marker; a popped-out tab's must not
 // mount at all, retained kind or not.
 vi.mock('../../panels/PlainTerminalPanel', () => ({
@@ -254,4 +259,43 @@ test('reordering the tabs leaves every layer where it is in the tree', async () 
   } finally {
     observer.disconnect()
   }
+})
+
+test('a browser tab from before a policy turned the browser off loads no page and says so', async () => {
+  const pageOf = async () => {
+    const layer = (await layers()).get('pane-ws-panel-player')!
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    return { page: Boolean(layer.querySelector('[data-page]')), note: Boolean(layer.querySelector('[role="note"]')) }
+  }
+  assert.deepEqual(await pageOf(), { page: true, note: false })
+  act(() => root?.unmount())
+  host?.remove()
+  managed.policy = { policy: { limits: { browser: { enabled: false } } }, organization: 'Example', supportUrl: null }
+  try {
+    assert.deepEqual(await pageOf(), { page: false, note: true })
+  } finally {
+    managed.policy = null
+  }
+})
+
+test('a terminal tab read back from storage starts no shell by being drawn', async () => {
+  const { WorkspacePaneBody } = await import('./WorkspacePaneBody')
+  const shellOf = async (tab: WorkspacePaneTab) => {
+    host = dom.window.document.createElement('div')
+    dom.window.document.body.appendChild(host)
+    root = createRoot(host as unknown as Element)
+    await act(async () => {
+      root!.render(React.createElement(WorkspacePaneBody, { workspaceId: 'ws', tabs: [tab], visible: true }))
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    const drawn = Boolean(host.querySelector('[data-terminal-body]'))
+    act(() => root?.unmount())
+    host.remove()
+    return drawn
+  }
+  const tab: WorkspacePaneTab = { id: 't', kind: 'terminal', terminalId: 'one' }
+  assert.equal(await shellOf(tab), true)
+  assert.equal(await shellOf({ ...tab, attachOnly: true }), false)
 })

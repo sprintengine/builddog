@@ -119,6 +119,7 @@ type WorkspaceRenamedApply = {
 type WorkspaceLayoutUpdatedApply = {
   chat: ChatViewKey
   layoutModel: ChatView['layoutModel']
+  paneState?: ChatView['paneState']
   editedAt: number
 }
 
@@ -261,7 +262,11 @@ export type WorkspaceSyncClient = {
     update: Omit<AgentTerminalLaunchStateApply, 'workspaceId' | 'agentId'>,
   ) => Promise<void>
   /** Ask main to store a layout the window just computed for a view (renderer-authored, main-persisted). */
-  dispatchUpdateChatLayout: (chat: ChatViewKey, layoutModel: ChatView['layoutModel']) => Promise<void>
+  dispatchUpdateChatLayout: (
+    chat: ChatViewKey,
+    layoutModel: ChatView['layoutModel'],
+    paneState?: ChatView['paneState'],
+  ) => Promise<void>
   /**
    * A route first answered with its id while a view waits on it: ask main to
    * place its waiting views at their addresses.
@@ -539,6 +544,7 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
         deps.applyWorkspaceLayoutUpdated({
           chat: event.payload.chat,
           layoutModel: event.payload.layoutModel,
+          ...(event.payload.paneState ? { paneState: event.payload.paneState } : {}),
           editedAt: event.payload.editedAt,
         })
         break
@@ -901,10 +907,14 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
       payload: { workspaceId, agentId, ...update },
     })
 
-  const dispatchUpdateChatLayout = (chat: ChatViewKey, layoutModel: ChatView['layoutModel']): Promise<void> =>
+  const dispatchUpdateChatLayout = (
+    chat: ChatViewKey,
+    layoutModel: ChatView['layoutModel'],
+    paneState?: ChatView['paneState'],
+  ): Promise<void> =>
     dispatchCommand({
       type: 'workspace.update_layout',
-      payload: { chat, layoutModel, editedAt: Date.now() },
+      payload: { chat, layoutModel, ...(paneState ? { paneState } : {}), editedAt: Date.now() },
     })
 
   const dispatchPlaceChatViews = (route: string, environmentId: string): Promise<void> =>

@@ -90,7 +90,10 @@ read-only.
 A window holds chats by their address (`<environmentId>:<chatId>`,
 `src/shared/chat-views.ts`), not by record: each chat a window shows has a row
 in `chat_views` with its layout, its pane tabs and its modules' state, and the
-windows and the active chat name those rows. A chat of a machine that has not
+windows and the active chat name those rows. The pane tabs are saved with the
+layout. Whether a tab floats or is popped out is not saved, nor is what an
+agent pointed at in a diff. A terminal tab that is read back shows its shell if
+it still runs, and never starts one by itself. A chat of a machine that has not
 said its id yet is held under a waiting key (`waiting:<route>|<chatId>`) and
 moves to its address when that machine is listed with an id. Forgetting a
 machine in Settings (an SSH machine forgotten, a paired desktop revoked) takes
@@ -206,12 +209,12 @@ one.
 
 BuildDog's folders carry its name:
 
-| Folder | macOS | Windows | Linux |
-| --- | --- | --- | --- |
-| The desktop's data folder (`userData`) | `~/Library/Application Support/BuildDog` | `%APPDATA%\BuildDog` | `~/.config/builddog` |
-| A parallel development profile (`scripts/dev.js`) | `builddog-dev-<port>` beside it | the same | the same |
-| The folder in the home: the launcher, extensions, keys, chats without a project, the workspace stores, the managed Node | `~/.builddog` | `%USERPROFILE%\.builddog` | `~/.builddog` |
-| The managed Node and its shims | in `~/.builddog` | `%LOCALAPPDATA%\BuildDog` | in `~/.builddog` |
+| Folder                                                                                                                  | macOS                                    | Windows                   | Linux                |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------- | -------------------- |
+| The desktop's data folder (`userData`)                                                                                  | `~/Library/Application Support/BuildDog` | `%APPDATA%\BuildDog`      | `~/.config/builddog` |
+| A parallel development profile (`scripts/dev.js`)                                                                       | `builddog-dev-<port>` beside it          | the same                  | the same             |
+| The folder in the home: the launcher, extensions, keys, chats without a project, the workspace stores, the managed Node | `~/.builddog`                            | `%USERPROFILE%\.builddog` | `~/.builddog`        |
+| The managed Node and its shims                                                                                          | in `~/.builddog`                         | `%LOCALAPPDATA%\BuildDog` | in `~/.builddog`     |
 
 The names are in `src/shared/data-folder-names.ts`. The entry points `userData`
 at its folder before anything opens a file there: before `userData` is read,

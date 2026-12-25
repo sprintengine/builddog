@@ -259,7 +259,7 @@ export function popOutAddKinds(kinds: readonly PaneKindDefinition[]): PaneKindDe
     (definition) => !definition.modalSurfaceId && POP_OUT_OPEN_KINDS.has(definition.kind as WorkspacePaneTabKind),
   )
 }
-const POP_OUT_PATCH_FIELDS = ['title', 'url', 'faviconUrl', 'diff', 'document', 'viewport'] as const
+const POP_OUT_PATCH_FIELDS = ['title', 'url', 'faviconUrl', 'diff', 'document', 'viewport', 'attachOnly'] as const
 
 function pickPopOutFields<K extends keyof WorkspacePaneTab>(
   source: object,
