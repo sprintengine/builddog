@@ -3934,6 +3934,10 @@ export default function WorkspaceManager() {
       }
       if (commandId === 'layout.tab.close') {
         if (!windowActiveWorkspaceId) return false
+        // New chat, a page or a chat that is starting covers the chat, so there
+        // is no tab in front to close. The key is still taken: one that nothing
+        // took would close the whole window.
+        if (chatCovered) return true
         // Primary+W closes the pane's active tab while the pane owns focus; the
         // binding keeps its FlexLayout meaning everywhere else. Read live, not
         // from the render closure: this callback is retained across renders and
@@ -4119,6 +4123,7 @@ export default function WorkspaceManager() {
       settingsOverlayOpen,
       windowActiveWorkspaceId,
       activeGlobalSurface,
+      chatCovered,
       railChatsNow,
       openRailChat,
       visibleWorkspaceIdSet,
