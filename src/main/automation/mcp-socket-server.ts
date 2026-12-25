@@ -28,6 +28,7 @@ import type {
   McpToolResult,
 } from '../../shared/modules/mcp-tools'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // Minimal MCP server over a local socket: newline-delimited JSON-RPC 2.0 —
 // the same framing as MCP's stdio transport, carried on a Unix domain socket
@@ -153,7 +154,7 @@ export function createMcpSocketServer(options: McpSocketServerOptions): McpSocke
       try {
         unlinkSync(options.socketPath)
       } catch (error) {
-        options.log?.(`automation socket cleanup failed: ${message(error)}`)
+        options.log?.(`automation socket cleanup failed: ${errorMessage(error)}`)
       }
     }
   }
@@ -299,14 +300,14 @@ export function createMcpSocketServer(options: McpSocketServerOptions): McpSocke
       }
       if (!isNotification) respond(socket, { jsonrpc: '2.0', id, result: result.value })
     } catch (error) {
-      options.log?.(`automation tool dispatch threw: ${message(error)}`)
+      options.log?.(`automation tool dispatch threw: ${errorMessage(error)}`)
       if (!isNotification) {
         respond(
           socket,
           jsonRpcErrorResponse(
             id,
             JSONRPC_INTERNAL_ERROR,
-            copy.main.automation.mcpSocketServer.internalError(message(error)),
+            copy.main.automation.mcpSocketServer.internalError(errorMessage(error)),
           ),
         )
       }
@@ -367,8 +368,4 @@ function isCancellation(line: string): boolean {
 
 function idOf(value: unknown): JsonRpcId {
   return jsonRpcIdOf(value)
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

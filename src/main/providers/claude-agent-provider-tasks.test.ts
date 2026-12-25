@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { expect, test } from 'vitest'
 
 import { projectConversation } from '../../../packages/conversation-timeline/src/conversationProjection'
-import { deriveTodoProgress } from '../../../packages/conversation-timeline/src/todoProgress'
+import { deriveTaskList } from '../../../packages/conversation-timeline/src/chatPills'
 import type { ConversationEvent, ConversationMcpServer } from '../../shared/conversation-runtime'
 import { CLAUDE_AGENT_PROVIDER_ID, createClaudeAgentProvider, mapSdkMessage } from './claude-agent-provider'
 import type { ClaudeTaskList } from './claude-task-list'
@@ -37,7 +37,7 @@ function mapper() {
   }
   const progress = () => {
     const shown = events.map((entry, index) => ({ ...entry, id: `evt_${index}`, seq: index + 1 }))
-    return deriveTodoProgress(projectConversation(shown).entries, true)
+    return deriveTaskList(projectConversation(shown).entries, true)
   }
   return { state, events, read, progress }
 }
@@ -76,7 +76,7 @@ const toolResult = (
   tool_use_result: result,
 })
 
-test('the plan a real Claude Code keeps with its task tools reaches the todo strip, step by step', () => {
+test('the plan a real Claude Code keeps with its task tools reaches the task list, step by step', () => {
   const { read, progress } = mapper()
   const seen: Array<string | null> = []
   for (const message of CAPTURED) {
@@ -93,9 +93,6 @@ test('the plan a real Claude Code keeps with its task tools reaches the todo str
     '1/3 Draft the answer',
     '2/3 Check the answer',
     '3/3 Check the answer',
-    // The turn's result: a list finished in a turn that ended has nothing
-    // left to track.
-    null,
   ])
 })
 
@@ -152,7 +149,7 @@ test('a task tool that failed leaves the chat’s list as it was', () => {
 // Claude Code keeps one task list per session, and an agent's TaskCreate and
 // TaskUpdate write that same list (2.1.299 names the list for the session,
 // whoever calls). An agent's results reach the stream as their text alone.
-test('an agent’s task creates and updates reach the chat’s list, and its todo strip, from its own lane', () => {
+test('an agent’s task creates and updates reach the chat’s list, and its task list, from its own lane', () => {
   const { read, state, events, progress } = mapper()
   read(toolUse('toolu_a', 'TaskCreate', { subject: 'Read the brief' }))
   read(

@@ -9,7 +9,9 @@ import {
   type StudioModuleEvent,
 } from '../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 import { environmentCommandId, holdEnvironmentStudio, type EnvironmentTarget } from './environmentStudio'
+import { followOnHold } from './followOnHold'
 import { extensionsApi } from './extensions'
 
 // Where an extension's frame gets its document, sends its host calls and
@@ -57,21 +59,8 @@ export function holdMachineFrameStudio(
       throw new Error(copy.studio.extensions.thisCopyOfBuildDogDoes(method))
     return client
   }
-  // A push is followed once the connection is open; the client follows it again on each new connection.
-  const follow = (start: (client: StudioClient) => () => void): (() => void) => {
-    let stop: (() => void) | null = null
-    let ended = false
-    held.client.then(
-      (client) => {
-        if (!ended) stop = start(client)
-      },
-      () => undefined,
-    )
-    return () => {
-      ended = true
-      stop?.()
-    }
-  }
+  const follow = (start: (client: StudioClient) => () => void, onReopen?: () => void) =>
+    followOnHold(held, start, onReopen)
   return {
     client: held.client,
     frame: async (request) => (await framing('extension.frame')).request('extension.frame', request),
@@ -80,7 +69,7 @@ export function holdMachineFrameStudio(
         const client = await framing('extension.call')
         return await client.request('extension.call', { ...request, commandId: environmentCommandId() })
       } catch (error) {
-        return { ok: false, code: 'unavailable', message: error instanceof Error ? error.message : String(error) }
+        return { ok: false, code: 'unavailable', message: errorMessage(error) }
       }
     },
     onEvents: (moduleId, listener) =>
@@ -94,8 +83,11 @@ export function holdMachineFrameStudio(
         ),
       ),
     onSettingsChanged: (listener) =>
-      follow((client) =>
-        client.subscribe('extension.settingsChanged', {}, { onPayload: (changed) => listener(changed.moduleId) }),
+      follow(
+        (client) =>
+          client.subscribe('extension.settingsChanged', {}, { onPayload: (changed) => listener(changed.moduleId) }),
+        // What changed while the connection was away is not known: read every one again.
+        () => listener(null),
       ),
     canWriteFiles: async () => studioGrantAllows((await held.client).grant, 'files.writeText'),
     release: () => held.release(),

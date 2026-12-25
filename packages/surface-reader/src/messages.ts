@@ -49,20 +49,6 @@ export type SurfaceActionMessage = {
   }
 }
 
-/**
- * The one template key that is not a path: it keys the items by their
- * position. Only A2UI translated from the basic catalogue, which names no key,
- * uses it; an item keyed so does not keep its state when the list is reordered.
- */
-export const POSITION_KEY = '@index'
-
-/**
- * The mark that the basic catalogue's translator puts on a template that it
- * keys by position. A symbol cannot come from JSON, so a worker cannot write
- * it: a template keyed by position that does not carry it is refused.
- */
-export const POSITIONAL = Symbol('a template keyed by position')
-
 /** Whether a message was applied, or the sentence that says why it was refused. The surface is unchanged by a refusal. */
 export type SurfaceApplied = { ok: true } | { ok: false; error: string }
 
@@ -83,7 +69,7 @@ export const SURFACE_MESSAGE_LIMITS = {
   maxDepth: 128,
 } as const
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const prototype: unknown = Object.getPrototypeOf(value)
   return prototype === Object.prototype || prototype === null
@@ -125,6 +111,9 @@ export function fitsSurfaceLimits(value: unknown): boolean {
   return true
 }
 
+/** A component as it is on the wire, once its shape is known. */
+type WireComponent = Record<string, unknown> & { id: string; component: string }
+
 /** What is wrong with the shape of a message's components, or null: each is an object with a text id and type. */
 function componentShapeProblem(components: unknown): string | null {
   if (components === undefined) return null
@@ -148,16 +137,15 @@ function componentShapeProblem(components: unknown): string | null {
  * the catalogue's template is checked here: its component, its path and its
  * key, and nothing else.
  */
-function templateProblem(components: unknown): string | null {
-  if (!Array.isArray(components)) return null
+function templateProblem(components: readonly WireComponent[]): string | null {
   for (const component of components) {
-    if (!isPlainObject(component) || !isPlainObject(component.children)) continue
+    if (!isPlainObject(component.children)) continue
     const template = component.children
-    const name = JSON.stringify(typeof component.id === 'string' ? component.id.slice(0, 64) : '')
+    const name = JSON.stringify(component.id.slice(0, 64))
     if (typeof template.key !== 'string' || template.key.length === 0)
       return `The template of component ${name} names no key: a template names the path, relative to each item, whose value identifies the item.`
-    if (template.key === POSITION_KEY && (template as { [POSITIONAL]?: true })[POSITIONAL] !== true)
-      return `The template of component ${name} keys its items by position, which only A2UI written for the basic catalogue may do; a template names the path, relative to each item, whose value identifies the item.`
+    if (template.key === '@index')
+      return `The template of component ${name} keys its items by position, so an item would lose its state when the list is reordered; a template names the path, relative to each item, whose value identifies the item.`
     const extra = Object.keys(template).find((field) => !['componentId', 'path', 'key'].includes(field))
     if (extra !== undefined)
       return `The template of component ${name} has a field ${JSON.stringify(extra.slice(0, 64))}; a template has only componentId, path and key.`
@@ -178,13 +166,14 @@ function isActionProp(type: string, prop: string): boolean {
   return name !== null && Object.hasOwn(props, name) && props[name]!.action === true
 }
 
-/** Every function call in a value, walked iteratively: the message has passed the size gate. */
-function* callsIn(value: unknown): Generator<Record<string, unknown>> {
+/** Every object in a value, itself included, walked iteratively: the message has passed the size gate. */
+function* objectsIn(value: unknown): Generator<Record<string, unknown>> {
   const pending: unknown[] = [value]
-  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+  while (pending.length > 0) {
+    const next = pending.pop()
     if (Array.isArray(next)) for (const each of next) pending.push(each)
     else if (isPlainObject(next)) {
-      if (typeof next['@call'] === 'string') yield next
+      yield next
       for (const each of Object.values(next)) pending.push(each)
     }
   }
@@ -194,10 +183,7 @@ function* callsIn(value: unknown): Generator<Record<string, unknown>> {
 const FORBIDDEN_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype'])
 
 function isForbiddenPath(path: unknown): boolean {
-  return (
-    typeof path === 'string' &&
-    path.split('/').some((segment) => FORBIDDEN_SEGMENTS.has(segment.replace(/~1/gu, '/').replace(/~0/gu, '~')))
-  )
+  return typeof path === 'string' && pathSegments(path).some((segment) => FORBIDDEN_SEGMENTS.has(segment))
 }
 
 /** The functions whose `path` argument is a path in the surface's data. */
@@ -207,28 +193,22 @@ const DATA_PATH_CALLS: ReadonlySet<string> = new Set(['set', 'toggle', 'clear'])
  * Every path that a component names: its template's path and key, its
  * bindings, and the data paths of its calls.
  */
-function* pathsIn(component: Record<string, unknown>): Generator<unknown> {
+function* pathsIn(component: WireComponent): Generator<unknown> {
   if (isPlainObject(component.children)) {
     yield component.children.path
     yield component.children.key
   }
   for (const [prop, value] of Object.entries(component)) {
     if (prop === 'children') continue
-    const pending: unknown[] = [value]
-    for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-      if (Array.isArray(next)) for (const each of next) pending.push(each)
-      else if (isPlainObject(next)) {
-        if (Object.hasOwn(next, '@path')) yield next['@path']
-        // Only the functions that write the data name a data path in `path`; `openFile`'s is a file's path.
-        if (typeof next['@call'] === 'string' && DATA_PATH_CALLS.has(next['@call']) && isPlainObject(next.args))
-          yield next.args.path
-        for (const each of Object.values(next)) pending.push(each)
-      }
+    for (const each of objectsIn(value)) {
+      if (Object.hasOwn(each, '@path')) yield each['@path']
+      // Only the functions that write the data name a data path in `path`; `openFile`'s is a file's path.
+      if (typeof each['@call'] === 'string' && DATA_PATH_CALLS.has(each['@call']) && isPlainObject(each.args))
+        yield each.args.path
     }
   }
 }
 
-/** A component that names a path through a forbidden segment, refused before the path is ever read. */
 /**
  * The longest path that a message may name, and the most segments in one:
  * far past what a panel's data needs, and short enough that resolving a path
@@ -244,7 +224,8 @@ function isOverlongPath(path: unknown): boolean {
   return segments > PATH_LIMITS.maxSegments
 }
 
-function pathProblem(components: unknown, path: unknown): string | null {
+/** What is wrong with a path that a message or one of its components names: too long, or through a forbidden segment. */
+function pathProblem(components: readonly WireComponent[], path: unknown): string | null {
   const check = (where: string, each: unknown): string | null => {
     if (isOverlongPath(each))
       return `${where} names a path longer than BuildDog reads: a path is at most ${PATH_LIMITS.maxLength} characters and ${PATH_LIMITS.maxSegments} segments.`
@@ -254,10 +235,9 @@ function pathProblem(components: unknown, path: unknown): string | null {
   }
   const own = check('This message', path)
   if (own) return own
-  if (!Array.isArray(components)) return null
-  for (const component of components as Record<string, unknown>[])
+  for (const component of components)
     for (const each of pathsIn(component)) {
-      const problem = check(`Component ${JSON.stringify((component.id as string).slice(0, 64))}`, each)
+      const problem = check(`Component ${JSON.stringify(component.id.slice(0, 64))}`, each)
       if (problem) return problem
     }
   return null
@@ -276,16 +256,15 @@ export function pathSegments(path: string): string[] {
  * only from an action: drawing a surface reads it and never changes it, so a
  * call of one anywhere else is refused here, before anything is drawn.
  */
-function expressionProblem(components: unknown): string | null {
-  if (!Array.isArray(components)) return null
-  for (const component of components as Record<string, unknown>[]) {
-    const type = component.component as string
-    const named = JSON.stringify((component.id as string).slice(0, 64))
+function expressionProblem(components: readonly WireComponent[]): string | null {
+  for (const component of components) {
+    const named = JSON.stringify(component.id.slice(0, 64))
     for (const [prop, value] of Object.entries(component)) {
       if (prop === 'children') continue
-      const action = isActionProp(type, prop)
-      for (const call of callsIn(value)) {
-        const name = call['@call'] as string
+      const action = isActionProp(component.component, prop)
+      for (const call of objectsIn(value)) {
+        const name = call['@call']
+        if (typeof name !== 'string') continue
         if (!action && isActingFunction(name))
           return `The ${prop.slice(0, 64)} of component ${named} calls ${name}, which changes something, so it may run only from an action such as a press.`
         if (name === 'regex') {
@@ -307,15 +286,13 @@ function expressionProblem(components: unknown): string | null {
  * `/view`, where the worker does not write: a relative path would land in an
  * item of the shared model.
  */
-function viewStateProblem(components: unknown): string | null {
-  if (!Array.isArray(components)) return null
+function viewStateProblem(components: readonly WireComponent[]): string | null {
   for (const component of components) {
-    if (!isPlainObject(component) || typeof component.component !== 'string') continue
     if (!Object.hasOwn(SURFACE_VIEW_STATE, component.component) || component.open === undefined) continue
     const open = component.open
     const path = isPlainObject(open) ? open['@path'] : undefined
     if (typeof path !== 'string' || !path.startsWith(`${SURFACE_VIEW_PATH}/`))
-      return `The ${component.component} ${JSON.stringify(String(component.id).slice(0, 64))} binds its open to a path under ${SURFACE_VIEW_PATH}, the viewer's own data, such as {"@path": "${SURFACE_VIEW_PATH}/details"}.`
+      return `The ${component.component} ${JSON.stringify(component.id.slice(0, 64))} binds its open to a path under ${SURFACE_VIEW_PATH}, the viewer's own data, such as {"@path": "${SURFACE_VIEW_PATH}/details"}.`
   }
   return null
 }
@@ -327,17 +304,15 @@ function viewStateProblem(components: unknown): string | null {
  * `onOpenChange`) is an event for the worker, or absent, and never a call of
  * a function that runs here, which could open it again at once.
  */
-function closeProblem(components: unknown): string | null {
-  if (!Array.isArray(components)) return null
+function closeProblem(components: readonly WireComponent[]): string | null {
   for (const component of components) {
-    if (!isPlainObject(component) || typeof component.component !== 'string') continue
     const type = component.component
     if (!Object.hasOwn(SURFACE_VIEW_STATE, type)) continue
     const prop = SURFACE_VIEW_STATE[type as keyof typeof SURFACE_VIEW_STATE].change
     const close = component[prop]
     if (close === undefined) continue
     if (!isPlainObject(close) || !isPlainObject(close.event) || Object.keys(close).length !== 1)
-      return `The ${type} ${JSON.stringify(String(component.id).slice(0, 64))} is closed by the person, so its ${prop} is an event for the worker, or absent, and never a function call.`
+      return `The ${type} ${JSON.stringify(component.id.slice(0, 64))} is closed by the person, so its ${prop} is an event for the worker, or absent, and never a function call.`
   }
   return null
 }
@@ -402,12 +377,13 @@ export function readSurfaceMessage(
     }
   const shape = componentShapeProblem(body.components)
   if (shape) return { ok: false, error: shape }
-  const template =
-    templateProblem(body.components) ?? viewStateProblem(body.components) ?? closeProblem(body.components)
-  if (template) return { ok: false, error: template }
-  const path = pathProblem(body.components, body.path)
-  if (path) return { ok: false, error: path }
-  const expression = expressionProblem(body.components)
-  if (expression) return { ok: false, error: expression }
+  const components = (body.components ?? []) as WireComponent[]
+  const problem =
+    templateProblem(components) ??
+    viewStateProblem(components) ??
+    closeProblem(components) ??
+    pathProblem(components, body.path) ??
+    expressionProblem(components)
+  if (problem) return { ok: false, error: problem }
   return { ok: true, kind, body, message }
 }

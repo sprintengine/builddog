@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, nativeImage, shell, webContents } from 'electron'
-import type { IpcMain } from 'electron'
+import type { IpcMain, WebContents } from 'electron'
 import { registerAppearanceIpc } from './ipc/appearance-ipc'
 import { registerBackgroundModeIpc } from './ipc/background-mode-ipc'
 import { registerWorkingChatsIpc } from './ipc/working-chats-ipc'
@@ -9,7 +9,11 @@ import { registerAgentNotificationsIpc } from './ipc/agent-notifications-ipc'
 import { registerAgentBrowserToolsIpc } from './ipc/agent-browser-tools-ipc'
 import { registerBrowserTabAutoCloseIpc } from './ipc/browser-tab-auto-close-ipc'
 import { registerKeepAwakeIpc } from './ipc/keep-awake-ipc'
-import { registerStudioWindowTicketIpc, type StudioWindowTicketIssuer } from './ipc/studio-window-ticket-ipc'
+import {
+  registerStudioWindowTicketIpc,
+  webContentsIdOfWindowKey,
+  type StudioWindowTicketIssuer,
+} from './ipc/studio-window-ticket-ipc'
 import { registerAppMenuIpc } from './app-menu'
 import { registerClipboardIpc } from './ipc/clipboard-ipc'
 import { registerChatExportIpc } from './ipc/chat-export-ipc'
@@ -22,7 +26,6 @@ import { registerFilesystemShellIpc } from './ipc/filesystem-shell-ipc'
 import { createFolderOpenIpcDependencies, registerFolderOpenIpc } from './ipc/folder-open-ipc'
 import { registerGitShellIpc } from './ipc/git-shell-ipc'
 import { registerMenuDialogIpc } from './ipc/menu-dialog-ipc'
-import { webContentsIdOfWindowKey } from './ipc/studio-window-ticket-ipc'
 import { registerThirdPartyModuleIpc } from './ipc/third-party-module-ipc'
 import { registerExtensionFrameIpc, stagedExtensionFrames } from './extension-frames/extension-frame-shell'
 import { registerUpdateIpc } from './ipc/update-ipc'
@@ -76,22 +79,12 @@ export function registerCoreIpc(
     windowOf: (contents) => BrowserWindow.fromWebContents(contents),
   })
   registerBrowserIpc(ipcMain, services.browserManager, services.browserRecorder)
-  registerEditorRevealIpc(ipcMain, services.editorRevealBroker, {
-    // The answering window, never a name the message carries; only workspace
-    // windows show a workspace, so only they are heard.
-    senderId: (event) => {
-      const win = BrowserWindow.fromWebContents(event.sender)
-      return win && isWorkspaceWindowWebContents(event.sender) ? win : null
-    },
-  })
-  registerExtensionOpenIpc(ipcMain, services.extensionOpenBroker, {
-    // The same rule as the editor reveal: the answering window, and only a
-    // workspace window, since only one shows a workspace to open in.
-    senderId: (event) => {
-      const win = BrowserWindow.fromWebContents(event.sender)
-      return win && isWorkspaceWindowWebContents(event.sender) ? win : null
-    },
-  })
+  // An answer is heard from the window that sent it, never a name the message
+  // carries, and only from a workspace window, since only one shows a workspace.
+  const answeringWindow = (event: { sender: WebContents }): BrowserWindow | null =>
+    isWorkspaceWindowWebContents(event.sender) ? BrowserWindow.fromWebContents(event.sender) : null
+  registerEditorRevealIpc(ipcMain, services.editorRevealBroker, { senderId: answeringWindow })
+  registerExtensionOpenIpc(ipcMain, services.extensionOpenBroker, { senderId: answeringWindow })
   registerToursIpc(ipcMain, services.tourService)
   // A window's tickets come from the server that holds the chats.
   registerStudioWindowTicketIpc(ipcMain, options.server.windowTickets)

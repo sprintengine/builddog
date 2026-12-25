@@ -6,7 +6,7 @@ import {
   type PreviewSummary,
 } from '../../../../packages/studio-protocol/src/public'
 import { followWindowStudioPush } from './windowStudioPush'
-import { windowStudioClient } from './windowStudioClient'
+import { windowStudioAsk } from './windowStudioAsk'
 import { copy } from '../../../shared/copy'
 
 // What a web tab asks of the Studio that served it (`webFolders.browse`,
@@ -15,16 +15,7 @@ import { copy } from '../../../shared/copy'
 // loopback. Only a Studio running the web listener offers `web-tab`; a desktop
 // window's runs none, and draws the native browser pane instead.
 
-function commandId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
-
-async function served() {
-  const client = await windowStudioClient()
-  if (!client.supports(STUDIO_WEB_TAB_CAPABILITY)) throw new Error(copy.studio.webTab.thisCopyOfBuildDogRuns)
-  return client
-}
+const { call, act } = windowStudioAsk(STUDIO_WEB_TAB_CAPABILITY, copy.studio.webTab.thisCopyOfBuildDogRuns)
 
 /** The loopback name this tab was opened on: its previews open on the same one. */
 function loopbackName(): '127.0.0.1' | 'localhost' {
@@ -36,20 +27,20 @@ export async function browseServerFolders(input: {
   path?: string
   showHidden?: boolean
 }): Promise<FolderBrowserListing> {
-  return (await served()).request('webFolders.browse', input)
+  return call('webFolders.browse', input)
 }
 
 /** The ports the server's agents listen on, offered for a preview. */
 export async function listPreviewPorts(): Promise<{ ports: PreviewPort[] }> {
-  return (await served()).request('webPreviews.list', {})
+  return call('webPreviews.list', {})
 }
 
 export async function openPreview(input: { port: number; typed?: boolean }): Promise<PreviewOpenAnswer> {
-  return (await served()).request('webPreviews.open', { ...input, host: loopbackName(), commandId: commandId() })
+  return act('webPreviews.open', { ...input, host: loopbackName() })
 }
 
 export async function closePreview(previewId: string): Promise<boolean> {
-  return (await (await served()).request('webPreviews.close', { previewId, commandId: commandId() })).closed
+  return (await act('webPreviews.close', { previewId })).closed
 }
 
 /**

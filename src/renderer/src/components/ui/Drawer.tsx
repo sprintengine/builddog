@@ -15,7 +15,7 @@ import { FocusTrap } from './FocusTrap'
 import { OverlaySurfaceContext } from './overlaySurface'
 import { ScrollArea } from './ScrollArea'
 import { TruncatedText } from './TruncatedText'
-import { MODAL_SURFACE_SELECTOR } from './Modal'
+import { modalSurfaceAbove } from './Modal'
 import { FOCUS_RING_INSET_CLASS } from './tokens'
 import { copy as appCopy } from '../../../../shared/copy'
 
@@ -195,23 +195,9 @@ function DrawerRoot({
     }
   }, [lifecycle, contained])
 
-  // Escape close. Two yields keep "Escape reaches only the topmost surface"
-  // true: a transient child (popover, menu)
-  // that already handled Escape marks the event, and a surface stacked ABOVE
-  // this drawer must win even though the drawer's window listener registered
-  // first — the drawer yields by state rather than by listener order.
-  //
-  // The drawer is itself `aria-modal="true"` (it scrims, traps focus and locks
-  // scroll, so the claim is honest), so "any other modal is open" is the wrong
-  // test twice over: it would make the drawer yield to itself, and two open
-  // drawers would each yield to the other and neither would close.
-  //
-  // "Above" is document order. `Modal` renders IN PLACE rather than through a
-  // portal, so a dialog hosted inside the drawer body is a DESCENDANT — which
-  // `DOCUMENT_POSITION_CONTAINED_BY` reports as FOLLOWING, and it must win. A
-  // second drawer or a modal opened later mounts after this panel, so it is
-  // FOLLOWING too. Anything that precedes this panel is below it and does not
-  // take the key.
+  // Escape closes the topmost surface only: a popover or menu open inside the
+  // drawer marks the event handled, and a dialog stacked above it wins even
+  // though this window listener was registered first.
   useEffect(() => {
     if (lifecycle === 'closed') return undefined
     // A contained drawer hears Escape only when it was pressed inside it
@@ -221,16 +207,7 @@ function DrawerRoot({
       return root ? listenForContainedEscape(root, onClose) : undefined
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        if (event.defaultPrevented) return
-        const panel = panelRef.current
-        const surfaceAbove = Array.from(document.querySelectorAll(MODAL_SURFACE_SELECTOR)).some(
-          (node) =>
-            node !== panel &&
-            panel !== null &&
-            (panel.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
-        )
-        if (surfaceAbove) return
+      if (event.key === 'Escape' && !event.defaultPrevented && !modalSurfaceAbove(panelRef.current)) {
         event.preventDefault()
         event.stopPropagation()
         onClose()

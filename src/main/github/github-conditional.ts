@@ -14,6 +14,7 @@
 // (`github-quota.ts`) learns what is left at no cost.
 
 import { runGh, type BranchPullRequestDeps, type PullRequestReadFailure } from './branch-pull-request'
+import { isRecord } from '../../shared/records'
 import { quotaFromHeaders, type GitHubQuotaReading } from './github-quota'
 
 /** The most URLs a conditional cache remembers; the least recently used go first. */
@@ -187,16 +188,16 @@ export function createRequiredChecksReader(
 /** A branch's `protection.required_status_checks` → the check names it requires. Exported for the test. */
 export function parseBranchProtection(body: string): string[] | null {
   const json = parse(body)
-  if (!isObject(json)) return null
+  if (!isRecord(json)) return null
   const protection = json.protection
-  if (!isObject(protection)) return []
+  if (!isRecord(protection)) return []
   const required = protection.required_status_checks
-  if (!isObject(required) || required.enforcement_level === 'off') return []
+  if (!isRecord(required) || required.enforcement_level === 'off') return []
   const names = new Set<string>()
   for (const context of Array.isArray(required.contexts) ? required.contexts : [])
     if (typeof context === 'string' && context) names.add(context)
   for (const check of Array.isArray(required.checks) ? required.checks : [])
-    if (isObject(check) && typeof check.context === 'string' && check.context) names.add(check.context)
+    if (isRecord(check) && typeof check.context === 'string' && check.context) names.add(check.context)
   return [...names]
 }
 
@@ -206,10 +207,10 @@ export function parseRulesets(body: string): string[] | null {
   if (!Array.isArray(json)) return null
   const names = new Set<string>()
   for (const rule of json) {
-    if (!isObject(rule) || rule.type !== 'required_status_checks' || !isObject(rule.parameters)) continue
+    if (!isRecord(rule) || rule.type !== 'required_status_checks' || !isRecord(rule.parameters)) continue
     const checks = rule.parameters.required_status_checks
     for (const check of Array.isArray(checks) ? checks : [])
-      if (isObject(check) && typeof check.context === 'string' && check.context) names.add(check.context)
+      if (isRecord(check) && typeof check.context === 'string' && check.context) names.add(check.context)
   }
   return [...names]
 }
@@ -220,8 +221,4 @@ function parse(body: string): unknown {
   } catch {
     return undefined
   }
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

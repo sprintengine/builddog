@@ -206,35 +206,23 @@ export function groupCheckedState(rows: Array<Pick<GitChangeRow, 'checked'>>): C
 }
 
 /**
- * The paths a group-box click acts on, and which way. Ticking stages every row
+ * The rows a group-box click acts on, and which way. Ticking stages every row
  * that is not already fully staged (a fully staged one has nothing to add);
  * unticking unstages every row with anything in the index. Rows the render cap
  * held back are INCLUDED — the box governs the group, and a group that staged
  * only its first five hundred files would be a quiet lie.
  *
- * Guest (`partial`) rows come back in their own bucket rather than as paths,
- * because staging one means staging THIS list's hunks of that file and nothing
- * else. A caller that ignores `partialRows` stages fewer changes than the
- * person asked for; one that put them in `paths` would stage more, which is the
- * failure that matters.
+ * A guest (`partial`) row is NOT a path: `git add <file>` on a file this list
+ * owns two hunks of would stage the other list's lines with them. The panel's
+ * one stage call takes the rows and sends those through a hunk at a time.
  */
-export function groupToggleAction<Row extends Pick<GitChangeRow, 'path' | 'checked' | 'partial'>>(
+export function groupToggleAction<Row extends Pick<GitChangeRow, 'checked'>>(
   rows: Row[],
   next: boolean,
-): { action: 'stage' | 'unstage'; rows: Row[]; paths: string[]; partialRows: Row[] } {
-  const wanted = next ? rows.filter((row) => row.checked !== true) : rows.filter((row) => row.checked !== false)
-  return {
-    action: next ? 'stage' : 'unstage',
-    // Every row the click acts on, whole files and guests together — what a
-    // caller that can do both hands straight to its one stage call.
-    rows: wanted,
-    // A guest row is NOT a path: `git add <file>` on a file this list owns two
-    // hunks of would stage the other list's lines with them, which is the whole
-    // thing agent changelists exist to prevent. Those rows come back separately
-    // and the panel stages them a hunk at a time.
-    paths: wanted.filter((row) => row.partial !== true).map((row) => row.path),
-    partialRows: wanted.filter((row) => row.partial === true),
-  }
+): { action: 'stage' | 'unstage'; rows: Row[] } {
+  return next
+    ? { action: 'stage', rows: rows.filter((row) => row.checked !== true) }
+    : { action: 'unstage', rows: rows.filter((row) => row.checked !== false) }
 }
 
 /**

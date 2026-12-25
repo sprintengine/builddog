@@ -5,6 +5,7 @@ import {
 } from '../../../../packages/studio-protocol/src/public'
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import { environmentCommandId, holdEnvironmentStudio, type EnvironmentTarget } from './environmentStudio'
+import { followOnHold } from './followOnHold'
 import { followWindowStudioPush, rereadOnReopen } from './windowStudioPush'
 import { windowStudioClient } from './windowStudioClient'
 
@@ -74,27 +75,23 @@ export function holdAgentSetup(
   }
 
   const held = holdEnvironmentStudio(target)
-  let unsubscribe: (() => void) | null = null
-  const read = () => held.client.then(readOver).then(hand, () => undefined)
-  void held.client.then(
+  const read = (client: StudioClient) => void readOver(client).then(hand, () => undefined)
+  const stop = followOnHold(
+    held,
     (client) => {
-      if (!alive) return
-      void read()
-      if (client.supports(STUDIO_AGENT_SYNC_SETUP_CAPABILITY))
-        unsubscribe = client.subscribe('agentSync.setupChanged', {}, { onPayload: (payload) => pushed(payload.setup) })
+      read(client)
+      return client.supports(STUDIO_AGENT_SYNC_SETUP_CAPABILITY)
+        ? client.subscribe('agentSync.setupChanged', {}, { onPayload: (payload) => pushed(payload.setup) })
+        : null
     },
-    () => undefined,
+    // What changed while the connection was down is read again once it is back.
+    () => void held.client.then(read, () => undefined),
   )
-  // What changed while the connection was down is read again once it is back.
-  const stopState = held.onState((state) => {
-    if (state === 'open') void read()
-  })
   return {
     choose: async (setup) => pushed(await chooseOver(await held.client, setup)),
     release: () => {
       alive = false
-      unsubscribe?.()
-      stopState()
+      stop()
       held.release()
     },
   }

@@ -20,7 +20,7 @@ export const CHAT_JUMP_COMMAND_IDS: readonly string[] = Array.from(
 )
 
 /** Which modifier keys are down, as a keyboard event reports them. */
-export type HeldModifiers = { ctrl: boolean; meta: boolean; alt: boolean; shift: boolean }
+type HeldModifiers = { ctrl: boolean; meta: boolean; alt: boolean; shift: boolean }
 
 export type HintKeyEvent = {
   key: string
@@ -84,7 +84,7 @@ export function chatJumpTriggerModifiers(
  * Only a change between hidden and shown reaches `onVisibleChange`, so a held
  * modifier's key repeat costs nothing past this object.
  */
-export type ChatJumpHintController = {
+type ChatJumpHintController = {
   keyDown: (event: HintKeyEvent) => void
   keyUp: (event: HintKeyEvent) => void
   /** The window lost focus or was hidden: the keyup may never arrive. */

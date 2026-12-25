@@ -13,77 +13,19 @@
 // phone does the same: the recorded root first, and the convention for a
 // worktree that the desktop has no record of.
 
-import { copy } from '../../../../src/shared/copy'
-
-/** The directory every worktree container sits under, as the desktop names it. */
-export const WORKTREE_CONTAINER_DIR = '.builddog-worktrees'
-
-/**
- * The checkout a path inside a worktree container was cut from, or null for
- * a path in no container. Anything past `<repo>` is the worktree's slug, which
- * may itself hold a "/", and is dropped. The desktop's `repoRootFromWorktreePath`.
- */
-export function repoRootFromWorktreePath(path: string): string | null {
-  const trimmed = trimPath(path)
-  const segments = trimmed.split(/[\\/]/u)
-  const marker = segments.lastIndexOf(WORKTREE_CONTAINER_DIR)
-  // Nothing before the marker is no parent to rebuild from; fewer than three
-  // segments from it is no `<repo>` with a slug under it.
-  if (marker < 1 || segments.length - marker < 3) return null
-  return [...segments.slice(0, marker), segments[marker + 1]].join(separatorOf(trimmed))
-}
+import { trimPath } from '../../../../src/shared/paths'
+import { PROJECTLESS_CHATS_LABEL, projectlessScopeOf } from '../../../../src/shared/projectless-chats'
+import { workspaceProjectRootOf } from '../../../../src/shared/worktree-paths'
 
 /**
  * The project folder a workspace files under: the recorded root where the
  * desktop sent one, else its own folder, peeled out of every container it
  * sits in, so a worktree cut from a worktree files under the real project.
- * Bounded, since it runs on strings off the wire.
  */
 export function projectFolderOf(folderPath: string | null, recordedRoot?: string | null): string | null {
-  const folder = folderPath?.trim() || null
+  const folder = folderPath?.trim()
   if (!folder) return null
-  let current = recordedRoot?.trim() || folder
-  for (let depth = 0; depth < 8; depth += 1) {
-    const parent = repoRootFromWorktreePath(current)
-    if (!parent) break
-    current = parent
-  }
-  return current
-}
-
-/**
- * The root a chat started without a project runs under, below the home
- * folder: each such chat gets a folder of its own there,
- * `~/.builddog/chats/<date>-<words>-<id>`, and the root plays the project. The desktop's `isProjectlessChatsRoot`.
- */
-const STUDIO_HOME_DIR_NAME = '.builddog'
-const PROJECTLESS_CHATS_DIR = 'chats'
-
-/** What the root is called wherever a project's name would be. The desktop's `PROJECTLESS_CHATS_LABEL`. */
-export const PROJECTLESS_CHATS_LABEL = copy.phone.projects.worktreeProjectLogic.noProject
-
-function isProjectlessChatsRoot(path: string): boolean {
-  const segments = trimPath(path.trim()).split(/[\\/]+/u)
-  // Something must stand above `.builddog` (the home folder), or this is
-  // a relative path that only looks like the root.
-  if (segments.length < 3) return false
-  const [folder, chats] = segments.slice(-2).map((segment) => segment.toLowerCase())
-  return chats === PROJECTLESS_CHATS_DIR && folder === STUDIO_HOME_DIR_NAME
-}
-
-/**
- * The "No project" root a path stands for, the root itself or a chat's own
- * folder directly in it, or null for an ordinary folder. Only a DIRECT child:
- * a folder the agent made inside its chat's folder is that chat's work. The
- * desktop's `projectlessScopeOf`, by path shape alone, as the desktop reads it.
- */
-export function projectlessScopeOf(path: string | null | undefined): string | null {
-  const trimmed = path?.trim() ? trimPath(path.trim()) : ''
-  if (!trimmed) return null
-  if (isProjectlessChatsRoot(trimmed)) return trimmed
-  const cut = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
-  const parent = cut > 0 ? trimmed.slice(0, cut) : ''
-  return parent && isProjectlessChatsRoot(parent) ? parent : null
+  return workspaceProjectRootOf({ folderPath: folder, worktree: { repoRoot: recordedRoot?.trim() || folder } })
 }
 
 /**
@@ -127,13 +69,4 @@ export function lastPathSegment(path: string | null): string | null {
   if (!path) return null
   const segment = trimPath(path).split(/[\\/]/u).pop()
   return segment || null
-}
-
-function trimPath(path: string): string {
-  return path.replace(/[\\/]+$/u, '')
-}
-
-/** A Windows path keeps its backslashes; anything with a "/" is joined with one. */
-function separatorOf(path: string): '/' | '\\' {
-  return path.includes('\\') && !path.includes('/') ? '\\' : '/'
 }

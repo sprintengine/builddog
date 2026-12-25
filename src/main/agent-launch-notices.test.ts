@@ -135,7 +135,6 @@ function harness(
       write: (sessionId, data) => {
         writes.push({ sessionId, data })
       },
-      read: () => '',
     },
     conversation: {
       list: () => chats,
@@ -147,7 +146,6 @@ function harness(
         turns.push({ sessionId, message, origin })
         return { ok: true }
       },
-      interrupt: async () => ({ ok: true }),
     },
     now: () => clock,
     // The plane's waits pass on this clock, so a gate that waits does end.

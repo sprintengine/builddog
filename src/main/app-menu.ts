@@ -19,12 +19,27 @@ const MENU_ACCELERATOR_COMMAND_IDS = new Set([
 
 const menuAcceleratorOverrides = new Map<string, string | null>()
 
-function sendMenuCommand(win: Electron.BaseWindow | null, command: string): void {
-  if (!win || win.isDestroyed()) return
-  const browserWindow = BrowserWindow.fromId(win.id)
-  if (!browserWindow || browserWindow.isDestroyed()) return
-  browserWindow.webContents.send('app-menu:command', command)
+type MenuClick = NonNullable<Electron.MenuItemConstructorOptions['click']>
+
+/** The page of the window a menu item was picked in, or of the one in front. */
+function menuContents(win: Electron.BaseWindow | undefined): Electron.WebContents | null {
+  const target = win ?? BrowserWindow.getFocusedWindow()
+  if (!target || target.isDestroyed()) return null
+  const browserWindow = BrowserWindow.fromId(target.id)
+  return browserWindow && !browserWindow.isDestroyed() ? browserWindow.webContents : null
 }
+
+const commandClick =
+  (command: string): MenuClick =>
+  (_item, win) =>
+    menuContents(win)?.send('app-menu:command', command)
+
+const zoomClick =
+  (step: 1 | -1 | 0): MenuClick =>
+  (_item, win) => {
+    const contents = menuContents(win)
+    if (contents) zoomWindowContents(contents, step)
+  }
 
 // What a change to a window's zoom has to put back after it: Electron carries
 // the window's zoom into the browser pane's pages, which keep their own.
@@ -94,13 +109,6 @@ function closeWindowFromMenu(win: Electron.BaseWindow | null, triggeredByAcceler
   win.close()
 }
 
-function zoomFocusedWindow(win: Electron.BaseWindow | null, step: 1 | -1 | 0): void {
-  if (!win || win.isDestroyed()) return
-  const browserWindow = BrowserWindow.fromId(win.id)
-  if (!browserWindow || browserWindow.isDestroyed()) return
-  zoomWindowContents(browserWindow.webContents, step)
-}
-
 // `fallback` is the command's default keybinding; omit it for commands that
 // ship unbound (the menu item then only shows a user-bound shortcut).
 function menuAccelerator(commandId: string, fallback?: string): string | undefined {
@@ -156,17 +164,13 @@ function layoutMenu(state: AppMenuLayoutState): Electron.MenuItemConstructorOpti
       ...state.templates.map((template): Electron.MenuItemConstructorOptions => ({
         label: template.name,
         enabled: state.chatInFront,
-        click: (_, win) =>
-          sendMenuCommand(
-            win ?? BrowserWindow.getFocusedWindow(),
-            `${APPLY_LAYOUT_TEMPLATE_MENU_COMMAND}${template.id}`,
-          ),
+        click: commandClick(`${APPLY_LAYOUT_TEMPLATE_MENU_COMMAND}${template.id}`),
       })),
       { type: 'separator' },
       {
         label: copy.main.appMenu.saveLayoutAsTemplate,
         enabled: state.chatInFront,
-        click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'layout.template.save'),
+        click: commandClick('layout.template.save'),
       },
     ],
   }
@@ -212,7 +216,7 @@ export function createAppMenu(
         {
           label: copy.main.appMenu.settings,
           accelerator: menuAccelerator('app.settings.open', 'CmdOrCtrl+,'),
-          click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'app.settings.open'),
+          click: commandClick('app.settings.open'),
         },
         { type: 'separator' },
         // On macOS Cmd+W closing the window leaves the app running, as every
@@ -256,22 +260,22 @@ export function createAppMenu(
         {
           label: copy.main.appMenu.toggleFileExplorer,
           accelerator: menuAccelerator('panel.files.toggle', 'CmdOrCtrl+Alt+F'),
-          click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'panel.files.toggle'),
+          click: commandClick('panel.files.toggle'),
         },
         {
           label: copy.main.appMenu.toggleCodeEditor,
           accelerator: menuAccelerator('panel.editor.toggle', 'CmdOrCtrl+Alt+O'),
-          click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'panel.editor.toggle'),
+          click: commandClick('panel.editor.toggle'),
         },
         {
           label: copy.main.appMenu.toggleGitPanel,
           accelerator: menuAccelerator('panel.git.toggle', 'CmdOrCtrl+Shift+G'),
-          click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'panel.git.toggle'),
+          click: commandClick('panel.git.toggle'),
         },
         {
           label: copy.main.appMenu.toggleWorkspacePane,
           accelerator: menuAccelerator('pane.toggle', 'CmdOrCtrl+Alt+B'),
-          click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'pane.toggle'),
+          click: commandClick('pane.toggle'),
         },
         layoutMenu(layout),
         { type: 'separator' },
@@ -282,8 +286,7 @@ export function createAppMenu(
           ? [
               {
                 label: copy.main.appMenu.performanceDiagnostics,
-                click: (_: unknown, win: Electron.BaseWindow | undefined) =>
-                  sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'diagnostics.open'),
+                click: commandClick('diagnostics.open'),
               } as Electron.MenuItemConstructorOptions,
               { type: 'separator' } as Electron.MenuItemConstructorOptions,
             ]
@@ -297,17 +300,17 @@ export function createAppMenu(
         {
           label: copy.main.appMenu.actualSize,
           accelerator: 'CmdOrCtrl+0',
-          click: (_, win) => zoomFocusedWindow(win ?? BrowserWindow.getFocusedWindow(), 0),
+          click: zoomClick(0),
         },
         {
           label: copy.main.appMenu.zoomIn,
           accelerator: 'CmdOrCtrl+=',
-          click: (_, win) => zoomFocusedWindow(win ?? BrowserWindow.getFocusedWindow(), 1),
+          click: zoomClick(1),
         },
         {
           label: copy.main.appMenu.zoomOut,
           accelerator: 'CmdOrCtrl+-',
-          click: (_, win) => zoomFocusedWindow(win ?? BrowserWindow.getFocusedWindow(), -1),
+          click: zoomClick(-1),
         },
         // The numeric keypad sends key codes of its own, which the number-row
         // keys above never match. Hidden, so the menu lists each command once.
@@ -315,19 +318,19 @@ export function createAppMenu(
           label: copy.main.appMenu.actualSize,
           accelerator: 'CmdOrCtrl+num0',
           visible: false,
-          click: (_, win) => zoomFocusedWindow(win ?? BrowserWindow.getFocusedWindow(), 0),
+          click: zoomClick(0),
         },
         {
           label: copy.main.appMenu.zoomIn,
           accelerator: 'CmdOrCtrl+numadd',
           visible: false,
-          click: (_, win) => zoomFocusedWindow(win ?? BrowserWindow.getFocusedWindow(), 1),
+          click: zoomClick(1),
         },
         {
           label: copy.main.appMenu.zoomOut,
           accelerator: 'CmdOrCtrl+numsub',
           visible: false,
-          click: (_, win) => zoomFocusedWindow(win ?? BrowserWindow.getFocusedWindow(), -1),
+          click: zoomClick(-1),
         },
         // People reach for ⌘+ / Ctrl++, which on most layouts is the = key with
         // Shift held, and `CmdOrCtrl+=` does not match it with Shift down. Plus
@@ -337,7 +340,7 @@ export function createAppMenu(
           label: copy.main.appMenu.zoomIn,
           accelerator: 'CmdOrCtrl+Plus',
           visible: false,
-          click: (_, win) => zoomFocusedWindow(win ?? BrowserWindow.getFocusedWindow(), 1),
+          click: zoomClick(1),
         },
         ...(platform === 'darwin'
           ? ([
@@ -345,7 +348,7 @@ export function createAppMenu(
                 label: copy.main.appMenu.zoomIn,
                 accelerator: 'CmdOrCtrl+Shift+=',
                 visible: false,
-                click: (_, win) => zoomFocusedWindow(win ?? BrowserWindow.getFocusedWindow(), 1),
+                click: zoomClick(1),
               },
             ] satisfies Electron.MenuItemConstructorOptions[])
           : []),
@@ -364,11 +367,11 @@ export function createAppMenu(
       submenu: [
         {
           label: copy.main.appMenu.checkForUpdates,
-          click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'app.updates.check'),
+          click: commandClick('app.updates.check'),
         },
         {
           label: copy.main.appMenu.about(STUDIO_PRODUCT_NAME),
-          click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'show-about'),
+          click: commandClick('show-about'),
         },
       ],
     },

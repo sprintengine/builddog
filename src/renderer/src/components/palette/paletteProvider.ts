@@ -118,11 +118,8 @@ export interface PaletteCommand {
   run: () => void
 }
 
-/** What every provider is given: where it is, and how to dismiss the palette. */
+/** What every provider is given: what is being searched, and how to dismiss the palette. */
 export interface PaletteProviderContext {
-  /** The active workspace's folder, or null when none is open. */
-  workspaceRoot: string | null
-  workspaceId: string | null
   /** The scope the palette is showing — a provider may cap harder when broad. */
   scope: PaletteScope
   /** Close the overlay. Every row that navigates calls it. */
@@ -140,8 +137,6 @@ export interface PaletteProviderContext {
 export interface PaletteResultProvider {
   /** Stable across renders — it keys the runner's per-provider state. */
   id: string
-  /** The group its rows land in. Used for the runner's own bookkeeping only. */
-  group: PaletteCommandGroup
   /**
    * Fetch once when the palette opens. Failures are the provider's to swallow.
    *

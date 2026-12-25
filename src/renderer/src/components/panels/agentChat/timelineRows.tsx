@@ -56,7 +56,7 @@ import { markdownClipboardHtml } from '../../../utils/markdownClipboardHtml'
 import { useMessageCopyMenu } from './messageCopyMenu'
 import { ReasoningBlock, ReasoningBox } from './reasoningBlock'
 import { SideQuestionMarker, type KeptSideQuestion } from './sideQuestion'
-import { CompactionDivider, HandoffDivider, TurnMeta } from './turnMeta'
+import { CompactionDivider, HandoffDivider, MESSAGE_ACTION_REVEAL, TurnMeta } from './turnMeta'
 import { CommandOutputRow } from './commandOutputRow'
 import { CheckGlyph, ChevronRightGlyph, ThoughtGlyph, ToolKindGlyph } from './toolRows/ToolKindGlyph'
 import { WorkflowRow } from './workflowBoard'
@@ -93,6 +93,8 @@ import { withoutStudioNoticePrefix } from '../../../../../shared/studio-notice'
 import { QUOTE_SOURCE_ATTRIBUTE } from './quoteAnchors'
 import { quotesToReadableMarkdown } from '../../../../../shared/chat-quotes'
 import { copy as appCopy } from '../../../../../shared/copy'
+
+const words = appCopy.panels.agentChat.timelineRows
 
 // What a failure means — its title, the sentence of what to do and the
 // actions that help — is read once for every client (presentAgentFailure).
@@ -149,13 +151,6 @@ export type TimelineChrome = {
   onCompact?: () => void
 }
 
-// A message's actions (copy, clock, revert) rest hidden so a read-through is
-// text only. A pointer reveals them over the row, the keyboard reveals them as
-// focus enters the row, and a touch screen, which has no hover to ask with,
-// always shows them.
-const MESSAGE_ACTION_REVEAL =
-  'opacity-0 group-hover/conversation:opacity-100 group-focus-within/conversation:opacity-100 pointer-coarse:opacity-100'
-
 export const TimelineRow = React.memo(function TimelineRow({
   row,
   chrome,
@@ -206,7 +201,7 @@ function HandoffTimelineRow({ entry }: { entry: Extract<TranscriptEntry, { kind:
       ? (path: string) =>
           useWorkspaceStore.getState().openPaneTab(workspaceId, {
             kind: 'document',
-            title: appCopy.panels.agentChat.timelineRows.handoff,
+            title: words.handoff,
             document: { path },
           })
       : undefined
@@ -237,9 +232,8 @@ export function UserTimelineRow({
   const stored = attachments.length ? [] : (entry.storedAttachments ?? [])
   const { dragPaths } = useShellReach()
   const files = entry.files ?? []
-  const fileCards = dragPaths
-  const cards = fileCards ? files : []
-  const named = fileCards ? [] : files
+  const cards = dragPaths ? files : []
+  const named = dragPaths ? [] : files
   const text = entry.text
   // A copied message carries its picture, so it pastes into another chat with
   // it. The clipboard holds one picture, so a message with several gives its
@@ -250,8 +244,8 @@ export function UserTimelineRow({
   const copy = useMessageCopyMenu(
     text.trim() || pictured
       ? {
-          name: appCopy.panels.agentChat.timelineRows.message,
-          label: appCopy.panels.agentChat.timelineRows.copyMessage,
+          name: words.message,
+          label: words.copyMessage,
           markdown: () => (text.trim() ? quotesToReadableMarkdown(text) : ''),
           html: () => messageHtml(text),
           image,
@@ -260,7 +254,7 @@ export function UserTimelineRow({
   )
   return (
     <div className="flex flex-col items-end pb-6">
-      <MessageAuthorHeading>{appCopy.panels.agentChat.timelineRows.youSaid}</MessageAuthorHeading>
+      <MessageAuthorHeading>{words.youSaid}</MessageAuthorHeading>
       <div
         // A quote chip's popover opens clear of the bubble (chatQuotes.tsx).
         data-quote-chip-holder=""
@@ -284,27 +278,21 @@ export function UserTimelineRow({
           <div
             data-copy-exclude=""
             className="mb-2 flex flex-wrap justify-end gap-1.5"
-            aria-label={appCopy.panels.agentChat.timelineRows.attachedContext}
+            aria-label={words.attachedContext}
           >
             {entry.skills?.map((skill) => (
-              <Badge key={`skill:${skill}`} ariaLabel={appCopy.panels.agentChat.timelineRows.skill(skill)}>
+              <Badge key={`skill:${skill}`} ariaLabel={words.skill(skill)}>
                 {skill}
               </Badge>
             ))}
             {named.map((file) => (
-              <Badge
-                key={`file:${file.path}`}
-                ariaLabel={appCopy.panels.agentChat.timelineRows.attachedFile(file.path)}
-              >
+              <Badge key={`file:${file.path}`} ariaLabel={words.attachedFile(file.path)}>
                 {attachedFileName(file.path)}
               </Badge>
             ))}
             {entry.mentions?.map((mention) =>
               mention.kind === 'folder' ? (
-                <Badge
-                  key={`folder:${mention.path}`}
-                  ariaLabel={appCopy.panels.agentChat.timelineRows.folder(mention.path)}
-                >
+                <Badge key={`folder:${mention.path}`} ariaLabel={words.folder(mention.path)}>
                   {mention.path}/
                 </Badge>
               ) : (
@@ -331,7 +319,7 @@ export function UserTimelineRow({
         {entry.text.trim() || pictured ? (
           <CopyGlyphButton
             size="xs"
-            label={appCopy.panels.agentChat.timelineRows.copyMessage}
+            label={words.copyMessage}
             text={() => (entry.text.trim() ? quotesToReadableMarkdown(entry.text) : '')}
             html={entry.text.trim() ? () => messageHtml(entry.text) : undefined}
             image={image}
@@ -393,36 +381,32 @@ function StudioNoticeRow({ entry }: { entry: Extract<TranscriptEntry, { kind: 'u
   // News about agents this chat launched: a step per agent, its reply behind
   // the disclosure (agentNoticeRow.tsx), not the words its agent was handed.
   const notices = entry.origin?.notices
-  if (notices?.length)
-    return (
-      <div className="pb-6" data-studio-notice={entry.origin?.reason ?? ''}>
-        <MessageAuthorHeading>{appCopy.panels.agentChat.timelineRows.said(STUDIO_PRODUCT_NAME)}</MessageAuthorHeading>
-        <AgentNoticeRows id={entry.id} notices={notices} at={entry.createdAt ?? 0} />
-      </div>
-    )
-  return (
-    <div className="pb-6" data-studio-notice={entry.origin?.reason ?? ''}>
-      <MessageAuthorHeading>{appCopy.panels.agentChat.timelineRows.said(STUDIO_PRODUCT_NAME)}</MessageAuthorHeading>
+  const body = notices?.length ? (
+    <AgentNoticeRows id={entry.id} notices={notices} at={entry.createdAt ?? 0} />
+  ) : (
+    <>
       <p className="whitespace-pre-wrap break-words text-meta text-[color:var(--text-muted)]">
         <span className="font-medium text-[color:var(--text-subtle)]">{STUDIO_PRODUCT_NAME}</span>
         {' · '}
         {entry.subagentMessage
-          ? appCopy.panels.agentChat.timelineRows.youWroteToASubagent(entry.subagentMessage.text)
+          ? words.youWroteToASubagent(entry.subagentMessage.text)
           : withoutStudioNoticePrefix(entry.text)}
       </p>
       {files.length ? (
-        <div
-          data-copy-exclude=""
-          className="mt-1.5 flex flex-wrap gap-1.5"
-          aria-label={appCopy.panels.agentChat.timelineRows.attachedFiles}
-        >
+        <div data-copy-exclude="" className="mt-1.5 flex flex-wrap gap-1.5" aria-label={words.attachedFiles}>
           {files.map((file) => (
-            <Badge key={`file:${file.path}`} ariaLabel={appCopy.panels.agentChat.timelineRows.attachedFile(file.path)}>
+            <Badge key={`file:${file.path}`} ariaLabel={words.attachedFile(file.path)}>
               {attachedFileName(file.path)}
             </Badge>
           ))}
         </div>
       ) : null}
+    </>
+  )
+  return (
+    <div className="pb-6" data-studio-notice={entry.origin?.reason ?? ''}>
+      <MessageAuthorHeading>{words.said(STUDIO_PRODUCT_NAME)}</MessageAuthorHeading>
+      {body}
     </div>
   )
 }
@@ -501,8 +485,8 @@ export function AssistantTurnBlock({
   const copy = useMessageCopyMenu(
     settledReply
       ? {
-          name: appCopy.panels.agentChat.timelineRows.reply,
-          label: appCopy.panels.agentChat.timelineRows.copyReply,
+          name: words.reply,
+          label: words.copyReply,
           markdown: () => replyText(entry),
           html: () => replyHtml(entry),
         }
@@ -522,7 +506,6 @@ export function AssistantTurnBlock({
           reasoning={entry.reasoningSegments}
           turnId={entry.turnId}
           boxedThought={boxedSegment}
-          inTurn
         />
       ) : null}
       {lanes.length > 0 ? <AgentLaneCards lanes={lanes} /> : null}
@@ -556,7 +539,7 @@ export function AssistantTurnBlock({
       {/* A reply the connection cut off part way wears the same mark. */}
       {entry.status === 'interrupted' || entry.cutOff ? (
         <span data-copy-exclude="" className="text-micro text-[color:var(--text-subtle)]">
-          {appCopy.panels.agentChat.timelineRows.interrupted}
+          {words.interrupted}
         </span>
       ) : null}
       {entry.status !== 'streaming' ? (
@@ -573,11 +556,11 @@ export function AssistantTurnBlock({
               them, now that no single line folds the whole turn. */}
           {steps ? (
             <span>
-              {appCopy.panels.agentChat.timelineRows.stepCount(steps)}
+              {words.stepCount(steps)}
               {failed ? (
                 <span className="text-[color:var(--tone-error)]">
                   {' · '}
-                  {appCopy.panels.agentChat.timelineRows.failedCount(failed)}
+                  {words.failedCount(failed)}
                 </span>
               ) : null}
             </span>
@@ -587,7 +570,7 @@ export function AssistantTurnBlock({
           {settledReply ? (
             <CopyGlyphButton
               size="xs"
-              label={appCopy.panels.agentChat.timelineRows.copyReply}
+              label={words.copyReply}
               text={() => replyText(entry)}
               // The rendered reply beside its markdown, so a paste into a rich
               // editor keeps the headings, lists and code.
@@ -657,11 +640,8 @@ function replyHtml(entry: Extract<TranscriptEntry, { kind: 'assistant' }>): stri
   return markdownClipboardHtml(replyText(entry))
 }
 
-// Settled steps share a summary disclosure; live work stays outside it.
-// Retained as a compatibility export for consumers measuring old transcript
-// fixtures. The viewport now windows rows instead of hiding earlier work.
-
-// Memoized, as are the groups, steps, lanes and reasoning blocks under it:
+// A stretch of work, in order: the thinking and the words before each run of
+// steps, then the run. Memoized, as are the groups, steps, lanes and reasoning blocks under it:
 // the turn streaming now re-renders on every token, and its steps only change
 // when a step does. The projection keeps a step's identity until it changes.
 export const WorkTimeline = memo(function WorkTimeline({
@@ -670,21 +650,15 @@ export const WorkTimeline = memo(function WorkTimeline({
   intermediateText,
   reasoning,
   turnId = '',
-  inTurn = false,
   boxedThought,
 }: {
   tools: TranscriptToolEntry[]
   live: boolean
-  // `at`, where the words carry when they were said (an agent's own, in its
-  // thread), is shown on hover as a message's time is.
-  intermediateText?: { text: string; beforeToolUseId: string; at?: number }[]
+  intermediateText?: { text: string; beforeToolUseId: string }[]
   reasoning?: ReasoningSegment[]
-  // Scopes each reasoning block's open state to its turn.
+  // Scopes each reasoning block's open state to its turn, whose prose this is
+  // when a passage of it is quoted.
   turnId?: string
-  // A turn's own work: its agents are cards drawn under it, so their rows are
-  // left out; what it showed the person stands between its runs of steps,
-  // never folded into one; its prose quotes as the turn's.
-  inTurn?: boolean
   // The step before which the stretch of thinking drawn as the working turn's
   // open Reasoning box came.
   boxedThought?: string
@@ -693,13 +667,6 @@ export const WorkTimeline = memo(function WorkTimeline({
     () => partitionWorkTimeline(tools, intermediateText, reasoning),
     [tools, intermediateText, reasoning],
   )
-  // A part's words are the ones said before its first step, in order.
-  const timesBefore = useMemo(() => {
-    const times = new Map<string, (number | undefined)[]>()
-    for (const part of intermediateText ?? [])
-      times.set(part.beforeToolUseId, [...(times.get(part.beforeToolUseId) ?? []), part.at])
-    return times
-  }, [intermediateText])
   return (
     <div className="mb-2" aria-busy={live}>
       {parts.map((part) => (
@@ -717,23 +684,16 @@ export const WorkTimeline = memo(function WorkTimeline({
             ),
           )}
           {part.text.map((text, index) => (
-            <TimedProse
-              key={index}
-              text={text}
-              at={timesBefore.get(part.tools[0].id)?.[index]}
-              quoteSource={inTurn ? turnId : undefined}
-            />
+            <div key={index} className="mb-2 min-w-0" {...{ [QUOTE_SOURCE_ATTRIBUTE]: turnId }}>
+              <ConversationMarkdown text={text} />
+            </div>
           ))}
-          {inTurn ? (
-            turnRuns(part.tools).map((run) =>
-              run.shown ? (
-                <WorkTimelineStep key={run.shown.id} tool={run.shown} />
-              ) : (
-                <WorkTimelineSteps key={run.tools[0].id} tools={run.tools} />
-              ),
-            )
-          ) : (
-            <WorkTimelineSteps tools={part.tools} />
+          {turnRuns(part.tools).map((run) =>
+            run.shown ? (
+              <WorkTimelineStep key={run.shown.id} tool={run.shown} />
+            ) : (
+              <WorkTimelineSteps key={run.tools[0].id} tools={run.tools} />
+            ),
           )}
         </React.Fragment>
       ))}
@@ -744,10 +704,10 @@ export const WorkTimeline = memo(function WorkTimeline({
 // A part of a turn's steps as it is drawn: its agents left out (they are
 // cards under the turn), and what it showed the person standing on its own
 // between the runs folded around it.
-function turnRuns(
-  tools: readonly TranscriptToolEntry[],
-): ({ shown: TranscriptToolEntry; tools?: never } | { shown?: never; tools: TranscriptToolEntry[] })[] {
-  const runs: ({ shown: TranscriptToolEntry; tools?: never } | { shown?: never; tools: TranscriptToolEntry[] })[] = []
+type TurnRun = { shown: TranscriptToolEntry; tools?: never } | { shown?: never; tools: TranscriptToolEntry[] }
+
+function turnRuns(tools: readonly TranscriptToolEntry[]): TurnRun[] {
+  const runs: TurnRun[] = []
   for (const tool of tools) {
     if (tool.subagentLane) continue
     if (stepShownToUser(tool)) {
@@ -799,6 +759,15 @@ export function placeOfStep(
 /** The id that a group of steps keeps its fold under. */
 function groupDisclosure(tools: readonly TranscriptToolEntry[]): string {
   return `group:${tools[0]?.id ?? ''}`
+}
+
+// A part's steps are a new list whenever its turn's entry is, so a run
+// compares them by the steps themselves.
+function sameSteps(previous: { tools: TranscriptToolEntry[] }, next: { tools: TranscriptToolEntry[] }): boolean {
+  return (
+    previous.tools === next.tools ||
+    (previous.tools.length === next.tools.length && previous.tools.every((tool, index) => tool === next.tools[index]))
+  )
 }
 
 // A run of steps as it is drawn: the reads from the chat's knowledge base and
@@ -855,15 +824,6 @@ export function describeToolGroup(tools: TranscriptToolEntry[]): { kind: Convers
 // Steps are how the reply was reached, so the whole group is chrome to a copied
 // transcript; a selection made inside one step's output is still the browser's
 // to copy, as it is.
-// A part's steps are a new list whenever its turn's entry is, so the group
-// compares them by the steps themselves.
-function sameSteps(previous: { tools: TranscriptToolEntry[] }, next: { tools: TranscriptToolEntry[] }): boolean {
-  return (
-    previous.tools === next.tools ||
-    (previous.tools.length === next.tools.length && previous.tools.every((tool, index) => tool === next.tools[index]))
-  )
-}
-
 const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: TranscriptToolEntry[] }) {
   const context = useConversationLinkContext()
   const { settled, running, kind, failed, summary, lines, pictures } = useMemo(() => {
@@ -879,10 +839,8 @@ const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: Tr
       pictures: picturesOfSteps(settled),
     }
   }, [tools])
-  const linesWords = lines
-    ? appCopy.panels.agentChat.timelineRows.linesAddedRemoved(lines.added, lines.removed)
-    : undefined
-  const named = linesWords ? appCopy.panels.agentChat.timelineRows.summaryWithLines(summary, linesWords) : summary
+  const linesWords = lines ? words.linesAddedRemoved(lines.added, lines.removed) : undefined
+  const named = linesWords ? words.summaryWithLines(summary, linesWords) : summary
   const key = context?.viewKey ?? ''
   const [open, setOpen] = useConversationDisclosure(key, groupDisclosure(tools), false)
   const step = (tool: TranscriptToolEntry) => <WorkTimelineStep key={tool.id} tool={tool} />
@@ -898,7 +856,7 @@ const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: Tr
             aria-expanded={open}
             // Named only while the rail is drawn: a closed group renders none.
             aria-controls={open ? railId : undefined}
-            aria-label={failed ? appCopy.panels.agentChat.timelineRows.failed2(named, failed) : undefined}
+            aria-label={failed ? words.failed2(named, failed) : undefined}
             onClick={() => setOpen(!open)}
           >
             <span className={`flex shrink-0 ${toolGlyphInk(failed ? 'error' : 'neutral')}`}>
@@ -908,9 +866,7 @@ const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: Tr
               {summary}
             </span>
             {failed ? (
-              <span className="shrink-0 text-[color:var(--tone-error)]">
-                · {appCopy.panels.agentChat.timelineRows.failedCount(failed)}
-              </span>
+              <span className="shrink-0 text-[color:var(--tone-error)]">· {words.failedCount(failed)}</span>
             ) : null}
             {lines && linesWords ? (
               <DiffStatPill added={lines.added} removed={lines.removed} ariaLabel={linesWords} bothHalves />
@@ -933,7 +889,8 @@ const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: Tr
     </div>
   )
 }, sameSteps)
-export const WorkTimelineStep = memo(function WorkTimelineStep({ tool }: { tool: TranscriptToolEntry }) {
+
+const WorkTimelineStep = memo(function WorkTimelineStep({ tool }: { tool: TranscriptToolEntry }) {
   // Named, so that a jump to this step finds it (`chatItems.ts`).
   return (
     <div data-chat-item={tool.id}>
@@ -965,11 +922,7 @@ const AgentLaneCards = memo(function AgentLaneCards({ lanes }: { lanes: Transcri
   const openAgents = useOpenAgentsPane()
   const stopAgent = useStopSubagent()
   return (
-    <ul
-      aria-label={appCopy.panels.agentChat.timelineRows.agents}
-      data-copy-exclude=""
-      className="mb-3 flex flex-col gap-1.5"
-    >
+    <ul aria-label={words.agents} data-copy-exclude="" className="mb-3 flex flex-col gap-1.5">
       {lanes.map((lane) => {
         // A working agent's card carries its Stop over its right edge, beside
         // the card rather than in it: the card is itself a button.
@@ -1011,7 +964,7 @@ const AgentLaneCard = memo(function AgentLaneCard({
       ref={cardRef}
       variant="bordered"
       onClick={onOpen}
-      aria-label={appCopy.panels.agentChat.timelineRows.openIt(subagentLaneLabel(lane), laneTask(lane))}
+      aria-label={words.openIt(subagentLaneLabel(lane), laneTask(lane))}
       className={`w-full py-2 pl-3 ${stoppable ? 'pr-8' : 'pr-3'}`}
     >
       <AgentLaneSummary lane={lane} />
@@ -1024,7 +977,7 @@ const AgentLaneCard = memo(function AgentLaneCard({
 // Concurrent agents are sibling lanes in the parent rail, each counting its own
 // time — the fan-out is the most differentiating thing on screen, so it is
 // never flattened into one anonymous "Task" row.
-export const MAX_VISIBLE_LANE_STEPS = 6
+const MAX_VISIBLE_LANE_STEPS = 6
 
 export const SubagentLane = memo(function SubagentLane({ tool }: { tool: TranscriptToolEntry }) {
   const running = tool.status === 'running'
@@ -1054,7 +1007,6 @@ export const SubagentLane = memo(function SubagentLane({ tool }: { tool: Transcr
   // (which owns the box, the hover ground and the ring) and the readable twin
   // keeps the shape it always had.
   const headerInk = running ? 'text-[color:var(--text-default)]' : 'text-[color:var(--text-muted)]'
-  const headerClass = `relative flex w-full items-baseline gap-2 rounded-sm px-2 py-1 text-left text-meta ${headerInk}`
   const header = (
     <>
       {/* The agent itself: the model doing the work. The words beside it say
@@ -1082,7 +1034,7 @@ export const SubagentLane = memo(function SubagentLane({ tool }: { tool: Transcr
       <span className="ml-auto max-w-[55%] shrink-0 truncate pl-2 text-micro tabular-nums text-[color:var(--text-subtle)]">
         {running ? (
           <span className="text-[color:var(--accent-primary)]">
-            {appCopy.panels.agentChat.timelineRows.working}
+            {words.working}
             {tool.startedAt !== undefined ? ' · ' : ''}
             {tool.startedAt !== undefined ? <LiveElapsed startedAt={tool.startedAt} /> : null}
           </span>
@@ -1114,27 +1066,28 @@ export const SubagentLane = memo(function SubagentLane({ tool }: { tool: Transcr
   return (
     <div ref={laneRef}>
       <div className="group/lane flex min-w-0 items-center">
-        {expandable ? (
-          <Tooltip content={card} multiline placement="bottom" wrapperClassName="block min-w-0 flex-1">
+        <Tooltip content={card} multiline placement="bottom" wrapperClassName="block min-w-0 flex-1">
+          {expandable ? (
             <RowButton density="row" aria-expanded={open} onClick={() => setOpen(!open)} className={headerInk}>
               {header}
             </RowButton>
-          </Tooltip>
-        ) : (
-          <Tooltip content={card} multiline placement="bottom" wrapperClassName="block min-w-0 flex-1">
-            <div tabIndex={0} className={`${headerClass} focus-visible:focus-ring-inset`}>
+          ) : (
+            <div
+              tabIndex={0}
+              className={`relative flex w-full items-baseline gap-2 rounded-sm px-2 py-1 text-left text-meta focus-visible:focus-ring-inset ${headerInk}`}
+            >
               {header}
             </div>
-          </Tooltip>
-        )}
+          )}
+        </Tooltip>
         {running && stopAgent ? <StopAgentButton laneId={tool.id} stop={stopAgent} /> : null}
         {/* This agent's own chat, in the chat's place. */}
         {openAgents ? (
-          <Tooltip content={appCopy.panels.agentChat.timelineRows.openThisSubagent}>
+          <Tooltip content={words.openThisSubagent}>
             <IconButton
               size="xs"
-              aria-label={appCopy.panels.agentChat.timelineRows.open(subagentLaneLabel(tool))}
-              className="shrink-0 opacity-0 focus-visible:opacity-100 group-hover/lane:opacity-100"
+              aria-label={words.open(subagentLaneLabel(tool))}
+              className="shrink-0 opacity-0 focus-visible:opacity-100 group-hover/lane:opacity-100 pointer-coarse:opacity-100"
               onClick={() => openAgents(tool.id, laneName(tool))}
             >
               <OpenInPaneGlyph />
@@ -1152,7 +1105,7 @@ export const SubagentLane = memo(function SubagentLane({ tool }: { tool: Transcr
               onClick={() => setShowAllSteps(true)}
               className="self-start"
             >
-              {appCopy.panels.agentChat.timelineRows.showEarlierSteps(hiddenSteps)}
+              {words.showEarlierSteps(hiddenSteps)}
             </GhostButton>
           ) : null}
           {visibleChildren.map((child) => (
@@ -1167,7 +1120,7 @@ export const SubagentLane = memo(function SubagentLane({ tool }: { tool: Transcr
 
 // A failed turn is a first-class transcript block: what happened in human
 // words, the fix as a real action, raw provider detail folded away. Error tone
-// appears on the 6px dot only — never as walls or borders.
+// appears on the title's glyph only — never as walls or borders.
 export function TurnErrorBlock({
   entry,
   chrome,
@@ -1177,7 +1130,6 @@ export function TurnErrorBlock({
 }) {
   const [showDetails, setShowDetails] = useState(false)
   const [signingIn, setSigningIn] = useState(false)
-  const words = appCopy.panels.agentChat.timelineRows
   const detail = entry.failureDetail ?? entry.failureReason
   const presented = presentAgentFailure(
     { failure: entry.failure, reason: entry.failureReason, detail: entry.failureDetail },
@@ -1206,21 +1158,20 @@ export function TurnErrorBlock({
           openFileSurface({
             workspaceId: linkContext.workspaceId,
             path: fileHere,
-            name: fileHere.split(/[\\/]/).pop() ?? fileHere,
+            name: attachedFileName(fileHere),
             // The editor window's tree, on the same machine as the file.
             rootPath: (linkContext.cwd && chatFileToOpen(linkContext.cwd, reach, route)) || undefined,
           })
       : undefined
   const detailsId = useId()
-  const kept = words.messageIsKept
   const message: React.ReactNode =
     presented.kind !== 'auth_expired' ? (
-      `${presented.sentence} ${kept}`
+      `${presented.sentence} ${words.messageIsKept}`
     ) : isCustomAgentCli(chrome.cli) && detail ? (
-      `${detail} ${kept}`
+      `${detail} ${words.messageIsKept}`
     ) : (
       <>
-        <SignInWords cli={chrome.cli} name={chrome.assistantName} /> {kept}
+        <SignInWords cli={chrome.cli} name={chrome.assistantName} /> {words.messageIsKept}
       </>
     )
   const signIn = () => {
@@ -1236,9 +1187,7 @@ export function TurnErrorBlock({
       onClick={() => setShowDetails((value) => !value)}
       className="ml-auto"
     >
-      {showDetails
-        ? appCopy.panels.agentChat.timelineRows.hideDetails
-        : appCopy.panels.agentChat.timelineRows.showDetails}
+      {showDetails ? words.hideDetails : words.showDetails}
     </LinkButton>
   ) : null
   const details =
@@ -1256,7 +1205,12 @@ export function TurnErrorBlock({
         </div>
       </div>
     ) : null
-  const retryable = chrome.retryTurnId === entry.turnId
+  const retryButton =
+    chrome.retryTurnId === entry.turnId ? (
+      <OutlineButton size="sm" onClick={chrome.onRetry} disabled={chrome.retryDisabled}>
+        {words.retry}
+      </OutlineButton>
+    ) : null
   // An agent that is not signed in shows its sign-in button in place of the
   // failure, with nothing around it. The message that failed is sent again
   // once a sign-in with no terminal has finished. A sign-in in a terminal
@@ -1274,11 +1228,7 @@ export function TurnErrorBlock({
               <OutlineButton size="sm" onClick={signIn} disabled={signingIn}>
                 {words.signInTo(chrome.signInName ?? chrome.assistantName)}
               </OutlineButton>
-              {retryable ? (
-                <OutlineButton size="sm" onClick={chrome.onRetry} disabled={chrome.retryDisabled}>
-                  {words.retry}
-                </OutlineButton>
-              ) : null}
+              {retryButton}
             </div>
           )}
           {detailsToggle ? <div className="mt-1.5 ml-auto">{detailsToggle}</div> : null}
@@ -1331,11 +1281,7 @@ export function TurnErrorBlock({
             {words.compact}
           </OutlineButton>
         ) : null}
-        {retryable ? (
-          <OutlineButton size="sm" onClick={chrome.onRetry} disabled={chrome.retryDisabled}>
-            {words.retry}
-          </OutlineButton>
-        ) : null}
+        {retryButton}
         {detailsToggle}
       </div>
       {details}
@@ -1364,11 +1310,7 @@ export function ResolvedDecisions({ rows, className }: { rows: ConversationDecis
 
 // A batch answered in one go is one line — the outcome and the count — over the
 // same quote rail as a single decision, expandable to the individual requests.
-export function ResolvedDecisionGroupRow({
-  row,
-}: {
-  row: Extract<ConversationDecisionRow, { kind: 'decisionGroup' }>
-}) {
+function ResolvedDecisionGroupRow({ row }: { row: Extract<ConversationDecisionRow, { kind: 'decisionGroup' }> }) {
   const [expanded, setExpanded] = useState(false)
   return (
     <div className="max-w-[68ch] border-l-2 border-[color:var(--border-default)] py-0.5 pl-4">
@@ -1420,10 +1362,7 @@ export function ResolvedDecisionRow({ entry }: { entry: Extract<TranscriptEntry,
       {good ? (
         <CheckGlyph className="icon-xs shrink-0 text-[color:var(--accent-primary)]" />
       ) : (
-        <CrossGlyph
-          className="icon-xs shrink-0 text-[color:var(--tone-error)]"
-          label={appCopy.panels.agentChat.timelineRows.denied}
-        />
+        <CrossGlyph className="icon-xs shrink-0 text-[color:var(--tone-error)]" label={words.denied} />
       )}
       {text}
     </div>
@@ -1441,9 +1380,9 @@ export function ResolvedDecisionRow({ entry }: { entry: Extract<TranscriptEntry,
               question={question}
               {...(answer ? { answer } : {})}
               {...(entry.status === 'denied'
-                ? { outcome: appCopy.panels.agentChat.timelineRows.dismissedWithoutAnswering }
+                ? { outcome: words.dismissedWithoutAnswering }
                 : entry.status === 'cancelled'
-                  ? { outcome: appCopy.panels.agentChat.timelineRows.cancelledWithTheTurn }
+                  ? { outcome: words.cancelledWithTheTurn }
                   : {})}
             />
           )
@@ -1465,29 +1404,22 @@ export function ResolvedDecisionRow({ entry }: { entry: Extract<TranscriptEntry,
           />
         ) : (
           <div className="text-meta leading-5 text-[color:var(--text-muted)]">
-            {entry.requestKind === 'plan' ? appCopy.panels.agentChat.timelineRows.proposedAPlan : entry.summary}
+            {entry.requestKind === 'plan' ? words.proposedAPlan : entry.summary}
           </div>
         )}
         {entry.status === 'approved' ? (
           answerLine(
             entry.autoApproved
-              ? appCopy.panels.agentChat.timelineRows.autoApproved(entry.ruleLabel)
+              ? words.autoApproved(entry.ruleLabel)
               : entry.requestKind === 'plan'
-                ? appCopy.panels.agentChat.timelineRows.planApproved
-                : appCopy.panels.agentChat.timelineRows.approved,
+                ? words.planApproved
+                : words.approved,
             true,
           )
         ) : entry.status === 'denied' ? (
-          answerLine(
-            entry.requestKind === 'plan'
-              ? appCopy.panels.agentChat.timelineRows.sentBackForMorePlanning
-              : appCopy.panels.agentChat.timelineRows.denied,
-            false,
-          )
+          answerLine(entry.requestKind === 'plan' ? words.sentBackForMorePlanning : words.denied, false)
         ) : (
-          <div className="mt-0.5 text-meta italic text-[color:var(--text-subtle)]">
-            {appCopy.panels.agentChat.timelineRows.cancelledWithTheTurn}
-          </div>
+          <div className="mt-0.5 text-meta italic text-[color:var(--text-subtle)]">{words.cancelledWithTheTurn}</div>
         )}
       </div>
     </div>
@@ -1533,11 +1465,7 @@ export function WorkingTimelineRow({
             tone="subtle"
             aria-expanded={detailsOpen}
             aria-controls={detailsId}
-            aria-label={
-              detailsOpen
-                ? appCopy.panels.agentChat.timelineRows.hideWhatItIsDoing
-                : appCopy.panels.agentChat.timelineRows.showWhatItIsDoing
-            }
+            aria-label={detailsOpen ? words.hideWhatItIsDoing : words.showWhatItIsDoing}
             onClick={() => setDetailsOpen((open) => !open)}
             className="group/fold self-center"
           >
@@ -1548,7 +1476,7 @@ export function WorkingTimelineRow({
         ) : null}
         {row.agents && openSubagents ? (
           <LinkButton ink="quiet" onClick={openSubagents}>
-            {appCopy.panels.agentChat.timelineRows.seeSubagents}
+            {words.seeSubagents}
           </LinkButton>
         ) : null}
       </div>
@@ -1571,38 +1499,6 @@ export function WorkingTimelineRow({
           {detailsOpen ? details : null}
         </div>
       ) : null}
-    </div>
-  )
-}
-
-// Words drawn among steps: a turn's prose between its tools, or what an agent
-// said between its own. Where they carry when they were said, the time rests
-// under them and shows on hover or focus, as a message's does.
-export function TimedProse({
-  text,
-  at,
-  className = 'mb-2 min-w-0',
-  quoteSource,
-}: {
-  text: string
-  at?: number
-  className?: string
-  // The turn a passage quoted out of it belongs to.
-  quoteSource?: string
-}) {
-  const quote = quoteSource === undefined ? {} : { [QUOTE_SOURCE_ATTRIBUTE]: quoteSource }
-  if (at === undefined)
-    return (
-      <div className={className} {...quote}>
-        <ConversationMarkdown text={text} />
-      </div>
-    )
-  return (
-    <div className={`group/conversation ${className}`} {...quote}>
-      <ConversationMarkdown text={text} />
-      <div className="mt-0.5 flex">
-        <MessageTimestamp at={at} />
-      </div>
     </div>
   )
 }
@@ -1638,7 +1534,7 @@ export function MessageTimestamp({ at }: { at?: number }) {
 // on an agent's card while the agent runs, and held as stopping once asked.
 // It goes with the agent's end, which is how a stop shows that it worked: the
 // agent reports itself stopped. A stop the chat refused (said where the chat
-// says any refusal) offers it again.
+// says any refusal), or that never reached it, offers it again.
 export function StopAgentButton({
   laneId,
   stop,
@@ -1651,28 +1547,20 @@ export function StopAgentButton({
 }) {
   const [stopping, setStopping] = useState(false)
   return (
-    <Tooltip
-      content={
-        stopping
-          ? appCopy.panels.agentChat.timelineRows.stoppingThisAgent
-          : appCopy.panels.agentChat.timelineRows.stopThisAgent
-      }
-    >
+    <Tooltip content={stopping ? words.stoppingThisAgent : words.stopThisAgent}>
       <IconButton
         size={size}
-        aria-label={
-          stopping
-            ? appCopy.panels.agentChat.timelineRows.stoppingThisAgent2
-            : appCopy.panels.agentChat.timelineRows.stopThisAgent
-        }
+        aria-label={stopping ? words.stoppingThisAgent2 : words.stopThisAgent}
         busy={stopping}
         disabled={stopping}
         className="shrink-0"
         onClick={() => {
           setStopping(true)
-          void stop(laneId).then((asked) => {
-            if (!asked) setStopping(false)
-          })
+          void stop(laneId)
+            .catch(() => false)
+            .then((asked) => {
+              if (!asked) setStopping(false)
+            })
         }}
       >
         <StopGlyph className={size === 'xs' ? 'icon-xs' : 'icon-sm'} />

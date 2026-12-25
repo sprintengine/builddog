@@ -41,12 +41,8 @@ const line = (over: Partial<TerminalLine> = {}): TerminalLine => ({
   worktree: false,
   cwd: null,
   removed: false,
-  additions: 0,
-  deletions: 0,
-  changedFiles: 0,
   files: null,
   diffScope: 'folder',
-  activeSubagents: 0,
   pullRequests: [],
   working: false,
   workingSince: null,
@@ -191,15 +187,12 @@ test('each scope claims exactly what its checkout supports, in FILES', () => {
   // Owner decision 2026-09-09: the summary level counts files — "+3 −1" is
   // three files added or updated and one removed. Lines survive only where a
   // single file is in view (the conversation peek's rows, the diff viewer),
-  // and the line's own line counts are no longer drawn anywhere on it.
+  // so a line holds no line counts at all.
   const folder = view({
-    additions: 246,
-    deletions: 94,
     files: { added: 0, updated: 4, removed: 0 },
     diffScope: 'folder',
   })
   assert.match(folder, /4 files updated — uncommitted in this folder/)
-  assert.doesNotMatch(folder, /[+−](246|94)\b/, 'the line counts are not the summary\u2019s unit any more')
   assert.match(folder, /opacity-60/, 'drawn quieter than attributable work')
   assert.doesNotMatch(folder, /by this terminal/, 'never claims the repo’s numbers as the terminal’s')
   assert.doesNotMatch(folder, /title=/, 'no native title attribute anywhere on the stat')
@@ -227,7 +220,6 @@ test('each scope claims exactly what its checkout supports, in FILES', () => {
   // moved it. Attributable work, so it draws at full strength.
   const landed = view({
     branch: 'feat/y',
-    changedFiles: 2,
     files: { added: 1, updated: 1, removed: 0 },
     diffScope: 'landed',
     pullRequests: [pullRequest({ number: 418, state: 'merged' })],
@@ -256,12 +248,10 @@ test('each scope claims exactly what its checkout supports, in FILES', () => {
   )
   assert.match(landed, /file added/, 'and the same view does draw one when files moved')
 
-  // The one that matters most: a summary with LINES but no file breakdown — an
+  // The one that matters most: a summary with no file breakdown — an
   // older main, a span git could not read, a remote row — draws NOTHING here.
-  // Drawing its line counts would put a different unit in the same place.
-  const linesOnly = view({ additions: 202, deletions: 122, changedFiles: 9, files: null, diffScope: 'branch' })
-  assert.doesNotMatch(linesOnly, /--tone-good/, 'no chip at all without a breakdown to draw')
-  assert.doesNotMatch(linesOnly, /[+−](202|122)\b/, 'and never the lines in its place')
+  const uncounted = view({ files: null, diffScope: 'branch' })
+  assert.doesNotMatch(uncounted, /--tone-good/, 'no chip at all without a breakdown to draw')
 })
 
 test('the seat is the line’s own: the working mark, or how long idle', () => {

@@ -6,6 +6,7 @@ import type { ConversationImageAttachment, ConversationPromptHookAs } from '../s
 import type { CliPermissionPreset } from '../shared/cli-permission-preset'
 import type { StudioDatabase } from '../server/db/database'
 import { writeFileAtomic } from '../server/platform/atomic-file'
+import { errorMessage } from '../shared/errors'
 
 // The first messages of chats a launch made, kept in the data folder's
 // database (`first_messages`) until each is answered. A launch answers once the chat and its session are there; its
@@ -231,7 +232,6 @@ export async function recoverFirstMessages(deps: {
   answered: (chat: FirstMessageChat, commandId: string) => Promise<boolean>
   warn: (message: string) => void
 }): Promise<void> {
-  const describe = (error: unknown) => (error instanceof Error ? error.message : String(error))
   const sends: Promise<void>[] = []
   for (const [commandId, message] of Object.entries(await deps.store.all())) {
     const chat = deps.findChat(message.launchCommandId)
@@ -242,7 +242,7 @@ export async function recoverFirstMessages(deps: {
     sends.push(
       deps
         .send(chat, commandId, message)
-        .catch((error: unknown): FirstMessageSendResult => ({ ok: false, message: describe(error) }))
+        .catch((error: unknown): FirstMessageSendResult => ({ ok: false, message: errorMessage(error) }))
         .then(async (sent) => {
           if (!(await firstMessageSettled(sent, () => deps.answered(chat, commandId)))) {
             // not-copy: this warning only reaches the diagnostics log.
@@ -260,7 +260,7 @@ export async function recoverFirstMessages(deps: {
         })
         .catch((error: unknown) =>
           // not-copy: this warning only reaches the diagnostics log.
-          deps.warn(`A first message cut off by BuildDog stopping could not be finished: ${describe(error)}`),
+          deps.warn(`A first message cut off by BuildDog stopping could not be finished: ${errorMessage(error)}`),
         ),
     )
   }

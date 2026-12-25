@@ -1,4 +1,4 @@
-import { isPathOrChild } from './paths'
+import { isPathOrChild, movedTreePath } from './paths'
 
 type EditorBufferListener = () => void
 
@@ -75,11 +75,9 @@ export function deleteEditorBuffer(workspaceId: string, path: string): void {
 }
 
 export function remapEditorBuffers(workspaceId: string, fromPath: string, toPath: string): void {
-  const separator = fromPath.includes('\\') && !fromPath.includes('/') ? '\\' : '/'
-  const fromPrefix = `${fromPath}${separator}`
-  for (const key of keysOf(workspaceId, (path) => path === fromPath || path.startsWith(fromPrefix))) {
+  for (const key of keysOf(workspaceId, (path) => isPathOrChild(path, fromPath))) {
     const path = key.split('\u0000')[1]!
-    const nextPath = `${toPath}${path === fromPath ? '' : path.slice(fromPath.length)}`
+    const nextPath = movedTreePath(path, fromPath, toPath)
     moveKey(key, bufferKey(workspaceId, nextPath))
     emit(workspaceId, path)
     emit(workspaceId, nextPath)

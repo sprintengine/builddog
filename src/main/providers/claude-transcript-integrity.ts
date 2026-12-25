@@ -24,7 +24,7 @@ const CHAIN_TYPES = new Set(['user', 'assistant', 'system', 'attachment'])
 // Larger than any real session; a file past it is left to the CLI unread.
 const MAX_TRANSCRIPT_BYTES = 512 * 1024 * 1024
 
-export type TranscriptCheck =
+type TranscriptCheck =
   | { kind: 'ok'; savedCostUsd: number | null }
   | { kind: 'repaired'; links: number; backupPath: string; savedCostUsd: number | null }
   | { kind: 'missing' }

@@ -14,6 +14,7 @@
 
 import { serialize } from 'node:v8'
 
+import { errorMessage } from '../../../shared/errors'
 import {
   HIDDEN_PAGE_CALL_TIMEOUT_MS,
   HIDDEN_PAGE_MAX_BYTES,
@@ -82,10 +83,7 @@ export function createServerHiddenPages(deps: ServerHiddenPagesDeps): HiddenPage
       try {
         bytes = serialize(request.params).byteLength
       } catch (error) {
-        throw hiddenPageError(
-          'invalid_params',
-          words.paramsNotCloned(request.method, error instanceof Error ? error.message : String(error)),
-        )
+        throw hiddenPageError('invalid_params', words.paramsNotCloned(request.method, errorMessage(error)))
       }
       if (bytes > HIDDEN_PAGE_MAX_BYTES)
         throw hiddenPageError('too_large', words.paramsTooLarge(request.method, HIDDEN_PAGE_MAX_BYTES / (1024 * 1024)))

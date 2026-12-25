@@ -9,7 +9,8 @@ import { build } from 'esbuild'
 import { test } from 'vitest'
 
 import { buildSurfaceModules } from '../../../packages/extension-sdk/src/source-modules'
-import { buildHiddenPageDocument, hiddenPageHash } from '../../server/extensions/hidden-pages/hidden-page-document'
+import { extensionFrameHash } from '../../server/extensions/frames/frame-document'
+import { buildHiddenPageDocument } from '../../server/extensions/hidden-pages/hidden-page-document'
 
 // A hidden page in a real Electron window, through the shell's own code: the
 // registry, the host, the window and its session, and the preload, bundled as
@@ -153,7 +154,7 @@ test.skipIf(!ELECTRON)(
         outfile: join(dir, 'preload', 'hidden-page.js'),
         logLevel: 'silent',
       })
-      writeFileSync(join(dir, 'input.json'), JSON.stringify({ html, hash: hiddenPageHash(html) }))
+      writeFileSync(join(dir, 'input.json'), JSON.stringify({ html, hash: extensionFrameHash(html) }))
       const output = await new Promise<string>((resolve, reject) => {
         const child = spawn(
           ELECTRON!,

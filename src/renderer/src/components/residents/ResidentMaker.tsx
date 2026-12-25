@@ -7,6 +7,7 @@ import {
   type ResidentLook,
 } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import { RESIDENT_CHOICES, randomResidentLook, residentColour } from '../../../../shared/resident-drawing'
 import { RESIDENT_FIRST_LOOK, RESIDENT_PAINTINGS } from '../../../../shared/residents'
 import type { EnvironmentTarget } from '../../studio/environmentStudio'
@@ -61,7 +62,7 @@ export function ResidentMaker({
           : await residentsApi.create(desktop, { ...draft, ...(job.trim() ? { job: job.trim() } : {}) }),
       )
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error))
+      setProblem(errorMessage(error))
       setSaving(false)
     }
   }

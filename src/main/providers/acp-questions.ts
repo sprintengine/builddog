@@ -10,6 +10,7 @@ import type {
 } from '@agentclientprotocol/sdk/unstable'
 import { copy } from '../../shared/copy'
 import type { ConversationQuestion } from '../../shared/conversation-runtime'
+import { asRecord } from '../../shared/records'
 
 /**
  * The options that an answer names, and what the person typed beside them. The
@@ -50,8 +51,6 @@ type FormField = {
   read: (answer: string) => { content: FormContent } | { problem: string }
 }
 
-const record = (value: unknown): Record<string, unknown> | null =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 const words = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
 
 // The text field that takes a typed answer to the choice before it, by the
@@ -65,7 +64,7 @@ type Choice = { value: string; option: ConversationQuestion['options'][number] }
 function choicesOf(listed: unknown): Choice[] | undefined {
   if (!Array.isArray(listed) || listed.length === 0) return undefined
   const rows = listed.map((entry) => {
-    const titled = record(entry)
+    const titled = asRecord(entry)
     const value = titled ? titled.const : entry
     return typeof value === 'string'
       ? { value, label: words(titled?.title) || words(value), description: words(titled?.description) }
@@ -104,9 +103,11 @@ function fieldWords(message: string, fields: ReadonlyArray<{ id: string; title: 
 export function acpFormFields(request: CreateElicitationRequest): FormField[] | null {
   if (request.mode !== 'form') return null
   const said = copy.server.acpQuestions
-  const schema = record(request.requestedSchema)
+  const schema = asRecord(request.requestedSchema)
   const required = new Set(Array.isArray(schema?.required) ? schema.required : [])
-  const properties = new Map(Object.entries(record(schema?.properties) ?? {}).map(([id, field]) => [id, record(field)]))
+  const properties = new Map(
+    Object.entries(asRecord(schema?.properties) ?? {}).map(([id, field]) => [id, asRecord(field)]),
+  )
   const typedFor = (id: string) =>
     TYPED_SUFFIXES.map((suffix) => `${id}${suffix}`).find((key) => {
       const field = properties.get(key)
@@ -114,7 +115,7 @@ export function acpFormFields(request: CreateElicitationRequest): FormField[] | 
     })
   const offered = (field: Record<string, unknown>) =>
     field.type === 'array'
-      ? (record(field.items)?.anyOf ?? record(field.items)?.enum)
+      ? (asRecord(field.items)?.anyOf ?? asRecord(field.items)?.enum)
       : field.type === 'string'
         ? (field.oneOf ?? field.enum)
         : undefined

@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
@@ -7,6 +7,8 @@ import type { StudioContainerChat } from '../../../packages/studio-protocol/src/
 import type { ConversationThread } from '../../../packages/studio-protocol/src/conversation'
 import type { StudioWorkspace } from '../../../packages/studio-protocol/src/workspaces'
 import type { ChatContainerEntry } from '../../shared/containers'
+import { errorMessage } from '../../shared/errors'
+import { writeFileAtomic } from '../platform/atomic-file'
 
 // The chats of this desktop's own chat containers, as the desktop lists them to
 // its paired devices (`containerChats.list`, docs/design/container-chats.md).
@@ -51,8 +53,6 @@ export type ContainerChatRows = {
   list(options: { workspaces: boolean }): StudioContainerChat[]
   /** Settles once the rows kept from before this server started are drawn, and every write so far is done. */
   settled(): Promise<void>
-  /** This desktop's chat container whose server has this environment id; null for any other id. */
-  containerOf(environmentId: string): ChatContainerEntry | null
   close(): void
 }
 
@@ -105,16 +105,11 @@ export function createContainerChatRows(deps: ContainerChatRowsDeps): ContainerC
       .then(() => loaded)
       .then(async () => {
         await mkdir(dirname(deps.storePath), { recursive: true })
-        const staged = `${deps.storePath}.${process.pid}`
-        await writeFile(staged, JSON.stringify({ v: 1, rows: Object.fromEntries(rows) } satisfies Stored), {
-          mode: 0o600,
-        })
-        await rename(staged, deps.storePath)
+        const stored = { v: 1, rows: Object.fromEntries(rows) } satisfies Stored
+        await writeFileAtomic(deps.storePath, JSON.stringify(stored), { mode: 0o600 })
       })
       .catch((error: unknown) => {
-        deps.log?.(
-          `The rows of the chat containers were not kept: ${error instanceof Error ? error.message : String(error)}`,
-        )
+        deps.log?.(`The rows of the chat containers were not kept: ${errorMessage(error)}`)
       })
   }
 
@@ -167,13 +162,13 @@ export function createContainerChatRows(deps: ContainerChatRowsDeps): ContainerC
       client = (await deps.owner(routeOf(machine))).client
     } catch (error) {
       stop()
-      deps.log?.(`The chat in ${machine} was not read: ${error instanceof Error ? error.message : String(error)}`)
+      deps.log?.(`The chat in ${machine} was not read: ${errorMessage(error)}`)
       return
     }
     if (stopped) return
     const readNow = (): void =>
       void read(machine, client).catch((error: unknown) =>
-        deps.log?.(`The chat in ${machine} was not read: ${error instanceof Error ? error.message : String(error)}`),
+        deps.log?.(`The chat in ${machine} was not read: ${errorMessage(error)}`),
       )
     if (client.supports(STUDIO_CONVERSATIONS_CAPABILITY))
       unsubscribe = client.subscribe(
@@ -241,12 +236,6 @@ export function createContainerChatRows(deps: ContainerChatRowsDeps): ContainerC
       })
     },
     settled: () => loaded.then(() => writing),
-    containerOf(environmentId) {
-      // Each id is what a container's own server said, and an agent there can drive that server: an id
-      // that two containers share names neither, so a device is never carried to the wrong one.
-      const named = containers.filter((entry) => entry.environmentId === environmentId)
-      return named.length === 1 ? named[0]! : null
-    },
     close() {
       closed = true
       stopListening()

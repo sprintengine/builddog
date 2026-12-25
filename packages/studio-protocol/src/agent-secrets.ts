@@ -1,3 +1,4 @@
+import { id } from './checks.js'
 import {
   studioParams,
   studioParamsRefused as refuse,
@@ -94,8 +95,6 @@ export type StudioAgentSecretsMethodMap = {
   }
 }
 
-export type StudioAgentSecretsMethod = keyof StudioAgentSecretsMethodMap
-
 export type StudioAgentSecretsTopicMap = {
   /** Every ask of one chat, at once and then on each change. */
   'agentSecrets.asks': {
@@ -104,9 +103,6 @@ export type StudioAgentSecretsTopicMap = {
     stream: 'push'
   }
 }
-
-const commandId = (value: unknown): value is string =>
-  typeof value === 'string' && value.length > 0 && value.length <= 200
 
 const operate = {
   scope: 'conversation:operate',
@@ -125,7 +121,7 @@ export const STUDIO_AGENT_SECRETS_METHODS: StudioMethodTable<StudioAgentSecretsM
       const key = parseStudioConversationKey(value.key)
       if (!key) return refuse(NO_KEY)
       if (!isStudioSecretName(value.name)) return refuse(NO_NAME)
-      if (!commandId(value.commandId)) return refuse(NO_COMMAND)
+      if (!id(value.commandId)) return refuse(NO_COMMAND)
       const given = value.values
       // A refusal never quotes what it refuses: it may be the secret.
       if (given === null || typeof given !== 'object' || Array.isArray(given))
@@ -149,7 +145,7 @@ export const STUDIO_AGENT_SECRETS_METHODS: StudioMethodTable<StudioAgentSecretsM
       const key = parseStudioConversationKey(value.key)
       if (!key) return refuse(NO_KEY)
       if (!isStudioSecretName(value.name)) return refuse(NO_NAME)
-      if (!commandId(value.commandId)) return refuse(NO_COMMAND)
+      if (!id(value.commandId)) return refuse(NO_COMMAND)
       return studioParams({ key, name: value.name, commandId: value.commandId })
     },
   },

@@ -33,6 +33,7 @@ import {
   type ConversationUsageLimitsFrame,
 } from './commands.js'
 import { parseConversationChangesFrame, type ConversationChangesFrame } from './checkoutChanges.js'
+import { chatKey, id, integer, record, text } from './wireValues.js'
 
 // The client half of the frame contract: what a desktop or phone following a
 // conversation accepts from the desktop it follows. `parseConversationClientFrame`
@@ -456,7 +457,7 @@ export function parseConversationWirePullRequestWatch(value: unknown): Conversat
     ...(value.approved === true ? { approved: true as const } : {}),
     ...(value.autoMerge === true ? { autoMerge: true as const } : {}),
     ...(text(value.base, 255) && value.base.trim() ? { base: value.base } : {}),
-    ...(typeof failed === 'number' && Number.isSafeInteger(failed) && failed > 0 ? { failedChecks: failed } : {}),
+    ...(integer(failed) && failed > 0 ? { failedChecks: failed } : {}),
   }
 }
 
@@ -492,7 +493,7 @@ export function parseConversationWirePullRequests(value: unknown): ConversationW
   for (const entry of value) {
     if (pullRequests.length >= CONVERSATION_MAX_PULL_REQUESTS) break
     if (!record(entry)) continue
-    if (!(typeof entry.number === 'number' && Number.isSafeInteger(entry.number) && entry.number > 0)) continue
+    if (!(integer(entry.number) && entry.number > 0)) continue
     if (!PULL_REQUEST_STATES.has(entry.state as ConversationWirePullRequestState)) continue
     // Only a web page, with no credentials before its host, so
     // `https://github.com@elsewhere.example/` cannot pass for GitHub.
@@ -521,8 +522,7 @@ export function parseConversationWireLocalServers(value: unknown): ConversationW
     if (!record(entry) || !id(entry.id)) continue
     if (typeof entry.url !== 'string' || !/^https?:\/\//.test(entry.url) || entry.url.length > 2_000) continue
     if (!text(entry.title, 200) || !entry.title.trim()) continue
-    if (!(typeof entry.port === 'number' && Number.isSafeInteger(entry.port) && entry.port > 0 && entry.port < 65_536))
-      continue
+    if (!(integer(entry.port) && entry.port > 0 && entry.port < 65_536)) continue
     if (!LOCAL_SERVER_STATES.has(entry.state as ConversationWireLocalServerState)) continue
     servers.push({
       id: entry.id,
@@ -596,18 +596,6 @@ const PHASES = new Set<ConversationWirePhase>([
 // few thousand chunks is the most a well-formed frame can need.
 const MAX_CHUNKS = 4096
 
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
-function integer(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-}
-function text(value: unknown, max = 20_000): value is string {
-  return typeof value === 'string' && value.length <= max
-}
 /** An epoch-milliseconds time. */
 function clock(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
@@ -699,12 +687,6 @@ function page(value: unknown): ConversationWirePage | null {
     events.push(event)
   }
   return { events, hasMore: value.hasMore, beforeCursor: value.beforeCursor as number | null }
-}
-
-function key(value: unknown): ConversationWireKey | null {
-  return record(value) && id(value.workspaceId) && id(value.agentId)
-    ? { workspaceId: value.workspaceId, agentId: value.agentId }
-    : null
 }
 
 /**
@@ -878,10 +860,23 @@ function threadCapabilities(value: unknown): ConversationThread['capabilities'] 
   }
 }
 
+/**
+ * The preset a listed chat or a sub-agent runs at, and the CLI's own mode. A
+ * preset this client does not know is left out rather than guessed at, and a
+ * mode only means something beside the preset it belongs to.
+ */
+function permission(value: Record<string, unknown>): Pick<ConversationThread, 'permissionPreset' | 'permissionMode'> {
+  if (!isConversationWirePermissionPreset(value.permissionPreset)) return {}
+  return {
+    permissionPreset: value.permissionPreset,
+    ...(isConversationPermissionModeId(value.permissionMode) ? { permissionMode: value.permissionMode } : {}),
+  }
+}
+
 /** One sub-agent of a `subagents` frame, or null for one this client cannot read. */
 function subagent(value: unknown): ConversationSubagent | null {
   if (!record(value)) return null
-  const named = key(value)
+  const named = chatKey(value)
   if (
     !named ||
     !text(value.title, 2_000) ||
@@ -906,13 +901,7 @@ function subagent(value: unknown): ConversationSubagent | null {
     task: value.task,
     startedAt: value.startedAt,
     ...(value.sessionId === undefined ? {} : { sessionId: value.sessionId as string }),
-    // As a listed chat's: a preset this client does not know is left out, and
-    // a mode only means something beside the preset it belongs to.
-    ...(isConversationWirePermissionPreset(value.permissionPreset) ? { permissionPreset: value.permissionPreset } : {}),
-    ...(isConversationWirePermissionPreset(value.permissionPreset) &&
-    isConversationPermissionModeId(value.permissionMode)
-      ? { permissionMode: value.permissionMode }
-      : {}),
+    ...permission(value),
     ...(capabilities ? { capabilities } : {}),
     ...(clock(value.endedAt) ? { endedAt: value.endedAt } : {}),
     ...(text(value.error) && value.error ? { error: value.error } : {}),
@@ -930,7 +919,7 @@ function subagent(value: unknown): ConversationSubagent | null {
 /** One listed conversation, or null. Capabilities absent or malformed read as unknown, not as refused. */
 function thread(value: unknown): ConversationListedThread | null {
   if (!record(value)) return null
-  const listed = key(value)
+  const listed = chatKey(value)
   if (
     !listed ||
     !text(value.title, 2_000) ||
@@ -983,13 +972,7 @@ function thread(value: unknown): ConversationListedThread | null {
     turnCount: value.turnCount,
     lastSeq: value.lastSeq,
     ...(value.sessionId === undefined ? {} : { sessionId: value.sessionId as string }),
-    // A preset this client does not know is left out rather than guessed at.
-    ...(isConversationWirePermissionPreset(value.permissionPreset) ? { permissionPreset: value.permissionPreset } : {}),
-    // A mode only means something beside the preset it belongs to.
-    ...(isConversationWirePermissionPreset(value.permissionPreset) &&
-    isConversationPermissionModeId(value.permissionMode)
-      ? { permissionMode: value.permissionMode }
-      : {}),
+    ...permission(value),
     ...(isConversationReasoningEffortId(value.reasoningEffort) ? { reasoningEffort: value.reasoningEffort } : {}),
     ...(value.fast === true ? { fast: true as const } : {}),
     ...(models ? { models } : {}),
@@ -1142,7 +1125,7 @@ export function parseConversationServerFrame(value: unknown): ConversationParsed
       if (!snapshot) return null
       if (frame.reset !== undefined && frame.reset !== true) return null
       if (!optional(frame.generation, id)) return null
-      const snapshotKey = frame.key === undefined ? undefined : key(frame.key)
+      const snapshotKey = frame.key === undefined ? undefined : chatKey(frame.key)
       if (snapshotKey === null) return null
       const part = frame.part
       if (
@@ -1162,7 +1145,7 @@ export function parseConversationServerFrame(value: unknown): ConversationParsed
       }
     }
     case 'synchronized': {
-      const fenceKey = frame.key === undefined ? undefined : key(frame.key)
+      const fenceKey = frame.key === undefined ? undefined : chatKey(frame.key)
       return integer(frame.seq) && optional(frame.generation, id) && fenceKey !== null
         ? {
             type: 'synchronized',
@@ -1173,7 +1156,7 @@ export function parseConversationServerFrame(value: unknown): ConversationParsed
         : null
     }
     case 'subscribeFailed': {
-      const failed = key(frame.key)
+      const failed = chatKey(frame.key)
       return failed && code(frame.code) && text(frame.message) && typeof frame.retryable === 'boolean'
         ? {
             type: 'subscribeFailed',
@@ -1225,8 +1208,8 @@ export function parseConversationServerFrame(value: unknown): ConversationParsed
         ? { type: 'error', code: frame.code, message: frame.message, ...retry(frame) }
         : null
     case 'queued': {
-      const key = frame.key
-      if (!record(key) || !id(key.workspaceId) || !id(key.agentId) || !Array.isArray(frame.messages)) return null
+      const key = chatKey(frame.key)
+      if (!key || !Array.isArray(frame.messages)) return null
       const messages: ConversationQueuedMessage[] = []
       for (const entry of frame.messages) {
         if (messages.length >= CONVERSATION_MAX_QUEUED_MESSAGES) break
@@ -1248,11 +1231,11 @@ export function parseConversationServerFrame(value: unknown): ConversationParsed
           ...queuedCarries(entry),
         })
       }
-      return { type: 'queued', key: { workspaceId: key.workspaceId, agentId: key.agentId }, messages }
+      return { type: 'queued', key, messages }
     }
     case 'scheduled': {
-      const key = frame.key
-      if (!record(key) || !id(key.workspaceId) || !id(key.agentId) || !Array.isArray(frame.messages)) return null
+      const key = chatKey(frame.key)
+      if (!key || !Array.isArray(frame.messages)) return null
       const messages: ConversationScheduledMessage[] = []
       for (const entry of frame.messages) {
         if (messages.length >= CONVERSATION_MAX_SCHEDULED_MESSAGES) break
@@ -1276,11 +1259,11 @@ export function parseConversationServerFrame(value: unknown): ConversationParsed
           ...(id(entry.untilLimitReset) ? { untilLimitReset: entry.untilLimitReset } : {}),
         })
       }
-      return { type: 'scheduled', key: { workspaceId: key.workspaceId, agentId: key.agentId }, messages }
+      return { type: 'scheduled', key, messages }
     }
     case 'usageLimits': {
-      const key = frame.key
-      if (!record(key) || !id(key.workspaceId) || !id(key.agentId) || typeof frame.autoResume !== 'boolean') return null
+      const key = chatKey(frame.key)
+      if (!key || typeof frame.autoResume !== 'boolean') return null
       const limits = parseConversationUsageLimitSnapshots(frame.limits)
       if (!limits) return null
       // A notice this client cannot read is none: the row is not drawn
@@ -1288,15 +1271,15 @@ export function parseConversationServerFrame(value: unknown): ConversationParsed
       const notice = frame.notice === null ? null : parseConversationUsageLimitNotice(frame.notice)
       return {
         type: 'usageLimits',
-        key: { workspaceId: key.workspaceId, agentId: key.agentId },
+        key,
         notice,
         autoResume: frame.autoResume,
         limits,
       }
     }
     case 'subagents': {
-      const key = frame.key
-      if (!record(key) || !id(key.workspaceId) || !id(key.agentId) || !Array.isArray(frame.subagents)) return null
+      const key = chatKey(frame.key)
+      if (!key || !Array.isArray(frame.subagents)) return null
       const subagents: ConversationSubagent[] = []
       // The newest, when there are more than a frame names; oldest first.
       for (const entry of frame.subagents.slice(-CONVERSATION_MAX_SUBAGENTS)) {
@@ -1304,7 +1287,7 @@ export function parseConversationServerFrame(value: unknown): ConversationParsed
         const read = subagent(entry)
         if (read) subagents.push(read)
       }
-      return { type: 'subagents', key: { workspaceId: key.workspaceId, agentId: key.agentId }, subagents }
+      return { type: 'subagents', key, subagents }
     }
     case 'changes':
       return parseConversationChangesFrame(frame)

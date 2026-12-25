@@ -161,11 +161,11 @@ function chatFolderOf(snapshot: EnvironmentChatsSnapshot, chatId: string): strin
   return snapshot.rows.browse?.workspaces.find((workspace) => workspace.id === chatId)?.folderPath ?? null
 }
 
-/** The machine's welcome, its chat source's snapshot, and how the window reaches it: read as they change. */
+/** The machine's welcome, its chat source's snapshot, and whether the window is reaching it: read as they change. */
 function usePairedSource(source: EnvironmentChatSource): {
   welcome: StudioWelcomeFrame | null
+  snapshot: EnvironmentChatsSnapshot
   link: PairedLink
-  refusal: EnvironmentRefusal | undefined
 } {
   const welcome = useSyncExternalStore(
     (listener) => source.watchOpen(listener),
@@ -180,11 +180,7 @@ function usePairedSource(source: EnvironmentChatSource): {
   // A drop is not away until it has lasted: the client reconnects from most
   // drops in a second or two, and holds anything sent meanwhile until it has.
   const away = useLasting(snapshot.stale)
-  return {
-    welcome,
-    link: !welcome ? 'connecting' : away ? 'away' : 'live',
-    refusal: snapshot.refusal,
-  }
+  return { welcome, snapshot, link: !welcome ? 'connecting' : away ? 'away' : 'live' }
 }
 
 /**
@@ -207,7 +203,7 @@ function remoteConversationEngine(thread: MeshConversation | null, modelSwitch: 
 const NO_ENGINES: readonly CliRuntimeOption[] = []
 
 /** The other agents that a machine runs chats with, as its own picker offers them. */
-export function otherEnginesOf(clis: readonly StudioCliRuntime[], current: string): readonly CliRuntimeOption[] {
+function otherEnginesOf(clis: readonly StudioCliRuntime[], current: string): readonly CliRuntimeOption[] {
   return clis.flatMap((cli): CliRuntimeOption[] => {
     if (cli.id === current || cli.catalog?.conversational !== true) return []
     const listed = Array.isArray(cli.catalog.models) && cli.catalog.chatNamesModels !== true
@@ -244,30 +240,12 @@ function useOtherEngines(
   return useMemo(() => (offered && current ? otherEnginesOf(clis, current) : NO_ENGINES), [clis, current, offered])
 }
 
-/** What the machine says it does for its chats beyond the turn: forks, side questions, the window's breakdown. */
-type RemoteAgentReads = { fork: boolean; sideQuestions: boolean; contextBreakdown: boolean }
-
-/** What the machine a chat runs on said it takes, each read from its welcome. */
-type RemoteSessionFeatures = {
-  modelSwitch: boolean
-  stopSubagents: boolean
-  messageSubagents: boolean
-  handoff: boolean
-  sendSkills: boolean
-  rewind: boolean
-  agentReads: RemoteAgentReads
-  cliPermissionModes: boolean
-  sendMode: boolean
-  reasoningEffort: boolean
-  mcpServerActions: boolean
-}
-
 /**
  * What the machine takes for its chats' sessions, from what its Studio's
  * welcome serves: each still needs the chat's provider to be able, which its
  * row says.
  */
-function remoteSessionFeatures(welcome: StudioWelcomeFrame | null): Omit<RemoteSessionFeatures, 'modelSwitch'> {
+function remoteSessionFeatures(welcome: StudioWelcomeFrame | null) {
   const conversation = welcome?.conversation.capabilities ?? []
   const has = (name: string) => conversation.includes(name)
   return {
@@ -277,11 +255,9 @@ function remoteSessionFeatures(welcome: StudioWelcomeFrame | null): Omit<RemoteS
     // Its skills are listed by its workspaces' extensions, and a send carries them.
     sendSkills: has(CONVERSATION_SEND_SKILLS_CAPABILITY),
     rewind: has(CONVERSATION_REWIND_CAPABILITY),
-    agentReads: {
-      fork: has(CONVERSATION_FORK_CAPABILITY),
-      sideQuestions: has(CONVERSATION_SIDE_QUESTIONS_CAPABILITY),
-      contextBreakdown: has(CONVERSATION_CONTEXT_BREAKDOWN_CAPABILITY),
-    },
+    fork: has(CONVERSATION_FORK_CAPABILITY),
+    sideQuestions: has(CONVERSATION_SIDE_QUESTIONS_CAPABILITY),
+    contextBreakdown: has(CONVERSATION_CONTEXT_BREAKDOWN_CAPABILITY),
     cliPermissionModes: has(CONVERSATION_CLI_PERMISSION_MODES_CAPABILITY),
     sendMode: has(CONVERSATION_SEND_MODE_CAPABILITY),
     reasoningEffort: has(CONVERSATION_REASONING_EFFORT_CAPABILITY),
@@ -293,21 +269,8 @@ function remoteSessionFeatures(welcome: StudioWelcomeFrame | null): Omit<RemoteS
 function remoteConversationSession(
   thread: MeshConversation | null,
   key: MeshConversationKey,
-  features: RemoteSessionFeatures,
+  takes: ReturnType<typeof remoteSessionFeatures> & { modelSwitch: boolean },
 ): ConversationSessionSummary {
-  const {
-    modelSwitch,
-    stopSubagents,
-    messageSubagents,
-    handoff,
-    sendSkills,
-    rewind,
-    agentReads,
-    cliPermissionModes,
-    sendMode,
-    reasoningEffort,
-    mcpServerActions,
-  } = features
   const capabilities = thread?.capabilities
   return {
     // A session id, even for a conversation with none live over there: a
@@ -319,12 +282,11 @@ function remoteConversationSession(
     modelId: thread?.modelId ?? '',
     status: 'ready',
     // The preset the machine says the conversation is on. With it the chat
-    // shows the same switcher a local chat does; without it (a desktop built
-    // before the list named it) the switcher stays hidden.
+    // shows the same switcher a local chat does; without it the switcher stays hidden.
     ...(thread?.permissionPreset ? { permissionPreset: thread.permissionPreset } : {}),
     // And the CLI's own mode at it (Claude Code's Accept edits), from a
     // machine that runs them; elsewhere the preset runs its own.
-    ...(cliPermissionModes && thread?.permissionPreset && thread.permissionMode
+    ...(takes.cliPermissionModes && thread?.permissionPreset && thread.permissionMode
       ? { permissionMode: thread.permissionMode }
       : {}),
     createdAt: thread?.createdAt ?? 0,
@@ -335,7 +297,7 @@ function remoteConversationSession(
       questions: capabilities?.questions ?? true,
       // Whether its provider plans, where the machine takes the mode a turn
       // runs in; one that does not runs every turn in the default mode.
-      planMode: sendMode && capabilities?.planMode === true,
+      planMode: takes.sendMode && capabilities?.planMode === true,
       // The remote send carries images where the machine lists the chat as
       // taking them: main puts each in that machine's upload store, as the
       // phone does, and the send names them.
@@ -344,12 +306,12 @@ function remoteConversationSession(
       // resolves each against its own folder and delivers it, which is what
       // `context` stands for here. The "+" lists them, and that machine's MCP
       // servers beside them.
-      skills: sendSkills ? 'context' : 'none',
+      skills: takes.sendSkills ? 'context' : 'none',
       // The levels its provider runs, where the machine takes a change of
       // them: the effort control and `/effort` are offered as a local chat's
       // are, and a change is that machine's to keep.
       reasoningEfforts:
-        reasoningEffort && capabilities?.reasoningEfforts?.length ? capabilities.reasoningEfforts : null,
+        takes.reasoningEffort && capabilities?.reasoningEfforts?.length ? capabilities.reasoningEfforts : null,
       interrupt: capabilities?.interrupt ?? true,
       resume: false,
       subagents: true,
@@ -357,7 +319,7 @@ function remoteConversationSession(
       contextMeter: false,
       // Whether the machine will take a new model mid-conversation, as its
       // list says; a machine that does not offer model switching never will.
-      liveModelSwitch: modelSwitch && thread?.models?.liveModelSwitch === true,
+      liveModelSwitch: takes.modelSwitch && thread?.models?.liveModelSwitch === true,
       checkpoints: capabilities?.checkpoints ?? false,
       // Whether its provider takes a message mid-turn, where the list says;
       // the transport offers it only for a machine that takes a steer.
@@ -366,23 +328,23 @@ function remoteConversationSession(
       // machine takes the command and lists the chat's provider as able.
       // The machine's turn Stop spares such a chat's agents, so this is the
       // only Stop an agent has from here.
-      stopSubagent: stopSubagents && capabilities?.stopSubagent === true,
+      stopSubagent: takes.stopSubagents && capabilities?.stopSubagent === true,
       // Whether the person's words can be passed to one agent the chat spawned:
       // the machine takes the command and lists the chat's provider as able.
-      messageSubagent: messageSubagents && capabilities?.messageSubagent === true,
+      messageSubagent: takes.messageSubagents && capabilities?.messageSubagent === true,
       // Whether the chat can be handed off to a fresh session over there: the
       // machine takes the command and lists the chat's provider as able.
-      handoff: handoff && capabilities?.handoff === true,
+      handoff: takes.handoff && capabilities?.handoff === true,
       // Whether the chat can go back to before one of its messages over there
       // (Edit from here): the machine takes the command and lists the chat's
       // provider as able.
-      rewind: rewind && capabilities?.rewind === true,
+      rewind: takes.rewind && capabilities?.rewind === true,
       // Fork from here, a side question, and what fills the window: each
       // where the machine takes it and lists the chat's provider as able. A
       // fork is made over there and opens here as a pane of its own.
-      fork: agentReads.fork && capabilities?.fork === true,
-      sideQuestion: agentReads.sideQuestions && capabilities?.sideQuestion === true,
-      contextBreakdown: agentReads.contextBreakdown && capabilities?.contextBreakdown === true,
+      fork: takes.fork && capabilities?.fork === true,
+      sideQuestion: takes.sideQuestions && capabilities?.sideQuestion === true,
+      contextBreakdown: takes.contextBreakdown && capabilities?.contextBreakdown === true,
       // Whether its agent runs its own advertised commands, `/model` among
       // them, as the machine lists it: a `/model` of the agent's is sent there.
       agentCommands: capabilities?.agentCommands === true,
@@ -390,18 +352,20 @@ function remoteConversationSession(
       ...(capabilities?.permissionPresets ? { permissionPresets: capabilities.permissionPresets } : {}),
       // What the "+" menu's server rows may do to the chat's servers over
       // there while it runs, where the machine takes the command.
-      ...(mcpServerActions && capabilities?.mcpServerActions?.length
+      ...(takes.mcpServerActions && capabilities?.mcpServerActions?.length
         ? { mcpServerActions: capabilities.mcpServerActions }
         : {}),
       // The CLI's own modes it runs beside them, offered in the same picker a
       // local chat's are, where the machine takes a switch to one.
-      ...(cliPermissionModes && capabilities?.permissionModes ? { permissionModes: capabilities.permissionModes } : {}),
+      ...(takes.cliPermissionModes && capabilities?.permissionModes
+        ? { permissionModes: capabilities.permissionModes }
+        : {}),
     },
   }
 }
 
 /** What the pane draws a listed chat with: its transport and binding, and its sub-agents as its machine names them. */
-export type ListedChat = {
+type ListedChat = {
   transport: ConversationTransport
   binding: ChatBinding
   displayTitle: string
@@ -427,19 +391,17 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
   )
   // This window's client of that machine, shared with the list of its chats.
   const source = useMemo(() => environmentChatSourceFor(target), [target])
-  const { welcome, link, refusal } = usePairedSource(source)
+  const { welcome, snapshot, link } = usePairedSource(source)
+  const refusal = snapshot.refusal
   // Its folder over there, as that environment's list of what it holds says it.
-  const folder = useSyncExternalStore(
-    (listener) => source.subscribe(listener),
-    () => chatFolderOf(source.snapshot(), remoteWorkspaceId),
-    () => chatFolderOf(source.snapshot(), remoteWorkspaceId),
-  )
+  const folder = chatFolderOf(snapshot, remoteWorkspaceId)
   const seedThread = useMemo(() => (subagent ? threadOfSubagent(subagent.row) : null), [subagent])
   const [listedThread, setThread] = useState<MeshConversation | null>(null)
   const thread = listedThread ?? seedThread
   // Bumped after an accepted model switch, so the list is read again and the
   // chip names what the machine says the chat is now on.
   const [listVersion, setListVersion] = useState(0)
+  const readListAgain = useCallback(() => setListVersion((version) => version + 1), [])
   const features = useMemo(() => remoteSessionFeatures(welcome), [welcome])
   // What the chat is called now, kept with its last-known conversation.
   const titleRef = useRef<string | undefined>(undefined)
@@ -455,79 +417,33 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
       // A pull request Create PR opened there is in the machine's list now:
       // read it again, so the strip says "Open PR #N" without waiting for the
       // sidebar's next read.
-      onPullRequestRecorded: () => setListVersion((version) => version + 1),
+      onPullRequestRecorded: readListAgain,
     })
-    const setModel = base.setModel
-    const switchAgent = base.switchAgent
-    const setEffort = base.setReasoningEffort
-    const setFast = base.setFastMode
-    const send = base.send
-    const unwatchPullRequest = base.unwatchPullRequest
-    // Spread with its own getters kept: `...base` would copy the capabilities
-    // and the environment as they are now.
-    return Object.defineProperties(
-      {
-        ...base,
-        // A chat at rest over there is listed without a session, and so without
-        // what it can do: its first message wakes one, and the list is read
-        // again once that message is answered.
-        send: async (turn: Parameters<typeof send>[0]) => {
-          const result = await send(turn)
-          if (result.ok) setListVersion((version) => version + 1)
-          return result
-        },
-        setFastMode: async (change: Parameters<typeof setFast>[0]) => {
-          const result = await setFast(change)
-          if (result.ok) setListVersion((version) => version + 1)
-          return result
-        },
-        // A watch ended there is off its list: read it again, so the strip
-        // stops saying it is watched without waiting for the sidebar's read.
-        ...(unwatchPullRequest
-          ? {
-              unwatchPullRequest: async (input: Parameters<typeof unwatchPullRequest>[0]) => {
-                const result = await unwatchPullRequest(input)
-                if (result.ok) setListVersion((version) => version + 1)
-                return result
-              },
-            }
-          : {}),
-        ...(setModel
-          ? {
-              setModel: async (change: Parameters<typeof setModel>[0]) => {
-                const result = await setModel(change)
-                if (result.ok) setListVersion((version) => version + 1)
-                return result
-              },
-            }
-          : {}),
-        ...(switchAgent
-          ? {
-              switchAgent: async (change: Parameters<typeof switchAgent>[0]) => {
-                const result = await switchAgent(change)
-                if (result.ok) setListVersion((version) => version + 1)
-                return result
-              },
-            }
-          : {}),
-        // Read again once accepted, as a model switch is, so the control names
-        // the level the machine says the chat now runs at.
-        ...(setEffort
-          ? {
-              setReasoningEffort: async (change: Parameters<typeof setEffort>[0]) => {
-                const result = await setEffort(change)
-                if (result.ok) setListVersion((version) => version + 1)
-                return result
-              },
-            }
-          : {}),
-      },
-      {
-        capabilities: Object.getOwnPropertyDescriptor(base, 'capabilities')!,
-        environment: Object.getOwnPropertyDescriptor(base, 'environment')!,
-      },
-    ) as ConversationTransport
-  }, [key, target, machineName])
+    // A command the machine accepted changed what its list says of the chat, so
+    // the list is read again rather than at the sidebar's next read.
+    const thenReadList =
+      <Input, Result extends { ok: boolean }>(command: (input: Input) => Promise<Result>) =>
+      async (input: Input): Promise<Result> => {
+        const result = await command(input)
+        if (result.ok) readListAgain()
+        return result
+      }
+    // Set on the transport itself: a spread would copy its capabilities and
+    // its environment, which are getters, as they are now.
+    return Object.assign(base, {
+      // A chat at rest over there is listed without a session, and so without
+      // what it can do: its first message wakes one.
+      send: thenReadList(base.send),
+      setFastMode: thenReadList(base.setFastMode),
+      // The chip names the model, and the effort control the level, that the
+      // machine says the chat is now on.
+      ...(base.setModel ? { setModel: thenReadList(base.setModel) } : {}),
+      ...(base.switchAgent ? { switchAgent: thenReadList(base.switchAgent) } : {}),
+      ...(base.setReasoningEffort ? { setReasoningEffort: thenReadList(base.setReasoningEffort) } : {}),
+      // The strip stops saying that a pull request is watched.
+      ...(base.unwatchPullRequest ? { unwatchPullRequest: thenReadList(base.unwatchPullRequest) } : {}),
+    })
+  }, [key, target, machineName, readListAgain])
   const capabilities = transport.capabilities
   // What this pairing may do there: its grant, as the machine's welcome says it.
   const access: MeshConversationAccess | null = welcome ? (capabilities.operate ? 'operate' : 'read') : null
@@ -550,15 +466,10 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
   // provider can do. Read on open, whenever the window reaches the machine
   // again, and whenever its chats move there (the source's list is read
   // again then too). Not while it is away: it would only wait out its timeout.
-  const listedAt = useSyncExternalStore(
-    (listener) => source.subscribe(listener),
-    () => source.snapshot(),
-    () => source.snapshot(),
-  )
   useEffect(() => {
     // A drop still inside its quiet time leaves the link live, but the list
     // waits for the connection all the same; it is read again once it is back.
-    if (link !== 'live' || listedAt.stale) return
+    if (link !== 'live' || snapshot.stale) return
     let cancelled = false
     void listEnvironmentChats(target).then((result) => {
       if (cancelled || !result.ok) return
@@ -573,16 +484,16 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
     return () => {
       cancelled = true
     }
-  }, [connectionId, target, remoteWorkspaceId, remoteAgentId, link, listVersion, listedAt])
+  }, [connectionId, target, remoteWorkspaceId, remoteAgentId, link, listVersion, snapshot])
 
   // The chat's live session there, as that machine's sessions list it: what it
   // can do now, from its own Studio. A chat at rest has none listed.
   const liveSession = useMemo(() => {
-    const environmentId = listedAt.environmentId
+    const environmentId = snapshot.environmentId
     if (!environmentId || !isEnvironmentId(environmentId)) return null
-    const sessions = listedAt.byAddress.get(formatChatAddress({ environmentId, chatId: remoteWorkspaceId })) ?? []
+    const sessions = snapshot.byAddress.get(formatChatAddress({ environmentId, chatId: remoteWorkspaceId })) ?? []
     return sessions.find((candidate) => candidate.agentId === remoteAgentId) ?? null
-  }, [listedAt, remoteWorkspaceId, remoteAgentId])
+  }, [snapshot, remoteWorkspaceId, remoteAgentId])
 
   // What the machine holds for the chat beside its turn, and its sub-agents,
   // on the chat's own push topics there.

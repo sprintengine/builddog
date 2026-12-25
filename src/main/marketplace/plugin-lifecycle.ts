@@ -9,7 +9,7 @@ import type {
   MarketplacePluginUninstallResult,
 } from '../../shared/electron-api'
 import type { MarketplacePluginEntry } from '../../shared/marketplace'
-import { isClaudeCodePluginEntry, validateMarketplaceIndex } from '../../shared/marketplace'
+import { isClaudeCodePluginEntry } from '../../shared/marketplace'
 import type { SkillHarness } from '../../shared/electron-api'
 import { SKILL_HARNESS_DIR, SKILL_PACK_HARNESSES } from '../../shared/skill-harnesses'
 import { uninstallSkill } from '../skills/install'
@@ -22,6 +22,8 @@ import type { MarketplaceResourceResolver } from './resources'
 import { trustPinsMatch, type TrustGrant } from './trust-tokens'
 import { isRecord } from '../../shared/records'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
+import { validateRegistryEntry } from './plugin-verify'
 
 const MARKETPLACE_PLUGIN_INSTALLS_FILENAME = 'marketplace-plugin-installs.json'
 // A receipt records the skill copies a Claude Code plugin install wrote; a
@@ -45,14 +47,12 @@ type MarketplacePluginInstallStore = {
   plugins: Record<string, MarketplacePluginInstallReceipt>
 }
 
+type InstallFailure = Extract<MarketplacePluginRegistryInstallResult, { ok: false }>
+
 type FilesystemComponentBackup = {
   originalPath: string
   backupPath: string
   existed: boolean
-}
-
-type PreviousInstallSnapshot = {
-  filesystem: FilesystemComponentBackup[]
 }
 
 export type MarketplacePluginLifecycleServices = {
@@ -87,13 +87,20 @@ export function defaultMarketplacePluginInstallStorePath(userDataDir: string): s
 }
 
 export function createMarketplacePluginLifecycleService(services: MarketplacePluginLifecycleServices) {
+  // One change at a time. Each reads the whole receipt store, copies skills and
+  // writes the store back, so two at once would lose the receipt of the first.
+  let last: Promise<unknown> = Promise.resolve()
+  const inTurn = <T>(run: () => Promise<T>): Promise<T> => {
+    const turn = last.then(run)
+    last = turn.catch(() => undefined)
+    return turn
+  }
+  const install = (input: MarketplacePluginLifecycleInstallInput) =>
+    inTurn(() => installOrUpdateMarketplacePlugin(input, services))
   return {
-    install: (input: MarketplacePluginLifecycleInstallInput): Promise<MarketplacePluginRegistryInstallResult> =>
-      installOrUpdateMarketplacePlugin(input, services),
-    update: (input: MarketplacePluginLifecycleInstallInput): Promise<MarketplacePluginRegistryInstallResult> =>
-      installOrUpdateMarketplacePlugin(input, services),
-    uninstall: (input: MarketplacePluginUninstallInput): Promise<MarketplacePluginUninstallResult> =>
-      uninstallMarketplacePlugin(input, services),
+    install,
+    update: install,
+    uninstall: (input: MarketplacePluginUninstallInput) => inTurn(() => uninstallMarketplacePlugin(input, services)),
   }
 }
 
@@ -147,15 +154,6 @@ async function installOrUpdateMarketplacePlugin(
 // component the studio delivers.
 const DEFAULT_CLAUDE_PLUGIN_HARNESSES: SkillHarness[] = ['claude']
 
-function previousHarnesses(previous: MarketplacePluginInstallReceipt | undefined): SkillHarness[] {
-  const harnesses = new Set<SkillHarness>()
-  for (const component of previous?.components ?? []) {
-    if (component.kind !== 'skills') continue
-    for (const harness of component.harnesses ?? []) harnesses.add(harness)
-  }
-  return [...harnesses]
-}
-
 async function resolveInstallHarnesses(
   input: MarketplacePluginLifecycleInstallInput,
   services: MarketplacePluginLifecycleServices,
@@ -182,7 +180,10 @@ async function resolveInstallHarnesses(
   // from CLIs that are actually still installed. Union with the prior set so
   // an auto-resolved update is only ever additive; a genuinely-removed CLI
   // keeps its harmless copy until an explicit skillHarnesses narrows it.
-  const union = new Set<SkillHarness>([...resolved, ...previousHarnesses(previous)])
+  const union = new Set<SkillHarness>([
+    ...resolved,
+    ...(previous?.components ?? []).flatMap((component) => component.harnesses ?? []),
+  ])
   return SKILL_PACK_HARNESSES.filter((harness) => union.has(harness))
 }
 
@@ -195,38 +196,29 @@ async function installClaudeCodePluginEntry(
 ): Promise<MarketplacePluginRegistryInstallResult> {
   const updated = Boolean(previous)
   const sourceUrl = entry.source?.trim() ?? ''
+  const refused = (message: string, extra: Partial<InstallFailure> = {}): InstallFailure => ({
+    ok: false,
+    sourceUrl,
+    classification: 'unsigned',
+    updated,
+    message,
+    ...extra,
+  })
   if (previous && entry.latest < previous.version) {
-    return {
-      ok: false,
-      sourceUrl,
-      classification: 'unsigned',
-      updated,
-      message: rollbackMessage(entry.name, entry.latest, previous.version),
-    }
+    return refused(
+      copy.main.marketplace.pluginLifecycle.versionIsOlderThanThe(entry.name, entry.latest, previous.version),
+    )
   }
   const grant = input.grant
   if (!grant) {
-    return {
-      ok: false,
-      sourceUrl,
-      classification: 'unsigned',
+    return refused(copy.main.marketplace.pluginLifecycle.claudeCodePluginRequiresTrust, {
       trust: 'unsigned',
       loadEligible: false,
-      updated,
-      message: copy.main.marketplace.pluginLifecycle.claudeCodePluginRequiresTrust,
       issues: [{ path: 'source', message: copy.main.marketplace.pluginLifecycle.grantTrustInTheMarketplace }],
-    }
+    })
   }
   const workspaceRoot = input.workspaceRoot?.trim()
-  if (!workspaceRoot) {
-    return {
-      ok: false,
-      sourceUrl,
-      classification: 'unsigned',
-      updated,
-      message: copy.main.marketplace.pluginLifecycle.workspaceRootIsRequiredTo,
-    }
-  }
+  if (!workspaceRoot) return refused(copy.main.marketplace.pluginLifecycle.workspaceRootIsRequiredTo)
 
   services.log?.('claude-plugin:install-start', { entryId: entry.id })
   const download = await downloadClaudeCodePluginSource({
@@ -237,14 +229,7 @@ async function installClaudeCodePluginEntry(
   })
   if (!download.ok) {
     services.log?.('claude-plugin:install-failed', { entryId: entry.id, message: download.message })
-    return {
-      ok: false,
-      sourceUrl: download.sourceUrl,
-      classification: 'unsigned',
-      updated,
-      message: download.message,
-      issues: [{ path: 'source', message: download.message }],
-    }
+    return refused(download.message, { issues: [{ path: 'source', message: download.message }] })
   }
 
   // Install exactly what the trust prompt disclosed: the bundled payload
@@ -253,7 +238,9 @@ async function installClaudeCodePluginEntry(
   if (!trustPinsMatch(grant.pin, download.pin)) {
     services.log?.('claude-plugin:pin-mismatch', { entryId: entry.id })
     await rm(download.stagedPath, { recursive: true, force: true }).catch(() => undefined)
-    return pinMismatchResult(sourceUrl, 'unsigned', updated)
+    return refused(copy.main.marketplace.pluginLifecycle.thisExtensionChangedAfterYou, {
+      issues: [{ path: 'source', message: copy.main.marketplace.pluginLifecycle.installedContentDoesNotMatch }],
+    })
   }
 
   const harnesses = await resolveInstallHarnesses(input, services, previous)
@@ -261,8 +248,7 @@ async function installClaudeCodePluginEntry(
   // .claude says nothing about a hand-authored .agents/skills/foo.
   const previousHarnessesByDir = new Map<string, Set<SkillHarness>>()
   for (const component of previous?.components ?? []) {
-    if (component.kind !== 'skills') continue
-    const dir = component.installedDirName ?? component.id
+    const dir = componentDir(component)
     const owned = previousHarnessesByDir.get(dir) ?? new Set<SkillHarness>()
     for (const harness of component.harnesses ?? []) owned.add(harness)
     previousHarnessesByDir.set(dir, owned)
@@ -278,28 +264,32 @@ async function installClaudeCodePluginEntry(
         if (previousHarnessesByDir.get(dir)?.has(harness)) continue
         const target = join(workspaceRoot, SKILL_HARNESS_DIR[harness], 'skills', dir)
         if (await pathExists(target)) {
-          return {
-            ok: false,
-            sourceUrl,
-            classification: 'unsigned',
-            updated,
-            message: copy.main.marketplace.pluginLifecycle.aSkillFolderNamedAlready(dir, SKILL_HARNESS_DIR[harness]),
-          }
+          return refused(
+            copy.main.marketplace.pluginLifecycle.aSkillFolderNamedAlready(dir, SKILL_HARNESS_DIR[harness]),
+          )
         }
       }
     }
 
-    const previousSnapshot = previous
-      ? await createPreviousInstallSnapshot(previous, input, backupRoot)
-      : { ok: true as const, snapshot: undefined }
-    if (!previousSnapshot.ok) {
-      return {
-        ok: false,
-        sourceUrl,
-        classification: 'unsigned',
-        updated,
-        message: copy.main.marketplace.pluginLifecycle.couldNotSnapshotPreviousMarketplace(previousSnapshot.message),
-      }
+    const snapshot = await snapshotComponents(previous?.components ?? [], input, backupRoot)
+    if (!snapshot.ok) {
+      return refused(copy.main.marketplace.pluginLifecycle.couldNotSnapshotPreviousMarketplace(snapshot.message))
+    }
+    // A step after the first copy failed: what this install wrote goes, and
+    // what the previous one had comes back. A failure of either is said too.
+    // Awaited where it is returned: the `finally` below deletes the backups.
+    const undo = async (
+      message: string,
+      installed: MarketplacePluginInstalledComponent[],
+      written = installed,
+    ): Promise<InstallFailure> => {
+      const rollback = await removeComponents(entry.id, written, input)
+      if (!rollback.ok)
+        message = copy.main.marketplace.pluginLifecycle.rollbackAfterFailedMarketplace(message, rollback.message)
+      const restored = await restoreSnapshot(snapshot.backups)
+      if (!restored.ok)
+        message = copy.main.marketplace.pluginLifecycle.restoreOfPreviousMarketplaceInstall(message, restored.message)
+      return refused(message, { trust: 'unsigned', loadEligible: false, installed })
     }
 
     const components: MarketplacePluginInstalledComponent[] = []
@@ -316,7 +306,7 @@ async function installClaudeCodePluginEntry(
           await cp(join(download.stagedPath, 'skills', dir), target, { recursive: true, force: true })
         }
       } catch (error) {
-        services.log?.('claude-plugin:copy-failed', { entryId: entry.id, skill: dir, message: formatError(error) })
+        services.log?.('claude-plugin:copy-failed', { entryId: entry.id, skill: dir, message: errorMessage(error) })
         const partial: MarketplacePluginInstalledComponent = {
           kind: 'skills',
           id: dir,
@@ -324,25 +314,10 @@ async function installClaudeCodePluginEntry(
           harnesses: attempted,
           message: copy.main.marketplace.pluginLifecycle.partialCopyRolledBack,
         }
-        const rollback = await rollbackInstalledComponents(entry.id, [...components, partial], input)
-        const restored = previousSnapshot.snapshot
-          ? await restorePreviousInstallSnapshot(previousSnapshot.snapshot)
-          : { ok: true as const }
-        return appendRestoreFailure(
-          appendRollbackFailure(
-            {
-              ok: false,
-              sourceUrl,
-              classification: 'unsigned',
-              trust: 'unsigned',
-              loadEligible: false,
-              installed: components,
-              updated,
-              message: copy.main.marketplace.pluginLifecycle.couldNotCopyPluginSkill(dir, formatError(error)),
-            },
-            rollback,
-          ),
-          restored,
+        return await undo(
+          copy.main.marketplace.pluginLifecycle.couldNotCopyPluginSkill(dir, errorMessage(error)),
+          components,
+          [...components, partial],
         )
       }
       components.push({
@@ -364,71 +339,29 @@ async function installClaudeCodePluginEntry(
       components,
     }
 
-    if (previous) {
-      // Stale = previous skill dirs the new install no longer ships, PLUS —
-      // because componentsOverlap keys skills on dir name only — the harness
-      // copies a still-shipped dir no longer targets (else a harness change
-      // would strand untracked copies forever).
-      const staleDirs = componentsWithoutOverlap(previous.components, receipt.components)
-      const staleHarnessCopies = (previous.components ?? [])
-        .filter((component) => component.kind === 'skills')
-        .flatMap((component): MarketplacePluginInstalledComponent[] => {
-          const dir = component.installedDirName ?? component.id
-          if (!download.skillDirs.includes(dir)) return [] // whole dir already stale above
-          const removedHarnesses = (component.harnesses ?? []).filter((harness) => !harnesses.includes(harness))
-          return removedHarnesses.length > 0 ? [{ ...component, harnesses: removedHarnesses }] : []
-        })
-      const stale = [...staleDirs, ...staleHarnessCopies]
-      if (stale.length > 0) {
-        const removed = await uninstallReceipt({ ...previous, components: stale }, { ...input, pluginId: previous.id })
-        if (!removed.ok) {
-          const rollback = await rollbackInstalledComponents(receipt.id, receipt.components, input)
-          const restored = previousSnapshot.snapshot
-            ? await restorePreviousInstallSnapshot(previousSnapshot.snapshot)
-            : { ok: true as const }
-          return appendRestoreFailure(
-            appendRollbackFailure(
-              {
-                ok: false,
-                sourceUrl,
-                classification: 'unsigned',
-                trust: 'unsigned',
-                loadEligible: false,
-                installed: receipt.components,
-                updated: true,
-                message: copy.main.marketplace.pluginLifecycle.couldNotRemovePreviousMarketplace(removed.message),
-              },
-              rollback,
-            ),
-            restored,
-          )
-        }
-      }
+    // Stale = previous skill dirs the new install no longer ships, PLUS the
+    // harness copies a still-shipped dir no longer targets (else a harness
+    // change would strand untracked copies forever).
+    const stale = (previous?.components ?? []).flatMap((component): MarketplacePluginInstalledComponent[] => {
+      if (!download.skillDirs.includes(componentDir(component))) return [component]
+      const dropped = (component.harnesses ?? []).filter((harness) => !harnesses.includes(harness))
+      return dropped.length > 0 ? [{ ...component, harnesses: dropped }] : []
+    })
+    const removed = await removeComponents(entry.id, stale, input)
+    if (!removed.ok) {
+      return await undo(
+        copy.main.marketplace.pluginLifecycle.couldNotRemovePreviousMarketplace(removed.message),
+        components,
+      )
     }
 
     store.plugins[receipt.id] = receipt
     try {
       await writeInstallStore(services.receiptStorePath, store)
     } catch (error) {
-      const rollback = await rollbackInstalledComponents(receipt.id, receipt.components, input)
-      const restored = previousSnapshot.snapshot
-        ? await restorePreviousInstallSnapshot(previousSnapshot.snapshot)
-        : { ok: true as const }
-      return appendRestoreFailure(
-        appendRollbackFailure(
-          {
-            ok: false,
-            sourceUrl,
-            classification: 'unsigned',
-            trust: 'unsigned',
-            loadEligible: false,
-            installed: receipt.components,
-            updated,
-            message: copy.main.marketplace.pluginLifecycle.couldNotWriteMarketplacePlugin(formatError(error)),
-          },
-          rollback,
-        ),
-        restored,
+      return await undo(
+        copy.main.marketplace.pluginLifecycle.couldNotWriteMarketplacePlugin(errorMessage(error)),
+        components,
       )
     }
 
@@ -475,7 +408,7 @@ async function uninstallMarketplacePlugin(
   if (!receipt)
     return { ok: false, message: copy.main.marketplace.pluginLifecycle.marketplacePluginIsNotInstalled(pluginId) }
 
-  const result = await uninstallReceipt(receipt, input)
+  const result = await removeComponents(receipt.id, receipt.components, input)
   if (!result.ok) return result
 
   delete store.plugins[pluginId]
@@ -483,34 +416,34 @@ async function uninstallMarketplacePlugin(
   return result
 }
 
-async function uninstallReceipt(
-  receipt: MarketplacePluginInstallReceipt,
-  input: MarketplacePluginUninstallInput,
+async function removeComponents(
+  id: string,
+  components: MarketplacePluginInstalledComponent[],
+  input: Omit<MarketplacePluginUninstallInput, 'pluginId'>,
 ): Promise<MarketplacePluginUninstallResult> {
   const removed: MarketplacePluginInstalledComponent[] = []
 
-  for (const component of [...receipt.components].reverse()) {
+  for (const component of [...components].reverse()) {
     try {
       await removeSkillComponent(component, input)
       removed.push(component)
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : String(error), removed }
+      return { ok: false, message: errorMessage(error), removed }
     }
   }
 
-  return { ok: true, id: receipt.id, removed }
+  return { ok: true, id, removed }
 }
 
 async function removeSkillComponent(
   component: MarketplacePluginInstalledComponent,
-  input: MarketplacePluginUninstallInput,
+  input: Omit<MarketplacePluginUninstallInput, 'pluginId'>,
 ): Promise<void> {
   const workspaceRoot = input.workspaceRoot?.trim()
   if (!workspaceRoot) throw new Error(copy.main.marketplace.pluginLifecycle.workspaceRootIsRequiredTo2)
-  const dirName = component.installedDirName ?? component.id
   const result = await uninstallSkill({
     workspaceRoot,
-    dirName,
+    dirName: componentDir(component),
     // The receipt names the harnesses the install wrote; without one, every
     // harness dir is swept rather than guessing which held a copy.
     harnesses: component.harnesses?.length
@@ -524,36 +457,33 @@ async function removeSkillComponent(
   if (!result.ok) throw new Error(result.message)
 }
 
-async function createPreviousInstallSnapshot(
-  receipt: MarketplacePluginInstallReceipt,
+async function snapshotComponents(
+  components: MarketplacePluginInstalledComponent[],
   input: MarketplacePluginLifecycleInstallInput,
   backupRoot: string,
-): Promise<{ ok: true; snapshot: PreviousInstallSnapshot } | { ok: false; message: string }> {
+): Promise<{ ok: true; backups: FilesystemComponentBackup[] } | { ok: false; message: string }> {
   try {
-    const filesystem: FilesystemComponentBackup[] = []
-    for (const originalPath of filesystemComponentPaths(receipt.components, input)) {
-      const backupPath = join(backupRoot, String(filesystem.length))
+    const backups: FilesystemComponentBackup[] = []
+    for (const originalPath of new Set(components.flatMap((component) => skillComponentPaths(component, input)))) {
+      const backupPath = join(backupRoot, String(backups.length))
       const existed = await pathExists(originalPath)
       if (existed) {
         await mkdir(dirname(backupPath), { recursive: true })
         await cp(originalPath, backupPath, { recursive: true, force: true })
       }
-      filesystem.push({ originalPath, backupPath, existed })
+      backups.push({ originalPath, backupPath, existed })
     }
-    return {
-      ok: true,
-      snapshot: { filesystem },
-    }
+    return { ok: true, backups }
   } catch (error) {
-    return { ok: false, message: formatError(error) }
+    return { ok: false, message: errorMessage(error) }
   }
 }
 
-async function restorePreviousInstallSnapshot(
-  snapshot: PreviousInstallSnapshot,
+async function restoreSnapshot(
+  backups: FilesystemComponentBackup[],
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   try {
-    for (const backup of [...snapshot.filesystem].reverse()) {
+    for (const backup of [...backups].reverse()) {
       await rm(backup.originalPath, { recursive: true, force: true })
       if (!backup.existed) continue
       await mkdir(dirname(backup.originalPath), { recursive: true })
@@ -561,18 +491,13 @@ async function restorePreviousInstallSnapshot(
     }
     return { ok: true }
   } catch (error) {
-    return { ok: false, message: formatError(error) }
+    return { ok: false, message: errorMessage(error) }
   }
 }
 
-function filesystemComponentPaths(
-  components: MarketplacePluginInstalledComponent[],
-  input: MarketplacePluginLifecycleInstallInput,
-): string[] {
-  const paths = components.flatMap((component) =>
-    component.kind === 'skills' ? skillComponentPaths(component, input) : [],
-  )
-  return Array.from(new Set(paths))
+/** The skill folder an installed component is, in each harness that it names. */
+function componentDir(component: MarketplacePluginInstalledComponent): string {
+  return component.installedDirName ?? component.id
 }
 
 function skillComponentPaths(
@@ -581,7 +506,6 @@ function skillComponentPaths(
 ): string[] {
   const workspaceRoot = input.workspaceRoot?.trim()
   if (!workspaceRoot) return []
-  const dirName = component.installedDirName ?? component.id
   // These paths are snapshotted and, on a failed update, removed and restored,
   // so a harness is only ever one of the app's own dirs.
   const harnesses = component.harnesses?.length
@@ -589,30 +513,11 @@ function skillComponentPaths(
     : input.skillHarnesses?.length
       ? knownSkillHarnesses(input.skillHarnesses)
       : (['agents'] as SkillHarness[])
-  return harnesses.map((harness) => join(workspaceRoot, SKILL_HARNESS_DIR[harness], 'skills', dirName))
+  return harnesses.map((harness) => join(workspaceRoot, SKILL_HARNESS_DIR[harness], 'skills', componentDir(component)))
 }
 
 function knownSkillHarnesses(harnesses: readonly string[]): SkillHarness[] {
   return SKILL_PACK_HARNESSES.filter((harness) => harnesses.includes(harness))
-}
-
-function rollbackMessage(name: string, offered: number, installed: number): string {
-  return copy.main.marketplace.pluginLifecycle.versionIsOlderThanThe(name, offered, installed)
-}
-
-function pinMismatchResult(
-  sourceUrl: string,
-  classification: MarketplacePluginRegistryInstallResult['classification'],
-  updated: boolean,
-): MarketplacePluginRegistryInstallResult {
-  return {
-    ok: false,
-    sourceUrl,
-    ...(classification ? { classification } : {}),
-    updated,
-    message: copy.main.marketplace.pluginLifecycle.thisExtensionChangedAfterYou,
-    issues: [{ path: 'source', message: copy.main.marketplace.pluginLifecycle.installedContentDoesNotMatch }],
-  }
 }
 
 async function pathExists(path: string): Promise<boolean> {
@@ -625,77 +530,6 @@ async function pathExists(path: string): Promise<boolean> {
   }
 }
 
-async function rollbackInstalledComponents(
-  pluginId: string,
-  components: MarketplacePluginInstalledComponent[],
-  input: Omit<MarketplacePluginUninstallInput, 'pluginId'>,
-): Promise<{ ok: true } | { ok: false; message: string }> {
-  if (components.length === 0) return { ok: true }
-  const rollback = await uninstallReceipt(
-    {
-      id: pluginId,
-      displayName: pluginId,
-      version: 0,
-      sourceUrl: '',
-      classification: 'community',
-      installedAt: new Date().toISOString(),
-      components,
-    },
-    { ...input, pluginId },
-  )
-  if (rollback.ok) return { ok: true }
-  return { ok: false, message: rollback.message }
-}
-
-function appendRollbackFailure<T extends Extract<MarketplacePluginRegistryInstallResult, { ok: false }>>(
-  result: T,
-  rollback: { ok: true } | { ok: false; message: string },
-): T {
-  if (rollback.ok) return result
-  return {
-    ...result,
-    message: copy.main.marketplace.pluginLifecycle.rollbackAfterFailedMarketplace(result.message, rollback.message),
-  }
-}
-
-function appendRestoreFailure<T extends Extract<MarketplacePluginRegistryInstallResult, { ok: false }>>(
-  result: T,
-  restore: { ok: true } | { ok: false; message: string },
-): T {
-  if (restore.ok) return result
-  return {
-    ...result,
-    message: copy.main.marketplace.pluginLifecycle.restoreOfPreviousMarketplaceInstall(result.message, restore.message),
-  }
-}
-
-function componentsWithoutOverlap(
-  source: MarketplacePluginInstalledComponent[],
-  keepers: MarketplacePluginInstalledComponent[],
-): MarketplacePluginInstalledComponent[] {
-  return source.filter((component) => !keepers.some((keeper) => componentsOverlap(component, keeper)))
-}
-
-function componentsOverlap(a: MarketplacePluginInstalledComponent, b: MarketplacePluginInstalledComponent): boolean {
-  if (a.kind !== b.kind) return false
-  return (a.installedDirName ?? a.id) === (b.installedDirName ?? b.id)
-}
-
-function validateRegistryEntry(
-  entry: MarketplacePluginEntry,
-):
-  | { ok: true; entry: MarketplacePluginEntry }
-  | { ok: false; message: string; issues?: Array<{ path: string; message: string }> } {
-  const result = validateMarketplaceIndex({ schemaVersion: 1, plugins: [entry] })
-  if (!result.ok)
-    return {
-      ok: false,
-      message: copy.main.marketplace.pluginLifecycle.marketplacePluginRegistryEntryIs,
-      issues: result.issues,
-    }
-  return { ok: true, entry: result.marketplace.plugins[0] }
-}
-
 async function loadInstallStore(
   path: string,
 ): Promise<{ ok: true; store: MarketplacePluginInstallStore } | { ok: false; message: string }> {
@@ -706,7 +540,7 @@ async function loadInstallStore(
     if (isMissingFileError(error)) return { ok: true, store: empty }
     return {
       ok: false,
-      message: copy.main.marketplace.pluginLifecycle.marketplacePluginInstallReceiptStore(formatError(error)),
+      message: copy.main.marketplace.pluginLifecycle.marketplacePluginInstallReceiptStore(errorMessage(error)),
     }
   }
 }
@@ -815,8 +649,4 @@ function isSafeIdentifier(value: unknown): value is string {
 
 function isMissingFileError(error: unknown): boolean {
   return error instanceof Error && 'code' in error && (error as NodeJS.ErrnoException).code === 'ENOENT'
-}
-
-function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

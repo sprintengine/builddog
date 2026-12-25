@@ -7,6 +7,7 @@ import {
   type ResidentSchedule,
 } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import type { EnvironmentTarget } from '../../studio/environmentStudio'
 import { showToast } from '../../store/toastStore'
 import { residentsApi } from '../../studio/residents'
@@ -174,7 +175,7 @@ function RoutineEditor({
       })
       onDone()
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error))
+      setProblem(errorMessage(error))
       setSaving(false)
     }
   }

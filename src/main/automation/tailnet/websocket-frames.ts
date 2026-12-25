@@ -8,11 +8,9 @@ import { createMessageInflater, type MessageDeflater, type PerMessageDeflate } f
 // JSON-RPC — the app ships no WebSocket dependency, and the slice this listener
 // needs (text frames, ping/pong, close) is small and fully specified.
 //
-// Both roles live here. The listener is the server half; the Mesh client
-// dials OTHER machines from this same process, and giving it its own
-// copy of the framing would be two implementations of one wire format, drifting
-// against each other in a security-relevant file. The role only changes who
-// masks (RFC 6455 §5.1: clients must, servers must not).
+// The app speaks the listener's half. The client half (a decoder that takes
+// unmasked frames, and `encodeMaskedTextFrame`) is what the tests dial it with:
+// the role only changes who masks (RFC 6455 §5.1: clients must, servers must not).
 //
 // One extension is spoken: `permessage-deflate` (RFC 7692), negotiated per
 // connection in websocket-deflate.ts by the listeners that face the tailnet.
@@ -113,6 +111,18 @@ export type WebSocketFrameDecoder = {
 export type WebSocketDecoderRole = 'server' | 'client'
 
 const OVERSIZED_PREFIX_BYTES = 1024
+
+/** The `length` payload bytes at `offset`, copied, with the 4-byte mask before them taken off when there is one. */
+function unmasked(buffer: Buffer, offset: number, masked: boolean, length: number): Buffer {
+  if (!masked) return Buffer.from(buffer.subarray(offset, offset + length))
+  const payload = Buffer.from(buffer.subarray(offset + 4, offset + 4 + length))
+  applyMask(payload, buffer.subarray(offset, offset + 4))
+  return payload
+}
+
+function applyMask(payload: Buffer, mask: Buffer): void {
+  for (let index = 0; index < payload.length; index += 1) payload[index] ^= mask[index % 4]
+}
 
 export function createWebSocketFrameDecoder(
   maxMessageBytes: number = MAX_WEBSOCKET_MESSAGE_BYTES,
@@ -282,9 +292,7 @@ export function createWebSocketFrameDecoder(
             const kept = Math.min(length, OVERSIZED_PREFIX_BYTES - gathering.prefix.length)
             if (buffer.length < offset + maskLength + kept) return { kind: 'frames', frames }
             if (kept > 0) {
-              const mask = masked ? buffer.subarray(offset, offset + 4) : null
-              const more = Buffer.from(buffer.subarray(offset + maskLength, offset + maskLength + kept))
-              if (mask) for (let index = 0; index < more.length; index += 1) more[index] ^= mask[index % 4]
+              const more = unmasked(buffer, offset, masked, kept)
               gathering.prefix = Buffer.concat([gathering.prefix, more])
             }
             gathering.bytes = total
@@ -300,9 +308,7 @@ export function createWebSocketFrameDecoder(
             needed = offset + maskLength + length
             return { kind: 'frames', frames }
           }
-          const mask = masked ? buffer.subarray(offset, offset + 4) : null
-          const part = Buffer.from(buffer.subarray(offset + maskLength, offset + maskLength + length))
-          if (mask) for (let index = 0; index < part.length; index += 1) part[index] ^= mask[index % 4]
+          const part = unmasked(buffer, offset, masked, length)
           buffer = buffer.subarray(offset + maskLength + length)
           gathering.parts.push(part)
           gathering.bytes = total
@@ -338,9 +344,7 @@ export function createWebSocketFrameDecoder(
           // this size is never buffered whole.
           const kept = Math.min(length, OVERSIZED_PREFIX_BYTES)
           if (buffer.length < offset + maskLength + kept) return { kind: 'frames', frames }
-          const mask = masked ? buffer.subarray(offset, offset + 4) : null
-          const prefix = Buffer.from(buffer.subarray(offset + maskLength, offset + maskLength + kept))
-          if (mask) for (let index = 0; index < prefix.length; index += 1) prefix[index] ^= mask[index % 4]
+          const prefix = unmasked(buffer, offset, masked, kept)
           frames.push({ kind: 'oversized', bytes: length, prefix: prefix.toString('utf8') })
           buffer = buffer.subarray(offset + maskLength)
           skipping = length
@@ -351,11 +355,8 @@ export function createWebSocketFrameDecoder(
           return { kind: 'frames', frames }
         }
 
-        const mask = masked ? buffer.subarray(offset, offset + 4) : null
-        offset += maskLength
-        const payload = Buffer.from(buffer.subarray(offset, offset + length))
-        if (mask) for (let index = 0; index < payload.length; index += 1) payload[index] ^= mask[index % 4]
-        buffer = buffer.subarray(offset + length)
+        const payload = unmasked(buffer, offset, masked, length)
+        buffer = buffer.subarray(offset + maskLength + length)
 
         switch (opcode) {
           case 0x1: {
@@ -434,47 +435,27 @@ const RSV1 = 0x40
 function encodeMaskedFrame(opcode: number, payload: Buffer, reserved = 0): Buffer {
   const mask = randomBytes(4)
   const masked = Buffer.from(payload)
-  for (let index = 0; index < masked.length; index += 1) masked[index] ^= mask[index % 4]
-  const header =
-    payload.length < 126
-      ? Buffer.from([0x80 | reserved | opcode, 0x80 | payload.length])
-      : payload.length < 65536
-        ? (() => {
-            const bytes = Buffer.alloc(4)
-            bytes[0] = 0x80 | reserved | opcode
-            bytes[1] = 0x80 | 126
-            bytes.writeUInt16BE(payload.length, 2)
-            return bytes
-          })()
-        : (() => {
-            const bytes = Buffer.alloc(10)
-            bytes[0] = 0x80 | reserved | opcode
-            bytes[1] = 0x80 | 127
-            bytes.writeBigUInt64BE(BigInt(payload.length), 2)
-            return bytes
-          })()
-  return Buffer.concat([header, mask, masked])
+  applyMask(masked, mask)
+  return Buffer.concat([frameHeader(reserved | opcode, 0x80, payload.length), mask, masked])
 }
 
 /** Server frames are never masked (RFC 6455 §5.1). */
 function encodeFrame(opcode: number, payload: Buffer, reserved = 0): Buffer {
-  const header =
-    payload.length < 126
-      ? Buffer.from([0x80 | reserved | opcode, payload.length])
-      : payload.length < 65536
-        ? (() => {
-            const bytes = Buffer.alloc(4)
-            bytes[0] = 0x80 | reserved | opcode
-            bytes[1] = 126
-            bytes.writeUInt16BE(payload.length, 2)
-            return bytes
-          })()
-        : (() => {
-            const bytes = Buffer.alloc(10)
-            bytes[0] = 0x80 | reserved | opcode
-            bytes[1] = 127
-            bytes.writeBigUInt64BE(BigInt(payload.length), 2)
-            return bytes
-          })()
-  return Buffer.concat([header, payload])
+  return Buffer.concat([frameHeader(reserved | opcode, 0, payload.length), payload])
+}
+
+/** A final frame's header: its opcode bits, the mask bit, and the length in the shortest form that holds it. */
+function frameHeader(opcodeBits: number, maskBit: 0 | 0x80, length: number): Buffer {
+  const first = 0x80 | opcodeBits
+  if (length < 126) return Buffer.from([first, maskBit | length])
+  if (length < 65536) {
+    const header = Buffer.from([first, maskBit | 126, 0, 0])
+    header.writeUInt16BE(length, 2)
+    return header
+  }
+  const header = Buffer.alloc(10)
+  header[0] = first
+  header[1] = maskBit | 127
+  header.writeBigUInt64BE(BigInt(length), 2)
+  return header
 }

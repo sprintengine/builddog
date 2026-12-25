@@ -10,6 +10,7 @@ import { agentWorktreePaths, newChatWorktreeName, workspaceProjectRootOf } from 
 import { gitApi } from '../studio/git'
 import { worktreesApi } from '../studio/worktrees'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 export type NewChatWorktreeResult =
   | {
@@ -74,7 +75,7 @@ export async function createNewChatWorktree(
   }
   if (!folderPath)
     return fail(copy.utils.newChatWorktree.worktreeNeedsAProject, copy.utils.newChatWorktree.chooseAProjectFolderBefore)
-  const projectFolder = workspaceProjectRootOf({ folderPath }) ?? folderPath
+  const projectFolder = projectOf(folderPath)
   const worktreeHostId = worktreeHostOf(projectFolder, hostId)
   try {
     const repoRoot = await gitApi.getGitRepoRoot(projectFolder, worktreeHostId)
@@ -118,7 +119,7 @@ export async function createNewChatWorktree(
       made: { repoRoot, leaseId: result.data.leaseId ?? null },
     }
   } catch (error) {
-    return fail(copy.utils.newChatWorktree.worktreeFailed, error instanceof Error ? error.message : String(error))
+    return fail(copy.utils.newChatWorktree.worktreeFailed, errorMessage(error))
   }
 }
 

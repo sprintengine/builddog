@@ -4,9 +4,6 @@ import type {
   MeshLiveState,
   MeshPairResult,
   MeshRequestPairingResult,
-  StudioErrorBody,
-  StudioGrant,
-  StudioHandlerOf,
   StudioTailnetMethodMap,
   TailnetApprovePairRequestView,
   TailnetForgetMachineResult,
@@ -19,8 +16,9 @@ import type {
   TailnetShareResult,
   TailnetShareStatus,
 } from '../../../packages/studio-protocol/src/public'
-import { copy } from '../../shared/copy'
 import { remoteControlRefusal } from '../policy/remote-control-policy'
+import { familyOf, refuse, type FamilyHandlers, type KeepAnswer, type Refused } from './studio-rpc-answers'
+import type { StudioRequestContext } from './studio-rpc-types'
 
 // The router's answers to the tailnet family (`tailnet.*`, `mesh.*`): each
 // method's domain call, once the router has held the grant to an owner's
@@ -83,139 +81,79 @@ export function currentMesh(tailnet: StudioTailnetDomain): MeshEvent {
   return { kind: 'current', ...tailnet.mesh.liveState() }
 }
 
-export type StudioTailnetAsking = {
-  grant: StudioGrant
-  /** Whether the router audits this connection's mutations (`audited`), unset for a window's. */
-  context: { ownWindow?: boolean; audited?: boolean }
-  voice: { failed(code: 'unavailable', detail: string | undefined, context: string): unknown }
-}
-
-type Method = keyof StudioTailnetMethodMap
-export type StudioTailnetHandlers = {
-  readonly [M in Method]: StudioHandlerOf<StudioTailnetMethodMap[M], StudioTailnetAsking>
-}
-
-type Refused = { ok: false; error: StudioErrorBody & { code: 'unavailable' } }
-
-export type StudioTailnetHandlerOptions = {
-  /** The domain; without it, every method is answered `unavailable`. */
-  tailnet?: StudioTailnetDomain
-  /** The first answer to a command id is every retry's. */
-  once: <A extends { ok: boolean; error?: StudioErrorBody }>(
-    id: string,
-    work: () => Promise<A>,
-    voice: StudioTailnetAsking['voice'],
-    method: string,
-  ) => Promise<A | Refused>
-  /** A client's command id, namespaced by the client. */
-  runtimeId(grant: StudioGrant, commandId: string): string
-}
-
 // Refused in the managed policy's words while it switches remote control off
 // (`remoteControlRefusal`): what turns the gateway or its HTTPS on, shares a
 // port, or pairs in either direction. What turns things off, revokes or
 // forgets is always allowed.
-const blockedByPolicy = (): Refused | null => {
+const blockedByPolicy = (): Refused<'unavailable'> | null => {
   const words = remoteControlRefusal()
-  return words ? { ok: false, error: { code: 'unavailable', message: words } } : null
-}
-
-const unserved = (method: Method): Refused => ({
-  ok: false,
-  error: { code: 'unavailable', message: copy.server.rpc.studioTailnet.thisBuildDogDoesNotServe(method) },
-})
-
-function ok<T>(result: T): { ok: true; result: T } {
-  return { ok: true, result }
+  return words ? refuse('unavailable', words) : null
 }
 
 /** The router audits every mutation but a window's, as its rule says. */
-function auditedByRouter(context: StudioTailnetAsking['context']): boolean {
-  return context.audited ?? context.ownWindow !== true
+function auditedByRouter(context: StudioRequestContext): boolean {
+  return context.audited ?? !context.ownWindow
 }
 
-export function createStudioTailnetHandlers(options: StudioTailnetHandlerOptions): StudioTailnetHandlers {
-  const { tailnet } = options
-
-  function command<R>(
-    method: Method,
-    commandId: string,
-    asking: StudioTailnetAsking,
-    work: (tailnet: StudioTailnetDomain) => R | Promise<R>,
-  ): Promise<{ ok: true; result: R } | Refused> | Refused {
-    if (!tailnet) return unserved(method)
-    return options.once(
-      `${method}:${options.runtimeId(asking.grant, commandId)}`,
-      async () => ok(await work(tailnet)),
-      asking.voice,
-      method,
-    )
-  }
-  const read = async <R>(method: Method, work: (tailnet: StudioTailnetDomain) => R | Promise<R>) =>
-    tailnet ? ok(await work(tailnet)) : unserved(method)
+export function createStudioTailnetHandlers(
+  tailnet: StudioTailnetDomain | undefined,
+  kept: KeepAnswer,
+): FamilyHandlers<StudioTailnetMethodMap> {
+  const { read, command } = familyOf(() => tailnet, kept)
 
   return {
     'tailnet.status': () => read('tailnet.status', (domain) => domain.status()),
     'tailnet.liveState': () => read('tailnet.liveState', (domain) => domain.liveState()),
     'tailnet.setEnabled': ({ commandId, enabled }, asking) =>
       (enabled ? blockedByPolicy() : null) ??
-      command('tailnet.setEnabled', commandId, asking, (domain) => domain.setEnabled(enabled)),
+      command('tailnet.setEnabled', asking, commandId, (domain) => domain.setEnabled(enabled)),
     'tailnet.setHttps': ({ commandId, enabled }, asking) =>
       (enabled ? blockedByPolicy() : null) ??
-      command('tailnet.setHttps', commandId, asking, (domain) => domain.setHttps(enabled)),
+      command('tailnet.setHttps', asking, commandId, (domain) => domain.setHttps(enabled)),
     'tailnet.offerPairing': ({ commandId, scopes }, asking) =>
-      blockedByPolicy() ?? command('tailnet.offerPairing', commandId, asking, (domain) => domain.offerPairing(scopes)),
+      blockedByPolicy() ?? command('tailnet.offerPairing', asking, commandId, (domain) => domain.offerPairing(scopes)),
     'tailnet.cancelPairing': ({ commandId }, asking) =>
-      command('tailnet.cancelPairing', commandId, asking, (domain) => domain.cancelPairing()),
+      command('tailnet.cancelPairing', asking, commandId, (domain) => domain.cancelPairing()),
     // Served to a window only (the table's `window`), which is the door that
     // may approve an MCP client's sign-in.
     'tailnet.approvePairRequest': ({ commandId, id, scopes, code }, asking) =>
       blockedByPolicy() ??
-      command('tailnet.approvePairRequest', commandId, asking, (domain) =>
+      command('tailnet.approvePairRequest', asking, commandId, (domain) =>
         domain.approvePairRequest({ id, scopes, code }),
       ),
     'tailnet.denyPairRequest': ({ commandId, id }, asking) =>
-      command('tailnet.denyPairRequest', commandId, asking, (domain) =>
+      command('tailnet.denyPairRequest', asking, commandId, (domain) =>
         domain.denyPairRequest(id, auditedByRouter(asking.context) ? 'tool' : 'window'),
       ),
     'tailnet.revokeDevice': ({ commandId, id }, asking) =>
-      command('tailnet.revokeDevice', commandId, asking, (domain) => domain.revokeDevice(id)),
+      command('tailnet.revokeDevice', asking, commandId, (domain) => domain.revokeDevice(id)),
     'tailnet.updateDeviceScopes': ({ commandId, id, scopes }, asking) =>
-      command('tailnet.updateDeviceScopes', commandId, asking, (domain) => domain.updateDeviceScopes(id, scopes)),
+      command('tailnet.updateDeviceScopes', asking, commandId, (domain) => domain.updateDeviceScopes(id, scopes)),
     'tailnet.forgetMachine': ({ commandId, deviceId, connectionId }, asking) =>
-      command('tailnet.forgetMachine', commandId, asking, (domain) =>
-        domain.forgetMachine({
-          ...(deviceId !== undefined ? { deviceId } : {}),
-          ...(connectionId !== undefined ? { connectionId } : {}),
-        }),
-      ),
+      command('tailnet.forgetMachine', asking, commandId, (domain) => domain.forgetMachine({ deviceId, connectionId })),
     'tailnet.resetMcpRegistrations': ({ commandId }, asking) =>
-      command('tailnet.resetMcpRegistrations', commandId, asking, (domain) => domain.resetMcpRegistrations()),
+      command('tailnet.resetMcpRegistrations', asking, commandId, (domain) => domain.resetMcpRegistrations()),
     'tailnet.peers': () => read('tailnet.peers', (domain) => domain.peers()),
     'tailnet.shares': () => read('tailnet.shares', (domain) => domain.shares()),
     'tailnet.share': ({ commandId, localPort }, asking) =>
-      blockedByPolicy() ?? command('tailnet.share', commandId, asking, (domain) => domain.share(localPort)),
+      blockedByPolicy() ?? command('tailnet.share', asking, commandId, (domain) => domain.share(localPort)),
     'tailnet.unshare': ({ commandId, servePort }, asking) =>
-      command('tailnet.unshare', commandId, asking, (domain) => domain.unshare(servePort)),
+      command('tailnet.unshare', asking, commandId, (domain) => domain.unshare(servePort)),
     'mesh.connections': () => read('mesh.connections', (domain) => domain.mesh.connections()),
     'mesh.liveState': () => read('mesh.liveState', (domain) => domain.mesh.liveState()),
     'mesh.pair': ({ commandId, pairingUrl }, asking) =>
-      blockedByPolicy() ?? command('mesh.pair', commandId, asking, (domain) => domain.mesh.pair(pairingUrl)),
+      blockedByPolicy() ?? command('mesh.pair', asking, commandId, (domain) => domain.mesh.pair(pairingUrl)),
     'mesh.requestPairing': ({ commandId, endpoint, scopes, reverseScopes }, asking) =>
       blockedByPolicy() ??
-      command('mesh.requestPairing', commandId, asking, (domain) =>
-        domain.mesh.requestPairing({
-          endpoint,
-          ...(scopes ? { scopes } : {}),
-          ...(reverseScopes ? { reverseScopes } : {}),
-        }),
+      command('mesh.requestPairing', asking, commandId, (domain) =>
+        domain.mesh.requestPairing({ endpoint, scopes, reverseScopes }),
       ),
     'mesh.cancelPairing': ({ commandId, requestId }, asking) =>
-      command('mesh.cancelPairing', commandId, asking, (domain) => {
+      command('mesh.cancelPairing', asking, commandId, (domain) => {
         domain.mesh.cancelPairing(requestId)
         return {}
       }),
     'mesh.forget': ({ commandId, connectionId }, asking) =>
-      command('mesh.forget', commandId, asking, (domain) => domain.mesh.forget(connectionId)),
+      command('mesh.forget', asking, commandId, (domain) => domain.mesh.forget(connectionId)),
   }
 }

@@ -36,7 +36,7 @@ import { copy } from '../../../../shared/copy'
 // Pure: props in, a value out. The row renders it; the tests read it.
 
 /** A row's live state, in the peek header's terse voice. */
-export type ConversationPeekRowActivity = 'needs-input' | 'working' | 'failed' | 'idle'
+type ConversationPeekRowActivity = 'needs-input' | 'working' | 'failed' | 'idle'
 
 /**
  * How recently a session did anything. The same three timestamps the row's own

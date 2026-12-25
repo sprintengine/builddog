@@ -102,15 +102,14 @@ function sharedBytesModel(workspaceId: string, path: string): EditorDocumentMode
 
 // Whether this window's connection may write files on its Studio: a paired
 // device may not, and then a custom editor opens read only.
-let canWriteFiles: Promise<boolean> | null = null
 function useCanWriteFiles(): boolean | null {
   const [known, setKnown] = useState<boolean | null>(null)
   useEffect(() => {
     let live = true
-    canWriteFiles ??= extensionsApi.canWriteFiles().catch(() => false)
-    void canWriteFiles.then((value) => {
-      if (live) setKnown(value)
-    })
+    void extensionsApi.canWriteFiles().then(
+      (value) => live && setKnown(value),
+      () => live && setKnown(false),
+    )
     return () => {
       live = false
     }

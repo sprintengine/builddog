@@ -9,6 +9,7 @@ import {
 } from '../../../../../packages/studio-protocol/src/public'
 import { watchWindowStudio, windowStudioClient, windowStudioState } from '../../studio/windowStudioClient'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // The local servers a conversation's agents started — a dev server, a preview,
 // anything an agent linked with `local_server.link` — for the two places a
@@ -196,7 +197,7 @@ async function act(
   } catch (error) {
     return {
       ok: false,
-      message: failed(error instanceof Error ? error.message : String(error)),
+      message: failed(errorMessage(error)),
     }
   }
 }

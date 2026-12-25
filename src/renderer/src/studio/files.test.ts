@@ -57,7 +57,6 @@ test('reads and searches reach the Studio’s files with what the window asked',
 test('each change carries its own command and what it changes', async () => {
   const api = windowWith({
     writefile: vi.fn(async () => undefined),
-    ensureDir: vi.fn(async (parent: string, name: string) => `${parent}/${name}`),
     createDir: vi.fn(async (parent: string, name: string) => `${parent}/${name}`),
     copyPath: vi.fn(async () => '/Users/dev/app/sub/a copy.md'),
     copyPathInto: vi.fn(async () => '/Users/dev/app/sub/a.md'),
@@ -65,8 +64,6 @@ test('each change carries its own command and what it changes', async () => {
   })
   await filesApi.writefile('/Users/dev/app/a.md', 'text', { roots: ['/Users/dev/app'] })
   expect(api.writefile).toHaveBeenCalledWith('/Users/dev/app/a.md', 'text', { roots: ['/Users/dev/app'] })
-  expect(await filesApi.ensureDir('/Users/dev/app', 'changelog')).toBe('/Users/dev/app/changelog')
-  expect(api.ensureDir).toHaveBeenCalledTimes(1)
   await filesApi.createDir('/Users/dev/app', 'new')
   expect(api.createDir).toHaveBeenCalledTimes(1)
   await filesApi.copyPath('/Users/dev/app/a.md', '/Users/dev/app/sub')

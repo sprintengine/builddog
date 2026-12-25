@@ -1,5 +1,6 @@
 import type { ConversationJsonValue, ConversationToolKind, ConversationToolStatus } from './tool-types.js'
 import type { ConversationKnowledgeStep } from './knowledgeSteps.js'
+import { record } from './wireValues.js'
 
 // The public event layer: what a conversation records, in a vocabulary no
 // provider owns. Each provider adapter reads its CLI's own stream (an SDK
@@ -210,9 +211,8 @@ export function readConversationAgentNotices(value: unknown): ConversationAgentN
   if (!Array.isArray(value)) return null
   const text = (field: unknown): field is string => typeof field === 'string' && field.length > 0
   const notices: ConversationAgentNotice[] = []
-  for (const item of value) {
-    if (typeof item !== 'object' || item === null || Array.isArray(item)) continue
-    const notice = item as Record<string, unknown>
+  for (const notice of value) {
+    if (!record(notice)) continue
     if (!text(notice.kind) || !AGENT_NOTICE_KINDS.includes(notice.kind) || !text(notice.name)) continue
     notices.push({
       kind: notice.kind as ConversationAgentNoticeKind,
@@ -245,15 +245,13 @@ const STUDIO_MESSAGE_REASONS: readonly string[] = [
  * reason is left out.
  */
 export function readConversationMessageOrigin(value: unknown): ConversationMessageOrigin | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
-  const origin = value as { kind?: unknown; reason?: unknown }
-  if (origin.kind !== 'studio') return null
+  if (!record(value)) return null
+  if (value.kind !== 'studio') return null
   const reason =
-    typeof origin.reason === 'string' && STUDIO_MESSAGE_REASONS.includes(origin.reason)
-      ? (origin.reason as ConversationStudioMessageReason)
+    typeof value.reason === 'string' && STUDIO_MESSAGE_REASONS.includes(value.reason)
+      ? (value.reason as ConversationStudioMessageReason)
       : undefined
-  const notices =
-    reason === 'agent-notice' ? readConversationAgentNotices((value as { notices?: unknown }).notices) : null
+  const notices = reason === 'agent-notice' ? readConversationAgentNotices(value.notices) : null
   return { kind: 'studio', ...(reason ? { reason } : {}), ...(notices ? { notices } : {}) }
 }
 
@@ -376,9 +374,8 @@ export type ConversationSideQuestionPayload = {
 export const CONVERSATION_SIDE_QUESTION_MAX_ANSWER = 64_000
 
 /** A `side_question` payload, or null when it names no question or no answer. */
-export function readConversationSideQuestion(value: unknown): ConversationSideQuestionPayload | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
-  const payload = value as Record<string, unknown>
+export function readConversationSideQuestion(payload: unknown): ConversationSideQuestionPayload | null {
+  if (!record(payload)) return null
   const question = typeof payload.question === 'string' ? payload.question.trim() : ''
   const answer = typeof payload.answer === 'string' ? payload.answer : ''
   if (!question || !answer.trim()) return null
@@ -573,8 +570,8 @@ export type ConversationSubagentMessage = {
 
 /** A `user_message` payload's `subagentMessage`, or null where it has none or a malformed one. */
 export function readConversationSubagentMessage(value: unknown): ConversationSubagentMessage | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
-  const { toolUseId, text } = value as { toolUseId?: unknown; text?: unknown }
+  if (!record(value)) return null
+  const { toolUseId, text } = value
   return typeof toolUseId === 'string' && toolUseId && typeof text === 'string' && text ? { toolUseId, text } : null
 }
 

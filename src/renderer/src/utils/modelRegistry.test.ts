@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-import { Model, type IJsonModel } from 'flexlayout-react'
+import { Model, TabNode, type IJsonModel } from 'flexlayout-react'
 import {
   addNewAgentTab,
   convertNewAgentTabToAgent,
@@ -9,6 +9,7 @@ import {
   focusedAgentTabInLayout,
   focusOrAddFileTab,
   registerModel,
+  remapFileTabsForPath,
   revealAgentTab,
   unregisterModel,
   toggleEditorTab,
@@ -538,4 +539,27 @@ test('modelRegistry', async () => {
   }
 
   console.log('modelRegistry.test.ts: ok')
+})
+
+test('a new file at a renamed file’s old path opens in a tab of its own', () => {
+  const workspaceId = 'renamed-file-ws'
+  const model = Model.fromJson({
+    global: {},
+    borders: [],
+    layout: { type: 'row', children: [{ type: 'tabset', children: [] }] },
+  })
+  registerModel(workspaceId, model)
+  const openPaths = (): string[] => {
+    const paths: string[] = []
+    model.visitNodes((node) => {
+      if (node instanceof TabNode) paths.push((node.getConfig() as { filePath: string }).filePath)
+    })
+    return paths
+  }
+
+  focusOrAddFileTab(workspaceId, '/repo/a.ts', 'a.ts')
+  remapFileTabsForPath(workspaceId, '/repo/a.ts', '/repo/b.ts')
+  assert.equal(focusOrAddFileTab(workspaceId, '/repo/a.ts', 'a.ts'), true)
+  assert.deepEqual(openPaths(), ['/repo/b.ts', '/repo/a.ts'])
+  unregisterModel(workspaceId)
 })

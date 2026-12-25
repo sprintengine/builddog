@@ -1,4 +1,4 @@
-import { toolError, type McpToolRegistration, type McpToolResult } from '../../shared/modules/mcp-tools'
+import { toolError, toolSuccess, type McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { launchingAgentOf } from '../../main/agent-launch-notices'
 import {
   FILE_VIEW_MAX_FILES,
@@ -18,10 +18,6 @@ import { copy } from '../../shared/copy'
 export const FILE_VIEW_TOOL = 'file.view'
 
 export type FileViewToolsDeps = { views: Pick<FileViews, 'show'> }
-
-function json(structured: Record<string, unknown>): McpToolResult {
-  return { content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }], structuredContent: structured }
-}
 
 /** The files a call names, read leniently: a path is text; anything else is dropped or refused. */
 function requestsOf(value: unknown): FileViewRequest[] | string {
@@ -112,7 +108,7 @@ export function createFileViewTools(deps: FileViewToolsDeps): McpToolRegistratio
               failed.map((entry) => `${entry.path}: ${entry.reason}`).join(' '),
             ),
           )
-        return json({
+        return toolSuccess({
           ok: true,
           files: shown,
           ...(failed.length > 0 ? { notShown: failed } : {}),

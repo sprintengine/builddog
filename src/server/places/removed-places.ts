@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { isEnvironmentId } from '../../../packages/studio-protocol/src/environment'
 import { writeFileAtomic } from '../platform/atomic-file'
+import { errorMessage } from '../../shared/errors'
 
 // The machines that the person removed on this device: the environment id of
 // each, so that the background introducer (introduction-driver.ts) does not
@@ -44,7 +45,7 @@ export function createRemovedPlaces(options: {
       },
       (error: unknown) => {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
-          options.log?.(`Could not read ${REMOVED_PLACES_FILE}: ${message(error)}`)
+          options.log?.(`Could not read ${REMOVED_PLACES_FILE}: ${errorMessage(error)}`)
       },
     )
     return loading
@@ -59,7 +60,7 @@ export function createRemovedPlaces(options: {
         await mkdir(options.dataDir(), { recursive: true })
         await writeFileAtomic(file(), `${JSON.stringify({ version: 1, ids: [...ids] }, null, 2)}\n`, { mode: 0o600 })
       } catch (error) {
-        options.log?.(`Could not write ${REMOVED_PLACES_FILE}: ${message(error)}`)
+        options.log?.(`Could not write ${REMOVED_PLACES_FILE}: ${errorMessage(error)}`)
       }
     })
     queue = next.catch(() => undefined)
@@ -92,8 +93,4 @@ function parseIds(text: string): Set<string> {
   } catch {
     return new Set()
   }
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

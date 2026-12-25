@@ -1,11 +1,6 @@
 import assert from 'node:assert/strict'
 
-import {
-  applyWorkspaceSyncEvent,
-  applyWorkspaceSyncSnapshot,
-  type WorkspaceSyncEvent,
-  type WorkspaceSyncState,
-} from './workspace-sync'
+import { applyWorkspaceSyncEvent, type WorkspaceSyncEvent, type WorkspaceSyncState } from './workspace-sync'
 import type { Workspace, WorkspaceWindowState } from './workspace'
 import type { ChatView } from './chat-views'
 import { ownChatKey as k, TEST_OWN_ENVIRONMENT_ID } from './chat-views.test-helper'
@@ -436,101 +431,6 @@ test('workspace-sync', async () => {
   assert.equal(launchAgent?.cliStartRequested, false)
   assert.equal(launchAgent?.cliHasLaunched, true, 'omitted launch fields remain unchanged')
   assert.equal(launchAgent?.cliOnboardingPromptSent, false)
-
-  const staleSnapshotState = applyWorkspaceSyncSnapshot(launchUpdate.state, {
-    sequence: 16,
-    state: {
-      workspaces: [
-        {
-          ...workspace('ws-one', '/repo/a'),
-          agents: {
-            'agent-one': {
-              id: 'agent-one',
-              name: 'Agent One',
-              status: 'idle',
-              execution: { mode: 'current_workspace', worktreeId: null, cwd: null },
-              messages: [],
-              streamBuffer: '',
-            },
-          },
-        },
-      ],
-      chatViews: [view('ws-one')],
-      activeChat: k('ws-one'),
-      workspaceWindows: [windowState('primary', ['ws-one'], 'ws-one')],
-      primaryWorkspaceWindowId: 'primary',
-    },
-  })
-  assert.equal(staleSnapshotState, launchUpdate.state, 'stale snapshots cannot erase local terminal fields')
-
-  const refreshedSnapshotState = applyWorkspaceSyncSnapshot(launchUpdate.state, {
-    sequence: 18,
-    state: {
-      workspaces: [workspace('ws-snapshot', '/repo/c')],
-      chatViews: [view('ws-snapshot')],
-      activeChat: k('ws-snapshot'),
-      workspaceWindows: [windowState('primary', ['ws-snapshot'], 'ws-snapshot')],
-      primaryWorkspaceWindowId: 'primary',
-    },
-  })
-  assert.equal(refreshedSnapshotState.lastAppliedWorkspaceSyncSequence, 18)
-  assert.equal(refreshedSnapshotState.activeChat, k('ws-snapshot'))
-
-  // Conversation runtime fields survive a workspace sync snapshot round-trip
-  // (T5 AC #5) and terminal agents are left untouched.
-  const runtimeSnapshotState = applyWorkspaceSyncSnapshot(refreshedSnapshotState, {
-    sequence: 20,
-    state: {
-      workspaces: [
-        {
-          ...workspace('ws-runtime', '/repo/d'),
-          agents: {
-            'conv-agent': {
-              id: 'conv-agent',
-              name: 'Conversation Agent',
-              status: 'idle',
-              execution: { mode: 'current_workspace', worktreeId: null, cwd: null },
-              messages: [],
-              streamBuffer: '',
-              runtimeKind: 'conversation',
-              conversation: { providerId: 'openai-compatible', modelId: 'gpt-4o' },
-            },
-            'term-agent': {
-              id: 'term-agent',
-              name: 'Terminal Agent',
-              status: 'idle',
-              execution: { mode: 'current_workspace', worktreeId: null, cwd: null },
-              messages: [],
-              streamBuffer: '',
-              runtimeKind: 'terminal',
-              cli: 'codex',
-            },
-          },
-        },
-      ],
-      chatViews: [view('ws-runtime')],
-      activeChat: k('ws-runtime'),
-      workspaceWindows: [windowState('primary', ['ws-runtime'], 'ws-runtime')],
-      primaryWorkspaceWindowId: 'primary',
-    },
-  })
-  const runtimeWs = runtimeSnapshotState.workspaces.find((candidate) => candidate.id === 'ws-runtime')
-  assert.equal(
-    runtimeWs?.agents['conv-agent']?.runtimeKind,
-    'conversation',
-    'sync snapshot preserves conversation runtime kind',
-  )
-  assert.deepEqual(
-    runtimeWs?.agents['conv-agent']?.conversation,
-    { providerId: 'openai-compatible', modelId: 'gpt-4o' },
-    'sync snapshot preserves the provider/model selection',
-  )
-  assert.equal(runtimeWs?.agents['term-agent']?.runtimeKind, 'terminal', 'sync snapshot keeps terminal agents terminal')
-  assert.equal(
-    runtimeWs?.agents['term-agent']?.conversation,
-    undefined,
-    'terminal agents carry no conversation payload through sync',
-  )
 
   console.log('workspace-sync.test.ts: ok')
 })

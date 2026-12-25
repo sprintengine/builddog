@@ -64,15 +64,32 @@ export type StudioChatBackendDeps = {
   onAttention?: StudioChatBackend['onAttention']
 }
 
-const unavailable = (message: string): { ok: false; message: string } => ({
-  ok: false,
-  message,
-})
+type Refusal = { ok: false; message: string }
 
-const failed = (error: unknown): { ok: false; message: string } => ({
+const unavailable = (message: string): Refusal => ({ ok: false, message })
+
+const failed = (error: unknown): Refusal => ({
   ok: false,
   message: error instanceof Error ? error.message : String(error),
 })
+
+const words = copy.main.studioRpc.studioChatBackend
+
+/** What `run` answers, or its throw as the answer failing: a client reads every outcome in one place. */
+async function answered<T>(run: () => T): Promise<Awaited<T> | Refusal> {
+  try {
+    return await run()
+  } catch (error) {
+    return failed(error)
+  }
+}
+
+type Parsed<I> = { ok: true; input: I } | Refusal
+
+/** The same for an input that is checked first: one that fails its check is refused with the check's words. */
+async function answeredFor<I, T>(parsed: Parsed<I>, run: (input: I) => T): Promise<Awaited<T> | Refusal> {
+  return parsed.ok ? answered(() => run(parsed.input)) : parsed
+}
 
 /**
  * A session input checked as the IPC checks it. The IPC takes a command id
@@ -82,8 +99,8 @@ const failed = (error: unknown): { ok: false; message: string } => ({
  */
 function checked<I>(
   input: { commandId?: string; commandFingerprint?: string },
-  parse: (raw: unknown) => { ok: true; input: I } | { ok: false; message: string },
-): { ok: true; input: I & { commandId?: string; commandFingerprint?: string } } | { ok: false; message: string } {
+  parse: (raw: unknown) => Parsed<I>,
+): Parsed<I & { commandId?: string; commandFingerprint?: string }> {
   const { commandId, commandFingerprint, ...rest } = input
   const parsed = parse(rest)
   if (!parsed.ok) return parsed
@@ -104,63 +121,22 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
   const historySearches = new Map<string, AbortController>()
   let searchCount = 0
   return {
-    async startSession(input) {
-      const parsed = parseStartSessionInput(input)
-      if (!parsed.ok) return parsed
-      try {
-        return await handlers.startSession(parsed.input)
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async sendTurn(input) {
-      const parsed = checked(input, parseSendTurnInput)
-      if (!parsed.ok) return parsed
-      try {
-        return await handlers.sendTurn(parsed.input)
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async interrupt(input) {
-      const parsed = checked(input, parseSessionIdInput)
-      if (!parsed.ok) return parsed
-      try {
-        deps.onStop?.(parsed.input.sessionId)
-        return await handlers.interrupt(parsed.input)
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async respond(input) {
-      const parsed = checked(input, parseRespondToRequestInput)
-      if (!parsed.ok) return parsed
-      try {
-        return await handlers.respondToRequest(parsed.input)
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async setPermission(input) {
-      const parsed = checked(input, parseSetPermissionInput)
-      if (!parsed.ok) return parsed
-      try {
-        return await handlers.setPermission(parsed.input)
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async setModel(input) {
-      const parsed = checked(input, parseSetModelInput)
-      if (!parsed.ok) return parsed
-      if (!handlers.setModel)
-        return { ok: false, message: copy.main.studioRpc.studioChatBackend.changingModelsMidConversationIs }
-      try {
-        return await handlers.setModel(parsed.input)
-      } catch (error) {
-        return failed(error)
-      }
-    },
+    startSession: async (input) => answeredFor(parseStartSessionInput(input), (start) => handlers.startSession(start)),
+    sendTurn: async (input) => answeredFor(checked(input, parseSendTurnInput), (turn) => handlers.sendTurn(turn)),
+    interrupt: async (input) =>
+      answeredFor(checked(input, parseSessionIdInput), (session) => {
+        deps.onStop?.(session.sessionId)
+        return handlers.interrupt(session)
+      }),
+    respond: async (input) =>
+      answeredFor(checked(input, parseRespondToRequestInput), (response) => handlers.respondToRequest(response)),
+    setPermission: async (input) =>
+      answeredFor(checked(input, parseSetPermissionInput), (permission) => handlers.setPermission(permission)),
+    setModel: async (input) =>
+      answeredFor(
+        checked(input, parseSetModelInput),
+        async (model) => (await handlers.setModel?.(model)) ?? unavailable(words.changingModelsMidConversationIs),
+      ),
     async commandReceipt(input) {
       try {
         return await deps.commandReceipt(input.sessionId, input.commandId)
@@ -168,192 +144,69 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
         return 'none'
       }
     },
-    // Each of these answers its own `ok`, so a throw below is that answer
-    // failing, not the request: a client reads every outcome in one place.
-    async revert(input) {
-      try {
-        return (
-          (await handlers.revertToTurn?.(input)) ?? {
-            ok: false,
-            message: copy.main.studioRpc.studioChatBackend.checkpointsAreUnavailable,
-          }
-        )
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async rewind(input) {
-      try {
-        return (
-          (await handlers.rewindToTurn?.(input)) ?? {
-            ok: false,
-            message: copy.main.studioRpc.studioChatBackend.editingAnEarlierMessageIs,
-          }
-        )
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async handoff(input) {
-      try {
-        return (
-          (await handlers.handoffConversation?.(input)) ?? {
-            ok: false,
-            message: copy.main.studioRpc.studioChatBackend.handingAChatOffIs,
-          }
-        )
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async attachment(ref) {
-      try {
-        return (
-          (await handlers.readAttachment?.(ref)) ?? {
-            ok: false,
-            message: copy.main.studioRpc.studioChatBackend.attachmentsAreUnavailable,
-          }
-        )
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async planDocument(input) {
-      try {
-        return (
-          (await handlers.planDocument?.(input)) ?? {
-            ok: false,
-            message: copy.main.studioRpc.studioChatBackend.plansAreUnavailable,
-          }
-        )
-      } catch (error) {
-        return failed(error)
-      }
-    },
+    revert: (input) =>
+      answered(async () => (await handlers.revertToTurn?.(input)) ?? unavailable(words.checkpointsAreUnavailable)),
+    rewind: (input) =>
+      answered(async () => (await handlers.rewindToTurn?.(input)) ?? unavailable(words.editingAnEarlierMessageIs)),
+    handoff: (input) =>
+      answered(async () => (await handlers.handoffConversation?.(input)) ?? unavailable(words.handingAChatOffIs)),
+    attachment: (ref) =>
+      answered(async () => (await handlers.readAttachment?.(ref)) ?? unavailable(words.attachmentsAreUnavailable)),
+    planDocument: (input) =>
+      answered(async () => (await handlers.planDocument?.(input)) ?? unavailable(words.plansAreUnavailable)),
     async commands(raw) {
       const input = readConversationCommandsRequest(raw)
-      if (!input) throw new Error(copy.main.studioRpc.studioChatBackend.aCommandListIsAsked)
+      if (!input) throw new Error(words.aCommandListIsAsked)
       return deps.commands(input)
     },
     onCommandsChanged: (listener) => onCommandsChanged(listener),
-    async providers(input) {
-      try {
-        // A CLI override is read where a session start reads it, as the IPC reads it.
-        return await handlers.listProviders(
+    // A CLI override is read where a session start reads it, as the IPC reads it.
+    providers: (input) =>
+      answered(() =>
+        handlers.listProviders(
           input.cliRuntimes ? { cliRuntimes: input.cliRuntimes as ConversationCliRuntimeOverrides } : {},
-        )
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async providerModels(input) {
-      const parsed = parseProviderModelsInput(input)
-      if (!parsed.ok) return parsed
-      try {
-        return await handlers.listProviderModels(parsed.input)
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async secretStatus(input) {
-      const parsed = parseProviderInput(input)
-      if (!parsed.ok) return parsed
-      try {
-        return await handlers.getSecretStatus(parsed.input)
-      } catch (error) {
-        return failed(error)
-      }
-    },
+        ),
+      ),
+    providerModels: async (input) =>
+      answeredFor(parseProviderModelsInput(input), (provider) => handlers.listProviderModels(provider)),
+    secretStatus: async (input) =>
+      answeredFor(parseProviderInput(input), (provider) => handlers.getSecretStatus(provider)),
     isKnownFolder: async (path, purpose) =>
       (await confineToRoots(path, purpose === 'write' ? await deps.writableRoots() : await deps.readableRoots())).ok,
-    async listSessions(input) {
-      try {
-        return handlers.listSessions(input)
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async stopSession(input) {
-      const parsed = checked(input, parseSessionIdInput)
-      if (!parsed.ok) return parsed
-      try {
-        return await handlers.stopSession(parsed.input)
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async suspendSession(input) {
-      const parsed = parseSessionIdInput(input)
-      if (!parsed.ok) return parsed
-      try {
-        return (
-          (await handlers.suspendSession?.(parsed.input)) ??
-          unavailable(copy.main.studioRpc.studioChatBackend.suspendingAChatIsUnavailable)
-        )
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async mcpServerAction(input) {
-      const parsed = parseMcpServerActionInput(input)
-      if (!parsed.ok) return parsed
-      try {
-        return (
-          (await handlers.mcpServerAction?.(parsed.input)) ??
-          unavailable(copy.main.studioRpc.studioChatBackend.actingOnAChatsMCPServers)
-        )
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async stopSubagent(input) {
-      const parsed = parseStopSubagentInput(input)
-      if (!parsed.ok) return parsed
-      try {
-        return (
-          (await handlers.stopSubagent?.(parsed.input)) ??
-          unavailable(copy.main.studioRpc.studioChatBackend.stoppingAnAgentAChat)
-        )
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async messageSubagent(input) {
-      const parsed = parseMessageSubagentInput(input)
-      if (!parsed.ok) return parsed
-      try {
-        return (
-          (await handlers.messageSubagent?.(parsed.input)) ??
-          unavailable(copy.main.studioRpc.studioChatBackend.messagingAnAgentAChat)
-        )
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async askSideQuestion(input) {
-      const parsed = parseSideQuestionInput(input)
-      if (!parsed.ok) return parsed
-      try {
-        return (
-          (await handlers.askSideQuestion?.(parsed.input)) ??
-          unavailable(copy.main.studioRpc.studioChatBackend.askingASideQuestionIs)
-        )
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async cancelSideQuestion(input) {
-      const parsed = parseCancelSideQuestionInput(input)
-      if (!parsed.ok) return parsed
-      try {
-        return (
-          (await handlers.cancelSideQuestion?.(parsed.input)) ??
-          unavailable(copy.main.studioRpc.studioChatBackend.askingASideQuestionIs)
-        )
-      } catch (error) {
-        return failed(error)
-      }
-    },
+    listSessions: (input) => answered(() => handlers.listSessions(input)),
+    stopSession: async (input) =>
+      answeredFor(checked(input, parseSessionIdInput), (session) => handlers.stopSession(session)),
+    suspendSession: async (input) =>
+      answeredFor(
+        parseSessionIdInput(input),
+        async (session) =>
+          (await handlers.suspendSession?.(session)) ?? unavailable(words.suspendingAChatIsUnavailable),
+      ),
+    mcpServerAction: async (input) =>
+      answeredFor(
+        parseMcpServerActionInput(input),
+        async (action) => (await handlers.mcpServerAction?.(action)) ?? unavailable(words.actingOnAChatsMCPServers),
+      ),
+    stopSubagent: async (input) =>
+      answeredFor(
+        parseStopSubagentInput(input),
+        async (stop) => (await handlers.stopSubagent?.(stop)) ?? unavailable(words.stoppingAnAgentAChat),
+      ),
+    messageSubagent: async (input) =>
+      answeredFor(
+        parseMessageSubagentInput(input),
+        async (message) => (await handlers.messageSubagent?.(message)) ?? unavailable(words.messagingAnAgentAChat),
+      ),
+    askSideQuestion: async (input) =>
+      answeredFor(
+        parseSideQuestionInput(input),
+        async (question) => (await handlers.askSideQuestion?.(question)) ?? unavailable(words.askingASideQuestionIs),
+      ),
+    cancelSideQuestion: async (input) =>
+      answeredFor(
+        parseCancelSideQuestionInput(input),
+        async (question) => (await handlers.cancelSideQuestion?.(question)) ?? unavailable(words.askingASideQuestionIs),
+      ),
     async contextBreakdown(input) {
       const parsed = parseSessionIdInput(input)
       if (!parsed.ok) return { ok: false, reason: 'failed', message: parsed.message }
@@ -362,7 +215,7 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
           (await handlers.readContextBreakdown?.({ sessionId: parsed.input.sessionId })) ?? {
             ok: false,
             reason: 'unsupported',
-            message: copy.main.studioRpc.studioChatBackend.readingWhatFillsAChats,
+            message: words.readingWhatFillsAChats,
           }
         )
       } catch (error) {
@@ -371,36 +224,19 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
     },
     ...(deps.exportSource
       ? {
-          async exportSource(chat: { workspaceId: string; agentId: string }) {
-            try {
-              return await deps.exportSource!(chat)
-            } catch (error) {
-              return failed(error)
-            }
-          },
+          exportSource: (chat: { workspaceId: string; agentId: string }) => answered(() => deps.exportSource!(chat)),
         }
       : {}),
     ...(handlers.terminalHandoff
       ? {
-          async terminalHandoff(input: Parameters<NonNullable<StudioChatBackend['terminalHandoff']>>[0]) {
-            try {
-              return await handlers.terminalHandoff!(input)
-            } catch (error) {
-              return failed(error)
-            }
-          },
+          terminalHandoff: (input: Parameters<NonNullable<StudioChatBackend['terminalHandoff']>>[0]) =>
+            answered(() => handlers.terminalHandoff!(input)),
         }
       : {}),
-    async threads(input) {
-      try {
-        return (
-          (await handlers.listThreads?.(input)) ??
-          unavailable(copy.main.studioRpc.studioChatBackend.conversationHistoryIsUnavailable)
-        )
-      } catch (error) {
-        return failed(error)
-      }
-    },
+    threads: (input) =>
+      answered(
+        async () => (await handlers.listThreads?.(input)) ?? unavailable(words.conversationHistoryIsUnavailable),
+      ),
     async searchHistory(slot, input) {
       // As the IPC keys a window's searches: by who asked and the request id.
       const key = `${slot}:${input.requestId ?? `search-${++searchCount}`}`
@@ -410,7 +246,7 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
       try {
         return (
           (await handlers.searchThreads?.(input, { signal: controller.signal })) ??
-          unavailable(copy.main.studioRpc.studioChatBackend.conversationSearchIsUnavailable)
+          unavailable(words.conversationSearchIsUnavailable)
         )
       } catch (error) {
         return failed(error)
@@ -428,58 +264,23 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
           historySearches.delete(key)
         }
     },
-    async approvalRules() {
-      try {
-        return (
-          (await handlers.listApprovalRules?.()) ??
-          unavailable(copy.main.studioRpc.studioChatBackend.permissionRulesIsUnavailable)
-        )
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async revokeApprovalRule(ruleId) {
-      try {
-        return (
-          (await handlers.revokeApprovalRule?.(ruleId)) ??
-          unavailable(copy.main.studioRpc.studioChatBackend.permissionRulesIsUnavailable)
-        )
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async signIn(input) {
-      const parsed = parseProviderInput(input)
-      if (!parsed.ok) return parsed
-      try {
-        return (
+    approvalRules: () =>
+      answered(async () => (await handlers.listApprovalRules?.()) ?? unavailable(words.permissionRulesIsUnavailable)),
+    revokeApprovalRule: (ruleId) =>
+      answered(
+        async () => (await handlers.revokeApprovalRule?.(ruleId)) ?? unavailable(words.permissionRulesIsUnavailable),
+      ),
+    signIn: async (input) =>
+      answeredFor(
+        parseProviderInput(input),
+        async ({ providerId }) =>
           (await handlers.resolveSignIn?.({
-            providerId: parsed.input.providerId,
+            providerId,
             ...(input.cliRuntimes ? { cliRuntimes: input.cliRuntimes as ConversationCliRuntimeOverrides } : {}),
-          })) ?? unavailable(copy.main.studioRpc.studioChatBackend.signingAProviderInIs)
-        )
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async setSecret(input) {
-      const parsed = parseSecretSetInput(input)
-      if (!parsed.ok) return parsed
-      try {
-        return await handlers.setSecret(parsed.input)
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async clearSecret(input) {
-      const parsed = parseProviderInput(input)
-      if (!parsed.ok) return parsed
-      try {
-        return await handlers.clearSecret(parsed.input)
-      } catch (error) {
-        return failed(error)
-      }
-    },
+          })) ?? unavailable(words.signingAProviderInIs),
+      ),
+    setSecret: async (input) => answeredFor(parseSecretSetInput(input), (secret) => handlers.setSecret(secret)),
+    clearSecret: async (input) => answeredFor(parseProviderInput(input), (provider) => handlers.clearSecret(provider)),
     onLifecycleEvent: (listener) => handlers.onLifecycleEvent(listener),
     ...(deps.onListChanged ? { onListChanged: deps.onListChanged } : {}),
     ...(deps.onAttention ? { onAttention: deps.onAttention } : {}),

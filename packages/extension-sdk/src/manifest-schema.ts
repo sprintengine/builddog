@@ -5,6 +5,8 @@
 // the least that does the job: strings, booleans, one literal, arrays and
 // strict objects. Pure (no Node or DOM APIs).
 
+import { isRecord } from './values.js'
+
 export type ManifestIssue = { path: string; message: string }
 
 /** Who may carry a field or a contribution point, least first. */
@@ -76,7 +78,7 @@ function jsonDataProblem(value: unknown, depth = 0): string | null {
     }
     return null
   }
-  if (isPlainObject(value)) {
+  if (isRecord(value)) {
     for (const [key, item] of Object.entries(value)) {
       if (FORBIDDEN_KEYS.has(key)) return `holds the reserved name "${key}".`
       const problem = jsonDataProblem(item, depth + 1)
@@ -102,10 +104,6 @@ export type FieldSpec = {
 }
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
-
-export function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function join(path: string, key: string | number): string {
   if (typeof key === 'number') return `${path}[${key}]`
@@ -189,7 +187,7 @@ export function validateNode(node: SchemaNode, value: unknown, path: string, iss
       }
       return undefined
     case 'jsonSchema': {
-      if (!isPlainObject(value)) {
+      if (!isRecord(value)) {
         issues.push({ path, message: 'must be a JSON Schema object.' })
         return undefined
       }
@@ -202,7 +200,7 @@ export function validateNode(node: SchemaNode, value: unknown, path: string, iss
         issues.push({ path, message: 'must describe an object: `"type": "object"`.' })
         return undefined
       }
-      if (value.properties !== undefined && !isPlainObject(value.properties)) {
+      if (value.properties !== undefined && !isRecord(value.properties)) {
         issues.push({ path: join(path, 'properties'), message: 'must be an object of property name to schema.' })
         return undefined
       }
@@ -247,7 +245,7 @@ export function validateNode(node: SchemaNode, value: unknown, path: string, iss
       return out
     }
     case 'object': {
-      if (!isPlainObject(value)) {
+      if (!isRecord(value)) {
         issues.push({ path, message: 'must be an object.' })
         return undefined
       }
@@ -422,7 +420,7 @@ export function readNodeTolerant(node: SchemaNode, value: unknown): unknown {
       return out
     }
     case 'object': {
-      if (!isPlainObject(value)) return undefined
+      if (!isRecord(value)) return undefined
       const out: Record<string, unknown> = {}
       for (const [key, field] of Object.entries(node.fields)) {
         const present = Object.hasOwn(value, key) && value[key] !== undefined

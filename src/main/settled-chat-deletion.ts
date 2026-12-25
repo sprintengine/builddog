@@ -17,6 +17,7 @@ import { insideAny, pathSpellings } from './agent-worktree-keep-checks'
 import { conversationStorageSegment } from './conversation-index'
 import { workspaceStorePath } from './workspace-store'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 /**
  * Deleting a settled chat for good: the one way to be rid of a chat now that
@@ -288,7 +289,7 @@ export function createSettledChatDeletion(deps: SettledChatDeletionDeps) {
       try {
         await deps.removeConversationStorage(folder.root, folder.path)
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
+        const message = errorMessage(error)
         return { workspaceId, ok: false, message: copy.main.settledChatDeletion.itsHistoryFolderWasNot(message) }
       }
     }
@@ -326,7 +327,7 @@ export function createSettledChatDeletion(deps: SettledChatDeletionDeps) {
       try {
         outcomes.push(await deleteOne(workspaceId))
       } catch (error) {
-        outcomes.push({ workspaceId, ok: false, message: error instanceof Error ? error.message : String(error) })
+        outcomes.push({ workspaceId, ok: false, message: errorMessage(error) })
       }
     }
     return outcomes

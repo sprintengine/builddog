@@ -13,6 +13,7 @@ import { RESIDENT_FIRST_LOOK } from '../../shared/residents'
 import { writeFileAtomic } from '../platform/atomic-file'
 import type { KeptChatLeave } from './chat-tools'
 import type { KeptResidentKey } from './key-tools'
+import { errorMessage } from '../../shared/errors'
 
 // The desktop's record of the person's long-lived agents: `residents.json` in
 // the server's data directory (docs/design/long-lived-agents.md). The desktop
@@ -149,8 +150,6 @@ function readRoutine(value: unknown): ResidentRoutine | null {
   }
 }
 
-const describe = (error: unknown): string => (error instanceof Error ? error.message : String(error))
-
 export async function openResidentsStore(path: string, log: (message: string) => void): Promise<ResidentsStore> {
   const record: ResidentsRecord = { residents: [], routines: [], forget: [], environmentId: null }
   const damaged = `${path}.damaged`
@@ -175,11 +174,11 @@ export async function openResidentsStore(path: string, log: (message: string) =>
     }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-      log(`The long-lived agents' records could not be read, and are kept as ${damaged}: ${describe(error)}`)
+      log(`The long-lived agents' records could not be read, and are kept as ${damaged}: ${errorMessage(error)}`)
       try {
         await rename(path, damaged)
       } catch (moving) {
-        log(`The damaged file could not be moved: ${describe(moving)}`)
+        log(`The damaged file could not be moved: ${errorMessage(moving)}`)
       }
     }
   }
@@ -192,7 +191,7 @@ export async function openResidentsStore(path: string, log: (message: string) =>
           await mkdir(dirname(path), { recursive: true })
           await writeFileAtomic(path, JSON.stringify({ v: 1, ...record }), { mode: 0o600 })
         })
-        .catch((error: unknown) => log(`The long-lived agents' records could not be written: ${describe(error)}`))
+        .catch((error: unknown) => log(`The long-lived agents' records could not be written: ${errorMessage(error)}`))
     },
     settled: () => writing,
   }

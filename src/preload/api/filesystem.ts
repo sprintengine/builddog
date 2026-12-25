@@ -1,19 +1,9 @@
 import { webUtils } from 'electron'
-import { ipc as ipcRenderer } from '../ipc-router'
-import type {
-  DiagnosticLogEntry,
-  DiagnosticLogInput,
-  ElectronApi,
-  FolderOpenRequest,
-  FolderOpenResult,
-  FolderOpenTargetAvailability,
-  ProcessMetricsSnapshot,
-} from '../../shared/electron-api'
-import type { AttachedFileBytes, AttachedFilePreview } from '../../shared/attached-files'
-import type { AppMenuBarId } from '../../shared/app-menu-bar'
+import { ipc } from '../ipc-router'
+import type { ElectronApi } from '../../shared/electron-api'
 
 export const filesystemApi = {
-  getPathForFile: (file: unknown): string => {
+  getPathForFile: (file) => {
     try {
       return webUtils.getPathForFile(file as File)
     } catch {
@@ -22,68 +12,37 @@ export const filesystemApi = {
   },
   // The path is read here, off the person's own `File`, and only then told to
   // main: a renderer cannot hand main a path of its choosing to open later.
-  attachFile: (file: unknown): string => {
+  attachFile: (file) => {
     let path = ''
     try {
       path = webUtils.getPathForFile(file as File)
     } catch {
       return ''
     }
-    if (path) void ipcRenderer.invoke('attached-files:register', path).catch(() => undefined)
+    if (path) void ipc.invoke('attached-files:register', path).catch(() => undefined)
     return path
   },
-  attachPastedText: (text: string): Promise<string> => ipcRenderer.invoke('attached-files:paste-text', text),
-  previewAttachedFile: (path: string): Promise<AttachedFilePreview> =>
-    ipcRenderer.invoke('attached-files:preview', path),
-  openAttachedFile: (path: string): Promise<void> => ipcRenderer.invoke('attached-files:open', path),
-  readAttachedFile: (path: string): Promise<AttachedFileBytes> => ipcRenderer.invoke('attached-files:read', path),
+  attachPastedText: (text) => ipc.invoke('attached-files:paste-text', text),
+  previewAttachedFile: (path) => ipc.invoke('attached-files:preview', path),
+  openAttachedFile: (path) => ipc.invoke('attached-files:open', path),
+  readAttachedFile: (path) => ipc.invoke('attached-files:read', path),
   // A desktop window reads a dropped file's own path; only a browser uploads.
-  uploadFiles: async (): Promise<string[]> => {
+  uploadFiles: async () => {
     // not-copy: only desktop code that wrongly calls the web client's upload can raise this
     throw new Error('Uploading is the web client’s; a desktop window reads a dropped file by its path.')
   },
-  logDiagnostic: (input: DiagnosticLogInput): Promise<DiagnosticLogEntry> =>
-    ipcRenderer.invoke('diagnostics:log', input),
-  openDiagnosticsLogsFolder: (): Promise<{ opened: true; path: string }> =>
-    ipcRenderer.invoke('diagnostics:open-logs-folder'),
-  diagnosticsGetProcessMetrics: (): Promise<ProcessMetricsSnapshot> =>
-    ipcRenderer.invoke('diagnostics:get-process-metrics'),
-  diagnosticsOpenWindow: (): Promise<void> => ipcRenderer.invoke('diagnostics:open-window'),
-  openImageAttachment: (input: { mediaType: string; dataBase64: string; name?: string }): Promise<void> =>
-    ipcRenderer.invoke('fs:open-image-attachment', input),
-  showItemInFolder: (targetPath: string) => ipcRenderer.invoke('fs:show-item-in-folder', targetPath),
-  startFileDrag: (paths: string[]): Promise<boolean> => ipcRenderer.invoke('fs:start-drag', paths),
-  openHtmlFileInBrowser: (targetPath: string) => ipcRenderer.invoke('fs:open-html-file-in-browser', targetPath),
-  listFolderOpenTargets: (): Promise<FolderOpenTargetAvailability[]> => ipcRenderer.invoke('fs:folder-open-targets'),
-  openFolderInTarget: (request: FolderOpenRequest): Promise<FolderOpenResult> =>
-    ipcRenderer.invoke('fs:open-folder-in-target', request),
-  openDir: (options?: { defaultPath?: string }) => ipcRenderer.invoke('fs:dialog:opendir', options),
-  openProjectIconFile: (options?: { defaultPath?: string }) =>
-    ipcRenderer.invoke('fs:dialog:open-project-icon', options),
-  openFileDialog: (options?: { defaultPath?: string }) => ipcRenderer.invoke('fs:dialog:open-file', options),
-  showMenubarMenu: (menuId: AppMenuBarId, position?: { x?: number; y?: number }) =>
-    ipcRenderer.invoke('app:show-menubar-menu', menuId, position),
-} satisfies Pick<
-  ElectronApi,
-  | 'getPathForFile'
-  | 'attachFile'
-  | 'attachPastedText'
-  | 'previewAttachedFile'
-  | 'openAttachedFile'
-  | 'readAttachedFile'
-  | 'uploadFiles'
-  | 'logDiagnostic'
-  | 'openDiagnosticsLogsFolder'
-  | 'diagnosticsGetProcessMetrics'
-  | 'diagnosticsOpenWindow'
-  | 'openImageAttachment'
-  | 'showItemInFolder'
-  | 'startFileDrag'
-  | 'openHtmlFileInBrowser'
-  | 'listFolderOpenTargets'
-  | 'openFolderInTarget'
-  | 'openDir'
-  | 'openProjectIconFile'
-  | 'openFileDialog'
-  | 'showMenubarMenu'
->
+  logDiagnostic: (input) => ipc.invoke('diagnostics:log', input),
+  openDiagnosticsLogsFolder: () => ipc.invoke('diagnostics:open-logs-folder'),
+  diagnosticsGetProcessMetrics: () => ipc.invoke('diagnostics:get-process-metrics'),
+  diagnosticsOpenWindow: () => ipc.invoke('diagnostics:open-window'),
+  openImageAttachment: (input) => ipc.invoke('fs:open-image-attachment', input),
+  showItemInFolder: (targetPath) => ipc.invoke('fs:show-item-in-folder', targetPath),
+  startFileDrag: (paths) => ipc.invoke('fs:start-drag', paths),
+  openHtmlFileInBrowser: (targetPath) => ipc.invoke('fs:open-html-file-in-browser', targetPath),
+  listFolderOpenTargets: () => ipc.invoke('fs:folder-open-targets'),
+  openFolderInTarget: (request) => ipc.invoke('fs:open-folder-in-target', request),
+  openDir: (options) => ipc.invoke('fs:dialog:opendir', options),
+  openProjectIconFile: (options) => ipc.invoke('fs:dialog:open-project-icon', options),
+  openFileDialog: (options) => ipc.invoke('fs:dialog:open-file', options),
+  showMenubarMenu: (menuId, position) => ipc.invoke('app:show-menubar-menu', menuId, position),
+} satisfies Partial<ElectronApi>

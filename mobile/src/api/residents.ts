@@ -19,6 +19,7 @@ import {
 } from "../../../packages/studio-protocol/src/public";
 import type { StudioClient } from "../../../packages/client-runtime/src/public";
 import { createDesktopConversationsApi, type ConversationThread } from "./desktopConversations";
+import { newCommandId } from "./commandId";
 import {
   desktopStudio,
   desktopWelcome,
@@ -38,11 +39,6 @@ import { copy } from "../../../src/shared/copy";
 // desktop (`residents.*`). Their chats and their browser are on the server in
 // the container that they share, which the desktop carries the phone to as it
 // does for any chat container (`DesktopTarget.container`).
-
-/** An id for one command, so that a desktop carries it out once. */
-function commandId(): string {
-  return globalThis.crypto?.randomUUID?.() ?? `phone-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-}
 
 /**
  * Whether a desktop, by its welcome, serves its agents to this pairing. They
@@ -236,7 +232,7 @@ export type ResidentsApi = {
 export function createResidentsApi(target: DesktopTarget, options: DesktopStudioOptions = {}): ResidentsApi {
   const studio = studioTargetOf(target);
   const rpc = async () => (await desktopStudio(studio, options)).rpc;
-  const command = <P extends object>(params: P) => ({ ...params, commandId: commandId() });
+  const command = <P extends object>(params: P) => ({ ...params, commandId: newCommandId() });
   return {
     create: (choice) => answered(async () => (await (await rpc())["residents.create"](command(choice))).resident),
     update: (id, choice) =>

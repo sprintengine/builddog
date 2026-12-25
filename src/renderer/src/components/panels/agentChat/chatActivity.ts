@@ -107,29 +107,20 @@ export function deriveChatActivity(entries: readonly TranscriptEntry[]): ChatAct
       if (entry.seq !== undefined) turnSeq = entry.seq
       // Studio's own notices carry no pictures the person chose.
       if (entry.origin?.kind === 'studio') continue
-      const live = entry.attachments ?? []
       // A bubble with its live send behind it draws that; replayed, the
       // transcript's references. Never both: they are the same pictures.
-      if (live.length)
-        for (const attachment of live)
-          images.push({
-            key: `attachment:${attachment.id}`,
-            from: 'you',
-            ...(turnSeq !== undefined ? { turnSeq } : {}),
-            ...(entry.createdAt !== undefined ? { at: entry.createdAt } : {}),
-            caption: attachment.name ?? copy.panels.agentChat.chatActivity.attachedPicture,
-            source: { kind: 'attachment', attachment },
-          })
-      else
-        for (const attachment of entry.storedAttachments ?? [])
-          images.push({
-            key: `attachment:${attachment.id}`,
-            from: 'you',
-            ...(turnSeq !== undefined ? { turnSeq } : {}),
-            ...(entry.createdAt !== undefined ? { at: entry.createdAt } : {}),
-            caption: attachment.name ?? copy.panels.agentChat.chatActivity.attachedPicture,
-            source: { kind: 'stored', attachment },
-          })
+      const sources: Extract<ChatImageSource, { kind: 'attachment' | 'stored' }>[] = entry.attachments?.length
+        ? entry.attachments.map((attachment) => ({ kind: 'attachment', attachment }))
+        : (entry.storedAttachments ?? []).map((attachment) => ({ kind: 'stored', attachment }))
+      for (const source of sources)
+        images.push({
+          key: `attachment:${source.attachment.id}`,
+          from: 'you',
+          ...(turnSeq !== undefined ? { turnSeq } : {}),
+          ...(entry.createdAt !== undefined ? { at: entry.createdAt } : {}),
+          caption: source.attachment.name ?? copy.panels.agentChat.chatActivity.attachedPicture,
+          source,
+        })
       continue
     }
     if (entry.kind !== 'tool') continue

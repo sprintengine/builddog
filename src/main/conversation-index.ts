@@ -49,12 +49,11 @@ export const conversationStorageSegment = (value: string) => {
   const encoded = encodeURIComponent(value.trim().replace(/[\\/]/g, '-'))
   return encoded === '.' || encoded === '..' ? encoded.replace(/\./g, '%2E') : encoded
 }
-const segment = conversationStorageSegment
 const directory = (key: ConversationWorkspaceKey) =>
-  workspaceStorePath(key.workspaceRoot, 'conversations', segment(key.workspaceId))
+  workspaceStorePath(key.workspaceRoot, 'conversations', conversationStorageSegment(key.workspaceId))
 /** Where builds before the database kept an agent's transcript: still the name its log goes by (`chatLogKey`). */
 export const conversationIndexTranscriptPath = (key: ConversationKey) =>
-  join(directory(key), `${segment(key.agentId)}.jsonl`)
+  join(directory(key), `${conversationStorageSegment(key.agentId)}.jsonl`)
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
 
 const FOLD_ROWS = 512
@@ -99,7 +98,7 @@ export class ConversationIndex {
     return this.serialized(key, async () => {
       const path = conversationIndexTranscriptPath(key)
       await this.hooks.flush?.(path)
-      const log = `${chatOf(key)}/${segment(key.agentId)}`
+      const log = `${chatOf(key)}/${conversationStorageSegment(key.agentId)}`
       await this.catchUp(key, log)
       const row = await this.database.get<{ thread: string | null }>(
         'SELECT thread FROM chat_threads WHERE log_key = ?',

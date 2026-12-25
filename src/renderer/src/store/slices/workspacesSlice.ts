@@ -47,8 +47,11 @@ import { changeLocalChat, restLocalChat } from '../localChatRecord'
 import { showToast } from '../toastStore'
 import type { MeshConversationChange } from '../../../../shared/tailnet-mesh'
 import { copy } from '../../../../shared/copy'
-import { releaseWorktreeEntriesOwnedBy } from './worktreesSlice'
+import { defaultAgent, defaultEditorState, pickWorkspaceAgentName } from './agentsSlice'
+import { defaultWorkspaceWorktreeState, releaseWorktreeEntriesOwnedBy } from './worktreesSlice'
 import {
+  getCurrentWorkspaceWindowIdForSlice,
+  PRIMARY_WORKSPACE_WINDOW_ID,
   workspaceSyncClient,
   type ChatViewOpenedApply,
   type ChatViewClosedApply,
@@ -65,7 +68,6 @@ import type {
   AgentId,
   AgentState,
   AppSettings,
-  EditorState,
   LayoutTemplate,
   GitPanelView,
   Workspace,
@@ -77,7 +79,6 @@ import type {
   WorkspaceId,
   WorkspaceWindowId,
   WorkspaceWindowState,
-  WorkspaceWorktreeState,
 } from '../../../../shared/workspace'
 import { deriveWorkspaceTitle, isDefaultWorkspaceName } from '../../../../shared/workspace-title'
 
@@ -99,20 +100,8 @@ function thisWindowSpeaksFor(state: WorkspacesSliceCarrier, workspaceId: Workspa
 }
 // TerminalSessionSnapshot is a global ambient type from src/renderer/src/env.d.ts.
 
-const PRIMARY_WORKSPACE_WINDOW_ID: WorkspaceWindowId = 'primary'
-
-// This renderer's own window id, derived from the URL like workspaceStore and
-// workspaceSyncClient. Used to decide whether a move targets this renderer's
-// window (refocus the moved workspace) or another window (keep global active on
-// the window this renderer displays). Guarded for the non-DOM test environment.
-export function getCurrentWorkspaceWindowIdForSlice(): WorkspaceWindowId {
-  if (typeof window === 'undefined') return PRIMARY_WORKSPACE_WINDOW_ID
-  try {
-    return new URL(window.location.href).searchParams.get('windowId')?.trim() || PRIMARY_WORKSPACE_WINDOW_ID
-  } catch {
-    return PRIMARY_WORKSPACE_WINDOW_ID
-  }
-}
+// Where the callers outside the store read this window's id.
+export { getCurrentWorkspaceWindowIdForSlice }
 
 /** Whether a record field still holds what a change set it to: its marks are compared by value. */
 function sameField(held: unknown, asked: unknown): boolean {
@@ -279,8 +268,14 @@ interface WorkspacesSliceActions {
    * stamp), or as on disk again (`null`). See `WorkspaceWorktree.reclaimedAt`.
    */
   setWorkspaceWorktreeReclaimed: (id: WorkspaceId, reclaimedAt: number | null) => void
+  /**
+   * Give a New chat that opened before its worktree was made the folder it
+   * runs in: the worktree with its marker, or the project itself with none.
+   */
   setWorkspaceChatFolder: (id: WorkspaceId, folderPath: string, worktree: WorkspaceWorktree | null) => void
+  /** Take a chat out of auto-settling (idle and merge alike), or put it back. */
   setWorkspaceAutoSettle: (id: WorkspaceId, enabled: boolean) => void
+  /** This chat's Auto compact: on, off, or `null` to follow the app-wide default. */
   setWorkspaceAutoCompact: (id: WorkspaceId, enabled: boolean | null) => void
   /**
    * Put a chat to sleep until `wakeAt`, or wake it now with `null`. The RECORD
@@ -364,8 +359,7 @@ interface WorkspacesSliceActions {
   clearGitCommitDraft: (id: WorkspaceId, scopeId: string) => void
   /**
    * Write one module's entry in a workspace's per-module state bag;
-   * null/undefined removes it. False when the workspace is unknown. Declared
-   * here AND on the WorkspaceStore interface (dual-declaration).
+   * null/undefined removes it. False when the workspace is unknown.
    */
   setWorkspaceModuleState: (workspaceId: WorkspaceId, moduleId: string, state: unknown) => boolean
   /**
@@ -382,20 +376,6 @@ interface WorkspacesSliceActions {
 }
 
 export type WorkspacesSlice = WorkspacesSliceState & WorkspacesSliceActions
-
-// Cross-slice helpers passed in by workspaceStore.ts. Each is the same module-
-// scope function used inline today; deferring its move to the matching slice
-// (agents/layout/run-state/worktrees). When those slices land, the deps
-// shrink. This explicit DI keeps workspacesSlice import-cycle-free.
-export interface WorkspacesSliceDependencies {
-  defaultAgent: (id: AgentId, name?: string) => AgentState
-  defaultEditorState: () => EditorState
-  defaultWorkspaceWorktreeState: () => WorkspaceWorktreeState
-  normalizeAgentState: (agent: AgentState) => AgentState
-  normalizeWorkspaceWorktreeState: (input: Partial<WorkspaceWorktreeState> | null | undefined) => WorkspaceWorktreeState
-  pickWorkspaceAgentName: (agents: Workspace['agents']) => string
-  isPathOrChild: (path: string, parentPath: string) => boolean
-}
 
 // activeGlobalSurface is owned by the settings slice but cleared here: activating
 // a workspace must return the card region from a door-routed full-page surface to
@@ -484,6 +464,39 @@ function ensureWorkspaceWindow(
   }
   state.workspaceWindows.push(windowState)
   return windowState
+}
+
+/** Put a chat's view in one window and take it out of every other. */
+function placeChatInWindow(
+  state: WorkspacesSliceCarrier,
+  chat: ChatViewKey,
+  windowId: WorkspaceWindowId,
+): WorkspaceWindowState {
+  const target = ensureWorkspaceWindow(state, windowId)
+  for (const windowState of state.workspaceWindows) {
+    if (windowState.id === windowId) continue
+    windowState.chats = windowState.chats.filter((key) => key !== chat)
+    if (windowState.activeChat === chat) windowState.activeChat = windowState.chats[0] ?? null
+  }
+  if (!target.chats.includes(chat)) target.chats.push(chat)
+  return target
+}
+
+/** Hand `chats` to the fallback window, which shows one if it showed none, and drop the closed window. */
+function closeWindowInto(
+  state: WorkspacesSliceCarrier,
+  windowId: WorkspaceWindowId,
+  fallbackWindowId: WorkspaceWindowId,
+  chats: readonly ChatViewKey[],
+): WorkspaceWindowState {
+  const shown = state.workspaceWindows.find((windowState) => windowState.id === windowId)?.activeChat
+  const fallback = ensureWorkspaceWindow(state, fallbackWindowId)
+  for (const key of chats) {
+    if (!fallback.chats.includes(key)) fallback.chats.push(key)
+  }
+  fallback.activeChat ??= shown && fallback.chats.includes(shown) ? shown : (fallback.chats[0] ?? null)
+  state.workspaceWindows = state.workspaceWindows.filter((windowState) => windowState.id !== windowId)
+  return fallback
 }
 
 function normalizeBounds(bounds: WorkspaceWindowState['bounds'] | null | undefined): WorkspaceWindowState['bounds'] {
@@ -687,12 +700,11 @@ function collectTemplateAgentTabs(layout: IJsonModel): Array<{ id: AgentId; name
 
 export function createWorkspacesSlice(
   set: WorkspacesSliceSet,
-  deps: WorkspacesSliceDependencies,
   // The current state, for the actions that have to DECIDE before they
   // write: a `set` whose draft goes untouched still notifies every
   // subscriber through this store's middleware, and a refused agent move
   // tells its caller so.
-  getState: () => WorkspacesSliceCarrier,
+  getState: () => WorkspacesSliceCarrier & Pick<WorkspacesSliceActions, 'removeWorkspace'>,
 ): WorkspacesSlice {
   // A hand gesture on a chat's rest, already applied here, is asked of the
   // chat's Studio (`conversation.settle` / `conversation.snooze`, over the
@@ -732,6 +744,24 @@ export function createWorkspacesSlice(
           description: answer.message,
         })
     })
+  }
+  // Name a chat and lock the name: a hand-typed one is final, and auto-titling
+  // must never overwrite it, even when it is the name the chat already had.
+  // `nameFor` refuses with null or an empty name. Returns the name it gave.
+  const nameChat = (id: WorkspaceId, nameFor: (ws: Workspace) => string | null): string | null => {
+    let named: string | null = null
+    let before: Pick<Workspace, 'name' | 'titleLocked'> = { name: '' }
+    set((state) => {
+      const ws = state.workspaces.find((w) => w.id === id)
+      const name = ws && nameFor(ws)
+      if (!name) return
+      before = { name: ws.name, titleLocked: ws.titleLocked }
+      ws.name = name
+      ws.titleLocked = true
+      named = name
+    })
+    if (named !== null) askChatChange(id, { kind: 'rename', name: named }, { name: named, titleLocked: true }, before)
+    return named
   }
   const adoptRest = (workspaceId: WorkspaceId, rest: WorkspaceLifecycleSnapshot): void => {
     const { settledAt, settledOverride, snoozedUntil } = rest
@@ -825,8 +855,6 @@ export function createWorkspacesSlice(
         windowState.displayId = typeof placement.displayId === 'number' ? placement.displayId : null
         windowState.lastFocusedAt = Date.now()
       })
-      // Local state is the functional path; storage-event sync still mirrors it
-      // to other windows as rollback. Also broadcast the placement through main.
       // Callers pass only their own window id, and these calls already arrive
       // pre-debounced by the 250 ms window placement debounce in
       // window-factory.ts/window-ipc.ts, so dispatch frequency stays bounded.
@@ -846,25 +874,10 @@ export function createWorkspacesSlice(
         const closing = state.workspaceWindows.find((windowState) => windowState.id === windowId)
         if (!closing) return
         resolvedFallbackWindowId = fallbackWindowId ?? state.primaryWorkspaceWindowId
-        const target = ensureWorkspaceWindow(
-          state,
-          resolvedFallbackWindowId,
-          resolvedFallbackWindowId !== state.primaryWorkspaceWindowId ? 'detached' : 'primary',
-        )
-        for (const key of closing.chats) {
-          if (!target.chats.includes(key)) target.chats.push(key)
-        }
-        if (!target.activeChat && target.chats.length > 0) {
-          target.activeChat =
-            closing.activeChat && target.chats.includes(closing.activeChat)
-              ? closing.activeChat
-              : (target.chats[0] ?? null)
-        }
-        state.workspaceWindows = state.workspaceWindows.filter((windowState) => windowState.id !== windowId)
+        closeWindowInto(state, windowId, resolvedFallbackWindowId, closing.chats)
         normalizeWindowAssignments(state)
       })
-      // Broadcast the detached-window close through main (functional path stays
-      // local + storage-event rollback). Only dispatch when a close actually
+      // Broadcast the detached-window close through main. Only when a close actually
       // happened: a non-existent or primary window short-circuits above.
       if (resolvedFallbackWindowId) {
         void workspaceSyncClient.dispatchCloseWorkspaceWindow(windowId, resolvedFallbackWindowId)
@@ -881,17 +894,7 @@ export function createWorkspacesSlice(
       set((state) => {
         const chat = chatViewOfWorkspace(state, workspaceId)?.key
         if (!chat) return
-        const target = ensureWorkspaceWindow(
-          state,
-          targetWindowId,
-          targetWindowId === state.primaryWorkspaceWindowId ? 'primary' : 'detached',
-        )
-        for (const windowState of state.workspaceWindows) {
-          if (windowState.id === targetWindowId) continue
-          windowState.chats = windowState.chats.filter((key) => key !== chat)
-          if (windowState.activeChat === chat) windowState.activeChat = windowState.chats[0] ?? null
-        }
-        if (!target.chats.includes(chat)) target.chats.push(chat)
+        const target = placeChatInWindow(state, chat, targetWindowId)
         target.activeChat = chat
         target.lastFocusedAt = Date.now()
         const currentWindowId = getCurrentWorkspaceWindowIdForSlice()
@@ -983,30 +986,16 @@ export function createWorkspacesSlice(
     // Applies an accepted/broadcast moved_to_window event without re-dispatching.
     // Only claims this renderer's active chat when this renderer owns the
     // destination window.
-    applyWorkspaceMovedEvent: ({ chat, fromWindowId, toWindowId, makeActive, createdAt, isCurrentWindowTarget }) =>
+    applyWorkspaceMovedEvent: ({ chat, toWindowId, makeActive, createdAt, isCurrentWindowTarget }) =>
       set((state) => {
         if (!chatViewByKey(state, chat)) return
-        const target = ensureWorkspaceWindow(
-          state,
-          toWindowId,
-          toWindowId === state.primaryWorkspaceWindowId ? 'primary' : 'detached',
-        )
-        for (const windowState of state.workspaceWindows) {
-          if (windowState.id === toWindowId) continue
-          windowState.chats = windowState.chats.filter((key) => key !== chat)
-          if (windowState.activeChat === chat) windowState.activeChat = windowState.chats[0] ?? null
-        }
-        if (!target.chats.includes(chat)) target.chats.push(chat)
+        const target = placeChatInWindow(state, chat, toWindowId)
         if (makeActive) {
           target.activeChat = chat
           if (Number.isFinite(createdAt)) target.lastFocusedAt = createdAt
           if (isCurrentWindowTarget) state.activeChat = chat
         } else if (!target.activeChat) {
           target.activeChat = target.chats[0] ?? null
-        }
-        if (fromWindowId && fromWindowId !== toWindowId) {
-          const source = state.workspaceWindows.find((windowState) => windowState.id === fromWindowId)
-          if (source && source.activeChat === chat) source.activeChat = source.chats[0] ?? null
         }
         normalizeWindowAssignments(state)
       }),
@@ -1023,24 +1012,8 @@ export function createWorkspacesSlice(
         const closing = state.workspaceWindows.find((windowState) => windowState.id === windowId)
         const routed = movedChats.length > 0 ? movedChats : (closing?.chats ?? [])
         if (!closing && routed.length === 0) return
-        const fallback = ensureWorkspaceWindow(
-          state,
-          fallbackWindowId,
-          fallbackWindowId !== state.primaryWorkspaceWindowId ? 'detached' : 'primary',
-        )
-        for (const key of routed) {
-          if (!fallback.chats.includes(key)) fallback.chats.push(key)
-        }
-        if (!fallback.activeChat && fallback.chats.length > 0) {
-          fallback.activeChat =
-            closing?.activeChat && fallback.chats.includes(closing.activeChat)
-              ? closing.activeChat
-              : (fallback.chats[0] ?? null)
-        }
+        const fallback = closeWindowInto(state, windowId, fallbackWindowId, routed)
         if (Number.isFinite(createdAt)) fallback.lastFocusedAt = createdAt
-        if (closing) {
-          state.workspaceWindows = state.workspaceWindows.filter((windowState) => windowState.id !== windowId)
-        }
         normalizeWindowAssignments(state)
       }),
 
@@ -1480,53 +1453,33 @@ export function createWorkspacesSlice(
 
     speaksForWorkspace: (id) => thisWindowSpeaksFor(getState(), id),
 
-    forgetFolder: (folderPath) =>
+    forgetFolder: (folderPath) => {
+      if (!folderPath) return
+      const key = projectFolderKey(folderPath)
+      // Matched on the project the workspace files under, not its own folder,
+      // so forgetting a project also takes its worktree chats with it. The
+      // forget dialog counts the group's rows and promises to close them; a
+      // surviving worktree row would re-found the header it just said goodbye to.
+      const forgotten = getState().workspaces.filter((ws) => {
+        const projectRoot = workspaceProjectRoot(ws)
+        return projectRoot !== null && projectFolderKey(projectRoot) === key
+      })
+      for (const ws of forgotten) getState().removeWorkspace(ws.id)
       set((state) => {
-        if (!folderPath) return
-        const normalize = projectFolderKey
-        const key = normalize(folderPath)
-        const before = state.workspaces
-        state.workspaces = state.workspaces.filter((ws) => {
-          // Matched on the project the workspace files under, not its own
-          // folder, so forgetting a project also takes its worktree chats with
-          // it. The forget dialog counts the group's rows and promises to close
-          // them; a surviving worktree row would re-found the header it just
-          // said goodbye to.
-          const projectRoot = workspaceProjectRoot(ws)
-          if (!projectRoot) return true
-          return normalize(projectRoot) !== key
-        })
-        dropViewsOfRemovedRecords(
-          state,
-          before.filter((ws) => !state.workspaces.includes(ws)),
-          windowAddressing(state),
-        )
-        fallBackFromRemovedActiveChat(state)
-        normalizeWindowAssignments(state)
         // Recents are bare paths with no marker to read, so a worktree path that
         // predates the project rule is recognised by the container convention
         // alone. Without this the forgotten project comes straight back in New
         // chat's picker as a project named after the worktree slug.
         state.appSettings.recentWorkspaceFolders = state.appSettings.recentWorkspaceFolders.filter(
-          (folder) => normalize(workspaceProjectRootOf({ folderPath: folder }) ?? folder) !== key,
+          (folder) => projectFolderKey(workspaceProjectRootOf({ folderPath: folder }) ?? folder) !== key,
         )
-        if (state.workspaces.length === 0) {
-          // forgetFolder is the second explicit removal path that can leave
-          // workspaces=[]. Mirror removeWorkspace's intent record so the
-          // empty-snapshot guard treats this as a valid intentional empty
-          // rather than a dangerous wipe.
-          state.workspaceRegistryEmptyState = {
-            reason: 'user_removed_all',
-            updatedAt: new Date().toISOString(),
-          }
-        }
-      }),
+      })
+    },
 
     addWorkspace: (template, options) => {
       let id = nanoid()
       // Captured so creation is broadcast through main as a workspace.created
-      // event. Local creation stays the functional path; storage-event sync is
-      // the rollback. Fire-and-forget after the synchronous set().
+      // event. Fire-and-forget after the synchronous set().
       let createdEventPayload: {
         workspace: Workspace & { layoutModel: IJsonModel }
         windowId: WorkspaceWindowId
@@ -1598,7 +1551,7 @@ export function createWorkspacesSlice(
             // distinctive name from a user-saved template survives.
             const templateName = agent.name && !isPlaceholderAgentName(agent.name) ? agent.name : undefined
             const base = {
-              ...deps.defaultAgent(agent.id, templateName ?? deps.pickWorkspaceAgentName(agents)),
+              ...defaultAgent(agent.id, templateName ?? pickWorkspaceAgentName(agents)),
               cli: templateAgentCli,
             }
             // The solo-chat template has a single agent tab; merge the seed patch
@@ -1634,7 +1587,7 @@ export function createWorkspacesSlice(
           ...(options?.worktree ? { worktree: options.worktree } : {}),
           templateId: template.id,
           agents,
-          worktreeState: deps.defaultWorkspaceWorktreeState(),
+          worktreeState: defaultWorkspaceWorktreeState(),
           createdAt: Date.now(),
         }
         // Its chat's view, keyed as this window can tell before the registry
@@ -1650,7 +1603,7 @@ export function createWorkspacesSlice(
         if (!chatViewByKey(state, chat)) {
           state.chatViews.push(
             windowChatView(made, {
-              editorState: deps.defaultEditorState(),
+              editorState: defaultEditorState(),
               fileExplorerState: defaultWorkspaceFileExplorerState(),
             }),
           )
@@ -1755,21 +1708,7 @@ export function createWorkspacesSlice(
     // converges on main's broadcast. The lock travels with the name — without
     // it the winning rename would still be auto-titled over.
     renameWorkspace: (id, name) => {
-      let accepted: string | null = null
-      let before: Pick<Workspace, 'name' | 'titleLocked'> | null = null
-      set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
-        if (!ws) return
-        before = { name: ws.name, titleLocked: ws.titleLocked }
-        ws.name = name.trim() || ws.name
-        // A hand-typed name is final: auto-titling must never overwrite it, and
-        // the lock is set even when the rename was a no-op (the user retyping
-        // the same name is still them settling on it).
-        ws.titleLocked = true
-        accepted = ws.name
-      })
-      if (accepted && before)
-        askChatChange(id, { kind: 'rename', name: accepted }, { name: accepted, titleLocked: true }, before)
+      nameChat(id, (ws) => name.trim() || ws.name)
     },
 
     // Name a still-default workspace after the first real prompt sent inside it.
@@ -1780,46 +1719,20 @@ export function createWorkspacesSlice(
     // Takes the raw prompt rather than a finished title so the derivation stays
     // in one place and a rejected prompt (an app-injected skill drop, filler)
     // leaves the workspace unlocked for the next one.
-    autoTitleWorkspaceFromPrompt: (id, prompt) => {
-      let accepted: string | null = null
-      let before: Pick<Workspace, 'name' | 'titleLocked'> | null = null
-      set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
-        if (!ws || ws.titleLocked) return
-        const title = deriveWorkspaceTitle(prompt)
-        if (!title) return
-        before = { name: ws.name, titleLocked: ws.titleLocked }
-        ws.name = title
-        ws.titleLocked = true
-        accepted = title
-      })
-      if (accepted && before)
-        askChatChange(id, { kind: 'rename', name: accepted }, { name: accepted, titleLocked: true }, before)
-      return accepted
-    },
+    autoTitleWorkspaceFromPrompt: (id, prompt) =>
+      nameChat(id, (ws) => (ws.titleLocked ? null : deriveWorkspaceTitle(prompt))),
 
     applyGeneratedWorkspaceTitle: (id, rawTitle, replacing) => {
       // The service guards its answer, but this is a public action, and the
       // two beside it (rename, auto-title) each refuse an empty name themselves.
       const title = rawTitle.trim()
-      if (!title) return false
-      let landed = false
-      let before: Pick<Workspace, 'name' | 'titleLocked'> | null = null
-      set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
-        if (!ws) return
+      const named = nameChat(id, (ws) => {
         // `titleLocked` is the one gate every other path uses for "still the
         // app's name"; a hand rename and an explicit name at birth both set it.
         const stillOurs = replacing !== null ? ws.name === replacing : !ws.titleLocked
-        if (!stillOurs || ws.name === title) return
-        before = { name: ws.name, titleLocked: ws.titleLocked }
-        ws.name = title
-        ws.titleLocked = true
-        landed = true
+        return stillOurs && ws.name !== title ? title : null
       })
-      if (landed && before)
-        askChatChange(id, { kind: 'rename', name: title }, { name: title, titleLocked: true }, before)
-      return landed
+      return named !== null
     },
 
     setActiveWorkspace: (id) => {
@@ -1855,29 +1768,31 @@ export function createWorkspacesSlice(
       if (opening) void openChatOfRecord(getState(), getCurrentWorkspaceWindowIdForSlice(), id, true)
     },
 
-    setFolderPath: (id, folderPath) =>
+    setFolderPath: (id, folderPath) => {
+      let changed = false
       set((state) => {
         const ws = state.workspaces.find((w) => w.id === id)
-        if (ws) {
-          const folderChanged = ws.folderPath !== folderPath
-          ws.folderPath = folderPath
-          ws.folderMissing = false
-          const view = folderChanged ? chatViewOfWorkspace(state, id) : undefined
-          if (view) {
-            // The new folder invalidates folder/repo-scoped view state: the file
-            // selection and the Git scope/commit drafts belong to the previous
-            // folder.
-            view.fileExplorerState = defaultWorkspaceFileExplorerState()
-            view.gitPanelState = undefined
-          }
-          if (folderPath) {
-            state.appSettings.recentWorkspaceFolders = normalizeRecentWorkspaceFolders(
-              [folderPath],
-              state.appSettings.recentWorkspaceFolders,
-            )
-          }
+        if (!ws) return
+        changed = ws.folderPath !== folderPath
+        ws.folderPath = folderPath
+        ws.folderMissing = false
+        const view = changed ? chatViewOfWorkspace(state, id) : undefined
+        if (view) {
+          // The new folder invalidates folder/repo-scoped view state: the file
+          // selection and the Git scope/commit drafts belong to the previous
+          // folder.
+          view.fileExplorerState = defaultWorkspaceFileExplorerState()
+          view.gitPanelState = undefined
         }
-      }),
+        if (folderPath) {
+          state.appSettings.recentWorkspaceFolders = normalizeRecentWorkspaceFolders(
+            [folderPath],
+            state.appSettings.recentWorkspaceFolders,
+          )
+        }
+      })
+      if (changed) void workspaceSyncClient.dispatchUpdateWorkspaceFields(id, { folderPath, folderMissing: false })
+    },
 
     setFolderMissing: (id, folderMissing) =>
       set((state) => {
@@ -2047,7 +1962,7 @@ export function createWorkspacesSlice(
         if (sourceEditor.activeFilePath === path) {
           sourceEditor.activeFilePath = sourceEditor.openFiles.at(-1)?.path ?? null
         }
-        if (!dest.editorState) dest.editorState = deps.defaultEditorState()
+        if (!dest.editorState) dest.editorState = defaultEditorState()
         const destEditor = dest.editorState
         const existing = destEditor.openFiles.findIndex((file) => file.path === path)
         if (existing !== -1) {

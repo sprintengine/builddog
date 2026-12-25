@@ -17,6 +17,7 @@ import type {
   ThirdPartyRendererEntryView,
 } from '../../../packages/studio-protocol/src/public'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 import { createBoundedCache } from './bounded-cache'
 import { EXTENSION_SURFACE_POINTS } from '../../shared/modules/third-party-manifest'
 import { resolveContainedEntry, sanitizeEntryMessage } from './entry-containment'
@@ -72,7 +73,7 @@ function resolveRendererEntries(installed: InstalledModule): RendererEntriesReso
     try {
       absolute = resolveContainedEntry(installed.moduleRoot, path, 'entry')
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = errorMessage(error)
       return {
         servable: false,
         view: { availability: 'error', message: sanitizeEntryMessage(message, READ_FAILURE_MESSAGE) },
@@ -172,14 +173,6 @@ export function surfaceGraphBuildCount(): number {
   return graphsBuilt
 }
 
-/**
- * One surface's entry and every module it imports, read now: an installed
- * extension's checked against the bytes it was verified with, a development
- * folder's as it is on disk (its approval is not bound to its code). Each
- * TypeScript or JSX file is transpiled as it is read (source-modules.ts),
- * unless the same bytes were transpiled before. Every file is read and
- * checked on every call, also when the graph built last time is used again.
- */
 /** Whether any folder on `path`'s way down from `root` is a symbolic link. */
 function throughLink(root: string, path: string): boolean {
   const segments = path.split('/')
@@ -191,6 +184,14 @@ function throughLink(root: string, path: string): boolean {
   return false
 }
 
+/**
+ * One surface's entry and every module it imports, read now: an installed
+ * extension's checked against the bytes it was verified with, a development
+ * folder's as it is on disk (its approval is not bound to its code). Each
+ * TypeScript or JSX file is transpiled as it is read (source-modules.ts),
+ * unless the same bytes were transpiled before. Every file is read and
+ * checked on every call, also when the graph built last time is used again.
+ */
 export async function readSurfaceModules(
   installed: InstalledModule,
   point: StudioExtensionSurfacePoint | 'hiddenPages',

@@ -30,7 +30,6 @@ export function SettingsRow({
   chevron = false,
   control,
   onPress,
-  tone = "default",
   accessibilityLabel,
   accessibilityHint,
 }: {
@@ -46,7 +45,6 @@ export function SettingsRow({
   /** A control that owns its own tap (a Toggle). Rows with one are not pressable. */
   control?: ReactNode;
   onPress?: () => void;
-  tone?: "default" | "danger";
   accessibilityLabel?: string;
   accessibilityHint?: string;
 }) {
@@ -60,7 +58,7 @@ export function SettingsRow({
         {/* Two lines, not one: a settings label is a sentence ("Steer while an
             agent works"), and a wrapped label reads where a clipped one
             does not. Short titles are unaffected. */}
-        <Text numberOfLines={2} style={[styles.title, tone === "danger" ? styles.danger : null]}>
+        <Text numberOfLines={2} style={styles.title}>
           {title}
         </Text>
         {meta ? (
@@ -213,9 +211,6 @@ const createStyles = (theme: Theme) => {
     meta: {
       ...typography.meta,
       color: colors.textMuted,
-    },
-    danger: {
-      color: colors.toneError,
     },
     value: {
       ...typography.body,

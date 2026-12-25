@@ -337,11 +337,11 @@ export type StreamInstallInput = {
   /** The server tree's payload digest, written in its marker. */
   serverDigest: string
   /**
-   * The pinned Node archive's digest the binary came from, written in the
-   * runtime's marker; or `{ shellVar }`, a variable the script set from
-   * `uname` (an SSH connect, which learns the target only as it runs).
+   * The shell variable holding the digest of the pinned Node archive the
+   * binary came from, written in the runtime's marker. The script sets it from
+   * `uname`: a connect learns the target only as it runs.
    */
-  nodeDigest: string | { shellVar: string }
+  nodeDigestVar: string
   /**
    * A shell word naming a server tree no prune may remove (an SSH machine's
    * previous tree while a failed update leaves it the one to fall back to).
@@ -360,11 +360,8 @@ export function streamInstallLines(input: StreamInstallInput & { beforeUnpack?: 
   // not-copy: This label only goes into an error that a programming mistake raises (see plainToken).
   const id = plainToken(input.stageId, 'The stage id')
   const server = serverTreeName(input.appVersion)
-  // not-copy: These labels only go into an error that a programming mistake raises (see plainToken and hexToken).
-  const nodeDigest =
-    typeof input.nodeDigest === 'string'
-      ? `'${hexToken(input.nodeDigest, 'The Node digest')}'`
-      : `"$${plainToken(input.nodeDigest.shellVar, 'The digest variable')}"`
+  // not-copy: This label only goes into an error that a programming mistake raises (see plainToken).
+  const nodeDigestVar = plainToken(input.nodeDigestVar, 'The digest variable')
   // not-copy: This label only goes into an error that a programming mistake raises (see hexToken).
   const serverDigest = hexToken(input.serverDigest, 'The server digest')
   return [
@@ -390,7 +387,7 @@ export function streamInstallLines(input: StreamInstallInput & { beforeUnpack?: 
     `if [ -d "$stage/${NODE_RUNTIME_REL}" ]; then`,
     `  final="$base/${NODE_RUNTIME_REL}"`,
     ...checkLines('node', { stageVar: `$stage/${NODE_RUNTIME_REL}` }).map((line) => `  ${line}`),
-    `  printf '%s' ${nodeDigest} > "$stage/${NODE_RUNTIME_REL}/.ready" || fail marker`,
+    `  printf '%s' "$${nodeDigestVar}" > "$stage/${NODE_RUNTIME_REL}/.ready" || fail marker`,
     '  mkdir -p "$base/runtime" || fail mkdir',
     `  place "$stage/${NODE_RUNTIME_REL}" "$final" || fail "move runtime"`,
     ...pruneLines(PRUNE_GLOBS.node).map((line) => `  ${line}`),
@@ -411,22 +408,4 @@ export function streamInstallLines(input: StreamInstallInput & { beforeUnpack?: 
     'locked=0',
     `echo ${COMMITTED_MARKER}`,
   ]
-}
-
-/**
- * A whole install session on its own: wait for the client's `install` line
- * after `@@BUILDDOG_SEND`, then the archive. Any other line ends it
- * having changed nothing. An SSH connect embeds the same lines as one branch
- * of its decision (`ssh-connect-script.ts`).
- */
-export function buildStreamInstallScript(input: StreamInstallInput & { installDir?: string | null }): string {
-  return compoundScript([
-    'set -u',
-    `base=${remoteBase(input.installDir)}`,
-    ...posixInstallFunctions(),
-    `printf '%s\\n' '${SEND_MARKER}'`,
-    'IFS= read -r decision || exit 0',
-    '[ "$decision" = install ] || exit 0',
-    ...streamInstallLines(input),
-  ])
 }

@@ -29,7 +29,7 @@
 import { mkdir, readFile, rename, rm, unlink, writeFile } from 'fs/promises'
 import { join } from 'path'
 
-import type { ModuleSecretsError, ModuleSecretsRegistry, ModuleSecretsService } from '../../shared/modules/brokers'
+import type { ModuleSecretsError, ModuleSecretsRegistry } from '../../shared/modules/brokers'
 import { openSecret, sealSecret, type SecretCipher } from '../../server/platform/secret-cipher'
 import type { BrokerFetch } from './broker-http'
 import {
@@ -48,12 +48,6 @@ export type ModuleSecretsDeps = {
   cipher: SecretCipher | null
   /** Defaults to the global fetch. */
   fetch?: BrokerFetch
-}
-
-export type ModuleSecretsModuleRegistry = {
-  forModule(moduleId: string): ModuleSecretsService
-  /** The moduleId-first shape the `module-secrets.module-service` token carries. */
-  registry: ModuleSecretsRegistry
 }
 
 type Failure = { ok: false; code: ModuleSecretsError; message: string }
@@ -90,7 +84,8 @@ export async function deleteModuleSecrets(userDataDir: string, moduleId: string)
   await rm(secretsPath(userDataDir, moduleId), { force: true })
 }
 
-export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecretsModuleRegistry {
+/** The moduleId-first shape the `module-secrets.module-service` token carries. */
+export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecretsRegistry {
   const fetchImpl: BrokerFetch = deps.fetch ?? ((input, init) => fetch(input, init))
   // Writes to one module's file run one at a time, so two `set`s racing each
   // other both land instead of the second overwriting the first's read.
@@ -169,104 +164,83 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
     return next
   }
 
-  function forModule(moduleId: string): ModuleSecretsService {
-    return {
-      async set(name, value, options) {
-        const badName = invalidName(name)
-        if (badName) return badName
-        if (typeof value !== 'string')
-          throw new TypeError(copy.main.moduleHost.moduleSecrets.secretNeedsAStringValue(name))
-        const trimmed = value.trim()
-        if (!trimmed || trimmed.length > SECRET_VALUE_LIMIT || HEADER_VALUE_UNSAFE.test(trimmed)) {
-          throw new TypeError(copy.main.moduleHost.moduleSecrets.secretNeedsANonEmpty(name, SECRET_VALUE_LIMIT))
-        }
-        const requested: unknown = options?.allowedOrigins
-        if (!Array.isArray(requested) || requested.length === 0 || requested.length > MAX_ALLOWED_ORIGINS) {
+  return {
+    async set(moduleId, name, value, options) {
+      const badName = invalidName(name)
+      if (badName) return badName
+      if (typeof value !== 'string')
+        throw new TypeError(copy.main.moduleHost.moduleSecrets.secretNeedsAStringValue(name))
+      const trimmed = value.trim()
+      if (!trimmed || trimmed.length > SECRET_VALUE_LIMIT || HEADER_VALUE_UNSAFE.test(trimmed)) {
+        throw new TypeError(copy.main.moduleHost.moduleSecrets.secretNeedsANonEmpty(name, SECRET_VALUE_LIMIT))
+      }
+      const requested: unknown = options?.allowedOrigins
+      if (!Array.isArray(requested) || requested.length === 0 || requested.length > MAX_ALLOWED_ORIGINS) {
+        return failure(
+          'origin_not_allowed',
+          copy.main.moduleHost.moduleSecrets.secretNeeds1AllowedOrigins(name, MAX_ALLOWED_ORIGINS),
+        )
+      }
+      const allowedOrigins: string[] = []
+      for (const candidate of requested) {
+        const origin = normalizeAllowedOrigin(candidate)
+        if (!origin) {
           return failure(
             'origin_not_allowed',
-            copy.main.moduleHost.moduleSecrets.secretNeeds1AllowedOrigins(name, MAX_ALLOWED_ORIGINS),
+            copy.main.moduleHost.moduleSecrets.isNotAnHttpsOrigin(JSON.stringify(String(candidate)).slice(0, 200)),
           )
         }
-        const allowedOrigins: string[] = []
-        for (const candidate of requested) {
-          const origin = normalizeAllowedOrigin(candidate)
-          if (!origin) {
-            return failure(
-              'origin_not_allowed',
-              copy.main.moduleHost.moduleSecrets.isNotAnHttpsOrigin(JSON.stringify(String(candidate)).slice(0, 200)),
-            )
-          }
-          if (!allowedOrigins.includes(origin)) allowedOrigins.push(origin)
-        }
-        if (!encryptionAvailable()) return unavailable()
-        try {
-          await serialized(moduleId, async () => {
-            const record = await readRecord(moduleId)
-            record.secrets[name] = { value: trimmed, allowedOrigins }
-            await writeRecord(moduleId, record)
-          })
-        } catch {
-          return failure('storage_unavailable', copy.main.moduleHost.moduleSecrets.secretCouldNotBeStored(name))
-        }
-        return { ok: true }
-      },
+        if (!allowedOrigins.includes(origin)) allowedOrigins.push(origin)
+      }
+      if (!encryptionAvailable()) return unavailable()
+      try {
+        await serialized(moduleId, async () => {
+          const record = await readRecord(moduleId)
+          record.secrets[name] = { value: trimmed, allowedOrigins }
+          await writeRecord(moduleId, record)
+        })
+      } catch {
+        return failure('storage_unavailable', copy.main.moduleHost.moduleSecrets.secretCouldNotBeStored(name))
+      }
+      return { ok: true }
+    },
 
-      async has(name) {
-        if (invalidName(name)) return false
-        return Object.hasOwn((await readRecord(moduleId)).secrets, name)
-      },
+    async has(moduleId, name) {
+      if (invalidName(name)) return false
+      return Object.hasOwn((await readRecord(moduleId)).secrets, name)
+    },
 
-      async delete(name) {
-        const badName = invalidName(name)
-        if (badName) return badName
-        try {
-          await serialized(moduleId, async () => {
-            const record = await readRecord(moduleId)
-            if (!Object.hasOwn(record.secrets, name)) return
-            delete record.secrets[name]
-            await writeRecord(moduleId, record)
-          })
-        } catch {
-          return failure('storage_unavailable', copy.main.moduleHost.moduleSecrets.secretCouldNotBeRemoved(name))
-        }
-        return { ok: true }
-      },
+    async delete(moduleId, name) {
+      const badName = invalidName(name)
+      if (badName) return badName
+      try {
+        await serialized(moduleId, async () => {
+          const record = await readRecord(moduleId)
+          if (!Object.hasOwn(record.secrets, name)) return
+          delete record.secrets[name]
+          await writeRecord(moduleId, record)
+        })
+      } catch {
+        return failure('storage_unavailable', copy.main.moduleHost.moduleSecrets.secretCouldNotBeRemoved(name))
+      }
+      return { ok: true }
+    },
 
-      async fetchWithSecret(name, url, init) {
-        const badName = invalidName(name)
-        if (badName) return badName
-        const request = normalizeSecretRequest(init)
+    async fetchWithSecret(moduleId, name, url, init) {
+      const badName = invalidName(name)
+      if (badName) return badName
+      const request = normalizeSecretRequest(init)
 
-        const target = secretRequestTarget(url)
-        if (typeof target === 'string') return failure('origin_not_allowed', target)
+      const target = secretRequestTarget(url)
+      if (typeof target === 'string') return failure('origin_not_allowed', target)
 
-        if (!encryptionAvailable()) return unavailable()
-        const record = await readRecord(moduleId)
-        // Own names only: `constructor` or `toString` would otherwise read
-        // the object's inherited function as a stored secret.
-        const stored = Object.hasOwn(record.secrets, name) ? record.secrets[name] : undefined
-        if (!stored) return failure('not_set', copy.main.moduleHost.moduleSecrets.secretIsNotSet(name))
-        return sendWithSecret(fetchImpl, { name, ...stored }, target, request, MODULE_SECRET_RESPONSE_LIMIT_BYTES)
-      },
-    }
+      if (!encryptionAvailable()) return unavailable()
+      const record = await readRecord(moduleId)
+      // Own names only: `constructor` or `toString` would otherwise read
+      // the object's inherited function as a stored secret.
+      const stored = Object.hasOwn(record.secrets, name) ? record.secrets[name] : undefined
+      if (!stored) return failure('not_set', copy.main.moduleHost.moduleSecrets.secretIsNotSet(name))
+      return sendWithSecret(fetchImpl, { name, ...stored }, target, request, MODULE_SECRET_RESPONSE_LIMIT_BYTES)
+    },
   }
-
-  const services = new Map<string, ModuleSecretsService>()
-  const serviceFor = (moduleId: string): ModuleSecretsService => {
-    let service = services.get(moduleId)
-    if (!service) {
-      service = forModule(moduleId)
-      services.set(moduleId, service)
-    }
-    return service
-  }
-
-  const registry: ModuleSecretsRegistry = {
-    set: (moduleId, name, value, options) => serviceFor(moduleId).set(name, value, options),
-    has: (moduleId, name) => serviceFor(moduleId).has(name),
-    delete: (moduleId, name) => serviceFor(moduleId).delete(name),
-    fetchWithSecret: (moduleId, name, url, init) => serviceFor(moduleId).fetchWithSecret(name, url, init),
-  }
-
-  return { forModule: serviceFor, registry }
 }

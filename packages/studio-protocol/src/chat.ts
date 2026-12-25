@@ -1,3 +1,4 @@
+import { boolean, COMMAND_ID, id, integer, optional, record, text } from './checks.js'
 import {
   studioNoParams,
   studioParams,
@@ -470,28 +471,9 @@ export type StudioChatMethod = keyof StudioChatMethodMap
 // exists) is checked by the Studio against the same rules its own windows'
 // requests meet.
 
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
-function integer(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-}
-function text(value: unknown, max: number): value is string {
-  return typeof value === 'string' && value.length <= max
-}
-function optional<T>(value: unknown, check: (value: unknown) => value is T): boolean {
-  return value === undefined || check(value)
-}
-function boolean(value: unknown): value is boolean {
-  return typeof value === 'boolean'
-}
 function strings(value: unknown, max: number, each: (value: unknown) => boolean): value is string[] {
   return Array.isArray(value) && value.length <= max && value.every(each)
 }
-const COMMAND_ID = '"commandId" must be a string of 1 to 200 characters.'
 const SESSION_ID = '"sessionId" names the session.'
 const KEY = '"key" names the conversation: { workspaceId, agentId, workspaceRoot? }.'
 

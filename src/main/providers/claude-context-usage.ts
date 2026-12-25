@@ -4,6 +4,7 @@ import type {
   ConversationContextItem,
   ConversationContextMcpServer,
 } from '../../shared/conversation-runtime'
+import { isRecord } from '../../shared/records'
 
 // Claude Code's `/context` reading, as the SDK's `getContextUsage` answers it,
 // in the shape the composer strip's breakdown draws. Read loosely: the answer
@@ -27,7 +28,7 @@ export function contextBreakdownFromSdk(
   answer: unknown,
   { estimated, measuredAt }: { estimated: boolean; measuredAt: number },
 ): ConversationContextBreakdown | null {
-  if (!isObject(answer)) return null
+  if (!isRecord(answer)) return null
   const usedTokens = count(answer.totalTokens)
   // The window the reading's own percentage is of: the compaction window
   // where one applies, which is what fills up first.
@@ -62,7 +63,7 @@ export function contextBreakdownFromSdk(
   for (const server of mcpServers) server.tools.sort(heaviestFirst)
   mcpServers.sort(heaviestFirst)
 
-  const skillRows = isObject(answer.skills) ? list(answer.skills.skillFrontmatter) : []
+  const skillRows = isRecord(answer.skills) ? list(answer.skills.skillFrontmatter) : []
   const skills = items(skillRows, 'name', 'source')
   const memoryFiles = items(list(answer.memoryFiles), 'path', 'type')
   const agents = items(list(answer.agents), 'agentType', 'source')
@@ -110,12 +111,8 @@ function heaviestFirst(a: { name: string; tokens: number }, b: { name: string; t
   return b.tokens - a.tokens || a.name.localeCompare(b.name)
 }
 
-function isObject(value: unknown): value is Loose {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 function list(value: unknown): Loose[] {
-  return Array.isArray(value) ? value.filter(isObject) : []
+  return Array.isArray(value) ? value.filter(isRecord) : []
 }
 
 function text(value: unknown): string | null {

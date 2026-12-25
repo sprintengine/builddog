@@ -318,18 +318,20 @@ test('C, T and L pick the view, and Primary+Shift with a digit picks the range',
   expect(checked('Period')).toBe('30 days')
 })
 
-// Very last: once a server is seen to ignore the agent filter, the filter is not offered again.
-test('a server that counts every agent whatever it is asked is not offered the agent filter', async () => {
+// Very last: the pick outlives the dashboard for this session of the window.
+test('picking an agent asks for its figures alone, and the other agents stay on offer', async () => {
   Element.prototype.scrollIntoView ??= () => undefined
   const view = await mount()
-  const select = view.querySelector<HTMLButtonElement>('button[aria-label="Agent"]')
-  expect(select).not.toBeNull()
-  await act(async () => select!.click())
-  const option = [...document.querySelectorAll('[role="option"]')].find((entry) => entry.textContent === 'OpenCode')
-  expect(option).toBeDefined()
-  await act(async () => (option as HTMLElement).click())
-  expect(requests.some((request) => request.agents?.[0] === 'opencode')).toBe(true)
-  // The answer still named both agents, so the filter did nothing.
-  expect(view.querySelector('button[aria-label="Agent"]')).toBeNull()
-  expect(requests.at(-1)?.agents).toBeUndefined()
+  const select = () => view.querySelector<HTMLButtonElement>('button[aria-label="Agent"]')
+  await act(async () => select()!.click())
+  const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+  answer = { ok: true, report: { ...REPORT, agents: REPORT.agents.filter((entry) => entry.id === 'opencode') } }
+  await act(async () =>
+    options()
+      .find((entry) => entry.textContent === 'OpenCode')!
+      .click(),
+  )
+  expect(requests.at(-1)?.agents).toEqual(['opencode'])
+  await act(async () => select()!.click())
+  expect(options().map((entry) => entry.textContent)).toContain('Claude Code')
 })

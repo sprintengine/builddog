@@ -98,7 +98,7 @@ export function nextMcpRead(
 }
 
 /** What a sign-in answered: the page to sign in at, and whether the address it ends on can be sent back. */
-export type McpSignInAnswer =
+type McpSignInAnswer =
   | { ok: true; page: string | null; takesAddress: boolean }
   | { ok: false; message: string };
 

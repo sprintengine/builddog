@@ -14,7 +14,7 @@ const repoRoot = path.resolve(__dirname, "../../../..");
 const { cronFromEditorState, editorStateFromCron, switchTab } = require(
   path.join(buildRoot, "src/features/scheduled/scheduleEditor.js"),
 );
-const { DEFAULT_SCHEDULE_CRON, nextFreeTime, readPickedSchedule, readSchedule } = require(
+const { DEFAULT_SCHEDULE_CRON, nextFreeTime, readPickedSchedule, readSchedule, typedTime } = require(
   path.join(buildRoot, "src/features/scheduled/schedulePick.js"),
 );
 const {
@@ -49,6 +49,15 @@ test("the tabs write the everyday repeats, and read them back", () => {
   assert.equal(switchTab(weekdays, "cron").cronText, "0 9 * * 1,2,3,4,5");
   assert.equal(nextFreeTime([9 * 60]), 10 * 60);
   assert.equal(nextFreeTime([23 * 60, 0]), 60);
+});
+
+test("a time is read at each key, so closing the sheet mid-typing keeps it", () => {
+  const from = 21 * 60;
+  assert.equal(typedTime("3", from), 15 * 60, "a bare hour keeps the field's PM");
+  assert.equal(typedTime("3am", from), 3 * 60);
+  assert.equal(typedTime("10:", from), from, "half a time is no time yet");
+  assert.equal(typedTime("10:30", from), 22 * 60 + 30);
+  assert.equal(typedTime("", from), from);
 });
 
 test("a schedule reads as words and its next runs, or says what is wrong", () => {

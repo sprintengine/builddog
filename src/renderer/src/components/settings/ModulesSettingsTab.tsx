@@ -297,7 +297,6 @@ export function ModulesSettingsTab(): JSX.Element {
     setPage(null)
   }
   const catalogueState = useExtensionCatalogues(
-    true,
     far ? { api: far.catalogue, lifecycle: extensions.installFrom ? far.lifecycle : null } : null,
   )
   const catalogueApi = far?.catalogue ?? extensionCatalogueApi

@@ -513,3 +513,64 @@ test('an uninstall whose Settings values cannot be forgotten says so, and forget
   assert.equal(existsSync(join(root, 'local.notes')), false, 'its folder is gone all the same')
   assert.deepEqual(settings.get('local.notes'), { folder: 'inbox' }, 'what is still on disk is what is shown')
 })
+
+test('a development folder refused for its key is told so, not what is wrong with a folder whose name starts the same', async () => {
+  const dataDir = realpathSync(mkdtempSync(join(tmpdir(), 'module-lifecycle-')))
+  dirs.push(dataDir)
+  const work = realpathSync(mkdtempSync(join(tmpdir(), 'module-lifecycle-work-')))
+  dirs.push(work)
+  const lifecycle = createModuleLifecycle({
+    dataDir,
+    moduleRoot: () => join(dataDir, 'modules'),
+    view: () => null,
+    applyEnablement: async () => ({ ok: true }),
+    changed: () => undefined,
+    ...quiet(),
+  })
+  const notes = { manifest: extensionManifest({ id: 'notes' }) }
+  // The first holds the key; the second broke since it was registered.
+  const first = writeExtensionFolder(join(work, 'first'), notes)
+  const older = join(work, 'notes-old')
+  mkdirSync(older)
+  writeFileSync(join(older, 'extension.json'), 'not json')
+  await writeDevFolders(dataDir, [first, older])
+
+  const again = writeExtensionFolder(join(work, 'notes'), notes)
+  const answer = await lifecycle.devLoad(again)
+  assert.ok(!answer.ok)
+  assert.equal(answer.message, copy.main.modules.userModuleRegistry.isAlreadyTheDevelopmentFolder('local.notes', first))
+})
+
+test('an outside install’s question ends with its approval: the person’s own update later is not asked over', async () => {
+  const dataDir = realpathSync(mkdtempSync(join(tmpdir(), 'module-lifecycle-')))
+  keepTestApprovalsIn(dataDir)
+  dirs.push(dataDir)
+  const lifecycle = createModuleLifecycle({
+    dataDir,
+    moduleRoot: () => join(dataDir, 'modules'),
+    view: () => null,
+    applyEnablement: async () => ({ ok: true }),
+    changed: () => undefined,
+    ...quiet(),
+  })
+  const source = join(dataDir, 'source')
+  const notes = (permissions: string[]) => ({
+    manifest: extensionManifest({ id: 'notes', permissions }),
+    files: { 'dist/main.js': 'export {}' },
+  })
+  const listed = async () => (await lifecycle.installed()).modules[0]!
+
+  // An agent installs it, and the person approves.
+  await lifecycle.install(writeExtensionFolder(source, notes([])))
+  lifecycle.askReview('local.notes')
+  const waiting = await listed()
+  assert.equal(waiting.reviewAsked, true)
+  assert.ok(waiting.approval.state === 'pending')
+  assert.deepEqual(await lifecycle.approve('local.notes', waiting.approval.fingerprint), { ok: true })
+
+  // The person installs a version that asks for more.
+  await lifecycle.install(writeExtensionFolder(source, notes(['workspace:read'])))
+  const updated = await listed()
+  assert.equal(updated.approval.state, 'pending')
+  assert.equal(updated.reviewAsked, undefined)
+})

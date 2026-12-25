@@ -1,10 +1,9 @@
 import { useSyncExternalStore } from 'react'
-import { IconButton, Tooltip } from '../../ui'
-import { FOCUS_RING_CLASS } from '../../ui/tokens'
+import { CloseGlyph, IconButton, Tooltip } from '../../ui'
 import { NewChatIcon } from '../../AppIcons'
 import { listNewChatDrafts, newChatDraftTitle, subscribeNewChatDrafts } from '../agentComposer/newChatDraft'
-import { ProjectLine, ShelfFoldRow, type FlatProjectLine } from './rowParts'
-import { SELECTED_ROW_ACCENT, SELECTION_EDGE_CLASS } from './rowStyle'
+import { ProjectLine, ShelfFold, type FlatProjectLine } from './rowParts'
+import { activeRowClass, RESTING_ROW_CLASS, ROW_BOX_CLASS } from './rowStyle'
 import { copy } from '../../../../../shared/copy'
 
 // The sidebar's Drafts: the New chat drafts kept with something in them
@@ -36,43 +35,38 @@ export function DraftsSection({
   if (drafts.length === 0) return null
   return (
     <section role="group" className="relative pt-1" aria-label={copy.workspace.sidebar.draftsSection.drafts}>
-      <ShelfFoldRow
+      <ShelfFold
+        id={DRAFTS_SHELF_ID}
         label={copy.workspace.sidebar.draftsSection.drafts}
+        rowsLabel={copy.workspace.sidebar.draftsSection.drafts}
         count={drafts.length}
         expanded={expanded}
         flush
-        controlsId={DRAFTS_SHELF_ID}
         onToggle={onToggle}
-      />
-      <div
-        id={DRAFTS_SHELF_ID}
-        role="group"
-        aria-label={copy.workspace.sidebar.draftsSection.drafts}
-        hidden={!expanded}
       >
-        {expanded
-          ? drafts.map((entry) => (
-              <DraftRow
-                key={entry.id}
-                id={entry.id}
-                title={newChatDraftTitle(entry.draft)}
-                project={
-                  entry.draft.folderPath
-                    ? projectOf(entry.draft.folderPath)
-                    : {
-                        name: copy.workspace.sidebar.draftsSection.noProject,
-                        folderPath: null,
-                        color: null,
-                        unfiled: false,
-                      }
-                }
-                selected={openDraftId === entry.id}
-                onOpen={() => onOpen(entry.id)}
-                onDelete={() => onDelete(entry.id)}
-              />
-            ))
-          : null}
-      </div>
+        {() =>
+          drafts.map((entry) => (
+            <DraftRow
+              key={entry.id}
+              id={entry.id}
+              title={newChatDraftTitle(entry.draft)}
+              project={
+                entry.draft.folderPath
+                  ? projectOf(entry.draft.folderPath)
+                  : {
+                      name: copy.workspace.sidebar.draftsSection.noProject,
+                      folderPath: null,
+                      color: null,
+                      unfiled: false,
+                    }
+              }
+              selected={openDraftId === entry.id}
+              onOpen={() => onOpen(entry.id)}
+              onDelete={() => onDelete(entry.id)}
+            />
+          ))
+        }
+      </ShelfFold>
     </section>
   )
 }
@@ -103,19 +97,12 @@ function DraftRow({
       data-new-chat-draft={id}
       onClick={onOpen}
       onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          onOpen()
-        } else if (event.key === 'Delete' || event.key === 'Backspace') {
+        if (event.key === 'Delete' || event.key === 'Backspace') {
           event.preventDefault()
           onDelete()
         }
       }}
-      className={`interactive group relative mx-1.5 my-0.5 flex min-h-control-sm cursor-pointer select-none flex-col justify-center gap-0.5 rounded-sm border-l-[4px] py-1 px-1.5 text-heading ${FOCUS_RING_CLASS} ${
-        selected
-          ? `border-l-transparent ${SELECTED_ROW_ACCENT.bg} ${SELECTED_ROW_ACCENT.text} ${SELECTION_EDGE_CLASS}`
-          : 'border-l-transparent text-[color:var(--text-default)] hover:bg-[color:var(--bg-surface-raised)] hover:text-[color:var(--text-strong)]'
-      }`}
+      className={`${ROW_BOX_CLASS} pl-1.5 ${selected ? activeRowClass({}) : RESTING_ROW_CLASS}`}
     >
       <ProjectLine project={project} machine={null}>
         <span className="relative ml-auto flex h-5 shrink-0 items-center justify-end pl-2">
@@ -131,14 +118,7 @@ function DraftRow({
                   onDelete()
                 }}
               >
-                <svg className="icon-xs" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                  <path
-                    d="M3.25 3.25L10.75 10.75M10.75 3.25L3.25 10.75"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                  />
-                </svg>
+                <CloseGlyph className="icon-xs" />
               </IconButton>
             </Tooltip>
           </span>

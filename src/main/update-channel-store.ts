@@ -18,9 +18,11 @@
  * update downloads on its own once a check finds it (`autoDownload`, off by
  * default). A key the person never set is not written.
  */
-import { readFileSync, renameSync, unlinkSync, writeFileSync } from 'fs'
+import { readFileSync } from 'fs'
 import { join } from 'path'
 import type { AppUpdateTrack } from '../shared/electron-api'
+import { writeFileAtomicSync } from '../server/platform/atomic-file'
+import { errorMessage } from '../shared/errors'
 
 const FILE_NAME = 'update-channel.json'
 
@@ -80,20 +82,12 @@ export function createUpdateChannelStore(deps: UpdateChannelStoreDeps) {
 
   function write(next: StoredUpdatePreferences, what: string): void {
     cached = next
-    const target = filePath()
-    const tmp = `${target}.tmp-${process.pid}`
     const body: Record<string, unknown> = {}
     if (next.channel !== null) body.channel = next.channel
     if (next.autoDownload !== null) body.autoDownload = next.autoDownload
     try {
-      writeFileSync(tmp, `${JSON.stringify(body)}\n`, 'utf8')
-      renameSync(tmp, target)
+      writeFileAtomicSync(filePath(), `${JSON.stringify(body)}\n`)
     } catch (error) {
-      try {
-        unlinkSync(tmp)
-      } catch {
-        // The temp file may never have been created; nothing to clean up.
-      }
       // The in-memory value still applies for this session; it just will not
       // survive a restart.
       // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
@@ -101,7 +95,7 @@ export function createUpdateChannelStore(deps: UpdateChannelStoreDeps) {
         level: 'warning',
         title: `${what} not persisted`,
         message: `The ${what.toLowerCase()} could not be written to disk; it applies for this session but will not survive a restart.`,
-        details: error instanceof Error ? error.message : String(error),
+        details: errorMessage(error),
       })
     }
   }

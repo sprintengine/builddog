@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { createPricing, createPricingStore, modelLookupKeys, parseLiteLlmPrices, ratesForRow } from './usage-pricing'
+import { createPricing, loadShippedPricing, modelLookupKeys, parseLiteLlmPrices, ratesForRow } from './usage-pricing'
 
 const MTOK = 1_000_000
 const near = (actual: number | undefined, expected: number): void =>
@@ -52,7 +52,7 @@ test('the live list wins; the bundled table covers what it lacks; aliases and pl
   }
 })
 
-test('the store prices from the list that ships with the app, and never fetches', async () => {
+test('the app prices from the list that ships with the app, and never fetches', async () => {
   const realFetch = globalThis.fetch
   let fetches = 0
   globalThis.fetch = (async () => {
@@ -60,14 +60,12 @@ test('the store prices from the list that ships with the app, and never fetches'
     throw new Error('no network in this test')
   }) as typeof fetch
   try {
-    const store = createPricingStore()
-    const { pricing, refreshing } = await store.peek()
-    assert.equal(refreshing, false)
+    const pricing = await loadShippedPricing()
     assert.equal(pricing.source, 'bundled')
     assert.equal(pricing.fetchedAt, null)
     assert.ok(pricing.ratesFor('claude-sonnet-4-5'))
     assert.ok(pricing.ratesFor('gpt-5'))
-    assert.equal(await store.get(), pricing, 'the list is read once')
+    assert.equal(await loadShippedPricing(), pricing, 'the list is read once')
     assert.equal(fetches, 0)
   } finally {
     globalThis.fetch = realFetch

@@ -1,4 +1,16 @@
 import {
+  cleanText,
+  COMMAND_ID,
+  type Commanded,
+  commandedBy,
+  type Fields,
+  gitRef,
+  id,
+  record,
+  type Shape,
+  shaped,
+} from './checks.js'
+import {
   studioNoParams,
   studioParams,
   studioParamsRefused as refuse,
@@ -53,7 +65,6 @@ import type {
 // A folder on an SSH machine (`ssh://…`) is refused in words: its worktrees
 // are its own server's.
 
-type Commanded<P> = P & { commandId: string }
 type Read<P, R> = { params: P; result: R }
 type Write<P, R> = { params: Commanded<P>; result: R }
 
@@ -103,61 +114,20 @@ const MAX_PROJECTS = 200
 const MAX_NAMES = 10_000
 const HELD_ACTIONS: readonly WorktreePoolHeldAction[] = ['commit', 'stash', 'discard', 'keep']
 
-type Fields = Record<string, unknown>
-
-function record(value: unknown): value is Fields {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
-function text(value: unknown, max: number): value is string {
-  return typeof value === 'string' && value.length <= max && !value.includes('\0')
-}
-/** A branch or ref: never empty, never read by git as an option. */
-function ref(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    value.length > 0 &&
-    value.length <= 1000 &&
-    !value.startsWith('-') &&
-    !/[\0\n\r]/u.test(value)
-  )
-}
 function names(value: unknown): value is string[] {
-  return Array.isArray(value) && value.length <= MAX_NAMES && value.every((entry) => text(entry, 4096))
+  return Array.isArray(value) && value.length <= MAX_NAMES && value.every((entry) => cleanText(entry, 4096))
 }
 function count(value: unknown, max: number): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= max
 }
 
-type Check = (value: unknown) => boolean
-type Shape = Record<string, readonly [Check, string] | readonly [Check, string, 'optional']>
-
-/** Read an object member by member: each checked, an optional one dropped when absent, anything else dropped. */
-function shaped<P>(value: unknown, shape: Shape, what: string): StudioParsed<P> {
-  if (!record(value)) return refuse(`${what} is an object.`)
-  const out: Fields = {}
-  for (const [key, [check, words, optionalMember]] of Object.entries(shape)) {
-    if (value[key] === undefined && optionalMember) continue
-    if (!check(value[key])) return refuse(words)
-    out[key] = Array.isArray(value[key]) ? [...(value[key] as unknown[])] : value[key]
-  }
-  return studioParams(out as P)
-}
-
-function commanded<P>(read: (value: Fields) => StudioParsed<P>) {
-  return (value: Fields): StudioParsed<Commanded<P>> => {
-    if (!id(value.commandId)) return refuse('"commandId" must be a string of 1 to 200 characters.')
-    const parsed = read(value)
-    return parsed.ok ? studioParams({ ...parsed.params, commandId: value.commandId }) : parsed
-  }
-}
+const commanded = commandedBy(id, COMMAND_ID)
 
 /** The `input` member, an object read by `shape`. */
 function input<P>(shape: Shape) {
   return (value: Fields): StudioParsed<{ input: P }> => {
-    const inner = shaped<P>(value.input, shape, '"input"')
+    if (!record(value.input)) return refuse('"input" is an object.')
+    const inner = shaped<P>(shape)(value.input)
     return inner.ok ? studioParams({ input: inner.params }) : inner
   }
 }
@@ -167,7 +137,7 @@ const PATH = [isStudioPath, '"path" is the worktree’s folder.'] as const
 const BOOL = (name: string) =>
   [(value: unknown) => typeof value === 'boolean', `"${name}" is true or false.`, 'optional'] as const
 const HOST = [id, '"hostId" names the machine.', 'optional'] as const
-const LOCK_OWNER = [(value: unknown) => text(value, 500), '"agentLockOwner" is text.', 'optional'] as const
+const LOCK_OWNER = [(value: unknown) => cleanText(value, 500), '"agentLockOwner" is text.', 'optional'] as const
 
 function dependencyInstall(value: unknown): value is Record<string, WorktreeDependencyInstallSetting> {
   if (!record(value)) return false
@@ -179,7 +149,7 @@ function dependencyInstall(value: unknown): value is Record<string, WorktreeDepe
         isStudioPath(root) &&
         record(setting) &&
         typeof setting.enabled === 'boolean' &&
-        (setting.command === null || text(setting.command, 1_000)),
+        (setting.command === null || cleanText(setting.command, 1_000)),
     )
   )
 }
@@ -257,12 +227,13 @@ const poolWrite = owners(POOL, 'files:write', true)
 const removing = owners(STUDIO_AGENT_WORKTREES_OWNER, 'files:write', true)
 
 export const STUDIO_WORKTREES_METHODS: StudioMethodTable<StudioWorktreesMethodMap> = {
-  'worktrees.poolSnapshot': { ...poolRead, params: (value) => shaped(value, { repoRoot: REPO }, 'params') },
+  'worktrees.poolSnapshot': { ...poolRead, params: shaped({ repoRoot: REPO }) },
   'worktrees.poolSettings': { ...poolRead, params: studioNoParams },
   'worktrees.setPoolSettings': {
     ...owners(POOL, 'settings:write', true),
     params: commanded((value) => {
-      const patch = shaped<Partial<WorktreePoolSettings>>(value.patch, SETTINGS_PATCH, '"patch"')
+      if (!record(value.patch)) return refuse('"patch" is an object.')
+      const patch = shaped<Partial<WorktreePoolSettings>>(SETTINGS_PATCH)(value.patch)
       return patch.ok ? studioParams({ patch: patch.params }) : patch
     }),
   },
@@ -285,22 +256,22 @@ export const STUDIO_WORKTREES_METHODS: StudioMethodTable<StudioWorktreesMethodMa
   },
   'worktrees.removeOther': {
     ...removing,
-    params: commanded((value) => shaped(value, { repoRoot: REPO, path: PATH }, 'params')),
+    params: commanded(shaped({ repoRoot: REPO, path: PATH })),
   },
   'worktrees.installs': { ...poolRead, params: studioNoParams },
   'worktrees.cancelInstall': {
     ...poolWrite,
-    params: commanded((value) => shaped(value, { id: [id, '"id" names the install.'] }, 'params')),
+    params: commanded(shaped({ id: [id, '"id" names the install.'] })),
   },
   'worktrees.create': {
     ...poolWrite,
     params: commanded(
       input<GitWorktreeCreateInput>({
         repoRoot: REPO,
-        containerPath: [(value) => text(value, 4096), '"containerPath" is the worktrees’ folder.'],
+        containerPath: [(value) => cleanText(value, 4096), '"containerPath" is the worktrees’ folder.'],
         destinationPath: [isStudioPath, '"destinationPath" is the new worktree’s folder.'],
-        branchName: [ref, '"branchName" is a branch name, never starting with "-".'],
-        baseRef: [ref, '"baseRef" is a ref, never starting with "-".'],
+        branchName: [gitRef, '"branchName" is a branch name, never starting with "-".'],
+        baseRef: [gitRef, '"baseRef" is a ref, never starting with "-".'],
         copyIncludedFiles: BOOL('copyIncludedFiles'),
         agentLockOwner: LOCK_OWNER,
         fromPool: BOOL('fromPool'),
@@ -315,7 +286,7 @@ export const STUDIO_WORKTREES_METHODS: StudioMethodTable<StudioWorktreesMethodMa
       input<GitWorktreeRestoreInput>({
         repoRoot: REPO,
         path: PATH,
-        branchName: [ref, '"branchName" is a branch name, never starting with "-".'],
+        branchName: [gitRef, '"branchName" is a branch name, never starting with "-".'],
         copyIncludedFiles: BOOL('copyIncludedFiles'),
         agentLockOwner: LOCK_OWNER,
         hostId: HOST,

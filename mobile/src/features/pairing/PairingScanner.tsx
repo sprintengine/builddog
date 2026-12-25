@@ -146,7 +146,7 @@ const createStyles = ({ colors }: Theme) =>
     },
     hintText: {
       ...typography.meta,
-      color: colors.textOnAccent ?? colors.textPrimary,
+      color: colors.textOnAccent,
       textAlign: "center",
       backgroundColor: colors.overlayScrim,
       paddingHorizontal: space.md,

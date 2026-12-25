@@ -1,5 +1,6 @@
 import { componentsCatalogDocument } from '../../../packages/extension-sdk/src/components/surface-catalog'
 import { copy } from '../../shared/copy'
+import { isRecord } from '../../shared/records'
 
 // What an agent is told of BuildDog's components catalogue, read from the
 // catalogue's own A2UI document, so that it never drifts from what the reader
@@ -7,9 +8,6 @@ import { copy } from '../../shared/copy'
 // takes, and a hint beside an error that names a component or a prop.
 
 type Schema = Record<string, unknown>
-
-const isRecord = (value: unknown): value is Schema =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
 
 /** What only an extension's panel may draw: an agent asks for a secret with `secret.ask`. */
 const NOT_FOR_AGENTS: ReadonlySet<string> = new Set(['SecretField'])

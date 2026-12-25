@@ -150,3 +150,8 @@ export function useSetupState<T>(key: string, initial: T): [T, (next: T | ((prev
   )
   return [value, set]
 }
+
+/** Opens a page in the person's own browser. */
+export function openLink(url: string): void {
+  void window.api?.openExternal?.(url)
+}

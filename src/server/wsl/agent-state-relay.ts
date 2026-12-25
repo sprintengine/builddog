@@ -1,4 +1,6 @@
 import type { Duplex } from 'node:stream'
+import { errorMessage } from '../../shared/errors'
+import { createLineSplitter } from '../platform/line-splitter'
 
 // A WSL distribution's terminal agents report their phases to this PC.
 //
@@ -69,24 +71,17 @@ export function createAgentStateRelay(): AgentStateRelay {
  */
 export function readRelayedAgentState(stream: Duplex, ingest: (line: string) => void): Promise<void> {
   return new Promise((resolve) => {
-    let buffer = ''
+    const take = createLineSplitter((line) => {
+      if (!line.trim()) return
+      try {
+        ingest(line.trim())
+      } catch {
+        // The listener's failure is its own; the next line still goes.
+      }
+    })
     stream.setEncoding('utf8')
     stream.on('data', (chunk: string) => {
-      buffer += chunk
-      let newline = buffer.indexOf('\n')
-      while (newline !== -1) {
-        const line = buffer.slice(0, newline).trim()
-        buffer = buffer.slice(newline + 1)
-        if (line) {
-          try {
-            ingest(line)
-          } catch {
-            // The listener's failure is its own; the next line still goes.
-          }
-        }
-        newline = buffer.indexOf('\n')
-      }
-      if (buffer.length > MAX_RELAYED_LINE_BYTES) stream.destroy()
+      if (take(chunk) > MAX_RELAYED_LINE_BYTES) stream.destroy()
     })
     // The server's end of the stream is the stream ended: a half-open one
     // (the stdio bridge keeps its socket so) would never say it closed.
@@ -130,7 +125,7 @@ export async function followRelayedAgentState(
     } catch (error) {
       if (ended || connection.owner.state === 'closed') return
       log(
-        `The BuildDog server in ${connection.distro} did not relay its terminal agents' reports: ${error instanceof Error ? error.message : String(error)}`,
+        `The BuildDog server in ${connection.distro} did not relay its terminal agents' reports: ${errorMessage(error)}`,
       )
       await new Promise((resolve) => setTimeout(resolve, reopenMs).unref?.())
       continue

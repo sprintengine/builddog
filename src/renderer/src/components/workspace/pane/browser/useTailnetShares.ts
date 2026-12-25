@@ -19,10 +19,8 @@ import { copy } from '../../../../../../shared/copy'
 // browser tab is shown nothing to share.
 
 export type TailnetShares = {
-  status: TailnetShareStatus
   /** The tailnet URL for a loopback port, or null when it is not shared. */
   urlFor: (localPort: number) => string | null
-  servePortFor: (localPort: number) => number | null
   /** In flight, so a row can disable its action without a spinner per row. */
   busyPort: number | null
   share: (localPort: number) => Promise<{ ok: boolean; message: string; url: string | null }>
@@ -63,10 +61,6 @@ export function useTailnetShares(active: boolean, pollMs: number): TailnetShares
     (localPort: number) => status.shares.find((share) => share.localPort === localPort)?.url ?? null,
     [status],
   )
-  const servePortFor = useCallback(
-    (localPort: number) => status.shares.find((share) => share.localPort === localPort)?.servePort ?? null,
-    [status],
-  )
 
   const share = useCallback(async (localPort: number) => {
     setBusyPort(localPort)
@@ -90,8 +84,8 @@ export function useTailnetShares(active: boolean, pollMs: number): TailnetShares
 
   const unshare = useCallback(
     async (localPort: number) => {
-      const servePort = servePortFor(localPort)
-      if (servePort === null) return { ok: true, message: '' }
+      const servePort = status.shares.find((share) => share.localPort === localPort)?.servePort
+      if (servePort === undefined) return { ok: true, message: '' }
       setBusyPort(localPort)
       try {
         const result = await tailnetApi.tailnetUnsharePort(servePort)
@@ -104,8 +98,8 @@ export function useTailnetShares(active: boolean, pollMs: number): TailnetShares
         setBusyPort(null)
       }
     },
-    [servePortFor],
+    [status],
   )
 
-  return { status, urlFor, servePortFor, busyPort, share, unshare }
+  return { urlFor, busyPort, share, unshare }
 }

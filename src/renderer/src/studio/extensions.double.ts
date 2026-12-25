@@ -37,7 +37,6 @@ function blank(): Api {
     verifyMarketplacePlugin: async () => ({ classification: 'invalid', permissions: [], sourceUrl: '', message: NONE }),
     installMarketplacePluginFromRegistry: async () => ({ ok: false, message: NONE }),
     updateMarketplacePluginFromRegistry: async () => ({ ok: false, message: NONE }),
-    uninstallMarketplacePlugin: async () => ({ ok: false, message: NONE }),
     pluginsList: async () => ({ ok: true, plugins: [] }),
     pluginsDetectAvailability: async () => ({ ok: true, availability: {} }),
     agentLaunchPreview: async () => ({ ok: false, message: NONE }),

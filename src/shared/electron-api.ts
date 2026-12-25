@@ -30,7 +30,6 @@ import type {
   TourSummary,
 } from './tours/tour-types'
 
-export type { ConversationPeek } from './conversation-peek'
 export type { HostedSource } from './hosted-sources-feed'
 
 // The build-identity shape a window reports; re-exported because it is part of
@@ -61,17 +60,10 @@ export type { FolderOpenRequest, FolderOpenResult, FolderOpenTargetAvailability 
 // Re-exported because the harness identity is part of this IPC contract: it
 // rides BuiltinSkill, WorkspaceSkill and every install/uninstall result.
 export type { SkillHarness } from './skills'
-// Which transport the skills service reads repositories over. It rides
-// `SkillSourcesResult` because every surface that says why a cadence or a
-// shortfall applies has to know (git-transport ruling, owner 2026-09-08).
-
 // The capability query's shapes live with the other skill shapes; these are its
 // IPC envelopes, same split as the skill-source calls below.
 export type { AgentCapabilitiesResult } from './skills'
 import type { StudioWindowTicket } from './studio-connection'
-// Re-exported because the probe shape is part of this IPC contract: the
-// version-control settings sections read it straight off the api surface.
-
 import type { ThirdPartyModuleRevealResult } from './modules/manifest'
 import type {
   AppMenuAcceleratorUpdate,
@@ -396,7 +388,6 @@ export type ElectronApi = {
    */
   restartApp?: () => Promise<AppRestartResult>
   updateOpenReleaseNotes: () => Promise<{ opened: true; url: string }>
-  /** The release channel the updater follows, and whether the person chose it. */
   /** The Studio server: its phase in words, the Advanced toggle, and the actions on it. */
   studioServerStatus: () => Promise<StudioServerStatus>
   studioServerInfo: () => Promise<StudioServerInfo | null>
@@ -404,6 +395,7 @@ export type ElectronApi = {
   studioServerRestart: () => Promise<void>
   studioServerOpenLog: () => Promise<boolean>
   onStudioServerStatus: (cb: (status: StudioServerStatus) => void) => () => void
+  /** The release channel the updater follows, and whether the person chose it. */
   updateGetChannel: () => Promise<AppUpdateChannelSetting>
   /** Save a channel choice, re-point the updater at it and check that channel. */
   updateSetChannel: (channel: AppUpdateTrack) => Promise<AppUpdateCheckResult>

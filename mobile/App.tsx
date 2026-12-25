@@ -206,13 +206,8 @@ function AppShell() {
       <AppUpdateProvider>
       <SessionDataProvider
         activeDeviceId={activeDeviceId}
-        onDisconnect={async () => {
-          if (activeDeviceId) {
-            // The store promotes the next paired desktop, so a phone with two
-            // desktops stays inside the tabs instead of falling back to the welcome screen.
-            applySessionList(await sessionListStore.removeSession(activeDeviceId));
-          }
-        }}
+        // The store promotes the next paired desktop, so a phone with two
+        // desktops stays inside the app instead of falling back to the welcome screen.
         onRemoveSession={async (deviceId, options) =>
           applySessionList(await sessionListStore.removeSession(deviceId, options))
         }

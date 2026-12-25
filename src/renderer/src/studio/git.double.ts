@@ -74,7 +74,6 @@ function blank(): Api {
     getGitHubTokenStatus: () => notStubbed('getGitHubTokenStatus'),
     setGitHubToken: () => notStubbed('setGitHubToken'),
     clearGitHubToken: () => notStubbed('clearGitHubToken'),
-    listGitHubRepos: () => notStubbed('listGitHubRepos'),
     cloneRepository: () => notStubbed('cloneRepository'),
     cancelRepositoryClone: () => notStubbed('cancelRepositoryClone'),
     createNewProject: () => notStubbed('createNewProject'),

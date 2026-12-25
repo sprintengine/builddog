@@ -210,6 +210,17 @@ export type CodexLaunchInput = {
   agentState?: { spec: PluginAgentStateSpec; command: string } | null
 }
 
+/** The gateway first, then the person's synced servers; one of theirs under the gateway's id gives way to it. */
+function launchServers(input: {
+  gateway: McpServerConfig | null
+  servers: readonly McpServerConfig[]
+}): McpServerConfig[] {
+  return [
+    ...(input.gateway ? [input.gateway] : []),
+    ...input.servers.filter((server) => server.id !== STUDIO_MCP_SERVER_ID),
+  ]
+}
+
 /**
  * Codex's `-c` overrides. The gateway and the synced servers as
  * `mcp_servers.<id>` tables (verified against codex-cli 0.161.0: an override
@@ -218,10 +229,7 @@ export type CodexLaunchInput = {
  * `[[hooks.<Event>]]` table in `config.toml` parses to.
  */
 export function buildCodexLaunchIntegration(input: CodexLaunchInput): LaunchIntegration {
-  const servers = [
-    ...(input.gateway ? [input.gateway] : []),
-    ...input.servers.filter((server) => server.id !== STUDIO_MCP_SERVER_ID),
-  ]
+  const servers = launchServers(input)
   const mcp = codexMcpOverrideArgs(servers, process.env, input.extensionServerIds)
   const hookArgs = input.agentState ? codexAgentStateHookArgs(input.agentState.spec, input.agentState.command) : []
   return {
@@ -284,10 +292,7 @@ export async function buildOpencodeLaunchIntegration(input: OpencodeLaunchInput)
       agentState = true
     }
   }
-  const servers = [
-    ...(input.gateway ? [input.gateway] : []),
-    ...input.servers.filter((server) => server.id !== STUDIO_MCP_SERVER_ID),
-  ]
+  const servers = launchServers(input)
   const mcp = opencodeMcpEntries(servers)
   if (Object.keys(mcp.entries).length > 0) content.mcp = mcp.entries
   const skills = input.skills ?? []
@@ -322,10 +327,7 @@ const CURSOR_PLUGIN_DIR_NAME = 'builddog'
  * hooks file names the same event, so it stays in the user-level file.
  */
 export async function buildCursorLaunchIntegration(input: CursorLaunchInput): Promise<LaunchIntegration> {
-  const servers = [
-    ...(input.gateway ? [input.gateway] : []),
-    ...input.servers.filter((server) => server.id !== STUDIO_MCP_SERVER_ID),
-  ]
+  const servers = launchServers(input)
   const skills = input.skills ?? []
   if (servers.length === 0 && skills.length === 0) {
     return { args: [], env: {}, carries: { mcp: true, agentState: false, skills: [] }, skippedServers: [] }

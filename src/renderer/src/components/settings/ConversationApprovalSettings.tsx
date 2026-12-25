@@ -13,6 +13,7 @@ import { environmentStudioAvailable, pairedTarget, type EnvironmentTarget } from
 import { useEnvironments } from '../../hooks/useEnvironments'
 import { tailnetApi } from '../../studio/tailnet'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 export function ConversationApprovalSettings() {
   const [rules, setRules] = useState<ConversationApprovalRule[]>()
@@ -25,7 +26,7 @@ export function ConversationApprovalSettings() {
       if (!result.ok) throw new Error(result.message)
       setRules(result.rules)
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
+      setError(errorMessage(failure))
     }
   }, [])
   useEffect(() => {
@@ -38,7 +39,7 @@ export function ConversationApprovalSettings() {
       if (!result.ok) throw new Error(result.message)
       await load()
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
+      setError(errorMessage(failure))
     } finally {
       setBusy(undefined)
     }
@@ -152,7 +153,7 @@ function MachineApprovalRules() {
       const next = await read(machine.target, machine.held)
       setMachines((current) => current.map((entry) => (entry.target.route === machine.target.route ? next : entry)))
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
+      setError(errorMessage(failure))
     } finally {
       setBusy(undefined)
     }

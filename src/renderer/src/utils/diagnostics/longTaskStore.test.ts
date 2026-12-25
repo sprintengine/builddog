@@ -22,17 +22,15 @@ test('longTaskStore', async () => {
   run('empty input summarizes to zeroes with null max/p95', () => {
     const summary = summarizeLongTasks([], { now: NOW })
     assert.equal(summary.count, 0)
-    assert.equal(summary.totalMs, 0)
     assert.equal(summary.totalBlockingMs, 0)
     assert.equal(summary.maxMs, null)
     assert.equal(summary.p95Ms, null)
     assert.equal(summary.lastAt, null)
   })
 
-  run('computes count, total, blocking-time, max, p95', () => {
+  run('computes count, blocking-time, max, p95', () => {
     const summary = summarizeLongTasks([task(60, NOW - 3), task(120, NOW - 2), task(700, NOW - 1)], { now: NOW })
     assert.equal(summary.count, 3)
-    assert.equal(summary.totalMs, 880)
     // blocking = (60-50)+(120-50)+(700-50) = 10+70+650 = 730
     assert.equal(summary.totalBlockingMs, 730)
     assert.equal(summary.maxMs, 700)

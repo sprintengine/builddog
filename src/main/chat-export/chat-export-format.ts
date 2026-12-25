@@ -137,3 +137,6 @@ export function isExportableHref(href: string): boolean {
     return false
   }
 }
+
+/** What each of GitHub's alerts is called above its quote. */
+export const ALERT_LABELS = copy.main.chatExport.chatExportFormat.alerts

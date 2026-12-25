@@ -34,6 +34,7 @@ function fakeEnvironment(environmentId: string, listed: ConversationSessionSumma
   const states = new Set<(state: StudioClientState) => void>()
   const pushes = new Set<(payload: unknown) => void>()
   let lists = 0
+  let browses = 0
   let released = 0
   const client = {
     state: 'open' as StudioClientState,
@@ -47,7 +48,12 @@ function fakeEnvironment(environmentId: string, listed: ConversationSessionSumma
       lists += 1
       return { ok: true, sessions: [...listed] }
     },
-    rpc: { 'workspaces.list': async () => ({ workspaces: [] }) },
+    rpc: {
+      'workspaces.list': async () => {
+        browses += 1
+        return { workspaces: [] }
+      },
+    },
     subscribe: (_topic: string, _params: unknown, listener: { onPayload(payload: unknown): void }) => {
       pushes.add(listener.onPayload)
       return () => pushes.delete(listener.onPayload)
@@ -68,6 +74,7 @@ function fakeEnvironment(environmentId: string, listed: ConversationSessionSumma
     hold,
     listed,
     lists: () => lists,
+    browses: () => browses,
     released: () => released,
     push: (event: unknown) => {
       for (const listener of [...pushes]) listener(event)
@@ -122,6 +129,29 @@ test('while the machine is away its last list stays, said to be stale, and is re
   await settle()
   assert.equal(source.snapshot().stale, false)
   assert.ok(machine.lists() > before, 'read again on the reconnect')
+  source.close()
+})
+
+test('a connection that opens is read once, not once more for having opened', async () => {
+  const machine = fakeEnvironment('env-box', [session('w-1')])
+  // As a real connection does it: its state says open just before its client is handed over.
+  let connected = () => undefined as void
+  const client = new Promise<void>((resolve) => (connected = resolve)).then(() => machine.hold.client)
+  const source = createEnvironmentChatSource(
+    { route: 'ssh:box', name: 'build-box' },
+    { hold: () => ({ ...machine.hold, client }), settleMs: 1 },
+  )
+  source.subscribe(() => undefined)
+  await settle()
+  machine.move('open')
+  connected()
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  assert.equal(source.snapshot().sessions.length, 1)
+  assert.deepEqual([machine.lists(), machine.browses()], [1, 1])
+  machine.move('reconnecting')
+  machine.move('open')
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  assert.deepEqual([machine.lists(), machine.browses()], [2, 2], 'and once more when it is back')
   source.close()
 })
 

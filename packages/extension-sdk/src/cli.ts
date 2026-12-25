@@ -28,16 +28,14 @@ import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
+import { contentFileIssues, declaredExtensionFiles } from './extension-files.js'
 import {
   EXTENSION_MANIFEST_FILENAME,
   EXTENSION_SIGNATURE_FILENAME,
-  EXTENSION_SURFACE_POINTS,
   parseExtensionManifest,
   type ExtensionManifest,
 } from './extension-manifest.js'
 import type { ThirdPartyManifestIssue } from './manifest-validate.js'
-import { parseLanguageConfiguration, parseTextMateGrammar } from './content-syntaxes.js'
-import { parseThemeFile } from './content-themes.js'
 import { computeModuleFileDigestsSync, moduleFileDigestIssuesSync } from './module-files.js'
 import {
   generateModuleSigningKeyPair,
@@ -46,6 +44,7 @@ import {
   verifyExtensionSignature,
   type ExtensionSignature,
 } from './signing.js'
+import { errorMessage } from './values.js'
 
 const USAGE = `builddog-extension — pack, sign, and verify BuildDog extensions
 
@@ -192,44 +191,12 @@ function readManifest(extensionDir: string): { manifestPath: string; manifest: E
   return { manifestPath, manifest: result.manifest }
 }
 
-/** Every file extension.json names: the worker, each surface's entry, the images. */
-function declaredFiles(manifest: ExtensionManifest): Array<{ path: string; file: string }> {
-  const files: Array<{ path: string; file: string }> = []
-  if (manifest.main) files.push({ path: 'main', file: manifest.main })
-  for (const point of EXTENSION_SURFACE_POINTS) {
-    manifest.contributes[point].forEach((surface, index) => {
-      // A surface panel has no entry: its worker draws it.
-      if (surface.entry !== undefined) files.push({ path: `contributes.${point}[${index}].entry`, file: surface.entry })
-    })
-  }
-  manifest.contributes.syntaxes.forEach((syntax, index) => {
-    files.push({ path: `contributes.syntaxes[${index}].path`, file: syntax.path })
-    if (syntax.configuration)
-      files.push({ path: `contributes.syntaxes[${index}].configuration`, file: syntax.configuration })
-  })
-  manifest.contributes.themes.forEach((theme, index) =>
-    files.push({ path: `contributes.themes[${index}].path`, file: theme.path }),
-  )
-  if (manifest.icon) files.push({ path: 'icon', file: manifest.icon })
-  if (manifest.cover) files.push({ path: 'cover', file: manifest.cover })
-  manifest.screenshots?.forEach((file, index) => files.push({ path: `screenshots[${index}]`, file }))
-  return files
-}
-
 function readSignature(extensionDir: string): ExtensionSignature | null {
   const path = join(extensionDir, EXTENSION_SIGNATURE_FILENAME)
   if (!existsSync(path)) return null
   const parsed = parseExtensionSignature(readFileSync(path, 'utf8'))
   if (!parsed.ok) fail(`${path}: ${parsed.message}`)
   return parsed.signature
-}
-
-function displayNameFromId(id: string): string {
-  return id
-    .split('-')
-    .filter(Boolean)
-    .map((part) => part[0]?.toUpperCase() + part.slice(1))
-    .join(' ')
 }
 
 function isInsideOrEqual(parent: string, candidate: string): boolean {
@@ -274,41 +241,12 @@ function pack(args: string[]): void {
   const sourceDir = resolve(extensionDir)
   const { manifest } = readManifest(sourceDir)
 
-  const missing: ThirdPartyManifestIssue[] = declaredFiles(manifest)
+  const missing: ThirdPartyManifestIssue[] = declaredExtensionFiles(manifest)
     .filter(({ file }) => !existsSync(join(sourceDir, file)))
     .map(({ path, file }) => ({ path, message: `names "${file}", which does not exist.` }))
   if (missing.length > 0) fail(`Files extension.json names are missing in ${sourceDir}:`, missing)
   // Content is checked as Studio checks it at install and when it serves it.
-  const content: ThirdPartyManifestIssue[] = []
-  manifest.contributes.syntaxes.forEach((syntax, index) => {
-    const grammar = parseTextMateGrammar(readFileSync(join(sourceDir, syntax.path), 'utf8'), syntax.scopeName)
-    if (!grammar.ok)
-      content.push(
-        ...grammar.issues.map((issue) => ({
-          path: `contributes.syntaxes[${index}].path`,
-          message: `${syntax.path}${issue.path ? ` (${issue.path})` : ''}: ${issue.message}`,
-        })),
-      )
-    if (!syntax.configuration) return
-    const configuration = parseLanguageConfiguration(readFileSync(join(sourceDir, syntax.configuration), 'utf8'))
-    if (!configuration.ok)
-      content.push(
-        ...configuration.issues.map((issue) => ({
-          path: `contributes.syntaxes[${index}].configuration`,
-          message: `${syntax.configuration}${issue.path ? ` (${issue.path})` : ''}: ${issue.message}`,
-        })),
-      )
-  })
-  manifest.contributes.themes.forEach((theme, index) => {
-    const checked = parseThemeFile(readFileSync(join(sourceDir, theme.path), 'utf8'))
-    if (!checked.ok)
-      content.push(
-        ...checked.issues.map((issue) => ({
-          path: `contributes.themes[${index}].path`,
-          message: `${theme.path}${issue.path ? ` (${issue.path})` : ''}: ${issue.message}`,
-        })),
-      )
-  })
+  const content = contentFileIssues(manifest, (file) => readFileSync(join(sourceDir, file), 'utf8'))
   if (content.length > 0) fail(`Content files in ${sourceDir} are not ones BuildDog can use:`, content)
 
   // A pack whose files no longer match the signed digests would install as
@@ -350,6 +288,11 @@ function pack(args: string[]): void {
     },
   })
   for (const name of skipped) console.warn(`Skipped ${name}: never packed into an extension.`)
+  // --force copies over what is there: name what an earlier pack left that the extension no longer has.
+  const packed = values.force ? Object.keys(computeModuleFileDigestsSync(outDir, { walk: 'pack' }).files) : []
+  for (const file of packed)
+    if (!existsSync(join(sourceDir, file)))
+      console.warn(`${join(outDir, file)} is not in the extension: delete it before you share the folder.`)
   const signedNote = signature ? 'signed' : 'UNSIGNED — run `builddog-extension sign` before distributing'
   console.log(`Packed ${manifest.id} ${manifest.version} (${signedNote}) to ${outDir}`)
 }
@@ -372,7 +315,7 @@ function signCommand(args: string[]): void {
   // as pack leaves them out, so the packed copy matches what was signed.
   const digests = computeModuleFileDigestsSync(root, { walk: 'pack' })
   if (!digests.ok) fail(`Files in ${root} cannot be signed:`, digests.issues)
-  const missing: ThirdPartyManifestIssue[] = declaredFiles(manifest)
+  const missing: ThirdPartyManifestIssue[] = declaredExtensionFiles(manifest)
     .filter(({ file }) => digests.files[file] === undefined)
     .map(({ path, file }) => ({ path, message: `names "${file}", which is not in the extension.` }))
   if (missing.length > 0) fail(`Files extension.json names are missing in ${root}:`, missing)
@@ -456,7 +399,7 @@ async function init(args: string[]): Promise<void> {
     dir: target,
     templateId: values.template,
     id,
-    displayName: values.name ?? displayNameFromId(id),
+    displayName: values.name ?? '',
     sdkVersion: sdkPackageVersion(),
     ...(tarball ? { sdkTarballPath: tarball } : {}),
     ...(values.force ? { force: true } : {}),
@@ -498,8 +441,7 @@ async function add(args: string[]): Promise<void> {
   console.log('Next: npm install (a part may add dependencies), then npm run check.')
 }
 
-const [command, ...rest] = process.argv.slice(2)
-const authoring = new Set([
+const AUTHORING_COMMANDS: ReadonlySet<string> = new Set([
   'validate',
   'inspect',
   'test',
@@ -513,35 +455,32 @@ const authoring = new Set([
   'update',
   'open',
 ])
-if (command && authoring.has(command)) {
-  import('./cli-commands.js')
-    .then(({ runAuthoringCommand }) => runAuthoringCommand(command, rest))
-    .catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)))
-} else
+
+async function main([command, ...rest]: string[]): Promise<void> {
+  if (command && AUTHORING_COMMANDS.has(command)) {
+    const { runAuthoringCommand } = await import('./cli-commands.js')
+    return runAuthoringCommand(command, rest)
+  }
   switch (command) {
     case 'init':
-      init(rest).catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)))
-      break
+      return init(rest)
     case 'add':
-      add(rest).catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)))
-      break
+      return add(rest)
     case 'keygen':
-      keygen(rest)
-      break
+      return keygen(rest)
     case 'pack':
-      pack(rest)
-      break
+      return pack(rest)
     case 'sign':
-      signCommand(rest)
-      break
+      return signCommand(rest)
     case 'verify':
-      verifyCommand(rest)
-      break
+      return verifyCommand(rest)
     case undefined:
     case '--help':
     case '-h':
-      console.log(USAGE)
-      break
+      return console.log(USAGE)
     default:
       fail(`Unknown command "${command}".\n\n${USAGE}`)
   }
+}
+
+main(process.argv.slice(2)).catch((error: unknown) => fail(errorMessage(error)))

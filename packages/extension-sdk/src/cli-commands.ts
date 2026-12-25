@@ -4,11 +4,9 @@
 import { parseArgs } from 'node:util'
 
 import {
-  checkPanels,
+  checkExtension,
   contributionWords,
   panelCheckWords,
-  checkSurfaces,
-  checkWorker,
   inspectExtension,
   runExtensionTests,
   validateExtensionFolder,
@@ -25,6 +23,7 @@ import {
   devUnload,
   devWatch,
   extensionDirOf,
+  keyOrDir,
   listExtensions,
   shot,
 } from './cli-dev.js'
@@ -55,10 +54,14 @@ function positiveInt(value: string | undefined, name: string): number | undefine
   return number
 }
 
+function dataDirOf(values: { 'data-dir'?: string | undefined }): { dataDir?: string } {
+  return values['data-dir'] ? { dataDir: values['data-dir'] } : {}
+}
+
 async function run(output: Output, command: string, args: string[]): Promise<void> {
   if (command === 'release-entry') {
     const { positionals } = parseArgs({ args, options: COMMON, allowPositionals: true })
-    const dir = positionals[0] ?? '.'
+    const dir = extensionDirOf(positionals[0] ?? '.')
     const { releaseEntryForHead, releaseEntryWords } = await import('./release-entry.js')
     const report = await releaseEntryForHead(dir)
     if (!report.entry) throw new CliError('extension_invalid', releaseEntryWords(dir, report).join('\n'), { ...report })
@@ -98,23 +101,17 @@ async function run(output: Output, command: string, args: string[]): Promise<voi
       const inspected = inspectExtension(validated)
       output.done(inspected, JSON.stringify(inspected, null, 2))
     }
-    const worker = await checkWorker(validated)
-    const surfaces = checkSurfaces(validated.root, validated.manifest)
-    const panels = await checkPanels(validated)
-    const ok = (worker?.ok ?? true) && surfaces.every((surface) => surface.ok) && (panels?.ok ?? true)
+    const { ok, ...checked } = await checkExtension(validated)
+    const { worker, surfaces, panels } = checked
     // The drawn trees are for --json: a scenario read without opening Studio.
-    const result = { key: validated.key, ok, worker, surfaces, ...(panels ? { panels } : {}) }
+    const result = { key: validated.key, ok, ...checked }
     const panelWords = panels ? panelCheckWords(panels) : []
     if (!ok)
       throw new CliError(
         'extension_check_failed',
-        [
-          ...(worker && !worker.ok ? [`worker (${validated.manifest.main}): ${worker.error}`] : []),
-          ...surfaces
-            .filter((surface) => !surface.ok)
-            .map((surface) => `${contributionWords(surface.point, surface.id)}: ${surface.problem}`),
-          ...panelWords,
-        ].join('\n'),
+        [...(worker && !worker.ok ? [`worker (${validated.manifest.main}): ${worker.error}`] : []), ...panelWords].join(
+          '\n',
+        ),
         result,
       )
     output.done(result, [
@@ -150,13 +147,13 @@ async function run(output: Output, command: string, args: string[]): Promise<voi
     const id = values.panel ?? values.door ?? values.settings
     const width = positiveInt(values.width, 'width')
     const height = positiveInt(values.height, 'height')
-    await shot(output, /^[a-z0-9-]+\.[a-z0-9-]+$/u.test(target) ? target : extensionDirOf(target), {
+    await shot(output, keyOrDir(target), {
       ...(point && id ? { point, id } : {}),
       ...(values.theme ? { theme: values.theme as 'light' | 'dark' } : {}),
       ...(width ? { width } : {}),
       ...(height ? { height } : {}),
       ...(values.out ? { out: values.out } : {}),
-      ...(values['data-dir'] ? { dataDir: values['data-dir'] } : {}),
+      ...dataDirOf(values),
     })
     return
   }
@@ -168,11 +165,11 @@ async function run(output: Output, command: string, args: string[]): Promise<voi
       options: { ...COMMON, after: { type: 'string' } },
       allowPositionals: true,
     })
-    const dataDir = values['data-dir'] ? { dataDir: values['data-dir'] } : {}
+    const dataDir = dataDirOf(values)
     if (command === 'list') return listExtensions(output, dataDir)
     const target = positionals[0]
     if (!target) throw new CliError('invalid_argument', 'logs <key|dir> [--after <seq>]')
-    return devLogs(output, /^[a-z0-9-]+\.[a-z0-9-]+$/u.test(target) ? target : extensionDirOf(target), {
+    return devLogs(output, keyOrDir(target), {
       ...dataDir,
       ...(values.after ? { after: Number(values.after) } : {}),
     })
@@ -192,7 +189,7 @@ async function run(output: Output, command: string, args: string[]): Promise<voi
       },
       allowPositionals: true,
     })
-    const dataDir = values['data-dir'] ? { dataDir: values['data-dir'] } : {}
+    const dataDir = dataDirOf(values)
     const target = positionals[0]
     if (command === 'install') {
       if (!target)
@@ -236,9 +233,8 @@ async function run(output: Output, command: string, args: string[]): Promise<voi
     },
     allowPositionals: true,
   })
-  const dataDir = values['data-dir'] ? { dataDir: values['data-dir'] } : {}
+  const dataDir = dataDirOf(values)
   const target = positionals[0]
-  const keyOrDir = (value: string) => (/^[a-z0-9-]+\.[a-z0-9-]+$/u.test(value) ? value : extensionDirOf(value))
   switch (sub) {
     case 'load':
       return devLoad(output, extensionDirOf(target ?? '.'), dataDir)

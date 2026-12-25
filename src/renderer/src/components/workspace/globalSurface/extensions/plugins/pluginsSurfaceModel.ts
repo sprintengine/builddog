@@ -10,7 +10,6 @@ import type { InstalledPluginRecord } from '../../../../../../../shared/electron
 import { pluginNeedsOwnFiles, referencesPluginRoot } from '../../../../../../../shared/mcp/plugin-root'
 import {
   describePluginComponents,
-  findScannedPlugin,
   pluginAliases,
   scanPluginRenames,
   scanPlugins,
@@ -54,13 +53,6 @@ export type PluginListItem = {
   description: string
   /** "4 skills · 2 commands · 1 MCP", or "Read when opened" for an unread linked plugin. */
   components: string
-  /**
-   * Known to run hooks. False also means "not read", never "runs none" — an
-   * unread plugin's `unread` chip is what says which, and no surface may turn
-   * this into a claim that a plugin is hook-free.
-   */
-  hasHooks: boolean
-  linked: boolean
   /**
    * Two or three words for a plugin that has NOT been read, or null when it
    * has. A row shows the description when there is one, and every linked entry
@@ -111,20 +103,19 @@ export function findInstalledRecord(
 
 export function derivePluginInstallState(
   records: readonly InstalledPluginRecord[],
-  sourceId: string,
+  source: SkillSource,
+  scan: ScanResult,
   plugin: ScannedPlugin,
-  marketplaceName: string,
-  /** The commit the source (or the linked plugin) pins now. */
-  currentCommit: string,
-  /** Names this plugin used to be listed under — see findInstalledRecord. */
-  aliases: readonly string[] = [],
 ): PluginInstallState {
-  const record = findInstalledRecord(records, sourceId, plugin, marketplaceName, aliases)
+  const aliases = pluginAliases(scanPluginRenames(scan), plugin.id)
+  const record = findInstalledRecord(records, source.id, plugin, scan.marketplaceName ?? '', aliases)
   if (!record) return { kind: 'not-installed' }
+  // The commit the source (or the linked plugin) pins now.
+  const currentCommit = plugin.origin.kind === 'linked' ? plugin.origin.sha : source.commitSha
   // Only our own receipts carry a commit to compare; a hand-enabled plugin has
   // no commit we wrote, and "update available" would be a guess.
   if (
-    record.sourceId === sourceId &&
+    record.sourceId === source.id &&
     record.commitSha !== '' &&
     currentCommit !== '' &&
     record.commitSha !== currentCommit
@@ -134,18 +125,12 @@ export function derivePluginInstallState(
   return { kind: 'installed', record }
 }
 
-export function pluginCommit(plugin: ScannedPlugin, source: SkillSource): string {
-  return plugin.origin.kind === 'linked' ? plugin.origin.sha : source.commitSha
-}
-
 export function derivePluginRows(input: {
   source: SkillSource
   scan: ScanResult
   installed: readonly InstalledPluginRecord[]
   query: string
 }): PluginListItem[] {
-  const marketplaceName = input.scan.marketplaceName ?? ''
-  const renames = scanPluginRenames(input.scan)
   const needle = input.query.trim().toLowerCase()
   return scanPlugins(input.scan)
     .filter(
@@ -158,17 +143,8 @@ export function derivePluginRows(input: {
       name: plugin.name,
       description: plugin.description,
       components: describePluginComponents(plugin),
-      hasHooks: plugin.components.hooks.length > 0,
-      linked: plugin.origin.kind === 'linked',
       unread: unreadPluginChip(plugin),
-      install: derivePluginInstallState(
-        input.installed,
-        input.source.id,
-        plugin,
-        marketplaceName,
-        pluginCommit(plugin, input.source),
-        pluginAliases(renames, plugin.id),
-      ),
+      install: derivePluginInstallState(input.installed, input.source, input.scan, plugin),
     }))
 }
 
@@ -187,11 +163,6 @@ export function countPluginUpdates(input: {
   installed: readonly InstalledPluginRecord[]
 }): number {
   return derivePluginRows({ ...input, query: '' }).filter((row) => row.install.kind === 'update-available').length
-}
-
-/** A plugin by the name it goes by now, or any name the marketplace renamed onto it. */
-export function findPlugin(scan: ScanResult, pluginId: string): ScannedPlugin | null {
-  return findScannedPlugin(scan, pluginId)
 }
 
 /** Where a plugin's bytes can be read by a person: its homepage, else its repository. */
@@ -238,8 +209,6 @@ export type HarnessPlanLine = { harness: SkillHarness; label: string; line: stri
  */
 export function describeInstallPlan(input: {
   plugin: ScannedPlugin
-  marketplaceName: string
-  marketplaceRepo: string
   harnesses: readonly SkillHarness[]
 }): HarnessPlanLine[] {
   const { plugin } = input

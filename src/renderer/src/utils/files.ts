@@ -35,37 +35,38 @@ export function textEditorHandles(filename: string, exceptExtension?: string): b
   return contributed !== undefined && contributed.extensionId !== exceptExtension
 }
 
+const LANGUAGE_BY_EXTENSION: Record<string, string> = {
+  ts: 'typescript',
+  tsx: 'typescript',
+  js: 'javascript',
+  jsx: 'javascript',
+  py: 'python',
+  rs: 'rust',
+  go: 'go',
+  java: 'java',
+  cs: 'csharp',
+  cpp: 'cpp',
+  c: 'c',
+  h: 'c',
+  rb: 'ruby',
+  php: 'php',
+  html: 'html',
+  css: 'css',
+  scss: 'scss',
+  json: 'json',
+  md: 'markdown',
+  yaml: 'yaml',
+  yml: 'yaml',
+  toml: 'ini',
+  sh: 'shell',
+  bash: 'shell',
+  sql: 'sql',
+  xml: 'xml',
+  patch: 'patch',
+  diff: 'patch',
+}
+
 function builtinLanguage(filename: string): string {
   const ext = filename.split('.').pop()?.toLowerCase() ?? ''
-  const map: Record<string, string> = {
-    ts: 'typescript',
-    tsx: 'typescript',
-    js: 'javascript',
-    jsx: 'javascript',
-    py: 'python',
-    rs: 'rust',
-    go: 'go',
-    java: 'java',
-    cs: 'csharp',
-    cpp: 'cpp',
-    c: 'c',
-    h: 'c',
-    rb: 'ruby',
-    php: 'php',
-    html: 'html',
-    css: 'css',
-    scss: 'scss',
-    json: 'json',
-    md: 'markdown',
-    yaml: 'yaml',
-    yml: 'yaml',
-    toml: 'ini',
-    sh: 'shell',
-    bash: 'shell',
-    sql: 'sql',
-    xml: 'xml',
-    patch: 'patch',
-    diff: 'patch',
-  }
-  return map[ext] ?? 'plaintext'
+  return LANGUAGE_BY_EXTENSION[ext] ?? 'plaintext'
 }

@@ -1,5 +1,5 @@
 import { Actions, DockLocation, Model, TabNode, TabSetNode, type IJsonModel, type IJsonTabNode } from 'flexlayout-react'
-import { basename, isPathOrChild, pathSeparatorFor } from './paths'
+import { basename, isPathOrChild, movedTreePath } from './paths'
 import { requestAgentReveal, setAgentRevealApplier, takeAgentReveal } from './pendingAgentReveals'
 import {
   isMeshConversationPane,
@@ -9,7 +9,6 @@ import {
 } from '../../../shared/tailnet-mesh'
 import { copy } from '../../../shared/copy'
 
-export type AgentTerminalRevealPolicy = 'background' | 'focus-if-open' | 'reveal'
 export type AgentTabRevealTarget = {
   workspaceId: string
   agentId: string
@@ -80,58 +79,47 @@ export function swapLayout(workspaceId: string, layout: IJsonModel): boolean {
   return true
 }
 
-export function focusAgentTab(workspaceId: string, agentId: string): boolean {
-  const model = models.get(workspaceId)
-  if (!model) return false
-
-  let targetTabId: string | null = null
+function tabsWhere(model: Model, matches: (tab: TabNode) => boolean): TabNode[] {
+  const tabs: TabNode[] = []
   model.visitNodes((node) => {
-    if (targetTabId) return
-    if (!(node instanceof TabNode) || node.getComponent() !== 'agent') return
-
-    const config = node.getConfig() as { agentId?: string } | undefined
-    if (config?.agentId === agentId) {
-      targetTabId = node.getId()
-    }
+    if (node instanceof TabNode && matches(node)) tabs.push(node)
   })
+  return tabs
+}
 
-  if (!targetTabId) return false
-  model.doAction(Actions.selectTab(targetTabId))
+function firstTabWhere(model: Model, matches: (tab: TabNode) => boolean): TabNode | null {
+  return tabsWhere(model, matches)[0] ?? null
+}
+
+function isAgentTab(agentId: string): (tab: TabNode) => boolean {
+  return (tab) =>
+    tab.getComponent() === 'agent' && (tab.getConfig() as { agentId?: string } | undefined)?.agentId === agentId
+}
+
+function isComponentTab(component: string): (tab: TabNode) => boolean {
+  return (tab) => tab.getComponent() === component
+}
+
+/** Brings the first matching tab of a drawn layout to the front. False when there is none. */
+function focusTabWhere(workspaceId: string, matches: (tab: TabNode) => boolean): boolean {
+  const model = models.get(workspaceId)
+  const tab = model ? firstTabWhere(model, matches) : null
+  if (!model || !tab) return false
+  model.doAction(Actions.selectTab(tab.getId()))
   return true
 }
 
-function updateAgentTabConfig(model: Model, agentId: string, config: Record<string, unknown> | undefined): void {
-  if (!config) return
-
-  let targetTabId: string | null = null
-  let nextConfig: Record<string, unknown> | null = null
-  model.visitNodes((node) => {
-    if (targetTabId || !(node instanceof TabNode) || node.getComponent() !== 'agent') return
-
-    const existingConfig = (node.getConfig() as Record<string, unknown> | undefined) ?? {}
-    if (existingConfig.agentId !== agentId) return
-
-    targetTabId = node.getId()
-    nextConfig = { ...existingConfig, ...config, agentId }
-  })
-
-  if (targetTabId && nextConfig) {
-    model.doAction(Actions.updateNodeAttributes(targetTabId, { config: nextConfig }))
-  }
+/** Closes every matching tab of a drawn layout. False when there is none. */
+function removeTabsWhere(workspaceId: string, matches: (tab: TabNode) => boolean): boolean {
+  const model = models.get(workspaceId)
+  if (!model) return false
+  const tabIds = tabsWhere(model, matches).map((tab) => tab.getId())
+  tabIds.forEach((tabId) => model.doAction(Actions.deleteTab(tabId)))
+  return tabIds.length > 0
 }
 
-function renameAgentTab(model: Model, agentId: string, name: string): void {
-  let targetTabId: string | null = null
-  model.visitNodes((node) => {
-    if (targetTabId || !(node instanceof TabNode) || node.getComponent() !== 'agent') return
-
-    const config = node.getConfig() as { agentId?: string } | undefined
-    if (config?.agentId === agentId && node.getName() !== name) {
-      targetTabId = node.getId()
-    }
-  })
-
-  if (targetTabId) model.doAction(Actions.renameTab(targetTabId, name))
+export function focusAgentTab(workspaceId: string, agentId: string): boolean {
+  return focusTabWhere(workspaceId, isAgentTab(agentId))
 }
 
 function firstTabset(model: Model): TabSetNode | null {
@@ -164,19 +152,6 @@ function agentTabNode(agentId: string, name: string, config?: Record<string, unk
     component: 'agent',
     config: { agentId, ...config },
   }
-}
-
-// Resolves the live tab id hosting `agentId`, or null when the agent has no tab
-// in this model. The shared lookup behind every per-agent tab mutation.
-function findAgentTabId(model: Model, agentId: string): string | null {
-  let targetTabId: string | null = null
-  model.visitNodes((node) => {
-    if (targetTabId || !(node instanceof TabNode) || node.getComponent() !== 'agent') return
-
-    const config = node.getConfig() as { agentId?: string } | undefined
-    if (config?.agentId === agentId) targetTabId = node.getId()
-  })
-  return targetTabId
 }
 
 /**
@@ -248,10 +223,9 @@ export function addAgentTabAfter(
 ): boolean {
   const model = models.get(workspaceId)
   if (!model) return false
-  const afterTabId = findAgentTabId(model, afterAgentId)
-  const after = afterTabId ? model.getNodeById(afterTabId) : undefined
+  const after = firstTabWhere(model, isAgentTab(afterAgentId))
   const tabset = after?.getParent()
-  if (!(after instanceof TabNode) || !(tabset instanceof TabSetNode)) return false
+  if (!after || !(tabset instanceof TabSetNode)) return false
   const index = tabset.getChildren().indexOf(after)
   model.doAction(
     Actions.addNode(agentTabNode(agentId, name, config), tabset.getId(), DockLocation.CENTER, index + 1, true),
@@ -272,18 +246,15 @@ export function addMeshConversationTabAfter(
 ): boolean {
   const model = models.get(workspaceId)
   if (!model) return false
-  let afterTab: TabNode | null = null
-  model.visitNodes((node) => {
-    if (afterTab || !(node instanceof TabNode) || !isMeshConversationPane(node.getComponent())) return
-    const config = node.getConfig() as Partial<Record<'connectionId' | 'remoteWorkspaceId' | 'remoteAgentId', unknown>>
-    if (
+  const found = firstTabWhere(model, (tab) => {
+    if (!isMeshConversationPane(tab.getComponent())) return false
+    const config = tab.getConfig() as Partial<Record<'connectionId' | 'remoteWorkspaceId' | 'remoteAgentId', unknown>>
+    return (
       config?.connectionId === after.connectionId &&
       config.remoteWorkspaceId === after.remoteWorkspaceId &&
       config.remoteAgentId === after.remoteAgentId
     )
-      afterTab = node
   })
-  const found = afterTab as TabNode | null
   const tabset = found?.getParent()
   if (!found || !(tabset instanceof TabSetNode)) return false
   const index = tabset.getChildren().indexOf(found)
@@ -305,7 +276,17 @@ export function focusOrAddAgentTab(
   name: string,
   config?: Record<string, unknown>,
 ): boolean {
-  return applyAgentTerminalRevealPolicy(workspaceId, agentId, name, 'reveal', config)
+  const model = models.get(workspaceId)
+  if (!model) return false
+  const tab = firstTabWhere(model, isAgentTab(agentId))
+  if (!tab) return addAgentTabTiled(workspaceId, agentId, name, config)
+
+  const tabId = tab.getId()
+  const existingConfig = tab.getConfig() as Record<string, unknown> | undefined
+  model.doAction(Actions.selectTab(tabId))
+  if (tab.getName() !== name) model.doAction(Actions.renameTab(tabId, name))
+  if (config) model.doAction(Actions.updateNodeAttributes(tabId, { config: { ...existingConfig, ...config, agentId } }))
+  return true
 }
 
 export function revealAgentTab(target: AgentTabRevealTarget, ports: AgentTabRevealPorts): boolean {
@@ -325,60 +306,8 @@ export function revealAgentTab(target: AgentTabRevealTarget, ports: AgentTabReve
   }
 }
 
-export function applyAgentTerminalRevealPolicy(
-  workspaceId: string,
-  agentId: string,
-  name: string,
-  revealPolicy: AgentTerminalRevealPolicy,
-  config?: Record<string, unknown>,
-): boolean {
-  const model = models.get(workspaceId)
-  if (!model) return false
-
-  if (revealPolicy === 'reveal' && focusAgentTab(workspaceId, agentId)) {
-    renameAgentTab(model, agentId, name)
-    updateAgentTabConfig(model, agentId, config)
-    return true
-  }
-
-  let existingTabId: string | null = null
-  model.visitNodes((node) => {
-    if (existingTabId || !(node instanceof TabNode) || node.getComponent() !== 'agent') return
-
-    const existingConfig = (node.getConfig() as Record<string, unknown> | undefined) ?? {}
-    if (existingConfig.agentId === agentId) existingTabId = node.getId()
-  })
-
-  if (existingTabId) {
-    if (revealPolicy === 'focus-if-open') model.doAction(Actions.selectTab(existingTabId))
-    renameAgentTab(model, agentId, name)
-    updateAgentTabConfig(model, agentId, config)
-    return true
-  }
-
-  if (revealPolicy !== 'reveal') return false
-
-  return addAgentTabTiled(workspaceId, agentId, name, config)
-}
-
-function collectAgentTabIds(model: Model, agentId: string): string[] {
-  const tabIds: string[] = []
-  model.visitNodes((node) => {
-    if (!(node instanceof TabNode) || node.getComponent() !== 'agent') return
-
-    const config = node.getConfig() as { agentId?: string } | undefined
-    if (config?.agentId === agentId) tabIds.push(node.getId())
-  })
-  return tabIds
-}
-
 export function removeAgentTab(workspaceId: string, agentId: string): boolean {
-  const model = models.get(workspaceId)
-  if (!model) return false
-
-  const tabIds = collectAgentTabIds(model, agentId)
-  tabIds.forEach((tabId) => model.doAction(Actions.deleteTab(tabId)))
-  return tabIds.length > 0
+  return removeTabsWhere(workspaceId, isAgentTab(agentId))
 }
 
 /**
@@ -391,10 +320,7 @@ export function seedAgentTabs(workspaceId: string, agents: readonly { agentId: s
   const model = models.get(workspaceId)
   const [first, ...rest] = agents
   if (!model || !first) return false
-  let holdsTab = false
-  model.visitNodes((node) => {
-    if (node instanceof TabNode) holdsTab = true
-  })
+  const holdsTab = firstTabWhere(model, () => true) !== null
   if (holdsTab || !addAgentTabTiled(workspaceId, first.agentId, first.name)) return false
   const tabset = activeContentTabset(model)
   if (!tabset) return true
@@ -472,22 +398,10 @@ function layoutHoldsTab(node: unknown): boolean {
 export function ensureAgentTabInLayoutModel(layoutModel: IJsonModel, agentId: string, name: string): IJsonModel {
   const model = Model.fromJson(layoutModel)
 
-  let targetTabId: string | null = null
-  model.visitNodes((node) => {
-    if (targetTabId || !(node instanceof TabNode) || node.getComponent() !== 'agent') return
-
-    const config = node.getConfig() as { agentId?: string } | undefined
-    if (config?.agentId === agentId) {
-      targetTabId = node.getId()
-    }
-  })
-
-  if (targetTabId) {
-    const node = model.getNodeById(targetTabId)
-    if (node instanceof TabNode && node.getName() !== name) {
-      model.doAction(Actions.renameTab(targetTabId, name))
-    }
-    model.doAction(Actions.selectTab(targetTabId))
+  const tab = firstTabWhere(model, isAgentTab(agentId))
+  if (tab) {
+    if (tab.getName() !== name) model.doAction(Actions.renameTab(tab.getId(), name))
+    model.doAction(Actions.selectTab(tab.getId()))
     return model.toJson()
   }
 
@@ -505,55 +419,23 @@ export function ensureAgentTabInLayoutModel(layoutModel: IJsonModel, agentId: st
   return model.toJson()
 }
 
-function firstTerminalTabset(model: Model): TabSetNode | null {
-  let found: TabSetNode | null = null
-  model.visitNodes((node) => {
-    if (found) return
-    if (!(node instanceof TabNode) || node.getComponent() !== 'terminal') return
-    const parent = node.getParent()
-    if (parent instanceof TabSetNode) found = parent
-  })
-  return found
+// The tabset of the first tab, in layout order, of one of these components.
+function firstTabsetHolding(model: Model, components: readonly string[]): TabSetNode | null {
+  for (const tab of tabsWhere(model, (node) => components.includes(node.getComponent() ?? ''))) {
+    const parent = tab.getParent()
+    if (parent instanceof TabSetNode) return parent
+  }
+  return null
 }
 
-// Returns the first tabset hosting an agent or terminal tab.
-function firstTerminalLikeTabset(model: Model): TabSetNode | null {
-  let found: TabSetNode | null = null
-  model.visitNodes((node) => {
-    if (found) return
-    if (!(node instanceof TabNode)) return
-    const component = node.getComponent()
-    if (component !== 'agent' && component !== 'terminal') return
-    const parent = node.getParent()
-    if (parent instanceof TabSetNode) found = parent
-  })
-  return found
-}
+const EDITOR_SURFACES = ['file-editor', 'editor']
 
 function firstEditorSurfaceTabset(model: Model): TabSetNode | null {
-  const activeTabset = model.getActiveTabset()
-  if (activeTabset) {
-    const hasEditorSurface = activeTabset
-      .getChildren()
-      .some(
-        (child) =>
-          child instanceof TabNode && (child.getComponent() === 'file-editor' || child.getComponent() === 'editor'),
-      )
-    if (hasEditorSurface) return activeTabset
-  }
-
-  let targetTabset: TabSetNode | null = null
-  model.visitNodes((node) => {
-    if (targetTabset || !(node instanceof TabSetNode)) return
-    const hasEditorSurface = node
-      .getChildren()
-      .some(
-        (child) =>
-          child instanceof TabNode && (child.getComponent() === 'file-editor' || child.getComponent() === 'editor'),
-      )
-    if (hasEditorSurface) targetTabset = node
-  })
-  return targetTabset
+  const active = model.getActiveTabset()
+  const activeHoldsEditor = active
+    ?.getChildren()
+    .some((child) => child instanceof TabNode && EDITOR_SURFACES.includes(child.getComponent() ?? ''))
+  return active && activeHoldsEditor ? active : firstTabsetHolding(model, EDITOR_SURFACES)
 }
 
 type EditorGroupPlacer = (model: Model, tabJson: IJsonTabNode, select: boolean) => boolean
@@ -575,13 +457,13 @@ function addEditorSurfaceNode(model: Model, tabJson: IJsonTabNode, select = true
   }
   if (placeEditorGroup?.(model, tabJson, select)) return true
 
-  const terminalHost = firstTerminalLikeTabset(model)
+  const terminalHost = firstTabsetHolding(model, ['agent', 'terminal'])
   if (terminalHost) {
     model.doAction(Actions.addNode(tabJson, terminalHost.getId(), DockLocation.LEFT, -1, select))
     return true
   }
 
-  const target = model.getActiveTabset() ?? firstTabset(model)
+  const target = activeContentTabset(model)
   if (!target) return false
   model.doAction(Actions.addNode(tabJson, target.getId(), DockLocation.CENTER, -1, select))
   return true
@@ -591,7 +473,6 @@ function terminalTabJson(terminalId: string, name: string) {
   return { type: 'tab', name, component: 'terminal', config: { terminalId } }
 }
 
-/** A remote machine's terminal. Its config carries the machine, not just the session. */
 // ──────────────────────────────────────────────────────────────────────────
 // The new-agent tab. The tab-strip "+" opens the tab an agent will
 // run in, holding the launch surface until something spawns; the spawn then
@@ -725,7 +606,7 @@ export function addTerminalTab(
 
   const tabJson = terminalTabJson(terminalId, name)
 
-  const existingTerminalTabset = firstTerminalTabset(model)
+  const existingTerminalTabset = firstTabsetHolding(model, ['terminal'])
   if (existingTerminalTabset) {
     model.doAction(Actions.addNode(tabJson, existingTerminalTabset.getId(), DockLocation.CENTER, -1, true))
     return true
@@ -748,29 +629,10 @@ export function focusOrAddTerminalTab(
   terminalId: string,
   name = copy.utils.modelRegistry.terminal,
 ): boolean {
-  const model = models.get(workspaceId)
-  if (!model) return false
-
-  let targetTabId: string | null = null
-  model.visitNodes((node) => {
-    if (targetTabId || !(node instanceof TabNode) || node.getComponent() !== 'terminal') return
-
-    const config = node.getConfig() as { terminalId?: string } | undefined
-    if ((config?.terminalId ?? node.getId()) === terminalId) {
-      targetTabId = node.getId()
-    }
-  })
-
-  if (targetTabId) {
-    model.doAction(Actions.selectTab(targetTabId))
-    return true
-  }
-
-  return addTerminalTab(workspaceId, terminalId, name)
-}
-
-function fileTabId(filePath: string): string {
-  return `file-editor:${encodeURIComponent(filePath)}`
+  const isTerminal = (tab: TabNode): boolean =>
+    tab.getComponent() === 'terminal' &&
+    ((tab.getConfig() as { terminalId?: string } | undefined)?.terminalId ?? tab.getId()) === terminalId
+  return focusTabWhere(workspaceId, isTerminal) || addTerminalTab(workspaceId, terminalId, name)
 }
 
 function getFileTabPath(node: TabNode): string | null {
@@ -779,70 +641,32 @@ function getFileTabPath(node: TabNode): string | null {
   return typeof config?.filePath === 'string' ? config.filePath : null
 }
 
-function remapPath(path: string, fromPath: string, toPath: string): string {
-  if (path === fromPath) return toPath
-  const separator = pathSeparatorFor(fromPath)
-  const prefix = `${fromPath}${separator}`
-  return path.startsWith(prefix) ? `${toPath}${path.slice(fromPath.length)}` : path
-}
-
 export function focusFileTab(workspaceId: string, filePath: string): boolean {
-  const model = models.get(workspaceId)
-  if (!model) return false
-
-  let targetTabId: string | null = null
-  model.visitNodes((node) => {
-    if (targetTabId || !(node instanceof TabNode)) return
-    if (getFileTabPath(node) === filePath) targetTabId = node.getId()
-  })
-
-  if (!targetTabId) return false
-  model.doAction(Actions.selectTab(targetTabId))
-  return true
+  return focusTabWhere(workspaceId, (tab) => getFileTabPath(tab) === filePath)
 }
 
 export function remapFileTabsForPath(workspaceId: string, fromPath: string, toPath: string): boolean {
   const model = models.get(workspaceId)
   if (!model) return false
 
-  const updates: Array<{ tabId: string; name: string; config: Record<string, unknown> }> = []
-  model.visitNodes((node) => {
-    if (!(node instanceof TabNode)) return
-    const filePath = getFileTabPath(node)
-    if (!filePath || !isPathOrChild(filePath, fromPath)) return
-
-    const nextPath = remapPath(filePath, fromPath, toPath)
-    updates.push({
-      tabId: node.getId(),
-      name: basename(nextPath),
-      config: {
-        ...(node.getConfig() as Record<string, unknown> | undefined),
-        filePath: nextPath,
-      },
-    })
+  const tabs = tabsWhere(model, (tab) => {
+    const filePath = getFileTabPath(tab)
+    return filePath !== null && isPathOrChild(filePath, fromPath)
   })
-
-  updates.forEach((update) => {
-    model.doAction(Actions.updateNodeAttributes(update.tabId, { config: update.config }))
-    model.doAction(Actions.renameTab(update.tabId, update.name))
-  })
-
-  return updates.length > 0
+  for (const tab of tabs) {
+    const config = tab.getConfig() as { filePath: string }
+    const filePath = movedTreePath(config.filePath, fromPath, toPath)
+    model.doAction(Actions.updateNodeAttributes(tab.getId(), { config: { ...config, filePath } }))
+    model.doAction(Actions.renameTab(tab.getId(), basename(filePath)))
+  }
+  return tabs.length > 0
 }
 
 export function removeFileTabsForPath(workspaceId: string, path: string): boolean {
-  const model = models.get(workspaceId)
-  if (!model) return false
-
-  const tabIds: string[] = []
-  model.visitNodes((node) => {
-    if (!(node instanceof TabNode)) return
-    const filePath = getFileTabPath(node)
-    if (filePath && isPathOrChild(filePath, path)) tabIds.push(node.getId())
+  return removeTabsWhere(workspaceId, (tab) => {
+    const filePath = getFileTabPath(tab)
+    return filePath !== null && isPathOrChild(filePath, path)
   })
-
-  tabIds.forEach((tabId) => model.doAction(Actions.deleteTab(tabId)))
-  return tabIds.length > 0
 }
 
 export function focusOrAddFileTab(
@@ -857,37 +681,30 @@ export function focusOrAddFileTab(
   if (!model) return false
   const select = options.select !== false
 
-  let targetTabId: string | null = null
-  model.visitNodes((node) => {
-    if (targetTabId || !(node instanceof TabNode)) return
-    if (getFileTabPath(node) === filePath) targetTabId = node.getId()
-  })
-
-  if (targetTabId) {
-    const node = model.getNodeById(targetTabId)
-    if (node instanceof TabNode && node.getName() !== name) {
-      model.doAction(Actions.renameTab(targetTabId, name))
-    }
-    if (select) model.doAction(Actions.selectTab(targetTabId))
+  const tab = firstTabWhere(model, (node) => getFileTabPath(node) === filePath)
+  if (tab) {
+    if (tab.getName() !== name) model.doAction(Actions.renameTab(tab.getId(), name))
+    if (select) model.doAction(Actions.selectTab(tab.getId()))
     return true
   }
 
   return addEditorSurfaceNode(
     model,
-    {
-      type: 'tab',
-      id: fileTabId(filePath),
-      name,
-      component: 'file-editor',
-      enableClose: true,
-      config: { filePath },
-    },
+    { type: 'tab', name, component: 'file-editor', enableClose: true, config: { filePath } },
     select,
   )
 }
 
 function gitConflictTabId(repoRoot: string, filePath: string): string {
   return `git-conflict:${encodeURIComponent(repoRoot)}:${encodeURIComponent(filePath)}`
+}
+
+function isGitConflictTab(repoRoot: string, filePath: string): (tab: TabNode) => boolean {
+  return (tab) => {
+    if (tab.getComponent() !== 'git-conflict') return false
+    const config = tab.getConfig() as { repoRoot?: string; filePath?: string } | undefined
+    return config?.repoRoot === repoRoot && config.filePath === filePath
+  }
 }
 
 export function focusOrAddGitConflictTab(
@@ -899,27 +716,9 @@ export function focusOrAddGitConflictTab(
   const model = models.get(workspaceId)
   if (!model) return false
 
-  let targetTabId: string | null = null
-  model.visitNodes((node) => {
-    if (targetTabId || !(node instanceof TabNode) || node.getComponent() !== 'git-conflict') return
+  if (focusTabWhere(workspaceId, isGitConflictTab(repoRoot, filePath))) return true
 
-    const config = node.getConfig() as { repoRoot?: string; filePath?: string } | undefined
-    if (config?.repoRoot === repoRoot && config.filePath === filePath) {
-      targetTabId = node.getId()
-    }
-  })
-
-  if (targetTabId) {
-    model.doAction(Actions.selectTab(targetTabId))
-    return true
-  }
-
-  let targetTabset: TabSetNode | null = model.getActiveTabset() ?? null
-  if (!targetTabset) {
-    model.visitNodes((node) => {
-      if (!targetTabset && node instanceof TabSetNode) targetTabset = node
-    })
-  }
+  const targetTabset = activeContentTabset(model)
   if (!targetTabset) return false
 
   model.doAction(
@@ -942,46 +741,16 @@ export function focusOrAddGitConflictTab(
 
 /** Close the resolver tab for one conflicted file, once there is nothing left in it to resolve. */
 export function removeGitConflictTab(workspaceId: string, repoRoot: string, filePath: string): boolean {
-  const model = models.get(workspaceId)
-  if (!model) return false
-  const tabIds: string[] = []
-  model.visitNodes((node) => {
-    if (!(node instanceof TabNode) || node.getComponent() !== 'git-conflict') return
-    const config = node.getConfig() as { repoRoot?: string; filePath?: string } | undefined
-    if (config?.repoRoot === repoRoot && config.filePath === filePath) tabIds.push(node.getId())
-  })
-  tabIds.forEach((tabId) => model.doAction(Actions.deleteTab(tabId)))
-  return tabIds.length > 0
+  return removeTabsWhere(workspaceId, isGitConflictTab(repoRoot, filePath))
 }
 
 export function focusComponentTab(workspaceId: string, component: string): boolean {
-  const model = models.get(workspaceId)
-  if (!model) return false
-
-  let targetTabId: string | null = null
-  model.visitNodes((node) => {
-    if (targetTabId) return
-    if (node instanceof TabNode && node.getComponent() === component) {
-      targetTabId = node.getId()
-    }
-  })
-
-  if (!targetTabId) return false
-  model.doAction(Actions.selectTab(targetTabId))
-  return true
+  return focusTabWhere(workspaceId, isComponentTab(component))
 }
 
 export function hasComponentTab(workspaceId: string, component: string): boolean {
   const model = models.get(workspaceId)
-  if (!model) return false
-  let found = false
-  model.visitNodes((node) => {
-    if (found) return
-    if (node instanceof TabNode && node.getComponent() === component) {
-      found = true
-    }
-  })
-  return found
+  return model !== undefined && firstTabWhere(model, isComponentTab(component)) !== null
 }
 
 type JsonLayoutNode = {
@@ -993,6 +762,32 @@ type JsonLayoutNode = {
   selected?: number
   active?: boolean
   config?: { agentId?: string; sessionId?: string; terminalId?: string }
+}
+
+/**
+ * What `pick` makes of the visible tab of each tabset, in document order:
+ * `active` is the one in the tabset the user is driving.
+ */
+function visibleTabsIn<T>(
+  model: IJsonModel | undefined | null,
+  pick: (tab: JsonLayoutNode) => T | null,
+): { active: T | null; visible: T[] } {
+  const visible: T[] = []
+  let active: T | null = null
+  const visit = (node: JsonLayoutNode | undefined): void => {
+    if (!node || active) return
+    if (node.type !== 'tabset') {
+      node.children?.forEach(visit)
+      return
+    }
+    const tab = node.children?.[node.selected ?? 0]
+    const picked = tab?.type === 'tab' ? pick(tab) : null
+    if (!picked) return
+    visible.push(picked)
+    if (node.active) active = picked
+  }
+  visit((model as { layout?: JsonLayoutNode } | null | undefined)?.layout)
+  return { active, visible }
 }
 
 /** The agent whose terminal is on screen, and the live session behind it. */
@@ -1020,40 +815,13 @@ export function focusedAgentTabInLayout(
   model: IJsonModel | undefined | null,
   previous: FocusedAgentTab | null = null,
 ): FocusedAgentTab | null {
-  if (!model) return null
-
-  const selectedAgentOf = (tabset: JsonLayoutNode): FocusedAgentTab | null => {
-    const children = tabset.children ?? []
-    const tab = children[tabset.selected ?? 0]
-    if (!tab || tab.type !== 'tab' || tab.component !== 'agent') return null
-    const agentId = tab.config?.agentId
-    if (!agentId) return null
-    return { agentId, sessionId: tab.config?.sessionId ?? null }
-  }
-
-  const visible: FocusedAgentTab[] = []
-  let active: FocusedAgentTab | null = null
-
-  const visit = (node: JsonLayoutNode | undefined): void => {
-    if (!node || active) return
-    if (node.type === 'tabset') {
-      const focused = selectedAgentOf(node)
-      if (focused) {
-        visible.push(focused)
-        if (node.active) active = focused
-      }
-      return
-    }
-    for (const child of node.children ?? []) visit(child)
-  }
-
-  visit((model as unknown as { layout?: JsonLayoutNode }).layout)
-  if (active) return active
-  if (previous) {
-    const remembered = visible.find((candidate) => candidate.agentId === previous.agentId)
-    if (remembered) return remembered
-  }
-  return visible[0] ?? null
+  const { active, visible } = visibleTabsIn(model, (tab): FocusedAgentTab | null =>
+    tab.component === 'agent' && tab.config?.agentId
+      ? { agentId: tab.config.agentId, sessionId: tab.config.sessionId ?? null }
+      : null,
+  )
+  const remembered = previous && visible.find((candidate) => candidate.agentId === previous.agentId)
+  return active ?? remembered ?? visible[0] ?? null
 }
 
 /** A terminal-bearing tab that is actually on screen: an agent pane or a plain terminal. */
@@ -1074,52 +842,17 @@ export type VisibleTerminalTab = { kind: 'agent'; agentId: string } | { kind: 't
  * a freshly-opened workspace, where no tabset is active yet, still answer.
  */
 export function visibleTerminalTabInLayout(model: IJsonModel | undefined | null): VisibleTerminalTab | null {
-  if (!model) return null
-
-  const selectedTerminalOf = (tabset: JsonLayoutNode): VisibleTerminalTab | null => {
-    const children = tabset.children ?? []
-    const tab = children[tabset.selected ?? 0]
-    if (!tab || tab.type !== 'tab') return null
-    if (tab.component === 'agent' && tab.config?.agentId) {
-      return { kind: 'agent', agentId: tab.config.agentId }
-    }
-    if (tab.component === 'terminal' && tab.config?.terminalId) {
+  const { active, visible } = visibleTabsIn(model, (tab): VisibleTerminalTab | null => {
+    if (tab.component === 'agent' && tab.config?.agentId) return { kind: 'agent', agentId: tab.config.agentId }
+    if (tab.component === 'terminal' && tab.config?.terminalId)
       return { kind: 'terminal', terminalId: tab.config.terminalId }
-    }
     return null
-  }
-
-  let active: VisibleTerminalTab | null = null
-  let first: VisibleTerminalTab | null = null
-
-  const visit = (node: JsonLayoutNode | undefined): void => {
-    if (!node || active) return
-    if (node.type === 'tabset') {
-      const visible = selectedTerminalOf(node)
-      if (!visible) return
-      if (node.active) active = visible
-      else if (!first) first = visible
-      return
-    }
-    for (const child of node.children ?? []) visit(child)
-  }
-
-  visit((model as unknown as { layout?: JsonLayoutNode }).layout)
-  return active ?? first
+  })
+  return active ?? visible[0] ?? null
 }
 
 export function removeComponentTab(workspaceId: string, component: string): boolean {
-  const model = models.get(workspaceId)
-  if (!model) return false
-  const tabIds: string[] = []
-  model.visitNodes((node) => {
-    if (node instanceof TabNode && node.getComponent() === component) {
-      tabIds.push(node.getId())
-    }
-  })
-  if (tabIds.length === 0) return false
-  tabIds.forEach((tabId) => model.doAction(Actions.deleteTab(tabId)))
-  return true
+  return removeTabsWhere(workspaceId, isComponentTab(component))
 }
 
 export function toggleComponentTab(workspaceId: string, component: string, name: string): boolean {
@@ -1159,14 +892,7 @@ export function focusOrAddComponentTab(workspaceId: string, component: string, n
   if (!model) return false
   if (focusComponentTab(workspaceId, component)) return true
 
-  let targetTabset: TabSetNode | null = model.getActiveTabset() ?? null
-  if (!targetTabset) {
-    model.visitNodes((node) => {
-      if (!targetTabset && node instanceof TabSetNode) {
-        targetTabset = node
-      }
-    })
-  }
+  const targetTabset = activeContentTabset(model)
   if (!targetTabset) return false
 
   model.doAction(Actions.addNode({ type: 'tab', name, component }, targetTabset.getId(), DockLocation.CENTER, -1, true))

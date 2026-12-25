@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 
 import type { AgentSetupImportRuntime, AgentSetupMode } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import { showToast } from '../../store/toastStore'
 import { readAgentSetupImportOffer } from '../../studio/agentSetupImport'
 import { holdAgentSetup, type AgentSetupView, type HeldAgentSetup } from '../../studio/agentSetupMode'
@@ -78,7 +79,7 @@ export function AgentSetupChoice({
     setView({ ...view, setup })
     held.current?.choose(setup).catch((error: unknown) => {
       setView(before)
-      const why = error instanceof Error ? error.message : String(error)
+      const why = errorMessage(error)
       showToast({ tone: 'error', title: copy.settings.agentSetupChoice.couldNotChoose(why) })
     })
   }

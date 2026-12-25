@@ -482,15 +482,14 @@ async function runHooks(hooks: readonly Hook[], label: string): Promise<void> {
   }
 }
 
-// The name a worker imports the SDK by, which reaches the copy the app lends.
-// The SDK holds the same name (sdk-package.ts), but this entry bundles nothing
-// but Node's own modules, the loader and the SDK's reader of panel
-// registrations, so it names the package here.
-
 async function activate(start: WorkerInitMessage): Promise<void> {
   try {
     // Its TypeScript loads as written, types stripped in place (source-hooks.ts).
     const sdkRoot = start.sdkRoot
+    // The name a worker imports the SDK by, which reaches the copy the app lends.
+    // The SDK holds the same name (sdk-package.ts), but this entry bundles nothing
+    // but Node's own modules, the loader and the SDK's reader of panel
+    // registrations, so it names the package here.
     installTypeScriptHooks(start.root, sdkRoot ? { fallbackPackages: { '@builddog/extension-sdk': sdkRoot } } : {})
     const entry = createRequire(start.entryPath)(start.entryPath) as Record<string, unknown>
     await resolveActivate(entry)(createStudio(start))

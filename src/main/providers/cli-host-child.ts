@@ -14,6 +14,7 @@
 
 import {
   spawn,
+  type ChildProcess,
   type ChildProcessWithoutNullStreams,
   type SpawnOptionsWithStdioTuple,
   type StdioPipe,
@@ -38,7 +39,7 @@ type PipedSpawnOptions = SpawnOptionsWithStdioTuple<StdioPipe, StdioPipe, StdioP
 }
 
 /** What `spawn` is called with for one CLI child. */
-export type CliHostSpawn = { file: string; args: string[]; options: PipedSpawnOptions }
+type CliHostSpawn = { file: string; args: string[]; options: PipedSpawnOptions }
 
 /**
  * How to start a CLI as a stdio child on this machine. `command` is the path
@@ -80,6 +81,28 @@ function withoutKeys(env: NodeJS.ProcessEnv, keys: readonly string[]): NodeJS.Pr
 }
 
 /**
+ * Starts a child that was issued `channel`, and takes the token back once the
+ * child ends, or at once when it could not be started.
+ */
+export function startWithToken<C extends ChildProcess>(channel: CliChannelToken | null, start: () => C): C {
+  let child: C
+  try {
+    child = start()
+  } catch (error) {
+    channel?.revoke()
+    throw error
+  }
+  if (channel) {
+    child.once('close', () => channel.revoke())
+    // A child that could not be started is not certain to emit `close`.
+    child.on('error', () => {
+      if (child.pid === undefined) channel.revoke()
+    })
+  }
+  return child
+}
+
+/**
  * Starts a CLI as a stdio child on this machine (`cliHostSpawn`), the way
  * every chat runtime starts one. A child that is a conversation's agent is
  * issued its own gateway token, taken back when the child ends.
@@ -96,16 +119,7 @@ export function spawnCliHostChild(
 ): ChildProcessWithoutNullStreams {
   const { launch, ...input } = request
   const channel = launch !== undefined ? launch : localLaunchToken(launchIdentityOfEnv(input.env))
-  let revoked = false
-  const revoke = () => {
-    if (revoked || !channel) return
-    revoked = true
-    channel.revoke()
-  }
-  // Everything that can refuse the start is inside: a token issued to a child
-  // that never ran is taken back at once, not left valid.
-  let child: ChildProcessWithoutNullStreams
-  try {
+  const child = startWithToken(channel, () => {
     const plan = cliHostSpawn(
       channel
         ? { ...input, env: { ...input.env, [MCP_CHANNEL_TOKEN_ENV]: channel.token } }
@@ -113,21 +127,11 @@ export function spawnCliHostChild(
           { ...input, env: withoutKeys(input.env, [MCP_CHANNEL_TOKEN_ENV]) },
       deps,
     )
-    child = (deps.spawn ?? spawn)(plan.file, plan.args, {
+    return (deps.spawn ?? spawn)(plan.file, plan.args, {
       ...plan.options,
       ...(deps.signal ? { signal: deps.signal } : {}),
     })
-  } catch (error) {
-    revoke()
-    throw error
-  }
-  if (channel) {
-    child.once('close', revoke)
-    // A child that could not be started is not certain to emit `close`.
-    child.on('error', () => {
-      if (child.pid === undefined) revoke()
-    })
-  }
+  })
   // On Linux (This PC, or the Studio server on a WSL or SSH machine) the
   // kernel's out-of-memory killer takes the agent before the app. A stand-in
   // spawn's pid names no process of ours.

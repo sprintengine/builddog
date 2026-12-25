@@ -26,17 +26,16 @@ import {
 import { extensionsApi, windowHasStudio } from '../../studio/extensions'
 import { useArtworkSrc } from '../../studio/remoteArtwork'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // The registry plugin detail panel + trust-gate install flow, rendered by the
 // Connectors surface next to its browse rows. The detail data comes from the
-// T2.1 RegistryClient (the registry INDEX only, so it shows real
-// components-carried + version). Clicking Install runs the T3.4
-// verifyMarketplacePlugin IPC (main resolves the entry by id, downloads and
+// registry INDEX only, so it shows the real components carried and version.
+// Clicking Install runs the verifyMarketplacePlugin IPC (main resolves the entry by id, downloads and
 // stages it, installs nothing), then the trust prompt shows what verify
 // disclosed — every skill the install would copy — and the install spends the
 // one-time token verify issued; an invalid entry hard-blocks with no install
-// affordance. Nothing is ever fabricated, and there are no purchase/Buy
-// affordances (D4). The install state
+// affordance. Nothing is ever fabricated, and nothing here is for sale. The install state
 // machine lives in the DOM-free `installFlow` view-model. The old aspect-square
 // browse grid lived here too; the Connectors ConnectorRow replaced it.
 
@@ -62,7 +61,6 @@ export function PluginDetailPanel({
     setFlow({ status: 'idle' })
   }, [plugin.id])
 
-  const trust = pluginTrust(plugin)
   const components = componentKindLabels(plugin.provides)
   // Claude Code plugins (catalogue-generated, machine-tagged) install through
   // the claude-plugin adapter: their bundled skills copy into the workspace's
@@ -97,7 +95,7 @@ export function PluginDetailPanel({
       } catch (error) {
         setFlow({
           status: 'error',
-          message: error instanceof Error ? error.message : appCopy.settings.browseStorefront.theInstallCouldNotBe,
+          message: errorMessage(error, appCopy.settings.browseStorefront.theInstallCouldNotBe),
         })
       }
     },
@@ -116,7 +114,7 @@ export function PluginDetailPanel({
     } catch (error) {
       setFlow({
         status: 'error',
-        message: error instanceof Error ? error.message : appCopy.settings.browseStorefront.couldNotVerifyThisExtension,
+        message: errorMessage(error, appCopy.settings.browseStorefront.couldNotVerifyThisExtension),
       })
       return
     }
@@ -146,7 +144,7 @@ export function PluginDetailPanel({
       <ModalHeader
         title={plugin.name}
         subtitle={[
-          trust.label,
+          trustLabel(plugin),
           plugin.publisher.name,
           appCopy.settings.browseStorefront.version(plugin.latest),
           plugin.category,
@@ -184,10 +182,9 @@ export function PluginDetailPanel({
 
         {plugin.skills?.length ? <PluginSkillsList skills={plugin.skills} /> : null}
 
-        {/* Phase-3 trust-gate install flow. Everything the prompt shows came from
+        {/* The trust prompt and the install. Everything the prompt shows came from
           main's verify (via verifyMarketplacePlugin) and is never fabricated;
-          an invalid entry never reaches an install affordance;
-          no purchase/Buy affordance anywhere (D4). */}
+          an invalid entry never reaches an install affordance. */}
         <div className="mt-4 space-y-2">
           {installView.trustPrompt && installView.review ? (
             <ExtensionTrustReview {...installView.review} publisher={plugin.publisher} />
@@ -324,20 +321,15 @@ function PluginSkillsList({ skills }: { skills: NonNullable<MarketplacePluginEnt
   )
 }
 
-type PluginTrustTier = 'verified' | 'community' | 'unsigned'
-export type PluginTrust = { tier: PluginTrustTier; tone: 'good' | 'neutral'; label: string }
-
 // The signing/trust tier disclosed on the card and detail header, read straight
 // from the registry entry (no download needed). An entry with no signature is
 // Unsigned; a signed one is Verified (matched first-party publisher) or
 // Community (everyone else). The lower tiers are untrusted until the user
-// grants trust at install (D3). Verified is the quiet
-// default (no dot); the rest surface the neutral dot to earn attention.
-export function pluginTrust(plugin: MarketplacePluginEntry): PluginTrust {
-  if (!plugin.signature) return { tier: 'unsigned', tone: 'neutral', label: appCopy.settings.browseStorefront.unsigned }
-  return plugin.publisher.verified
-    ? { tier: 'verified', tone: 'good', label: appCopy.settings.browseStorefront.verified }
-    : { tier: 'community', tone: 'neutral', label: appCopy.settings.browseStorefront.community }
+// grants trust at install.
+function trustLabel(plugin: MarketplacePluginEntry): string {
+  const words = appCopy.settings.browseStorefront
+  if (!plugin.signature) return words.unsigned
+  return plugin.publisher.verified ? words.verified : words.community
 }
 
 export function resolveIconUrl(registryUrl: string | null, icon: string): string | null {

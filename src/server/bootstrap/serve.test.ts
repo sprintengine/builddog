@@ -24,7 +24,7 @@ const ENVELOPE: ServerBootstrapEnvelope = {
 }
 
 /** A channel whose far end is the test: what it sends is recorded, and the test posts to it. */
-function fakeChannel(options: { carriesPorts?: boolean } = {}) {
+function fakeChannel() {
   const hub = createMessageHub()
   const sent: Array<Record<string, any>> = []
   const waiters: Array<{
@@ -33,7 +33,6 @@ function fakeChannel(options: { carriesPorts?: boolean } = {}) {
   }> = []
   const closeListeners: Array<() => void> = []
   const channel: ServerControlChannel = {
-    carriesPorts: options.carriesPorts ?? true,
     send(frame) {
       const recorded = frame as Record<string, any>
       sent.push(recorded)

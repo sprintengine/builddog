@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { deriveTodoProgress, readTodoSteps } from '../src/todoProgress.js'
+import { deriveTaskList } from '../src/chatPills.js'
+import { readTodoSteps } from '../src/todoProgress.js'
 import type { TranscriptEntry } from '../src/conversationProjection.js'
 
 type Assistant = Extract<TranscriptEntry, { kind: 'assistant' }>
@@ -46,7 +47,7 @@ test('the latest todo write of the running turn is the list, worded as the agent
       { content: 'Run the suite', status: 'pending' },
     ]),
   ]
-  expect(deriveTodoProgress(entries, true)).toEqual({
+  expect(deriveTaskList(entries, true)).toEqual({
     steps: [
       { label: 'Read the config', status: 'completed' },
       { label: 'Write the test', status: 'in_progress' },
@@ -68,42 +69,7 @@ test('with nothing in progress the next step due is current', () => {
       { content: 'Two', status: 'pending' },
     ]),
   ]
-  expect(deriveTodoProgress(entries, true)?.current).toBe('Two')
-})
-
-test('a finished list hides once its turn ends; an unfinished one stays', () => {
-  const done = [
-    user('u1'),
-    assistant('t1', 'complete'),
-    todoWrite('a', 't1', [
-      { content: 'One', status: 'completed' },
-      { content: 'Two', status: 'completed' },
-    ]),
-  ]
-  expect(deriveTodoProgress(done, false)).toBeNull()
-  // Still running, the last tick is shown rather than the strip vanishing mid-turn.
-  expect(deriveTodoProgress([...done.slice(0, 1), assistant('t1'), done[2]], true)?.completed).toBe(2)
-  const stalled = [
-    user('u1'),
-    assistant('t1', 'interrupted'),
-    todoWrite('a', 't1', [
-      { content: 'One', status: 'completed' },
-      { content: 'Two', status: 'in_progress' },
-    ]),
-  ]
-  expect(deriveTodoProgress(stalled, false)).toMatchObject({ completed: 1, total: 2, live: false })
-})
-
-test('a list belongs to the turn that wrote it', () => {
-  const earlier = [
-    user('u1'),
-    assistant('t1', 'interrupted'),
-    todoWrite('a', 't1', [{ content: 'One', status: 'pending' }]),
-  ]
-  // A new message starts a turn that has not written a list yet.
-  expect(deriveTodoProgress([...earlier, user('u2')], true)).toBeNull()
-  expect(deriveTodoProgress([...earlier, user('u2'), assistant('t2'), read('r', 't2')], true)).toBeNull()
-  expect(deriveTodoProgress([user('u1'), assistant('t1'), read('r', 't1')], true)).toBeNull()
+  expect(deriveTaskList(entries, true)?.current).toBe('Two')
 })
 
 test('a plan reported as free text, or items without words, has no steps to count', () => {
@@ -113,10 +79,7 @@ test('a plan reported as free text, or items without words, has no steps to coun
     { label: 'Ship it', status: 'in_progress' },
   ])
   expect(
-    deriveTodoProgress(
-      [user('u1'), assistant('t1'), { ...read('p', 't1'), toolKind: 'todo', input: { plan: 'x' } }],
-      true,
-    ),
+    deriveTaskList([user('u1'), assistant('t1'), { ...read('p', 't1'), toolKind: 'todo', input: { plan: 'x' } }], true),
   ).toBeNull()
 })
 
@@ -129,7 +92,7 @@ test("OpenCode's todowrite list, priorities and all, is read like any other, and
   // The call keeps the name the agent last gave it, which for a finished
   // todowrite is a count; its kind is what marks it a list.
   const opencode: TranscriptEntry = { ...todoWrite('c', 't1', todos), name: '2 todos' }
-  expect(deriveTodoProgress([user('u1'), assistant('t1'), opencode], true)).toMatchObject({
+  expect(deriveTaskList([user('u1'), assistant('t1'), opencode], true)).toMatchObject({
     completed: 1,
     total: 3,
     current: 'Write the test',
@@ -142,13 +105,13 @@ test("OpenCode's todowrite list, priorities and all, is read like any other, and
     ]),
     name: 'Plan',
   }
-  expect(deriveTodoProgress([user('u1'), assistant('t1'), opencode, plan], true)).toMatchObject({
+  expect(deriveTaskList([user('u1'), assistant('t1'), opencode, plan], true)).toMatchObject({
     completed: 2,
     total: 3,
   })
 })
 
-test('a cancelled step is not work left to do, so a list whose other steps are done finishes', () => {
+test('a cancelled step is not work left to do, and is not counted', () => {
   const todos = [
     { content: 'Write the fix', status: 'completed' },
     { content: 'Try another approach', status: 'cancelled' },
@@ -158,8 +121,7 @@ test('a cancelled step is not work left to do, so a list whose other steps are d
     { label: 'Write the fix', status: 'completed' },
     { label: 'Add a test', status: 'completed' },
   ])
-  expect(deriveTodoProgress([user('u1'), assistant('t1', 'complete'), todoWrite('a', 't1', todos)], false)).toBeNull()
-  expect(deriveTodoProgress([user('u1'), assistant('t1'), todoWrite('a', 't1', todos)], true)).toMatchObject({
+  expect(deriveTaskList([user('u1'), assistant('t1'), todoWrite('a', 't1', todos)], true)).toMatchObject({
     completed: 2,
     total: 2,
     current: 'Add a test',
@@ -170,5 +132,5 @@ test('a cancelled step is not work left to do, so a list whose other steps are d
     { content: 'Two', status: 'cancelled' },
   ]
   expect(readTodoSteps({ todos: dropped })).toEqual([])
-  expect(deriveTodoProgress([user('u1'), assistant('t1', 'complete'), todoWrite('a', 't1', dropped)], false)).toBeNull()
+  expect(deriveTaskList([user('u1'), assistant('t1', 'complete'), todoWrite('a', 't1', dropped)], false)).toBeNull()
 })

@@ -49,7 +49,6 @@ type WorkspaceDiagnosticsRollup = {
   activeCount: number
   idleCount: number
   failedCount: number
-  exitedCount: number
   lastOutputAt: number | null
   warningCount: number
 }
@@ -164,7 +163,6 @@ export function aggregateDiagnostics(input: DiagnosticsAggregationInput): Diagno
         activeCount: 0,
         idleCount: 0,
         failedCount: 0,
-        exitedCount: 0,
         lastOutputAt: null,
         warningCount: 0,
       }
@@ -179,7 +177,6 @@ export function aggregateDiagnostics(input: DiagnosticsAggregationInput): Diagno
     if (row.activity.kind === 'working') rollup.activeCount += 1
     else if (row.activity.kind === 'idle') rollup.idleCount += 1
     else if (row.activity.kind === 'failed') rollup.failedCount += 1
-    else if (row.activity.kind === 'exited') rollup.exitedCount += 1
     if (typeof row.lastOutputAt === 'number') {
       rollup.lastOutputAt =
         rollup.lastOutputAt === null ? row.lastOutputAt : Math.max(rollup.lastOutputAt, row.lastOutputAt)

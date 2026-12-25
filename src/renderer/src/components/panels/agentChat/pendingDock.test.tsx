@@ -227,6 +227,13 @@ test('queue navigation preserves question answers, resolves selected ids, and de
     await act(async () => press(activeCard(), '3'))
     const answerInput = document.querySelector<HTMLInputElement>('[aria-label="Other answer for: Choose a mode"]')!
     expect(document.activeElement).toBe(answerInput)
+    // Option and an arrow move the caret by a word there, not to another request.
+    let wordMove = false
+    await act(async () => {
+      wordMove = press(answerInput, 'ArrowLeft', true)
+    })
+    expect(wordMove).toBe(true)
+    expect(document.querySelector('[role="status"]')?.textContent).toBe('3/3')
     await act(async () =>
       answerInput.dispatchEvent(
         new dom.window.KeyboardEvent('keydown', {

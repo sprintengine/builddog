@@ -4,6 +4,7 @@ import {
   toolSuccess,
   type McpConnectionContext,
   type McpToolRegistration,
+  type McpToolResult,
   isGuestDevice,
 } from '../../shared/modules/mcp-tools'
 import type { WorkspaceRegistryActor } from '../../shared/workspace-registry'
@@ -55,6 +56,7 @@ import {
 import { copy } from '../../shared/copy'
 import type { ConversationImageAttachment } from '../../../packages/conversation-timeline/src/attachments'
 import { readImages } from './conversation-images'
+import { errorMessage } from '../../shared/errors'
 
 /**
  * Starting a chat is a mutation: audited, and on the tailnet it needs
@@ -253,6 +255,11 @@ export function installProjection(view: WorktreeDependencyInstallView): Record<s
   }
 }
 
+type ToolOutcome = ({ ok: true } & Record<string, unknown>) | { ok: false; code: string; message: string }
+
+const answered = (outcome: ToolOutcome): McpToolResult =>
+  outcome.ok ? toolSuccess(outcome) : toolError(outcome.code, outcome.message)
+
 export function createConversationTools(deps: ConversationToolsDeps): McpToolRegistration[] {
   // Creates in a fresh container still in flight, by caller and request.
   const containerCreates = new Map<string, Promise<ContainerChatOutcome>>()
@@ -264,20 +271,19 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
     if (deps.environments) return deps.environments.place(ref, context)
     return ref.environmentId === null ? { ok: true, route: null, workspaceId: ref.chatId } : NO_OTHER_ENVIRONMENTS
   }
-  // The lifecycle of the chat the arguments name, on the Studio that holds it.
-  const lifecycleOf = async (
+  // Acts on the chat the arguments name, through the lifecycle of the Studio that holds it.
+  const onChat = async (
     args: Record<string, unknown>,
     context: McpConnectionContext | undefined,
-  ): Promise<
-    { ok: true; workspaceId: string; lifecycle: ChatLifecycleCalls } | { ok: false; code: string; message: string }
-  > => {
+    act: (at: { workspaceId: string; lifecycle: ChatLifecycleCalls }) => ToolOutcome | Promise<ToolOutcome>,
+  ): Promise<McpToolResult> => {
     const named = chatRefOf(args)
-    if (!named.ok) return named
+    if (!named.ok) return toolError(named.code, named.message)
     const place = await placeOf(named.ref satisfies ChatRef, context)
-    if (!place.ok) return place
+    if (!place.ok) return toolError(place.code, place.message)
     const workspaceId = place.workspaceId ?? named.ref.chatId
     const elsewhere = place.route && deps.environments ? deps.environments.lifecycle(place.route) : null
-    return { ok: true, workspaceId, lifecycle: elsewhere ?? deps.lifecycle }
+    return answered(await act({ workspaceId, lifecycle: elsewhere ?? deps.lifecycle }))
   }
   // A started chat as the caller is told of it, linked to the calling agent
   // so it hears when the chat's turn ends, unless it asked not to.
@@ -670,7 +676,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
             const started = deps.createInContainer(input).catch((error: unknown): ContainerChatOutcome => ({
               ok: false,
               code: 'conversation_start_failed',
-              message: error instanceof Error ? error.message : String(error),
+              message: errorMessage(error),
             }))
             pending = started
             containerCreates.set(key, started)
@@ -721,7 +727,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
             const prompt = typeof args.prompt === 'string' ? args.prompt : null
             projectlessFolder = await (deps.makeProjectlessFolder ?? createProjectlessChatFolder)(prompt)
           } catch (error) {
-            const message = error instanceof Error ? error.message : String(error)
+            const message = errorMessage(error)
             return toolError('launch_failed', copy.main.automation.conversationTools.theChatsFolderCouldNot(message))
           }
         }
@@ -756,21 +762,17 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         if (args.settled !== undefined && typeof args.settled !== 'boolean') {
           return toolError('invalid_arguments', copy.main.automation.conversationTools.settledMustBeABoolean)
         }
-        const at = await lifecycleOf(args, context)
-        if (!at.ok) return toolError(at.code, at.message)
-        const settled = await at.lifecycle.settle(
-          at.workspaceId,
-          args.settled !== false,
-          lifecycleActor(context),
-          launchingAgentOf(context),
-        )
-        if (!settled.ok) return toolError(settled.code, settled.message)
-        if ('settlesWhenTurnEnds' in settled)
-          return toolSuccess({
-            ...settled,
-            note: copy.main.automation.conversationTools.thisChatSettlesOnceYour,
-          })
-        return toolSuccess(settled)
+        return onChat(args, context, async (at) => {
+          const settled = await at.lifecycle.settle(
+            at.workspaceId,
+            args.settled !== false,
+            lifecycleActor(context),
+            launchingAgentOf(context),
+          )
+          return 'settlesWhenTurnEnds' in settled
+            ? { ...settled, note: copy.main.automation.conversationTools.thisChatSettlesOnceYour }
+            : settled
+        })
       },
     },
     {
@@ -798,15 +800,9 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         ) {
           return toolError('invalid_arguments', copy.main.automation.conversationTools.visitedAtMustBeATime)
         }
-        const at = await lifecycleOf(args, context)
-        if (!at.ok) return toolError(at.code, at.message)
-        const visited = await at.lifecycle.visit(
-          at.workspaceId,
-          args.visitedAt as number | undefined,
-          lifecycleActor(context),
+        return onChat(args, context, (at) =>
+          at.lifecycle.visit(at.workspaceId, args.visitedAt as number | undefined, lifecycleActor(context)),
         )
-        if (!visited.ok) return toolError(visited.code, visited.message)
-        return toolSuccess(visited)
       },
     },
     {
@@ -825,11 +821,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         additionalProperties: false,
       },
       handler: async (args, context) => {
-        const at = await lifecycleOf(args, context)
-        if (!at.ok) return toolError(at.code, at.message)
-        const marked = await at.lifecycle.markUnread(at.workspaceId, lifecycleActor(context))
-        if (!marked.ok) return toolError(marked.code, marked.message)
-        return toolSuccess(marked)
+        return onChat(args, context, (at) => at.lifecycle.markUnread(at.workspaceId, lifecycleActor(context)))
       },
     },
     {
@@ -852,14 +844,11 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         additionalProperties: false,
       },
       handler: async (args, context) => {
-        if (args.until !== null && !(typeof args.until === 'number' && Number.isFinite(args.until))) {
+        const { until } = args
+        if (until !== null && !(typeof until === 'number' && Number.isFinite(until))) {
           return toolError('invalid_arguments', copy.main.automation.conversationTools.untilMustBeATime)
         }
-        const at = await lifecycleOf(args, context)
-        if (!at.ok) return toolError(at.code, at.message)
-        const snoozed = await at.lifecycle.snooze(at.workspaceId, args.until, lifecycleActor(context))
-        if (!snoozed.ok) return toolError(snoozed.code, snoozed.message)
-        return toolSuccess(snoozed)
+        return onChat(args, context, (at) => at.lifecycle.snooze(at.workspaceId, until, lifecycleActor(context)))
       },
     },
     {
@@ -882,30 +871,29 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         additionalProperties: false,
       },
       handler: async (args, context) => {
-        if (args.starred !== undefined && typeof args.starred !== 'boolean') {
+        const { starred, color } = args
+        if (starred !== undefined && typeof starred !== 'boolean') {
           return toolError('invalid_arguments', copy.main.automation.conversationTools.starredMustBeABoolean)
         }
-        if (args.color !== undefined && args.color !== null && !isConversationHighlightColor(args.color)) {
+        if (color !== undefined && color !== null && !isConversationHighlightColor(color)) {
           return toolError(
             'invalid_arguments',
             copy.main.automation.conversationTools.colorMustBeOneOf(HIGHLIGHT_COLORS.join(', ')),
           )
         }
-        if (args.starred === undefined && args.color === undefined) {
+        if (starred === undefined && color === undefined) {
           return toolError('invalid_arguments', copy.main.automation.conversationTools.nameStarredColorOrBoth)
         }
-        const at = await lifecycleOf(args, context)
-        if (!at.ok) return toolError(at.code, at.message)
-        const marked = await at.lifecycle.highlight(
-          at.workspaceId,
-          {
-            ...(args.starred !== undefined ? { starred: args.starred } : {}),
-            ...(args.color !== undefined ? { color: args.color } : {}),
-          },
-          lifecycleActor(context),
+        return onChat(args, context, (at) =>
+          at.lifecycle.highlight(
+            at.workspaceId,
+            {
+              ...(starred !== undefined ? { starred } : {}),
+              ...(color !== undefined ? { color } : {}),
+            },
+            lifecycleActor(context),
+          ),
         )
-        if (!marked.ok) return toolError(marked.code, marked.message)
-        return toolSuccess(marked)
       },
     },
     {
@@ -925,14 +913,13 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         additionalProperties: false,
       },
       handler: async (args, context) => {
-        if (typeof args.enabled !== 'boolean') {
+        const { enabled } = args
+        if (typeof enabled !== 'boolean') {
           return toolError('invalid_arguments', copy.main.automation.conversationTools.enabledMustBeABoolean)
         }
-        const at = await lifecycleOf(args, context)
-        if (!at.ok) return toolError(at.code, at.message)
-        const set = await at.lifecycle.setAutoSettle(at.workspaceId, args.enabled, lifecycleActor(context))
-        if (!set.ok) return toolError(set.code, set.message)
-        return toolSuccess(set)
+        return onChat(args, context, (at) =>
+          at.lifecycle.setAutoSettle(at.workspaceId, enabled, lifecycleActor(context)),
+        )
       },
     },
     {
@@ -980,13 +967,11 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         if (isGuestDevice(context) && !(await deps.deviceMayName?.(args.folder)))
           return toolError('folder_refused', copy.main.automation.conversationTools.aPairedDeviceMovesA)
         const moved = await deps.moveChat(workspaceId, args.folder, lifecycleActor(context), caller)
-        if (!moved.ok) return toolError(moved.code, moved.message)
-        if (moved.movesWhenTurnEnds)
-          return toolSuccess({
-            ...moved,
-            note: copy.main.automation.conversationTools.thisChatMovesOnceYour,
-          })
-        return toolSuccess(moved)
+        return answered(
+          moved.ok && moved.movesWhenTurnEnds
+            ? { ...moved, note: copy.main.automation.conversationTools.thisChatMovesOnceYour }
+            : moved,
+        )
       },
     },
     {
@@ -1008,13 +993,11 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         if (!deps.compactOwnChat)
           return toolError('unavailable', copy.main.automation.conversationTools.thisMachineCannotCompactA)
         const compacted = await deps.compactOwnChat(launchingAgentOf(context))
-        if (!compacted.ok) return toolError(compacted.code, compacted.message)
-        if ('compactsWhenTurnEnds' in compacted)
-          return toolSuccess({
-            ...compacted,
-            note: copy.main.automation.conversationTools.yourChatIsCompactedOnce,
-          })
-        return toolSuccess(compacted)
+        return answered(
+          'compactsWhenTurnEnds' in compacted
+            ? { ...compacted, note: copy.main.automation.conversationTools.yourChatIsCompactedOnce }
+            : compacted,
+        )
       },
     },
   ]

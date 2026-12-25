@@ -6,6 +6,7 @@ import {
   type EnvironmentRoute,
 } from '../../../packages/studio-protocol/src/environment'
 import type { EnvironmentRegistry } from './environment-registry'
+import { errorMessage } from '../../shared/errors'
 
 // A machine's route removed on purpose (an SSH machine forgotten, a container
 // deleted, a pairing undone), whoever asked for it, decided here: the shell
@@ -55,7 +56,7 @@ export function createEnvironmentRemovals(deps: {
       () => void pending.delete(removal.removalId),
       (error: unknown) => {
         deps.log?.(
-          `Could not record that ${removal.route} was removed yet; it is handed over when the Studio is back: ${error instanceof Error ? error.message : String(error)}`,
+          `Could not record that ${removal.route} was removed yet; it is handed over when the Studio is back: ${errorMessage(error)}`,
         )
       },
     )

@@ -10,6 +10,8 @@ import type {
   ConversationJsonValue,
   ConversationToolKind,
 } from '../conversation-runtime'
+import { approvalInput, namedPath, placedPath } from './approvalRules'
+import { asRecord } from '../records'
 
 /**
  * How long a finished call is kept on the session. The tree lets a mark go
@@ -21,41 +23,8 @@ export const FILE_ACTIVITY_RETAIN_MS = 60_000
 /** At most this many calls are kept. A run of reads is the agent moving on. */
 export const FILE_ACTIVITY_LIMIT = 16
 
-const PATH_KEYS = ['file_path', 'path', 'filePath', 'notebook_path'] as const
-
-function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
-}
-
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined
-}
-
-// An absolute path, `/`-separated with `.` and `..` resolved; a relative one
-// is read against the root the agent runs in. Null for anything that cannot be
-// placed: `~`, a NUL, a climb above the root of the disk.
-function placePath(raw: string, root: string): string | null {
-  if (raw.includes('\0') || raw.startsWith('~')) return null
-  const absolute = /^(?:\/|[A-Za-z]:[\\/])/u.test(raw) ? raw : `${root.replace(/[\\/]+$/u, '')}/${raw}`
-  const path = absolute.replace(/\\/gu, '/')
-  const prefix = path.startsWith('/') ? '/' : path.slice(0, 3)
-  const parts: string[] = []
-  for (const part of path.slice(prefix.length).split('/')) {
-    if (!part || part === '.') continue
-    if (part === '..') {
-      if (!parts.length) return null
-      parts.pop()
-    } else parts.push(part)
-  }
-  return prefix + parts.join('/')
-}
-
-function namedPath(input: Record<string, unknown>): string | undefined {
-  for (const key of PATH_KEYS) {
-    const value = text(input[key])
-    if (value) return value
-  }
-  return undefined
 }
 
 /**
@@ -75,13 +44,13 @@ export function fileActivityOf(
   const verb =
     kind === 'file_edit' || kind === 'file_write' || notebook ? 'editing' : kind === 'file_read' ? 'reading' : null
   if (!verb) return null
-  const fields = record(input)
+  const fields = approvalInput(input)
   const raws: string[] = []
   const top = namedPath(fields)
   if (top) raws.push(top)
   if (Array.isArray(fields.edits))
     for (const edit of fields.edits) {
-      const entry = record(edit)
+      const entry = approvalInput(edit)
       const path = namedPath(entry)
       if (path) raws.push(path)
       const moved = text(entry.movePath)
@@ -89,10 +58,10 @@ export function fileActivityOf(
     }
   if (Array.isArray(fields.locations))
     for (const location of fields.locations) {
-      const path = namedPath(record(location))
+      const path = namedPath(approvalInput(location))
       if (path) raws.push(path)
     }
-  const paths = [...new Set(raws.map((raw) => placePath(raw, root)).filter((path): path is string => path !== null))]
+  const paths = [...new Set(raws.map((raw) => placedPath(raw, root)).filter((path): path is string => path !== null))]
   return paths.length > 0 ? { verb, paths } : null
 }
 
@@ -127,7 +96,7 @@ export function applyFileActivityEvent(
   event: ConversationEvent,
   root: string,
 ): ConversationFileActivity[] | null {
-  const payload = record(event.payload)
+  const payload = asRecord(event.payload) ?? {}
   const at = event.createdAt > 0 ? event.createdAt : Date.now()
   if (event.type === 'tool_started') {
     const id = toolCallId(payload)

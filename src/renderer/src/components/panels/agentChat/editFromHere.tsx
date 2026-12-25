@@ -21,6 +21,7 @@ import { useConversationLinkContext } from './conversationLinks'
 import { useConversationTransport, type ConversationTransport } from './conversationTransport'
 import { formatDiffCount } from '../../../utils/diffCount'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 
 type UserEntry = Extract<TranscriptEntry, { kind: 'user' }>
 
@@ -152,9 +153,7 @@ export function useEditFromHere(): {
     } catch (error) {
       showToast({
         tone: 'error',
-        title: copy.panels.agentChat.editFromHere.couldnTEditFromHere(
-          error instanceof Error ? error.message : String(error),
-        ),
+        title: copy.panels.agentChat.editFromHere.couldnTEditFromHere(errorMessage(error)),
       })
     } finally {
       setPending(false)
@@ -183,7 +182,7 @@ async function restoreTurnFiles(
     if (reverted.ok) return null
     return reverted.changed ? copy.panels.agentChat.editFromHere.theyChangedWhileTheDialog : reverted.message
   } catch (error) {
-    return error instanceof Error ? error.message : String(error)
+    return errorMessage(error)
   }
 }
 

@@ -23,6 +23,7 @@ import {
 import { toolError, type McpConnectionMetadata } from '../../shared/modules/mcp-tools'
 import type { ClientToolsetStore, ConversationRef } from './client-toolset-store'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The server's half of client tools: who offers what, who may see it, which
 // client a call goes to, and what happens to a call when its client goes
@@ -94,9 +95,7 @@ export type ClientToolDefinition = {
   mutates: boolean
 }
 
-export type ClientToolServedBy = { clientId: string; clientName: string; instanceId: string; kind: StudioClientKind }
-
-export type ClientToolCallOutcome = { result: StudioToolResult; servedBy?: ClientToolServedBy }
+export type ClientToolCallOutcome = { result: StudioToolResult; servedBy?: ClientToolInstanceInfo }
 
 /** Why an offer was refused, in the protocol's codes. */
 export type ClientToolOfferRefusal = 'reserved_name' | 'name_taken' | 'busy' | 'too_large' | 'unavailable'
@@ -137,8 +136,6 @@ export type ClientToolRegistryOptions = {
   reachOf?: (clientId: string) => StudioToolReach
   /** The client that started a conversation, read from its record. */
   startedBy?: (conversation: ConversationRef) => string | null
-  /** Called whenever what agents may be listed changes: an offer, a withdrawal, a grant, a client gone. */
-  onChange?: () => void
   /** Told on each RPC audit-worthy act; never input or results. */
   audit?: (entry: ClientToolAuditEntry) => void
   /**
@@ -168,11 +165,7 @@ type Offered = {
   tools: Map<string, StudioToolSpec>
 }
 
-type Instance = ClientToolInstanceInfo & {
-  owner: boolean
-  home: boolean
-  audited: boolean
-  shell: ClientToolConnection['shell']
+type Instance = Omit<ClientToolConnection, 'send'> & {
   connection: ClientToolConnection
   offers: Map<string, Offered>
   /** Offers and withdrawals in the last minute, for the rate limit. */
@@ -197,11 +190,6 @@ type Call = {
 
 const BUSY_RETRY_MS = 500
 const MAX_ACTIVE_CLIENTS = 4096
-
-/** Whether a toolset needs a real machine: one of the toolsets that the desktop's shell offers. */
-function needsRealMachine(builtIn: boolean): boolean {
-  return builtIn
-}
 
 /**
  * Whether a call to a tool may change something. A shell's own tool says so
@@ -244,16 +232,16 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
 
   const listeners = new Set<() => void>()
   const changed = () => {
-    for (const listener of [...(options.onChange ? [options.onChange] : []), ...listeners]) {
+    for (const listener of [...listeners]) {
       try {
         listener()
       } catch (error) {
-        options.log?.(`A client tools listener threw: ${error instanceof Error ? error.message : String(error)}`)
+        options.log?.(`A client tools listener threw: ${errorMessage(error)}`)
       }
     }
   }
   const conversationKey = (ref: ConversationRef) => `${ref.workspaceId}\u0000${ref.agentId}`
-  const servedBy = (instance: Instance): ClientToolServedBy => ({
+  const infoOf = (instance: Instance): ClientToolInstanceInfo => ({
     clientId: instance.clientId,
     clientName: instance.clientName,
     instanceId: instance.instanceId,
@@ -326,22 +314,11 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     return count
   }
 
-  function connectionOf(connectionId: string): Instance | null {
-    return instances.get(connectionId) ?? null
-  }
-
   /** A connection said hello and may offer tools. */
   function attach(connection: ClientToolConnection): void {
     if (closed) return
     instances.set(connection.connectionId, {
-      clientId: connection.clientId,
-      clientName: connection.clientName,
-      kind: connection.kind,
-      instanceId: connection.instanceId,
-      owner: connection.owner,
-      home: connection.home === true,
-      audited: connection.audited,
-      shell: connection.shell,
+      ...connection,
       connection,
       offers: new Map(),
       offerTimes: [],
@@ -379,7 +356,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     try {
       connection.send(frame)
     } catch (error) {
-      options.log?.(`A client tool frame could not be sent: ${error instanceof Error ? error.message : String(error)}`)
+      options.log?.(`A client tool frame could not be sent: ${errorMessage(error)}`)
     }
   }
 
@@ -417,7 +394,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     toolset: StudioToolsetOffer,
     requestedReach?: StudioToolReach,
   ): ClientToolOfferOutcome {
-    const instance = connectionOf(connectionId)
+    const instance = instances.get(connectionId)
     if (!instance)
       return {
         ok: false,
@@ -473,7 +450,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
       try {
         options.store.bind(name, instance.clientId, title)
       } catch (error) {
-        options.log?.(`A toolset name could not be bound: ${error instanceof Error ? error.message : String(error)}`)
+        options.log?.(`A toolset name could not be bound: ${errorMessage(error)}`)
         return refuse('unavailable', copy.server.tools.clientToolRegistry.buildDogCouldNotRecordThat2)
       }
     }
@@ -504,7 +481,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
           tools: toolset.tools.length,
         })
       } catch (error) {
-        options.log?.(`A first-offer listener threw: ${error instanceof Error ? error.message : String(error)}`)
+        options.log?.(`A first-offer listener threw: ${errorMessage(error)}`)
       }
     changed()
     return {
@@ -521,7 +498,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
   ):
     | { ok: true; withdrawn: boolean }
     | { ok: false; code: 'unavailable' | 'not_offered' | 'busy'; message: string; retryAfterMs?: number } {
-    const instance = connectionOf(connectionId)
+    const instance = instances.get(connectionId)
     if (!instance)
       return {
         ok: false,
@@ -587,17 +564,19 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     return describe(toolset, offered).find((definition) => definition.tool.name === tool) ?? null
   }
 
-  /** Whether a toolset name is one a client may answer for: built in, reserved for the shell, or bound to a pairing. */
-  /** A toolset a client may answer for. A family Studio serves itself is never one: no client may offer it. */
+  /**
+   * Whether a toolset name is one a client may answer for: built in, reserved
+   * for the shell, or bound to a pairing. A family Studio serves itself is
+   * never one: no client may offer it.
+   */
   function isKnownToolset(toolset: string): boolean {
     if (servedHere(toolset)) return false
     return isStudioBuiltInToolset(toolset) || reserved(toolset) || options.store.binding(toolset) !== null
   }
 
   function catalog(viewer: { clientId: string; owner: boolean }): StudioToolsetListing[] {
-    const names = new Set<string>(definitions.keys())
     const listings: StudioToolsetListing[] = []
-    for (const name of [...names].sort()) {
+    for (const name of [...definitions.keys()].sort()) {
       const offered = definitions.get(name)!
       const binding = offered.builtIn ? null : options.store.binding(name)
       if (!offered.builtIn && !viewer.owner && binding?.clientId !== viewer.clientId) continue
@@ -631,7 +610,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
 
   /** Whether a client is the home client: the desktop client on the server's own machine. */
   function isHomeClient(instance: Instance): boolean {
-    return instance.home && instance.kind === 'desktop'
+    return instance.home === true && instance.kind === 'desktop'
   }
 
   /**
@@ -665,7 +644,8 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
   function route(caller: ClientToolCaller, toolset: string, tool: string): Instance | null {
     const list = offering(toolset).filter((instance) => instance.offers.get(toolset)!.tools.has(tool))
     if (!list.length) return null
-    if (needsRealMachine(list[0].offers.get(toolset)!.builtIn)) {
+    // The toolsets that need a real machine are the ones that the desktop's shell offers.
+    if (list[0].offers.get(toolset)!.builtIn) {
       const active = activeClientOf(caller)
       const chosen =
         newest(
@@ -761,7 +741,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     if (calls.get(call.id) !== call) return
     calls.delete(call.id)
     clearTimeout(call.deadline)
-    call.settle({ result, servedBy: servedBy(call.instance) })
+    call.settle({ result, servedBy: infoOf(call.instance) })
   }
 
   /** Stop waiting for a call: the agent is answered at once, and its client told, since its handler may still be running. */
@@ -857,7 +837,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
 
   /** A client's answer. One for a call already answered, or not this connection's, is dropped and logged. */
   function reply(connectionId: string, frame: StudioReplyFrame): void {
-    const instance = connectionOf(connectionId)
+    const instance = instances.get(connectionId)
     const call = calls.get(frame.id)
     if (!call || !instance || call.instance !== instance) {
       options.log?.(
@@ -881,7 +861,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
    * answered `invalid_result` rather than left to its deadline.
    */
   function unreadableReply(connectionId: string, id: string): void {
-    const instance = connectionOf(connectionId)
+    const instance = instances.get(connectionId)
     const call = calls.get(id)
     if (!call || !instance || call.instance !== instance) return
     finish(
@@ -894,7 +874,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
   }
 
   function progress(connectionId: string, frame: StudioProgressFrame): void {
-    const instance = connectionOf(connectionId)
+    const instance = instances.get(connectionId)
     const call = calls.get(frame.id)
     if (!call || !instance || call.instance !== instance) return
     const { t: _t, id: _id, ...update } = frame
@@ -947,7 +927,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     conversation: ConversationRef,
     toolset: string,
     granted: boolean,
-  ): { ok: true; grants: string[] } | { ok: false; code: 'not_offered' | 'unavailable'; message: string } {
+  ): { ok: true; grants: string[] } | { ok: false; code: 'not_offered'; message: string } {
     const binding = options.store.binding(toolset)
     if (!binding || isStudioBuiltInToolset(toolset))
       return {
@@ -955,16 +935,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
         code: 'not_offered',
         message: copy.server.tools.clientToolRegistry.noAppGivesAgentsTools(toolset),
       }
-    try {
-      options.store.setGranted(toolset, conversation, granted)
-    } catch (error) {
-      options.log?.(`A toolset grant could not be saved: ${error instanceof Error ? error.message : String(error)}`)
-      return {
-        ok: false,
-        code: 'unavailable',
-        message: copy.server.tools.clientToolRegistry.buildDogCouldNotRecordThat,
-      }
-    }
+    options.store.setGranted(toolset, conversation, granted)
     changed()
     return { ok: true, grants: options.store.grantsOf(conversation) }
   }
@@ -988,14 +959,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
             ),
           )
     }
-    let names: string[] = []
-    try {
-      names = options.store.forgetClient(clientId)
-    } catch (error) {
-      options.log?.(
-        `A revoked app's toolset names could not be released: ${error instanceof Error ? error.message : String(error)}`,
-      )
-    }
+    const names = options.store.forgetClient(clientId)
     for (const name of names) {
       definitions.delete(name)
       lastGone.delete(name)
@@ -1060,22 +1024,15 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     close,
     /** The instance a connection belongs to, for the RPC's own bookkeeping. */
     instanceOf: (connectionId: string): ClientToolInstanceInfo | null => {
-      const instance = connectionOf(connectionId)
-      return instance
-        ? {
-            clientId: instance.clientId,
-            clientName: instance.clientName,
-            kind: instance.kind,
-            instanceId: instance.instanceId,
-          }
-        : null
+      const instance = instances.get(connectionId)
+      return instance ? infoOf(instance) : null
     },
     /**
      * Whether a connection's process may be answering calls: it offers a
      * toolset, or a call was sent to it. A reply from any other is out of place.
      */
     mayAnswer: (connectionId: string): boolean => {
-      const instance = connectionOf(connectionId)
+      const instance = instances.get(connectionId)
       if (!instance) return false
       // One it called may answer after the call was settled, or after it
       // withdrew the toolset: that reply is dropped, not the connection.

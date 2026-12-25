@@ -744,15 +744,7 @@ export function registerAppLifecycle({
     // installer is the app's.
     quitConfirmation?.quitWithoutAsking()
     if (!shutdownRun) leavingForUpdate = true
-    const run = runShutdown(report)
-    let bounded: NodeJS.Timeout | undefined
-    await Promise.race([
-      run,
-      new Promise<void>((resolve) => {
-        bounded = setTimeout(resolve, UPDATE_SHUTDOWN_BUDGET_MS)
-      }),
-    ])
-    clearTimeout(bounded)
+    await settleWithin(runShutdown(report), UPDATE_SHUTDOWN_BUDGET_MS)
     // The services are down from here, so the app must not outlive a hand-over
     // that goes wrong: on Windows and Linux the updater starts the installer
     // and quits at once, so an installer that fails to start leaves nothing to

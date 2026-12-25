@@ -5,7 +5,6 @@ import { projectConversation } from '../src/conversationProjection.js'
 import {
   endRunningWorkflows,
   foldWorkflow,
-  liveWorkflowAgents,
   mergeWorkflow,
   mergeWorkflowAgent,
   readWorkflow,
@@ -13,7 +12,6 @@ import {
   workflowAgentLine,
   workflowBoard,
   workflowLaneId,
-  workflowOfLane,
   workflowPhaseMarks,
   workflowPillOf,
   workflowSegments,
@@ -196,15 +194,6 @@ test('the pill names the newest running workflow and how far along it is', () =>
   // An agent that failed while the workflow runs on is counted, for the pill's error tone.
   const failing = workflowPillOf([workflow({ agents: [agent(0, 'failed'), agent(1, 'running')] })])
   assert.equal(failing?.failed, 1)
-})
-
-test('the Agents pill gets every running workflow agent, tagged with its workflow', () => {
-  const flow = workflow({ agents: [agent(0, 'done'), agent(1, 'running')] })
-  const live = liveWorkflowAgents([flow])
-  assert.equal(live.length, 1)
-  assert.equal(live[0].workflow.name, 'app-shell-build')
-  assert.equal(workflowOfLane([flow], workflowLaneId('task_1', 1))?.agent.index, 1)
-  assert.equal(workflowOfLane([flow], 'toolu_other'), null)
 })
 
 test('the Running pill leaves out a workflow, which has a pill of its own', () => {

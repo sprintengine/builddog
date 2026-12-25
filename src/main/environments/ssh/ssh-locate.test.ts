@@ -6,7 +6,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { locateServer, parseProbe, recordWindow, type Located } from './ssh-connect-script'
+import { locateServer, parseProbe, type Located } from './ssh-connect-script'
+import { readProtocolWindow } from '../protocol-window'
 
 const APP = { version: '1.5.0', window: { protocolVersion: 3, minProtocolVersion: 2 } }
 
@@ -111,7 +112,7 @@ test('a failed update to this version is not tried again on its own: the row say
 })
 
 test("a record's window reads only when both ends are whole versions", () => {
-  assert.deepEqual(recordWindow({ protocolVersion: 3, minProtocolVersion: 2 }), {
+  assert.deepEqual(readProtocolWindow({ protocolVersion: 3, minProtocolVersion: 2 }), {
     protocolVersion: 3,
     minProtocolVersion: 2,
   })
@@ -122,7 +123,7 @@ test("a record's window reads only when both ends are whole versions", () => {
     { protocolVersion: '3', minProtocolVersion: 2 },
     { protocolVersion: 0, minProtocolVersion: 0 },
   ])
-    assert.equal(recordWindow(record), null)
+    assert.equal(readProtocolWindow(record), null)
   // A failed update's record that does not read is no record.
   assert.equal(probe(null, { failed: { to: '1.5.0' } }).updateFailed, null)
 })

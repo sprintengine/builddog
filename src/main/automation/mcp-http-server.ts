@@ -18,6 +18,7 @@ import {
   type McpToolCallEvent,
 } from './mcp-dispatch'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The Studio MCP gateway over loopback HTTP, for an MCP client that takes a
 // URL rather than a command (MCP's streamable HTTP transport). The same
@@ -201,7 +202,7 @@ export function createMcpHttpServer(options: McpHttpServerOptions): McpHttpServe
         return writeJson(response, 200, jsonRpcErrorResponse(id, outcome.code, outcome.errorMessage))
       return writeJson(response, 200, { jsonrpc: '2.0', id, result: outcome.value })
     } catch (error) {
-      options.log?.(`MCP HTTP dispatch threw: ${errorText(error)}`)
+      options.log?.(`MCP HTTP dispatch threw: ${errorMessage(error)}`)
       if (isNotification) {
         response.writeHead(202).end()
         return
@@ -212,7 +213,7 @@ export function createMcpHttpServer(options: McpHttpServerOptions): McpHttpServe
         jsonRpcErrorResponse(
           id,
           JSONRPC_INTERNAL_ERROR,
-          copy.main.automation.mcpHttpServer.internalError(errorText(error)),
+          copy.main.automation.mcpHttpServer.internalError(errorMessage(error)),
         ),
       )
     }
@@ -221,7 +222,7 @@ export function createMcpHttpServer(options: McpHttpServerOptions): McpHttpServe
   function listen(port: number): Promise<Server> {
     const next = createServer((request, response) => {
       handle(request, response).catch((error: unknown) => {
-        options.log?.(`MCP HTTP request failed: ${errorText(error)}`)
+        options.log?.(`MCP HTTP request failed: ${errorMessage(error)}`)
         if (!response.headersSent)
           writeJson(response, 500, {
             error: { code: 'internal', message: copy.main.automation.mcpHttpServer.requestFailed },
@@ -326,7 +327,7 @@ async function readJsonBody(request: IncomingMessage, response: ServerResponse):
       chunks.push(buffer)
     }
   } catch (error) {
-    writeJson(response, 400, { error: { code: 'body_read_failed', message: errorText(error) } })
+    writeJson(response, 400, { error: { code: 'body_read_failed', message: errorMessage(error) } })
     return undefined
   }
   try {
@@ -359,8 +360,4 @@ function writeJson(response: ServerResponse, status: number, payload: Record<str
     'Cache-Control': 'no-store',
   })
   response.end(body)
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

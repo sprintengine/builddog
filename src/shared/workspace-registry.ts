@@ -55,7 +55,7 @@ export type WorkspaceRegistryFieldStamps = {
   snoozedUntil: number
 }
 
-const WORKSPACE_REGISTRY_STAMPED_FIELDS = [
+export const WORKSPACE_REGISTRY_STAMPED_FIELDS = [
   'name',
   'folderPath',
   'settledAt',
@@ -230,31 +230,6 @@ export function toWorkspaceRegistryRecord(
     revision,
     fieldEditedAt: { ...fieldEditedAt },
   }
-}
-
-// ---------------------------------------------------------------------------
-// Revision math
-// ---------------------------------------------------------------------------
-
-/**
- * The comparison key for the persisted registry's content, ignoring the write
- * metadata a bump would change. A content-identical write is a no-op: no
- * revision bump, no write, no subscriber wake. The store keeps the key of what
- * it last wrote and stringifies only the new side of each commit: a large
- * profile's registry is a megabyte or more, and the authority persists after
- * every accepted mutation.
- */
-export function serializeWorkspaceRegistryContent(file: WorkspaceRegistryFile): string {
-  return JSON.stringify({
-    workspaces: file.workspaces.map(({ revision: _revision, ...record }) => record),
-    chatViews: file.chatViews,
-    workspaceWindows: file.workspaceWindows,
-    primaryWorkspaceWindowId: file.primaryWorkspaceWindowId,
-    activeChat: file.activeChat,
-    registryEmptyState: file.registryEmptyState,
-    tombstones: file.tombstones,
-    removedEnvironments: file.removedEnvironments,
-  })
 }
 
 // ---------------------------------------------------------------------------

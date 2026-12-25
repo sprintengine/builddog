@@ -2,6 +2,7 @@ import { join } from 'node:path'
 
 import { leadAgentPath } from '../../../main/terminal-launch'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 import type { McpConnectionContext, McpToolRegistration } from '../../../shared/modules/mcp-tools'
 import { resolveGatewayLaunchToken } from '../../core/gateway-launch-tokens'
 import type { StudioResidentComputer } from '../../rpc/studio-resident-computer'
@@ -97,9 +98,7 @@ export function createResidentsComputer(
   if (browser) {
     leadAgentPath(commandFolder)
     command = install()
-    command.catch((error: unknown) =>
-      log(`The agents' browser command could not be set up: ${error instanceof Error ? error.message : String(error)}`),
-    )
+    command.catch((error: unknown) => log(`The agents' browser command could not be set up: ${errorMessage(error)}`))
   }
 
   const toolDeps = { browser, residentOf: chats.residentOf, askForHelp: screens.askForHelp }

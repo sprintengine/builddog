@@ -1,3 +1,4 @@
+import { errorMessage } from '../../shared/errors'
 import type { SqlStatement, StudioDatabase } from '../db/database'
 import { moveChatStatements } from '../db/chat-logs'
 
@@ -89,7 +90,7 @@ export async function settleInterruptedChatMoves(deps: {
       )
     } catch (error) {
       deps.log(
-        `The move of chat ${move.workspaceId} was cut short and could not be finished; it is tried again at the next start: ${error instanceof Error ? error.message : String(error)}`,
+        `The move of chat ${move.workspaceId} was cut short and could not be finished; it is tried again at the next start: ${errorMessage(error)}`,
       )
     }
   }

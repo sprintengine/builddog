@@ -32,7 +32,7 @@ import {
 // and the others let go of their own memory of it when the record changes.
 
 /** The stores a window lets go of a machine's chats from. */
-export type EnvironmentOwnedStores = {
+type EnvironmentOwnedStores = {
   cache: EnvironmentChatsCache | null
   snapshots: EnvironmentChatSnapshots | null
 }
@@ -93,7 +93,7 @@ async function clearKept(what: string, clear: () => unknown): Promise<boolean> {
  * that could not is tried again when the Studio's kept removals are next
  * reconciled. Settles when that is known.
  */
-export function forgetEnvironmentOwnedData(
+function forgetEnvironmentOwnedData(
   environmentIds: Iterable<string>,
   stores: EnvironmentOwnedStores = windowStores(),
   /** When the removal happened: the Studio's record of it, so every window stamps the same time. */

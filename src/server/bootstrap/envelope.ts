@@ -88,8 +88,6 @@ export type ServerBootstrapEnvelope = {
     isPackaged: boolean
     /** The app binary: what the launcher pointer and the MCP fallback entry name. */
     appExecPath: string
-    /** What `process.execPath` is inside a utility process (the Helper on macOS). */
-    helperExecPath?: string
   }
   app: { version: string; buildStamp: string; channel: 'latest' | 'nightly' }
   /** Headless only: the hash of the owner token a first client presents. The desktop needs none. */
@@ -106,7 +104,6 @@ export type ServerBootstrapEnvelope = {
     frontDoor?: { loopback: boolean }
   }
   secrets: ServerSecretsMode
-  /** Set for a server inside a WSL distribution: which one, as the Windows side names it. */
   /** A WSL distribution's server: which, and the desktop profile it serves (its terminal directories are that profile's). */
   wsl?: { distro: string; profile: string }
   /**
@@ -252,9 +249,6 @@ export function parseServerBootstrapEnvelope(value: unknown): EnvelopeParseResul
   }
   if (paths.isPackaged && paths.resourcesDir === null)
     return fail(copy.server.bootstrap.envelope.anInstalledBuildNamesIts)
-  if (paths.helperExecPath !== undefined && !absolutePath(paths.helperExecPath)) {
-    return fail(copy.server.bootstrap.envelope.pathsHelperExecPathMustBeAn)
-  }
   const app = value.app
   if (!isRecord(app) || typeof app.version !== 'string' || !app.version)
     return fail(copy.server.bootstrap.envelope.appVersionIsMissing)

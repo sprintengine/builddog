@@ -38,6 +38,7 @@ import { extensionHookRefusal } from '../extensions/hooks/extension-hooks'
 import { studioGrantPrincipal, studioPrincipal } from '../../../packages/studio-protocol/src/permissions'
 import { createStudioGatewayTools } from '../../main/automation/studio-gateway-tools'
 import { writeDiagnosticLog } from '../../main/diagnostics-service'
+import { log } from './diagnostic-log'
 import { toolSuccess, toolError } from '../../shared/modules/mcp-tools'
 import type {
   StudioContainerChat,
@@ -176,12 +177,6 @@ export type StudioGatewayOptions = Pick<
    * with no real desktop.
    */
   pairedDesktopClients?: EnvironmentClients
-  /**
-   * A gateway tool to leave out of every list now: a family the person
-   * switched off (the agents' browser) while it is served here rather than
-   * offered by the shell. Asked per list, so the switch holds without a restart.
-   */
-  hideTool?: (name: string) => boolean
   /**
    * Remember which agent started a chat through `conversation.create`, so it is
    * told when the chat's turn ends (agent-launch-notices.ts). The desktop in
@@ -552,9 +547,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   const clientTools: ClientToolRegistry = createClientToolRegistry({
     store: createClientToolsetStore({
       database: core.database,
-      log: (message) => {
-        void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Client tools', message })
-      },
+      log: log('Client tools', { level: 'warning' }),
     }),
     // Not `editor`: Studio serves `editor.open` and `editor.open_diff`, and the
     // shell still offers `editor.state`, which asks its windows. A tool of the
@@ -591,9 +584,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
         title: copy.server.core.studioGateway.gaveAgentsTools(entry.clientName, entry.tools),
         body: copy.server.core.studioGateway.agentsCanNowCallIts(entry.title),
       }),
-    log: (message) => {
-      void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Client tools', message })
-    },
+    log: log('Client tools'),
   })
 
   // Each agent connection's own list of client tools, which only grows.
@@ -603,11 +594,10 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   })
   // The order agents have always listed: the shell's toolsets in the slots
   // the browser tools held, Studio's own tools, then any app's.
-  const hideTool = options.hideTool
   // The dev loop's tools that run extension code are held to who calls them
   // (extension-dev-tools.ts), whether this process serves them or the shell does.
   const served = (context?: McpConnectionContext) => {
-    const tools = hideTool ? resolveGatewayTools().filter((tool) => !hideTool(tool.name)) : resolveGatewayTools()
+    const tools = resolveGatewayTools()
     if (!core.residentsComputer) return tools
     // Their desktop keeps the keys for web APIs, so this server takes none.
     const secrets = clientTools.definitionOf(KEY_TOOLSET, 'ask') ? forFilesOnly(tools) : tools

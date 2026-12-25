@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 
 import type { HomeMachineState, HomeMachineWaiting } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import { clientSupports } from '../../clientCapabilities'
 import { useMachineNamer } from '../../hooks/useMachineIdentity'
 import { showToast } from '../../store/toastStore'
@@ -93,8 +94,6 @@ function waitingWords(waiting: HomeMachineWaiting, desktop: string, home: string
 
 const waitingKey = (waiting: HomeMachineWaiting) => `${waiting.reason}-${waiting.onHome ? 'home' : 'here'}`
 
-const because = (error: unknown) => (error instanceof Error ? error.message : String(error))
-
 /** The home machine, what waits on this window's own desktop, and whether that desktop keeps its own settings. */
 export function HomeMachineCard({
   state,
@@ -134,7 +133,7 @@ export function HomeMachineCard({
     try {
       await chooseHomeMachine(environmentId)
     } catch (error) {
-      showToast({ tone: 'error', title: words.couldNotChoose(because(error)) })
+      showToast({ tone: 'error', title: words.couldNotChoose(errorMessage(error)) })
     } finally {
       setChoosing(false)
     }
@@ -204,7 +203,7 @@ function KeepOwnToggle({
       enabled={!state.takesPart}
       onChange={(keep) =>
         void setDesktopTakesPart(target, !keep).catch((error: unknown) =>
-          showToast({ tone: 'error', title: words.couldNotKeepOwn(because(error)) }),
+          showToast({ tone: 'error', title: words.couldNotKeepOwn(errorMessage(error)) }),
         )
       }
     />

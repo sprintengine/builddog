@@ -12,6 +12,7 @@ import { isProjectlessChatsRoot } from '../../shared/projectless-chats'
 import { workspaceProjectRootOf } from '../../shared/worktree-paths'
 import { OWN_SETTLE_GRACE_MS } from './conversation-lifecycle'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // Moving a chat to another folder, and with it to the project that folder is
 // in. The case it is for: a chat started with no project whose agent made one
@@ -200,9 +201,7 @@ export function createConversationMove(deps: ConversationMoveDeps) {
       return {
         ok: false,
         code: 'move_failed',
-        message: copy.main.automation.conversationMove.theChatsHistoryCouldNot(
-          error instanceof Error ? error.message : String(error),
-        ),
+        message: copy.main.automation.conversationMove.theChatsHistoryCouldNot(errorMessage(error)),
       }
     }
     // A chat that worked in a worktree of its own leaves it behind. Its
@@ -230,9 +229,7 @@ export function createConversationMove(deps: ConversationMoveDeps) {
 
   async function settled(workspaceId: string): Promise<void> {
     await deps.moveSettled?.(workspaceId).catch((error: unknown) => {
-      deps.log?.(
-        `the move of ${workspaceId} could not be noted as done: ${error instanceof Error ? error.message : String(error)}`,
-      )
+      deps.log?.(`the move of ${workspaceId} could not be noted as done: ${errorMessage(error)}`)
     })
   }
 

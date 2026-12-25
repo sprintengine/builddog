@@ -1,11 +1,5 @@
-import {
-  studioNoParams,
-  studioParams,
-  studioParamsRefused as refuse,
-  type StudioMethodTable,
-  type StudioParsed,
-  type StudioTopicTable,
-} from './contract.js'
+import { boolean, COMMAND_ID, type Commanded, commandedBy, gitRef, id, optional, shaped } from './checks.js'
+import { studioNoParams, type StudioMethodTable, type StudioTopicTable } from './contract.js'
 import { STUDIO_GIT_CAPABILITY } from './handshake.js'
 import { isStudioPath } from './key.js'
 import type { StudioScope } from './scopes.js'
@@ -76,7 +70,6 @@ import type {
 // nothing a client sends reaches git as an option.
 
 type Repo = { repoRoot: string }
-type Commanded<P> = P & { commandId: string }
 type Unknown = 'not_found'
 type Read<P, R> = { params: P; result: R; errors: Unknown }
 type Write<P, R> = { params: Commanded<P>; result: R; errors: Unknown }
@@ -188,21 +181,8 @@ export type StudioGitTopicMap = {
 const MAX_TEXT = 4 * 1024 * 1024
 const MAX_PATHS = 10_000
 
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
 function text(value: unknown, max = MAX_TEXT): value is string {
   return typeof value === 'string' && value.length <= max && !value.includes('\0')
-}
-/** A ref, branch, tag or commit: never empty, never read by git as an option. */
-function ref(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    value.length > 0 &&
-    value.length <= 1000 &&
-    !value.startsWith('-') &&
-    !/[\0\n\r]/u.test(value)
-  )
 }
 function relative(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 4096 && !value.includes('\0')
@@ -213,47 +193,19 @@ function paths(value: unknown): value is string[] {
 function count(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 1_000_000
 }
-function optional<T>(value: unknown, check: (value: unknown) => value is T): boolean {
-  return value === undefined || check(value)
-}
-function bool(value: unknown): value is boolean {
-  return typeof value === 'boolean'
-}
 function oneOf<T extends string>(values: readonly T[]) {
   return (value: unknown): value is T => typeof value === 'string' && (values as readonly string[]).includes(value)
 }
 
-type Check = (value: unknown) => boolean
-type Shape = Record<string, readonly [Check, string] | readonly [Check, string, 'optional']>
-
-/** Read params member by member: each checked, an optional one dropped when absent, anything else dropped. */
-function shaped<P>(shape: Shape): (value: Record<string, unknown>) => StudioParsed<P> {
-  return (value) => {
-    const out: Record<string, unknown> = {}
-    for (const [key, [check, words, optionalMember]] of Object.entries(shape)) {
-      if (value[key] === undefined && optionalMember) continue
-      if (!check(value[key])) return refuse(words)
-      out[key] = Array.isArray(value[key]) ? [...(value[key] as unknown[])] : value[key]
-    }
-    return studioParams(out as P)
-  }
-}
-
-function commanded<P>(read: (value: Record<string, unknown>) => StudioParsed<P>) {
-  return (value: Record<string, unknown>): StudioParsed<Commanded<P>> => {
-    if (!id(value.commandId)) return refuse('"commandId" must be a string of 1 to 200 characters.')
-    const parsed = read(value)
-    return parsed.ok ? studioParams({ ...parsed.params, commandId: value.commandId }) : parsed
-  }
-}
+const commanded = commandedBy(id, COMMAND_ID)
 
 const REPO = [isStudioPath, '"repoRoot" is the repository’s folder.'] as const
 const CHECKOUT = [isStudioPath, '"checkoutPath" is the checkout’s folder.'] as const
 const FOLDER = [isStudioPath, '"folderPath" is a folder on BuildDog’s machine.'] as const
 const PATH = [relative, '"path" names a file in the repository.'] as const
 const PATHS = [paths, '"paths" lists files in the repository.'] as const
-const COMMIT = [ref, '"commit" is a commit, never starting with "-".'] as const
-const BRANCH = [ref, '"branch" is a branch name, never starting with "-".'] as const
+const COMMIT = [gitRef, '"commit" is a commit, never starting with "-".'] as const
+const BRANCH = [gitRef, '"branch" is a branch name, never starting with "-".'] as const
 const MESSAGE = [text, '"message" is text.'] as const
 const LIST_ID = [id, '"id" names a changelist.'] as const
 const OPERATION = [
@@ -261,13 +213,13 @@ const OPERATION = [
   '"operation" is merge, rebase, cherry-pick or revert.',
 ] as const
 const STASH = [count, '"index" is the stash’s place in the list.'] as const
-const HASH = [ref, '"expectedHash" is the stash’s commit as listed.'] as const
+const HASH = [gitRef, '"expectedHash" is the stash’s commit as listed.'] as const
 
 function selection(value: unknown): value is BranchStepSelection {
   if (value === null || typeof value !== 'object') return false
   const kind = (value as { kind?: unknown }).kind
   if (kind === 'span' || kind === 'uncommitted') return true
-  return kind === 'commit' && ref((value as { hash?: unknown }).hash)
+  return kind === 'commit' && gitRef((value as { hash?: unknown }).hash)
 }
 
 function hunkRef(value: unknown): value is GitHunkRef {
@@ -290,7 +242,7 @@ function cloneInput(value: unknown): value is RepositoryCloneInput {
     !input.url.startsWith('-') &&
     isStudioPath(input.parentDir) &&
     relative(input.folderName) &&
-    (input.branch === undefined || input.branch === null || ref(input.branch)) &&
+    (input.branch === undefined || input.branch === null || gitRef(input.branch)) &&
     optional(input.cloneId, id)
   )
 }
@@ -306,7 +258,7 @@ function newProjectInput(value: unknown): value is NewProjectInput {
   return (
     (at.owner === null || id(at.owner)) &&
     (at.visibility === 'private' || at.visibility === 'public') &&
-    bool(at.confirmed)
+    boolean(at.confirmed)
   )
 }
 
@@ -346,7 +298,10 @@ export const STUDIO_GIT_METHODS: StudioMethodTable<StudioGitMethodMap> = {
       selection: [selection, '"selection" is a span, the uncommitted work, or a commit.'],
     }),
   },
-  'git.fileAtRev': { ...reading, params: shaped({ repoRoot: REPO, rev: [ref, '"rev" is a revision.'], path: PATH }) },
+  'git.fileAtRev': {
+    ...reading,
+    params: shaped({ repoRoot: REPO, rev: [gitRef, '"rev" is a revision.'], path: PATH }),
+  },
   'git.fileBase': { ...reading, params: shaped({ repoRoot: REPO, path: PATH }) },
   'git.fileAtStage': {
     ...reading,
@@ -381,7 +336,7 @@ export const STUDIO_GIT_METHODS: StudioMethodTable<StudioGitMethodMap> = {
   'git.changelists': { ...reading, params: repo },
   'git.createPatch': {
     ...reading,
-    params: shaped({ repoRoot: REPO, paths: PATHS, cached: [bool, '"cached" is true or false.', 'optional'] }),
+    params: shaped({ repoRoot: REPO, paths: PATHS, cached: [boolean, '"cached" is true or false.', 'optional'] }),
   },
 
   'git.stage': { ...writing, params: commanded(shaped({ repoRoot: REPO, paths: PATHS })) },
@@ -399,7 +354,7 @@ export const STUDIO_GIT_METHODS: StudioMethodTable<StudioGitMethodMap> = {
       shaped({
         repoRoot: REPO,
         message: MESSAGE,
-        includeUntracked: [bool, '"includeUntracked" is true or false.', 'optional'],
+        includeUntracked: [boolean, '"includeUntracked" is true or false.', 'optional'],
       }),
     ),
   },
@@ -411,7 +366,7 @@ export const STUDIO_GIT_METHODS: StudioMethodTable<StudioGitMethodMap> = {
         repoRoot: REPO,
         name: [(value: unknown) => text(value, 200), '"name" is the list’s name.'],
         comment: [(value: unknown) => text(value, 10_000), '"comment" is text.', 'optional'],
-        activate: [bool, '"activate" is true or false.', 'optional'],
+        activate: [boolean, '"activate" is true or false.', 'optional'],
         paths: [paths, '"paths" lists files in the repository.', 'optional'],
       }),
     ),
@@ -437,11 +392,11 @@ export const STUDIO_GIT_METHODS: StudioMethodTable<StudioGitMethodMap> = {
   'git.switchBranch': { ...owners(MOVES_WORK), params: commanded(shaped({ repoRoot: REPO, branch: BRANCH })) },
   'git.mergeRef': {
     ...owners(MOVES_WORK),
-    params: commanded(shaped({ repoRoot: REPO, ref: [ref, '"ref" is a ref.'] })),
+    params: commanded(shaped({ repoRoot: REPO, ref: [gitRef, '"ref" is a ref.'] })),
   },
   'git.rebase': {
     ...owners(MOVES_WORK),
-    params: commanded(shaped({ repoRoot: REPO, onto: [ref, '"onto" is a ref.'] })),
+    params: commanded(shaped({ repoRoot: REPO, onto: [gitRef, '"onto" is a ref.'] })),
   },
   'git.cherryPick': { ...owners(MOVES_WORK), params: commanded(shaped({ repoRoot: REPO, commit: COMMIT })) },
   'git.revertCommit': { ...owners(MOVES_WORK), params: commanded(shaped({ repoRoot: REPO, commit: COMMIT })) },
@@ -458,12 +413,12 @@ export const STUDIO_GIT_METHODS: StudioMethodTable<StudioGitMethodMap> = {
   'git.deleteBranch': {
     ...owners(MOVES_WORK),
     params: commanded(
-      shaped({ repoRoot: REPO, branch: BRANCH, force: [bool, '"force" is true or false.', 'optional'] }),
+      shaped({ repoRoot: REPO, branch: BRANCH, force: [boolean, '"force" is true or false.', 'optional'] }),
     ),
   },
   'git.renameBranch': {
     ...owners(MOVES_WORK),
-    params: commanded(shaped({ repoRoot: REPO, branch: BRANCH, newName: [ref, '"newName" is a branch name.'] })),
+    params: commanded(shaped({ repoRoot: REPO, branch: BRANCH, newName: [gitRef, '"newName" is a branch name.'] })),
   },
   'git.continueOperation': {
     ...owners(MOVES_WORK),
@@ -473,7 +428,12 @@ export const STUDIO_GIT_METHODS: StudioMethodTable<StudioGitMethodMap> = {
   'git.stashApply': {
     ...owners(MOVES_WORK),
     params: commanded(
-      shaped({ repoRoot: REPO, index: STASH, expectedHash: HASH, pop: [bool, '"pop" is true or false.', 'optional'] }),
+      shaped({
+        repoRoot: REPO,
+        index: STASH,
+        expectedHash: HASH,
+        pop: [boolean, '"pop" is true or false.', 'optional'],
+      }),
     ),
   },
   'git.stashDrop': {
@@ -487,7 +447,7 @@ export const STUDIO_GIT_METHODS: StudioMethodTable<StudioGitMethodMap> = {
   },
   'git.tagCommit': {
     ...owners(MOVES_WORK),
-    params: commanded(shaped({ repoRoot: REPO, tag: [ref, '"tag" is a tag name.'], commit: COMMIT })),
+    params: commanded(shaped({ repoRoot: REPO, tag: [gitRef, '"tag" is a tag name.'], commit: COMMIT })),
   },
   'git.pruneWorktrees': { ...owners(AGENT_WORKTREES), params: commanded(repo) },
   'git.unlockAgentWorktree': {

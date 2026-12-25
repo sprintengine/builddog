@@ -7,7 +7,10 @@ import {
   EXTENSION_MANIFEST_SINCE,
   validateExtensionManifest,
 } from '../../../../packages/extension-sdk/src/extension-manifest'
+import { isRecord } from '../../../shared/records'
 import { copy } from '../../../shared/copy'
+
+const words = copy.server.extensions.catalogue.claudePluginExtension
 
 // A Claude Code plugin repository installed from a git URL, as an extension
 // that hands agents what it can: its skills (`skills/<name>/SKILL.md`) and its
@@ -46,9 +49,6 @@ const EXTENSION_PATH = '${extensionPath}'
 export type ClaudePluginConversion =
   { kind: 'not-a-plugin' } | { kind: 'converted'; leftOut: string[] } | { kind: 'refused'; message: string }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 function slug(value: string, max: number): string {
   return value
     .toLowerCase()
@@ -84,14 +84,13 @@ function mcpServersOf(entries: McpServerEntry[]): { servers: Array<Record<string
     const id = slug(name, 63) || `server-${servers.length + 1}`
     if (typeof value.url === 'string') {
       if (isRecord(value.headers) && Object.keys(value.headers).length > 0)
-        leftOut.push(copy.server.extensions.catalogue.claudePluginExtension.theHttpHeadersOfMcpServer(name))
-      if (value.type === 'sse')
-        leftOut.push(copy.server.extensions.catalogue.claudePluginExtension.theSseTransportOfMcpServer(name))
+        leftOut.push(words.theHttpHeadersOfMcpServer(name))
+      if (value.type === 'sse') leftOut.push(words.theSseTransportOfMcpServer(name))
       servers.push({ id, name: name.slice(0, 64), transport: 'http', url: value.url })
       continue
     }
     if (typeof value.command !== 'string') {
-      leftOut.push(copy.server.extensions.catalogue.claudePluginExtension.mcpServerWhichNamesNoCommand(name))
+      leftOut.push(words.mcpServerWhichNamesNoCommand(name))
       continue
     }
     const env = isRecord(value.env)
@@ -126,15 +125,9 @@ function mergedMcpServers(
   const file = serverEntries(isRecord(fromFile) && isRecord(fromFile.mcpServers) ? fromFile.mcpServers : fromFile)
   const inline = serverEntries(plugin.mcpServers)
   if (typeof plugin.mcpServers === 'string')
-    leftOut.push(
-      copy.server.extensions.catalogue.claudePluginExtension.theMcpServersFilePluginJsonNames(
-        plugin.mcpServers.slice(0, 120),
-      ),
-    )
+    leftOut.push(words.theMcpServersFilePluginJsonNames(plugin.mcpServers.slice(0, 120)))
   const names = new Set(file.map((entry) => entry.name))
-  for (const entry of inline)
-    if (names.has(entry.name))
-      leftOut.push(copy.server.extensions.catalogue.claudePluginExtension.pluginJsonsMcpServer(entry.name))
+  for (const entry of inline) if (names.has(entry.name)) leftOut.push(words.pluginJsonsMcpServer(entry.name))
   return { entries: [...file, ...inline.filter((entry) => !names.has(entry.name))], leftOut }
 }
 
@@ -151,7 +144,7 @@ export async function convertClaudePlugin(folder: string): Promise<ClaudePluginC
   if (!id)
     return {
       kind: 'refused',
-      message: copy.server.extensions.catalogue.claudePluginExtension.theClaudeCodePluginsPlugin,
+      message: words.theClaudeCodePluginsPlugin,
     }
   const version =
     typeof plugin.version === 'string' && /^\d+\.\d+\.\d+$/.test(plugin.version) ? plugin.version : '0.0.0'
@@ -171,32 +164,22 @@ export async function convertClaudePlugin(folder: string): Promise<ClaudePluginC
   const mcpServers = converted.servers
 
   const leftOut: string[] = []
-  for (const [folderName, field, words] of [
-    ['commands', 'commands', copy.server.extensions.catalogue.claudePluginExtension.slashCommands],
-    ['agents', 'agents', copy.server.extensions.catalogue.claudePluginExtension.subAgents],
-    ['hooks', 'hooks', copy.server.extensions.catalogue.claudePluginExtension.hooks],
-    ['output-styles', 'outputStyles', copy.server.extensions.catalogue.claudePluginExtension.outputStyles],
+  for (const [folderName, field, label] of [
+    ['commands', 'commands', words.slashCommands],
+    ['agents', 'agents', words.subAgents],
+    ['hooks', 'hooks', words.hooks],
+    ['output-styles', 'outputStyles', words.outputStyles],
   ] as const)
-    if (existsSync(join(folder, folderName)) || plugin[field] !== undefined) leftOut.push(words)
-  for (const field of Object.keys(plugin))
-    if (!READ_FIELDS.has(field))
-      leftOut.push(copy.server.extensions.catalogue.claudePluginExtension.pluginJsonsField(field))
+    if (existsSync(join(folder, folderName)) || plugin[field] !== undefined) leftOut.push(label)
+  for (const field of Object.keys(plugin)) if (!READ_FIELDS.has(field)) leftOut.push(words.pluginJsonsField(field))
   leftOut.push(...merged.leftOut, ...converted.leftOut)
-  if (skills.length > MAX_SKILLS)
-    leftOut.push(
-      copy.server.extensions.catalogue.claudePluginExtension.skillsPastTheFirst(skills.length - MAX_SKILLS, MAX_SKILLS),
-    )
+  if (skills.length > MAX_SKILLS) leftOut.push(words.skillsPastTheFirst(skills.length - MAX_SKILLS, MAX_SKILLS))
   if (mcpServers.length > MAX_MCP_SERVERS)
-    leftOut.push(
-      copy.server.extensions.catalogue.claudePluginExtension.mcpServersPastTheFirst(
-        mcpServers.length - MAX_MCP_SERVERS,
-        MAX_MCP_SERVERS,
-      ),
-    )
+    leftOut.push(words.mcpServersPastTheFirst(mcpServers.length - MAX_MCP_SERVERS, MAX_MCP_SERVERS))
   if (skills.length === 0 && mcpServers.length === 0)
     return {
       kind: 'refused',
-      message: copy.server.extensions.catalogue.claudePluginExtension.theClaudeCodePluginHolds,
+      message: words.theClaudeCodePluginHolds,
     }
 
   const manifest = {
@@ -217,7 +200,7 @@ export async function convertClaudePlugin(folder: string): Promise<ClaudePluginC
   if (!checked.ok)
     return {
       kind: 'refused',
-      message: copy.server.extensions.catalogue.claudePluginExtension.theClaudeCodePluginCannot(
+      message: words.theClaudeCodePluginCannot(
         checked.issues.map((issue) => `${issue.path} ${issue.message}`).join('; '),
       ),
     }

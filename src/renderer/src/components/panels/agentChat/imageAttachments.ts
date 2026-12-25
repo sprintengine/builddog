@@ -4,8 +4,8 @@ import {
   ATTACHABLE_IMAGE_TYPES as SHARED_ATTACHABLE_IMAGE_TYPES,
   ATTACHMENT_JPEG_QUALITY,
   ATTACHMENT_JPEG_SOURCE_QUALITY,
-  MAX_ATTACHMENT_BYTES as SHARED_MAX_ATTACHMENT_BYTES,
-  MAX_ATTACHMENTS_PER_TURN as SHARED_MAX_ATTACHMENTS_PER_TURN,
+  MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENTS_PER_TURN,
   scaledImageDimensions,
 } from '../../../../../shared/conversation-attachments'
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
@@ -19,8 +19,7 @@ import { copy } from '../../../../../shared/copy'
 // enforces from the same constants (1810). Re-exported under the names this
 // module's other consumers already import.
 export const ATTACHABLE_IMAGE_TYPES: readonly string[] = SHARED_ATTACHABLE_IMAGE_TYPES
-export const MAX_ATTACHMENT_BYTES = SHARED_MAX_ATTACHMENT_BYTES
-export const MAX_ATTACHMENTS_PER_TURN = SHARED_MAX_ATTACHMENTS_PER_TURN
+export { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_TURN }
 
 export function isAttachableImageType(mediaType: string): boolean {
   return ATTACHABLE_IMAGE_TYPES.includes(mediaType)
@@ -63,7 +62,7 @@ export function splitImageDataUrl(dataUrl: string): { mediaType: string; dataBas
   return { mediaType, dataBase64 }
 }
 
-export function readFileAsDataUrl(file: Blob & { name?: string }): Promise<string> {
+function readFileAsDataUrl(file: Blob & { name?: string }): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '')
@@ -76,13 +75,47 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number)
   return new Promise((resolve) => canvas.toBlob(resolve, type, quality))
 }
 
-export function loadImageElement(src: string): Promise<HTMLImageElement> {
+function loadImageElement(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image()
     image.onload = () => resolve(image)
     image.onerror = () => reject(new Error(copy.panels.agentChat.imageAttachments.thatImageCouldNotBe))
     image.src = src
   })
+}
+
+// The image at `target`'s size, encoded to fit the boundary's ceiling.
+async function resampled(
+  image: HTMLImageElement,
+  target: { width: number; height: number },
+  file: File,
+): Promise<Blob> {
+  const canvas = document.createElement('canvas')
+  canvas.width = target.width
+  canvas.height = target.height
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error(copy.panels.agentChat.imageAttachments.thisWindowCannotResizeImages)
+  context.drawImage(image, 0, 0, target.width, target.height)
+
+  // Keep the source encoding when it can hold the image; fall back to JPEG only
+  // when the re-encode is still over budget (JPEG drops alpha, so it is the
+  // second choice, not the default). Encoded off the main thread, measured as
+  // bytes, and only the encoding that is sent is turned into base64.
+  let encoded =
+    file.type === 'image/jpeg'
+      ? await canvasToBlob(canvas, 'image/jpeg', ATTACHMENT_JPEG_SOURCE_QUALITY)
+      : await canvasToBlob(canvas, 'image/png')
+  if (encoded && encoded.size > MAX_ATTACHMENT_BYTES && file.type !== 'image/jpeg')
+    encoded = await canvasToBlob(canvas, 'image/jpeg', ATTACHMENT_JPEG_QUALITY)
+  if (!encoded) throw new Error(copy.panels.agentChat.imageAttachments.couldNotPrepare(file.name))
+  if (encoded.size > MAX_ATTACHMENT_BYTES)
+    throw new Error(
+      copy.panels.agentChat.imageAttachments.stillOverAfterResizing(
+        file.name,
+        formatAttachmentBytes(MAX_ATTACHMENT_BYTES),
+      ),
+    )
+  return encoded
 }
 
 // Read one picked/pasted/dropped file into a send-ready attachment, resampling
@@ -101,57 +134,15 @@ export async function readImageAttachment(file: File, id: string): Promise<Conve
   try {
     const image = await loadImageElement(source)
     const target = scaledImageDimensions(image.naturalWidth, image.naturalHeight)
-    const fits = file.size <= MAX_ATTACHMENT_BYTES
-    const sameSize = target.width === image.naturalWidth && target.height === image.naturalHeight
     // An image that already fits both budgets ships byte-for-byte — notably an
     // animated GIF, which a canvas round-trip would flatten to one frame.
-    if (fits && sameSize) {
-      const original = splitImageDataUrl(await readFileAsDataUrl(file))
-      if (!original) throw new Error(copy.panels.agentChat.imageAttachments.couldNotRead(file.name))
-      return {
-        id,
-        mediaType: original.mediaType,
-        dataBase64: original.dataBase64,
-        ...(file.name ? { name: file.name } : {}),
-        byteLength: base64ByteLength(original.dataBase64),
-      }
-    }
-
-    const canvas = document.createElement('canvas')
-    canvas.width = target.width
-    canvas.height = target.height
-    const context = canvas.getContext('2d')
-    if (!context) throw new Error(copy.panels.agentChat.imageAttachments.thisWindowCannotResizeImages)
-    context.drawImage(image, 0, 0, target.width, target.height)
-
-    // Keep the source encoding when it can hold the image; fall back to JPEG only
-    // when the re-encode is still over budget (JPEG drops alpha, so it is the
-    // second choice, not the default). Encoded off the main thread, measured as
-    // bytes, and only the encoding that is sent is turned into base64.
-    const preferredType = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png'
-    let encoded = await canvasToBlob(
-      canvas,
-      preferredType,
-      preferredType === 'image/jpeg' ? ATTACHMENT_JPEG_SOURCE_QUALITY : undefined,
-    )
-    if (encoded && encoded.size > MAX_ATTACHMENT_BYTES && preferredType !== 'image/jpeg') {
-      encoded = await canvasToBlob(canvas, 'image/jpeg', ATTACHMENT_JPEG_QUALITY)
-    }
-    if (!encoded) throw new Error(copy.panels.agentChat.imageAttachments.couldNotPrepare(file.name))
-    if (encoded.size > MAX_ATTACHMENT_BYTES) {
-      throw new Error(
-        copy.panels.agentChat.imageAttachments.stillOverAfterResizing(
-          file.name,
-          formatAttachmentBytes(MAX_ATTACHMENT_BYTES),
-        ),
-      )
-    }
-    const payload = splitImageDataUrl(await readFileAsDataUrl(encoded).catch(() => ''))
-    if (!payload) throw new Error(copy.panels.agentChat.imageAttachments.couldNotPrepare(file.name))
+    const fits =
+      file.size <= MAX_ATTACHMENT_BYTES && target.width === image.naturalWidth && target.height === image.naturalHeight
+    const payload = splitImageDataUrl(await readFileAsDataUrl(fits ? file : await resampled(image, target, file)))
+    if (!payload) throw new Error(copy.panels.agentChat.imageAttachments.couldNotRead(file.name))
     return {
       id,
-      mediaType: payload.mediaType,
-      dataBase64: payload.dataBase64,
+      ...payload,
       ...(file.name ? { name: file.name } : {}),
       byteLength: base64ByteLength(payload.dataBase64),
     }

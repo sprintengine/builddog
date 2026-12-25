@@ -6,7 +6,7 @@ import { SCOPE_ROWS, presetFor, scopesForPreset, toggleScope, type ScopePreset }
 import { copy as appCopy } from '../../../../shared/copy'
 
 // The permission body, once: a preset strip and the
-// seven described rows, in `TAILNET_SCOPES` order.
+// described rows, in `TAILNET_SCOPES` order.
 //
 // It is ONE component because two surfaces put the same question and used to
 // answer it differently — the Pair a device modal ("what may this machine do
@@ -82,20 +82,18 @@ export function ScopePicker({
   idPrefix,
   /** False when the host draws the preset strip itself (`ScopePresetControl`). */
   withPreset = true,
-  className,
 }: {
   value: TailnetScope[]
   onChange: (next: TailnetScope[]) => void
   disabled?: boolean
   idPrefix?: string
   withPreset?: boolean
-  className?: string
 }) {
   const generatedId = React.useId()
   const prefix = idPrefix ?? generatedId
 
   return (
-    <div className={['flex flex-col gap-2', className ?? ''].join(' ')}>
+    <div className="flex flex-col gap-2">
       {withPreset ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-body font-medium text-[color:var(--text-default)]">
@@ -110,7 +108,7 @@ export function ScopePicker({
             key={row.scope}
             id={`${prefix}-${row.scope.replace(':', '-')}`}
             title={row.title}
-            code={row.code}
+            code={row.scope}
             description={row.description}
             checked={value.includes(row.scope)}
             disabled={disabled}

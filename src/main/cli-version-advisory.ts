@@ -42,7 +42,7 @@ export async function fetchNpmLatestVersion(
   const cached = npmLatestCache.get(packageName)
   if (!deps.force && cached && cached.expiresAt > now()) return cached.version
 
-  const fetcher = deps.fetcher ?? defaultFetch
+  const fetcher = deps.fetcher ?? fetch
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), deps.timeoutMs ?? NPM_LATEST_TIMEOUT_MS)
   let version: string | null = null
@@ -328,10 +328,4 @@ export function outdatedClis(advisories: CliVersionAdvisoryMap): CliVersionAdvis
   return Object.values(advisories)
     .filter((entry): entry is CliVersionAdvisory => !!entry && entry.status === 'behind_latest')
     .sort((a, b) => a.cli.localeCompare(b.cli))
-}
-
-async function defaultFetch(url: string, init: RequestInit): Promise<Response> {
-  // not-copy: the registry lookup swallows this error and reads it as no version, so no person reads it.
-  if (typeof globalThis.fetch !== 'function') throw new Error('fetch is not available in this runtime.')
-  return globalThis.fetch(url, init)
 }

@@ -1,7 +1,12 @@
-import { createElement } from 'react'
+// @vitest-environment jsdom
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
+import { agentSkillsDouble } from '../../../studio/agentSkills.double'
 import { SkillsAndMcpsPicker } from './SkillsAndMcpsPicker'
+
+vi.mock('../../../studio/agentSkills', () => import('../../../studio/agentSkills.double'))
 
 test('the Skills trigger draws its star, so the label has no blank slot before it', () => {
   for (const includeMcps of [true, false]) {
@@ -21,4 +26,35 @@ test('the Skills trigger draws its star, so the label has no blank slot before i
     expect(glyph).toContain('stroke="currentColor"')
     expect(markup).toContain(includeMcps ? 'Skills &amp; MCPs' : 'Skills')
   }
+})
+
+test('a sign-in that failed says why, not that the server was not added', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  agentSkillsDouble.agentCapabilities = async () =>
+    ({ ok: true, skills: [], servers: [{ id: 'tracker', status: 'needs-auth' }] }) as never
+  const root = createRoot(document.body.appendChild(document.createElement('div')))
+  await act(async () =>
+    root.render(
+      createElement(SkillsAndMcpsPicker, {
+        workspaceRoot: '/Users/dev/project',
+        pluginId: null,
+        mcpCli: 'claude-code',
+        mcpPickable: false,
+        skills: [],
+        onSkillsChange: () => undefined,
+        mcpServers: [],
+        onMcpServersChange: () => undefined,
+        open: true,
+        initialTab: 'mcp',
+        mcpActions: {
+          available: ['sign-in'],
+          run: async () => ({ ok: false, message: 'The server did not answer.' }) as never,
+        },
+      }),
+    ),
+  )
+  const signIn = [...document.querySelectorAll('button')].find((button) => button.textContent === 'Sign in')
+  await act(async () => signIn!.click())
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe('The server did not answer.')
+  await act(async () => root.unmount())
 })

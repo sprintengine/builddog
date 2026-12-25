@@ -63,9 +63,9 @@ import {
   type SurfaceFileTarget,
 } from './functions.js'
 import {
-  POSITION_KEY,
   fitsSurfaceLimits,
   isActingFunction,
+  isPlainObject,
   pathSegments,
   readSurfaceMessage,
   SURFACE_MESSAGE_LIMITS,
@@ -73,6 +73,7 @@ import {
   type SurfaceApplied,
   type SurfaceMessageKind,
 } from './messages.js'
+import { GESTURE_PRESSES } from './stationary.js'
 
 export type SurfaceReaderOptions = {
   /** Where an action goes: to the extension's worker, in the envelope that numbers a local change. */
@@ -311,12 +312,6 @@ type Handler = {
 type DataBinding = { '@path': string }
 type ChildTemplate = { componentId: string; path: string; key: string }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const prototype: unknown = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
-}
-
 function isBinding(value: unknown): value is DataBinding {
   return isPlainObject(value) && typeof value['@path'] === 'string' && Object.keys(value).length === 1
 }
@@ -350,17 +345,9 @@ const EMPTY_VALUE: Readonly<Record<string, { empty: unknown; default: string }>>
   DateTimeInput: { empty: null, default: 'defaultValue' },
 }
 
-/** The presses that the window may grant a gesture to: a press on a control that a person aims at and clicks. */
-const GESTURE_PRESSES: Readonly<Record<string, string>> = {
-  Button: 'onPress',
-  IconButton: 'onPress',
-  ListItem: 'onPress',
-  Link: 'onPress',
-  MenuItem: 'onSelect',
-}
-
+/** Whether the window may grant this press a gesture. */
 function isGesturePress(handler: Handler): boolean {
-  return Object.hasOwn(GESTURE_PRESSES, handler.type) && GESTURE_PRESSES[handler.type] === handler.prop
+  return GESTURE_PRESSES.get(handler.type) === handler.prop
 }
 
 function isTemplate(value: unknown): value is ChildTemplate {
@@ -456,19 +443,10 @@ function overlayInTemplateProblem(
 const asKey = (value: unknown): string | null =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : null
 
-/** The value at a path relative to a value, read without the A2UI package. */
-function readAt(value: unknown, path: string): unknown {
-  let current = value
-  for (const raw of path.split('/')) {
-    if (raw === '') continue
-    const segment = raw.replace(/~1/gu, '/').replace(/~0/gu, '~')
-    if (Array.isArray(current)) {
-      if (!/^(?:0|[1-9]\d*)$/u.test(segment)) return undefined
-      current = current[Number(segment)]
-    } else if (isPlainObject(current) && Object.hasOwn(current, segment)) current = current[segment]
-    else return undefined
-  }
-  return current
+/** Where in a list the item with this key is, or -1. */
+function indexOfKey(list: readonly unknown[], keyPath: string, key: string): number {
+  const segments = pathSegments(keyPath)
+  return list.findIndex((item) => asKey(valueAt(item, segments)) === key)
 }
 
 /** A binding's path as steps: an absolute one starts afresh, a relative one goes on from the scope. */
@@ -491,12 +469,7 @@ function locate(steps: readonly Step[], model: DataModel, start = ''): string | 
     }
     const list: unknown = model.get(pointer || '/')
     if (!Array.isArray(list)) return null
-    const index =
-      step.keyPath === POSITION_KEY
-        ? Number(step.key) < list.length
-          ? Number(step.key)
-          : -1
-        : list.findIndex((item) => asKey(readAt(item, step.keyPath)) === step.key)
+    const index = indexOfKey(list, step.keyPath, step.key)
     if (index < 0) return null
     pointer = `${pointer}/${index}`
   }
@@ -528,8 +501,7 @@ function findCard(
     const pointer = locate(record.list, model)
     const list: unknown = pointer === null ? undefined : model.get(pointer)
     if (pointer === null || !Array.isArray(list)) continue
-    const keyPath = record.keyPath
-    const index = list.findIndex((item) => asKey(readAt(item, keyPath)) === key)
+    const index = indexOfKey(list, record.keyPath, key)
     if (index >= 0) return { pointer, list, index, lane, record }
   }
   return null
@@ -583,7 +555,7 @@ function boardMoveEdit(board: BoardRecord, move: unknown): PendingEdit['run'] | 
     const rest = [...found.list]
     const [item] = rest.splice(found.index, 1)
     const into = found.pointer === entered ? rest : [...enteredList]
-    const at = beforeKey === null ? -1 : into.findIndex((each: unknown) => asKey(readAt(each, keyPath)) === beforeKey)
+    const at = beforeKey === null ? -1 : indexOfKey(into, keyPath, beforeKey)
     into.splice(at < 0 ? into.length : at, 0, item)
     const changed = [found.pointer]
     model.set(found.pointer, rest)
@@ -1081,10 +1053,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       else if (type === 'Lane' && owner.board && typeof props.id === 'string') {
         const list = raw.children
         const record: LaneRecord = {
-          list:
-            isTemplate(list) && list.key !== POSITION_KEY && !list.key.startsWith('/')
-              ? keyedPath(list.path, scope)
-              : null,
+          list: isTemplate(list) && !list.key.startsWith('/') ? keyedPath(list.path, scope) : null,
           keyPath: isTemplate(list) ? list.key : null,
           count: isBinding(raw.count) ? keyedPath(raw.count['@path'], scope) : null,
           cards: [],
@@ -1134,8 +1103,8 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       const content = surfaceContent(entry.children)
       if (content.text && raw.text !== undefined) {
         const text = resolve(ctx, raw.text, what)
-        if (typeof text === 'string' || typeof text === 'number') children.push(String(text))
-        else if (typeof text === 'boolean') children.push(String(text))
+        if (typeof text === 'string' || typeof text === 'number' || typeof text === 'boolean')
+          children.push(String(text))
       }
       if (content.children && raw.children !== undefined) {
         const list = raw.children
@@ -1144,7 +1113,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
             if (typeof child === 'string') {
               // An instance is the path of ids and item keys from the root, each one quoted, so that the
               // same component drawn in two items, or under two parents, is two instances.
-              const built = node(child, scope, `${instance}/${JSON.stringify(child)}`, child, depth + 1, inner)
+              const built = node(child, scope, surfaceChildInstance(instance, child, false), child, depth + 1, inner)
               if (built) children.push(built)
             }
         } else if (isTemplate(list)) {
@@ -1165,21 +1134,19 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           let unkeyed = false
           // The key path is read once for the list, not once for each item. A relative one is walked in each
           // item; an absolute one, which names the same value for every item, is read from the root.
-          const keySegments = list.key === POSITION_KEY ? [] : pathSegments(list.key)
+          const keySegments = pathSegments(list.key)
           const keyFrom = list.key.startsWith('/') ? () => current.dataModel.get('/') : null
           ;(Array.isArray(items) ? items : []).forEach((item, index) => {
             // Every item is charged, a skipped one too, so many references to one long list are refused, and
             // reading its key is charged by the key path's segments.
             charge(1 + keySegments.length)
             const itemPath = `${base === '/' ? '' : base}/${index}`
-            // `@index` keys by position: only A2UI translated from the basic catalogue, which names no key, uses it.
-            // Any other key is a path in the item, read straight from the data: it is the cheapest read there is.
-            const itemKey = list.key === POSITION_KEY ? index : valueAt(keyFrom ? keyFrom() : item, keySegments)
-            if (typeof itemKey !== 'string' && typeof itemKey !== 'number') {
+            // The key is read straight from the data: it is the cheapest read there is.
+            const keyText = asKey(valueAt(keyFrom ? keyFrom() : item, keySegments))
+            if (keyText === null) {
               unkeyed = true
               return
             }
-            const keyText = String(itemKey)
             if (seen.has(keyText)) {
               warnings.add(
                 `${what}: two items of ${list.path} share the key ${JSON.stringify(keyText.slice(0, 64))}; the second is left out`,
@@ -1203,7 +1170,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
             const built = node(
               list.componentId,
               itemScope,
-              `${instance}[${JSON.stringify(keyText)}]`,
+              surfaceChildInstance(instance, keyText, true),
               keyText,
               depth + 1,
               { ...inner, item: keyText },
@@ -1218,7 +1185,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
 
     let raw: unknown
     try {
-      raw = node('root', { path: '/', keyed: [] }, JSON.stringify('root'), 'root', 1, {})
+      raw = node('root', { path: '/', keyed: [] }, surfaceChildInstance(null, 'root', false), 'root', 1, {})
     } catch (error) {
       // Nothing in a surface may throw into the window: a fault while drawing refuses the view.
       return {
@@ -1240,6 +1207,23 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     noted.add(warning)
     if (noted.size > MAX_NOTED) noted.delete(noted.values().next().value as string)
   }
+
+  /** The message that an action goes to the worker in. */
+  const actionMessage = (
+    surfaceId: string,
+    name: string,
+    sourceComponentId: string,
+    context: Record<string, unknown>,
+  ): SurfaceActionMessage => ({
+    version: '1.0',
+    action: {
+      name,
+      surfaceId,
+      sourceComponentId,
+      timestamp: new Date((options.now ?? Date.now)()).toISOString(),
+      context,
+    },
+  })
 
   /**
    * Runs a callback's action: a function call runs here, and an event answers
@@ -1267,17 +1251,8 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     const context = { ...event.context }
     // What the control itself reports (a Board's move, a Table's sort) arrives in the context as `$event`.
     if (args.length > 0) context.$event = args.length === 1 ? args[0] : [...args]
-    const message: SurfaceActionMessage = {
-      version: '1.0',
-      action: {
-        name: event.name,
-        surfaceId: surface.id,
-        sourceComponentId: handler.componentId,
-        timestamp: new Date((options.now ?? Date.now)()).toISOString(),
-        context,
-        ...(typeof event.userMessage === 'string' ? { userMessage: event.userMessage } : {}),
-      },
-    }
+    const message = actionMessage(surface.id, event.name, handler.componentId, context)
+    if (typeof event.userMessage === 'string') message.action.userMessage = event.userMessage
     return message
   }
 
@@ -1494,16 +1469,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         surface: surface.id,
         revision,
         edit: number,
-        message: {
-          version: '1.0',
-          action: {
-            name,
-            surfaceId: surface.id,
-            sourceComponentId: 'nav',
-            timestamp: new Date((options.now ?? Date.now)()).toISOString(),
-            context,
-          },
-        },
+        message: actionMessage(surface.id, name, 'nav', context),
       }
       lastEdit = number
       try {

@@ -22,9 +22,6 @@ import {
 import { copy as appCopy } from '../../../../../../../shared/copy'
 import { skillPluginFolder } from '../../../../../../../shared/skill-plugin-artwork'
 
-// Read off a skill's path in the shared module, which the server's lookups run too.
-export { skillPluginFolder }
-
 /**
  * What a source is called on screen. A repository source is named by its
  * repository, not by the repository's last path segment: `mattpocock/skills`,
@@ -157,57 +154,13 @@ export function findSkill(scan: ScanResult, skillId: string): ScannedSkill | nul
   return scan.skills.find((skill) => skill.id === skillId) ?? null
 }
 
-// ── Installing ───────────────────────────────────────────────────────────────
-
-export type SkillInstallAvailability = {
-  enabled: boolean
-  /** Shown beside the disabled control. Null when the reason is self-evident. */
-  reason: string | null
-}
-
-/**
- * Sources are app-level, and so is a default install: it lands in the home
- * folder, where every agent reads it in every chat and project. Nothing about
- * the open folder can withhold Install — only having nothing picked.
- */
-export function deriveInstallAvailability(selectedCount: number): SkillInstallAvailability {
-  if (selectedCount === 0) return { enabled: false, reason: null }
-  return { enabled: true, reason: null }
-}
-
-export type SkillInstallFailure = { skillId: string; message: string }
-
-/** One sentence for what a batch install actually did, failures named. */
-export function summarizeInstallRun(installed: number, failures: readonly SkillInstallFailure[]): string {
-  const total = installed + failures.length
-  if (failures.length === 0)
-    return appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.installedSkills(pluralSkills(installed))
-  if (installed === 0) {
-    return failures.length === 1
-      ? appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.didNotInstall(
-          skillDirName(failures[0].skillId),
-          failures[0].message,
-        )
-      : appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.noneOfTheSkillsInstalled(
-          total,
-          failures[0].message,
-        )
-  }
-  return appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.installedSomeOf(
-    installed,
-    total,
-    skillDirName(failures[0].skillId),
-    failures[0].message,
-  )
-}
-
 // ── Syncing ──────────────────────────────────────────────────────────────────
 
 export type SkillSyncReport = {
   added: number
   removed: number
   refreshed: number
-  failures: readonly SkillInstallFailure[]
+  failures: readonly { skillId: string; message: string }[]
   /** Source-installed MCP servers the sync rewrote; absent where a surface has none. */
   mcpChanged?: number
   /** Source-installed MCP servers the source has stopped declaring. */

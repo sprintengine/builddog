@@ -29,7 +29,7 @@ import {
   SetupSmallButton,
   SetupTick,
 } from '../parts'
-import { useSetupContinue, useSetupState, type SetupStep } from '../setupStep'
+import { openLink, useSetupContinue, useSetupState, type SetupStep } from '../setupStep'
 import {
   addClonedProjects,
   clonedPath,
@@ -60,10 +60,6 @@ const words = copy.setup.clone
 const MAX_PAGES = 10
 
 const platform = (): string => window.api?.platform ?? ''
-
-function openLink(url: string): void {
-  void window.api?.openExternal?.(url)
-}
 
 type ProviderRowProps = {
   forge: VersionControlForgeId

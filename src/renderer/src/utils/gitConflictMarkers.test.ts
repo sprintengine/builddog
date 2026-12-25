@@ -57,3 +57,23 @@ test('the sides are named for the operation that stopped, not always for a stash
   assert.equal(conflictSideLabels('rebase').theirs, 'Your commit')
   assert.equal(conflictSideLabels(null).theirs, 'Your stashed changes', 'a stash reapplied, with no operation')
 })
+
+test('the common ancestor that diff3 and zdiff3 conflicts show is no part of either side', () => {
+  const content = [
+    'top',
+    '<<<<<<< HEAD',
+    'ours',
+    '||||||| 1a2b3c4',
+    'base',
+    '=======',
+    'theirs',
+    '>>>>>>> feature-x',
+    'bottom',
+    '',
+  ].join('\n')
+  assert.equal(
+    resolve(content, (block) => block.ours),
+    'top\nours\nbottom\n',
+  )
+  assert.equal(resolve(content, combineConflictSides), 'top\nours\ntheirs\nbottom\n')
+})

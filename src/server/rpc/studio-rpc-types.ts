@@ -304,6 +304,9 @@ type ChatInput<M extends StudioChatMethod> = Omit<StudioMethodParams<M>, 'comman
 /** A session command's input: the client's command id, namespaced, and what the command was. */
 type SessionCommand<T> = T & { commandId: string; commandFingerprint?: string }
 
+/** What a request does in a folder it names: read there, or write (change files, or start an agent or CLI there). */
+export type StudioPathPurpose = 'read' | 'write'
+
 /**
  * What a chat view needs beside the conversation lane (`chat.ts` in the
  * protocol), as main serves its own windows: the same handlers, so a chat over
@@ -311,9 +314,6 @@ type SessionCommand<T> = T & { commandId: string; commandFingerprint?: string }
  * implementation checks what they mean by the rules its IPC applies. A session
  * command carries a command id already namespaced to its client.
  */
-/** What a request does in a folder it names: read there, or write (change files, or start an agent or CLI there). */
-export type StudioPathPurpose = 'read' | 'write'
-
 export type StudioChatBackend = {
   startSession(input: ChatInput<'session.start'>): Promise<ConversationStartSessionResult>
   sendTurn(

@@ -25,6 +25,7 @@ import {
   type BackgroundTrayItem,
 } from '../shared/background-mode'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 /** The slice of Electron's `Tray` this presence uses. */
 export type BackgroundTrayHandle = {
@@ -107,9 +108,7 @@ export function createBackgroundPresence(deps: BackgroundPresenceDeps) {
       deps.logDiagnostic?.({
         level: 'warning',
         title: copy.main.backgroundPresence.backgroundTrayStatusUnavailable,
-        message: copy.main.backgroundPresence.theTrayCouldNotRead(
-          error instanceof Error ? error.message : String(error),
-        ),
+        message: copy.main.backgroundPresence.theTrayCouldNotRead(errorMessage(error)),
       })
     }
   }

@@ -23,6 +23,7 @@ import {
   isApprovalPathInGitDirectory,
   isPathWithinApprovalRoot,
   mcpCallOf,
+  namedPath,
   type ApprovalRuleRequest,
 } from './approvalRules'
 import { copy } from '../copy'
@@ -176,12 +177,6 @@ function mentionsOutside(value: unknown, workspaceRoot: string): boolean {
   })
 }
 
-const PATH_KEYS = ['file_path', 'path', 'filePath', 'notebook_path'] as const
-
-function namedPath(input: Record<string, unknown>): boolean {
-  return PATH_KEYS.some((key) => typeof input[key] === 'string' && input[key] !== '')
-}
-
 // Every place a lookup reads, or null when one of them cannot be placed: the
 // file it names, and the locations its runtime listed beside the input (an ACP
 // agent's `toolCall.locations`). A search that names neither runs where the
@@ -201,7 +196,10 @@ function lookedUpPaths(request: PermissionModeRequest, workspaceRoot: string): s
       paths.push(path)
     }
   }
-  if (paths.length === 0 && (hasText(input.pattern) || hasText(input.query))) paths.push(workspaceRoot)
+  if (paths.length === 0 && (hasText(input.pattern) || hasText(input.query))) {
+    const root = approvalFilePath({ action: request.action, input: { path: workspaceRoot } }, workspaceRoot)
+    return root ? [root] : null
+  }
   return paths
 }
 

@@ -20,6 +20,7 @@ import { join } from 'node:path'
 
 import { isRecord } from '../../shared/records'
 import { normalizeTextGenerationSettings, type TextGenerationSettings } from '../../shared/text-generation/contract'
+import { errorMessage } from '../../shared/errors'
 
 const FILE_NAME = 'text-generation.json'
 
@@ -93,7 +94,7 @@ export function createTextGenerationSettingsStore(deps: TextGenerationSettingsSt
           title: 'Chat title setting not saved',
           message:
             'The model-written chat titles setting could not be written to disk. It applies for this session but will not survive a restart.',
-          details: error instanceof Error ? error.message : String(error),
+          details: errorMessage(error),
         })
       }
       for (const listener of [...listeners]) listener()

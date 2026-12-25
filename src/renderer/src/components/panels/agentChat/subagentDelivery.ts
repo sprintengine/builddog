@@ -1,5 +1,6 @@
 import type { TranscriptToolEntry } from './conversationProjection'
 import { laneAgentState } from './subagentStatus'
+import { asRecord } from '../../../../../shared/records'
 import { copy } from '../../../../../shared/copy'
 
 // Whether a person can write to an agent a chat's CLI spawned. The box is drawn
@@ -102,11 +103,7 @@ export function laneSentOutcomes(
 ): Map<number, LaneSentOutcome> {
   const outcomes = new Map<number, LaneSentOutcome>()
   const taskId = lane.agent?.taskId
-  const calls = parentTools.filter((tool) => {
-    if (tool.name !== 'SendMessage') return false
-    const input = tool.input
-    return input !== null && typeof input === 'object' && !Array.isArray(input) && input.to === taskId
-  })
+  const calls = parentTools.filter((tool) => tool.name === 'SendMessage' && asRecord(tool.input)?.to === taskId)
   for (const message of lane.sent ?? []) {
     const call = calls.find((tool) => (tool.startedAt ?? 0) >= message.at)
     const why = refusalOf(typeof call?.output === 'string' ? call.output : undefined)

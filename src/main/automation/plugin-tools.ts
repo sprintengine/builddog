@@ -1,5 +1,5 @@
 import type { SkillScanOutcome, SkillScanInput, SkillSourcesResult } from '../../shared/ipc/skills'
-import { toolError, type McpToolRegistration, type McpToolResult } from '../../shared/modules/mcp-tools'
+import { toolError, toolSuccess, type McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { scanPlugins, type ScannedPlugin, type SkillSource } from '../../shared/skills'
 import { STUDIO_PLUGIN_ID } from '../../shared/studio-plugin'
 import { copy } from '../../shared/copy'
@@ -54,10 +54,6 @@ async function scanWithin(deps: PluginToolsDeps, sourceId: string): Promise<Skil
   } finally {
     clearTimeout(timer)
   }
-}
-
-function json(structured: Record<string, unknown>): McpToolResult {
-  return { content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }], structuredContent: structured }
 }
 
 function clip(text: string): string {
@@ -132,7 +128,7 @@ export function createPluginTools(deps: PluginToolsDeps): McpToolRegistration[] 
         }),
       )
       const found = scans.flat()
-      return json({
+      return toolSuccess({
         ok: true,
         total: found.length,
         plugins: found.slice(0, MAX_RESULTS),
@@ -177,7 +173,7 @@ export function createPluginTools(deps: PluginToolsDeps): McpToolRegistration[] 
           copy.main.automation.pluginTools.hasNoPluginFindIt(scan.source.name, pluginId),
         )
       }
-      return json({
+      return toolSuccess({
         ok: true,
         ...summary(scan.source, plugin),
         shown: copy.main.automation.pluginTools.theCardIsInThe,

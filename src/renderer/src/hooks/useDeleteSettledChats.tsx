@@ -1,3 +1,4 @@
+import { errorMessage } from '../../../shared/errors'
 import React, { useCallback, useState } from 'react'
 import { changeEnvironmentChat, environmentChatDeletePlan } from '../studio/environmentChatRecords'
 import type { EnvironmentTarget } from '../studio/environmentStudio'
@@ -16,8 +17,6 @@ import { chatContainerWorkOf, removeChatContainer } from '../studio/chatContaine
 import { ContainerWorkWords } from '../components/settings/ContainerMachinesSection'
 import type { ContainerUnpushed } from '../../../shared/containers'
 import { copy as appCopy } from '../../../shared/copy'
-
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 /** A settled chat to delete: this computer's, or another environment's, where it is. */
 export type SettledChatToDelete = Pick<SettledChatEntry, 'key' | 'chatId' | 'title' | 'environment'>
@@ -76,7 +75,7 @@ async function planThere(chat: SettledChatToDelete, target: EnvironmentTarget): 
       gone: plan.gone === true,
     }
   } catch (error) {
-    return refused(errorText(error))
+    return refused(errorMessage(error))
   }
 }
 
@@ -116,7 +115,7 @@ async function deleteThere(
     closeHere()
     return { workspaceId: chat.key, ok: true, worktrees: [] }
   } catch (error) {
-    return { workspaceId: chat.key, ok: false, message: errorText(error) }
+    return { workspaceId: chat.key, ok: false, message: errorMessage(error) }
   }
 }
 
@@ -180,7 +179,7 @@ export function useDeleteSettledChats(
           ])
         ).flat()
       } catch (error) {
-        failed(errorText(error))
+        failed(errorMessage(error))
         return []
       }
       const deletable = planned.filter((each) => !each.plan.refused)
@@ -244,7 +243,7 @@ export function useDeleteSettledChats(
           onDeletedThere?.(route)
         return [...gone]
       } catch (error) {
-        failed(errorText(error))
+        failed(errorMessage(error))
         return []
       } finally {
         setDeleting((current) => new Set([...current].filter((key) => !keys.includes(key))))

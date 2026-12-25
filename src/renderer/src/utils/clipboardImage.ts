@@ -26,7 +26,7 @@ async function pngBase64(image: ClipboardImage): Promise<string> {
   return canvas.toDataURL('image/png').replace(/^data:image\/png;base64,/u, '')
 }
 
-function bytesOf(base64: string): Uint8Array<ArrayBuffer> {
+export function bytesOfBase64(base64: string): Uint8Array<ArrayBuffer> {
   const binary = atob(base64)
   const bytes = new Uint8Array(binary.length)
   for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index)
@@ -54,7 +54,7 @@ export async function writeClipboardImage(
     if (typeof ClipboardItem !== 'function' || typeof navigator.clipboard?.write !== 'function') return false
     await navigator.clipboard.write([
       new ClipboardItem({
-        'image/png': new Blob([bytesOf(png)], { type: 'image/png' }),
+        'image/png': new Blob([bytesOfBase64(png)], { type: 'image/png' }),
         ...(text ? { 'text/plain': new Blob([text], { type: 'text/plain' }) } : {}),
         ...(html ? { 'text/html': new Blob([html], { type: 'text/html' }) } : {}),
       }),

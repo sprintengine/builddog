@@ -26,12 +26,6 @@
  * are) and it is wrong for a future partial-cover surface — a drawer, an
  * inspector, a popover over one pane.
  *
- * The shape is chosen so that scoping later is additive rather than a rewrite:
- * a hold already carries a `scope`, queues already ask
- * `isTerminalRepaintPaused(scope)`, and today every hold takes the `'app'`
- * scope and every queue asks about `'app'`. Per-pane scoping means passing a
- * pane id at both ends and letting `'app'` keep meaning "everything".
- *
  * ## The stuck-open failure mode
  *
  * If a hold is never released, every terminal in the app freezes permanently.
@@ -46,24 +40,15 @@
  *    surface is gone, which covers every abnormal unmount path where a React
  *    cleanup never ran (thrown render, error boundary, parent torn down
  *    mid-commit).
- * 3. **Holds expire.** `MAX_HOLD_MS` is an absolute ceiling. If a hold outlives
+ * 3. **Holds expire.** `TERMINAL_REPAINT_PAUSE_MAX_HOLD_MS` is an absolute ceiling. If a hold outlives
  *    it, the hold is dropped and reported. Failing open costs frame rate for a
  *    dialog somebody left open for an hour; failing closed costs every terminal
  *    in the product, forever. Only one of those is recoverable by the user.
  */
 
-/**
- * Which surface a hold covers. `'app'` is the whole window — the only scope a
- * modal can claim, and the scope every queue currently watches. Reserved for
- * the per-pane split described above.
- */
-export type TerminalRepaintPauseScope = 'app'
-
 export type TerminalRepaintPauseHoldOptions = {
   /** Names the holder in perf events. Not an identity — holds are tokens. */
   label?: string
-  /** See `'app'` above. Defaults to `'app'`. */
-  scope?: TerminalRepaintPauseScope
   /**
    * Liveness probe, polled by the watchdog. Return `false` once the surface
    * that took this hold is gone. Omit it and the hold is trusted until it
@@ -75,7 +60,6 @@ export type TerminalRepaintPauseHoldOptions = {
 type Hold = {
   id: number
   label: string
-  scope: TerminalRepaintPauseScope
   acquiredAt: number
   isAlive: (() => boolean) | null
 }
@@ -98,7 +82,7 @@ const WATCHDOG_INTERVAL_MS = 1_000
  * than that is far more likely to be leaked than legitimately held. See the
  * fail-open argument in the module header.
  */
-const MAX_HOLD_MS = 120_000
+export const TERMINAL_REPAINT_PAUSE_MAX_HOLD_MS = 120_000
 
 const holds: Hold[] = []
 const listeners = new Set<PauseListener>()
@@ -158,7 +142,7 @@ function runWatchdog(): void {
     if (!hold) continue
 
     const ageMs = at - hold.acquiredAt
-    if (ageMs >= MAX_HOLD_MS) {
+    if (ageMs >= TERMINAL_REPAINT_PAUSE_MAX_HOLD_MS) {
       holds.splice(index, 1)
       report('hold-expired', { label: hold.label, ageMs: Math.round(ageMs) })
       continue
@@ -244,7 +228,6 @@ export function acquireTerminalRepaintPause(options: TerminalRepaintPauseHoldOpt
   const hold: Hold = {
     id: nextHoldId++,
     label: options.label ?? 'unlabelled',
-    scope: options.scope ?? 'app',
     acquiredAt: now(),
     isAlive: options.isAlive ?? null,
   }
@@ -261,8 +244,8 @@ export function acquireTerminalRepaintPause(options: TerminalRepaintPauseHoldOpt
   }
 }
 
-/** Whether output for `scope` should currently be withheld. */
-export function isTerminalRepaintPaused(_scope: TerminalRepaintPauseScope = 'app'): boolean {
+/** Whether output should currently be withheld. */
+export function isTerminalRepaintPaused(): boolean {
   return paused
 }
 
@@ -318,5 +301,3 @@ export function resetTerminalRepaintPauseForTests(): void {
 export function runTerminalRepaintPauseWatchdogForTests(): void {
   runWatchdog()
 }
-
-export const TERMINAL_REPAINT_PAUSE_MAX_HOLD_MS = MAX_HOLD_MS

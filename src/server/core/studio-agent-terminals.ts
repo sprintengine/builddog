@@ -21,6 +21,8 @@ import { resolveCheckoutForCwd, type ResolvedCheckoutFacts } from '../../main/ch
 import { cliResumeCapabilities } from '../../main/cli-resume-capabilities'
 import { chatHandoffStart, createConversationTerminalHandoff } from '../../main/conversation-terminal-handoff'
 import { writeDiagnosticLog } from '../../main/diagnostics-service'
+import { log } from './diagnostic-log'
+import { newestSessionOf } from './conversation-backend'
 import type { AgentLaunchSettingsStore } from '../../main/launch-settings-store'
 import { createLaunchedAgentRegistration, withLaunchedAgentRegistration } from '../../main/launched-agent-registration'
 import { resolveKnowledgeRoot } from '../../main/knowledge-root'
@@ -83,8 +85,6 @@ export type StudioTerminalHost = {
   onCheckoutResolved?: (facts: ResolvedCheckoutFacts) => void
   /** Whether a window has focus: the reap sweep slows down while none has. */
   isAppFocused?: () => boolean
-  diagnosticsEnabled?: boolean
-  logMainPerfEvent?: TerminalRuntimeOptions['logMainPerfEvent']
   /** Whether a window may take over a running terminal's output (the pane pop-out guard). */
   mayAttach?: (windowKey: string, sessionId: string) => boolean | Promise<boolean>
 }
@@ -138,12 +138,6 @@ export type StudioTerminalView = {
   observedCheckout?: { cwd?: string | null; gitRoot?: string | null } | null
 }
 
-const log =
-  (title: string, level: 'info' | 'warning' = 'info') =>
-  (message: string) => {
-    void writeDiagnosticLog({ level, source: 'workspace', title, message })
-  }
-
 export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
   if (!ptyAvailable()) return null
   const { workspaceRegistry, workspaceSyncService, agentLaunchSettings, conversations } = deps
@@ -174,8 +168,8 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
 
   const prepare = host.launchPreparation
   const runtime = createTerminalRuntime({
-    diagnosticsEnabled: host.diagnosticsEnabled ?? false,
-    logMainPerfEvent: host.logMainPerfEvent ?? (() => undefined),
+    diagnosticsEnabled: false,
+    logMainPerfEvent: () => undefined,
     ...(deps.beforeAgentStart ? { beforeAgentStart: deps.beforeAgentStart } : {}),
     ...(host.isAppFocused ? { isAppFocused: host.isAppFocused } : {}),
     // Asked at every turn end and session start, which is when a checkout's
@@ -265,8 +259,6 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
     terminal: {
       list: () => runtime.sessions.listTerminals(),
       write: (sessionId, data) => runtime.sessions.writeTerminal(sessionId, data),
-      read: (sessionId) => runtime.readTerminalOutput(sessionId),
-      readSince: (sessionId, cursor) => runtime.readTerminalOutputSince(sessionId, cursor),
     },
     conversation: {
       list: () => {
@@ -278,10 +270,6 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
         return result.ok
           ? { ok: true }
           : { ok: false, message: result.message, ...(result.code ? { code: result.code } : {}) }
-      },
-      interrupt: async ({ sessionId }) => {
-        const result = await conversations.interrupt({ sessionId })
-        return result.ok ? { ok: true } : { ok: false, message: result.message }
       },
     },
   })
@@ -301,8 +289,7 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
     readChild: (child) => {
       const agent = workspaceRegistry.getRecord(child.workspaceId)?.agents[child.agentId]
       if (!agent?.subagentOf) return undefined
-      const listed = conversations.listSessions({ workspaceId: child.workspaceId, agentId: child.agentId })
-      const summary = listed.ok ? listed.sessions.sort((a, b) => b.updatedAt - a.updatedAt)[0] : undefined
+      const summary = newestSessionOf(conversations, child)
       const starting = deps.subagents.awaitsTask(child)
       // One that never started has no session, and its record says how it ended.
       if (!summary && !agent.subagentEnd && !starting) return undefined
@@ -484,7 +471,6 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
   async function stopAgentState(): Promise<void> {
     await agentState.stop()
   }
-  /** Every pty ends (its painted screen kept), and the prompts are written. */
   /**
    * A prompt Studio types to a terminal agent that nobody typed (a tour's),
    * through the extensions' `agent.prompt.before` first, where the terminal
@@ -503,6 +489,7 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
     )
   }
 
+  /** Every pty ends (its painted screen kept), and the prompts are written. */
   async function shutdown(): Promise<void> {
     for (const stop of stopFollowingPower.splice(0)) stop()
     stopFollowingChats()

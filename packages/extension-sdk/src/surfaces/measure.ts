@@ -6,6 +6,8 @@
 //
 // Plain TypeScript with no dependencies.
 
+import { isPlainObject } from '../values.js'
+
 /**
  * The most that one message may measure, as the reader reads it
  * (`SURFACE_MESSAGE_LIMITS` in packages/surface-reader/src/messages.ts; a test
@@ -19,12 +21,6 @@ export const SURFACE_MESSAGE_SIZE_LIMITS = {
 
 /** What a value measures: its size, its objects and lists, and how deeply they nest. */
 export type SurfaceMeasure = { size: number; objects: number; depth: number }
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const prototype: unknown = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
-}
 
 /**
  * A value's measure, walked iteratively. The walk stops once the value is

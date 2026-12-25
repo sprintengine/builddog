@@ -13,6 +13,7 @@ import {
   sharedLoginShellPath,
   USER_BIN_DIRECTORY_FALLBACKS,
 } from './login-shell-path'
+import { lastLines } from './last-lines'
 import { ensureManagedRuntimeShims, managedToolBinDir } from './managed-runtime'
 import { runSpawnDescriptor, type RunOutcome } from './process-run'
 
@@ -47,10 +48,6 @@ export type ForgeInstallDeps = {
 }
 
 /** The last lines that a tool wrote, for a failure said in words. */
-function tail(text: string): string {
-  return text.trim().split('\n').slice(-3).join(' ').trim()
-}
-
 export async function installForgeCli(
   forge: VersionControlForgeId,
   deps: ForgeInstallDeps,
@@ -80,7 +77,7 @@ async function installWithHomebrew(
     return {
       ok: false,
       reason: 'failed',
-      message: copy.setup.clone.service.homebrewFailed(tail(outcome.stderr) || tail(outcome.stdout)),
+      message: copy.setup.clone.service.homebrewFailed(lastLines(outcome.stderr) || lastLines(outcome.stdout)),
     }
   return { ok: true }
 }
@@ -190,7 +187,7 @@ async function installGhRelease(deps: ForgeInstallDeps): Promise<VersionControlI
       timeoutMs: UNPACK_TIMEOUT_MS,
     })
     const binary = outcome.code === 0 ? await findGhBinary(unpacked) : null
-    if (!binary) return { ok: false, reason: 'failed', message: service.couldNotUnpack(tail(outcome.stderr)) }
+    if (!binary) return { ok: false, reason: 'failed', message: service.couldNotUnpack(lastLines(outcome.stderr)) }
     await mkdir(toolDir, { recursive: true })
     // Copied beside its final name and renamed over it, so a `gh` already
     // there is never left half written.

@@ -84,7 +84,7 @@ test('a turn draws its knowledge reads as one row between the folds of its other
   const grep = tool({ id: 'g1', name: 'Grep', toolKind: 'search', input: { pattern: 'Studio' } })
   const edit = tool({ id: 'e1', name: 'Edit', toolKind: 'file_edit', input: { file_path: 'a.ts' } })
   const edit2 = tool({ id: 'e2', name: 'Edit', toolKind: 'file_edit', input: { file_path: 'b.ts' } })
-  const doc = draw(<WorkTimeline tools={[grep, ...reads, search, edit, edit2]} live={false} turnId="turn" inTurn />)
+  const doc = draw(<WorkTimeline tools={[grep, ...reads, search, edit, edit2]} live={false} turnId="turn" />)
   const rows = Array.from(doc.querySelectorAll('button[aria-expanded], [data-tool-label]'), (row) =>
     (row.textContent ?? '').trim(),
   )
@@ -97,7 +97,7 @@ test('a turn draws its knowledge reads as one row between the folds of its other
 
 test('a read that failed is not one of the knowledge base’s: it is a step that says what went wrong', () => {
   const failed = { ...reads[2]!, outputStatus: 'error' as const, output: 'File does not exist.' }
-  const doc = draw(<WorkTimeline tools={[reads[0]!, reads[1]!, failed]} live={false} turnId="turn" inTurn />)
+  const doc = draw(<WorkTimeline tools={[reads[0]!, reads[1]!, failed]} live={false} turnId="turn" />)
   const rows = Array.from(doc.querySelectorAll('button[aria-expanded], [data-tool-label]'), (row) =>
     (row.textContent ?? '').trim(),
   )

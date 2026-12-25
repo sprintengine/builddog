@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ReactElement } from 'react'
 
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import type {
   ExtensionSettingContribution,
   ExtensionSettingValue,
@@ -54,7 +55,7 @@ export function ExtensionSettingsForm({
         const values = writable ? await api.extensionSettings(extensionKey) : defaultsOf(settings)
         if (current) setState({ status: 'ready', values, writable })
       } catch (error) {
-        if (current) setState({ status: 'failed', message: error instanceof Error ? error.message : String(error) })
+        if (current) setState({ status: 'failed', message: errorMessage(error) })
       }
     }
     void read()

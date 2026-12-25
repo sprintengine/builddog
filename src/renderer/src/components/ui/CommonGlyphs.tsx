@@ -39,6 +39,15 @@ export function CloseGlyph({ className }: GlyphProps): React.JSX.Element {
   )
 }
 
+/** Opens or folds what is under it; the caller turns it round when open. */
+export function ChevronDownGlyph({ className }: GlyphProps): React.JSX.Element {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+      <path d="M4.5 6.5L8 10L11.5 6.5" {...STROKE} />
+    </svg>
+  )
+}
+
 /** Information: a lower-case i in a circle. */
 export function InfoGlyph({ className }: GlyphProps): React.JSX.Element {
   return (

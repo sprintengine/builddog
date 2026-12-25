@@ -24,6 +24,7 @@
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ReactMarkdown, { type Components, type ExtraProps, type UrlTransform } from 'react-markdown'
+import { fencedCode } from './markdownFence'
 import { isMathLanguage } from './markdownMath'
 import { MATH_PLUGINS, repairReplyMarkdown, USER_TEXT_PLUGINS } from './markdownPlugins'
 import { pasteCellStyle, PASTE_STYLES, pasteTaskBox } from './pasteStyles'
@@ -55,22 +56,6 @@ type Props = { children?: React.ReactNode } & ExtraProps
 // attributes are the page's.
 function bare(tag: string) {
   return ({ children }: Props) => React.createElement(tag, null, children)
-}
-
-function codeText(node: ExtraProps['node']): string {
-  const code = node?.children.find((child) => child.type === 'element' && child.tagName === 'code')
-  if (code?.type !== 'element') return ''
-  return code.children
-    .map((child) => (child.type === 'text' ? child.value : ''))
-    .join('')
-    .replace(/\n$/u, '')
-}
-
-function codeLanguage(node: ExtraProps['node']): string | undefined {
-  const code = node?.children.find((child) => child.type === 'element' && child.tagName === 'code')
-  const classes = code?.type === 'element' ? code.properties.className : undefined
-  const language = Array.isArray(classes) ? classes.find((value) => String(value).startsWith('language-')) : undefined
-  return language === undefined ? undefined : String(language).slice('language-'.length)
 }
 
 function cellAlign(props: Props & { style?: React.CSSProperties; align?: string }): string | undefined {
@@ -152,11 +137,10 @@ const COMPONENTS: Components = {
       <code style={styleObject(PASTE_STYLES.code)}>{children}</code>
     ),
   pre: ({ node }: Props) => {
-    const text = codeText(node)
-    const math = isMathLanguage(codeLanguage(node))
+    const { code = '', language } = fencedCode(node) ?? {}
     return (
       <pre style={styleObject(PASTE_STYLES.pre)}>
-        <code style={styleObject(PASTE_STYLES.codeBlock)}>{math ? text.trim() : text}</code>
+        <code style={styleObject(PASTE_STYLES.codeBlock)}>{isMathLanguage(language) ? code.trim() : code}</code>
       </pre>
     )
   },

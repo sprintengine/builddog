@@ -35,7 +35,7 @@ export function attachmentPreviewUrl(attachment: ConversationImageAttachment): s
 }
 
 export function attachmentCountLabel(count: number): string {
-  return count === 1 ? '1 image' : `${count} images`
+  return copy.panels.composerAttachmentStrip.images(count)
 }
 
 function attachmentImageLabel(attachment: ConversationImageAttachment): string {

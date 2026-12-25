@@ -2,6 +2,7 @@ import { STUDIO_WINDOW_TICKETS_CAPABILITY } from '../../../packages/studio-proto
 import { createLoopbackRoute, type LoopbackRoute } from '../../main/environments/environment-route'
 import type { WslEnvironmentManager, WslServerConnection } from './wsl-environment-manager'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // How this desktop's windows reach a WSL distribution's
 // own Studio, the twin of what main does for an
@@ -35,10 +36,6 @@ export type WslEnvironmentAccess = {
 
 const label = (distro: string) => `WSL: ${distro}`
 
-function failure(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 export function createWslEnvironmentAccess(deps: {
   manager: Pick<WslEnvironmentManager, 'connect' | 'current'>
   log?: (message: string) => void
@@ -69,7 +66,7 @@ export function createWslEnvironmentAccess(deps: {
       try {
         connection = await deps.manager.connect(distro)
       } catch (error) {
-        return { ok: false, code: 'unavailable', message: failure(error) }
+        return { ok: false, code: 'unavailable', message: errorMessage(error) }
       }
       if (!connection.owner.supports(STUDIO_WINDOW_TICKETS_CAPABILITY))
         return {
@@ -88,7 +85,7 @@ export function createWslEnvironmentAccess(deps: {
         return {
           ok: false,
           code: 'unavailable',
-          message: copy.server.wsl.wslEnvironmentAccess.didNotGiveThisWindow(label(distro), failure(error)),
+          message: copy.server.wsl.wslEnvironmentAccess.didNotGiveThisWindow(label(distro), errorMessage(error)),
         }
       }
     },
@@ -104,7 +101,7 @@ export function createWslEnvironmentAccess(deps: {
         void connection.owner
           .request('environment.revokeWindow', { windowKey })
           .catch((error: unknown) =>
-            log(`A closed window's connections to ${label(distro)} were not ended there: ${failure(error)}`),
+            log(`A closed window's connections to ${label(distro)} were not ended there: ${errorMessage(error)}`),
           )
       }
     },

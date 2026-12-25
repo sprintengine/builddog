@@ -8,6 +8,7 @@ import { useOptionalConfirmDialog } from '../ui/ConfirmDialog'
 import { Spinner } from '../ui/Spinner'
 import { appUpdateInstallConfirmation, appUpdateRailView, type AppUpdateRailView } from './appUpdateRail'
 import { downloadAppUpdate, restartToUpdateFromToast } from './manager/appUpdateToast'
+import { errorMessage } from '../../../../shared/errors'
 
 // The app update's glyph at the rail's foot (appUpdateRail.ts has the steps).
 // It sits on the rail's own `lg` square above the gear and the account, and
@@ -157,7 +158,7 @@ export function AppUpdateRailButton({ placement = 'right' }: { placement?: 'righ
         if (confirmed) await restartToUpdateFromToast(state)
       }
     } catch (error) {
-      warn(copy.appUpdate.updateFailedToast, error instanceof Error ? error.message : String(error))
+      warn(copy.appUpdate.updateFailedToast, errorMessage(error))
     } finally {
       setPending(false)
     }

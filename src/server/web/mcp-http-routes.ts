@@ -1,6 +1,5 @@
-import { secretsMatch } from '../../main/automation/tailnet/secret-hash'
 import type { McpHttpCreateResult } from '../../../packages/studio-protocol/src/public'
-import { readBody, sendJson } from './web-http'
+import { provesRunFile, readJson, sendJson } from './web-http'
 import type { WebExtraRoute } from './web-listener'
 import { copy } from '../../shared/copy'
 
@@ -15,8 +14,6 @@ import { copy } from '../../shared/copy'
 // run file in the owner-only data directory, sending no Origin. A request
 // with an Origin is a page, and is refused.
 
-const MAX_BODY_BYTES = 4 * 1024
-
 export function createMcpHttpRoutes(options: {
   mintKey: string
   /** The gateway's own way to make one, as Settings' is. */
@@ -24,17 +21,11 @@ export function createMcpHttpRoutes(options: {
 }): WebExtraRoute {
   return async ({ request, response, url }) => {
     if (url.pathname !== '/mcp-http/mint' || request.method !== 'POST') return false
-    const presented = /^Bearer (.+)$/u.exec(request.headers.authorization ?? '')?.[1] ?? ''
-    if (request.headers.origin !== undefined || !secretsMatch(presented, options.mintKey)) {
+    if (!provesRunFile(request, options.mintKey)) {
       sendJson(response, 403, { ok: false, message: copy.server.web.mcpHttpRoutes.notAllowed })
       return true
     }
-    let name: unknown
-    try {
-      name = (JSON.parse((await readBody(request, MAX_BODY_BYTES)).toString('utf8')) as { name?: unknown } | null)?.name
-    } catch {
-      name = undefined
-    }
+    const { name } = await readJson(request)
     if (typeof name !== 'string' || name.trim() === '') {
       sendJson(response, 400, { ok: false, message: copy.server.web.mcpHttpRoutes.nameTheClientTheToken })
       return true

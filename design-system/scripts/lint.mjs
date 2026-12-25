@@ -45,12 +45,11 @@
 // Token-metadata rules have no escape hatch — semantics are the contract.
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { dirname, join, relative, resolve, sep } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join, relative, sep } from 'node:path'
+
+import { ALIAS_PATTERN, fail, findBundleRoot, readTokens, run, tokenModes, tokenVendor } from './bundle.mjs'
 
 const ALLOW_MARKER = 'ds-lint-allow:'
-const VENDOR_NAMESPACE = 'com.builddog'
-const ALIAS_PATTERN = /^\{([a-z0-9.-]+)\}$/
 
 // `#abc`..`#aabbccdd` used as a color literal. The lookbehind keeps URL
 // anchors and entity references (`&#8594;`) out; \b keeps `#light` ids out.
@@ -93,21 +92,6 @@ const SOURCE_RULES = [
 
 const SCAN_EXTENSIONS = new Set(['.css', '.html'])
 
-class LintFailure extends Error {
-  constructor(message, code) {
-    super(message)
-    this.code = code
-  }
-}
-
-// Exit via stream flush: under Electron utilityProcess the parent IPC port
-// keeps the event loop alive (the script never exits on its own) and a bare
-// process.exit() truncates buffered pipe output. Flushing both stdio streams
-// before the hard exit is correct under plain `node` too.
-function exitAfterFlush(code) {
-  process.stdout.write('', () => process.stderr.write('', () => process.exit(code)))
-}
-
 function collectSources(dir, out) {
   if (!existsSync(dir)) return out
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -122,26 +106,9 @@ function collectSources(dir, out) {
   return out
 }
 
-function collectTokens(node, path, out) {
-  if (typeof node !== 'object' || node === null || Array.isArray(node)) return out
-  if ('$value' in node) {
-    out.push({ path: path.join('.'), node })
-    return out
-  }
-  for (const [key, child] of Object.entries(node)) collectTokens(child, [...path, key], out)
-  return out
-}
-
 function main() {
-  const args = process.argv.slice(2)
-  const reportOnly = args.includes('--report')
-  const rootArg = args.find((arg) => !arg.startsWith('--'))
-  const scriptDir = dirname(fileURLToPath(import.meta.url))
-  const bundleRoot = resolve(rootArg ?? join(scriptDir, '..'))
-
-  if (!existsSync(join(bundleRoot, 'design-system.json'))) {
-    throw new LintFailure(`Not a design-system bundle (no design-system.json): ${bundleRoot}`, 2)
-  }
+  const reportOnly = process.argv.includes('--report')
+  const bundleRoot = findBundleRoot()
 
   const sourceFiles = [
     ...collectSources(join(bundleRoot, 'components'), []),
@@ -154,7 +121,7 @@ function main() {
   // the source but never compiled does not resolve for anyone.
   const tokensCssPath = join(bundleRoot, 'foundations', 'tokens.css')
   if (!existsSync(tokensCssPath)) {
-    throw new LintFailure(
+    fail(
       `Missing foundations/tokens.css in bundle: ${bundleRoot}. ` +
         'Run `node scripts/build-tokens.mjs` — unknown-token-variable has nothing to check against.',
       2,
@@ -210,19 +177,7 @@ function main() {
   // --- Token metadata guard --------------------------------------------------
 
   const TOKENS_RELATIVE = 'foundations/tokens.tokens.json'
-  const tokensPath = join(bundleRoot, 'foundations', 'tokens.tokens.json')
-  if (!existsSync(tokensPath)) {
-    throw new LintFailure(`Missing ${TOKENS_RELATIVE} in bundle: ${bundleRoot}`, 2)
-  }
-
-  let tokensDocument
-  try {
-    tokensDocument = JSON.parse(readFileSync(tokensPath, 'utf8'))
-  } catch (error) {
-    throw new LintFailure(`${TOKENS_RELATIVE} is not valid JSON: ${error.message}`, 2)
-  }
-
-  const tokens = collectTokens(tokensDocument, [], [])
+  const tokens = readTokens(bundleRoot)
   const tokenPaths = new Set(tokens.map((token) => token.path))
   const tokenFindings = []
 
@@ -239,30 +194,25 @@ function main() {
   }
 
   for (const token of tokens) {
-    const { $type, $description, $extensions } = token.node
+    const { $type, $description } = token.node
     if (typeof $type !== 'string' || $type.length === 0) {
       tokenFindings.push({ path: token.path, rule: 'missing-token-type', text: 'no explicit $type' })
     }
     if (typeof $description !== 'string' || $description.trim().length === 0) {
       tokenFindings.push({ path: token.path, rule: 'missing-token-description', text: 'no $description' })
     }
-    const vendor = typeof $extensions === 'object' && $extensions !== null ? $extensions[VENDOR_NAMESPACE] : undefined
     if (token.path.startsWith('sem.')) {
-      const role = typeof vendor === 'object' && vendor !== null ? vendor.role : undefined
-      const use = typeof vendor === 'object' && vendor !== null ? vendor.use : undefined
+      const { role, use } = tokenVendor(token) ?? {}
       if (typeof role !== 'string' || role.length === 0 || typeof use !== 'string' || use.length === 0) {
         tokenFindings.push({
           path: token.path,
           rule: 'missing-token-semantics',
-          text: `sem token needs $extensions["${VENDOR_NAMESPACE}"] with role and use`,
+          text: `sem token needs $extensions["com.builddog"] with role and use`,
         })
       }
     }
     checkAlias(token.node.$value, token.path, '$value')
-    const modes = typeof vendor === 'object' && vendor !== null ? vendor.modes : undefined
-    if (typeof modes === 'object' && modes !== null) {
-      for (const [mode, value] of Object.entries(modes)) checkAlias(value, token.path, `modes.${mode}`)
-    }
+    for (const [mode, value] of Object.entries(tokenModes(token) ?? {})) checkAlias(value, token.path, `modes.${mode}`)
   }
 
   if (tokenFindings.length > 0) {
@@ -293,12 +243,7 @@ function main() {
     )
   }
 
-  return !reportOnly && totalViolations > 0 ? 1 : 0
+  return { code: !reportOnly && totalViolations > 0 ? 1 : 0 }
 }
 
-try {
-  exitAfterFlush(main())
-} catch (error) {
-  process.stderr.write(`${error.message}\n`)
-  exitAfterFlush(error instanceof LintFailure ? error.code : 1)
-}
+run(main)

@@ -55,18 +55,10 @@ function harness(
     titleFromPrompt: (workspaceId, prompt) => {
       titled.push([workspaceId, prompt])
     },
-    startTerminal: (folderPath) => {
-      started.push({ kind: 'terminal', folderPath })
-      return 'ws-terminal'
-    },
-    startGeneral: (_confirm, folderPath) => {
-      started.push({ kind: 'general', folderPath })
-      return 'ws-general'
-    },
-    startConversation: (_confirm, folderPath, _prompt, worktree, _images, _files, _background, pending) => {
-      started.push({ kind: 'conversation', folderPath })
-      opened.push({ worktree, pending })
-      return 'ws-conversation'
+    start: ({ kind }, { folderPath, worktree, pendingWorktree }) => {
+      started.push({ kind, folderPath })
+      if (kind === 'conversation') opened.push({ worktree, pending: pendingWorktree })
+      return `ws-${kind}`
     },
     recordProjectUse: (folder) => useWorkspaceStore.getState().recordProjectUse(folder),
     closePanel: () => {
@@ -125,10 +117,9 @@ test('a folder on an SSH machine starts nothing here, of any kind, and the door 
 test('a chat on a worktree opens at once, folderless and waiting on its worktree', async () => {
   const { host, started, opened, prepared, projectUses, closed, worktreesMade } = harness()
   const created = await confirmNewChatWith(host, {
-    confirm: { ...CHAT_CONFIRM, worktree: { name: 'fix-login' } },
+    confirm: { ...CHAT_CONFIRM, worktree: { name: 'fix-login' }, hostId: 'wsl:Ubuntu' },
     scopedFolder: PROJECT,
     startupPrompt: 'fix the login',
-    hostId: 'wsl:Ubuntu',
   })
   assert.equal(created, 'ws-conversation')
   assert.equal(worktreesMade(), 0, 'the door waits on no worktree')

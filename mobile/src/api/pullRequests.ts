@@ -8,6 +8,7 @@ import { readPullRequestDetail as askDetail, readPullRequestDiff as askDiff } fr
 import type { DesktopStudioOptions, DesktopTarget } from "./desktopStudio";
 import type { ApiResult } from "./types";
 import { copy } from "../../../src/shared/copy";
+import { isRecord } from "../../../src/shared/records";
 
 // A pull request as the phone's viewer shows it, read from the desktop that
 // lists it: `pullRequests.detail` for its detail and `pullRequests.diff` for a
@@ -194,8 +195,4 @@ function count(value: unknown): number {
 
 function positive(value: unknown): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

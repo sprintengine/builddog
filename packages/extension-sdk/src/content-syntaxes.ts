@@ -9,6 +9,7 @@
 // time Studio serves the file. Pure (no Node or DOM APIs).
 
 import type { ManifestIssue } from './manifest-schema.js'
+import { isRecord } from './values.js'
 
 /** The largest grammar file Studio reads. */
 export const GRAMMAR_MAX_BYTES = 1024 * 1024
@@ -31,10 +32,6 @@ const STRING_KEYS = new Set(['name', 'contentName', 'match', 'begin', 'end', 'wh
 const REGEX_KEYS = new Set(['match', 'begin', 'end', 'while', 'firstLineMatch'])
 const ROOT_STRING_KEYS = new Set(['scopeName', 'firstLineMatch'])
 const CAPTURE_KEYS = new Set(['captures', 'beginCaptures', 'endCaptures', 'whileCaptures'])
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 type Walk = { issues: ManifestIssue[]; rules: number; repositoryNames: Set<string>; includes: Array<[string, string]> }
 

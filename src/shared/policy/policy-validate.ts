@@ -9,6 +9,7 @@
 
 import { copy } from '../copy'
 import { MANAGED_POLICY_SCHEMA, MANAGED_POLICY_VERSION, type ManagedPolicy, type PolicyField } from './policy-schema'
+import { isRecord } from '../records'
 
 /** One thing that is wrong with a policy: where it is, and what is wrong there. */
 export type PolicyIssue = { path: string; message: string }
@@ -28,10 +29,6 @@ const words = copy.shared.policy.validate
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 // An agent CLI's id, as resources/plugins names them.
 const RECORD_KEY = /^[a-z0-9][a-z0-9-]{0,63}$/
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function isHttpsUrl(value: string): boolean {
   try {
@@ -76,7 +73,7 @@ function check(field: PolicyField, value: unknown, path: string, issues: PolicyI
       })
       return
     case 'map':
-      if (!isPlainObject(value)) {
+      if (!isRecord(value)) {
         issues.push({ path, message: words.expectedMap })
         return
       }
@@ -86,7 +83,7 @@ function check(field: PolicyField, value: unknown, path: string, issues: PolicyI
       }
       return
     case 'record':
-      if (!isPlainObject(value)) {
+      if (!isRecord(value)) {
         issues.push({ path, message: words.expectedMap })
         return
       }
@@ -96,7 +93,7 @@ function check(field: PolicyField, value: unknown, path: string, issues: PolicyI
       }
       return
     case 'object': {
-      if (!isPlainObject(value)) {
+      if (!isRecord(value)) {
         issues.push({ path, message: words.expectedObject })
         return
       }
@@ -122,7 +119,7 @@ function check(field: PolicyField, value: unknown, path: string, issues: PolicyI
  * the document is then in a format that this build cannot judge.
  */
 export function validateManagedPolicy(document: unknown): PolicyValidation {
-  if (!isPlainObject(document)) return { ok: false, issues: [{ path: '', message: words.expectedObject }] }
+  if (!isRecord(document)) return { ok: false, issues: [{ path: '', message: words.expectedObject }] }
   const version = document['version']
   if (typeof version === 'number' && Number.isInteger(version) && version > MANAGED_POLICY_VERSION) {
     return {
@@ -151,7 +148,7 @@ export function describePolicyIssues(issues: readonly PolicyIssue[]): string[] {
 export function canonicalPolicyJson(policy: ManagedPolicy): string {
   const sort = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(sort)
-    if (!isPlainObject(value)) return value
+    if (!isRecord(value)) return value
     return Object.fromEntries(
       Object.keys(value)
         .sort()

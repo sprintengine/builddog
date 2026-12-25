@@ -15,16 +15,15 @@ when they are destinations.
 
 ## Anatomy
 
-| Part        | Class                 | Required                                                                                                                     |
-| ----------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Scroller    | `.ds-tabs-scroller`   | no — the overflow wrapper: scrolls sideways, never draws a scrollbar, fades each overflowing edge                            |
-| Tab list    | `.ds-tabs`            | yes — `role="tablist"` with an `aria-label`, one bottom hairline under the pills                                                             |
-| Tab         | `.ds-tab`             | yes — `role="tab"` buttons, `font.size.meta`                                                                                 |
-| Icon        | `.ds-tab-icon`        | no — a leading glyph, `aria-hidden`                                                                                          |
-| Count       | `.ds-tab-count`       | no — canonical count, tabular, `font.size.micro`                                                                             |
-| Badge       | `.ds-tab-badge`       | no — the `badge` corner count: what is WAITING in this tab. Needs `.ds-tab--badged` on the tab for its room                  |
-| Drop marker | `.ds-tab-drop-marker` | no — on a `--reorderable` strip mid-drag: a 2px accent bar, upright, at the slot the dragged tab will land in, `aria-hidden` |
-| Panel       | `.ds-tab-panel`       | yes — `role="tabpanel"`, a focusable scroll region                                                                           |
+| Part     | Class               | Required                                                                                                    |
+| -------- | ------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Scroller | `.ds-tabs-scroller` | no — the overflow wrapper: scrolls sideways, never draws a scrollbar, fades each overflowing edge           |
+| Tab list | `.ds-tabs`          | yes — `role="tablist"` with an `aria-label`, one bottom hairline under the pills                            |
+| Tab      | `.ds-tab`           | yes — `role="tab"` buttons, `font.size.meta`                                                                |
+| Icon     | `.ds-tab-icon`      | no — a leading glyph, `aria-hidden`                                                                         |
+| Count    | `.ds-tab-count`     | no — canonical count, tabular, `font.size.micro`                                                            |
+| Badge    | `.ds-tab-badge`     | no — the `badge` corner count: what is WAITING in this tab. Needs `.ds-tab--badged` on the tab for its room |
+| Panel    | `.ds-tab-panel`     | yes — `role="tabpanel"`, a focusable scroll region                                                          |
 
 Tabs are `size.control.xs` (26px) pills at `space.lg` inline padding with a
 `radius.pill`, spaced by `space.2xs`. An unselected tab keeps the pill's
@@ -49,10 +48,6 @@ transparent 1px edge, so being chosen never reflows the row. The row keeps
   yet saved. Its close glyph gives way to the unsaved mark in `status.warn`,
   named "Unsaved changes" for assistive technology, so edits are never lost to
   one click in the strip: the file is saved first, or closed from wherever asks.
-- **`--reorderable`** — the person's order, not the product's (the workspace
-  pane's strip). A tab dragged sideways lands in the slot it is dropped in,
-  and the focused tab moves one place with Alt+Shift+Left/Right. The strip is
-  `--dragging` while a drag is in flight. See "A reorderable strip" below.
 - **`--icon-only`** — each tab renders its glyph alone in a short pill
   (`size.control.sm` wide, `size.control.xs` tall), the glyph steps up to
   `icon.size.sm`, and the
@@ -62,15 +57,14 @@ transparent 1px edge, so being chosen never reflows the row. The row keeps
 
 ## States
 
-| State                  | Treatment                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Rest                   | `text.muted`, transparent edge and ground. The pill's shape, drawn only once the pointer finds it |
-| Hover                  | `bg.hover` fill and ink lifts to `text.primary` |
-| Active                 | `border.subtle` edge on `bg.surface`, `shadow.popover`, `text.primary` at `font.weight.medium`. Never an accent fill |
-| Focus-visible          | `focus.ring`                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Disabled               | `opacity: 0.5`, `cursor: not-allowed`                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Agent                  | An agent is using what the tab shows (driving its page, drawing on its board, editing its file): a 1px inset `agent-trail.ink` outline on `agent-trail.soft`, and an "Agent" pill after the label (`agent-trail.ink` on `agent-trail.soft-strong`, the Files tree's verb pill). The surface the tab shows wears a 2px inset `agent-trail.ink` edge (`AgentEdge`). The tab's accessible name says it ("…: an agent is using this"); the pill is `aria-hidden` |
-| Dragging (reorderable) | The strip's cursor is `grabbing`; the carried tab fades to `opacity: 0.5` (`.ds-tab--dragged`); the drop marker stands at the target slot. No marker over the tab's own place, where a drop moves nothing                                                                                                                                                                                                                                                    |
+| State         | Treatment                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Rest          | `text.muted`, transparent edge and ground. The pill's shape, drawn only once the pointer finds it                                                                                                                                                                                                                                                                                                                                                            |
+| Hover         | `bg.hover` fill and ink lifts to `text.primary`                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Active        | `border.subtle` edge on `bg.surface`, `shadow.popover`, `text.primary` at `font.weight.medium`. Never an accent fill                                                                                                                                                                                                                                                                                                                                         |
+| Focus-visible | `focus.ring`                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Disabled      | `opacity: 0.5`, `cursor: not-allowed`                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Agent         | An agent is using what the tab shows (driving its page, drawing on its board, editing its file): a 1px inset `agent-trail.ink` outline on `agent-trail.soft`, and an "Agent" pill after the label (`agent-trail.ink` on `agent-trail.soft-strong`, the Files tree's verb pill). The surface the tab shows wears a 2px inset `agent-trail.ink` edge (`AgentEdge`). The tab's accessible name says it ("…: an agent is using this"); the pill is `aria-hidden` |
 
 ## Usage
 
@@ -148,18 +142,6 @@ after the control. Once the tabs overflow, the scroller is squeezed to what is
 left and the control stays in view at its end, never scrolled away with the
 tabs. The band's other actions (maximise, close) stay at the far end.
 
-**A reorderable strip still clicks** (2026-10-10). A press becomes a drag
-only once it has travelled 4px sideways; short of that it is the click it
-always was. The release that ends a drag does not also select the tab it
-started on — it ended a move, it did not choose a view. A drop counts a tab
-as "after" once the pointer is past its middle, so a drag never has to reach
-the far edge of a wide tab. Escape mid-drag puts the tab back. The marker is
-a 2px accent bar stood on end, never a filled slot or a ghost tab: the one
-accent the strip spends. Reordering is a separate gesture from dragging a tab
-out of its strip (to another workspace or window), which uses the platform's
-drag and drop and is untouched by this one. Opening a tab adds it at the end
-and leaves the order the person made alone.
-
 **The panel is a tab stop.** It is usually a scroll container, so it takes
 `tabindex="0"` — otherwise keyboard users cannot scroll it. Only the active
 panel is rendered; inactive panels are unmounted, not hidden.
@@ -182,10 +164,6 @@ panel is rendered; inactive panels are unmounted, not hidden.
   and it opens on focus as well as hover.
 - An icon-only tab's count lives in its tooltip and its `aria-label`, not in a
   badge, so the number is announced once and read once.
-- On a reorderable strip, Alt+Shift+Left/Right moves the focused tab one
-  place, without wrapping (a tab moved past the end jumping to the front reads
-  as lost), and focus stays on it so the chord can be pressed again. It does
-  not change which tab is selected.
 - Disabled tabs keep their label readable (`opacity`, not an ink swap to
   `text.disabled` alone) and are skipped by arrow navigation.
 
@@ -205,8 +183,7 @@ All in `src/renderer/src/components/ui/Tabs.tsx`:
 ## Shipped implementation
 
 `src/renderer/src/components/ui/Tabs.tsx`, exporting `Tabs` (the strip, with
-the `iconOnly` prop, the per-item `tooltip`, and `onReorder` for a
-reorderable strip, whose slot arithmetic is in `ui/tabReorder.ts`), `TabPanel` (the panel bound to
+the `iconOnly` prop and the per-item `tooltip`), `TabPanel` (the panel bound to
 it by `aria-controls` / `aria-labelledby`), and `TabsScroller` (the overflow
 wrapper — it owns the wheel routing and measures which edges actually overflow
 before it fades them).

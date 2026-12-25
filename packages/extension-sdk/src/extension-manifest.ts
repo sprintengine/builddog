@@ -15,7 +15,6 @@
 
 import {
   EXTENSION_TIERS,
-  isPlainObject,
   nodeJsonSchema,
   referenceRows,
   tierRank,
@@ -27,6 +26,7 @@ import {
   type ObjectNode,
   type SchemaNode,
 } from './manifest-schema.js'
+import { isRecord } from './values.js'
 import { SCOPE_NAME_RE } from './content-syntaxes.js'
 import { EXTENSION_PERMISSIONS, type ExtensionPermission } from './permissions.js'
 import {
@@ -2374,7 +2374,7 @@ function newestSinceUsed(manifest: ExtensionManifest): string {
       const inner = field.node.kind === 'array' ? field.node.items : field.node
       if (inner.kind !== 'object') continue
       for (const item of Array.isArray(child) ? child : [child]) {
-        if (isPlainObject(item)) visit(inner, item)
+        if (isRecord(item)) visit(inner, item)
       }
     }
   }
@@ -2387,8 +2387,7 @@ export function validateExtensionManifest(
   value: unknown,
   options: ExtensionManifestValidationOptions = {},
 ): ExtensionManifestResult {
-  if (!isPlainObject(value))
-    return { ok: false, issues: [{ path: '', message: 'extension.json must be a JSON object.' }] }
+  if (!isRecord(value)) return { ok: false, issues: [{ path: '', message: 'extension.json must be a JSON object.' }] }
   const issues: ManifestIssue[] = []
   const cleaned = validateNode(EXTENSION_MANIFEST_FIELDS, value, '', issues) as Record<string, unknown> | undefined
   if (issues.length > 0 || !cleaned) return { ok: false, issues }
@@ -2403,7 +2402,7 @@ export function validateExtensionManifest(
 }
 
 function pickKnownPoints(value: unknown): Partial<ExtensionContributions> {
-  if (!isPlainObject(value)) return {}
+  if (!isRecord(value)) return {}
   const out: Record<string, unknown> = {}
   for (const point of Object.keys(EMPTY_CONTRIBUTIONS())) if (value[point] !== undefined) out[point] = value[point]
   return out as Partial<ExtensionContributions>

@@ -43,10 +43,12 @@
 //   - a local function or method that happens to share one of the names, which
 //     is counted although it is not the Node call.
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseSync, Visitor } from 'oxc-parser'
+
+import { lineOf, lineStarts, walkFiles } from './lib/source-files.mjs'
 
 const repoRoot = resolve(import.meta.dirname, '..')
 const ROOTS = ['src/main', 'src/server']
@@ -112,11 +114,6 @@ const FAMILIES = {
   setInterval: 'setInterval calls',
 }
 
-/** A path as the baseline keys it, on every platform. */
-function toPosix(path) {
-  return path.replace(/\\/g, '/')
-}
-
 function calleeName(callee) {
   if (!callee) return null
   if (callee.type === 'Identifier') return callee.name
@@ -128,20 +125,15 @@ function calleeName(callee) {
   return null
 }
 
-function lineOf(source, offset) {
-  let line = 1
-  for (let i = 0; i < offset && i < source.length; i++) if (source.charCodeAt(i) === 10) line++
-  return line
-}
-
 /**
  * Every counted call in one file's source: its family, its name and its line.
  * The file name only tells the parser which language the source is in.
  */
 export function scanSource(file, source) {
   const { program } = parseSync(file, source)
+  const starts = lineStarts(source)
   const found = []
-  const add = (family, name, start) => found.push({ family, name, line: lineOf(source, start) })
+  const add = (family, name, start) => found.push({ family, name, line: lineOf(starts, start) })
   new Visitor({
     CallExpression(node) {
       const name = calleeName(node.callee)
@@ -189,22 +181,11 @@ export function compareBaseline(counts, baseline) {
   return problems
 }
 
-function walkFiles(path) {
-  const out = []
-  for (const entry of readdirSync(join(repoRoot, path), { withFileTypes: true })) {
-    const child = toPosix(join(path, entry.name))
-    if (entry.isDirectory()) {
-      if (!EXCLUDED_DIRS.has(entry.name)) out.push(...walkFiles(child))
-    } else if (SOURCE.test(entry.name) && !NOT_SOURCE.test(entry.name)) {
-      out.push(child)
-    }
-  }
-  return out
-}
+const isSource = (name) => SOURCE.test(name) && !NOT_SOURCE.test(name)
 
 function scanAll() {
   const calls = {}
-  for (const file of ROOTS.flatMap(walkFiles).sort()) {
+  for (const file of ROOTS.flatMap((dir) => [...walkFiles(repoRoot, dir, isSource, EXCLUDED_DIRS)]).sort()) {
     const found = scanSource(file, readFileSync(join(repoRoot, file), 'utf8'))
     if (found.length > 0) calls[file] = found
   }

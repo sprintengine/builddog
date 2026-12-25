@@ -4,6 +4,7 @@ import { openWorkspaceIds } from '../utils/agentWorktreeCleanup'
 import { ensureChatWorktree } from '../utils/chatWorktreeRestore'
 import { filesApi } from '../studio/files'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 import { usePaneReach } from '../components/panels/agentChat/paneChat'
 import { usePaneFolder } from '../components/panels/agentChat/paneFolder'
 
@@ -23,6 +24,24 @@ export type WorkspaceFolderStatus = {
   message: string | null
   checkedPath: string | null
   recheckFolder: () => Promise<boolean>
+}
+
+async function checkFolder(
+  workspaceId: string,
+  folderPath: string,
+  restore: boolean,
+): Promise<WorkspaceFolderCheckResult> {
+  try {
+    return await checkAfterRestore(workspaceId, folderPath, restore)
+  } catch (error) {
+    return {
+      ok: false,
+      status: 'inaccessible',
+      path: folderPath,
+      checkedPath: folderPath,
+      message: errorMessage(error, copy.hooks.useWorkspaceFolderStatus.failedToCheckWorkspaceFolder),
+    }
+  }
 }
 
 /**
@@ -77,8 +96,7 @@ export function useWorkspaceFolderStatus(workspaceId: string): WorkspaceFolderSt
   // kept mounted behind another would otherwise bring its worktree straight
   // back after every sweep, and does so once it is opened.
   const reclaimedAt = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.worktree?.reclaimedAt)
-  const openInAWindow = useWorkspaceStore((s) => openWorkspaceIds(s).includes(workspaceId))
-  const restoreHere = reclaimedAt === undefined || openInAWindow
+  const restoreHere = useWorkspaceStore((s) => reclaimedAt === undefined || openWorkspaceIds(s).includes(workspaceId))
   const [checkState, setCheckState] = useState<FolderCheckState>({
     path: null,
     status: 'idle',
@@ -105,21 +123,9 @@ export function useWorkspaceFolderStatus(workspaceId: string): WorkspaceFolderSt
     }
 
     setCheckState({ path: folderPath, status: 'checking' })
-    try {
-      const result = await checkAfterRestore(workspaceId, folderPath, true)
-      applyCheckResult(folderPath, result)
-      return result.ok
-    } catch (error) {
-      applyCheckResult(folderPath, {
-        ok: false,
-        status: 'inaccessible',
-        path: folderPath,
-        checkedPath: folderPath,
-        message:
-          error instanceof Error ? error.message : copy.hooks.useWorkspaceFolderStatus.failedToCheckWorkspaceFolder,
-      })
-      return false
-    }
+    const result = await checkFolder(workspaceId, folderPath, true)
+    applyCheckResult(folderPath, result)
+    return result.ok
   }, [applyCheckResult, folderPath, setFolderMissing, workspaceId])
 
   useEffect(() => {
@@ -135,22 +141,9 @@ export function useWorkspaceFolderStatus(workspaceId: string): WorkspaceFolderSt
     // A chat whose worktree the cleanup gave back gets it back before the
     // folder is judged: until then the panels wait on 'checking', which is
     // what keeps a terminal from starting in a folder that is not there yet.
-    checkAfterRestore(workspaceId, folderPath, restoreHere)
-      .then((result) => {
-        if (!cancelled) applyCheckResult(folderPath, result)
-      })
-      .catch((error) => {
-        if (!cancelled) {
-          applyCheckResult(folderPath, {
-            ok: false,
-            status: 'inaccessible',
-            path: folderPath,
-            checkedPath: folderPath,
-            message:
-              error instanceof Error ? error.message : copy.hooks.useWorkspaceFolderStatus.failedToCheckWorkspaceFolder,
-          })
-        }
-      })
+    void checkFolder(workspaceId, folderPath, restoreHere).then((result) => {
+      if (!cancelled) applyCheckResult(folderPath, result)
+    })
 
     return () => {
       cancelled = true

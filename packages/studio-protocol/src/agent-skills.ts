@@ -1,9 +1,9 @@
+import { type Commanded, commandedBy, id, NAMES_COMMAND, record } from './checks.js'
 import {
   studioNoParams,
   studioParams,
-  studioParamsRefused,
+  studioParamsRefused as refuse,
   type StudioMethodTable,
-  type StudioParamsRefusal,
   type StudioParsed,
   type StudioTopicTable,
 } from './contract.js'
@@ -958,8 +958,6 @@ export type InstalledSkillRemoveResult = { ok: true } | { ok: false; message: st
 
 // ── The methods ─────────────────────────────────────────────────────────────
 
-type Commanded<T> = { commandId: string } & T
-
 /** A workspace by its folder, or null for the home folder's (every project's). */
 type AtFolder = { workspaceFolder: string | null }
 
@@ -1062,14 +1060,7 @@ export type StudioAgentSkillsTopicMap = {
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-type Refusal = StudioParamsRefusal
-const refuse = (message: string): Refusal => studioParamsRefused(message)
-const COMMAND_ID = '"commandId" names this command: a string of 1 to 200 characters.'
-
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function id(value: unknown): value is string {
+function longId(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 500
 }
 function text(value: unknown, max = 4096): value is string {
@@ -1079,22 +1070,13 @@ function folder(value: unknown): value is string {
   return text(value) && value.length > 0
 }
 function ids(value: unknown, max = 500): value is string[] {
-  return Array.isArray(value) && value.length <= max && value.every(id)
+  return Array.isArray(value) && value.length <= max && value.every(longId)
 }
 function optionalBoolean(value: unknown): value is boolean | undefined {
   return value === undefined || typeof value === 'boolean'
 }
 
-function commanded<P>(
-  read: (value: Record<string, unknown>) => StudioParsed<P>,
-): (value: Record<string, unknown>) => StudioParsed<Commanded<P>> {
-  return (value) => {
-    if (typeof value.commandId !== 'string' || value.commandId.length === 0 || value.commandId.length > 200)
-      return refuse(COMMAND_ID)
-    const parsed = read(value)
-    return parsed.ok ? studioParams({ commandId: value.commandId, ...parsed.params }) : parsed
-  }
-}
+const commanded = commandedBy(id, NAMES_COMMAND)
 
 function atFolder(value: Record<string, unknown>): StudioParsed<AtFolder> {
   if (value.workspaceFolder === null || value.workspaceFolder === undefined)
@@ -1118,7 +1100,9 @@ function ownersWorkspace(value: Record<string, unknown>): StudioParsed<{ workspa
 }
 
 function source(value: Record<string, unknown>): StudioParsed<{ sourceId: string }> {
-  return id(value.sourceId) ? studioParams({ sourceId: value.sourceId }) : refuse('"sourceId" names a skill source.')
+  return longId(value.sourceId)
+    ? studioParams({ sourceId: value.sourceId })
+    : refuse('"sourceId" names a skill source.')
 }
 
 /** The MCP servers the person has, read by the Studio's own normalizer: here, only their shape. */
@@ -1129,7 +1113,7 @@ function mcpServers(value: unknown): value is McpServerConfig[] {
 function oneCli(
   value: Record<string, unknown>,
 ): StudioParsed<{ pluginId: string; pathStyle?: 'wsl'; hostId?: ExecutionHostId }> {
-  if (!id(value.pluginId)) return refuse('"pluginId" names an agent CLI.')
+  if (!longId(value.pluginId)) return refuse('"pluginId" names an agent CLI.')
   if (value.pathStyle !== undefined && value.pathStyle !== 'wsl') return refuse('"pathStyle" is "wsl" or absent.')
   if (value.hostId !== undefined && !(typeof value.hostId === 'string' && /^wsl:[^\0]{1,200}$/u.test(value.hostId)))
     return refuse('"hostId" names a WSL machine ("wsl:<distribution>").')
@@ -1145,7 +1129,7 @@ function pluginTarget(
 ): StudioParsed<{ sourceId: string; pluginId: string; workspaceRoot: string }> {
   const from = source(value)
   if (!from.ok) return from
-  if (!id(value.pluginId)) return refuse('"pluginId" names a plugin in that source.')
+  if (!longId(value.pluginId)) return refuse('"pluginId" names a plugin in that source.')
   const at = ownersWorkspace(value)
   return at.ok ? studioParams({ ...from.params, pluginId: value.pluginId, ...at.params }) : at
 }
@@ -1204,7 +1188,7 @@ export const STUDIO_AGENT_SKILLS_METHODS: StudioMethodTable<StudioAgentSkillsMet
     params: (value) => {
       const from = source(value)
       if (!from.ok) return from
-      if (!id(value.skillId)) return refuse('"skillId" names a skill in that source.')
+      if (!longId(value.skillId)) return refuse('"skillId" names a skill in that source.')
       if (!folder(value.path)) return refuse('"path" is a file inside that skill.')
       return studioParams({ ...from.params, skillId: value.skillId, path: value.path })
     },
@@ -1214,7 +1198,7 @@ export const STUDIO_AGENT_SKILLS_METHODS: StudioMethodTable<StudioAgentSkillsMet
     params: commanded((value) => {
       const from = source(value)
       if (!from.ok) return from
-      if (!id(value.skillId)) return refuse('"skillId" names a skill in that source.')
+      if (!longId(value.skillId)) return refuse('"skillId" names a skill in that source.')
       const at = atFolder(value)
       if (!at.ok) return at
       if (value.scope !== undefined && value.scope !== 'global' && value.scope !== 'workspace')
@@ -1232,7 +1216,7 @@ export const STUDIO_AGENT_SKILLS_METHODS: StudioMethodTable<StudioAgentSkillsMet
     params: commanded((value) => {
       const at = atFolder(value)
       if (!at.ok) return at
-      return id(value.dirName)
+      return longId(value.dirName)
         ? studioParams({ ...at.params, dirName: value.dirName })
         : refuse('"dirName" names an installed skill.')
     }),
@@ -1249,7 +1233,7 @@ export const STUDIO_AGENT_SKILLS_METHODS: StudioMethodTable<StudioAgentSkillsMet
     params: (value) => {
       const from = source(value)
       if (!from.ok) return from
-      return id(value.pluginId)
+      return longId(value.pluginId)
         ? studioParams({ ...from.params, pluginId: value.pluginId })
         : refuse('"pluginId" names a plugin in that source.')
     },
@@ -1276,7 +1260,8 @@ export const STUDIO_AGENT_SKILLS_METHODS: StudioMethodTable<StudioAgentSkillsMet
     params: commanded((value) => {
       const target = pluginTarget(value)
       if (!target.ok) return target
-      if (value.mcpServerId !== undefined && !id(value.mcpServerId)) return refuse('"mcpServerId" names an MCP server.')
+      if (value.mcpServerId !== undefined && !longId(value.mcpServerId))
+        return refuse('"mcpServerId" names an MCP server.')
       return studioParams({
         ...target.params,
         ...(value.mcpServerId === undefined ? {} : { mcpServerId: value.mcpServerId as string }),
@@ -1309,7 +1294,7 @@ export const STUDIO_AGENT_SKILLS_METHODS: StudioMethodTable<StudioAgentSkillsMet
       if (!at.ok) return at
       const cli = oneCli(value)
       if (!cli.ok) return cli
-      return id(value.installationId)
+      return longId(value.installationId)
         ? studioParams({ ...at.params, ...cli.params, installationId: value.installationId })
         : refuse('"installationId" names one installed copy.')
     }),
@@ -1319,7 +1304,7 @@ export const STUDIO_AGENT_SKILLS_METHODS: StudioMethodTable<StudioAgentSkillsMet
     params: (value) => {
       const at = atFolder(value)
       if (!at.ok) return at
-      if (!id(value.pluginId)) return refuse('"pluginId" names an agent CLI.')
+      if (!longId(value.pluginId)) return refuse('"pluginId" names an agent CLI.')
       if (!optionalBoolean(value.includeGlobal)) return refuse('"includeGlobal" is true, false or absent.')
       return studioParams({
         ...at.params,
@@ -1333,7 +1318,7 @@ export const STUDIO_AGENT_SKILLS_METHODS: StudioMethodTable<StudioAgentSkillsMet
     params: commanded((value) => {
       const at = atFolder(value)
       if (!at.ok) return at
-      return id(value.skillId)
+      return longId(value.skillId)
         ? studioParams({ ...at.params, skillId: value.skillId })
         : refuse('"skillId" names a built-in skill.')
     }),

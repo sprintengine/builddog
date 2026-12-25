@@ -28,13 +28,6 @@ import { copy as appCopy } from '../../../../shared/copy'
 // place "Asleep" is written out is beside a disabled Pair, where it is the
 // reason the button cannot be pressed (`pairRouteModel`).
 
-/**
- * The machines list surface: one bordered card, rows divided by hairlines.
- *
- * Now the kit's `SettingCard` in its list form — this file drew the same
- * surface by hand until 2026-09-14, which made it the third copy of one card
- * after `DescribedCheckRowList`.
- */
 /** The owner's own machine: given and taken back by name, never by the one-click Grant. */
 const OPERATE: TailnetScope = 'machine:operate'
 
@@ -55,6 +48,7 @@ export function machineRowNameRef(machine: TailnetMachine): MachineRef | null {
   return { kind: 'paired', name: machine.key }
 }
 
+/** The machines list surface: one bordered card, rows divided by hairlines. */
 export function MachineList({ ariaLabel, children }: { ariaLabel?: string; children: React.ReactNode }) {
   return (
     <SettingCard as="ul" ariaLabel={ariaLabel}>

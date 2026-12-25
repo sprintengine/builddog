@@ -91,6 +91,24 @@ type ModalProps = {
  */
 export const MODAL_SURFACE_SELECTOR = '[role="dialog"][aria-modal="true"]'
 
+/**
+ * Whether another modal surface is stacked over `panel`. Escape belongs to the
+ * topmost one, and each surface yields by this rather than by the order their
+ * window listeners were registered in.
+ *
+ * "Above" is document order: a dialog opened later is portaled to the end of
+ * `<body>`, and one hosted inside `panel` is a descendant, which also counts as
+ * FOLLOWING. `panel` is a modal surface itself, so it is left out.
+ */
+export function modalSurfaceAbove(panel: HTMLElement | null): boolean {
+  return Array.from(document.querySelectorAll(MODAL_SURFACE_SELECTOR)).some(
+    (node) =>
+      node !== panel &&
+      panel !== null &&
+      (panel.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+  )
+}
+
 const PANEL_LAYOUT_CLASS = 'flex h-[min(760px,85vh)] flex-col overflow-hidden'
 const SCROLL_LAYOUT_CLASS = 'max-h-[92vh] overflow-y-auto'
 const CONTAINED_LAYOUT_CLASS = 'max-h-full overflow-y-auto'
@@ -193,10 +211,14 @@ export function Modal({
     }
     const onKey = (event: KeyboardEvent) => {
       // Escape closes the TOPMOST surface only. A popover or menu open inside
-      // the dialog consumes the key first and marks it handled; without this
-      // check the dialog closes out from under it, taking the surface the
-      // person was actually dismissing with it.
-      if (event.key === 'Escape' && !event.defaultPrevented) onClose()
+      // the dialog consumes the key first and marks it handled, and a dialog
+      // stacked over this one (a confirm) takes it before this one does.
+      // Marking it handled here keeps the dialog below from taking the same
+      // press once this one has gone.
+      if (event.key === 'Escape' && !event.defaultPrevented && !modalSurfaceAbove(ref.current)) {
+        event.preventDefault()
+        onClose()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

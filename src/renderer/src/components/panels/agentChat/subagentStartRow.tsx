@@ -7,6 +7,7 @@ import type { TranscriptToolEntry } from './conversationProjection'
 import { harnessName, SubagentIcon, useLaneParentCli } from './subagentIcon'
 import { openSubagentList, useOpenSubagent } from './subagentViewStack'
 import { ToolKindGlyph } from './toolRows/ToolKindGlyph'
+import { asRecord } from '../../../../../shared/records'
 import { copy } from '../../../../../shared/copy'
 
 // `subagent.start` in the parent's transcript: one row that says who was
@@ -14,11 +15,6 @@ import { copy } from '../../../../../shared/copy'
 
 export function isSubagentStart(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'>): boolean {
   return studioToolName(tool) === 'subagent_start' || tool.name.endsWith('subagent.start')
-}
-
-function inputOf(tool: TranscriptToolEntry): Record<string, unknown> {
-  const input = tool.input
-  return input && typeof input === 'object' && !Array.isArray(input) ? input : {}
 }
 
 /** The sub-agent that a `subagent.start` or `subagent.resume` call gave its task to, once it has answered. */
@@ -45,7 +41,7 @@ function answerOf(tool: TranscriptToolEntry): { subagentId: string | null; resul
 
 /** "Started a subagent · Cursor · muse-wonder-1.0 · Read-only". */
 export function subagentStartWords(tool: TranscriptToolEntry): string {
-  const input = inputOf(tool)
+  const input = asRecord(tool.input) ?? {}
   const cli = typeof input.cli === 'string' ? harnessName(input.cli) : null
   const model = typeof input.cliModel === 'string' ? input.cliModel.replace(/\[.*$/u, '') : null
   return [
@@ -62,7 +58,7 @@ export function SubagentStartRow({ tool }: { tool: TranscriptToolEntry }): JSX.E
   const open = useOpenSubagent()
   const context = useConversationLinkContext()
   const [replyOpen, setReplyOpen] = useState(false)
-  const input = inputOf(tool)
+  const input = asRecord(tool.input) ?? {}
   const { subagentId, result } = answerOf(tool)
   // A call that names no CLI starts one on this chat's own.
   const chatCli = useLaneParentCli()

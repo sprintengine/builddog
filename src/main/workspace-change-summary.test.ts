@@ -77,6 +77,7 @@ test('workspace-change-summary', async () => {
       baseOid: 'base',
       isLinkedWorktree: false,
       aheadOfBase: false,
+      hasHead: true,
       readable: true,
       stat: { additions: 0, deletions: 0, changedFiles: 0, files: [], counts: null },
       ...patch,

@@ -1,4 +1,5 @@
 import { CONVERSATION_MAX_MESSAGE_CHARS } from './index.js'
+import { id, record } from './wireValues.js'
 
 // Reads that ask the chat's agent, not its transcript: a side question about
 // the chat, and what fills its context window. Each is behind a capability of
@@ -90,13 +91,6 @@ export type ConversationWireContextBreakdown = {
 
 /** `stale`: the agent is not running now, and this is the last reading it gave. */
 export type ConversationContextBreakdownAnswer = { breakdown: ConversationWireContextBreakdown; stale?: true }
-
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
 
 /** A side question frame read as the contract says, or null. Unknown members are dropped. */
 export function parseConversationSideQuestionRequest(

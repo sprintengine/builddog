@@ -68,8 +68,6 @@ function QueuedGlyph() {
   )
 }
 
-const counted = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
-
 /**
  * What a message the machine running the chat holds carries beside its words,
  * in a few words ("2 pictures, 1 file"), or null for one of words alone. Its
@@ -81,11 +79,12 @@ export function heldMessageCarries(message: {
   skills?: readonly string[]
   mentions?: readonly unknown[]
 }): string | null {
+  const words = copy.panels.agentChat.queuedTurnBubble
   const parts = [
-    message.images?.length ? counted(message.images.length, 'picture', 'pictures') : null,
-    message.files?.length ? counted(message.files.length, 'file', 'files') : null,
-    message.skills?.length ? counted(message.skills.length, 'skill', 'skills') : null,
-    message.mentions?.length ? counted(message.mentions.length, 'mention', 'mentions') : null,
+    message.images?.length ? words.pictures(message.images.length) : null,
+    message.files?.length ? words.files(message.files.length) : null,
+    message.skills?.length ? words.skills(message.skills.length) : null,
+    message.mentions?.length ? words.mentions(message.mentions.length) : null,
   ].filter((part): part is string => part !== null)
   return parts.length ? parts.join(', ') : null
 }

@@ -16,6 +16,7 @@ import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import type { ClientToolRegistry } from '../tools/client-tool-registry'
 import { lineTransport, readTicket } from './studio-door'
 import type { WslServerConnection } from './wsl-environment-manager'
+import { errorMessage } from '../../shared/errors'
 
 // The desktop's toolsets, for a chat agent in WSL (phase 7 spec, 3.7). An
 // agent there reaches its own server's gateway, which serves the core's tools
@@ -121,7 +122,7 @@ function ownerLiveness(owner: Pick<StudioClient, 'state' | 'closed'>): RelayLive
     onClose: (listener) => {
       void owner.closed.then(
         () => listener('closed'),
-        (error: unknown) => listener(error instanceof Error ? error.message : String(error)),
+        (error: unknown) => listener(errorMessage(error)),
       )
     },
   }
@@ -281,9 +282,7 @@ export function relayShellToolsets(input: {
     entry.syncing = entry.syncing
       .then(() => syncNow(connection))
       .catch((error: unknown) =>
-        log(
-          `The desktop's tools could not be offered to ${connection.name}: ${error instanceof Error ? error.message : String(error)}`,
-        ),
+        log(`The desktop's tools could not be offered to ${connection.name}: ${errorMessage(error)}`),
       )
     return entry.syncing
   }
@@ -314,9 +313,7 @@ export function relayShellToolsets(input: {
         entry.offered.set(name, offered)
       } catch (error) {
         // A family the WSL server serves itself is refused, and stays its own.
-        log(
-          `The ${name} toolset was not offered to ${connection.name}: ${error instanceof Error ? error.message : String(error)}`,
-        )
+        log(`The ${name} toolset was not offered to ${connection.name}: ${errorMessage(error)}`)
       }
     }
   }
@@ -393,9 +390,7 @@ export function relayShellToolsets(input: {
         void sync(connection)
       },
       (error: unknown) => {
-        log(
-          `The desktop's tools could not be offered to ${connection.name}: ${error instanceof Error ? error.message : String(error)}`,
-        )
+        log(`The desktop's tools could not be offered to ${connection.name}: ${errorMessage(error)}`)
         // Tried again while the server is up, or its agents go without the
         // desktop's toolsets until it restarts.
         if (!closed && connection.alive.isOpen() !== false) reopen(connection, attempt)

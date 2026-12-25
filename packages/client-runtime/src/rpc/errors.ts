@@ -29,6 +29,19 @@ export class StudioError extends Error {
   }
 }
 
+/** What went wrong, in words, for anything thrown. */
+export const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+/** A refusal as Studio sent it, as an error. */
+export function refusalError(refusal: {
+  code: string
+  message: string
+  retryAfterMs?: number
+  errorId?: string
+}): StudioError {
+  return new StudioError(refusal.code, refusal.message, refusal.retryAfterMs, refusal.errorId)
+}
+
 /** Why a connection closed for good: reconnecting cannot help until the credential or a version changes. */
 export const TERMINAL_CODES: ReadonlySet<string> = new Set([
   'unauthorized',

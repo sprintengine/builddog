@@ -6,6 +6,7 @@ import type { AgentState } from '../../../../../shared/workspace'
 import { clientSupports } from '../../../clientCapabilities'
 import { windowChatServices } from './windowChat'
 import { ensureChatWorktree } from '../../../utils/chatWorktreeRestore'
+import { errorMessage } from '../../../../../shared/errors'
 import { copy } from '../../../../../shared/copy'
 
 /**
@@ -52,7 +53,7 @@ export async function resumeChatInTerminal(input: {
 export async function resumeChatInTerminalOrToast(input: { workspaceId: string; agentId: string }): Promise<void> {
   const result = await resumeChatInTerminal(input).catch((error: unknown): { ok: false; message: string } => ({
     ok: false,
-    message: error instanceof Error ? error.message : copy.panels.agentChat.resumeInTerminal.theChatCouldNotBe,
+    message: errorMessage(error, copy.panels.agentChat.resumeInTerminal.theChatCouldNotBe),
   }))
   if (!result.ok)
     showToast({

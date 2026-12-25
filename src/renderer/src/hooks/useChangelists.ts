@@ -11,6 +11,7 @@
 // The lists follow status: main prunes on every read, so this refreshes
 // whenever the tree is re-read (`useGitTreeRevision`) rather than polling.
 
+import { errorMessage } from '../../../shared/errors'
 import { useCallback, useEffect, useState } from 'react'
 import {
   activeChangelist as pickActive,
@@ -78,9 +79,8 @@ async function runChangelistCall(
   repoRoot: string | null,
   call: (root: string) => Promise<Changelist[]>,
 ): Promise<ChangelistCallResult> {
-  if (!repoRoot || typeof gitApi.getGitChangelists !== 'function') {
-    // No repository, or a preload that predates changelists. Not an error to
-    // report — there was nothing to act on — but not a success to announce
+  if (!repoRoot) {
+    // Not an error to report — there was nothing to act on — but not a success to announce
     // either, so nothing is claimed.
     return { ok: false, changelists: createDefaultChangelists() }
   }
@@ -91,7 +91,7 @@ async function runChangelistCall(
     return {
       ok: false,
       changelists: subscription.lists,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     }
   }
 }
@@ -99,7 +99,7 @@ async function runChangelistCall(
 /** Re-read from the store — after a commit, a discard, or anything else that
  *  changes which paths git reports. */
 export function refreshChangelists(repoRoot: string | null): Promise<Changelist[]> {
-  if (!repoRoot || typeof gitApi.getGitChangelists !== 'function') return Promise.resolve(createDefaultChangelists())
+  if (!repoRoot) return Promise.resolve(createDefaultChangelists())
   const subscription = getSubscription(repoRoot)
   // Coalesce: a burst of watch ticks must not become a burst of git spawns.
   if (subscription.inFlight) return subscription.inFlight
@@ -190,7 +190,7 @@ export function useChangelists(repoRoot: string | null): UseChangelistsResult {
   // repository, which is why the root is compared here. `refreshChangelists`
   // coalesces, so a burst of writes costs one read.
   useEffect(() => {
-    if (!repoRoot || typeof gitApi.onGitChangelistsChanged !== 'function') return
+    if (!repoRoot) return
     const key = normalizePathKey(repoRoot)
     return gitApi.onGitChangelistsChanged((event) => {
       if (!event?.repoRoot || normalizePathKey(event.repoRoot) !== key) return

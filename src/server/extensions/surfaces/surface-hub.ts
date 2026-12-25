@@ -1,3 +1,4 @@
+import { errorMessage } from '../../../shared/errors'
 import { randomUUID } from 'node:crypto'
 
 import {
@@ -137,7 +138,7 @@ type Subscription = {
 }
 
 function messageOf(error: unknown): string {
-  const text = error instanceof Error ? error.message : String(error)
+  const text = errorMessage(error)
   return text.length > STUDIO_SURFACE_LIMITS.refusalChars
     ? `${text.slice(0, STUDIO_SURFACE_LIMITS.refusalChars - 1)}…`
     : text

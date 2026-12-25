@@ -31,7 +31,6 @@ import { workspaceProjectRootOf } from '../shared/worktree-paths'
 import { ownChatIdsHeld } from '../shared/workspace-sync'
 import { cliTakesLaunchPlugins } from './agent-launch-render'
 import {
-  appLaunchPluginsActive,
   launchCarriesAppPluginsFor,
   setLaunchPluginDirsResolver,
   setLaunchSkillPluginDirsResolver,
@@ -51,14 +50,12 @@ import {
   setLaunchDeliversBundledSkillResolver,
   BUILTIN_SKILLS_RESOURCE_DIR,
   findBuiltinSkill,
-  resolveSkillById,
 } from './builtin-skills'
-import { createMainDiagnostics } from './main-diagnostics'
 import { listKnownWorkspaceRoots, uniqueResolvedRoots } from './workspace-roots'
 import {
   getBundledAgentStateReporterPath,
   getBundledAgentStateReporterTemplatePath,
-  getBundledResourceDir,
+  getBundledResourcePath,
   getBundledStatusLineForwarderPath,
   getBundledStudioPluginRoot,
 } from './bundled-resources'
@@ -143,8 +140,16 @@ import { SERVER_EVENTS, SERVER_METHODS, SHELL_METHODS } from '../server/desktop/
 import { noteMachineAgentSetup, setAgentSetupFolder } from '../server/platform/agent-setup-mode'
 import { isAgentSetupMode } from '../../packages/studio-protocol/src/agent-sync'
 import { isRecord } from '../shared/records'
-import { createRemoteCore, createRemoteGitHubTokenStore, type ShellServerLink } from './server-supervisor/remote-core'
+import { createRemoteCore, type ShellServerLink } from './server-supervisor/remote-core'
 import { anyWindowFocused, broadcastToAllWindows } from './window-broadcast'
+import { settleWithin } from './boot-discovery'
+import {
+  createIntegrationLedger,
+  hostIdForPath,
+  installIntegrationLedger,
+  INTEGRATION_LEDGER_FILE,
+} from './integrations/ledger'
+import { copy } from '../shared/copy'
 
 // How long the quit gives the session integrations' removal. What it does not
 // reach stays listed, and the next quit takes it out.
@@ -159,16 +164,8 @@ const QUIT_COUNT_SERVER_BUDGET_MS = 1_000
 // How long an agent launch waits for a server that is still starting before
 // it goes ahead and lets the launch report what is missing.
 const AGENT_LAUNCH_SERVER_WAIT_MS = 30_000
-import {
-  createIntegrationLedger,
-  hostIdForPath,
-  installIntegrationLedger,
-  INTEGRATION_LEDGER_FILE,
-} from './integrations/ledger'
-import { copy } from '../shared/copy'
 
 export function createAppServices(
-  diagnosticsEnabled: boolean,
   /**
    * The Studio server, in a process of its own. The shell builds no
    * server-owned store: it reaches the core through the mirror and the
@@ -179,9 +176,13 @@ export function createAppServices(
   // What the server-bound services below take from Electron, installed by the
   // entry. Read through it where a service is being moved off Electron.
   const platform = studioPlatform()
-  const { logMainPerfEvent, withIpcDiagnostics } = createMainDiagnostics({
-    enabled: diagnosticsEnabled,
-  })
+  const resolveUserDataDir = () => app.getPath('userData')
+  type DiagnosticEntry = Parameters<typeof writeDiagnosticLog>[0]
+  const logWorkspace = (diagnostic: Omit<DiagnosticEntry, 'source'>): void => {
+    void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
+  }
+  // What each small store of the shell's own settings keeps itself in, and says a failed write to.
+  const settingsStore = { resolveUserDataDir, logDiagnostic: logWorkspace }
   // What the server's code asks of the shell that is not an agent tool: the
   // keychain, OS notifications and where a click on one goes, the integrations
   // gate, and terminal launches for the internal service tokens. The shell
@@ -345,7 +346,7 @@ export function createAppServices(
   // are heard where the terminals run, in the Studio server
   // (server/terminals/agent-state-listener.ts), on the socket this names.
   const agentStateService = createAgentStateService({
-    resolveUserDataDir: () => app.getPath('userData'),
+    resolveUserDataDir,
     resolveAgentStateSpec: (cli) =>
       getPluginRegistry()
         .loaded()
@@ -363,9 +364,7 @@ export function createAppServices(
     // registration there still runs it.
     listAgentStateSpecs,
     resolveReporterTemplatePath: getBundledAgentStateReporterTemplatePath,
-    logDiagnostic: (diagnostic) => {
-      void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
-    },
+    logDiagnostic: logWorkspace,
   })
 
   // The workspace sync — the launcher, the plugin home and the pass over every
@@ -378,9 +377,6 @@ export function createAppServices(
   const workspaceSyncGate = new Promise<void>((resolve) => {
     openWorkspaceSyncGate = resolve
   })
-  const startDeferredBootJobs = (): void => {
-    openWorkspaceSyncGate()
-  }
 
   const agentIntegrationHomeOptions = (): EnsureAgentIntegrationHomeOptions => ({
     templateRoot: getBundledStudioPluginRoot(),
@@ -395,7 +391,7 @@ export function createAppServices(
       userDataDir: app.getPath('userData'),
       agentStateSocketPath: agentStateService.getSocketPath(),
     },
-    launchSkillsSourceRoot: getBundledResourceDir(BUILTIN_SKILLS_RESOURCE_DIR),
+    launchSkillsSourceRoot: getBundledResourcePath(BUILTIN_SKILLS_RESOURCE_DIR),
     // Native Windows runs the copy's hooks through the launcher, which the
     // launch waits for before materialising (`launcherWritten` below).
     hookLauncher: process.platform === 'win32' ? usableLocalLauncherRef(homedir()) : null,
@@ -407,7 +403,6 @@ export function createAppServices(
   // until the copy lands; every agent launch waits for it to settle (see
   // `whenAgentLaunchReady`), and a build whose copy failed falls back to the
   // workspace installer instead of losing agent state.
-  // Opens once the launcher pass (`prepareStudioIntegrations`) has finished.
   let repositoryCleanupGate: Promise<void> = Promise.resolve()
   const agentIntegrationReady = (async () => {
     await workspaceSyncGate
@@ -419,6 +414,7 @@ export function createAppServices(
       launcherReady = resolve
     })
     let integrationsPrepared: () => void = () => undefined
+    // Opens once the launcher pass (`prepareStudioIntegrations`) has finished.
     repositoryCleanupGate = new Promise<void>((resolve) => {
       integrationsPrepared = resolve
     })
@@ -435,7 +431,7 @@ export function createAppServices(
         runAsNode: true,
         payload: app.isPackaged
           ? process.resourcesPath
-          : dirname(getBundledResourceDir('hooks') ?? join(app.getAppPath(), 'resources', 'hooks')),
+          : dirname(getBundledResourcePath('hooks') ?? join(app.getAppPath(), 'resources', 'hooks')),
         packaged: app.isPackaged,
       },
     })
@@ -484,29 +480,19 @@ export function createAppServices(
   // left to the quit.
   const repositoryCleanup = (async () => {
     await agentIntegrationReady
-    let gateTimer: ReturnType<typeof setTimeout> | undefined
-    const prepared = await Promise.race([
-      repositoryCleanupGate.then(() => true),
-      new Promise<boolean>((resolve) => {
-        gateTimer = setTimeout(() => resolve(false), BOOT_REPOSITORY_CLEANUP_BUDGET_MS)
-      }),
-    ])
-    if (gateTimer) clearTimeout(gateTimer)
-    if (!prepared) return
+    if ((await settleWithin(repositoryCleanupGate, BOOT_REPOSITORY_CLEANUP_BUDGET_MS)) === 'timed-out') return
     const home = homedir()
     if (await otherInstanceRunning(home).catch(() => true)) return
     const report = await cleanRepositoriesAtBoot({
       ledger: integrationLedgerStore,
       listRoots: () =>
-        workspaceRegistry
-          .getState()
-          .workspaces.flatMap((workspace) =>
-            workspace.folderPath &&
-            !isMachinePath(workspace.folderPath) &&
-            hostIdForPath(workspace.folderPath) === 'local'
-              ? [{ path: workspace.folderPath, hostId: 'local' }]
-              : [],
-          ),
+        listWorkspaces().flatMap((workspace) =>
+          workspace.folderPath &&
+          !isMachinePath(workspace.folderPath) &&
+          hostIdForPath(workspace.folderPath) === 'local'
+            ? [{ path: workspace.folderPath, hostId: 'local' }]
+            : [],
+        ),
       deadline: Date.now() + BOOT_REPOSITORY_CLEANUP_BUDGET_MS - 250,
       stop: () => otherInstanceRunning(home),
     })
@@ -536,7 +522,7 @@ export function createAppServices(
     resolveAgentStateReporterPath: getBundledAgentStateReporterPath,
     resolveBridgeScriptPath: resolveStudioMcpBridgeScriptPath,
     resolveNodeCommand: () => process.execPath,
-    resolveUserDataDir: () => app.getPath('userData'),
+    resolveUserDataDir,
     resolveAgentStateSocketPath: () => agentStateService.getSocketPath(),
     listHarnesses: () => resolveInstalledSkillHarnesses(),
     // Read at install time, not at wiring time, and only once the copy has
@@ -544,12 +530,10 @@ export function createAppServices(
     // old way seconds before the launch starts carrying the same pieces, while
     // a build whose copy FAILED still gets the workspace install, which is what
     // keeps agent state working rather than losing it.
-    resolveLaunchPluginsActive: () => appLaunchPluginsActive(agentIntegrationPluginDirs),
+    resolveLaunchPluginsActive: () => agentIntegrationPluginDirs.length > 0,
     whenLaunchPluginsSettled: () => agentIntegrationReady,
     listAgentStateSpecs,
-    logDiagnostic: (diagnostic) => {
-      void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
-    },
+    logDiagnostic: logWorkspace,
   })
   // The catalogue's row for Studio's own plugin in a workspace
   // (`studioPlugin.status`): what this build ships, and what this process
@@ -571,18 +555,12 @@ export function createAppServices(
     }
   }
 
-  // The core this process serves from: launch settings and machines, the
-  // workspace registry, the conversation runtime and the backend chats are
-  // driven through, the launch service. The same composition a standalone
-  // server builds under plain Node (src/server/core/studio-core.ts); built here
-  // because a chat's agent is handed this app's gateway and the launch
-  // cap reads this app's terminals.
-  // SSH machines (phase 8) and containers, always on. Main holds their
-  // sessions, because their prompts are dialogs and the pane's forward is a
-  // session proxy.
   // A machine removed, whoever asked: decided against every route once the
   // environment registry below exists (environment-removals.ts).
   let environmentRemovals: EnvironmentRemovals | null = null
+  // SSH machines (phase 8) and containers, always on. Main holds their
+  // sessions, because their prompts are dialogs and the pane's forward is a
+  // session proxy.
   const ssh: DesktopSsh = createDesktopSsh({
     version: platform.identity.version(),
     server,
@@ -590,6 +568,10 @@ export function createAppServices(
     // Read only once a chat's container is made or started, long after the shell's client exists.
     desktopStudio: () => shellClient(),
   })
+
+  // One warning per distinct message per run: the same MCP config is synced
+  // on every WSL launch, and the same sentence each time is noise.
+  const mcpWslWarningsSeen = new Set<string>()
 
   // The shell's part of every terminal agent's launch (terminal-launch-
   // preparation.ts): built from the plugin copy, launcher, MCP and skill
@@ -612,10 +594,10 @@ export function createAppServices(
         bundledSkillPluginDir: (skillId) =>
           Object.hasOwn(agentIntegrationSkillPluginDirs, skillId) ? agentIntegrationSkillPluginDirs[skillId]! : null,
         skillSourceDir: (skillId) => {
-          const root = getBundledResourceDir(BUILTIN_SKILLS_RESOURCE_DIR)
+          const root = getBundledResourcePath(BUILTIN_SKILLS_RESOURCE_DIR)
           return findBuiltinSkill(skillId) && root ? join(root, skillId) : null
         },
-        skill: (skillId) => resolveSkillById(skillId),
+        skill: (skillId) => findBuiltinSkill(skillId),
         homeDir: () => homedir(),
         gitTracks: (path) => gitTracksPath(dirname(path), basename(path)),
         extensionContributions: () => launchExtensionContributions(app.getPath('userData')),
@@ -640,8 +622,6 @@ export function createAppServices(
           {
             mcpConfigService,
             studioGateway: () => studioGatewayFor(input.hostId, integration),
-            // Once per server per run: the same config is synced on every
-            // WSL launch, and the same sentence each time is noise.
             warn: (message) => {
               if (mcpWslWarningsSeen.has(message)) return
               mcpWslWarningsSeen.add(message)
@@ -696,8 +676,12 @@ export function createAppServices(
       return agentStateService.installForWorkspace(workspaceRoot, cli, execution)
     },
   }
-  const core = createRemoteCore(server)
-  const { agentLaunchSettings, hosts, workspaceRegistry, workspaceSyncService, conversationOwner, processes } = core
+  const { agentLaunchSettings, workspaceSyncService, processes } = createRemoteCore(server)
+  const listWorkspaces = () => workspaceSyncService.getSnapshot().state.workspaces
+  const findWorkspace = (workspaceId: string) =>
+    listWorkspaces().find((workspace) => workspace.id === workspaceId) ?? null
+  const hasWorkspace = (workspaceId: string) => findWorkspace(workspaceId) !== null
+  const workspaceFolder = (workspaceId: string) => findWorkspace(workspaceId)?.folderPath ?? null
   // The terminals and their agents are the server's (studio-agent-terminals.ts),
   // which the shell reads through `shellTerminals`.
   const shellTerminals: ShellTerminals = remoteShellTerminals(server.rpc)
@@ -705,49 +689,30 @@ export function createAppServices(
   // Renderer-pushed "keep running in the background" setting. Read
   // synchronously inside `window-all-closed`, which is precisely when no
   // renderer is left to ask.
-  const backgroundModeStore = createBackgroundModeStore({
-    resolveUserDataDir: () => app.getPath('userData'),
-    logDiagnostic: (diagnostic) => {
-      void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
-    },
-  })
+  const backgroundModeStore = createBackgroundModeStore(settingsStore)
 
   // "Ask before quitting while agents are working": main's own, since the
   // quit dialog's "Don't ask again" writes it with no renderer involved.
-  const quitConfirmationStore = createQuitConfirmationStore({
-    resolveUserDataDir: () => app.getPath('userData'),
-    logDiagnostic: (diagnostic) => {
-      void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
-    },
-  })
+  const quitConfirmationStore = createQuitConfirmationStore(settingsStore)
 
   // A banner when a chat finishes or waits on the person while they are in
   // another app (agent-notifications.ts). Main owns the setting: the banners
   // are raised here, with no renderer to ask.
-  const agentNotificationsStore = createAgentNotificationsStore({
-    resolveUserDataDir: () => app.getPath('userData'),
-    logDiagnostic: (diagnostic) => {
-      void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
-    },
-  })
+  const agentNotificationsStore = createAgentNotificationsStore(settingsStore)
   const ownEnvironmentId = readStudioEnvironmentId(app.getPath('userData'), {
     log: (message) => void writeDiagnosticLog({ level: 'info', title: 'Environments', message, source: 'workspace' }),
   })
   // Only a chat the sidebar lists: a module's background host is found
   // through its own door, and a banner would open somewhere the rail
   // cannot take the person back from.
-  const ownChatTitle = (workspaceId: string): string | null =>
-    listedChatTitle(workspaceSyncService.getSnapshot().state.workspaces, workspaceId)
+  const ownChatTitle = (workspaceId: string): string | null => listedChatTitle(listWorkspaces(), workspaceId)
   const agentNotifier = createAgentNotifier({
     // A banner opens its chat by address: this desktop's environment for its
     // own chats and terminals. A chat on one of its WSL distributions, SSH
     // machines or containers comes with that server's environment id.
     environmentId: ownEnvironmentId,
     mode: () => agentNotificationsStore.mode(),
-    isAnyWindowFocused: () =>
-      BrowserWindow.getAllWindows().some(
-        (window) => !window.isDestroyed() && !isHiddenPageWindow(window) && window.isFocused(),
-      ),
+    isAnyWindowFocused: anyWindowFocused,
     chatLabel: (workspaceId) => {
       const title = ownChatTitle(workspaceId)
       return title === null ? null : { title: title || copy.main.appServices.chat }
@@ -758,12 +723,7 @@ export function createAppServices(
   // "Keep the computer awake while agents work": main's own, since main takes
   // and releases the blocker as agents start and stop. The lifecycle feeds it
   // the agents' phases and lets it go at quit.
-  const keepAwakeStore = createKeepAwakeStore({
-    resolveUserDataDir: () => app.getPath('userData'),
-    logDiagnostic: (diagnostic) => {
-      void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
-    },
-  })
+  const keepAwakeStore = createKeepAwakeStore(settingsStore)
   const agentKeepAwake = createAgentKeepAwake({
     // Read through at each call: the blocker is only touched once an agent works.
     blocker: {
@@ -791,14 +751,10 @@ export function createAppServices(
     chatTitle: ownChatTitle,
   })
 
-  // One warning per distinct message per run: the same MCP config is synced
-  // on every WSL launch, and the same sentence each time is noise.
-  const mcpWslWarningsSeen = new Set<string>()
-
   // The saved update channel is main's: the updater is configured here, before
   // any renderer exists to ask.
   const updateChannelStore = createUpdateChannelStore({
-    resolveUserDataDir: () => app.getPath('userData'),
+    resolveUserDataDir,
     logDiagnostic: (diagnostic) => {
       void writeDiagnosticLog({ ...diagnostic, source: 'update' })
     },
@@ -807,16 +763,13 @@ export function createAppServices(
     writeDiagnosticLog,
     channelStore: updateChannelStore,
     // The note an update leaves for the build that starts after it.
-    installNotes: createUpdateInstallNoteStore({ resolveUserDataDir: () => app.getPath('userData') }),
+    installNotes: createUpdateInstallNoteStore({ resolveUserDataDir }),
     // "Restart to update" shows its progress on the launch plate.
     progressWindow: {
       show: (progress) => showUpdateProgressWindow(channelForVersion(app.getVersion()), progress),
       update: (progress) => sendSplashProgress(progress),
     },
   })
-  const agentConfigImportService = agentServices.agentConfigImport
-  // The token is the server's; the shell's skills, cards and marketplace ask it for one.
-  const githubTokenStore = createRemoteGitHubTokenStore(server.rpc)
   // The embedded browser's main half (browser-pane epic): adopts the guests the
   // pane's browser tabs attach, drives them, and finds the dev servers this
   // workspace's terminals are running. The control layer is the agents' hands
@@ -827,9 +780,7 @@ export function createAppServices(
     // A pane popped out of its window hosts its browser tabs there.
     isHostWindow: isBrowserHostWebContents,
     broadcast: broadcastToWorkspaceWindows,
-    resolveWorkspaceRoot: (workspaceId) =>
-      workspaceSyncService.getSnapshot().state.workspaces.find((workspace) => workspace.id === workspaceId)
-        ?.folderPath ?? null,
+    resolveWorkspaceRoot: workspaceFolder,
     machinePartitions: ssh.panes,
   })
   const browserControl = createBrowserControl(browserManager)
@@ -839,7 +790,7 @@ export function createAppServices(
   // read off the registry's clocks, and off its live session where the chats
   // run in this process.
   const browserTabAutoClose = createBrowserTabAutoCloseSetting({
-    resolveUserDataDir: () => app.getPath('userData'),
+    resolveUserDataDir,
     log: (message) =>
       void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Browser tabs', message }),
   })
@@ -862,7 +813,7 @@ export function createAppServices(
   const browserTabAgentClock = async (): Promise<(workspaceId: string) => number | null> => {
     const working = await workingWorkspaceIds()
     const at = Date.now()
-    const records = new Map(workspaceSyncService.getSnapshot().state.workspaces.map((record) => [record.id, record]))
+    const records = new Map(listWorkspaces().map((record) => [record.id, record]))
     return (workspaceId) => {
       if (!working || working.has(workspaceId)) return at
       const record = records.get(workspaceId)
@@ -895,9 +846,7 @@ export function createAppServices(
       // leases one from the pool), the checkout it was cut from, so the video
       // outlives the worktree and never holds a pool slot on disk.
       resolveWorkspaceRoot: (workspaceId) => {
-        const record = workspaceSyncService
-          .getSnapshot()
-          .state.workspaces.find((workspace) => workspace.id === workspaceId)
+        const record = findWorkspace(workspaceId)
         return record ? workspaceProjectRootOf(record) : null
       },
       machineLabel: (id) => ssh.environments.list().find((machine) => machine.id === id)?.label ?? null,
@@ -947,9 +896,7 @@ export function createAppServices(
   // question is typed into the author's terminal from here.
   const tours = createAppTourService({
     userDataDir: app.getPath('userData'),
-    resolveWorkspaceRoot: (workspaceId) =>
-      workspaceSyncService.getSnapshot().state.workspaces.find((workspace) => workspace.id === workspaceId)
-        ?.folderPath ?? null,
+    resolveWorkspaceRoot: workspaceFolder,
     // The author's terminal is the server's: read, typed into and launched there.
     listTerminals: () => shellTerminals.list(),
     writeTerminal: (sessionId, data) => shellTerminals.write(sessionId, data),
@@ -964,7 +911,7 @@ export function createAppServices(
     },
     broadcastToWorkspaceWindows,
     broadcastToViewers: (channel, payload) => broadcastToAllWindows(channel, payload),
-    isAppFocused: () => anyWindowFocused(),
+    isAppFocused: anyWindowFocused,
   })
   const tourService = tours.service
   // The author's phases, from the server's attention relay, which carries every agent's. A tour's
@@ -978,30 +925,23 @@ export function createAppServices(
   // "Let agents use the built-in browser" (Settings → Agents): the browser
   // toolset is withdrawn and offered again as it changes, read when it is
   // needed, never kept.
-  const agentBrowserToolsStore = createAgentBrowserToolsStore({
-    resolveUserDataDir: () => app.getPath('userData'),
-    logDiagnostic: (diagnostic) => {
-      void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
-    },
-  })
+  const agentBrowserToolsStore = createAgentBrowserToolsStore(settingsStore)
   // Not offered at all where the managed policy turns the browser off.
   const browserToolsOffered = () => agentBrowserToolsStore.isEnabled() && policyAllows(machinePolicy(), 'browser')
   const browserTools = createBrowserTools({
     manager: browserManager,
     control: browserControl,
     recorder: browserRecorder,
-    hasWorkspace: (workspaceId) =>
-      workspaceSyncService.getSnapshot().state.workspaces.some((workspace) => workspace.id === workspaceId),
+    hasWorkspace,
   })
   // The editor's state and the tour tools act on what a window shows: the
   // shell offers them as its `editor` and `tour` toolsets (phase 6, 6.3).
   // `editor.open` and `editor.open_diff` are the server's own (editor-state.ts).
   const editorTools = createEditorStateTool({
-    findWorkspace: (workspaceId) =>
-      workspaceSyncService.getSnapshot().state.workspaces.find((workspace) => workspace.id === workspaceId) ?? null,
+    findWorkspace,
     queryState: (workspaceId) => editorRevealBroker.queryState(workspaceId),
     hasPendingReveal: (workspaceId) => editorRevealBroker.hasPending(workspaceId),
-    isAppFocused: () => anyWindowFocused(),
+    isAppFocused: anyWindowFocused,
   })
   // `visual.preview` draws in a hidden window of this app, so the shell serves it.
   // The shell's connection to its Studio, once `desktopShell` below exists.
@@ -1016,13 +956,8 @@ export function createAppServices(
   ]
   const tourTools = createTourTools({
     service: tourService,
-    hasWorkspace: (workspaceId) =>
-      workspaceSyncService.getSnapshot().state.workspaces.some((workspace) => workspace.id === workspaceId),
+    hasWorkspace,
   })
-  // Every Studio this desktop knows, with the routes it reaches each by and how
-  // each stands: this machine, its WSL distributions, its SSH machines and its
-  // paired desktops (environments/environment-registry.ts). Every window draws
-  // its machines from it.
   // The containers made by hand, WSL distributions and SSH machines on the
   // owner's other desktops, as the server last said them from the shared list
   // of places: each becomes a route through the desktop that holds it.
@@ -1072,6 +1007,10 @@ export function createAppServices(
       return () => void learnedListeners.delete(listener)
     },
   }
+  // Every Studio this desktop knows, with the routes it reaches each by and how
+  // each stands: this machine, its WSL distributions, its SSH machines and its
+  // paired desktops (environments/environment-registry.ts). Every window draws
+  // its machines from it.
   const environments = createDesktopEnvironments({
     userDataDir: app.getPath('userData'),
     platform: process.platform,
@@ -1137,7 +1076,7 @@ export function createAppServices(
     const places = ownSharedPlaces({
       localEnvironmentId,
       environments: listed,
-      ssh: ssh?.environments.list() ?? [],
+      ssh: ssh.environments.list(),
       mesh: server.mirror.meshConnections.list(),
       marks: agentLaunchSettings.get().machineMarks,
     })
@@ -1147,7 +1086,7 @@ export function createAppServices(
     server.rpc.emit(SERVER_EVENTS.ownPlaces, places)
   }
   environments.onChanged(() => tellOwnPlaces(false))
-  ssh?.environments.onChanged(() => tellOwnPlaces(false))
+  ssh.environments.onChanged(() => tellOwnPlaces(false))
   server.mirror.meshConnections.onChanged(() => tellOwnPlaces(false))
   // A machine given another name is shared under it.
   agentLaunchSettings.subscribe(() => tellOwnPlaces(false))
@@ -1155,8 +1094,8 @@ export function createAppServices(
   // it is forgotten too, so it stays gone until it is added again. A machine
   // that still holds containers is kept, as a forget from Settings keeps it.
   server.rpc.on(SERVER_EVENTS.forgottenPlace, (payload) => {
-    const saved = ssh?.environments.list().find((machine) => machine.environmentId === payload && !machine.container)
-    if (saved) void ssh?.environments.forget(saved.id)
+    const saved = ssh.environments.list().find((machine) => machine.environmentId === payload && !machine.container)
+    if (saved) void ssh.environments.forget(saved.id)
   })
   server.onServing(() => tellOwnPlaces(true))
   registerEnvironmentsIpc(ipcMain, {
@@ -1289,11 +1228,11 @@ export function createAppServices(
   // this process starts, and every accepted registry event after that. Not at
   // agent spawn like the hook and the MCP config — an agent that reaches its
   // first prompt without the skills has already lost the session they were for.
-  workspaceSyncService.subscribeEvents(() => {
-    void studioPluginService.ensureInstalledForRoots(
+  const ensurePluginInWorkspaces = () =>
+    studioPluginService.ensureInstalledForRoots(
       uniqueResolvedRoots(listKnownWorkspaceRoots(workspaceSyncService.getSnapshot())),
     )
-  })
+  workspaceSyncService.subscribeEvents(() => void ensurePluginInWorkspaces())
   // The pass over the roots the registry already holds runs once the app's own
   // plugin copy has settled, so it installs the arrangement launches will
   // actually use. Each install also waits for that copy on its own, which is
@@ -1301,31 +1240,18 @@ export function createAppServices(
   // old arrangement. Both start while the loading screen is up (see
   // `prepareWorkspacesAtBoot`); whatever the plate's budget does not cover
   // simply carries on after the reveal.
-  const bootWorkspacePass = agentIntegrationReady.then(() =>
-    studioPluginService.ensureInstalledForRoots(
-      uniqueResolvedRoots(listKnownWorkspaceRoots(workspaceSyncService.getSnapshot())),
-    ),
-  )
+  const bootWorkspacePass = agentIntegrationReady.then(ensurePluginInWorkspaces)
   void bootWorkspacePass.catch(() => undefined)
   // The registry arrives with the server's first snapshot, not as events: the
   // pass runs again once it has.
   void server.mirror
     .whenLoaded()
-    .then(() =>
-      studioPluginService.ensureInstalledForRoots(
-        uniqueResolvedRoots(listKnownWorkspaceRoots(workspaceSyncService.getSnapshot())),
-      ),
-    )
+    .then(ensurePluginInWorkspaces)
     .catch(() => undefined)
   const prepareWorkspacesAtBoot = (): Promise<void> => {
     openWorkspaceSyncGate()
     return bootWorkspacePass
   }
-  // Background mode: what the tray reports with no window open. Read
-  // straight from the live main-process owners — the terminal runtime's session
-  // list and the gateway's own status — because a presence that reported a
-  // renderer projection would go stale the moment the last window it came from
-  // closed.
   /**
    * What every agent launch waits for before it writes MCP config or builds a
    * command line: the Studio gateway listening (boot starts it alongside the
@@ -1333,7 +1259,7 @@ export function createAppServices(
    * launch before the reveal starts the deferred boot jobs itself.
    */
   function whenAgentLaunchReady(): Promise<void> {
-    startDeferredBootJobs()
+    openWorkspaceSyncGate()
     // The gateway is listening once the server has said ready.
     const gatewayReady = server.whenServing(AGENT_LAUNCH_SERVER_WAIT_MS)
     return Promise.all([gatewayReady, agentIntegrationReady, launchFilesPruned, repositoryCleanup]).then(
@@ -1341,6 +1267,11 @@ export function createAppServices(
     )
   }
 
+  // Background mode: what the tray reports with no window open. Read
+  // straight from the live main-process owners — the terminal runtime's session
+  // list and the gateway's own status — because a presence that reported a
+  // renderer projection would go stale the moment the last window it came from
+  // closed.
   function readBackgroundStatus(): BackgroundStatus {
     const sessions = shellTerminals
       .list()
@@ -1360,15 +1291,11 @@ export function createAppServices(
   async function whatQuitStops(): Promise<QuitStopping> {
     const terminals = countWorkingTerminalAgents(shellTerminals.list())
     if (!server.isServing()) return { agents: terminals, chats: 0, schedules: [], watches: [] }
-    let budget: NodeJS.Timeout | undefined
-    const asked = await Promise.race([
-      server.rpc.call<unknown>(SERVER_METHODS.quitStops).catch(() => null),
-      new Promise<null>((resolve) => {
-        budget = setTimeout(() => resolve(null), QUIT_COUNT_SERVER_BUDGET_MS)
-      }),
-    ])
-    clearTimeout(budget)
-    const answer = (asked && typeof asked === 'object' ? asked : {}) as Partial<QuitStopping>
+    let answer: Partial<QuitStopping> = {}
+    const asked = server.rpc.call<unknown>(SERVER_METHODS.quitStops).then((stops) => {
+      if (isRecord(stops)) answer = stops
+    })
+    await settleWithin(asked, QUIT_COUNT_SERVER_BUDGET_MS)
     const names = (value: unknown) =>
       Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : []
     // The server's count is its chats, which carry on when the app next opens.
@@ -1445,28 +1372,18 @@ export function createAppServices(
         })
       },
     )
-    let timer: ReturnType<typeof setTimeout> | undefined
-    await Promise.race([
-      removal,
-      new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, QUIT_INTEGRATION_REMOVAL_BUDGET_MS)
-      }),
-    ])
-    if (timer) clearTimeout(timer)
+    await settleWithin(removal, QUIT_INTEGRATION_REMOVAL_BUDGET_MS)
   }
 
   return {
     /** SSH machines (phase 8) and containers. */
     ssh,
-    /** Every Studio this desktop knows, by environment id, with its routes. */
-    environments,
     shellBridge,
     /** The shell's client of its server: stopped first at quit, so the server's goodbye is not answered. */
     desktopShell,
     removeSessionIntegrations,
-    startDeferredBootJobs,
+    startDeferredBootJobs: openWorkspaceSyncGate,
     prepareWorkspacesAtBoot,
-    agentConfigImportService,
     agentStateService,
     browserManager,
     browserRecorder,
@@ -1483,7 +1400,6 @@ export function createAppServices(
     browserTabAutoClose,
     /** The built-in browser's tabs, which the server serves from the shell. */
     browserTabs,
-    browserTabSweep,
     setChatLinkOpener(open: (link: ChatLink) => void): void {
       chatLinkOpener = open
     },
@@ -1491,29 +1407,17 @@ export function createAppServices(
     agentKeepAwake,
     workingChats,
     readBackgroundStatus,
-    /** What the shell reads of the terminals and asks of them (shell-terminals.ts). */
-    shellTerminals,
     tourService,
     setTourAttention: tours.setAttention,
-    builtinSkillManager,
-    studioPluginService,
     studioPluginStatus,
-    conversationOwner,
     /** The server's live terminal and chat process roots. */
     processes,
-    githubTokenStore,
-    logMainPerfEvent,
-    mcpConfigService,
-    agentLaunchSettings,
-    hosts,
     editorRevealBroker,
     extensionOpenBroker,
     /** `extension.open`'s window half, for the shell to serve the server. */
     extensionOpener,
     updateService,
-    withIpcDiagnostics,
     workspaceSyncService,
-    workspaceRegistry,
   }
 }
 

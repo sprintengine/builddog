@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 
 import {
   buildAgentCliCatalog,
-  buildCliRuntimeOptions,
   cliRuntimeForPlugin,
   conversationCliRuntimesFor,
   filterCatalogByAvailability,
@@ -11,9 +10,8 @@ import {
   isAgentCliMissing,
   optionsOnMachine,
   orderInstalledPlugins,
-  pluginRegistryIdForCli,
   resolveAvailableAgentCli,
-  resolveCliModel,
+  resolveSurfaceModel,
   resolveLaunchableAgentCli,
   resolveCliReasoning,
   resolveTemplateAgentCli,
@@ -104,7 +102,7 @@ test('cliRuntimeOptions', async () => {
     'fallback bundled Codex model metadata includes user-added model ids',
   )
   assert.deepEqual(
-    buildCliRuntimeOptions(undefined).map(({ value, label }) => ({ value, label })),
+    buildAgentCliCatalog(null).map(({ value, label }) => ({ value, label })),
     [
       { value: 'codex', label: 'Codex' },
       { value: 'claude-code', label: 'Claude Code' },
@@ -188,8 +186,6 @@ test('cliRuntimeOptions', async () => {
   )
 
   const catalog = buildAgentCliCatalog(plugins)
-  assert.equal(pluginRegistryIdForCli('claude-code'), 'claude-code')
-  assert.equal(pluginRegistryIdForCli('aider'), 'aider')
   assert.equal(isAgentCliAvailable('claude', catalog), false, 'legacy Claude CLI id is not available')
   assert.equal(isAgentCliAvailable('opencode', catalog), true)
   assert.equal(isAgentCliAvailable('aider', catalog), false)
@@ -341,20 +337,20 @@ test('cliRuntimeOptions', async () => {
     'user models without a declared modelSelection never surface model UI',
   )
 
-  // resolveCliModel: per-surface override wins only for its own CLI; otherwise
+  // resolveSurfaceModel: per-surface override wins only for its own CLI; otherwise
   // undefined means CLI default, no flag.
   assert.equal(
-    resolveCliModel('claude-code', { cli: 'claude-code', model: 'opus' }),
+    resolveSurfaceModel('claude-code', { cli: 'claude-code', model: 'opus' }),
     'opus',
     'a matching per-surface override wins',
   )
   assert.equal(
-    resolveCliModel('codex', { cli: 'claude-code', model: 'opus' }),
+    resolveSurfaceModel('codex', { cli: 'claude-code', model: 'opus' }),
     undefined,
     'an override for a different CLI is ignored and no fallback model is used',
   )
-  assert.equal(resolveCliModel('codex', undefined), undefined, 'no selection means the CLI default')
-  assert.equal(resolveCliModel('codex', null), undefined, 'null selections mean the CLI default')
+  assert.equal(resolveSurfaceModel('codex', undefined), undefined, 'no selection means the CLI default')
+  assert.equal(resolveSurfaceModel('codex', null), undefined, 'null selections mean the CLI default')
 
   // resolveCliReasoning: the same cli-match guard, because a level is per-CLI
   // manifest knowledge — codex's `ultra` is not a level claude-code accepts.
@@ -388,7 +384,7 @@ test('cliRuntimeOptions', async () => {
   // Model and level resolve independently from one selection: switching model
   // within a CLI cannot disturb the level, and vice versa.
   assert.equal(
-    resolveCliModel('codex', { cli: 'codex', model: 'gpt-5.5', reasoning: 'high' }),
+    resolveSurfaceModel('codex', { cli: 'codex', model: 'gpt-5.5', reasoning: 'high' }),
     'gpt-5.5',
     'a stored level does not disturb model resolution',
   )
@@ -710,7 +706,6 @@ test('every model-picker surface passes the discovered catalog to the merge', as
     'src/renderer/src/components/workspace/agentComposer/useAgentComposer.ts',
     'src/renderer/src/components/workspace/WorkspaceManager.tsx',
     'src/renderer/src/components/settings/TextGenerationSettingsSection.tsx',
-    'src/renderer/src/modules/index.ts',
   ]
   for (const file of surfaces) {
     const source = readFileSync(join(process.cwd(), file), 'utf8')

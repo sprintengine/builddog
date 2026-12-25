@@ -259,7 +259,6 @@ export function useDictation(input: {
     if (reach === null && (snapshot.phase === 'recording' || snapshot.phase === 'starting')) session.discard()
   }, [reach, snapshot.phase, session])
 
-  const press = useCallback(() => session.press(), [session])
   const pressFromShortcut = useCallback(() => {
     if (!entry.source && session.getSnapshot().phase === 'idle') return
     // Read once every keydown listener has seen the key.
@@ -275,8 +274,6 @@ export function useDictation(input: {
       })
     }, 0)
   }, [entry, session])
-  const discard = useCallback(() => session.discard(), [session])
-  const requestSend = useCallback((action: DictationSendAction) => session.requestSend(action), [session])
-
+  const { press, discard, requestSend } = session
   return { reach, snapshot, session, press, pressFromShortcut, discard, requestSend }
 }

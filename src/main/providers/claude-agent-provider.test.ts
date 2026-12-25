@@ -2634,6 +2634,26 @@ test('disposing every Claude child settles only once their skills plugins are re
   }
 })
 
+test('a Bypass chat that cannot start as root leaves no skills plugin behind, however often it is sent to', async () => {
+  const f = await skillsWorkspace()
+  const { adapter, queries } = skillsHarness(f.tempDir)
+  const realGetuid = process.getuid
+  process.getuid = () => 0
+  try {
+    await adapter.startSession({ ...f.turn('turn_1'), permissionPreset: 'bypass' })
+    for (const id of ['turn_1', 'turn_2']) {
+      const events = await drain(await adapter.sendTurn(f.turn(id)))
+      assert.match(JSON.stringify(events.at(-1)?.payload), /runs as root/u)
+    }
+    assert.equal(queries.length, 0)
+    await adapter.disposeAll()
+    assert.deepEqual(await readdir(stagedPluginsDirectory(f.tempDir)), [])
+  } finally {
+    process.getuid = realGetuid
+    await rm(f.root, { recursive: true, force: true })
+  }
+})
+
 test('a skills plugin left by a process that is gone is swept, one a live process owns is kept', async () => {
   const tempDir = await mkdtemp(join(tmpdir(), 'claude-skill-sweep-'))
   try {

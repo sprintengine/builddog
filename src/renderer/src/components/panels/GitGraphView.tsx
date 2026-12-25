@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react'
+import React, { createContext, memo, useCallback, useContext, useMemo, useRef, useState } from 'react'
 import type { GitGraphCommit, GitGraphSnapshot, GitResetMode } from '../../../../shared/electron-api'
 import { computeGitGraphLayout, type GitGraphLine } from '../../utils/gitGraphLayout'
 import {
@@ -150,6 +150,13 @@ function mergeTargetsForCommit({
   ]
 }
 
+/**
+ * The commits on the traced line: what the pointer or the selection is on, and
+ * its history. A context, so that moving the pointer re-renders the drawn lanes
+ * and not every row with its menu.
+ */
+const TraceContext = createContext<ReadonlySet<string>>(new Set())
+
 function GitGraphGutter({
   commitHash,
   column,
@@ -157,7 +164,6 @@ function GitGraphGutter({
   lines,
   columns,
   isHead,
-  highlight,
 }: {
   commitHash: string
   column: number
@@ -165,8 +171,8 @@ function GitGraphGutter({
   lines: GitGraphLine[]
   columns: number
   isHead: boolean
-  highlight: Set<string>
 }) {
+  const highlight = useContext(TraceContext)
   const width = gutterWidth(columns)
   const mid = ROW_HEIGHT / 2
   const traceActive = highlight.size > 0
@@ -363,18 +369,18 @@ function buildCommitMenuItems(
   return items
 }
 
-function GitGraphCommitRow({
+const NO_REFS: GitSnapshotRef[] = []
+
+const GitGraphCommitRow = memo(function GitGraphCommitRow({
   commit,
   column,
   colorIndex,
   lines,
   columns,
-  isHead,
+  headHash,
+  snapshotRefs,
   currentBranch,
-  mergeTargets,
-  localBranches,
   isOnCurrentBranch,
-  highlight,
   selected,
   actions,
   onHover,
@@ -385,12 +391,11 @@ function GitGraphCommitRow({
   colorIndex: number
   lines: GitGraphLine[]
   columns: number
-  isHead: boolean
+  headHash: string | null
+  /** The snapshot's refs that point at this commit. */
+  snapshotRefs: GitSnapshotRef[]
   currentBranch: string | null
-  mergeTargets: GitMergeTarget[]
-  localBranches: string[]
   isOnCurrentBranch: boolean
-  highlight: Set<string>
   /** The picked commit — the one the detail pane below is showing. Named for
    *  what it is: it takes the selection fill, not the hover one. */
   selected: boolean
@@ -398,7 +403,12 @@ function GitGraphCommitRow({
   onHover: (hash: string | null) => void
   onSelect: (hash: string) => void
 }) {
+  const isHead = commit.hash === headHash
   const refs = visibleRefs(commit)
+  const localBranches = snapshotRefs
+    .filter((ref) => ref.type === 'head' && ref.name !== 'HEAD')
+    .map((ref) => ref.name)
+    .slice(0, 4)
   const openMenuRef = useRef<(() => void) | null>(null)
 
   return (
@@ -445,7 +455,6 @@ function GitGraphCommitRow({
           lines={lines}
           columns={columns}
           isHead={isHead}
-          highlight={highlight}
         />
         <span className="flex min-w-0 flex-1 flex-col justify-center">
           <span className="flex min-w-0 items-center gap-2">
@@ -491,7 +500,7 @@ function GitGraphCommitRow({
           items={buildCommitMenuItems(
             commit,
             actions,
-            mergeTargets,
+            mergeTargetsForCommit({ commit, refs: snapshotRefs, currentBranch, headHash }),
             localBranches,
             currentBranch,
             isHead,
@@ -506,7 +515,7 @@ function GitGraphCommitRow({
       </span>
     </div>
   )
-}
+})
 
 function GitRefPill({
   label,
@@ -555,10 +564,14 @@ export function GitGraphView({
   onLoadMore: () => void
   loadingMore: boolean
   /** Reloads the graph after a failed read; the error notice offers it. */
-  onRetry?: () => void
+  onRetry: () => void
 }) {
   const [hoveredHash, setHoveredHash] = useState<string | null>(null)
   const [selectedHash, setSelectedHash] = useState<string | null>(null)
+  const toggleSelected = useCallback(
+    (hash: string) => setSelectedHash((current) => (current === hash ? null : hash)),
+    [],
+  )
 
   const snapshot = state.status === 'ready' ? state.snapshot : null
   const layout = useMemo(
@@ -621,11 +634,9 @@ export function GitGraphView({
           title={appCopy.panels.gitGraphView.couldnTLoadTheCommit}
           detail={state.message}
           action={
-            onRetry ? (
-              <OutlineButton size="xs" onClick={onRetry}>
-                {appCopy.panels.gitGraphView.tryAgain}
-              </OutlineButton>
-            ) : undefined
+            <OutlineButton size="xs" onClick={onRetry}>
+              {appCopy.panels.gitGraphView.tryAgain}
+            </OutlineButton>
           }
         />
       </div>
@@ -676,38 +687,30 @@ export function GitGraphView({
       </div>
 
       <div className="mt-2 min-h-0 flex-1 overflow-y-auto pb-3">
-        {layout.rows.map((row) => {
-          const commit = commitsByHash.get(row.hash)
-          if (!commit) return null
-          return (
-            <GitGraphCommitRow
-              key={row.hash}
-              commit={commit}
-              column={row.column}
-              colorIndex={row.colorIndex}
-              lines={row.lines}
-              columns={layout.columns}
-              isHead={snapshot.headHash === row.hash}
-              currentBranch={currentBranch}
-              mergeTargets={mergeTargetsForCommit({
-                commit,
-                refs: refsByHash.get(commit.hash) ?? [],
-                currentBranch,
-                headHash: snapshot.headHash,
-              })}
-              localBranches={(refsByHash.get(commit.hash) ?? [])
-                .filter((ref) => ref.type === 'head' && ref.name !== 'HEAD')
-                .map((ref) => ref.name)
-                .slice(0, 4)}
-              isOnCurrentBranch={headAncestry.has(row.hash)}
-              highlight={highlight}
-              selected={selectedHash === row.hash}
-              actions={actions}
-              onHover={setHoveredHash}
-              onSelect={(hash) => setSelectedHash((prev) => (prev === hash ? null : hash))}
-            />
-          )
-        })}
+        <TraceContext.Provider value={highlight}>
+          {layout.rows.map((row) => {
+            const commit = commitsByHash.get(row.hash)
+            if (!commit) return null
+            return (
+              <GitGraphCommitRow
+                key={row.hash}
+                commit={commit}
+                column={row.column}
+                colorIndex={row.colorIndex}
+                lines={row.lines}
+                columns={layout.columns}
+                headHash={snapshot.headHash}
+                snapshotRefs={refsByHash.get(row.hash) ?? NO_REFS}
+                currentBranch={currentBranch}
+                isOnCurrentBranch={headAncestry.has(row.hash)}
+                selected={selectedHash === row.hash}
+                actions={actions}
+                onHover={setHoveredHash}
+                onSelect={toggleSelected}
+              />
+            )
+          })}
+        </TraceContext.Provider>
 
         {snapshot.hasMore ? (
           <div className="px-3 pt-3">

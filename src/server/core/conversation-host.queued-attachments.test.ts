@@ -1,6 +1,6 @@
 import { testChatDatabase } from '../../../tests/studio-database'
 import assert from 'node:assert/strict'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, rmSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -79,7 +79,7 @@ async function fixture() {
       name: 'screenshot.png',
       mediaType: 'image/png',
       bytes: 9,
-      dispose: () => void rm(picture, { force: true }),
+      dispose: () => rmSync(picture, { force: true }),
     })
     const fileId = host.registerUpload!({
       deviceId: 'laptop',
@@ -90,7 +90,7 @@ async function fixture() {
       mediaType: 'text/plain',
       bytes: 9,
       kind: 'file',
-      dispose: () => void rm(dirname(file), { recursive: true, force: true }),
+      dispose: () => rmSync(dirname(file), { recursive: true, force: true }),
     })
     return { picture, file, ids: [pictureId, fileId] }
   }
@@ -114,8 +114,6 @@ async function fixture() {
   }
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
-
 test('a queued message is held whole, says what it carries, and goes with all of it', async () => {
   const f = await fixture()
   try {
@@ -129,7 +127,6 @@ test('a queued message is held whole, says what it carries, and goes with all of
       mentions: [{ path: 'docs/notes.md', kind: 'file' as const }],
     }
     assert.deepEqual(await f.host.command(f.key, 'laptop', 'queued-1', command), { ok: true })
-    await settle()
     // Held here: the picture copied, its staged copy gone; the file where it was.
     assert.equal(existsSync(picture), false, 'the staged picture goes with its reference')
     assert.equal(f.pictures().length, 1)
@@ -164,9 +161,8 @@ test('a queued message is held whole, says what it carries, and goes with all of
       ['review'],
     )
     assert.deepEqual(sent.mentions, [{ path: 'docs/notes.md', kind: 'file' }])
-    await settle()
     // Gone: the picture's copy with it; the file is the message's now.
-    assert.equal(f.pictures().length, 0)
+    await vi.waitFor(() => assert.equal(f.pictures().length, 0))
     assert.equal(existsSync(file), true)
     assert.equal(existsSync(join(dirname(file), '.held')), false)
   } finally {
@@ -193,9 +189,8 @@ test('a held message taken back lets go of its picture and its file', async () =
         ok: true,
       },
     )
-    await settle()
-    assert.equal(f.pictures().length, 0)
-    assert.equal(existsSync(file), false)
+    await vi.waitFor(() => assert.equal(f.pictures().length, 0))
+    await vi.waitFor(() => assert.equal(existsSync(file), false))
   } finally {
     await f.cleanup()
   }

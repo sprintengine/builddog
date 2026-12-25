@@ -14,7 +14,7 @@
 // not evidence a second later.
 
 import type { GitCommandResult } from './git'
-import { getRelativeGitPath, runGitCommand, toPathspec } from './git-utils'
+import { gitRefusal, getRelativeGitPath, runGitCommand, toPathspec } from './git-utils'
 import {
   formatHunkHeader,
   hunkFingerprint,
@@ -224,26 +224,21 @@ async function applyHunk(ref: GitHunkRef, reverse: boolean): Promise<GitCommandR
   const { repoRoot, scope } = ref
   const relativePath = repoRelativePath(repoRoot, ref.filePath)
   if (!relativePath) {
-    return { ok: false, stdout: '', stderr: '', message: copy.main.gitHunks.thatFileIsNotIn }
+    return gitRefusal(copy.main.gitHunks.thatFileIsNotIn)
   }
   const read = await readFileDiff(repoRoot, relativePath, scope)
-  if (!read.ok) return { ok: false, stdout: '', stderr: '', message: read.message }
+  if (!read.ok) return gitRefusal(read.message)
 
   const file = read.file
   if (!file) {
-    return { ok: false, stdout: '', stderr: '', message: NOT_FOUND.gone }
+    return gitRefusal(NOT_FOUND.gone)
   }
   if (file.binary) {
-    return {
-      ok: false,
-      stdout: '',
-      stderr: '',
-      message: copy.main.gitHunks.aBinaryFileCannotBe,
-    }
+    return gitRefusal(copy.main.gitHunks.aBinaryFileCannotBe)
   }
 
   const located = locateHunk(file.hunks, ref.index, ref.fingerprint)
-  if (!located.ok) return { ok: false, stdout: '', stderr: '', message: NOT_FOUND[located.reason] }
+  if (!located.ok) return gitRefusal(NOT_FOUND[located.reason])
 
   const patch = buildOneHunkPatch(file, located.hunk)
   return applyPatch(repoRoot, ['apply', '--cached', ...(reverse ? ['--reverse'] : []), '--unidiff-zero', '-'], patch)
@@ -256,7 +251,7 @@ async function applyHunk(ref: GitHunkRef, reverse: boolean): Promise<GitCommandR
  */
 export async function stageGitHunk(ref: GitHunkRef): Promise<GitCommandResult> {
   if (ref.scope !== 'unstaged') {
-    return { ok: false, stdout: '', stderr: '', message: copy.main.gitHunks.onlyAnUnstagedChangeCan }
+    return gitRefusal(copy.main.gitHunks.onlyAnUnstagedChangeCan)
   }
   return applyHunk(ref, false)
 }
@@ -270,7 +265,7 @@ export async function stageGitHunk(ref: GitHunkRef): Promise<GitCommandResult> {
  */
 export async function unstageGitHunk(ref: GitHunkRef): Promise<GitCommandResult> {
   if (ref.scope !== 'staged') {
-    return { ok: false, stdout: '', stderr: '', message: copy.main.gitHunks.onlyAnIncludedChangeCan }
+    return gitRefusal(copy.main.gitHunks.onlyAnIncludedChangeCan)
   }
   return applyHunk(ref, true)
 }

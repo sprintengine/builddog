@@ -31,7 +31,7 @@ import {
   WINDOW_STUDIO_ROUTE,
   type EnvironmentTarget,
 } from './environmentStudio'
-import { followHomeMachine, pairedDesktopTarget } from './homeMachine'
+import { followHomeMachine, OWN_DESKTOP, pairedDesktopTarget } from './homeMachine'
 import { windowStudioIsAnotherMachine } from './windowStudioClient'
 
 // The person's long-lived agents, as a window reaches them
@@ -50,8 +50,6 @@ export type ResidentDesktop = { target: EnvironmentTarget; name: string | null; 
 
 /** The first agent on a desktop builds the image of their computer, which takes minutes. */
 const OPEN_TIMEOUT_MS = 50 * 60_000
-
-export const OWN_DESKTOP: EnvironmentTarget = { route: WINDOW_STUDIO_ROUTE, name: 'BuildDog' }
 
 type Followed = { target: EnvironmentTarget; name: string | null; snapshot: ResidentsSnapshot | null; stop: () => void }
 

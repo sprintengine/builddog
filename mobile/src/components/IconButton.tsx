@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { FocusRing, useFocusRing } from "./FocusRing";
 import { useThemedStyles } from "../theme/ThemeProvider";
-import { hitTargetMin, radius, raisedControl, type Theme } from "../theme/tokens";
+import { hitTargetMin, radius, type Theme } from "../theme/tokens";
 
 interface IconButtonProps {
   /** Accessible name. The glyph itself is decorative here, so this is the only name. */
@@ -11,20 +11,13 @@ interface IconButtonProps {
   /** A glyph from `src/components/glyphs/`. Never a Unicode character. */
   icon: ReactNode;
   onPress: () => void;
-  disabled?: boolean;
-  /**
-   * `plain` for header and toolbar controls, where the glyph is the whole
-   * affordance. `outlined` only when the control sits on a busy surface and
-   * needs its own edge.
-   */
-  variant?: "plain" | "outlined";
 }
 
 /**
  * The app's one icon button, with the 44 pt touch target that the hand-drawn
  * copies it replaced did not meet.
  */
-export function IconButton({ label, icon, onPress, disabled = false, variant = "plain" }: IconButtonProps) {
+export function IconButton({ label, icon, onPress }: IconButtonProps) {
   const styles = useThemedStyles(createStyles);
   const { focused, focusProps } = useFocusRing();
 
@@ -32,19 +25,15 @@ export function IconButton({ label, icon, onPress, disabled = false, variant = "
     <Pressable
       accessibilityLabel={label}
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
       onPress={onPress}
       {...focusProps}
       style={({ pressed }) => [
         styles.button,
-        variant === "outlined" ? styles.outlined : null,
-        pressed && !disabled ? styles.pressed : null,
-        disabled ? styles.disabled : null,
+        pressed ? styles.pressed : null,
       ]}
     >
       <View style={styles.glyph}>{icon}</View>
-      {focused && !disabled ? <FocusRing radius={radius.control} /> : null}
+      {focused ? <FocusRing radius={radius.control} /> : null}
     </Pressable>
   );
 }
@@ -61,12 +50,8 @@ const createStyles = (theme: Theme) =>
       justifyContent: "center",
       borderRadius: radius.control,
     },
-    outlined: raisedControl(theme),
     pressed: {
       backgroundColor: theme.colors.bgHover,
-    },
-    disabled: {
-      opacity: 0.4,
     },
     glyph: {
       alignItems: "center",

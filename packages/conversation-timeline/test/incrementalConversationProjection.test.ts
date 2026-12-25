@@ -6,7 +6,6 @@ import { deriveConversationTimelineRows, retryLabel } from '../src/conversationT
 import {
   applyEvent,
   createConversationProjectionState,
-  prependEvents,
   syncConversationProjection,
 } from '../src/incrementalConversationProjection.js'
 
@@ -136,7 +135,7 @@ test('incremental projection equals the reference fold after every event', () =>
   }
 
   const later = events.slice(12)
-  const prepended = prependEvents(createConversationProjectionState(later), events.slice(0, 12))
+  const prepended = syncConversationProjection(createConversationProjectionState(later), events, [])
   assert.deepEqual(prepended.projection, projectConversation(events))
 })
 

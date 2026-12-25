@@ -18,6 +18,12 @@ import {
 
 type Listener = Parameters<RecordingEncoder['listen']>[0]
 
+/** The tab's last recording, when it was saved. */
+function lastFinished(recorder: ReturnType<typeof createBrowserRecorder>, tabId: string, owner: string | null) {
+  const outcome = recorder.lastOutcome(tabId, owner)
+  return outcome?.ok ? outcome : null
+}
+
 function fakeEncoder(
   answer: () =>
     RecordingEncoderStarted | RecordingFailure | Promise<RecordingEncoderStarted | RecordingFailure> = started,
@@ -156,8 +162,8 @@ test('start → chunks → stop: the person is shown it, and the file is finishe
   assert.equal(result.cursor, true)
   assert.equal(out.files[0]!.finished, 3_990)
   assert.equal(recorder.active('t1'), null)
-  assert.equal(recorder.lastFinished('t1', 'agent-1')?.recordingId, 'rec-1')
-  assert.equal(recorder.lastFinished('t1', 'agent-2'), null, "another agent's recording is not handed out")
+  assert.equal(lastFinished(recorder, 't1', 'agent-1')?.recordingId, 'rec-1')
+  assert.equal(lastFinished(recorder, 't1', 'agent-2'), null, "another agent's recording is not handed out")
 })
 
 test('one recording per tab, and only so many at once', async () => {
@@ -194,7 +200,7 @@ test('the duration limit ends a recording, and its result waits for the agent', 
   assert.deepEqual(enc.stops, ['rec-1'])
   enc.ended('rec-1')
   await settle()
-  const kept = recorder.lastFinished('t1', 'a')
+  const kept = lastFinished(recorder, 't1', 'a')
   assert.equal(kept?.stopReason, 'max_duration')
   assert.equal(kept?.durationMs, 5_000, "main's clock when the encoder gives none")
 })
@@ -212,7 +218,7 @@ test('the size limit ends a recording', async () => {
   assert.deepEqual(enc.stops, ['rec-1'])
   enc.ended('rec-1')
   await settle()
-  assert.equal(recorder.lastFinished('t1', 'a')?.stopReason, 'max_bytes')
+  assert.equal(lastFinished(recorder, 't1', 'a')?.stopReason, 'max_bytes')
 })
 
 test('a tab that closes keeps what was captured', async () => {
@@ -222,7 +228,7 @@ test('a tab that closes keeps what was captured', async () => {
   recorder.tabClosed('t1')
   enc.ended('rec-1', { error: 'The tab closed.' })
   await settle()
-  const kept = recorder.lastFinished('t1', 'a')
+  const kept = lastFinished(recorder, 't1', 'a')
   assert.equal(kept?.stopReason, 'tab_closed')
   assert.equal(kept?.bytes, 10)
   assert.deepEqual(published.at(-1), ['t1', null])
@@ -234,7 +240,7 @@ test('a capture that ends by itself is saved, with why', async () => {
   enc.chunk('rec-1', 10)
   enc.ended('rec-1', { error: 'The window hosting the tab went away.' })
   await settle()
-  const kept = recorder.lastFinished('t1', 'a')
+  const kept = lastFinished(recorder, 't1', 'a')
   assert.equal(kept?.stopReason, 'capture_ended')
   assert.equal(kept?.error, 'The window hosting the tab went away.')
 })
@@ -259,7 +265,7 @@ test('an encoder that never answers the stop: what was written is saved after th
   assert.ok(result.ok && result.bytes === 10)
   enc.chunk('rec-1', 99)
   await settle()
-  assert.equal(recorder.lastFinished('t1', 'a')?.bytes, 10, 'a late chunk is not taken')
+  assert.equal(lastFinished(recorder, 't1', 'a')?.bytes, 10, 'a late chunk is not taken')
 })
 
 test('a refused output starts nothing: the SSH machine case', async () => {
@@ -305,8 +311,8 @@ test('quitting saves every running recording', async () => {
   enc.ended('rec-1')
   enc.ended('rec-2')
   await quitting
-  assert.equal(recorder.lastFinished('t1', null)?.stopReason, 'app_quit')
-  assert.equal(recorder.lastFinished('t2', null)?.bytes, 7)
+  assert.equal(lastFinished(recorder, 't1', null)?.stopReason, 'app_quit')
+  assert.equal(lastFinished(recorder, 't2', null)?.bytes, 7)
 })
 
 test('a finished recording is forgotten after a while', async () => {
@@ -317,7 +323,7 @@ test('a finished recording is forgotten after a while', async () => {
   enc.ended('rec-1')
   await stopping
   timers.advance(31 * 60_000)
-  assert.equal(recorder.lastFinished('t1', 'a'), null)
+  assert.equal(lastFinished(recorder, 't1', 'a'), null)
 })
 
 test('a tab that closes as its recording starts answers the start at once, with nothing left behind', async () => {
@@ -355,7 +361,7 @@ test('a recording that saved nothing is remembered, so the agent is told why', a
   await settle()
   const outcome = recorder.lastOutcome('t1', 'a')
   assert.equal(outcome && !outcome.ok && outcome.code, 'empty')
-  assert.equal(recorder.lastFinished('t1', 'a'), null, 'nothing saved')
+  assert.equal(lastFinished(recorder, 't1', 'a'), null, 'nothing saved')
   assert.equal(recorder.lastOutcome('t1', 'b'), null, "not another agent's to read")
 })
 

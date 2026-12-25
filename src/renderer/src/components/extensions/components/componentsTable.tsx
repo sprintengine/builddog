@@ -25,7 +25,7 @@ import { Spinner } from '../../ui/Spinner'
 import { Table } from '../../ui/Table'
 import { useHostValue } from './componentValue'
 import { RelativeTimeText } from './componentsContent'
-import { callbackOf, editAckOf, MAX_HEIGHT_PX, useComponents } from './componentsContext'
+import { callbackOf, MAX_HEIGHT_PX, useComponents } from './componentsContext'
 
 type Column = {
   key: string
@@ -83,18 +83,17 @@ export function TableView({ node }: { node: ComponentNode; path: string }): JSX.
   const sort = node.props.sort as Sort | undefined
   const mode = (node.props.selectionMode as 'none' | 'single' | 'multiple' | undefined) ?? 'none'
   const max = MAX_HEIGHT_PX[String(node.props.maxHeight ?? 'md')]
-  const selection = useHostValue<string[]>({
+  const selection = useHostValue<string[]>(node, {
     value: Array.isArray(node.props.selected) ? (node.props.selected as string[]) : undefined,
     defaultValue: Array.isArray(node.props.defaultSelected) ? (node.props.defaultSelected as string[]) : undefined,
     fallback: [],
-    acked: editAckOf(node),
-    callback: callbackOf(node.props.onSelectionChange),
-    send: (callback, keys, edit) => view.send(callback, [{ keys }], edit),
+    on: node.props.onSelectionChange,
+    args: (keys) => [{ keys }],
   })
   const selected = new Set(selection.value)
   const scroller = useRef<HTMLDivElement | null>(null)
   const [width, setWidth] = useState(Number.POSITIVE_INFINITY)
-  const [scrollTop, setScrollTop] = useState(0)
+  const [scrolledTo, setScrollTop] = useState(0)
   const [cursor, setCursor] = useState(0)
   const anchor = useRef<number | null>(null)
   // The list a page was asked for, and whether that page ended without changing it.
@@ -113,6 +112,8 @@ export function TableView({ node }: { node: ComponentNode; path: string }): JSX.
 
   const shown = visibleColumns(columns, width)
   const virtual = max !== undefined
+  // A list that a filter made shorter ends before where the person had scrolled to.
+  const scrollTop = virtual ? Math.min(scrolledTo, Math.max(0, rows.length * TABLE_ROW_HEIGHT - max)) : scrolledTo
   const first = virtual ? Math.max(0, Math.floor(scrollTop / TABLE_ROW_HEIGHT) - OVERSCAN) : 0
   const count = virtual ? Math.ceil(max / TABLE_ROW_HEIGHT) + OVERSCAN * 2 : rows.length
   const last = Math.min(rows.length, first + count)
@@ -260,13 +261,11 @@ export function TableView({ node }: { node: ComponentNode; path: string }): JSX.
               return (
                 <Table.Head
                   key={column.key}
+                  aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
                   numeric={column.align === 'end'}
                   className={ALIGN_CLASS[column.align ?? 'start']}
                 >
-                  <span
-                    aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
-                    className="block truncate"
-                  >
+                  <span className="block truncate">
                     {column.sortable ? (
                       <GhostButton size="inline" onClick={() => sortBy(column)}>
                         {column.label}

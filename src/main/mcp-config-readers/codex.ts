@@ -48,12 +48,13 @@ export function parseCodexConfigTables(
   const sections: Record<string, Record<string, unknown>> = {}
   let current: Record<string, unknown> | null = null
   const lines = raw.split(/\r?\n/)
+  const header = new RegExp(`^\\[\\s*${table}\\s*(?:\\.\\s*(.+?)\\s*)?\\]$`)
 
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
     const line = stripTomlComment(lines[lineIndex]!).trim()
     if (!line) continue
 
-    const section = line.match(new RegExp(`^\\[\\s*${table}\\s*(?:\\.\\s*(.+?)\\s*)?\\]$`))
+    const section = line.match(header)
     if (section) {
       const id = section[1] ? parseTomlKey(section[1]) : ''
       current = sections[id] ?? (sections[id] = {})
@@ -67,7 +68,7 @@ export function parseCodexConfigTables(
     }
     if (!current) continue
 
-    const separator = findTopLevelEquals(line)
+    const separator = indexOfUnquoted(line, '=')
     if (separator <= 0) continue
     const key = parseTomlKey(line.slice(0, separator).trim())
     if (!key) continue
@@ -100,7 +101,7 @@ function parseTomlValue(value: string): unknown {
     if (!value.endsWith('}')) throw new Error(copy.main.mcpConfigReaders.codex.invalidTOMLInlineTableValue)
     const record: Record<string, unknown> = {}
     for (const part of splitTopLevel(value.slice(1, -1))) {
-      const separator = findTopLevelEquals(part)
+      const separator = indexOfUnquoted(part, '=')
       if (separator <= 0) continue
       const key = parseTomlKey(part.slice(0, separator).trim())
       if (!key) continue
@@ -111,13 +112,19 @@ function parseTomlValue(value: string): unknown {
   return value
 }
 
-function isCompleteTomlValue(value: string): boolean {
-  let quote: '"' | "'" | null = null
+/**
+ * Walk the characters of a TOML fragment that sit outside its strings. `visit`
+ * is told whether the character is inside an array or inline table, and stops
+ * the walk by returning true. Answers whether every string, bracket and brace
+ * that was opened was also closed.
+ */
+function walkUnquoted(value: string, visit: (char: string, index: number, nested: boolean) => boolean): boolean {
+  let quote: string | null = null
   let escaped = false
-  let bracketDepth = 0
-  let braceDepth = 0
+  let brackets = 0
+  let braces = 0
   for (let index = 0; index < value.length; index += 1) {
-    const char = value[index]
+    const char = value[index]!
     if (quote === '"' && char === '\\' && !escaped) {
       escaped = true
       continue
@@ -125,14 +132,29 @@ function isCompleteTomlValue(value: string): boolean {
     if (!escaped && (char === '"' || char === "'")) {
       quote = quote === char ? null : (quote ?? char)
     } else if (!quote) {
-      if (char === '[') bracketDepth += 1
-      if (char === ']') bracketDepth -= 1
-      if (char === '{') braceDepth += 1
-      if (char === '}') braceDepth -= 1
+      if (char === '[') brackets += 1
+      if (char === ']') brackets -= 1
+      if (char === '{') braces += 1
+      if (char === '}') braces -= 1
+      if (visit(char, index, brackets !== 0 || braces !== 0)) break
     }
     escaped = false
   }
-  return quote === null && bracketDepth === 0 && braceDepth === 0
+  return quote === null && brackets === 0 && braces === 0
+}
+
+/** Where a character first appears outside a string, or -1. */
+function indexOfUnquoted(value: string, wanted: string): number {
+  let found = -1
+  walkUnquoted(value, (char, index) => {
+    if (char === wanted) found = index
+    return found !== -1
+  })
+  return found
+}
+
+function isCompleteTomlValue(value: string): boolean {
+  return walkUnquoted(value, () => false)
 }
 
 function parseTomlKey(value: string): string {
@@ -156,69 +178,20 @@ function parseTomlString(value: string): string {
 }
 
 function stripTomlComment(line: string): string {
-  let quote: '"' | "'" | null = null
-  let escaped = false
-  for (let index = 0; index < line.length; index += 1) {
-    const char = line[index]
-    if (quote === '"' && char === '\\' && !escaped) {
-      escaped = true
-      continue
-    }
-    if (!escaped && (char === '"' || char === "'")) {
-      quote = quote === char ? null : (quote ?? char)
-    }
-    if (!quote && char === '#') return line.slice(0, index)
-    escaped = false
-  }
-  return line
+  const comment = indexOfUnquoted(line, '#')
+  return comment === -1 ? line : line.slice(0, comment)
 }
 
 function splitTopLevel(value: string): string[] {
   const parts: string[] = []
   let start = 0
-  let quote: '"' | "'" | null = null
-  let escaped = false
-  let bracketDepth = 0
-  let braceDepth = 0
-  for (let index = 0; index < value.length; index += 1) {
-    const char = value[index]
-    if (quote === '"' && char === '\\' && !escaped) {
-      escaped = true
-      continue
+  walkUnquoted(value, (char, index, nested) => {
+    if (char === ',' && !nested) {
+      parts.push(value.slice(start, index))
+      start = index + 1
     }
-    if (!escaped && (char === '"' || char === "'")) {
-      quote = quote === char ? null : (quote ?? char)
-    } else if (!quote) {
-      if (char === '[') bracketDepth += 1
-      if (char === ']') bracketDepth -= 1
-      if (char === '{') braceDepth += 1
-      if (char === '}') braceDepth -= 1
-      if (char === ',' && bracketDepth === 0 && braceDepth === 0) {
-        parts.push(value.slice(start, index))
-        start = index + 1
-      }
-    }
-    escaped = false
-  }
+    return false
+  })
   parts.push(value.slice(start))
   return parts.map((part) => part.trim()).filter(Boolean)
-}
-
-function findTopLevelEquals(value: string): number {
-  let quote: '"' | "'" | null = null
-  let escaped = false
-  for (let index = 0; index < value.length; index += 1) {
-    const char = value[index]
-    if (quote === '"' && char === '\\' && !escaped) {
-      escaped = true
-      continue
-    }
-    if (!escaped && (char === '"' || char === "'")) {
-      quote = quote === char ? null : (quote ?? char)
-    } else if (!quote && char === '=') {
-      return index
-    }
-    escaped = false
-  }
-  return -1
 }

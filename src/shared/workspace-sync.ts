@@ -7,6 +7,7 @@ import type {
   WorkspaceWindowId,
   WorkspaceWindowState,
 } from './workspace'
+import { normalizeFolderKey } from './project-hue'
 import { workspaceProjectRootOf } from './worktree-paths'
 import {
   formatEnvironmentRoute,
@@ -474,19 +475,6 @@ export function applyWorkspaceSyncEvent(
   applyWorkspaceSyncEventInPlace(next, event)
   next.lastAppliedWorkspaceSyncSequence = event.sequence
   return { status: 'applied', state: next, event }
-}
-
-export function applyWorkspaceSyncSnapshot(
-  state: WorkspaceSyncState,
-  snapshot: WorkspaceSyncSnapshot,
-): WorkspaceSyncState {
-  if (snapshot.sequence <= state.lastAppliedWorkspaceSyncSequence) return state
-  return {
-    ...cloneSyncState({
-      ...snapshot.state,
-      lastAppliedWorkspaceSyncSequence: snapshot.sequence,
-    }),
-  }
 }
 
 function applyWorkspaceSyncEventInPlace(state: WorkspaceSyncState, event: WorkspaceSyncEvent): void {
@@ -1107,7 +1095,7 @@ function ensureWorkspaceWindow(
 
 function workspaceFolderKey(value: string | null | undefined): string | null {
   const trimmed = value?.trim()
-  return trimmed ? trimmed.replace(/\\/g, '/').replace(/\/+$/u, '').toLowerCase() : null
+  return trimmed ? normalizeFolderKey(trimmed) : null
 }
 
 /**

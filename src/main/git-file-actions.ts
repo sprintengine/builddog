@@ -1,7 +1,6 @@
 import type { GitCommandResult, GitStatusEntry, GitStatusSnapshot } from './git'
 import { getGitStatus } from './git-status'
-import { getRelativeGitPath, runGitCommand, toAbsolutePath, toPathspec, toPosixPath } from './git-utils'
-import { isAbsolute } from 'path'
+import { getRelativeGitPath, runGitCommand, toPathspec, toRepoAbsolutePath } from './git-utils'
 import { copy } from '../shared/copy'
 
 // Everything after `--` is a pathspec, so every renderer-supplied path goes
@@ -31,10 +30,7 @@ function getSelectedStatusEntries(snapshot: GitStatusSnapshot, paths: string[]):
 
   return uniqueEntries(
     paths
-      .map((path) => {
-        const absolutePath = isAbsolute(path) ? path : toAbsolutePath(snapshot.repoRoot, toPosixPath(path))
-        return snapshot.files[absolutePath]
-      })
+      .map((path) => snapshot.files[toRepoAbsolutePath(snapshot.repoRoot, path)])
       .filter((entry): entry is GitStatusEntry => Boolean(entry)),
   )
 }

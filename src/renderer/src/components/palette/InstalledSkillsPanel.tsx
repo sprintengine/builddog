@@ -14,6 +14,7 @@ import { hostPlatform } from '../../clientCapabilities'
 import { listTerminals, writeTerminal } from '../../studio/terminals'
 import { agentSkillsApi } from '../../studio/agentSkills'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // A skill row's mark: the glyph its name picks, the one it wears on every surface.
 const SKILL_ROW_MARK_SIZE = 28
@@ -25,6 +26,7 @@ export const INSTALLED_SKILLS_PAGE = 10
 
 const SCOPES = ['project', 'global'] as const
 type Scope = (typeof SCOPES)[number]
+const FIRST_PAGE: Record<Scope, number> = { project: INSTALLED_SKILLS_PAGE, global: INSTALLED_SKILLS_PAGE }
 type Entry =
   { kind: 'skill'; id: string; skill: InstalledSkill } | { kind: 'more'; id: string; scope: Scope; remaining: number }
 
@@ -131,10 +133,7 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
   })
 
   const [selected, setSelected] = useState(0)
-  const [limits, setLimits] = useState<Record<Scope, number>>({
-    project: INSTALLED_SKILLS_PAGE,
-    global: INSTALLED_SKILLS_PAGE,
-  })
+  const [limits, setLimits] = useState(FIRST_PAGE)
   const [detail, setDetail] = useState<InstalledSkill | null>(null)
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [loaded, setLoaded] = useState<{ context: string; result: InstalledSkillsResult } | null>(null)
@@ -159,7 +158,7 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
   // to its first page.
   useEffect(() => {
     setSelected(0)
-    setLimits({ project: INSTALLED_SKILLS_PAGE, global: INSTALLED_SKILLS_PAGE })
+    setLimits(FIRST_PAGE)
     setDetail(null)
     setConfirmRemove(false)
   }, [query])
@@ -169,7 +168,7 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
     setConfirmRemove(false)
     setError(null)
     setSelected(0)
-    setLimits({ project: INSTALLED_SKILLS_PAGE, global: INSTALLED_SKILLS_PAGE })
+    setLimits(FIRST_PAGE)
     if (!pluginId) return
     let cancelled = false
     setLoaded(null)
@@ -184,10 +183,7 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
             context: contextKey,
             result: {
               ok: false,
-              message:
-                failure instanceof Error
-                  ? failure.message
-                  : appCopy.palette.installedSkillsPanel.couldNotReadInstalledSkills,
+              message: errorMessage(failure, appCopy.palette.installedSkillsPanel.couldNotReadInstalledSkills),
             },
           })
       })
@@ -284,7 +280,7 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
       await action()
     } catch (failure) {
       if (currentContextRef.current === contextKey)
-        setError(failure instanceof Error ? failure.message : appCopy.palette.installedSkillsPanel.theActionFailed)
+        setError(errorMessage(failure, appCopy.palette.installedSkillsPanel.theActionFailed))
     } finally {
       busyRef.current = false
       setBusy(false)

@@ -96,7 +96,7 @@ export interface ThemeColors {
   /**
    * Merged-purple. The one tone the desktop declares once in `:root` and never
    * re-states per theme, so both themes carry the same hex here. It only ever
-   * inks the `done_merged` branch glyph (LifecycleGlyph), never text.
+   * inks a merged pull request's glyph, never text.
    *
    * Against the surface it is *closest* to — Dark `bgSelected` — it clears the
    * 3:1 non-text floor (WCAG 1.4.11) at ~3.7:1. It is kept as it is because

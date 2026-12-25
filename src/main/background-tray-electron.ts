@@ -3,12 +3,11 @@
  * `background-presence.ts` deliberately does not import, so the last-window-
  * close decision stays testable without a display.
  */
-import { app, Menu, nativeImage, Tray, type NativeImage } from 'electron'
-import { existsSync } from 'fs'
-import { join } from 'path'
+import { Menu, nativeImage, Tray, type NativeImage } from 'electron'
 
 import { runBackgroundTrayAction, type BackgroundTrayActions, type BackgroundTrayItem } from '../shared/background-mode'
 import type { BackgroundTrayHandle } from './background-presence'
+import { getBundledResourcePath } from './bundled-resources'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 
 // Notification-area icons render at 16 px; the shipped app icon is a 512 px
@@ -20,21 +19,7 @@ const TRAY_ICON_SIZE = 16
  * Packaged builds get it via the `resources/icon.png` extraResources entry.
  */
 export function resolveTrayIconPath(): string | null {
-  return resolveResource('icon.png')
-}
-
-function resolveResource(name: string): string | null {
-  if (app.isPackaged) {
-    const packaged = join(process.resourcesPath, name)
-    return existsSync(packaged) ? packaged : null
-  }
-  const candidates = [
-    join(process.cwd(), 'resources', name),
-    join(app.getAppPath(), 'resources', name),
-    join(__dirname, '..', '..', 'resources', name),
-    join(__dirname, '..', '..', '..', 'resources', name),
-  ]
-  return candidates.find((candidate) => existsSync(candidate)) ?? null
+  return getBundledResourcePath('icon.png')
 }
 
 /**
@@ -44,7 +29,7 @@ function resolveResource(name: string): string | null {
  */
 function trayImage(): NativeImage {
   const mac = process.platform === 'darwin'
-  const path = mac ? resolveResource('menuBarTemplate.png') : resolveTrayIconPath()
+  const path = mac ? getBundledResourcePath('menuBarTemplate.png') : resolveTrayIconPath()
   if (!path) return nativeImage.createEmpty()
   const image = nativeImage.createFromPath(path)
   return mac ? image : image.resize({ width: TRAY_ICON_SIZE, height: TRAY_ICON_SIZE })

@@ -17,7 +17,6 @@ import {
   type GitGraphOptions,
   type GitGraphSnapshot,
   type GitHubOwnerListResult,
-  type GitHubRepoListResult,
   type GitHubTokenStatus,
   type GitHunkRef,
   type GitHunkScope,
@@ -48,8 +47,8 @@ import {
 import { followWindowStudioPush } from './windowStudioPush'
 import { isMachinePath } from '../../../shared/machine-paths'
 import { askStudioOfPaths, followMachinePush } from './paneStudio'
-import { watchWindowStudio, windowStudioState } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
+import { randomId } from '../../../shared/random-id'
 
 // The window's way to git on its Studio's machine: the Studio protocol's
 // `git.*`, `github.*` and `versionControl.*` and their streams, over the
@@ -134,7 +133,6 @@ export type GitApi = {
   getGitHubTokenStatus(): Promise<GitHubTokenStatus>
   setGitHubToken(token: string): Promise<GitHubTokenStatus>
   clearGitHubToken(): Promise<GitHubTokenStatus>
-  listGitHubRepos(): Promise<GitHubRepoListResult>
   cloneRepository(input: RepositoryCloneInput): Promise<RepositoryCloneResult>
   cancelRepositoryClone(cloneId: string): Promise<void>
   createNewProject(input: NewProjectInput): Promise<NewProjectResult>
@@ -147,11 +145,6 @@ export type GitApi = {
 }
 
 const UNSERVED = copy.studio.git.thisCopyOfBuildDogDoes
-
-function randomId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
 
 /** Ask the Studio on the machine the folder is on: the window's own, or an SSH machine's (`paneStudio.ts`). */
 function call<M extends StudioMethod>(
@@ -192,44 +185,25 @@ export const gitApi: GitApi = {
       // connection was down is never heard. Back up, its views are told to
       // read everything again, as the slow sweep tells them.
       const reread = () => tell({ checkoutKey: key, kinds: ['worktree', 'refs'], reason: 'fallback' })
-      let stop: () => void
-      let unwatch: () => void = () => undefined
-      if (isMachinePath(checkoutPath)) {
-        // A checkout on another machine is followed there, by its own Studio,
-        // and its changes are told by the key this window follows it by.
-        stop = followMachinePush({
-          path: checkoutPath,
-          topic: 'git.checkoutChanged',
-          params: { checkoutPath },
-          capability: STUDIO_GIT_CAPABILITY,
-          onPayload: (change) => tell({ ...change, checkoutKey: key }),
-          onReopen: reread,
-        })
-      } else {
-        stop = followWindowStudioPush({
-          topic: 'git.checkoutChanged',
-          params: { checkoutPath: key },
-          capability: STUDIO_GIT_CAPABILITY,
-          onPayload: tell,
-        })
-        const api = typeof window === 'undefined' ? undefined : window.api
-        let down = false
-        if (api)
-          unwatch = watchWindowStudio(api, () => {
-            if (windowStudioState(api) !== 'open') down = true
-            else if (down) {
-              down = false
-              reread()
-            }
+      // A checkout on another machine is followed there, by its own Studio,
+      // and its changes are told by the key this window follows it by.
+      const stop = isMachinePath(checkoutPath)
+        ? followMachinePush({
+            path: checkoutPath,
+            topic: 'git.checkoutChanged',
+            params: { checkoutPath },
+            capability: STUDIO_GIT_CAPABILITY,
+            onPayload: (change) => tell({ ...change, checkoutKey: key }),
+            onReopen: reread,
           })
-      }
-      follow = {
-        listeners,
-        stop: () => {
-          unwatch()
-          stop()
-        },
-      }
+        : followWindowStudioPush({
+            topic: 'git.checkoutChanged',
+            params: { checkoutPath: key },
+            capability: STUDIO_GIT_CAPABILITY,
+            onPayload: tell,
+            onReopen: reread,
+          })
+      follow = { listeners, stop }
       checkoutFollows.set(key, follow)
     }
     follow.listeners.add(cb)
@@ -323,7 +297,6 @@ export const gitApi: GitApi = {
   getGitHubTokenStatus: () => call('github.tokenStatus', {}),
   setGitHubToken: (token) => act('github.setToken', { token }),
   clearGitHubToken: () => act('github.clearToken', {}),
-  listGitHubRepos: () => call('github.listRepos', {}),
   cloneRepository: (input) => act('github.clone', { input }),
   cancelRepositoryClone: async (cloneId) => {
     await act('github.cancelClone', { cloneId })

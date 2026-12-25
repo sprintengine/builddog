@@ -43,6 +43,7 @@ import { machinePolicy } from '../policy/machine-policy'
 import type { AgentInstaller } from './agent-installer'
 import type { AgentRegistry } from './agent-registry'
 import { customAgentStore, type CustomAgentStore } from './custom-agent-store'
+import { errorMessage } from '../../shared/errors'
 
 export type CustomAgentService = {
   list(): Promise<CustomAgentListing[]>
@@ -76,7 +77,6 @@ const OUTPUT_CHARS = 2_000
 const PRINTED_CHARS = 20_000
 
 const words = copy.server.customAgents
-const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 const refused = (message: string, output?: string): CustomAgentSaveResult => ({
   ok: false,
   message,
@@ -196,7 +196,7 @@ export function createCustomAgentService(deps: CustomAgentServiceDeps): CustomAg
       try {
         held = before && input.env.some((entry) => entry.value === undefined) ? await agents.values(before.id) : {}
       } catch (error) {
-        return refused(reason(error))
+        return refused(errorMessage(error))
       }
       for (const { name, value = held[name] } of input.env) {
         if (value === undefined) return refused(words.variableNeedsAValue(name))
@@ -228,7 +228,7 @@ export function createCustomAgentService(deps: CustomAgentServiceDeps): CustomAg
     try {
       await store().put(tried.agent, values)
     } catch (error) {
-      return refused(words.couldNotBeSaved(reason(error)))
+      return refused(words.couldNotBeSaved(errorMessage(error)))
     }
     invalidateCliExecutable(id)
     recordCliDetection(undefined, await detectCli(id))
@@ -327,14 +327,14 @@ export function createCustomAgentService(deps: CustomAgentServiceDeps): CustomAg
         const entries = await deps.registry.read()
         return { agents: entries && entries.map(({ build, ...entry }) => ({ ...entry, installs: build !== null })) }
       } catch (error) {
-        return { agents: null, message: reason(error) }
+        return { agents: null, message: errorMessage(error) }
       }
     },
     install: async (agentId, version) => {
       try {
         return await install(agentId, version)
       } catch (error) {
-        return refused(reason(error))
+        return refused(errorMessage(error))
       } finally {
         sweep()
       }

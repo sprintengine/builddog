@@ -172,7 +172,7 @@ skip it, and it stays in the transcript once it is answered): the card is `Trans
 `src/renderer/src/components/panels/AgentChatView.tsx` and `src/renderer/src/components/panels/agentChat/LaneChatView.tsx`;
 the answered one is `src/renderer/src/components/panels/agentChat/answeredQuestion.tsx`, which reads the answer with
 `packages/conversation-timeline/src/answeredQuestion.ts`, as the phone does
-(`mobile/src/features/conversations/ConversationScreen.tsx`, `questionStepLogic.ts`). Words reach the agent through
+(`mobile/src/features/conversations/TranscriptRow.tsx`, `RequestCard.tsx`, `questionStepLogic.ts`). Words reach the agent through
 `declines` on a send (`src/main/conversation-runtime.ts`). Tests:
 `src/renderer/src/components/panels/agentChat/pendingDock.test.tsx`,
 `src/renderer/src/components/panels/agentChat/answeredQuestion.test.tsx`,
@@ -464,9 +464,10 @@ chats; the row builder, with its presets Condensed, Medium and Verbose): the set
 `src/renderer/src/components/workspace/sidebar/ChatListGroupingMenu.tsx` and Settings ▸ Sidebar
 (`src/renderer/src/components/settings/ChatRowBuilder.tsx`), the page that holds the chat list's own settings. The layout's pieces, presets, validation, the migration
 from the old row style and the lines each row draws are in `src/renderer/src/components/workspace/sidebar/chatRowLayout.ts`;
-the rows draw them in `src/renderer/src/components/workspace/WorkspaceSidebar.tsx` (`WorkspaceRow` and
-`renderRemoteConversationRow`, so a chat on a paired machine gets the same row) with the shared pieces in
-`src/renderer/src/components/workspace/sidebar/rowParts.tsx` (`ProjectLine`, `RowPieces`). The By connection
+the rows draw them in `src/renderer/src/components/workspace/sidebar/WorkspaceRow.tsx` and
+`src/renderer/src/components/workspace/sidebar/RemoteConversationRow.tsx` (so a chat on a paired machine gets the same row) with the shared pieces in
+`src/renderer/src/components/workspace/sidebar/rowParts.tsx` (`ProjectLine`, `RowPieces`) and
+`src/renderer/src/components/workspace/sidebar/rowSeat.tsx`. The By connection
 folds are in `src/renderer/src/components/workspace/sidebar/connectionSections.ts`. The phone's own settings are in
 `mobile/src/features/conversations/chatGrouping.ts`. Tests:
 `src/renderer/src/components/workspace/sidebar/chatRowLayout.test.ts`,
@@ -1138,7 +1139,8 @@ window's button and ⌘O, and the palette's `file.open`): `src/renderer/src/util
 
 **Diff viewer** (a diff in the Diff tab, or in a window of its own): `src/renderer/src/components/auxWindows/DiffViewer.tsx`,
 which shows what a diff source holds (`src/renderer/src/components/auxWindows/diffSource.ts`) and draws only the
-controls that the source offers. Side by side is `src/renderer/src/components/auxWindows/RibbonDiffEditor.tsx`. A
+controls that the source offers. One file's diff is read and drawn by `src/renderer/src/components/auxWindows/DiffBody.tsx`,
+and the files column is `src/renderer/src/components/auxWindows/FilesColumn.tsx`, which the editor window shares. Side by side is `src/renderer/src/components/auxWindows/RibbonDiffEditor.tsx`. A
 checkout here is read through git (`src/renderer/src/components/auxWindows/gitDiffSource.ts`), and a chat's checkout on
 a paired machine is read from that machine (`src/renderer/src/components/auxWindows/pairedDiffSource.ts`). One edit of
 an agent's tool call, opened from the edit's preview in the chat, is read once
@@ -1588,15 +1590,13 @@ draws with its own controls; being built): the design contract
 document it writes into `packages/extension-sdk/components.catalog.json`), the shapes in
 `packages/extension-sdk/src/components/types.ts`, and `visible` in the tree check `tree.ts`. The reader that every
 client runs, `packages/surface-reader/src/` (`reader.ts`, the one module that imports the A2UI package, @a2ui/web_core; the message
-checks and limits in `messages.ts`; the catalogue's functions in `functions.ts`; the basic catalogue mapped onto ours
-in `basic-catalog.ts`). The envelope between a worker and a viewer, with the revision and the action numbers, in
+checks and limits in `messages.ts`; the catalogue's functions in `functions.ts`). The envelope between a worker and a viewer, with the revision and the action numbers, in
 `packages/extension-sdk/src/surfaces/envelope.ts`; the reader's numbered edits and the local behaviour of the
 interactive components (a board's move drawn ahead, overlays opened and closed in the viewer's own data) in
 `reader.ts`. A fake worker that drives a reader with no server: `packages/surface-reader/test/fakeWorker.ts`.
 Tests: `packages/extension-sdk/test/surface-catalog.test.ts`,
 `packages/surface-reader/test/reader.test.ts`, `packages/surface-reader/test/edits.test.ts`,
-`packages/surface-reader/test/local-behaviour.test.ts`, `packages/surface-reader/test/basic-catalog.test.ts` (the
-specification's examples in `packages/surface-reader/test/fixtures/basic-1.0/`),
+`packages/surface-reader/test/local-behaviour.test.ts`,
 `src/renderer/src/components/extensions/components/surfaceReaderView.test.tsx`.
 The wire from the worker to every client: the `surfaces.*` protocol and its limits in
 `packages/studio-protocol/src/surfaces.ts`; the worker's side in `src/server/extensions/workers/worker-entry.ts`,

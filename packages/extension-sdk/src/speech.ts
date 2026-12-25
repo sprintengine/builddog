@@ -24,6 +24,7 @@
 // Pure (no Node APIs, no values imported from index).
 
 import type { ModuleMethodAnswer, ModuleMethodParsed, ModuleMethodRegistration } from './methods.js'
+import { isRecord } from './values.js'
 
 /** The only audio that BuildDog hands a provider: a WAV file of 16 kHz, mono, 16-bit PCM. */
 export const SPEECH_AUDIO_FORMAT = Object.freeze({
@@ -126,9 +127,6 @@ export type SpeechTranscribeContract = {
 
 /** The contract of a `polish` method, for `studio.registerMethods`. */
 export type SpeechPolishContract = { access: 'read'; params: SpeechPolishParams; result: SpeechPolishResult }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** A BCP 47 language tag, as `transcribe` takes it: `en`, `pt-BR`, `zh-Hant-TW`. */
 export const SPEECH_LANGUAGE_RE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/

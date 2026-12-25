@@ -16,8 +16,7 @@ import { windowViewsOf, type SeedRecord } from '../../../utils/windowViews.test-
 
 vi.mock('./FloatingPlayer', () => ({
   FloatingPlayerChrome: () => null,
-  useFloatRect: (_workspaceId: string, tab: WorkspacePaneTab | null) =>
-    tab ? { left: 10, top: 10, width: 320, height: 200 } : null,
+  useFloatRect: (tab: WorkspacePaneTab | null) => (tab ? { left: 10, top: 10, width: 320, height: 200 } : null),
 }))
 vi.mock('./browser/BrowserTab', () => ({ BrowserTab: () => null }))
 // A tab body that mounts is visible by its marker; a popped-out tab's must not

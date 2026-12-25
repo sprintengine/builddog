@@ -5,16 +5,16 @@ import { STUDIO_SURFACE_PANELS_CAPABILITY } from '../../../../../../packages/stu
 import { copy } from '../../../../../shared/copy'
 import { onPanelOpenArgs, takePanelOpenArgs } from '../../../modules/extension-panel-args'
 import { focusWindowChat, openWindowChat, openWindowChatOn, openWindowFile } from '../../../modules/window-tab-focus'
-import type { InternalRendererHost } from '../../../modules/renderer-host'
+import type { RendererHost } from '../../../modules/renderer-host'
 import { holdEnvironmentStudio } from '../../../studio/environmentStudio'
 import { windowStudioClient } from '../../../studio/windowStudioClient'
 import { quoteInChat, showInChat } from '../../panels/agentChat/chatDelivery'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { usePaneChat } from '../../panels/agentChat/paneChat'
 import { useOptionalConfirmDialog } from '../../ui/ConfirmDialog'
-import { createExtensionOpener, type ExtensionOpener } from '../extensionOpener'
+import { createExtensionOpener, openWebThrough, type ExtensionOpener } from '../extensionOpener'
 import { createSurfacePanelSession, type SurfacePanelSession } from './surfacePanelSession'
-import { SurfacePanelView } from './SurfacePanelView'
+import { SurfaceMessage, SurfacePanelView } from './SurfacePanelView'
 
 // A pane tab that shows a surface panel. The panel belongs to the machine
 // that the pane's chat belongs to, as everything beside the chat does: this
@@ -38,7 +38,7 @@ export function SurfacePanelPane({
   workspaceId: string
   paneTabId?: string
   /** The extension's host in this window, when this window's Studio runs it: where a press opens a link or a file. */
-  host?: InternalRendererHost
+  host?: RendererHost
   /** The extension's name, as the question before opening a link gives it; absent, its key. */
   extensionName?: string
 }): ReactElement {
@@ -73,10 +73,7 @@ export function SurfacePanelPane({
       extensionKey,
       extensionName: extensionName ?? extensionKey,
       dialog: () => dialogsRef.current,
-      // A pane whose extension runs on another machine has no host here: the window's own link path opens it.
-      openWeb: async (url) =>
-        host ? (await host.openExternal(url)).ok : ((await window.api?.openExternal?.(url))?.ok ?? false),
-      openMail: (url) => void window.open(url, '_blank', 'noopener,noreferrer'),
+      openWeb: openWebThrough(host),
       signal: closing.signal,
     })
     const openUrl = (url: string): void => void opener.current(url)
@@ -167,7 +164,7 @@ export function SurfacePanelPane({
   if (failure) {
     return (
       <div className="flex h-full items-center justify-center p-[var(--sem-space-lg)]">
-        <p className="max-w-[40ch] text-center text-muted">{failure}</p>
+        <SurfaceMessage>{failure}</SurfaceMessage>
       </div>
     )
   }

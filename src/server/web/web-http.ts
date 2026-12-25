@@ -1,5 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
+import { secretsMatch } from '../../main/automation/tailnet/secret-hash'
+import { isRecord } from '../../shared/records'
+
 // The headers the web listener answers with, and the cookies it reads (phase 9
 // spec, 6.3 and 6.4; decision R20).
 //
@@ -10,7 +13,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 // It replaced the earlier ruling that a `file://` window needed none (owner
 // ruling 2026-09-27).
 
-export type CspInput = {
+type CspInput = {
   /** The origin the page was served from, for `connect-src` (explicit for older WebKit). */
   origin: string
   /** Who may frame the page: nobody, unless it is an embed with registered origins. */
@@ -74,7 +77,7 @@ export const AUTHENTICATED_HEADERS: Readonly<Record<string, string>> = {
 }
 
 /** Every `name=value` pair a request's cookies carry, in order, duplicates kept. */
-export function parseCookies(header: string | undefined): Array<[string, string]> {
+function parseCookies(header: string | undefined): Array<[string, string]> {
   if (!header) return []
   const pairs: Array<[string, string]> = []
   for (const part of header.split(';')) {
@@ -96,11 +99,10 @@ export function cookieValues(request: IncomingMessage, name: string): string[] {
     .filter((value) => value.length > 0 && value.length <= 256)
 }
 
-export type CookieOptions = {
+type CookieOptions = {
   /** Set on HTTPS, and on `http://localhost`, where current browsers accept it. */
   secure: boolean
   maxAgeSeconds?: number
-  path?: string
 }
 
 /** A session-style cookie: `HttpOnly`, `SameSite=Strict`, no `Domain`. */
@@ -108,7 +110,7 @@ export function serializeCookie(name: string, value: string, options: CookieOpti
   // not-copy: The attributes of a Set-Cookie header, which the browser reads and no person does.
   return [
     `${name}=${value}`,
-    `Path=${options.path ?? '/'}`,
+    'Path=/',
     'HttpOnly',
     'SameSite=Strict',
     ...(options.secure ? ['Secure'] : []),
@@ -149,16 +151,38 @@ export function sendText(
   response.end(text)
 }
 
+/**
+ * Whether a request is a program's that read the run file (`studio-server
+ * pair`, `embed` and `mcp-token`): it carries the file's key and, unlike a
+ * page, no `Origin`.
+ */
+export function provesRunFile(request: IncomingMessage, mintKey: string): boolean {
+  const presented = /^Bearer (.+)$/u.exec(request.headers.authorization ?? '')?.[1] ?? ''
+  return request.headers.origin === undefined && secretsMatch(presented, mintKey)
+}
+
+const MAX_JSON_BODY_BYTES = 16 * 1024
+
+/** A small request body as a JSON object; empty when it is too large or is not one, as if nothing was sent. */
+export async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
+  try {
+    const value: unknown = JSON.parse((await readBody(request, MAX_JSON_BODY_BYTES)).toString('utf8'))
+    return isRecord(value) ? value : {}
+  } catch {
+    return {}
+  }
+}
+
 /** Read a small request body, refusing anything larger than `limit` bytes. */
-export function readBody(request: IncomingMessage, limit: number): Promise<Buffer> {
+function readBody(request: IncomingMessage, limit: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = []
     let size = 0
     request.on('data', (chunk: Buffer) => {
       size += chunk.length
       if (size > limit) {
-        // not-copy: Every caller catches this and answers with words of its own.
-        reject(Object.assign(new Error('Request body too large.'), { status: 413 }))
+        // not-copy: The one caller catches this and reads it as an empty body.
+        reject(new Error('Request body too large.'))
         request.destroy()
         return
       }

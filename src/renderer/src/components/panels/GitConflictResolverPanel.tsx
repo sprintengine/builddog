@@ -17,6 +17,7 @@ import { EmptyState, GhostButton, InlineNotice, PanelHeader, PrimaryButton, Sect
 import { useConfirmDialog } from '../ui/ConfirmDialog'
 import { gitApi } from '../../studio/git'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 type ResolverState =
   | { status: 'loading' }
@@ -56,11 +57,6 @@ export default function GitConflictResolverPanel({ repoRoot, filePath, onFinishe
     setState({ status: 'loading' })
 
     const load = async () => {
-      if (typeof gitApi.getGitConflictFile !== 'function') {
-        setState({ status: 'error', message: copy.panels.gitConflictResolverPanel.restartTheAppToEnable })
-        return
-      }
-
       const conflict = await gitApi.getGitConflictFile(repoRoot, filePath)
       if (cancelled) return
       if (!conflict) {
@@ -79,7 +75,7 @@ export default function GitConflictResolverPanel({ repoRoot, filePath, onFinishe
 
     void load().catch((error) => {
       if (cancelled) return
-      setState({ status: 'error', message: error instanceof Error ? error.message : String(error) })
+      setState({ status: 'error', message: errorMessage(error) })
     })
 
     return () => {
@@ -136,7 +132,7 @@ export default function GitConflictResolverPanel({ repoRoot, filePath, onFinishe
           ? {
               ...current,
               saving: false,
-              message: error instanceof Error ? error.message : String(error),
+              message: errorMessage(error),
             }
           : current,
       )

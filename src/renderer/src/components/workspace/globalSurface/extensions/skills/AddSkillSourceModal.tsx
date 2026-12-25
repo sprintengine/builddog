@@ -36,6 +36,7 @@ import { addedRepoKeys } from './discoverModel'
 import { SkillsDiscover } from './SkillsDiscover'
 import { pluralSkills } from './skillsSurfaceModel'
 import { isImeKey } from '../../../../../utils/imeKey'
+import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { copy as appCopy } from '../../../../../../../shared/copy'
 
@@ -81,7 +82,7 @@ export function AddSkillSourceModal({
   addedRepos?: readonly string[]
   onClose: () => void
   /** A source landed in the list; the surface reloads and opens it. */
-  onAdded: (source: SkillSource) => void
+  onAdded: (source: SkillSource, scan: ScanResult) => void
   /** The just-added source was removed again. */
   onRemoved: () => void
   /** Discover's code search needs a GitHub token, which is set in Settings. */
@@ -104,13 +105,6 @@ export function AddSkillSourceModal({
   const scan = async (): Promise<void> => {
     const value = repo.trim()
     if (value.length === 0) return
-    if (typeof agentSkillsApi.skillsAddSource !== 'function') {
-      setPhase({
-        kind: 'failed',
-        message: appCopy.workspace.globalSurface.extensions.skills.addSkillSourceModal.restartTheAppToUse,
-      })
-      return
-    }
     setPhase({ kind: 'scanning' })
     try {
       // `replace` re-scans a repository already in the list rather than
@@ -126,14 +120,13 @@ export function AddSkillSourceModal({
         scan: result.scan,
         mergedIntoBuiltin: result.mergedIntoBuiltin === true,
       })
-      onAdded(result.source)
+      onAdded(result.source, result.scan)
     } catch (error) {
-      setPhase({ kind: 'failed', message: error instanceof Error ? error.message : String(error) })
+      setPhase({ kind: 'failed', message: errorMessage(error) })
     }
   }
 
   const remove = async (sourceId: string): Promise<void> => {
-    if (typeof agentSkillsApi.skillsRemoveSource !== 'function') return
     setRemoving(true)
     const result = await agentSkillsApi.skillsRemoveSource({ sourceId })
     setRemoving(false)

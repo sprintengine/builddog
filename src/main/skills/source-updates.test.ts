@@ -279,3 +279,31 @@ test('source-updates', async () => {
 
   await suiteRun
 })
+
+test('a source removed or synced while a check is asking about it is not written back as it was', async () => {
+  const store = createSkillSourceStore(await mkdtemp(join(tmpdir(), 'builddog-source-updates-race-')))
+  const added = (name: string, commitSha: string): SkillSource => ({
+    id: `github:acme/${name}`,
+    kind: 'github',
+    name,
+    repo: `acme/${name}`,
+    monogram: 'AC',
+    blurb: '',
+    commitSha,
+    scannedAt: '2026-09-05T09:00:00Z',
+  })
+  await store.putSource(added('removed', 'old'), null)
+  await store.putSource(added('synced', 'old'), null)
+  const result = await createSourceUpdateChecker({
+    store,
+    resolveToken: async () => '',
+    resolveHead: async (asked) => {
+      if (asked.id === 'github:acme/removed') await store.removeSource(asked.id)
+      if (asked.id === 'github:acme/synced') await store.putSource(added('synced', 'new'), null)
+      return 'new'
+    },
+  }).check()
+  assert.equal(await store.getSource('github:acme/removed'), null, 'the removed source stays removed')
+  assert.equal((await store.getSource('github:acme/synced'))?.commitSha, 'new', 'the sync is kept')
+  assert.ok(!result.newlyChanged.includes('github:acme/synced'), 'a source just synced has no update')
+})

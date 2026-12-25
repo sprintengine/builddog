@@ -124,7 +124,7 @@ function harness() {
             readDesktopSnapshot: async () => {
               reads.snapshot++;
               await tick();
-              return { ok: true, data: { webTargets: [], canReadPullRequests: false } };
+              return { ok: true, data: { webTargets: [] } };
             },
           };
         }
@@ -143,7 +143,6 @@ function harness() {
     onRenameSession: noop,
     onSessionConnected: noop,
     onSessionRevoked: noop,
-    onDisconnect: noop,
     children: null,
   };
   const render = () => {
@@ -219,5 +218,5 @@ test("a screen that draws from the snapshot has it read at once, again on foregr
   await tick();
   h.render();
   assert.equal(h.reads.snapshot, 2, "nothing once it has closed");
-  assert.equal(h.render().snapshotState, "ready", "what was read stays");
+  assert.deepEqual(h.render().snapshot, { webTargets: [] }, "what was read stays");
 });

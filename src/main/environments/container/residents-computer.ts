@@ -9,6 +9,7 @@ import type { StudioClient } from '../../../../packages/client-runtime/src/publi
 import { isResidentsContainer, type ContainerHost, type SavedContainer } from '../../../shared/containers'
 import { copy } from '../../../shared/copy'
 import { DEFAULT_SSH_ENVIRONMENT_SETTINGS, type SavedSshEnvironment } from '../../../shared/ssh-environments'
+import { errorMessage } from '../../../shared/errors'
 import type { ContainerImage } from './container-image'
 import type { ContainerMachines } from './container-machines'
 import { removalOutcome } from './container-scripts'
@@ -152,7 +153,7 @@ export class ResidentsComputer {
   private checkLater(): void {
     const timer = setTimeout(() => {
       void this.check()
-        .catch((error: unknown) => this.log(`The agents' computer was not looked at: ${words(error)}`))
+        .catch((error: unknown) => this.log(`The agents' computer was not looked at: ${errorMessage(error)}`))
         .finally(() => {
           // `end()` may have been called meanwhile.
           if (this.timer === timer) this.checkLater()
@@ -173,7 +174,7 @@ export class ResidentsComputer {
     this.lastUsed = this.now()
     this.stopAsked = false
     const waking = this.wake()
-      .catch((error: unknown) => ({ ok: false as const, message: words(error) }))
+      .catch((error: unknown) => ({ ok: false as const, message: errorMessage(error) }))
       .then(async (woken): Promise<ResidentsWake> => {
         this.phase = null
         this.steps = []
@@ -358,7 +359,7 @@ export class ResidentsComputer {
     if (!saved || saved.container.stopped || saved.container.provisioning || this.waking || this.removing) return
     if (this.deps.availability() !== 'on') return void (await this.stop())
     const working = await this.working(saved.id).catch((error: unknown) => {
-      this.log(`Could not tell whether the agents' computer rests: ${words(error)}`)
+      this.log(`Could not tell whether the agents' computer rests: ${errorMessage(error)}`)
       return null
     })
     if (working === null) return
@@ -403,7 +404,7 @@ export class ResidentsComputer {
       timer = setTimeout(() => reject(new Error('it took too long')), this.timing.closeBrowserMs)
     })
     await Promise.race([owner.request('computer.close', { commandId: randomUUID() }), late]).catch((error: unknown) =>
-      this.log(`The agents' browser was not closed before their computer stopped: ${words(error)}`),
+      this.log(`The agents' browser was not closed before their computer stopped: ${errorMessage(error)}`),
     )
     clearTimeout(timer)
   }
@@ -439,7 +440,7 @@ export class ResidentsComputer {
         }
       return this.deps.machines.forget(id, { recordOnly: true, residents: true })
     })()
-      .catch((error: unknown) => ({ ok: false as const, message: words(error) }))
+      .catch((error: unknown) => ({ ok: false as const, message: errorMessage(error) }))
       .finally(() => {
         this.removing = null
         this.problem = null
@@ -447,8 +448,4 @@ export class ResidentsComputer {
       })
     return this.removing
   }
-}
-
-function words(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

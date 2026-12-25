@@ -9,5 +9,3 @@ export type { SurfaceReader, SurfaceReaderOptions, SurfaceReceived, SurfaceView 
 export type { SurfaceChatQuote, SurfaceChatTarget, SurfaceFileTarget } from './functions.js'
 export { SURFACE_MESSAGE_LIMITS } from './messages.js'
 export type { SurfaceActionMessage, SurfaceApplied, SurfaceServerMessage } from './messages.js'
-export { BASIC_CATALOG_ID, createBasicCatalogTranslator, translateBasicComponent } from './basic-catalog.js'
-export type { BasicCatalogCopy } from './basic-catalog.js'

@@ -78,7 +78,7 @@ export function ConversationFileDiffScreen({
   const { dir, name } = splitPath(path);
   const counts = file ? (
     file.binary ? (
-      "binary"
+      copy.phone.conversations.conversationChangesScreen.binary
     ) : (
       <LineCounts added={file.addedLines} removed={file.removedLines} />
     )

@@ -3,6 +3,7 @@ import {
   CONVERSATION_MODELS_CAPABILITY,
   CONVERSATION_PERMISSION_MODES_CAPABILITY,
 } from './index.js'
+import { integer, record } from './wireValues.js'
 
 // What a client and a desktop say about themselves before relying on anything
 // the first version of the lane did not have.
@@ -367,16 +368,14 @@ export type ConversationHelloAnswer = {
 
 /** The contract a welcome names, or null when it is not one. */
 export function parseConversationHelloAnswer(value: unknown): ConversationHelloAnswer | null {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return null
-  const answer = value as Record<string, unknown>
-  const version = (field: unknown): field is number =>
-    typeof field === 'number' && Number.isSafeInteger(field) && field >= 1
-  if (!version(answer.protocolVersion) || !version(answer.minProtocolVersion)) return null
-  if (!Array.isArray(answer.capabilities)) return null
+  if (!record(value)) return null
+  const version = (field: unknown): field is number => integer(field) && field >= 1
+  if (!version(value.protocolVersion) || !version(value.minProtocolVersion)) return null
+  if (!Array.isArray(value.capabilities)) return null
   return {
-    protocolVersion: answer.protocolVersion,
-    minProtocolVersion: answer.minProtocolVersion,
-    capabilities: answer.capabilities.filter(
+    protocolVersion: value.protocolVersion,
+    minProtocolVersion: value.minProtocolVersion,
+    capabilities: value.capabilities.filter(
       (name): name is string => typeof name === 'string' && CAPABILITY_NAME.test(name),
     ),
   }

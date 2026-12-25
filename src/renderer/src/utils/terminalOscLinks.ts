@@ -3,6 +3,7 @@ import type { IBufferRange, ILinkHandler } from '@xterm/xterm'
 import { normalizePath } from './paths'
 import { hostPlatform } from '../clientCapabilities'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 /**
  * What a terminal is allowed to do with a URI a program printed at it.
@@ -241,10 +242,7 @@ export function createTerminalOscLinkHandler({
           }
           await onActivateFile({ resolvedPath: target.path, isDirectory: info.isDirectory }, anchor)
         } catch (error) {
-          onOpenError?.(
-            error instanceof Error ? error.message : copy.utils.terminalOscLinks.couldNotOpenTerminalLink,
-            anchor,
-          )
+          onOpenError?.(errorMessage(error, copy.utils.terminalOscLinks.couldNotOpenTerminalLink), anchor)
         }
       })()
     },

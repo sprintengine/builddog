@@ -1,13 +1,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-import { BrowserWindow, session as electronSession, type Session } from 'electron'
-
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
 import type { StudioExtensionCallAnswer } from '../../../packages/studio-protocol/src/public'
 import { EXTENSION_FRAME_EVENTS, EXTENSION_FRAME_PROTOCOL } from '../../shared/extension-frames'
 import { isRecord } from '../../shared/modules/mcp-tools'
-import { refusesFrameNavigation } from '../privileged-window-navigation'
+import { copy } from '../../shared/copy'
+import type { ExtensionShotInput, ExtensionShotResult } from '../automation/extension-shot-tool'
+import { openSealedOffscreenWindow } from '../visual/sealed-offscreen-window'
+import { errorMessage } from '../../shared/errors'
 
 // `visual.extension_shot`: a picture of one of an extension's surfaces (a
 // panel, a door, a settings section) as Studio draws it, for its author and
@@ -15,35 +16,20 @@ import { refusesFrameNavigation } from '../privileged-window-navigation'
 //
 // The surface's own frame document, the one every client draws
 // (`extension.frame`), is loaded in a hidden window of this app, sealed as
-// the visual preview's is: no Node, no preload, a session of its own that
+// the visual preview's is (visual/sealed-offscreen-window.ts), whose session
 // refuses every request but the document and the blobs its modules load from,
-// no pop-ups, no navigation, offscreen and destroyed after the capture. Its
-// host calls reach the Studio as this desktop's shell (`extension.call`), so
-// it shows what the extension reads now; a call the window itself would carry
-// out (a toast, a drafted chat) is answered without doing it. The capture
-// waits for the surface to say it is ready (`studio.ready()`) and its calls
-// to be answered, at most `settleMs`.
+// and destroyed after the capture. Its host calls reach the Studio as this
+// desktop's shell (`extension.call`), so it shows what the extension reads
+// now; a call the window itself would carry out (a toast, a drafted chat) is
+// answered without doing it. The capture waits for the surface to say it is
+// ready (`studio.ready()`) and its calls to be answered, at most `settleMs`.
 //
 // A surface panel (`ui: "surface"`) has no frame, so it is not pictured here.
 
-const PARTITION = 'extension-shot'
 const MAX_DOCUMENT_BYTES = 1.5 * 1024 * 1024
 const DEFAULT_SETTLE_MS = 8_000
 // Requests out of the frame, and answers in: console lines carrying this mark.
 const OUT = '__se_shot__'
-
-let sealedSession: Session | null = null
-function shotSession(): Session {
-  if (sealedSession) return sealedSession
-  const session = electronSession.fromPartition(PARTITION, { cache: false })
-  session.webRequest.onBeforeRequest((details, callback) =>
-    callback({ cancel: !/^(?:data|about|blob):/iu.test(details.url) }),
-  )
-  session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
-  session.setPermissionCheckHandler(() => false)
-  sealedSession = session
-  return session
-}
 
 /** What stands in for the window around the frame: it says hello, carries calls out and answers back. */
 function hostShim(hello: { theme: { colorScheme: 'light' | 'dark' }; workspaceId?: string }): string {
@@ -66,9 +52,6 @@ export type ExtensionShotDeps = {
   /** The desktop shell's connection to its Studio, once it has one. */
   client: () => StudioClient | null
 }
-
-import type { ExtensionShotInput, ExtensionShotResult } from '../automation/extension-shot-tool'
-import { copy } from '../../shared/copy'
 
 function commandId(): string {
   return `extension-shot-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
@@ -93,33 +76,13 @@ export async function shootExtensionSurface(
   })
   if (Buffer.byteLength(document.html, 'utf8') > MAX_DOCUMENT_BYTES)
     throw new Error(copy.main.extensionFrames.extensionShot.theSurfacesDocumentIsToo)
-  const window = new BrowserWindow({
-    show: false,
+  const window = openSealedOffscreenWindow({
+    partition: 'extension-shot',
+    allowed: /^(?:data|about|blob):/iu,
     width: input.width,
     height: input.height,
-    useContentSize: true,
-    paintWhenInitiallyHidden: true,
-    focusable: false,
-    skipTaskbar: true,
-    webPreferences: {
-      offscreen: true,
-      sandbox: true,
-      nodeIntegration: false,
-      contextIsolation: true,
-      javascript: true,
-      session: shotSession(),
-      backgroundThrottling: false,
-      spellcheck: false,
-    },
   })
   const contents = window.webContents
-  contents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  contents.on('will-navigate', (event) => event.preventDefault())
-  contents.on('will-frame-navigate', (details) => {
-    if (refusesFrameNavigation(details)) details.preventDefault()
-  })
-  contents.on('will-attach-webview', (event) => event.preventDefault())
-  contents.setAudioMuted(true)
   const errors: string[] = []
   let pending = 0
   let ready = false
@@ -149,7 +112,7 @@ export async function shootExtensionSurface(
       answer({
         kind: 'res',
         id,
-        error: { code: 'unavailable', message: error instanceof Error ? error.message : String(error) },
+        error: { code: 'unavailable', message: errorMessage(error) },
       })
     } finally {
       pending -= 1

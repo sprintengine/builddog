@@ -14,6 +14,7 @@ import type {
   McpServerSource,
   McpServerSourceRef,
 } from '../electron-api'
+import { isRecord } from '../records'
 
 export type McpServerNormalizationOptions = {
   clients?: McpClientTarget[]
@@ -32,7 +33,7 @@ export function normalizeMcpServerConfig(
   value: unknown,
   options: McpServerNormalizationOptions = {},
 ): McpServerConfig | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  if (!isRecord(value)) return null
   const candidate = value as Partial<McpServerConfig>
   return normalizeServer({
     ...candidate,
@@ -93,7 +94,7 @@ export function normalizeServer(server: McpServerConfig): McpServerConfig | null
  * commit to pin, and that is not a reason to disown the entry.
  */
 export function normalizeMcpSourceRef(value: unknown): McpServerSourceRef | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  if (!isRecord(value)) return undefined
   const candidate = value as Partial<McpServerSourceRef>
   const sourceId = typeof candidate.sourceId === 'string' ? candidate.sourceId.trim() : ''
   const itemId = typeof candidate.itemId === 'string' ? candidate.itemId.trim() : ''

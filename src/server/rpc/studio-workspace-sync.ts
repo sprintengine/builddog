@@ -1,12 +1,6 @@
-import type {
-  StudioGrant,
-  StudioHandlerOf,
-  StudioWorkspaceSyncMethod,
-  StudioWorkspaceSyncMethodMap,
-} from '../../../packages/studio-protocol/src/public'
-import type { StudioRequestContext } from './studio-rpc-types'
+import type { StudioWorkspaceSyncMethodMap } from '../../../packages/studio-protocol/src/public'
 import type { StudioWorkspaceSync } from '../workspaces/studio-workspace-sync'
-import { copy } from '../../shared/copy'
+import { familyOf, type FamilyHandlers, type KeepAnswer } from './studio-rpc-answers'
 
 // The router's answers to the desktop's own windows' registry methods, once it
 // has held the grant (an owner's alone). A change is carried out once per
@@ -17,69 +11,40 @@ import { copy } from '../../shared/copy'
 // applied, as the web build's stand-ins did. Every owner's client names any
 // folder and starts a chat with no project, wherever it connects from.
 
-type Asking = { grant: StudioGrant; context: StudioRequestContext }
-
-export type StudioWorkspaceSyncHandlers<A extends Asking = Asking> = {
-  readonly [M in StudioWorkspaceSyncMethod]: StudioHandlerOf<StudioWorkspaceSyncMethodMap[M], A>
-}
-
-type Answer<R> =
-  { ok: true; result: R } | { ok: false; error: { code: 'invalid_params' | 'unavailable'; message: string } }
-
-export type StudioWorkspaceSyncHandlerOptions<A extends Asking = Asking> = {
-  /** The registry; without it every method is answered `unavailable`. */
-  sync?: StudioWorkspaceSync
-  /** The first answer to a method's command id, for every retry of it; new work otherwise. */
-  kept<R>(
-    method: StudioWorkspaceSyncMethod,
-    asking: A,
-    commandId: string,
-    work: () => Promise<Answer<R>>,
-  ): Promise<Answer<R> | { ok: false; error: { code: 'unavailable'; message: string } }>
-}
-
-const unserved = (method: StudioWorkspaceSyncMethod) =>
-  ({
-    ok: false,
-    error: { code: 'unavailable', message: copy.server.rpc.studioWorkspaceSync.thisBuildDogDoesNotServe(method) },
-  }) as const
-const ok = <R>(result: R): Answer<R> => ({ ok: true, result })
-
-export function createStudioWorkspaceSyncHandlers<A extends Asking>(
-  options: StudioWorkspaceSyncHandlerOptions<A>,
-): StudioWorkspaceSyncHandlers<A> {
-  const { sync } = options
-  const write = <R>(method: StudioWorkspaceSyncMethod, asking: A, commandId: string, work: () => Promise<Answer<R>>) =>
-    sync ? options.kept(method, asking, commandId, work) : Promise.resolve(unserved(method))
+export function createStudioWorkspaceSyncHandlers(
+  sync: StudioWorkspaceSync | undefined,
+  kept: KeepAnswer,
+): FamilyHandlers<StudioWorkspaceSyncMethodMap> {
+  const { read, command } = familyOf(() => sync, kept)
   return {
-    'workspaceSync.snapshot': async () => (sync ? ok(sync.snapshot()) : unserved('workspaceSync.snapshot')),
-    'workspaceSync.eventsAfter': async ({ sequence }) =>
-      sync ? ok({ events: sync.eventsAfter(sequence) }) : unserved('workspaceSync.eventsAfter'),
-    'workspaceSync.dispatch': ({ commandId, windowId, command }, asking) =>
-      write('workspaceSync.dispatch', asking, commandId, async () => ok(await sync!.dispatch(command, windowId))),
+    'workspaceSync.snapshot': () => read('workspaceSync.snapshot', (registry) => registry.snapshot()),
+    'workspaceSync.eventsAfter': ({ sequence }) =>
+      read('workspaceSync.eventsAfter', (registry) => ({ events: registry.eventsAfter(sequence) })),
+    'workspaceSync.dispatch': ({ commandId, windowId, command: change }, asking) =>
+      command('workspaceSync.dispatch', asking, commandId, (registry) => registry.dispatch(change, windowId)),
     'workspaceSync.setSettledChatsSettings': ({ commandId, settings }, asking) =>
-      write('workspaceSync.setSettledChatsSettings', asking, commandId, async () => {
-        if (!asking.context.browser) sync!.setSettledChatsSettings(settings)
-        return ok({})
+      command('workspaceSync.setSettledChatsSettings', asking, commandId, (registry) => {
+        if (!asking.context.browser) registry.setSettledChatsSettings(settings)
+        return {}
       }),
     'workspaceSync.setModuleRunStates': ({ commandId, states }, asking) =>
-      write('workspaceSync.setModuleRunStates', asking, commandId, async () => {
-        if (!asking.context.browser) sync!.setModuleRunStates(states)
-        return ok({})
+      command('workspaceSync.setModuleRunStates', asking, commandId, (registry) => {
+        if (!asking.context.browser) registry.setModuleRunStates(states)
+        return {}
       }),
     'workspaceSync.setShownChats': ({ commandId, desktop, workspaceIds }, asking) =>
-      write('workspaceSync.setShownChats', asking, commandId, async () => {
-        sync!.setShownChats(desktop, workspaceIds)
-        return ok({})
+      command('workspaceSync.setShownChats', asking, commandId, (registry) => {
+        registry.setShownChats(desktop, workspaceIds)
+        return {}
       }),
-    'workspaceBackup.read': async () => (sync ? ok(await sync.backupRead()) : unserved('workspaceBackup.read')),
+    'workspaceBackup.read': () => read('workspaceBackup.read', (registry) => registry.backupRead()),
     'workspaceBackup.write': ({ commandId, payload }, asking) =>
-      write('workspaceBackup.write', asking, commandId, async () => ok(await sync!.backupWrite(payload))),
-    'projectlessChats.root': async () =>
-      sync ? ok({ path: await sync.projectlessRoot() }) : unserved('projectlessChats.root'),
+      command('workspaceBackup.write', asking, commandId, (registry) => registry.backupWrite(payload)),
+    'projectlessChats.root': () =>
+      read('projectlessChats.root', async (registry) => ({ path: await registry.projectlessRoot() })),
     'projectlessChats.createFolder': ({ commandId, prompt }, asking) =>
-      write('projectlessChats.createFolder', asking, commandId, async () =>
-        ok({ path: await sync!.createProjectlessFolder(prompt ?? null) }),
-      ),
+      command('projectlessChats.createFolder', asking, commandId, async (registry) => ({
+        path: await registry.createProjectlessFolder(prompt ?? null),
+      })),
   }
 }

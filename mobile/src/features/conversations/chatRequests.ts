@@ -6,7 +6,7 @@
 
 import type { LiveConversationKey } from "./liveConversation";
 
-export type ChatRequest =
+type ChatRequest =
   /** Go to something in the chat, by the id that the activity service gives it. */
   | { kind: "item"; item: string }
   /** Put this text as a quote in the message box, beside what the person typed. */

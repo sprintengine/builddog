@@ -8,6 +8,8 @@
 // The functions see the data model through `FunctionScope`, so that this
 // module does not depend on the A2UI reader.
 
+import { PATTERN_LIMITS, patternCost, readPattern } from './patterns.js'
+
 /** The data model, as a function sees it from where it is called (a template's item, or the root). */
 export type FunctionScope = {
   /** The absolute JSON Pointer of a path, which may be relative to the item. */
@@ -52,8 +54,6 @@ export type FunctionHost = {
   /** Asks the client to put a quote in a chat's message box, in the workspace named or the surface's. */
   quoteInChat(quote: SurfaceChatQuote): void
 }
-
-import { PATTERN_LIMITS, patternCost, readPattern } from './patterns.js'
 
 type Args = Record<string, unknown>
 export type SurfaceFunction = (args: Args, scope: FunctionScope) => unknown
@@ -170,13 +170,6 @@ const DATE_PATTERN_LIMITS = { maxLength: 64, maxTokens: 32 } as const
 /** One formatter for each set of options: a pattern's tokens share them, and so does every item. */
 type DateFormatters = (options: Intl.DateTimeFormatOptions) => Intl.DateTimeFormat
 
-function dateFormatters(host: FunctionHost): DateFormatters {
-  return cachedBy(
-    (options: Intl.DateTimeFormatOptions) =>
-      new Intl.DateTimeFormat(host.locale, { ...options, ...(host.timeZone ? { timeZone: host.timeZone } : {}) }),
-  )
-}
-
 function formatDate(value: unknown, pattern: string, formatters: DateFormatters, scope: FunctionScope): string {
   const date = typeof value === 'number' || typeof value === 'string' ? new Date(value) : null
   if (!date || Number.isNaN(date.getTime())) return ''
@@ -223,7 +216,6 @@ function formatDate(value: unknown, pattern: string, formatters: DateFormatters,
     .join('')
 }
 
-/** The catalogue's functions, bound to one viewer's host. */
 /** The patterns that a reader has compiled, each one read once; a pattern outside the subset is null. */
 function compiledPatterns(): (pattern: string) => { expression: RegExp; bounds: number[] } | null {
   const compiled = new Map<string, { expression: RegExp; bounds: number[] } | null>()
@@ -238,8 +230,12 @@ function compiledPatterns(): (pattern: string) => { expression: RegExp; bounds: 
   }
 }
 
+/** The catalogue's functions, bound to one viewer's host. */
 export function createSurfaceFunctions(host: FunctionHost): Readonly<Record<string, SurfaceFunction>> {
-  const formatters = dateFormatters(host)
+  const formatters: DateFormatters = cachedBy(
+    (options) =>
+      new Intl.DateTimeFormat(host.locale, { ...options, ...(host.timeZone ? { timeZone: host.timeZone } : {}) }),
+  )
   const numberFormat = cachedBy((options: Intl.NumberFormatOptions) => new Intl.NumberFormat(host.locale, options))
   let pluralRules: Intl.PluralRules | null = null
   const patterns = compiledPatterns()

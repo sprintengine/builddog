@@ -6,34 +6,19 @@
 
 import { parentPort } from 'node:worker_threads'
 
+import { errorMessage } from '../../shared/errors'
 import { runUsageScan, type UsageCacheEntry, type UsageScanRoots } from './usage-scan'
 
-export type UsageScanWorkerRequest =
-  | {
-      type: 'scan'
-      roots: UsageScanRoots
-      previous: Record<string, string>
-      part?: { index: number; count: number }
-      known?: Record<string, UsageCacheEntry>
-    }
-  | { type: 'stop' }
+export type UsageScanWorkerRequest = {
+  roots: UsageScanRoots
+  previous: Record<string, string>
+  part?: { index: number; count: number }
+  known?: Record<string, UsageCacheEntry>
+}
 
-let stopping = false
-
-parentPort?.on('message', (message: UsageScanWorkerRequest) => {
+parentPort?.on('message', ({ roots, previous, part, known }: UsageScanWorkerRequest) => {
   const port = parentPort!
-  if (message.type === 'stop') {
-    stopping = true
-    return
-  }
-  void runUsageScan(message.roots, message.previous, {
-    onEntry: (entry) => port.postMessage({ type: 'entry', entry }),
-    shouldStop: () => stopping,
-    ...(message.part ? { part: message.part } : {}),
-    ...(message.known ? { known: message.known } : {}),
-  })
+  void runUsageScan(roots, previous, { onEntry: (entry) => port.postMessage({ type: 'entry', entry }), part, known })
     .then((result) => port.postMessage({ type: 'done', result }))
-    .catch((error: unknown) =>
-      port.postMessage({ type: 'error', message: error instanceof Error ? error.message : String(error) }),
-    )
+    .catch((error: unknown) => port.postMessage({ type: 'error', message: errorMessage(error) }))
 })

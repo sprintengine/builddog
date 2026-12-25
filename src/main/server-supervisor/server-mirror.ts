@@ -1,4 +1,4 @@
-import { ControlRpcError, type ControlRpc } from '../../server/bootstrap/control-rpc'
+import type { ControlRpc } from '../../server/bootstrap/control-rpc'
 import {
   SERVER_EVENTS,
   SERVER_METHODS,
@@ -10,269 +10,135 @@ import {
   emptyAgentLaunchSettings,
   type AgentLaunchSettings,
   type AgentLaunchSettingsRecord,
-  type AgentLaunchSettingsSnapshot,
 } from '../../shared/launch-settings'
-import {
-  agentPatchForWire,
-  type WorkspaceSyncEvent,
-  type WorkspaceSyncSnapshot,
-  type WorkspaceSyncState,
-} from '../../shared/workspace-sync'
-import type { WorkspaceRegistryRecord } from '../../shared/workspace-registry'
-import type { AgentState } from '../../shared/agent-state'
+import type { WorkspaceSyncEvent, WorkspaceSyncSnapshot } from '../../shared/workspace-sync'
 import type { MeshConnection, MeshMachineReachability } from '../../shared/tailnet-mesh'
 
 // The shell's read-only copy of what the Studio server owns and the shell
 // reads synchronously (phase 6 spec, section 5): the workspace registry, the
-// launch settings, and the desktops the server's mesh is paired with. A terminal launch, the agent registration, the plugin
-// pass over every workspace and the tours all ask these at once,
-// in the middle of their own work; out of process the answer has to be here
-// already. The server pushes each change as it is accepted, and the mirror
-// starts over from a fresh snapshot after every server restart.
+// launch settings, and the desktops the server's mesh is paired with. A
+// terminal launch, the plugin pass over every workspace and the tours all ask
+// these in the middle of their own work, so the answer has to be here already.
+// The server pushes each change as it is accepted, and the mirror starts over
+// from a fresh snapshot after every server restart.
 //
-// Writes are asynchronous calls: an agent record a terminal launch writes is
-// sent and answered optimistically, the way a window's own write is. One the
-// server could not take (it is starting, restarting, or not yet serving) is
-// held, in order, and sent before the next snapshot is read, so a terminal
-// agent started while the server was away keeps its row.
-//
-// The proxies have the shapes the in-process services have, for the members
-// the shell uses, so the shell's composition does not branch on every read.
+// Reads only: the server writes its own records.
 
 export type ServerStateMirror = {
   /** Load a fresh snapshot (the first `ready`, and every restart's). */
   load(): Promise<void>
   /** Resolves once a snapshot has arrived. */
   whenLoaded(): Promise<void>
-  readonly registry: MirrorRegistry
-  readonly workspaceSync: MirrorWorkspaceSync
-  readonly launchSettings: MirrorLaunchSettings
-  readonly meshConnections: MirrorMeshConnections
-  readonly meshReachability: MirrorMeshReachability
+  readonly workspaceSync: {
+    getSnapshot(): WorkspaceSyncSnapshot
+    subscribeEvents(listener: (event: WorkspaceSyncEvent) => void): () => void
+  }
+  readonly launchSettings: {
+    get(): AgentLaunchSettings
+    subscribe(listener: (record: AgentLaunchSettingsRecord) => void): () => void
+  }
+  /** The paired desktops, without credentials, as the environment registry reads them. */
+  readonly meshConnections: {
+    list(): MeshConnection[]
+    onChanged(listener: () => void): () => void
+  }
+  /** Whether each paired desktop answers, as the environment registry reads their connections. */
+  readonly meshReachability: {
+    list(): MeshMachineReachability[]
+    onChanged(listener: () => void): () => void
+  }
 }
 
-/** Whether each paired desktop answers, as the environment registry reads their connections. */
-export type MirrorMeshReachability = {
-  list(): MeshMachineReachability[]
-  onChanged(listener: () => void): () => void
-}
-
-/** The paired desktops, without credentials, as the environment registry reads them. */
-export type MirrorMeshConnections = {
-  list(): MeshConnection[]
-  onChanged(listener: () => void): () => void
-}
-
-export type MirrorRegistry = {
-  getState(): WorkspaceSyncState
-  getRecords(): WorkspaceRegistryRecord[]
-  getRecord(workspaceId: string): WorkspaceRegistryRecord | null
-  subscribe(listener: (state: WorkspaceSyncState) => void): () => void
-}
-
-export type MirrorWorkspaceSync = {
-  getSnapshot(): WorkspaceSyncSnapshot
-  subscribeEvents(listener: (event: WorkspaceSyncEvent) => void): () => void
-  updateWorkspaceAgent(
-    workspaceId: string,
-    agentId: string,
-    patch: unknown,
-    actor: string,
-    stamp?: number,
-  ): { ok: true } | { ok: false; reason: string; message: string }
-  /** The server flushes its own registry; nothing is held here. */
-  flush(): Promise<void>
-}
-
-export type MirrorLaunchSettings = {
-  get(): AgentLaunchSettings
-  getRecord(): AgentLaunchSettingsRecord | null
-  getSnapshot(): Promise<AgentLaunchSettingsSnapshot>
-  subscribe(listener: (record: AgentLaunchSettingsRecord) => void): () => void
-}
-
-const EMPTY_STATE: WorkspaceSyncState = {
-  workspaces: [],
-  chatViews: [],
-  activeChat: null,
-  workspaceWindows: [],
-  primaryWorkspaceWindowId: 'primary',
-  lastAppliedWorkspaceSyncSequence: 0,
+const EMPTY_SNAPSHOT: WorkspaceSyncSnapshot = {
+  sequence: 0,
+  state: {
+    workspaces: [],
+    chatViews: [],
+    activeChat: null,
+    workspaceWindows: [],
+    primaryWorkspaceWindowId: 'primary',
+  },
 }
 
 export function createServerStateMirror(deps: {
   rpc: Pick<ControlRpc, 'call' | 'on'>
   log?: (line: string) => void
 }): ServerStateMirror {
-  let registryView: ServerMirrorRegistry = {
-    state: EMPTY_STATE,
-    snapshot: { sequence: 0, state: stripSequence(EMPTY_STATE) },
-  }
+  let snapshot = EMPTY_SNAPSHOT
   let launch: ServerMirrorLaunchSettings = { settings: emptyAgentLaunchSettings(), record: null }
-  const registryListeners = new Set<(state: WorkspaceSyncState) => void>()
-  const eventListeners = new Set<(event: WorkspaceSyncEvent) => void>()
-  const launchListeners = new Set<(record: AgentLaunchSettingsRecord) => void>()
   let meshConnections: MeshConnection[] = []
-  const meshListeners = new Set<() => void>()
   let meshReachability: MeshMachineReachability[] = []
-  const reachabilityListeners = new Set<() => void>()
-  // Agent records the server could not take yet, oldest first.
-  const heldWrites: Array<Record<string, unknown>> = []
   let markLoaded: () => void = () => undefined
   const loaded = new Promise<void>((resolve) => {
     markLoaded = resolve
   })
 
-  const fan = <T>(listeners: Set<(value: T) => void>, value: T): void => {
-    for (const listener of [...listeners]) {
-      try {
-        listener(value)
-      } catch (error) {
-        deps.log?.(`a mirror listener threw: ${error instanceof Error ? error.message : String(error)}`)
-      }
+  // A listener that throws is logged and keeps none of the others from hearing.
+  const channel = <T>() => {
+    const listeners = new Set<(value: T) => void>()
+    return {
+      send(value: T): void {
+        for (const listener of [...listeners]) {
+          try {
+            listener(value)
+          } catch (error) {
+            deps.log?.(`a mirror listener threw: ${error instanceof Error ? error.message : String(error)}`)
+          }
+        }
+      },
+      subscribe(listener: (value: T) => void): () => void {
+        listeners.add(listener)
+        return () => void listeners.delete(listener)
+      },
     }
   }
-  const applyRegistry = (next: ServerMirrorRegistry): void => {
-    registryView = next
-    fan(registryListeners, next.state)
-  }
-  const applyLaunch = (next: ServerMirrorLaunchSettings): void => {
-    const changed = next.record && next.record.revision !== launch.record?.revision
-    launch = next
-    if (changed && next.record) fan(launchListeners, next.record)
-  }
+  const events = channel<WorkspaceSyncEvent>()
+  const launchRecords = channel<AgentLaunchSettingsRecord>()
+  const connectionsChanged = channel<void>()
+  const reachabilityChanged = channel<void>()
 
-  deps.rpc.on(SERVER_EVENTS.mirrorRegistry, (payload) => applyRegistry(payload as ServerMirrorRegistry))
-  deps.rpc.on(SERVER_EVENTS.mirrorWorkspaceEvent, (payload) => fan(eventListeners, payload as WorkspaceSyncEvent))
-  deps.rpc.on(SERVER_EVENTS.mirrorLaunchSettings, (payload) => applyLaunch(payload as ServerMirrorLaunchSettings))
-  const applyMesh = (next: unknown): void => {
-    meshConnections = Array.isArray(next) ? (next as MeshConnection[]) : []
-    fan(meshListeners, undefined)
+  const applyRegistry = (next: unknown): void => {
+    snapshot = (next as ServerMirrorRegistry).snapshot
   }
-  deps.rpc.on(SERVER_EVENTS.mirrorMeshConnections, applyMesh)
+  const applyLaunch = (next: unknown): void => {
+    const before = launch.record?.revision
+    launch = next as ServerMirrorLaunchSettings
+    if (launch.record && launch.record.revision !== before) launchRecords.send(launch.record)
+  }
+  // A server with no mesh sends none.
+  const applyConnections = (next: unknown): void => {
+    meshConnections = Array.isArray(next) ? (next as MeshConnection[]) : []
+    connectionsChanged.send()
+  }
   const applyReachability = (next: unknown): void => {
     meshReachability = Array.isArray(next) ? (next as MeshMachineReachability[]) : []
-    fan(reachabilityListeners, undefined)
+    reachabilityChanged.send()
   }
+  deps.rpc.on(SERVER_EVENTS.mirrorRegistry, applyRegistry)
+  deps.rpc.on(SERVER_EVENTS.mirrorWorkspaceEvent, (payload) => events.send(payload as WorkspaceSyncEvent))
+  deps.rpc.on(SERVER_EVENTS.mirrorLaunchSettings, applyLaunch)
+  deps.rpc.on(SERVER_EVENTS.mirrorMeshConnections, applyConnections)
   deps.rpc.on(SERVER_EVENTS.mirrorMeshReachability, applyReachability)
-
-  const serverAway = (error: unknown): boolean =>
-    error instanceof ControlRpcError && (error.code === 'unavailable' || error.code === 'no_handler')
-  const hold = (params: Record<string, unknown>): void => {
-    heldWrites.push(params)
-    if (heldWrites.length > MAX_HELD_WRITES) {
-      heldWrites.shift()
-      deps.log?.('agent record dropped: too many waiting for BuildDog server')
-    }
-  }
-  const sendWrite = (params: Record<string, unknown>): Promise<void> =>
-    deps.rpc.call(SERVER_METHODS.updateWorkspaceAgent, params).then((result) => {
-      const answer = result as { ok?: boolean; message?: string } | null
-      if (answer && answer.ok === false) deps.log?.(`agent record not written: ${answer.message ?? ''}`)
-    })
-  // Sent one at a time, in order; one the server still cannot take stays
-  // first in line for the next snapshot.
-  const sendHeld = async (): Promise<void> => {
-    while (heldWrites.length > 0) {
-      try {
-        await sendWrite(heldWrites[0])
-      } catch (error) {
-        if (serverAway(error)) return
-        deps.log?.(`agent record not written: ${error instanceof Error ? error.message : String(error)}`)
-      }
-      heldWrites.shift()
-    }
-  }
 
   return {
     async load() {
-      await sendHeld()
       const state = await deps.rpc.call<ServerMirrorState>(SERVER_METHODS.mirrorSnapshot)
-      applyRegistry({ state: state.state, snapshot: state.snapshot })
+      applyRegistry(state)
       applyLaunch(state.launchSettings)
-      applyMesh(state.meshConnections)
+      applyConnections(state.meshConnections)
       applyReachability(state.meshReachability)
       markLoaded()
     },
     whenLoaded: () => loaded,
-    registry: {
-      getState: () => registryView.state,
-      getRecords: () => registryView.state.workspaces as WorkspaceRegistryRecord[],
-      getRecord: (workspaceId) =>
-        (registryView.state.workspaces.find((workspace) => workspace.id === workspaceId) as
-          WorkspaceRegistryRecord | undefined) ?? null,
-      subscribe(listener) {
-        registryListeners.add(listener)
-        return () => {
-          registryListeners.delete(listener)
-        }
-      },
-    },
-    workspaceSync: {
-      getSnapshot: () => registryView.snapshot,
-      subscribeEvents(listener) {
-        eventListeners.add(listener)
-        return () => {
-          eventListeners.delete(listener)
-        }
-      },
-      updateWorkspaceAgent(workspaceId, agentId, patch, actor, stamp) {
-        // A cleared field goes as null: on stdio the channel is JSON, which drops undefined.
-        const wire = patch && typeof patch === 'object' ? agentPatchForWire(patch as Partial<AgentState>) : patch
-        const params = { workspaceId, agentId, patch: wire, actor, ...(typeof stamp === 'number' ? { stamp } : {}) }
-        // Behind any already held, so a later patch never lands before an earlier one.
-        if (heldWrites.length > 0) {
-          hold(params)
-          return { ok: true }
-        }
-        void sendWrite(params).catch((error: unknown) => {
-          if (serverAway(error)) hold(params)
-          else deps.log?.(`agent record not written: ${error instanceof Error ? error.message : String(error)}`)
-        })
-        return { ok: true }
-      },
-      flush: async () => undefined,
-    },
-    launchSettings: {
-      get: () => launch.settings,
-      getRecord: () => launch.record,
-      getSnapshot: async () => ({
-        record: launch.record,
-        settings: launch.settings,
-        persisted: launch.record !== null,
-      }),
-      subscribe(listener) {
-        launchListeners.add(listener)
-        return () => {
-          launchListeners.delete(listener)
-        }
-      },
-    },
+    workspaceSync: { getSnapshot: () => snapshot, subscribeEvents: events.subscribe },
+    launchSettings: { get: () => launch.settings, subscribe: launchRecords.subscribe },
     meshConnections: {
       list: () => meshConnections.map((connection) => ({ ...connection, scopes: [...connection.scopes] })),
-      onChanged(listener) {
-        meshListeners.add(listener)
-        return () => {
-          meshListeners.delete(listener)
-        }
-      },
+      onChanged: connectionsChanged.subscribe,
     },
     meshReachability: {
       list: () => meshReachability.map((entry) => ({ ...entry })),
-      onChanged(listener) {
-        reachabilityListeners.add(listener)
-        return () => {
-          reachabilityListeners.delete(listener)
-        }
-      },
+      onChanged: reachabilityChanged.subscribe,
     },
   }
-}
-
-/** Agent records held for a server that is away; past this the oldest goes. */
-const MAX_HELD_WRITES = 500
-
-function stripSequence(state: WorkspaceSyncState): WorkspaceSyncSnapshot['state'] {
-  const { lastAppliedWorkspaceSyncSequence: _sequence, ...rest } = state
-  return rest
 }

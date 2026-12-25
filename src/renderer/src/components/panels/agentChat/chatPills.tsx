@@ -72,7 +72,6 @@ import {
   chatPillInk,
   useCardOverPill,
   type ChatPillAttention,
-  type ChatPillHue,
 } from '../../ui'
 import { LocalServersMenu, LocalServerStateWord, type LocalServersElsewhere } from '../../workspace/LocalServersMenu'
 import {
@@ -94,16 +93,6 @@ import { formatTimeOfDay } from '../../../utils/clockFormat'
 const words = copy.panels.agentChat.chatPills
 const NO_WORKFLOWS: readonly ConversationWorkflow[] = []
 const workflowWords = copy.panels.agentChat.workflows
-
-/** The hue each pill's glyph wears: agents green, tasks blue, pull request copper, running teal, scheduled lime. */
-const HUE: Readonly<Record<ChatStatusPillId, ChatPillHue>> = {
-  agents: 'agents',
-  workflow: 'workflow',
-  tasks: 'tasks',
-  pr: 'pr',
-  running: 'running',
-  scheduled: 'scheduled',
-}
 
 /**
  * A live sub-agent: a chat of its own Studio started, a lane inside the
@@ -335,13 +324,9 @@ const STEP_WORD: Readonly<Record<TodoStepStatus, string>> = {
   pending: words.stepPending,
 }
 
-function openPanel(workspaceId: string): void {
-  openSubagentList(workspaceId)
-}
-
 function PanelLink({ workspaceId }: { workspaceId: string }): JSX.Element {
   return (
-    <LinkButton ink="quiet" onClick={() => openPanel(workspaceId)} className="shrink-0 text-meta">
+    <LinkButton ink="quiet" onClick={() => openSubagentList(workspaceId)} className="shrink-0 text-meta">
       {words.openInPanel}
     </LinkButton>
   )
@@ -966,7 +951,7 @@ export const ChatPillsRow = memo(function ChatPillsRow({
             <Tooltip key={id} content={face.tip} suppressed={open !== null}>
               <ChatPill
                 ref={pillRef(id)}
-                hue={HUE[id]}
+                hue={id}
                 open={open === id}
                 attention={face.attention}
                 aria-label={face.name}

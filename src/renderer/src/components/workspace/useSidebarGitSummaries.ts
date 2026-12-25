@@ -123,7 +123,7 @@ export function summariesEqual(
  * One entry the poll reports on: the caller's key for it, and the checkout
  * whose facts it wants. A null checkout (a folderless workspace) is skipped.
  */
-export type SummaryEntry = { id: string; checkoutPath: string | null }
+type SummaryEntry = { id: string; checkoutPath: string | null }
 
 /**
  * One row of the membership string. JSON, because an id may itself be a

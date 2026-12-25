@@ -315,6 +315,22 @@ test.runIf(process.platform !== 'win32')('a save to a file with a second name is
   }
 })
 
+// An editor holds a file as text, and a byte that is not UTF-8 reads there as
+// `\ufffd`: writing that back would lose the letter it stood for.
+test('a file in an older encoding is not saved over', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'builddog-fs-encoding-')))
+  const file = join(root, 'prices.csv')
+  const latin1 = Buffer.from('café;1\n', 'latin1')
+  try {
+    await writeFile(file, latin1)
+    const text = await files().readText(file)
+    await expect(files().writeText(file, text.replace('1', '2'), [root], true)).rejects.toThrow(/older text encoding/)
+    expect(await readFile(file)).toEqual(latin1)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 // A client held to known folders names real paths the router checked; a
 // folder or file on them swapped for a link after the check must not carry
 // a copy, a move or a rename anywhere else.

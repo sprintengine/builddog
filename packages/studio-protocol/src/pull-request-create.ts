@@ -1,3 +1,4 @@
+import { COMMAND_ID, id } from './checks.js'
 import { studioParams, studioParamsRefused as refuse, type StudioMethodTable } from './contract.js'
 import { STUDIO_PULL_REQUEST_CREATE_CAPABILITY } from './handshake.js'
 import {
@@ -174,12 +175,7 @@ const held = (scope: 'conversation:read' | 'conversation:operate', mutation: boo
 
 const CONVERSATION = '"conversation" is { workspaceId, agentId }.'
 const DRAFT_ID = '"draftId" names the draft: a string of 1 to 200 characters.'
-const COMMAND_ID = '"commandId" must be a string of 1 to 200 characters.'
 const PIN = '"pin" is the branch and commit the state answered.'
-
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
 
 function chat(value: Record<string, unknown>): Chat | null {
   const conversation = parseStudioPullRequestOwner(value.conversation)

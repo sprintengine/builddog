@@ -1,5 +1,6 @@
 import type { BrowserPointerEvent, BrowserRecordingStart } from '../../../../../../shared/browser'
-import { AGENT_CURSOR_LINGER_MS } from './agentCursor'
+import { AGENT_CURSOR_LINGER_MS, AGENT_CURSOR_PATH } from './agentCursor'
+import { errorMessage } from '../../../../../../shared/errors'
 import { copy } from '../../../../../../shared/copy'
 
 // Recording a browser tab, in the window that hosts it (main's half is
@@ -26,8 +27,7 @@ export const RECORDING_MIME_TYPES = ['video/webm;codecs=vp9', 'video/webm;codecs
 const CHUNK_MS = 1_000
 /** How long the first frame may take before the capture is called failed. */
 const FIRST_FRAME_TIMEOUT_MS = 5_000
-/** The cursor's arrow, the overlay's own (`AgentBrowserCursor.tsx`): a 16-unit path drawn at the icon size. */
-const CURSOR_PATH = 'M2 1.5 L2 12.5 L5 9.8 L7.2 14.5 L9.4 13.5 L7.2 8.9 L11 8.9 Z'
+/** The arrow's point, on its path's 16 units. */
 const CURSOR_TIP = { x: 2, y: 1.5 }
 /** The overlay draws the arrow at `--icon-md`. */
 export const CURSOR_CSS_PX = 18
@@ -129,7 +129,7 @@ function drawCursor(ctx: OffscreenCanvasRenderingContext2D, pose: CursorPose, th
   ctx.globalAlpha = pose.opacity
   ctx.translate(pose.x - CURSOR_TIP.x * unit, pose.y - CURSOR_TIP.y * unit)
   ctx.scale(unit, unit)
-  const arrow = new Path2D(CURSOR_PATH)
+  const arrow = new Path2D(AGENT_CURSOR_PATH)
   ctx.fillStyle = theme.fill
   ctx.fill(arrow)
   ctx.lineWidth = 1
@@ -336,7 +336,7 @@ export async function startGuestRecording(
         io.onChunk(new Uint8Array(await blob.arrayBuffer()))
       } catch (failure) {
         chunkLost = true
-        const reason = failure instanceof Error ? failure.message : String(failure)
+        const reason = errorMessage(failure)
         error ??= copy.workspace.pane.browser.browserRecording.aPieceOfTheVideoCouldNotBeRead(reason)
         stop()
       }

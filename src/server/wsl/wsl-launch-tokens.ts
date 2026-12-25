@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { MAX_LAUNCH_TOKEN_CHANGES } from '../../../packages/studio-protocol/src/environment-access'
 import type { GatewayLaunchIdentity } from '../core/gateway-launch-tokens'
 import type { WslServerConnection } from './wsl-environment-manager'
+import { errorMessage } from '../../shared/errors'
 
 // How a WSL terminal agent reaches Studio's tools: through the gateway of the
 // Studio server inside its distribution, as an agent there reaches the server
@@ -61,9 +62,7 @@ export function createWslLaunchTokens(
     try {
       await connection.owner.request('environment.launchTokens', { tokens, ...(replace ? { replace: true } : {}) })
     } catch (error) {
-      log(
-        `The BuildDog server in ${distro} was not told its terminal agents' launch tokens: ${error instanceof Error ? error.message : String(error)}`,
-      )
+      log(`The BuildDog server in ${distro} was not told its terminal agents' launch tokens: ${errorMessage(error)}`)
     }
   }
 
@@ -79,7 +78,7 @@ export function createWslLaunchTokens(
         .then((connection) => send(distro, connection, [{ digest, identity: { ...identity } }], false))
         .catch((error: unknown) =>
           log(
-            `The BuildDog server in ${distro} did not start for a terminal agent's launch token: ${error instanceof Error ? error.message : String(error)}`,
+            `The BuildDog server in ${distro} did not start for a terminal agent's launch token: ${errorMessage(error)}`,
           ),
         )
       return { token, sent }

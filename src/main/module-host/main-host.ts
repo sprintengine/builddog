@@ -83,6 +83,7 @@ import {
   type ExtensionHostDecision,
 } from './extension-host-gate'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 /** An `openPanel` refused as `invalid_params`, naming the extension and why. */
 function invalidPanelOpen(moduleId: string, why: string): Error {
@@ -100,9 +101,7 @@ function isStudioAction(action: unknown): action is string {
 // carries its own id but shares the kernel's registries, so cross-module
 // services and IPC ownership are tracked centrally.
 
-type StartupHook = () => void | Promise<void>
-type ShutdownBeginHook = () => void | Promise<void>
-type ShutdownHook = () => void | Promise<void>
+type LifecycleHook = () => void | Promise<void>
 
 /**
  * Typed handle for a service one module provides and others require, without
@@ -371,7 +370,7 @@ export type MainHost = {
    */
   getService<T>(token: ServiceToken<T>): T | undefined
   requireService<T>(token: ServiceToken<T>): T
-  onStartup(hook: StartupHook): void
+  onStartup(hook: LifecycleHook): void
   /**
    * Run early, before the core shell tears down shared infrastructure
    * (automation, terminal runtime). Use it to stop self-scheduled loops and
@@ -379,8 +378,8 @@ export type MainHost = {
    * defer awaiting in-flight work to `onShutdown`. Begin hooks run in
    * registration order, opposite the reverse order of `onShutdown`.
    */
-  onShutdownBegin(hook: ShutdownBeginHook): void
-  onShutdown(hook: ShutdownHook): void
+  onShutdownBegin(hook: LifecycleHook): void
+  onShutdown(hook: LifecycleHook): void
   /**
    * Declare a sidecar process this module owns. With a module-supplied
    * lifecycle, the kernel owns when spawn/stop run: 'startup' sidecars spawn
@@ -457,10 +456,6 @@ export type MainKernel = {
   callFrameMethod(request: ExtensionFrameCallRequest): Promise<StudioExtensionCallAnswer>
   /** Module-contributed Studio gateway tools, in registration order. */
   mcpToolRegistrations(): ReadonlyArray<McpToolContribution>
-  startupHooks(): ReadonlyArray<StartupHook>
-  shutdownBeginHooks(): ReadonlyArray<ShutdownBeginHook>
-  shutdownHooks(): ReadonlyArray<ShutdownHook>
-  sidecars(): ReadonlyArray<SidecarSpec>
   /** Live status per registered sidecar, in registration order. */
   sidecarStatuses(): ReadonlyArray<SidecarRuntimeStatus>
   /** Run all registered startup hooks (in registration order), isolating failures. */
@@ -711,9 +706,9 @@ type SidecarEntry = {
   startEnv?: Record<string, string>
 }
 
-type HookEntry<T> = {
+type HookEntry = {
   moduleId: string
-  hook: T
+  hook: LifecycleHook
 }
 
 type ServiceEntry = {
@@ -751,11 +746,6 @@ export const WORKSPACE_GIT_INFO_SERVICE_KEY = 'core.workspace-git-info'
 // The first-party mirror of the renderer's module app state (ModuleAppStateToken).
 export const MODULE_APP_STATE_SERVICE_KEY = 'core.module-app-state'
 
-type ModuleAppStateReader = {
-  get(moduleId: string): Readonly<Record<string, unknown>>
-  subscribe(moduleId: string, listener: (values: Readonly<Record<string, unknown>>) => void): () => void
-}
-
 export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
   // Declared methods, per module, in registration order.
   const methods = new Map<string, Map<string, ModuleMethodRegistration>>()
@@ -763,18 +753,13 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
   // listing order.
   const mcpTools = new Map<string, { owner: string; registration: McpToolRegistration }>()
   const services = new Map<string, ServiceEntry>()
-  let startupHooks: HookEntry<StartupHook>[] = []
-  let shutdownBeginHooks: HookEntry<ShutdownBeginHook>[] = []
-  let shutdownHooks: HookEntry<ShutdownHook>[] = []
+  let startupHooks: HookEntry[] = []
+  let shutdownBeginHooks: HookEntry[] = []
+  let shutdownHooks: HookEntry[] = []
   const sidecarEntries = new Map<string, SidecarEntry>()
   // App-state watches per module, so unloading a module stops its callbacks.
   const appStateWatches = new Map<string, Set<() => void>>()
-  const appStateReader = (): ModuleAppStateReader | undefined => {
-    const reader = services.get(MODULE_APP_STATE_SERVICE_KEY)?.value as Partial<ModuleAppStateReader> | undefined
-    return typeof reader?.get === 'function' && typeof reader.subscribe === 'function'
-      ? (reader as ModuleAppStateReader)
-      : undefined
-  }
+  const appState = () => services.get(MODULE_APP_STATE_SERVICE_KEY)?.value as ModuleAppStateMirror | undefined
   const skillRegistry = options.skillRegistry ?? defaultSkillRegistry
   const now = options.now ?? Date.now
   const recent: ModuleNotificationDelivery[] = []
@@ -817,6 +802,12 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
     methods.set(moduleId, next)
   }
 
+  /** The permissions an extension holds now: its approval's, or (tests) those its manifest asks for. */
+  const grantOf = (moduleId: string): readonly string[] | null =>
+    options.resolveExtensionGrant
+      ? options.resolveExtensionGrant(moduleId)
+      : (options.resolveModuleManifest?.(moduleId)?.permissions ?? [])
+
   /** The host's gate, for an extension; the app's own modules pass. */
   function gate(
     moduleId: string,
@@ -825,10 +816,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
     invoker: ExtensionInvoker = currentInvoker(),
   ): ExtensionHostDecision {
     if (!isThirdParty(moduleId)) return { ok: true }
-    const grant = options.resolveExtensionGrant
-      ? options.resolveExtensionGrant(moduleId)
-      : (options.resolveModuleManifest?.(moduleId)?.permissions ?? [])
-    return gateExtensionHostCall({ extensionId: moduleId, method, requirement, grant, invoker })
+    return gateExtensionHostCall({ extensionId: moduleId, method, requirement, grant: grantOf(moduleId), invoker })
   }
 
   // A frame's host calls, against the same services the worker reaches.
@@ -841,15 +829,13 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
         ? options.isModulePresent(moduleId)
         : options.resolveModuleManifest?.(moduleId) !== undefined
       if (!isThirdParty(moduleId) || !present) return null
-      const grant = options.resolveExtensionGrant
-        ? options.resolveExtensionGrant(moduleId)
-        : (options.resolveModuleManifest?.(moduleId)?.permissions ?? [])
+      const grant = grantOf(moduleId)
       return grant === null ? null : { grant, outdated: false }
     },
     service: (key) => services.get(key)?.value,
     callModuleMethod: (request) => callModuleMethod(request),
     emitNotification,
-    appState: () => services.get(MODULE_APP_STATE_SERVICE_KEY)?.value as ModuleAppStateMirror | undefined,
+    appState,
     fileExclusions: () => options.frameFileExclusions?.() ?? [],
     ...(options.frameEditorSaveHooks ? { editorSaveHooks: options.frameEditorSaveHooks } : {}),
   })
@@ -1034,7 +1020,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
         entry.state = 'running'
       } catch (err) {
         entry.state = 'failed'
-        entry.error = err instanceof Error ? err.message : String(err)
+        entry.error = errorMessage(err)
         emitNotification(entry.moduleId, {
           severity: 'error',
           title: copy.main.moduleHost.mainHost.sidecarFailedToStart(entry.spec.id),
@@ -1066,7 +1052,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       entry.error = undefined
     } catch (err) {
       entry.state = 'failed'
-      entry.error = err instanceof Error ? err.message : String(err)
+      entry.error = errorMessage(err)
       throw err
     }
   }
@@ -1451,38 +1437,15 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
             }
           }
         }
-        // Validate the whole batch before landing any of it: a module whose
+        // The whole batch is checked before any of it lands: a module whose
         // registerMain fails on a collision must not leave half its tools
         // behind on the always-serving gateway.
-        //
-        // Names are compared as an MCP client files them (`a.b` and `a_b` are
-        // one name to an agent), and against the gateway's own tools too: a
-        // collision with a core tool used to be a warning in a log nobody
-        // reads, while the module's tool quietly never reached an agent.
-        const coreNames = [...(options.coreMcpToolNames?.() ?? [])]
-        const batch = new Map<string, string>()
-        for (const tool of tools) {
-          const wire = mcpToolWireName(tool.name)
-          const core = coreMcpToolConflict(tool.name, coreNames)
-          if (core) {
-            throw new Error(copy.main.moduleHost.mainHost.mCPToolFromModuleCollides(tool.name, moduleId, core))
-          }
-          const existing = allModuleTools().find((entry) => mcpToolWireName(entry.registration.name) === wire)
-          if (existing) {
-            throw new Error(
-              copy.main.moduleHost.mainHost.mCPToolIsAlreadyRegisteredAs(
-                tool.name,
-                existing.moduleId,
-                existing.registration.name,
-              ),
-            )
-          }
-          const twin = batch.get(wire)
-          if (twin !== undefined) {
-            throw new Error(copy.main.moduleHost.mainHost.mCPToolIsRegisteredTwice(tool.name, moduleId, twin))
-          }
-          batch.set(wire, tool.name)
-        }
+        const problem = toolNameProblem(
+          moduleId,
+          tools.map((tool) => tool.name),
+          allModuleTools(),
+        )
+        if (problem) throw new Error(problem)
         for (const tool of tools) {
           const entry = declared?.find((candidate) => candidate.name === tool.name)
           const registration = entry
@@ -1510,10 +1473,10 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       },
       getModuleAppState<T = unknown>(key: string): T | undefined {
         if (typeof key !== 'string' || key.trim().length === 0) return undefined
-        return appStateReader()?.get(moduleId)[key] as T | undefined
+        return appState()?.get(moduleId)[key] as T | undefined
       },
       watchModuleAppState(cb) {
-        const reader = appStateReader()
+        const reader = appState()
         if (!reader) return () => {}
         const stop = reader.subscribe(moduleId, cb)
         const owned = appStateWatches.get(moduleId) ?? new Set<() => void>()
@@ -1702,10 +1665,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
     }
   }
 
-  async function runHooks(
-    hooks: ReadonlyArray<HookEntry<StartupHook | ShutdownBeginHook | ShutdownHook>>,
-    failureLabel: string,
-  ): Promise<void> {
+  async function runHooks(hooks: ReadonlyArray<HookEntry>, failureLabel: string): Promise<void> {
     for (const { hook } of hooks) {
       try {
         await hook()
@@ -1756,19 +1716,27 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
     ]
   }
 
-  function mcpToolNameProblem(moduleId: string, names: readonly string[]): string | null {
+  // Why `names` cannot be `moduleId`'s tools, or null. Names are compared as an
+  // MCP client files them (`a.b` and `a_b` are one name to an agent), against
+  // the gateway's own tools, those in `registered` and each other.
+  function toolNameProblem(
+    moduleId: string,
+    names: readonly string[],
+    registered: ReturnType<typeof allModuleTools>,
+  ): string | null {
+    const words = copy.main.moduleHost.mainHost
     const coreNames = [...(options.coreMcpToolNames?.() ?? [])]
-    const others = allModuleTools().filter((tool) => tool.moduleId !== moduleId)
-    const seen = new Map<string, string>()
+    const taken = new Map(registered.map((tool) => [mcpToolWireName(tool.registration.name), tool]))
+    const batch = new Map<string, string>()
     for (const name of names) {
       const wire = mcpToolWireName(name)
       const core = coreMcpToolConflict(name, coreNames)
-      if (core) return copy.main.moduleHost.mainHost.mCPToolFromExtensionCollides(name, moduleId, core)
-      const existing = others.find((tool) => mcpToolWireName(tool.registration.name) === wire)
-      if (existing) return copy.main.moduleHost.mainHost.mCPToolIsAlreadyRegistered(name, existing.moduleId)
-      const twin = seen.get(wire)
-      if (twin !== undefined) return copy.main.moduleHost.mainHost.mCPToolIsDeclaredTwice(name, moduleId, twin)
-      seen.set(wire, name)
+      if (core) return words.mCPToolFromModuleCollides(name, moduleId, core)
+      const existing = taken.get(wire)
+      if (existing) return words.mCPToolIsAlreadyRegisteredAs(name, existing.moduleId, existing.registration.name)
+      const twin = batch.get(wire)
+      if (twin !== undefined) return words.mCPToolIsRegisteredTwice(name, moduleId, twin)
+      batch.set(wire, name)
     }
     return null
   }
@@ -1799,15 +1767,15 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
     // Null for one not loaded here (switched off, removed, never approved), whatever it was approved for.
     extensionGrant: (moduleId) => {
       if (options.isModulePresent && !options.isModulePresent(moduleId)) return null
-      return options.resolveExtensionGrant
-        ? options.resolveExtensionGrant(moduleId)
-        : (options.resolveModuleManifest?.(moduleId)?.permissions ?? [])
+      return grantOf(moduleId)
     },
-    mcpToolNameProblem,
-    startupHooks: () => startupHooks.map((entry) => entry.hook),
-    shutdownBeginHooks: () => shutdownBeginHooks.map((entry) => entry.hook),
-    shutdownHooks: () => shutdownHooks.map((entry) => entry.hook),
-    sidecars: () => [...sidecarEntries.values()].map((entry) => entry.spec),
+    // A worker registers its tools again each time it starts, so its own names are not taken.
+    mcpToolNameProblem: (moduleId, names) =>
+      toolNameProblem(
+        moduleId,
+        names,
+        allModuleTools().filter((tool) => tool.moduleId !== moduleId),
+      ),
     sidecarStatuses: () => [...sidecarEntries.values()].map(sidecarStatusOf),
     emitNotification,
     recentNotifications: () => recent,

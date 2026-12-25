@@ -6,7 +6,6 @@ import {
   argvToPosixShellCommand,
   buildAgentShellCommand,
   cliCredentialLaunchBlock,
-  pluginIdForCli,
   quotePosixToken,
   renderAgentLaunchArgv,
   renderAgentLaunchPreview,
@@ -19,7 +18,7 @@ import {
   permissionRenderKey,
   resolvePermissionArgs,
 } from './plugin-render'
-import { buildCodexLegacyNativeAgentLaunchPowerShellScript } from './terminal-launch'
+import { buildNativeAgentLaunchPowerShellScript } from './terminal-launch'
 import { __resetPluginRegistryForTest, __setPluginRegistryForTest, getPluginById } from './plugin-registry-instance'
 import { test } from 'vitest'
 
@@ -28,7 +27,6 @@ test('agent-launch-render', async () => {
 
   async function main(): Promise<void> {
     await usingBundledRegistry(async () => {
-      testPluginCliMapping()
       testClaudeCodeRenderDefault()
       testClaudeCodeRenderWithBypass()
       testClaudeCodeRenderResume()
@@ -209,11 +207,6 @@ test('agent-launch-render', async () => {
       renderAgentLaunchArgv({ cli: 'claude-code', sessionId: 's1', colorScheme: 'dark', launchSettings: {} }).argv,
       renderAgentLaunchArgv({ cli: 'claude-code', sessionId: 's1', colorScheme: 'dark' }).argv,
     )
-  }
-
-  function testPluginCliMapping(): void {
-    assert.equal(pluginIdForCli('claude-code'), 'claude-code')
-    assert.equal(pluginIdForCli('codex'), 'codex')
   }
 
   function testResolveCliRuntimeSettings(): void {
@@ -928,16 +921,17 @@ test('agent-launch-render', async () => {
     const runtime = { command: '' }
     const script = (reasoning?: string): string[] =>
       decodeWindowsScriptArgs(
-        buildCodexLegacyNativeAgentLaunchPowerShellScript(
-          'sid_legacy_r',
-          false,
+        buildNativeAgentLaunchPowerShellScript(
+          {
+            cli: 'codex',
+            sessionId: 'sid_legacy_r',
+            initialPrompt: 'go',
+            cliRuntime: runtime,
+            cliModel: 'gpt-5.6-sol',
+            cliReasoning: reasoning,
+          },
           cwd,
-          'go',
-          runtime,
-          'none',
-          'gpt-5.6-sol',
-          reasoning,
-        ),
+        ).script,
       )
 
     assert.deepEqual(
@@ -954,16 +948,17 @@ test('agent-launch-render', async () => {
     // Resume leaves the session's effort alone, as declared by its manifest.
     const resumeArgs = (reasoning?: string): string[] =>
       decodeWindowsScriptArgs(
-        buildCodexLegacyNativeAgentLaunchPowerShellScript(
-          'sid_legacy_r',
-          true,
+        buildNativeAgentLaunchPowerShellScript(
+          {
+            cli: 'codex',
+            sessionId: 'sid_legacy_r',
+            resume: true,
+            cliRuntime: runtime,
+            cliModel: 'gpt-5.6-sol',
+            cliReasoning: reasoning,
+          },
           cwd,
-          undefined,
-          runtime,
-          'none',
-          'gpt-5.6-sol',
-          reasoning,
-        ),
+        ).script,
       )
     assert.deepEqual(
       resumeArgs('high'),

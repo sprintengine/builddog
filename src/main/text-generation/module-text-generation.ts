@@ -32,6 +32,7 @@ import {
 import { copy } from '../../shared/copy'
 import { extractJson } from '../companion-agent-service'
 import type { HeadlessTextRequest, HeadlessTextResult } from './text-generation-service'
+import { errorMessage } from '../../shared/errors'
 
 /** The runtime a call answers on when neither the module nor the person chose one. */
 export const MODULE_TEXT_DEFAULT_CLI = 'claude-code'
@@ -196,7 +197,7 @@ export function createModuleTextGenerationRegistry(deps: ModuleTextGenerationDep
           return refuse('invalid_output', copy.main.textGeneration.moduleTextGeneration.theModelDidNotAnswer)
         return { ok: true, text: JSON.stringify(value), usage: answered.usage, model: answered.model }
       } catch (error) {
-        return refuse('failed', error instanceof Error ? error.message : String(error))
+        return refuse('failed', errorMessage(error))
       } finally {
         leave(lane)
       }

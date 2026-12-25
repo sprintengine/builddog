@@ -48,7 +48,7 @@ test.skipIf(process.platform === 'win32')(
   () => {
     const cwd = join(temp, 'workspace')
     mkdirSync(cwd, { recursive: true })
-    const config = getShellLaunchConfig(cwd, 'sid-claude', false, 'claude-code', undefined, {})
+    const config = getShellLaunchConfig({ cwd, sessionId: 'sid-claude', cli: 'claude-code' })
     try {
       const folder = join(temp, 'home', '.builddog', 'agents', 'claude')
       assert.equal(config.env?.CLAUDE_CONFIG_DIR, folder)
@@ -65,7 +65,7 @@ test.skipIf(process.platform === 'win32')(
 test.skipIf(process.platform === 'win32')('a plain launch of another runtime sets only its own variable', () => {
   const cwd = join(temp, 'workspace-codex')
   mkdirSync(cwd, { recursive: true })
-  const config = getShellLaunchConfig(cwd, 'sid-codex', false, 'codex', undefined, {})
+  const config = getShellLaunchConfig({ cwd, sessionId: 'sid-codex', cli: 'codex' })
   try {
     assert.equal(config.env?.CODEX_HOME, join(temp, 'home', '.builddog', 'agents', 'codex'))
     assert.equal(

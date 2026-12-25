@@ -39,7 +39,6 @@ const BOOT = shell("This window's own startup.")
 // not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const BROWSER_PANE = shell('The browser pane, a page this app shows (the browser tool agents are offered).')
 // not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
-// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const HIDDEN_PAGE = shell("An extension's hidden page, which this app runs in a window that nobody sees.")
 // not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const EDITOR = shell("This window's editor and tours (the editor and tour tools agents are offered).")

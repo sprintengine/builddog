@@ -17,6 +17,7 @@ import { join } from 'node:path'
 import { agentConfigDir, localAgentConfigContext } from '../../server/platform/agent-config-dirs'
 import { executionHostLabel, LOCAL_HOST_ID } from '../../shared/execution-host'
 import { copy } from '../../shared/copy'
+import { answerWithin } from './answer-within'
 import { CodexRpcTimeoutError } from './codex-json-rpc'
 
 /** Above this, the log database is named as a likely reason for the slow start. */
@@ -100,7 +101,7 @@ function codexHomeFor(env: NodeJS.ProcessEnv): string {
  * of a folder on a disk that stopped answering never settles: past this, the
  * message goes out without the size.
  */
-export const CODEX_LOG_SIZE_DEADLINE_MS = 5_000
+const CODEX_LOG_SIZE_DEADLINE_MS = 5_000
 
 /** The error a start that timed out on `initialize` fails with. */
 export async function explainCodexInitializeTimeout(input: {
@@ -112,12 +113,10 @@ export async function explainCodexInitializeTimeout(input: {
 }): Promise<Error> {
   const readLogBytes =
     input.readLogBytes ?? (async (env: NodeJS.ProcessEnv) => codexLogDatabaseBytes(codexHomeFor(env)))
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const deadline = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), input.readDeadlineMs ?? CODEX_LOG_SIZE_DEADLINE_MS)
-  })
-  const logBytes = await Promise.race([readLogBytes(input.env).catch(() => null), deadline]).finally(() =>
-    clearTimeout(timer),
+  const logBytes = await answerWithin(
+    readLogBytes(input.env).catch(() => null),
+    input.readDeadlineMs ?? CODEX_LOG_SIZE_DEADLINE_MS,
+    null,
   )
   return new Error(
     codexStartTimeoutMessage({

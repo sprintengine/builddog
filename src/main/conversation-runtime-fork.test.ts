@@ -441,7 +441,7 @@ test('a steered turn: the message that joined it forks before both, its own repl
 test('a fork’s steps open their details as the parent’s do', async () => {
   const t = await setup({ transcript: steeredTranscript() })
   const detail = workspaceStorePath(t.key.workspaceRoot, 'conversations', 'workspace', 'agent.tools', 'tool-1.json')
-  await new ToolDetailStore(testChatDatabase()).write(t.key.workspaceRoot, detail, {
+  await new ToolDetailStore(testChatDatabase()).write(detail, {
     input: {},
     output: 'file text',
     status: 'ok',

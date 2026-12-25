@@ -1,4 +1,4 @@
-import { codeSpanEnd, FENCE_CLOSER, FENCE_OPENER } from './markdownFileLinks'
+import { codeSpanEnd, mapLinesOutsideFences } from './markdownFileLinks'
 
 // A follow-up Codex suggests, written as an inline directive:
 //
@@ -40,21 +40,5 @@ function labelLine(line: string): string {
 /** `markdown` with each complete Codex follow-up directive replaced by its label. */
 export function showCodexFollowupLabels(markdown: string): string {
   if (!markdown.includes(NAME)) return markdown
-  let fence: { char: string; width: number } | null = null
-  return markdown
-    .split('\n')
-    .map((line) => {
-      if (fence) {
-        const closer = FENCE_CLOSER.exec(line)
-        if (closer && closer[1][0] === fence.char && closer[1].length >= fence.width) fence = null
-        return line
-      }
-      const opener = FENCE_OPENER.exec(line)
-      if (opener && (opener[1][0] === '~' || !line.slice(opener[0].length).includes('`'))) {
-        fence = { char: opener[1][0], width: opener[1].length }
-        return line
-      }
-      return line.includes(NAME) ? labelLine(line) : line
-    })
-    .join('\n')
+  return mapLinesOutsideFences(markdown, (line) => (line.includes(NAME) ? labelLine(line) : line))
 }

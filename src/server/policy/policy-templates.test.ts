@@ -157,7 +157,7 @@ function regToTree(text: string): RegistryKey {
 
 test('the .reg example reads back, as the app reads the registry, as the example policy', () => {
   const tree = regToTree(regTemplateText())
-  const document = registryToPolicy(tree, MANAGED_POLICY_SCHEMA, '')
+  const document = registryToPolicy(tree, MANAGED_POLICY_SCHEMA)
   const checked = validateManagedPolicy(document)
   assert.equal(checked.ok, true, JSON.stringify(!checked.ok && checked.issues))
   assert.deepEqual(document, examplePolicy())

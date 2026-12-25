@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer'
 import { existsSync } from 'node:fs'
 import { lstat, mkdir, readFile, readdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -250,8 +251,13 @@ export function createStudioFileSystem(options: StudioFileSystemOptions): Studio
     // after the check (`writeConfinedFile`). A file with a second name is
     // saved for the owner, who may name any file anyway; a client held to
     // known folders is refused it, as the second name may be outside them.
+    // A file that is not UTF-8 was read with its other letters lost, so
+    // saving that text would lose them on the disk too.
     async writeText(path, text, roots, owner) {
-      await writeConfinedFile(await resolveEditorSaveTarget(path, roots), text, owner ? { hardLinks: 'allow' } : {})
+      const target = await resolveEditorSaveTarget(path, roots)
+      const current = await readFile(target).catch(() => null)
+      if (current && !isUtf8(current)) throw new Error(appCopy.server.files.studioFileSystem.olderTextEncoding)
+      await writeConfinedFile(target, text, owner ? { hardLinks: 'allow' } : {})
     },
     saveDroppedImage: (input) => writeAttachmentImageFile(input, 'pasted'),
     async saveCapture(folderPath, name, input) {

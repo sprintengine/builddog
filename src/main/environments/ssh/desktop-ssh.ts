@@ -60,6 +60,13 @@ export type DesktopSsh = {
   chatContainers: ChatContainers
 }
 
+const logMachine = (message: string): void => {
+  void writeDiagnosticLog({ level: 'info', title: 'SSH machine', message, source: 'workspace' })
+}
+const logContainer = (message: string): void => {
+  void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
+}
+
 export function createDesktopSsh(deps: {
   version: string
   /** The desktop's server, when it runs as a process of its own: its chats on SSH machines go through ports. */
@@ -100,9 +107,7 @@ export function createDesktopSsh(deps: {
     // windows, and what each window keeps of them when this was its Studio's
     // last route: the shell decides (environment-removals.ts).
     onRemoved: (saved) => deps.onMachineRemoved?.(saved),
-    log: (message) => {
-      void writeDiagnosticLog({ level: 'info', title: 'SSH machine', message, source: 'workspace' })
-    },
+    log: logMachine,
   })
   // Containers (docs/design/container-chats.md): each one a saved machine of
   // the list above, reached over `docker exec` on its host.
@@ -141,18 +146,14 @@ export function createDesktopSsh(deps: {
     agentInstallNetwork: app.isPackaged ? null : readStudioEnv('BUILDDOG_TEST_AGENT_INSTALL_NETWORK')?.trim() || null,
     hostLabel,
     hasServer: () => sshEnvironments.hasServer(),
-    log: (message) => {
-      void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
-    },
+    log: logContainer,
   })
   // The desktop's extensions, carried into each chat's container (container-extensions.ts).
   const containerExtensions = new ContainerExtensions({
     desktop: () => deps.desktopStudio?.() ?? null,
     moduleRoot: defaultUserModuleRoot,
     machines: sshEnvironments,
-    log: (message) => {
-      void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
-    },
+    log: logContainer,
   })
   // The desktop's agents' setups, sent into each chat's container (container-agent-setups.ts).
   const containerAgentSetups = new ContainerAgentSetups({
@@ -163,9 +164,7 @@ export function createDesktopSsh(deps: {
         .filter((saved) => isChatContainer(saved) && !saved.container?.provisioning)
         .filter((saved) => sshEnvironments.connection(saved.id) !== null)
         .map((saved) => saved.id),
-    log: (message) => {
-      void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
-    },
+    log: logContainer,
   })
   // A chat's own container, which the server asks for on a chat's behalf.
   const chatContainers = new ChatContainers({
@@ -174,9 +173,7 @@ export function createDesktopSsh(deps: {
     hostLabel,
     extensions: containerExtensions,
     agentSetups: containerAgentSetups,
-    log: (message) => {
-      void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
-    },
+    log: logContainer,
   })
   // Each time a chat's container is connected again, started after a rest or
   // reached after a restart, it is brought to the desktop's extensions and
@@ -199,9 +196,7 @@ export function createDesktopSsh(deps: {
     onUsed: (listener) => sshEnvironments.onChatContainerUsed(listener),
     stop: (id) => sshEnvironments.stopChatContainer(id),
     disown: (id) => sshEnvironments.updateContainer(id, { chat: { workspaceId: null } }),
-    log: (message) => {
-      void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
-    },
+    log: logContainer,
   })
   app.on('before-quit', () => rest.stop())
   // The pane's tabs for a workspace on an SSH machine: that machine's own
@@ -216,9 +211,7 @@ export function createDesktopSsh(deps: {
     current: (id) => sshEnvironments.connection(id),
     connect: (id, ms) => sshEnvironments.connectQuietly(id, ms),
     sessionFor: (partition) => session.fromPartition(partition),
-    log: (message) => {
-      void writeDiagnosticLog({ level: 'info', title: 'SSH machine', message, source: 'workspace' })
-    },
+    log: logMachine,
   })
   allowMachinePartitions((partition) => panePartitions.isPrepared(partition))
   // Chromium asks the forward's credential through the `login` event; it is
@@ -266,9 +259,7 @@ export function createDesktopSsh(deps: {
       browserAllowed: () => residentsBrowserAllowed(machinePolicy()),
       agent: () => settings.get().residents?.model?.cli ?? DEFAULT_AGENT_LAUNCH_CLI,
       hostLabel: hostLabel({ kind: 'local' }),
-      log: (message) => {
-        void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
-      },
+      log: logContainer,
     })
     serveResidentsToServer(deps.server, residents)
     app.on('before-quit', () => residents.end())

@@ -5,6 +5,7 @@ import { EXTENSION_MANIFEST_FILENAME } from '../../../packages/extension-sdk/src
 import type { LoadMainModulesResult } from '../../main/module-host/load-modules'
 import { isExtensionRunnable } from '../../main/modules/module-signature'
 import type { UserModuleListResult } from '../../main/modules/user-module-registry'
+import { errorMessage } from '../../shared/errors'
 import { copy } from '../../shared/copy'
 import { extensionDevEvents, type ExtensionDevEvents } from './dev/dev-events'
 import { planInstalledExtensions, type InstalledExtensionsPlan } from './extension-plan'
@@ -46,7 +47,19 @@ export type ExtensionReloaderDeps = {
   blockedByPolicy?: (installed: InstalledModule) => boolean
 }
 
-function replaceContents<T>(target: Record<string, T>, next: Record<string, T>): void {
+/** The plan's maps, each keyed by extension: the kernel holds them, so they are refilled, never replaced. */
+const KEYED_BY_EXTENSION = [
+  'moduleRoots',
+  'verifiedFiles',
+  'mcpTools',
+  'speechProviders',
+  'usageLimitsProviders',
+  'approvals',
+  'ineligible',
+  'identities',
+] as const
+
+function replaceContents(target: Record<string, unknown>, next: Record<string, unknown>): void {
   for (const key of Object.keys(target)) delete target[key]
   Object.assign(target, next)
 }
@@ -107,18 +120,10 @@ export function createExtensionReloader(deps: ExtensionReloaderDeps): ExtensionR
     }
 
     if (changed.length === 0 && removed.length === 0) return
-    replaceContents(current.moduleRoots, next.moduleRoots)
-    replaceContents(current.verifiedFiles, next.verifiedFiles)
-    replaceContents(current.mcpTools, next.mcpTools)
-    replaceContents(current.speechProviders, next.speechProviders)
-    replaceContents(current.usageLimitsProviders, next.usageLimitsProviders)
-    replaceContents(current.approvals, next.approvals)
-    replaceContents(current.ineligible, next.ineligible)
-    replaceContents(current.identities, next.identities)
+    for (const key of KEYED_BY_EXTENSION) replaceContents(current[key], next[key])
     current.modules.splice(0, current.modules.length, ...next.modules)
     current.launchErrors.splice(0, current.launchErrors.length, ...next.launchErrors)
-    const reloading = [...changed, ...removed].filter((key) => next.identities[key] !== undefined)
-    deps.workers().willReload(reloading)
+    deps.workers().willReload(changed)
     let report: Awaited<ReturnType<typeof load.replaceModules>>
     try {
       report = await load.replaceModules(
@@ -126,7 +131,7 @@ export function createExtensionReloader(deps: ExtensionReloaderDeps): ExtensionR
         deps.overrides(),
       )
     } finally {
-      deps.workers().didReload(reloading)
+      deps.workers().didReload(changed)
     }
     for (const error of report.errors) {
       deps.log?.(`extension ${error.id} did not load again: ${error.message}`)
@@ -150,9 +155,7 @@ export function createExtensionReloader(deps: ExtensionReloaderDeps): ExtensionR
           do {
             again = false
             await run().catch((error: unknown) =>
-              deps.log?.(
-                `extensions could not be loaded again: ${error instanceof Error ? error.message : String(error)}`,
-              ),
+              deps.log?.(`extensions could not be loaded again: ${errorMessage(error)}`),
             )
           } while (again)
         } finally {

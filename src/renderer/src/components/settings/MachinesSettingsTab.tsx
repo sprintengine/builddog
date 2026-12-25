@@ -81,7 +81,7 @@ const SERVER_TRANSPORT_ITEMS: Array<{ value: 'auto' | 'stdio'; label: string }> 
   { value: 'stdio', label: copy.settings.machinesSettingsTab.alwaysTheBridge },
 ]
 
-/** How a distribution's Studio server, which holds its chats, stands, in words (phase 7). */
+/** How a distribution's Studio server, which holds its chats, stands, in words. */
 export function serverWords(server: WslServerSummary): string {
   switch (server.state) {
     case 'ready':

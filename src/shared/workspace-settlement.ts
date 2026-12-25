@@ -21,7 +21,6 @@ const DAY_MS = 24 * 60 * 60 * 1000
 export const DEFAULT_AUTO_SETTLE_AFTER_DAYS = 3
 export const MIN_AUTO_SETTLE_AFTER_DAYS = 1
 export const MAX_AUTO_SETTLE_AFTER_DAYS = 90
-export const WORKSPACE_AUTO_SETTLE_AFTER_MS = DEFAULT_AUTO_SETTLE_AFTER_DAYS * DAY_MS
 
 /** A stored idle delay as whole days in range; the default for anything else. */
 export function normalizeAutoSettleAfterDays(value: unknown): number {

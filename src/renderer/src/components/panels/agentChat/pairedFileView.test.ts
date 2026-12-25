@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 
 import { STUDIO_FILE_VIEWS_CAPABILITY } from '../../../../../../packages/studio-protocol/src/handshake'
 import { PAIRED_STUDIO_CAPABILITIES, fakePairedStudios } from '../../../studio/environmentStudio.double'
@@ -53,4 +53,26 @@ test('the paired transport offers every call of the shared parts, so a new one i
   // from here, so `startSession` is the one part it leaves out on purpose.
   const missing = Object.keys(parts).filter((name) => !(name in paired) && name !== 'startSession')
   expect(missing).toEqual([])
+})
+
+test('a message whose file cannot be read gives back the picture that went up for it', async () => {
+  const api = { readAttachedFile: async () => ({ ok: false, message: 'notes.txt is gone.' }) }
+  ;(window as unknown as { api: unknown }).api = api
+  const studio = fakePairedStudios(api, {
+    'uploads.begin': () => ({ uploadId: 'up-1', chunkBytes: 512 * 1024 }),
+    'uploads.append': () => ({ received: 8 }),
+    'uploads.discard': () => ({ discarded: 1 }),
+  })
+  const transport = createPairedChatTransport({ key, machineName: 'mac-mini' })
+  const sent = await transport.send({
+    sessionId: 'there',
+    message: 'Look at these',
+    attachments: [{ id: 'p1', mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=', byteLength: 8 }],
+    files: [{ path: '/Users/dev/notes.txt' }],
+  })
+  expect(sent).toEqual({ ok: false, message: 'notes.txt is gone.' })
+  // Given back behind the answer, which does not wait for it.
+  await vi.waitFor(() =>
+    expect(studio.calls.find((call) => call.method === 'uploads.discard')?.params).toEqual({ uploadIds: ['up-1'] }),
+  )
 })

@@ -9,6 +9,7 @@ import type {
   ExportPart,
 } from './chat-export-document'
 import {
+  ALERT_LABELS,
   contentHeadingLevel,
   exportedFromLine,
   exportHeaderLines,
@@ -17,7 +18,6 @@ import {
   messageHeading,
 } from './chat-export-format'
 import { lightTokenValue, solidTokenColor, tokensCss } from './chat-export-tokens'
-import { copy } from '../../shared/copy'
 
 // A chat as the page its PDF is printed from, written from the export's model.
 //
@@ -222,14 +222,6 @@ function block(node: ExportBlock): string {
     case 'rule':
       return '<hr>'
   }
-}
-
-const ALERT_LABELS = {
-  note: copy.main.chatExport.chatExportHtml.note,
-  tip: copy.main.chatExport.chatExportHtml.tip,
-  important: copy.main.chatExport.chatExportHtml.important,
-  warning: copy.main.chatExport.chatExportHtml.warning,
-  caution: copy.main.chatExport.chatExportHtml.caution,
 }
 
 function listItem(item: ExportListItem): string {

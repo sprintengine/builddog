@@ -5,6 +5,7 @@ import type { Duplex } from 'node:stream'
 
 import type { SshPaneTraffic } from '../../../shared/ssh-environments'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // The browser pane's way to an SSH machine's network (phase 8 spec, 6.8;
 // decisions R75, R76): an HTTP proxy on this computer's loopback that the
@@ -272,7 +273,7 @@ export class SshPaneForward {
 
   private refuse(socket: Socket, error: unknown): void {
     const code = (error as { code?: unknown } | null)?.code
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorMessage(error)
     if (code === 'timeout') this.answer(socket, 504, REASON.gatewayTimeout, message)
     else if (code === 'limit' || code === 'reconnecting') this.answer(socket, 503, REASON.serviceUnavailable, message)
     else this.answer(socket, 502, REASON.badGateway, message)
@@ -402,7 +403,7 @@ export class SshPaneForward {
     let raw = false
     const up = (chunk: Buffer) => {
       if (raw) {
-        upstream.write(chunk)
+        if (!upstream.write(chunk)) socket.pause()
         return
       }
       if (left <= 0) {
@@ -412,7 +413,7 @@ export class SshPaneForward {
       }
       const piece = chunk.length > left ? chunk.subarray(0, left) : chunk
       left -= piece.length
-      upstream.write(piece)
+      if (!upstream.write(piece)) socket.pause()
       if (chunk.length > piece.length) end()
     }
     if (rest.length > 0) up(rest)
@@ -423,6 +424,7 @@ export class SshPaneForward {
       if (!socket.write(chunk)) upstream.pause()
     }
     socket.on('drain', () => upstream.resume())
+    upstream.on('drain', () => socket.resume())
     upstream.on('data', (chunk: Buffer) => {
       if (final) {
         down(chunk)

@@ -19,7 +19,7 @@ import { GIT_SAFETY_CONFIG, gitEnv } from './git-run'
 import { watchEventPaths } from '../shared/file-watch-event'
 import { getWatchHub, type WatchHub, type WatchSubscription } from './workspace-watch-hub'
 import ignore, { type Ignore } from 'ignore'
-import { rankMentionCandidates } from '../shared/conversation/searchRanking'
+import { mentionMatchTier, rankMentionCandidates, type MentionCandidate } from '../shared/conversation/searchRanking'
 import { openConfinedExistingFile, readBoundedConversationFile } from './conversation-file-access'
 import { copy } from '../shared/copy'
 import { errorMessage } from '../shared/errors'
@@ -35,38 +35,14 @@ export type FileSearchRequest = {
 
 export type ContentSearchRequest = FileSearchRequest
 
-type FileSearchEngineResult =
-  | {
-      ok: true
-      results: FileSearchEntry[]
-      truncated: boolean
-      engine: FileSearchEngine
-    }
-  | {
-      ok: false
-      message: string
-      engine: 'ripgrep' | null
-    }
-
 type ContentSearchEngine = 'ripgrep' | 'git'
 
-type ContentSearchEngineResult =
-  | {
-      ok: true
-      results: ContentSearchEntry[]
-      truncated: boolean
-      engine: ContentSearchEngine
-    }
-  | {
-      ok: false
-      message: string
-      engine: ContentSearchEngine | null
-    }
+type SearchMatches<Match, Engine> = { ok: true; results: Match[]; truncated: boolean; engine: Engine }
 
-const FILE_SEARCH_DEFAULT_LIMIT = 200
-const FILE_SEARCH_MAX_LIMIT = 500
-const CONTENT_SEARCH_DEFAULT_LIMIT = 200
-const CONTENT_SEARCH_MAX_LIMIT = 500
+type SearchRunResult<Match, Engine> = SearchMatches<Match, Engine> | { ok: false; message: string; engine: Engine }
+
+const SEARCH_DEFAULT_LIMIT = 200
+const SEARCH_MAX_LIMIT = 500
 const FILE_SEARCH_DEFAULT_EXCLUDES = [
   '.git',
   '.hg',
@@ -80,19 +56,12 @@ const FILE_SEARCH_DEFAULT_EXCLUDES = [
   'coverage',
 ]
 
-const activeFileSearches = new Map<string, ChildProcessWithoutNullStreams>()
-const cancelledFileSearches = new WeakSet<ChildProcessWithoutNullStreams>()
-const activeContentSearches = new Map<number, ChildProcessWithoutNullStreams>()
-const cancelledContentSearches = new WeakSet<ChildProcessWithoutNullStreams>()
+const activeSearches = new Map<string, ChildProcessWithoutNullStreams>()
+const cancelledSearches = new WeakSet<ChildProcessWithoutNullStreams>()
 
-function normalizeFileSearchLimit(limit: unknown): number {
-  if (typeof limit !== 'number' || !Number.isFinite(limit)) return FILE_SEARCH_DEFAULT_LIMIT
-  return Math.min(Math.max(Math.floor(limit), 1), FILE_SEARCH_MAX_LIMIT)
-}
-
-function normalizeContentSearchLimit(limit: unknown): number {
-  if (typeof limit !== 'number' || !Number.isFinite(limit)) return CONTENT_SEARCH_DEFAULT_LIMIT
-  return Math.min(Math.max(Math.floor(limit), 1), CONTENT_SEARCH_MAX_LIMIT)
+function normalizeSearchLimit(limit: unknown): number {
+  if (typeof limit !== 'number' || !Number.isFinite(limit)) return SEARCH_DEFAULT_LIMIT
+  return Math.min(Math.max(Math.floor(limit), 1), SEARCH_MAX_LIMIT)
 }
 
 function normalizeSearchPath(value: string): string {
@@ -103,35 +72,58 @@ function builtinExcludeArgs(): string[] {
   return FILE_SEARCH_DEFAULT_EXCLUDES.flatMap((pattern) => ['-g', `!**/${pattern}/**`])
 }
 
-function toFileSearchEntry(rootPath: string, relativePath: string): FileSearchEntry {
-  const normalizedRelativePath = relativePath.replace(/\\/g, sep)
-  const fullPath = join(rootPath, normalizedRelativePath)
-  const parentRelativePath = dirname(normalizedRelativePath)
-  return {
-    name: basename(fullPath),
-    path: fullPath,
-    parentPath: parentRelativePath === '.' ? rootPath : join(rootPath, parentRelativePath),
-    isDir: false,
-  }
+function searchEntryPaths(
+  rootPath: string,
+  relativePath: string,
+): Pick<FileSearchEntry, 'name' | 'path' | 'parentPath'> {
+  const path = join(rootPath, relativePath.replace(/\\/g, sep))
+  return { name: basename(path), path, parentPath: dirname(relativePath) === '.' ? rootPath : dirname(path) }
 }
 
-function sortFileSearchResults(results: FileSearchEntry[], query: string): FileSearchEntry[] {
+type RankedPath = { path: string; score: number }
+
+function compareRankedPaths(a: RankedPath, b: RankedPath): number {
+  return a.score - b.score || a.path.length - b.path.length || a.path.localeCompare(b.path)
+}
+
+/**
+ * The best `limit` of the root-relative paths that matched `query`, as entries.
+ * Cut back to `limit` as it goes, so a letter that matches every path of a
+ * large repository does not sort them all.
+ */
+function rankFileMatches(
+  rootPath: string,
+  matches: readonly string[],
+  query: string,
+  limit: number,
+): { results: FileSearchEntry[]; truncated: boolean } {
   const normalizedQuery = normalizeSearchPath(query)
-  return [...results].sort((a, b) => {
-    const aName = normalizeSearchPath(a.name)
-    const bName = normalizeSearchPath(b.name)
-    const aNameIndex = aName.indexOf(normalizedQuery)
-    const bNameIndex = bName.indexOf(normalizedQuery)
-    const aPath = normalizeSearchPath(a.path)
-    const bPath = normalizeSearchPath(b.path)
-    const aScore = aNameIndex === -1 ? 10_000 + aPath.indexOf(normalizedQuery) : aNameIndex
-    const bScore = bNameIndex === -1 ? 10_000 + bPath.indexOf(normalizedQuery) : bNameIndex
-    return aScore - bScore || a.path.length - b.path.length || a.path.localeCompare(b.path)
-  })
+  let best: RankedPath[] = []
+  let cutoff: RankedPath | null = null
+  for (const path of matches) {
+    const normalized = normalizeSearchPath(path)
+    const nameIndex = normalized.slice(normalized.lastIndexOf('/') + 1).indexOf(normalizedQuery)
+    const ranked = { path, score: nameIndex === -1 ? 10_000 + normalized.indexOf(normalizedQuery) : nameIndex }
+    if (cutoff && compareRankedPaths(ranked, cutoff) > 0) continue
+    best.push(ranked)
+    if (best.length >= 2 * limit) {
+      best = best.sort(compareRankedPaths).slice(0, limit)
+      cutoff = best[limit - 1]
+    }
+  }
+  const results = best
+    .sort(compareRankedPaths)
+    .slice(0, limit)
+    .map(({ path }) => ({ ...searchEntryPaths(rootPath, path), isDir: false }))
+  return { results, truncated: matches.length > limit }
 }
 
 function fileSearchKey(senderId: number, channel?: string): string {
   return `${senderId}:${typeof channel === 'string' && channel.length <= 200 ? channel : ''}`
+}
+
+function contentSearchKey(senderId: number): string {
+  return `content:${senderId}`
 }
 
 export function cancelActiveFileSearch(senderId: number, channel?: string): void {
@@ -139,31 +131,31 @@ export function cancelActiveFileSearch(senderId: number, channel?: string): void
 }
 
 export function cancelAllFileSearches(senderId: number): void {
-  for (const key of new Set([...fileSearchTickets.keys(), ...activeFileSearches.keys()])) {
+  for (const key of new Set([...fileSearchTickets.keys(), ...activeSearches.keys()])) {
     if (key.startsWith(`${senderId}:`)) cancelFileSearchKey(key)
   }
 }
 
 function cancelFileSearchKey(key: string): void {
   fileSearchTickets.delete(key)
-  const activeSearch = activeFileSearches.get(key)
-  if (!activeSearch) return
-  activeFileSearches.delete(key)
-  cancelledFileSearches.add(activeSearch)
-  try {
-    activeSearch.kill()
-  } catch {
-    // Process may already be exiting.
-  }
+  cancelSearch(key)
 }
 
 export function cancelActiveContentSearch(senderId: number): void {
-  const activeSearch = activeContentSearches.get(senderId)
-  if (!activeSearch) return
-  activeContentSearches.delete(senderId)
-  cancelledContentSearches.add(activeSearch)
+  cancelSearch(contentSearchKey(senderId))
+}
+
+function cancelSearch(key: string): void {
+  const child = activeSearches.get(key)
+  if (!child) return
+  activeSearches.delete(key)
+  cancelledSearches.add(child)
+  stopChild(child)
+}
+
+function stopChild(child: ChildProcessWithoutNullStreams): void {
   try {
-    activeSearch.kill()
+    child.kill()
   } catch {
     // Process may already be exiting.
   }
@@ -179,68 +171,58 @@ function ripgrepStartFailed(binaryPath: string, error: unknown): string {
   return failure.message
 }
 
-/**
- * `spawn` for ripgrep, with the failure a POSIX spawn throws synchronously (a
- * path that cannot be executed, ENOTDIR) turned into the same value Windows
- * reports through the child's `error` event.
- */
-function spawnRipgrep(
-  binaryPath: string,
-  args: string[],
-  cwd: string,
-): { ok: true; child: ChildProcessWithoutNullStreams } | { ok: false; message: string } {
-  try {
-    return { ok: true, child: spawn(binaryPath, args, { cwd, windowsHide: true }) }
-  } catch (error) {
-    return { ok: false, message: ripgrepStartFailed(binaryPath, error) }
-  }
+/** One program that a search runs, and how a line that it prints reads as a match. */
+type SearchRun<Match, Engine> = {
+  engine: Engine
+  start: () => ChildProcessWithoutNullStreams
+  readLine: (line: string) => Match | null
+  startFailed: (error: unknown) => string
+  exited: (code: number | null) => string
 }
 
-async function searchFilesWithRipgrep(
-  senderId: string,
-  binaryPath: string,
-  rootPath: string,
-  query: string,
+/**
+ * Run a search program and collect its matches, stopping it past `limit`. With
+ * a `key`, the search is the one that a cancel of that key stops; a cancelled
+ * search answers with nothing.
+ */
+function runSearch<Match, Engine>(
+  run: SearchRun<Match, Engine>,
   limit: number,
-): Promise<FileSearchEngineResult> {
-  const normalizedQuery = normalizeSearchPath(query)
-  const results: FileSearchEntry[] = []
-  let stdoutBuffer = ''
-  let stderrBuffer = ''
-  let truncated = false
-  const excludeArgs = builtinExcludeArgs()
-
-  const spawned = spawnRipgrep(binaryPath, ['--files', '--color', 'never', '--no-messages', ...excludeArgs], rootPath)
-  if (!spawned.ok) return { ok: false, message: spawned.message, engine: 'ripgrep' }
-  const child = spawned.child
-
-  return new Promise<FileSearchEngineResult>((resolve) => {
+  key?: string,
+): Promise<SearchRunResult<Match, Engine>> {
+  const { engine } = run
+  return new Promise((resolve) => {
+    let child: ChildProcessWithoutNullStreams
+    try {
+      child = run.start()
+    } catch (error) {
+      // A path that cannot be executed: POSIX throws here, where Windows reports it through `error`.
+      resolve({ ok: false, message: run.startFailed(error), engine })
+      return
+    }
+    if (key) activeSearches.set(key, child)
+    const results: Match[] = []
+    let stdoutBuffer = ''
+    let stderrBuffer = ''
     let settled = false
-    activeFileSearches.set(senderId, child)
 
-    const finish = (result: FileSearchEngineResult) => {
+    const finish = (result: SearchRunResult<Match, Engine>) => {
       if (settled) return
       settled = true
-      if (activeFileSearches.get(senderId) === child) {
-        activeFileSearches.delete(senderId)
-      }
+      if (key && activeSearches.get(key) === child) activeSearches.delete(key)
       resolve(result)
     }
 
-    const consumeLine = (relativePath: string) => {
-      if (!relativePath) return
-      if (!normalizeSearchPath(relativePath).includes(normalizedQuery)) return
-      results.push(toFileSearchEntry(rootPath, relativePath))
-      if (results.length > limit) {
-        truncated = true
-        results.length = limit
-        finish({ ok: true, results: sortFileSearchResults(results, query), truncated, engine: 'ripgrep' })
-        try {
-          child.kill()
-        } catch {
-          // Process may already have exited after producing enough results.
-        }
+    const consumeLine = (line: string) => {
+      if (settled || !line) return
+      const match = run.readLine(line)
+      if (match === null) return
+      if (results.length === limit) {
+        finish({ ok: true, results, truncated: true, engine })
+        stopChild(child)
+        return
       }
+      results.push(match)
     }
 
     child.stdout.setEncoding('utf8')
@@ -260,42 +242,62 @@ async function searchFilesWithRipgrep(
     child.on('error', (error) => {
       // Settled already: a kill after enough results failed, not a start.
       if (settled) return
-      if (cancelledFileSearches.has(child)) {
-        finish({ ok: true, results: [], truncated: false, engine: 'ripgrep' })
-        return
-      }
-
-      finish({ ok: false, message: ripgrepStartFailed(binaryPath, error), engine: 'ripgrep' })
+      if (cancelledSearches.has(child)) finish(noMatches(engine))
+      else finish({ ok: false, message: run.startFailed(error), engine })
     })
 
     child.on('close', (code) => {
-      if (settled) return
-      if (cancelledFileSearches.has(child)) {
-        finish({ ok: true, results: [], truncated: false, engine: 'ripgrep' })
-        return
-      }
-      if (stdoutBuffer) consumeLine(stdoutBuffer)
-      if (settled) return
-      if (code === 0 || code === 1) {
-        finish({ ok: true, results: sortFileSearchResults(results, query), truncated, engine: 'ripgrep' })
-        return
-      }
-
-      finish({
-        ok: false,
-        message: stderrBuffer.trim() || copy.main.filesystemSearch.ripgrepExitedWithCode(code),
-        engine: 'ripgrep',
-      })
+      if (cancelledSearches.has(child)) return finish(noMatches(engine))
+      consumeLine(stdoutBuffer)
+      if (code === 0 || code === 1) finish({ ok: true, results, truncated: false, engine })
+      else finish({ ok: false, message: stderrBuffer.trim() || run.exited(code), engine })
     })
   })
 }
 
-function withFileSearchDiagnostics(result: FileSearchEngineResult, startedAt: number): FileSearchResult {
-  if (!result.ok) return result
+function noMatches<Engine>(engine: Engine) {
+  return { ok: true as const, results: [], truncated: false, engine }
+}
+
+function ripgrepRun<Match>(
+  binaryPath: string,
+  rootPath: string,
+  args: string[],
+  readLine: (line: string) => Match | null,
+): SearchRun<Match, 'ripgrep'> {
   return {
-    ...result,
-    elapsedMs: Date.now() - startedAt,
-    resultCount: result.results.length,
+    engine: 'ripgrep',
+    start: () => spawn(binaryPath, args, { cwd: rootPath, windowsHide: true }),
+    readLine,
+    startFailed: (error) => ripgrepStartFailed(binaryPath, error),
+    exited: (code) => copy.main.filesystemSearch.ripgrepExitedWithCode(code),
+  }
+}
+
+/** The files `rg` lists under `rootPath`, root-relative, that `matches` accepts. */
+function ripgrepFilesRun(
+  binaryPath: string,
+  rootPath: string,
+  matches: (path: string) => boolean,
+): SearchRun<string, 'ripgrep'> {
+  return ripgrepRun(
+    binaryPath,
+    rootPath,
+    ['--files', '--color', 'never', '--no-messages', ...builtinExcludeArgs()],
+    (path) => (matches(path) ? path : null),
+  )
+}
+
+function withDiagnostics<Match, Engine>(result: SearchMatches<Match, Engine>, startedAt: number) {
+  return { ...result, elapsedMs: Date.now() - startedAt, resultCount: result.results.length }
+}
+
+/** Why `rootPath` cannot be searched, or null when it is a folder. */
+async function searchRootProblem(rootPath: string): Promise<string | null> {
+  try {
+    return (await stat(rootPath)).isDirectory() ? null : copy.main.filesystemSearch.searchRootIsNotA
+  } catch (error) {
+    return errorMessage(error)
   }
 }
 
@@ -325,41 +327,14 @@ function toContentSearchEntry(rootPath: string, message: unknown): ContentSearch
 
   if (!relativePath || lineNumber < 1) return null
 
-  return contentSearchEntry(rootPath, relativePath, lineNumber, column, lineText, matchText)
+  return { ...searchEntryPaths(rootPath, relativePath), lineNumber, column, lineText, matchText }
 }
 
-function contentSearchEntry(
+function ripgrepContentRun(
+  binaryPath: string,
   rootPath: string,
-  relativePath: string,
-  lineNumber: number,
-  column: number,
-  lineText: string,
-  matchText: string,
-): ContentSearchEntry {
-  const normalizedRelativePath = relativePath.replace(/\\/g, sep)
-  const fullPath = join(rootPath, normalizedRelativePath)
-  const parentRelativePath = dirname(normalizedRelativePath)
-  return {
-    name: basename(fullPath),
-    path: fullPath,
-    parentPath: parentRelativePath === '.' ? rootPath : join(rootPath, parentRelativePath),
-    lineNumber,
-    column,
-    lineText,
-    matchText,
-  }
-}
-
-/** One program that text search runs, and how a line that it prints reads as a match. */
-type ContentSearchRun = {
-  engine: ContentSearchEngine
-  start: () => { ok: true; child: ChildProcessWithoutNullStreams } | { ok: false; message: string }
-  readLine: (line: string) => ContentSearchEntry | null
-  startFailed: (error: unknown) => string
-  exited: (code: number | null) => string
-}
-
-function ripgrepContentRun(binaryPath: string, rootPath: string, query: string): ContentSearchRun {
+  query: string,
+): SearchRun<ContentSearchEntry, ContentSearchEngine> {
   const args = [
     '--json',
     '--color',
@@ -373,19 +348,13 @@ function ripgrepContentRun(binaryPath: string, rootPath: string, query: string):
     query,
     '.',
   ]
-  return {
-    engine: 'ripgrep',
-    start: () => spawnRipgrep(binaryPath, args, rootPath),
-    readLine: (line) => {
-      try {
-        return toContentSearchEntry(rootPath, JSON.parse(line))
-      } catch {
-        return null
-      }
-    },
-    startFailed: (error) => ripgrepStartFailed(binaryPath, error),
-    exited: (code) => copy.main.filesystemSearch.ripgrepExitedWithCode(code),
-  }
+  return ripgrepRun(binaryPath, rootPath, args, (line) => {
+    try {
+      return toContentSearchEntry(rootPath, JSON.parse(line))
+    } catch {
+      return null
+    }
+  })
 }
 
 /**
@@ -395,7 +364,11 @@ function ripgrepContentRun(binaryPath: string, rootPath: string, query: string):
  * untracked files alike, without what the ignore files name. Hidden entries
  * and the built-in excludes are left out by name, and binary files are too.
  */
-function gitContentRun(gitPath: string, rootPath: string, query: string): ContentSearchRun {
+function gitContentRun(
+  gitPath: string,
+  rootPath: string,
+  query: string,
+): SearchRun<ContentSearchEntry, ContentSearchEngine> {
   const args = [
     ...GIT_SAFETY_CONFIG,
     'grep',
@@ -416,126 +389,23 @@ function gitContentRun(gitPath: string, rootPath: string, query: string): Conten
     ':(exclude,glob)**/.*/**',
     ...FILE_SEARCH_DEFAULT_EXCLUDES.map((name) => `:(exclude,glob)**/${name}/**`),
   ]
-  const startFailed = (error: unknown) => copy.main.filesystemSearch.gitCouldNotStart(errorMessage(error))
   return {
     engine: 'git',
-    start: () => {
-      try {
-        const env = gitEnv(undefined, 'read')
-        return { ok: true, child: spawn(gitPath, args, { cwd: rootPath, windowsHide: true, env }) }
-      } catch (error) {
-        return { ok: false, message: startFailed(error) }
-      }
-    },
+    start: () => spawn(gitPath, args, { cwd: rootPath, windowsHide: true, env: gitEnv(undefined, 'read') }),
     // `path NUL line NUL column NUL text`, the column counted in bytes from 1 as ripgrep's is.
     readLine: (line) => {
       const [path, lineNumber, column, ...text] = line.split('\0')
       if (!path || text.length === 0) return null
-      return contentSearchEntry(rootPath, path, Number(lineNumber), Number(column), text.join('\0'), query)
+      return {
+        ...searchEntryPaths(rootPath, path),
+        lineNumber: Number(lineNumber),
+        column: Number(column),
+        lineText: text.join('\0'),
+        matchText: query,
+      }
     },
-    startFailed,
+    startFailed: (error) => copy.main.filesystemSearch.gitCouldNotStart(errorMessage(error)),
     exited: (code) => copy.main.filesystemSearch.gitExitedWithCode(code),
-  }
-}
-
-async function searchContentWith(
-  run: ContentSearchRun,
-  senderId: number,
-  limit: number,
-): Promise<ContentSearchEngineResult> {
-  const { engine } = run
-  const results: ContentSearchEntry[] = []
-  let stdoutBuffer = ''
-  let stderrBuffer = ''
-  let truncated = false
-
-  const spawned = run.start()
-  if (!spawned.ok) return { ok: false, message: spawned.message, engine }
-  const child = spawned.child
-
-  return new Promise<ContentSearchEngineResult>((resolve) => {
-    let settled = false
-    activeContentSearches.set(senderId, child)
-
-    const finish = (result: ContentSearchEngineResult) => {
-      if (settled) return
-      settled = true
-      if (activeContentSearches.get(senderId) === child) {
-        activeContentSearches.delete(senderId)
-      }
-      resolve(result)
-    }
-
-    const consumeLine = (line: string) => {
-      if (!line) return
-      const entry = run.readLine(line)
-      if (!entry) return
-      results.push(entry)
-      if (results.length > limit) {
-        truncated = true
-        results.length = limit
-        finish({ ok: true, results, truncated, engine })
-        try {
-          child.kill()
-        } catch {
-          // Process may already have exited after producing enough results.
-        }
-      }
-    }
-
-    child.stdout.setEncoding('utf8')
-    child.stdout.on('data', (chunk: string) => {
-      if (settled) return
-      stdoutBuffer += chunk
-      const lines = stdoutBuffer.split(/\r?\n/u)
-      stdoutBuffer = lines.pop() ?? ''
-      lines.forEach(consumeLine)
-    })
-
-    child.stderr.setEncoding('utf8')
-    child.stderr.on('data', (chunk: string) => {
-      stderrBuffer += chunk
-    })
-
-    child.on('error', (error) => {
-      // Settled already: a kill after enough results failed, not a start.
-      if (settled) return
-      if (cancelledContentSearches.has(child)) {
-        finish({ ok: true, results: [], truncated: false, engine })
-        return
-      }
-
-      finish({ ok: false, message: run.startFailed(error), engine })
-    })
-
-    child.on('close', (code) => {
-      if (settled) return
-      if (cancelledContentSearches.has(child)) {
-        finish({ ok: true, results: [], truncated: false, engine })
-        return
-      }
-      if (stdoutBuffer) consumeLine(stdoutBuffer)
-      if (settled) return
-      if (code === 0 || code === 1) {
-        finish({ ok: true, results, truncated, engine })
-        return
-      }
-
-      finish({
-        ok: false,
-        message: stderrBuffer.trim() || run.exited(code),
-        engine,
-      })
-    })
-  })
-}
-
-function withContentSearchDiagnostics(result: ContentSearchEngineResult, startedAt: number): ContentSearchResult {
-  if (!result.ok) return result
-  return {
-    ...result,
-    elapsedMs: Date.now() - startedAt,
-    resultCount: result.results.length,
   }
 }
 
@@ -548,32 +418,18 @@ export async function searchFiles(senderId: number, input: FileSearchRequest): P
   const superseded = () => fileSearchTickets.get(key) !== ticket
   const rootPath = typeof input.rootPath === 'string' ? input.rootPath : ''
   const query = typeof input.query === 'string' ? input.query.trim() : ''
-  const limit = normalizeFileSearchLimit(input.limit)
+  const limit = normalizeSearchLimit(input.limit)
   if (!rootPath || !query) {
-    return withFileSearchDiagnostics({ ok: true, results: [], truncated: false, engine: 'ripgrep' }, startedAt)
+    return withDiagnostics(noMatches('ripgrep'), startedAt)
   }
 
-  try {
-    const rootStats = await stat(rootPath)
-    if (!rootStats.isDirectory()) {
-      return { ok: false, message: copy.main.filesystemSearch.searchRootIsNotA, engine: null }
-    }
-  } catch (error) {
-    return {
-      ok: false,
-      message: error instanceof Error ? error.message : String(error),
-      engine: null,
-    }
-  }
+  const problem = await searchRootProblem(rootPath)
+  if (problem !== null) return { ok: false, message: problem, engine: null }
 
-  if (superseded())
-    return withFileSearchDiagnostics({ ok: true, results: [], truncated: false, engine: 'ripgrep' }, startedAt)
+  if (superseded()) return withDiagnostics(noMatches('ripgrep'), startedAt)
 
   if (input.purpose === 'mention')
-    return withFileSearchDiagnostics(
-      await searchMentionPaths(rootPath, query, limit, superseded, input.recentAt),
-      startedAt,
-    )
+    return withDiagnostics(await searchMentionPaths(rootPath, query, limit, superseded, input.recentAt), startedAt)
 
   const listing = await fileListCache.list(rootPath)
   // Read after the listing, which is where a binary that will not start is
@@ -582,18 +438,20 @@ export async function searchFiles(senderId: number, input: FileSearchRequest): P
   const engine = fileSearchEngine(rg)
   // A newer query from the same window arrived while the list was being
   // built: answer this one empty, exactly as a cancelled walk used to.
-  if (superseded()) return withFileSearchDiagnostics({ ok: true, results: [], truncated: false, engine }, startedAt)
-  if (listing) return withFileSearchDiagnostics(filterFileList(rootPath, listing, query, limit, engine), startedAt)
+  if (superseded()) return withDiagnostics(noMatches(engine), startedAt)
+  if (listing) return withDiagnostics(filterFileList(rootPath, listing, query, limit, engine), startedAt)
 
   // Too large to hold, or the listing failed: walk for this query alone.
   if (rg.ok) {
-    const result = await searchFilesWithRipgrep(key, rg.path, rootPath, query, limit)
+    const result = await runSearch(ripgrepFilesRun(rg.path, rootPath, pathMatcher(query)), limit + 1, key)
     // A ripgrep that could not start has just been given up on; walk instead.
     const after = await ripgrepBinary()
-    if (result.ok || after.ok) return withFileSearchDiagnostics(result, startedAt)
+    if (result.ok)
+      return withDiagnostics({ ...result, ...rankFileMatches(rootPath, result.results, query, limit) }, startedAt)
+    if (after.ok) return result
     fileSearchEngine(after) // for its one-time note that the walker took over
   }
-  return withFileSearchDiagnostics(await searchFilesWithWalker(rootPath, query, limit, superseded), startedAt)
+  return withDiagnostics(await searchFilesWithWalker(rootPath, query, limit, superseded), startedAt)
 }
 
 const fileSearchTickets = new Map<string, symbol>()
@@ -615,26 +473,21 @@ function fileSearchEngine(rg: RipgrepBinary): FileSearchEngine {
   return 'walker'
 }
 
-/** The same match and ranking the streaming walk applies, over a held list. */
+/** Whether a path holds `query`, in any case and with either separator. */
+function pathMatcher(query: string): (path: string) => boolean {
+  const normalizedQuery = normalizeSearchPath(query)
+  return (path) => normalizeSearchPath(path).includes(normalizedQuery)
+}
+
+/** The best matches in a held list: every match is ranked, not the first `limit` in walk order. */
 export function filterFileList(
   rootPath: string,
   files: readonly string[],
   query: string,
   limit: number,
   engine: FileSearchEngine = 'ripgrep',
-): FileSearchEngineResult & { ok: true } {
-  const normalizedQuery = normalizeSearchPath(query)
-  const results: FileSearchEntry[] = []
-  let truncated = false
-  for (const relativePath of files) {
-    if (!normalizeSearchPath(relativePath).includes(normalizedQuery)) continue
-    if (results.length === limit) {
-      truncated = true
-      break
-    }
-    results.push(toFileSearchEntry(rootPath, relativePath))
-  }
-  return { ok: true, results: sortFileSearchResults(results, query), truncated, engine }
+) {
+  return { ok: true as const, ...rankFileMatches(rootPath, files.filter(pathMatcher(query)), query, limit), engine }
 }
 
 /**
@@ -791,67 +644,16 @@ async function listFilesWithBestEngine(
 ): Promise<string[] | typeof FILE_LIST_TOO_LARGE | null> {
   const rg = await ripgrepBinary()
   if (rg.ok) {
-    const listed = await listFilesWithRipgrep(rg.path, rootPath, maxFiles)
-    // Null for a ripgrep that ran and failed, which the per-query search
-    // reports; a ripgrep that could not start at all is walked around.
-    if (listed !== null || (await ripgrepBinary()).ok) return listed
+    const listed = await runSearch(
+      ripgrepFilesRun(rg.path, rootPath, () => true),
+      maxFiles,
+    )
+    if (listed.ok) return listed.truncated ? FILE_LIST_TOO_LARGE : listed.results
+    // A ripgrep that ran and failed is reported by the per-query search; one
+    // that could not start at all is walked around.
+    if ((await ripgrepBinary()).ok) return null
   }
   return listFilesWithWalker(rootPath, maxFiles)
-}
-
-/**
- * Every file `rg` would list under `rootPath`, root-relative; `too-large` when
- * the walk passed `maxFiles` (it is stopped there rather than finished); null
- * when it failed.
- */
-function listFilesWithRipgrep(
-  binaryPath: string,
-  rootPath: string,
-  maxFiles: number,
-): Promise<string[] | typeof FILE_LIST_TOO_LARGE | null> {
-  const spawned = spawnRipgrep(
-    binaryPath,
-    ['--files', '--color', 'never', '--no-messages', ...builtinExcludeArgs()],
-    rootPath,
-  )
-  if (!spawned.ok) return Promise.resolve(null)
-  const child = spawned.child
-  return new Promise((resolve) => {
-    const files: string[] = []
-    let buffered = ''
-    let settled = false
-    const finish = (value: string[] | typeof FILE_LIST_TOO_LARGE | null): void => {
-      if (settled) return
-      settled = true
-      resolve(value)
-    }
-    child.stdout.setEncoding('utf8')
-    child.stdout.on('data', (chunk: string) => {
-      if (settled) return
-      buffered += chunk
-      const lines = buffered.split(/\r?\n/u)
-      buffered = lines.pop() ?? ''
-      for (const line of lines) if (line) files.push(line)
-      if (files.length > maxFiles) {
-        finish(FILE_LIST_TOO_LARGE)
-        try {
-          child.kill()
-        } catch {
-          // Already exiting.
-        }
-      }
-    })
-    child.stderr.resume()
-    child.on('error', (error) => {
-      if (settled) return
-      ripgrepStartFailed(binaryPath, error)
-      finish(null)
-    })
-    child.on('close', (code) => {
-      if (buffered) files.push(buffered)
-      finish(code === 0 || code === 1 ? files : null)
-    })
-  })
 }
 
 const WALKER_EXCLUDED_NAMES = new Set(FILE_SEARCH_DEFAULT_EXCLUDES)
@@ -869,21 +671,20 @@ async function searchMentionPaths(
   limit: number,
   superseded: () => boolean,
   recentAt?: Record<string, number>,
-): Promise<FileSearchEngineResult> {
+): Promise<SearchMatches<FileSearchEntry, FileSearchEngine>> {
   const visits = new Map(
     Object.entries(recentAt && typeof recentAt === 'object' ? recentAt : {})
       .slice(0, 1000)
       .filter(([, stamp]) => typeof stamp === 'number' && Number.isFinite(stamp)),
   )
   const pending: Array<{ path: string; layers: MentionIgnoreLayer[] }> = [{ path: '', layers: [] }]
-  let best: Array<{ path: string; kind: 'file' | 'folder'; recentAt?: number }> = []
+  const matches: MentionCandidate[] = []
   let visited = 0,
-    matched = 0,
     ruleBytes = 0,
     truncated = false
   const deadline = Date.now() + 5000
   while (pending.length) {
-    if (superseded()) return { ok: true, results: [], truncated: false, engine: 'walker' }
+    if (superseded()) return noMatches('walker')
     if (visited >= 50_000 || Date.now() > deadline) {
       truncated = true
       break
@@ -926,7 +727,7 @@ async function searchMentionPaths(
     }
     try {
       for await (const entry of dir) {
-        if (superseded()) return { ok: true, results: [], truncated: false, engine: 'walker' }
+        if (superseded()) return noMatches('walker')
         if (++visited > 50_000 || Date.now() > deadline) {
           truncated = true
           break
@@ -943,12 +744,8 @@ async function searchMentionPaths(
         }
         if (ignored) continue
         if (isDir) pending.push({ path, layers })
-        const candidate = { path, kind: isDir ? ('folder' as const) : ('file' as const), recentAt: visits.get(path) }
-        const ranked = rankMentionCandidates([candidate], query, 1)
-        if (ranked.length) {
-          matched++
-          best = rankMentionCandidates([...best, candidate], query, limit)
-        }
+        if (mentionMatchTier(path, query) > 0)
+          matches.push({ path, kind: isDir ? 'folder' : 'file', recentAt: visits.get(path) })
       }
     } catch {
       truncated = true
@@ -957,8 +754,11 @@ async function searchMentionPaths(
   return {
     ok: true,
     engine: 'walker',
-    truncated: truncated || matched > limit,
-    results: best.map((entry) => ({ ...toFileSearchEntry(rootPath, entry.path), isDir: entry.kind === 'folder' })),
+    truncated: truncated || matches.length > limit,
+    results: rankMentionCandidates(matches, query, limit).map((entry) => ({
+      ...searchEntryPaths(rootPath, entry.path),
+      isDir: entry.kind === 'folder',
+    })),
   }
 }
 
@@ -1011,48 +811,33 @@ async function searchFilesWithWalker(
   query: string,
   limit: number,
   superseded: () => boolean,
-): Promise<FileSearchEngineResult> {
-  const normalizedQuery = normalizeSearchPath(query)
-  const results: FileSearchEntry[] = []
-  let truncated = false
+): Promise<SearchMatches<FileSearchEntry, FileSearchEngine>> {
+  const matchesQuery = pathMatcher(query)
+  const matches: string[] = []
   for await (const relativePath of walkFiles(rootPath)) {
-    if (superseded()) return { ok: true, results: [], truncated: false, engine: 'walker' }
-    if (!normalizeSearchPath(relativePath).includes(normalizedQuery)) continue
-    if (results.length === limit) {
-      truncated = true
-      break
-    }
-    results.push(toFileSearchEntry(rootPath, relativePath))
+    if (superseded()) return noMatches('walker')
+    if (matchesQuery(relativePath) && matches.push(relativePath) > limit) break
   }
-  return { ok: true, results: sortFileSearchResults(results, query), truncated, engine: 'walker' }
+  return { ok: true, ...rankFileMatches(rootPath, matches, query, limit), engine: 'walker' }
 }
 
 export async function searchContent(senderId: number, input: ContentSearchRequest): Promise<ContentSearchResult> {
   const startedAt = Date.now()
   const rootPath = typeof input.rootPath === 'string' ? input.rootPath : ''
   const query = typeof input.query === 'string' ? input.query.trim() : ''
-  const limit = normalizeContentSearchLimit(input.limit)
+  const limit = normalizeSearchLimit(input.limit)
   if (!rootPath || !query) {
-    return withContentSearchDiagnostics({ ok: true, results: [], truncated: false, engine: 'ripgrep' }, startedAt)
+    return withDiagnostics(noMatches('ripgrep'), startedAt)
   }
 
-  try {
-    const rootStats = await stat(rootPath)
-    if (!rootStats.isDirectory()) {
-      return { ok: false, message: copy.main.filesystemSearch.searchRootIsNotA, engine: null }
-    }
-  } catch (error) {
-    return {
-      ok: false,
-      message: error instanceof Error ? error.message : String(error),
-      engine: null,
-    }
-  }
+  const problem = await searchRootProblem(rootPath)
+  if (problem !== null) return { ok: false, message: problem, engine: null }
 
   cancelActiveContentSearch(senderId)
   const rg = await ripgrepBinary()
   const git = rg.ok ? null : await programOnPath('git')
   if (!rg.ok && !git) return { ok: false, message: rg.message, engine: 'ripgrep' }
   const run = rg.ok ? ripgrepContentRun(rg.path, rootPath, query) : gitContentRun(git!, rootPath, query)
-  return withContentSearchDiagnostics(await searchContentWith(run, senderId, limit), startedAt)
+  const result = await runSearch(run, limit, contentSearchKey(senderId))
+  return result.ok ? withDiagnostics(result, startedAt) : result
 }

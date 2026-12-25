@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createServer as createHttpServer, type Server as HttpServer } from 'node:http'
 import { connect, createServer, type AddressInfo, type Server } from 'node:net'
-import type { Duplex } from 'node:stream'
+import { Duplex } from 'node:stream'
 import { afterAll, beforeAll, test } from 'vitest'
 
 import {
@@ -158,6 +158,41 @@ test("refusals and a reconnecting machine are said in words; 'loopback' sends on
   assert.deepEqual(loopback.asked, [['127.0.0.1', echoPort]])
   assert.deepEqual(loopback.direct, [['example.test', echoPort]])
   await loopback.proxy.close()
+})
+
+test('an upload waits for the machine to take it, rather than piling up here', async () => {
+  // A machine that takes the request's head and none of its body.
+  let taken = 0
+  const upstream = new Duplex({
+    read: () => undefined,
+    write(chunk: Buffer, _encoding, done) {
+      taken += chunk.length
+      if (taken < 1024) done()
+    },
+  })
+  const proxy = new SshPaneForward({
+    label: 'build-box',
+    openRemote: async () => upstream,
+    connected: () => true,
+    waitConnected: async () => true,
+    traffic: () => 'all',
+  })
+  const pane = connect({ host: '127.0.0.1', port: await proxy.open() })
+  pane.on('error', () => undefined)
+  try {
+    const size = 64 * 1024 * 1024
+    pane.write(`POST http://localhost/upload HTTP/1.1\r\nContent-Length: ${size}\r\n${auth(proxy)}\r\n`)
+    pane.write(Buffer.alloc(size))
+    // Until nothing more has been taken in for a while.
+    for (let seen = -1; seen !== upstream.writableLength || seen === 0;) {
+      seen = upstream.writableLength
+      await new Promise((resolve) => setTimeout(resolve, 200))
+    }
+    assert.ok(upstream.writableLength < 1024 * 1024, `${upstream.writableLength} bytes are held`)
+  } finally {
+    pane.destroy()
+    await proxy.close()
+  }
 })
 
 test('what counts as loopback, and what a CONNECT may name', () => {

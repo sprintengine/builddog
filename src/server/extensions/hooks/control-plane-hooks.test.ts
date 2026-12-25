@@ -78,7 +78,6 @@ function plane(hooks: ExtensionHooks, chatAnswer: { ok: boolean; message?: strin
     terminal: {
       list: () => [terminal()],
       write: (_sessionId, data) => void written.push(data),
-      read: () => '',
     },
     conversation: {
       list: () => [chat()],
@@ -88,7 +87,6 @@ function plane(hooks: ExtensionHooks, chatAnswer: { ok: boolean; message?: strin
         sent.push(message)
         return chatAnswer
       },
-      interrupt: async () => ({ ok: true }),
     },
     delay: async () => undefined,
     hooks: controlPlaneHooks(hooks, () => starter),

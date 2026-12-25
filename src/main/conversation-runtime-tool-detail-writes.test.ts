@@ -15,12 +15,11 @@ const detailWrites: { path: string; output: unknown }[] = []
 const write = ToolDetailStore.prototype.write
 vi.spyOn(ToolDetailStore.prototype, 'write').mockImplementation(async function (
   this: ToolDetailStore,
-  workspaceRoot: string,
   filePath: string,
   value: ConversationToolDetail,
 ) {
   detailWrites.push({ path: filePath, output: value.output })
-  await write.call(this, workspaceRoot, filePath, value)
+  await write.call(this, filePath, value)
 })
 
 const PARTIALS = 200

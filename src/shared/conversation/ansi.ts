@@ -13,7 +13,7 @@ export type AnsiSpan = {
 export type AnsiLine = AnsiSpan[]
 
 type Cell = { text: string; style: Omit<AnsiSpan, 'text'> }
-export type AnsiState = {
+type AnsiState = {
   rows: Cell[][]
   cursor: number
   style: Omit<AnsiSpan, 'text'>
@@ -122,10 +122,12 @@ function sameStyle(a: Cell['style'], b: Cell['style']): boolean {
 function toLines(state: AnsiState): AnsiLine[] {
   return state.rows.map((row) => {
     const line: AnsiLine = []
+    let style: Cell['style'] | undefined
     for (const cell of row) {
-      const last = line.at(-1)
-      if (last && sameStyle(last, cell.style)) last.text += cell.text
+      // Cells written in one stretch share one style object, so most need no comparison.
+      if (style && (style === cell.style || sameStyle(style, cell.style))) line[line.length - 1].text += cell.text
       else line.push({ text: cell.text, ...cell.style })
+      style = cell.style
     }
     return line
   })
@@ -228,17 +230,10 @@ function consume(state: AnsiState, chunk: string): void {
   }
 }
 
-export function parseAnsi(text: string): AnsiLine[]
-export function parseAnsi(text: string, state: AnsiState): { lines: AnsiLine[]; state: AnsiState }
-export function parseAnsi(text: string, state?: AnsiState): AnsiLine[] | { lines: AnsiLine[]; state: AnsiState } {
-  const next = state ?? createState()
-  consume(next, text)
-  const lines = toLines(next)
-  return state ? { lines, state: next } : lines
-}
-
-export function createAnsiState(): AnsiState {
-  return createState()
+export function parseAnsi(text: string): AnsiLine[] {
+  const state = createState()
+  consume(state, text)
+  return toLines(state)
 }
 
 /**

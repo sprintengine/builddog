@@ -25,12 +25,10 @@ import { Drawer } from '../../ui/Drawer'
 import { ScrollArea } from '../../ui/ScrollArea'
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../../ui/Modal'
 import { copy } from '../../../../../shared/copy'
-import { callbackOf, ColumnContext, editAckOf, useComponents } from './componentsContext'
+import { callbackOf, ColumnContext, textProp, useComponents } from './componentsContext'
 import { useHostValue } from './componentValue'
 
 type Props = { node: ComponentNode; path: string }
-
-const text = (value: unknown): string | undefined => (typeof value === 'string' && value ? value : undefined)
 
 /** Whether an overlay is shown, by the edit protocol, and how the person closes it. */
 function useOverlayOpen(node: ComponentNode): { open: boolean; close: (() => void) | undefined } {
@@ -38,13 +36,11 @@ function useOverlayOpen(node: ComponentNode): { open: boolean; close: (() => voi
   const onClose = callbackOf(node.props.onClose)
   // Both overlays require `onClose` (the catalogue), so a person can always
   // leave one: a Dialog or a Drawer without it is not drawn at all.
-  const host = useHostValue<boolean>({
+  const host = useHostValue<boolean>(node, {
     value: node.props.open === true,
-    defaultValue: undefined,
     fallback: false,
-    acked: editAckOf(node),
-    callback: onClose,
-    send: (callback, _open, edit) => view.send(callback, [], edit),
+    on: node.props.onClose,
+    args: () => [],
   })
   const close = view.inert || !onClose ? undefined : () => host.change(false)
   return { open: host.value, close }
@@ -88,8 +84,8 @@ export function DialogView({ node, path }: Props): JSX.Element {
   const { open, close } = useOverlayOpen(node)
   const takeFocus = useTakesFocus(open)
   const onConfirm = callbackOf(node.props.onConfirm)
-  const confirmLabel = text(node.props.confirmLabel)
-  const cancelLabel = text(node.props.cancelLabel)
+  const confirmLabel = textProp(node.props.confirmLabel)
+  const cancelLabel = textProp(node.props.cancelLabel)
   const confirmId = useId()
   const confirmShown = Boolean(onConfirm && confirmLabel)
 

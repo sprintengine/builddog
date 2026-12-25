@@ -1,4 +1,5 @@
 import { isProjectColor } from './project-hue'
+import { isRecord } from './records'
 
 // A project's icon, when the person chose one: a file of theirs, or a
 // monogram (one or two characters on a hue). Absent means "detected": the
@@ -58,9 +59,9 @@ export function isProjectIconSetting(value: unknown): value is ProjectIconSettin
 
 /** The stored overrides, with anything malformed dropped. */
 export function normalizeProjectIcons(value: unknown): Record<string, ProjectIconSetting> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  if (!isRecord(value)) return {}
   const out: Record<string, ProjectIconSetting> = {}
-  for (const [key, setting] of Object.entries(value as Record<string, unknown>)) {
+  for (const [key, setting] of Object.entries(value)) {
     if (!key.trim() || !isProjectIconSetting(setting)) continue
     out[key] = setting.kind === 'file' ? { kind: 'file', path: setting.path } : { ...setting }
   }

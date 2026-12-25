@@ -1,3 +1,4 @@
+import { type Commanded, commandedBy, cleanId, NAMES_COMMAND, record } from './checks.js'
 import {
   studioNoParams,
   studioParams,
@@ -64,8 +65,6 @@ export const STUDIO_MARKETPLACE_OWNER =
 export const STUDIO_SCAFFOLD_OWNER =
   'It reads and writes folders on this machine’s disk outside the ones BuildDog knows: the extensions home and a new project.'
 
-type Commanded<P> = P & { commandId: string }
-
 export type StudioExtensionsMethodMap = {
   /** The marketplace's registry, from the network when it is due (or `forceRefresh`), else the cache or the seed. */
   'marketplace.read': { params: { forceRefresh?: boolean }; result: MarketplaceRegistryReadResult }
@@ -114,16 +113,8 @@ export type StudioExtensionsMethodMap = {
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-const COMMAND_ID = '"commandId" names this command: a string of 1 to 200 characters.'
-
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 function text(value: unknown, max: number): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= max && !value.includes('\0')
-}
-function id(value: unknown): value is string {
-  return text(value, 200)
 }
 function folder(value: unknown): value is string {
   return text(value, 4096)
@@ -132,15 +123,7 @@ function strings(value: unknown, max = 50): value is string[] {
   return Array.isArray(value) && value.length <= max && value.every((item) => text(item, 200))
 }
 
-function commanded<P>(
-  read: (value: Record<string, unknown>) => StudioParsed<P>,
-): (value: Record<string, unknown>) => StudioParsed<Commanded<P>> {
-  return (value) => {
-    if (!id(value.commandId)) return refuse(COMMAND_ID)
-    const parsed = read(value)
-    return parsed.ok ? studioParams({ ...parsed.params, commandId: value.commandId }) : parsed
-  }
-}
+const commanded = commandedBy(cleanId, NAMES_COMMAND)
 
 function refresh(value: Record<string, unknown>): StudioParsed<{ forceRefresh?: boolean }> {
   if (value.forceRefresh !== undefined && typeof value.forceRefresh !== 'boolean')
@@ -168,7 +151,7 @@ function envelope(value: Record<string, unknown>): StudioParsed<MarketplaceInsta
 }
 
 function registryInstall(value: Record<string, unknown>): StudioParsed<MarketplacePluginRegistryInstallInput> {
-  if (!id(value.id)) return refuse('"id" is the registry entry\'s id.')
+  if (!cleanId(value.id)) return refuse('"id" is the registry entry\'s id.')
   if (value.trustToken !== undefined && !text(value.trustToken, 400))
     return refuse('"trustToken" is the approval its review issued, when given.')
   const at = envelope(value)
@@ -181,7 +164,7 @@ function registryInstall(value: Record<string, unknown>): StudioParsed<Marketpla
 }
 
 function uninstall(value: Record<string, unknown>): StudioParsed<MarketplacePluginUninstallInput> {
-  if (!id(value.pluginId)) return refuse('"pluginId" is the plugin\'s id.')
+  if (!cleanId(value.pluginId)) return refuse('"pluginId" is the plugin\'s id.')
   const at = envelope(value)
   if (!at.ok) return at
   return studioParams({ ...at.params, pluginId: value.pluginId })
@@ -204,7 +187,7 @@ function availability(value: Record<string, unknown>): StudioParsed<PluginDetect
 }
 
 function launchPreview(value: Record<string, unknown>): StudioParsed<AgentLaunchPreviewInput> {
-  if (!id(value.cli)) return refuse('"cli" is the agent CLI\'s id.')
+  if (!cleanId(value.cli)) return refuse('"cli" is the agent CLI\'s id.')
   const out: AgentLaunchPreviewInput = { cli: value.cli }
   for (const key of ['cliModel', 'cliReasoning', 'cliPermissionMode'] as const) {
     const member = value[key]
@@ -267,7 +250,8 @@ export const STUDIO_EXTENSIONS_METHODS: StudioMethodTable<StudioExtensionsMethod
   'marketplace.updateStates': { ...reads('providers:read'), params: refresh },
   'marketplace.verify': {
     ...marketplaceOwner(false),
-    params: (value) => (id(value.id) ? studioParams({ id: value.id }) : refuse('"id" is the registry entry\'s id.')),
+    params: (value) =>
+      cleanId(value.id) ? studioParams({ id: value.id }) : refuse('"id" is the registry entry\'s id.'),
   },
   'marketplace.install': { ...marketplaceOwner(true), params: commanded(registryInstall) },
   'marketplace.update': { ...marketplaceOwner(true), params: commanded(registryInstall) },

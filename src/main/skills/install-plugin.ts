@@ -43,8 +43,7 @@
 // The settings file is merged, never replaced: only the two keys are touched,
 // only the entries this install adds, and uninstall removes only those.
 
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 
 import type { McpServerConfig, SkillHarness } from '../../shared/electron-api'
 import { pluginNeedsOwnFiles, referencesPluginRoot, resolvePluginRoot } from '../../shared/mcp/plugin-root'
@@ -61,15 +60,11 @@ import {
 } from '../../shared/skills'
 import { STUDIO_PLUGIN_ID } from '../../shared/studio-plugin'
 import { commandOnPath } from '../command-on-path'
+import { readJsonObject, writeJsonObject } from './json-settings'
 import { installSkill, uninstallSkill, type SkillInstallProvenance } from './install'
 import { installPluginDirectory, uninstallPluginDirectory, type PluginDirectoryFile } from './plugin-directory'
 import { isRecord } from '../../shared/records'
 import { copy } from '../../shared/copy'
-
-// The mapping is shared with the renderer's own "Add this server" row, so both
-// stamp the same provenance; re-exported here because this module was where it
-// lived and the install tests read it from here.
-export { mcpServerConfigFromScanned }
 
 // agent-config-dir-allow: a project's own settings, relative to its root.
 export const CLAUDE_SETTINGS_RELATIVE_PATH = '.claude/settings.json'
@@ -507,11 +502,6 @@ export async function uninstallPlugin(options: PluginUninstallOptions): Promise<
 
 // ── Claude Code settings ────────────────────────────────────────────────────
 
-type ClaudeSettings = Record<string, unknown> & {
-  extraKnownMarketplaces?: Record<string, unknown>
-  enabledPlugins?: Record<string, unknown>
-}
-
 /**
  * Register the marketplace and enable the plugin — the two keys Claude Code
  * documents for team-shared plugins. They are NOT sufficient on their own (see
@@ -531,9 +521,9 @@ async function enableClaudePlugin(input: {
   pluginKey: string
 }): Promise<{ ok: true } | { ok: false; message: string }> {
   const path = join(input.workspaceRoot, CLAUDE_SETTINGS_RELATIVE_PATH)
-  const read = await readClaudeSettings(path)
+  const read = await readJsonObject(path, CLAUDE_SETTINGS_RELATIVE_PATH)
   if (!read.ok) return read
-  const settings = read.settings
+  const settings = read.value
   const marketplaces = isRecord(settings.extraKnownMarketplaces) ? settings.extraKnownMarketplaces : {}
   if (!(input.marketplaceName in marketplaces)) {
     marketplaces[input.marketplaceName] = { source: claudeMarketplaceSource(input.marketplaceRepo) }
@@ -542,7 +532,7 @@ async function enableClaudePlugin(input: {
   enabled[input.pluginKey] = true
   settings.extraKnownMarketplaces = marketplaces
   settings.enabledPlugins = enabled
-  return writeClaudeSettings(path, settings)
+  return writeJsonObject(path, settings, read.raw, CLAUDE_SETTINGS_RELATIVE_PATH)
 }
 
 /**
@@ -565,75 +555,27 @@ async function disableClaudePlugin(input: {
   pluginKey: string
 }): Promise<{ ok: true; removed: boolean } | { ok: false; message: string }> {
   const path = join(input.workspaceRoot, CLAUDE_SETTINGS_RELATIVE_PATH)
-  const read = await readClaudeSettings(path)
+  const read = await readJsonObject(path, CLAUDE_SETTINGS_RELATIVE_PATH)
   if (!read.ok) return read
-  const enabled = read.settings.enabledPlugins
+  const enabled = read.value.enabledPlugins
   if (!isRecord(enabled) || !(input.pluginKey in enabled)) return { ok: true, removed: false }
   delete enabled[input.pluginKey]
   // The marketplace registration stays: other plugins from it may be enabled,
   // a person may have written it themselves, and a registration on its own
   // loads nothing — which is the whole finding this file was corrected for.
-  const written = await writeClaudeSettings(path, read.settings)
+  const written = await writeJsonObject(path, read.value, read.raw, CLAUDE_SETTINGS_RELATIVE_PATH)
   return written.ok ? { ok: true, removed: true } : written
 }
 
 /** Which plugins the workspace's Claude settings enable, `name@marketplace` → true. */
 export async function readEnabledClaudePlugins(workspaceRoot: string): Promise<Set<string>> {
-  const read = await readClaudeSettings(join(workspaceRoot, CLAUDE_SETTINGS_RELATIVE_PATH))
-  if (!read.ok || !isRecord(read.settings.enabledPlugins)) return new Set()
+  const read = await readJsonObject(join(workspaceRoot, CLAUDE_SETTINGS_RELATIVE_PATH))
+  if (!read.ok || !isRecord(read.value.enabledPlugins)) return new Set()
   return new Set(
-    Object.entries(read.settings.enabledPlugins)
+    Object.entries(read.value.enabledPlugins)
       .filter(([, value]) => value === true)
       .map(([key]) => key),
   )
-}
-
-async function readClaudeSettings(
-  path: string,
-): Promise<{ ok: true; settings: ClaudeSettings } | { ok: false; message: string }> {
-  let raw: string
-  try {
-    raw = await readFile(path, 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ok: true, settings: {} }
-    return {
-      ok: false,
-      message: copy.main.skills.installPlugin.couldNotBeRead(CLAUDE_SETTINGS_RELATIVE_PATH, describe(error)),
-    }
-  }
-  if (raw.trim() === '') return { ok: true, settings: {} }
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    if (!isRecord(parsed)) {
-      return { ok: false, message: copy.main.skills.installPlugin.isNotAJSONObject(CLAUDE_SETTINGS_RELATIVE_PATH) }
-    }
-    return { ok: true, settings: parsed as ClaudeSettings }
-  } catch (error) {
-    // A file that does not parse is someone's work in progress; writing over
-    // it would destroy whatever they were typing.
-    return {
-      ok: false,
-      message: copy.main.skills.installPlugin.isNotValidJSONSo(CLAUDE_SETTINGS_RELATIVE_PATH, describe(error)),
-    }
-  }
-}
-
-async function writeClaudeSettings(
-  path: string,
-  settings: ClaudeSettings,
-): Promise<{ ok: true } | { ok: false; message: string }> {
-  try {
-    await mkdir(dirname(path), { recursive: true })
-    const temp = `${path}.${process.pid}.tmp`
-    await writeFile(temp, `${JSON.stringify(settings, null, 2)}\n`, 'utf8')
-    await rename(temp, path)
-    return { ok: true }
-  } catch (error) {
-    return {
-      ok: false,
-      message: copy.main.skills.installPlugin.couldNotBeWritten(CLAUDE_SETTINGS_RELATIVE_PATH, describe(error)),
-    }
-  }
 }
 
 // ── Words ───────────────────────────────────────────────────────────────────
@@ -666,8 +608,4 @@ function claudeOnlyComponents(plugin: ScannedPlugin): string {
   if (c.hooks.length > 0) parts.push(copy.main.skills.installPlugin.hooks)
   if (c.lspServers.length > 0) parts.push(copy.main.skills.installPlugin.lspServers)
   return parts.join(', ')
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

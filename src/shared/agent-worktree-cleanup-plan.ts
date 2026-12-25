@@ -105,6 +105,14 @@ export function agentWorktreeCleanupPlan(
   }
 }
 
+/** The folders a report took from their chats: removed from disk, or handed back to the pool. A dry run took none. */
+function pathsGivenUp(report: AgentWorktreeCleanupReport): string[] {
+  if (report.dryRun) return []
+  return report.entries
+    .filter((entry) => entry.verdict === 'removed' || entry.verdict === 'returned')
+    .map((entry) => entry.path)
+}
+
 /**
  * The worktree chats whose own folder a report removed, or handed back to the
  * worktree pool (whose next lease may give the slot to another agent): their
@@ -118,17 +126,13 @@ export function chatsReclaimedBy(
   workspaces: readonly CleanupWorkspace[],
   report: AgentWorktreeCleanupReport,
 ): string[] {
-  if (report.dryRun) return []
-  const removed = report.entries
-    .filter((entry) => entry.verdict === 'removed' || entry.verdict === 'returned')
-    .map((entry) => entry.path)
-  if (removed.length === 0) return []
+  const gone = pathsGivenUp(report)
   return workspaces
     .filter(
       (workspace) =>
         Boolean(workspace.worktree?.branch) &&
         workspace.worktree?.reclaimedAt === undefined &&
-        removed.some((path) => samePath(path, workspace.folderPath)),
+        gone.some((path) => samePath(path, workspace.folderPath)),
     )
     .map((workspace) => workspace.id)
 }
@@ -142,15 +146,11 @@ export function entriesRemovedBy(
   workspaces: readonly CleanupWorkspace[],
   report: AgentWorktreeCleanupReport,
 ): Array<[string, string]> {
-  if (report.dryRun) return []
-  const removed = report.entries
-    .filter((entry) => entry.verdict === 'removed' || entry.verdict === 'returned')
-    .map((entry) => entry.path)
-  if (removed.length === 0) return []
+  const gone = pathsGivenUp(report)
   const pairs: Array<[string, string]> = []
   for (const workspace of workspaces) {
     for (const entry of Object.values(workspace.worktreeState?.entries ?? {})) {
-      if (removed.some((path) => samePath(path, entry.path))) pairs.push([workspace.id, entry.id])
+      if (gone.some((path) => samePath(path, entry.path))) pairs.push([workspace.id, entry.id])
     }
   }
   return pairs

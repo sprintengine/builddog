@@ -8,6 +8,7 @@ import {
 import { mcpCallOf } from '../../../shared/conversation/approvalRules'
 import { STUDIO_MCP_SERVER_ID } from '../../../shared/product-identity'
 import { watchWindowStudio, windowStudioClient, windowStudioState } from './windowStudioClient'
+import { prefixedId } from '../../../shared/random-id'
 
 // The toolsets apps give this Studio's agents, as this window sees them: the
 // `tools.catalog` stream over the window's own Studio connection. A chat
@@ -141,6 +142,6 @@ export async function setConversationToolGrant(
   granted: boolean,
 ): Promise<string[]> {
   const client = await windowStudioClient(window.api)
-  const commandId = `grant-${globalThis.crypto.randomUUID()}`
+  const commandId = prefixedId('grant')
   return (await client.request('tools.grant', { key, toolset, granted, commandId })).grants
 }

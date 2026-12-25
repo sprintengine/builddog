@@ -108,37 +108,6 @@
   color: var(--sem-color-text-muted);
 }
 
-/* ── Reorderable ─────────────────────────────────────────────────────────
- * A strip whose order is the person's (the workspace pane): a tab dragged
- * sideways is dropped into a slot between two tabs. The slot is marked by a 2px
- * accent bar stood on end, the one accent the strip is allowed, so a drop
- * target never reads as a second selection. Two pixels, because a tab's height
- * of hairline was lost against the gap between two tabs. The marker is
- * positioned by the host against the list, centred on the edge of the tab it
- * lands before. The tab being carried is faded to the disabled opacity so the
- * strip says which one is moving. */
-.ds-tabs--reorderable {
-  position: relative;
-}
-
-.ds-tabs--dragging {
-  cursor: grabbing;
-}
-
-.ds-tab-drop-marker {
-  position: absolute;
-  top: var(--sem-space-3xs);
-  bottom: var(--sem-space-3xs);
-  width: var(--sem-space-3xs);
-  transform: translateX(-50%);
-  background: var(--sem-color-accent-primary);
-  pointer-events: none;
-}
-
-.ds-tab--dragged {
-  opacity: 0.5;
-}
-
 /* ── Icon-only ───────────────────────────────────────────────────────────
  * A strip whose choices have settled glyphs, on a band that cannot spend the
  * width on words — a panel's own chrome row, shared with its actions. The

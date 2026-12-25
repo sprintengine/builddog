@@ -7,6 +7,7 @@ import type { AgentWorktreeCleanupReport } from '../shared/ipc/git'
 import { samePath } from '../shared/paths'
 import type { AgentWorktreeCleanupRun } from './agent-worktree-cleanup'
 import { shownWorkspaceIds, type WorkspaceSyncEvent, type WorkspaceSyncState } from '../shared/workspace-sync'
+import { errorMessage } from '../shared/errors'
 
 /**
  * Runs the agent worktree cleanup (agent-worktree-cleanup.ts) unattended, from
@@ -86,10 +87,6 @@ function sweepReasonOf(event: WorkspaceSyncEvent): 'settled' | 'removed' | null 
     default:
       return null
   }
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 /** One project's report in a line: how many worktrees went each way. */
@@ -181,14 +178,14 @@ export function createAgentWorktreeSweeps(deps: AgentWorktreeSweepsDeps) {
           deps.log(`${repoRoot}: ${summary(report)}`)
         } catch (error) {
           failed += 1
-          deps.log(`${repoRoot}: the sweep failed: ${messageOf(error)}`)
+          deps.log(`${repoRoot}: the sweep failed: ${errorMessage(error)}`)
         }
       }
       deps.log(
         `sweep finished in ${Math.round((now() - startedAt) / 1000)} s${failed > 0 ? `; ${failed} project(s) failed` : ''}`,
       )
     } catch (error) {
-      deps.log(`sweep failed: ${messageOf(error)}`)
+      deps.log(`sweep failed: ${errorMessage(error)}`)
     } finally {
       runningSince = null
       if (again && !stopped) {
@@ -229,8 +226,8 @@ export function createAgentWorktreeSweeps(deps: AgentWorktreeSweepsDeps) {
         deps.log(`${repoRoot}: ${summary(report)}`)
         results.push({ repoRoot, report })
       } catch (error) {
-        deps.log(`${repoRoot}: the cleanup failed: ${messageOf(error)}`)
-        results.push({ repoRoot, error: messageOf(error) })
+        deps.log(`${repoRoot}: the cleanup failed: ${errorMessage(error)}`)
+        results.push({ repoRoot, error: errorMessage(error) })
       }
     }
     return { projects, results }

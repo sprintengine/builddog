@@ -28,7 +28,7 @@ import { CloseIconButton } from '../../ui/Buttons'
 import { Input } from '../../ui/Input'
 import { TimeField } from '../../workspace/agentComposer/schedule/TimeField'
 import { minutesOfDay } from '../../workspace/agentComposer/schedule/sendTime'
-import { callbackOf, editAckOf, useComponents } from './componentsContext'
+import { numberProp, useComponents } from './componentsContext'
 import { useHostValue } from './componentValue'
 
 type Props = { node: ComponentNode; path: string }
@@ -86,14 +86,11 @@ export function withinBounds(at: number, min: number | undefined, max: number | 
 export function DateTimeInputView({ node }: Props): JSX.Element {
   const view = useComponents()
   const id = useId()
-  const callback = callbackOf(node.props.onChange)
-  const state = useHostValue<number | null>({
+  const state = useHostValue<number | null>(node, {
     value: moment(node.props.value),
     defaultValue: moment(node.props.defaultValue),
     fallback: null,
-    acked: editAckOf(node),
-    callback,
-    send: (id, at, edit) => view.send(id, [at], edit),
+    on: node.props.onChange,
   })
   // The time of day the field shows while there is no day: kept here, and sent
   // once a day is chosen.
@@ -102,8 +99,8 @@ export function DateTimeInputView({ node }: Props): JSX.Element {
   const [dayDraft, setDayDraft] = useState<string | null>(null)
   // Counts commits, so the time field drops its draft after each one.
   const [commits, setCommits] = useState(0)
-  const min = typeof node.props.min === 'number' ? node.props.min : undefined
-  const max = typeof node.props.max === 'number' ? node.props.max : undefined
+  const min = numberProp(node.props.min)
+  const max = numberProp(node.props.max)
   const label = String(node.props.label ?? '')
   const invalid = node.props.invalid === true
   const locked = node.props.disabled === true || state.readOnly

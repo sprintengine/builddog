@@ -10,6 +10,7 @@ import { projectFolderKey } from '../../../../shared/host-paths'
 import { isProjectlessChatsRoot, projectlessScopeOf } from '../../../../shared/projectless-chats'
 import { workspaceProjectRootOf } from '../../../../shared/worktree-paths'
 import { isStarred } from '../../utils/highlight'
+import { basename } from '../../utils/paths'
 import { findAgentSessionWorkspace, findAgentWorkspaceFollowingMoves } from '../../utils/agentLocation'
 import { sortWorkspacesByUserMessage, workspaceLastUserMessageAt } from '../../utils/workspaceRecency'
 import { workspaceProjectRoot } from '../../utils/workspaceWorktree'
@@ -169,14 +170,6 @@ export function sessionCounts(items: readonly Pick<SessionItem, 'status'>[]): { 
   return { running: items.length - failed, failed }
 }
 
-// Readable names for sessions with no workspace.agents record (the Design
-// a detached session uses a stable agent id, not a workspace agent).
-// Shared with the wizard's session adapters so both transports label from
-// one map.
-function conversationAgentFallbackLabel(agentId: string): string {
-  return agentId
-}
-
 // Attention-first comparator for rows within a workspace group: needs-input →
 // failed → working → idle, then most-recently-active first within a tier.
 export function compareSessionItemsByAttention(a: SessionItem, b: SessionItem): number {
@@ -208,28 +201,15 @@ function terminalSessionLabel(terminalId: string): string {
   return copy.workspace.workspaceManagerHelpers.terminal
 }
 
-// Bucket label for a session whose workspaceId matches no workspace row and
-// whose caller offered no better name.
-const DETACHED_SESSION_LABEL = copy.workspace.workspaceManagerHelpers.otherSessions
-
-type SessionItemOptions = {
-  // Names the bucket a workspace-less session is listed under — the Reviews
-  // integration recognises review ids and answers "Reviews". Returning null (or
-  // omitting the hook) falls back to DETACHED_SESSION_LABEL; it never drops the
-  // session.
-  resolveDetachedLabel?: (workspaceId: string) => string | null
-}
-
 function workspaceSessionGroup(workspace: Workspace): SessionGroup {
   return { kind: 'workspace', id: workspace.id, label: workspace.name, workspace }
 }
 
-// The bucket for a session no workspace row claims. Keyed by LABEL rather than
-// by the unmatched id, so several orphaned reviews read as one "Reviews" group
-// instead of N identically-named ones.
-function detachedSessionGroup(workspaceId: string | null, options: SessionItemOptions): SessionGroup {
-  const label = (workspaceId ? options.resolveDetachedLabel?.(workspaceId) : null) ?? DETACHED_SESSION_LABEL
-  return { kind: 'detached', id: `detached:${label}`, label }
+// The one bucket for the sessions whose workspaceId matches no workspace row.
+const DETACHED_SESSION_GROUP: SessionGroup = {
+  kind: 'detached',
+  id: 'detached',
+  label: copy.workspace.workspaceManagerHelpers.otherSessions,
 }
 
 export function getSessionItems(
@@ -238,7 +218,6 @@ export function getSessionItems(
   // Conversation (chat) agents have no PTY snapshot; their runtime session
   // summaries are a second, equally truthful status source.
   conversationSessions: readonly ConversationSessionSummary[] = [],
-  options: SessionItemOptions = {},
 ): SessionItem[] {
   const conversationItems = conversationSessions.flatMap((summary): SessionItem[] => {
     const status = conversationSessionStatus(summary)
@@ -261,7 +240,7 @@ export function getSessionItems(
     const agent = workspace?.agents[summary.agentId]
     return [
       {
-        group: workspace ? workspaceSessionGroup(workspace) : detachedSessionGroup(summary.workspaceId, options),
+        group: workspace ? workspaceSessionGroup(workspace) : DETACHED_SESSION_GROUP,
         kind: 'agent',
         transport: 'conversation',
         agentId: summary.agentId,
@@ -273,7 +252,7 @@ export function getSessionItems(
               workspace.name,
               conversationSessions.filter((other) => other.workspaceId === summary.workspaceId),
             )
-          : conversationAgentFallbackLabel(summary.agentId),
+          : summary.agentId,
         // A chat provider rides a CLI; wear that CLI's icon.
         cli: cliForConversationProvider(summary.providerId) ?? '',
         // The runtime session state is authoritative (it observes the provider
@@ -332,7 +311,7 @@ export function getSessionItems(
         null
       // No workspace row claims this session (its workspace was closed, or it
       // was keyed to a door surface's id). It stays listed, under a bucket.
-      const group = workspace ? workspaceSessionGroup(workspace) : detachedSessionGroup(workspaceId, options)
+      const group = workspace ? workspaceSessionGroup(workspace) : DETACHED_SESSION_GROUP
 
       if (session.kind === 'agent') {
         if (session.agentId && conversationAgentKeys.has(`${workspace?.id ?? workspaceId} ${session.agentId}`)) {
@@ -477,9 +456,6 @@ export function workspaceLayerAccess(input: { active: boolean; newChatPanelOpen:
   return { ariaHidden: !input.active || covered, inert: covered }
 }
 
-// Whether the canvas draws "No workspace open" and its New chat button. Not
-// under the New chat panel: the panel covers it, and the covered button was
-// still a Tab stop and the covered title was still read aloud.
 /**
  * The chat in front as the window's commands and chrome read it: a record's
  * layer, or another machine's chat held by address with no record here
@@ -499,6 +475,9 @@ export function activeLayerOf(input: {
   return null
 }
 
+// Whether the canvas draws "No workspace open" and its New chat button. Not
+// under the New chat panel: the panel covers it, and the covered button was
+// still a Tab stop and the covered title was still read aloud.
 export function showsNoWorkspaceState(input: {
   railWorkspaceCount: number
   hasActiveWorkspace: boolean
@@ -534,7 +513,7 @@ export function newChatProjectOptionsOf(
     const key = projectFolderKey(path)
     const known = byKey.get(key)
     if (known) known.lastUsedAt = Math.max(known.lastUsedAt, usedAt)
-    else byKey.set(key, { path, label: path.split(/[\\/]/).filter(Boolean).pop() ?? path, lastUsedAt: usedAt })
+    else byKey.set(key, { path, label: basename(path), lastUsedAt: usedAt })
   }
   for (const workspace of workspaces) offer(workspaceProjectRoot(workspace), workspaceLastUserMessageAt(workspace))
   for (const row of listed) {

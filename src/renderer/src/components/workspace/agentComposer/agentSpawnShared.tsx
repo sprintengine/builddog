@@ -2,11 +2,13 @@
 // this hookless module free of the barrel's whole component graph.
 import type React from 'react'
 import { MenuOption } from '../../ui/MenuOption'
-import { LockGlyph, PresetDialGlyph, RuleShieldGlyph, SparkGlyph, UnlockedGlyph } from '../../AppIcons'
+import { CheckIcon, LockGlyph, PresetDialGlyph, RuleShieldGlyph, SparkGlyph, UnlockedGlyph } from '../../AppIcons'
 import { EditChangelistGlyph } from '../../ui/GitActionGlyphs'
 import type { CliPermissionPreset } from '../../../../../shared/workspace'
 import type { CliPermissionModeSpec } from '../../../../../shared/cli-permission-mode'
 import { copy } from '../../../../../shared/copy'
+
+const words = copy.workspace.agentComposer.agentSpawnShared
 
 // Shared, presentation-only pieces of the agent spawn surfaces (the compact
 // SpawnPicker and the New Chat panel). Kept in one hookless module so every
@@ -40,30 +42,30 @@ export const AGENT_SPAWN_PERMISSION_OPTIONS: PermissionModeOption[] = [
   {
     id: 'manual',
     value: 'manual',
-    label: copy.workspace.agentComposer.agentSpawnShared.manual,
-    summary: copy.workspace.agentComposer.agentSpawnShared.asksBeforeEveryEditAnd,
-    title: copy.workspace.agentComposer.agentSpawnShared.asksBeforeEditsCommandsWeb,
+    label: words.manual,
+    summary: words.asksBeforeEveryEditAnd,
+    title: words.asksBeforeEditsCommandsWeb,
   },
   {
     id: 'auto',
     value: 'auto',
-    label: copy.workspace.agentComposer.agentSpawnShared.auto,
-    summary: copy.workspace.agentComposer.agentSpawnShared.editsGoThroughCommandsAnd,
-    title: copy.workspace.agentComposer.agentSpawnShared.editsTheWorkspaceFreelyCommands,
+    label: words.auto,
+    summary: words.editsGoThroughCommandsAnd,
+    title: words.editsTheWorkspaceFreelyCommands,
   },
   {
     id: 'bypass',
     value: 'bypass',
-    label: copy.workspace.agentComposer.agentSpawnShared.bypassPermissions,
-    summary: copy.workspace.agentComposer.agentSpawnShared.skipEveryPromptTrustedRepos,
-    title: copy.workspace.agentComposer.agentSpawnShared.neverAsksUseOnlyIn,
+    label: words.bypassPermissions,
+    summary: words.skipEveryPromptTrustedRepos,
+    title: words.neverAsksUseOnlyIn,
   },
   {
     id: 'none',
     value: 'none',
-    label: copy.workspace.agentComposer.agentSpawnShared.noFlag,
-    summary: copy.workspace.agentComposer.agentSpawnShared.theCLIsDefaultNoPermission,
-    title: copy.workspace.agentComposer.agentSpawnShared.usesTheCLISConfigured,
+    label: words.noFlag,
+    summary: words.theCLIsDefaultNoPermission,
+    title: words.usesTheCLISConfigured,
   },
 ]
 
@@ -71,10 +73,10 @@ export const AGENT_SPAWN_PERMISSION_OPTIONS: PermissionModeOption[] = [
 // over the union so a preset added later fails the build here rather than
 // rendering a blank chip.
 export const PRESET_CHIP_LABEL: Record<CliPermissionPreset, string> = {
-  none: copy.workspace.agentComposer.agentSpawnShared.noFlag,
-  manual: copy.workspace.agentComposer.agentSpawnShared.manual,
-  auto: copy.workspace.agentComposer.agentSpawnShared.auto,
-  bypass: copy.workspace.agentComposer.agentSpawnShared.bypass,
+  none: words.noFlag,
+  manual: words.manual,
+  auto: words.auto,
+  bypass: words.bypass,
 }
 
 const GENERIC_OPTION = Object.fromEntries(
@@ -168,22 +170,14 @@ const PRESET_ROW_SELECTOR = '[data-preset-option="true"]'
  * Land focus on the checked preset row when a host opens the menu — the
  * surface is portaled to <body>, so Tab from the trigger would never reach the
  * rows. Shared by the chat composer's pill and the launch panel's pill through
- * `Popover`'s `onOpenAutoFocus`. Popover paints its surface `visibility:
- * hidden` until measured and a hidden element cannot take focus, so the call
- * retries on the next frame once the surface is visible (only jsdom focuses a
- * hidden element, which is why a passing unit test could not see this).
+ * `Popover`'s `onOpenAutoFocus`, which runs once the surface is visible.
  */
 export function focusActivePresetRow(surface: HTMLElement): void {
   const rows = Array.from(surface.querySelectorAll<HTMLButtonElement>(PRESET_ROW_SELECTOR))
   const target =
     rows.find((row) => row.getAttribute('aria-checked') === 'true' && !row.disabled) ??
     rows.find((row) => !row.disabled)
-  if (!target) return
-  target.focus()
-  if (document.activeElement === target) return
-  requestAnimationFrame(() => {
-    if (surface.isConnected) target.focus()
-  })
+  target?.focus()
 }
 
 /**
@@ -290,22 +284,7 @@ export function PermissionPresetMenuRows({
               </span>
             }
             trailing={
-              active ? (
-                <svg
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  aria-hidden="true"
-                  className="mt-0.5 icon-xs shrink-0 text-[color:var(--accent-primary)]"
-                >
-                  <path
-                    d="M3.5 8.5L6.5 11.5L12.5 4.5"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              ) : null
+              active ? <CheckIcon className="mt-0.5 icon-xs shrink-0 text-[color:var(--accent-primary)]" /> : null
             }
           >
             <span

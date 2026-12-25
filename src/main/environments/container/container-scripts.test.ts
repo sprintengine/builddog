@@ -442,10 +442,9 @@ test('what deleting a container would lose: unpushed branches, uncommitted chang
 })
 
 test("Docker's usual homes join the PATH an app opened from the Dock has", () => {
-  const path = dockerSearchPath('/usr/bin:/bin', {
+  const path = dockerSearchPath('/opt/homebrew/bin:/usr/bin:/bin', {
     platform: 'darwin',
     home: '/Users/dev',
-    loginPath: '/opt/homebrew/bin:/usr/bin',
   })
   assert.deepEqual(path.split(':'), [
     '/opt/homebrew/bin',

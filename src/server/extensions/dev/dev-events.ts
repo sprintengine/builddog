@@ -1,8 +1,8 @@
 // What happened to each extension lately, one numbered event at a time, for
 // `builddog-extension dev watch` to follow (`extension.dev.events`): the
-// lines its worker and its frames printed, each reload, each change of
-// status, and an edit that asks for new access. Kept in memory per server,
-// the newest few hundred per extension; the worker's log file keeps more.
+// lines its worker and its frames printed, each reload and each change of
+// status. Kept in memory per server, the newest few hundred per extension;
+// the worker's log file keeps more.
 
 export type ExtensionDevEventKind =
   /** A line its worker or one of its frames printed (`[worker]`, `[frame]`, `[studio]`). */
@@ -11,8 +11,6 @@ export type ExtensionDevEventKind =
   | 'reloaded'
   /** How it stands now: `running`, `waiting`, `errored`, `invalid` … with the reason. */
   | 'status'
-  /** An edit asks for access it was not approved for: it waits for the person. */
-  | 'approval'
   /** A development folder was registered or removed. */
   | 'loaded'
   | 'unloaded'
@@ -28,10 +26,8 @@ export type ExtensionDevEvent = {
   /** For `log`: where it came from, and how loud. */
   source?: 'worker' | 'frame' | 'studio'
   level?: 'info' | 'warn' | 'error'
-  /** For `status` and `approval`: the state, and for `approval` what it asks beyond its approval. */
+  /** For `status`: the state. */
   state?: string
-  growth?: string[]
-  fingerprint?: string
 }
 
 const KEPT_PER_EXTENSION = 500
@@ -42,12 +38,10 @@ export type ExtensionDevEvents = {
   since(after: number, key?: string, limit?: number): ExtensionDevEvent[]
   /** The newest number given out, 0 before any. */
   latest(): number
-  subscribe(listener: (event: ExtensionDevEvent) => void): () => void
 }
 
 export function createExtensionDevEvents(now: () => Date = () => new Date()): ExtensionDevEvents {
   const byKey = new Map<string, ExtensionDevEvent[]>()
-  const listeners = new Set<(event: ExtensionDevEvent) => void>()
   let seq = 0
   return {
     add(input) {
@@ -57,13 +51,6 @@ export function createExtensionDevEvents(now: () => Date = () => new Date()): Ex
       kept.push(event)
       if (kept.length > KEPT_PER_EXTENSION) kept.splice(0, kept.length - KEPT_PER_EXTENSION)
       byKey.set(input.key, kept)
-      for (const listener of [...listeners]) {
-        try {
-          listener(event)
-        } catch {
-          // A listener's failure is its own.
-        }
-      }
       return event
     },
     since(after, key, limit = 200) {
@@ -71,10 +58,6 @@ export function createExtensionDevEvents(now: () => Date = () => new Date()): Ex
       return pool.filter((event) => event.seq > after).slice(0, Math.max(1, limit))
     },
     latest: () => seq,
-    subscribe(listener) {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
   }
 }
 

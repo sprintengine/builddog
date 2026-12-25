@@ -4,8 +4,8 @@ How much of a model's context window a conversation has spent, as a 14px
 circle filled clockwise from twelve. Extracted from the shipped `ContextRing`
 primitive (`src/renderer/src/components/ui/ContextRing.tsx`).
 
-The shape is borrowed, not invented: Claude Code, Cursor and ChatGPT all draw
-this ring for this fact, so it arrives already legible. That is the reason it
+The shape is borrowed, not invented: agent tools commonly draw this ring for
+this fact, so it arrives already legible. That is the reason it
 is a ring rather than a bar or a percentage — a number has to be read, and
 this sits beside a title at 14px, in a place with no room to read one. The
 number is still there for anyone who wants it, in the tooltip and in the

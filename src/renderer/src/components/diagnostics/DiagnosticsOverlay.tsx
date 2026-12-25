@@ -21,16 +21,6 @@ type Props = {
 // answers.
 export default function DiagnosticsOverlay({ onClose }: Props) {
   const handlePopOut = useCallback(() => {
-    // Guard + surface failures instead of swallowing them: if the running app
-    // predates the diagnostics main/preload changes, this IPC won't exist yet
-    // and a silent no-op looks like a bug. A full app restart (not just a
-    // renderer reload) registers the handler and rebinds preload.
-    if (typeof window.api.diagnosticsOpenWindow !== 'function') {
-      console.error(
-        '[Diagnostics] diagnosticsOpenWindow is unavailable — restart the app (quit + `npm run dev`) to load the updated main process and preload.',
-      )
-      return
-    }
     window.api
       .diagnosticsOpenWindow()
       .then(() => onClose())

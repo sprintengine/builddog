@@ -28,6 +28,8 @@ import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import type { AgentConfigContext } from '../platform/agent-config-dirs'
 import { writeFileAtomic } from '../platform/atomic-file'
 import { onDisk, partOf, type SetupFileShape, type SetupPart, type SyncRuntime } from './runtime-setups'
+import { errorMessage } from '../../shared/errors'
+import { isRecord } from '../../shared/records'
 
 // A runtime's setup as files: read from its folder in BuildDog's setup,
 // offered to another machine or to a chat's container, and written back.
@@ -79,11 +81,8 @@ function textOf(bytes: Uint8Array): string | null {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function parseObject(text: string | null): Record<string, unknown> | null {
+/** The JSON object a file's text holds, or null for anything else. */
+export function parseObject(text: string | null): Record<string, unknown> | null {
   if (text === null) return null
   try {
     const parsed: unknown = JSON.parse(text)
@@ -851,7 +850,7 @@ export async function applySetupFiles(input: {
         },
       )
     } catch (error) {
-      failed.set(path, error instanceof Error ? error.message : String(error))
+      failed.set(path, errorMessage(error))
     }
   return failed
 }
@@ -902,9 +901,10 @@ export async function applySetup(input: {
   for (const [path, file] of arrived) if (await applyFile(target, path, file)) written.push(path)
 
   if (!local.ok) return written
+  const sent = new Set(input.files.map((file) => file.path))
   for (const file of local.files) {
     const part = partOf(entry, file.path)
-    if (!part || (part.kind === 'file' && part.shape) || input.files.some((other) => other.path === file.path)) continue
+    if (!part || (part.kind === 'file' && part.shape) || sent.has(file.path)) continue
     // The sender sent nothing under a link of its own, which says nothing about the files here.
     if (isUnder(file.path, linked)) continue
     await applyFile(target, file.path, null)

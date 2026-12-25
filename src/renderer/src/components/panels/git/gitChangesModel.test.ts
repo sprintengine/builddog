@@ -92,17 +92,23 @@ test('gitChangesModel', async () => {
     { path: '/repo/b', checked: false as const },
     { path: '/repo/c', checked: 'mixed' as const },
   ]
-  assert.deepEqual(groupToggleAction(groupRows, true).paths, ['/repo/b', '/repo/c'])
-  assert.deepEqual(groupToggleAction(groupRows, false).paths, ['/repo/a', '/repo/c'])
+  assert.deepEqual(
+    groupToggleAction(groupRows, true).rows.map((row) => row.path),
+    ['/repo/b', '/repo/c'],
+  )
+  assert.deepEqual(
+    groupToggleAction(groupRows, false).rows.map((row) => row.path),
+    ['/repo/a', '/repo/c'],
+  )
   assert.equal(groupToggleAction(groupRows, true).action, 'stage')
   assert.equal(groupToggleAction(groupRows, false).action, 'unstage')
-  assert.deepEqual(groupToggleAction([], true), { action: 'stage', rows: [], paths: [], partialRows: [] })
+  assert.deepEqual(groupToggleAction([], true), { action: 'stage', rows: [] })
   assert.deepEqual(
     groupToggleAction(
       [off, off].map((row, index) => ({ ...row, path: `/repo/${index}` })),
       false,
     ),
-    { action: 'unstage', rows: [], paths: [], partialRows: [] },
+    { action: 'unstage', rows: [] },
     'unticking a group with nothing in the index asks git for nothing',
   )
 
@@ -293,20 +299,17 @@ test('gitChangesModel', async () => {
   assert.notEqual(guest.key, homeRow.key, 'and never the same row key')
   assert.equal(homeRow.key, homeRow.path, 'an ordinary row’s key is still its path')
 
-  // The group box, and what a click on it acts on: guest rows come back apart
-  // from the paths, because `git add` on that file would stage Otto's lines too.
+  // The group box, and what a click on it acts on: the file this list owns
+  // whole, and the one it owns a piece of, still marked as a guest so that the
+  // panel stages it a hunk at a time (app-services.ts is already in).
   const toggle = groupToggleAction(groupOf('changelist:agent:/nadia').allRows, true)
   assert.deepEqual(
-    toggle.paths,
-    ['/repo/design-system/components/modal/component.css'],
-    'only the files this list owns whole are staged by path (app-services.ts is already in)',
+    toggle.rows.map((row) => [row.relativePath, row.partial === true]),
+    [
+      ['design-system/components/modal/component.css', false],
+      ['src/main/checkpoint-store.ts', true],
+    ],
   )
-  assert.deepEqual(
-    toggle.partialRows.map((row) => row.relativePath),
-    ['src/main/checkpoint-store.ts'],
-    'and the file it owns a piece of is staged a hunk at a time instead',
-  )
-  assert.equal(toggle.rows.length, 2, 'both buckets together are what the click acts on')
 
   // A span for a path git no longer reports draws nothing: the lists follow
   // status, and a row for a file that is not there is a row nobody can act on.
@@ -435,7 +438,7 @@ test('gitChangesModel', async () => {
     'mixed',
     'the one unstaged file is past the cap, and the box still says the group is partly staged',
   )
-  assert.equal(groupToggleAction(capped.allRows, true).paths.length, 1, 'ticking the group stages the file the cap hid')
+  assert.equal(groupToggleAction(capped.allRows, true).rows.length, 1, 'ticking the group stages the file the cap hid')
 
   // ── The composer's line ───────────────────────────────────────────────────────
 

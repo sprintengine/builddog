@@ -8,6 +8,7 @@ import {
   isGitHubStorageUrl,
   pickGitHubResponseHeaders,
 } from './module-github'
+import { gitHubOf } from './module-caller.test-helper'
 
 // The GitHub broker beyond plain REST calls: the response headers a module may
 // read, conditional requests and media types, the read-only GraphQL call, and
@@ -28,7 +29,7 @@ function harness(respond: (call: Call) => Response | Promise<Response>) {
     tokenStore: { resolveToken: async () => TOKEN },
     fetch: fetchImpl,
   })
-  return { calls, radar: github.forModule('pr-radar'), registry: github.registry }
+  return { calls, radar: gitHubOf(github, 'pr-radar'), registry: github }
 }
 
 const headersOf = (call: Call | undefined): Record<string, string> =>

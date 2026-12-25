@@ -47,7 +47,3 @@ export class StudioDatabaseMigrationError extends StudioDatabaseError {
     this.name = 'StudioDatabaseMigrationError'
   }
 }
-
-export function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}

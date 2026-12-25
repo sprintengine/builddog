@@ -27,6 +27,7 @@ import { createUsageLimitsDiskCache, USAGE_LIMITS_CACHE_FILE } from '../../main/
 import type { UsageLimitResumer } from '../../main/usage-limits/resume'
 import { usageLimitsStore, type UsageLimitsStore } from '../../main/usage-limits/store'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // What the Studio keeps beside its chats, for every chat at once, as the
 // Studio protocol serves it (`usageLimits.*`, `usageLimitResumes.*`,
@@ -72,10 +73,6 @@ export type StudioChatStoresDeps = {
   rows?: Pick<UsageService, 'peerRows'>
   /** Whether to keep the limits in their cache file; tests turn it off. */
   cacheLimits?: boolean
-}
-
-function words(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 export function createStudioChatStores(deps: StudioChatStoresDeps): StudioChatStores {
@@ -137,7 +134,7 @@ export function createStudioChatStores(deps: StudioChatStoresDeps): StudioChatSt
       try {
         return await usage().report(request)
       } catch (error) {
-        return { ok: false, message: words(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     },
     usageRows: async (args) => {
@@ -156,14 +153,14 @@ export function createStudioChatStores(deps: StudioChatStoresDeps): StudioChatSt
       try {
         return await deps.imports.scan()
       } catch (error) {
-        return { ok: false, message: words(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     },
     importConversations: async (input) => {
       try {
         return await deps.imports.importSessions(input)
       } catch (error) {
-        return { ok: false, message: words(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     },
     dispose: async () => {

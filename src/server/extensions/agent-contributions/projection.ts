@@ -38,6 +38,7 @@
 // under its approval (by hand, by another Studio sharing it, or before a
 // reconcile that failed) never has its new code run.
 
+import { errorMessage } from '../../../shared/errors'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { lstat, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
@@ -64,6 +65,7 @@ import {
 import { extensionSkillName, projectedSkillText } from './skill-frontmatter'
 import { writeFileAtomic } from '../../platform/atomic-file'
 import { installedStudioPlatform } from '../../platform/platform'
+import { isRecord } from '../../../shared/records'
 import { copy } from '../../../shared/copy'
 
 /** Under the data folder: every extension's projection, and the state naming the current ones. */
@@ -177,7 +179,7 @@ async function reconcile(input: ReconcileInput): Promise<ReconcileResult> {
     try {
       next.extensions[candidate.key] = await projectExtension(root, candidate, skillNames, input.warn)
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = errorMessage(error)
       failed.push({ key: candidate.key, message })
       // not-copy: A projection warning goes only to the server log, so no person reads this.
       input.warn?.(`Extension "${candidate.key}": what it hands agents was not projected: ${message}`)
@@ -366,10 +368,6 @@ async function removeUnreferenced(root: string, state: AgentContributionState): 
 }
 
 // ── Reading ─────────────────────────────────────────────────────────────────
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function readStateFile(root: string): AgentContributionState {
   try {

@@ -135,7 +135,7 @@ test('CheckRow', async () => {
           checked={false}
           name="repo-reader.ts"
           onCheckedChange={(next) => events.push(`checked:${next}`)}
-          onSelect={() => events.push('selected')}
+          onClick={() => events.push('selected')}
         />,
       )
       const box = view.row.querySelector('span[class*="size-icon-sm"]') as HTMLElement
@@ -176,57 +176,6 @@ test('CheckRow', async () => {
       )
       view.unmount()
       without.unmount()
-    })
-
-    run('a disabled row stays in the walk and refuses both', () => {
-      const events: string[] = []
-      const view = mount(
-        <CheckRow
-          checked={false}
-          disabled
-          name="package-lock.json"
-          onCheckedChange={() => events.push('checked')}
-          onSelect={() => events.push('selected')}
-        />,
-      )
-      assert.equal(view.row.getAttribute('aria-disabled'), 'true')
-      assert.equal(
-        view.row.hasAttribute('disabled'),
-        false,
-        'aria-disabled, never the attribute: the row stays reachable',
-      )
-      act(() => {
-        view.row.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
-      })
-      assert.deepEqual(events, [])
-      view.unmount()
-    })
-
-    run('a tree row carries level and expansion on itself, and a leaf keeps the slot', () => {
-      const branch = mount(
-        <CheckRow checked={false} role="treeitem" level={1} expanded depth={0} name="design-system" />,
-      )
-      assert.equal(branch.row.getAttribute('role'), 'treeitem')
-      assert.equal(branch.row.getAttribute('aria-expanded'), 'true')
-      assert.equal(branch.row.getAttribute('aria-level'), '1')
-      assert.equal(
-        branch.row.hasAttribute('aria-selected'),
-        false,
-        'a tree announces itself as selectable only when something in it is selected',
-      )
-
-      const leaf = mount(<CheckRow checked={false} role="treeitem" level={2} depth={1} name="tokens.ts" />)
-      assert.equal(leaf.row.hasAttribute('aria-expanded'), false, 'a leaf declares no expansion state')
-      const twisty = leaf.row.querySelector('[class*="invisible"]')
-      assert.ok(twisty, 'the chevron slot survives on a leaf so every glyph column lines up')
-      assert.equal(
-        leaf.row.getAttribute('style'),
-        'padding-left: 20px;',
-        "one 12px level step off the row's own 8px inset",
-      )
-
-      branch.unmount()
-      leaf.unmount()
     })
 
     run("the row is one tab stop's worth of DOM, and the list keeps its hooks", () => {

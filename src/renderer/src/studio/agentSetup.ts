@@ -9,11 +9,8 @@ import {
   type McpSyncInput,
   type McpSyncResult,
   type KnowledgeRootStatus,
-  type StudioMethod,
-  type StudioMethodParams,
-  type StudioMethodResult,
 } from '../../../../packages/studio-protocol/src/public'
-import { windowStudioClient } from './windowStudioClient'
+import { windowStudioAsk } from './windowStudioAsk'
 import { copy } from '../../../shared/copy'
 
 // The window's way to what its Studio's agents are set up with beyond their
@@ -34,27 +31,16 @@ export type AgentSetupApi = {
   builtinSkillStatus(input: { workspaceRoot: string | null; skillId: string }): Promise<BuiltinSkillStatus>
 }
 
-const UNSERVED = copy.studio.agentSetup.thisCopyOfBuildDogIs
-
-function randomId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
-
-async function call<M extends StudioMethod>(method: M, params: StudioMethodParams<M>): Promise<StudioMethodResult<M>> {
-  const client = await windowStudioClient()
-  if (!client.supports(STUDIO_AGENT_SETUP_CAPABILITY)) throw new Error(UNSERVED)
-  return client.request(method, params)
-}
+const { call, act } = windowStudioAsk(STUDIO_AGENT_SETUP_CAPABILITY, copy.studio.agentSetup.thisCopyOfBuildDogIs)
 
 export { windowHasStudio } from './windowStudioClient'
 
 export const agentSetupApi: AgentSetupApi = {
   knowledgeResolveRoot: ({ workspaceRoot, relativeRoot }) =>
     call('knowledge.resolveRoot', { workspaceFolder: workspaceRoot, relativeRoot }),
-  mcpSync: (input) => call('mcp.sync', { ...input, commandId: randomId() }),
+  mcpSync: (input) => act('mcp.sync', input),
   detectExistingAgentConfig: (input = {}) => call('agentConfig.detect', input),
-  adoptAgentConfig: (input) => call('agentConfig.adopt', { ...input, commandId: randomId() }),
+  adoptAgentConfig: (input) => act('agentConfig.adopt', input),
   builtinSkillsList: async () => (await call('builtinSkills.list', {})).skills,
   builtinSkillStatus: ({ workspaceRoot, skillId }) =>
     call('builtinSkills.status', { workspaceFolder: workspaceRoot, skillId }),

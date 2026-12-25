@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Card, StatusDot } from "../../components/Card";
@@ -8,7 +8,7 @@ import { ScreenFrame, useListContentStyle } from "../../components/Screen";
 import { SegmentedToggle } from "../../components/SegmentedToggle";
 import { useNow } from "../../components/useNow";
 import { useThemedStyles } from "../../theme/ThemeProvider";
-import { space, typography, type Theme, fontWeight } from "../../theme/tokens";
+import { space, touchSlop, typography, type Theme, fontWeight } from "../../theme/tokens";
 import { formatChatSettledAt, type ChatListRow } from "../conversations/conversationListLogic";
 import { buildNotices, splitNotices, type Notice, type NoticeBuildInput, type NoticeLane } from "./noticesLogic";
 import { copy } from "../../../../src/shared/copy";
@@ -16,15 +16,10 @@ import { copy } from "../../../../src/shared/copy";
 /**
  * The bell.
  *
- * A big title, the desktop as its subtitle, a two-segment
- * toggle between what needs you and what can wait, then Open and Resolved.
- * Everything on it is derived from the chat list the phone already holds —
- * there is no notification store.
- *
- * Resolved is derived too: a needs-you row is resolved when its chat is no
- * longer waiting, which is exactly when it stops being produced. That is
- * why the resolved section is what the phone saw last time and no longer sees,
- * rather than a flag anybody sets.
+ * A big title, the desktop as its subtitle, and a two-segment toggle between
+ * what needs you and what can wait. Everything on it is derived from the chat
+ * list the phone already holds, so there is no notification store: a chat that
+ * no longer waits is simply no longer listed.
  */
 export function NoticesScreen({
   chats,
@@ -35,7 +30,6 @@ export function NoticesScreen({
   onMarkAllRead,
   onBack,
   onOpenChat,
-  onPruneRead,
 }: {
   chats: readonly ChatListRow[];
   residents: NoticeBuildInput["residents"];
@@ -45,8 +39,6 @@ export function NoticesScreen({
   onMarkAllRead: (ids: string[]) => void;
   onBack: () => void;
   onOpenChat: (target: Notice["target"]) => void;
-  /** Drops read ids whose notices no longer exist, so the set cannot grow forever. */
-  onPruneRead: (notices: readonly Notice[]) => void;
 }) {
   const styles = useThemedStyles(createStyles);
   const contentStyle = useListContentStyle();
@@ -54,13 +46,6 @@ export function NoticesScreen({
   const [lane, setLane] = useState<NoticeLane>("needs-you");
 
   const notices = useMemo(() => buildNotices({ chats, residents, openedAt, now }), [chats, residents, now, openedAt]);
-  // The read set is pruned against the notices that still exist — here rather
-  // than on every poll, because this is the only screen that has the full list
-  // and the only one where the cost of a stale id is visible.
-  useEffect(() => {
-    onPruneRead(notices);
-  }, [notices, onPruneRead]);
-
   const lanes = splitNotices(notices, readIds);
   const rows = lane === "needs-you" ? lanes.needsYou : lanes.canWait;
   const unreadIds = new Set(lanes.unreadCanWait.map((notice) => notice.id));
@@ -88,6 +73,7 @@ export function NoticesScreen({
             <Pressable
               accessibilityLabel={copy.phone.notices.noticesScreen.markAllRead}
               accessibilityRole="button"
+              hitSlop={touchSlop(typography.meta.lineHeight)}
               onPress={() => onMarkAllRead(lanes.canWait.map((notice) => notice.id))}
             >
               <Text style={styles.markRead}>{copy.phone.notices.noticesScreen.markAllRead}</Text>

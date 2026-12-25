@@ -1,10 +1,5 @@
-import {
-  studioNoParams,
-  studioParams,
-  studioParamsRefused,
-  type StudioMethodTable,
-  type StudioParamsRefusal,
-} from './contract.js'
+import { COMMAND_ID, id } from './checks.js'
+import { studioNoParams, studioParams, studioParamsRefused as refuse, type StudioMethodTable } from './contract.js'
 import { STUDIO_BROWSER_TABS_CAPABILITY, STUDIO_PROCESSES_CAPABILITY } from './handshake.js'
 
 // The programs a Studio's agents started on its machine and that are still
@@ -130,8 +125,6 @@ export type StudioProcessesMethodMap = {
   }
 }
 
-export type StudioProcessesMethod = keyof StudioProcessesMethodMap
-
 // ── Browser tabs ────────────────────────────────────────────────────────────
 //
 // The pages open in a desktop's built-in browser, across every chat and
@@ -178,8 +171,6 @@ export type StudioBrowserTabsMethodMap = {
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-const refuse = (message: string): StudioParamsRefusal => studioParamsRefused(message)
-
 const ROW_ID = /^[1-9]\d{0,9}-\d{1,12}$/u
 
 /** A row's id, `<pid>-<start second>`, read back into its parts; null when it is not one. */
@@ -210,10 +201,8 @@ export const STUDIO_BROWSER_TABS_METHODS: StudioMethodTable<StudioBrowserTabsMet
     mutation: true,
     capability: STUDIO_BROWSER_TABS_CAPABILITY,
     params: (value) => {
-      if (typeof value.commandId !== 'string' || value.commandId.length === 0 || value.commandId.length > 200)
-        return refuse('"commandId" must be a string of 1 to 200 characters.')
-      if (typeof value.tabId !== 'string' || value.tabId.length === 0 || value.tabId.length > 200)
-        return refuse('"tabId" is a tab\'s id, from browserTabs.list.')
+      if (!id(value.commandId)) return refuse(COMMAND_ID)
+      if (!id(value.tabId)) return refuse('"tabId" is a tab\'s id, from browserTabs.list.')
       return studioParams({ tabId: value.tabId, commandId: value.commandId })
     },
   },
@@ -234,11 +223,10 @@ export const STUDIO_PROCESSES_METHODS: StudioMethodTable<StudioProcessesMethodMa
     capability: STUDIO_PROCESSES_CAPABILITY,
     owner: PROCESSES_OWNER,
     params: (value) => {
-      if (typeof value.commandId !== 'string' || value.commandId.length === 0 || value.commandId.length > 200)
-        return refuse('"commandId" must be a string of 1 to 200 characters.')
+      if (!id(value.commandId)) return refuse(COMMAND_ID)
       if (!Array.isArray(value.ids) || value.ids.length === 0 || value.ids.length > STUDIO_PROCESSES_MAX_STOP)
         return refuse(`"ids" is a list of 1 to ${STUDIO_PROCESSES_MAX_STOP} row ids, from processes.list.`)
-      if (!value.ids.every((id) => parseStudioProcessId(id) !== null))
+      if (!value.ids.every((row) => parseStudioProcessId(row) !== null))
         return refuse('Every entry of "ids" is a row id, from processes.list.')
       return studioParams({ ids: [...new Set(value.ids as string[])], commandId: value.commandId })
     },

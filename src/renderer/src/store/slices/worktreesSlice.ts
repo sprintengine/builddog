@@ -71,7 +71,6 @@ interface WorktreesSliceState {}
 interface WorktreesSliceActions {
   setWorkspaceWorktreeState: (workspaceId: WorkspaceId, worktreeState: Partial<WorkspaceWorktreeState> | null) => void
   upsertWorktreeEntry: (workspaceId: WorkspaceId, entry: WorktreeEntry) => void
-  markWorktreeMissing: (workspaceId: WorkspaceId, worktreeId: string, missingAt?: number) => void
   removeWorktreeEntry: (workspaceId: WorkspaceId, worktreeId: string) => void
 }
 
@@ -107,17 +106,6 @@ export function createWorktreesSlice(set: WorktreesSliceSet): WorktreesSlice {
         if (!normalized) return
         ws.worktreeState.entries[normalized.id] = normalized
         ws.worktreeState.updatedAt = normalized.updatedAt
-      }),
-
-    markWorktreeMissing: (workspaceId, worktreeId, missingAt = Date.now()) =>
-      set((state) => {
-        const ws = state.workspaces.find((w) => w.id === workspaceId)
-        const entry = ws?.worktreeState?.entries[worktreeId]
-        if (!ws || !entry) return
-        entry.status = 'missing'
-        entry.missingAt = missingAt
-        entry.updatedAt = missingAt
-        ws.worktreeState.updatedAt = missingAt
       }),
 
     removeWorktreeEntry: (workspaceId, worktreeId) =>

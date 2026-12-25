@@ -18,6 +18,7 @@ import type { SourceLoad } from './connectorsFacets'
 import { agentSetupApi } from '../../../studio/agentSetup'
 import { extensionsApi, windowHasStudio } from '../../../studio/extensions'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 
 const EMPTY_MCP_SETTINGS: McpSettings = { syncEnabled: true, servers: {} }
 
@@ -69,10 +70,7 @@ export function useConnectorSources(activeWorkspaceRoot: string | null): Connect
     } catch (error) {
       setRegistryLoad({
         status: 'error',
-        message:
-          error instanceof Error
-            ? error.message
-            : copy.panels.connectorsPanel.useConnectorSources.couldNotReadTheMarketplace,
+        message: errorMessage(error, copy.panels.connectorsPanel.useConnectorSources.couldNotReadTheMarketplace),
       })
     }
   }, [])
@@ -93,7 +91,6 @@ export function useConnectorSources(activeWorkspaceRoot: string | null): Connect
   useEffect(() => {
     const settings = mcpSettingsRef.current
     if (!activeWorkspaceRoot || !settings.syncEnabled) return
-    if (typeof agentSetupApi.mcpSync !== 'function') return
     void agentSetupApi.mcpSync({ workspaceRoot: activeWorkspaceRoot, settings }).catch(() => {})
   }, [activeWorkspaceRoot, serverSnapshot])
 

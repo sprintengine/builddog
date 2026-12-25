@@ -6,6 +6,7 @@ import { useRelativeNow } from '../../../hooks/useRelativeNow'
 import { relativeFromNow } from '../../../utils/relativeTime'
 import { formatBytes } from '../../settings/worktreesSettingsModel'
 import { BrowserGlyph } from '../pane/paneKinds'
+import { StopIcon } from './StopIcon'
 import { copy } from '../../../../../shared/copy'
 import {
   chatLabel,
@@ -35,14 +36,6 @@ import type { ProcessesView } from './useProcesses'
 export const PROCESSES_PAGE_WIDTH = 440
 
 const words = copy.workspace.topbar.processesPopover
-
-function StopIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <rect x="4.25" y="4.25" width="7.5" height="7.5" rx="1.2" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  )
-}
 
 export function ProcessesIcon({ className }: { className?: string }) {
   return (

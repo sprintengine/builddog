@@ -55,8 +55,15 @@ export const ColumnContext = createContext(false);
 /** Inside a card's footer: text takes the footer's quiet ink, and marks draw small. */
 export const FooterContext = createContext(false);
 
+/** A string prop with something in it. */
+export const textProp = (value: unknown): string | undefined => (typeof value === "string" && value ? value : undefined);
+/** A string prop as given, an empty one included. */
+export const stringProp = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
+export const booleanProp = (value: unknown): boolean | undefined => (typeof value === "boolean" ? value : undefined);
+export const numberProp = (value: unknown): number | undefined => (typeof value === "number" ? value : undefined);
+
 /** A value control's `$edit`: the newest edit the panel had handled when it rendered. */
-export function editAckOf(node: ComponentNode): number | undefined {
+function editAckOf(node: ComponentNode): number | undefined {
   const acked = node.props[COMPONENT_EDIT_PROP];
   return typeof acked === "number" ? acked : undefined;
 }
@@ -105,7 +112,7 @@ type HostValueState<T> = {
  * typing is an echo, and leaves what is shown alone. The count belongs to one
  * run: a fresh snapshot has handled none of the phone's edits.
  */
-export function useHostValue<T>(options: {
+function useHostValue<T>(options: {
   value: T | undefined;
   defaultValue: T | undefined;
   fallback: T;
@@ -143,4 +150,31 @@ export function useHostValue<T>(options: {
       if (callback) send(callback, next, edit);
     },
   };
+}
+
+/**
+ * A value control's state, read from its node: `prop` holds the panel's value
+ * and `default…` where it starts without one, `change` names its callback, and
+ * `args` is what the callback is given for a value (the value itself, unless said).
+ */
+export function useNodeValue<T>(
+  node: ComponentNode,
+  options: {
+    read: (value: unknown) => T | undefined;
+    fallback: T;
+    prop?: string;
+    change?: string;
+    args?: (value: T) => unknown[];
+  },
+) {
+  const view = usePanelView();
+  const { read, fallback, prop = "value", change = "onChange", args = (value: T) => [value] } = options;
+  return useHostValue<T>({
+    value: read(node.props[prop]),
+    defaultValue: read(node.props[`default${prop.charAt(0).toUpperCase()}${prop.slice(1)}`]),
+    fallback,
+    acked: editAckOf(node),
+    callback: callbackOf(node.props[change]),
+    send: (callback, value, edit) => view.send(callback, args(value), edit),
+  });
 }

@@ -47,17 +47,6 @@ import {
 
 type CodeEditor = Monaco.editor.IStandaloneCodeEditor
 
-/**
- * What the viewer holds once the editor has mounted. Its methods have the
- * names and the shapes of Monaco's diff editor where they mean the same thing,
- * so that the viewer's stepper, its change count and its keybindings read it
- * the way that they read the diff editor.
- */
-export type RibbonDiffEditorHandle = DiffEditorHandle & {
-  /** The changes as blocks, the form that the ribbons are drawn from. */
-  getBlocks(): readonly RibbonBlock[]
-}
-
 export type RibbonDiffEditorProps = {
   original: string
   modified: string
@@ -66,7 +55,7 @@ export type RibbonDiffEditorProps = {
   theme?: 'vs' | 'vs-dark'
   /** The options that the viewer builds for Monaco's diff editor (`diffEditorOptions`). */
   options?: Monaco.editor.IStandaloneDiffEditorConstructionOptions
-  onMount?: (editor: RibbonDiffEditorHandle, monaco: typeof Monaco) => void
+  onMount?: (editor: DiffEditorHandle, monaco: typeof Monaco) => void
 }
 
 function defined<T extends object>(value: T): T {
@@ -424,11 +413,10 @@ export function RibbonDiffEditor({
       )
     }
 
-    const handle: RibbonDiffEditorHandle = {
+    const handle: DiffEditorHandle = {
       getOriginalEditor: () => left,
       getModifiedEditor: () => right,
       getLineChanges: () => engine.getLineChanges(),
-      getBlocks: () => blocks,
       onDidUpdateDiff(listener) {
         updateListeners.add(listener)
         return { dispose: () => updateListeners.delete(listener) }

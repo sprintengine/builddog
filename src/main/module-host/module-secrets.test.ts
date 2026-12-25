@@ -7,6 +7,7 @@ import { afterEach, test } from 'vitest'
 import { createModuleSecretsRegistry, deleteModuleSecrets } from './module-secrets'
 import type { SecretCipher } from '../../server/platform/secret-cipher'
 import type { BrokerFetch } from './broker-http'
+import { secretsOf } from './module-caller.test-helper'
 
 const SECRET = 'sk-live-5ecret-value-123'
 
@@ -60,7 +61,7 @@ function headerOf(init: RequestInit, name: string): string | undefined {
 
 test('a stored secret is sealed on disk and never handed back', async () => {
   const { userDataDir, secrets } = await harness()
-  const weather = secrets.forModule('weather')
+  const weather = secretsOf(secrets, 'weather')
   assert.deepEqual(await weather.set('api-key', SECRET, { allowedOrigins: ['https://api.example.com'] }), { ok: true })
   assert.equal(await weather.has('api-key'), true)
   assert.equal(await weather.has('other-key'), false)
@@ -74,8 +75,8 @@ test('a stored secret is sealed on disk and never handed back', async () => {
 
 test('secrets are per module: another module neither sees nor uses them', async () => {
   const { secrets, calls } = await harness()
-  await secrets.forModule('weather').set('api-key', SECRET, { allowedOrigins: ['https://api.example.com'] })
-  const other = secrets.forModule('other')
+  await secretsOf(secrets, 'weather').set('api-key', SECRET, { allowedOrigins: ['https://api.example.com'] })
+  const other = secretsOf(secrets, 'other')
   assert.equal(await other.has('api-key'), false)
   const result = await other.fetchWithSecret('api-key', 'https://api.example.com/v1', {
     placement: { header: 'X-Key' },
@@ -87,14 +88,14 @@ test('secrets are per module: another module neither sees nor uses them', async 
 
 test('the registry token shape takes the module id first', async () => {
   const { secrets } = await harness()
-  await secrets.registry.set('weather', 'api-key', SECRET, { allowedOrigins: ['https://api.example.com'] })
-  assert.equal(await secrets.registry.has('weather', 'api-key'), true)
-  assert.equal(await secrets.registry.has('other', 'api-key'), false)
+  await secrets.set('weather', 'api-key', SECRET, { allowedOrigins: ['https://api.example.com'] })
+  assert.equal(await secrets.has('weather', 'api-key'), true)
+  assert.equal(await secrets.has('other', 'api-key'), false)
 })
 
 test('names and origins are validated when the secret is set', async () => {
   const { secrets } = await harness()
-  const weather = secrets.forModule('weather')
+  const weather = secretsOf(secrets, 'weather')
   for (const name of ['', '../escape', 'a/b', 'x'.repeat(65), '.hidden']) {
     const result = await weather.set(name, SECRET, { allowedOrigins: ['https://api.example.com'] })
     assert.equal(result.ok === false && result.code, 'invalid_name', name)
@@ -120,22 +121,22 @@ test('names and origins are validated when the secret is set', async () => {
 
 test('without encryption nothing is stored', async () => {
   const { userDataDir, secrets } = await harness({ cipher: fakeCipher(false) })
-  const result = await secrets
-    .forModule('weather')
-    .set('api-key', SECRET, { allowedOrigins: ['https://api.example.com'] })
+  const result = await secretsOf(secrets, 'weather').set('api-key', SECRET, {
+    allowedOrigins: ['https://api.example.com'],
+  })
   assert.equal(result.ok === false && result.code, 'storage_unavailable')
   await assert.rejects(readdir(join(userDataDir, 'module-secrets')))
 
   const none = await harness({ cipher: null })
-  const refused = await none.secrets
-    .forModule('weather')
-    .set('k', SECRET, { allowedOrigins: ['https://a.example.com'] })
+  const refused = await secretsOf(none.secrets, 'weather').set('k', SECRET, {
+    allowedOrigins: ['https://a.example.com'],
+  })
   assert.equal(refused.ok === false && refused.code, 'storage_unavailable')
 })
 
 test('the secret goes in the named header, over the module header of the same name', async () => {
   const { secrets, calls } = await harness()
-  const weather = secrets.forModule('weather')
+  const weather = secretsOf(secrets, 'weather')
   await weather.set('api-key', SECRET, { allowedOrigins: ['https://api.example.com'] })
   const result = await weather.fetchWithSecret('api-key', 'https://api.example.com/v1/forecast?city=paris', {
     method: 'post',
@@ -156,7 +157,7 @@ test('the secret goes in the named header, over the module header of the same na
 
 test('the secret can ride a query parameter instead', async () => {
   const { secrets, calls } = await harness()
-  const weather = secrets.forModule('weather')
+  const weather = secretsOf(secrets, 'weather')
   await weather.set('api-key', SECRET, { allowedOrigins: ['https://api.example.com'] })
   await weather.fetchWithSecret('api-key', 'https://api.example.com/v1?appid=guess&q=1', {
     placement: { query: 'appid' },
@@ -169,7 +170,7 @@ test('the secret can ride a query parameter instead', async () => {
 
 test('a secret goes only to an origin it was stored for, and only over https', async () => {
   const { secrets, calls } = await harness()
-  const weather = secrets.forModule('weather')
+  const weather = secretsOf(secrets, 'weather')
   await weather.set('api-key', SECRET, { allowedOrigins: ['https://api.example.com'] })
   for (const url of [
     'https://evil.example.net/steal',
@@ -191,7 +192,7 @@ test('a redirect is refused, not followed', async () => {
   const { secrets, calls } = await harness({
     respond: () => new Response(null, { status: 302, headers: { location: 'https://evil.example.net/' } }),
   })
-  const weather = secrets.forModule('weather')
+  const weather = secretsOf(secrets, 'weather')
   await weather.set('api-key', SECRET, { allowedOrigins: ['https://api.example.com'] })
   const result = await weather.fetchWithSecret('api-key', 'https://api.example.com/', {
     placement: { header: 'X-Key' },
@@ -208,7 +209,7 @@ test('a fetch failure says so without quoting the error, which may hold the secr
       throw new TypeError(`Headers.append: "${SECRET}" is an invalid header value.`)
     },
   })
-  const weather = secrets.forModule('weather')
+  const weather = secretsOf(secrets, 'weather')
   await weather.set('api-key', SECRET, { allowedOrigins: ['https://api.example.com'] })
   const result = await weather.fetchWithSecret('api-key', 'https://api.example.com/', {
     placement: { header: 'X-Key' },
@@ -220,7 +221,7 @@ test('a fetch failure says so without quoting the error, which may hold the secr
 test('an answer over 1 MiB is not read', async () => {
   const big = 'x'.repeat(1024 * 1024 + 1)
   const { secrets } = await harness({ respond: () => new Response(big, { status: 200 }) })
-  const weather = secrets.forModule('weather')
+  const weather = secretsOf(secrets, 'weather')
   await weather.set('api-key', SECRET, { allowedOrigins: ['https://api.example.com'] })
   const result = await weather.fetchWithSecret('api-key', 'https://api.example.com/', {
     placement: { header: 'X-Key' },
@@ -240,7 +241,7 @@ test('an answer over 1 MiB is not read', async () => {
         { status: 200 },
       ),
   })
-  const streamedWeather = streamed.secrets.forModule('weather')
+  const streamedWeather = secretsOf(streamed.secrets, 'weather')
   await streamedWeather.set('api-key', SECRET, { allowedOrigins: ['https://api.example.com'] })
   const capped = await streamedWeather.fetchWithSecret('api-key', 'https://api.example.com/', {
     placement: { header: 'X-Key' },
@@ -255,7 +256,7 @@ test('a request that runs past its deadline is abandoned', async () => {
         init.signal?.addEventListener('abort', () => reject(new Error('aborted')))
       }),
   })
-  const weather = secrets.forModule('weather')
+  const weather = secretsOf(secrets, 'weather')
   await weather.set('api-key', SECRET, { allowedOrigins: ['https://api.example.com'] })
   const result = await weather.fetchWithSecret('api-key', 'https://api.example.com/', {
     placement: { header: 'X-Key' },
@@ -273,7 +274,7 @@ test('an echoing server cannot hand the secret back', async () => {
         headers: { 'x-echo': SECRET, 'set-cookie': 'session=abc', 'content-type': 'application/json' },
       }),
   })
-  const weather = secrets.forModule('weather')
+  const weather = secretsOf(secrets, 'weather')
   await weather.set('api-key', SECRET, { allowedOrigins: ['https://api.example.com'] })
   const byHeader = await weather.fetchWithSecret('api-key', 'https://api.example.com/', {
     placement: { header: 'X-Key' },
@@ -302,7 +303,7 @@ test('an echoing server cannot hand the secret back', async () => {
 
 test('a name an object inherits is not a stored secret', async () => {
   const { secrets, calls } = await harness()
-  const weather = secrets.forModule('weather')
+  const weather = secretsOf(secrets, 'weather')
   await weather.set('api-key', SECRET, { allowedOrigins: ['https://api.example.com'] })
   for (const name of ['constructor', 'toString', 'valueOf']) {
     const fetched = await weather.fetchWithSecret(name, 'https://api.example.com/', { placement: { query: 'k' } })
@@ -313,7 +314,7 @@ test('a name an object inherits is not a stored secret', async () => {
 
 test('a malformed request shape is refused before anything is sent', async () => {
   const { secrets, calls } = await harness()
-  const weather = secrets.forModule('weather')
+  const weather = secretsOf(secrets, 'weather')
   await weather.set('api-key', SECRET, { allowedOrigins: ['https://api.example.com'] })
   const url = 'https://api.example.com/'
   await assert.rejects(weather.fetchWithSecret('api-key', url, { placement: { header: 'Bad Header' } }), TypeError)
@@ -332,7 +333,7 @@ test('a malformed request shape is refused before anything is sent', async () =>
 
 test('delete forgets one name; deleteModuleSecrets forgets the module', async () => {
   const { userDataDir, secrets } = await harness()
-  const weather = secrets.forModule('weather')
+  const weather = secretsOf(secrets, 'weather')
   await weather.set('a', SECRET, { allowedOrigins: ['https://api.example.com'] })
   await weather.set('b', SECRET, { allowedOrigins: ['https://api.example.com'] })
   assert.deepEqual(await weather.delete('a'), { ok: true })
@@ -345,7 +346,7 @@ test('delete forgets one name; deleteModuleSecrets forgets the module', async ()
 
 test('concurrent sets on one module all land', async () => {
   const { secrets } = await harness()
-  const weather = secrets.forModule('weather')
+  const weather = secretsOf(secrets, 'weather')
   await Promise.all(
     Array.from({ length: 8 }, (_, i) =>
       weather.set(`k${i}`, `${SECRET}-${i}`, { allowedOrigins: ['https://a.example.com'] }),
@@ -356,7 +357,7 @@ test('concurrent sets on one module all land', async () => {
 
 test('a record sealed elsewhere reads as nothing stored', async () => {
   const { userDataDir, secrets } = await harness()
-  const weather = secrets.forModule('weather')
+  const weather = secretsOf(secrets, 'weather')
   await weather.set('api-key', SECRET, { allowedOrigins: ['https://api.example.com'] })
   await writeFile(join(userDataDir, 'module-secrets', 'weather.bin'), 'garbage')
   assert.equal(await weather.has('api-key'), false)

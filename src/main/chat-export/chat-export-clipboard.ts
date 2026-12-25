@@ -7,6 +7,7 @@ import type {
   ExportPart,
 } from './chat-export-document'
 import {
+  ALERT_LABELS,
   contentHeadingLevel,
   exportedFromLine,
   exportHeaderLines,
@@ -207,12 +208,4 @@ class ClipboardHtml {
         return '<br>'
     }
   }
-}
-
-const ALERT_LABELS = {
-  note: copy.main.chatExport.chatExportClipboard.note,
-  tip: copy.main.chatExport.chatExportClipboard.tip,
-  important: copy.main.chatExport.chatExportClipboard.important,
-  warning: copy.main.chatExport.chatExportClipboard.warning,
-  caution: copy.main.chatExport.chatExportClipboard.caution,
 }

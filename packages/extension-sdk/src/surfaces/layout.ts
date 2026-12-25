@@ -57,6 +57,7 @@ import { jsonValueProblem, type JsonValue } from '../json-value.js'
 import type { SurfaceFunctionArgs } from './components.js'
 import { fitsSurfaceLimits, kib, measureSurfaceValue, SURFACE_MESSAGE_SIZE_LIMITS } from './measure.js'
 import { parsePointer, pointerProblem } from './model.js'
+import { isPlainObject } from '../values.js'
 
 // ── What an author writes ───────────────────────────────────────────────────
 
@@ -295,12 +296,6 @@ type Place = {
   what: string
   /** Whether a relative path resolves here: the component is drawn in a template. */
   inTemplate: boolean
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const prototype: unknown = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
 }
 
 function isBinding(value: unknown): value is SurfaceDataBinding {

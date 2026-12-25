@@ -32,12 +32,11 @@ export type MetricsDiff = {
   elapsedMs: number
   rendererCpuPercent: number
   rendererRssBytes: number
-  mainRssBytes: number
   totalRssBytes: number
   rendererHeapUsedBytes: number | null
 }
 
-// Running maxima since the panel opened (or since the last reset), updated on
+// Running maxima since the panel opened, updated on
 // every appended sample and never bounded by the rolling-history window. This is
 // the "catch the spike that already got reclaimed" signal: a point-in-time RSS
 // can read low while a recent peak is what actually triggered an OOM.
@@ -47,9 +46,8 @@ export type MetricsPeaks = {
   // Null until a sample carrying system memory is seen.
   systemUsedBytes: number | null
   systemUtilizationRatio: number | null
-  // When the total-RSS / system-utilization peaks were observed (for context).
+  // When the total-RSS peak was observed (for context).
   totalRssAt: number | null
-  systemUtilizationAt: number | null
 }
 
 export type GrowthRates = {
@@ -105,7 +103,6 @@ export function diffMetricsSamples(baseline: MetricsSample, current: MetricsSamp
     elapsedMs: current.sampledAt - baseline.sampledAt,
     rendererCpuPercent: Math.round((current.rendererCpuPercent - baseline.rendererCpuPercent) * 10) / 10,
     rendererRssBytes: current.rendererRssBytes - baseline.rendererRssBytes,
-    mainRssBytes: current.mainRssBytes - baseline.mainRssBytes,
     totalRssBytes: current.totalRssBytes - baseline.totalRssBytes,
     rendererHeapUsedBytes:
       current.rendererHeapUsedBytes !== null && baseline.rendererHeapUsedBytes !== null
@@ -142,20 +139,14 @@ export function computeGrowthRates(
 
 const samples: MetricsSample[] = []
 let baseline: MetricsSample | null = null
-const listeners = new Set<() => void>()
 
-function emptyPeaks(): MetricsPeaks {
-  return {
-    totalRssBytes: 0,
-    childRssBytes: 0,
-    systemUsedBytes: null,
-    systemUtilizationRatio: null,
-    totalRssAt: null,
-    systemUtilizationAt: null,
-  }
+const peaks: MetricsPeaks = {
+  totalRssBytes: 0,
+  childRssBytes: 0,
+  systemUsedBytes: null,
+  systemUtilizationRatio: null,
+  totalRssAt: null,
 }
-
-let peaks: MetricsPeaks = emptyPeaks()
 
 function updatePeaks(sample: MetricsSample): void {
   if (sample.totalRssBytes > peaks.totalRssBytes) {
@@ -172,7 +163,6 @@ function updatePeaks(sample: MetricsSample): void {
     }
     if (peaks.systemUtilizationRatio === null || sys.utilizationRatio > peaks.systemUtilizationRatio) {
       peaks.systemUtilizationRatio = sys.utilizationRatio
-      peaks.systemUtilizationAt = sample.sampledAt
     }
   }
 }
@@ -183,16 +173,10 @@ export function appendMetricsSample(sample: MetricsSample): void {
     samples.splice(0, samples.length - METRICS_HISTORY_LIMIT)
   }
   updatePeaks(sample)
-  for (const listener of listeners) listener()
 }
 
 export function getMetricsPeaks(): MetricsPeaks {
   return { ...peaks }
-}
-
-export function resetMetricsPeaks(): void {
-  peaks = emptyPeaks()
-  for (const listener of listeners) listener()
 }
 
 export function getMetricsHistory(): MetricsSample[] {
@@ -201,7 +185,6 @@ export function getMetricsHistory(): MetricsSample[] {
 
 export function setMetricsBaseline(sample: MetricsSample | null): void {
   baseline = sample
-  for (const listener of listeners) listener()
 }
 
 export function getMetricsBaseline(): MetricsSample | null {

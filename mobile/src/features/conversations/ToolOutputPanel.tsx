@@ -221,6 +221,22 @@ function Panel({ heading, copy, children }: { heading?: string; copy?: string; c
   );
 }
 
+/** The way from a long output's slice to the rest of it, and back. */
+export function ShowAllToggle({ all, label, onToggle }: { all: boolean; label: string; onToggle: (all: boolean) => void }) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded: all }}
+      hitSlop={space.sm}
+      onPress={() => onToggle(!all)}
+      style={({ pressed }) => [styles.toggle, pressed ? styles.pressed : null]}
+    >
+      <Text style={styles.toggleText}>{all ? appCopy.phone.conversations.toolOutputPanel.showLess : label}</Text>
+    </Pressable>
+  );
+}
+
 /**
  * A long output's slice, and the way to the rest. A command shows its last
  * lines, since its end is how it went, with how many came before; anything
@@ -253,18 +269,6 @@ const OutputBlock = memo(function OutputBlock({
     () => (ansi ? ansiLines(clip.text, styleAt(output, clip.offset)) : null),
     [ansi, clip, output],
   );
-  const toggle =
-    clip.hidden > 0 || all ? (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: all }}
-        hitSlop={space.sm}
-        onPress={() => setAll(!all)}
-        style={({ pressed }) => [styles.toggle, pressed ? styles.pressed : null]}
-      >
-        <Text style={styles.toggleText}>{all ? appCopy.phone.conversations.toolOutputPanel.showLess : showAllLabel(clip)}</Text>
-      </Pressable>
-    ) : null;
   const hiddenLine =
     clip.hidden > 0 ? (
       <Text style={styles.hidden}>
@@ -293,7 +297,6 @@ const OutputBlock = memo(function OutputBlock({
       ) : (
         lead
       )}
-      {counted && mode === "tail" ? hiddenLine : null}
       <Text selectable style={prose ? styles.prose : [styles.mono, styles.output]}>
         {lines
           ? lines.map((line, index) => (
@@ -313,7 +316,7 @@ const OutputBlock = memo(function OutputBlock({
           : stripAnsi(clip.text)}
       </Text>
       {mode === "head" ? hiddenLine : null}
-      {toggle}
+      {clip.hidden > 0 || all ? <ShowAllToggle all={all} label={showAllLabel(clip)} onToggle={setAll} /> : null}
     </View>
   );
 });
@@ -352,17 +355,7 @@ const ReadBlock = memo(function ReadBlock({ output }: { output: string }) {
           {appCopy.phone.conversations.toolOutputPanel.moreLines(clip.hidden)}
         </Text>
       ) : null}
-      {clip.hidden > 0 || all ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: all }}
-          hitSlop={space.sm}
-          onPress={() => setAll(!all)}
-          style={({ pressed }) => [styles.toggle, pressed ? styles.pressed : null]}
-        >
-          <Text style={styles.toggleText}>{all ? appCopy.phone.conversations.toolOutputPanel.showLess : showAllLabel(clip)}</Text>
-        </Pressable>
-      ) : null}
+      {clip.hidden > 0 || all ? <ShowAllToggle all={all} label={showAllLabel(clip)} onToggle={setAll} /> : null}
     </View>
   );
 });
@@ -423,17 +416,7 @@ const EditBlock = memo(function EditBlock({ edit, subject }: { edit: EditView; s
           ),
         )}
       </View>
-      {edit.rows.length > EDIT_PREVIEW_ROWS ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: all }}
-          hitSlop={space.sm}
-          onPress={() => setAll(!all)}
-          style={({ pressed }) => [styles.toggle, pressed ? styles.pressed : null]}
-        >
-          <Text style={styles.toggleText}>{all ? appCopy.phone.conversations.toolOutputPanel.showLess : appCopy.phone.conversations.toolOutputPanel.showAllLines(edit.rows.length)}</Text>
-        </Pressable>
-      ) : null}
+      {edit.rows.length > EDIT_PREVIEW_ROWS ? <ShowAllToggle all={all} label={appCopy.phone.conversations.toolOutputPanel.showAllLines(edit.rows.length)} onToggle={setAll} /> : null}
     </View>
   );
 });

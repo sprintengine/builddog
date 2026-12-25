@@ -4,6 +4,7 @@ import {
   type ConversationRequestDecision,
 } from './commands.js'
 import type { ConversationLaneSend } from './send.js'
+import { id, record, text } from './wireValues.js'
 
 export * from './tool-types.js'
 export * from './presentation.js'
@@ -253,12 +254,6 @@ export type ConversationServerFrame =
     }
   | { type: 'error'; code: ConversationWireErrorCode; message: string; retryAfterMs?: number }
 
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
 function answers(value: unknown): value is Record<string, string> {
   if (!record(value)) return false
   const entries = Object.entries(value)
@@ -318,12 +313,6 @@ export function explainRejectedConversationFrame(value: unknown): ConversationFr
   return { code: 'invalid_frame', message: 'Unsupported conversation frame.', ...ids }
 }
 
-// Every client that ever sent `manual` or `auto` meant those modes: one built
-// before the two-mode change, or one that saw `conversation-permission-modes`.
-function wirePermissionPreset(value: unknown): ConversationWirePermissionPreset | null {
-  return isConversationWirePermissionPreset(value) ? value : null
-}
-
 /** Whether a value is one of the wire's permission presets. */
 export function isConversationWirePermissionPreset(value: unknown): value is ConversationWirePermissionPreset {
   return CONVERSATION_WIRE_PERMISSION_PRESETS.includes(value as ConversationWirePermissionPreset)
@@ -331,66 +320,41 @@ export function isConversationWirePermissionPreset(value: unknown): value is Con
 
 /** Validate supported fields and strip unknown members before handing a frame to main. */
 export function parseConversationClientFrame(value: unknown): ConversationClientFrame | null {
-  if (!record(value) || typeof value.type !== 'string') return null
-  switch (value.type) {
-    case 'command': {
-      if (!id(value.commandId) || !record(value.command)) return null
-      const command = value.command
-      switch (command.kind) {
-        case 'send':
-          return typeof command.message === 'string' &&
-            command.message.length <= CONVERSATION_MAX_MESSAGE_CHARS &&
-            (command.uploadIds === undefined ||
-              (Array.isArray(command.uploadIds) &&
-                command.uploadIds.length <= CONVERSATION_MAX_IMAGES &&
-                command.uploadIds.every(id)))
-            ? {
-                type: 'command',
-                commandId: value.commandId,
-                command: {
-                  kind: 'send',
-                  message: command.message,
-                  ...(command.uploadIds === undefined ? {} : { uploadIds: command.uploadIds as string[] }),
-                },
-              }
-            : null
-        case 'interrupt':
-          return { type: 'command', commandId: value.commandId, command: { kind: 'interrupt' } }
-        case 'resolveApproval':
-          return id(command.requestId) &&
-            CONVERSATION_REQUEST_DECISIONS.includes(command.decision as ConversationRequestDecision)
-            ? {
-                type: 'command',
-                commandId: value.commandId,
-                command: {
-                  kind: 'resolveApproval',
-                  requestId: command.requestId,
-                  decision: command.decision as ConversationRequestDecision,
-                },
-              }
-            : null
-        case 'answerQuestion':
-          return id(command.requestId) && answers(command.answers)
-            ? {
-                type: 'command',
-                commandId: value.commandId,
-                command: { kind: 'answerQuestion', requestId: command.requestId, answers: command.answers },
-              }
-            : null
-        case 'setPermissionPreset': {
-          const preset = wirePermissionPreset(command.preset)
-          return preset
-            ? { type: 'command', commandId: value.commandId, command: { kind: 'setPermissionPreset', preset } }
-            : null
-        }
-        case 'setModel':
-          return id(command.modelId)
-            ? { type: 'command', commandId: value.commandId, command: { kind: 'setModel', modelId: command.modelId } }
-            : null
-        default:
-          return null
-      }
+  if (!record(value) || value.type !== 'command' || !id(value.commandId) || !record(value.command)) return null
+  const command = parseWireCommand(value.command)
+  return command ? { type: 'command', commandId: value.commandId, command } : null
+}
+
+function parseWireCommand(command: Record<string, unknown>): ConversationWireCommand | null {
+  switch (command.kind) {
+    case 'send': {
+      const { message, uploadIds } = command
+      if (!text(message, CONVERSATION_MAX_MESSAGE_CHARS)) return null
+      if (uploadIds === undefined) return { kind: 'send', message }
+      return Array.isArray(uploadIds) && uploadIds.length <= CONVERSATION_MAX_IMAGES && uploadIds.every(id)
+        ? { kind: 'send', message, uploadIds }
+        : null
     }
+    case 'interrupt':
+      return { kind: 'interrupt' }
+    case 'resolveApproval': {
+      const decision = command.decision as ConversationRequestDecision
+      return id(command.requestId) && CONVERSATION_REQUEST_DECISIONS.includes(decision)
+        ? { kind: 'resolveApproval', requestId: command.requestId, decision }
+        : null
+    }
+    case 'answerQuestion':
+      return id(command.requestId) && answers(command.answers)
+        ? { kind: 'answerQuestion', requestId: command.requestId, answers: command.answers }
+        : null
+    // Every client that ever sent `manual` or `auto` meant those modes: one built
+    // before the two-mode change, or one that saw `conversation-permission-modes`.
+    case 'setPermissionPreset':
+      return isConversationWirePermissionPreset(command.preset)
+        ? { kind: 'setPermissionPreset', preset: command.preset }
+        : null
+    case 'setModel':
+      return id(command.modelId) ? { kind: 'setModel', modelId: command.modelId } : null
     default:
       return null
   }

@@ -1,3 +1,4 @@
+import { errorMessage } from '../../../shared/errors'
 import { useEffect, useRef } from 'react'
 
 import { copy } from '../../../shared/copy'
@@ -107,9 +108,7 @@ export function useExtensionOpenRequests(
         outcome = {
           ok: false,
           code: 'not_found',
-          message: copy.hooks.useExtensionOpenRequests.couldNotOpen(
-            error instanceof Error ? error.message : String(error),
-          ),
+          message: copy.hooks.useExtensionOpenRequests.couldNotOpen(errorMessage(error)),
         }
       }
       window.api.ackExtensionOpen({ requestId: request.requestId, outcome })

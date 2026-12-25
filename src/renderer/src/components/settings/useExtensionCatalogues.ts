@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import type { StudioCatalogueView } from '../../../../../packages/studio-protocol/src/public'
 import { extensionCatalogueApi, type ExtensionCatalogueApi } from '../../studio/extensionCatalogue'
 import { windowCatalogueLifecycle, type ModuleLifecycleClient } from '../../studio/moduleLifecycle'
@@ -12,7 +13,6 @@ import { windowCatalogueLifecycle, type ModuleLifecycleClient } from '../../stud
 // where this window's grant there holds it.
 
 export function useExtensionCatalogues(
-  active: boolean,
   far: { api: ExtensionCatalogueApi; lifecycle: ModuleLifecycleClient | null } | null = null,
 ) {
   const [catalogues, setCatalogues] = useState<StudioCatalogueView[]>([])
@@ -33,7 +33,7 @@ export function useExtensionCatalogues(
         setCatalogues(listed)
         setError(null)
       } catch (caught) {
-        if (fetchedFor.current === api) setError(caught instanceof Error ? caught.message : String(caught))
+        if (fetchedFor.current === api) setError(errorMessage(caught))
       } finally {
         setLoading(false)
       }
@@ -42,11 +42,11 @@ export function useExtensionCatalogues(
   )
 
   useEffect(() => {
-    if (!active || fetchedFor.current === api) return
+    if (fetchedFor.current === api) return
     fetchedFor.current = api
     setCatalogues([])
     void load(false).then(() => load(true))
-  }, [active, api, load])
+  }, [api, load])
 
   const add = useCallback(
     async (url: string): Promise<{ ok: true; id: string } | { ok: false; message: string }> => {
@@ -63,8 +63,9 @@ export function useExtensionCatalogues(
     async (url: string) => {
       if (!lifecycle) return
       const answer = await lifecycle.removeCatalogue(url)
+      // Refused, nothing changed, and reading the list again would clear why.
       if (!answer.ok) setError(answer.message)
-      await load(false)
+      else await load(false)
     },
     [lifecycle, load],
   )

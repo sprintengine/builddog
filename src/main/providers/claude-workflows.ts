@@ -42,7 +42,7 @@ import { asRecord } from '../../shared/records'
 export type WorkflowEventSpec = { type: ConversationEventType; payload: Record<string, unknown> }
 
 /** Reads at most `maxBytes` of a file from `offset`, or null when it cannot be read. */
-export type ReadFileFrom = (path: string, offset: number, maxBytes: number) => Promise<Buffer | null>
+type ReadFileFrom = (path: string, offset: number, maxBytes: number) => Promise<Buffer | null>
 
 type TranscriptTail = {
   /** How far the transcript has been read: always the end of a whole line. */
@@ -95,9 +95,9 @@ type TrackedWorkflow = {
 }
 
 /** How often a workflow whose only change is its counts is reported again. */
-export const WORKFLOW_COUNT_REPORT_MS = 5_000
+const WORKFLOW_COUNT_REPORT_MS = 5_000
 /** How long after an agent ends its transcript is trusted to hold its final answer. */
-export const WORKFLOW_SETTLE_MS = 500
+const WORKFLOW_SETTLE_MS = 500
 /** How much of one transcript a single read takes in. */
 const READ_CHUNK_BYTES = 1024 * 1024
 /** How long one message an agent said may be, as a spawned agent's is. */

@@ -1,6 +1,7 @@
 import type { ConversationWireCommand, ConversationWireKey, ConversationWirePermissionPreset } from './index.js'
 import type { ConversationMentionRef } from './messageParts.js'
 import type { ConversationLaneSend, ConversationSendRequest, ConversationTurnMode } from './send.js'
+import { record, text } from './wireValues.js'
 
 // The commands a client sends a conversation, and the answers it gives one.
 //
@@ -672,9 +673,8 @@ export function parseConversationWireMentions(value: unknown): ConversationWireM
   if (!Array.isArray(value) || value.length > CONVERSATION_MAX_SEND_MENTIONS) return null
   const mentions: ConversationWireMention[] = []
   for (const entry of value) {
-    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return null
-    const mention = entry as Record<string, unknown>
-    const path = mention.path
+    if (!record(entry)) return null
+    const path = entry.path
     if (
       typeof path !== 'string' ||
       !path ||
@@ -686,15 +686,15 @@ export function parseConversationWireMentions(value: unknown): ConversationWireM
       path.split(/[\\/]/u).includes('..')
     )
       return null
-    if (mention.kind !== 'file' && mention.kind !== 'folder') return null
-    if (mention.line !== undefined && !line(mention.line)) return null
-    const from = line(mention.line) ? mention.line : 1
-    if (mention.endLine !== undefined && !(line(mention.endLine) && mention.endLine >= from)) return null
+    if (entry.kind !== 'file' && entry.kind !== 'folder') return null
+    if (entry.line !== undefined && !line(entry.line)) return null
+    const from = line(entry.line) ? entry.line : 1
+    if (entry.endLine !== undefined && !(line(entry.endLine) && entry.endLine >= from)) return null
     mentions.push({
       path,
-      kind: mention.kind,
-      ...(mention.line === undefined ? {} : { line: mention.line as number }),
-      ...(mention.endLine === undefined ? {} : { endLine: mention.endLine as number }),
+      kind: entry.kind,
+      ...(entry.line === undefined ? {} : { line: entry.line as number }),
+      ...(entry.endLine === undefined ? {} : { endLine: entry.endLine as number }),
     })
   }
   return mentions
@@ -733,21 +733,15 @@ export function isConversationAllowedTools(value: unknown): value is string[] {
   return Array.isArray(value) && value.length <= CONVERSATION_MAX_ALLOWED_TOOLS && value.every(toolName)
 }
 
-function text(value: unknown, max: number): value is string {
-  return typeof value === 'string' && value.length <= max
-}
-
 /**
  * Validate a create request at a trust boundary, keeping only the members the
  * contract defines. The refusal names the member, so a caller can fix it.
  */
 export function parseConversationCreateRequest(
-  value: unknown,
+  input: unknown,
 ): { ok: true; request: ConversationCreateRequest } | { ok: false; field: string; message: string } {
   const refuse = (field: string, message: string) => ({ ok: false as const, field, message })
-  if (value === null || typeof value !== 'object' || Array.isArray(value))
-    return refuse('', 'A create request is an object.')
-  const input = value as Record<string, unknown>
+  if (!record(input)) return refuse('', 'A create request is an object.')
   if (typeof input.workspaceId !== 'string' || !input.workspaceId.trim() || input.workspaceId.length > 200)
     return refuse('workspaceId', '"workspaceId" is required.')
   for (const [field, max] of [

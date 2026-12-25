@@ -23,10 +23,12 @@ import type {
   TurnRetry,
 } from './conversationProjection.js'
 import type { ConversationStoredImageAttachment } from './attachments.js'
+import { toolObject } from './conversationTimeline.js'
+import { asRecord } from './records.js'
+import { outcomeWentWrong } from './stepOutcome.js'
 import type { PromptCacheReading } from './promptCache.js'
 import {
   presentedToolKind,
-  presentedToolTone,
   type ConversationAgentNotice,
   type ConversationAttachedFile,
   type ConversationStudioMessageReason,
@@ -333,18 +335,25 @@ const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 // carries, else the one-line summary the provider wrote for the call, else
 // what the agent said of itself.
 function laneTask(tool: TranscriptToolEntry): string {
-  const input = tool.input && typeof tool.input === 'object' && !Array.isArray(tool.input) ? tool.input : {}
-  const described = textOf((input as Record<string, unknown>).description).trim()
+  const described = textOf(asRecord(tool.input)?.description).trim()
   if (described) return described
-  const summary = tool.summary ?? ''
-  const prefix = `${tool.name}: `
-  return (summary.startsWith(prefix) ? summary.slice(prefix.length) : summary) || tool.agent?.description || ''
+  return toolObject(tool) || tool.agent?.description || ''
 }
+
+// A lane is laid out once for as long as its entry stays the same, as its steps are.
+const agentLanes = new WeakMap<TranscriptToolEntry, AgentLane>()
 
 /** A lane header as the agent that it stands for. */
 export function laneOf(tool: TranscriptToolEntry): AgentLane {
-  const input = tool.input && typeof tool.input === 'object' && !Array.isArray(tool.input) ? tool.input : {}
-  const subagentType = tool.subagentType || textOf((input as Record<string, unknown>).subagent_type).trim()
+  const kept = agentLanes.get(tool)
+  if (kept) return kept
+  const lane = buildLane(tool)
+  agentLanes.set(tool, lane)
+  return lane
+}
+
+function buildLane(tool: TranscriptToolEntry): AgentLane {
+  const subagentType = tool.subagentType || textOf(asRecord(tool.input)?.subagent_type).trim()
   const outcome = laneOutcome(tool)
   return {
     id: tool.id,
@@ -362,13 +371,6 @@ export function laneOf(tool: TranscriptToolEntry): AgentLane {
     ...(tool.sent?.length ? { sent: tool.sent } : {}),
     steps: (tool.children ?? []).map(rowTool),
   }
-}
-
-// Whether a step went wrong as its row says it: a non-zero exit, or an
-// outcome the presentation tones as an error.
-function rowStepFailed(tool: RowTool): boolean {
-  if (tool.status === 'running') return false
-  return Boolean(tool.exitCode) || presentedToolTone(tool) === 'error'
 }
 
 /**
@@ -609,45 +611,31 @@ export function deriveConversationRows(
       text.trim() ? { kind: 'reasoning', id, text: text.trimStart(), at, live: isLive, turn } : null
     // The turn's words and steps in the order they came: before each step,
     // the thinking and then the prose that led to it.
-    const placed = new Set<string>()
+    const ledTo = new Map<string, ConversationRow[]>()
+    const leadsTo = (stepId: string, row: ConversationRow) => {
+      const led = ledTo.get(stepId)
+      if (led) led.push(row)
+      else ledTo.set(stepId, [row])
+    }
+    for (const { beforeToolUseId: stepId, text } of entry.reasoningSegments ?? []) {
+      const row = reasoningRow(`reasoning:${turn}:${stepId}`, text, false)
+      if (row) leadsTo(stepId, row)
+    }
+    entry.intermediateText?.forEach(({ beforeToolUseId: stepId, text }, order) =>
+      leadsTo(stepId, { kind: 'message', id: `${turn}:${stepId}:${order}`, role: 'assistant', text, at, turn }),
+    )
+    const placeWords = (words: ConversationRow[]) => {
+      toolGroup = undefined
+      rows.push(...words)
+    }
     for (const tool of tools) {
-      for (const segment of entry.reasoningSegments ?? []) {
-        if (segment.beforeToolUseId !== tool.id) continue
-        const row = reasoningRow(`reasoning:${turn}:${tool.id}`, segment.text, false)
-        if (row) {
-          toolGroup = undefined
-          rows.push(row)
-        }
-      }
-      entry.intermediateText?.forEach((part, order) => {
-        if (part.beforeToolUseId !== tool.id) return
-        toolGroup = undefined
-        rows.push({ kind: 'message', id: `${turn}:${tool.id}:${order}`, role: 'assistant', text: part.text, at, turn })
-      })
-      placed.add(tool.id)
+      const words = ledTo.get(tool.id)
+      if (words) placeWords(words)
+      ledTo.delete(tool.id)
       placeStep(tool, turn)
     }
     // Words before a step that is not on this page are kept, after its steps.
-    for (const segment of entry.reasoningSegments ?? []) {
-      if (placed.has(segment.beforeToolUseId)) continue
-      const row = reasoningRow(`reasoning:${turn}:${segment.beforeToolUseId}`, segment.text, false)
-      if (row) {
-        toolGroup = undefined
-        rows.push(row)
-      }
-    }
-    entry.intermediateText?.forEach((part, order) => {
-      if (placed.has(part.beforeToolUseId)) return
-      toolGroup = undefined
-      rows.push({
-        kind: 'message',
-        id: `${turn}:${part.beforeToolUseId}:${order}`,
-        role: 'assistant',
-        text: part.text,
-        at,
-        turn,
-      })
-    })
+    for (const words of ledTo.values()) placeWords(words)
     for (const approval of approvals) requestOf(approval, live || projection.activeTurn)
     // Thinking since the last step, ahead of the reply it led to; live while
     // it is still the last thing the turn has said.
@@ -730,7 +718,7 @@ export function deriveConversationRows(
         .slice(firstRow)
         .flatMap((row) => (row.kind === 'tools' ? row.tools : []))
         .filter((tool) => !staysInView(tool) && !shownToUser(tool))
-      const failed = steps.filter(rowStepFailed).length
+      const failed = steps.filter(outcomeWentWrong).length
       const spoken = Boolean(entry.text.trim() || entry.intermediateText?.some((part) => part.text.trim()))
       rows.push({
         kind: 'meta',

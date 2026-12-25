@@ -1,4 +1,4 @@
-import { isAbsolute, resolve } from 'path'
+import { resolve } from 'path'
 
 import { pathExists, runGitCommand } from './git-utils'
 import { branchNameFromHeadRef, HEAD_BRANCH_REF_ARGS } from './git-head-branch'
@@ -51,19 +51,7 @@ export type TrunkRef = {
   name: string
 }
 
-export type BranchSpan = {
-  /** Branch name, or null on a detached HEAD or an unreadable repo. */
-  branch: string | null
-  /**
-   * The commit the span measures from. `null` means there is nothing to measure
-   * from — a detached HEAD, an unborn repo, no trunk to compare against, or
-   * this checkout IS the trunk — and the span is then `HEAD → working tree`.
-   */
-  baseOid: string | null
-  /** True when this cwd is a LINKED worktree, so nothing else writes into it. */
-  isLinkedWorktree: boolean
-  /** True when HEAD carries commits the trunk does not. */
-  aheadOfBase: boolean
+export type BranchSpan = Omit<BranchFacts, 'diffFrom'> & {
   /**
    * False when the diff itself could not be read — a bare repo, a locked index,
    * a corrupt object.
@@ -77,27 +65,6 @@ export type BranchSpan = {
    */
   readable: boolean
   stat: BranchSpanStat
-}
-
-/**
- * How much a reading of this span may claim — the ONE definition, used by both
- * surfaces that render it (the row's `WorkspaceChangeSummary` and the step
- * strip's snapshot).
- *
- * It lives here rather than in either caller because the two are two renderings
- * of one reading: a person looking at a row and the panel it opens must not be
- * told two different things about who made the changes. Duplicating the rule
- * would let them drift silently, which is exactly the class of bug this epic
- * exists to remove.
- *
- * A linked worktree is exclusive to its workspace whatever its branch is doing,
- * so it claims `worktree` even when level with the trunk: the uncommitted work
- * in it is still nobody else's.
- */
-export function scopeOfSpan(span: BranchSpan | null): 'worktree' | 'branch' | 'folder' {
-  if (!span) return 'folder'
-  if (span.isLinkedWorktree) return 'worktree'
-  return span.aheadOfBase ? 'branch' : 'folder'
 }
 
 /**
@@ -116,19 +83,12 @@ function emptyBranchSpanStat(): BranchSpanStat {
  */
 const EMPTY_TREE_SHA1 = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 
-async function resolveCommit(cwd: string, rev: string): Promise<string | null> {
-  const result = await runGitCommand(cwd, ['rev-parse', '--verify', '--quiet', `${rev}^{commit}`])
-  if (!result.ok) return null
-  const oid = result.stdout.trim()
-  return oid.length > 0 ? oid : null
+async function resolveObject(cwd: string, rev: string): Promise<string | null> {
+  const result = await runGitCommand(cwd, ['rev-parse', '--verify', '--quiet', rev])
+  return (result.ok && result.stdout.trim()) || null
 }
 
-async function resolveAnyObject(cwd: string, rev: string): Promise<string | null> {
-  const result = await runGitCommand(cwd, ['rev-parse', '--verify', '--quiet', rev])
-  if (!result.ok) return null
-  const oid = result.stdout.trim()
-  return oid.length > 0 ? oid : null
-}
+const ORIGIN_HEAD = 'refs/remotes/origin/HEAD'
 
 /** The branch part of a remote-tracking short name: `origin/feat` -> `feat`. */
 function branchNameOf(shortRef: string): string {
@@ -155,7 +115,8 @@ function branchNameOf(shortRef: string): string {
  * Among everything that resolves, the winner is the one whose merge-base is
  * CLOSEST to HEAD — fewest commits in `base..HEAD`. That is what keeps a repo
  * carrying both `origin/main` and `origin/master`, or a stale local trunk beside
- * a current remote one, from measuring against the ancient one.
+ * a current remote one, from measuring against the ancient one. Candidates on
+ * one commit are asked about once: most repos have several names for one trunk.
  *
  * **Known limit, accepted:** a repo whose trunk is neither `main` nor `master`
  * AND which has no `origin/HEAD` cannot be detected — `develop` is not a name we
@@ -164,45 +125,61 @@ function branchNameOf(shortRef: string): string {
  * user's repo; there is nothing correct we can do from here without guessing.
  */
 export async function resolveTrunk(cwd: string, currentBranch: string | null): Promise<TrunkRef | null> {
-  const candidates: TrunkRef[] = []
-  const push = (ref: string, name: string): void => {
-    if (!candidates.some((candidate) => candidate.ref === ref)) candidates.push({ ref, name })
-  }
+  return (await resolveTrunkBase(cwd, currentBranch))?.trunk ?? null
+}
 
-  const originHead = await runGitCommand(cwd, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'])
-  if (originHead.ok) {
-    const value = originHead.stdout.trim()
-    if (value) push(value, branchNameOf(value))
-  }
+/** The trunk, and the merge-base that HEAD has with it. */
+async function resolveTrunkBase(
+  cwd: string,
+  currentBranch: string | null,
+): Promise<{ trunk: TrunkRef; base: string } | null> {
+  const conventional = ['main', 'master'].flatMap((name) => [`refs/remotes/origin/${name}`, `refs/heads/${name}`])
+  const listed = await runGitCommand(cwd, [
+    'for-each-ref',
+    '--format=%(refname)%09%(objectname)%09%(symref)%09%(upstream)',
+    ORIGIN_HEAD,
+    ...conventional,
+    ...(currentBranch === null ? [] : [`refs/heads/${currentBranch}`]),
+  ])
+  if (!listed.ok) return null
+  const refs = new Map(
+    listed.stdout.split(/\r?\n/u).map((line) => {
+      const [ref = '', oid = '', symref = '', upstream = ''] = line.split('\t')
+      return [ref, { oid, symref, upstream }]
+    }),
+  )
 
-  const upstream = await runGitCommand(cwd, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}'])
-  if (upstream.ok) {
-    const value = upstream.stdout.trim()
-    const name = value ? branchNameOf(value) : ''
-    // The self-tracking case. `origin/feat` for branch `feat` is not a trunk;
-    // it is where this branch was last pushed.
-    if (value && name && name !== currentBranch) push(value, name)
+  const candidates = new Map<string, TrunkRef>()
+  const push = (fullRef: string | undefined, oid = fullRef): void => {
+    if (!fullRef || !oid || candidates.has(oid)) return
+    const ref = fullRef.replace(/^refs\/(?:heads|remotes)\//u, '')
+    candidates.set(oid, { ref, name: branchNameOf(ref) })
   }
+  const originHead = refs.get(ORIGIN_HEAD)
+  push(originHead?.symref, originHead?.oid)
+  const upstream = currentBranch === null ? undefined : refs.get(`refs/heads/${currentBranch}`)?.upstream
+  // The self-tracking case. `origin/feat` for branch `feat` is not a trunk;
+  // it is where this branch was last pushed.
+  if (upstream && branchNameOf(upstream.replace(/^refs\/(?:heads|remotes)\//u, '')) !== currentBranch) {
+    push(upstream, refs.get(upstream)?.oid)
+  }
+  for (const ref of conventional) push(ref, refs.get(ref)?.oid ?? '')
 
-  for (const name of ['main', 'master']) {
-    push(`origin/${name}`, name)
-    push(name, name)
-  }
-
-  let best: { trunk: TrunkRef; distance: number } | null = null
-  for (const candidate of candidates) {
-    if ((await resolveCommit(cwd, candidate.ref)) === null) continue
-    const base = await runGitCommand(cwd, ['merge-base', 'HEAD', candidate.ref])
-    if (!base.ok || !base.stdout.trim()) continue
-    const counted = await runGitCommand(cwd, ['rev-list', '--count', `${base.stdout.trim()}..HEAD`])
-    const distance = counted.ok ? Number.parseInt(counted.stdout.trim(), 10) : Number.NaN
-    const safeDistance = Number.isFinite(distance) ? distance : Number.MAX_SAFE_INTEGER
-    // Strictly less: ties keep the earlier, better-informed candidate.
-    if (best === null || safeDistance < best.distance) {
-      best = { trunk: candidate, distance: safeDistance }
-    }
-  }
-  return best?.trunk ?? null
+  const measured = await Promise.all(
+    [...candidates.values()].map(async (trunk) => {
+      const merged = await runGitCommand(cwd, ['merge-base', 'HEAD', trunk.ref])
+      const base = merged.ok ? merged.stdout.trim() : ''
+      if (!base) return null
+      if (candidates.size === 1) return { trunk, base, distance: 0 }
+      const counted = await runGitCommand(cwd, ['rev-list', '--count', `${base}..HEAD`])
+      const distance = counted.ok ? Number.parseInt(counted.stdout.trim(), 10) : Number.NaN
+      return { trunk, base, distance: Number.isFinite(distance) ? distance : Number.MAX_SAFE_INTEGER }
+    }),
+  )
+  let best: (typeof measured)[number] = null
+  // Strictly less: ties keep the earlier, better-informed candidate.
+  for (const each of measured) if (each && (best === null || each.distance < best.distance)) best = each
+  return best
 }
 
 /**
@@ -221,16 +198,13 @@ export async function resolveTrunk(cwd: string, currentBranch: string | null): P
  * would report the whole of history since the detach point as the agent's.
  */
 export async function resolveBranchBase(cwd: string, currentBranch: string | null): Promise<string | null> {
-  const trunk = await resolveTrunk(cwd, currentBranch)
-  if (!trunk) return null
-  if (currentBranch !== null && currentBranch === trunk.name) return null
-  const base = await runGitCommand(cwd, ['merge-base', 'HEAD', trunk.ref])
-  if (!base.ok) return null
-  return base.stdout.trim() || null
+  const found = await resolveTrunkBase(cwd, currentBranch)
+  return found && found.trunk.name !== currentBranch ? found.base : null
 }
 
 /**
- * Whether `cwd` is a LINKED worktree rather than a repo's main working tree.
+ * Whether `cwd` is a LINKED worktree rather than a repo's main working tree,
+ * or null when it is in no repository.
  *
  * `--git-dir` points at `<common>/worktrees/<name>` for a linked worktree and at
  * `<common>` for the main one, so the two answers differing IS the test. Both
@@ -244,25 +218,12 @@ export async function resolveBranchBase(cwd: string, currentBranch: string | nul
  * would have the tooltip tell someone their exclusive checkout might carry
  * another chat's work.
  */
-export async function isLinkedWorktree(cwd: string): Promise<boolean> {
-  const gitDir = await runGitCommand(cwd, ['rev-parse', '--absolute-git-dir'])
-  if (!gitDir.ok) return false
-  const own = gitDir.stdout.trim()
-  if (!own) return false
-
-  let common = ''
-  const absolute = await runGitCommand(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir'])
-  if (absolute.ok) {
-    common = absolute.stdout.trim()
-  } else {
-    const relative = await runGitCommand(cwd, ['rev-parse', '--git-common-dir'])
-    if (!relative.ok) return false
-    const value = relative.stdout.trim()
-    if (!value) return false
-    common = isAbsolute(value) ? value : resolve(cwd, value)
-  }
-  if (!common) return false
-  return resolve(own) !== resolve(common)
+export async function isLinkedWorktree(cwd: string): Promise<boolean | null> {
+  let dirs = await runGitCommand(cwd, ['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'])
+  if (!dirs.ok) dirs = await runGitCommand(cwd, ['rev-parse', '--absolute-git-dir', '--git-common-dir'])
+  if (!dirs.ok) return null
+  const [own, common] = dirs.stdout.trim().split(/\r?\n/u)
+  return Boolean(own && common) && resolve(cwd, own) !== resolve(cwd, common)
 }
 
 /**
@@ -287,9 +248,17 @@ export async function readBranchName(cwd: string): Promise<string | null> {
  * pure waste per pane refresh on this repo.
  */
 export type BranchFacts = {
+  /** Branch name, or null on a detached HEAD or an unreadable repo. */
   branch: string | null
+  /**
+   * The commit the span measures from. `null` means there is nothing to measure
+   * from — a detached HEAD, an unborn repo, no trunk to compare against, or
+   * this checkout IS the trunk — and the span is then `HEAD → working tree`.
+   */
   baseOid: string | null
+  /** True when this cwd is a LINKED worktree, so nothing else writes into it. */
   isLinkedWorktree: boolean
+  /** True when HEAD carries commits the trunk does not. */
   aheadOfBase: boolean
   /**
    * Whether HEAD resolves at all. False on a fresh `git init`, where every
@@ -306,37 +275,24 @@ export type BranchFacts = {
 
 export async function readBranchFacts(cwd: string): Promise<BranchFacts | null> {
   if (!(await pathExists(cwd))) return null
-  const inRepo = await runGitCommand(cwd, ['rev-parse', '--git-dir'])
-  if (!inRepo.ok) return null
+  const linked = await isLinkedWorktree(cwd)
+  if (linked === null) return null
 
-  const branch = await readBranchName(cwd)
-  const headOid = await resolveCommit(cwd, 'HEAD')
-
-  // An unborn HEAD (fresh `git init`) has a branch name but no commit. Staged
-  // content is still real work and is visible against git's empty tree, so it is
-  // shown rather than dropped; a SHA-256 repo, whose empty tree is a different
-  // object, reports nothing rather than a wrong number.
-  if (headOid === null) {
-    return {
-      branch,
-      baseOid: null,
-      isLinkedWorktree: await isLinkedWorktree(cwd),
-      aheadOfBase: false,
-      hasHead: false,
-      diffFrom: await resolveAnyObject(cwd, EMPTY_TREE_SHA1),
-    }
-  }
-
-  const baseOid = branch === null ? null : await resolveBranchBase(cwd, branch)
+  const [branch, headOid] = await Promise.all([readBranchName(cwd), resolveObject(cwd, 'HEAD^{commit}')])
+  const baseOid = branch === null || headOid === null ? null : await resolveBranchBase(cwd, branch)
   return {
     branch,
     baseOid,
-    isLinkedWorktree: await isLinkedWorktree(cwd),
+    isLinkedWorktree: linked,
     // Equality is still checked: a branch can be level with a trunk it is not
     // itself (a feature branch with nothing on it yet).
     aheadOfBase: baseOid !== null && baseOid !== headOid,
-    hasHead: true,
-    diffFrom: baseOid ?? headOid,
+    hasHead: headOid !== null,
+    // An unborn HEAD (fresh `git init`) has a branch name but no commit. Staged
+    // content is still real work and is visible against git's empty tree, so it is
+    // shown rather than dropped; a SHA-256 repo, whose empty tree is a different
+    // object, reports nothing rather than a wrong number.
+    diffFrom: baseOid ?? headOid ?? (await resolveObject(cwd, EMPTY_TREE_SHA1)),
   }
 }
 
@@ -348,19 +304,24 @@ export async function readBranchFacts(cwd: string): Promise<BranchFacts | null> 
 export async function readBranchSpan(cwd: string): Promise<BranchSpan | null> {
   const facts = await readBranchFacts(cwd)
   if (!facts) return null
-  const stat = facts.diffFrom === null ? null : await diffWorkingTreeFrom(cwd, facts.diffFrom)
-  return {
-    branch: facts.branch,
-    baseOid: facts.baseOid,
-    isLinkedWorktree: facts.isLinkedWorktree,
-    aheadOfBase: facts.aheadOfBase,
-    readable: stat !== null,
-    stat: stat ?? emptyBranchSpanStat(),
-  }
+  const { diffFrom, ...position } = facts
+  const stat = diffFrom === null ? null : await diffWorkingTreeFrom(cwd, diffFrom)
+  return { ...position, readable: stat !== null, stat: stat ?? emptyBranchSpanStat() }
 }
 
-/** The same scope rule, from facts alone — for callers that skip the diff. */
-export function scopeOfFacts(facts: BranchFacts | null): 'worktree' | 'branch' | 'folder' {
+/**
+ * How much a reading of this checkout may claim — the ONE definition, used by
+ * both surfaces that render it (the row's `WorkspaceChangeSummary` and the step
+ * strip's snapshot): a person looking at a row and the panel it opens must not
+ * be told two different things about who made the changes.
+ *
+ * A linked worktree is exclusive to its workspace whatever its branch is doing,
+ * so it claims `worktree` even when level with the trunk: the uncommitted work
+ * in it is still nobody else's.
+ */
+export function scopeOfFacts(
+  facts: Pick<BranchFacts, 'isLinkedWorktree' | 'aheadOfBase'> | null,
+): 'worktree' | 'branch' | 'folder' {
   if (!facts) return 'folder'
   if (facts.isLinkedWorktree) return 'worktree'
   return facts.aheadOfBase ? 'branch' : 'folder'
@@ -381,7 +342,7 @@ export function scopeOfFacts(facts: BranchFacts | null): 'worktree' | 'branch' |
  * has no line counts to report. The changed-files surface lists them
  * separately; a row that summarises edits does not.
  */
-async function diffWorkingTreeFrom(cwd: string, fromRev: string): Promise<BranchSpanStat | null> {
+export async function diffWorkingTreeFrom(cwd: string, fromRev: string): Promise<BranchSpanStat | null> {
   const [numstat, nameStatus] = await Promise.all([
     runGitCommand(cwd, [...diffFlags('--numstat'), fromRev, '--']),
     runGitCommand(cwd, [...diffFlags('--name-status'), fromRev, '--']),

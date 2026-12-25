@@ -33,7 +33,7 @@ export const PROJECT_INSTRUCTION_LIMITS = {
   entries: 500,
 }
 
-export type ProjectInstructions = {
+type ProjectInstructions = {
   /** What the system prompt is given, or an empty string. */
   text: string
   /** Files left out for their size, named from the project's folder. */

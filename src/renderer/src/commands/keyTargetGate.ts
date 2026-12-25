@@ -1,37 +1,35 @@
 import { isEditableTarget, isGlobalShortcutSuppressedTarget, isTerminalKeyTarget } from '../utils/keyboard'
 import type { KeybindingPlatform } from './keybindings'
 
+// Duck-typed, like `isTerminalKeyTarget`, so it reads a bare target.
+function isInside(target: EventTarget | null | undefined, selector: string): boolean {
+  const element = target as { closest?: (selector: string) => unknown } | null | undefined
+  return typeof element?.closest === 'function' && element.closest(selector) != null
+}
+
 // A code surface owns its keys: Monaco and a terminal bind ⌘⇧S (Save As) and
 // may bind ⌘T, and a surface marked `data-suppress-shortcuts` keeps its own
-// chords. Duck-typed, like `isTerminalKeyTarget`, so it reads a bare target.
+// chords.
 export function isCodeSurfaceTarget(target: EventTarget | null | undefined): boolean {
-  const element = target as { closest?: (selector: string) => unknown } | null | undefined
-  if (!element || typeof element.closest !== 'function') return false
-  return element.closest('.monaco-editor, .xterm, [data-terminal-surface], [data-suppress-shortcuts]') != null
+  return isInside(target, '.monaco-editor, .xterm, [data-terminal-surface], [data-suppress-shortcuts]')
 }
 
 // The code editor alone, without the terminal: its bracket keys fold and
 // indent, where a terminal's mean nothing that the chat step would take.
 function isCodeEditorTarget(target: EventTarget | null | undefined): boolean {
-  const element = target as { closest?: (selector: string) => unknown } | null | undefined
-  if (!element || typeof element.closest !== 'function') return false
-  return element.closest('.monaco-editor') != null
+  return isInside(target, '.monaco-editor')
 }
 
 // A chat view's shell carries `data-chat-pane` (AgentChatView's ChatShell):
 // its transcript, its composer and its find bar are all inside it.
 function isChatTarget(target: EventTarget | null | undefined): boolean {
-  const element = target as { closest?: (selector: string) => unknown } | null | undefined
-  if (!element || typeof element.closest !== 'function') return false
-  return element.closest('[data-chat-pane]') != null
+  return isInside(target, '[data-chat-pane]')
 }
 
 // A chat's own composer: a composer field inside a chat's shell, never New
 // chat's, whose field is a composer too.
 function isChatComposerTarget(target: EventTarget | null | undefined): boolean {
-  const element = target as { closest?: (selector: string) => unknown } | null | undefined
-  if (!element || typeof element.closest !== 'function') return false
-  return element.closest('[data-chat-pane] [data-composer-field]') != null
+  return isInside(target, '[data-chat-pane] [data-composer-field]')
 }
 
 /** The parts of the press that the gates read to tell two chords apart. */
@@ -73,9 +71,7 @@ function isTextFieldWithText(target: EventTarget | null | undefined): boolean {
 
 // A dialog over the window, which holds the keys while it is open.
 function isDialogTarget(target: EventTarget | null | undefined): boolean {
-  const element = target as { closest?: (selector: string) => unknown } | null | undefined
-  if (!element || typeof element.closest !== 'function') return false
-  return element.closest('[role="dialog"][aria-modal="true"]') != null
+  return isInside(target, '[role="dialog"][aria-modal="true"]')
 }
 
 /**

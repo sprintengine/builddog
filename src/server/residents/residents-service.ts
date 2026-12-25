@@ -18,6 +18,7 @@ import type {
 import type { AgentPhaseEvent } from '../../shared/agent-runtime'
 import { replyPreviewText } from '../../shared/conversation/replyPreview'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 import { residentRoutineMessage } from '../../shared/residents'
 import type { SecretCipher } from '../platform/secret-cipher'
 import type { ResidentAnswer, StudioResidents } from '../rpc/studio-residents'
@@ -88,7 +89,6 @@ const REAL_CLOCK: RoutineTimerClock = {
 
 type Refused = Extract<ResidentAnswer<never>, { ok: false }>
 const refused = (code: Refused['error']['code'], message: string): Refused => ({ ok: false, error: { code, message } })
-const describe = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 function stateOfThread(thread: ConversationThread): ResidentState {
   if (thread.phase === 'waiting_for_approval' || thread.phase === 'waiting_for_input') return 'needs-you'
@@ -128,12 +128,14 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
   const residentBy = (id: string) => record.residents.find((resident) => resident.id === id)
   const routineBy = (id: string) => record.routines.find((routine) => routine.id === id)
 
+  const residentOfChat = (chat: { workspaceId: string | null; agentId: string }) =>
+    record.residents.find(
+      (resident) => resident.chat?.workspaceId === chat.workspaceId && resident.chat.agentId === chat.agentId,
+    )
+
   /** The agent whose chat a call came from, as the container's server proved it; null for any other chat. */
   async function residentOf(chat: NonNullable<ToolCall['conversation']>): Promise<string | null> {
-    const known = (): string | null =>
-      record.residents.find(
-        (resident) => resident.chat?.workspaceId === chat.workspaceId && resident.chat.agentId === chat.agentId,
-      )?.id ?? null
+    const known = (): string | null => residentOfChat(chat)?.id ?? null
     // A new agent may call before this desktop has heard which chat is its own.
     if (!known()) await Promise.all(ensuring.values())
     return known()
@@ -142,7 +144,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
   /** Put the person's answer in an agent's chat. */
   function tell(id: string, message: string): void {
     void deliver(id, randomUUID(), () => message)
-      .catch(describe)
+      .catch(errorMessage)
       .then((problem) => {
         if (problem) log(`An agent was not told what the person answered: ${problem}`)
       })
@@ -292,9 +294,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
    * while (`STALE_AGENT_MS`). One that waits for the person is left as waiting.
    */
   function stillWorking(chat: { workspaceId: string | null; agentId: string }): void {
-    const resident = record.residents.find(
-      (each) => each.chat?.workspaceId === chat.workspaceId && each.chat.agentId === chat.agentId,
-    )
+    const resident = residentOfChat(chat)
     if (resident?.chat && phases.get(resident.id) === 'thinking')
       tellPhase(resident.name, resident.chat, 'thinking', 'thinking')
   }
@@ -346,7 +346,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
         const offer = (name: string, tools: ToolDefinition[]) =>
           open.tools
             .offer({ name, reach: 'all', tools })
-            .catch((error: unknown) => log(`The ${name} tools were not offered: ${describe(error)}`))
+            .catch((error: unknown) => log(`The ${name} tools were not offered: ${errorMessage(error)}`))
         followed = {
           client: open,
           offered: Promise.all([
@@ -381,7 +381,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
         await client.request('resident.forget', { commandId: randomUUID(), id })
       } catch (error) {
         if (!(error instanceof StudioError && error.code === 'not_found')) {
-          log(`A deleted agent was not removed from the agents' computer: ${describe(error)}`)
+          log(`A deleted agent was not removed from the agents' computer: ${errorMessage(error)}`)
           continue
         }
       }
@@ -391,7 +391,9 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
   }
 
   async function makeChat(id: string): Promise<ResidentAnswer<{ resident: Resident }>> {
-    const woken = await computer.wake().catch((error: unknown) => ({ ok: false as const, message: describe(error) }))
+    const woken = await computer
+      .wake()
+      .catch((error: unknown) => ({ ok: false as const, message: errorMessage(error) }))
     if (!isOn()) {
       // Turned off while it was starting.
       if (woken.ok && !closed) await stopComputer()
@@ -418,7 +420,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
       if (!residentBy(id)) return refused('not_found', words.noSuchAgent)
       resident.chat = { environmentId: woken.environmentId, workspaceId: chat.workspaceId, agentId: chat.agentId }
     } catch (error) {
-      return refused('unavailable', words.chatDidNotOpen(resident.name, describe(error)))
+      return refused('unavailable', words.chatDidNotOpen(resident.name, errorMessage(error)))
     }
     failed.delete(id)
     followChats()
@@ -443,7 +445,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
   }
 
   const stopComputer = (): Promise<void> =>
-    computer.stop().catch((error: unknown) => log(`The agents' computer was not stopped: ${describe(error)}`))
+    computer.stop().catch((error: unknown) => log(`The agents' computer was not stopped: ${errorMessage(error)}`))
 
   // ── Routines ──────────────────────────────────────────────────────────────
 
@@ -493,7 +495,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
       })
       return null
     } catch (error) {
-      return describe(error)
+      return errorMessage(error)
     }
   }
 
@@ -505,7 +507,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
       return current && (asked || current.pausedAt === null)
         ? residentRoutineMessage(current.title, current.prompt)
         : undefined
-    }).catch(describe)
+    }).catch(errorMessage)
     running.delete(routine.id)
     // A quit in the middle records nothing, so the run is still due at the next start.
     if (closed) return
@@ -705,7 +707,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
       whenOn(async () => {
         const answer = await computer
           .delete()
-          .catch((error: unknown) => ({ ok: false as const, message: describe(error) }))
+          .catch((error: unknown) => ({ ok: false as const, message: errorMessage(error) }))
         if (!answer.ok) return refused('unavailable', answer.message)
         // Their chats went with it. They stay, and each starts afresh when it is next opened.
         for (const resident of record.residents) Object.assign(resident, { chat: null, lastLine: null, lastAt: null })

@@ -1,9 +1,9 @@
+import { id, record } from './checks.js'
 import {
   studioNoParams,
   studioParams,
-  studioParamsRefused,
+  studioParamsRefused as refuse,
   type StudioMethodTable,
-  type StudioParamsRefusal,
   type StudioParsed,
   type StudioTopicTable,
 } from './contract.js'
@@ -490,8 +490,6 @@ export type StudioTerminalsMethodMap = {
   'terminal.refreshPullRequests': { params: SessionId; result: { asked: boolean } }
 }
 
-export type StudioTerminalsMethod = keyof StudioTerminalsMethodMap
-
 export type StudioTerminalsTopicMap = {
   /**
    * One session's output, for the pane that shows it. Subscribing does not
@@ -526,14 +524,6 @@ export function projectTerminalSession<S extends TerminalSessionDeltaEntry>(sess
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-const refuse = (message: string): StudioParamsRefusal => studioParamsRefused(message)
-
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
 function cells(value: unknown): value is number {
   return Number.isInteger(value) && (value as number) > 0 && (value as number) <= STUDIO_TERMINAL_MAX_CELLS
 }
@@ -655,7 +645,7 @@ export const STUDIO_TERMINALS_METHODS: StudioMethodTable<StudioTerminalsMethodMa
     ...owners,
     params: withSession((value) => {
       if (typeof value.data !== 'string' || value.data.length > STUDIO_TERMINAL_MAX_WRITE_UNITS)
-        return studioParamsRefused(
+        return refuse(
           `"data" is a string of at most ${STUDIO_TERMINAL_MAX_WRITE_UNITS} units: send a longer one in pieces.`,
           value.data === undefined || typeof value.data === 'string' ? 'too_large' : 'invalid_params',
         )

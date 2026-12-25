@@ -12,12 +12,13 @@
 //   whatever the project has installed, so a panel and the test that opens
 //   it share one copy.
 
-import { readFileSync, realpathSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import * as nodeModule from 'node:module'
-import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
+import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { EXTENSION_SDK_PACKAGE, IMPORTS_SURFACES_PATTERN } from './sdk-package.js'
+import { isFile, pathsInside } from './source-hooks.js'
 import { formatSourceProblem, transpileExtensionSource, type SourceProblem } from './source-modules.js'
 
 const JSX_EXTENSIONS = new Set(['.tsx', '.jsx'])
@@ -33,29 +34,12 @@ const OWN: Record<string, string> = {
 // A static import of the surfaces module, its JSX runtime included.
 const IMPORTS_SURFACES = new RegExp(IMPORTS_SURFACES_PATTERN, 'u')
 
-function isFile(path: string): boolean {
-  try {
-    return statSync(path).isFile()
-  } catch {
-    return false
-  }
-}
-
 /** Load `.tsx` and `.jsx` under `root` as Studio does, from now on, in this process. False without Node's hooks. */
 export function installJsxHooks(root: string): boolean {
   const { registerHooks } = nodeModule as Partial<typeof nodeModule>
   if (typeof registerHooks !== 'function') return false
-  const roots = [resolve(root)]
-  try {
-    roots.push(realpathSync(root))
-  } catch {
-    // Kept as named.
-  }
-  const inside = (file: string) =>
-    roots.some((each) => {
-      const path = relative(each, file)
-      return path !== '' && !path.startsWith('..') && !isAbsolute(path)
-    })
+  const pathInside = pathsInside(root)
+  const inside = (file: string) => pathInside(file) !== null
   registerHooks({
     resolve(specifier, context, nextResolve) {
       const own = OWN[specifier]

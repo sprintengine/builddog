@@ -2,6 +2,7 @@ import { isLinkId } from "../../../packages/studio-protocol/src/chat-link";
 import { readPeerRefusal, readTransportDeclaration, type TailnetTransportDeclaration } from "./tailnetTransport";
 import type { ApiResult, DesktopMachineMark } from "./types";
 import { copy } from "../../../src/shared/copy";
+import { isRecord } from "../../../src/shared/records";
 
 // Pairing with a desktop's tailnet gateway, and what the gateway says of the
 // pairing after: plain fetch + JSON, no account and no server in between.
@@ -157,8 +158,8 @@ export async function readTailnetIdentity(input: {
  * marks the desktop. Null when absent or not in that shape.
  */
 export function readIdentityMachine(value: unknown): DesktopMachineMark | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const { kind, color } = value as Record<string, unknown>;
+  if (!isRecord(value)) return null;
+  const { kind, color } = value;
   if (typeof kind !== "string" || typeof color !== "string") return null;
   return { kind, color };
 }
@@ -169,11 +170,7 @@ export function readIdentityMachine(value: unknown): DesktopMachineMark | null {
  * has not been named or one built before names were sent.
  */
 export function readIdentityName(value: unknown): string | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const { name } = value as Record<string, unknown>;
-  if (typeof name !== "string") return null;
-  const trimmed = name.trim();
-  return trimmed ? trimmed : null;
+  return isRecord(value) && typeof value.name === "string" ? value.name.trim() || null : null;
 }
 
 /**
@@ -193,8 +190,4 @@ function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number = RE
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   return fetch(url, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer));
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

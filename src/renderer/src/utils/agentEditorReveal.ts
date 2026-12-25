@@ -305,7 +305,3 @@ export function usePendingEditorReveal(workspaceId: string): boolean {
     () => false,
   )
 }
-
-export function hasPendingEditorReveal(workspaceId: string): boolean {
-  return pendingWorkspaces.has(workspaceId)
-}

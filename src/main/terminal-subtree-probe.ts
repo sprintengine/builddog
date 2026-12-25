@@ -111,15 +111,6 @@ export function subtreeLiveReason(
   return null
 }
 
-export function subtreeHasLiveProcess(
-  rootPid: number,
-  procs: readonly ProcRow[],
-  listeningPids: ReadonlySet<number>,
-  options: { busyCpuPercent?: number } = {},
-): boolean {
-  return subtreeLiveReason(rootPid, procs, listeningPids, options) !== null
-}
-
 // Resolves to null on any error so the caller can tell "command failed" apart
 // from "command ran and returned nothing" — critical because an empty `lsof`
 // result must NOT be read as "no servers" when lsof simply failed/was missing.

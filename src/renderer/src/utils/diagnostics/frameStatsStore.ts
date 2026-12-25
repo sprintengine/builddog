@@ -1,3 +1,5 @@
+import { percentile } from './perfEventStore'
+
 // Frame-cadence monitor: measures the gap between animation frames via a
 // requestAnimationFrame loop. Where longtask only flags monolithic >50ms
 // main-thread tasks, this catches *per-frame* jank — the accumulated style /
@@ -86,12 +88,6 @@ export function startFrameMonitor(): () => void {
     running = false
     if (typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(rafHandle)
   }
-}
-
-function percentile(sortedAsc: readonly number[], p: number): number | null {
-  if (sortedAsc.length === 0) return null
-  const index = Math.min(sortedAsc.length - 1, Math.max(0, Math.ceil((p / 100) * sortedAsc.length) - 1))
-  return sortedAsc[index]
 }
 
 export function summarizeFrameStats(

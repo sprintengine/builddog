@@ -1,4 +1,3 @@
-import { pluginIdForCli } from './agent-launch-render'
 import { getPluginById } from './plugin-registry-instance'
 
 // Reads a CLI's conversation-resume capabilities from the plugin registry (the
@@ -9,7 +8,7 @@ export function cliResumeCapabilities(cli: string | undefined): {
   resumeSession: boolean
   sessionIdFromCaller: boolean
 } {
-  const caps = cli ? getPluginById(pluginIdForCli(cli))?.manifest.capabilities : undefined
+  const caps = cli ? getPluginById(cli)?.manifest.capabilities : undefined
   return {
     resumeSession: caps?.resumeSession ?? false,
     sessionIdFromCaller: caps?.sessionIdFromCaller ?? false,

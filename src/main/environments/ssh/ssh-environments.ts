@@ -62,6 +62,7 @@ import { SERVER_BASE } from '../container/container-image'
 import type { RemoteNodeTarget } from '../../hosts/wsl-node-runtime'
 import type { SessionProcess } from './ssh-session'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // The desktop's SSH machines (phase 8): what the person saved, one state
 // machine each, and the askpass broker their sessions ask through. Main owns
@@ -270,7 +271,7 @@ export class SshEnvironments {
       try {
         listener()
       } catch (error) {
-        this.log(`An SSH machines listener threw: ${error instanceof Error ? error.message : String(error)}`)
+        this.log(`An SSH machines listener threw: ${errorMessage(error)}`)
       }
     }
   }
@@ -510,7 +511,7 @@ export class SshEnvironments {
           try {
             listener(connection)
           } catch (error) {
-            this.log(`An SSH connection listener threw: ${error instanceof Error ? error.message : String(error)}`)
+            this.log(`An SSH connection listener threw: ${errorMessage(error)}`)
           }
         }
       },
@@ -643,13 +644,17 @@ export class SshEnvironments {
       return { ok: false, message: copy.main.environments.container.residentsComputer.asleep }
     // The person asked for it: a chat's container that was stopped is started again.
     if (this.stopped(id)) this.updateContainer(id, { stopped: false })
-    // The person asked: ssh may ask them things, so the broker listens first.
+    return this.asked(() => machine.connect({ interactive: true }))
+  }
+
+  /** What the person asked of a machine: ssh may ask them things, so the broker listens first. */
+  private async asked(act: () => Promise<unknown>): Promise<SshEnvironmentResult> {
     try {
       await this.askpass()
-      await machine.connect({ interactive: true })
+      await act()
       return { ok: true }
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   }
 
@@ -666,26 +671,14 @@ export class SshEnvironments {
   async stopServer(id: string): Promise<SshEnvironmentResult> {
     const machine = this.machine(id)
     if (!machine) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo2 }
-    try {
-      await this.askpass()
-      await machine.stopServer()
-      return { ok: true }
-    } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
-    }
+    return this.asked(() => machine.stopServer())
   }
 
   /** The person said yes to updating an older server started outside this app (decision R31). */
   async upgradeServer(id: string): Promise<SshEnvironmentResult> {
     const machine = this.machine(id)
     if (!machine) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo2 }
-    try {
-      await this.askpass()
-      await machine.upgradeOnce()
-      return { ok: true }
-    } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
-    }
+    return this.asked(() => machine.upgradeOnce())
   }
 
   /**
@@ -713,38 +706,17 @@ export class SshEnvironments {
     | { ok: true; saved: SavedSshEnvironment; connection: SshServerConnection }
     | { ok: false; code: string; message: string }
   > {
+    const words = copy.main.environments.ssh.sshEnvironments
+    const refused = (code: string, message: string) => ({ ok: false as const, code, message })
     const saved = this.get(id)
-    if (!saved)
-      return {
-        ok: false,
-        code: 'unknown_route',
-        message: copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo,
-      }
-    if (this.stopped(id))
-      return {
-        ok: false,
-        code: 'unavailable',
-        message: copy.main.environments.ssh.sshEnvironments.thisChatsContainerIsStopped,
-      }
+    if (!saved) return refused('unknown_route', words.thatSSHMachineIsNo)
+    if (this.stopped(id)) return refused('unavailable', words.thisChatsContainerIsStopped)
     if (!this.connection(id) && !(await this.connectQuietly(id, 20_000)))
-      return {
-        ok: false,
-        code: 'unavailable',
-        message: copy.main.environments.ssh.sshEnvironments.isNotConnectedConnectIt(saved.label),
-      }
+      return refused('unavailable', words.isNotConnectedConnectIt(saved.label))
     const connection = this.connection(id)
-    if (!connection)
-      return {
-        ok: false,
-        code: 'unavailable',
-        message: copy.main.environments.ssh.sshEnvironments.isNotConnected(saved.label),
-      }
+    if (!connection) return refused('unavailable', words.isNotConnected(saved.label))
     if (capability && !connection.owner.supports(capability))
-      return {
-        ok: false,
-        code: 'outdated',
-        message: copy.main.environments.ssh.sshEnvironments.theBuildDogServerOnIs(saved.label),
-      }
+      return refused('outdated', words.theBuildDogServerOnIs(saved.label))
     return { ok: true, saved, connection }
   }
 
@@ -789,7 +761,7 @@ export class SshEnvironments {
         code: 'unavailable',
         message: copy.main.environments.ssh.sshEnvironments.didNotGiveThisWindow(
           owner.saved.label,
-          error instanceof Error ? error.message : String(error),
+          errorMessage(error),
         ),
       }
     }
@@ -810,9 +782,7 @@ export class SshEnvironments {
       void connection.owner
         .request('environment.revokeWindow', { windowKey })
         .catch((error: unknown) =>
-          this.log(
-            `A closed window's connections to ${connection.label} were not ended there: ${error instanceof Error ? error.message : String(error)}`,
-          ),
+          this.log(`A closed window's connections to ${connection.label} were not ended there: ${errorMessage(error)}`),
         )
     }
   }
@@ -853,17 +823,14 @@ export class SshEnvironments {
       const started = await this.startChatContainer(id)
       if (!started.ok) return started
     }
-    if (!this.connection(id) && !(await this.connectQuietly(id, 20_000)))
-      return { ok: false, message: copy.main.environments.ssh.sshEnvironments.isNotConnectedConnectIt(saved.label) }
-    const connection = this.connection(id)
-    if (!connection)
-      return { ok: false, message: copy.main.environments.ssh.sshEnvironments.isNotConnected(saved.label) }
+    const reached = await this.ownerOf(id, null)
+    if (!reached.ok) return { ok: false, message: reached.message }
     try {
       await this.askpass()
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
+      return { ok: false, message: errorMessage(error) }
     }
-    const owner = connection.owner
+    const owner = reached.connection.owner
     if (!owner.supports(STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY))
       return {
         ok: false,
@@ -1002,10 +969,7 @@ export class SshEnvironments {
       // not answering keeps the record, so the container is not lost track of.
       machine?.disconnect()
       if (saved.container.host.kind === 'ssh') await this.askpass().catch(() => undefined)
-      const where =
-        saved.container.host.kind === 'local'
-          ? copy.main.environments.ssh.sshEnvironments.thisComputer
-          : (this.get(saved.container.host.machine)?.label ?? copy.main.environments.ssh.sshEnvironments.itsMachine)
+      const where = this.hostWords(saved.container.host)
       const removed = await this.docker(saved.container.host, saved.container, {
         interactive: saved.container.host.kind === 'ssh',
       })
@@ -1013,7 +977,7 @@ export class SshEnvironments {
         .catch((error: unknown) => ({
           removed: null,
           timedOut: false,
-          said: error instanceof Error ? error.message : String(error),
+          said: errorMessage(error),
         }))
       const outcome = removalOutcome(removed, saved.container.name, where)
       if (!outcome.ok) return outcome
@@ -1061,7 +1025,7 @@ export class SshEnvironments {
     // In the background: an SSH machine that would ask a question is left as it is.
     const result = await this.docker(saved.container.host, saved.container, { interactive: false })
       .stop(saved.container.name, saved.container.context ?? null, { timeoutMs: 60_000 })
-      .catch((error: unknown) => ({ stopped: null, said: error instanceof Error ? error.message : String(error) }))
+      .catch((error: unknown) => ({ stopped: null, said: errorMessage(error) }))
     const said = result.stopped
     if (said === 'yes' || said === 'absent') return { ok: true }
     const last = result.said

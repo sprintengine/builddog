@@ -17,6 +17,8 @@
 import { sliceWhole } from '../slice-whole'
 import { MAX_WORKSPACE_TITLE_LENGTH } from '../workspace-title'
 import { quotesToPlainText } from '../chat-quotes'
+import { isRecord } from '../records'
+import { parsedJsonIn } from './json-output'
 
 /**
  * How much of the first prompt the model sees. A title needs the request,
@@ -89,37 +91,18 @@ export function buildChatTitlePrompt(message: string): string {
  * string title.
  */
 export function readChatTitleOutput(output: unknown): string | null {
-  if (output && typeof output === 'object' && !Array.isArray(output)) {
-    const title = (output as { title?: unknown }).title
+  if (isRecord(output)) {
+    const title = output.title
     return typeof title === 'string' ? title : null
   }
   if (typeof output !== 'string') return null
   const text = output.trim()
   if (!text) return null
-  const candidates = [text, unfence(text), outermostObject(text)].filter(
-    (candidate): candidate is string => typeof candidate === 'string' && candidate.length > 0,
-  )
-  for (const candidate of candidates) {
-    try {
-      const parsed: unknown = JSON.parse(candidate)
-      const title = readChatTitleOutput(parsed)
-      if (title !== null) return title
-    } catch {
-      // not JSON; try the next shape
-    }
+  for (const parsed of parsedJsonIn(text)) {
+    const title = readChatTitleOutput(parsed)
+    if (title !== null) return title
   }
   return text
-}
-
-function unfence(text: string): string | null {
-  const match = /```(?:json)?\s*([\s\S]*?)```/i.exec(text)
-  return match?.[1]?.trim() ?? null
-}
-
-function outermostObject(text: string): string | null {
-  const start = text.indexOf('{')
-  const end = text.lastIndexOf('}')
-  return start !== -1 && end > start ? text.slice(start, end + 1) : null
 }
 
 /**

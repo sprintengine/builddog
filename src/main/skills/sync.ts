@@ -33,6 +33,7 @@ import {
   type SkillFileRef,
 } from '../../shared/skills'
 import { installSkill, readSkillProvenance } from './install'
+import { errorMessage } from '../../shared/errors'
 
 export type SkillSyncChanges = { added: string[]; removed: string[] }
 
@@ -129,7 +130,7 @@ export async function refreshInstalledSkills(options: {
       provenance: { sourceId: options.sourceId, skillId: skill.id, commitSha: options.scan.commitSha },
     }).catch((error: unknown) => ({
       ok: false as const,
-      message: error instanceof Error ? error.message : String(error),
+      message: errorMessage(error),
     }))
     if (result.ok) refreshed.push(skill.id)
     else failures.push({ skillId: skill.id, message: result.message })

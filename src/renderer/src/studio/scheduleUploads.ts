@@ -7,6 +7,7 @@ import {
 import type { StudioScheduleFile } from '../../../../packages/studio-protocol/src/schedules'
 import type { AttachedFileBytes } from '../../../shared/attached-files'
 import { upload } from '../components/panels/agentChat/studioChat'
+import { base64Bytes } from './uploadInPieces'
 import { copy } from '../../../shared/copy'
 
 // The pictures and files that New chat attaches to a schedule, sent up to the
@@ -28,10 +29,6 @@ const MEGABYTE = 1024 * 1024
 // Thrown as a refusal, so that its words reach the person as they are. A
 // plain error would be taken for a machine that is away.
 const refuse = (message: string) => new StudioError('invalid_params', message)
-
-/** The decoded length of base64 text, without decoding it. */
-const base64Bytes = (base64: string) =>
-  Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0)
 
 /**
  * Send each one up to `client`'s Studio and answer the schedule's list of

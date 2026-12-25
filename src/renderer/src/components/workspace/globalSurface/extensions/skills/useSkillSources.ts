@@ -12,10 +12,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { InstalledPluginRecord } from '../../../../../../../shared/electron-api'
 import type { ScanResult, SkillRepoTransport, SkillSource } from '../../../../../../../shared/skills'
 import type { SkillScanLoad, SkillSourcesLoad } from './skillsSurfaceModel'
+import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
-import { copy } from '../../../../../../../shared/copy'
-
-const MISSING_API_MESSAGE = copy.workspace.globalSurface.extensions.skills.useSkillSources.skillsNeedAnAppRestart
 
 type InstalledSkillsRead =
   { status: 'loading' } | { status: 'unavailable' } | { status: 'error'; message: string } | { status: 'ready' }
@@ -85,7 +83,6 @@ export function useSkillSources(workspaceRoot: string | null): SkillSourcesState
   }, [])
 
   const loadScan = useCallback((sourceId: string): Promise<void> => {
-    if (typeof agentSkillsApi.skillsGetScan !== 'function') return Promise.resolve()
     requestedScans.current.add(sourceId)
     setScans((current) => ({ ...current, [sourceId]: { status: 'loading' } }))
     return agentSkillsApi
@@ -99,7 +96,7 @@ export function useSkillSources(workspaceRoot: string | null): SkillSourcesState
       })
       .catch((error: unknown) => {
         if (!mounted.current) return
-        setScans((current) => ({ ...current, [sourceId]: { status: 'error', message: describe(error) } }))
+        setScans((current) => ({ ...current, [sourceId]: { status: 'error', message: errorMessage(error) } }))
       })
   }, [])
 
@@ -132,10 +129,6 @@ export function useSkillSources(workspaceRoot: string | null): SkillSourcesState
   )
 
   useEffect(() => {
-    if (typeof agentSkillsApi.skillsListSources !== 'function') {
-      setSourcesLoad({ status: 'error', message: MISSING_API_MESSAGE })
-      return
-    }
     let cancelled = false
     void agentSkillsApi
       .skillsListSources()
@@ -163,7 +156,7 @@ export function useSkillSources(workspaceRoot: string | null): SkillSourcesState
       })
       .catch((error: unknown) => {
         if (cancelled) return
-        setSourcesLoad({ status: 'error', message: describe(error) })
+        setSourcesLoad({ status: 'error', message: errorMessage(error) })
       })
     return () => {
       cancelled = true
@@ -176,10 +169,6 @@ export function useSkillSources(workspaceRoot: string | null): SkillSourcesState
     if (!workspaceRoot) {
       setInstalledPlugins([])
       setInstalledPluginsRead({ status: 'unavailable' })
-      return
-    }
-    if (typeof agentSkillsApi.skillsListInstalledPlugins !== 'function') {
-      setInstalledPluginsRead({ status: 'error', message: MISSING_API_MESSAGE })
       return
     }
     let cancelled = false
@@ -197,7 +186,7 @@ export function useSkillSources(workspaceRoot: string | null): SkillSourcesState
       })
       .catch((error: unknown) => {
         if (cancelled) return
-        setInstalledPluginsRead({ status: 'error', message: describe(error) })
+        setInstalledPluginsRead({ status: 'error', message: errorMessage(error) })
       })
     return () => {
       cancelled = true
@@ -205,10 +194,6 @@ export function useSkillSources(workspaceRoot: string | null): SkillSourcesState
   }, [workspaceRoot, installedNonce])
 
   useEffect(() => {
-    if (typeof agentSkillsApi.workspaceSkillsList !== 'function') {
-      setInstalledRead({ status: 'error', message: MISSING_API_MESSAGE })
-      return
-    }
     let cancelled = false
     setInstalledRead({ status: 'loading' })
     void agentSkillsApi
@@ -228,7 +213,7 @@ export function useSkillSources(workspaceRoot: string | null): SkillSourcesState
       })
       .catch((error: unknown) => {
         if (cancelled) return
-        setInstalledRead({ status: 'error', message: describe(error) })
+        setInstalledRead({ status: 'error', message: errorMessage(error) })
       })
     return () => {
       cancelled = true
@@ -245,10 +230,8 @@ export function useSkillSources(workspaceRoot: string | null): SkillSourcesState
   // The scans it already holds are kept (requestedScans), so this never blanks
   // a canvas to arrive at bytes already in hand.
   useEffect(() => {
-    if (typeof agentSkillsApi.onSkillSourcesUpdated !== 'function') return
     return agentSkillsApi.onSkillSourcesUpdated((check) => {
       if (!mounted.current || check.sources.length === 0) return
-      if (typeof agentSkillsApi.skillsListSources !== 'function') return
       void agentSkillsApi
         .skillsListSources()
         .then((result) => {
@@ -317,8 +300,4 @@ export function useSkillSources(workspaceRoot: string | null): SkillSourcesState
       applySync,
     ],
   )
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

@@ -4,6 +4,7 @@ import {
   type ConversationWireEvent as ConversationEvent,
 } from "../../../packages/conversation-protocol/src/public";
 import { copy as appCopy } from "../../../src/shared/copy";
+import { isRecord } from "../../../src/shared/records";
 
 export interface CachedConversation {
   /**
@@ -45,8 +46,6 @@ export const MAX_PENDING_SENDS = 20;
 export const MAX_CACHE_CHARS = 1_000_000;
 const MAX_EVENTS = 300;
 const MAX_THREADS = 20;
-const object = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === "object" && !Array.isArray(value);
 const integer = (value: unknown): value is number =>
   Number.isSafeInteger(value) && Number(value) >= 0;
 // What the wire takes as an event (the contract's reader), and no more: an
@@ -58,7 +57,7 @@ function validEvent(value: unknown): value is ConversationEvent {
 }
 function validCache(value: unknown): value is CachedConversation {
   if (
-    !object(value) ||
+    !isRecord(value) ||
     !integer(value.lastSeq) ||
     (value.generation !== undefined &&
       (typeof value.generation !== "string" ||
@@ -71,7 +70,7 @@ function validCache(value: unknown): value is CachedConversation {
     return false;
   const ids = new Set<string>();
   return value.pending.every((item) => {
-    if (!object(item)) return false;
+    if (!isRecord(item)) return false;
     const frame = parseConversationClientFrame({
       type: "command",
       commandId: item.commandId,
@@ -171,6 +170,10 @@ export function createConversationCacheStore(
   storage: ConversationCacheStorage,
 ) {
   let chain: Promise<unknown> = Promise.resolve();
+  // What the last write left on disk, which only this store writes. A
+  // streaming reply writes its chat over and over, and read, parsed and
+  // checked up to two megabytes of it again each time.
+  let written: { stem: string; copy: Copy } | null = null;
   const transact = <T>(operation: () => Promise<T>): Promise<T> => {
     const result = chain.then(operation);
     chain = result.catch(() => {});
@@ -182,8 +185,8 @@ export function createConversationCacheStore(
     try {
       if (!text || text.length > MAX_CACHE_CHARS) return null;
       const raw: unknown = JSON.parse(text);
-      if (!object(raw)) return null;
-      const data = object(raw.data) ? raw.data : raw;
+      if (!isRecord(raw)) return null;
+      const data = isRecord(raw.data) ? raw.data : raw;
       if (!validCache(data)) return null;
       return {
         revision: integer(raw.revision) ? raw.revision : 0,
@@ -221,7 +224,8 @@ export function createConversationCacheStore(
           .map((key) => key.replace(/-[01]\.json$/, "")),
       ),
     ];
-    const current = await read(stem);
+    const current = written?.stem === stem ? written.copy : await read(stem);
+    written = null;
     if (stems.includes(stem) && !current)
       throw new Error(
         appCopy.phone.storage.conversationCacheModel.existingConversationCacheIs,
@@ -249,17 +253,17 @@ export function createConversationCacheStore(
     const revision = (current?.revision ?? 0) + 1;
     if (!Number.isSafeInteger(revision))
       throw new Error(appCopy.phone.storage.conversationCacheModel.conversationCacheRevisionLimit);
-    const text = JSON.stringify({ revision, savedAt: Date.now(), data });
+    const copy: Copy = { revision, savedAt: Date.now(), slot: current?.slot === 0 ? 1 : 0, data };
+    const text = JSON.stringify({ revision, savedAt: copy.savedAt, data });
     if (text.length > MAX_CACHE_CHARS)
       throw new Error(appCopy.phone.storage.conversationCacheModel.conversationCacheExceedsLocalStorage);
-    await storage.write(`${stem}-${current?.slot === 0 ? 1 : 0}.json`, text);
+    await storage.write(`${stem}-${copy.slot}.json`, text);
+    written = { stem, copy };
     return data;
   };
   return {
     load: (stem: string) =>
       transact(async () => (await read(stem))?.data ?? null),
-    save: (stem: string, value: CachedConversation) =>
-      transact(() => write(stem, () => value)),
     update: (
       stem: string,
       updater: (current: CachedConversation) => CachedConversation,

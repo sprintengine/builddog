@@ -79,169 +79,94 @@ export function rememberedChatQuotes(workspaceId: string, agentId: string): Chat
   return quoteMemories.get(chatKey(workspaceId, agentId)) ?? null
 }
 export const MODEL_PICKER_TOGGLE_COMMAND = 'chat.modelPicker.toggle'
-const CHAT_FIND_COMMAND = 'chat.find'
-const RESUME_IN_TERMINAL_COMMAND = 'chat.resumeInTerminal'
-const REPLAY_COMMAND = 'chat.replay.start'
-const RESTART_SESSION_COMMAND = 'chat.restartSession'
 export const SIDE_QUESTION_COMMAND = 'chat.sideQuestion'
 export const DICTATE_COMMAND = 'chat.dictate'
 export const PERMISSION_MENU_COMMAND = 'chat.permissionMode.open'
-const EFFORT_RAISE_COMMAND = 'chat.effort.raise'
-const EFFORT_LOWER_COMMAND = 'chat.effort.lower'
-const QUEUED_SEND_NOW_COMMAND = 'chat.queued.sendNow'
-const COPY_PULL_REQUEST_NUMBER_COMMAND = 'chat.pullRequest.copyNumber'
-/** The palette's Export chat commands, by the export each asks for. */
-export const CHAT_EXPORT_COMMANDS: Readonly<Record<string, ChatExportAction>> = {
-  'chat.export.copy': 'copy',
-  'chat.export.copyMarkdown': 'copy-markdown',
-  'chat.export.pdf': 'pdf',
-  'chat.export.docx': 'docx',
-  'chat.export.markdown': 'markdown',
-}
 
-/**
- * Answer `chat.modelPicker.toggle` (⌘⇧M, or the palette row) with ONE chat
- * view: the one holding focus, failing that the most recently mounted view
- * in the active workspace — never every mounted view (background workspace
- * layers stay mounted). One module-level listener, installed while any view
- * is mounted, picks the responder and toggles it; the views never compare
- * closures, which is how the first cut of this silently answered nothing.
- * Returns the view that answered, or null.
- */
-export function respondToModelPickerToggle(): MountedChatView | null {
-  const activeWorkspaceId = selectActiveWorkspaceId(useWorkspaceStore.getState())
-  const responder =
-    mountedChatViews.find((view) => view.isFocused()) ??
-    [...mountedChatViews].reverse().find((view) => view.workspaceId === activeWorkspaceId) ??
-    null
-  responder?.toggleModelPicker()
-  return responder
-}
-
-function onModelPickerPanelCommand(event: Event): void {
-  const detail = (event as CustomEvent<{ id?: string }>).detail
-  if (detail?.id === MODEL_PICKER_TOGGLE_COMMAND) respondToModelPickerToggle()
-  if (detail?.id === 'chat.effort.cycle') {
-    const responder =
-      mountedChatViews.find((view) => view.isFocused()) ??
-      [...mountedChatViews]
-        .reverse()
-        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
-    responder?.cycleEffort?.()
-  }
-  if (
-    detail?.id === EFFORT_RAISE_COMMAND ||
-    detail?.id === EFFORT_LOWER_COMMAND ||
-    detail?.id === QUEUED_SEND_NOW_COMMAND ||
-    detail?.id === COPY_PULL_REQUEST_NUMBER_COMMAND
-  ) {
-    const responder =
-      mountedChatViews.find((view) => view.isFocused()) ??
-      [...mountedChatViews]
-        .reverse()
-        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
-    if (detail.id === EFFORT_RAISE_COMMAND) responder?.stepEffort?.(1)
-    else if (detail.id === EFFORT_LOWER_COMMAND) responder?.stepEffort?.(-1)
-    else if (detail.id === QUEUED_SEND_NOW_COMMAND) responder?.sendQueuedNow?.()
-    else responder?.copyPullRequestNumber?.()
-  }
-  // The permission menu goes to the composer the keyboard is in, a chat's or
-  // New chat's, as dictation does; failing that, a New chat in front, and
-  // failing that, the active workspace's chat.
-  if (detail?.id === PERMISSION_MENU_COMMAND) {
-    const responder =
-      mountedChatViews.find((view) => view.isFocused()) ??
-      newChatComposers.find((composer) => composer.isFocused()) ??
-      [...newChatComposers].reverse().find((composer) => composer.isShown()) ??
-      [...mountedChatViews]
-        .reverse()
-        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
-    responder?.openPermissionMenu?.()
-  }
-  if (detail?.id === RESUME_IN_TERMINAL_COMMAND) {
-    const responder =
-      mountedChatViews.find((view) => view.isFocused()) ??
-      [...mountedChatViews]
-        .reverse()
-        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
-    responder?.resumeInTerminal?.()
-  }
-  if (detail?.id === 'chat.turn.previous' || detail?.id === 'chat.turn.next') {
-    const responder =
-      mountedChatViews.find((view) => view.isFocused()) ??
-      [...mountedChatViews]
-        .reverse()
-        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
-    responder?.stepTurn?.(detail.id === 'chat.turn.previous' ? -1 : 1)
-  }
-  if (detail?.id === REPLAY_COMMAND) {
-    const responder =
-      mountedChatViews.find((view) => view.isFocused()) ??
-      [...mountedChatViews]
-        .reverse()
-        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
-    responder?.startReplay?.()
-  }
-  const exportAction = detail?.id ? CHAT_EXPORT_COMMANDS[detail.id] : undefined
-  if (exportAction) {
-    const responder =
-      mountedChatViews.find((view) => view.isFocused()) ??
-      [...mountedChatViews]
-        .reverse()
-        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
-    responder?.exportChat?.(exportAction)
-  }
-  if (detail?.id === RESTART_SESSION_COMMAND) {
-    const responder =
-      mountedChatViews.find((view) => view.isFocused()) ??
-      [...mountedChatViews]
-        .reverse()
-        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
-    responder?.restartSession?.()
-  }
-  if (detail?.id === SIDE_QUESTION_COMMAND) {
-    const responder =
-      mountedChatViews.find((view) => view.isFocused()) ??
-      [...mountedChatViews]
-        .reverse()
-        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
-    responder?.openSideQuestion?.()
-  }
-  // Dictation goes to the composer that the keyboard is in, a chat's or New
-  // chat's. Failing that, a New chat that is in front takes it, since it
-  // covers the chat behind it; and failing that, the active workspace's chat.
-  if (detail?.id === DICTATE_COMMAND) {
-    const responder =
-      mountedChatViews.find((view) => view.isFocused()) ??
-      newChatComposers.find((composer) => composer.isFocused()) ??
-      [...newChatComposers].reverse().find((composer) => composer.isShown()) ??
-      [...mountedChatViews]
-        .reverse()
-        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
-    responder?.toggleDictation?.()
-  }
+/** What each command asks of the one chat view that answers it (`answeringView`). */
+const VIEW_COMMANDS: Readonly<Partial<Record<string, (view: MountedChatView) => void>>> = {
+  'chat.effort.cycle': (view) => view.cycleEffort?.(),
+  'chat.effort.raise': (view) => view.stepEffort?.(1),
+  'chat.effort.lower': (view) => view.stepEffort?.(-1),
+  'chat.queued.sendNow': (view) => view.sendQueuedNow?.(),
+  'chat.pullRequest.copyNumber': (view) => view.copyPullRequestNumber?.(),
+  'chat.resumeInTerminal': (view) => view.resumeInTerminal?.(),
+  'chat.turn.previous': (view) => view.stepTurn?.(-1),
+  'chat.turn.next': (view) => view.stepTurn?.(1),
+  'chat.replay.start': (view) => view.startReplay?.(),
+  'chat.restartSession': (view) => view.restartSession?.(),
+  [SIDE_QUESTION_COMMAND]: (view) => view.openSideQuestion?.(),
   // From the keyboard the shell only takes ⌘F inside a chat
   // (`shellTakesChordFrom`), so the focused view answers; from the palette,
   // which holds focus itself, the active workspace's chat does.
-  if (detail?.id === CHAT_FIND_COMMAND) {
-    const responder =
-      mountedChatViews.find((view) => view.isFocused()) ??
-      [...mountedChatViews]
-        .reverse()
-        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
-    responder?.openFind?.()
-  }
-  // The view whose transcript holds the selection answers, whichever has focus.
-  if (detail?.id === QUOTE_SELECTION_COMMAND) mountedChatViews.some((view) => view.quoteSelection?.() === true)
+  'chat.find': (view) => view.openFind?.(),
+  'chat.export.copy': (view) => view.exportChat?.('copy'),
+  'chat.export.copyMarkdown': (view) => view.exportChat?.('copy-markdown'),
+  'chat.export.pdf': (view) => view.exportChat?.('pdf'),
+  'chat.export.docx': (view) => view.exportChat?.('docx'),
+  'chat.export.markdown': (view) => view.exportChat?.('markdown'),
 }
 
-/** The panel commands are listened for while a chat view or a New chat composer is mounted. */
-function listenWhileMounted(change: () => void): void {
-  const before = mountedChatViews.length + newChatComposers.length > 0
-  change()
-  const after = mountedChatViews.length + newChatComposers.length > 0
-  if (!before && after) window.addEventListener(PANEL_COMMAND_EVENT, onModelPickerPanelCommand)
-  if (before && !after) window.removeEventListener(PANEL_COMMAND_EVENT, onModelPickerPanelCommand)
+const focusedView = () => mountedChatViews.find((view) => view.isFocused())
+
+function activeWorkspaceView(): MountedChatView | undefined {
+  const activeWorkspaceId = selectActiveWorkspaceId(useWorkspaceStore.getState())
+  return mountedChatViews.findLast((view) => view.workspaceId === activeWorkspaceId)
+}
+
+/**
+ * The ONE chat view that answers a whole-window command: the one holding
+ * focus, failing that the most recently mounted view in the active workspace,
+ * never every mounted view (background workspace layers stay mounted). The
+ * views never compare closures, which is how the first cut of this silently
+ * answered nothing.
+ */
+const answeringView = () => focusedView() ?? activeWorkspaceView()
+
+/**
+ * The composer that dictation and the permission menu go to: the one that the
+ * keyboard is in, a chat's or New chat's. Failing that, a New chat that is in
+ * front takes it, since it covers the chat behind it; and failing that, the
+ * active workspace's chat.
+ */
+const answeringComposer = () =>
+  focusedView() ??
+  newChatComposers.find((composer) => composer.isFocused()) ??
+  newChatComposers.findLast((composer) => composer.isShown()) ??
+  activeWorkspaceView()
+
+/** Answer `chat.modelPicker.toggle` (⌘⇧M, or the palette row). Returns the view that answered, or null. */
+export function respondToModelPickerToggle(): MountedChatView | null {
+  const view = answeringView() ?? null
+  view?.toggleModelPicker()
+  return view
+}
+
+function onPanelCommand(event: Event): void {
+  const id = (event as CustomEvent<{ id?: string }>).detail?.id
+  if (!id) return
+  if (id === MODEL_PICKER_TOGGLE_COMMAND) respondToModelPickerToggle()
+  else if (id === PERMISSION_MENU_COMMAND) answeringComposer()?.openPermissionMenu?.()
+  else if (id === DICTATE_COMMAND) answeringComposer()?.toggleDictation?.()
+  // The view whose transcript holds the selection answers, whichever has focus.
+  else if (id === QUOTE_SELECTION_COMMAND) mountedChatViews.some((view) => view.quoteSelection?.() === true)
+  else {
+    const view = answeringView()
+    if (view) VIEW_COMMANDS[id]?.(view)
+  }
+}
+
+/** Add a view or a composer; the panel commands are listened for while any is mounted. Returns the removal. */
+function mount<T>(mounted: T[], entry: T): () => void {
+  const anyMounted = () => mountedChatViews.length + newChatComposers.length > 0
+  if (!anyMounted()) window.addEventListener(PANEL_COMMAND_EVENT, onPanelCommand)
+  mounted.push(entry)
+  return () => {
+    const index = mounted.indexOf(entry)
+    if (index < 0) return
+    mounted.splice(index, 1)
+    if (!anyMounted()) window.removeEventListener(PANEL_COMMAND_EVENT, onPanelCommand)
+  }
 }
 
 const mountWaiters = new Set<(entry: MountedChatView) => void>()
@@ -268,15 +193,12 @@ export function whenChatViewMounted(workspaceId: string, agentId: string): Promi
 
 /** Register a mounted chat view as a possible responder; returns the unregister. */
 export function registerMountedChatView(entry: MountedChatView): () => void {
-  listenWhileMounted(() => mountedChatViews.push(entry))
+  const unmount = mount(mountedChatViews, entry)
   for (const heard of [...mountWaiters]) heard(entry)
   return () => {
     if (entry.agentId && entry.quoteMemory)
       quoteMemories.set(chatKey(entry.workspaceId, entry.agentId), entry.quoteMemory())
-    listenWhileMounted(() => {
-      const index = mountedChatViews.indexOf(entry)
-      if (index >= 0) mountedChatViews.splice(index, 1)
-    })
+    unmount()
   }
 }
 
@@ -299,12 +221,7 @@ const newChatComposers: MountedNewChatComposer[] = []
 
 /** Register a mounted New chat composer as a possible responder to `chat.dictate`; returns the unregister. */
 export function registerNewChatComposer(entry: MountedNewChatComposer): () => void {
-  listenWhileMounted(() => newChatComposers.push(entry))
-  return () =>
-    listenWhileMounted(() => {
-      const index = newChatComposers.indexOf(entry)
-      if (index >= 0) newChatComposers.splice(index, 1)
-    })
+  return mount(newChatComposers, entry)
 }
 
 /**
@@ -315,7 +232,7 @@ export function registerNewChatComposer(entry: MountedNewChatComposer): () => vo
  * drawn. Whether a view took it.
  */
 export function focusChatComposer(workspaceId: string, showChat?: (agentId: string) => void): boolean {
-  const view = [...mountedChatViews].reverse().find((entry) => entry.workspaceId === workspaceId && entry.focusComposer)
+  const view = mountedChatViews.findLast((entry) => entry.workspaceId === workspaceId && entry.focusComposer)
   if (!view?.focusComposer) return false
   if (view.agentId) showChat?.(view.agentId)
   view.focusComposer()

@@ -8,6 +8,7 @@
 // Pure and Node-free: main, the server, the preload and the renderer all read it.
 
 import type { ExtensionOpenOutcome, ExtensionOpenRefusal, ExtensionOpenRequest } from './extension-open'
+import { isRecord } from './records'
 
 export const EXTENSION_OPEN_REQUEST_CHANNEL = 'extension-open:request'
 export const EXTENSION_OPEN_ACK_CHANNEL = 'extension-open:ack'
@@ -37,8 +38,8 @@ const REFUSALS: ReadonlySet<ExtensionOpenRefusal> = new Set(['no_window', 'no_wo
 
 /** An outcome as it arrives from another process or window, or null when it is not one. */
 export function readExtensionOpenOutcome(value: unknown): ExtensionOpenOutcome | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  const { ok, workspaceId, code, message, revealed } = value as Record<string, unknown>
+  if (!isRecord(value)) return null
+  const { ok, workspaceId, code, message, revealed } = value
   if (ok === true) {
     // An answer that does not say opened it in the workspace the window shows.
     return typeof workspaceId === 'string' && workspaceId.length > 0 && workspaceId.length <= 200

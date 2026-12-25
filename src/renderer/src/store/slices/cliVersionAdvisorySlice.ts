@@ -1,3 +1,4 @@
+import { errorMessage } from '../../../../shared/errors'
 import type { CliVersionAdvisoriesResult, CliVersionHostAdvisories } from '../../../../shared/electron-api'
 import { agentSettingsApi, windowHasStudio, type AgentSettingsApi } from '../../studio/agentSettings'
 
@@ -62,7 +63,7 @@ export function createCliVersionAdvisorySlice(
       } catch (error) {
         const failure: CliVersionAdvisoriesResult = {
           ok: false,
-          message: error instanceof Error ? error.message : String(error),
+          message: errorMessage(error),
         }
         apply(failure)
         return failure

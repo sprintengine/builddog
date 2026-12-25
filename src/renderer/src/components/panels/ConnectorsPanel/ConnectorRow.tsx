@@ -9,9 +9,7 @@
 
 import React from 'react'
 
-import { Badge, GhostButton, PrimaryButton, RowButton, TruncatedText, type MarkBadge } from '../../ui'
-import { ExtensionIcon } from '../../ui/ExtensionIcon'
-import { mcpIconSlug } from '../../ui/mcpIconSlug'
+import { Badge, GhostButton, RowButton, TruncatedText, type MarkBadge } from '../../ui'
 import { PluginIcon, resolveIconUrl } from '../../settings/BrowseStorefront'
 import type { ConnectorEntry } from './connectorsFacets'
 import { copy } from '../../../../../shared/copy'
@@ -218,36 +216,24 @@ export function ConnectorRow({
   )
 }
 
-// The Browse mapping: one ConnectorEntry (either source) → a ConnectorRow with
-// the source's icon and affordances. Catalog entries add/launch in place;
-// registry entries route through the detail panel's install flow via Get.
+// The Browse mapping: one ConnectorEntry → a ConnectorRow. Get opens the detail
+// panel, whose install flow is the way in.
 export function ConnectorEntryRow({
   entry,
   registryUrl,
   selected,
   onOpen,
-  onToggleInstalled,
-  onLaunch,
   surface,
 }: {
   entry: ConnectorEntry
   registryUrl: string | null
   selected: boolean
   onOpen: () => void
-  // Installed entries only — removes the server from the active set.
-  onToggleInstalled?: () => void
-  // Launchable connectors only.
-  onLaunch?: () => void
   surface?: 'page' | 'card'
 }) {
-  const icon = entry.plugin ? (
-    <PluginIcon iconUrl={resolveIconUrl(registryUrl, entry.plugin.icon)} name={entry.name} size={36} />
-  ) : (
-    <ExtensionIcon slug={mcpIconSlug(entry.id)} name={entry.name} size={36} />
-  )
   return (
     <ConnectorRow
-      icon={icon}
+      icon={<PluginIcon iconUrl={resolveIconUrl(registryUrl, entry.plugin.icon)} name={entry.name} size={36} />}
       name={entry.name}
       summary={entry.summary}
       chips={entry.componentLabels}
@@ -255,43 +241,9 @@ export function ConnectorEntryRow({
       onOpen={onOpen}
       surface={surface}
       actions={
-        <>
-          {entry.source === 'registry' ? (
-            <GhostButton size="sm" onClick={onOpen} className="border border-[color:var(--border-default)]">
-              {copy.panels.connectorsPanel.connectorRow.get}
-            </GhostButton>
-          ) : entry.installed ? (
-            <span className="flex items-center gap-1 pr-1 text-meta font-medium text-[color:var(--accent-primary)]">
-              <svg
-                viewBox="0 0 10 10"
-                className="h-2.5 w-2.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <polyline points="1.5,5 4,7.5 8.5,2.5" />
-              </svg>
-              {copy.panels.connectorsPanel.connectorRow.added}
-            </span>
-          ) : onToggleInstalled ? (
-            <GhostButton
-              size="sm"
-              onClick={onToggleInstalled}
-              className="border border-[color:var(--border-default)]"
-              aria-label={copy.panels.connectorsPanel.connectorRow.add(entry.name)}
-            >
-              {copy.panels.connectorsPanel.connectorRow.add2}
-            </GhostButton>
-          ) : null}
-          {onLaunch ? (
-            <PrimaryButton size="sm" onClick={onLaunch}>
-              {copy.panels.connectorsPanel.connectorRow.newChat}
-            </PrimaryButton>
-          ) : null}
-        </>
+        <GhostButton size="sm" onClick={onOpen} className="border border-[color:var(--border-default)]">
+          {copy.panels.connectorsPanel.connectorRow.get}
+        </GhostButton>
       }
     />
   )

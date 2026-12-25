@@ -5,7 +5,9 @@ import {
   formatEnvironmentRoute,
   isEnvironmentId,
   parseEnvironmentRoute,
+  type EnvironmentRoute,
 } from '../../../packages/studio-protocol/src/environment'
+import { isRecord } from '../../shared/records'
 
 // The id each route last answered as, as the desktop's environment registry
 // keeps it in the data folder (`main/environments/environment-registry.ts`).
@@ -14,24 +16,28 @@ import {
 /** Where the environment registry keeps the id each route last answered as. */
 const ENVIRONMENTS_FILENAME = 'environments.json'
 
-/** The ids `environments.json` says each route answered as; none when it does not read. */
-export function readRouteEnvironmentIds(dataDir: string): Map<string, string> {
-  const ids = new Map<string, string>()
-  let parsed: unknown
+/** A data folder's JSON file, or null when it is missing, unreadable or torn. */
+export function readDataJson(dataDir: string, name: string): unknown {
   try {
-    parsed = JSON.parse(readFileSync(join(dataDir, ENVIRONMENTS_FILENAME), 'utf8'))
+    return JSON.parse(readFileSync(join(dataDir, name), 'utf8'))
   } catch {
-    // Missing, unreadable or torn: every route waits; an id is never guessed.
-    return ids
+    return null
   }
-  const routes = isObject(parsed) && isObject(parsed.routes) ? parsed.routes : {}
-  for (const [key, id] of Object.entries(routes)) {
-    const route = parseEnvironmentRoute(key)
-    if (route && isEnvironmentId(id)) ids.set(formatEnvironmentRoute(route), id)
-  }
-  return ids
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+/** Every route that has answered, with what it answered as; none when `environments.json` does not read. */
+export function readAnsweredRoutes(dataDir: string): Array<[EnvironmentRoute, unknown]> {
+  const parsed = readDataJson(dataDir, ENVIRONMENTS_FILENAME)
+  return Object.entries(isRecord(parsed) && isRecord(parsed.routes) ? parsed.routes : {}).flatMap(([key, id]) => {
+    const route = parseEnvironmentRoute(key)
+    return route ? [[route, id]] : []
+  })
+}
+
+/** The ids `environments.json` says each route answered as. A route it holds none for waits; an id is never guessed. */
+export function readRouteEnvironmentIds(dataDir: string): Map<string, string> {
+  const ids = new Map<string, string>()
+  for (const [route, id] of readAnsweredRoutes(dataDir))
+    if (isEnvironmentId(id)) ids.set(formatEnvironmentRoute(route), id)
+  return ids
 }

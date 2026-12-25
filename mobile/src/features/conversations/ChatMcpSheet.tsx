@@ -4,14 +4,12 @@ import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, Text, Text
 import { BottomSheet } from "../../components/BottomSheet";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { SearchField } from "../../components/SearchField";
-import { SkillMark, iconSize } from "../../components/glyphs";
+import { iconSize } from "../../components/glyphs";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { radius, space, typography, type Theme } from "../../theme/tokens";
+import { hitTargetMin, radius, space, typography, type Theme } from "../../theme/tokens";
 import { monoFontFamily } from "../../theme/fonts";
 import { copy } from "../../../../src/shared/copy";
-import type { ConversationSkillArtwork } from "../../../../packages/conversation-protocol/src/skillArtwork";
 import {
-  chatSkillShortName,
   mcpPillOf,
   mcpPluginSkills,
   mcpServerName,
@@ -22,6 +20,7 @@ import {
   type ChatMcpServer,
   type ChatMcpTool,
 } from "../../../../packages/conversation-timeline/src/public";
+import { SkillChip, type Skill } from "./ChatSkillsSheet";
 import { ToolKindGlyph } from "./toolGlyphs";
 import { STUDIO_SERVER } from "./chatActivity";
 import { nextMcpRead, phoneOffersMcpSignIn, type McpRead, type McpSignIn } from "./chatMcpLogic";
@@ -39,18 +38,8 @@ import type { WorkspacesApi } from "../../api/tailnetWorkspaces";
 
 const words = copy.panels.agentChat.chatMcp;
 
-type Skill = { name: string; description?: string; insertText?: string; pluginArtwork?: ConversationSkillArtwork };
-
 /** The name a server is shown by, as on the desktop: the app's own by the app's name, a plugin's without its plugin. */
 const shownName = (id: string) => (id === STUDIO_SERVER ? words.appServer : mcpServerName(id));
-
-/** The hue at a strength, as the pills mix their wash: `#rrggbb` plus alpha. */
-function wash(hex: string, alpha: number): string {
-  if (!/^#[0-9a-f]{6}$/iu.test(hex)) return hex;
-  return `${hex}${Math.round(alpha * 255)
-    .toString(16)
-    .padStart(2, "0")}`;
-}
 
 /**
  * The chat's MCP servers on the desktop, where the chat runs there (its
@@ -129,11 +118,20 @@ export function ChatMcpSheet({
   const matches = useMemo(() => mcpServersMatching(servers, query, (server) => shownName(server.id)), [servers, query]);
   // The first server opens by itself, as the desktop's card selects it; a search opens every match.
   const opened = (id: string, index: number) => (query.trim() ? true : openId === null ? index === 0 : openId === id);
-  const close = () => {
+  const reset = () => {
     setQuery("");
     setOpenId(null);
+  };
+  const close = () => {
+    reset();
     onClose();
   };
+  const pickSkill = onPickSkill
+    ? (skill: Skill) => {
+        reset();
+        onPickSkill(skill);
+      }
+    : undefined;
   const stateInk = (server: ChatMcpServer) =>
     server.status === "needs-auth" ? colors.toneWarn : server.status === "failed" ? colors.toneError : colors.textSubtle;
   return (
@@ -190,7 +188,7 @@ export function ChatMcpSheet({
                 query={query.trim()}
                 reported={reported}
                 skills={skills}
-                onPickSkill={onPickSkill}
+                onPickSkill={pickSkill}
               />
             ) : null}
           </View>
@@ -312,7 +310,11 @@ function ServerDetail({
         : !server.status && !reported
           ? words.toolsNotListed
           : null;
-    return said ? <Text style={styles.said}>{said}</Text> : null;
+    return said ? (
+      <View style={styles.detail}>
+        <Text style={styles.said}>{said}</Text>
+      </View>
+    ) : null;
   }
   const known = mcpToolsKnown(server);
   return (
@@ -322,24 +324,7 @@ function ServerDetail({
         <View style={styles.section}>
           <View style={styles.chips}>
             {pluginSkills.map((skill) => (
-              <Pressable
-                key={skill.name}
-                accessibilityRole="button"
-                accessibilityLabel={skill.name}
-                accessibilityHint={skill.description}
-                disabled={!onPickSkill}
-                onPress={() => onPickSkill?.(skill)}
-                style={({ pressed }) => [
-                  styles.chip,
-                  {
-                    borderColor: wash(colors.pillSkills, 0.34),
-                    backgroundColor: wash(colors.pillSkills, pressed ? 0.22 : 0.11),
-                  },
-                ]}
-              >
-                <SkillMark name={skill.name} artwork={skill.pluginArtwork} size={18} />
-                <Text style={styles.chipText}>{chatSkillShortName(skill.name)}</Text>
-              </Pressable>
+              <SkillChip key={skill.name} skill={skill} onPress={onPickSkill ? () => onPickSkill(skill) : undefined} />
             ))}
           </View>
         </View>
@@ -389,26 +374,15 @@ function createStyles(theme: Theme) {
     signInError: { ...typography.meta, color: colors.toneError },
     address: {
       ...typography.body,
-      minHeight: 44,
+      minHeight: hitTargetMin,
       paddingHorizontal: space.md,
       borderRadius: radius.control,
       borderWidth: 1,
       borderColor: colors.borderDefault,
     },
-    said: { ...typography.meta, color: colors.textMuted, paddingLeft: 28 + space.md, paddingBottom: space.sm },
+    said: { ...typography.meta, color: colors.textMuted },
     section: { paddingTop: space.xs, gap: space["2xs"] },
     chips: { flexDirection: "row", flexWrap: "wrap", gap: space.xs },
-    chip: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: space.xs,
-      minHeight: 32,
-      paddingLeft: space["2xs"],
-      paddingRight: space.md,
-      borderRadius: radius.chip,
-      borderWidth: StyleSheet.hairlineWidth * 2,
-    },
-    chipText: { ...typography.meta, color: colors.textPrimary },
     tool: { paddingVertical: space["2xs"] },
     toolHead: { flexDirection: "row", alignItems: "center", gap: space.xs },
     toolName: { ...typography.meta, fontFamily: monoFontFamily, color: colors.textPrimary, flexShrink: 1 },

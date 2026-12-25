@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 
 import type { StudioSignInDone, StudioSignInStarted } from '../../../../../../packages/studio-protocol/src/public'
 import { copy as appCopy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 import { Input, LifecycleGlyph, LinkButton, OutlineButton, WorkingMark } from '../../ui'
 
 // A chat whose agent is not signed in shows one button in place of the
@@ -33,10 +34,6 @@ function openPage(url: string): void {
   void window.api?.openExternal?.(url)
 }
 
-function failureText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 export function ChatSignIn({ flow, onSignedIn }: { flow: ChatSignInFlow; onSignedIn: () => void }) {
   const [step, setStep] = useState<Step>({ kind: 'idle' })
   const [code, setCode] = useState('')
@@ -63,7 +60,7 @@ export function ChatSignIn({ flow, onSignedIn }: { flow: ChatSignInFlow; onSigne
       setStep({ kind: 'idle' })
       onSignedIn()
     } catch (error) {
-      setStep({ kind: 'failed', message: failureText(error) })
+      setStep({ kind: 'failed', message: errorMessage(error) })
     }
   }
 
@@ -83,7 +80,7 @@ export function ChatSignIn({ flow, onSignedIn }: { flow: ChatSignInFlow; onSigne
           void flow.cancel(id).catch(() => undefined)
           setStep({ kind: 'failed', message: words.thatCodeWasNotTaken })
         },
-        (error: unknown) => setStep({ kind: 'failed', message: failureText(error) }),
+        (error: unknown) => setStep({ kind: 'failed', message: errorMessage(error) }),
       )
       .finally(() => setSending(false))
   }

@@ -29,7 +29,7 @@ import {
   type GatewayLaunchIdentity,
 } from '../../server/core/gateway-launch-tokens'
 import { hasShortToolList, listedTools, searchTools, TOOL_SEARCH, giveShortToolList } from './short-tool-list'
-import type { ClientToolServedBy } from '../../server/tools/client-tool-registry'
+import type { ClientToolInstanceInfo } from '../../server/tools/client-tool-registry'
 
 // The gateway's MCP method semantics, independent of how bytes arrive.
 //
@@ -117,7 +117,7 @@ export type McpToolCallEvent = {
   result?: McpToolResult
   error?: unknown
   /** The client that ran it, for a tool a client offers. */
-  servedBy?: ClientToolServedBy
+  servedBy?: ClientToolInstanceInfo
 }
 
 /** What the gateway's client tools add to the dispatcher. */

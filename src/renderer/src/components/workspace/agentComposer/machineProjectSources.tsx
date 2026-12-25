@@ -11,6 +11,8 @@ import {
   CloneStep,
   GitLinkGlyph,
   NewProjectGlyph,
+  PAGE_GLYPH,
+  SOURCE_GLYPH,
   useCloneDraft,
   type CloneDraft,
   type ProjectCloneRequest,
@@ -27,14 +29,31 @@ import { copy } from '../../../../../shared/copy'
 
 const words = copy.workspace.agentComposer.projectSourceMenu
 const toastWords = copy.workspace.agentComposer.projectScopePicker
-const SOURCE_GLYPH = 'icon-xs shrink-0 text-[color:var(--text-muted)]'
-const PAGE_GLYPH = 'icon-sm shrink-0 text-[color:var(--text-muted)]'
 
 /** A machine's clone and new project, each handing the folder it made to the host. */
 export type MachineProjectSources = {
   sources: ProjectSources
   clone(request: ProjectCloneRequest): Promise<ProjectCloneResult>
   createProject(request: NewProjectRequest): Promise<NewProjectResult>
+}
+
+/** Says that a new project was made, and hands its folder to the host. */
+export function adoptNewProject(
+  made: Extract<NewProjectResult, { ok: true }>,
+  adopt: (path: string) => void,
+): NewProjectResult {
+  const label = basename(made.path) || made.path
+  showToast(
+    made.warning
+      ? { tone: 'warn', title: toastWords.created(label), description: made.warning }
+      : {
+          tone: 'good',
+          title: made.repository ? toastWords.createdAndPublishedIt(label) : toastWords.created(label),
+          description: made.repository ? made.repository.htmlUrl : made.path,
+        },
+  )
+  adopt(made.path)
+  return made
 }
 
 /**
@@ -63,19 +82,7 @@ export function machineProjectSources(
     },
     createProject: async (request) => {
       const made = await sources.createProject(request)
-      if (!made.ok) return made
-      const label = basename(made.path) || made.path
-      showToast(
-        made.warning
-          ? { tone: 'warn', title: toastWords.created(label), description: made.warning }
-          : {
-              tone: 'good',
-              title: made.repository ? toastWords.createdAndPublishedIt(label) : toastWords.created(label),
-              description: made.repository ? made.repository.htmlUrl : made.path,
-            },
-      )
-      adopt(made.path)
-      return made
+      return made.ok ? adoptNewProject(made, adopt) : made
     },
   }
 }

@@ -34,7 +34,6 @@ import type {
   ModuleGitHubRegistry,
   ModuleGitHubRequest,
   ModuleGitHubResponse,
-  ModuleGitHubService,
 } from '../../shared/modules/brokers'
 import { brokerRequest, redactSecret, type BrokerFetch, type BrokerHttpResponse } from './broker-http'
 import { copy } from '../../shared/copy'
@@ -46,12 +45,6 @@ export type ModuleGitHubDeps = {
   fetch?: BrokerFetch
   /** Clock for the signed-in login cache; tests only. */
   now?: () => number
-}
-
-export type ModuleGitHubModuleRegistry = {
-  forModule(moduleId: string): ModuleGitHubService
-  /** The moduleId-first shape the `github.module-service` token carries. */
-  registry: ModuleGitHubRegistry
 }
 
 type Failure = Extract<ModuleGitHubResponse, { ok: false }>
@@ -244,7 +237,8 @@ export function buildGitHubPath(
   return { ok: true, path, query }
 }
 
-export function createModuleGitHubRegistry(deps: ModuleGitHubDeps): ModuleGitHubModuleRegistry {
+/** The moduleId-first shape the `github.module-service` token carries; every module reads the same sign-in. */
+export function createModuleGitHubRegistry(deps: ModuleGitHubDeps): ModuleGitHubRegistry {
   const fetchImpl: BrokerFetch = deps.fetch ?? ((input, init) => fetch(input, init))
   const now = deps.now ?? (() => Date.now())
   // The login for the token in use, so `status` does not ask GitHub every
@@ -346,199 +340,178 @@ export function createModuleGitHubRegistry(deps: ModuleGitHubDeps): ModuleGitHub
     return { ok: true, status, data, headers }
   }
 
-  function forModule(_moduleId: string): ModuleGitHubService {
-    return {
-      async request(request: ModuleGitHubRequest): Promise<ModuleGitHubResponse> {
-        if (typeof request !== 'object' || request === null) {
-          return failure('invalid_route', copy.main.moduleHost.moduleGithub.requestNeedsARoute)
+  return {
+    async request(_moduleId, request: ModuleGitHubRequest): Promise<ModuleGitHubResponse> {
+      if (typeof request !== 'object' || request === null) {
+        return failure('invalid_route', copy.main.moduleHost.moduleGithub.requestNeedsARoute)
+      }
+      const method = (request.method ?? 'GET').toUpperCase()
+      if (!METHODS.has(method))
+        return failure('invalid_route', copy.main.moduleHost.moduleGithub.methodIsNotOneGitHubs(request.method))
+      const target = routeUrl(request.route, request.params)
+      if (!target.ok) return target
+      const media = mediaType(request.accept)
+      if (!media.ok) return media
+      if (request.ifNoneMatch !== undefined) {
+        if (typeof request.ifNoneMatch !== 'string' || !ETAG_PATTERN.test(request.ifNoneMatch)) {
+          return failure('invalid_route', copy.main.moduleHost.moduleGithub.ifNoneMatchTakesAnEtagExactly)
         }
-        const method = (request.method ?? 'GET').toUpperCase()
-        if (!METHODS.has(method))
-          return failure('invalid_route', copy.main.moduleHost.moduleGithub.methodIsNotOneGitHubs(request.method))
-        const target = routeUrl(request.route, request.params)
-        if (!target.ok) return target
-        const media = mediaType(request.accept)
-        if (!media.ok) return media
-        if (request.ifNoneMatch !== undefined) {
-          if (typeof request.ifNoneMatch !== 'string' || !ETAG_PATTERN.test(request.ifNoneMatch)) {
-            return failure('invalid_route', copy.main.moduleHost.moduleGithub.ifNoneMatchTakesAnEtagExactly)
-          }
-        }
+      }
 
-        let body: string | undefined
-        if (request.body !== undefined) {
-          if (method === 'GET') return failure('invalid_route', copy.main.moduleHost.moduleGithub.aGETRequestCarriesNo)
-          try {
-            body = JSON.stringify(request.body)
-          } catch {
-            return failure('invalid_route', copy.main.moduleHost.moduleGithub.theRequestBodyCouldNot)
-          }
-        }
-
-        const token = await readToken()
-        if (!token) return failure('not_signed_in', copy.main.moduleHost.moduleGithub.signInToGitHubIn)
-
-        const outcome = await send(token, method, target.url, body, {
-          ...(media.accept ? { accept: media.accept } : {}),
-          ...(request.ifNoneMatch ? { ifNoneMatch: request.ifNoneMatch } : {}),
-        })
-        if (!outcome.ok) return failure('network_error', outcome.message)
-        return answer(outcome.response, token)
-      },
-
-      async graphql(query: string, variables?: Record<string, unknown>): Promise<ModuleGitHubResponse> {
-        if (typeof query !== 'string' || query.trim() === '') {
-          return failure('invalid_query', copy.main.moduleHost.moduleGithub.graphqlNeedsAQueryDocument)
-        }
-        const keywords = graphqlTopLevelKeywords(query)
-        if (keywords === null)
-          return failure('invalid_query', copy.main.moduleHost.moduleGithub.theDocumentSelectsNothing)
-        const writes = keywords.filter((keyword) => keyword === 'mutation' || keyword === 'subscription')
-        if (writes.length > 0) {
-          return failure('invalid_query', copy.main.moduleHost.moduleGithub.graphqlIsReadOnlyA(writes[0]))
-        }
-        if (
-          variables !== undefined &&
-          (typeof variables !== 'object' || variables === null || Array.isArray(variables))
-        ) {
-          return failure('invalid_query', copy.main.moduleHost.moduleGithub.variablesMustBeAnObject)
-        }
-        let body: string
+      let body: string | undefined
+      if (request.body !== undefined) {
+        if (method === 'GET') return failure('invalid_route', copy.main.moduleHost.moduleGithub.aGETRequestCarriesNo)
         try {
-          body = JSON.stringify(variables === undefined ? { query } : { query, variables })
+          body = JSON.stringify(request.body)
         } catch {
-          return failure('invalid_query', copy.main.moduleHost.moduleGithub.theVariablesCouldNotBe)
+          return failure('invalid_route', copy.main.moduleHost.moduleGithub.theRequestBodyCouldNot)
         }
-        const token = await readToken()
-        if (!token) return failure('not_signed_in', copy.main.moduleHost.moduleGithub.signInToGitHubIn)
-        const outcome = await send(token, 'POST', `${GITHUB_API_ORIGIN}/graphql`, body)
-        if (!outcome.ok) return failure('network_error', outcome.message)
-        return answer(outcome.response, token)
-      },
+      }
 
-      async download(request: ModuleGitHubDownloadRequest): Promise<ModuleGitHubDownloadResponse> {
-        if (typeof request !== 'object' || request === null) {
-          return failure('invalid_route', copy.main.moduleHost.moduleGithub.downloadNeedsARoute)
-        }
-        const target = routeUrl(request.route, request.params)
-        if (!target.ok) return target
-        const media = mediaType(request.accept)
-        if (!media.ok) return media
-        const encoding = request.encoding === 'base64' ? 'base64' : 'utf8'
-        if (request.encoding !== undefined && request.encoding !== 'utf8' && request.encoding !== 'base64') {
-          return failure('invalid_route', copy.main.moduleHost.moduleGithub.encodingIsUtf8OrBase64)
-        }
+      const token = await readToken()
+      if (!token) return failure('not_signed_in', copy.main.moduleHost.moduleGithub.signInToGitHubIn)
 
-        const token = await readToken()
-        if (!token) return failure('not_signed_in', copy.main.moduleHost.moduleGithub.signInToGitHubIn)
+      const outcome = await send(token, method, target.url, body, {
+        ...(media.accept ? { accept: media.accept } : {}),
+        ...(request.ifNoneMatch ? { ifNoneMatch: request.ifNoneMatch } : {}),
+      })
+      if (!outcome.ok) return failure('network_error', outcome.message)
+      return answer(outcome.response, token)
+    },
 
-        const first = await send(token, 'GET', target.url, undefined, {
-          ...(media.accept ? { accept: media.accept } : {}),
-          redirect: 'manual',
-          bodyEncoding: encoding,
-        })
-        if (!first.ok) return failure('network_error', first.message)
-        const { status } = first.response
-        const headers = pickGitHubResponseHeaders(first.response.headers)
-        if (status >= 200 && status < 300) {
-          return {
-            ok: true,
-            status,
-            data: encoding === 'utf8' ? redactSecret(first.response.body, token) : first.response.body,
-            encoding,
-            contentType: first.response.headers['content-type'] ?? null,
-            headers,
-          }
-        }
-        if (status < 300 || status >= 400) {
-          const settled = answer({ ...first.response, body: encoding === 'utf8' ? first.response.body : '' }, token)
-          return settled.ok
-            ? failure('http_error', copy.main.moduleHost.moduleGithub.gitHubAnswered2(status), status, headers)
-            : settled
-        }
+    async graphql(_moduleId, query: string, variables?: Record<string, unknown>): Promise<ModuleGitHubResponse> {
+      if (typeof query !== 'string' || query.trim() === '') {
+        return failure('invalid_query', copy.main.moduleHost.moduleGithub.graphqlNeedsAQueryDocument)
+      }
+      const keywords = graphqlTopLevelKeywords(query)
+      if (keywords === null)
+        return failure('invalid_query', copy.main.moduleHost.moduleGithub.theDocumentSelectsNothing)
+      const writes = keywords.filter((keyword) => keyword === 'mutation' || keyword === 'subscription')
+      if (writes.length > 0) {
+        return failure('invalid_query', copy.main.moduleHost.moduleGithub.graphqlIsReadOnlyA(writes[0]))
+      }
+      if (
+        variables !== undefined &&
+        (typeof variables !== 'object' || variables === null || Array.isArray(variables))
+      ) {
+        return failure('invalid_query', copy.main.moduleHost.moduleGithub.variablesMustBeAnObject)
+      }
+      let body: string
+      try {
+        body = JSON.stringify(variables === undefined ? { query } : { query, variables })
+      } catch {
+        return failure('invalid_query', copy.main.moduleHost.moduleGithub.theVariablesCouldNotBe)
+      }
+      const token = await readToken()
+      if (!token) return failure('not_signed_in', copy.main.moduleHost.moduleGithub.signInToGitHubIn)
+      const outcome = await send(token, 'POST', `${GITHUB_API_ORIGIN}/graphql`, body)
+      if (!outcome.ok) return failure('network_error', outcome.message)
+      return answer(outcome.response, token)
+    },
 
-        const location = first.response.headers['location'] ?? ''
-        if (!isGitHubStorageUrl(location)) {
-          return failure(
-            'redirect_not_allowed',
-            copy.main.moduleHost.moduleGithub.gitHubRedirectedTheDownloadSomewhere,
-            status,
-          )
-        }
-        // The storage URL is pre-signed: it needs no credential, and must not
-        // be handed one. Only the module's own media type travels with it.
-        const second = await brokerRequest(
-          fetchImpl,
-          location,
-          // not-copy: this is the client name that GitHub reads in the User-Agent header.
-          { method: 'GET', headers: { 'User-Agent': 'BuildDog-Studio' } },
-          {
-            timeoutMs: GITHUB_DOWNLOAD_TIMEOUT_MS,
-            maxBytes: MODULE_GITHUB_DOWNLOAD_LIMIT_BYTES,
-            label: new URL(location).origin,
-            bodyEncoding: encoding,
-          },
-        )
-        if (!second.ok) return failure('network_error', second.message)
-        if (second.response.status < 200 || second.response.status >= 300) {
-          return failure(
-            'http_error',
-            copy.main.moduleHost.moduleGithub.gitHubsStorageAnswered(second.response.status),
-            second.response.status,
-            headers,
-          )
-        }
+    async download(_moduleId, request: ModuleGitHubDownloadRequest): Promise<ModuleGitHubDownloadResponse> {
+      if (typeof request !== 'object' || request === null) {
+        return failure('invalid_route', copy.main.moduleHost.moduleGithub.downloadNeedsARoute)
+      }
+      const target = routeUrl(request.route, request.params)
+      if (!target.ok) return target
+      const media = mediaType(request.accept)
+      if (!media.ok) return media
+      const encoding = request.encoding === 'base64' ? 'base64' : 'utf8'
+      if (request.encoding !== undefined && request.encoding !== 'utf8' && request.encoding !== 'base64') {
+        return failure('invalid_route', copy.main.moduleHost.moduleGithub.encodingIsUtf8OrBase64)
+      }
+
+      const token = await readToken()
+      if (!token) return failure('not_signed_in', copy.main.moduleHost.moduleGithub.signInToGitHubIn)
+
+      const first = await send(token, 'GET', target.url, undefined, {
+        ...(media.accept ? { accept: media.accept } : {}),
+        redirect: 'manual',
+        bodyEncoding: encoding,
+      })
+      if (!first.ok) return failure('network_error', first.message)
+      const { status } = first.response
+      const headers = pickGitHubResponseHeaders(first.response.headers)
+      if (status >= 200 && status < 300) {
         return {
           ok: true,
-          status: second.response.status,
-          data: second.response.body,
+          status,
+          data: encoding === 'utf8' ? redactSecret(first.response.body, token) : first.response.body,
           encoding,
-          contentType: second.response.headers['content-type'] ?? null,
+          contentType: first.response.headers['content-type'] ?? null,
           headers,
         }
-      },
+      }
+      if (status < 300 || status >= 400) {
+        const settled = answer({ ...first.response, body: encoding === 'utf8' ? first.response.body : '' }, token)
+        return settled.ok
+          ? failure('http_error', copy.main.moduleHost.moduleGithub.gitHubAnswered2(status), status, headers)
+          : settled
+      }
 
-      async status() {
-        const token = await readToken()
-        if (!token) return { signedIn: false }
-        if (loginCache && loginCache.token === token && now() - loginCache.at < LOGIN_CACHE_MS) {
-          return loginCache.login ? { signedIn: true, login: loginCache.login } : { signedIn: true }
-        }
-        const outcome = await send(token, 'GET', `${GITHUB_API_ORIGIN}/user`, undefined)
-        if (!outcome.ok) return { signedIn: true }
-        if (outcome.response.status === 401) {
-          loginCache = null
-          return { signedIn: false }
-        }
-        const user = parseBody(outcome.response.body, outcome.response.headers['content-type'])
-        const login =
-          outcome.response.status === 200 && typeof (user as { login?: unknown } | null)?.login === 'string'
-            ? (user as { login: string }).login
-            : null
-        loginCache = { token, login, at: now() }
-        return login ? { signedIn: true, login } : { signedIn: true }
-      },
-    }
+      const location = first.response.headers['location'] ?? ''
+      if (!isGitHubStorageUrl(location)) {
+        return failure(
+          'redirect_not_allowed',
+          copy.main.moduleHost.moduleGithub.gitHubRedirectedTheDownloadSomewhere,
+          status,
+        )
+      }
+      // The storage URL is pre-signed: it needs no credential, and must not
+      // be handed one. Only the module's own media type travels with it.
+      const second = await brokerRequest(
+        fetchImpl,
+        location,
+        // not-copy: this is the client name that GitHub reads in the User-Agent header.
+        { method: 'GET', headers: { 'User-Agent': 'BuildDog-Studio' } },
+        {
+          timeoutMs: GITHUB_DOWNLOAD_TIMEOUT_MS,
+          maxBytes: MODULE_GITHUB_DOWNLOAD_LIMIT_BYTES,
+          label: new URL(location).origin,
+          bodyEncoding: encoding,
+        },
+      )
+      if (!second.ok) return failure('network_error', second.message)
+      if (second.response.status < 200 || second.response.status >= 300) {
+        return failure(
+          'http_error',
+          copy.main.moduleHost.moduleGithub.gitHubsStorageAnswered(second.response.status),
+          second.response.status,
+          headers,
+        )
+      }
+      return {
+        ok: true,
+        status: second.response.status,
+        data: second.response.body,
+        encoding,
+        contentType: second.response.headers['content-type'] ?? null,
+        headers,
+      }
+    },
+
+    async status() {
+      const token = await readToken()
+      if (!token) return { signedIn: false }
+      if (loginCache && loginCache.token === token && now() - loginCache.at < LOGIN_CACHE_MS) {
+        return loginCache.login ? { signedIn: true, login: loginCache.login } : { signedIn: true }
+      }
+      const outcome = await send(token, 'GET', `${GITHUB_API_ORIGIN}/user`, undefined)
+      if (!outcome.ok) return { signedIn: true }
+      if (outcome.response.status === 401) {
+        loginCache = null
+        return { signedIn: false }
+      }
+      const user = parseBody(outcome.response.body, outcome.response.headers['content-type'])
+      const login =
+        outcome.response.status === 200 && typeof (user as { login?: unknown } | null)?.login === 'string'
+          ? (user as { login: string }).login
+          : null
+      loginCache = { token, login, at: now() }
+      return login ? { signedIn: true, login } : { signedIn: true }
+    },
   }
-
-  const services = new Map<string, ModuleGitHubService>()
-  const serviceFor = (moduleId: string): ModuleGitHubService => {
-    let service = services.get(moduleId)
-    if (!service) {
-      service = forModule(moduleId)
-      services.set(moduleId, service)
-    }
-    return service
-  }
-
-  const registry: ModuleGitHubRegistry = {
-    request: (moduleId, request) => serviceFor(moduleId).request(request),
-    graphql: (moduleId, query, variables) => serviceFor(moduleId).graphql(query, variables),
-    download: (moduleId, request) => serviceFor(moduleId).download(request),
-    status: (moduleId) => serviceFor(moduleId).status(),
-  }
-
-  return { forModule: serviceFor, registry }
 }
 
 function parseBody(text: string, contentType: string | undefined): unknown {

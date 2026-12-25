@@ -26,8 +26,10 @@ import {
   type FailedUpdateRecord,
 } from './server-record'
 import { writeFileAtomicSync } from '../platform/atomic-file'
+import { createLineSplitter } from '../platform/line-splitter'
 import { copy } from '../../shared/copy'
 import { inheritedNetworkFlags } from './node-network-flags'
+import { errorMessage } from '../../shared/errors'
 
 // `studio-server start --detach`: how an SSH session starts a managed server
 // that outlives it (phase 8 spec, 5.7; decision R32).
@@ -125,8 +127,6 @@ function readRunLock(runDir: string): LockHolder | null {
     return null
   }
 }
-
-const readRecord = readServerRecordFile
 
 /** The start lock: a directory, so it is atomic on any file system; reclaimed from a dead or stuck starter. */
 async function takeStartLock(
@@ -256,33 +256,23 @@ function nextFrame(
   exited: () => boolean,
 ): Promise<Record<string, unknown> | null> {
   return new Promise((resolve) => {
-    let buffer = ''
     const done = (frame: Record<string, unknown> | null) => {
       clearTimeout(timer)
       clearInterval(poll)
       stream.off('data', onData)
       resolve(frame)
     }
-    const onData = (chunk: Buffer) => {
-      buffer += chunk.toString('utf8')
-      let newline = buffer.indexOf('\n')
-      while (newline !== -1) {
-        const line = buffer.slice(0, newline).trim()
-        buffer = buffer.slice(newline + 1)
-        if (line.startsWith('{')) {
-          try {
-            const frame = JSON.parse(line) as Record<string, unknown>
-            if (pick(frame)) {
-              done(frame)
-              return
-            }
-          } catch {
-            // Not a frame.
-          }
-        }
-        newline = buffer.indexOf('\n')
+    // `done` settles once: a frame after the one picked changes nothing.
+    const take = createLineSplitter((line) => {
+      if (!line.trimStart().startsWith('{')) return
+      try {
+        const frame = JSON.parse(line) as Record<string, unknown>
+        if (pick(frame)) done(frame)
+      } catch {
+        // Not a frame.
       }
-    }
+    })
+    const onData = (chunk: Buffer) => void take(chunk.toString('utf8'))
     const timer = setTimeout(() => done(null), timeoutMs)
     const poll = setInterval(() => exited() && done(null), 100)
     stream.on('data', onData)
@@ -321,7 +311,7 @@ export async function startDetached(options: DetachedStartOptions): Promise<numb
       // Another machine on a home shared over NFS: its machine id and its
       // host name both differ (a Mac's host name alone moves with the
       // network). Its pid means nothing here, so it is never signalled.
-      const record = readRecord(runDir)
+      const record = readServerRecordFile(runDir)
       if (record && record.hostId !== readHostId() && holder.hostname !== hostname())
         return fail('other-host', copy.server.bootstrap.detachedStart.aBuildDogServerIsAlready(holder.hostname))
       // A lock from before this container (or machine) last started names a
@@ -330,11 +320,11 @@ export async function startDetached(options: DetachedStartOptions): Promise<numb
       const stale = Boolean(holder.boot && boot && holder.boot !== boot && holder.hostname === hostname())
       if (!stale && isRunning(holder.pid)) {
         if (!options.replace) {
-          options.print(`${READY_MARKER} ${JSON.stringify({ attached: true, record: readRecord(runDir) })}`)
+          options.print(`${READY_MARKER} ${JSON.stringify({ attached: true, record: readServerRecordFile(runDir) })}`)
           return 0
         }
         // Read before it goes: the server removes its record as it stops.
-        const before = readRecord(runDir)?.version
+        const before = readServerRecordFile(runDir)?.version
         await replaceServer(holder.pid, isRunning, sleep)
         replaced = typeof before === 'string' && before ? before : null
       }
@@ -346,7 +336,7 @@ export async function startDetached(options: DetachedStartOptions): Promise<numb
     const started = await launch({ entry: options.entry, appDir: options.appDir, version: options.version })
     if (started.ok) {
       rmSync(join(runDir, FAILED_UPDATE_FILENAME), { force: true })
-      options.print(`${READY_MARKER} ${JSON.stringify({ attached: false, record: readRecord(runDir) })}`)
+      options.print(`${READY_MARKER} ${JSON.stringify({ attached: false, record: readServerRecordFile(runDir) })}`)
       return 0
     }
     if (!replaced || replaced === options.version) return fail('start', started.message)
@@ -358,10 +348,7 @@ export async function startDetached(options: DetachedStartOptions): Promise<numb
       fail,
     )
   } catch (error) {
-    return fail(
-      error instanceof DetachedStartError ? error.code : 'start',
-      error instanceof Error ? error.message : String(error),
-    )
+    return fail(error instanceof DetachedStartError ? error.code : 'start', errorMessage(error))
   } finally {
     release?.()
   }

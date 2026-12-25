@@ -6,11 +6,13 @@ import { CONVERSATION_VIEW_CSS, themeStyle, type ConversationViewTheme } from '.
 import {
   createConversationFollower,
   DECISION_VERB,
+  partitionWorkTimeline,
   toolObject,
   toolVerb,
   stepWentWrong,
   type ConversationAddress,
   type ConversationDecisionRow,
+  type ConversationFollower,
   type ConversationFollowSource,
   type ConversationTimelineRow,
 } from './timeline.js'
@@ -108,15 +110,24 @@ function ShadowHost({ children }: { children: React.ReactNode }): React.JSX.Elem
   return <div ref={setHost}>{root ? createPortal(children, root) : null}</div>
 }
 
+const OPENING = 'Opening the conversation…'
+
 function Timeline(props: ConversationViewProps): React.JSX.Element {
   const { source, conversation, turnLimit } = props
-  const follower = useMemo(
-    () => createConversationFollower(source, conversation, turnLimit === undefined ? {} : { turnLimit }),
+  // Made in an effect, not while rendering: a follower holds a stream, and
+  // StrictMode lets go of what an effect holds and asks for it again.
+  const [follower, setFollower] = useState<ConversationFollower | null>(null)
+  useEffect(() => {
+    const next = createConversationFollower(source, conversation, turnLimit === undefined ? {} : { turnLimit })
+    setFollower(next)
+    return () => next.dispose()
     // A new address is a new conversation; the same one keeps its follower.
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed by the address, not the object
-    [source, conversation.workspaceId, conversation.agentId, conversation.workspaceRoot, turnLimit],
-  )
-  useEffect(() => () => follower.dispose(), [follower])
+  }, [source, conversation.workspaceId, conversation.agentId, conversation.workspaceRoot, turnLimit])
+  return follower ? <Followed {...props} follower={follower} /> : <p className="se-note">{OPENING}</p>
+}
+
+function Followed({ follower, ...props }: ConversationViewProps & { follower: ConversationFollower }) {
   const state = useSyncExternalStore(follower.subscribe, follower.getState, follower.getState)
   const turns = state.rows.filter((row) => row.kind === 'user').length
   const working = state.projection.activeTurn
@@ -126,7 +137,7 @@ function Timeline(props: ConversationViewProps): React.JSX.Element {
   const assistantName = props.assistantName ?? 'Agent'
 
   if (state.error && state.rows.length === 0) return <p className="se-note se-failed">{state.error}</p>
-  if (!state.hydrated && state.rows.length === 0) return <p className="se-note">Opening the conversation…</p>
+  if (!state.hydrated && state.rows.length === 0) return <p className="se-note">{OPENING}</p>
   if (state.rows.length === 0) return <p className="se-note">This conversation has no messages yet.</p>
   return (
     <div role="log" aria-label="Conversation" aria-live="polite">
@@ -148,12 +159,14 @@ function Timeline(props: ConversationViewProps): React.JSX.Element {
 }
 
 function decisionLabel(row: ConversationDecisionRow): string {
-  if (row.kind === 'decisionGroup') return `${DECISION_VERB[row.status]} ${row.label}`
+  if (row.kind === 'decisionGroup') return row.label
   const status = row.entry.status
   return `${status === 'pending' ? 'Waiting for an answer' : DECISION_VERB[status]}: ${row.entry.summary}`
 }
 
-function Row({
+// A row that did not change keeps its identity between tokens, so only the one
+// being written reads its prose again.
+const Row = React.memo(function Row({
   row,
   assistantName,
   onLink,
@@ -176,15 +189,20 @@ function Row({
             {assistantName}
             {row.entry.modelId ? ` · ${row.entry.modelId}` : ''}
           </div>
-          {row.tools.length > 0 ? (
-            <ul className="se-steps" aria-label="Steps">
-              {row.tools.map((tool) => (
-                <li key={tool.id} className={stepWentWrong(tool) ? 'se-step-failed' : undefined}>
-                  {toolVerb(tool.name, tool.status === 'running')} <code>{toolObject(tool) || tool.name}</code>
-                </li>
+          {partitionWorkTimeline(row.tools, row.entry.intermediateText).map((part) => (
+            <React.Fragment key={part.tools[0]!.id}>
+              {part.text.map((text, index) => (
+                <Markdown key={index} text={text} onLink={onLink} />
               ))}
-            </ul>
-          ) : null}
+              <ul className="se-steps" aria-label="Steps">
+                {part.tools.map((tool) => (
+                  <li key={tool.id} className={stepWentWrong(tool) ? 'se-step-failed' : undefined}>
+                    {toolVerb(tool.name, tool.status === 'running')} <code>{toolObject(tool) || tool.name}</code>
+                  </li>
+                ))}
+              </ul>
+            </React.Fragment>
+          ))}
           {row.decisions.map((decision) => (
             <p key={decision.id} className="se-note">
               {decisionLabel(decision)}
@@ -241,4 +259,4 @@ function Row({
     default:
       return null
   }
-}
+})

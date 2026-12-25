@@ -10,6 +10,7 @@ import { createStudioGatewayTools } from '../automation/studio-gateway-tools'
 import { createConversationLaunchService } from '../conversation-launch-service'
 import { createConversationModuleRegistry, type ModuleConversationWorkspace } from './module-conversation-service'
 import { clampToInvoker, invokerCeiling, runAsInvoker, ownerInvoker } from './extension-invocation'
+import { conversationsOf } from './module-caller.test-helper'
 
 // A capped agent must not reach a looser chat through a module's MCP tool: the
 // gateway runs the handler as its caller, and the module conversation service
@@ -69,7 +70,7 @@ function harness(agentPresets: Record<string, CliPermissionPreset>) {
     getModulePermissions: () => ['conversation:operate', 'conversation:bypass', 'tools:contribute'],
     getCallerPermissionCeiling: invokerCeiling,
   })
-  const acme = conversations.forModule('acme')
+  const acme = conversationsOf(conversations.registry, 'acme')
   const tools = createStudioGatewayTools({
     appTools: [],
     resolveModuleTools: () => [

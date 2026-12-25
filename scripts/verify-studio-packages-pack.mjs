@@ -5,77 +5,24 @@
 // from both module systems, with Node16 declarations checked by a consumer
 // that imports them by name, the view's example among them.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { copyFileSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 
-const root = dirname(dirname(fileURLToPath(import.meta.url)))
-const fixture = mkdtempSync(join(tmpdir(), 'studio-packages-pack-'))
-const require = createRequire(import.meta.url)
-const compiler = join(dirname(require.resolve('typescript/package.json')), 'bin', 'tsc')
-const env = {
-  ...process.env,
-  PATH: `${dirname(process.execPath)}${process.platform === 'win32' ? ';' : ':'}${process.env.PATH}`,
-}
-const run = (command, args, cwd = fixture) => {
-  try {
-    return execFileSync(command, args, { cwd, env, stdio: 'pipe' }).toString('utf8')
-  } catch (error) {
-    // What the command said, as text: a compiler's errors are the point.
-    throw new Error(
-      `${command} ${args.join(' ')}\n${error.stdout?.toString('utf8') ?? ''}${error.stderr?.toString('utf8') ?? ''}`,
-    )
-  }
-}
+import { withPackedPackages } from './lib/packed-packages.mjs'
 
-/** Build and pack one package directory, returning the tarball's path. */
-function pack(name) {
-  const packageDir = join(root, 'packages', name)
-  run(process.execPath, ['build.mjs'], packageDir)
-  const packed = JSON.parse(
-    run('npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', fixture], packageDir),
-  )
-  return join(fixture, packed[0].filename)
-}
+const root = resolve(import.meta.dirname, '..')
+const PACKAGES = [
+  'conversation-protocol',
+  'studio-protocol',
+  'client-runtime',
+  'agent-sdk',
+  'conversation-timeline',
+  'conversation-view',
+]
+// The view's peer, from this repository rather than a registry.
+const REACT = ['react', 'react-dom', '@types/react', '@types/react-dom'].map((name) => join(root, 'node_modules', name))
 
-/** Both module systems' view of an installed package's entry, by name. */
-async function load(name, entry = '.') {
-  const installed = join(fixture, 'node_modules', '@builddog', name)
-  const manifest = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'))
-  const fixtureRequire = createRequire(join(fixture, 'package.json'))
-  const esm = await import(pathToFileURL(join(installed, manifest.exports[entry].import.default)).href)
-  return [esm, fixtureRequire(entry === '.' ? `@builddog/${name}` : `@builddog/${name}/${entry.slice(2)}`)]
-}
-
-try {
-  const tarballs = [
-    'conversation-protocol',
-    'studio-protocol',
-    'client-runtime',
-    'agent-sdk',
-    'conversation-timeline',
-    'conversation-view',
-  ].map(pack)
-  // The view's peer, from this repository rather than a registry.
-  const react = ['react', 'react-dom', '@types/react', '@types/react-dom'].map((name) =>
-    join(root, 'node_modules', name),
-  )
-  writeFileSync(join(fixture, 'package.json'), JSON.stringify({ private: true }))
-  run('npm', [
-    'install',
-    '--ignore-scripts',
-    '--no-save',
-    '--no-package-lock',
-    '--no-audit',
-    '--no-fund',
-    '--install-links',
-    ...tarballs,
-    ...react,
-  ])
-
+async function check({ fixture, load, typecheck }) {
   for (const loaded of await load('studio-protocol')) {
     assert.equal(loaded.STUDIO_PROTOCOL_VERSION, 1)
     // The conversation contract arrives through the dependency, not a copy.
@@ -179,32 +126,17 @@ const followSource: ConversationFollowSource | null = null
 const props: ConversationViewProps | null = null
 console.log(createConversationFollower, row, followSource, ConversationView, props)
 `
-  for (const extension of ['cts', 'mts']) writeFileSync(join(fixture, `consumer.${extension}`), consumer)
   copyFileSync(
     join(root, 'packages', 'conversation-view', 'examples', 'ReadOnlyConversation.tsx'),
     join(fixture, 'ReadOnlyConversation.tsx'),
   )
-  writeFileSync(
-    join(fixture, 'tsconfig.json'),
-    JSON.stringify({
-      compilerOptions: {
-        target: 'ES2022',
-        module: 'Node16',
-        moduleResolution: 'Node16',
-        strict: true,
-        noEmit: true,
-        jsx: 'react-jsx',
-        types: ['node'],
-        typeRoots: [join(root, 'node_modules', '@types')],
-      },
-      include: ['consumer.cts', 'consumer.mts', 'ReadOnlyConversation.tsx'],
-    }),
-  )
-  run(process.execPath, [compiler, '-p', join(fixture, 'tsconfig.json')])
+  typecheck(consumer, {
+    compilerOptions: { jsx: 'react-jsx', types: ['node'], typeRoots: [join(root, 'node_modules', '@types')] },
+    include: ['ReadOnlyConversation.tsx'],
+  })
   console.log(
     'studio-protocol, client-runtime, agent-sdk, conversation-timeline and conversation-view pack verification passed (ESM, CommonJS, Node16 declarations)',
   )
-} finally {
-  // Only the directory created above is removed, never a caller-owned path.
-  rmSync(fixture, { recursive: true, force: true })
 }
+
+await withPackedPackages('studio-packages-pack-', PACKAGES, check, ['--install-links', ...REACT])

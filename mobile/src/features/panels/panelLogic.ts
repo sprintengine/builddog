@@ -211,20 +211,6 @@ export function withinBounds(at: number, min: number | undefined, max: number | 
   return at;
 }
 
-/** A moment moved by whole days, at the same time of day in this phone's zone. */
-export function shiftDays(at: number, days: number): number {
-  const date = new Date(at);
-  date.setDate(date.getDate() + days);
-  return date.getTime();
-}
-
-/** Today at a time of day, in this phone's zone, on a whole minute: where a moment starts when there is none. */
-export function todayAt(now: number, minutes: number): number {
-  const date = new Date(now);
-  date.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
-  return date.getTime();
-}
-
 /** A day in the viewer's words, with its year when it is not this year's. */
 export function dayWords(at: number, now: number, locale: string): string {
   const date = new Date(at);

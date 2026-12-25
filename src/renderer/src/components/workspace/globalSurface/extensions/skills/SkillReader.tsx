@@ -31,10 +31,9 @@ import {
   resolveSkillLink,
   stripSkillFrontmatter,
 } from './skillsSurfaceModel'
+import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { copy } from '../../../../../../../shared/copy'
-
-const MISSING_API_MESSAGE = copy.workspace.globalSurface.extensions.skills.skillReader.skillsNeedAnAppRestart
 
 type SkillFileRead = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; content: string }
 
@@ -255,10 +254,6 @@ function useSkillFile(
       setRead({ status: 'ready', content: cached })
       return
     }
-    if (!readFile && typeof agentSkillsApi.skillsReadFile !== 'function') {
-      setRead({ status: 'error', message: MISSING_API_MESSAGE })
-      return
-    }
     let cancelled = false
     setRead({ status: 'loading' })
     const request = readFile
@@ -276,7 +271,7 @@ function useSkillFile(
       })
       .catch((error: unknown) => {
         if (cancelled) return
-        setRead({ status: 'error', message: error instanceof Error ? error.message : String(error) })
+        setRead({ status: 'error', message: errorMessage(error) })
       })
     return () => {
       cancelled = true

@@ -49,6 +49,7 @@ import {
 import { installedStudioPlatform } from '../server/platform/platform'
 import { defaultUserModuleRoot } from './modules/user-module-registry'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 /** The SDK version a scaffolded project depends on: this build's own. */
 export const SCAFFOLD_SDK_VERSION: string = sdkPackage.version
@@ -257,7 +258,7 @@ export function createExtensionScaffoldHandlers(overrides: Partial<ExtensionScaf
         try {
           mkdirSync(parent, { recursive: true })
         } catch (caught) {
-          const reason = caught instanceof Error ? caught.message : String(caught)
+          const reason = errorMessage(caught)
           return { ok: false, code: 'io_error', message: copy.main.extensionScaffold.couldNotBeMade(parent, reason) }
         }
       }

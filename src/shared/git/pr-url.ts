@@ -39,25 +39,9 @@ export interface ParsedPullRequest {
 export type PullRequestUrlResult = ParsedPullRequest | { unsupported: 'bitbucket' } | null
 
 export function parsePullRequestUrl(rawUrl: string): PullRequestUrlResult {
-  const trimmed = rawUrl.trim()
-  if (!trimmed) return null
-
-  let url: URL
-  try {
-    url = new URL(trimmed)
-  } catch {
-    return null
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
-
-  const host = url.hostname.toLowerCase()
-  // `URL.port` is '' for the protocol's default port, which is exactly when the
-  // canonical URL must not carry one.
-  const port = url.port
-  const segments = url.pathname
-    .split('/')
-    .map(decodeSegment)
-    .filter((segment) => segment.length > 0)
+  const address = readWebAddress(rawUrl)
+  if (!address) return null
+  const { host, port, segments } = address
 
   // Bitbucket cloud (`/<workspace>/<repo>/pull-requests/N`) and server
   // (`/projects/X/repos/Y/pull-requests/N`) both carry a `pull-requests` segment.
@@ -119,22 +103,10 @@ export type ClassifiedPullRequest = {
  * `/api/v1/repos/…/pulls/<n>`) is not one either.
  */
 export function classifyPullRequestUrl(rawUrl: string): ClassifiedPullRequest | null {
-  const trimmed = rawUrl.trim()
-  if (!trimmed) return null
-  let url: URL
-  try {
-    url = new URL(trimmed)
-  } catch {
-    return null
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
-  const host = url.hostname.toLowerCase()
-  if (!host) return null
-  const origin = `https://${url.port ? `${host}:${url.port}` : host}`
-  const segments = url.pathname
-    .split('/')
-    .map(decodeSegment)
-    .filter((segment) => segment.length > 0)
+  const address = readWebAddress(rawUrl)
+  if (!address) return null
+  const { host, port, segments } = address
+  const origin = `https://${port ? `${host}:${port}` : host}`
   const read = (forge: PullRequestForge, repository: string[], marker: string[], number: number) => {
     const repositoryPath = repository.map(encodeURIComponent).join('/')
     return {
@@ -171,7 +143,7 @@ export function classifyPullRequestUrl(rawUrl: string): ClassifiedPullRequest | 
     return number === null ? null : read('gitea', segments.slice(0, 2), ['pulls'], number)
   }
 
-  const github = parsePullRequestUrl(trimmed)
+  const github = parsePullRequestUrl(rawUrl)
   if (!github || 'unsupported' in github) return null
   // GitHub reads owner and repository without regard to case (`Acme/App` and
   // `acme/app` are one repository), as the repository key does: lower case,
@@ -195,6 +167,27 @@ export function classifyPullRequestUrl(rawUrl: string): ClassifiedPullRequest | 
 export function canonicalPullRequestUrl(parsed: ParsedPullRequest): string {
   const authority = parsed.port ? `${parsed.host}:${parsed.port}` : parsed.host
   return `https://${authority}/${parsed.owner}/${parsed.repo}/pull/${parsed.number}`
+}
+
+/** An http(s) URL's host, port and decoded path segments; null for anything else. */
+function readWebAddress(rawUrl: string): { host: string; port: string; segments: string[] } | null {
+  let url: URL
+  try {
+    url = new URL(rawUrl.trim())
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
+  return {
+    host: url.hostname.toLowerCase(),
+    // '' for the protocol's default port, which is exactly when the canonical
+    // URL must not carry one.
+    port: url.port,
+    segments: url.pathname
+      .split('/')
+      .map(decodeSegment)
+      .filter((segment) => segment.length > 0),
+  }
 }
 
 function parsePositiveInt(value: string | undefined): number | null {

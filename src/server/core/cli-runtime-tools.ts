@@ -1,4 +1,4 @@
-import type { McpToolRegistration, McpToolResult } from '../../shared/modules/mcp-tools'
+import { toolSuccess, type McpToolRegistration, type McpToolResult } from '../../shared/modules/mcp-tools'
 import type { StudioCliRuntimes } from './studio-cli-runtimes'
 import { copy } from '../../shared/copy'
 
@@ -54,18 +54,11 @@ export function createCliRuntimeTools(deps: CliRuntimeToolsDeps): McpToolRegistr
       const invalid = firstInvalidOptionalString(args, ['cli'])
       if (invalid) return invalid
       const listed = await deps.listCliRuntimes(optionalString(args.cli) ?? null)
-      return listed.ok ? success({ clis: listed.clis }) : failure(listed.code, listed.message)
+      return listed.ok ? toolSuccess({ clis: listed.clis }) : failure(listed.code, listed.message)
     },
   }
 
   return [cliRuntimeList]
-}
-
-function success(structured: Record<string, unknown>): McpToolResult {
-  return {
-    content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
-    structuredContent: structured,
-  }
 }
 
 function failure(code: string, message: string): McpToolResult {

@@ -14,11 +14,9 @@ import type { MarketplacePluginEntry } from '../../shared/marketplace'
 // The install spends the token. It is one-time, expires, and never leaves
 // this process, so the renderer can carry the decision but never forge it.
 
-export type TrustPin = MarketplaceTrustPin
-
 export type TrustGrant = {
   entryId: string
-  pin: TrustPin
+  pin: MarketplaceTrustPin
   // The entry the disclosure was read from, resolved in main from the app's
   // registry. The install uses this rather than reading the registry again,
   // so a registry refresh between the prompt and the click cannot change what
@@ -26,12 +24,10 @@ export type TrustGrant = {
   entry?: MarketplacePluginEntry
 }
 
-export type IssueTrustTokenInput = TrustGrant
-
 export const TRUST_TOKEN_TTL_MS = 10 * 60 * 1000
 
 export type TrustTokenStore = {
-  issue(input: IssueTrustTokenInput): string
+  issue(input: TrustGrant): string
   // Spends the token: whatever the answer, the token is gone afterwards. A
   // token presented for a different entry than it was issued for is burned
   // too — a mismatch is a caller that should not have had it.
@@ -84,7 +80,7 @@ export function createTrustTokenStore(options: { now?: () => number; ttlMs?: num
 
 // Whether the content an install staged is the content the prompt disclosed:
 // the digests are compared, never where the content came from.
-export function trustPinsMatch(disclosed: TrustPin, staged: TrustPin): boolean {
+export function trustPinsMatch(disclosed: MarketplaceTrustPin, staged: MarketplaceTrustPin): boolean {
   if (disclosed.manifestSha256 !== staged.manifestSha256) return false
   const a = Object.entries(disclosed.componentDigests)
   const b = staged.componentDigests
@@ -96,7 +92,7 @@ export function trustPinsMatch(disclosed: TrustPin, staged: TrustPin): boolean {
 // issued it.
 const processStore = createTrustTokenStore()
 
-export function issueTrustToken(input: IssueTrustTokenInput): string {
+export function issueTrustToken(input: TrustGrant): string {
   return processStore.issue(input)
 }
 

@@ -1,22 +1,21 @@
-import { useCallback, useEffect, useState } from "react";
-import { AppState, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
 
 import {
   chooseHomeMachine,
   readDesktopHomeMachine,
   setDesktopTakesPart,
-  type DesktopHomeMachineAnswer,
 } from "../../api/desktopReads";
-import { studioTargetOf } from "../../api/desktopStudio";
 import type { MobileSession } from "../../api/types";
 import { BottomSheet } from "../../components/BottomSheet";
 import { PrimaryButton } from "../../components/PrimaryButton";
-import { SettingsCard, SettingsRow } from "../../components/SettingsRow";
+import { SettingsCard, SettingsNote, SettingsRow } from "../../components/SettingsRow";
 import { SheetOption } from "../../components/SheetOption";
 import { Toggle } from "../../components/Toggle";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import type { HomeMachineCandidate } from "../../../../packages/studio-protocol/src/public";
+import { useDesktopAnswer } from "./useDesktopAnswer";
 import { copy } from "../../../../src/shared/copy";
 import { hasAnotherHomeMachine, homeMachineLine, homeMachineWaitingLine } from "./homeMachineLogic";
 
@@ -30,25 +29,10 @@ const POLL_MS = 10_000;
 
 export function DesktopHomeMachine({ session }: { session: MobileSession }) {
   const styles = useThemedStyles(createStyles);
-  const [answer, setAnswer] = useState<DesktopHomeMachineAnswer | null>(null);
+  const { target, answer, setAnswer } = useDesktopAnswer(session, readDesktopHomeMachine, POLL_MS);
   const [notice, setNotice] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [picked, setPicked] = useState<HomeMachineCandidate | null>(null);
-  const target = studioTargetOf(session);
-
-  const read = useCallback(async () => {
-    const result = await readDesktopHomeMachine(target);
-    if (result.ok) setAnswer(result.data ?? null);
-  }, [target.baseUrl, target.deviceToken]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    void read();
-    // A phone with the app out of front does not ask: nobody is looking.
-    const timer = setInterval(() => {
-      if (AppState.currentState === "active") void read();
-    }, POLL_MS);
-    return () => clearInterval(timer);
-  }, [read]);
 
   if (!answer) return null;
   const words = copy.phone.settings.desktopHomeMachine;
@@ -118,7 +102,7 @@ export function DesktopHomeMachine({ session }: { session: MobileSession }) {
           />
         ) : null}
       </SettingsCard>
-      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+      {notice ? <SettingsNote centered>{notice}</SettingsNote> : null}
 
       <BottomSheet
         onBack={picked ? () => setPicked(null) : undefined}
@@ -155,11 +139,6 @@ const createStyles = ({ colors }: Theme) =>
     section: {
       gap: space.sm,
       paddingTop: space.lg,
-    },
-    notice: {
-      ...typography.meta,
-      color: colors.textMuted,
-      textAlign: "center",
     },
     what: {
       ...typography.body,

@@ -6,7 +6,6 @@ import {
   contributionWords,
   fromHiddenCatalogue,
   installState,
-  listingCategories,
   listingMatches,
   shownListings,
 } from './extensionCatalogueModel'
@@ -25,12 +24,10 @@ const listing = {
   label: 'Community · acme',
 }
 
-test('search matches every word, and a category narrows', () => {
-  expect(listingMatches(listing, 'notes chats', null)).toBe(true)
-  expect(listingMatches(listing, 'notes deploy', null)).toBe(false)
-  expect(listingMatches(listing, '', 'writing')).toBe(true)
-  expect(listingMatches(listing, '', 'themes')).toBe(false)
-  expect(listingCategories([listing, { ...listing, categories: ['writing'] }])).toEqual(['writing', 'productivity'])
+test('search matches every word', () => {
+  expect(listingMatches(listing, 'notes chats')).toBe(true)
+  expect(listingMatches(listing, 'notes deploy')).toBe(false)
+  expect(listingMatches(listing, 'writing')).toBe(true)
 })
 
 test('the page offers install, update, or says why not', () => {
@@ -48,16 +45,12 @@ test('the page offers install, update, or says why not', () => {
   expect(installState({ ...listing, killed: { reason: 'x' } }).kind).toBe('blocked')
 })
 
-test('categories spelled several ways fold into one, for the chips and the filter', () => {
+test('categories spelled several ways fold into one, for the chips and the search', () => {
   const syntax = { ...listing, id: 'acme.gleam', categories: ['syntax'] }
-  const languages = { ...listing, id: 'acme.zig', categories: ['languages', 'syntaxes'] }
-  expect(listingCategories([syntax, languages, listing])).toEqual(['languages', 'productivity', 'writing'])
-  expect(listingMatches(syntax, '', 'languages')).toBe(true)
-  expect(listingMatches(languages, '', 'syntax')).toBe(true)
-  expect(listingMatches(listing, '', 'languages')).toBe(false)
+  expect(['syntax', 'syntaxes', 'languages'].map(categoryOf)).toEqual(['languages', 'languages', 'languages'])
   expect(categoryWords('languages')).toBe('Code languages')
   expect(categoryWords('music-tools')).toBe('Music tools')
-  expect(listingMatches(syntax, 'code languages', null)).toBe(true)
+  expect(listingMatches(syntax, 'code languages')).toBe(true)
 })
 
 test('a slug that names an object member is a category like any other', () => {
@@ -68,8 +61,7 @@ test('a slug that names an object member is a category like any other', () => {
   }
   expect(categoryWords('constructor')).toBe('Constructor')
   const odd = { ...listing, categories: ['constructor'] }
-  expect(listingCategories([odd])).toEqual(['constructor'])
-  expect(listingMatches(odd, 'constructor', 'constructor')).toBe(true)
+  expect(listingMatches(odd, 'constructor')).toBe(true)
 })
 
 test('the list shows each catalogue that the filter keeps, one row for each extension, and nothing installed', () => {

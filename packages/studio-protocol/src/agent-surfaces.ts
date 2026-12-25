@@ -1,3 +1,4 @@
+import { id } from './checks.js'
 import {
   studioParams,
   studioParamsRefused as refuse,
@@ -65,8 +66,6 @@ export type StudioAgentSurfacePress = {
 /** What `agentSurfaces.surface` pushes: an envelope or a sentence, as for a panel, and the surface's state. */
 export type StudioAgentSurfacePush = StudioSurfacePush | ({ type: 'state' } & StudioAgentSurfaceState)
 
-/** The longest surface id: the agent's own name for the surface. */
-export const STUDIO_AGENT_SURFACE_ID_MAX = 64
 const SURFACE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u
 
 /** Whether a value is a surface id that an agent may give. */
@@ -86,14 +85,10 @@ export type StudioAgentSurfacesMethodMap = {
   }
 }
 
-export type StudioAgentSurfacesMethod = keyof StudioAgentSurfacesMethodMap
-
 export type StudioAgentSurfacesTopicMap = {
   /** One surface that a chat's agent drew, while subscribed. */
   'agentSurfaces.surface': { params: StudioAgentSurfaceRef; payload: StudioAgentSurfacePush; stream: 'push' }
 }
-
-const id = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 200
 
 export const STUDIO_AGENT_SURFACES_METHODS: StudioMethodTable<StudioAgentSurfacesMethodMap> = {
   'agentSurfaces.act': {

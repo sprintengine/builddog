@@ -17,6 +17,7 @@ import { LiveElapsed } from './liveElapsed'
 import { formatStepDuration } from './stepDuration'
 import { formatResumeClock } from './usageLimitResume'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 
 // The sub-agents Studio started for a chat, as anything beside that chat reads
 // them. A sub-agent is a chat of its own that belongs to this one
@@ -226,7 +227,7 @@ export function useAnswerSubagentRequest(sessionId: string | undefined): {
         if (!result.ok) setRefusal(result.message)
         return result.ok
       } catch (error) {
-        setRefusal(error instanceof Error ? error.message : copy.panels.agentChat.chatSubagents.couldNotRecordTheAnswer)
+        setRefusal(errorMessage(error, copy.panels.agentChat.chatSubagents.couldNotRecordTheAnswer))
         return false
       } finally {
         setResponding(false)

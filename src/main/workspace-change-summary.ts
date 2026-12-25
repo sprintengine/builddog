@@ -2,13 +2,11 @@ import { readFile } from 'fs/promises'
 import { join } from 'path'
 
 import {
-  countFileStatuses,
-  diffFlags,
-  parseNameStatusZ,
-  parseNumstatZ,
+  diffWorkingTreeFrom,
   readBranchSpan,
-  scopeOfSpan,
+  scopeOfFacts,
   type BranchSpan,
+  type BranchSpanStat,
 } from './git-branch-span'
 import { getGitRowSummary } from './git-status'
 import { runGitCommand } from './git-utils'
@@ -77,7 +75,7 @@ export function summaryFromSpan(span: BranchSpan | null, untracked: readonly str
     changedFiles: span.stat.changedFiles + added,
     // The shared rule, not a local copy — the step strip renders the same span
     // and must say the same thing about it.
-    scope: scopeOfSpan(span),
+    scope: scopeOfFacts(span),
     // Absent rather than zeros when the status pass failed: the line draws
     // nothing for a breakdown it does not have, and must not be told the branch
     // touched no files when it merely could not be asked.
@@ -100,11 +98,16 @@ async function readCheckoutSummary(checkoutPath: string): Promise<WorkspaceChang
   // for an uncommitted reading that cannot exist either.
   if (!span) return summaryFromSpan(span)
 
-  // ONE listing, read beside the uncommitted diff rather than after it, and
+  // ONE listing, started beside the uncommitted diff rather than after it, and
   // shared by both readings: the span counts these files as added, and the
   // uncommitted reading counts them AND reads their lines.
   const listing = listUntracked(checkoutPath)
-  const uncommitted = await readUncommitted(checkoutPath, listing)
+  // A span that starts at HEAD (on the trunk, detached, level with the base) IS
+  // the uncommitted diff; only a branch with commits of its own needs a second.
+  // An unborn HEAD has none: a branch with no commit at all cannot have landed.
+  const startsAtHead = span.readable && !span.aheadOfBase
+  const tracked = !span.hasHead ? null : startsAtHead ? span.stat : await diffWorkingTreeFrom(checkoutPath, 'HEAD')
+  const uncommitted = tracked && (await readUncommitted(checkoutPath, tracked, listing))
   const base = span.readable ? summaryFromSpan(span, (await listing) ?? []) : await folderFallback(checkoutPath, span)
   // Absent, never zeros: a reading we could not take must not tell the line
   // "nothing is uncommitted here", which for a landed branch is the whole
@@ -167,65 +170,18 @@ async function listUntracked(cwd: string): Promise<string[] | null> {
  *
  * **Why this is not `diffBranchSelection(cwd, { kind: 'uncommitted' })`**, which
  * produces exactly this shape and is the reading the changed-files panel draws:
- * that path re-runs `readBranchFacts` — the whole trunk-resolution chain, on the
- * order of twenty git spawns — for one fact (is HEAD unborn?) that this caller
- * does not need. `readBranchFacts` exists precisely because paying for a span to
- * get facts was measured as ~137ms of waste per refresh; paying for facts to get
- * a diff is the same mistake mirrored. What IS reused is `parseNumstatZ`, the
- * one tested `-z` framing (a rename emits three NUL-terminated fields, not one),
- * so the two readings cannot disagree about what a diff says.
- *
- * `getGitRowSummary` was the other candidate and does not fit: it reports no
- * `changedFiles`, no untracked files, and re-reads the branch name we already
- * have.
- *
- * Three cheap git calls in flight together — the numstat and the name-status
- * halves of ONE diff, and the untracked listing the span reading shares — and a
- * fourth only when there is untracked work to place; all inside
- * `readCheckoutSummary`, so the per-checkout share still means ten rows on one
- * checkout cost one reading between them.
- *
- * Null means unreadable — a bare repo, an unborn HEAD, a locked index — and the
- * caller leaves the field ABSENT rather than reporting zeros.
+ * that path re-runs `readBranchFacts`, which this caller already has.
  */
 async function readUncommitted(
   cwd: string,
-  /**
-   * The untracked listing, handed over as a PROMISE so it overlaps the two diffs
-   * below instead of following them — and so one listing serves both this
-   * reading and the span's.
-   */
+  tracked: BranchSpanStat,
   untracked: Promise<string[] | null>,
-): Promise<UncommittedReading | null> {
-  // Literally the span's own flags (`diffFlags`), not a copy of them:
-  // `--no-relative` because a workspace can be opened on a SUBDIRECTORY of its
-  // repo, where the user's `diff.relative=true` would both under-count and hand
-  // back paths that no other surface here agrees with, and `--find-renames` so a
-  // moved file is one `updated` rather than a removed plus an added.
-  const [diff, nameStatus] = await Promise.all([
-    runGitCommand(cwd, [...diffFlags('--numstat'), 'HEAD', '--']),
-    // The status half of the same diff, asked beside it rather than after it:
-    // two spawns that overlap cost one spawn's latency.
-    runGitCommand(cwd, [...diffFlags('--name-status'), 'HEAD', '--']),
-  ])
-  // Includes the unborn HEAD, where `git diff HEAD` has nothing to resolve. The
-  // span already reports that repo's staged work against the empty tree, and a
-  // branch with no commit at all cannot have landed, so the field is simply
-  // absent there rather than costing a second resolution to fake.
-  if (!diff.ok) return null
-
-  const tracked = parseNumstatZ(diff.stdout)
+): Promise<UncommittedReading> {
   const reading: UncommittedReading = {
     additions: tracked.additions,
     deletions: tracked.deletions,
     changedFiles: tracked.changedFiles,
-  }
-  // Driven by the numstat file list, so the breakdown sums to `changedFiles`
-  // whatever the status pass says — including a file that is staged-deleted AND
-  // back on disk untracked, which git reports once as `D` and which the
-  // untracked listing below then skips.
-  if (nameStatus.ok) {
-    reading.files = countFileStatuses(tracked.files, parseNameStatusZ(nameStatus.stdout))
+    ...(tracked.counts ? { files: { ...tracked.counts } } : {}),
   }
 
   const listed = await untracked

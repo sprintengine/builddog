@@ -18,13 +18,10 @@ import { CONNECTION_QUIET_MS, useLasting } from '../../../hooks/useLasting'
 import { ComposerTrayRow } from './composerTray'
 import { copy } from '../../../../../shared/copy'
 
-/** How long a dropped connection goes unmentioned, so a short drop does not flicker a row. */
-export const STUDIO_RECONNECT_GRACE_MS = CONNECTION_QUIET_MS
-
 const noWatch = () => () => undefined
 
 /** The window's connection to Studio, or null for a page that reaches no Studio (a test's bare api). */
-export function useWindowStudioConnection(): WindowStudioState | null {
+function useWindowStudioConnection(): WindowStudioState | null {
   const api =
     typeof window !== 'undefined' && typeof window.api?.studioWindowTicket === 'function'
       ? (window.api as object)
@@ -52,7 +49,7 @@ export function studioConnectionWords(state: WindowStudioState | null): string |
 }
 
 export const StudioConnectionNotice = React.memo(function StudioConnectionNotice({
-  graceMs = STUDIO_RECONNECT_GRACE_MS,
+  graceMs = CONNECTION_QUIET_MS,
   environment = null,
 }: {
   graceMs?: number

@@ -90,7 +90,7 @@ export type SubagentFamily = {
   loadEarlier(): void
 }
 
-const NO_FAMILY: SubagentFamily = {
+export const NO_FAMILY: SubagentFamily = {
   parent: null,
   lane: null,
   children: [],
@@ -98,7 +98,6 @@ const NO_FAMILY: SubagentFamily = {
   loadingEarlier: false,
   loadEarlier: () => undefined,
 }
-const NO_NAMED: readonly StudioSubagent[] = []
 const LANE_REFRESH_MS = 400
 const isEmpty = (events: readonly unknown[]): boolean => events.length === 0
 
@@ -281,7 +280,7 @@ function FamilyReader({
   const hereChats = useStudioSubagents(workspaceId, viewedAgentId)
   const named = viewed.remote?.agentId === viewedAgentId ? viewed.remote.subagents : undefined
   const chats = useMemo(
-    () => (viewed.remote ? studioSubagentsOf(named ?? NO_NAMED_ROWS) : hereChats),
+    () => (viewed.remote ? studioSubagentsOf(named ?? []) : hereChats),
     [viewed.remote, named, hereChats],
   )
   const rootBinding = root?.binding ?? viewed.binding
@@ -305,7 +304,7 @@ function FamilyReader({
         nameOfChat: (agentId) =>
           chats.find((chat) => chat.id === agentId)?.name ??
           rootSubagents?.find((row) => row.agentId === agentId)?.title,
-        chats: views.at(-1)?.kind === 'lane' ? NO_NAMED : chats,
+        chats,
         entries,
         push: (view) => pushSubagentView(workspaceId, rootAgentId, view),
         pop: () => popSubagentView(workspaceId, rootAgentId),
@@ -387,8 +386,6 @@ function useFamilyStops(
   }, [operate, remote, transport, workspaceId])
   return { stopLane, stopChat }
 }
-
-const NO_NAMED_ROWS: readonly never[] = []
 
 /**
  * The family of the chat being viewed in a tab, for what is drawn beside it,

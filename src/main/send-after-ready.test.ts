@@ -9,7 +9,11 @@ import { planAgentLaunch, renderAgentLaunchArgv, type AgentLaunchRenderInput } f
 import { LAUNCH_ARG_BUDGETS } from './launch-arg-budget'
 import { createPluginRegistry } from './plugin-registry'
 import { __resetPluginRegistryForTest, __setPluginRegistryForTest } from './plugin-registry-instance'
-import { buildNativeAgentLaunchPowerShellScript, getShellLaunchConfig } from './terminal-launch'
+import {
+  buildNativeAgentLaunchPowerShellScript,
+  getShellLaunchConfig,
+  type AgentLaunchConfigInput,
+} from './terminal-launch'
 import { installElectronPlatformOver } from '../../tests/electron-platform'
 
 vi.mock('electron', () => import('../../tests/stubs/electron'))
@@ -111,26 +115,17 @@ test("Kimi Code's typed launch turns its startup update prompt off, and only tha
   assert.deepEqual(renderAgentLaunchArgv({ cli: 'kimi-code', sessionId: 's', initialPrompt: PROMPT }).env, {})
 })
 
-function launch(cli: AgentCli, prompt: string | undefined, target?: Parameters<typeof getShellLaunchConfig>[14]) {
+function launch(cli: AgentCli, prompt: string | undefined, target?: AgentLaunchConfigInput['launchHost']) {
   const cwd = join(temp, `workspace-${cli}`)
   mkdirSync(cwd, { recursive: true })
-  return getShellLaunchConfig(
+  return getShellLaunchConfig({
     cwd,
-    `sid-${cli}`,
-    false,
+    sessionId: `sid-${cli}`,
     cli,
-    prompt,
-    { [cli]: { command: cli === 'kimi-code' ? 'kimi' : cli } },
-    'none',
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    target,
-  )
+    initialPrompt: prompt,
+    cliRuntimes: { [cli]: { command: cli === 'kimi-code' ? 'kimi' : cli } },
+    launchHost: target,
+  })
 }
 
 const CLI_EXITED = 'builddog-cli-exited'
@@ -178,35 +173,30 @@ test('a WSL Kimi Code launch does the same inside the distribution', () => {
 })
 
 test('a native Windows Kimi Code launch does the same in its PowerShell script', () => {
-  let delivery: unknown
-  const script = buildNativeAgentLaunchPowerShellScript(
-    'kimi-code',
-    'sid',
-    false,
+  const { script, promptDelivery } = buildNativeAgentLaunchPowerShellScript(
+    { cli: 'kimi-code', sessionId: 'sid', initialPrompt: PROMPT, cliRuntime: { command: '' } },
     'C:\\Users\\dev\\repo',
-    PROMPT,
-    { command: '' },
-    'none',
-    undefined,
-    undefined,
-    {},
-    [],
-    undefined,
     { budget: WINDOWS, log: () => {} },
-    (planned) => {
-      delivery = planned.promptDelivery
-    },
   )
-  assert.deepEqual(delivery, { kind: 'input', text: PROMPT })
+  assert.deepEqual(promptDelivery, { kind: 'input', text: PROMPT })
   assert.ok(!script.includes('expected 2'))
   const envAt = script.indexOf("$env:KIMI_CODE_NO_AUTO_UPDATE = '1'")
   const clearAt = script.indexOf('Remove-Item Env:KIMI_CODE_NO_AUTO_UPDATE')
   const sentinelAt = script.indexOf(CLI_EXITED)
   assert.ok(envAt > 0 && clearAt > envAt && sentinelAt > clearAt, script)
 
-  const resumed = buildNativeAgentLaunchPowerShellScript('kimi-code', 'sid', true, 'C:\\Users\\dev\\repo', PROMPT, {
-    command: '',
-  })
+  const { script: resumed } = buildNativeAgentLaunchPowerShellScript(
+    {
+      cli: 'kimi-code',
+      sessionId: 'sid',
+      resume: true,
+      initialPrompt: PROMPT,
+      cliRuntime: {
+        command: '',
+      },
+    },
+    'C:\\Users\\dev\\repo',
+  )
   assert.ok(!resumed.includes(CLI_EXITED), 'a resume types nothing')
   assert.ok(!resumed.includes('KIMI_CODE_NO_AUTO_UPDATE'))
 })

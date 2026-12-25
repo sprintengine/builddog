@@ -11,16 +11,24 @@ import type { CliRuntimeSettings } from '../../shared/electron-api'
 import { executionHostLabel, LOCAL_HOST_ID, type ExecutionHostSummary } from '../../shared/execution-host'
 import { detectCliBatch } from '../cli-runtime-install'
 import { runSpawnDescriptor } from '../process-run'
-import {
-  killCliSessionSurvivors,
-  probeSubtreesForLiveWork,
-  type SubtreeLiveReason,
-  type SubtreeProbeDeps,
-} from '../terminal-subtree-probe'
+import { killCliSessionSurvivors, probeSubtreesForLiveWork, type SubtreeLiveReason } from '../terminal-subtree-probe'
 import type { ExecutionHost, HostProcessRef } from './execution-host'
 
+/** What a probe by root pid found, by session; a session whose pid it could not read is left out. */
+export async function bySession(
+  refs: readonly HostProcessRef[],
+  probe: (rootPids: number[]) => Promise<Map<number, SubtreeLiveReason | null>>,
+): Promise<Map<string, SubtreeLiveReason | null>> {
+  const verdicts = await probe(refs.map((ref) => ref.rootPid))
+  const result = new Map<string, SubtreeLiveReason | null>()
+  for (const ref of refs) {
+    if (verdicts.has(ref.rootPid)) result.set(ref.sessionId, verdicts.get(ref.rootPid) ?? null)
+  }
+  return result
+}
+
 /** The CLI runtime with only what a launch reads: this machine's command, and the models. */
-export function localCliRuntime(runtime: Partial<CliRuntimeSettings> | undefined): CliRuntimeSettings {
+function localCliRuntime(runtime: Partial<CliRuntimeSettings> | undefined): CliRuntimeSettings {
   return {
     command: typeof runtime?.command === 'string' ? runtime.command.trim() : '',
     ...(runtime?.models ? { models: runtime.models } : {}),
@@ -28,17 +36,22 @@ export function localCliRuntime(runtime: Partial<CliRuntimeSettings> | undefined
 }
 
 export function createPosixLocalHost(platform: NodeJS.Platform = process.platform): ExecutionHost {
+  return createLocalHost('posix', platform)
+}
+
+/** This computer as a host. What Windows does its own way, `createWindowsHost` replaces. */
+export function createLocalHost(kind: 'posix' | 'windows', platform: NodeJS.Platform): ExecutionHost {
   const summary: ExecutionHostSummary = {
     id: LOCAL_HOST_ID,
-    kind: 'posix',
+    kind,
     label: executionHostLabel(LOCAL_HOST_ID, platform),
-    pathStyle: 'posix',
+    pathStyle: kind,
     state: 'ready',
   }
   return {
     id: LOCAL_HOST_ID,
-    kind: 'posix',
-    pathStyle: 'posix',
+    kind,
+    pathStyle: kind,
     summary: () => summary,
     toHostPath: (nativePath) => nativePath,
     toNativePath: (hostPath) => hostPath,
@@ -50,21 +63,11 @@ export function createPosixLocalHost(platform: NodeJS.Platform = process.platfor
     retainSession: () => undefined,
     releaseSession: () => undefined,
     agentIntegration: () => null,
-    launchTarget: () => ({ kind: 'posix' }),
+    launchTarget: () => ({ kind }),
     cliRuntime: (_cli, runtime) => localCliRuntime(runtime),
-    async probeSubtrees(refs: readonly HostProcessRef[], deps?: SubtreeProbeDeps) {
-      const verdicts = await probeSubtreesForLiveWork(
-        refs.map((ref) => ref.rootPid),
-        { platform, ...deps },
-      )
-      const result = new Map<string, SubtreeLiveReason | null>()
-      for (const ref of refs) {
-        if (verdicts.has(ref.rootPid)) result.set(ref.sessionId, verdicts.get(ref.rootPid) ?? null)
-      }
-      return result
-    },
+    probeSubtrees: (refs, deps) => bySession(refs, (pids) => probeSubtreesForLiveWork(pids, { platform, ...deps })),
     killSessionSurvivors: (cliSessionId) =>
-      killCliSessionSurvivors(cliSessionId, { platform, host: { pathStyle: 'posix' } }),
+      killCliSessionSurvivors(cliSessionId, { platform, host: { pathStyle: kind } }),
     detectClis: (requests, options = {}) =>
       detectCliBatch(
         requests.map(({ cli, runtime }) => ({ cli, runtime: localCliRuntime(runtime) })),

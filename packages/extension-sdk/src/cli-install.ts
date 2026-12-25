@@ -5,13 +5,12 @@
 // (`approval_required`) saying so; an update that asks for more is held for
 // their review there, and the version installed keeps running.
 
-import { isAbsolute, resolve } from 'node:path'
+import { resolve } from 'node:path'
 
 import { CliError, type Output } from './cli-output.js'
-import { connectBuildDog, type BuildDogTools } from './cli-studio.js'
+import { WAITING_WORDS, withStudio, type Approval } from './cli-studio.js'
 import { readExtensionInstallSource } from './install-source.js'
 
-type Approval = { state: string; fingerprint?: string; growth?: string[] }
 type UpdateRow = {
   key: string
   from: string
@@ -23,17 +22,6 @@ type UpdateRow = {
   /** How long a `held_back` release still waits, in milliseconds. */
   heldBackMs?: number
 }
-
-async function withStudio<T>(dataDir: string | undefined, work: (studio: BuildDogTools) => Promise<T>): Promise<T> {
-  const studio = await connectBuildDog(dataDir ? { dataDir } : {})
-  try {
-    return await work(studio)
-  } finally {
-    studio.close()
-  }
-}
-
-const WAITING_WORDS = 'waiting for approval in BuildDog'
 
 export async function installExtension(
   output: Output,
@@ -142,7 +130,6 @@ export async function openExtension(
 ) {
   if (options.panel && options.editor) throw new CliError('invalid_argument', 'Name --panel or --editor, not both.')
   const editor = options.editor ? resolve(options.editor) : undefined
-  if (editor !== undefined && !isAbsolute(editor)) throw new CliError('invalid_argument', '--editor is a file.')
   const answer = await withStudio(options.dataDir, (studio) =>
     studio.call('extension.open', {
       moduleId: key,

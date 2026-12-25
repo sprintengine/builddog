@@ -8,6 +8,7 @@
 // compare. Pure (no Node or DOM APIs).
 
 import type { CapabilityManifest, CapabilityPermission, ModuleFileDigests, ModuleSignature } from './index.js'
+import { isRecord } from './values.js'
 
 export type PermissionValidationIssue = { path: string; message: string }
 
@@ -45,10 +46,6 @@ export type ThirdPartyManifestResult =
   { ok: true; manifest: CapabilityManifest } | { ok: false; issues: ThirdPartyManifestIssue[] }
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 // A path that stays inside the manifest root: relative, no traversal, no NUL.
 export function isSafeManifestRelativePath(value: unknown): value is string {
@@ -130,7 +127,7 @@ function isBase64(value: unknown): value is string {
 
 function validateSignature(value: unknown, issues: ThirdPartyManifestIssue[]): ModuleSignature | undefined {
   if (value === undefined) return undefined
-  if (!isObject(value)) {
+  if (!isRecord(value)) {
     issues.push({ path: 'signature', message: 'signature must be an object.' })
     return undefined
   }
@@ -151,7 +148,7 @@ function validateSignature(value: unknown, issues: ThirdPartyManifestIssue[]): M
 
 export function validateBundleBaseManifest(value: unknown): ThirdPartyManifestResult {
   const issues: ThirdPartyManifestIssue[] = []
-  if (!isObject(value)) {
+  if (!isRecord(value)) {
     return { ok: false, issues: [{ path: '', message: 'The manifest must be a JSON object.' }] }
   }
 

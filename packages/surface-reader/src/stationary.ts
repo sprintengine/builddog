@@ -18,9 +18,15 @@ import type { ComponentChild, ComponentNode, UnsupportedNode } from '../../exten
 /** How long a control stands still before a press on it counts. */
 export const COMPONENT_SETTLE_MS = 500
 
-/** The controls whose press may grant a gesture, and Markdown, whose links open only once it is still. */
-// not-copy: these are component type names that code compares, not words.
-const TRACKED: ReadonlySet<string> = new Set(['Button', 'IconButton', 'ListItem', 'Link', 'Markdown', 'MenuItem'])
+/** The controls that a person aims at and presses, each with the prop of its press: the presses that may grant a gesture. */
+export const GESTURE_PRESSES: ReadonlyMap<string, string> = new Map([
+  ['Button', 'onPress'],
+  ['IconButton', 'onPress'],
+  ['ListItem', 'onPress'],
+  ['Link', 'onPress'],
+  // Drawn only while its menu is open, so it stands still from the moment the menu opens.
+  ['MenuItem', 'onSelect'],
+])
 
 /**
  * Past this, a control's content is not kept to compare: every render of it
@@ -37,21 +43,14 @@ export const componentGestureId = {
   markdown: (content: string): string => `md:${content}`,
 }
 
-function callbackOf(node: ComponentNode): string | null {
-  // A menu item's press is its `onSelect`. It is drawn only while its menu is
-  // open, so it stands still from the moment the menu opens.
-  const handler = (node.type === 'MenuItem' ? node.props.onSelect : node.props.onPress) as
-    { $callback?: unknown } | undefined
-  return typeof handler?.$callback === 'string' ? handler.$callback : null
-}
-
 /** The id the view tracks a node under; null for a node that never grants. */
 export function componentGestureIdOf(node: ComponentNode): string | null {
-  if (!TRACKED.has(node.type)) return null
-  if (node.type === 'Link' && typeof node.props.href === 'string') return componentGestureId.href(node.props.href)
+  // Markdown's links open only once it is still.
   if (node.type === 'Markdown') return componentGestureId.markdown(String(node.props.content ?? ''))
-  const callback = callbackOf(node)
-  return callback === null ? null : componentGestureId.callback(callback)
+  if (node.type === 'Link' && typeof node.props.href === 'string') return componentGestureId.href(node.props.href)
+  const press = GESTURE_PRESSES.get(node.type)
+  const handler = press === undefined ? undefined : (node.props[press] as { $callback?: unknown } | undefined)
+  return typeof handler?.$callback === 'string' ? componentGestureId.callback(handler.$callback) : null
 }
 
 // A value, canonically: object keys in order, so equal content always reads

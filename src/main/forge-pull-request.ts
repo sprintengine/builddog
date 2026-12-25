@@ -28,6 +28,7 @@ import { pullRequestNoun, type ForgeRemote } from '../shared/git/pull-request-cr
 import { isRecord } from '../shared/records'
 import { parseJsonDocument } from './github/branch-pull-request'
 import { sharedHostCliRunner, type GhResult, type GhRunner } from './github/gh'
+import { lastLines } from './last-lines'
 import { copy } from '../shared/copy'
 
 /** The forges driven here, and the CLI each is driven through. */
@@ -481,11 +482,5 @@ function giteaRow(row: unknown, branch: string): ForgeBranchRequest | null {
 
 /** Where a CLI says why it failed: its last lines, or its exit code when it said nothing. */
 function failureDetail(result: GhResult, cli: ForgeCli): string {
-  const text = (result.stderr || result.stdout)
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .slice(-3)
-    .join(' ')
-  return text || copy.main.forgePullRequest.cliExited(cli, result.code)
+  return lastLines(result.stderr || result.stdout) || copy.main.forgePullRequest.cliExited(cli, result.code)
 }

@@ -8,7 +8,7 @@ import {
   type StudioClient,
   type StudioWebSocketConstructor,
 } from '../../../../packages/client-runtime/src/public'
-import { requestTailnetJson, type TailnetEndpoint } from './tailnet-remote-client'
+import { formatTailnetEndpoint, requestTailnetJson, type TailnetEndpoint } from './tailnet-remote-client'
 import { CARRIED_TICKET_TIMEOUT_MS, TAILNET_WS_TICKET_PATH, tailnetEnvironmentStudioPath } from './tailnet-routes'
 import { copy } from '../../../shared/copy'
 
@@ -83,9 +83,8 @@ export async function peerStudioTicket(
   // A desktop from before carried sockets ignores the container and answers with its own path.
   if (environmentId !== undefined && body.studioPath !== tailnetEnvironmentStudioPath(environmentId))
     throw new StudioError('outdated', peerStudioOutdated(target.machineName))
-  const host = target.endpoint.host.includes(':') ? `[${target.endpoint.host}]` : target.endpoint.host
   return {
-    url: `ws://${host}:${target.endpoint.port}${body.studioPath}?ticket=${encodeURIComponent(body.ticket)}`,
+    url: `ws://${formatTailnetEndpoint(target.endpoint)}${body.studioPath}?ticket=${encodeURIComponent(body.ticket)}`,
     token: body.ticket,
   }
 }
@@ -100,10 +99,9 @@ type Held = {
   opening: Promise<StudioClient>
   idle: ReturnType<typeof setTimeout> | null
   asking: number
-  /** Holds that keep the connection open past its idle close: a board followed there. */
 }
 
-/** A paired machine's connection kept open for a stream that lives longer than one ask. */
+/** The connections to paired machines' Studios, one each, closed after a while with nothing asked. */
 export type PeerStudios = {
   /**
    * Ask a paired machine's Studio something, on its connection: opened now if

@@ -11,10 +11,10 @@ import {
 import {
   isPersonPreference,
   readPersonPreferences,
-  stableJson,
   writePersonPreferences,
   type PreferenceSources,
 } from './person-preferences'
+import { stableJson } from './stable-json'
 import { DESKTOP_LAUNCH_FIELDS } from './person-settings'
 import { normalizeTextGenerationSettings } from './text-generation/contract'
 import { normalizeSettledChatsSettings } from './workspace-settlement'

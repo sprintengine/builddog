@@ -4,7 +4,6 @@ import {
   ChipButton,
   Popover,
   Tooltip,
-  roveMenuFocus,
   setCliPermissionPreset,
   useCliPermissionMode,
   useCliPermissionPreset,
@@ -28,113 +27,7 @@ import {
 } from '../../../../../shared/conversation-harness'
 import { copy as appCopy } from '../../../../../shared/copy'
 
-// The model picker's footer controls — the row of trailing settings a spawn
-// surface hands `CliModelPopoverSurface` through its `footer` slot.
-//
-// One trigger implementation, so ⋯ and Permissions cannot drift into two chips
-// that merely resemble each other. It lives here rather than inside
-// any one host because two surfaces open the picker: the New chat launch
-// surface and the spawn picker.
-
-/**
- * A footer chip that opens a menu. `children` receives a `close` so a row can
- * dismiss the menu it was chosen from.
- *
- * `bodyClassName` / `onOpenAutoFocus` exist for the permissions menu, whose
- * rows are wider than a plain value list and land focus on the checked row;
- * everything else takes the compact defaults.
- */
-export function FooterMenu({
-  menuId,
-  ariaLabel,
-  heading,
-  label,
-  tone,
-  placement,
-  tooltip,
-  chevron,
-  surfaceClassName,
-  bodyClassName,
-  onOpenAutoFocus,
-  children,
-}: {
-  ariaLabel: string
-  heading?: string
-  label: React.ReactNode
-  tone: 'quiet' | 'accent' | 'warn'
-  placement: 'top-start' | 'top-end'
-  tooltip?: string
-  /** Draw the dropdown caret. For a chip that carries a VALUE and opens a menu
-   *  of values — it has to read as the same kind of control as the effort
-   *  selector it now sits beside. A chip that is an action (⋯) takes none. */
-  chevron?: boolean
-  surfaceClassName?: string
-  bodyClassName?: string
-  onOpenAutoFocus?: (surface: HTMLElement) => void
-  children: (close: () => void) => React.ReactNode
-  /** A name on the trigger, for a shortcut that presses it (`pressPermissionMenu`). */
-  menuId?: string
-}): JSX.Element {
-  const [open, setOpen] = React.useState(false)
-  const surfaceRef = React.useRef<HTMLDivElement | null>(null)
-  return (
-    <Popover
-      open={open}
-      onOpenChange={setOpen}
-      ariaLabel={ariaLabel}
-      popupRole="menu"
-      placement={placement}
-      surfaceClassName={surfaceClassName ?? MENU_LIST_CLASS}
-      {...(onOpenAutoFocus ? { onOpenAutoFocus } : {})}
-      renderTrigger={({ ref, triggerProps, togglePopover }) => {
-        // The tooltip wraps the BUTTON, never the Popover: it attaches its
-        // handlers by cloning its child, and a component that does not forward
-        // them swallows the tooltip silently.
-        const button = (
-          // The kit's chip. The two tinted tones travel as `tint` — the
-          // prop that paints an ink and a 12%-of-the-same ground, which is
-          // exactly what `--tone-warn/12` and `--accent-primary-soft` were —
-          // rather than as a className, so there is no second `bg-` for a
-          // stylesheet to choose between. `quiet` takes the default subtle
-          // tone and its `--bg-hover` lift.
-          <ChipButton
-            ref={ref}
-            variant="raised"
-            tint={tone === 'warn' ? 'var(--tone-warn)' : tone === 'accent' ? 'var(--accent-primary)' : undefined}
-            aria-label={ariaLabel}
-            onClick={togglePopover}
-            className="shrink-0"
-            {...(menuId ? { 'data-footer-menu': menuId } : {})}
-            {...triggerProps}
-          >
-            {label}
-            {chevron ? <ChevronDownIcon className="size-icon-xs shrink-0 text-[color:var(--text-disabled)]" /> : null}
-          </ChipButton>
-        )
-        return tooltip ? (
-          <Tooltip content={tooltip} placement="top">
-            {button}
-          </Tooltip>
-        ) : (
-          button
-        )
-      }}
-    >
-      <div
-        ref={surfaceRef}
-        className={bodyClassName ?? 'min-w-[168px]'}
-        // The preset rows own their own keyboard contract; the compact bodies
-        // borrow the shared menu rove.
-        {...(onOpenAutoFocus
-          ? {}
-          : { onKeyDown: (event: React.KeyboardEvent) => roveMenuFocus(event, surfaceRef.current) })}
-      >
-        {heading ? <p className={MENU_GROUP_LABEL_CLASS}>{heading}</p> : null}
-        {children(() => setOpen(false))}
-      </div>
-    </Popover>
-  )
-}
+// The permission choice of the launch surface's model picker, and of a running chat.
 
 // The accessible name carries the mode's full name: "Permissions: Bypass
 // permissions" says which safeguard is off.
@@ -249,7 +142,7 @@ export function useLaunchPermissionRefusals(
     return Object.fromEntries(
       (['none', 'manual', 'auto', 'bypass'] as const)
         .filter((preset) => !declared.includes(preset))
-        .map((preset) => [preset, `${entry.displayName} has no setting for this in a terminal.`]),
+        .map((preset) => [preset, appCopy.workspace.agentComposer.spawnFooter.noTerminalSetting(entry.displayName)]),
     )
   }, [cli, entry, launch])
 }
@@ -324,34 +217,57 @@ export function PermissionFooter({
   /** Which side the menu opens on: the end of a trailing row, the start of a leading one. */
   placement?: 'top-start' | 'top-end'
 }): JSX.Element {
+  const [open, setOpen] = React.useState(false)
+  const ariaLabel = permissionAccessibleName(options, preset, mode)
+  const refused = disabledReasons?.[preset]
   return (
-    <FooterMenu
-      menuId={PERMISSION_MENU_ID}
-      ariaLabel={permissionAccessibleName(options, preset, mode)}
-      heading={appCopy.workspace.agentComposer.spawnFooter.permissions}
-      label={
-        <>
-          <PresetGlyph preset={preset} mode={selectedPermissionOption(options, preset, mode)?.mode} />
-          {/* The chip names the mode, not the sentence behind it — the surface
-              carries no explanatory copy (owner, 2026-08-04). */}
-          {agentPermissionChipLabel(options, preset, mode)}
-        </>
-      }
-      // Bypass is WARN, not danger: `danger` is the error tone, and the preset
-      // wears amber everywhere else in the app. So is a preset this agent
-      // cannot run (an app-wide default a CLI has no setting for), which says
-      // why on hover rather than reading as if it would hold.
-      tone={preset === 'bypass' || disabledReasons?.[preset] ? 'warn' : 'quiet'}
-      {...(disabledReasons?.[preset] ? { tooltip: disabledReasons[preset] } : {})}
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      ariaLabel={ariaLabel}
+      popupRole="menu"
       placement={placement}
-      chevron
       // The rows need the width their summaries were written for, and they land
       // focus on the checked row.
       surfaceClassName={`w-[280px] ${MENU_LIST_CLASS}`}
-      bodyClassName="w-full"
       onOpenAutoFocus={focusActivePresetRow}
+      renderTrigger={({ ref, triggerProps, togglePopover }) => {
+        // The tooltip wraps the BUTTON, never the Popover: it attaches its
+        // handlers by cloning its child, and a component that does not forward
+        // them swallows the tooltip silently.
+        const button = (
+          <ChipButton
+            ref={ref}
+            variant="raised"
+            // Bypass is WARN, not danger: `danger` is the error tone, and the preset
+            // wears amber everywhere else in the app. So is a preset this agent
+            // cannot run (an app-wide default a CLI has no setting for), which says
+            // why on hover rather than reading as if it would hold.
+            tint={preset === 'bypass' || refused ? 'var(--tone-warn)' : undefined}
+            aria-label={ariaLabel}
+            onClick={togglePopover}
+            className="shrink-0"
+            data-footer-menu={PERMISSION_MENU_ID}
+            {...triggerProps}
+          >
+            <PresetGlyph preset={preset} mode={selectedPermissionOption(options, preset, mode)?.mode} />
+            {/* The chip names the mode, not the sentence behind it — the surface
+                carries no explanatory copy (owner, 2026-08-04). */}
+            {agentPermissionChipLabel(options, preset, mode)}
+            <ChevronDownIcon className="size-icon-xs shrink-0 text-[color:var(--text-disabled)]" />
+          </ChipButton>
+        )
+        return refused ? (
+          <Tooltip content={refused} placement="top">
+            {button}
+          </Tooltip>
+        ) : (
+          button
+        )
+      }}
     >
-      {(close) => (
+      <div className="w-full">
+        <p className={MENU_GROUP_LABEL_CLASS}>{appCopy.workspace.agentComposer.spawnFooter.permissions}</p>
         <PermissionPresetMenuRows
           options={options}
           value={preset}
@@ -360,10 +276,10 @@ export function PermissionFooter({
           disabledReasons={disabledReasons}
           onSelect={(next) => {
             onSelect(next)
-            close()
+            setOpen(false)
           }}
         />
-      )}
-    </FooterMenu>
+      </div>
+    </Popover>
   )
 }

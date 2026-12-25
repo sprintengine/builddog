@@ -1,73 +1,30 @@
-import { BrowserWindow, session as electronSession, type Session } from 'electron'
+import type { BrowserWindow } from 'electron'
 
-import { refusesFrameNavigation } from '../privileged-window-navigation'
 import { VISUAL_VARIABLES, visualThemeFrom } from '../../shared/visual-document'
+import { openSealedOffscreenWindow } from './sealed-offscreen-window'
 import type { VisualConsoleLine, VisualPreviewDeps, VisualPreviewSurface } from './visual-preview'
 
 // The hidden window an agent's visual is previewed in. The visual runs in a
 // frame with the chat's own sandbox and policy (`visual-preview.ts` builds
-// it), and the window around it adds the seals the app's windows add and a
-// few more, since nothing in it is the person's:
-//
-//   * sandboxed, no Node, no preload: nothing reaches main but the console;
-//   * a session of its own, in memory, that refuses every request but the two
-//     documents' own (carried in their addresses) and
-//     every permission asked, so a load the policy missed still goes nowhere;
-//   * no pop-ups, no navigation of the page, and none out of the sealed frame
-//     (`refusesFrameNavigation`, as in an app window);
-//   * offscreen and never shown, and destroyed after the capture or the
-//     preview's time limit, whichever is first.
+// it), and the window around it is sealed (`sealed-offscreen-window.ts`). It
+// is destroyed after the capture or the preview's time limit, whichever is
+// first.
 
-const PARTITION = 'visual-preview'
 const BACKGROUND_TOKEN = '--sem-color-bg-surface'
-
-let sealedSession: Session | null = null
-
-function previewSession(): Session {
-  if (sealedSession) return sealedSession
-  const session = electronSession.fromPartition(PARTITION, { cache: false })
-  // The blank host page and the sealed document are the only loads; both
-  // are carried in their address. Everything else is refused.
-  session.webRequest.onBeforeRequest((details, callback) =>
-    callback({ cancel: !/^(?:data|about):/iu.test(details.url) }),
-  )
-  session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
-  session.setPermissionCheckHandler(() => false)
-  sealedSession = session
-  return session
-}
 
 const LEVELS: ReadonlySet<VisualConsoleLine['level']> = new Set(['debug', 'info', 'warning', 'error'])
 
 async function openSurface(width: number, height: number): Promise<VisualPreviewSurface> {
-  const window = new BrowserWindow({
-    show: false,
+  const window = openSealedOffscreenWindow({
+    partition: 'visual-preview',
+    // The blank host page and the sealed document are the only loads; both
+    // are carried in their address.
+    allowed: /^(?:data|about):/iu,
     width,
     height,
-    useContentSize: true,
-    paintWhenInitiallyHidden: true,
-    focusable: false,
-    skipTaskbar: true,
-    webPreferences: {
-      offscreen: true,
-      sandbox: true,
-      nodeIntegration: false,
-      contextIsolation: true,
-      javascript: true,
-      session: previewSession(),
-      backgroundThrottling: false,
-      spellcheck: false,
-    },
   })
   const contents = window.webContents
   const lines: VisualConsoleLine[] = []
-  contents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  contents.on('will-navigate', (event) => event.preventDefault())
-  contents.on('will-frame-navigate', (details) => {
-    if (refusesFrameNavigation(details)) details.preventDefault()
-  })
-  contents.on('will-attach-webview', (event) => event.preventDefault())
-  contents.setAudioMuted(true)
   contents.on('console-message', (event) => {
     // Bounded here as well as in the result: a visual can print in a loop.
     if (lines.length >= 200) return

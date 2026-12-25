@@ -45,8 +45,7 @@ beforeEach(async () => {
       createEmbedRoutes({
         embeds,
         sessions,
-        staticRoot: () => staticRoot,
-        pageHeaders: (origin, ancestors) => listener.pageHeaders(origin, ancestors),
+        staticRoot,
         mintKey: MINT_KEY,
       }),
     ],

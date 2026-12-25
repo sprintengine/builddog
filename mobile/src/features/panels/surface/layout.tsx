@@ -5,8 +5,8 @@ import type { ComponentChild, ComponentNode } from "../../../../../packages/exte
 import { ChevronIcon } from "../../../components/glyphs";
 import { useTheme } from "../../../theme/ThemeProvider";
 import { controlSize, fontWeight, iconSize, radius, space, typography } from "../../../theme/tokens";
-import { TONE_INK, TONE_SOFT, boxLength, callbackOf, gapStep, toneOf } from "../panelLogic";
-import { ColumnContext, editAckOf, useHostValue, usePanelView } from "./context";
+import { TONE_INK, TONE_SOFT, boxLength, gapStep, toneOf } from "../panelLogic";
+import { booleanProp, ColumnContext, stringProp, textProp, useNodeValue, usePanelView } from "./context";
 import { PanelIcon } from "./icons";
 
 // Layout and structure components of a surface panel on the phone. Every prop
@@ -36,7 +36,7 @@ function gapOf(value: unknown, fallback: Parameters<typeof gapStep>[1]): number 
 
 export function StackView({ node, path }: Props) {
   const view = usePanelView();
-  const align = typeof node.props.align === "string" ? node.props.align : undefined;
+  const align = stringProp(node.props.align);
   return (
     <View style={{ gap: gapOf(node.props.gap, "sm"), alignItems: align ? ALIGN[align] : "stretch", minWidth: 0, flexShrink: 1 }}>
       <ColumnContext.Provider value={align === undefined}>{view.renderChildren(node.children, path)}</ColumnContext.Provider>
@@ -178,8 +178,8 @@ export function GridView({ node, path }: Props) {
 export function CardView({ node, path }: Props) {
   const view = usePanelView();
   const { colors, depth } = useTheme();
-  const title = typeof node.props.title === "string" && node.props.title ? node.props.title : undefined;
-  const description = typeof node.props.description === "string" && node.props.description ? node.props.description : undefined;
+  const title = textProp(node.props.title);
+  const description = textProp(node.props.description);
   return (
     <View
       accessibilityLabel={title}
@@ -243,14 +243,7 @@ export function TabsView({ node, path }: Props) {
   const { colors } = useTheme();
   const tabs = tabsOf(node.children);
   const firstEnabled = tabs.find((tab) => !tab.props.disabled);
-  const state = useHostValue<string>({
-    value: typeof node.props.value === "string" ? node.props.value : undefined,
-    defaultValue: typeof node.props.defaultValue === "string" ? node.props.defaultValue : String(firstEnabled?.props.value ?? ""),
-    fallback: "",
-    acked: editAckOf(node),
-    callback: callbackOf(node.props.onChange),
-    send: (id, value, edit) => view.send(id, [value], edit),
-  });
+  const state = useNodeValue(node, { read: stringProp, fallback: String(firstEnabled?.props.value ?? "") });
   const selected = tabs.find((tab) => tab.props.value === state.value) ?? firstEnabled;
   // A switch draws the other tab's controls afresh, so what was typed in one
   // tab's field never shows in a field of the same key in the next.
@@ -300,14 +293,7 @@ export function TabsView({ node, path }: Props) {
 export function CollapsibleView({ node, path }: Props) {
   const view = usePanelView();
   const { colors } = useTheme();
-  const state = useHostValue<boolean>({
-    value: typeof node.props.open === "boolean" ? node.props.open : undefined,
-    defaultValue: typeof node.props.defaultOpen === "boolean" ? node.props.defaultOpen : undefined,
-    fallback: false,
-    acked: editAckOf(node),
-    callback: callbackOf(node.props.onChange),
-    send: (id, value, edit) => view.send(id, [value], edit),
-  });
+  const state = useNodeValue(node, { prop: "open", read: booleanProp, fallback: false });
   const disabled = node.props.disabled === true;
   return (
     <View>
@@ -342,8 +328,8 @@ export function FieldView({ node, path }: Props) {
   const view = usePanelView();
   const { colors } = useTheme();
   const label = String(node.props.label ?? "");
-  const error = typeof node.props.error === "string" && node.props.error ? node.props.error : undefined;
-  const help = typeof node.props.description === "string" && node.props.description ? node.props.description : undefined;
+  const error = textProp(node.props.error);
+  const help = textProp(node.props.description);
   return (
     <View accessibilityLabel={label} style={styles.field}>
       <Text style={[typography.meta, { color: colors.textDefault, fontWeight: fontWeight.medium }]}>

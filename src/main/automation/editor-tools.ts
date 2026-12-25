@@ -15,7 +15,12 @@ import {
 import { changelistOwnerId, normalizeChangelistPath } from '../../shared/git/changelists'
 import { comparablePath, distroOfUncPath } from '../../shared/host-paths'
 import { distroOfHostId, isWslHostId } from '../../shared/execution-host'
-import type { McpConnectionContext, McpToolRegistration, McpToolResult } from '../../shared/modules/mcp-tools'
+import {
+  toolSuccess,
+  type McpConnectionContext,
+  type McpToolRegistration,
+  type McpToolResult,
+} from '../../shared/modules/mcp-tools'
 import {
   classifyAgentPath,
   displayPathFor,
@@ -27,6 +32,7 @@ import {
   type ResolvedAgentPath,
 } from '../editor-reveal/path-policy'
 import { copy } from '../../shared/copy'
+import { failure } from './tool-results'
 
 // The editor.* family: an agent puts files, or a diff, in front of the person at
 // the lines it means — instead of pasting paths into its reply and hoping.
@@ -116,19 +122,6 @@ type FileEntry = {
   lineCount?: number
   view?: 'file' | 'diff'
   message?: string
-}
-
-function success(structured: Record<string, unknown>): McpToolResult {
-  return { content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }], structuredContent: structured }
-}
-
-function failure(code: string, message: string): McpToolResult {
-  const structured = { error: { code, message } }
-  return {
-    content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
-    structuredContent: structured,
-    isError: true,
-  }
 }
 
 function str(args: Record<string, unknown>, key: string): string | null {
@@ -416,10 +409,14 @@ export function createEditorShowTools(deps: EditorShowToolsDeps): McpToolRegistr
     if (files.length === 0 && !diff) {
       // Nothing to show: no window is touched, and the answer says why file by
       // file.
-      return success({ shown: null, files: entries, note: copy.main.automation.editorTools.nothingWasOpenedSeeEach })
+      return toolSuccess({
+        shown: null,
+        files: entries,
+        note: copy.main.automation.editorTools.nothingWasOpenedSeeEach,
+      })
     }
     deps.record({ workspaceId, files, diff })
-    return success({ files: entries, note: copy.main.automation.editorTools.itShowsInTheChatsEditor })
+    return toolSuccess({ files: entries, note: copy.main.automation.editorTools.itShowsInTheChatsEditor })
   }
 
   /** A file's own uncommitted diff, if it has one in a repository the agent may show. */
@@ -662,7 +659,7 @@ export function createEditorShowTools(deps: EditorShowToolsDeps): McpToolRegistr
       reason: null,
       view: 'diff',
     }))
-    return success({
+    return toolSuccess({
       files: [...listed, ...entries],
       fileCount: shownPaths.length,
       totalChangedFiles,
@@ -743,7 +740,7 @@ export function createEditorStateTool(deps: EditorStateToolDeps): McpToolRegistr
     if (typeof workspaceId !== 'string') return workspaceId
     const windowState = await deps.queryState(workspaceId)
     const queued = deps.hasPendingReveal(workspaceId) ? 1 : 0
-    return success({
+    return toolSuccess({
       visible: Boolean(windowState?.windowVisible),
       appFocused: deps.isAppFocused(),
       active: windowState?.active ?? null,

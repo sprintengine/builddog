@@ -1,4 +1,4 @@
-import { WORKSPACE_LAYER_REVEAL_EVENT } from './terminalFitScheduler'
+import { isElementRendered, WORKSPACE_LAYER_REVEAL_EVENT } from './terminalFitScheduler'
 import { createTerminalWebglBudget, type TerminalWebglBudget, type TerminalWebglPresence } from './terminalWebglBudget'
 import { windowActivity } from './windowActivity'
 
@@ -18,10 +18,6 @@ import { windowActivity } from './windowActivity'
  * and when the terminal's own box appears or disappears (a tab switch).
  */
 
-type VisibilityProbe = {
-  checkVisibility?: (options?: { checkVisibilityCSS?: boolean; visibilityProperty?: boolean }) => boolean
-}
-
 export function readTerminalWebglPresence(
   element: Element | null | undefined,
   windowVisible: boolean = windowActivity().get().visible,
@@ -29,11 +25,7 @@ export function readTerminalWebglPresence(
   if (!element || !element.isConnected) return 'off'
   if (element.closest('[data-layer-state="cold"]')) return 'off'
   if (!windowVisible) return 'parked'
-  const probe = element as Element & VisibilityProbe
-  // An engine without checkVisibility cannot tell; treat the pane as seen, which
-  // is what every pane was before the budget existed.
-  if (typeof probe.checkVisibility !== 'function') return 'on-screen'
-  return probe.checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true }) ? 'on-screen' : 'parked'
+  return isElementRendered(element) ? 'on-screen' : 'parked'
 }
 
 /** This window's budget. One renderer process, one Chromium context limit. */

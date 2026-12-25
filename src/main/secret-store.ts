@@ -43,6 +43,8 @@ type ProviderSecretDescriptor =
     }
   | { ok: false; message: string }
 
+type ReadyDescriptor = Extract<ProviderSecretDescriptor, { ok: true }>
+
 export type ProviderSecretValueResult =
   | { ok: true; providerId: string; value: string; source: ConversationSecretStatus['source'] }
   | { ok: false; message: string }
@@ -73,26 +75,9 @@ export class ProviderSecretStore {
     const descriptor = this.resolveDescriptor(providerId)
     if (!descriptor.ok) return { ok: false, message: descriptor.message }
 
-    if (this.inMemorySecrets.has(descriptor.storageKey)) {
-      return {
-        ok: true,
-        providerId: descriptor.providerId,
-        value: this.inMemorySecrets.get(descriptor.storageKey) ?? '',
-        source: this.cipher.available() ? 'settings' : 'session',
-      }
-    }
-
-    const savedSecret = await this.readPersistedSecret(descriptor.storageKey)
-    if (savedSecret) {
-      return { ok: true, providerId: descriptor.providerId, value: savedSecret, source: 'settings' }
-    }
-
-    if (descriptor.envName) {
-      const envValue = this.env[descriptor.envName]?.trim() ?? ''
-      if (envValue) return { ok: true, providerId: descriptor.providerId, value: envValue, source: 'environment' }
-    }
-
-    return { ok: false, message: copy.main.secretStore.conversationProviderSecretIsNot }
+    const found = await this.findSecret(descriptor)
+    if (!found) return { ok: false, message: copy.main.secretStore.conversationProviderSecretIsNot }
+    return { ok: true, providerId: descriptor.providerId, ...found }
   }
 
   async setSecret(providerId: string, secretValue: string): Promise<ConversationSecretSetResult> {
@@ -133,52 +118,26 @@ export class ProviderSecretStore {
     return { ok: true, status: await this.buildStatus(descriptor) }
   }
 
-  private async buildStatus(
-    descriptor: Extract<ProviderSecretDescriptor, { ok: true }>,
-  ): Promise<ConversationSecretStatus> {
+  /** The secret and where it came from: kept this run, else saved, else the environment's. */
+  private async findSecret(
+    descriptor: ReadyDescriptor,
+  ): Promise<{ value: string; source: 'settings' | 'session' | 'environment' } | null> {
+    const kept = this.inMemorySecrets.get(descriptor.storageKey)
+    if (kept !== undefined) return { value: kept, source: this.cipher.available() ? 'settings' : 'session' }
+    const saved = await this.readPersistedSecret(descriptor.storageKey)
+    if (saved) return { value: saved, source: 'settings' }
+    const fromEnv = descriptor.envName ? this.env[descriptor.envName]?.trim() : ''
+    return fromEnv ? { value: fromEnv, source: 'environment' } : null
+  }
+
+  private async buildStatus(descriptor: ReadyDescriptor): Promise<ConversationSecretStatus> {
     const encryptionAvailable = this.cipher.available()
-    if (this.inMemorySecrets.has(descriptor.storageKey)) {
-      return {
-        providerId: descriptor.providerId,
-        configured: true,
-        source: encryptionAvailable ? 'settings' : 'session',
-        persistence: encryptionAvailable ? 'encrypted' : 'session',
-        encryptionAvailable,
-        label: descriptor.label,
-      }
-    }
-
-    const savedSecret = await this.readPersistedSecret(descriptor.storageKey)
-    if (savedSecret) {
-      return {
-        providerId: descriptor.providerId,
-        configured: true,
-        source: 'settings',
-        persistence: 'encrypted',
-        encryptionAvailable,
-        label: descriptor.label,
-      }
-    }
-
-    if (descriptor.envName) {
-      const envValue = this.env[descriptor.envName]?.trim() ?? ''
-      if (envValue) {
-        return {
-          providerId: descriptor.providerId,
-          configured: true,
-          source: 'environment',
-          persistence: 'environment',
-          encryptionAvailable,
-          label: descriptor.label,
-        }
-      }
-    }
-
+    const source = (await this.findSecret(descriptor))?.source ?? 'none'
     return {
       providerId: descriptor.providerId,
-      configured: false,
-      source: 'none',
-      persistence: encryptionAvailable ? 'encrypted' : 'session',
+      configured: source !== 'none',
+      source,
+      persistence: source === 'environment' ? 'environment' : encryptionAvailable ? 'encrypted' : 'session',
       encryptionAvailable,
       label: descriptor.label,
     }

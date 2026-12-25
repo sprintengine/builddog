@@ -55,12 +55,8 @@ function devProfileDir(port) {
   return path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), `builddog-dev-${port}`)
 }
 
-// Both spellings of the app's variables are honoured, the way
-// `src/shared/studio-env.ts` does it for everything that can import TypeScript.
-// This launcher runs as plain node ahead of any build step, so the rule is
-// spelled out inline rather than imported.
 async function configureParallelDevInstance() {
-  const requestedPort = parsePort(env.BUILDDOG_RENDERER_PORT ?? env.BUILDDOG_RENDERER_PORT)
+  const requestedPort = parsePort(env.BUILDDOG_RENDERER_PORT)
   let rendererPort = requestedPort ?? defaultRendererPort
 
   if (!requestedPort && !(await isPortAvailable(defaultRendererPort))) {
@@ -70,7 +66,7 @@ async function configureParallelDevInstance() {
     env.BUILDDOG_RENDERER_PORT = String(rendererPort)
   }
 
-  if (rendererPort !== defaultRendererPort && !(env.BUILDDOG_USER_DATA_DIR ?? env.BUILDDOG_USER_DATA_DIR)) {
+  if (rendererPort !== defaultRendererPort && !env.BUILDDOG_USER_DATA_DIR) {
     env.BUILDDOG_USER_DATA_DIR = devProfileDir(rendererPort)
     env.BUILDDOG_ALLOW_MULTI_INSTANCE = '1'
     console.info(

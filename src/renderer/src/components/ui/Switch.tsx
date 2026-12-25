@@ -9,10 +9,7 @@ type SwitchProps = {
   ariaLabel?: string
   ariaLabelledBy?: string
   ariaDescribedBy?: string
-  /** Stable id so a sibling <label htmlFor=...> or Field can target the control. */
-  id?: string
   disabled?: boolean
-  className?: string
 }
 
 // The 12px thumb, shared by `Switch` and `SwitchGlyph` so the ruled geometry is
@@ -25,9 +22,7 @@ export function Switch({
   ariaLabel,
   ariaLabelledBy,
   ariaDescribedBy,
-  id,
   disabled = false,
-  className,
 }: SwitchProps) {
   const toggle = useCallback(() => {
     if (disabled) return
@@ -52,7 +47,6 @@ export function Switch({
     <button
       type="button"
       role="switch"
-      id={id}
       aria-checked={checked}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
@@ -79,7 +73,6 @@ export function Switch({
         // --accent-primary, --border-focus resolves to the same value, and the
         // zero-offset ring it used to be merged into the track.
         FOCUS_RING_CLASS,
-        className ?? '',
       ].join(' ')}
     >
       <span
@@ -109,7 +102,7 @@ export function Switch({
  * `Switch` above; `data-checked` stands in for `aria-checked` as the hook the
  * thumb's travel keys off in assets/index.css.
  */
-export function SwitchGlyph({ checked, className }: { checked: boolean; className?: string }) {
+export function SwitchGlyph({ checked }: { checked: boolean }) {
   return (
     <span
       aria-hidden="true"
@@ -119,7 +112,6 @@ export function SwitchGlyph({ checked, className }: { checked: boolean; classNam
         checked
           ? 'bg-[color:var(--accent-primary)] shadow-[inset_0_0_0_1px_transparent]'
           : 'bg-[color:var(--bg-active)] shadow-[inset_0_0_0_1px_var(--border-default)]',
-        className ?? '',
       ].join(' ')}
     >
       <span

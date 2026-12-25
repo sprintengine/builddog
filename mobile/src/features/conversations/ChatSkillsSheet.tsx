@@ -5,7 +5,7 @@ import { BottomSheet } from "../../components/BottomSheet";
 import { SearchField } from "../../components/SearchField";
 import { SkillMark } from "../../components/glyphs";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { radius, space, typography, type Theme } from "../../theme/tokens";
+import { radius, space, typography, withAlpha, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
 import type { ConversationSkillArtwork } from "../../../../packages/conversation-protocol/src/skillArtwork";
 import { chatSkillShortName, chatSkillsCard } from "../../../../packages/conversation-timeline/src/public";
@@ -20,15 +20,7 @@ import type { SkillsRead } from "./chatSkillsLogic";
 
 const words = copy.panels.agentChat.chatSkills;
 
-type Skill = { name: string; description?: string; insertText?: string; pluginArtwork?: ConversationSkillArtwork };
-
-/** The hue at a strength, as the pills mix their wash: `#rrggbb` plus alpha. */
-function wash(hex: string, alpha: number): string {
-  if (!/^#[0-9a-f]{6}$/iu.test(hex)) return hex;
-  return `${hex}${Math.round(alpha * 255)
-    .toString(16)
-    .padStart(2, "0")}`;
-}
+export type Skill = { name: string; description?: string; insertText?: string; pluginArtwork?: ConversationSkillArtwork };
 
 export function ChatSkillsSheet({
   visible,
@@ -65,23 +57,7 @@ export function ChatSkillsSheet({
         <View style={styles.section}>
           <View style={styles.chips} accessibilityLabel={words.recent}>
             {card.recent.map((skill) => (
-              <Pressable
-                key={skill.name}
-                accessibilityRole="button"
-                accessibilityLabel={skill.name}
-                accessibilityHint={skill.description}
-                onPress={() => pick(skill)}
-                style={({ pressed }) => [
-                  styles.chip,
-                  {
-                    borderColor: wash(colors.pillSkills, 0.34),
-                    backgroundColor: wash(colors.pillSkills, pressed ? 0.22 : 0.11),
-                  },
-                ]}
-              >
-                <SkillMark name={skill.name} artwork={skill.pluginArtwork} size={18} />
-                <Text style={styles.chipText}>{chatSkillShortName(skill.name)}</Text>
-              </Pressable>
+              <SkillChip key={skill.name} skill={skill} onPress={() => pick(skill)} />
             ))}
           </View>
         </View>
@@ -124,6 +100,31 @@ export function ChatSkillsSheet({
         </View>
       ))}
     </BottomSheet>
+  );
+}
+
+/** A skill as a chip in the Skills pill's own colour, here and under the MCP server whose plugin brings it. */
+export function SkillChip({ skill, onPress }: { skill: Skill; onPress?: () => void }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={skill.name}
+      accessibilityHint={skill.description}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.chip,
+        {
+          borderColor: withAlpha(colors.pillSkills, 0.34),
+          backgroundColor: withAlpha(colors.pillSkills, pressed ? 0.22 : 0.11),
+        },
+      ]}
+    >
+      <SkillMark name={skill.name} artwork={skill.pluginArtwork} size={18} />
+      <Text style={styles.chipText}>{chatSkillShortName(skill.name)}</Text>
+    </Pressable>
   );
 }
 

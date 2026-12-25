@@ -1,4 +1,5 @@
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 export function getTerminalErrorMessage(error: unknown): string {
   if (error instanceof Error && /enoent/i.test(error.message)) {
@@ -7,5 +8,5 @@ export function getTerminalErrorMessage(error: unknown): string {
       : copy.main.terminalError.agentCLIShellCouldNot
   }
 
-  return error instanceof Error ? error.message : String(error)
+  return errorMessage(error)
 }

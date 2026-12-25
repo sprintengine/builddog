@@ -1,3 +1,4 @@
+import { COMMAND_ID, type Commanded, commandedBy, id } from './checks.js'
 import {
   studioNoParams,
   studioParams,
@@ -119,7 +120,6 @@ export const STUDIO_MAX_TEXT_WRITE_CHARS = 64 * 1024 * 1024
 /** The most base64 one dropped picture carries (32 MB of bytes). */
 export const STUDIO_MAX_DROPPED_IMAGE_CHARS = Math.ceil((32 * 1024 * 1024 * 4) / 3) + 4
 
-type Commanded<P> = P & { commandId: string }
 type Path = { path: string }
 type Unknown = 'not_found'
 
@@ -241,30 +241,18 @@ function shortText(value: unknown, max: number): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= max
 }
 
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
 /** One name, never a path: what a new or renamed entry is called. The Studio checks the rest. */
 function entryName(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 255 && !/[/\\\0]/u.test(value)
 }
 
 const PATH = '"path" is a path on BuildDog’s machine.'
-const COMMAND_ID = '"commandId" must be a string of 1 to 200 characters.'
 
 function path(value: Record<string, unknown>): StudioParsed<Path> {
   return isStudioPath(value.path) ? studioParams({ path: value.path }) : refuse(PATH)
 }
 
-function commanded<P>(
-  read: (value: Record<string, unknown>) => StudioParsed<P>,
-): (value: Record<string, unknown>) => StudioParsed<Commanded<P>> {
-  return (value) => {
-    if (!id(value.commandId)) return refuse(COMMAND_ID)
-    const parsed = read(value)
-    return parsed.ok ? studioParams({ ...parsed.params, commandId: value.commandId }) : parsed
-  }
-}
+const commanded = commandedBy(id, COMMAND_ID)
 
 function named(value: Record<string, unknown>): StudioParsed<{ parentPath: string; name: string }> {
   if (!isStudioPath(value.parentPath)) return refuse('"parentPath" is the folder it goes in.')

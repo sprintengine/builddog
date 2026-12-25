@@ -1,9 +1,9 @@
+import { chatOwner, chatsTarget, id, record } from './checks.js'
 import {
   studioNoParams,
   studioParams,
-  studioParamsRefused,
+  studioParamsRefused as refuse,
   type StudioMethodTable,
-  type StudioParamsRefusal,
   type StudioTopicTable,
 } from './contract.js'
 import {
@@ -207,8 +207,6 @@ export type StudioPullRequestsMethodMap = {
   }
 }
 
-export type StudioPullRequestsMethod = keyof StudioPullRequestsMethodMap
-
 /** What moved in the pull request record: the client asks `pullRequests.list` again for what it shows. */
 export type StudioPullRequestsChanged = { workspaceIds: string[]; conversations: StudioPullRequestOwner[] }
 
@@ -218,43 +216,9 @@ export type StudioPullRequestsTopicMap = {
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-type Refusal = StudioParamsRefusal
-const refuse = (message: string): Refusal => studioParamsRefused(message)
-
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
-
 /** A conversation by workspace and agent, or null. */
-export function parseStudioPullRequestOwner(value: unknown): StudioPullRequestOwner | null {
-  if (!record(value) || !id(value.workspaceId) || !id(value.agentId)) return null
-  return { workspaceId: value.workspaceId, agentId: value.agentId }
-}
-
-function parseTarget(value: Record<string, unknown>): { ok: true; params: StudioPullRequestsTarget } | Refusal {
-  const target: StudioPullRequestsTarget = {}
-  if (value.workspaceIds !== undefined) {
-    if (!Array.isArray(value.workspaceIds) || value.workspaceIds.length > STUDIO_PULL_REQUESTS_MAX_IDS)
-      return refuse(`"workspaceIds" is a list of at most ${STUDIO_PULL_REQUESTS_MAX_IDS} workspace ids.`)
-    if (!value.workspaceIds.every(id)) return refuse('Every entry of "workspaceIds" is a workspace id.')
-    target.workspaceIds = [...new Set(value.workspaceIds as string[])]
-  }
-  if (value.conversations !== undefined) {
-    if (!Array.isArray(value.conversations) || value.conversations.length > STUDIO_PULL_REQUESTS_MAX_IDS)
-      return refuse(`"conversations" is a list of at most ${STUDIO_PULL_REQUESTS_MAX_IDS} conversations.`)
-    const conversations: StudioPullRequestOwner[] = []
-    for (const entry of value.conversations) {
-      const owner = parseStudioPullRequestOwner(entry)
-      if (!owner) return refuse('Every entry of "conversations" is { workspaceId, agentId }.')
-      conversations.push(owner)
-    }
-    target.conversations = conversations
-  }
-  return studioParams(target)
-}
+export const parseStudioPullRequestOwner: (value: unknown) => StudioPullRequestOwner | null = chatOwner
+const parseTarget = chatsTarget(STUDIO_PULL_REQUESTS_MAX_IDS)
 
 const reading = {
   scope: 'workspaces:read',

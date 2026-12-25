@@ -55,23 +55,21 @@ import { prepareAgentConfigLaunchEnv } from '../../server/platform/agent-config-
 import { listPluginRegistryEntries } from '../plugin-registry-instance'
 import { STRIPPED_ANTHROPIC_AUTH_ENV_KEYS } from '../providers/claude-agent-provider'
 import {
-  claudeChatTitleInvocation,
-  claudeTextInvocation,
-  codexChatTitleInvocation,
+  claudeInvocation,
+  codexInvocation,
   codexMcpListInvocation,
-  codexTextInvocation,
   codexTextPrompt,
   readClaudeErrorResult,
   readClaudeStructuredStdout,
   readClaudeTextStdout,
   readCodexEnabledMcpServers,
   readCodexTextUsage,
-  type ChatTitleInvocation,
   type ClaudeTextAnswer,
 } from './backends'
 import { runCommand, type RunCommand } from './run-command'
 import { hasClaudeManagedMcpConfig } from '../claude-managed-mcp'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 export type TextGenerationServiceDeps = {
   detect?: (cli: string, runtime?: { command?: string; hostId?: ExecutionHostId }) => Promise<CliDetectResult>
@@ -89,15 +87,12 @@ const SCRATCH_PREFIX = 'builddog-text-'
 // servers configured; a listing slower than this is not worth the call's wait.
 const CODEX_MCP_LIST_TIMEOUT_MS = 10_000
 
-/**
- * The deadline is the caller's for the whole call: a step that runs ahead of
- * the answer (Codex's MCP listing) is bounded by it and taken out of it, so a
- * title asked for in 90 s is never waited on for 100. `left()` reads the
- * clock, and is asked only once such a step has run.
- */
-function callDeadline(startedAt: number, timeoutMs: number | undefined, now: () => number) {
-  const total = timeoutMs ?? DEFAULT_TEXT_GENERATION_TIMEOUT_MS
-  return { total, left: () => startedAt + total - now() }
+const words = copy.main.textGeneration.textGenerationService
+
+type Failure = Extract<TextGenerationResult, { ok: false }>
+
+function failed(code: Failure['code'], message: string): Failure {
+  return { ok: false, code, message }
 }
 
 export async function generateChatTitle(
@@ -106,15 +101,12 @@ export async function generateChatTitle(
   deps: TextGenerationServiceDeps = {},
 ): Promise<TextGenerationResult> {
   return runStructuredJob(
+    request,
     {
-      engine: request.engine,
-      cliRuntimes: request.cliRuntimes,
-      timeoutMs: request.timeoutMs,
-      signal: request.signal,
       prompt: buildChatTitlePrompt(request.prompt),
       schema: CHAT_TITLE_OUTPUT_SCHEMA,
       read: (answer) => sanitizeGeneratedChatTitle(readChatTitleOutput(answer)),
-      nothing: copy.main.textGeneration.textGenerationService.returnedNoUsableTitle,
+      nothing: words.returnedNoUsableTitle,
     },
     deps,
   )
@@ -126,15 +118,12 @@ export async function generatePullRequestText(
   deps: TextGenerationServiceDeps = {},
 ): Promise<PullRequestTextResult> {
   return runStructuredJob(
+    request,
     {
-      engine: request.engine,
-      cliRuntimes: request.cliRuntimes,
-      timeoutMs: request.timeoutMs,
-      signal: request.signal,
       prompt: buildPullRequestTextPrompt(request.input),
       schema: PULL_REQUEST_TEXT_OUTPUT_SCHEMA,
       read: readPullRequestTextOutput,
-      nothing: copy.main.textGeneration.textGenerationService.returnedNoUsablePullRequestText,
+      nothing: words.returnedNoUsablePullRequestText,
     },
     deps,
   )
@@ -152,37 +141,35 @@ export async function generateCommitMessage(
 ): Promise<CommitMessageResult> {
   const conventional = commitMessageIsConventional(request.input)
   return runStructuredJob(
+    request,
     {
-      engine: request.engine,
-      cliRuntimes: request.cliRuntimes,
-      timeoutMs: request.timeoutMs,
-      signal: request.signal,
       prompt: buildCommitMessagePrompt(request.input),
       schema: COMMIT_MESSAGE_OUTPUT_SCHEMA,
       read: (answer) => readCommitMessageOutput(answer, { conventional }),
-      nothing: conventional
-        ? copy.main.textGeneration.textGenerationService.returnedNoUsableConventionalCommitsMessage
-        : copy.main.textGeneration.textGenerationService.returnedNoUsableCommitMessage,
+      nothing: conventional ? words.returnedNoUsableConventionalCommitsMessage : words.returnedNoUsableCommitMessage,
     },
     deps,
   )
 }
 
-/** One free-text call a module asked for (`getTextGenerationService`). */
-export type HeadlessTextRequest = {
-  prompt: string
-  system?: string
+/** What every call names: who answers, how it is found, and when it is given up on. */
+type HeadlessCall = {
   /** The CLI, model and effort that answer; the CLI one with a headless backend. */
   engine: TextGenerationEngine
+  cliRuntimes?: TextGenerationCliRuntimeOverrides | undefined
+  timeoutMs?: number | undefined
+  signal?: AbortSignal | undefined
+}
+
+/** One free-text call a module asked for (`getTextGenerationService`). */
+export type HeadlessTextRequest = HeadlessCall & {
+  prompt: string
+  system?: string
   maxOutputTokens?: number
-  cliRuntimes?: TextGenerationCliRuntimeOverrides
-  timeoutMs?: number
-  signal?: AbortSignal
 }
 
 export type HeadlessTextResult =
-  | { ok: true; text: string; usage: ClaudeTextAnswer['usage']; model: string; ms: number }
-  | Extract<TextGenerationResult, { ok: false }>
+  { ok: true; text: string; usage: ClaudeTextAnswer['usage']; model: string; ms: number } | Failure
 
 /**
  * A prompt answered as free text by the person's own agent CLI, headless, with
@@ -198,236 +185,121 @@ export async function generateHeadlessText(
   request: HeadlessTextRequest,
   deps: TextGenerationServiceDeps = {},
 ): Promise<HeadlessTextResult> {
+  const { system, prompt, maxOutputTokens } = request
+  const outcome = await runHeadless<ClaudeTextAnswer>(
+    request,
+    {
+      prompt,
+      system,
+      maxOutputTokens,
+      readClaude: readClaudeTextStdout,
+      readCodex: (text, stdout) => (text.trim() ? { text, model: null, usage: readCodexTextUsage(stdout) } : null),
+      nothing: words.returnedNoUsableAnswer,
+    },
+    deps,
+  )
+  if (!outcome.ok) return outcome
+  const { text, usage, model } = outcome.value
+  return { ok: true, text, usage, model: model ?? request.engine.model.trim(), ms: outcome.ms }
+}
+
+/** One call whose answer has to match `schema`, read through `read`. */
+function runStructuredJob<T>(
+  call: HeadlessCall,
+  job: { prompt: string; schema: object; read: (answer: unknown) => T | null; nothing: HeadlessJob<T>['nothing'] },
+  deps: TextGenerationServiceDeps,
+) {
+  const { read, ...rest } = job
+  return runHeadless<T>(
+    call,
+    { ...rest, readClaude: (stdout) => read(readClaudeStructuredStdout(stdout)), readCodex: read },
+    deps,
+  )
+}
+
+type HeadlessJob<T> = {
+  prompt: string
+  system?: string | undefined
+  maxOutputTokens?: number | undefined
+  /** What the answer has to match; absent for free text. */
+  schema?: object
+  /** Claude's answer is on its stdout; Codex's is the last message it wrote to a file. */
+  readClaude: (stdout: string) => T | null
+  readCodex: (lastMessage: string, stdout: string) => T | null
+  /** What a failed read says was missing: "<cli> returned no usable <thing>." */
+  nothing: (cli: string) => string
+}
+
+/**
+ * One headless call: resolve the CLI, run it in a scratch directory with the
+ * prompt on stdin, and read its answer.
+ */
+async function runHeadless<T>(
+  { engine, cliRuntimes, timeoutMs, signal }: HeadlessCall,
+  job: HeadlessJob<T>,
+  deps: TextGenerationServiceDeps,
+): Promise<{ ok: true; value: T; ms: number } | Failure> {
   const now = deps.now ?? Date.now
   const startedAt = now()
-  const { cli } = request.engine
-  if (!supportsTextGeneration(cli)) {
-    return {
-      ok: false,
-      code: 'unsupported',
-      message: copy.main.textGeneration.textGenerationService.hasNoTextGenerationBackend(cli),
-    }
-  }
-  const model = request.engine.model.trim()
-  if (!model)
-    return {
-      ok: false,
-      code: 'unsupported',
-      message: copy.main.textGeneration.textGenerationService.noModelWasChosenFor,
-    }
-  const binaryPath = await resolveBinary(cli, request.cliRuntimes, deps.detect ?? cachedDetect)
-  if (!binaryPath.ok) return binaryPath
-  if (request.signal?.aborted)
-    return { ok: false, code: 'cancelled', message: copy.main.textGeneration.textGenerationService.wasStopped(cli) }
+  const { cli, reasoning } = engine
+  if (!supportsTextGeneration(cli)) return failed('unsupported', words.hasNoTextGenerationBackend(cli))
+  const model = engine.model.trim()
+  if (!model) return failed('unsupported', words.noModelWasChosenFor)
+  const binary = await resolveBinary(cli, cliRuntimes, deps.detect ?? cachedDetect)
+  if (!binary.ok) return binary
+  if (signal?.aborted) return failed('cancelled', words.wasStopped(cli))
+
   const scratch = await mkdtemp(path.join(deps.scratchRoot ?? tmpdir(), SCRATCH_PREFIX))
   try {
     const env = engineEnv(cli, deps.env)
     const run = deps.run ?? runCommand
-    const deadline = callDeadline(startedAt, request.timeoutMs, now)
-    const context = { cwd: scratch, env, ...(request.signal ? { signal: request.signal } : {}) }
-    const common = { ...context, timeoutMs: deadline.total }
-    let answer: ClaudeTextAnswer | null
+    const context = { cwd: scratch, env, ...(signal ? { signal } : {}) }
+    // The deadline is the caller's for the whole call: Codex's MCP listing runs
+    // ahead of the answer, so it is bounded by it and taken out of it, and a
+    // title asked for in 90 s is never waited on for 100.
+    const deadlineMs = timeoutMs ?? DEFAULT_TEXT_GENERATION_TIMEOUT_MS
+    const schemaJson = job.schema && JSON.stringify(job.schema)
+    const invocation = { binaryPath: binary.path, model, reasoning }
+    let outcome: Awaited<ReturnType<RunCommand>>
+    let value: T | null = null
     if (cli === 'codex') {
       const outputPath = path.join(scratch, 'last-message.txt')
+      const schemaPath = schemaJson && path.join(scratch, 'schema.json')
+      if (schemaPath) await writeFile(schemaPath, schemaJson, 'utf8')
       await writeFile(outputPath, '', 'utf8')
-      const mcpServersOff = await listCodexMcpServers(binaryPath.path, run, context, deadline.total)
-      common.timeoutMs = deadline.left()
-      if (common.timeoutMs <= 0)
-        return {
-          ok: false,
-          code: 'timeout',
-          message: copy.main.textGeneration.textGenerationService.didNotAnswerInTime(cli),
-        }
-      const outcome = await run({
-        ...codexTextInvocation({
-          binaryPath: binaryPath.path,
-          model,
-          reasoning: request.engine.reasoning,
-          outputPath,
-          mcpServersOff,
-        }),
-        ...common,
-        stdin: request.system ? codexTextPrompt(request.system, request.prompt) : request.prompt,
+      const mcpServersOff = await listCodexMcpServers(binary.path, run, context, deadlineMs)
+      const leftMs = startedAt + deadlineMs - now()
+      if (leftMs <= 0) return failed('timeout', words.didNotAnswerInTime(cli))
+      outcome = await run({
+        ...codexInvocation({ ...invocation, schemaPath, outputPath, mcpServersOff }),
+        ...context,
+        stdin: job.system ? codexTextPrompt(job.system, job.prompt) : job.prompt,
+        timeoutMs: leftMs,
       })
       const failure = runFailure(cli, outcome)
       if (failure) return failure
-      const text = await readFile(outputPath, 'utf8')
-      answer = text.trim() ? { text, model: null, usage: readCodexTextUsage(outcome.stdout) } : null
+      value = job.readCodex(await readFile(outputPath, 'utf8'), outcome.stdout)
     } else {
-      if (request.maxOutputTokens !== undefined) env.CLAUDE_CODE_MAX_OUTPUT_TOKENS = String(request.maxOutputTokens)
-      const outcome = await run({
-        ...claudeTextInvocation({
-          binaryPath: binaryPath.path,
-          model,
-          reasoning: request.engine.reasoning,
-          ...(request.system ? { system: request.system } : {}),
-          managedMcpConfig: (deps.managedMcpConfig ?? hasClaudeManagedMcpConfig)(),
-        }),
-        ...common,
-        stdin: request.prompt,
+      if (job.maxOutputTokens !== undefined) env.CLAUDE_CODE_MAX_OUTPUT_TOKENS = String(job.maxOutputTokens)
+      const managedMcpConfig = (deps.managedMcpConfig ?? hasClaudeManagedMcpConfig)()
+      outcome = await run({
+        ...claudeInvocation({ ...invocation, schemaJson, system: job.system, managedMcpConfig }),
+        ...context,
+        stdin: job.prompt,
+        timeoutMs: deadlineMs,
       })
       const failure = runFailure(cli, outcome)
       if (failure) return failure
-      answer = readClaudeTextStdout(outcome.stdout)
-      const reason = answer ? null : readClaudeErrorResult(outcome.stdout)
-      if (reason)
-        return {
-          ok: false,
-          code: 'guardrail',
-          message: copy.main.textGeneration.textGenerationService.answeredWithAnError(cli, lastLine(reason)),
-        }
+      value = job.readClaude(outcome.stdout)
+      const reason = value === null ? readClaudeErrorResult(outcome.stdout) : null
+      if (reason) return failed('guardrail', words.answeredWithAnError(cli, lastLine(reason)))
     }
-    if (!answer)
-      return {
-        ok: false,
-        code: 'guardrail',
-        message: copy.main.textGeneration.textGenerationService.returnedNoUsableAnswer(cli),
-      }
-    return { ok: true, text: answer.text, usage: answer.usage, model: answer.model ?? model, ms: now() - startedAt }
-  } catch (error) {
-    return { ok: false, code: 'transport', message: describe(error) }
-  } finally {
-    await rm(scratch, { recursive: true, force: true }).catch(() => undefined)
-  }
-}
-
-/**
- * One headless, structured-output call: resolve the CLI, run it in a scratch
- * directory with the prompt on stdin, and read its answer through `read`.
- */
-async function runStructuredJob<T>(
-  job: {
-    engine: TextGenerationEngine
-    cliRuntimes: TextGenerationCliRuntimeOverrides | undefined
-    timeoutMs: number | undefined
-    signal?: AbortSignal
-    prompt: string
-    schema: object
-    read: (answer: unknown) => T | null
-    /** What a failed read says was missing: "<cli> returned no usable <thing>." */
-    nothing: (cli: string) => string
-  },
-  deps: TextGenerationServiceDeps,
-): Promise<{ ok: true; value: T; ms: number } | Extract<TextGenerationResult, { ok: false }>> {
-  const now = deps.now ?? Date.now
-  const startedAt = now()
-  const { engine } = job
-  if (!supportsTextGeneration(engine.cli)) {
-    return {
-      ok: false,
-      code: 'unsupported',
-      message: copy.main.textGeneration.textGenerationService.hasNoTextGenerationBackend(engine.cli),
-    }
-  }
-  const model = engine.model.trim()
-  if (!model)
-    return {
-      ok: false,
-      code: 'unsupported',
-      message: copy.main.textGeneration.textGenerationService.noModelWasChosenFor,
-    }
-
-  const binaryPath = await resolveBinary(engine.cli, job.cliRuntimes, deps.detect ?? cachedDetect)
-  if (!binaryPath.ok) return binaryPath
-  if (job.signal?.aborted)
-    return {
-      ok: false,
-      code: 'cancelled',
-      message: copy.main.textGeneration.textGenerationService.wasStopped(engine.cli),
-    }
-
-  const scratch = await mkdtemp(path.join(deps.scratchRoot ?? tmpdir(), SCRATCH_PREFIX))
-  try {
-    const deadline = callDeadline(startedAt, job.timeoutMs, now)
-    let listed = false
-    const env = engineEnv(engine.cli, deps.env)
-    const run = deps.run ?? runCommand
-
-    const backend = await prepareBackend(engine.cli, {
-      binaryPath: binaryPath.path,
-      model,
-      reasoning: engine.reasoning,
-      schemaJson: JSON.stringify(job.schema),
-      scratch,
-      managedMcpConfig: engine.cli !== 'codex' && (deps.managedMcpConfig ?? hasClaudeManagedMcpConfig)(),
-      listMcpServers: () => {
-        listed = true
-        return listCodexMcpServers(
-          binaryPath.path,
-          run,
-          { cwd: scratch, env, ...(job.signal ? { signal: job.signal } : {}) },
-          deadline.total,
-        )
-      },
-    })
-    const timeoutMs = listed ? deadline.left() : deadline.total
-    if (timeoutMs <= 0)
-      return {
-        ok: false,
-        code: 'timeout',
-        message: copy.main.textGeneration.textGenerationService.didNotAnswerInTime(engine.cli),
-      }
-    const outcome = await run({
-      ...backend.invocation,
-      cwd: scratch,
-      env,
-      stdin: job.prompt,
-      timeoutMs,
-      ...(job.signal ? { signal: job.signal } : {}),
-    })
-    const failure = runFailure(engine.cli, outcome)
-    if (failure) return failure
-    const value = job.read(await backend.readAnswer(outcome.stdout))
-    if (value === null) {
-      const reason = engine.cli === 'codex' ? null : readClaudeErrorResult(outcome.stdout)
-      const message = reason
-        ? copy.main.textGeneration.textGenerationService.answeredWithAnError(engine.cli, lastLine(reason))
-        : job.nothing(engine.cli)
-      return { ok: false, code: 'guardrail', message }
-    }
+    if (value === null) return failed('guardrail', job.nothing(cli))
     return { ok: true, value, ms: now() - startedAt }
   } catch (error) {
-    return { ok: false, code: 'transport', message: describe(error) }
+    return failed('transport', errorMessage(error))
   } finally {
     await rm(scratch, { recursive: true, force: true }).catch(() => undefined)
-  }
-}
-
-type PreparedBackend = {
-  invocation: ChatTitleInvocation
-  /** The answer, decoded as far as the backend can: an object, or text. */
-  readAnswer: (stdout: string) => Promise<unknown>
-}
-
-// Each backend's answer lives somewhere different — Claude's on stdout, Codex's
-// in a file it is told to write — so the recipe and its reader are prepared
-// together, and the run itself is one line above.
-async function prepareBackend(
-  cli: string,
-  input: {
-    binaryPath: string
-    model: string
-    reasoning: string | undefined
-    schemaJson: string
-    scratch: string
-    managedMcpConfig: boolean
-    listMcpServers: () => Promise<string[]>
-  },
-): Promise<PreparedBackend> {
-  if (cli === 'codex') {
-    const schemaPath = path.join(input.scratch, 'schema.json')
-    const outputPath = path.join(input.scratch, 'last-message.txt')
-    await writeFile(schemaPath, input.schemaJson, 'utf8')
-    await writeFile(outputPath, '', 'utf8')
-    const mcpServersOff = await input.listMcpServers()
-    return {
-      invocation: codexChatTitleInvocation({ ...input, schemaPath, outputPath, mcpServersOff }),
-      readAnswer: async () => await readFile(outputPath, 'utf8'),
-    }
-  }
-  return {
-    invocation: claudeChatTitleInvocation(input),
-    readAnswer: async (stdout) => readClaudeStructuredStdout(stdout),
   }
 }
 
@@ -477,7 +349,7 @@ async function cachedDetect(
     return {
       ...base,
       installed: false,
-      error: copy.main.textGeneration.textGenerationService.noPluginManifestFoundFor(cli),
+      error: words.noPluginManifestFoundFor(cli),
     }
   const availability = await detectAgentCliAvailability(
     { cliRuntimes: runtime ? { [cli]: runtime } : undefined },
@@ -489,7 +361,7 @@ async function cachedDetect(
       ...base,
       binary: base.binary === cli ? entry.binary : base.binary,
       installed: false,
-      error: copy.main.textGeneration.textGenerationService.theAvailabilityProbeFailed,
+      error: words.theAvailabilityProbeFailed,
     }
   return {
     ...base,
@@ -505,22 +377,10 @@ async function resolveBinary(
   cli: string,
   cliRuntimes: TextGenerationCliRuntimeOverrides | undefined,
   detect: NonNullable<TextGenerationServiceDeps['detect']>,
-): Promise<{ ok: true; path: string } | Extract<TextGenerationResult, { ok: false }>> {
+): Promise<{ ok: true; path: string } | Failure> {
   const detection = await detect(cli, cliRuntimes?.[cli])
-  if (detection.error !== null) {
-    return {
-      ok: false,
-      code: 'unavailable',
-      message: copy.main.textGeneration.textGenerationService.couldNotBeProbed(cli, detection.error),
-    }
-  }
-  if (!detection.installed) {
-    return {
-      ok: false,
-      code: 'unavailable',
-      message: copy.main.textGeneration.textGenerationService.isNotInstalledOnThis(cli),
-    }
-  }
+  if (detection.error !== null) return failed('unavailable', words.couldNotBeProbed(cli, detection.error))
+  if (!detection.installed) return failed('unavailable', words.isNotInstalledOnThis(cli))
   // The probe's absolute path is what the launch path executes too: it came
   // from the person's interactive shell, which is where a ~/.zshrc-only PATH
   // entry lives. A bare name is the last resort.
@@ -552,50 +412,21 @@ function stringEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   )
 }
 
-function runFailure(
-  cli: string,
-  outcome: Awaited<ReturnType<RunCommand>>,
-): Extract<TextGenerationResult, { ok: false }> | null {
-  if (outcome.cancelled)
-    return { ok: false, code: 'cancelled', message: copy.main.textGeneration.textGenerationService.wasStopped(cli) }
-  if (outcome.spawnError) {
-    return {
-      ok: false,
-      code: 'unavailable',
-      message: copy.main.textGeneration.textGenerationService.couldNotBeStarted(cli, outcome.spawnError),
-    }
-  }
-  if (outcome.timedOut)
-    return {
-      ok: false,
-      code: 'timeout',
-      message: copy.main.textGeneration.textGenerationService.didNotAnswerInTime(cli),
-    }
-  if (outcome.overflowed)
-    return {
-      ok: false,
-      code: 'transport',
-      message: copy.main.textGeneration.textGenerationService.printedFarMoreThanAn(cli),
-    }
+function runFailure(cli: string, outcome: Awaited<ReturnType<RunCommand>>): Failure | null {
+  if (outcome.cancelled) return failed('cancelled', words.wasStopped(cli))
+  if (outcome.spawnError) return failed('unavailable', words.couldNotBeStarted(cli, outcome.spawnError))
+  if (outcome.timedOut) return failed('timeout', words.didNotAnswerInTime(cli))
+  if (outcome.overflowed) return failed('transport', words.printedFarMoreThanAn(cli))
   if (outcome.code !== 0) {
     // Claude's own reason is in its stdout envelope; stderr then carries at
     // most a wrapper's notice, and a bare stdout fallback is the raw JSON.
     const claudeReason = cli === 'codex' ? null : readClaudeErrorResult(outcome.stdout)
-    if (claudeReason) {
-      return {
-        ok: false,
-        code: 'transport',
-        message: copy.main.textGeneration.textGenerationService.exitedWith(cli, outcome.code, lastLine(claudeReason)),
-      }
-    }
+    if (claudeReason) return failed('transport', words.exitedWith(cli, outcome.code, lastLine(claudeReason)))
     const detail = outcome.stderr.trim() || outcome.stdout.trim()
-    return {
-      ok: false,
-      code: 'transport',
-      message: detail
-        ? copy.main.textGeneration.textGenerationService.exitedWith(cli, outcome.code, failureReason(detail))
-        : copy.main.textGeneration.textGenerationService.exited(cli, outcome.code),
-    }
+    return failed(
+      'transport',
+      detail ? words.exitedWith(cli, outcome.code, failureReason(detail)) : words.exited(cli, outcome.code),
+    )
   }
   return null
 }
@@ -634,8 +465,4 @@ function lastLine(text: string): string {
     .map((line) => line.trim())
     .filter(Boolean)
   return lines[lines.length - 1] ?? text
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

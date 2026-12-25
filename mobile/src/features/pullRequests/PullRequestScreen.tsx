@@ -171,7 +171,7 @@ function PullRequestBody({
             accessibilityLabel={copy.phone.pullRequests.pullRequestScreen.checks2(checks.text)}
             first
             leading={<StatusShape size={iconSize.sm} tone={checks.tone} />}
-            title={<Text style={styles.rowTitle}>{checks.text}</Text>}
+            title={checks.text}
           />
           {detail.checks.items
             .filter((check) => check.status !== "passed")
@@ -180,18 +180,8 @@ function PullRequestBody({
                 accessibilityLabel={copy.phone.pullRequests.pullRequestScreen.checkState(check.name, check.status === "failed", check.required)}
                 key={`${check.workflow}\u0000${check.name}`}
                 leading={<StatusShape size={iconSize.sm} tone={check.status === "failed" ? "danger" : "warn"} />}
-                meta={
-                  check.workflow || check.required ? (
-                    <Text numberOfLines={1} style={styles.meta}>
-                      {[check.workflow, check.required ? copy.phone.pullRequests.pullRequestScreen.required : null].filter(Boolean).join(" · ")}
-                    </Text>
-                  ) : undefined
-                }
-                title={
-                  <Text numberOfLines={1} style={styles.rowTitle}>
-                    {check.name}
-                  </Text>
-                }
+                meta={[check.workflow, check.required ? copy.phone.pullRequests.pullRequestScreen.required : null].filter(Boolean).join(" · ")}
+                title={check.name}
               />
             ))}
         </Card>
@@ -199,8 +189,8 @@ function PullRequestBody({
 
       <Section title={copy.phone.pullRequests.pullRequestScreen.reviewsAndComments}>
         <Card variant="list">
-          <CardRow first title={<Text style={styles.rowTitle}>{reviewSummaryWords(detail)}</Text>} />
-          <CardRow title={<Text style={styles.rowTitle}>{remarksSummaryWords(detail.remarks)}</Text>} />
+          <CardRow first title={reviewSummaryWords(detail)} titleNumberOfLines={3} />
+          <CardRow title={remarksSummaryWords(detail.remarks)} />
           {detail.remarks.latest.map((remark, index) => (
             <CardRow
               key={`${remark.at}:${index}`}
@@ -212,6 +202,7 @@ function PullRequestBody({
                 ) : undefined
               }
               title={
+                // The words of the shared row's title, with the verdict in the quiet ink beside them.
                 <Text numberOfLines={1} style={styles.rowTitle}>
                   {remark.author}
                   <Text style={styles.meta}>
@@ -220,7 +211,6 @@ function PullRequestBody({
                   </Text>
                 </Text>
               }
-              titleNumberOfLines={1}
             />
           ))}
         </Card>
@@ -261,11 +251,7 @@ function PullRequestBody({
                     ) : undefined
                   }
                   onPress={() => onOpenFile(file.path)}
-                  title={
-                    <Text numberOfLines={1} style={styles.rowTitle}>
-                      {name}
-                    </Text>
-                  }
+                  title={name}
                   trailing={
                     <Text style={styles.counts}>
                       <LineCounts added={file.additions} removed={file.deletions} />
@@ -320,7 +306,7 @@ const createStyles = ({ colors }: Theme) =>
     block: { gap: space.sm, paddingTop: space.xl },
     title: { ...typography.heading, color: colors.textPrimary },
     body: { ...typography.body, color: colors.textPrimary },
-    rowTitle: { ...typography.body, color: colors.textPrimary },
+    rowTitle: { ...typography.body, fontWeight: fontWeight.medium, color: colors.textPrimary },
     meta: { ...typography.meta, color: colors.textMuted },
     excerpt: { ...typography.meta, color: colors.textDefault },
     counts: { ...typography.meta, color: colors.textSubtle, fontVariant: ["tabular-nums"] },

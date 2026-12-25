@@ -32,9 +32,6 @@
   "src/main/automation/automation-service.ts": {
     "fs": 4
   },
-  "src/main/automation/automation-settings.ts": {
-    "fs": 2
-  },
   "src/main/automation/mcp-http-tokens.ts": {
     "fs": 1
   },
@@ -65,9 +62,6 @@
   "src/main/background-presence.ts": {
     "setInterval": 2
   },
-  "src/main/background-tray-electron.ts": {
-    "fs": 2
-  },
   "src/main/boolean-file-setting.ts": {
     "fs": 1
   },
@@ -82,7 +76,7 @@
     "setInterval": 1
   },
   "src/main/bundled-resources.ts": {
-    "fs": 6
+    "fs": 1
   },
   "src/main/capability-watcher.ts": {
     "fs": 1
@@ -236,7 +230,7 @@
     "fs": 2
   },
   "src/main/plugin-registry.ts": {
-    "fs": 7
+    "fs": 6
   },
   "src/main/private-socket-dir.ts": {
     "fs": 4
@@ -290,10 +284,10 @@
     "fs": 4
   },
   "src/main/update-channel-store.ts": {
-    "fs": 4
+    "fs": 1
   },
   "src/main/update-install-note.ts": {
-    "fs": 4
+    "fs": 2
   },
   "src/main/upload-references.ts": {
     "fs": 2
@@ -370,9 +364,6 @@
   "src/server/environment/environment-readiness.ts": {
     "fs": 1
   },
-  "src/server/environment/known-machines.ts": {
-    "fs": 1
-  },
   "src/server/environment/route-environment-ids.ts": {
     "fs": 1
   },
@@ -429,7 +420,7 @@
     "spawn": 1
   },
   "src/server/rpc/studio-rpc-listener.ts": {
-    "fs": 15
+    "fs": 14
   },
   "src/server/rpc/studio-uploads.ts": {
     "setInterval": 1

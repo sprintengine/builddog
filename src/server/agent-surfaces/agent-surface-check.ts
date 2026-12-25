@@ -12,6 +12,7 @@ import type { PanelTreeNode } from '../../../packages/extension-sdk/src/testing-
 import { copy } from '../../shared/copy'
 import { loadOnce, outlinePanel } from '../extensions/surfaces/surface-check-tools'
 import { withCatalogueHint } from './agent-surface-catalog'
+import { errorMessage } from '../../shared/errors'
 
 // Whether BuildDog would draw a surface that an agent wrote, checked by the
 // same reader that every client draws it with (packages/surface-reader), so
@@ -108,7 +109,7 @@ export async function checkAgentSurface(draft: AgentSurfaceDraft): Promise<Agent
   try {
     module = await loadReader()
   } catch (error) {
-    return { ok: false, error: said.readerMissing(error instanceof Error ? error.message : String(error)) }
+    return { ok: false, error: said.readerMissing(errorMessage(error)) }
   }
   const reader = module.createSurfaceReader({ send: () => undefined, locale: 'en' })
   try {

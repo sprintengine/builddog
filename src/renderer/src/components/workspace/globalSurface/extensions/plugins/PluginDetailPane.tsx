@@ -46,10 +46,11 @@ import { shortCommit } from '../skills/skillsSurfaceModel'
 import { UseSkillInAgentAction } from '../UseSkillInAgentAction'
 import { copy } from '../../../../../../../shared/copy'
 
+const words = copy.workspace.globalSurface.extensions.plugins.pluginDetailPane
+
 export type PluginDetailPaneProps = {
   source: SkillSource
   shape: SourceShape
-  marketplaceName: string
   plugin: ScannedPlugin
   /** Set while a linked plugin's own repository is being read. */
   reading: boolean
@@ -89,14 +90,10 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
   const titleId = 'plugin-detail-title'
   const external = pluginExternalUrl(plugin, props.source)
   const hooks = plugin.components.hooks
-  const plan = describeInstallPlan({
-    plugin,
-    marketplaceName: props.marketplaceName,
-    marketplaceRepo: props.source.kind === 'github' ? props.source.repo : '',
-    harnesses: props.harnesses,
-  })
+  const plan = describeInstallPlan({ plugin, harnesses: props.harnesses })
   const filesPlan = describePluginFilesPlan(plugin)
   const origin = plugin.origin
+  const commit = commitLine(plugin, props.source)
   const installed = props.install.kind !== 'not-installed'
   const busy = props.busyItem !== null
   const [query, setQuery] = useState('')
@@ -152,15 +149,12 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
           <div className="flex items-center justify-between gap-3 px-3 pt-4">
             <p className="text-body text-[color:var(--text-muted)]">
               {connected
-                ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.connectedEverywhere
-                : props.availability.reason ||
-                  copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.connectAddsServers(plugin.name)}
+                ? words.connectedEverywhere
+                : props.availability.reason || words.connectAddsServers(plugin.name)}
             </p>
             {connected ? null : (
               <PrimaryButton disabled={!props.availability.enabled || busy} onClick={props.onConnect}>
-                {props.busyItem === 'connect'
-                  ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.connecting
-                  : copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.connect}
+                {props.busyItem === 'connect' ? words.connecting : words.connect}
               </PrimaryButton>
             )}
           </div>
@@ -169,41 +163,30 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
         {props.reading ? (
           <div className="flex items-center gap-2 px-3 pt-3 text-body text-[color:var(--text-muted)]">
             <Spinner size={14} />
-            {origin.kind === 'linked'
-              ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.reading(origin.repo || origin.url)
-              : copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.reading2}
+            {origin.kind === 'linked' ? words.reading(origin.repo || origin.url) : words.reading2}
           </div>
         ) : null}
         {props.readError ? (
           <div className="px-3 pt-3">
             <InlineNotice
               tone="error"
-              title={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.couldnTRead(plugin.name)}
-              hint={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.itsComponentsCanTBe}
+              title={words.couldnTRead(plugin.name)}
+              hint={words.itsComponentsCanTBe}
               detail={props.readError}
-              action={
-                <GhostButton onClick={props.onRetryRead}>
-                  {copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.tryAgain}
-                </GhostButton>
-              }
+              action={<GhostButton onClick={props.onRetryRead}>{words.tryAgain}</GhostButton>}
             />
           </div>
         ) : null}
 
-        <Section level={4} title={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.about}>
+        <Section level={4} title={words.about}>
           <DefinitionList
             items={[
               {
-                term: copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.source,
+                term: words.source,
                 description: describeOrigin(plugin, props.source, props.shape),
               },
-              ...(commitLine(plugin, props.source).sha
-                ? [
-                    {
-                      term: commitLine(plugin, props.source).term,
-                      description: <span className="font-mono">{commitLine(plugin, props.source).sha}</span>,
-                    },
-                  ]
+              ...(commit.sha
+                ? [{ term: commit.term, description: <span className="font-mono">{commit.sha}</span> }]
                 : []),
             ]}
           />
@@ -214,8 +197,8 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
             <InboxSearchInput
               value={query}
               onChange={setQuery}
-              ariaLabel={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.filter(plugin.name)}
-              placeholder={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.filterSkillsAndServers}
+              ariaLabel={words.filter(plugin.name)}
+              placeholder={words.filterSkillsAndServers}
               controlsId={SKILLS_FILTER_LIST_ID}
             />
           </div>
@@ -223,19 +206,11 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
 
         {plugin.componentsKnown ? (
           <div id={SKILLS_FILTER_LIST_ID}>
-            <Section
-              level={4}
-              title={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.skills}
-              count={skills.length}
-            >
+            <Section level={4} title={words.skills} count={skills.length}>
               {skills.length === 0 ? (
-                <p className="text-meta text-[color:var(--text-subtle)]">
-                  {copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.none}
-                </p>
+                <p className="text-meta text-[color:var(--text-subtle)]">{words.none}</p>
               ) : visibleSkills.length === 0 ? (
-                <p className="text-meta text-[color:var(--text-subtle)]">
-                  {copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.noSkillsMatch}
-                </p>
+                <p className="text-meta text-[color:var(--text-subtle)]">{words.noSkillsMatch}</p>
               ) : (
                 <ul role="list" className="flex flex-col gap-1.5">
                   {visibleSkills.map((skill) => (
@@ -255,19 +230,11 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
               )}
             </Section>
 
-            <Section
-              level={4}
-              title={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.mCPServers}
-              count={servers.length}
-            >
+            <Section level={4} title={words.mCPServers} count={servers.length}>
               {servers.length === 0 ? (
-                <p className="text-meta text-[color:var(--text-subtle)]">
-                  {copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.none}
-                </p>
+                <p className="text-meta text-[color:var(--text-subtle)]">{words.none}</p>
               ) : visibleServers.length === 0 ? (
-                <p className="text-meta text-[color:var(--text-subtle)]">
-                  {copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.noServersMatch}
-                </p>
+                <p className="text-meta text-[color:var(--text-subtle)]">{words.noServersMatch}</p>
               ) : (
                 <ul role="list" className="flex flex-col gap-1.5">
                   {visibleServers.map((server) => (
@@ -286,26 +253,19 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
               )}
             </Section>
 
-            <Section level={4} title={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.alsoShips}>
+            <Section level={4} title={words.alsoShips}>
               <dl className="flex flex-col gap-2 text-meta">
                 {plugin.components.missingSkills.length > 0 ? (
-                  <ComponentRow
-                    label={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.listedNotFound}
-                    values={plugin.components.missingSkills}
-                    muted
-                  />
+                  <ComponentRow label={words.listedNotFound} values={plugin.components.missingSkills} muted />
                 ) : null}
                 <ComponentRow
-                  label={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.commands}
+                  label={words.commands}
                   values={plugin.components.commands.map((name) => `/${name}`)}
                   mono
                 />
+                <ComponentRow label={words.agents} values={plugin.components.agents} />
                 <ComponentRow
-                  label={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.agents}
-                  values={plugin.components.agents}
-                />
-                <ComponentRow
-                  label={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.lSPServers}
+                  label={words.lSPServers}
                   values={plugin.components.lspServers.map((server) =>
                     [
                       server.id,
@@ -318,7 +278,7 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
                   mono
                 />
                 <ComponentRow
-                  label={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.hooks}
+                  label={words.hooks}
                   values={hooks.map(
                     (hook) => `${hook.event}${hook.matcher ? ` on ${hook.matcher}` : ''}: ${hook.command}`,
                   )}
@@ -328,23 +288,19 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
             </Section>
           </div>
         ) : (
-          <Section level={4} title={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.components}>
+          <Section level={4} title={words.components}>
             <p className="text-meta text-[color:var(--text-muted)]">
-              {props.reading
-                ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.reading2
-                : describeUnreadPlugin(plugin)}
+              {props.reading ? words.reading2 : describeUnreadPlugin(plugin)}
             </p>
           </Section>
         )}
 
         {props.harnesses.length > 0 ? (
-          <Section level={4} title={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.whatInstallsWhere}>
+          <Section level={4} title={words.whatInstallsWhere}>
             <dl className="flex flex-col gap-2 text-meta">
               {filesPlan ? (
                 <div className="grid grid-cols-[112px_minmax(0,1fr)] gap-3">
-                  <dt className="font-medium text-[color:var(--text-strong)]">
-                    {copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.pluginFiles}
-                  </dt>
+                  <dt className="font-medium text-[color:var(--text-strong)]">{words.pluginFiles}</dt>
                   <dd className="break-words leading-relaxed text-[color:var(--text-muted)]">{filesPlan}</dd>
                 </div>
               ) : null}
@@ -362,12 +318,8 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
           <div className="px-3 pb-3">
             <InlineNotice
               tone="warn"
-              title={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.declares(
-                hooks.length === 1
-                  ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.aHookCommand
-                  : copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.hookCommands(hooks.length),
-              )}
-              hint={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.hooksRunOnYourMachine}
+              title={words.declares(hooks.length === 1 ? words.aHookCommand : words.hookCommands(hooks.length))}
+              hint={words.hooksRunOnYourMachine}
             />
           </div>
         ) : null}
@@ -377,7 +329,7 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
         ) : null}
         {props.install.kind === 'update-available' ? (
           <p className="px-3 pb-3 text-meta text-[color:var(--text-muted)]">
-            {copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.installedFromThisSourceAt(
+            {words.installedFromThisSourceAt(
               shortCommit(props.install.record.commitSha),
               commitLine(plugin, props.source).sha,
             )}
@@ -390,7 +342,7 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
         <ModalFooter>
           {external ? (
             <GhostButton size="md" className="mr-auto" onClick={() => void window.api.openExternal(external)}>
-              {copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.openOnGitHub}
+              {words.openOnGitHub}
             </GhostButton>
           ) : (
             <span className="mr-auto" />
@@ -401,9 +353,7 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
               disabled={busy || props.install.record.sourceId === ''}
               onClick={() => props.install.kind !== 'not-installed' && props.onUninstall(props.install.record)}
             >
-              {props.busyItem === 'plugin'
-                ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.removing
-                : copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.removePlugin}
+              {props.busyItem === 'plugin' ? words.removing : words.removePlugin}
             </OutlineButton>
           ) : null}
           {props.install.kind === 'update-available' ? (
@@ -412,9 +362,7 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
               disabled={!props.availability.enabled || busy || props.reading}
               onClick={props.onUpdateInstalled}
             >
-              {props.busyItem === 'update'
-                ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.updating
-                : copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.updateInstalled}
+              {props.busyItem === 'update' ? words.updating : words.updateInstalled}
             </PrimaryButton>
           ) : null}
         </ModalFooter>
@@ -454,15 +402,8 @@ function SkillItemRow({
       <span className="flex shrink-0 items-center gap-1.5">
         {installed ? (
           <>
-            <GhostButton
-              size="sm"
-              disabled={busy}
-              onClick={onRemove}
-              aria-label={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.remove(skill.name)}
-            >
-              {busyThis
-                ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.removing
-                : copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.remove3}
+            <GhostButton size="sm" disabled={busy} onClick={onRemove} aria-label={words.remove(skill.name)}>
+              {busyThis ? words.removing : words.remove3}
             </GhostButton>
             <UseSkillInAgentAction
               skillId={dirName}
@@ -476,11 +417,9 @@ function SkillItemRow({
             size="sm"
             disabled={!availability.enabled || busy}
             onClick={onInstall}
-            aria-label={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.install(skill.name)}
+            aria-label={words.install(skill.name)}
           >
-            {busyThis
-              ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.installing
-              : copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.install3}
+            {busyThis ? words.installing : words.install3}
           </OutlineButton>
         )}
       </span>
@@ -520,26 +459,18 @@ function McpItemRow({
             size="sm"
             disabled={busy}
             onClick={onRemove}
-            aria-label={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.remove2(
-              server.name || server.id,
-            )}
+            aria-label={words.remove2(server.name || server.id)}
           >
-            {busyThis
-              ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.removing
-              : copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.remove3}
+            {busyThis ? words.removing : words.remove3}
           </GhostButton>
         ) : (
           <OutlineButton
             size="sm"
             disabled={!availability.enabled || busy}
             onClick={onInstall}
-            aria-label={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.install2(
-              server.name || server.id,
-            )}
+            aria-label={words.install2(server.name || server.id)}
           >
-            {busyThis
-              ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.installing
-              : copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.install3}
+            {busyThis ? words.installing : words.install3}
           </OutlineButton>
         )}
       </span>
@@ -565,9 +496,7 @@ function ComponentRow({
         className={`min-w-0 break-words ${muted ? 'text-[color:var(--text-subtle)]' : 'text-[color:var(--text-default)]'}`}
       >
         {values.length === 0 ? (
-          <span className="text-[color:var(--text-subtle)]">
-            {copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.none}
-          </span>
+          <span className="text-[color:var(--text-subtle)]">{words.none}</span>
         ) : (
           <ul className="flex flex-col gap-0.5">
             {values.map((value, index) => (
@@ -589,14 +518,11 @@ function describeOrigin(plugin: ScannedPlugin, source: SkillSource, shape: Sourc
       <span>
         <span className="font-mono">{origin.repo ? skillRepoLabel(origin.repo) : origin.url}</span>
         {origin.path ? <span className="font-mono">{` · ${origin.path}`}</span> : null}
-        {origin.repo === ''
-          ? ` · ${copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.hostedWhereThisAppDoesNotRead}`
-          : ''}
+        {origin.repo === '' ? ` · ${words.hostedWhereThisAppDoesNotRead}` : ''}
       </span>
     )
   }
-  if (origin.kind === 'registry')
-    return copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.buildDogMarketplace
+  if (origin.kind === 'registry') return words.buildDogMarketplace
   return (
     <span>
       {source.repo ? <span className="font-mono">{skillRepoLabel(source.repo)}</span> : source.name}
@@ -617,16 +543,16 @@ function describeOrigin(plugin: ScannedPlugin, source: SkillSource, shape: Sourc
 function commitLine(plugin: ScannedPlugin, source: SkillSource): { term: string; sha: string } {
   if (plugin.origin.kind !== 'linked')
     return {
-      term: copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.pinnedTo,
+      term: words.pinnedTo,
       sha: shortCommit(source.commitSha),
     }
   if (plugin.origin.sha)
     return {
-      term: copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.pinnedTo,
+      term: words.pinnedTo,
       sha: shortCommit(plugin.origin.sha),
     }
   return {
-    term: copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.readAt,
+    term: words.readAt,
     sha: shortCommit(plugin.readCommit ?? ''),
   }
 }

@@ -37,6 +37,7 @@ import {
 import type { GitCommandResult } from '../../../../../shared/electron-api'
 import { changeRowKey } from './gitChangesModel'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 
 /** One file a changelist owns a piece of. `relativePath` is the spelling the
  *  store's spans are keyed by; `path` is the one git took. */
@@ -105,7 +106,7 @@ export async function applyChangelistHunks(input: {
     try {
       read = await api.getGitFileHunks(repoRoot, target.path, readScope)
     } catch (error) {
-      fail(`${target.relativePath}: ${error instanceof Error ? error.message : String(error)}`)
+      fail(`${target.relativePath}: ${errorMessage(error)}`)
       continue
     }
     if (!read.ok) {
@@ -139,7 +140,7 @@ export async function applyChangelistHunks(input: {
         else
           fail(result.message ?? result.stderr ?? copy.panels.git.changelistHunks.couldNotChange(target.relativePath))
       } catch (error) {
-        fail(`${target.relativePath}: ${error instanceof Error ? error.message : String(error)}`)
+        fail(`${target.relativePath}: ${errorMessage(error)}`)
       }
     }
   }

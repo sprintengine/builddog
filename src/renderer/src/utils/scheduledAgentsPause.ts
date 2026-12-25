@@ -17,6 +17,7 @@ import {
   type RemoteScheduledMachine,
 } from '../components/workspace/sidebar/useRemoteScheduledAgents'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 /** How long "Pause all" holds: an hour, until tomorrow morning, or until the person resumes them. */
 export type PauseAllChoiceId = 'hour' | 'tomorrow' | 'until-resumed'
@@ -79,13 +80,11 @@ export function pausedSinceWords(pausedAt: number, now: number): string {
   )
 }
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
-
 /** Pause or resume one, and say so. True when it took. */
 export async function setScheduledAgentPaused(agent: ScheduledAgentView, paused: boolean): Promise<boolean> {
   const result = await (
     paused ? schedulesApi.pauseScheduledAgent(agent.id) : schedulesApi.resumeScheduledAgent(agent.id)
-  ).catch((error: unknown) => ({ ok: false as const, message: errorText(error) }))
+  ).catch((error: unknown) => ({ ok: false as const, message: errorMessage(error) }))
   if (!result.ok) {
     showToast({
       tone: 'error',
@@ -122,7 +121,7 @@ async function acrossOwnedMachines(
     machines.map(async (machine) => ({
       machine,
       answer: await pairedScheduledAgentsPauseAll({ route: machine.route, name: machine.machineName }, until).catch(
-        (error: unknown) => ({ ok: false as const, message: errorText(error) }),
+        (error: unknown) => ({ ok: false as const, message: errorMessage(error) }),
       ),
     })),
   )
@@ -148,7 +147,7 @@ function listed(names: readonly string[]): string {
 export async function pauseAllScheduledAgents(choice: PauseAllChoice): Promise<boolean> {
   const result = await schedulesApi
     .pauseAllScheduledAgents(choice.until)
-    .catch((error: unknown) => ({ ok: false as const, message: errorText(error) }))
+    .catch((error: unknown) => ({ ok: false as const, message: errorMessage(error) }))
   if (!result.ok) {
     showToast({ tone: 'error', title: copy.utils.scheduledAgentsPause.notPaused, description: result.message })
     return false
@@ -173,7 +172,7 @@ export async function pauseAllScheduledAgents(choice: PauseAllChoice): Promise<b
 export async function resumeAllScheduledAgents(): Promise<boolean> {
   const result = await schedulesApi
     .resumeAllScheduledAgents()
-    .catch((error: unknown) => ({ ok: false as const, message: errorText(error) }))
+    .catch((error: unknown) => ({ ok: false as const, message: errorMessage(error) }))
   if (!result.ok) {
     showToast({ tone: 'error', title: copy.utils.scheduledAgentsPause.notResumed, description: result.message })
     return false

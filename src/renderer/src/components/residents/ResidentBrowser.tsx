@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX } f
 
 import type { ComputerDestination, ComputerView, Resident } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import {
   computerInputSender,
   computerKey,
@@ -23,7 +24,7 @@ const words = copy.residents
 const ADDRESS_BAR_HEIGHT = 40
 
 export function residentProblem(title: string, error: unknown): void {
-  showToast({ tone: 'error', title, description: error instanceof Error ? error.message : String(error) })
+  showToast({ tone: 'error', title, description: errorMessage(error) })
 }
 
 // The agent's page, filling the main area: the page, its address, Take control

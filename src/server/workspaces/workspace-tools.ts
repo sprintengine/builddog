@@ -5,6 +5,7 @@ import type { TerminalSessionSnapshot } from '../../shared/electron-api'
 import type { Workspace } from '../../shared/workspace'
 import {
   isGuestDevice,
+  toolSuccess,
   type McpConnectionContext,
   type McpToolRegistration,
   type McpToolResult,
@@ -77,12 +78,13 @@ export type ContainerChatListing = {
 const DEVICE_FOLDER_REFUSED = copy.server.workspaces.workspaceTools.aPairedDeviceNamesOnly
 
 export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistration[] {
-  // A paired device reaches this machine's own workspaces, never this
-  // desktop's copies of the chats another environment holds.
+  // A paired device that is not the owner's own (`isGuestDevice`) reaches this
+  // machine's own workspaces, never this desktop's copies of the chats another
+  // environment holds.
   function findWorkspace(workspaceId: string, context?: McpConnectionContext): Workspace | null {
     const workspace =
       deps.getWorkspaceSyncSnapshot().state.workspaces.find((candidate) => candidate.id === workspaceId) ?? null
-    return workspace && (!isPairedDevice(context) || isThisMachinesChat(workspace)) ? workspace : null
+    return workspace && (!isGuestDevice(context) || isThisMachinesChat(workspace)) ? workspace : null
   }
 
   function workspaceProjection(workspace: Workspace): Record<string, unknown> {
@@ -106,9 +108,9 @@ export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistrat
     // environment's chats: it reaches those on that machine, not through here.
     // Nor the chats in this desktop's containers, which it reaches only through here.
     handler: async (_args, context) => {
-      const listed = await deps.listWorkspaces({ ownOnly: isPairedDevice(context) })
-      const containerChats = isPairedDevice(context) ? [] : (deps.listContainerChats?.() ?? [])
-      return success(containerChats.length > 0 ? { ...listed, containerChats } : listed)
+      const listed = await deps.listWorkspaces({ ownOnly: isGuestDevice(context) })
+      const containerChats = isGuestDevice(context) ? [] : (deps.listContainerChats?.() ?? [])
+      return toolSuccess(containerChats.length > 0 ? { ...listed, containerChats } : listed)
     },
   }
 
@@ -129,7 +131,7 @@ export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistrat
       const workspace = findWorkspace(workspaceId, context)
       if (!workspace)
         return failure('unknown_workspace', copy.server.workspaces.workspaceTools.workspaceIsNotKnownTo(workspaceId))
-      return success({
+      return toolSuccess({
         workspace: workspaceProjection(workspace),
         agents: Object.keys(workspace.agents).map((agentId) => agentProjection(workspace, agentId)),
       })
@@ -156,13 +158,13 @@ export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistrat
       // Held to project folders, whoever asks; a paired device further to
       // folders inside the projects this machine already has open.
       const folderPath = optionalString(args.folderPath)
-      if (folderPath && isPairedDevice(context) && !(await deps.deviceMayName(folderPath)))
+      if (folderPath && isGuestDevice(context) && !(await deps.deviceMayName(folderPath)))
         return failure('folder_refused', DEVICE_FOLDER_REFUSED)
       if (folderPath) {
         const refused = await refuseWorkspaceFolder(folderPath, {
           platform: process.platform,
           homeDir: homedir(),
-          dataDirs: [workspaceStoresRoot(), ...(deps.studioDataDirs?.() ?? [])],
+          dataDirs: [workspaceStoresRoot(), ...deps.studioDataDirs()],
         })
         if (refused) {
           return failure('folder_refused', copy.server.workspaces.workspaceTools.openTheProjectsOwnFolder(refused))
@@ -181,7 +183,7 @@ export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistrat
         context,
       )
       if (!outcome.ok) return failure(outcome.reason, outcome.message)
-      return success({ workspace: workspaceProjection(outcome.result.workspace) })
+      return toolSuccess({ workspace: workspaceProjection(outcome.result.workspace) })
     },
   }
 
@@ -205,8 +207,8 @@ export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistrat
     handler: async (args, context) => {
       const workspaceId = requireString(args, 'workspaceId')
       if (typeof workspaceId !== 'string') return workspaceId
-      const read = await deps.workspaceCheckout(workspaceId, { ownOnly: isPairedDevice(context) })
-      return read.ok ? success(read.checkout) : failure(read.code, read.message)
+      const read = await deps.workspaceCheckout(workspaceId, { ownOnly: isGuestDevice(context) })
+      return read.ok ? toolSuccess(read.checkout) : failure(read.code, read.message)
     },
   }
 
@@ -240,10 +242,10 @@ export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistrat
       const invalid = firstInvalidOptionalString(args, ['cli', 'agentId'])
       if (invalid) return invalid
       const read = await deps.workspaceExtensions(workspaceId, optionalString(args.cli) ?? null, {
-        ownOnly: isPairedDevice(context),
+        ownOnly: isGuestDevice(context),
         agentId: optionalString(args.agentId) ?? null,
       })
-      return read.ok ? success(read.extensions) : failure(read.code, read.message)
+      return read.ok ? toolSuccess(read.extensions) : failure(read.code, read.message)
     },
   }
 
@@ -295,18 +297,7 @@ export function workspaceAgentView(
   }
 }
 
-/** A paired device that is not the owner's own: held to this machine's own workspaces and projects. */
-function isPairedDevice(context: McpConnectionContext | undefined): boolean {
-  return isGuestDevice(context)
-}
-
-function success(structured: Record<string, unknown>): McpToolResult {
-  return {
-    content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
-    structuredContent: structured,
-  }
-}
-
+// Not `toolError`: these tools answer the refusal as JSON in the text too.
 function failure(code: string, message: string): McpToolResult {
   const structured = { error: { code, message } }
   return {

@@ -263,8 +263,8 @@ test('GitChangesList', async () => {
     assert.ok(box, 'and its band still carries a box a person can tick')
     assert.equal(box!.hasAttribute('disabled'), false)
 
-    assert.deepEqual(groupToggleAction([], true), { action: 'stage', rows: [], paths: [], partialRows: [] })
-    assert.deepEqual(groupToggleAction([], false), { action: 'unstage', rows: [], paths: [], partialRows: [] })
+    assert.deepEqual(groupToggleAction([], true), { action: 'stage', rows: [] })
+    assert.deepEqual(groupToggleAction([], false), { action: 'unstage', rows: [] })
     const panel = readFileSync(join(process.cwd(), 'src/renderer/src/components/panels/GitPanel.tsx'), 'utf8')
     assert.match(
       panel,

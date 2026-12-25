@@ -1,5 +1,6 @@
 import { runTailscale } from './tailscale-cli'
 import { isRecord } from '../../../shared/records'
+import { errorMessage } from '../../../shared/errors'
 
 // Who, on the tailnet, is on the other end of a connection.
 //
@@ -76,7 +77,7 @@ export function createTailnetPeerResolver(
     try {
       value = await runWhois(address)
     } catch (error) {
-      options.log?.(`Tailscale whois failed for ${address}: ${message(error)}`)
+      options.log?.(`Tailscale whois failed for ${address}: ${errorMessage(error)}`)
     }
     // A failure is cached too, so a machine without the CLI does not spawn a
     // doomed process on every remote call — but for less time than an answer.
@@ -135,8 +136,4 @@ export function peerIdentityFromWhois(raw: string): TailnetPeerIdentity | null {
     stableNodeId: stableNodeId || null,
     loginName: loginName || null,
   }
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

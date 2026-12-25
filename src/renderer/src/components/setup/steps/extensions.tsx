@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 import { refreshThirdPartyRendererModules } from '../../../modules'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { extensionCatalogueApi } from '../../../studio/extensionCatalogue'
@@ -51,7 +52,7 @@ async function installChoice(choice: SetupExtensionChoice): Promise<string | nul
 }
 
 function ExtensionsBody() {
-  const catalogues = useExtensionCatalogues(true)
+  const catalogues = useExtensionCatalogues()
   const choices = useMemo(() => setupExtensionChoices(catalogues.catalogues), [catalogues.catalogues])
   const [ticked, setTicked] = useSetupState<string[]>('extensions.ticked', [])
   const [failures, setFailures] = useState<string[]>([])
@@ -61,9 +62,7 @@ function ExtensionsBody() {
     if (wanted.length === 0) return true
     const failed: string[] = []
     for (const choice of wanted) {
-      const problem = await installChoice(choice).catch((cause: unknown) =>
-        cause instanceof Error ? cause.message : String(cause),
-      )
+      const problem = await installChoice(choice).catch((cause: unknown) => errorMessage(cause))
       if (problem !== null) failed.push(words.couldNotInstall(choice.name, problem))
     }
     await refreshThirdPartyRendererModules().catch(() => undefined)

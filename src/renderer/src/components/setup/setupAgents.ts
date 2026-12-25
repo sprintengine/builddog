@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react'
 import type { CliInstallMethodInfo, CliInstallResult } from '../../../../shared/electron-api'
 import type { AgentCliAvailabilityMap, PluginCatalogEntry } from '../../../../shared/workspace'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import { agentSettingsApi } from '../../studio/agentSettings'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { preferredMethodId } from '../settings/CliInstallControl'
@@ -132,7 +133,7 @@ export function createAgentInstalls(deps: AgentInstallDeps) {
     } catch (error) {
       put(cli, {
         status: 'failed',
-        message: words.installFailed(displayName, error instanceof Error ? error.message : String(error)),
+        message: words.installFailed(displayName, errorMessage(error)),
       })
     }
   }

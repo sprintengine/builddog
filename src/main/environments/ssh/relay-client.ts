@@ -26,7 +26,7 @@ export type RelayReady = {
   } | null
 }
 
-export type AttachedRelay = { ready: RelayReady; endpoint: MuxEndpoint; noise: string }
+export type AttachedRelay = { ready: RelayReady; endpoint: MuxEndpoint }
 
 const MAX_NOISE = 64 * 1024
 
@@ -38,7 +38,7 @@ const MAX_NOISE = 64 * 1024
 export function attachRelay(
   stdout: Readable,
   stdin: Writable,
-  options: { timeoutMs?: number; onNoise?: (text: string) => void } = {},
+  options: { timeoutMs?: number } = {},
 ): Promise<AttachedRelay> {
   return new Promise((resolve, reject) => {
     let head = Buffer.alloc(0)
@@ -73,14 +73,12 @@ export function attachRelay(
         finish(new Error(copy.main.environments.ssh.relayClient.theRelaySaidItWas))
         return
       }
-      const noise = head.subarray(0, at).toString('utf8')
-      if (noise.trim()) options.onNoise?.(noise)
       const rest = head.subarray(lineEnd + 1)
       stdout.pause()
       const input = new PassThrough()
       if (rest.length > 0) input.write(rest)
       stdout.pipe(input)
-      finish(null, { ready, endpoint: new MuxEndpoint({ input, output: stdin }), noise })
+      finish(null, { ready, endpoint: new MuxEndpoint({ input, output: stdin }) })
     }
     const timer = setTimeout(
       () => finish(new Error(copy.main.environments.ssh.relayClient.theRelayDidNotSay)),

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 
 import {
   canonicalPullRequestUrlOf,
-  earlierPullRequests,
   groupPullRequests,
   primaryPullRequest,
   pullRequestStateLabel,
@@ -99,14 +98,6 @@ test('pull-request', async () => {
       'every pull request lands in exactly one group',
     )
     assert.deepEqual(groupPullRequests([]), { open: [], merged: [], closed: [] })
-
-    // The tooltip's "Earlier:" lines: everything but the one on the mark.
-    assert.deepEqual(
-      earlierPullRequests(list).map((entry) => entry.number),
-      [7, 5, 3, 1],
-    )
-    assert.deepEqual(earlierPullRequests([]), [])
-    assert.deepEqual(earlierPullRequests([pr({ number: 2 })]), [], 'the only one is the primary, so nothing is earlier')
   }
 
   // ---------------------------------------------------------------------------

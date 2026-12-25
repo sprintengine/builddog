@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 
+import { followPushedState } from './pushedState'
 import type { AppUpdateState } from '../../../shared/electron-api'
 
 // The app update as main last reported it (update-service's `update:state-changed`),
@@ -30,33 +31,14 @@ type AppUpdateApi = Partial<Pick<Window['api'], 'updateGetState' | 'onUpdateStat
  * main pushes. Returns the unsubscribe. Safe to call from more than one place
  * (the window's shell and the Settings panel both do, so a panel mounted on
  * its own still has the state) — every call writes the same value.
- *
- * The first read never overwrites a push that landed before it: the read was
- * asked first, so its answer is the older of the two.
  */
 export function subscribeAppUpdateState(
   api: AppUpdateApi | null = typeof window === 'undefined' ? null : window.api,
 ): () => void {
   if (!api) return () => {}
-  let pushed = false
-  let cancelled = false
-  const unsubscribe =
-    typeof api.onUpdateStateChanged === 'function'
-      ? api.onUpdateStateChanged((state) => {
-          pushed = true
-          useAppUpdateStore.getState().setState(state)
-        })
-      : () => {}
-  if (typeof api.updateGetState === 'function') {
-    void api
-      .updateGetState()
-      .then((state) => {
-        if (!cancelled && !pushed) useAppUpdateStore.getState().setState(state)
-      })
-      .catch(() => {})
-  }
-  return () => {
-    cancelled = true
-    unsubscribe()
-  }
+  return followPushedState({
+    read: () => api.updateGetState?.(),
+    subscribe: (take) => api.onUpdateStateChanged?.(take),
+    take: useAppUpdateStore.getState().setState,
+  })
 }

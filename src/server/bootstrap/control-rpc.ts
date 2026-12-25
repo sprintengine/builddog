@@ -9,6 +9,7 @@
 // port, so a `Uint8Array` arrives as one, and JSON on stdio.
 
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 export type ControlRpcFrame =
   | { t: 'req'; id: number; method: string; params: unknown }
@@ -51,7 +52,7 @@ const DEFAULT_TIMEOUT_MS = 30_000
 
 export function createControlRpc(
   send: ((frame: ControlRpcFrame) => void) | null,
-  options: { defaultTimeoutMs?: number; log?: (message: string) => void } = {},
+  options: { log?: (message: string) => void } = {},
 ): ControlRpc {
   let post = send
   let closedReason = send ? null : copy.server.bootstrap.controlRpc.theOtherEndOfThe
@@ -66,7 +67,7 @@ export function createControlRpc(
       post(frame)
       return true
     } catch (error) {
-      options.log?.(`control channel send failed: ${error instanceof Error ? error.message : String(error)}`)
+      options.log?.(`control channel send failed: ${errorMessage(error)}`)
       return false
     }
   }
@@ -95,7 +96,7 @@ export function createControlRpc(
         t: 'res',
         id,
         ok: false,
-        error: { code, message: error instanceof Error ? error.message : String(error) },
+        error: { code, message: errorMessage(error) },
       })
     }
   }
@@ -105,7 +106,7 @@ export function createControlRpc(
       if (closedReason !== null) return Promise.reject(new ControlRpcError('unavailable', closedReason))
       const id = nextId++
       return new Promise<T>((resolve, reject) => {
-        const timeoutMs = callOptions.timeoutMs ?? options.defaultTimeoutMs ?? DEFAULT_TIMEOUT_MS
+        const timeoutMs = callOptions.timeoutMs ?? DEFAULT_TIMEOUT_MS
         const timer = setTimeout(() => {
           if (settle(id))
             reject(
@@ -162,7 +163,7 @@ export function createControlRpc(
           try {
             listener((message as { payload?: unknown }).payload)
           } catch (error) {
-            options.log?.(`${message.name} listener threw: ${error instanceof Error ? error.message : String(error)}`)
+            options.log?.(`${message.name} listener threw: ${errorMessage(error)}`)
           }
         }
         return true

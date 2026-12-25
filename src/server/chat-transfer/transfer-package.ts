@@ -9,6 +9,7 @@ import { STUDIO_CHAT_TRANSFER_MAX_BYTES } from '../../../packages/studio-protoco
 import type { ConversationEvent } from '../../shared/conversation-runtime'
 import { copy } from '../../shared/copy'
 import { ChatTransferError, type PackedWork } from './transfer-git'
+import { isRecord } from '../../shared/records'
 
 // What travels between two machines, as one file: the length of the
 // manifest, the manifest (JSON, gzipped), then the git bundle as it is.
@@ -84,8 +85,6 @@ export async function readTransferPackage(file: string, bundle: string): Promise
 
 const isText = (value: unknown, max = 400): value is string => typeof value === 'string' && value.length <= max
 const isCommit = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{40,64}$/.test(value)
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function parseManifest(value: unknown): TransferManifest | null {
   if (!isRecord(value) || value.version !== 1) return null

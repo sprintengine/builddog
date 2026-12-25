@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 
+import { followPushedState, sharedFollow } from './pushedState'
 import { windowChatStores, type ChatStoresApi } from '../studio/chatStores'
 
 import {
@@ -30,49 +31,17 @@ export const useUsageLimitsStore = create<UsageLimitsStore>()((set) => ({
 
 type UsageLimitsApi = Partial<Pick<ChatStoresApi, 'usageLimits' | 'onUsageLimitsChanged'>>
 
-let holders = 0
-let release: (() => void) | null = null
-
-function subscribe(api: UsageLimitsApi): () => void {
-  let pushed = false
-  let cancelled = false
-  const unsubscribe =
-    typeof api.onUsageLimitsChanged === 'function'
-      ? api.onUsageLimitsChanged((state) => {
-          pushed = true
-          useUsageLimitsStore.getState().setState(state)
-        })
-      : () => {}
-  if (typeof api.usageLimits === 'function') {
-    void api
-      .usageLimits()
-      .then((state) => {
-        // A push that landed first is the newer of the two.
-        if (!cancelled && !pushed) useUsageLimitsStore.getState().setState(state)
-      })
-      .catch(() => {})
-  }
-  return () => {
-    cancelled = true
-    unsubscribe()
-  }
-}
+const follow = sharedFollow((api: UsageLimitsApi) =>
+  followPushedState({
+    read: () => api.usageLimits?.(),
+    subscribe: (take) => api.onUsageLimitsChanged?.(take),
+    take: useUsageLimitsStore.getState().setState,
+  }),
+)
 
 /** Keep the store on main's reading while the caller draws it. Returns the release. */
 export function retainUsageLimits(api: UsageLimitsApi | null = windowChatStores()): () => void {
-  if (!api) return () => {}
-  holders += 1
-  if (holders === 1) release = subscribe(api)
-  let released = false
-  return () => {
-    if (released) return
-    released = true
-    holders -= 1
-    if (holders === 0) {
-      release?.()
-      release = null
-    }
-  }
+  return api ? follow(api) : () => {}
 }
 
 /**

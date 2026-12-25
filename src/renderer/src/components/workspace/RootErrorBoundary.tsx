@@ -3,6 +3,7 @@ import React from 'react'
 import { PrimaryButton } from '../ui/Buttons'
 import { EmptyState } from '../ui/EmptyState'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // The boundary at the top of every window's tree. Without it, one render that
 // throws (a reply in a shape a component did not expect, a lazy chunk that
@@ -30,7 +31,7 @@ export class RootErrorBoundary extends React.Component<RootErrorBoundaryProps, R
     // The same tag the window's own error listener uses, so a diagnostics
     // report finds it with the rest.
     console.error('[RendererError]', {
-      message: error instanceof Error ? error.message : String(error),
+      message: errorMessage(error),
       stack: error instanceof Error ? error.stack : undefined,
       componentStack: info.componentStack ?? undefined,
     })

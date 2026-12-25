@@ -2,6 +2,7 @@ import { useState, type JSX } from 'react'
 
 import type { Resident } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import type { EnvironmentTarget } from '../../studio/environmentStudio'
 import { residentsApi } from '../../studio/residents'
 import { SecretAskBody } from '../panels/agentChat/secretAsk/SecretAskCard'
@@ -19,7 +20,7 @@ const words = copy.residents
 const answered = (work: Promise<unknown>) =>
   work.then(
     () => ({ ok: true as const }),
-    (error: unknown) => ({ ok: false as const, message: error instanceof Error ? error.message : String(error) }),
+    (error: unknown) => ({ ok: false as const, message: errorMessage(error) }),
   )
 
 /** A card at the foot of the chat for each key and each yes that the agent waits for. */

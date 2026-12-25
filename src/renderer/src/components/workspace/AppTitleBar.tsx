@@ -1,7 +1,7 @@
 // The native traffic lights are pinned at y:11 by the hiddenInset frame
 // (window-factory.ts), so the strip stays 36px to keep them vertically
 // centered; the slimming comes from dropping the brand, not the height.
-// Exported so the aux-window strips (ExternalEditorWindow / DiffViewerWindow)
+// Exported so the aux-window strips (ExternalEditorWindow / DiffViewer)
 // share the exact height/inset instead of re-hardcoding the literals.
 export const TITLE_BAR_HEIGHT = 'h-[36px]'
 // The same measure as a number, for the places that need it in a style rather

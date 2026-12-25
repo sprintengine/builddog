@@ -4,6 +4,7 @@ import type { UsagePeerMode, UsageReport, UsageReportRequest } from '../../../..
 import { windowChatStores, type ChatStoresApi } from '../../studio/chatStores'
 import { usageWindow, type UsageRange, type UsageWindow } from './usageDashboardModel'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // The dashboard's report for a range, asked of main when the range is shown
 // and again on refresh. The last answer per range is kept for this session of
@@ -25,8 +26,7 @@ import { copy } from '../../../../shared/copy'
 // its way. A machine filter is answered from what was last heard, without
 // asking the machines again, and so is an agent filter.
 
-/** `agent` is the one agent that the report was asked to count, or null for every one. */
-type Answer = { report: UsageReport; window: UsageWindow; agent: string | null }
+type Answer = { report: UsageReport; window: UsageWindow }
 
 const lastAnswers = new Map<string, Answer>()
 const answerKey = (range: UsageRange, machine: string | null, agent: string | null): string =>
@@ -84,7 +84,7 @@ export function useUsageReport(
       }
       const current = (): boolean => ticket === request.current
       const take = (report: UsageReport): void => {
-        const next = { report, window, agent }
+        const next = { report, window }
         lastAnswers.set(answerKey(range, machine, agent), next)
         setAnswer(next)
         setError(null)
@@ -124,7 +124,7 @@ export function useUsageReport(
           const third = await round('await', false)
           if (current() && third.ok) take(third.report)
         } catch (cause: unknown) {
-          if (current()) setError(cause instanceof Error ? cause.message : String(cause))
+          if (current()) setError(errorMessage(cause))
         } finally {
           if (current()) {
             setLoading(false)

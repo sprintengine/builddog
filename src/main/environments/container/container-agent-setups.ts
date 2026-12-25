@@ -12,6 +12,7 @@ import {
 } from '../../../server/agent-sync/container-setups'
 import { localAgentConfigContext, type AgentConfigContext } from '../../../server/platform/agent-config-dirs'
 import { sendUpload } from './container-extensions'
+import { errorMessage } from '../../../shared/errors'
 
 // A chat's own container has the agents' setup of the desktop that made it
 // (src/server/agent-sync/container-setups.ts says what is sent and where it
@@ -88,7 +89,7 @@ export class ContainerAgentSetups {
 
   private serial(work: () => Promise<void>): Promise<void> {
     const next = this.chain.then(work).catch((error: unknown) => {
-      this.log(`The agents' setups were not sent: ${error instanceof Error ? error.message : String(error)}`)
+      this.log(`The agents' setups were not sent: ${errorMessage(error)}`)
     })
     this.chain = next
     return next

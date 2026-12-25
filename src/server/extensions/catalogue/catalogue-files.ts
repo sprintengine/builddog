@@ -12,6 +12,7 @@ import {
   type OwnerRecords,
   type ReleaseLock,
 } from '../../../../packages/extension-sdk/src/catalogue'
+import { isRecord } from '../../../shared/records'
 
 // What the catalogue keeps in a Studio's data folder, beside the approvals:
 // the catalogues the person added, the last copy of each catalogue and of the
@@ -86,9 +87,6 @@ function readJsonSync(dataDir: string, name: string): unknown {
     return null
   }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const chains = new Map<string, Promise<unknown>>()
 
@@ -316,4 +314,14 @@ export function writeHeldUpdates(
   change: (held: Record<string, HeldUpdate>) => Record<string, HeldUpdate> | null,
 ): Promise<void> {
   return update(dataDir, FILES.held, () => readHeldUpdatesSync(dataDir), change)
+}
+
+/** Nothing of one key is held any more: it was installed, or uninstalled. */
+export function forgetHeldUpdate(dataDir: string, key: string): Promise<void> {
+  return writeHeldUpdates(dataDir, (held) => {
+    if (!(key in held)) return null
+    const next = { ...held }
+    delete next[key]
+    return next
+  })
 }

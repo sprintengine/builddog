@@ -36,31 +36,27 @@ full name is recoverable when it is actually cut off.
 
 The header's edge depends on where it lives, and it knows where it lives: in
 the app, every overlay shell (`Modal`, `Popover`, `PointerPopover`, `Drawer`)
-says so through `OverlaySurfaceContext`, and `PanelHeader` reads it. A caller
-says `edge` only to override that default.
+says so through `OverlaySurfaceContext`, and `PanelHeader` reads it.
 
-- **Pane (default outside an overlay)** — one bottom hairline at
+- **Pane (outside an overlay)** — one bottom hairline at
   `border.subtle`. The header shares its ground with the body and with the
   panes beside it, so one quiet line is what says where the chrome stops. It
   was `border.default` until 2026-11-10; at that step the header's rule
   outweighed the pane's own edge, and a column of panes read as a stack of
   boxed strips.
-- **`--overlay` (default inside an overlay; `edge="none"`)** — no hairline and
+- **`--overlay` (inside an overlay)** — no hairline and
   no ground of its own. Inside a dialog, popover or drawer, space separates:
   the shell already draws its edge, and a rule under the title cuts a small
   surface into strips (`principles.md`, *Hairlines carry the structure*).
-- **`--flush` (`edge="none"` in a pane)** — no hairline. Use when a search row
+- **`--flush` (in a pane)** — no hairline. Use when a search row
   follows immediately: one divider per panel, and it belongs under the search
   — that is the line that says "the list starts here" (see
   `patterns/list-surface`). A rule above the search as well boxes it into a
   strip of its own.
-- **Over a scroll area (`edge="scroll"`)** — no hairline; the body beneath is
+- **Over a scroll area** — no hairline; the body beneath is
   a [scroll-area](../scroll-area/component.md), whose top edge fades only
   while content is scrolled under the header. Renders like `--flush`; the
   difference is the promise about the body.
-
-The module SDK's `divider={false}` is the published spelling of `edge="none"`
-and keeps working.
 
 ## States
 
@@ -112,9 +108,3 @@ ceiling; a sentence is a redesign signal.
   without it.
 - Overflowed controls stay reachable: anything demoted to the overflow menu
   is still in the tab order once the menu opens.
-
-## Known drift
-
-- `PanelHeader.tsx` animates the progress fill over `200ms`; the motion ramp
-  has no such step. Canon is `motion.duration.normal` (180ms). Fold into the
-  panel-header rollout.

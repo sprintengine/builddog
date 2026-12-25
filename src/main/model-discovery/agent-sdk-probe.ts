@@ -21,6 +21,7 @@ import { claudeProbeSpawn } from '../providers/claude-local-process'
 import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../../server/platform/agent-config-dirs'
 import { CliModelProbeError, type CliModelProbeContext } from './probe-types'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 type SupportedModelsQuery = {
   supportedModels: () => Promise<ModelInfo[]>
@@ -153,7 +154,7 @@ export async function probeAgentSdkModels(
     return mapAgentSdkModels(rows as ModelInfo[])
   } catch (error) {
     if (error instanceof CliModelProbeError) throw error
-    const detail = error instanceof Error ? error.message : String(error)
+    const detail = errorMessage(error)
     throw new CliModelProbeError(
       copy.main.modelDiscovery.agentSdkProbe.didNotListItsModels2(context.displayName, detail),
     )

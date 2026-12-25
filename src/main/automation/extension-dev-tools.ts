@@ -27,6 +27,8 @@ import type { ModuleLifecycle } from '../modules/module-lifecycle'
 import { extensionDevEvents, type ExtensionDevEvents } from '../../server/extensions/dev/dev-events'
 import type { SurfacePanelHub } from '../../server/extensions/surfaces/surface-hub'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
+import { isResult } from './tool-results'
 
 // The extension dev loop, as tools on the Studio's gateway: what
 // `builddog-extension dev …` calls over the local socket, and what an
@@ -263,9 +265,6 @@ function lifecycleOf(deps: ExtensionDevToolsDeps): ModuleLifecycle | McpToolResu
   return lifecycle ?? toolError('unavailable', copy.main.automation.extensionDevTools.thisBuildDogsExtensionsHaveNot)
 }
 
-const isResult = (value: unknown): value is McpToolResult =>
-  isRecord(value) && Array.isArray((value as { content?: unknown }).content)
-
 /** Whether `path` is `folder` or inside it, with either separator. */
 export function isInFolder(path: string, folder: string): boolean {
   return path === folder || path.startsWith(`${folder}/`) || path.startsWith(`${folder}\\`)
@@ -494,7 +493,7 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
           ])
           return toolSuccess({ moduleId, point, answer: answer ?? null })
         } catch (error) {
-          return toolError('extension_hook_failed', error instanceof Error ? error.message : String(error))
+          return toolError('extension_hook_failed', errorMessage(error))
         }
       },
     },

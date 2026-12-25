@@ -33,7 +33,6 @@ import {
   RowButton,
   Section,
   SegmentedControl,
-  Spinner,
   StarGlyph,
 } from '../../../../ui'
 
@@ -48,10 +47,10 @@ import {
   type SkillSearchIntent,
   type SkillSearchScheduler,
 } from './discoverModel'
+import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { copy } from '../../../../../../../shared/copy'
-
-const MISSING_API_MESSAGE = copy.workspace.globalSurface.extensions.skills.skillsDiscover.skillsNeedAnAppRestart
+import { CatalogueLoadingLine } from '../catalogue/SourceCatalogue'
 
 type DiscoverTab = 'starred' | 'search'
 
@@ -94,10 +93,6 @@ export function SkillsDiscover({
   const awaiting = useRef('')
 
   const runSearch = useCallback(async (terms: string): Promise<void> => {
-    if (typeof agentSkillsApi.skillsSearch !== 'function') {
-      setHits({ status: 'error', message: MISSING_API_MESSAGE })
-      return
-    }
     awaiting.current = terms
     setHits({ status: 'loading' })
     try {
@@ -106,7 +101,7 @@ export function SkillsDiscover({
       setHits({ status: 'ready', query: terms, result })
     } catch (error) {
       if (!mounted.current || awaiting.current !== terms) return
-      setHits({ status: 'error', message: describe(error) })
+      setHits({ status: 'error', message: errorMessage(error) })
     }
   }, [])
 
@@ -126,10 +121,6 @@ export function SkillsDiscover({
   useEffect(() => () => scheduler.current?.cancel(), [])
 
   const loadRepos = useCallback(async (): Promise<void> => {
-    if (typeof agentSkillsApi.skillsListPopularRepos !== 'function') {
-      setRepos({ status: 'error', message: MISSING_API_MESSAGE })
-      return
-    }
     setRepos({ status: 'loading' })
     try {
       const result = await agentSkillsApi.skillsListPopularRepos()
@@ -137,7 +128,7 @@ export function SkillsDiscover({
       setRepos({ status: 'ready', query: '', result })
     } catch (error) {
       if (!mounted.current) return
-      setRepos({ status: 'error', message: describe(error) })
+      setRepos({ status: 'error', message: errorMessage(error) })
     }
   }, [])
 
@@ -222,7 +213,7 @@ export function DiscoverRepoList({
   onConfigureToken: () => void
 }): JSX.Element {
   if (load.status === 'idle' || load.status === 'loading')
-    return <Loading label={copy.workspace.globalSurface.extensions.skills.skillsDiscover.readingGitHub} />
+    return <CatalogueLoadingLine label={copy.workspace.globalSurface.extensions.skills.skillsDiscover.readingGitHub} />
   if (load.status === 'error') {
     return (
       <div className="mt-4">
@@ -323,7 +314,9 @@ export function DiscoverSearchResults({
   // Armed but not yet sent is still "about to search" from here; the request
   // follows within the quiet window, and a second state for it would flicker.
   if (load.status === 'idle' || load.status === 'loading')
-    return <Loading label={copy.workspace.globalSurface.extensions.skills.skillsDiscover.searchingGitHub} />
+    return (
+      <CatalogueLoadingLine label={copy.workspace.globalSurface.extensions.skills.skillsDiscover.searchingGitHub} />
+    )
   if (load.status === 'error') {
     return (
       <div className="mt-4">
@@ -557,17 +550,4 @@ function Condition({
 function Budget({ rateLimit }: { rateLimit: SkillDiscoveryResult<unknown>['rateLimit'] }): JSX.Element | null {
   const line = describeSearchBudget(rateLimit)
   return line ? <p className="mt-2 text-meta text-[color:var(--text-subtle)]">{line}</p> : null
-}
-
-function Loading({ label }: { label: string }): JSX.Element {
-  return (
-    <div className="flex items-center gap-2 py-8 text-body text-[color:var(--text-muted)]">
-      <Spinner size={14} />
-      {label}
-    </div>
-  )
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

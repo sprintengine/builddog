@@ -92,6 +92,34 @@ const CHAT_TO_CHAT_TOOLS: ReadonlySet<string> = new Set([
   'computer.ask_for_help',
 ])
 
+/** The agents' tools on a chat's rest, visit clock and marks; a device has the Studio's methods. */
+const CHAT_LIFECYCLE_TOOLS: ReadonlySet<string> = new Set([
+  'conversation.settle',
+  'conversation.visit',
+  'conversation.mark_unread',
+  'conversation.snooze',
+  'conversation.highlight',
+  'conversation.auto_settle',
+])
+
+/**
+ * The tools that act for the calling agent's own chat: they record, show,
+ * compact or start something as that chat's, and a paired device has no chat
+ * to do it for, even the owner's own device.
+ */
+function needsCallingAgent(toolName: string): boolean {
+  return (
+    toolName.startsWith('pull_request.') ||
+    toolName.startsWith('local_server.') ||
+    toolName.startsWith('file.') ||
+    toolName.startsWith('plugin.') ||
+    toolName.startsWith('worktree.') ||
+    toolName.startsWith('subagent.') ||
+    toolName.startsWith('secret.') ||
+    toolName === 'conversation.compact'
+  )
+}
+
 /**
  * Why a tool is served on the local socket only and never to a paired device,
  * whatever its scopes — or null for a tool the tailnet may serve.
@@ -148,36 +176,7 @@ const CHAT_TO_CHAT_TOOLS: ReadonlySet<string> = new Set([
  * agent's tools; a paired device does each through the Studio's own method
  * of the same purpose (`conversation.settle` and the rest), so a device has
  * one way to a chat's record, not two.
- */
-/** The agents' tools on a chat's rest, visit clock and marks; a device has the Studio's methods. */
-const CHAT_LIFECYCLE_TOOLS: ReadonlySet<string> = new Set([
-  'conversation.settle',
-  'conversation.visit',
-  'conversation.mark_unread',
-  'conversation.snooze',
-  'conversation.highlight',
-  'conversation.auto_settle',
-])
-
-/**
- * The tools that act for the calling agent's own chat: they record, show,
- * compact or start something as that chat's, and a paired device has no chat
- * to do it for, even the owner's own device.
- */
-function needsCallingAgent(toolName: string): boolean {
-  return (
-    toolName.startsWith('pull_request.') ||
-    toolName.startsWith('local_server.') ||
-    toolName.startsWith('file.') ||
-    toolName.startsWith('plugin.') ||
-    toolName.startsWith('worktree.') ||
-    toolName.startsWith('subagent.') ||
-    toolName.startsWith('secret.') ||
-    toolName === 'conversation.compact'
-  )
-}
-
-/**
+ *
  * The owner's own device (`ownersDevice`, a pairing with `machine:operate`)
  * is refused only the `tailnet.*` family, which hands out access, and the
  * tools that need a calling agent. Every other reason below is about a

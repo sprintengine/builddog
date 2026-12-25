@@ -6,6 +6,7 @@ import type { BrowserPointerEvent } from '../../shared/browser'
 import type { BrowserDownload } from './browser-manager'
 import { sendPageInput } from './guest-input'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The agent's hands on a browser tab (browser-pane epic, child 6). One
 // in-process DevTools-protocol session per tab, shared with the appearance
@@ -284,7 +285,8 @@ function targetExpression(target: Target): string {
 
 // Key names the agent may press, as the CDP key events Chromium expects. Text
 // keys go through Input.insertText instead (see `type`).
-const KEY_TABLE: Record<string, { key: string; code: string; keyCode: number }> = {
+type KeyDescriptor = { key: string; code: string; keyCode: number }
+const KEY_TABLE: Record<string, KeyDescriptor> = {
   Enter: { key: 'Enter', code: 'Enter', keyCode: 13 },
   Tab: { key: 'Tab', code: 'Tab', keyCode: 9 },
   Escape: { key: 'Escape', code: 'Escape', keyCode: 27 },
@@ -302,7 +304,7 @@ const KEY_TABLE: Record<string, { key: string; code: string; keyCode: number }> 
 }
 
 /** `Shift+Tab`, `Meta+a`, `Enter` → the CDP key descriptor plus a modifier mask. */
-export function parseKeyChord(chord: string): { key: string; code: string; keyCode: number; modifiers: number } | null {
+export function parseKeyChord(chord: string): (KeyDescriptor & { modifiers: number }) | null {
   const parts = chord
     .split('+')
     .map((p) => p.trim())
@@ -464,10 +466,7 @@ export function createBrowserControl(manager: BrowserControlManager) {
         await dbg.sendCommand('Page.enable')
         existing.attached = true
       } catch (error) {
-        return fail(
-          'cdp',
-          copy.main.browser.browserControl.couldNotAttachToThe(error instanceof Error ? error.message : String(error)),
-        )
+        return fail('cdp', copy.main.browser.browserControl.couldNotAttachToThe(errorMessage(error)))
       }
     }
     return existing
@@ -679,7 +678,7 @@ export function createBrowserControl(manager: BrowserControlManager) {
       }
       return out
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = errorMessage(error)
       finish('failed', message)
       return fail(error instanceof DeadlineError ? 'timeout' : 'cdp', message)
     } finally {
@@ -706,6 +705,17 @@ export function createBrowserControl(manager: BrowserControlManager) {
     } finally {
       manager.noteAgentInput(s.tabId, -1)
     }
+  }
+
+  /** One key pressed and released. `down` is what the key-down event says besides the key. */
+  async function pressKey(
+    s: Session,
+    { keyCode, ...key }: KeyDescriptor & { modifiers?: number },
+    down: { type: 'keyDown' | 'rawKeyDown'; text?: string },
+  ): Promise<void> {
+    const base = { ...key, windowsVirtualKeyCode: keyCode }
+    await input(s, 'Input.dispatchKeyEvent', { ...base, ...down })
+    await input(s, 'Input.dispatchKeyEvent', { ...base, type: 'keyUp' })
   }
 
   /** Scrolls the target into view and returns its viewport-centre point. */
@@ -872,39 +882,13 @@ export function createBrowserControl(manager: BrowserControlManager) {
                 false,
               )
               if (exception) return fail('cdp', exception)
-              await input(s, 'Input.dispatchKeyEvent', {
-                type: 'keyDown',
-                key: 'Backspace',
-                code: 'Backspace',
-                windowsVirtualKeyCode: 8,
-              })
-              await input(s, 'Input.dispatchKeyEvent', {
-                type: 'keyUp',
-                key: 'Backspace',
-                code: 'Backspace',
-                windowsVirtualKeyCode: 8,
-              })
+              await pressKey(s, KEY_TABLE.Backspace, { type: 'keyDown' })
             }
           }
           // insertText is what an IME commit does: the page's input events fire,
           // React's controlled inputs update, and there is no per-character race.
           if (text) await input(s, 'Input.insertText', { text })
-          if (options.submit) {
-            const enter = KEY_TABLE.Enter
-            await input(s, 'Input.dispatchKeyEvent', {
-              type: 'keyDown',
-              key: enter.key,
-              code: enter.code,
-              windowsVirtualKeyCode: enter.keyCode,
-              text: '\r',
-            })
-            await input(s, 'Input.dispatchKeyEvent', {
-              type: 'keyUp',
-              key: enter.key,
-              code: enter.code,
-              windowsVirtualKeyCode: enter.keyCode,
-            })
-          }
+          if (options.submit) await pressKey(s, KEY_TABLE.Enter, { type: 'keyDown', text: '\r' })
           return { ok: true }
         },
       )
@@ -916,19 +900,11 @@ export function createBrowserControl(manager: BrowserControlManager) {
       return act(tabId, 'press', chord, async (s, checkpoint) => {
         const interrupted = checkpoint()
         if (interrupted) return interrupted
-        const base = {
-          key: parsed.key,
-          code: parsed.code,
-          windowsVirtualKeyCode: parsed.keyCode,
-          modifiers: parsed.modifiers,
-        }
         const printable = parsed.key.length === 1 && !(parsed.modifiers & ~8)
-        await input(s, 'Input.dispatchKeyEvent', {
+        await pressKey(s, parsed, {
           type: printable ? 'keyDown' : 'rawKeyDown',
-          ...base,
           ...(printable ? { text: parsed.key } : parsed.key === 'Enter' ? { text: '\r' } : {}),
         })
-        await input(s, 'Input.dispatchKeyEvent', { type: 'keyUp', ...base })
         return { ok: true }
       })
     },
@@ -971,16 +947,7 @@ export function createBrowserControl(manager: BrowserControlManager) {
       return act(tabId, 'evaluate', expression, async (s, checkpoint) => {
         const interrupted = checkpoint()
         if (interrupted) return interrupted
-        let evaluation: { value: unknown; exception: string | null }
-        try {
-          evaluation = await evaluateRaw(s, expression, true)
-        } catch (error) {
-          return fail(
-            error instanceof DeadlineError ? 'timeout' : 'cdp',
-            error instanceof Error ? error.message : String(error),
-          )
-        }
-        const { value, exception } = evaluation
+        const { value, exception } = await evaluateRaw(s, expression, true)
         if (exception) return fail('cdp', exception)
         // A long expression may have run while the person took the page back;
         // the value is theirs to see, but the tool reports the takeover.
@@ -1053,10 +1020,7 @@ export function createBrowserControl(manager: BrowserControlManager) {
           copy.main.browser.browserControl.thePageDidNotTake,
         )
       } catch (error) {
-        return fail(
-          error instanceof DeadlineError ? 'timeout' : 'cdp',
-          error instanceof Error ? error.message : String(error),
-        )
+        return fail(error instanceof DeadlineError ? 'timeout' : 'cdp', errorMessage(error))
       }
       s.dialog = null
       pushBounded(s.actions, ACTION_HISTORY_MAX, {
@@ -1108,11 +1072,6 @@ export function createBrowserControl(manager: BrowserControlManager) {
       s.dispose()
       sessions.delete(tabId)
     },
-
-    disposeAll(): void {
-      for (const s of sessions.values()) s.dispose()
-      sessions.clear()
-    },
   }
 }
 
@@ -1127,11 +1086,9 @@ type ActToken = { abandoned: boolean }
 // the page calls it makes can tell they belong to an action already reported.
 const acting = new AsyncLocalStorage<ActToken>()
 
-/** Thrown into an abandoned action's own chain; nobody is waiting on it any more. */
-class AbandonedError extends Error {}
-
+/** Ends an abandoned action's own chain; nobody is waiting on it any more. */
 function stopIfAbandoned(): void {
-  if (acting.getStore()?.abandoned) throw new AbandonedError(copy.main.browser.browserControl.theActionWasAbandonedWhen)
+  if (acting.getStore()?.abandoned) throw new Error(copy.main.browser.browserControl.theActionWasAbandonedWhen)
 }
 
 function withDeadline<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {

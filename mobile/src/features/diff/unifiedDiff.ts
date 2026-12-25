@@ -1,132 +1,23 @@
 // A turn's changes, as the phone reads them: the file list the desktop sends
 // for a checkpointed turn, and one file's `git diff` turned into rows to draw.
-//
-// `parseUnifiedDiff` and its two types MIRROR the desktop's
-// src/shared/git/hunks.ts (the parser only; its staging, fingerprint and
-// inclusion vocabulary has no use here). The desktop builds the patch this
-// reads, so the phone reads it with the same rules rather than a second
-// opinion about what a diff line is: split on `\n` only, so a CRLF line keeps
-// its `\r`; a `\` line is the no-newline marker and stays with its hunk; a
-// line it cannot place is header, never a throw. Keep the two in step: a
-// change there is a change here.
-//
-// Everything below the mirror is the phone's own and stays pure, so the
-// regression suite runs it on bare Node.
+// The patch itself is read by the desktop's own parser (src/shared/git/hunks.ts);
+// everything here is the phone's, and pure, so the regression suite runs it on
+// bare Node.
 
 import { copy } from "../../../../src/shared/copy";
+import { formatHunkHeader, parseUnifiedDiff, type ParsedFileDiff } from "../../../../src/shared/git/hunks";
+import { isRecord } from "../../../../src/shared/records";
 
-/* ------------------------------------------------------------------ *
- * The mirror
- * ------------------------------------------------------------------ */
+export { formatHunkHeader, parseUnifiedDiff };
 
-/** One `@@ … @@` block of a diff. */
-export type DiffHunk = {
-  /** First line of the range on the OLD side (1-based; 0 for an empty range). */
-  oldStart: number;
-  oldLines: number;
-  /** First line of the range on the NEW side (1-based; 0 for an empty range). */
-  newStart: number;
-  newLines: number;
-  /**
-   * The hunk's body exactly as git wrote it: `+`, `-` and context lines, and any
-   * `\ No newline at end of file` markers. Never re-wrapped, never trimmed.
-   */
-  lines: string[];
-};
-
-/** One file's entry in a diff: everything before the first `@@`, then the hunks. */
-export type ParsedFileDiff = {
-  /** `diff --git …` and every header line after it, verbatim. */
-  header: string[];
-  /** From the `--- ` line; null for `/dev/null` (the file is being created). */
-  oldPath: string | null;
-  /** From the `+++ ` line; null for `/dev/null` (the file is being deleted). */
-  newPath: string | null;
-  /** git said "Binary files … differ" or emitted a binary patch. No hunks. */
-  binary: boolean;
-  hunks: DiffHunk[];
-};
-
-const HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
-
-function pathFromMarker(line: string, marker: string): string | null {
-  const value = line.slice(marker.length).trim();
-  if (value === "/dev/null") return null;
-  return value.replace(/^[ab]\//, "");
-}
-
-/** Read `git diff` output into files and hunks. Forgiving: what it cannot place is header. */
-export function parseUnifiedDiff(text: string): ParsedFileDiff[] {
-  const files: ParsedFileDiff[] = [];
-  if (!text) return files;
-
-  // `\n` only, so a CRLF line keeps its `\r`.
-  const lines = text.split("\n");
-  if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
-
-  let file: ParsedFileDiff | null = null;
-  let hunk: DiffHunk | null = null;
-
-  for (const line of lines) {
-    if (line.startsWith("diff --git ")) {
-      file = { header: [line], oldPath: null, newPath: null, binary: false, hunks: [] };
-      files.push(file);
-      hunk = null;
-      continue;
-    }
-    if (!file) continue;
-
-    const match = HUNK_HEADER.exec(line);
-    if (match) {
-      hunk = {
-        oldStart: Number(match[1]),
-        oldLines: match[2] === undefined ? 1 : Number(match[2]),
-        newStart: Number(match[3]),
-        newLines: match[4] === undefined ? 1 : Number(match[4]),
-        lines: [],
-      };
-      file.hunks.push(hunk);
-      continue;
-    }
-
-    if (hunk) {
-      if (line.startsWith("+") || line.startsWith("-") || line.startsWith(" ") || line.startsWith("\\")) {
-        hunk.lines.push(line);
-        continue;
-      }
-      hunk = null;
-    }
-
-    if (line.startsWith("Binary files ") || line.startsWith("GIT binary patch")) {
-      file.binary = true;
-      continue;
-    }
-    if (file.hunks.length > 0) continue;
-    if (line.startsWith("--- ")) file.oldPath = pathFromMarker(line, "--- ");
-    if (line.startsWith("+++ ")) file.newPath = pathFromMarker(line, "+++ ");
-    file.header.push(line);
-  }
-
-  return files;
-}
-
-/** `@@ -3,2 +3,0 @@`: git's own spelling, `,1` omitted exactly as git omits it. */
-export function formatHunkHeader(hunk: DiffHunk): string {
-  const range = (start: number, count: number): string => (count === 1 ? `${start}` : `${start},${count}`);
-  return `@@ -${range(hunk.oldStart, hunk.oldLines)} +${range(hunk.newStart, hunk.newLines)} @@`;
-}
-
-/* ------------------------------------------------------------------ *
- * What the phone draws
- * ------------------------------------------------------------------ */
+const HUNK_HEADER = /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/;
 
 /**
  * The text git writes after a hunk's `@@ … @@` (the enclosing function or
  * heading), per file and per hunk in the order `parseUnifiedDiff` returns them.
  *
- * The mirror drops that text: staging never needed it. The phone's hunk
- * separator is the one place that does, so it is read here, beside the mirror
- * rather than inside it. The walk uses the parser's own boundaries (a file
+ * The parser drops that text: staging never needed it. The phone's hunk
+ * separator is the one place that does, so it is read here. The walk uses the parser's own boundaries (a file
  * starts at `diff --git `, every `@@` line after that is a hunk; a body line
  * always starts with `+`, `-`, a space or `\`, so it can never be taken for
  * one), which is what keeps the two in the same order.
@@ -225,11 +116,7 @@ export function gutterDigits(rows: readonly DiffDisplayRow[]): number {
   return widest;
 }
 
-/* ------------------------------------------------------------------ *
- * The turn's file list, as the desktop sends it
- * ------------------------------------------------------------------ */
-
-/** The desktop's `ConversationCheckpointFile` (src/shared/conversation-runtime.ts). */
+/** One file of a turn, as the desktop sends it: its `ConversationCheckpointFile` (src/shared/conversation-runtime.ts). */
 export type ChangedFile = {
   path: string;
   status: "added" | "modified" | "deleted";
@@ -238,8 +125,7 @@ export type ChangedFile = {
   binary: boolean;
 };
 
-const record = (value: unknown): Record<string, unknown> =>
-  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+const record = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : {});
 const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0);
 const STATUSES = new Set<ChangedFile["status"]>(["added", "modified", "deleted"]);
 

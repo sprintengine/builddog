@@ -14,11 +14,13 @@ import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import { activateOf, collectConsole, finish } from './check-child.js'
 import { installJsxHooks } from './source-jsx-hooks.js'
 import { installTypeScriptHooks, placeInFolder } from './source-hooks.js'
 import { ownSdkPackages } from './own-sdk.js'
 import type { FakeExtensionManifest } from './testing.js'
 import { runSurfaceScenario, type PanelScenarioResult, type SurfaceCheckScenario } from './testing-surfaces.js'
+import { errorMessage } from './values.js'
 
 const [root = '', manifestPath = '', panelsJson = '[]'] = process.argv.slice(2)
 
@@ -42,16 +44,10 @@ export type PanelCheckAnswer = { panels: PanelCheck[]; logs: string[] }
 
 const SCENARIO_EXTENSIONS = ['.ts', '.tsx', '.mts', '.js', '.jsx', '.mjs']
 
-function finish(answer: PanelCheckAnswer): void {
-  // Exit once the line is written: a pipe takes stdout asynchronously, and
-  // exiting at once would cut an answer longer than the pipe's buffer.
-  process.stdout.write(`${JSON.stringify(answer)}\n`, () => process.exit(0))
-}
-
 /** `file:line:column message`, at the first frame in the extension's own files. */
 function described(error: unknown): string {
   const place = placeInFolder(error, root)
-  const message = error instanceof Error ? error.message : String(error)
+  const message = errorMessage(error)
   return place && !message.startsWith(place) ? `${place} ${message}` : message
 }
 
@@ -62,15 +58,7 @@ function loadActivate(manifest: FakeExtensionManifest & { main?: string }, fresh
   if (fresh)
     for (const key of Object.keys(require.cache))
       if (key.startsWith(resolve(root)) && !key.includes('/node_modules/')) delete require.cache[key]
-  const entry = require(path) as Record<string, unknown>
-  const activate =
-    typeof entry.activate === 'function'
-      ? entry.activate
-      : typeof entry.default === 'function'
-        ? entry.default
-        : (entry.default as { activate?: unknown } | undefined)?.activate
-  if (typeof activate !== 'function') throw new Error(`${manifest.main} must export activate(studio).`)
-  return activate as (host: unknown) => unknown
+  return activateOf(require(path) as Record<string, unknown>, manifest.main!)
 }
 
 /** A scenarios file's default export, checked: an object of at least one scenario. */
@@ -128,18 +116,7 @@ async function checkSurfacePanel(
 }
 
 async function run(): Promise<void> {
-  const logs: string[] = []
-  for (const level of ['log', 'info', 'warn', 'error', 'debug'] as const) {
-    console[level] = (...args: unknown[]) => {
-      if (logs.length < 200)
-        logs.push(
-          args
-            .map((arg) => (typeof arg === 'string' ? arg : JSON.stringify(arg)))
-            .join(' ')
-            .slice(0, 2000),
-        )
-    }
-  }
+  const logs = collectConsole()
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as FakeExtensionManifest & { main?: string }
   const panels = JSON.parse(panelsJson) as PanelInput[]
   installTypeScriptHooks(root, { fallbackPackages: ownSdkPackages() })

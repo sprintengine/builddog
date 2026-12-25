@@ -10,6 +10,7 @@ import {
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
 import { watchWindowStudio, windowStudioClient, windowStudioState } from '../../studio/windowStudioClient'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // The pull requests a CONVERSATION holds, for the sidebar rows that have
 // nothing running in them (owner, 2026-09-10).
@@ -34,6 +35,8 @@ import { copy } from '../../../../shared/copy'
 export type ConversationPullRequests = Readonly<Record<string, readonly BranchPullRequest[]>>
 
 const NONE: ConversationPullRequests = {}
+const EMPTY: readonly BranchPullRequest[] = []
+const NO_CONVERSATION = { key: '', list: EMPTY }
 
 /**
  * One ask per changed set, coalesced across a burst. Several pull requests can
@@ -55,71 +58,86 @@ async function pullRequestClient(): Promise<StudioClient | null> {
 }
 
 /**
- * @param workspaceIds The conversations on screen. The hook keys its effect on
- *   the joined ids, so a caller rebuilding the array every render is fine, but
- *   the ids themselves changing re-asks.
+ * One read of the record: asked on mount, when `key` changes, and whenever the
+ * server says something moved or the connection comes back from a restart. An
+ * empty `key` asks nothing and draws `empty`.
+ *
+ * The answer REPLACES what is drawn, less what `reuse` keeps from before.
+ * Merging would keep a conversation's marks alive after its row left the list,
+ * which is how a stale count survives a filter.
  */
-export function useConversationPullRequests(workspaceIds: readonly string[]): ConversationPullRequests {
-  const [byWorkspace, setByWorkspace] = useState<ConversationPullRequests>(NONE)
-  const key = useMemo(() => [...workspaceIds].sort().join('\0'), [workspaceIds])
-  const idsRef = useRef<readonly string[]>(workspaceIds)
-  idsRef.current = workspaceIds
-  const aliveRef = useRef(true)
-  // Asks overlap (a push during a set change), and only the latest may
-  // answer: the answer REPLACES what is drawn, so an earlier one for an older
-  // set of ids landing last would drop the marks of every row added since.
+function usePullRequestRead<T>(
+  key: string,
+  empty: T,
+  read: (client: StudioClient) => Promise<T>,
+  reuse: (current: T, answer: T) => T,
+): T {
+  const [value, setValue] = useState(empty)
+  const readRef = useRef({ key, read })
+  readRef.current = { key, read }
+  // Asks overlap (a push during a set change), and only the latest may answer:
+  // an earlier one for an older set landing last would drop the marks of every
+  // row added since. Unmounting counts as a newer ask.
   const latestRef = useRef(0)
 
-  useEffect(() => {
-    aliveRef.current = true
-    return () => {
-      aliveRef.current = false
-    }
-  }, [])
-
+  // `empty` and `reuse` are module constants, so this keeps one identity for the
+  // component's life and the subscription below stays put while the set of rows
+  // on screen changes.
   const ask = useCallback(async (): Promise<void> => {
     const asked = ++latestRef.current
-    const ids = idsRef.current
-    if (ids.length === 0) {
-      setByWorkspace((current) => (current === NONE ? current : NONE))
+    if (!readRef.current.key) {
+      setValue(empty)
       return
     }
     // A window whose Studio does not serve pull requests has nothing to ask.
     const client = await pullRequestClient()
     if (!client) return
     try {
-      const answer: Record<string, BranchPullRequest[]> = {}
-      for (let start = 0; start < ids.length; start += STUDIO_PULL_REQUESTS_MAX_IDS) {
-        const page = await client.request('pullRequests.list', {
-          workspaceIds: ids.slice(start, start + STUDIO_PULL_REQUESTS_MAX_IDS),
-        })
-        for (const [workspaceId, list] of Object.entries(page.workspaces)) answer[workspaceId] = list.map(fromWire)
-      }
-      if (!aliveRef.current || asked !== latestRef.current) return
-      // Replace rather than merge. The answer is the whole truth for the ids
-      // asked about, and merging would keep a conversation's marks alive after
-      // its row left the list — which is how a stale count survives a filter.
-      // After the first answer, a workspace whose marks read the same keeps
-      // its list, so one pull request moving re-renders its own row and not
-      // every memoized row.
-      setByWorkspace((current) => (current === NONE ? answer : reuseUnchangedLists(current, answer)))
+      const answer = await readRef.current.read(client)
+      if (asked === latestRef.current) setValue((current) => reuse(current, answer))
     } catch {
       // A read that reached nobody leaves what is on screen alone. A mark must
       // never blink out because one request failed (the record's own rule).
     }
-  }, [])
+  }, [empty, reuse])
 
-  // Ask when the set of conversations changes, and once on mount.
   useEffect(() => {
     void ask()
+    return () => {
+      latestRef.current += 1
+    }
   }, [ask, key])
-
-  // …and whenever the server says something moved, or the connection comes
-  // back from a server restart. The ids on a push are not filtered against what
-  // is on screen: the answer is filtered by the ask itself.
   useAskWhenPullRequestsMove(ask)
+  return value
+}
 
-  return byWorkspace
+/** The list in the pages that one request may name. */
+function pagesOf<T>(list: readonly T[]): T[][] {
+  const pages: T[][] = []
+  for (let start = 0; start < list.length; start += STUDIO_PULL_REQUESTS_MAX_IDS)
+    pages.push(list.slice(start, start + STUDIO_PULL_REQUESTS_MAX_IDS))
+  return pages
+}
+
+/**
+ * @param workspaceIds The conversations on screen. A caller rebuilding the
+ *   array every render is fine; the ids themselves changing re-asks.
+ */
+export function useConversationPullRequests(workspaceIds: readonly string[]): ConversationPullRequests {
+  const key = useMemo(() => [...workspaceIds].sort().join('\0'), [workspaceIds])
+  return usePullRequestRead(
+    key,
+    NONE,
+    async (client) => {
+      const answer: Record<string, BranchPullRequest[]> = {}
+      for (const ids of pagesOf(workspaceIds)) {
+        const page = await client.request('pullRequests.list', { workspaceIds: ids })
+        for (const [workspaceId, list] of Object.entries(page.workspaces)) answer[workspaceId] = list.map(fromWire)
+      }
+      return answer
+    },
+    reuseUnchangedLists,
+  )
 }
 
 /** Workspace → agent → the pull requests that agent's conversation opened. */
@@ -139,7 +157,6 @@ const NO_CONVERSATIONS: PullRequestsByConversation = {}
 export function usePullRequestsByConversation(
   conversations: readonly { workspaceId: string; agentId: string }[],
 ): PullRequestsByConversation {
-  const [byWorkspace, setByWorkspace] = useState<PullRequestsByConversation>(NO_CONVERSATIONS)
   const key = useMemo(
     () =>
       conversations
@@ -148,60 +165,21 @@ export function usePullRequestsByConversation(
         .join('\n'),
     [conversations],
   )
-  const keysRef = useRef(conversations)
-  keysRef.current = conversations
-  const aliveRef = useRef(true)
-  const latestRef = useRef(0)
-  useEffect(() => {
-    aliveRef.current = true
-    return () => {
-      aliveRef.current = false
-    }
-  }, [])
-  const ask = useCallback(async (): Promise<void> => {
-    const asked = ++latestRef.current
-    const keys = keysRef.current
-    if (keys.length === 0) {
-      setByWorkspace((current) => (current === NO_CONVERSATIONS ? current : NO_CONVERSATIONS))
-      return
-    }
-    const client = await pullRequestClient()
-    if (!client) return
-    try {
+  return usePullRequestRead(
+    key,
+    NO_CONVERSATIONS,
+    async (client) => {
       const answer: Record<string, Record<string, BranchPullRequest[]>> = {}
-      for (let start = 0; start < keys.length; start += STUDIO_PULL_REQUESTS_MAX_IDS) {
-        const page = await client.request('pullRequests.list', {
-          conversations: keys
-            .slice(start, start + STUDIO_PULL_REQUESTS_MAX_IDS)
-            .map(({ workspaceId, agentId }) => ({ workspaceId, agentId })),
+      for (const page of pagesOf(conversations)) {
+        const { conversations: found } = await client.request('pullRequests.list', {
+          conversations: page.map(({ workspaceId, agentId }) => ({ workspaceId, agentId })),
         })
-        for (const entry of page.conversations) {
-          ;(answer[entry.workspaceId] ??= {})[entry.agentId] = entry.pullRequests.map(fromWire)
-        }
+        for (const entry of found) (answer[entry.workspaceId] ??= {})[entry.agentId] = entry.pullRequests.map(fromWire)
       }
-      if (!aliveRef.current || asked !== latestRef.current) return
-      setByWorkspace((current) => {
-        const next: Record<string, ConversationPullRequests> = {}
-        let changed = Object.keys(current).length !== Object.keys(answer).length
-        for (const [workspaceId, lists] of Object.entries(answer)) {
-          const previous = current[workspaceId]
-          if (previous && sameLists(previous, lists)) next[workspaceId] = previous
-          else {
-            next[workspaceId] = lists
-            changed = true
-          }
-        }
-        return changed ? next : current
-      })
-    } catch {
-      // A read that reached nobody leaves what is on screen alone.
-    }
-  }, [])
-  useEffect(() => {
-    void ask()
-  }, [ask, key])
-  useAskWhenPullRequestsMove(ask)
-  return byWorkspace
+      return answer
+    },
+    reuseUnchangedWorkspaces,
+  )
 }
 
 /**
@@ -214,37 +192,22 @@ export function usePullRequestsByConversation(
 export function usePullRequestsOfConversation(
   conversation: { workspaceId: string; agentId: string } | null,
 ): readonly BranchPullRequest[] {
-  const [list, setList] = useState<readonly BranchPullRequest[]>(EMPTY)
   const workspaceId = conversation?.workspaceId ?? null
   const agentId = conversation?.agentId ?? null
-  // Only the latest ask answers: one for the conversation this view showed
-  // before landing last would put that conversation's pull requests here.
-  const latestRef = useRef(0)
-  const ask = useCallback(async (): Promise<void> => {
-    const asked = ++latestRef.current
-    if (!workspaceId || !agentId) {
-      setList((current) => (current === EMPTY ? current : EMPTY))
-      return
-    }
-    const client = await pullRequestClient()
-    if (!client) return
-    try {
+  const key = workspaceId && agentId ? `${workspaceId}\0${agentId}` : ''
+  const read = usePullRequestRead(
+    key,
+    NO_CONVERSATION,
+    async (client) => {
+      if (!workspaceId || !agentId) return NO_CONVERSATION
       const page = await client.request('pullRequests.list', { conversations: [{ workspaceId, agentId }] })
       const found = page.conversations.find((entry) => entry.workspaceId === workspaceId && entry.agentId === agentId)
-      const next = found ? found.pullRequests.map(fromWire) : EMPTY
-      if (asked !== latestRef.current) return
-      setList((current) => (sameList(current, next) ? current : next))
-    } catch {
-      // A read that reached nobody leaves what is on screen alone.
-    }
-  }, [workspaceId, agentId])
-  useEffect(() => {
-    // Another conversation's list is not this one's while the ask is out.
-    setList((current) => (current === EMPTY ? current : EMPTY))
-    void ask()
-  }, [ask])
-  useAskWhenPullRequestsMove(ask)
-  return list
+      return { key, list: found ? found.pullRequests.map(fromWire) : EMPTY }
+    },
+    reuseUnchangedConversation,
+  )
+  // Another conversation's list is not this one's while the ask is out.
+  return read.key === key ? read.list : EMPTY
 }
 
 /**
@@ -265,7 +228,7 @@ export async function unwatchPullRequest(
     const answer = await client.request('pullRequests.unwatch', { conversation, url })
     return { ok: true, watched: answer.watched }
   } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : String(error) }
+    return { ok: false, message: errorMessage(error) }
   }
 }
 
@@ -327,20 +290,9 @@ function fromWire(entry: StudioPullRequest): BranchPullRequest {
   return rest
 }
 
-/** Whether two lists draw the same: URL, state, draft and number, in order. */
+/** Whether two lists read the same in the open chat's strip, which shows a title and a forge as well as the marks. */
 function sameList(a: readonly BranchPullRequest[], b: readonly BranchPullRequest[]): boolean {
-  return (
-    a.length === b.length &&
-    a.every(
-      (entry, i) =>
-        entry.url === b[i].url &&
-        entry.state === b[i].state &&
-        entry.isDraft === b[i].isDraft &&
-        entry.title === b[i].title &&
-        entry.forge === b[i].forge &&
-        sameWatch(entry, b[i]),
-    )
-  )
+  return sameMarks(a, b) && a.every((entry, i) => entry.title === b[i].title && entry.forge === b[i].forge)
 }
 
 /** Whether two readings of a pull request's watch say the same words. */
@@ -356,18 +308,6 @@ function sameWatch(a: BranchPullRequest, b: BranchPullRequest): boolean {
     left.failedChecks === right.failedChecks &&
     left.waiting === right.waiting
   )
-}
-
-/** Whether two answers say the same thing, so an unchanged read commits nothing. */
-function sameLists(a: ConversationPullRequests, b: ConversationPullRequests): boolean {
-  const aKeys = Object.keys(a)
-  const bKeys = Object.keys(b)
-  if (aKeys.length !== bKeys.length) return false
-  for (const id of aKeys) {
-    const right = b[id]
-    if (!right || !sameMarks(a[id], right)) return false
-  }
-  return true
 }
 
 /** Whether two readings of one conversation's pull requests draw the same marks. */
@@ -387,24 +327,41 @@ function sameMarks(left: readonly BranchPullRequest[], right: readonly BranchPul
 }
 
 /**
- * The answer, with each workspace whose marks read the same as before keeping
- * its previous list, and the previous map itself when nothing moved at all.
+ * The answer, with each entry that `reuse` finds unchanged keeping its previous
+ * object, and the previous map itself when nothing moved at all: one pull
+ * request moving re-renders its own row and not every memoized row.
  */
+function reuseEntries<T>(
+  current: Readonly<Record<string, T>>,
+  answer: Readonly<Record<string, T>>,
+  reuse: (previous: T, next: T) => T,
+): Readonly<Record<string, T>> {
+  let changed = Object.keys(current).length !== Object.keys(answer).length
+  const next: Record<string, T> = {}
+  for (const [id, entry] of Object.entries(answer)) {
+    const previous = current[id]
+    next[id] = previous ? reuse(previous, entry) : entry
+    if (next[id] !== previous) changed = true
+  }
+  return changed ? next : current
+}
+
 export function reuseUnchangedLists(
   current: ConversationPullRequests,
   answer: ConversationPullRequests,
 ): ConversationPullRequests {
-  let changed = Object.keys(current).length !== Object.keys(answer).length
-  const next: Record<string, readonly BranchPullRequest[]> = {}
-  for (const [workspaceId, list] of Object.entries(answer)) {
-    const previous = current[workspaceId]
-    if (previous && sameMarks(previous, list)) next[workspaceId] = previous
-    else {
-      next[workspaceId] = list
-      changed = true
-    }
-  }
-  return changed ? next : current
+  return reuseEntries(current, answer, (previous, list) => (sameMarks(previous, list) ? previous : list))
+}
+
+function reuseUnchangedWorkspaces(
+  current: PullRequestsByConversation,
+  answer: PullRequestsByConversation,
+): PullRequestsByConversation {
+  return reuseEntries(current, answer, reuseUnchangedLists)
+}
+
+function reuseUnchangedConversation(current: typeof NO_CONVERSATION, answer: typeof NO_CONVERSATION) {
+  return current.key === answer.key && sameList(current.list, answer.list) ? current : answer
 }
 
 /**
@@ -431,5 +388,3 @@ export function pullRequestsForRow(input: {
   if (input.hasLiveLines) return EMPTY
   return input.conversation ?? EMPTY
 }
-
-const EMPTY: readonly BranchPullRequest[] = []

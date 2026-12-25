@@ -147,6 +147,18 @@ test.skipIf(process.platform === 'win32')(
   },
 )
 
+// Antigravity's binary is `agy`, not its plugin id.
+test.skipIf(process.platform === 'win32')(
+  'Antigravity is found as `agy` on PATH with its version, and reads as missing when it is not there',
+  async () => {
+    writeFileSync(join(temp, 'agy'), '#!/bin/sh\necho "agy 1.4.0"\n')
+    chmodSync(join(temp, 'agy'), 0o755)
+    const found = await detectCli('antigravity', {}, { PATH: `${temp}:/usr/bin:/bin` })
+    assert.deepEqual([found.installed, found.version, found.resolvedPath], [true, 'agy 1.4.0', join(temp, 'agy')])
+    assert.equal((await detectCli('antigravity', {}, { PATH: '/usr/bin:/bin' })).installed, false)
+  },
+)
+
 function entry(id: string): PluginRegistryListEntry {
   return {
     id,

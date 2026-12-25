@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PairingScreen } from "../features/pairing/PairingScreen";
 import { WelcomeScreen } from "../features/pairing/WelcomeScreen";
 import { ChatGroupingScreen } from "../features/settings/ChatGroupingScreen";
+import { DesktopDetailScreen } from "../features/settings/DesktopDetailScreen";
+import { DesktopsScreen } from "../features/settings/DesktopsScreen";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
 import { useThemedStyles } from "../theme/ThemeProvider";
 import type { Theme } from "../theme/tokens";
@@ -143,6 +145,60 @@ export function SettingsRoute({
       sessions={sessions}
       steerFollowUps={followUpBehavior === "steer"}
       webTargetCount={readWebTargets(snapshot).length}
+    />
+  );
+}
+
+/** Settings → Desktops, and one of them by its id, in both stacks Settings is mounted in. */
+export function DesktopRoute({
+  deviceId,
+  onBack,
+  onOpenDesktop,
+  onStartPairing,
+}: {
+  /** Empty for the list of every paired desktop. */
+  deviceId: string;
+  onBack: () => void;
+  onOpenDesktop: (deviceId: string) => void;
+  onStartPairing: () => void;
+}) {
+  const {
+    sessions,
+    activeDeviceId,
+    isFleetRefreshing,
+    refreshFleet,
+    sharedPlaces,
+    forgetPlace,
+    selectSession,
+    removeSession,
+    renameSession,
+  } = useSessionData();
+  if (deviceId)
+    return (
+      <DesktopDetailScreen
+        isActive={deviceId === activeDeviceId}
+        onBack={onBack}
+        onForget={() => {
+          removeSession(deviceId);
+          onBack();
+        }}
+        onRename={(name) => renameSession(deviceId, name)}
+        onSelect={() => selectSession(deviceId)}
+        onStartPairing={onStartPairing}
+        session={sessions.find((candidate) => candidate.deviceId === deviceId) ?? null}
+      />
+    );
+  return (
+    <DesktopsScreen
+      activeDeviceId={activeDeviceId}
+      isFleetRefreshing={isFleetRefreshing}
+      onBack={onBack}
+      onForgetPlace={forgetPlace}
+      onOpenDesktop={onOpenDesktop}
+      onRefreshFleet={refreshFleet}
+      onStartPairing={onStartPairing}
+      sessions={sessions}
+      sharedPlaces={sharedPlaces}
     />
   );
 }

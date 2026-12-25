@@ -45,7 +45,7 @@ import { TaskCard, TaskCardFooterText } from '../../ui/TaskCard'
 import { Tooltip } from '../../ui/Tooltip'
 import { ComponentIcon } from './componentIcons'
 import { CONTEXT_MENU_SHORTCUT, useContextMenu, withoutContextMenu } from './componentsMenu'
-import { callbackOf, ColumnContext, isMac, QuietTextContext, toneInk, useComponents } from './componentsContext'
+import { callbackOf, ColumnContext, isMac, isNode, QuietTextContext, toneInk, useComponents } from './componentsContext'
 import { MERGED_AWAY_PROP } from '../../../../../../packages/surface-reader/src/merge'
 
 type Props = { node: ComponentNode; path: string }
@@ -56,9 +56,6 @@ const t = copy.extensions.components.componentsBoard
 export type BoardMoveArgs = { cardId: string; fromLaneId: string; toLaneId: string; index: number }
 
 type Drag = { cardId: string; fromLaneId: string; overLaneId: string | null; rawIndex: number }
-const isNode = (child: ComponentChild, type: string): child is ComponentNode =>
-  typeof child === 'object' && child.type === type
-
 const lanesOf = (board: ComponentNode): ComponentNode[] =>
   // not-copy: 'Lane' is a component type name that code compares, not a word.
   board.children.filter((child): child is ComponentNode => isNode(child, 'Lane'))
@@ -156,6 +153,11 @@ export function BoardView({ node, path }: Props): JSX.Element {
     setSaid(words(title, String(card.lane.props.title ?? ''), card.index + 1, cardsOf(card.lane).length))
   }, [])
 
+  const cardElement = (id: string): HTMLElement | undefined =>
+    Array.from(container.current?.querySelectorAll<HTMLElement>('[data-board-card]') ?? []).find(
+      (element) => element.dataset.boardCard === id,
+    )
+
   // Focus follows a card that the keyboard moved. Moving its element in the
   // lane, or drawing it afresh in another lane, drops its focus, so the render
   // that moves it gives the focus back. Only that render: focus that the person
@@ -164,9 +166,7 @@ export function BoardView({ node, path }: Props): JSX.Element {
     const id = focusCard.current
     if (id === null) return
     focusCard.current = null
-    const card = Array.from(container.current?.querySelectorAll<HTMLElement>('[data-board-card]') ?? []).find(
-      (element) => element.dataset.boardCard === id,
-    )
+    const card = cardElement(id)
     if (card && document.activeElement !== card) card.focus()
   })
 
@@ -182,9 +182,7 @@ export function BoardView({ node, path }: Props): JSX.Element {
     say(lanes, move.card, t.isNowIn)
     const active = document.activeElement
     if (active !== null && active !== document.body && active.getAttribute('data-board-card') !== move.card) return
-    const card = Array.from(container.current?.querySelectorAll<HTMLElement>('[data-board-card]') ?? []).find(
-      (element) => element.dataset.boardCard === move.card,
-    )
+    const card = cardElement(move.card)
     card?.focus()
   })
 

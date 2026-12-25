@@ -547,12 +547,12 @@ function headerValue(request: IncomingMessage, name: string): string | null {
 
 type RouteKind = 'resource-metadata' | 'server-metadata' | 'register' | 'page' | 'token' | 'revoke'
 
-/** The well-known documents and the endpoints they name. The path-suffixed resource document is RFC 9728 3.1's. */
 /** Whether a path is one of the OAuth routes (the documents and endpoints below). */
 export function isTailnetOAuthPath(path: string): boolean {
   return ROUTES.has(path)
 }
 
+/** The well-known documents and the endpoints they name. The path-suffixed resource document is RFC 9728 3.1's. */
 const ROUTES: ReadonlyMap<string, { kind: RouteKind; methods: string[] }> = new Map([
   ['/.well-known/oauth-protected-resource', { kind: 'resource-metadata', methods: ['GET'] }],
   [`/.well-known/oauth-protected-resource${TAILNET_MCP_PATH}`, { kind: 'resource-metadata', methods: ['GET'] }],

@@ -92,7 +92,7 @@ test('installFlow', async () => {
   }
 
   {
-    // Unsigned → trust prompt per the T4b/T5 split: a bundle's components are
+    // Unsigned → trust prompt since a bundle's components are
     // declarative and may install unsigned behind an explicit trust grant, with real permissions.
     const outcome = classifyVerification(
       verify({ classification: 'unsigned', permissions: ['filesystem:read-workspace'] }),

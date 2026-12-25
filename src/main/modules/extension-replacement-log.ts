@@ -5,6 +5,7 @@ import { extensionDevEvents, type ExtensionDevEvents } from '../../server/extens
 import type { InstalledModule } from './user-module-registry'
 import type { ExtensionInvoker } from '../module-host/extension-invocation'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // What Studio says in an extension's own log (`builddog-extension dev
 // logs <key>`) about the Studio actions it declares it `replaces`. The window
@@ -169,9 +170,7 @@ export async function watchReplacementCall<T extends { ok: boolean; message?: st
       )
     return outcome
   } catch (error) {
-    say(
-      words.ranItsOwnAfterFailure(action, request.method, bare(error instanceof Error ? error.message : String(error))),
-    )
+    say(words.ranItsOwnAfterFailure(action, request.method, bare(errorMessage(error))))
     throw error
   } finally {
     clearTimeout(timer)

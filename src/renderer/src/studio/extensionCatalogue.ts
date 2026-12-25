@@ -6,6 +6,7 @@ import {
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import { windowStudioClient } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // What Settings ▸ Extensions ▸ Browse reads of a Studio: its catalogues, one
 // extension's page, and a catalogue image's bytes. The window's own Studio's,
@@ -38,7 +39,7 @@ export function extensionCatalogueApiOver(connect: () => Promise<StudioClient>):
       try {
         return await (await client()).request('extension.catalogueEntry', { catalogue, id })
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : String(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     },
     async image(catalogue, path, sha256) {

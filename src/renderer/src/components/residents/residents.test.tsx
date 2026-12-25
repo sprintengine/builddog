@@ -585,6 +585,35 @@ test('pictures stop while the window is hidden', async () => {
   await act(async () => document.dispatchEvent(new Event('visibilitychange')))
 })
 
+test('the picture under the chat follows again once the agent opens another page', async () => {
+  // The browser's own: it reports an element that it starts to watch, and one that leaves the page.
+  const watched = new Map<Element, (seen: boolean) => void>()
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(private tell: (entries: Array<{ isIntersecting: boolean }>) => void) {}
+      observe(element: Element) {
+        watched.set(element, (isIntersecting) => this.tell([{ isIntersecting }]))
+        this.tell([{ isIntersecting: true }])
+      }
+      disconnect() {}
+    },
+  )
+  try {
+    await show()
+    await push('computer.changed', viewOf())
+    const [[box, report]] = [...watched]
+    expect(box.querySelector('img')).not.toBeNull()
+    await push('computer.changed', viewOf({ open: false, url: null, title: null }))
+    await act(async () => report(false))
+    await push('computer.changed', viewOf())
+    await push('computer.frames', frame(1))
+    expect(host.querySelector('img')!.getAttribute('src')).toContain('AAAA')
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
 test('a routine is added on a schedule, paused and run', async () => {
   const routine = {
     id: 'rt-1',
