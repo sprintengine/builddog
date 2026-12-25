@@ -123,8 +123,6 @@ export function ReasoningSelector({
   family,
   model,
   onSelectModel,
-  disabled,
-  quiet,
   scope = 'both',
 }: Omit<ReasoningAxes, 'reasoningEnabled'> & {
   ariaLabel: string
@@ -138,9 +136,6 @@ export function ReasoningSelector({
   model?: string
   /** Picking a context window selects that window's catalog id. */
   onSelectModel: (model: string) => void
-  disabled?: boolean
-  /** Low-emphasis form for dense in-row hosts, matching the model trigger. */
-  quiet?: boolean
 }): JSX.Element | null {
   const [open, setOpen] = React.useState(false)
   const surfaceRef = React.useRef<HTMLElement | null>(null)
@@ -235,7 +230,6 @@ export function ReasoningSelector({
           type="button"
           {...triggerProps}
           data-reasoning-trigger="true"
-          disabled={disabled}
           aria-label={`${ariaLabel}: ${label}`}
           onClick={(event) => {
             event.stopPropagation()
@@ -244,11 +238,8 @@ export function ReasoningSelector({
           onKeyDown={(event) => event.stopPropagation()}
           className={[
             'interactive inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm',
-            quiet
-              ? 'h-6 border border-transparent px-1.5 text-micro text-[color:var(--text-muted)]'
-              : 'h-control-xs border border-transparent px-2 text-meta font-medium text-[color:var(--text-muted)]',
+            'h-control-xs border border-transparent px-2 text-meta font-medium text-[color:var(--text-muted)]',
             'hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-default)]',
-            'disabled:cursor-not-allowed disabled:opacity-45',
             FOCUS_RING_CLASS,
           ].join(' ')}
         >

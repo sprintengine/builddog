@@ -8,7 +8,6 @@ type SectionProps = {
   count?: number | string
   /** Optional trailing controls. Keep to one item. */
   action?: React.ReactNode
-  headingId?: string
   /** Render the heading as a different level for nested sections. */
   level?: 2 | 3 | 4
   /**
@@ -28,32 +27,19 @@ type SectionProps = {
   children: React.ReactNode
 }
 
-export function Section({
-  title,
-  count,
-  action,
-  headingId,
-  level = 3,
-  inset = true,
-  className,
-  children,
-}: SectionProps) {
+export function Section({ title, count, action, level = 3, inset = true, className, children }: SectionProps) {
   const Heading: keyof React.JSX.IntrinsicElements = `h${level}` as keyof React.JSX.IntrinsicElements
   // A `<section>` is a region landmark only once it has a name; without
   // `aria-labelledby` the heading sits inside an anonymous landmark and a
   // reader's regions list shows "region, region, region". The heading always
   // gets an id, so the landmark is always named when there is a title.
-  const fallbackHeadingId = useId()
-  const resolvedHeadingId = title ? (headingId ?? fallbackHeadingId) : headingId
+  const headingId = useId()
   return (
-    <section aria-labelledby={title ? resolvedHeadingId : undefined} className={`flex flex-col ${className ?? ''}`}>
+    <section aria-labelledby={title ? headingId : undefined} className={`flex flex-col ${className ?? ''}`}>
       {title ? (
         <div className={`flex items-baseline justify-between gap-2 pt-3 pb-1.5 ${inset === 'flush' ? '' : 'px-3'}`}>
           <div className="flex items-baseline gap-1.5 min-w-0">
-            <Heading
-              id={resolvedHeadingId}
-              className="truncate text-meta font-semibold text-[color:var(--text-strong)]"
-            >
+            <Heading id={headingId} className="truncate text-meta font-semibold text-[color:var(--text-strong)]">
               {title}
             </Heading>
             {count !== undefined ? (

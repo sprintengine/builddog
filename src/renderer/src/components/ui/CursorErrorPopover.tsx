@@ -31,15 +31,15 @@ type Placement = {
   caretLeft: number
 }
 
-export type CursorErrorPopoverProps = {
+export /** Time the collapsed box lingers. Paused on hover, focus, or while expanded. */
+const AUTO_DISMISS_MS = 3500
+
+type CursorErrorPopoverProps = {
   /** The error text. Long, multi-line messages are fine — collapsed view clips. */
   message: string
   /** Where the failing click happened, in viewport coordinates. */
   anchor: CursorAnchor
   onDismiss: () => void
-  /** Time the collapsed box lingers before auto-dismissing. Paused on hover,
-   *  focus, or while expanded. */
-  autoDismissMs?: number
 }
 
 /**
@@ -55,7 +55,7 @@ export type CursorErrorPopoverProps = {
  * with copy. It dismisses on Escape, on a click anywhere outside, or on the
  * auto-dismiss timer — whichever comes first.
  */
-export function CursorErrorPopover({ message, anchor, onDismiss, autoDismissMs = 3500 }: CursorErrorPopoverProps) {
+export function CursorErrorPopover({ message, anchor, onDismiss }: CursorErrorPopoverProps) {
   const boxRef = useRef<HTMLDivElement>(null)
   const [expanded, setExpanded] = useState(false)
   const [paused, setPaused] = useState(false)
@@ -91,9 +91,9 @@ export function CursorErrorPopover({ message, anchor, onDismiss, autoDismissMs =
   // the user can read and copy without racing the timer.
   useEffect(() => {
     if (paused || expanded) return
-    const id = window.setTimeout(onDismiss, autoDismissMs)
+    const id = window.setTimeout(onDismiss, AUTO_DISMISS_MS)
     return () => window.clearTimeout(id)
-  }, [paused, expanded, autoDismissMs, onDismiss])
+  }, [paused, expanded, onDismiss])
 
   // Escape from anywhere, or a pointer press anywhere outside the box, dismisses
   // it — the box never lingers over the terminal once the user moves on.
