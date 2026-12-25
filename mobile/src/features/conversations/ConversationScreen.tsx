@@ -103,7 +103,7 @@ import { useChatEditorShown } from "./editorShown";
 import type { ResidentLook, StudioEditorShown } from "../../../../packages/studio-protocol/src/public";
 import { SentPhotoSquares } from "./SentPhotoSquares";
 import { ChatPage, type ChatPageRow } from "./ChatPage";
-import { serverWords, usageMeta, usageSub, usageTone, usageWindow } from "./chatPanelLogic";
+import { serverWords, usageMeta, usageReset, usageSub, usageTone, usageWindow } from "./chatPanelLogic";
 import { phoneChatActivity } from "./chatActivity";
 import { rememberSentPhoto, sentPhotoUri } from "./sentPhotos";
 import { AttachedFileCards } from "./AttachedFileCards";
@@ -1726,7 +1726,7 @@ export function ConversationScreen({
         id: window.id,
         label: window.label,
         meta: usageMeta(window),
-        sub: usageSub(window, clock).replace(/^[^·]*· ?/u, ""),
+        sub: usageReset(window, clock),
         tone: usageTone(window),
       })),
     }));
