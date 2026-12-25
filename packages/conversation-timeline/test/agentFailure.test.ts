@@ -123,3 +123,15 @@ test('a failed turn carries its kind to the transcript and to the narrow screenâ
     'not the raw words dressed as a reply',
   )
 })
+
+test('a CLI that does not know an option it was started with needs an update', () => {
+  // As Claude Code 2.1.80 and 2.0.0 end a chat's first turn.
+  for (const detail of [
+    "Claude Code exited unexpectedly. (error: unknown option '--await-initialize')",
+    "Claude Code process exited with code 1 (error: option '--permission-mode <mode>' argument 'auto' is invalid. Allowed choices are acceptEdits, bypassPermissions, default, plan.)",
+  ]) {
+    assert.equal(inferAgentFailure('provider', detail).kind, 'cli_outdated', detail)
+  }
+  assert.equal(inferAgentFailure('provider', "error: unknown option '--fast'").kind, 'unknown', 'a command it ran')
+  assert.equal(inferAgentFailure('provider', 'Claude Code process exited with code 1').kind, 'unknown')
+})
