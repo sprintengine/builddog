@@ -39,7 +39,7 @@ import { MODAL_SURFACE_SELECTOR } from '../ui/Modal'
 import { APP_RAIL_WIDTH, type RailPeek } from './AppRail'
 import { TITLE_BAR_HEIGHT_PX } from './AppTitleBar'
 
-export type SidebarRevealPhase = 'closed' | 'entering' | 'open' | 'closing'
+type SidebarRevealPhase = 'closed' | 'entering' | 'open' | 'closing'
 
 // How long the pointer has to rest at the edge before the sidebar comes out.
 // Long enough that a sweep past the edge — to a window control, a scrollbar,
@@ -59,7 +59,7 @@ export const SIDEBAR_REVEAL_SWEEP_PX = 24
 const EXIT_FALLBACK_MS = 320
 
 // A pointer that hovers, finely: a mouse or a trackpad, not a finger.
-export const FINE_HOVER_QUERY = '(hover: hover) and (pointer: fine)'
+const FINE_HOVER_QUERY = '(hover: hover) and (pointer: fine)'
 
 function fineHoverQuery(): MediaQueryList | null {
   return typeof window === 'undefined' || typeof window.matchMedia !== 'function'

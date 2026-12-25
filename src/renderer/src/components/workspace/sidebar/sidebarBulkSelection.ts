@@ -26,7 +26,7 @@ import {
 
 type ClickLike = { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; preventDefault(): void }
 
-export type SidebarBulkSelection = {
+type SidebarBulkSelection = {
   /** The selected chats while more than one is; null otherwise. */
   selected: ReadonlySet<string> | null
   /** Whether a row is painted selected: only while a selection of several is held. */
@@ -51,7 +51,7 @@ function isToggleClick(event: Pick<ClickLike, 'metaKey' | 'ctrlKey'>): boolean {
 }
 
 /** The selectable chats in the tree, as drawn, each once. */
-export function drawnChatOrder(root: ParentNode | null, canSelect: (chatKey: string) => boolean): string[] {
+function drawnChatOrder(root: ParentNode | null, canSelect: (chatKey: string) => boolean): string[] {
   if (!root) return []
   const seen = new Set<string>()
   for (const row of root.querySelectorAll<HTMLElement>('[role="treeitem"]')) {

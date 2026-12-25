@@ -90,7 +90,7 @@ export type ConversationPeekStatus = {
  * snapshot (the sidebar) or an agent record (the tab). A component that fetched
  * its own would be a second source for facts the anchor is already drawing.
  */
-export type ConversationPeekAgent = {
+type ConversationPeekAgent = {
   /** The terminal session this card is about — what the shells key on. */
   sessionId: string
   /**
@@ -145,7 +145,7 @@ export type ConversationPeekPlace = {
 export type ConversationPeekServer = Pick<StudioLocalServer, 'id' | 'url' | 'title' | 'state'>
 
 /** The files that a chat's checkout carries, and whose changes they are (`lineDiffOf`). */
-export type ConversationPeekChanges = { files: ChangedFileCounts; scope: TerminalDiffScope }
+type ConversationPeekChanges = { files: ChangedFileCounts; scope: TerminalDiffScope }
 
 export type ConversationPeekIdentity = {
   /** The chat's name — the tab's or the row's title. */

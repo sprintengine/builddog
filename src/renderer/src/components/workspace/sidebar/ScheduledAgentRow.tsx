@@ -42,7 +42,7 @@ const MONTH_SHORT = copy.workspace.sidebar.scheduledAgentRow.monthsShort
  * week, "4 Oct" after that. A time still to come, so it always says "in" or a
  * day — never the bare "2h" a finished chat wears, which reads as "ago".
  */
-export function nextRunLabel(nextRunAt: number | null, now: number): string | null {
+function nextRunLabel(nextRunAt: number | null, now: number): string | null {
   if (nextRunAt === null) return null
   const remaining = nextRunAt - now
   if (remaining <= MINUTE_MS) return 'now'
@@ -57,7 +57,7 @@ export function nextRunLabel(nextRunAt: number | null, now: number): string | nu
 }
 
 /** Whether the card still says its last run did not start: until the person opens it. */
-export function scheduledAgentFailureUnseen(agent: ScheduledAgentView): string | null {
+function scheduledAgentFailureUnseen(agent: ScheduledAgentView): string | null {
   const run = agent.lastRun
   if (!run || run.ok) return null
   return (agent.lastFailureSeenAt ?? 0) < run.at ? run.message : null
@@ -73,7 +73,7 @@ export function scheduledAgentFailureUnseen(agent: ScheduledAgentView): string |
  * until the schedule is opened; a paused one says since when; otherwise the
  * line is the schedule in words.
  */
-export function scheduledAgentStatusLine(
+function scheduledAgentStatusLine(
   agent: ScheduledAgentView,
   runInProgress: 'working' | 'needs-input' | null,
   now: number = Date.now(),

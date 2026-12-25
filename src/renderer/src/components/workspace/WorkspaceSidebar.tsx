@@ -358,6 +358,17 @@ function chatLinkOfRow(workspace: Workspace, environments: readonly EnvironmentE
 const recordNow = (id: WorkspaceId): Workspace | undefined =>
   useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === id)
 
+function sessionsByWorkspace(sessions: readonly TerminalSessionSnapshot[]): Map<string, TerminalSessionSnapshot[]> {
+  const map = new Map<string, TerminalSessionSnapshot[]>()
+  for (const session of sessions) {
+    if (!session.workspaceId) continue
+    const list = map.get(session.workspaceId)
+    if (list) list.push(session)
+    else map.set(session.workspaceId, [session])
+  }
+  return map
+}
+
 /** The environment a chat is on, as its calls name it. */
 const targetOfConversation = (conversation: Pick<RemoteConversation, 'route' | 'machineName'>): EnvironmentTarget => ({
   route: conversation.route,
@@ -446,9 +457,6 @@ function WorkspaceSidebar({
   sidebarWidth,
   onSetSidebarWidth,
 }: WorkspaceSidebarProps) {
-  // Which of the app rail's sections this column shows. The tree stays mounted
-  // and hidden under Extensions (its folds and scroll offset are the
-  // operator's), and both step aside while a door's rail owns the column.
   // Scheduled agents have a section of their own at the foot of the list
   // (owner ruling 2026-09-30). Filed among their project's chats, a schedule
   // whose run was working read as a second agent beside the run's own chat,
@@ -498,6 +506,8 @@ function WorkspaceSidebar({
       })
       .catch(() => {})
   }, [])
+  // The tree stays mounted while a door's rail owns the column: its folds and
+  // scroll offset are the person's.
   const homeHidden = Boolean(contextRailActive)
   const renameWorkspace = useWorkspaceStore((s) => s.renameWorkspace)
   const reorderWorkspaces = useWorkspaceStore((s) => s.reorderWorkspaces)
@@ -513,28 +523,20 @@ function WorkspaceSidebar({
   const setProjectColor = useWorkspaceStore((s) => s.setProjectColor)
   const addWorkspaceFromStore = useWorkspaceStore((s) => s.addWorkspace)
   const setActiveWorkspace = useWorkspaceStore((s) => s.setActiveWorkspace)
-  // A file on the conversation peek's changed-files list opens in the workspace
-  // pane's Diff tab — the same tab, and the same focus, a Git panel row opens.
   const updateLayout = useWorkspaceStore((s) => s.updateLayout)
   const moveAgentToWorkspace = useWorkspaceStore((s) => s.moveAgentToWorkspace)
   const moveOpenFileToWorkspace = useWorkspaceStore((s) => s.moveOpenFileToWorkspace)
-  // Passed to WorkspaceTypeIcon so a disabled-module workspace row degrades to
-  // the generic glyph (AC4) instead of its tool icon.
+  // Which modules are off: a chat whose type belongs to one wears the generic
+  // glyph instead of its tool's icon.
   const moduleOverrides = useWorkspaceStore((s) => s.appSettings.modules)
   // The two-line row's second line:
   // live terminals grouped per workspace for the agent-head stack, and the slow
   // per-workspace git poll for branch + ±lines.
   const terminalSessions = useTerminalSessions()
-  const sessionsByWorkspaceId = useMemo(() => {
-    const map = new Map<string, typeof terminalSessions>()
-    for (const session of terminalSessions) {
-      if (!session.workspaceId || !isLiveTerminal(session)) continue
-      const list = map.get(session.workspaceId)
-      if (list) list.push(session)
-      else map.set(session.workspaceId, [session])
-    }
-    return map
-  }, [terminalSessions])
+  const sessionsByWorkspaceId = useMemo(
+    () => sessionsByWorkspace(terminalSessions.filter(isLiveTerminal)),
+    [terminalSessions],
+  )
   // Each row's chats. A row whose chats did not move keeps its array (the
   // sessions store keeps each unchanged session's object), so its memo holds.
   const conversationsByWorkspaceIdRef = useRef<ReadonlyMap<string, readonly ConversationSessionSummary[]> | null>(null)
@@ -553,16 +555,7 @@ function WorkspaceSidebar({
   // A suspended or exited session is still in main's list and still answers, so
   // it belongs here; a chat main has never heard of falls through to its own
   // agent records inside `rowConversationPeekIdentity`.
-  const peekSessionsByWorkspaceId = useMemo(() => {
-    const map = new Map<string, typeof terminalSessions>()
-    for (const session of terminalSessions) {
-      if (!session.workspaceId) continue
-      const list = map.get(session.workspaceId)
-      if (list) list.push(session)
-      else map.set(session.workspaceId, [session])
-    }
-    return map
-  }, [terminalSessions])
+  const peekSessionsByWorkspaceId = useMemo(() => sessionsByWorkspace(terminalSessions), [terminalSessions])
   // Owner ruling 2026-09-04 (the-diff-an-agent-made, decision 9): line 2 exists
   // only while the row has an open terminal. The git poll is therefore asked
   // about live rows alone — a suspended chat never reads a branch, so it can
@@ -1707,24 +1700,17 @@ function WorkspaceSidebar({
     return order.map((key) => byKey.get(key)!)
   }, [localGroups, drawnRemote, remoteGroupKeyOf, now])
   // The same split for the flat stream and the Starred section.
-  const starredRemote = useMemo(
-    () =>
-      drawnRemote.filter(
-        (conversation) => conversation.highlight?.starred === true && !remoteConversationAsleep(conversation, now),
-      ),
-    [drawnRemote, now],
-  )
-  const sleepingRemote = useMemo(
-    () => drawnRemote.filter((conversation) => remoteConversationAsleep(conversation, now)),
-    [drawnRemote, now],
-  )
-  const streamRemote = useMemo(
-    () =>
-      drawnRemote.filter(
-        (conversation) => !remoteConversationAsleep(conversation, now) && conversation.highlight?.starred !== true,
-      ),
-    [drawnRemote, now],
-  )
+  const { starredRemote, sleepingRemote, streamRemote } = useMemo(() => {
+    const starredRemote: RemoteConversation[] = []
+    const sleepingRemote: RemoteConversation[] = []
+    const streamRemote: RemoteConversation[] = []
+    for (const conversation of drawnRemote) {
+      if (remoteConversationAsleep(conversation, now)) sleepingRemote.push(conversation)
+      else if (conversation.highlight?.starred) starredRemote.push(conversation)
+      else streamRemote.push(conversation)
+    }
+    return { starredRemote, sleepingRemote, streamRemote }
+  }, [drawnRemote, now])
 
   // Which shape this rail lists chats in — the project tree, every chat by
   // status, or one stream of all of them (2026-09-07). Read
@@ -1743,11 +1729,7 @@ function WorkspaceSidebar({
   const chatRowLayout = useWorkspaceStore((s) => s.chatRowLayout)
   const resolvedRowLayout = useMemo(() => resolveChatRowLayout(chatRowLayout), [chatRowLayout])
 
-  const groupByKey = useMemo(() => {
-    const map = new Map<string, FolderGroup>()
-    for (const group of groups) map.set(group.key, group)
-    return map
-  }, [groups])
+  const groupByKey = useMemo(() => new Map(groups.map((group) => [group.key, group])), [groups])
 
   // …and the same fact summed per project, which is the second half of the ask:
   // "if those agents are suspended or dead, then they won't be showing in the
@@ -1822,8 +1804,8 @@ function WorkspaceSidebar({
   // later would change colour just after the window opened. Until the answer
   // lands the glyph is simply the plain folder outline — one beat, once per
   // project.
-  const projectKeyOfGroup = useCallback(
-    (group: FolderGroup): { key: string | null; settled: boolean } => {
+  const projectKeyByGroupKey = useMemo(() => {
+    const projectKeyOf = (group: FolderGroup): { key: string | null; settled: boolean } => {
       // A project that lives only on paired machines keys on its REPOSITORY,
       // so this disk's clone and that machine's wear one hue —
       // and on nothing at all when the machine could not say which repository
@@ -1848,22 +1830,10 @@ function WorkspaceSidebar({
         }),
         settled: folderIdentities.has(identityKey),
       }
-    },
-    [folderIdentities],
-  )
-  const projectKeyByGroupKey = useMemo(() => {
-    const map = new Map<string, { key: string | null; settled: boolean }>()
-    for (const group of groups) map.set(group.key, projectKeyOfGroup(group))
-    return map
-  }, [groups, projectKeyOfGroup])
-  const projectColorKeyOf = useCallback(
-    (groupKey: string): string | null => projectKeyByGroupKey.get(groupKey)?.key ?? null,
-    [projectKeyByGroupKey],
-  )
-  const projectKeySettled = useCallback(
-    (groupKey: string): boolean => projectKeyByGroupKey.get(groupKey)?.settled === true,
-    [projectKeyByGroupKey],
-  )
+    }
+    return new Map(groups.map((group) => [group.key, projectKeyOf(group)]))
+  }, [groups, folderIdentities])
+  const projectColorKeyOf = (groupKey: string): string | null => projectKeyByGroupKey.get(groupKey)?.key ?? null
   // The hue a group's glyph wears: the person's override, else the hue hashed
   // from its key — and null until that key is final, per `settled` above.
   const projectColorOf = useCallback(
@@ -2173,11 +2143,7 @@ function WorkspaceSidebar({
     [groups, isShelved, isAsleep, starredWorkspaceIds, workingIds, workingRemoteKeys],
   )
 
-  const workspaceById = useMemo(() => {
-    const map = new Map<WorkspaceId, Workspace>()
-    for (const ws of workspaces) map.set(ws.id, ws)
-    return map
-  }, [workspaces])
+  const workspaceById = useMemo(() => new Map(workspaces.map((workspace) => [workspace.id, workspace])), [workspaces])
 
   // `chat.settle` (⌘⇧S), routed here by the window for the chat on screen: the
   // same toggle as Settle in that row's menu, with the same hand-off.
@@ -2837,36 +2803,6 @@ function WorkspaceSidebar({
     )
   }
 
-  // The flat stream (2026-09-07): every local chat in one list,
-  // ordered by when you last messaged each (owner, 2026-09-07 — this list used
-  // to count the agent's turn too, and a chat finishing then jumped ahead of
-  // the row you were reaching for), except the ones that have moved to Starred
-  // so the same chat is not drawn twice. No headings: the gold and green washes
-  // say which rows want you, and a band would be a second, weaker way of saying
-  // it (owner, 2026-09-07).
-  //
-  // Sleep works exactly as it does in the tree, with one shelf instead of one
-  // per project: the same rows, the same fold, the same count. Settled rows
-  // are off the rail here too — Settings ▸ Settled chats holds them.
-  //
-  // A chat running on a paired machine is a row of this list like any other
-  // (owner, 2026-09-11) — same project line, same title, same shape — with the
-  // green machine glyph beside the folder icon saying where it runs, and it
-  // sits among them by when it was last written to, as the tree's rows do
-  // (`interleaveChats`).
-  // The Scheduled section, after every chat in either shape of the list: one
-  // fold row over a row per scheduled agent, hidden when there are none. The
-  // fold is the Snoozed shelves' own, and its state lives beside theirs, but
-  // it starts open: a schedule is something the person set up to keep, and
-  // one they just made should be on screen, not behind a count.
-  //
-  // A row opens its schedule's editor, never a run — the runs are chats, in
-  // the list above with the schedule's clock on them, and the editor lists a
-  // schedule's recent ones.
-  //
-  // Beside the fold, the pause of them all (an hour, until tomorrow morning,
-  // until resumed); while it holds, a line under the fold says so with Resume,
-  // folded or not, since it is about every schedule and not about a row.
   // The Drafts section, above Scheduled at the foot of the list
   // (`sidebar/DraftsSection.tsx`). Its fold lives beside the shelves'.
   const renderDraftsSection = () => {
@@ -2881,6 +2817,20 @@ function WorkspaceSidebar({
       />
     )
   }
+
+  // The Scheduled section, after every chat in either shape of the list: one
+  // fold row over a row per scheduled agent, hidden when there are none. The
+  // fold is the Snoozed shelves' own, and its state lives beside theirs, but
+  // it starts open: a schedule is something the person set up to keep, and
+  // one they just made should be on screen, not behind a count.
+  //
+  // A row opens its schedule's editor, never a run — the runs are chats, in
+  // the list above with the schedule's clock on them, and the editor lists a
+  // schedule's recent ones.
+  //
+  // Beside the fold, the pause of them all (an hour, until tomorrow morning,
+  // until resumed); while it holds, a line under the fold says so with Resume,
+  // folded or not, since it is about every schedule and not about a row.
   const renderScheduledSection = () => {
     const remoteCount = remoteScheduled.machines.reduce((count, machine) => count + machine.agents.length, 0)
     if (scheduledAgents.length === 0 && remoteCount === 0) return null
@@ -3050,12 +3000,29 @@ function WorkspaceSidebar({
     })
   }
 
-  // The flat stream, newest message first, for All chats, By status and By
-  // date. By status lifts the working chats out of it into the shelf above the
-  // Snoozed one, and leads with what waits on the person, then what finished
-  // while nobody was looking. By date cuts it, in the same order, into a fold
-  // per day the person last wrote in (`sidebar/dateSections.ts`), each open
-  // until they close it.
+  // The flat stream (2026-09-07): every local chat in one list,
+  // ordered by when you last messaged each (owner, 2026-09-07 — this list used
+  // to count the agent's turn too, and a chat finishing then jumped ahead of
+  // the row you were reaching for), except the ones that have moved to Starred
+  // so the same chat is not drawn twice. No headings: the gold and green washes
+  // say which rows want you, and a band would be a second, weaker way of saying
+  // it (owner, 2026-09-07).
+  //
+  // Sleep works exactly as it does in the tree, with one shelf instead of one
+  // per project: the same rows, the same fold, the same count. Settled rows
+  // are off the rail here too — Settings ▸ Settled chats holds them.
+  //
+  // A chat running on a paired machine is a row of this list like any other
+  // (owner, 2026-09-11) — same project line, same title, same shape — with the
+  // green machine glyph beside the folder icon saying where it runs, and it
+  // sits among them by when it was last written to, as the tree's rows do
+  // (`interleaveChats`).
+  //
+  // Every view but the project tree draws it. By status lifts the working
+  // chats out of it into the shelf above the Snoozed one, and leads with what
+  // waits on the person, then what finished while nobody was looking. By date
+  // cuts it, in the same order, into a fold per day the person last wrote in
+  // (`sidebar/dateSections.ts`), each open until they close it.
   const renderChatStream = (view: 'status' | 'date' | 'machines' | 'all') => {
     const byStatus = view === 'status'
     const snoozedRows = localRailWorkspaces.filter((w) => !isShelved(w) && isAsleep(w))
@@ -3825,10 +3792,10 @@ function WorkspaceSidebar({
         <FolderContextMenu
           x={folderMenu.x}
           y={folderMenu.y}
-          group={groups.find((g) => g.key === folderMenu.folderKey) ?? null}
-          remoteNewChat={remoteNewChatOfGroup(groups.find((g) => g.key === folderMenu.folderKey)) !== null}
+          group={groupByKey.get(folderMenu.folderKey) ?? null}
+          remoteNewChat={remoteNewChatOfGroup(groupByKey.get(folderMenu.folderKey)) !== null}
           projectColorKey={projectColorKeyOf(folderMenu.folderKey)}
-          projectColorSettled={projectKeySettled(folderMenu.folderKey)}
+          projectColorSettled={projectKeyByGroupKey.get(folderMenu.folderKey)?.settled === true}
           projectColor={projectColors[projectColorKeyOf(folderMenu.folderKey) ?? ''] ?? null}
           automaticProjectColor={projectHue(projectColorKeyOf(folderMenu.folderKey) ?? '')}
           onPickProjectColor={(color) => {
@@ -3838,7 +3805,7 @@ function WorkspaceSidebar({
           }}
           onClose={() => setFolderMenu(null)}
           onSelect={(action) => {
-            const group = groups.find((g) => g.key === folderMenu.folderKey)
+            const group = groupByKey.get(folderMenu.folderKey)
             setFolderMenu(null)
             if (!group) return
             const remoteNewChat = remoteNewChatOfGroup(group)
