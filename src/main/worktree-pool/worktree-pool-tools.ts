@@ -170,7 +170,7 @@ function cleanupTool(
       'spares, and the worktrees parked for a chat that is not working; the pool makes new ones when a lease ' +
       'needs them, and a parked chat gets its worktree back at the same path when it is opened. A worktree is ' +
       'kept while a chat working in it or parked for it is running or open on screen, while an agent turn or a ' +
-      'terminal is in it, while it has uncommitted or untracked changes, and while a chat or agent that still ' +
+      'terminal is in it, while the agent that leased it has its own terminal open, while it has uncommitted or untracked changes, and while a chat or agent that still ' +
       'exists has commits on it that are not on a remote or the default branch. Branches are kept, except the ' +
       'ones BuildDog made whose work is on the default branch, which are deleted. A project’s own checkout, ' +
       'worktrees that BuildDog did not make, and the worktree you are working in now are left alone. It covers ' +

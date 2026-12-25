@@ -149,6 +149,36 @@ test('a server that goes away keeps its last rows, dimmed and without presses, a
   assert.equal(joined.state().shown, AIR.key)
 })
 
+test('a server that no longer has the door leaves with its rows, and one that is only left out keeps them', () => {
+  const joined = both()
+  joined.use('nav.select', { id: idOf(joined, 'Sketch', 'dev-macbook-air') })
+  // It is reconnecting: nothing was answered, so its rows wait for it.
+  joined.setServers([MINI], [])
+  assert.equal(joined.state().nav!.items.filter((item) => item.away).length, 2)
+  // It answered, without the door.
+  joined.setServers([MINI], [AIR.key])
+  assert.deepEqual(
+    joined.state().nav!.items.map((item) => item.label),
+    ['Sketch', 'B2'],
+  )
+  assert.equal(joined.state().shown, MINI.key)
+  // Installed there again, it starts afresh.
+  joined.setServers([MINI, AIR])
+  assert.equal(joined.state().nav!.items.length, 2)
+  joined.setList(AIR.key, boards())
+  assert.equal(joined.state().nav!.items.length, 3)
+})
+
+test('the last rows leave an empty list behind them, and not the rows', () => {
+  const joined = door()
+  joined.setServers([MINI, AIR])
+  joined.setList(AIR.key, boards())
+  joined.setServers([MINI], [AIR.key])
+  assert.deepEqual(joined.state().nav, { items: [], selected: null })
+  joined.setList(MINI.key, boards())
+  assert.equal(joined.state().nav!.items.length, 1)
+})
+
 test("with one server, the list is that server's own, and a row goes to it as it is", () => {
   const joined = door()
   joined.setServers([MINI])

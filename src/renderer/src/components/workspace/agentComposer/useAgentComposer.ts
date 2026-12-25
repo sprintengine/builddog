@@ -17,6 +17,8 @@ import {
 } from '../newWorkspace/cliRuntimeOptions'
 import { normalizeSelectedCli } from '../../../store/slices/settingsSlice'
 import { conversationProviderForCli } from '../../../../../shared/conversation-harness'
+import { useManagedPolicy, type WindowManagedPolicy } from '../../../studio/managedPolicy'
+import { optionsUnderPolicy } from '../newWorkspace/policyCliOptions'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { clientSupports } from '../../../clientCapabilities'
 import { subscribeCliKeyChanges } from './cliKeyChanges'
@@ -173,6 +175,8 @@ type UseAgentComposerOptions = {
    * availability from the store, exactly as before.
    */
   availability?: { map: AgentCliAvailabilityMap; status: 'loading' | 'ready' | 'error' }
+  /** The managed policy of the launch's machine, null for none. Absent reads this window's own. */
+  managed?: WindowManagedPolicy | null
 }
 
 /** Whether a key status leaves a runtime in the pickers: only a clear "none" takes it out. */
@@ -266,27 +270,50 @@ export function useAgentCliCatalogOptions(availability?: {
  * What a launch can start: the catalog above without the runtimes that need a
  * key and have none. `agents` are the ones that run in a terminal, and `chats`
  * the ones that a chat can run on: those with a conversation runtime, and the
- * agents that the person added, which have no terminal. One hook, so the New
+ * agents that the person added, which have no terminal. What the managed policy
+ * refuses is left out, by `machine`, the policy where the launch will run, or
+ * this window's own when it is absent. One hook, so the New
  * agent launcher, a chat agent's composer and an extension's agent picker
  * (extensions/components/componentsAgentPicker.tsx) offer the same rows.
  */
-export function useLaunchableCliOptions(availability?: {
-  map: AgentCliAvailabilityMap
-  status: 'loading' | 'ready' | 'error'
-}): { agents: AgentCliCatalogOption[]; chats: AgentCliCatalogOption[] } {
+export function useLaunchableCliOptions(
+  availability?: {
+    map: AgentCliAvailabilityMap
+    status: 'loading' | 'ready' | 'error'
+  },
+  machine?: WindowManagedPolicy | null,
+): { agents: AgentCliCatalogOption[]; chats: AgentCliCatalogOption[] } {
   const catalogOptions = useAgentCliCatalogOptions(availability)
+  const pluginCatalogEntries = useWorkspaceStore((s) => s.pluginCatalogEntries)
+  const own = useManagedPolicy()
+  const policy = (machine === undefined ? own : machine)?.policy ?? null
   const keyedIds = React.useMemo(
     () => catalogOptions.flatMap((option) => (option.needsCredential ? [option.value] : [])).join('\u0000'),
     [catalogOptions],
   )
   const withKey = useCliIdsWithKey(keyedIds)
   const keyed = React.useMemo(() => withoutUnkeyedRuntimes(catalogOptions, withKey), [catalogOptions, withKey])
-  const agents = React.useMemo(() => keyed.filter((option) => !option.chatOnly), [keyed])
+  const agents = React.useMemo(
+    () =>
+      optionsUnderPolicy(
+        keyed.filter((option) => !option.chatOnly),
+        policy,
+        'terminal',
+        pluginCatalogEntries,
+      ),
+    [keyed, policy, pluginCatalogEntries],
+  )
   // The picker's rail offers only these while a chat is being chosen, because
   // a chat on any other CLI would have nothing to drive it.
   const chats = React.useMemo(
-    () => keyed.filter((option) => conversationProviderForCli(option.value) !== null),
-    [keyed],
+    () =>
+      optionsUnderPolicy(
+        keyed.filter((option) => conversationProviderForCli(option.value) !== null),
+        policy,
+        'chat',
+        pluginCatalogEntries,
+      ),
+    [keyed, policy, pluginCatalogEntries],
   )
   return { agents, chats }
 }
@@ -304,6 +331,7 @@ export function useAgentComposer({
   initialEngine,
   initialWorktreeName,
   availability,
+  managed,
   modelScope,
 }: UseAgentComposerOptions) {
   const lastSelectedCli = useWorkspaceStore((s) => normalizeSelectedCli(s.appSettings.lastSelectedCli))
@@ -314,7 +342,7 @@ export function useAgentComposer({
   const pluginCatalogStatus = useWorkspaceStore((s) => s.pluginCatalogStatus)
   // What a launch can start. A running chat reads the whole catalog instead, so
   // one whose key has since gone keeps its model list and labels.
-  const { agents: agentCliOptions, chats: chatClis } = useLaunchableCliOptions(availability)
+  const { agents: agentCliOptions, chats: chatClis } = useLaunchableCliOptions(availability, managed)
   // This machine has no agent CLI. The catalog is availability-
   // filtered, so an empty one on a READY registry is the honest answer — a
   // pending or failed probe leaves the annotated catalog in place and never

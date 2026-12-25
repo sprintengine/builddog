@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, test } from 'vitest'
 
 import { connect, type StudioClient } from '../../../packages/client-runtime/src/public'
+import { personSettingsFor } from '../../shared/person-settings'
 import { getTerminalEnv } from '../../main/terminal-launch'
 import { createNodeStudioPlatform, resetStudioPlatform } from '../platform/platform'
 import { createStudioCore, type StudioCore } from './studio-core'
@@ -118,6 +119,32 @@ test('what the person sets on the desktop reaches a server that it owns, and Alw
   // A change on the desktop goes again.
   desktop.agentLaunchSettings.update({ worktreeBranchPrefix: 'feat' }, 'ui')
   await until(() => server.agentLaunchSettings.get().worktreeBranchPrefix === 'feat', 'the branch prefix on the server')
+
+  // Another desktop that slept since hands the server its old settings, with the
+  // switch on. That is nobody's choice to turn it on, so it does not come back.
+  const other: StudioClient = await connect({
+    transport: rpc.shellTransport(),
+    client: { name: 'BuildDog laptop', kind: 'desktop' },
+    heartbeat: false,
+  })
+  stops.unshift(() => other.close())
+  await other.request('personSettings.apply', {
+    commandId: randomUUID(),
+    settings: personSettingsFor(
+      {
+        launch: desktop.agentLaunchSettings.get(),
+        textGeneration: desktop.textGenerationSettings.get(),
+        settledChats: null,
+        usageLimitAutoResume: true,
+        agentSetup: 'builddog',
+      },
+      'ssh:build-box',
+    ),
+  })
+  await until(() => server.usageLimitResumes.state().autoResume, "the laptop's switch on the server")
+  // An answer on the first desktop's connection follows whatever that connection was pushed before it.
+  await owner.request('usageLimitResumes.get', {})
+  assert.equal(desktop.usageLimitResumes.state().autoResume, false)
 
   // The server's switch turned on there, as a chat's "Always resume at reset"
   // turns it, turns the desktop's own on.

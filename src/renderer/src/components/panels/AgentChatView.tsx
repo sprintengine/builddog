@@ -126,6 +126,7 @@ import {
   useAgentReportedModels,
   withAgentReportedModels,
 } from '../workspace/agentComposer/agentReportedModels'
+import { useMachineManagedPolicy } from '../../studio/machineManagedPolicy'
 import { useAgentCliCatalogOptions, useLaunchableCliOptions } from '../workspace/agentComposer/useAgentComposer'
 import { conversationCliRuntimesFor } from '../workspace/newWorkspace/cliRuntimeOptions'
 import {
@@ -2312,7 +2313,7 @@ function ConversationChatBodyAt({
   // The held messages that a click is acting on, so a second click asks once.
   const takingBackRef = useRef(new Set<string>())
   const handToHost = useCallback(
-    async (turn: QueuedTurn): Promise<boolean> => {
+    async (turn: QueuedTurn, declines?: string): Promise<boolean> => {
       const queue = transport.queue
       if (!queue) return false
       setHandingOff((current) => [...current, turn])
@@ -2334,6 +2335,7 @@ function ConversationChatBodyAt({
             ...(turn.metadata.skillIds.length ? { skills: turn.metadata.skillIds.map((id) => ({ id })) } : {}),
             ...(turn.metadata.mentions.length ? { mentions: turn.metadata.mentions } : {}),
             ...(files.length ? { files } : {}),
+            ...(declines === undefined ? {} : { declines }),
             leaves: () => (left = notLeftRef.current.delete(turn)),
           })
         } catch (err) {
@@ -3098,10 +3100,13 @@ function ConversationChatBodyAt({
         },
       })
       if (!result.ok && 'untilTurnEnds' in result && result.untilTurnEnds) {
-        // A command, which never goes into a running turn: it waits in the
-        // queue as if it had been queued, which its row shows.
+        // A command, which never goes into a running turn, or words for an agent
+        // that takes none in its turn: it waits in the queue as if it had been
+        // queued, which its row shows. Words that declined a request go ahead
+        // of what waits there.
         setUserTurns((current) => current.filter((entry) => entry.id !== localTurnId))
-        if (handsQueueToHost) void handToHost(turn)
+        if (declines !== undefined) sentNowIdRef.current = turn.id
+        if (handsQueueToHost) void handToHost(turn, declines)
         else putBackQueued(turn)
       } else if (!result.ok) {
         forgetLostSession(result)
@@ -4912,18 +4917,20 @@ function ConversationChatBodyAt({
     !isSubagent &&
     (hostSession === undefined || session?.permissionPreset !== undefined) &&
     Boolean(capabilities?.approvals || capabilities?.permissionPresets?.length)
+  const managed = useMachineManagedPolicy(environment.route, serverName)
   const allowedPresets = capabilities?.permissionPresets
   const { permissionModes } = transport.capabilities
   const machineLabel = environment.label
   const presetRefusals = useMemo(
     () =>
       chatPermissionRefusals({
+        managed,
         cli: chatCli,
         allowed: allowedPresets,
         permissionModes,
         ...(machineLabel ? { machineName: machineLabel } : {}),
       }),
-    [chatCli, allowedPresets, permissionModes, machineLabel],
+    [chatCli, allowedPresets, permissionModes, machineLabel, managed],
   )
   // The CLI's modes under its own names. A mode of its own is offered where
   // this chat's runtime maps it: a local chat says which it maps, and a remote

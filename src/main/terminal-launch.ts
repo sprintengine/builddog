@@ -57,7 +57,12 @@ import { wslDistroArgs, wslDistroForPath, wslSessionPidFileCommand, wslSessionPi
 import type { HostLaunchFile, HostLaunchTarget } from './hosts/execution-host'
 import { powerShellSingleQuoted } from '../shared/powershell-quote'
 import { copy } from '../shared/copy'
-import { agentPolicyRefusal, capTerminalPermissionSetting, withPolicyAgentEnv } from './agent-policy'
+import {
+  agentPolicyRefusal,
+  capTerminalPermissionSetting,
+  terminalCapRefusal,
+  withPolicyAgentEnv,
+} from './agent-policy'
 
 export type ShellLaunchConfig = {
   command: string
@@ -1488,10 +1493,15 @@ export function getShellLaunchConfig(input: AgentLaunchConfigInput): ShellLaunch
   const launchHost = input.launchHost ?? defaultLaunchTarget()
   assertExistingDirectory(cwd)
   // The managed policy of this machine, which every launcher reaches here: a
-  // CLI that it does not allow does not start, and a launch starts no looser
-  // than its cap (agent-policy.ts).
+  // CLI that it does not allow does not start, a launch starts no looser than
+  // its cap, and one that cannot be held to the cap does not start
+  // (agent-policy.ts).
   const refusedByPolicy = agentPolicyRefusal(cli)
   if (refusedByPolicy) throw new Error(refusedByPolicy)
+  const manifest = getPluginManifest(cli)
+  const cliPermissionPreset = capTerminalPermissionSetting(input.cliPermissionPreset ?? 'none', manifest)
+  const refusedByCap = terminalCapRefusal(cliPermissionPreset, manifest)
+  if (refusedByCap) throw new Error(refusedByCap)
 
   // Never on WSL: what it would name are this machine's files.
   const integration = launchHost.kind === 'wsl' ? undefined : input.integration
@@ -1524,7 +1534,7 @@ export function getShellLaunchConfig(input: AgentLaunchConfigInput): ShellLaunch
     sessionId,
     resume,
     cliRuntime: resolveCliRuntimeSettings(cli, input.cliRuntimes),
-    cliPermissionPreset: capTerminalPermissionSetting(input.cliPermissionPreset ?? 'none', getPluginManifest(cli)),
+    cliPermissionPreset,
     cliModel: input.cliModel,
     cliReasoning: input.cliReasoning,
     colorScheme: getColorScheme(),

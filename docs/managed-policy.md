@@ -181,6 +181,14 @@ BuildDog says why in its list of extensions.
 | `limits.spellcheck.enabled`            | true or false | true                         | Whether the windows, and the pages in the browser pane, check spelling as people type.                                                                                                                                         |
 | `limits.spellcheck.dictionaryUrl`      | https link    | Electron's dictionary server | An internal copy of the spelling dictionaries to download them from.                                                                                                                                                           |
 
+A BuildDog server that you start with `studio-server serve --web` follows
+`limits.remoteControl.enabled` too. When the key is false, the server does not
+start with `--public-origin` or `--tailscale-serve`, and it does not pair a
+browser on another computer. It forgets the browsers that were paired from one.
+A browser on the machine itself keeps working. If someone puts a proxy of their
+own in front of the server, BuildDog can only tell that a browser is elsewhere
+when the proxy sends the usual forwarding headers.
+
 On Windows and Linux, the spellchecker downloads its dictionaries from a
 Google server the first time that it needs them. On macOS it uses the system's
 own spellchecker and downloads nothing.
@@ -203,6 +211,12 @@ To be sure that no such agent runs, set `limits.agents.allowCustom` to false.
 BuildDog cannot make these agents ask before they act, so none of them runs
 while `limits.agents.maxPermissionMode` is `manual` or `auto`. A BuildDog that is
 older than the key refuses a policy that has it, so update BuildDog first.
+
+Some agent CLIs have no flag for a level. Cursor and Antigravity have none for
+`manual`, and Kimi Code has none for `manual` or `auto`. A terminal agent on
+such a CLI does not start at that level, and BuildDog says why, because the CLI
+would otherwise run by its own rules. Cursor's Ask and Plan modes and
+Antigravity's Plan mode only read, so they still start under `manual`.
 
 When `limits.agentTelemetry.enabled` is false, every agent CLI is started with
 these environment variables: `DISABLE_TELEMETRY=1`,

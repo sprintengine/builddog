@@ -51,6 +51,9 @@ import { resolveSkillMentionPrefix } from '../../../../../shared/skill-invocatio
 import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../../shared/projectless-chats'
 import { workspaceProjectRootOf } from '../../../../../shared/worktree-paths'
 import { composerTokenAt } from '../../../../../shared/conversation/composerTrigger'
+import { policyAllowsPermissionLevel } from '../../../../../shared/policy/policy-limits'
+import { useMachineManagedPolicy } from '../../../studio/machineManagedPolicy'
+import { permissionUnderPolicy } from '../newWorkspace/policyCliOptions'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import type { ContainerHost } from '../../../../../shared/containers'
 import {
@@ -1025,8 +1028,11 @@ export default function NewAgentPanel({
   // The place the switch was last set for, so coming back to a place sets it
   // once and a later change of memory there does not.
   const worktreeSetFor = React.useRef<string | null>(null)
+  // That machine's managed policy, which decides the agents and the levels that are offered.
+  const managed = useMachineManagedPolicy(modelMachineRoute, modelMachineName)
   const composer = useAgentComposer({
     modelScope,
+    managed,
     ...(shownAvailability ? { availability: shownAvailability } : {}),
     // A scheduled agent's runs are chats: a terminal needs someone at it. An
     // extension is built in a chat too.
@@ -1817,11 +1823,14 @@ export default function NewAgentPanel({
   // there runs on the choice this launcher shows rather than on that machine's
   // own default. Everything the surface says about permissions — the chip, the
   // command-line preview, what the launch carries — reads THIS, never the prop.
-  const effectivePreset = useCliPermissionPreset(launchCli, permissionPreset)
   // The CLI's own mode chosen beside it (Claude Code's Accept edits), which the
   // preview renders. A scheduled agent and a launch on another machine carry
   // the preset alone, and run its own mode.
-  const effectiveMode = useCliPermissionMode(launchCli)
+  const { preset: effectivePreset, mode: effectiveMode } = permissionUnderPolicy(
+    managed?.policy ?? null,
+    useCliPermissionPreset(launchCli, permissionPreset),
+    useCliPermissionMode(launchCli),
+  )
 
   // ── The skill trigger ────────────────────────────────────────────────────
   // A chat carries skills as attachments rather than a typed invocation, the
@@ -3182,7 +3191,10 @@ export default function NewAgentPanel({
             const refused = conversationPermissionPresetRefusals(cli)
             const specs = pluginCatalogEntries.find((entry) => entry.id === cli)?.permissionModes
             return chatPermissionModeOptions(cli, specs).filter(
-              (option) => !refused[option.value] && (carriesMode || !option.mode),
+              (option) =>
+                !refused[option.value] &&
+                policyAllowsPermissionLevel(managed?.policy ?? null, option.value) &&
+                (carriesMode || !option.mode),
             )
           },
           effortOffered,
@@ -3950,6 +3962,7 @@ export default function NewAgentPanel({
                     cli={cli}
                     fallback={permissionPreset}
                     launch={isChatLaunch ? 'chat' : 'terminal'}
+                    managed={managed}
                   />
                 )}
               />

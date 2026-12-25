@@ -17,7 +17,7 @@ import { type PoolContext, type PoolRuntime, holdIdle, tail, messageOf } from '.
 import type { WorktreePoolSweepEntry, WorktreePoolReturnInput } from './worktree-pool-service'
 import { lockReasonOf, isOurLock, hold, holdAfterFailure, forgetSlotsGoneFromDisk, slotWork } from './pool-slot-steps'
 import { evictOverLimit, evictSlot, measureSlot, enforceDiskLimit } from './pool-eviction'
-import { freeWithoutRecord, giveBack, judgeIdle, readIdleFacts, type IdleFacts } from './pool-idle'
+import { freeWithoutRecord, giveBack, judgeIdle, readIdleFacts, shownReason, type IdleFacts } from './pool-idle'
 import { copy } from '../../shared/copy'
 
 /** Returning a slot (worktree-pool-service.ts): one lease at a time, or every leased slot nothing uses any more. */
@@ -551,9 +551,8 @@ async function removeIdleSlot(
   // Any idle slot, not only a parked one: a person can open a ready spare as
   // a chat from the Worktree manager, which neither leases nor parks it.
   if (!facts.chats) return kept(copy.main.worktreePool.poolIdle.theChatsOnRecordCould)
-  if (facts.chats.some(({ chat, folder }) => chat.open && folder !== null && inSlot(folder))) {
-    return kept(copy.main.worktreePool.poolIdle.itsChatIsOpenOn)
-  }
+  const shown = shownReason(facts.chats.filter(({ folder }) => folder !== null && inSlot(folder)))
+  if (shown) return kept(shown)
   const status = await readSlotStatus(ctx.git, slot.path)
   if (!status.ok) return kept(copy.main.worktreePool.poolIdle.gitStatusFailed(status.message))
   if (status.status.changedPaths > 0) {

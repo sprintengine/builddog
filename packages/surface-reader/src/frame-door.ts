@@ -32,6 +32,9 @@ import { doorServerTag, doorTagged, doorUntag, joinDoorNavs, type JoinedDoorNav 
 //   which is drawn and told the row first when another server's page was.
 // - A server that the client no longer reaches keeps its last rows, dimmed and
 //   without presses. Its page is not drawn while it is away.
+// - A server that answered that it no longer has the door is let go with its
+//   rows. The client names those apart (`setServers`), since a server that is
+//   only left out may be reconnecting.
 
 /** A server that has the door, as the client hands it in. */
 export type JoinedFrameServer = {
@@ -58,8 +61,12 @@ export type JoinedFrameDelivery = {
 }
 
 export type JoinedFrameDoor = {
-  /** The servers that have the door now, in the client's order. One that is left out keeps its last rows, dimmed. */
-  setServers(servers: readonly JoinedFrameServer[]): void
+  /**
+   * The servers that have the door now, in the client's order. One that is
+   * left out keeps its last rows, dimmed, unless `without` names it: the keys
+   * of the servers that answered that they do not have the door.
+   */
+  setServers(servers: readonly JoinedFrameServer[], without?: readonly string[]): void
   /** A server's list as its worker set it, or null before it set one. */
   setList(key: string, nav: ExtensionDoorNav | null): void
   state(): JoinedFrameDoorState
@@ -99,6 +106,8 @@ export function createJoinedFrameDoor(options: {
   let answeredCount = 0
   /** The row that the person chose, or the page that "New …" drew: a server, and its row id or none. */
   let chosen: { key: string; id: string | null } | null = null
+  /** Whether a server left with its rows, so that a list with no rows left is an empty one. */
+  let emptied = false
   const listeners = new Set<() => void>()
   let state: JoinedFrameDoorState = { nav: null, shown: null }
 
@@ -130,7 +139,7 @@ export function createJoinedFrameDoor(options: {
     const chosenServer = chosen ? byKey(chosen.key) : undefined
     const shown = chosenServer?.present ? chosenServer : first
     const all = listed()
-    let nav: JoinedDoorNav | null = null
+    let nav: JoinedDoorNav | null = emptied ? { items: [], selected: null } : null
     if (all.length === 1) {
       const only = all[0]!
       const { selected: _selected, ...rest } = only.nav!
@@ -162,7 +171,7 @@ export function createJoinedFrameDoor(options: {
   }
 
   return {
-    setServers(given) {
+    setServers(given, without = []) {
       const taken = new Set<string>()
       const next: Server[] = []
       for (const server of given) {
@@ -179,9 +188,14 @@ export function createJoinedFrameDoor(options: {
           answered: held?.answered ?? Number.MAX_SAFE_INTEGER,
         })
       }
-      // A server that is not here any more keeps its last rows, dimmed. One that set none is let go.
+      // A server that is not here any more keeps its last rows, dimmed. One that set none, or that no longer has
+      // the door, is let go.
       for (const server of servers)
         if (!next.some((each) => each.key === server.key) && server.nav !== null && !taken.has(server.tag)) {
+          if (without.includes(server.key)) {
+            emptied = true
+            continue
+          }
           taken.add(server.tag)
           next.push({ ...server, present: false })
         }

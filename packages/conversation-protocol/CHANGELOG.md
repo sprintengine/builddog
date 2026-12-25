@@ -78,7 +78,11 @@
   ignores the member.
 - **`untilTurnEnds` on a refused `ConversationSessionActionResult`**: a `busy`
   that lasts as long as the turn does, given to a slash command that was sent to
-  go into the turn. A reader built before it asks again, as for any `busy`.
+  go into the turn, and to any message sent into the turn of an agent that takes
+  none. A reader built before it asks again, as for any `busy`.
+- **`declines` beside `queue` on a `send`**: the words that declined a request,
+  held ahead of the messages that already wait. A reader built before it holds
+  them behind those.
 - **`toolUseId` on a `ConversationBackgroundTask`.** It names the step whose row
   stays open until the work ends, for a provider whose background command is the
   step that started it. A reader built before it ignores the member.

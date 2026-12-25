@@ -723,6 +723,10 @@ export const en = {
     firstTimeTakesMinutes: 'The first time takes a few minutes.',
     couldNotOpen: (name: string) => `Couldn't open ${name}`,
     tryAgain: 'Try again',
+    computerWasDeleted: "The dog bots' computer was deleted",
+    chatWentWithIt: (name: string) =>
+      `${name}'s chat, notes and files went with it. Start again to set up a new computer.`,
+    startAgain: 'Start again',
     connecting: (name: string) => `Connecting to ${name}`,
     notReachedInABrowser: (name: string) => `You can't chat with ${name} from a browser tab yet. Use the BuildDog app.`,
     // The browser.
@@ -4807,6 +4811,8 @@ export const en = {
         `${organization} manages BuildDog on this computer and doesn’t allow agents that people add themselves.`,
       customCannotBeHeldToTheCap: (organization: string) =>
         `${organization} manages BuildDog on this computer and wants agents to ask before they act. BuildDog can’t make an agent that you added do that, so it doesn’t run here.`,
+      terminalCannotBeHeldToTheCap: (organization: string, cli: string) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. BuildDog can’t hold ${cli} to that limit in a terminal at this permission level, so it didn’t start. Choose another permission level or another agent.`,
     },
     // src/main/mcp-sign-in-return.ts: an MCP server's sign-in, finished from the address a browser ended on.
     mcpSignInReturn: {
@@ -5469,7 +5475,9 @@ export const en = {
         anAgentOfAChat: 'an agent from a chat in another folder is using it',
         aChatIsOpenedOn: 'a chat has it open as an ordinary folder',
         itsChatIsOpenOn: 'its chat is open on screen',
+        itsChatMayBeOpen: 'no desktop has connected yet to say whether its chat is open on screen',
         itsAgentsChatHasA: 'its chat’s agent is working',
+        itsAgentsTerminalIsOpen: 'the agent that took it still has its terminal open',
         leasedMomentsAgo: 'taken moments ago',
         itsLockCouldNotBe: 'its lock could not be read',
         itIsNoLongerA: 'it is no longer a git worktree',
@@ -16149,6 +16157,8 @@ export const en = {
         thisEmbedWasRevokedOr: 'This shared chat was turned off or has expired.',
         thisBrowsersPairingWasRemoved: 'This browser’s pairing was removed or has expired. Pair it again.',
         previewsOpenInABrowser: 'You can only open previews in a browser on the machine BuildDog runs on.',
+        publicOriginOffByPolicy: (organization: string) =>
+          `${organization} has turned off remote control on this machine, so browsers on other computers can’t use it. Start BuildDog without --public-origin.`,
       },
       // src/server/web/web-listener.ts
       webListener: {
@@ -16160,6 +16170,8 @@ export const en = {
         thisServerWasBuiltWithout2: 'This server was built without the pairing page (npm run build:web).',
         buildDogIsClosing: 'BuildDog is closing.',
         thisEmbedWasRevoked: 'This shared chat was turned off.',
+        pairingOffByPolicy: (organization: string) =>
+          `${organization} has turned off remote control for this BuildDog, so you can only pair a browser on the computer it runs on.`,
       },
       // src/server/web/web-pair-requests.ts
       webPairRequests: {
@@ -18616,6 +18628,7 @@ export const en = {
         permissions: 'Permissions',
         permissions2: (label: string) => `Permissions: ${label}`,
         noTerminalSetting: (cli: string) => `${cli} has no setting for this in a terminal.`,
+        notAllowedBy: (organization: string) => `${organization} doesn’t allow this level.`,
       },
       // src/renderer/src/components/workspace/agentComposer/suggestionBank.ts
       suggestionBank: {

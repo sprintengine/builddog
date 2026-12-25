@@ -42,6 +42,13 @@ test('a queued send keeps `queue`; an older desktop drops it and takes an ordina
   })
 })
 
+test('a queued send may name the request that its words declined', () => {
+  const body = { kind: 'send', message: 'Not like that.', queue: true, declines: 'ask-1' }
+  const frame = parseConversationClientMessage(command(body))
+  assert.deepEqual(frame, { type: 'command', commandId: 'cmd-1', command: body })
+  assert.equal(parseConversationClientMessage(command({ ...body, declines: 7 })), null)
+})
+
 test('a queued send says `queue` only as true', () => {
   for (const queue of [false, 'yes', 1, null])
     assert.equal(parseConversationClientMessage(command({ kind: 'send', message: 'x', queue })), null, String(queue))

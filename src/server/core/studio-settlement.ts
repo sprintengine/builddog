@@ -113,6 +113,7 @@ export function createStudioSettlement(deps: StudioSettlementDeps) {
   // connects again.
   const shownElsewhere = new Map<string, ReadonlySet<string>>()
   const shownKnown = () => !deps.shownElsewhere || shownElsewhere.size > 0
+  const shownThere = () => new Set([...shownElsewhere.values()].flatMap((ids) => [...ids]))
 
   /** One reading of the chats and terminals, grouped by workspace, for a pass or a single question. */
   function live(): (record: WorkspaceRegistryRecord) => SettlementSignals {
@@ -144,7 +145,7 @@ export function createStudioSettlement(deps: StudioSettlementDeps) {
     record: (workspaceId) => deps.registry.getRecord(workspaceId) ?? null,
     onScreen: () => {
       const shown = shownWorkspaceIds(deps.registry.getState())
-      for (const ids of shownElsewhere.values()) for (const id of ids) shown.add(id)
+      for (const id of shownThere()) shown.add(id)
       return shown
     },
     live,
@@ -222,6 +223,12 @@ export function createStudioSettlement(deps: StudioSettlementDeps) {
       for (const [id, state] of next) moduleRunStates.set(id, state)
       if (moved.size > 0) sweep.request(moved)
     },
+
+    /**
+     * The chats here that a desktop's windows have in front, by what each
+     * desktop last said. Null on a server that is not a desktop's own until one has said.
+     */
+    shownElsewhere: (): ReadonlySet<string> | null => (shownKnown() ? shownThere() : null),
 
     /** The chats here that one owning desktop's windows have in front: a full list that replaces the last from the desktop `sender`. */
     setShownElsewhere(sender: string, workspaceIds: readonly string[]): void {

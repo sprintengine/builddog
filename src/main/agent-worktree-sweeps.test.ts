@@ -280,3 +280,31 @@ test('a cleanup an agent asks for covers the pools of projects that no chat ment
   await sweeps.sweep('test')
   assert.deepEqual(asked, ['/Users/dev/app'])
 })
+
+test('a settled chat keeps its worktree while what is on screen is not known, and while a desktop shows it', async () => {
+  const folder = `${CONTAINER}/rested`
+  let shown: ReadonlySet<string> | null = null
+  const kept: boolean[] = []
+  const sweeps = createAgentWorktreeSweeps({
+    records: () =>
+      ({
+        workspaces: [chat('a', '/Users/dev/app'), chat('rested', folder, 5)],
+        activeChat: null,
+        workspaceWindows: [],
+        chatViews: [],
+      }) as never,
+    shown: () => shown,
+    cleanup: async (input) => {
+      kept.push(input.protectedPaths.includes(folder))
+      return empty(input)
+    },
+    markReclaimed: () => {},
+    log: () => {},
+  })
+  await sweeps.sweep('not known')
+  shown = new Set(['rested'])
+  await sweeps.sweep('shown on a desktop')
+  shown = new Set()
+  await sweeps.sweep('on no screen')
+  assert.deepEqual(kept, [true, true, false])
+})

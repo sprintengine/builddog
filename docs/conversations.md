@@ -1154,7 +1154,10 @@ package.
 Phase changes reach a client while its socket is open, and every client hears
 a `conversations.changed` push when the conversation list moved — a conversation
 started, finished, or began waiting on a person — so a list re-reads on the
-change rather than on a timer. Background push notifications are not provided. A conversation deep link is
+change rather than on a timer. A chat's change counts (`changes`) never hold the
+list up: it answers with the last ones known, or without any when there are none
+yet, reads the stale ones behind the answer, and pushes once more only if a count
+moved (`src/server/core/listed-change-counts.ts`). Background push notifications are not provided. A conversation deep link is
 `builddog://conversation/<deviceId>/<workspaceId>/<agentId>` (each component
 URL-encoded); it resolves only against an already paired desktop.
 

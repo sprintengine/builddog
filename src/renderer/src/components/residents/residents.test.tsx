@@ -572,6 +572,40 @@ test('going to no page keeps the address and Hand back while the person has cont
   expect(host.querySelector('.resident-frame')).toBeNull()
 })
 
+test.each([
+  ["this desktop's own bot", CONTAINER],
+  ["a paired desktop's bot", PAIRED],
+])(
+  'deleting the computer elsewhere ends the open chat with a way to start again, and makes none by itself: %s',
+  async (_whose, other) => {
+    serve([OWN, other])
+    const theirs = other === PAIRED
+    studio.answers['residents.list'] = (_params, connection) =>
+      snapshotOf(!theirs || connection === 'mini' ? {} : { residents: [] })
+    // What is pushed below reaches both desktops, so the page is kept on this one.
+    if (theirs) goToResidentsPlace({ kind: 'resident', route: 'tailnet:mini', id: 'r-1' })
+    await show()
+    expect(host.querySelector('[data-chat]')).not.toBeNull()
+    expect(asked('residents.open')).toHaveLength(1)
+
+    await push(
+      'residents.changed',
+      snapshotOf({ residents: [residentOf({ chat: null })], computer: { state: 'none', steps: [], problem: null } }),
+    )
+    await settle()
+    expect(host.querySelector('[data-chat]')).toBeNull()
+    expect(host.querySelector('[role="status"]')).toBeNull()
+    expect(host.textContent).toContain("The dog bots' computer was deleted")
+    expect(asked('residents.open')).toHaveLength(1)
+
+    await press('Start again')
+    expect(asked('residents.open')).toHaveLength(2)
+    await push('residents.changed', snapshotOf())
+    await settle()
+    expect(host.querySelector('[data-chat]')).not.toBeNull()
+  },
+)
+
 test('pictures stop while the window is hidden', async () => {
   await watch()
   await push('computer.frames', frame(1))

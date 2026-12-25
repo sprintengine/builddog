@@ -195,9 +195,11 @@ How it moves:
   so a chat there settles on its quiet days and not on a merge.
 - The usage-limit switch has one owner, the desktop. A chat's "Always resume
   at reset" is answered by the chat's own server, which turns its own switch
-  on. The desktop follows each server's resumes, and when one that it told
-  "off" turns its switch on, it turns its own on too. The next push then
-  carries that to every server, and Settings shows it.
+  on and says that it was turned on there (`turnedOnHere`). The desktop
+  follows each server's resumes, and when one that it told "off" says that, it
+  turns its own on too. The next push then carries that to every server, and
+  Settings shows it. A switch that is on because another desktop pushed it is
+  not read back, since that desktop may hold an older choice.
 
 The person's other desktops keep the same settings through the home machine
 (`docs/design/home-machine.md`). Each setting that is the person's is an item

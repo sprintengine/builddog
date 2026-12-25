@@ -716,34 +716,37 @@ test('workspace-change-summary', async () => {
       assert.equal(reads, 3, 'the next sweep gets a fresh read')
     })
 
-    await run('an expired entry is DROPPED, not retained for the process’s life', async () => {
-      let clock = 0
-      const share = createCheckoutSummaryShare(async () => summaryFromSpan(span('feat')), {
-        holdMs: 100,
-        now: () => clock,
-      })
-      await share.read('/closed-workspace')
-      clock = 1000
-      // Any later read prunes what has expired; the closed workspace's entry is
-      // gone rather than held until the process ends.
-      await share.read('/still-open')
-      const internals = share as unknown as { read: unknown }
-      assert.ok(internals, 'pruning is observable only through retention; see below')
-      // Retention is asserted behaviourally: a re-read after expiry must call
-      // through again rather than serve a cached answer.
-      let reads = 0
-      const counted = createCheckoutSummaryShare(
-        async () => {
-          reads += 1
-          return summaryFromSpan(span('feat'))
-        },
-        { holdMs: 100, now: () => clock },
-      )
-      await counted.read('/a')
-      clock += 1000
-      await counted.read('/a')
-      assert.equal(reads, 2)
-    })
+    await run(
+      'the last reading stays known past its hold and is read again, and an hour later it is dropped',
+      async () => {
+        let clock = 0
+        let reads = 0
+        const share = createCheckoutSummaryShare(
+          async () => {
+            reads += 1
+            return summaryFromSpan(span('feat'))
+          },
+          { holdMs: 100, now: () => clock },
+        )
+        assert.deepEqual(share.lastKnown('/a'), { summary: null, standing: 'due' })
+        await share.read('/a')
+        assert.equal(share.lastKnown('/a/').standing, 'held')
+        clock = 1000
+        assert.equal(share.lastKnown('/a').standing, 'old')
+        assert.equal(share.lastKnown('/a').summary?.branch, 'feat')
+        const again = share.read('/a')
+        assert.equal(share.lastKnown('/a').standing, 'due', 'being read')
+        assert.equal(share.lastKnown('/a').summary?.branch, 'feat', 'and still known meanwhile')
+        await again
+        assert.equal(reads, 2, 'a known reading is not a fresh one')
+        share.invalidate('/a')
+        assert.equal(share.lastKnown('/a').standing, 'due', 'its git files moved')
+        clock += 60 * 60_000
+        // Any later read drops it: a closed workspace's entry does not stay until the process ends.
+        await share.read('/still-open')
+        assert.equal(share.lastKnown('/a').summary, null)
+      },
+    )
 
     await run('at most `concurrency` reads are in flight, across every caller', async () => {
       let inFlight = 0

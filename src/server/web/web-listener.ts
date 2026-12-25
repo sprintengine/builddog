@@ -33,6 +33,8 @@ import { resolveStaticFile, serveStaticFile, type WebStaticRoot } from './web-st
 import type { WebUploads } from './web-uploads'
 import { copy } from '../../shared/copy'
 import { errorMessage } from '../../shared/errors'
+import { machinePolicy } from '../policy/machine-policy'
+import { remoteControlRefusal } from '../policy/remote-control-policy'
 
 // The web listener: the Studio server's HTTP door for browsers (phase 9 spec,
 // 3.1, 6.2 to 6.4). Off unless the owner turns it on; bound to loopback only.
@@ -152,6 +154,16 @@ function webRouteOf(headers: IncomingMessage['headers']): WebRoute {
   return /^(127\.0\.0\.1|localhost|\[::1\]):\d+$/u.test(host) ? 'loopback' : 'tailnet'
 }
 
+/**
+ * Why this request may not pair a browser, or null when it may. A machine
+ * whose managed policy switches remote control off still pairs a browser of
+ * its own, and none that reaches it from another computer.
+ */
+function pairingRefusal(headers: IncomingMessage['headers']): string | null {
+  if (webRouteOf(headers) === 'loopback' || !remoteControlRefusal()) return null
+  return copy.server.web.webListener.pairingOffByPolicy(machinePolicy()!.organization)
+}
+
 export function createWebListener(options: WebListenerOptions): WebListener {
   let server: Server | null = null
   let boundPort: number | null = null
@@ -241,6 +253,14 @@ export function createWebListener(options: WebListenerOptions): WebListener {
         socket: '/ws',
       })
       return
+    }
+
+    if (method === 'POST' && (url.pathname === '/pair/exchange' || url.pathname === '/pair/request')) {
+      const refused = pairingRefusal(request.headers)
+      if (refused) {
+        sendJson(response, 403, { ok: false, message: refused })
+        return
+      }
     }
 
     if (url.pathname === '/pair/exchange' && method === 'POST') {

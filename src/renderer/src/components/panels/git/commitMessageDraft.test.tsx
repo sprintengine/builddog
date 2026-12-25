@@ -8,6 +8,10 @@ import { agentSettingsDouble } from '../../../studio/agentSettings.double'
 import { commitMessageDraftUnavailableReason, runCommitMessageDraft } from './commitMessageDraft'
 
 vi.mock('../../../studio/agentSettings', () => import('../../../studio/agentSettings.double'))
+vi.mock('../../../studio/managedPolicy', () => ({
+  useManagedPolicy: () => null,
+  windowManagedPolicy: () => null,
+}))
 
 // "Write commit message": when it can draft, and what a draft does to the box
 // — fills an empty one, asks before replacing a written one, and leaves it as

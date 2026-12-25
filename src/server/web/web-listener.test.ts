@@ -13,6 +13,8 @@ import { createWebListener, type WebListener } from './web-listener'
 import { createPairRequests, type PairRequests } from './web-pair-requests'
 import { createWebSessionStore, type WebSessionStore } from './web-sessions'
 import { openWebStaticRoot } from './web-static'
+import { setMachinePolicyForTests } from '../policy/machine-policy'
+import { holdWebToPolicy } from './web-front-door'
 import { createWebUploads, uploadOwnerDir } from './web-uploads'
 
 // The web listener's controls, each a test that fails if the control is
@@ -79,6 +81,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  setMachinePolicyForTests({ state: 'unmanaged' })
   await listener.stop()
   await removeTestFolder(dir)
 })
@@ -449,6 +452,40 @@ test('a request that names loopback but says it was forwarded pairs as the tailn
   const { session } = JSON.parse(local.body) as { session: { route: string; scopes: string[] } }
   expect(session.route).toBe('loopback')
   expect(session.scopes).toContain('access:manage')
+})
+
+test('with remote control off by policy, only a browser on this machine pairs or stays paired', async () => {
+  const here = sessions.issue({ route: 'loopback' })
+  const elsewhere = sessions.issue({ route: 'tailnet' })
+  if (!here.ok || !elsewhere.ok) throw new Error('both browsers pair before the policy')
+  holdWebToPolicy(sessions, ['https://builddog.example.com'])
+  expect(sessions.list()).toHaveLength(2)
+
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { remoteControl: { enabled: false } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  holdWebToPolicy(sessions, [])
+  expect(sessions.list().map((session) => session.id)).toEqual([here.session.id])
+  expect(() => holdWebToPolicy(sessions, ['https://builddog.example.com'])).toThrow(/Acme has turned off remote/u)
+
+  const headers = { Host: `127.0.0.1:${port}`, Origin: own(), 'Content-Type': 'application/json' }
+  const forwarded = { ...headers, 'X-Forwarded-For': '192.0.2.7' }
+  const { code } = sessions.mintPairingCode()
+  const exchange = (sent: Record<string, string>) =>
+    ask('/pair/exchange', { method: 'POST', headers: sent, body: JSON.stringify({ code }) })
+  for (const answer of [
+    await exchange(forwarded),
+    await ask('/pair/request', { method: 'POST', headers: forwarded, body: JSON.stringify({ name: 'Phone' }) }),
+  ]) {
+    expect(answer.status).toBe(403)
+    expect(JSON.parse(answer.body).message).toMatch(/Acme has turned off remote control/u)
+  }
+  expect(pairRequests.pending()).toEqual([])
+  // The refusal did not spend the code, so the browser on this machine still pairs with it.
+  expect((await exchange(headers)).status).toBe(200)
 })
 
 test('an owner browser uploads a dropped file and is answered its path; nobody else can', async () => {

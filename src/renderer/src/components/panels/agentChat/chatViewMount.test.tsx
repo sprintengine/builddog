@@ -2862,6 +2862,47 @@ test('Esc in the composer leaves a turn that is waiting on a request alone', asy
   }
 })
 
+test('words that decline a request wait in the queue at once, first in it, where the agent takes none in its turn', async () => {
+  const turn = runningTurnSend()
+  const studio = heldStudio(() => ({ ok: true }))
+  const sendTurn = vi.fn<SendTurn>(async (input) =>
+    (input as { steer?: boolean }).steer
+      ? { ok: false, code: 'busy', untilTurnEnds: true, message: 'This agent can’t take a message while it’s working.' }
+      : turn.sendTurn(input),
+  )
+  const chat = await mountChat({ capabilities: { approvals: true }, sendTurn, api: studio.api })
+  try {
+    await chat.act(async () => chat.type('Run the tests'))
+    await chat.act(async () => chat.enter())
+    await chat.act(async () => {
+      chat.emit({ type: 'event', event: event('turn_started', { turnId: 't1' }) })
+      chat.emit({
+        type: 'event',
+        event: event('approval_requested', {
+          turnId: 't1',
+          requestId: 'approval-1',
+          action: 'Bash',
+          summary: 'npm test',
+          input: { command: 'npm test' },
+        }),
+      })
+    })
+    await chat.act(async () => chat.type('Only the unit tests'))
+    await chat.act(async () => chat.enter())
+    await settleStudio(chat.act)
+    expect(sendTurn, 'not asked again while the turn runs').toHaveBeenCalledTimes(2)
+    expect(sendTurn.mock.calls[1]![0]).toMatchObject({ steer: true, declines: 'approval-1' })
+    expect(studio.commands).toEqual([
+      { kind: 'send', message: 'Only the unit tests', queue: true, declines: 'approval-1' },
+    ])
+    const sent = Array.from(chat.host.querySelectorAll('[data-conversation-row-kind="user"]'))
+    expect(sent.some((row) => row.textContent?.includes('Only the unit tests'))).toBe(false)
+  } finally {
+    turn.release()
+    await chat.unmount()
+  }
+})
+
 test('a view opened on a chat already waiting on a request answers it, and Stop reaches the turn, before any send', async () => {
   // The window reloaded mid-turn: the chat's session is live on its Studio,
   // and this view never started or adopted it.

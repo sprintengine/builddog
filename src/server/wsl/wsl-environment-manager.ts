@@ -164,10 +164,11 @@ export type WslEnvironmentManager = {
    * A WSL terminal of this desktop's runs in the distribution: its agent
    * reports, and reaches Studio's tools, through the server, so the server is
    * started, never stopped for being idle while any hold stands, and started
-   * again after a crash. Keyed, so a second hold under one key is harmless.
+   * again after a crash. A paired device's open socket to a running server
+   * holds it too. Keyed, so a second hold under one key is harmless.
    */
   hold(distro: string, key: string): void
-  /** That terminal ended: the idle clock runs again once the last hold goes. */
+  /** That terminal or socket ended: the idle clock runs again once the last hold goes. */
   release(distro: string, key: string): void
   /**
    * What each running server does on its own (schedules, watches, messages
@@ -237,7 +238,7 @@ type Handle = {
    * other than it after the server exits is a distribution WSL stopped.
    */
   runningState: string | null
-  /** The WSL terminals holding this server up (`hold`), by key. */
+  /** The WSL terminals and devices' sockets holding this server up (`hold`), by key. */
   holds: Set<string>
   /** A restart after a crash while held, waiting out the backoff. */
   restartTimer: ReturnType<typeof setTimeout> | null

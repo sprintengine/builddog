@@ -85,3 +85,18 @@ export function capTerminalPermissionSetting(
   if (rank(level) === -1) return STRICTEST_PERMISSION_LEVEL
   return rank(level) > rank(cap) ? cap : setting
 }
+
+/**
+ * Why a terminal launch does not start at the level that the cap gave it, in
+ * words, or null when it may. A CLI whose manifest declares no such level gets
+ * no flag for it, and would start by its own rules, which may be looser than
+ * the cap. `setting` is the one that `capTerminalPermissionSetting` returned.
+ */
+export function terminalCapRefusal(setting: CliPermissionSetting, manifest: PluginManifest | undefined): string | null {
+  const policy = machinePolicy()
+  const cap = policyPermissionCap(policy)
+  // Under Bypass nothing that a CLI does by its own rules is above the cap.
+  if (!policy || !cap || cap === 'bypass' || !manifest) return null
+  if (Object.hasOwn(manifest.permissionPresets, setting)) return null
+  return copy.main.agentPolicy.terminalCannotBeHeldToTheCap(policy.organization, manifest.displayName)
+}

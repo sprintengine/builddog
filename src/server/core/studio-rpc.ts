@@ -469,7 +469,7 @@ function createDesktopHomeMachine(
         usageLimitResumes: {
           ready: core.usageLimitResumesRead,
           getAuto: () => resumes.state().autoResume,
-          setAuto: (enabled) => void resumes.update({ kind: 'auto', enabled }),
+          setAuto: (enabled) => void resumes.update({ kind: 'auto', enabled }, { handed: true }),
         },
       },
       context: () => localAgentConfigContext(),

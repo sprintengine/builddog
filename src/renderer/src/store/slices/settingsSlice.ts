@@ -979,6 +979,9 @@ export interface SettingsSliceState {
   // Ask each CLI's package registry for its newest version (the Settings
   // switch "Check for CLI updates"). Mirrored into main, which runs the check.
   checkCliVersions: boolean
+  // Whether the person has used that switch. Until they have, a managed policy
+  // may set its own default. An envelope from before this field has none.
+  checkCliVersionsChosen: boolean
   // Live outcome of the deferred first-run agent-config adoption, shown on the
   // first-run overlay. Transient (not persisted via extractSettingsFields) — it
   // describes an action that ran this session, never a resumed one.
@@ -1282,6 +1285,7 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     diffOpensInWindow: DEFAULT_DIFF_OPENS_IN_WINDOW,
     diffView: DEFAULT_DIFF_VIEW,
     checkCliVersions: DEFAULT_CHECK_CLI_VERSIONS,
+    checkCliVersionsChosen: false,
     agentConfigAdoptionResult: null,
 
     setChatListView: (view) =>
@@ -1327,6 +1331,7 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     setCheckCliVersions: (enabled) =>
       set((state) => {
         state.checkCliVersions = enabled
+        state.checkCliVersionsChosen = true
       }),
 
     openSettingsOverlay: (opts) => {

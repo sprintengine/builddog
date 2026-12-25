@@ -936,6 +936,15 @@ test('workspaceStore.persistence', async () => {
     )
   }
 
+  // Using the switch for CLI version checks is kept as a choice across a restart.
+  {
+    useWorkspaceStore.getState().setCheckCliVersions(true)
+    flushWorkspaceSettingsWrite()
+    useWorkspaceStore.setState({ checkCliVersionsChosen: false })
+    await useWorkspaceStore.persist.rehydrate()
+    assert.equal(useWorkspaceStore.getState().checkCliVersionsChosen, true)
+  }
+
   console.info = originalInfo
   console.log('workspaceStore.persistence.test.ts: ok')
 })

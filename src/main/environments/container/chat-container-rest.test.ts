@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
+import type { BackgroundWork } from '../../../server/core/background-work'
 import type { SavedSshEnvironment } from '../../../shared/ssh-environments'
 import { CHAT_CONTAINER_REST, restDecision, restingChatOf, startChatContainerRest } from './chat-container-rest'
 
@@ -9,6 +10,8 @@ import { CHAT_CONTAINER_REST, restDecision, restingChatOf, startChatContainerRes
 // waits on the person, and never just after it was connected to be used.
 
 const MINUTE = 60_000
+/** What a server with nothing of its own to do answers `environment.work`. */
+const NO_WORK: BackgroundWork = { schedules: [], watches: [], messages: 0, resumes: 0, compactions: 0, terminals: 0 }
 const idle = (activityAt: number) => ({ settledAt: null, activityAt, working: false })
 
 test('an idle chat’s container is stopped after the idle time, counted from its last activity or its last start', () => {
@@ -58,7 +61,9 @@ test('the check stops only connected chats’ containers that rest, and counts a
     request: async (method: string) =>
       method === 'workspaces.list'
         ? { workspaces: [{ id: 'chat-1', settledAt: null, activityAt: 0 }] }
-        : { conversations: [] },
+        : method === 'environment.work'
+          ? NO_WORK
+          : { conversations: [] },
   }
   const rest = startChatContainerRest({
     list: () => machines,
@@ -85,7 +90,7 @@ test('the check stops only connected chats’ containers that rest, and counts a
   rest.stop()
 })
 
-test('a kept message, a resume after a usage limit or an open shell counts as work, and a window’s report of use counts as use', async () => {
+test('what the container’s server does on its own counts as work, and a window’s report of use counts as use', async () => {
   let now = 100 * MINUTE
   const machine = {
     id: 'a000000000000000',
@@ -100,7 +105,7 @@ test('a kept message, a resume after a usage limit or an open shell counts as wo
       chat: { workspaceId: 'chat-1' },
     },
   } as unknown as SavedSshEnvironment
-  let work = { messages: 1, resumes: 0, terminals: 0 }
+  let work: BackgroundWork = { ...NO_WORK, messages: 1 }
   const owner = {
     request: async (method: string) =>
       method === 'workspaces.list'
@@ -128,13 +133,22 @@ test('a kept message, a resume after a usage limit or an open shell counts as wo
   now += 10 * MINUTE
   await rest.check()
   assert.deepEqual(stopped, [], 'a message kept to send later holds it')
-  work = { messages: 0, resumes: 1, terminals: 0 }
+  work = { ...NO_WORK, resumes: 1 }
   await rest.check()
   assert.deepEqual(stopped, [], 'so does a resume set for when a limit resets')
-  work = { messages: 0, resumes: 0, terminals: 1 }
+  work = { ...NO_WORK, terminals: 1 }
   await rest.check()
   assert.deepEqual(stopped, [], 'so does a shell open in one of its terminals')
-  work = { messages: 0, resumes: 0, terminals: 0 }
+  work = { ...NO_WORK, watches: [{ url: 'https://github.com/example/app/pull/1', title: 'Fix the login' }] }
+  await rest.check()
+  assert.deepEqual(stopped, [], 'so does a pull request that is to wake its agent')
+  work = { ...NO_WORK, schedules: [{ id: 's', title: 'Every morning', nextRunAt: now + 600 * MINUTE }] }
+  await rest.check()
+  assert.deepEqual(stopped, [], 'so does a schedule with a run to come')
+  work = { ...NO_WORK, compactions: 1 }
+  await rest.check()
+  assert.deepEqual(stopped, [], 'so does a compaction that is due')
+  work = NO_WORK
   used!(machine.id)
   now += 1 * MINUTE
   await rest.check()
@@ -168,11 +182,7 @@ test('a chat that its own server no longer lists leaves its container with no ow
     machine('0000000000000003', {}),
   ]
   const empty = async (method: string) =>
-    method === 'workspaces.list'
-      ? { workspaces: [] }
-      : method === 'environment.work'
-        ? { messages: 0, resumes: 0, terminals: 0 }
-        : { conversations: [] }
+    method === 'workspaces.list' ? { workspaces: [] } : method === 'environment.work' ? NO_WORK : { conversations: [] }
   const servers: Record<
     string,
     { environmentId: string | null; owner: { request(method: string): Promise<unknown> } }

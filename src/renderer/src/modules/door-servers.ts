@@ -16,10 +16,19 @@ export type DoorServer = { route: string; name: string; door: ExtensionDoorContr
 const NONE: readonly DoorServer[] = []
 
 let servers = new Map<string, readonly DoorServer[]>()
+let without: ReadonlyMap<string, readonly string[]> = new Map()
 const listeners = new Set<() => void>()
 
-/** Replace the whole list: for each extension and door, the servers that have it, in the window's order. */
-export function setDoorServers(next: ReadonlyMap<string, readonly DoorServer[]>): void {
+/**
+ * Replace the whole list: for each extension and door, the servers that have
+ * it, in the window's order, and the routes of those that answered that they
+ * do not (`withoutDoor`). A server that has not answered is in neither.
+ */
+export function setDoorServers(
+  next: ReadonlyMap<string, readonly DoorServer[]>,
+  withoutDoor: ReadonlyMap<string, readonly string[]> = new Map(),
+): void {
+  without = withoutDoor
   const before = servers
   const made = new Map<string, readonly DoorServer[]>()
   for (const [key, list] of next) {
@@ -39,6 +48,11 @@ export function doorServersKey(extensionId: string, doorId: string): string {
 /** The other servers that have a door now. */
 export function getDoorServers(extensionId: string, doorId: string): readonly DoorServer[] {
   return servers.get(doorServersKey(extensionId, doorId)) ?? NONE
+}
+
+/** The routes of the other servers that answered that they do not have a door. */
+export function getServersWithoutDoor(extensionId: string, doorId: string): readonly string[] {
+  return without.get(doorServersKey(extensionId, doorId)) ?? []
 }
 
 export function subscribeDoorServers(listener: () => void): () => void {

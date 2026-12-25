@@ -15,6 +15,7 @@ import { conversationProviderForCli } from '../../../../shared/conversation-harn
 import type { AgentCli } from '../../../../shared/workspace'
 import type { EnvironmentTarget } from '../../studio/environmentStudio'
 import { OWN_DESKTOP } from '../../studio/homeMachine'
+import { useMachineManagedPolicy } from '../../studio/machineManagedPolicy'
 import { useManagedPolicy } from '../../studio/managedPolicy'
 import {
   followResidentsSettings,
@@ -28,6 +29,7 @@ import { useWorkspaceStore } from '../../store/workspaceStore'
 import { noNewOneWords } from '../residents/ResidentsList'
 import { CliModelPickerButton, OutlineButton, useConfirmDialog } from '../ui'
 import { selectAgentCliCatalog } from '../workspace/newWorkspace/cliRuntimeOptions'
+import { optionsUnderPolicy } from '../workspace/newWorkspace/policyCliOptions'
 import { SettingCard, SettingsPageHeader, SettingsRow, SettingToggle } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
@@ -162,6 +164,7 @@ function DesktopCard({
       />
       {on ? (
         <ModelRow
+          desktop={desktop}
           // Their computer has CLIs of its own, so what is installed on this one does not matter.
           model={stored?.model ?? residentsDefaultModel({})}
           onChange={(model) => update({ model })}
@@ -196,9 +199,11 @@ function DesktopCard({
 
 /** The CLI and model that their chats run on. */
 function ModelRow({
+  desktop,
   model,
   onChange,
 }: {
+  desktop: EnvironmentTarget
   model: { cli: string; model: string }
   onChange: (model: { cli: string; model: string }) => void
 }): JSX.Element {
@@ -208,18 +213,33 @@ function ModelRow({
   const pluginCatalogStatus = useWorkspaceStore((s) => s.pluginCatalogStatus)
   const cliAvailability = useWorkspaceStore((s) => s.cliAvailability)
   const cliAvailabilityStatus = useWorkspaceStore((s) => s.cliAvailabilityStatus)
+  const policy = useMachineManagedPolicy(desktop.route, desktop.name)?.policy ?? null
   // The CLIs that run as a chat, since theirs are chats. Not an agent that the
-  // person added: these work through BuildDog's tools, which nothing says it can use.
+  // person added: these work through BuildDog's tools, which nothing says it can use,
+  // nor one that the managed policy of their desktop refuses.
   const options = useMemo(
     () =>
-      selectAgentCliCatalog(
-        pluginCatalogStatus,
+      optionsUnderPolicy(
+        selectAgentCliCatalog(
+          pluginCatalogStatus,
+          pluginCatalogEntries,
+          cliRuntimes,
+          { map: cliAvailability, status: cliAvailabilityStatus },
+          cliModelCatalog,
+        ).filter((option) => conversationProviderForCli(option.value) !== null && !option.chatOnly),
+        policy,
+        'chat',
         pluginCatalogEntries,
-        cliRuntimes,
-        { map: cliAvailability, status: cliAvailabilityStatus },
-        cliModelCatalog,
-      ).filter((option) => conversationProviderForCli(option.value) !== null && !option.chatOnly),
-    [pluginCatalogStatus, pluginCatalogEntries, cliRuntimes, cliAvailability, cliAvailabilityStatus, cliModelCatalog],
+      ),
+    [
+      policy,
+      pluginCatalogStatus,
+      pluginCatalogEntries,
+      cliRuntimes,
+      cliAvailability,
+      cliAvailabilityStatus,
+      cliModelCatalog,
+    ],
   )
   return (
     <SettingsRow label={words.model} help={words.modelHelp}>

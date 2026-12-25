@@ -189,12 +189,13 @@ export type ConversationTransport = {
    * `capabilities.hostQueue` is, with what it carries beside its words only
    * where `capabilities.hostQueueAttachments` is. `leaves` is asked once, when
    * what it carries is uploaded and the message is about to go: on false it is
-   * not sent, its uploads are given back, and the answer is a refusal.
+   * not sent, its uploads are given back, and the answer is a refusal. One
+   * that `declines` a request goes ahead of what that server already holds.
    */
   queue?(
     input: { key: ConversationKey; leaves?: () => boolean } & Pick<
       ConversationSendRequest<ConversationImageAttachment>,
-      'message' | 'attachments' | 'skills' | 'mentions' | 'files'
+      'message' | 'attachments' | 'skills' | 'mentions' | 'files' | 'declines'
     >,
   ): Promise<ConversationTransportResult>
   /** Take back a message that server holds, by its id there. */

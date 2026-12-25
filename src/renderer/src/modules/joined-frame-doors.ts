@@ -12,7 +12,7 @@ import { currentEnvironments } from '../hooks/useEnvironments'
 import { holdEnvironmentStudio, WINDOW_STUDIO_ROUTE } from '../studio/environmentStudio'
 import { windowStudioClient } from '../studio/windowStudioClient'
 import { attachDoorNavFrame, chooseDoorNavMenu, pressDoorNavCreate, pressDoorNavRow, setDoorNav } from './door-nav'
-import { getDoorServers, subscribeDoorServers } from './door-servers'
+import { getDoorServers, getServersWithoutDoor, subscribeDoorServers } from './door-servers'
 
 // The frame doors that the window shows once, joined from every server that it
 // reaches and that has the extension, for a door whose worker sets its sidebar
@@ -154,7 +154,10 @@ function start(spec: JoinedFrameDoorSpec): Joined {
         followed: followList(server.route, server.name, spec, (nav) => join.setList(server.route, nav)),
       })
     }
-    join.setServers(wanted.map((server) => ({ key: server.route, name: server.name, own: server.own })))
+    join.setServers(
+      wanted.map((server) => ({ key: server.route, name: server.name, own: server.own })),
+      getServersWithoutDoor(spec.extensionId, spec.doorId),
+    )
   }
   const publish = (): void => {
     const { nav, shown } = join.state()

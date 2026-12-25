@@ -235,7 +235,22 @@ export function startMachineDoors(deps: MachineDoorsDeps): () => void {
       if (manifest) registered.set(moduleId, { signature: want.signature, manifest })
       moved = true
     }
-    setDoorServers(doorServers)
+    // Which servers answered that they do not have a joined door: their rows go. A server that has not answered
+    // since it was reached, or whose copy could not be read, may still have it.
+    const withoutDoor = new Map<string, string[]>()
+    for (const { extensionId, doorId } of joinedFrames) {
+      const key = doorServersKey(extensionId, doorId)
+      const have = doorServers.get(key) ?? []
+      withoutDoor.set(
+        key,
+        [...followed.values()].flatMap(({ target, contributions }) =>
+          contributions && !(extensionId in contributions.failures) && !have.some(({ route }) => route === target.route)
+            ? [target.route]
+            : [],
+        ),
+      )
+    }
+    setDoorServers(doorServers, withoutDoor)
     joinFrames(joinedFrames)
     const manifests = [...registered.values()].map((each) => each.manifest)
     const signature = JSON.stringify(manifests.map((manifest) => manifest.id))

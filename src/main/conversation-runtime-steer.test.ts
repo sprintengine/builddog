@@ -644,6 +644,24 @@ test('a message that opens with a command is never steered: it is busy until the
   assert.ok(chat.landed('/compact keep the plan'))
 })
 
+test('words that decline a request are refused until the turn ends, where the agent takes none in its turn', async () => {
+  const chat = await setup({ steer: false })
+  const first = await chat.sendRunning('investigate')
+  chat.provider.emit(first.turnId, 'approval_requested', { requestId: 'ask', action: 'Bash', summary: 'Tests' })
+  await until(() => chat.summary()?.status === 'awaiting_approval', 'the card')
+  const refused = await chat.runtime.sendTurn({
+    sessionId: chat.sessionId,
+    message: 'only the unit tests',
+    steer: true,
+    declines: 'ask',
+  })
+  assert.deepEqual(chat.provider.resolved, ['ask'], 'the request is declined')
+  assert.equal(!refused.ok && refused.code, 'busy')
+  assert.equal(!refused.ok && refused.untilTurnEnds, true, 'so that its sender queues the words now')
+  chat.provider.finish(first.turnId)
+  await first.settled
+})
+
 test('a message that declines a request reaches the agent in the refusal, and reads as the next message of the chat', async () => {
   const chat = await setup()
   const declined: Array<{ requestId: string; reason: string }> = []

@@ -3,6 +3,8 @@ import { conversationPermissionPresetRefusals } from '../../../../../shared/conv
 import { CLI_PERMISSION_PRESETS } from '../../../../../shared/cli-permission-preset'
 import { DEFAULT_AGENT_SPAWN_PERMISSION_PRESET } from '../../../../../shared/launch-settings'
 import type { CliPermissionPreset } from '../../../../../shared/workspace'
+import { policyAllowsPermissionLevel } from '../../../../../shared/policy/policy-limits'
+import type { WindowManagedPolicy } from '../../../studio/managedPolicy'
 import { copy } from '../../../../../shared/copy'
 
 // What a chat's model and permission controls may be set to (AgentChatView).
@@ -24,7 +26,7 @@ export function isConversationModelLocked(
 /**
  * The presets a chat cannot be switched to, each with the one line its row
  * shows: one its CLI cannot be held to (Cursor never asks before an edit), one
- * the provider does not list, and — on a paired machine built before Manual
+ * the provider does not list, one above the managed policy's cap, and — on a paired machine built before Manual
  * and Auto came back — the two it would read as No flag.
  */
 export function chatPermissionRefusals(input: {
@@ -32,15 +34,20 @@ export function chatPermissionRefusals(input: {
   allowed: readonly CliPermissionPreset[] | undefined
   permissionModes: boolean
   machineName?: string
+  /** The managed policy of the machine that the chat runs on. */
+  managed?: WindowManagedPolicy | null
 }): Partial<Record<CliPermissionPreset, string>> | undefined {
   const refusals = conversationPermissionPresetRefusals(input.cli)
   const reasons: Partial<Record<CliPermissionPreset, string>> = {}
   for (const preset of CLI_PERMISSION_PRESETS) {
     const reason =
+      (input.managed && !policyAllowsPermissionLevel(input.managed.policy, preset)
+        ? copy.workspace.agentComposer.spawnFooter.notAllowedBy(input.managed.organization)
+        : null) ??
       refusals[preset] ??
       (!input.permissionModes && (preset === 'manual' || preset === 'auto')
         ? copy.panels.agentChat.chatPermissions.needsANewerVersionOfBuildDog(input.machineName)
-        : input.allowed?.length && !input.allowed.includes(preset)
+        : input.allowed && !input.allowed.includes(preset)
           ? copy.panels.agentChat.chatPermissions.thisAgentCannotRunWith
           : null)
     if (reason) reasons[preset] = reason

@@ -26,6 +26,9 @@ import {
   conversationPermissionPresetRefusals,
 } from '../../../../../shared/conversation-harness'
 import { copy as appCopy } from '../../../../../shared/copy'
+import { policyAllowsPermissionLevel } from '../../../../../shared/policy/policy-limits'
+import { useManagedPolicy, type WindowManagedPolicy } from '../../../studio/managedPolicy'
+import { permissionUnderPolicy } from '../newWorkspace/policyCliOptions'
 
 // The permission choice of the launch surface's model picker, and of a running chat.
 
@@ -95,6 +98,7 @@ export function SpawnPermissionFooter({
   cli,
   fallback,
   launch,
+  managed: machine,
 }: {
   cli: AgentCli
   fallback: CliPermissionPreset
@@ -104,11 +108,19 @@ export function SpawnPermissionFooter({
    * the reason. Absent, every row is offered.
    */
   launch?: 'chat' | 'terminal'
+  /** The managed policy of the launch's machine, null for none. Absent reads this window's own. */
+  managed?: WindowManagedPolicy | null
 }): JSX.Element {
-  const preset = useCliPermissionPreset(cli, fallback)
-  const mode = useCliPermissionMode(cli)
+  const own = useManagedPolicy()
+  const managed = machine === undefined ? own : machine
+  const { preset, mode } = permissionUnderPolicy(
+    managed?.policy ?? null,
+    useCliPermissionPreset(cli, fallback),
+    useCliPermissionMode(cli),
+  )
   const options = usePermissionModeOptions(cli, launch)
-  const disabledReasons = useLaunchPermissionRefusals(cli, launch)
+  const refusals = useLaunchPermissionRefusals(cli, launch)
+  const disabledReasons = { ...refusals, ...policyPermissionRefusals(managed, options) }
   return (
     <PermissionFooter
       options={options}
@@ -117,6 +129,20 @@ export function SpawnPermissionFooter({
       disabledReasons={disabledReasons}
       onSelect={(next) => setCliPermissionPreset(cli, next.value, next.mode)}
     />
+  )
+}
+
+/** The rows above the managed policy's permission cap, by row id, each with the line that says who refuses it. */
+export function policyPermissionRefusals(
+  managed: WindowManagedPolicy | null,
+  options: readonly PermissionModeOption[],
+): Partial<Record<string, string>> {
+  if (!managed) return {}
+  const reason = appCopy.workspace.agentComposer.spawnFooter.notAllowedBy(managed.organization)
+  return Object.fromEntries(
+    options
+      .filter((option) => !policyAllowsPermissionLevel(managed.policy, option.value))
+      .map((option) => [option.id, reason]),
   )
 }
 
