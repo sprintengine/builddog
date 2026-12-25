@@ -139,3 +139,22 @@ test('a growing log read chunk by chunk reads as the whole of it parsed at once'
   read('first run\n')
   assert.equal(read('second'), 'second')
 })
+
+test('a line written over after it was built up in stretches keeps each character in its place and colour', () => {
+  assert.deepEqual(parseAnsi('\x1b[31mred\x1b[0mplain\rX\x1b[32mY'), [
+    [{ text: 'X' }, { text: 'Y', fg: fg(2) }, { text: 'd', fg: fg(1) }, { text: 'plain' }],
+  ])
+  // A character outside the basic plane is one step of the cursor.
+  assert.equal(ansiPlainText('a😀b\b\bX'), 'aXb')
+  assert.equal(ansiPlainText('😀😀 done\r\x1b[1Kx'), 'x😀 done')
+})
+
+test('two colours that are the same colour are one stretch, however each was set', () => {
+  assert.deepEqual(parseAnsi('\x1b[31ma\x1b[0m\x1b[31mb\x1b[0m\x1b[38;2;1;2;3mc\x1b[38;2;1;2;3md\x1b[38;2;1;2;4me'), [
+    [
+      { text: 'ab', fg: fg(1) },
+      { text: 'cd', fg: rgb(1, 2, 3) },
+      { text: 'e', fg: rgb(1, 2, 4) },
+    ],
+  ])
+})
