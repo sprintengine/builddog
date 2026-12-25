@@ -226,7 +226,7 @@ export function createStudioSettlement(deps: StudioSettlementDeps) {
 
     /**
      * The chats here that a desktop's windows have in front, by what each
-     * desktop last said. Null on a server that a desktop owns until one has said.
+     * desktop last said. Null on a server that is not a desktop's own until one has said.
      */
     shownElsewhere: (): ReadonlySet<string> | null => (shownKnown() ? shownThere() : null),
 

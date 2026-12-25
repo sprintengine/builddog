@@ -90,9 +90,11 @@ async function project(name: string): Promise<string> {
   return repo
 }
 
-function serverCore(dataDir: string) {
+/** A server's core: a standalone one, or with a `hostKind` one that a desktop owns. */
+function serverCore(dataDir: string, hostKind?: 'wsl' | 'ssh') {
   return createStudioCore(createNodeStudioPlatform({ dataDir, packaged: false, version: '0.0.0-test' }), {
     role: 'server',
+    ...(hostKind ? { hostKind } : {}),
   })
 }
 
@@ -250,7 +252,7 @@ function chatInFront(core: ReturnType<typeof serverCore>, repo: string): void {
 test('a server that a desktop owns keeps a chat’s worktree until it hears what is on screen, and while a desktop shows the chat', async () => {
   const repo = await project('shown')
   vi.useFakeTimers({ toFake: ['Date'] })
-  const core = serverCore(join(scratch, 'shown', 'data'))
+  const core = serverCore(join(scratch, 'shown', 'data'), 'wsl')
   const gateway = createStudioGateway(core)
   try {
     const cleanup = gateway.ownTools().find((tool) => tool.name === 'worktree.cleanup')!
@@ -300,7 +302,7 @@ test('a server that a desktop owns keeps a chat’s worktree until it hears what
 test('a server that no desktop ever connects to still cleans up, once it has waited for one', async () => {
   const repo = await project('unseen')
   vi.useFakeTimers({ toFake: ['Date'] })
-  const core = serverCore(join(scratch, 'unseen', 'data'))
+  const core = serverCore(join(scratch, 'unseen', 'data'), 'ssh')
   const gateway = createStudioGateway(core)
   try {
     const cleanup = gateway.ownTools().find((tool) => tool.name === 'worktree.cleanup')!
@@ -329,6 +331,52 @@ test('a server that no desktop ever connects to still cleans up, once it has wai
     assert.deepEqual(await removed(), [leased.path])
   } finally {
     await gateway.shutdown()
+    await core.shutdown()
+    vi.useRealTimers()
+  }
+})
+
+test.each([
+  { server: 'a standalone server', hostKind: undefined },
+  { server: 'a WSL distribution’s server', hostKind: 'wsl' as const },
+  { server: 'an SSH machine’s server', hostKind: 'ssh' as const },
+])('a full pool on $server takes an idle chat’s worktree soon after its start', async ({ hostKind }) => {
+  const name = `full-${hostKind ?? 'standalone'}`
+  const repo = await project(name)
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const core = serverCore(join(scratch, name, 'data'), hostKind)
+  try {
+    const { pool } = core.worktrees
+    await pool.updateSettings({ maxSlots: 2 })
+    const paths: string[] = []
+    for (const idle of ['one', 'two']) {
+      const leased = await pool.lease({ repoRoot: repo, name: idle, owner: idle })
+      assert.ok(leased.ok)
+      paths.push(leased.path)
+      const made = core.workspaceSyncService.createWorkspace(
+        {
+          name: idle,
+          folderPath: leased.path,
+          templateId: SOLO_CHAT_TEMPLATE_ID,
+          worktree: { branch: leased.branch, repoRoot: repo },
+        },
+        'system',
+      )
+      assert.ok(made.ok)
+    }
+    // A sweep has seen both in use, so neither is a new chat's that is not recorded yet.
+    await pool.returnUnused({ repoRoot: repo, protectedPaths: paths, agentIds: new Set() })
+    chatInFront(core, repo)
+    vi.setSystemTime(Date.now() + 15 * 60_000)
+    if (hostKind) {
+      // Until its desktop has said what is on screen, the chat may be. A desktop says so once it connects.
+      const waiting = await pool.lease({ repoRoot: repo, name: 'next', owner: 'next' })
+      assert.equal(waiting.ok ? null : waiting.reason, 'full')
+      core.settlement.setShownElsewhere('desktop', [])
+    }
+    const next = await pool.lease({ repoRoot: repo, name: 'next', owner: 'next' })
+    assert.ok(next.ok, next.ok ? '' : next.message)
+  } finally {
     await core.shutdown()
     vi.useRealTimers()
   }

@@ -613,8 +613,13 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // This core's own terminals, read where they run: one starting in a slot
     // holds it until it is live, through the same holds the pool takes.
     listTerminalSessions: () => agentTerminals?.list() ?? [],
-    // What a desktop's windows have in front here, as settling reads it. Set below too.
-    shownElsewhere: () => settlement.shownElsewhere(),
+    // What a desktop's windows have in front here, as settling reads it. Set
+    // below too. Only a server that a desktop owns waits to hear: a WSL
+    // distribution's, an SSH machine's or a chat container's, whose kind is
+    // `ssh` too. A standalone one goes by its own windows and browsers.
+    shownElsewhere: () =>
+      settlement.shownElsewhere() ??
+      (options.hostKind === 'wsl' || options.hostKind === 'ssh' ? null : new Set<string>()),
   })
 
   // The conversation runtime: chat sessions and the providers and agent CLI

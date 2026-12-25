@@ -75,15 +75,15 @@ export type StudioWorktreePoolDeps = {
    */
   listTerminalSessions?: () => ReadonlyArray<WorktreeTerminalPaths>
   /**
-   * The chats here that a desktop's windows have in front, or null while no
-   * desktop has said yet (studio-settlement.ts). Read lazily, as above. Left
-   * out: this Studio's own windows are all there are.
+   * The chats here that a desktop's windows have in front, or null while the
+   * desktop that owns this server has not said yet (studio-settlement.ts). Read
+   * lazily, as above. Left out: this Studio's own windows are all there are.
    */
   shownElsewhere?: () => ReadonlySet<string> | null
 }
 
 /**
- * How long after its start a server that holds no windows waits for a desktop
+ * How long after its start a server that a desktop owns waits for a desktop
  * to say which chats are on screen. Until then every chat may be, and keeps
  * its worktree. A desktop that is awake says so within a minute of the
  * server's start. After this no desktop is taken to be watching, so that a
