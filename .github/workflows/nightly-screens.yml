@@ -24,6 +24,8 @@ on:
   schedule:
     # 04:41 UTC, after the performance nightly and off the top of the hour.
     - cron: '41 4 * * *'
+  push:
+    branches: [claude/screens-trial-perf]
   workflow_dispatch:
     inputs:
       branch:
@@ -73,8 +75,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
-          BRANCH: ${{ inputs.branch }}
-          BASE: ${{ inputs.base }}
+          BRANCH: edee2e357
+          BASE: 1994f3f8c
         run: |
           set -euo pipefail
           commit() {
