@@ -4,6 +4,7 @@ import { sharedPlacesOf } from "../../../../src/shared/shared-places";
 import { tailnetDeviceIsOwners } from "../../../../src/shared/tailnet";
 import type { DesktopTarget } from "../../api/desktopStudio";
 import type { MobileSession } from "../../api/types";
+import { machineChatDeviceId } from "../conversations/machineChats";
 import type { PhoneDoor } from "./doorLogic";
 
 // Where the phone's doors come from, and how they are put together into one
@@ -103,6 +104,13 @@ export function doorOriginsOf(
 export function doorTargetOf(origin: DoorOrigin): DesktopTarget {
   const { baseUrl, deviceToken } = origin.session;
   return origin.machine ? { baseUrl, deviceToken, machine: origin.machine.environmentId } : { baseUrl, deviceToken };
+}
+
+/** The id that a chat which an origin's door names is opened under: the desktop's, or its machine's (machineChats.ts). */
+export function doorChatDeviceId(origin: Pick<DoorOrigin, "machine"> & { session: Pick<MobileSession, "deviceId"> }): string {
+  return origin.machine
+    ? machineChatDeviceId(origin.session.deviceId, origin.machine.environmentId)
+    : origin.session.deviceId;
 }
 
 /**
