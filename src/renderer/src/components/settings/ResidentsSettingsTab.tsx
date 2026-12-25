@@ -14,10 +14,10 @@ import { residentsDefaultModel } from '../../../../shared/cli-model-catalog'
 import { conversationProviderForCli } from '../../../../shared/conversation-harness'
 import type { AgentCli } from '../../../../shared/workspace'
 import type { EnvironmentTarget } from '../../studio/environmentStudio'
+import { OWN_DESKTOP } from '../../studio/homeMachine'
 import { useManagedPolicy } from '../../studio/managedPolicy'
 import {
   followResidentsSettings,
-  OWN_DESKTOP,
   ownDesktopName,
   residentsApi,
   useResidentDesktops,
