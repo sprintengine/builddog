@@ -136,3 +136,12 @@ export function isGithubDotComRepo(repo: string): boolean {
   const location = splitSkillRepo(repo)
   return location !== null && location.host === DEFAULT_SKILL_REPO_HOST
 }
+
+/** Whether a page is on github.com, for a link that names where it goes. */
+export function isGithubDotComPage(url: string): boolean {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '') === DEFAULT_SKILL_REPO_HOST
+  } catch {
+    return false
+  }
+}
