@@ -267,6 +267,18 @@ export function AppNavigator() {
       ? (url: string) => navigation.push("PullRequest", { deviceId: chat.deviceId, url })
       : undefined,
   });
+  /** The same for a chat on a screen of its own, which also opens linked chats and extensions' panels. */
+  const chatScreenPushes = (navigation: NativeStackNavigationProp<HomeStackParamList>, chat: ChatParams) => ({
+    ...chatPushes(navigation, chat),
+    onBack: () => navigation.goBack(),
+    // not-copy: this is a route name that the navigator matches, and no person reads it.
+    onPairAgain: () => navigation.navigate("Pairing"),
+    onOpenLinked: ({ environmentId, chatId }: { environmentId: string; chatId: string }) =>
+      // not-copy: this is a route name that the navigator matches, and no person reads it.
+      navigation.push("ChatLink", { environment: environmentId, workspaceId: chatId }),
+    onOpenPanel: ({ extensionId, panelId, title }: { extensionId: string; panelId: string; title: string }) =>
+      navigation.push("SurfacePanel", { ...chat, extensionId, panelId, title }),
+  });
   const residentAt = ({ deviceId, residentId }: { deviceId: string; residentId?: string }) => {
     const snapshot = desktops.find((desktop) => desktop.session.deviceId === deviceId)?.agents.residents ?? null;
     return {
@@ -326,30 +338,13 @@ export function AppNavigator() {
               thread={route.params.thread}
               opening={route.params.opening}
               onOpeningTaken={() => navigation.setParams({ opening: undefined })}
-              onBack={() => navigation.goBack()}
-              // not-copy: this is a route name that the navigator matches, and no person reads it.
-              onPairAgain={() => navigation.navigate("Pairing")}
               parent={route.params.parent}
               onOpenParent={
                 route.params.parent
                   ? () => backToChat(navigation, { ...chat, agentId: route.params.parent!.agentId })
                   : undefined
               }
-              onOpenLinked={({ environmentId, chatId }) =>
-                // not-copy: this is a route name that the navigator matches, and no person reads it.
-                navigation.push("ChatLink", { environment: environmentId, workspaceId: chatId })
-              }
-              {...chatPushes(navigation, chat)}
-              onOpenPanel={(panel) =>
-                navigation.push("SurfacePanel", {
-                  deviceId: chat.deviceId,
-                  workspaceId: chat.workspaceId,
-                  agentId: chat.agentId,
-                  extensionId: panel.extensionId,
-                  panelId: panel.panelId,
-                  title: panel.title,
-                })
-              }
+              {...chatScreenPushes(navigation, chat)}
             />
           );
         }}
@@ -468,32 +463,7 @@ export function AppNavigator() {
           <ConversationLinkScreen
             key={JSON.stringify([route.params.deviceId, route.params.workspaceId, route.params.agentId])}
             target={route.params}
-            onBack={() => navigation.goBack()}
-            // not-copy: this is a route name that the navigator matches, and no person reads it.
-            onPairAgain={() => navigation.navigate("Pairing")}
-            onOpenAgents={() => navigation.push("ConversationAgents", route.params)}
-            onOpenAgent={(laneId, item) => navigation.push("ConversationAgent", { ...route.params, laneId, item })}
-            onOpenSubagent={({ thread, parent }) =>
-              // not-copy: this is a route name that the navigator matches, and no person reads it.
-              navigation.push("Conversation", { deviceId: route.params.deviceId, thread, parent })
-            }
-            onOpenPlan={(requestId) => navigation.push("ConversationPlan", { ...route.params, requestId })}
-            onOpenChanges={(turnSeq) => navigation.push("ConversationChanges", { ...route.params, turnSeq })}
-            onOpenEditorShown={openEditorShown(navigation, route.params)}
-            onOpenFile={(file) => navigation.push("ConversationEditorFiles", { ...route.params, files: [file], linked: true })}
-            onOpenChat={({ workspaceId, agentId }) =>
-              navigation.push("ConversationLink", { deviceId: route.params.deviceId, workspaceId, agentId })
-            }
-            onOpenPanel={(panel) =>
-              navigation.push("SurfacePanel", {
-                deviceId: route.params.deviceId,
-                workspaceId: route.params.workspaceId,
-                agentId: route.params.agentId,
-                extensionId: panel.extensionId,
-                panelId: panel.panelId,
-                title: panel.title,
-              })
-            }
+            {...chatScreenPushes(navigation, route.params)}
           />
         )}
       </HomeStack.Screen>
