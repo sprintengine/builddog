@@ -222,8 +222,10 @@ function admxElement(id: string, valueName: string, field: PolicyField, label: s
         presentation: `<dropdownList refId="${id}" noSort="true">${xmlEscape(label)}</dropdownList>`,
       }
     case 'list':
+      // The empty prefix makes Windows name the values 1, 2 and so on. Without
+      // the attribute, it names each value after the entry itself.
       return {
-        xml: `<list id="${id}" key="${xmlEscape(key ?? '')}" />`,
+        xml: `<list id="${id}" key="${xmlEscape(key ?? '')}" valuePrefix="" />`,
         presentation: `<listBox refId="${id}">${xmlEscape(label)}</listBox>`,
       }
     case 'map':

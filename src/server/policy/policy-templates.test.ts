@@ -112,6 +112,16 @@ test('the ADMX and ADML are well-formed, and every string and presentation that 
   assert.ok(names.includes('limits_agents_env_claude_code'))
 })
 
+test('an ADMX list names its values 1, 2 and so on, and a map keeps the names that IT types', () => {
+  const lists = [...parseXml(admxTemplate()).getElementsByTagName('list')]
+  const byKey = (end: string) => lists.find((node) => node.getAttribute('key')?.endsWith(end))
+  for (const end of ['\\agents\\allow', '\\extensions\\allow'])
+    assert.equal(byKey(end)?.getAttribute('valuePrefix'), '')
+  const variables = byKey('\\env\\claude-code')
+  assert.equal(variables?.getAttribute('explicitValue'), 'true')
+  assert.equal(variables?.hasAttribute('valuePrefix'), false)
+})
+
 test('the ADMX covers every key of the schema', () => {
   const { policies } = admxModel()
   const covered = new Set(policies.map((policy) => policy.displayName))
