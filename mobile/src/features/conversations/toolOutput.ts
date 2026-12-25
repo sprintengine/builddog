@@ -298,7 +298,9 @@ const CONTEXT_LINES = 3;
 /** Past this many cells the line diff gives up on alignment and shows old, then new. */
 const MAX_DIFF_CELLS = 60_000;
 
-const splitLines = (value: string): string[] => (value === "" ? [] : value.replace(/\r\n/gu, "\n").split("\n"));
+/** A text's lines. A final newline ends the last line rather than starting an empty one, as the step's own count has it. */
+const splitLines = (value: string): string[] =>
+  value === "" ? [] : value.replace(/\r\n/gu, "\n").replace(/\n$/u, "").split("\n");
 
 /**
  * The rows of a change from `before` to `after`, line by line: the lines
