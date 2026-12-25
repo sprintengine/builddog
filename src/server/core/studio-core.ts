@@ -58,6 +58,7 @@ import {
 } from '../../main/conversation-attachment-store'
 import { TAILNET_UPLOADS_DIRNAME } from '../../main/automation/tailnet/tailnet-file-uploads'
 import { WEB_UPLOADS_DIRNAME } from '../web/web-uploads'
+import { agentPolicyRefusal } from '../../main/agent-policy'
 import { attachmentImagesRoot } from '../../main/attachment-image-file'
 import {
   conversationMcpServer,
@@ -2301,8 +2302,12 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     candidateClis: () => listPluginRegistryEntries().map((entry) => entry.id),
     // The availability this process already holds, never a fresh probe: a
     // CLI it has not looked at yet is kept, and the generator itself answers
-    // for one that turns out to be missing.
-    installed: (cli) => knownCliAvailability({ cliRuntimes: agentLaunchSettings.get().cliRuntimes })[cli]?.installed,
+    // for one that turns out to be missing. One that the managed policy
+    // refuses counts as missing, so that an allowed one is used.
+    installed: (cli) =>
+      agentPolicyRefusal(cli)
+        ? false
+        : knownCliAvailability({ cliRuntimes: agentLaunchSettings.get().cliRuntimes })[cli]?.installed,
     cliRuntimes: () => agentLaunchSettings.get().cliRuntimes,
     generate: (request) => generateChatTitle(request),
     // The chat's first message is in the transcript of its oldest thread.
