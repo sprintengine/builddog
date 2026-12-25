@@ -12,6 +12,8 @@
 // is shaped for: a client sends one only where the capability is advertised.
 // All of it needs only `conversation:read`, as reading the transcript does.
 
+import { chatKey, id, integer, record, text } from './wireValues.js'
+
 /** Which slice of the branch a step is: everything it produced, what is uncommitted, or one commit. */
 export type ConversationChangesSelection = { kind: 'span' } | { kind: 'uncommitted' } | { kind: 'commit'; hash: string }
 
@@ -93,19 +95,6 @@ export const CONVERSATION_MAX_CHANGED_FILE_BYTES = 5 * 1024 * 1024
 const COMMIT_HASH = /^[0-9a-f]{7,40}$/i
 const SCOPES = new Set(['worktree', 'branch', 'folder'])
 
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
-function count(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-}
-function text(value: unknown, max: number): value is string {
-  return typeof value === 'string' && value.length <= max
-}
-
 /** A step a client asked for, or null for one in the wrong shape. */
 export function parseConversationChangesSelection(value: unknown): ConversationChangesSelection | null {
   if (!record(value)) return null
@@ -129,7 +118,7 @@ function step(value: unknown): ConversationChangesStep | null {
     !COMMIT_HASH.test(value.hash) ||
     !text(value.shortHash, 40) ||
     !text(value.subject, 2_000) ||
-    !count(value.authoredAt) ||
+    !integer(value.authoredAt) ||
     typeof value.isMerge !== 'boolean'
   )
     return null
@@ -165,13 +154,13 @@ export function parseConversationCheckoutChanges(value: unknown): ConversationCh
 
 /** A `changes` frame, or null for one in the wrong shape. */
 export function parseConversationChangesFrame(frame: Record<string, unknown>): ConversationChangesFrame | null {
-  const key = frame.key
-  if (!record(key) || !id(key.workspaceId) || !id(key.agentId) || !id(frame.revision)) return null
+  const key = chatKey(frame.key)
+  if (!key || !id(frame.revision)) return null
   const changes = frame.changes === null ? null : parseConversationCheckoutChanges(frame.changes)
   if (frame.changes !== null && !changes) return null
   return {
     type: 'changes',
-    key: { workspaceId: key.workspaceId, agentId: key.agentId },
+    key,
     changes,
     revision: frame.revision,
   }

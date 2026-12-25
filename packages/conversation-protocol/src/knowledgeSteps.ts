@@ -1,6 +1,7 @@
 import type { ConversationJsonValue, ConversationToolKind } from './tool-types.js'
 import { commandReadFiles } from './commandLabel.js'
 import { presentedToolKind } from './presentation.js'
+import { fields } from './wireValues.js'
 
 // The steps of a chat that used its project's knowledge base (owner ruling
 // 2026-12-03): a read of a file inside the knowledge folder, or a call to the
@@ -47,10 +48,6 @@ export type KnowledgeStepTool = {
 export type KnowledgeStepPlace = { cwd: string; home?: string }
 
 const MAX_FILES = 50
-
-function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
-}
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
@@ -129,7 +126,7 @@ function readPaths(input: Record<string, unknown>): string[] {
     if (value) return [value]
   }
   const locations = Array.isArray(input.locations) ? input.locations : []
-  return locations.map((location) => text(record(location).path)).filter(Boolean)
+  return locations.map((location) => text(fields(location).path)).filter(Boolean)
 }
 
 // An MCP server's name as a runtime spells it inside a tool's name: Claude
@@ -183,7 +180,7 @@ export function classifyKnowledgeStep(
   const folder = knowledge.folder
   if (!folder) return null
   const kind = presentedToolKind(tool)
-  const input = record(tool.input)
+  const input = fields(tool.input)
   let named: string[] = []
   let cwd = place.cwd
   if (kind === 'file_read') named = readPaths(input)
@@ -208,11 +205,11 @@ export function classifyKnowledgeStep(
 
 /** The mark a `tool_started` payload carries, when it is well formed. */
 export function readKnowledgeStep(value: unknown): ConversationKnowledgeStep | undefined {
-  const step = record(value)
+  const step = fields(value)
   if (step.kind === 'search') return { kind: 'search' }
   if (step.kind !== 'read' || !Array.isArray(step.files)) return undefined
   const files = step.files.flatMap((entry): ConversationKnowledgeFile[] => {
-    const file = record(entry)
+    const file = fields(entry)
     const path = text(file.path)
     const name = text(file.name)
     return path && name ? [{ path, name }] : []
@@ -230,14 +227,14 @@ const QUESTION_KEYS = ['question', 'query', 'q', 'search', 'prompt', 'text', 'in
  */
 export function knowledgeSearchQuestion(input: ConversationJsonValue | undefined): string {
   if (typeof input === 'string') return input.replace(/\s+/gu, ' ').trim()
-  const fields = record(input)
+  const members = fields(input)
   for (const key of QUESTION_KEYS) {
-    const value = fields[key]
+    const value = members[key]
     if (typeof value === 'string' && value.trim()) return value.replace(/\s+/gu, ' ').trim()
     if (Array.isArray(value) && value.every((item) => typeof item === 'string') && value.length)
       return value.join(' ').trim()
   }
-  const words = Object.values(fields).filter((value): value is string => typeof value === 'string' && !!value.trim())
+  const words = Object.values(members).filter((value): value is string => typeof value === 'string' && !!value.trim())
   return words.length === 1 ? words[0]!.replace(/\s+/gu, ' ').trim() : ''
 }
 
@@ -317,18 +314,18 @@ export function knowledgeSearchSources(output: unknown): string[] {
       for (const item of value) walk(item, depth + 1, true)
       return
     }
-    const fields = record(value)
-    if (!Object.keys(fields).length) return
-    if (fields.type === 'text' && typeof fields.text === 'string') return fromText(fields.text, depth)
-    if (fields.type === 'resource_link') return add(text(fields.uri) || text(fields.name))
-    if (fields.type === 'resource') return add(text(record(fields.resource).uri))
+    const members = fields(value)
+    if (!Object.keys(members).length) return
+    if (members.type === 'text' && typeof members.text === 'string') return fromText(members.text, depth)
+    if (members.type === 'resource_link') return add(text(members.uri) || text(members.name))
+    if (members.type === 'resource') return add(text(fields(members.resource).uri))
     if (listed) {
-      const named = SOURCE_KEYS.map((key) => fields[key]).find((field) => typeof field === 'string' && field.trim())
+      const named = SOURCE_KEYS.map((key) => members[key]).find((field) => typeof field === 'string' && field.trim())
       if (named) return add(named)
-      const nested = SOURCE_KEYS.map((key) => record(fields[key])).find((field) => Object.keys(field).length)
+      const nested = SOURCE_KEYS.map((key) => fields(members[key])).find((field) => Object.keys(field).length)
       if (nested) return walk(nested, depth + 1, true)
     }
-    for (const key of LIST_KEYS) if (fields[key] !== undefined) walk(fields[key], depth + 1, key !== 'content')
+    for (const key of LIST_KEYS) if (members[key] !== undefined) walk(members[key], depth + 1, key !== 'content')
   }
   walk(output, 0, false)
   return found

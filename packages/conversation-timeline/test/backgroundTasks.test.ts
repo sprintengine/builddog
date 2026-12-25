@@ -1,7 +1,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import type { ConversationBackgroundTask } from '../src/protocol.js'
-import { backgroundTasksWakeAgent, describeBackgroundTasks, readBackgroundTasks } from '../src/backgroundTasks.js'
+import { backgroundTasksWakeAgent, readBackgroundTasks } from '../src/backgroundTasks.js'
 
 const monitor: ConversationBackgroundTask = { taskId: 'task_mon', kind: 'monitor', description: 'CI checks' }
 const server: ConversationBackgroundTask = { taskId: 'task_dev', kind: 'command', description: 'npm run dev' }
@@ -16,28 +16,6 @@ test('a monitor or a task wakes the agent; a command, or a monitor with no deadl
   assert.equal(backgroundTasksWakeAgent(undefined), false)
 })
 
-test('the line waits on what will wake the agent, and only runs what will not', () => {
-  assert.equal(describeBackgroundTasks([]), null)
-  assert.equal(describeBackgroundTasks([monitor]), 'Waiting on monitor: CI checks')
-  assert.equal(
-    describeBackgroundTasks([{ ...monitor, description: 'Watch CI for PR #42' }]),
-    'Waiting on monitor: Watch CI for PR #42',
-  )
-  assert.equal(describeBackgroundTasks([workflow]), 'Waiting on background task: Review the diff')
-  assert.equal(describeBackgroundTasks([{ taskId: 'm', kind: 'monitor' }]), 'Waiting on a monitor')
-  assert.equal(describeBackgroundTasks([server]), 'Running: npm run dev')
-  assert.equal(describeBackgroundTasks([{ taskId: 'c', kind: 'command' }]), 'Running a command')
-  assert.equal(
-    describeBackgroundTasks([server, monitor, { ...monitor, taskId: 'm2' }]),
-    'Waiting on 2 monitors and 1 command',
-  )
-  assert.equal(
-    describeBackgroundTasks([server, workflow, monitor]),
-    'Waiting on 1 monitor, 1 background task and 1 command',
-  )
-  assert.equal(describeBackgroundTasks([server, { ...server, taskId: 'c2' }]), 'Running 2 commands')
-})
-
 test('a scheduled run is listed with when it runs, and leaves the chat at rest until then', () => {
   const run: ConversationBackgroundTask = {
     taskId: 'a9bf32ce',
@@ -47,6 +25,4 @@ test('a scheduled run is listed with when it runs, and leaves the chat at rest u
   }
   assert.deepEqual(readBackgroundTasks({ backgroundTasks: [run] }), [run])
   assert.equal(backgroundTasksWakeAgent([run]), false)
-  assert.equal(describeBackgroundTasks([run]), 'Scheduled: Check the build')
-  assert.equal(describeBackgroundTasks([run, server]), 'Running 1 command and 1 scheduled run')
 })
