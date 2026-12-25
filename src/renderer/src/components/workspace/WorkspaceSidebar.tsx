@@ -2701,7 +2701,6 @@ function WorkspaceSidebar({
         key={rowKey}
         conversation={conversation}
         options={stableRowOptions(rowKey, options)}
-        now={now}
         active={!globalSurfaceActive && conversation.layerId !== null && conversation.layerId === activeWorkspaceId}
         finishUnseen={remoteRowFinishUnseen(conversation, now)}
         shells={shellSessionsByRoute.get(conversation.route) ?? NO_SESSIONS}

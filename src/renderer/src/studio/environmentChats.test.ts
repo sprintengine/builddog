@@ -3,7 +3,6 @@ import { afterEach, test } from 'vitest'
 
 import type { StudioClient, StudioClientState } from '../../../../packages/client-runtime/src/public'
 import type { ConversationSessionSummary } from '../../../shared/conversation-runtime'
-import { withEnvironmentSessions } from '../hooks/conversationSessionsStore'
 import type { WindowActivity, WindowActivityState } from '../utils/windowActivity'
 import {
   createEnvironmentChatSource,
@@ -155,39 +154,15 @@ test('a connection that opens is read once, not once more for having opened', as
   source.close()
 })
 
-test("the window's one session list is its own Studio's, and hears every followed environment's changes", async () => {
+test('a route no longer followed lets its connection go', async () => {
   const machine = fakeEnvironment('env-box', [session('w-ssh')])
   followEnvironmentChats([{ route: 'ssh:box', name: 'build-box' }], (target) =>
     createEnvironmentChatSource(target, { hold: () => machine.hold, settleMs: 1 }),
   )
   await settle()
-  const local = {
-    list: async () => ({ ok: true as const, sessions: [session('w-here')] }),
-    onLifecycleEvent: () => () => undefined,
-  }
-  const merged = withEnvironmentSessions(local)
-  let changes = 0
-  const stop = merged.onLifecycleEvent!(
-    () => undefined,
-    () => (changes += 1),
-  )
-  const listed = await merged.list!()
-  assert.ok(listed.ok)
-  // Another machine's chats are read from its source, never from this list.
-  assert.deepEqual(
-    listed.sessions.map((entry) => entry.workspaceId),
-    ['w-here'],
-  )
-
-  machine.listed.push(session('w-ssh-2'))
-  machine.push({ type: 'turn_started', sessionId: 's-w-ssh-2', workspaceId: 'w-ssh-2', agentId: 'agent-1' })
-  await settle()
-  assert.ok(changes > 0, 'a new list from the machine is a change to the window')
-  stop()
-
   followEnvironmentChats([])
   assert.deepEqual(followedEnvironmentChats(), [])
-  assert.equal(machine.released(), 1, 'a route no longer followed lets its connection go')
+  assert.equal(machine.released(), 1)
 })
 
 test("the window's own Studio says its id with its rows, where no environment list names it", async () => {

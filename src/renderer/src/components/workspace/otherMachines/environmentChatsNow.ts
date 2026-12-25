@@ -13,7 +13,9 @@ import {
   environmentResting,
   followedEnvironmentChats,
   followedEnvironmentTargets,
+  type EnvironmentChatSource,
   type EnvironmentChatsSnapshot,
+  type EnvironmentRows,
 } from '../../../studio/environmentChats'
 import { chatSourcesAvailable, pairedConnectionOf, WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
 import { isResidentsEnvironment } from '../../../studio/residents'
@@ -64,9 +66,9 @@ function browseEntryOf(snapshot: EnvironmentChatsSnapshot): RemoteBrowseEntry {
   }
 }
 
-// Each environment's view for the snapshot it was made of, so a read that
-// moved nothing hands the rows the same view, and the tabs the same list.
-const made = new WeakMap<EnvironmentChatsSnapshot, EnvironmentChatSourceView>()
+// Each source's view and the rows it was made of, so a snapshot that moved only
+// the sessions, or how current they are, hands the rows the same view.
+const made = new WeakMap<EnvironmentChatSource, { rows: EnvironmentRows; view: EnvironmentChatSourceView }>()
 
 /**
  * A resting chat container's rows, as the paired desktop that made it lists
@@ -153,8 +155,14 @@ export function environmentChatSourceViews(): EnvironmentChatSourceView[] {
       madeOfContainer.set(container.chat, view)
       return view
     }
-    let view = made.get(snapshot)
-    if (!view || view.live !== live || view.machineName !== machineName) {
+    const known = made.get(source)
+    let view = known?.rows === snapshot.rows ? known.view : null
+    if (
+      !view ||
+      view.live !== live ||
+      view.machineName !== machineName ||
+      view.environmentId !== snapshot.environmentId
+    ) {
       const connectionId = pairedConnectionOf(source.route) // chat-locality-allow: a paired row's calls go over its pairing
       view = {
         route: source.route,
@@ -164,7 +172,7 @@ export function environmentChatSourceViews(): EnvironmentChatSourceView[] {
         live,
         entry: browseEntryOf(snapshot),
       }
-      made.set(snapshot, view)
+      made.set(source, { rows: snapshot.rows, view })
       // The tabs of panes open on a paired desktop's chats read its list.
       if (connectionId && snapshot.rows.conversations)
         publishRemoteConversationList(connectionId, snapshot.rows.conversations)

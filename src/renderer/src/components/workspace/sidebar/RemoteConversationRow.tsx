@@ -2,11 +2,15 @@ import React from 'react'
 import { copy as appCopy } from '../../../../../shared/copy'
 import type { TerminalSessionSnapshot } from '../../../../../shared/ipc/terminal'
 import { useMachineName } from '../../../hooks/useMachineIdentity'
+import { useRelativeNowFor } from '../../../hooks/useRelativeNow'
+import { formatRelativeMs, relativeFromNow } from '../../../utils/relativeTime'
+import { snoozeWakeLabel } from '../../../utils/workspaceSnooze'
 import { cancelNextMiddleButtonRelease } from '../../../utils/middleButtonRelease'
 import { shortMachineName } from '../../remote/machineRowModel'
 import { TooltipsSuppressed, TruncatedText } from '../../ui'
 import { ConversationPeekPopover } from '../ConversationPeekPopover'
 import { remoteConversationPeekIdentities } from '../conversationPeekRow'
+import { remoteLastKnownWords } from '../otherMachines/remoteListFreshness'
 import type { RemoteConversation } from '../otherMachines/remoteSessionsModel'
 import { lineOfRemoteRow, shellLinesThere } from '../terminalLines'
 import type { ChatRowHandlers, ChatRowOptions } from './chatRowProps'
@@ -60,12 +64,11 @@ import { TerminalLineView } from './TerminalLineView'
  * the Snoozed shelf, when it wakes where the idle time would be.
  *
  * Memoized, as a local row is: a store write that moved nothing here draws
- * nothing here.
+ * nothing here, and its clock is its own.
  */
 export const RemoteConversationRow = React.memo(function RemoteConversationRow({
   conversation,
   options,
-  now,
   active,
   finishUnseen,
   shells,
@@ -77,7 +80,6 @@ export const RemoteConversationRow = React.memo(function RemoteConversationRow({
 }: {
   conversation: RemoteConversation
   options: ChatRowOptions
-  now: number
   active: boolean
   /** Its last turn finished and nobody has looked since. */
   finishUnseen: boolean
@@ -104,6 +106,17 @@ export const RemoteConversationRow = React.memo(function RemoteConversationRow({
     ...conversation.agents.map(lineOfRemoteRow),
     ...(lastKnown ? [] : shellLinesThere(shells, conversation.workspaceId)),
   ]
+  // The clock, as a local row reads it: a tick that leaves every time this row
+  // draws as it was leaves the row alone. A label added below that reads `now`
+  // belongs here too, or it waits for some other change to advance.
+  const now = useRelativeNowFor((at) => {
+    const times = [conversation.lastTurnEndedAt, ...lines.map((line) => line.idleSince)].map((stamp) =>
+      formatRelativeMs(stamp, at),
+    )
+    const wake = asleepUntil === null ? '' : `${snoozeWakeLabel(asleepUntil, at)}|${relativeFromNow(asleepUntil, at)}`
+    const read = lastKnown ? remoteLastKnownWords(lastKnown, machineName, at).detail : ''
+    return [...times, wake, read].join('|')
+  })
   const machine: RowMachine = { ref: conversation.machine, name: conversation.machineName }
   // The lines the person's layout draws, as a local row works them out
   // (`WorkspaceRow`). This chat is always on another machine, so its mark

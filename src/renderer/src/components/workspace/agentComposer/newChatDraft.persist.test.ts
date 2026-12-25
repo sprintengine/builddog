@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { memoryImageVault } from '../../panels/agentChat/promptStash'
 import {
   currentNewChatDraftId,
@@ -115,6 +115,60 @@ test('images come back from the vault after a reload, and leave it with their dr
   flushNewChatDrafts()
   await settle()
   expect(await vault.keys()).toEqual([])
+})
+
+test('typing writes no image again that the vault holds', async () => {
+  const image = (id: string) => ({ id, mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=', byteLength: 8, path: '/p' })
+  const put = vi.spyOn(vault, 'put')
+  writeNewChatDraft('window-1', { prompt: 'a', images: [image('img-1'), image('img-2')] })
+  for (const prompt of ['ab', 'abc', 'abcd']) {
+    writeNewChatDraft('window-1', { prompt })
+    flushNewChatDrafts()
+    await settle()
+  }
+  expect(put).toHaveBeenCalledTimes(2)
+  writeNewChatDraft('window-1', { images: [image('img-2'), image('img-3')] })
+  flushNewChatDrafts()
+  await settle()
+  expect(put).toHaveBeenCalledTimes(3)
+  expect((await vault.keys()).map((key) => key.split('\u0000')[1])).toEqual(['img-2', 'img-3'])
+})
+
+test('an image that failed to land, or that another window removed, is written at the next change', async () => {
+  const image = { id: 'img-1', mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=', byteLength: 8, path: '/p' }
+  vi.spyOn(vault, 'put').mockRejectedValueOnce(new Error('full'))
+  writeNewChatDraft('window-1', { prompt: 'a', images: [image] })
+  flushNewChatDrafts()
+  await settle()
+  expect(await vault.keys()).toEqual([])
+  writeNewChatDraft('window-1', { prompt: 'ab' })
+  flushNewChatDrafts()
+  await settle()
+  expect(await vault.keys()).toHaveLength(1)
+  await vault.remove(await vault.keys())
+  writeNewChatDraft('window-1', { prompt: 'abc' })
+  flushNewChatDrafts()
+  await settle()
+  expect(await vault.keys()).toHaveLength(1)
+})
+
+test('an image put back while its removal is still being written stays', async () => {
+  const image = { id: 'img-1', mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=', byteLength: 8, path: '/p' }
+  writeNewChatDraft('window-1', { prompt: 'a', images: [image] })
+  flushNewChatDrafts()
+  await settle()
+  const remove = vault.remove
+  vi.spyOn(vault, 'remove').mockImplementationOnce(async (keys) => {
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    await remove(keys)
+  })
+  writeNewChatDraft('window-1', { images: [] })
+  flushNewChatDrafts()
+  await settle()
+  writeNewChatDraft('window-1', { images: [image] })
+  flushNewChatDrafts()
+  await new Promise((resolve) => setTimeout(resolve, 40))
+  expect(await vault.keys()).toHaveLength(1)
 })
 
 test('two windows each keep their own open draft across a reload', () => {

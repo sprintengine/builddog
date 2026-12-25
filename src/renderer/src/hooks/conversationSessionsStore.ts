@@ -30,8 +30,6 @@ import type {
 import { conversationPhaseWorking, conversationSummaryPhase } from '../../../shared/conversation/phase'
 import { onWindowVisibilityChange, windowActivity, type WindowActivity } from '../utils/windowActivity'
 import { windowChatServices } from '../components/panels/agentChat/windowChat'
-import { followedEnvironmentChats, onFollowedEnvironmentChats } from '../studio/environmentChats'
-import { WINDOW_STUDIO_ROUTE } from '../studio/environmentStudio'
 
 /**
  * A summary as the renderer holds it: main's fields, plus when the work now
@@ -52,68 +50,18 @@ export type ConversationSessionsApi = {
 }
 
 /**
- * Every followed environment but the window's own Studio, whose sessions are
- * `local` already: heard here again, each of its lifecycle events would be
- * heard twice.
+ * The window's own Studio's sessions, and only its own. Everything that reads
+ * this list keys it by workspace and may act on it: the sessions menu lists a
+ * session no workspace here claims as one to stop, and stops it on this
+ * window's own Studio. Another machine's chats are that machine's, under its
+ * own workspace ids, and are read from its source (`environmentChats.ts`) by
+ * the views that show them, never from here. So nothing that happens there is
+ * a reason to read this list again.
  */
-const otherEnvironmentChats = () => followedEnvironmentChats().filter((source) => source.route !== WINDOW_STUDIO_ROUTE)
-
 const windowSessions = (): ConversationSessionsApi =>
   typeof window !== 'undefined' && typeof window.api?.studioWindowTicket === 'function'
-    ? withEnvironmentSessions(windowChatServices().sessions)
+    ? windowChatServices().sessions
     : {}
-
-/**
- * The window's own Studio's sessions, read again when any environment the
- * window follows chats on (`environmentChats.ts`) hears a change: a new list
- * from any of them is read as a change.
- *
- * Only this Studio's sessions are listed. Everything that reads this list
- * keys it by workspace and may act on it: the sessions menu lists a session
- * no workspace here claims as one to stop, and stops it on this window's own
- * Studio. Another machine's chats are that machine's, under its own workspace
- * ids, and are read from its source by the views that show them, never from
- * here.
- */
-export function withEnvironmentSessions(local: Required<ConversationSessionsApi>): ConversationSessionsApi {
-  return {
-    list: () => local.list(),
-    onLifecycleEvent: (listener, onReconnected) => {
-      const stopLocal = local.onLifecycleEvent(listener, onReconnected)
-      const following = new Map<string, () => void>()
-      const sync = () => {
-        const sources = otherEnvironmentChats()
-        const routes = new Set(sources.map((source) => source.route))
-        for (const [route, stop] of following)
-          if (!routes.has(route)) {
-            stop()
-            following.delete(route)
-          }
-        for (const source of sources)
-          if (!following.has(source.route)) following.set(source.route, source.onLifecycleEvent(listener))
-      }
-      sync()
-      // A followed environment added or dropped, or its sessions listed again;
-      // its rows moving (`environmentChats.ts`) is not the session list's news.
-      const sessionsOf = () =>
-        new Map(otherEnvironmentChats().map((source) => [source.route, source.snapshot().sessions]))
-      let seen = sessionsOf()
-      const stopFollowed = onFollowedEnvironmentChats(() => {
-        sync()
-        const now = sessionsOf()
-        const moved = now.size !== seen.size || [...now].some(([route, sessions]) => seen.get(route) !== sessions)
-        seen = now
-        if (moved) onReconnected?.()
-      })
-      return () => {
-        stopFollowed()
-        for (const stop of following.values()) stop()
-        following.clear()
-        stopLocal()
-      }
-    },
-  }
-}
 
 // Lifecycle events only. The all-conversations broadcast is not guaranteed to
 // carry token deltas at all, so nothing here may depend on them.
