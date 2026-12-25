@@ -28,7 +28,7 @@ import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
-import { declaredExtensionFiles } from './extension-files.js'
+import { contentFileIssues, declaredExtensionFiles } from './extension-files.js'
 import {
   EXTENSION_MANIFEST_FILENAME,
   EXTENSION_SIGNATURE_FILENAME,
@@ -36,8 +36,6 @@ import {
   type ExtensionManifest,
 } from './extension-manifest.js'
 import type { ThirdPartyManifestIssue } from './manifest-validate.js'
-import { parseLanguageConfiguration, parseTextMateGrammar } from './content-syntaxes.js'
-import { parseThemeFile } from './content-themes.js'
 import { computeModuleFileDigestsSync, moduleFileDigestIssuesSync } from './module-files.js'
 import {
   generateModuleSigningKeyPair,
@@ -200,14 +198,6 @@ function readSignature(extensionDir: string): ExtensionSignature | null {
   return parsed.signature
 }
 
-function displayNameFromId(id: string): string {
-  return id
-    .split('-')
-    .filter(Boolean)
-    .map((part) => part[0]?.toUpperCase() + part.slice(1))
-    .join(' ')
-}
-
 function isInsideOrEqual(parent: string, candidate: string): boolean {
   const rel = relative(parent, candidate)
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
@@ -255,36 +245,7 @@ function pack(args: string[]): void {
     .map(({ path, file }) => ({ path, message: `names "${file}", which does not exist.` }))
   if (missing.length > 0) fail(`Files extension.json names are missing in ${sourceDir}:`, missing)
   // Content is checked as Studio checks it at install and when it serves it.
-  const content: ThirdPartyManifestIssue[] = []
-  manifest.contributes.syntaxes.forEach((syntax, index) => {
-    const grammar = parseTextMateGrammar(readFileSync(join(sourceDir, syntax.path), 'utf8'), syntax.scopeName)
-    if (!grammar.ok)
-      content.push(
-        ...grammar.issues.map((issue) => ({
-          path: `contributes.syntaxes[${index}].path`,
-          message: `${syntax.path}${issue.path ? ` (${issue.path})` : ''}: ${issue.message}`,
-        })),
-      )
-    if (!syntax.configuration) return
-    const configuration = parseLanguageConfiguration(readFileSync(join(sourceDir, syntax.configuration), 'utf8'))
-    if (!configuration.ok)
-      content.push(
-        ...configuration.issues.map((issue) => ({
-          path: `contributes.syntaxes[${index}].configuration`,
-          message: `${syntax.configuration}${issue.path ? ` (${issue.path})` : ''}: ${issue.message}`,
-        })),
-      )
-  })
-  manifest.contributes.themes.forEach((theme, index) => {
-    const checked = parseThemeFile(readFileSync(join(sourceDir, theme.path), 'utf8'))
-    if (!checked.ok)
-      content.push(
-        ...checked.issues.map((issue) => ({
-          path: `contributes.themes[${index}].path`,
-          message: `${theme.path}${issue.path ? ` (${issue.path})` : ''}: ${issue.message}`,
-        })),
-      )
-  })
+  const content = contentFileIssues(manifest, (file) => readFileSync(join(sourceDir, file), 'utf8'))
   if (content.length > 0) fail(`Content files in ${sourceDir} are not ones BuildDog can use:`, content)
 
   // A pack whose files no longer match the signed digests would install as
@@ -437,7 +398,7 @@ async function init(args: string[]): Promise<void> {
     dir: target,
     templateId: values.template,
     id,
-    displayName: values.name ?? displayNameFromId(id),
+    displayName: values.name ?? '',
     sdkVersion: sdkPackageVersion(),
     ...(tarball ? { sdkTarballPath: tarball } : {}),
     ...(values.force ? { force: true } : {}),

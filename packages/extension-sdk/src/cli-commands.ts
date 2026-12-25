@@ -4,11 +4,9 @@
 import { parseArgs } from 'node:util'
 
 import {
-  checkPanels,
+  checkExtension,
   contributionWords,
   panelCheckWords,
-  checkSurfaces,
-  checkWorker,
   inspectExtension,
   runExtensionTests,
   validateExtensionFolder,
@@ -98,23 +96,17 @@ async function run(output: Output, command: string, args: string[]): Promise<voi
       const inspected = inspectExtension(validated)
       output.done(inspected, JSON.stringify(inspected, null, 2))
     }
-    const worker = await checkWorker(validated)
-    const surfaces = checkSurfaces(validated.root, validated.manifest)
-    const panels = await checkPanels(validated)
-    const ok = (worker?.ok ?? true) && surfaces.every((surface) => surface.ok) && (panels?.ok ?? true)
+    const { ok, ...checked } = await checkExtension(validated)
+    const { worker, surfaces, panels } = checked
     // The drawn trees are for --json: a scenario read without opening Studio.
-    const result = { key: validated.key, ok, worker, surfaces, ...(panels ? { panels } : {}) }
+    const result = { key: validated.key, ok, ...checked }
     const panelWords = panels ? panelCheckWords(panels) : []
     if (!ok)
       throw new CliError(
         'extension_check_failed',
-        [
-          ...(worker && !worker.ok ? [`worker (${validated.manifest.main}): ${worker.error}`] : []),
-          ...surfaces
-            .filter((surface) => !surface.ok)
-            .map((surface) => `${contributionWords(surface.point, surface.id)}: ${surface.problem}`),
-          ...panelWords,
-        ].join('\n'),
+        [...(worker && !worker.ok ? [`worker (${validated.manifest.main}): ${worker.error}`] : []), ...panelWords].join(
+          '\n',
+        ),
         result,
       )
     output.done(result, [
