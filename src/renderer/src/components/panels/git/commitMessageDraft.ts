@@ -22,6 +22,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { policyAllowsAgent } from '../../../../../shared/policy/policy-limits'
+import { useManagedPolicy } from '../../../studio/managedPolicy'
 import { isMachinePath } from '../../../../../shared/machine-paths'
 import {
   resolveTextGenerationEngine,
@@ -115,14 +117,16 @@ export function useCommitMessageDraft(options: {
   const textGeneration = useWorkspaceStore((s) => s.appSettings.textGeneration)
   const pluginCatalogEntries = useWorkspaceStore((s) => s.pluginCatalogEntries)
   const cliAvailability = useWorkspaceStore((s) => s.cliAvailability)
+  const policy = useManagedPolicy()?.policy ?? null
   const engine = useMemo(
     () =>
       resolveTextGenerationEngine(
         textGeneration,
         (pluginCatalogEntries ?? []).map((entry) => entry.id),
-        (cli) => cliAvailability?.[cli]?.installed,
+        // One that the managed policy refuses counts as missing, as main counts it.
+        (cli) => policyAllowsAgent(policy, cli) && cliAvailability?.[cli]?.installed,
       ),
-    [textGeneration, pluginCatalogEntries, cliAvailability],
+    [policy, textGeneration, pluginCatalogEntries, cliAvailability],
   )
   const canDraft = windowHasStudio()
   const unavailableReason = commitMessageDraftUnavailableReason({

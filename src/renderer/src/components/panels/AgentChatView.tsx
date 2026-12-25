@@ -126,6 +126,7 @@ import {
   useAgentReportedModels,
   withAgentReportedModels,
 } from '../workspace/agentComposer/agentReportedModels'
+import { useMachineManagedPolicy } from '../../studio/machineManagedPolicy'
 import { useAgentCliCatalogOptions, useLaunchableCliOptions } from '../workspace/agentComposer/useAgentComposer'
 import { conversationCliRuntimesFor } from '../workspace/newWorkspace/cliRuntimeOptions'
 import {
@@ -4912,18 +4913,20 @@ function ConversationChatBodyAt({
     !isSubagent &&
     (hostSession === undefined || session?.permissionPreset !== undefined) &&
     Boolean(capabilities?.approvals || capabilities?.permissionPresets?.length)
+  const managed = useMachineManagedPolicy(environment.route, serverName)
   const allowedPresets = capabilities?.permissionPresets
   const { permissionModes } = transport.capabilities
   const machineLabel = environment.label
   const presetRefusals = useMemo(
     () =>
       chatPermissionRefusals({
+        managed,
         cli: chatCli,
         allowed: allowedPresets,
         permissionModes,
         ...(machineLabel ? { machineName: machineLabel } : {}),
       }),
-    [chatCli, allowedPresets, permissionModes, machineLabel],
+    [chatCli, allowedPresets, permissionModes, machineLabel, managed],
   )
   // The CLI's modes under its own names. A mode of its own is offered where
   // this chat's runtime maps it: a local chat says which it maps, and a remote

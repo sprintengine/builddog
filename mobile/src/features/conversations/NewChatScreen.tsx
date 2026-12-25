@@ -63,6 +63,7 @@ import { rememberSentFile } from "./chatFiles";
 import { launchWithPhotos, type ChatOpening, type PhotoLaunchProgress } from "./photoLaunch";
 import {
   newChatWorktreeOffered,
+  listedPresets,
   offeredPermissionPresets,
   rememberedWorktreeOn,
   type CliRuntime,
@@ -468,12 +469,11 @@ export function NewChatScreen({
     git: place.git,
   });
   // The presets this machine runs, cut to the chosen CLI's own list where the
-  // desktop gives one. With no CLI chosen the desktop's default CLI is not
-  // known here, so every preset the machine runs is offered.
+  // desktop gives one, or to what any CLI there lists with no CLI chosen.
   const presetsOf = (cli: string | null) =>
     offeredPermissionPresets({
       fourPresets: offers.permissionModes,
-      listed: cli ? runtimes.find((runtime) => runtime.id === cli)?.permissionPresets : undefined,
+      listed: listedPresets(runtimes, cli),
       cli: cli ?? undefined,
     });
   const presetMeta = presetsOf(selection.cli).find((entry) => entry.id === preset) ?? null;

@@ -106,11 +106,12 @@ export function readCliRuntimes(payload: unknown): CliRuntime[] {
         models.push({ id: modelId, label: typeof model.label === "string" && model.label ? model.label : modelId });
       }
     }
-    const presets = Array.isArray(entry.permissionPresets)
-      ? entry.permissionPresets.filter((preset): preset is PermissionPreset =>
-          PERMISSION_PRESET_OPTIONS.some((option) => option.id === preset),
-        )
-      : null;
+    // An empty list says that none may run; one with no name that this phone knows says nothing.
+    const named = Array.isArray(entry.permissionPresets) ? entry.permissionPresets : null;
+    const known = (named ?? []).filter((preset): preset is PermissionPreset =>
+      PERMISSION_PRESET_OPTIONS.some((option) => option.id === preset),
+    );
+    const presets = known.length > 0 || named?.length === 0 ? known : null;
     const levels = readReasoningLevels(entry.reasoningLevels);
     const defaultLevel =
       typeof entry.defaultReasoningLevel === "string" && levels.some((level) => level.id === entry.defaultReasoningLevel)
@@ -280,7 +281,7 @@ export function chatThreadCli(
  */
 export function offeredPermissionPresets(input: {
   fourPresets: boolean;
-  /** What the CLI or the chat's provider lists, when the desktop said. */
+  /** What the CLI or the chat's provider lists, when the desktop said. An empty list is none: a managed policy allows no level. */
   listed?: readonly PermissionPreset[];
   /** The chat's CLI, where it is known; read only when nothing is listed. */
   cli?: string | null;
@@ -292,12 +293,26 @@ export function offeredPermissionPresets(input: {
   const allowed = new Set<PermissionPreset>(
     !input.fourPresets
       ? ["bypass", "none"]
-      : input.listed?.length
+      : input.listed
         ? input.listed
         : PERMISSION_PRESET_OPTIONS.map((option) => option.id).filter((id) => !refused.includes(id)),
   );
   if (input.current) allowed.add(input.current);
   return PERMISSION_PRESET_OPTIONS.filter((option) => allowed.has(option.id));
+}
+
+/**
+ * What New lists for its CLI: the CLI's own list, or, with no CLI chosen, every
+ * preset that some CLI there lists, since the desktop's default is not known
+ * here. Undefined where the desktop did not say.
+ */
+export function listedPresets(
+  runtimes: readonly Pick<CliRuntime, "id" | "permissionPresets">[],
+  cli: string | null,
+): PermissionPreset[] | undefined {
+  if (cli) return runtimes.find((runtime) => runtime.id === cli)?.permissionPresets;
+  if (runtimes.length === 0 || runtimes.some((runtime) => !runtime.permissionPresets)) return undefined;
+  return [...new Set(runtimes.flatMap((runtime) => runtime.permissionPresets ?? []))];
 }
 
 // The screens that make up New: the project picker, the composer, and the

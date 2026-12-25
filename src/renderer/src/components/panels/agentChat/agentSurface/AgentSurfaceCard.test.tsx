@@ -32,6 +32,9 @@ const COMPONENTS = [
   { id: 'go', component: 'Button', text: 'Deploy', onPress: { event: { name: 'deploy' } } },
 ]
 
+// The window's Studio is looked up by its bridge, for the managed policy.
+;(window as unknown as { api?: object }).api ??= {}
+
 function asking(surfaceId: string, status: TranscriptToolEntry['status'] = 'running'): TranscriptToolEntry {
   return {
     kind: 'tool',

@@ -11,7 +11,16 @@ import type { AgentCliAvailabilityMap } from '../../../shared/electron-api'
 import type { PluginCatalogEntry, WorkspaceId } from '../../../shared/workspace'
 import { createGeneratedTitleRequester, resolveStoreTextGenerationEngine } from './generatedWorkspaceTitle'
 import { useWorkspaceStore } from './workspaceStore'
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
+
+const managed = vi.hoisted(() => ({ allow: null as string[] | null }))
+vi.mock('../studio/managedPolicy', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../studio/managedPolicy')>()),
+  windowManagedPolicy: () =>
+    managed.allow
+      ? { policy: { version: 1, organization: 'Acme', limits: { agents: { allow: managed.allow } } } }
+      : null,
+}))
 
 test('generatedWorkspaceTitle', async () => {
   function run(name: string, body: () => void | Promise<void>): Promise<void> {
@@ -279,6 +288,19 @@ test('generatedWorkspaceTitle', async () => {
       // is about support rather than order alone.
       prime({ enabled: true, engine: null }, ['generic-shell', 'codex'], { codex: true })
       assert.deepEqual(resolveStoreTextGenerationEngine(), { cli: 'codex', model: 'gpt-5.6-luna', reasoning: 'low' })
+    })
+
+    await run('a chosen engine whose CLI the managed policy refuses falls through to one that it allows', () => {
+      prime({ enabled: true, engine: { cli: 'codex', model: '' } }, ['codex', 'claude-code'], {
+        codex: true,
+        'claude-code': true,
+      })
+      managed.allow = ['claude-code']
+      try {
+        assert.equal(resolveStoreTextGenerationEngine()?.cli, 'claude-code')
+      } finally {
+        managed.allow = null
+      }
     })
 
     await run('a chosen engine whose CLI is not installed falls through to the other supported CLI', () => {

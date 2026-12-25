@@ -19,6 +19,8 @@
  * a phone starts may have no window here to title it.
  */
 
+import { policyAllowsAgent } from '../../../shared/policy/policy-limits'
+import { windowManagedPolicy } from '../studio/managedPolicy'
 import type { ChatTitleRequest, TextGenerationResult } from '../../../shared/text-generation/contract'
 import { resolveTextGenerationEngine } from '../../../shared/text-generation/contract'
 import type { AgentCli, WorkspaceId } from '../../../shared/workspace'
@@ -99,7 +101,10 @@ export function resolveStoreTextGenerationEngine(): ChatTitleRequest['engine'] |
   const state = useWorkspaceStore.getState()
   const candidates = (state.pluginCatalogEntries ?? []).map((entry) => entry.id)
   const availability = state.cliAvailability
+  const policy = windowManagedPolicy()?.policy ?? null
   return resolveTextGenerationEngine(state.appSettings.textGeneration, candidates, (cli: AgentCli) => {
+    // One that the managed policy refuses counts as missing, as main counts it.
+    if (!policyAllowsAgent(policy, cli)) return false
     const entry = availability?.[cli]
     return entry ? entry.installed : undefined
   })

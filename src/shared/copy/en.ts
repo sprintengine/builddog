@@ -18621,6 +18621,7 @@ export const en = {
         permissions: 'Permissions',
         permissions2: (label: string) => `Permissions: ${label}`,
         noTerminalSetting: (cli: string) => `${cli} has no setting for this in a terminal.`,
+        notAllowedBy: (organization: string) => `${organization} doesn’t allow this level.`,
       },
       // src/renderer/src/components/workspace/agentComposer/suggestionBank.ts
       suggestionBank: {

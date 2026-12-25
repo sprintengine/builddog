@@ -367,3 +367,22 @@ test('a change to a model with no faster speed turns it off for good, so no late
   expect('conversationFast' in hidden.choices[0]!).toBe(true)
   expect(fastAfter(hidden)).toEqual([undefined])
 })
+
+test('a chat lists only the permission levels within the managed policy’s cap', async () => {
+  const f = await fixture()
+  const presets = async () => (await f.host.list())[0]?.capabilities?.permissionPresets
+  const before = await presets()
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { agents: { maxPermissionMode: 'auto' } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    expect(await presets()).toEqual(['manual', 'auto'])
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
+  // A provider that runs every level says nothing where there is no cap.
+  expect(before).toBeUndefined()
+})

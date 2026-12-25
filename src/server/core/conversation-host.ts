@@ -1,3 +1,6 @@
+import { CLI_PERMISSION_PRESETS, type CliPermissionPreset } from '../../shared/cli-permission-preset'
+import { policyAllowsPermissionLevel, policyPermissionCap } from '../../shared/policy/policy-limits'
+import { machinePolicy } from '../policy/machine-policy'
 import { isFirstChatAgent, isSubagentRecord, type AgentState } from '../../shared/agent-state'
 import { fitEffort, modelEfforts, pickedModelTraits, speedForModel } from '../../shared/chat-model-traits'
 import type {
@@ -117,6 +120,16 @@ const FORK_AGENT_ID = /^[A-Za-z0-9][\w.-]{0,199}$/u
  */
 const IMAGE_PATH_TTL_MS = 10 * 60_000
 const MAX_IMAGE_PATHS = 256
+/** The presets that a client may offer: the provider's, without those above the managed policy's cap. */
+const offeredPresets = (runs: readonly CliPermissionPreset[] | undefined) => {
+  const policy = machinePolicy()
+  // A provider that names none runs them all, which only a cap has to spell out.
+  if (!runs && !policyPermissionCap(policy)) return {}
+  return {
+    permissionPresets: (runs ?? CLI_PERMISSION_PRESETS).filter((preset) => policyAllowsPermissionLevel(policy, preset)),
+  }
+}
+
 const wireCapabilities = (capabilities: ConversationSessionSummary['capabilities'] | undefined) =>
   capabilities
     ? {
@@ -126,7 +139,7 @@ const wireCapabilities = (capabilities: ConversationSessionSummary['capabilities
         planMode: capabilities.planMode,
         interrupt: capabilities.interrupt,
         checkpoints: capabilities.checkpoints === true,
-        ...(capabilities.permissionPresets ? { permissionPresets: [...capabilities.permissionPresets] } : {}),
+        ...offeredPresets(capabilities.permissionPresets),
         ...(capabilities.permissionModes ? { permissionModes: [...capabilities.permissionModes] } : {}),
         // Whether a `send` that says `steer` can go into the turn now running
         // (`conversation-steer-sends`); a client offers Steer only where it can.

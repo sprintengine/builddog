@@ -398,6 +398,8 @@ import { showWorktreeInstallToast } from './manager/worktreeInstallToast'
 import { subscribeAppUpdateState } from '../../store/appUpdateStore'
 import { useSettingsUpdateBadges } from '../settings/useSettingsUpdateBadges'
 import { useCliVersionChecks } from '../settings/useCliVersionChecks'
+import { useManagedPolicy } from '../../studio/managedPolicy'
+import { optionsUnderPolicy } from './newWorkspace/policyCliOptions'
 import { selectSubagentIds, selectWorkspaceManagerWorkspaces } from './manager/workspaceSelector'
 import { preloadableLazy } from '../../utils/preloadableLazy'
 import { hasTerminalInstance } from '../../utils/diagnostics/terminalInstanceRegistry'
@@ -1532,23 +1534,31 @@ export default function WorkspaceManager() {
   // from T2 plus any configured cliRuntimes, so the lists scale with installed
   // agents instead of a hardcoded list. While the registry is loading or after a
   // registry error this falls back to the legacy bundled options. Only the ones
-  // that run in a terminal, which is what every spawn below starts.
+  // that run in a terminal, which is what every spawn below starts, and that
+  // the managed policy lets start.
   const cliModelManifest = useCliModelManifest()
+  const managedPolicy = useManagedPolicy()?.policy ?? null
   const agentCliCatalog = useMemo(
     () =>
-      selectAgentCliCatalog(
-        pluginCatalogStatus,
+      optionsUnderPolicy(
+        selectAgentCliCatalog(
+          pluginCatalogStatus,
+          pluginCatalogEntries,
+          cliRuntimes,
+          {
+            map: cliAvailability,
+            status: cliAvailabilityStatus,
+          },
+          cliModelCatalog,
+          Date.now(),
+          cliModelManifest,
+        ).filter((option) => !option.chatOnly),
+        managedPolicy,
+        'terminal',
         pluginCatalogEntries,
-        cliRuntimes,
-        {
-          map: cliAvailability,
-          status: cliAvailabilityStatus,
-        },
-        cliModelCatalog,
-        Date.now(),
-        cliModelManifest,
-      ).filter((option) => !option.chatOnly),
+      ),
     [
+      managedPolicy,
       pluginCatalogStatus,
       pluginCatalogEntries,
       cliRuntimes,
