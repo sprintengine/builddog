@@ -369,6 +369,7 @@ export function CreatePullRequestControl({ slot }: { slot: CreatePullRequestSlot
           size="xs"
           tone="subtle"
           onClick={flow.openDialog}
+          data-create-pull-request=""
           aria-label={appCopy.panels.agentChat.createPullRequest.createAFromThisBranch(noun)}
           className="shrink-0 gap-1.5 whitespace-nowrap"
         >

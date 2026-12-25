@@ -17,6 +17,9 @@ import { copy } from '../../../../shared/copy'
 const isChatPill = (target: Element): boolean =>
   target.closest('.flexlayout__tab_button')?.querySelector('[data-tab-pill="chat"]') != null
 
+/** What on the card opens something behind the popover. */
+const OPENS_SOMETHING = '[data-panel-row="action"]:not([aria-haspopup]), [data-create-pull-request]'
+
 export function BandPanelToggle({ activeWorkspaceId }: { activeWorkspaceId: WorkspaceId | null }) {
   const card = useChatCard(activeWorkspaceId)
   const keybindingSettings = useWorkspaceStore((state) => state.appSettings.keybindings)
@@ -71,11 +74,12 @@ export function BandPanelToggle({ activeWorkspaceId }: { activeWorkspaceId: Work
       )}
     >
       {/* A row that opens something ends the popover, as a menu's does: what it
-          opened is behind it. The servers' row opens a menu of its own. */}
+          opened is behind it. The servers' row opens a menu of its own. "Create
+          PR" is a button on its row, and the popover would cover the dialog. */}
       <div
         className="flex max-h-[calc(100vh-52px)] min-h-0 flex-col"
         onClick={(event) => {
-          if ((event.target as Element).closest('[data-panel-row="action"]:not([aria-haspopup])')) onOpenChange(false)
+          if ((event.target as Element).closest(OPENS_SOMETHING)) onOpenChange(false)
         }}
       >
         <ChatPanel workspaceId={activeWorkspaceId} agentId={card.agentId} />
