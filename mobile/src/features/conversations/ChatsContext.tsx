@@ -7,6 +7,7 @@ import { createDesktopConversationsApi, watchDesktopChatList, type ConversationA
 import { createTailnetWorkspacesApi, type DesktopWorkspace, type WorkspacesApi } from "../../api/tailnetWorkspaces";
 import type { ApiResult, MobileSession } from "../../api/types";
 import { useToast } from "../../components/Toast";
+import type { SavedChatList } from "../../storage/savedChatList";
 import type { DeviceNotesStore } from "../../storage/sessionStore";
 import {
   beginSettle,
@@ -297,6 +298,7 @@ export function ChatsProvider({
   sessions,
   activeDeviceId,
   notesStore,
+  savedChats,
   children,
   workspacesApiOverride,
   conversationsApiOverride,
@@ -307,6 +309,8 @@ export function ChatsProvider({
   /** Which desktop the rest of the app is pointed at; it leads the desktop list. */
   activeDeviceId?: string | null;
   notesStore?: DeviceNotesStore | null;
+  /** Where the list is kept between launches; none for the screenshot harness. */
+  savedChats?: SavedChatList | null;
   children: ReactNode;
   /** The screenshot harness supplies fake gateways; the app never passes these. */
   workspacesApiOverride?: WorkspacesApi | null;
@@ -363,6 +367,8 @@ export function ChatsProvider({
   // (`chatMachinesOf`). Kept as a key, so that a pass over the places that
   // found the same machines does not read every chat again.
   const sharedPlaces = useContext(SessionDataContext)?.sharedPlaces ?? null;
+  const placesKnown = useRef(false);
+  placesKnown.current = sharedPlaces !== null;
   const machinesKey = useMemo(
     () =>
       JSON.stringify(
@@ -464,6 +470,10 @@ export function ChatsProvider({
   chatsRef.current = chats;
   const [loaded, setLoaded] = useState(false);
   const generation = useRef(0);
+  // The lists (`chatListIdOf`) that the last launch's chats were drawn for,
+  // and the desktops of those on a machine, which stand or fall with it.
+  // Null until they have been: they wait for the pairings and for their file.
+  const savedLists = useRef<ReadonlySet<string> | null>(null);
   // Settles this phone has asked for and the list has not yet caught up with;
   // their rows stay hidden meanwhile (see `PendingSettles`).
   const [settles, setSettles] = useState<PendingSettles>({});
@@ -631,7 +641,8 @@ export function ChatsProvider({
         .filter(
           ({ session, failure }) =>
             failure === "not-answering" &&
-            listedAt.current.has(session.deviceId) &&
+            // The last launch's chats count as listed: they stay while it is asked again.
+            (listedAt.current.has(session.deviceId) || savedLists.current?.has(session.deviceId)) &&
             chatListFailingQuietly(readHistory.current.get(session.deviceId), startedAt),
         )
         .map(({ session }) => session.deviceId),
@@ -653,6 +664,17 @@ export function ChatsProvider({
     // that found one new chat draws one row, not every row again.
     const keptRows = (previous: ChatListRow[], deviceId: string, listOf = chatListIdOf) =>
       previous.filter((row) => listOf(row.deviceId) === deviceId).map(lastKnownChatRow);
+    // The last launch's chats on a desktop's machines, which the phone cannot
+    // ask until some desktop has said which machines there are. They stay for
+    // as long as their desktop's own chats may.
+    const machinesUnknown = (previous: ChatListRow[], { session, machine }: (typeof chatClients)[number]) => {
+      if (placesKnown.current || machine) return [];
+      const answer = answers.find((candidate) => candidate.session.deviceId === session.deviceId);
+      if (answer?.failed && !quietly.has(session.deviceId)) return [];
+      return previous.filter(
+        (row) => chatListIdOf(row.deviceId) !== session.deviceId && desktopIdOf(row.deviceId) === session.deviceId,
+      );
+    };
     setChats((previous) =>
       keepUnchanged(
         previous,
@@ -675,6 +697,7 @@ export function ChatsProvider({
                 ]
               : answer.rows;
           }),
+          ...chatClients.flatMap((client) => machinesUnknown(previous, client)),
           ...revoked.flatMap((session) => keptRows(previous, session.deviceId, desktopIdOf)),
         ],
         chatKey,
@@ -714,7 +737,37 @@ export function ChatsProvider({
     // the provider reads once before the stored pairings arrive, and that
     // empty answer drew "No chats yet" over a cold start's first real read.
     setLoaded(chatClients.length > 0);
-  }, [workspaceReads, chatClients, desktopChatClients, noteRewind, offersOverride, sessions]);
+    // Only a list that some desktop answered for is worth keeping: a phone
+    // with no connection would otherwise save an empty one over the chats that
+    // the next launch could show.
+    if (answers.some((answer) => !answer.failed)) savedChats?.save(() => chatsRef.current);
+  }, [workspaceReads, chatClients, desktopChatClients, noteRewind, offersOverride, savedChats, sessions]);
+
+  // A launch draws the list as the last one left it, until each desktop
+  // answers with its own (owner ruling 2026-12-25). Only for desktops still
+  // paired, and never over chats that a desktop has already listed.
+  const paired = sessions.length > 0;
+  useEffect(() => {
+    if (!savedChats || !paired || savedLists.current) return;
+    let live = true;
+    void savedChats.load().then((saved) => {
+      if (!live || savedLists.current) return;
+      const desktops = new Set(sessions.map((session) => session.deviceId));
+      const rows = saved.filter((row) => desktops.has(desktopIdOf(row.deviceId)));
+      savedLists.current = new Set(rows.flatMap((row) => [chatListIdOf(row.deviceId), desktopIdOf(row.deviceId)]));
+      setChats((previous) => {
+        const drawn = new Set([...listedAt.current.keys(), ...previous.map((row) => chatListIdOf(row.deviceId))]);
+        return [...previous, ...rows.filter((row) => !drawn.has(chatListIdOf(row.deviceId)))];
+      });
+    });
+    return () => {
+      live = false;
+    };
+  }, [paired, savedChats, sessions]);
+  // The last desktop was unpaired: its chats do not stay on the phone.
+  useEffect(() => {
+    if (!paired && savedLists.current) savedChats?.save(() => []);
+  }, [paired, savedChats]);
 
   // The read under way, and the pairings it is for. A refresh asked for while
   // one for the same pairings is in flight joins it: a cold start asked twice

@@ -416,6 +416,12 @@ its chats the desktop's windows have in front from `src/server/core/shown-chats-
 pages, with Custom's day and time, in `src/renderer/src/components/workspace/sidebar/snoozePages.tsx`. The phone's are
 `mobile/src/features/conversations/snoozeLogic.ts` and `SnoozeTimePicker` in `mobile/src/features/scheduled/ScheduleSheet.tsx`.
 
+**The phone's chat list at launch** (the chats that the last launch left, drawn until each desktop answers): drawn and
+saved by `mobile/src/features/conversations/ChatsContext.tsx`, with what the file holds in
+`mobile/src/features/conversations/savedChatListLogic.ts` and the file itself in `mobile/src/storage/savedChatList.ts`.
+Tests: `mobile/src/features/conversations/chatsContext.regression.test.js`,
+`mobile/src/storage/savedChatList.regression.test.js`.
+
 **Undo a Settle or a Snooze** (the toast's Undo, and ⌘Z outside a text field): the groups, the toast and the conflict
 rule are in `src/renderer/src/components/workspace/sidebar/chatUndo.ts`, which the sidebar's Settle and Snooze feed for
 every chat (`WorkspaceSidebar.tsx`), and the command is `chat.undo` (`src/renderer/src/commands/commandRegistry.ts`). An
@@ -471,7 +477,9 @@ from the old row style and the lines each row draws are in `src/renderer/src/com
 the rows draw them in `src/renderer/src/components/workspace/sidebar/WorkspaceRow.tsx` and
 `src/renderer/src/components/workspace/sidebar/RemoteConversationRow.tsx` (so a chat on a paired machine gets the same row) with the shared pieces in
 `src/renderer/src/components/workspace/sidebar/rowParts.tsx` (`ProjectLine`, `RowPieces`) and
-`src/renderer/src/components/workspace/sidebar/rowSeat.tsx`. The By connection
+`src/renderer/src/components/workspace/sidebar/rowSeat.tsx`. What a row of this computer says of a chat with no session
+(after a restart, or a move to another agent) is in `src/renderer/src/components/workspace/sidebar/restingChats.ts`, with
+`src/renderer/src/components/workspace/sidebar/restingChats.test.ts`. The By connection
 folds are in `src/renderer/src/components/workspace/sidebar/connectionSections.ts`. The phone's own settings are in
 `mobile/src/features/conversations/chatGrouping.ts`. Tests:
 `src/renderer/src/components/workspace/sidebar/chatRowLayout.test.ts`,

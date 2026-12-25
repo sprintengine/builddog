@@ -13,6 +13,7 @@ import {
   conversationsWithTabs,
   workspaceIsWorking,
 } from './conversationLines'
+import { withListedAgents } from './restingChats'
 import { useSidebarGitSummaries } from '../useSidebarGitSummaries'
 import { terminalLinesOf } from '../terminalLines'
 import { ConversationPeekPopover } from '../ConversationPeekPopover'
@@ -108,6 +109,8 @@ type WorkspaceRowProps = {
   liveSessions: TerminalSessionSnapshot[]
   peekSessions: TerminalSessionSnapshot[]
   conversationSessions: readonly ConversationSessionSummary[]
+  /** What this computer's list says of the chat's agents, for the ones with no session (`restingChats.ts`). */
+  listedAgents: readonly ConversationSessionSummary[]
   /** Only this row's checkouts, so a sweep that moved another row's numbers leaves this one alone. */
   gitSummaries: RowGitSummaries
   rowConversationPullRequests: ConversationPullRequests[string] | undefined
@@ -146,6 +149,7 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
   liveSessions,
   peekSessions,
   conversationSessions,
+  listedAgents,
   gitSummaries,
   rowConversationPullRequests,
   chatLinePullRequestsByAgent,
@@ -180,7 +184,7 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
       wokeAt,
       ...rowLines.lines.map((line) => line.idleSince),
       ...peekSessions.map(activityAt),
-      ...conversationSessions.map(conversationFinishedAt),
+      ...tabbedConversations.map(conversationFinishedAt),
     ]
     const wake = asleepUntil === null ? '' : `${snoozeWakeLabel(asleepUntil, at)}|${relativeFromNow(asleepUntil, at)}`
     return `${stamps.map((stamp) => formatRelativeMs(stamp, at)).join('|')}|${wake}`
@@ -238,7 +242,19 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
   const runGlyphLabel = runGlyph
     ? appCopy.workspace.workspaceSidebar.lastTyped(runGlyph.label, runGlyphRecencyAgo)
     : null
-  const idleRecencyText = typeof recency?.idleSince === 'number' ? formatRelativeMs(recency.idleSince, now) : ''
+  // The chat's agents that have a tab, by the chat's view (`windowChatViews.ts`).
+  const rowLayout = useWorkspaceStore((s) => selectChatViewOfWorkspace(s, workspace.id)?.layoutModel)
+  const tabbedConversations = useMemo(
+    () => conversationsWithTabs(withListedAgents(conversationSessions, listedAgents), rowLayout),
+    [conversationSessions, listedAgents, rowLayout],
+  )
+  // When the row went quiet. The record keeps that for a terminal's agent
+  // only, so a chat whose session is gone says it from its line.
+  const idleSince = [recency?.idleSince, ...tabbedConversations.map(conversationFinishedAt)].reduce<number | null>(
+    (latest, at) => (typeof at === 'number' && at > (latest ?? 0) ? at : latest),
+    null,
+  )
+  const idleRecencyText = formatRelativeMs(idleSince, now)
   // The countdown a sleeping row wears in the shelf, and the mark a woken one
   // wears in the active list until it is opened. Mutually exclusive by
   // construction: `workspaceWokeAt` is null while the row is still asleep.
@@ -267,8 +283,8 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
   const showRecencyText =
     !runGlyph &&
     seatActivity === 'idle' &&
-    !!recency &&
-    !recency.hasRunning &&
+    !recency?.hasRunning &&
+    idleSince !== null &&
     !!idleRecencyText &&
     // The wake countdown and the Woke mark each take this seat when they
     // apply: two numbers in one 44px slot is a row saying nothing twice.
@@ -320,9 +336,8 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
   // keeps the render honest even mid-transition.)
   // Live while a terminal, a chat agent or a pane from another machine stands
   // in it. A chat on another environment is never this row: its address row is.
-  // The panes and the tabs are the chat's view's (`windowChatViews.ts`).
+  // The panes are the chat's view's (`windowChatViews.ts`).
   const meshPanes = useWorkspaceStore((s) => selectMeshPanesByWorkspaceId(s).get(workspace.id)) ?? NO_MESH_PANES
-  const rowLayout = useWorkspaceStore((s) => selectChatViewOfWorkspace(s, workspace.id)?.layoutModel)
   const rowIsLive = liveSessions.length > 0 || conversationSessions.length > 0 || meshPanes.length > 0
   // A sleeping row is the one-liner by construction: it is waiting on a
   // clock, and a checkout's branch and ±lines are not facts about that.
@@ -360,11 +375,10 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
     if (settleBlocked || settled) return
     settleWorkspaceById(workspace.id)
   }
-  const tabbedConversations = useMemo(
-    () => conversationsWithTabs(conversationSessions, rowLayout),
-    [conversationSessions, rowLayout],
-  )
-  const visibleConversations = rowIsLive && !options.snoozed ? tabbedConversations : NO_CONVERSATIONS
+  // A chat with nothing running keeps its agents' lines: what each last said
+  // and when is about the chat, not about its checkout, and a restart does not
+  // change it. A terminal's line still goes with its terminal.
+  const visibleConversations = options.snoozed ? NO_CONVERSATIONS : tabbedConversations
   // A chat's pull requests sit on its chat's line, just after the agent's
   // mark, as a terminal line's do: the ones THAT chat's agent opened, which
   // the record files under its conversation. What the row holds besides
@@ -487,7 +501,7 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
           <span className="text-meta text-[color:var(--text-subtle)]">{appCopy.workspace.workspaceSidebar.woke2}</span>
         </Tooltip>
       ) : null}
-      {showRecencyText ? <IdleTime since={recency!.idleSince!} now={now} dim={emphasis === 'quiet'} /> : null}
+      {showRecencyText ? <IdleTime since={idleSince} now={now} dim={emphasis === 'quiet'} /> : null}
     </span>
   )
   // The seat that carries the row's actions, and the status with them when

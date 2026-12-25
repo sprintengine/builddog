@@ -178,6 +178,8 @@ export type RemoteSessionRow = {
   branch: string | null
   /** The pull requests the chat opened, as its machine's record holds them, newest first. */
   pullRequests: BranchPullRequest[]
+  /** Who runs the chat over there, which its mark names; absent on a row built without it. */
+  providerId?: string
   /** The model the chat runs on over there; absent or null from a machine that does not say. */
   modelId?: string | null
   /** The local servers its agents linked over there, as that machine last checked them. */
@@ -428,6 +430,7 @@ function remoteChatRowOf(
     replyPreview: conversation.lastAssistantText ?? null,
     branch: conversation.branch ?? null,
     pullRequests: branchPullRequestsOfWire(conversation.pullRequests ?? []),
+    providerId: conversation.providerId,
     modelId: conversation.modelId?.trim() || null,
     localServers: localServersOfWire(conversation.agentId, conversation.localServers),
     backgroundAgents: conversation.backgroundWork?.agents ?? 0,

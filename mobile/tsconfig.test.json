@@ -160,6 +160,7 @@
     "src/storage/sessionStore.ts",
     "src/storage/conversationCacheModel.ts",
     "src/storage/conversationCache.ts",
+    "src/storage/savedChatList.ts",
     "src/storage/transcriptMemory.ts",
     "src/features/panels/panelLogic.ts",
     "src/features/panels/boardLogic.ts",
