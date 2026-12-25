@@ -290,7 +290,7 @@
     "fs": 2
   },
   "src/main/upload-references.ts": {
-    "fs": 2
+    "fs": 1
   },
   "src/main/usage/usage-scan.ts": {
     "db": 1

@@ -149,7 +149,7 @@ import {
 } from './conversation-skills'
 import { resolveConversationMentions } from './conversation-mentions'
 import { attachedFilesContext } from './conversation-attached-files'
-import { noteUploadsSent } from './upload-references'
+import { forgetUploadsSent, noteUploadsSent } from './upload-references'
 import { parseConversationAttachedFiles, type ConversationAttachedFile } from '../shared/conversation/attachedFiles'
 import { worktreeLeases, type WorktreeBusy, type WorktreeHold, type WorktreeLeases } from './worktree-leases'
 import { ConversationCheckpoints } from './conversation-checkpoints'
@@ -2020,12 +2020,7 @@ export class ConversationRuntime {
         await this.enableCheckpointsIfRepository(session)
         const storedAttachments = await this.saveAttachments(session, attachments)
         const imagesContext = this.attachedImagesContext(storedAttachments)
-        if (files.length > 0 && this.uploadRoots.length > 0)
-          await noteUploadsSent(
-            this.uploadRoots,
-            files.map((file) => file.path),
-            transcriptPath(session),
-          )
+        await this.noteFilesSent(transcriptPath(session), files)
         // The turn this opens is the command's effect: the chat is listed
         // before the message commits, so a start after a crash finds the
         // turn and closes it (conversation-outbox.ts). A list that cannot be
@@ -2382,6 +2377,7 @@ export class ConversationRuntime {
       // twice. The stream carries on as the new turn either way.
       try {
         const storedAttachments = await this.saveAttachments(session, input.attachments)
+        await this.noteFilesSent(path, input.files)
         // The work since the running turn's first file change is one change,
         // under that turn's number; a turn with none yet takes the new one.
         const checkpointTurnSeq = session.checkpointCapture ? session.checkpointTurnSeq : null
@@ -4979,6 +4975,7 @@ export class ConversationRuntime {
       await this.attachmentStore.deleteConversation(input)
       await this.planStore.deleteConversation(input)
       await this.deleteHandoffFiles(input)
+      await forgetUploadsSent(this.uploadRoots, path)
       this.receipts.delete(path)
       this.sequences.delete(path)
       this.unclosedLogs.delete(path)
@@ -6524,6 +6521,15 @@ export class ConversationRuntime {
     }
   }
 
+  /** Keep the uploads among `files` for as long as the chat is kept (upload-references.ts). */
+  private noteFilesSent(path: string, files: readonly ConversationAttachedFile[]): Promise<void> {
+    return noteUploadsSent(
+      this.uploadRoots,
+      files.map((file) => file.path),
+      path,
+    )
+  }
+
   /** Write a chat's first events, all of them or none. Whether the log took them. */
   private async writeNewTranscript(key: ConversationKey, events: readonly ConversationEvent[]): Promise<boolean> {
     const path = transcriptPath(key)
@@ -6531,8 +6537,16 @@ export class ConversationRuntime {
     await this.eventLog.flush(path)
     const written = !(await Promise.all(appended)).includes('failed')
     await this.eventLog.close(path)
-    if (written) this.sequences.set(path, events.at(-1)?.seq ?? 0)
-    else await this.history.remove(path, key.workspaceRoot).catch(() => undefined)
+    if (written) {
+      this.sequences.set(path, events.at(-1)?.seq ?? 0)
+      // A fork names its parent's files, and outlives it.
+      await this.noteFilesSent(
+        path,
+        events.flatMap((event) =>
+          event.type === 'user_message' ? (parseConversationAttachedFiles(event.payload?.files) ?? []) : [],
+        ),
+      )
+    } else await this.history.remove(path, key.workspaceRoot).catch(() => undefined)
     return written
   }
 
