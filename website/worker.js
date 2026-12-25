@@ -4,84 +4,102 @@
 // hands anything else to the assets, which serve 404.html for what they lack.
 //
 //   /download                     the visitor's platform, from the latest stable release
-//   /download/<platform>          mac-arm64, mac-x64, windows or linux
+//   /download/<platform>          mac-arm64, mac-x64, windows, linux or android
 //   /download/nightly[/<platform>]  the same, from the newest nightly
-//   /download/bark[/nightly][/<platform>]  the same for Bark, which has no mac-x64
+//   /download/bark[/nightly][/<platform>]  the same for Bark, on mac-arm64, windows and linux
+//   /downloads                    the list of every installer, a page in public/
 //   /tour                         redirects to the homepage, which took its place
 //
-// Each one 302s to the installer on GitHub. Both repos are public, so the asset's
-// browser_download_url works for everyone and the bytes never pass through here.
-// Asset names carry the version (BuildDog-0.12.0-…-mac-arm64.dmg), so the
-// installer is matched by its ending, not by name.
+// Each download route 302s to the installer on GitHub. Both repos are public, so
+// the bytes never pass through here. A visitor whose platform can't be told, or
+// has no build, gets the list instead.
 
-// Cached per data centre, so the 60-an-hour unauthenticated API limit is not hit.
-const CACHE_SECONDS = 600
+// How long a data centre trusts the version that it found, and how long it
+// keeps it to fall back on when GitHub will not answer.
+const FRESH_SECONDS = 600
+const KEEP_SECONDS = 30 * 24 * 60 * 60
 
+// The names that each project's release gives its installers.
 const BUILDDOG = {
   repo: 'sprintengine/builddog',
-  platforms: {
-    'mac-arm64': (n) => n.endsWith('.dmg') && n.includes('arm64'),
-    'mac-x64': (n) => n.endsWith('.dmg') && (n.includes('x64') || n.includes('x86_64')),
-    windows: (n) => n.endsWith('.exe'),
-    linux: (n) => n.endsWith('.appimage'),
+  list: '/downloads',
+  files: {
+    'mac-arm64': (v) => `BuildDog-${v}-mac-arm64.dmg`,
+    'mac-x64': (v) => `BuildDog-${v}-mac-x64.dmg`,
+    windows: (v) => `BuildDog-${v}-win-x64.exe`,
+    linux: (v) => `BuildDog-${v}-linux-x86_64.AppImage`,
   },
 }
 
-// A Bark release also carries Bark Server, which has a .dmg of its own.
 const BARK = {
   repo: 'sprintengine/bark',
-  platforms: {
-    'mac-arm64': (n) => n.startsWith('bark-') && !n.startsWith('bark-server-') && n.endsWith('arm64.dmg'),
-    windows: (n) => n.startsWith('bark-') && n.endsWith('-setup.exe'),
-    linux: (n) => n.startsWith('bark-') && n.endsWith('.appimage'),
+  list: '/downloads#bark',
+  files: {
+    'mac-arm64': (v) => `Bark-${v}-macos-arm64.dmg`,
+    windows: (v) => `bark-${v}-windows-x64-setup.exe`,
+    linux: (v) => `bark-${v}-linux-x86_64.AppImage`,
   },
 }
 
-// Browsers do not say which Mac they run on (Safari on Apple Silicon still
-// reports "Intel"), so a Mac gets the Apple Silicon build; the Intel one is a
-// named link. Phones and anything unknown go to the release page.
-function detectPlatform(userAgent) {
-  const ua = (userAgent || '').toLowerCase()
-  if (/iphone|ipad|android/.test(ua)) return null
-  if (ua.includes('mac os x') || ua.includes('macintosh')) return 'mac-arm64'
-  if (ua.includes('windows')) return 'windows'
-  if (ua.includes('linux') || ua.includes('x11')) return 'linux'
+// The phone app is published on its own, at an address that never changes. This
+// file there names the newest build.
+const ANDROID_RELEASE = 'https://github.com/sprintengine/builddog/releases/download/mobile-android/'
+
+// Null means that the platform can't be told, or that nothing is built for it.
+// Safari never says which kind of Mac it runs on, so a Mac counts as Apple
+// Silicon unless the browser says otherwise. Chrome and Edge do say, in the
+// header that ASK_FOR_CHIP asks them for.
+const ASK_FOR_CHIP = 'Sec-CH-UA-Arch'
+function detectPlatform(headers) {
+  const ua = (headers.get('User-Agent') || '').toLowerCase()
+  if (/iphone|ipad|ipod|cros/.test(ua)) return null
+  if (ua.includes('android')) return 'android'
+  if (ua.includes('macintosh')) return (headers.get(ASK_FOR_CHIP) || '').includes('x86') ? 'mac-x64' : 'mac-arm64'
+  if (ua.includes('windows nt')) return 'windows'
+  if (ua.includes('linux')) return /aarch64|arm/.test(ua) ? null : 'linux'
   return null
 }
 
-async function githubJSON(repo, path, ctx) {
-  const url = `https://api.github.com/repos/${repo}/${path}`
-  const cache = caches.default
-  const key = new Request(url)
-  const hit = await cache.match(key)
-  if (hit) return hit.json()
-
-  const res = await fetch(url, {
-    headers: {
-      Accept: 'application/vnd.github+json',
-      // GitHub answers 403 to a request with no User-Agent, and a Worker sends none.
-      'User-Agent': 'builddog-site',
-      'X-GitHub-Api-Version': '2022-11-28',
-    },
-  })
+// Reads the newest tag from GitHub's website, not from its API. The API allows
+// 60 requests an hour from one address, and Workers share their addresses with
+// other sites, so it often refuses.
+async function readTag(repo, channel) {
+  const releases = `https://github.com/${repo}/releases`
+  if (channel === 'stable') {
+    const res = await fetch(`${releases}/latest`, { redirect: 'manual' })
+    return (res.headers.get('Location') || '').match(/\/releases\/tag\/(v[\w.-]+)$/)?.[1] ?? null
+  }
+  const res = await fetch(`${releases}.atom`)
   if (!res.ok) return null
-  const body = await res.text()
+  return (await res.text()).match(/\/releases\/tag\/(v[\w.]+-nightly[\w.]*)"/)?.[1] ?? null
+}
+
+async function readAndroidURL() {
+  const res = await fetch(`${ANDROID_RELEASE}android-update.json`)
+  if (!res.ok) return null
+  const { url } = await res.json()
+  return typeof url === 'string' && url.startsWith(ANDROID_RELEASE) ? url : null
+}
+
+// What `read` finds, remembered in this data centre. When GitHub does not
+// answer, the last thing that it said still stands.
+async function remembered(name, read, ctx) {
+  const key = new Request(`https://builddog.dev/_found/${name}`)
+  const hit = await caches.default.match(key)
+  const last = hit ? await hit.json() : null
+  if (last && Date.now() - last.at < FRESH_SECONDS * 1000) return last.value
+
+  const value = await read().catch(() => null)
+  if (!value) return last?.value ?? null
   ctx.waitUntil(
-    cache.put(
+    caches.default.put(
       key,
-      new Response(body, {
-        headers: { 'Content-Type': 'application/json', 'Cache-Control': `max-age=${CACHE_SECONDS}` },
+      new Response(JSON.stringify({ value, at: Date.now() }), {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': `max-age=${KEEP_SECONDS}` },
       }),
     ),
   )
-  return JSON.parse(body)
-}
-
-async function findRelease(repo, channel, ctx) {
-  if (channel === 'stable') return githubJSON(repo, 'releases/latest', ctx)
-  const list = await githubJSON(repo, 'releases?per_page=20', ctx)
-  if (!Array.isArray(list)) return null
-  return list.find((r) => r.prerelease && !r.draft && r.tag_name.includes('-nightly')) ?? null
+  return value
 }
 
 function redirect(url) {
@@ -99,23 +117,20 @@ async function download(parts, request, ctx) {
     channel = 'nightly'
     parts = parts.slice(1)
   }
+  const list = new URL(product === BUILDDOG && channel === 'nightly' ? '/downloads#nightly' : product.list, request.url)
+  if (parts.length > 1) return redirect(list)
+
+  const platform = parts[0] ?? detectPlatform(request.headers)
+  // GitHub's own page is the last resort: the list would only lead back here.
   const releases = `https://github.com/${product.repo}/releases`
-  const fallback = channel === 'stable' ? `${releases}/latest` : releases
-  if (parts.length > 1) return redirect(fallback)
-
-  const platform = parts[0] ?? detectPlatform(request.headers.get('User-Agent'))
-  if (!platform || !product.platforms[platform]) return redirect(fallback)
-
-  let release = null
-  try {
-    release = await findRelease(product.repo, channel, ctx)
-  } catch {
-    release = null
+  if (platform === 'android' && product === BUILDDOG) {
+    return redirect((await remembered('android', readAndroidURL, ctx)) ?? `${releases}/tag/mobile-android`)
   }
-  if (!release) return redirect(fallback)
+  if (!platform || !Object.hasOwn(product.files, platform)) return redirect(list)
 
-  const asset = (release.assets || []).find((a) => product.platforms[platform](a.name.toLowerCase()))
-  return redirect(asset ? asset.browser_download_url : release.html_url)
+  const tag = await remembered(`${product.repo}/${channel}`, () => readTag(product.repo, channel), ctx)
+  if (!tag) return redirect(channel === 'stable' ? `${releases}/latest` : releases)
+  return redirect(`${releases}/download/${tag}/${product.files[platform](tag.slice(1))}`)
 }
 
 export default {
@@ -130,6 +145,10 @@ export default {
     if (parts[0] === 'download') return download(parts.slice(1), request, ctx)
     // The tour page is gone. Everything that it showed is on the homepage now.
     if (parts[0] === 'tour' || parts[0] === 'tour.html') return Response.redirect(`${url.origin}/`, 301)
-    return env.ASSETS.fetch(request)
+    const page = await env.ASSETS.fetch(request)
+    if (!page.headers.get('Content-Type')?.startsWith('text/html')) return page
+    const asking = new Response(page.body, page)
+    asking.headers.set('Accept-CH', ASK_FOR_CHIP)
+    return asking
   },
 }
