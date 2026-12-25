@@ -438,14 +438,19 @@ export function ConversationsScreen({
     },
     [recentWorkspaces, sheetHandoff],
   );
+  const transferAsk = useRef(0);
   const askTransfer = useCallback(
     (row: ChatListRow) => {
+      const ask = ++transferAsk.current;
       setMenuRow(null);
       setTransferTo(null);
       sheetHandoff.after(() => setTransferRow(row));
       void transferMachines({ deviceId: row.deviceId, workspaceId: row.thread.workspaceId })
         .catch(() => [])
-        .then(setTransferTo);
+        // A late answer for a chat asked about before is not this chat's.
+        .then((found) => {
+          if (ask === transferAsk.current) setTransferTo(found);
+        });
     },
     [sheetHandoff, transferMachines],
   );
