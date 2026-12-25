@@ -10,7 +10,7 @@
 // Runs when a bundled plugin manifest changes — app builds and CI never run
 // it; the committed output is reviewed like any other diff, and
 // `npx vitest run resources/marketplace/cli-entries.test.ts` fails the build when the committed
-// seed drifts from the manifests. Like catalogue:generate, ALWAYS run the
+// seed drifts from the manifests. ALWAYS run the
 // app-schema gates on the output before committing:
 //   npm run verify:marketplace-registry && npx vitest run resources/marketplace/cli-entries.test.ts
 
