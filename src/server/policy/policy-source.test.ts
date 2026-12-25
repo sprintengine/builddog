@@ -6,6 +6,7 @@ import {
   parseRegQuery,
   POLICY_LINUX_FILE,
   readMachinePolicy,
+  READ_POLICY_KEY_SCRIPT,
   registryToPolicy,
   type PolicySourceDeps,
 } from './policy-source'
@@ -186,6 +187,73 @@ test('a Windows policy in the registry is read and checked', async () => {
   const read = await readMachinePolicy(deps({ platform: 'win32', run: async () => ({ code: 0, stdout: regOutput }) }))
   assert.ok(read.state === 'managed')
   assert.equal(read.policy.limits?.agents?.maxPermissionMode, 'manual')
+})
+
+const REG = 'C:\\Windows\\System32\\reg.exe'
+const POWERSHELL = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'
+const blocked = 'ERROR: Registry editing has been disabled by your administrator.\r\n'
+
+/** A Windows machine whose reg.exe is blocked, and what PowerShell answers there. */
+const withRegBlocked = (regCode: number, powershell: { code: number; stdout: string }) =>
+  readMachinePolicy(
+    deps({
+      platform: 'win32',
+      run: async (file) => {
+        if (file === REG) return { code: regCode, stdout: blocked }
+        assert.equal(file, POWERSHELL)
+        return powershell
+      },
+    }),
+  )
+
+test('where reg.exe is blocked, the key is read with PowerShell, whatever reg.exe exits with', async () => {
+  const stdout = `${regOutput.trim().replace('Acme Corp', 'Société Générale')}\r\nBUILDDOG-POLICY-OUTPUT-COMPLETE`
+  for (const code of [0, 1]) {
+    const read = await withRegBlocked(code, { code: 0, stdout })
+    assert.ok(read.state === 'managed')
+    assert.equal(read.policy.organization, 'Société Générale')
+    assert.deepEqual(read.policy.limits?.agents?.allow, ['claude-code', 'codex'])
+    assert.equal(read.policy.limits?.containers?.enabled, false)
+  }
+})
+
+test('where reg.exe is blocked, a machine is unmanaged only when PowerShell says that there is no key', async () => {
+  const absent = 'BUILDDOG-POLICY-KEY-ABSENT\r\nBUILDDOG-POLICY-OUTPUT-COMPLETE'
+  assert.deepEqual(await withRegBlocked(1, { code: 0, stdout: absent }), { state: 'unmanaged' })
+  assert.deepEqual(await withRegBlocked(0, { code: 0, stdout: absent }), { state: 'unmanaged' })
+  for (const failed of [
+    { code: 1, stdout: '' },
+    { code: 0, stdout: '' },
+    { code: 1, stdout: absent },
+    { code: 0, stdout: 'BUILDDOG-POLICY-KEY-ABSENT' },
+    { code: 0, stdout: 'BUILDDOG-POLICY-OUTPUT-COMPLETE' },
+    { code: 0, stdout: regOutput },
+  ])
+    await assert.rejects(withRegBlocked(1, failed), ManagedPolicyError, JSON.stringify(failed))
+})
+
+test('a reg.exe that cannot list the policies does not make a machine unmanaged', async () => {
+  const read = readMachinePolicy(
+    deps({
+      platform: 'win32',
+      run: async (file, args) =>
+        file === REG && args[1] === 'HKLM\\SOFTWARE\\Policies' ? { code: 0, stdout: blocked } : { code: 1, stdout: '' },
+    }),
+  )
+  await assert.rejects(read, ManagedPolicyError)
+})
+
+test('PowerShell runs only when reg.exe fails, and its script survives the command line', async () => {
+  const asked: string[] = []
+  const run = async (file: string) => {
+    asked.push(file)
+    return { code: 0, stdout: regOutput }
+  }
+  await readMachinePolicy(deps({ platform: 'win32', run }))
+  assert.deepEqual(asked, [REG])
+  assert.doesNotMatch(READ_POLICY_KEY_SCRIPT, /"/u)
+  assert.match(READ_POLICY_KEY_SCRIPT, /OpenSubKey\('SOFTWARE\\Policies\\BuildDog'\)/u)
+  assert.match(READ_POLICY_KEY_SCRIPT, /-join '\\0'/u)
 })
 
 test('a development file is honoured only where the caller passes one', async () => {

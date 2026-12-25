@@ -611,8 +611,8 @@ copied the approved files back. An extension that the desktop switched off,
 or that waits there for an approval again, is switched off in the container,
 so that what it stored in the chat is kept for when it comes back. One that
 the desktop uninstalled is uninstalled in the container too, with what it
-stored there. Development folders
-are not carried. The container's server installs a folder under the `local`
+stored there. Development folders, and extensions that the managed policy
+blocks on the desktop, are not carried. The container's server installs a folder under the `local`
 publisher, so an extension that came from a catalogue has its id there under
 `local`, and one whose id only BuildDog's own catalogue may install is not
 carried. A chat that is open while the desktop's extensions change keeps what

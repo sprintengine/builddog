@@ -42,7 +42,9 @@ export function LastKnownBanner({
           ? words.connectingShowingLastKnown(name, when)
           : reach?.kind === 'signed-out'
             ? words.turnedAwayShowingLastKnown(name, when)
-            : words.showingLastKnownConversation(name, when)
+            : reach?.kind === 'not-allowed'
+              ? words.notAllowedShowingLastKnown(reach.why, when)
+              : words.showingLastKnownConversation(name, when)
   const route = environment.route
   const retries = route !== null && (reach?.kind === 'offline' || reach?.kind === 'not-connected')
   return (

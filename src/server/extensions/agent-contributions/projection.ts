@@ -57,11 +57,7 @@ import {
 import type { McpServerConfig } from '../../../shared/electron-api'
 import type { ConversationMcpServer } from '../../../shared/conversation-runtime'
 import type { ExtensionManifest } from '../../../shared/modules/third-party-manifest'
-import {
-  extensionContentSync,
-  isExtensionRunnable,
-  type ExtensionStanding,
-} from '../../../main/modules/module-signature'
+import { extensionContentSync, mayGiveAgents, type ExtensionStanding } from '../../../main/modules/module-signature'
 import { extensionSkillName, projectedSkillText } from './skill-frontmatter'
 import { writeFileAtomic } from '../../platform/atomic-file'
 import { installedStudioPlatform } from '../../platform/platform'
@@ -173,7 +169,7 @@ async function reconcile(input: ReconcileInput): Promise<ReconcileResult> {
   // Each skill name agents are handed, so no two extensions hand out one.
   const skillNames = new Set<string>()
   for (const candidate of input.extensions) {
-    if (!input.enabled(candidate.key) || !isExtensionRunnable(candidate.standing as ExtensionStanding)) continue
+    if (!input.enabled(candidate.key) || !mayGiveAgents(candidate.standing as ExtensionStanding)) continue
     const { contributes } = candidate.extension
     if (contributes.skills.length + contributes.agentContext.length + contributes.mcpServers.length === 0) continue
     try {

@@ -8,7 +8,10 @@ import { afterEach, beforeEach, test, vi } from 'vitest'
 import type { EnvironmentId } from '../../../../packages/studio-protocol/src/environment'
 import type { TailnetScope } from '../../../shared/tailnet'
 import { meshListChanged, type MeshConnection, type MeshEvent } from '../../../shared/tailnet-mesh'
+import { setMachinePolicyForTests } from '../../../server/policy/machine-policy'
 import { createPowerActivity, type PowerActivity } from '../../power-activity'
+import { environmentStatus } from '../../../../packages/client-runtime/src/environments/environmentStatus'
+import { meshConnection } from '../../../shared/environment-connections'
 import { createTailnetMeshService, type TailnetMeshService } from './tailnet-mesh-service'
 import type { StoredMeshConnection, TailnetMeshStore } from './tailnet-mesh-store'
 
@@ -323,4 +326,62 @@ test('a new pairing that does not answer at once is recorded as not answering, a
   await h.mesh.checkReachability(paired.connection.id)
   assert.deepEqual(reached, [paired.connection.id])
   assert.equal(h.store.find(paired.connection.id)?.environmentId, BUILD_BOX_ID)
+})
+
+// ── A managed policy that turns remote control off ──────────────────────────
+
+test('with remote control off by policy, no paired machine is asked, and the pairing works again once it is allowed', async () => {
+  wire.readRemoteIdentity.mockResolvedValue(identity)
+  const why =
+    'Acme has turned off remote control on this machine, so it can’t connect to your other machines over Tailscale.'
+  const h = startMesh([connection])
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { remoteControl: { enabled: false } } },
+    fingerprint: 'test',
+  } as Parameters<typeof setMachinePolicyForTests>[0])
+  try {
+    h.mesh.start()
+    h.mesh.onWake()
+    const live = await h.mesh.checkReachability(connection.id)
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    assert.equal(wire.readRemoteIdentity.mock.calls.length, 0, 'the machine was not asked')
+
+    const reach = live.reachability[0]!
+    assert.deepEqual([reach.reachable, reach.unauthorized, reach.detail, reach.notAllowed], [false, false, why, true])
+    const shown = environmentStatus({
+      connection: meshConnection(reach),
+      compatibility: 'compatible',
+      displayName: 'mac-mini',
+    })
+    assert.deepEqual([shown.words, shown.action], [why, null], 'a list of machines says why, and offers no Retry')
+
+    let asked = false
+    await assert.rejects(
+      h.mesh.askStudio(connection.id, async () => void (asked = true)),
+      { message: why },
+    )
+    assert.equal(asked, false)
+    assert.deepEqual(await h.mesh.windowTicket(connection.id, 'file://'), {
+      ok: false,
+      code: 'unavailable',
+      message: why,
+    })
+    assert.deepEqual(await h.mesh.readUsage({ connectionId: connection.id, args: {} }), {
+      ok: false,
+      status: 'offline',
+      message: why,
+      notAllowed: true,
+    })
+    assert.deepEqual(
+      h.mesh.listConnections().map((each) => each.id),
+      [connection.id],
+      'the pairing is kept',
+    )
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
+  const after = await h.mesh.checkReachability(connection.id)
+  assert.equal(after.reachability[0]!.reachable, true)
+  assert.equal('notAllowed' in after.reachability[0]!, false)
 })

@@ -23,6 +23,7 @@ import { ResidentChatContext, useResidentChat } from './residentChat'
 import { ResidentFigure } from './ResidentFigure'
 import { ResidentThreadRow } from '../panels/agentChat/residentThreadRow'
 import { CONTAINER, homeAt, LOOK, OWN, PAIRED, residentOf, snapshotOf, viewOf } from './residents.double'
+import { noNewOneWords } from './ResidentsList'
 import ResidentsPage from './ResidentsPage'
 import { ResidentsRailButton } from './ResidentsRailButton'
 import { goToResidentOfLink, goToResidentsPlace } from './residentsPlace'
@@ -348,6 +349,16 @@ test('where a new one is made, and why not', () => {
   expect(at([desktop({}, snapshotOf({ availability: 'policy' })), mini('on')])).toEqual([null, 'policy'])
   // One that this desktop has no pairing with is out of reach.
   expect(residentHomeOf(home, [own], [OWN])).toMatchObject({ name: 'mac-mini', state: 'away' })
+  const forbidden = {
+    ...PAIRED,
+    connection: {
+      state: 'offline',
+      detail: 'Acme has turned off remote control.',
+      lastReachedAt: null,
+      notAllowed: true,
+    },
+  } as EnvironmentEntry
+  expect(noNewOneWords(residentHomeOf(home, [own], [OWN, forbidden]))).toBe('Acme has turned off remote control.')
   expect(at([own])).toEqual(['mac-mini', 'asking'])
   expect(at([own], { ...PAIRED, descriptor: { capabilities: [] } as never })).toEqual(['mac-mini', 'old'])
 })

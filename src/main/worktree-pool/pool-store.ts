@@ -107,7 +107,14 @@ export type SlotHeld = {
   reason: WorktreePoolHeldReason
   detail: string | null
   changedPaths: number | null
+  /** What was checked out when it was held. */
   branch: string | null
+  /**
+   * The branch of the lease it was held from, which is what its chat's record
+   * names: the agent may have switched to another since. Null for a slot that
+   * was on no lease, and for one held before this was recorded.
+   */
+  leaseBranch: string | null
   since: number
 }
 
@@ -277,6 +284,7 @@ function parseSlot(value: unknown): SlotRecord | null {
           detail: str(held.detail),
           changedPaths: num(held.changedPaths),
           branch: str(held.branch),
+          leaseBranch: str(held.leaseBranch),
           since: num(held.since) ?? Date.now(),
         }
       : null,

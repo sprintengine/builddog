@@ -355,6 +355,8 @@ export type ThirdPartyModuleView = {
   origin?: StudioExtensionOrigin
   /** The kill list holds this version: it never runs here. */
   killed?: { reason: string; advisoryUrl?: string }
+  /** This Studio's managed policy does not allow it. `launch.message` says so. */
+  policyBlocked?: true
   /** A newer release the catalogue it came from lists: to install, or held for review and why. */
   update?: StudioExtensionUpdate
   /**

@@ -84,3 +84,14 @@ test('a last-known row says why in words, and offers Pair again where a pairing 
   assert.equal(resting.pairAgain, false)
   assert.match(resting.detail, /Ubuntu is stopped\. Connect it to refresh its chat list\./)
 })
+
+test('a machine that the policy forbids says so, and not that it is offline', () => {
+  const said = remoteLastKnownWords(
+    { reason: 'not-allowed', since: null, why: 'Acme has turned off remote control.' },
+    'mac-mini',
+    1_000,
+  )
+  assert.equal(said.text, 'Not allowed')
+  assert.equal(said.pairAgain, false)
+  assert.match(said.detail, /^Acme has turned off remote control\./u)
+})

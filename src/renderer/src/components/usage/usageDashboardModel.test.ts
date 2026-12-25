@@ -173,6 +173,11 @@ test('each machine says where its figures came from, and why one is not counted'
   assert.deepEqual(line({ status: 'offline' }, true), ['Asking…', 'muted', true])
   assert.deepEqual(line({ status: 'unsupported' }), ['Update BuildDog on mac-mini to include its usage', 'warn', false])
   assert.deepEqual(line({ status: 'unauthorized' }), ['This device isn’t allowed to see its usage', 'warn', false])
+  assert.deepEqual(line({ status: 'cached', notAllowed: true, detail: 'Acme has turned it off.' }, true), [
+    'Acme has turned it off.',
+    'warn',
+    false,
+  ])
   assert.deepEqual(line({ status: 'error' }), ['Couldn’t load its usage', 'warn', false])
 })
 

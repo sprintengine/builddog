@@ -524,6 +524,11 @@ export type MeshMachineReachability = {
   /** The failure in a sentence when not reachable; null otherwise. */
   detail: string | null
   /**
+   * The managed policy of the machine that would ask turns off remote
+   * control, so the paired machine was not asked. `detail` says so.
+   */
+  notAllowed?: true
+  /**
    * The chat containers that it made, as it last listed them to this pairing
    * (`containerChats.list`): each a `relay:<connection>.<environmentId>`
    * route here. `place` is the machine that it runs on, or null for that

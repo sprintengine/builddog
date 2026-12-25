@@ -10,7 +10,7 @@ import {
   windowLeftEmpty,
 } from './windowChatViews'
 import { renamePendingAgentReveals, requestAgentReveal } from '../utils/pendingAgentReveals'
-import type { Workspace, WorkspaceId, AppSettings } from '../../../shared/workspace'
+import type { Workspace, WorkspaceId, WorkspaceWindowState, AppSettings } from '../../../shared/workspace'
 import { noteLaunchedAgentArrived } from '../utils/launchedAgentProjection'
 import { createSettingsSlice, isChatListView, normalizeAppSettings, type SettingsSlice } from './slices/settingsSlice'
 import { clampSidebarWidth } from '../components/workspace/sidebarWidth'
@@ -19,6 +19,7 @@ import { createWorkspacePaneSlice, type WorkspacePaneSliceActions } from './slic
 import { createFocusedAgentSlice, type FocusedAgentSlice } from './slices/focusedAgentSlice'
 import { createWorkspacesSlice, type WorkspacesSlice } from './slices/workspacesSlice'
 import { createLayoutSlice, type LayoutSlice } from './slices/layoutSlice'
+import { saveToolChanges } from './saveToolChanges'
 import { createAgentsSlice, type AgentsSlice, defaultAgent } from './slices/agentsSlice'
 import { createWorktreesSlice, type WorktreesSlice } from './slices/worktreesSlice'
 import { createCliAvailabilitySlice, type CliAvailabilitySlice } from './slices/cliAvailabilitySlice'
@@ -689,6 +690,16 @@ function syncTerminalPolicyToStudio(): void {
 }
 syncTerminalPolicyToStudio()
 
+// Whether this window's own record of a chat's open tools stands against the
+// registry's. The window that holds the chat has the live one, with what the
+// registry never keeps (popped out, floating). An auxiliary window is given its
+// tools by the window that opened it.
+function keepsOwnTools(windows: readonly WorkspaceWindowState[], chat: string): boolean {
+  if (readAuxWindowKind() !== null) return true
+  const own = windows.find((windowState) => windowState.id === getCurrentWorkspaceWindowIdForSlice())
+  return own?.chats.includes(chat) ?? false
+}
+
 // Adopt main's registry wholesale. This is the mirror's seed at start and its
 // recovery after a sequence gap. Presentation state the renderer still owns
 // (open editor files, the file-explorer and git panel view) is preserved
@@ -729,7 +740,9 @@ function adoptRegistrySnapshot(snapshot: import('../../../shared/workspace-sync'
           ...incoming,
           // The pane record is window-owned view state: a snapshot must not
           // blank it.
-          paneState: existing.paneState ?? incoming.paneState,
+          paneState: keepsOwnTools(snapshot.state.workspaceWindows, incoming.key)
+            ? (existing.paneState ?? incoming.paneState)
+            : (incoming.paneState ?? existing.paneState),
           // A module's own cache in the state bag, which main keeps only
           // partly.
           moduleState: existing.moduleState ?? incoming.moduleState,
@@ -856,6 +869,9 @@ function initWorkspaceSyncClient(): void {
             ? {
                 ...view,
                 layoutModel: apply.layoutModel,
+                ...(apply.paneState && !keepsOwnTools(current.workspaceWindows, apply.chat)
+                  ? { paneState: apply.paneState }
+                  : {}),
                 layoutEditedAt: apply.editedAt,
               }
             : view,
@@ -983,6 +999,7 @@ function initWorkspaceSyncClient(): void {
   workspaceSyncClient.start()
 }
 initWorkspaceSyncClient()
+if (readAuxWindowKind() === null) saveToolChanges(useWorkspaceStore)
 
 // Main owns the agent-launch settings; this window's `appSettings` copy of them
 // is a read model (launchSettingsClient.ts). Started after hydration so the

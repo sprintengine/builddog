@@ -377,7 +377,12 @@ type PeerCacheFile = {
 /** A paired machine as the dashboard asks it, through the mesh (`TailnetMeshService.readUsage`). */
 export type UsagePeerOutcome =
   | { ok: true; value: Record<string, unknown> }
-  | { ok: false; status: 'offline' | 'unsupported' | 'unauthorized' | 'error'; message: string }
+  | {
+      ok: false
+      status: 'offline' | 'unsupported' | 'unauthorized' | 'error'
+      message: string
+      notAllowed?: true
+    }
 
 export type UsagePeer = { id: string; machineName: string }
 
@@ -405,6 +410,8 @@ type PeerState = {
   status: UsageMachineStatus | null
   detail: string | null
   scanning: boolean
+  /** This desktop's managed policy forbids asking it, as `detail` says. */
+  notAllowed?: true
 }
 
 /** Slices one machine may answer in before the rest of the window is left for the next ask. */
@@ -501,7 +508,12 @@ export function createUsageFleet(deps: UsageFleetDeps): UsageFleet {
       if (!outcome.ok) {
         // A machine that stops answering part way keeps what it last answered whole.
         const kept = figures.has(peer.id) && (outcome.status === 'offline' || outcome.status === 'error')
-        states.set(peer.id, { status: kept ? 'cached' : outcome.status, detail: outcome.message, scanning: false })
+        states.set(peer.id, {
+          status: kept ? 'cached' : outcome.status,
+          detail: outcome.message,
+          scanning: false,
+          ...(outcome.notAllowed ? { notAllowed: true as const } : {}),
+        })
         return
       }
       const decoded = decodeUsageAnswer(outcome.value)
@@ -549,6 +561,7 @@ export function createUsageFleet(deps: UsageFleetDeps): UsageFleet {
       scannedAt: kept?.scannedAt ?? null,
       fetchedAt: kept?.fetchedAt ?? null,
       detail: state?.detail ?? null,
+      ...(state?.notAllowed ? { notAllowed: true as const } : {}),
       counted: (status === 'ok' || status === 'cached') && kept !== null,
     }
   }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { setMachinePolicyForTests } from '../policy/machine-policy'
 import {
   chmodSync,
   existsSync,
@@ -964,4 +965,25 @@ test('the record on disk names every item once, and is read back by the next run
   assert.doesNotMatch(stableJson(record), /start/u)
   const kept = JSON.parse(readFileSync(join(a.dataDir, HOME_MACHINE_FILE), 'utf8')) as { bases: object }
   assert.deepEqual(kept.bases, {})
+})
+
+test('a policy that forbids asking the home machine is said in its words', async () => {
+  const { a, b } = desktops('a', 'b')
+  a.write(CLAUDE, 'start\n')
+  await makeHome(a, b)
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { remoteControl: { enabled: false } } },
+    fingerprint: 'test',
+  } as Parameters<typeof setMachinePolicyForTests>[0])
+  try {
+    // The mesh refuses every ask under the policy, as it does for a machine that is away.
+    a.away = true
+    await b.look()
+    const [waiting] = (await b.service.state()).waiting
+    assert.equal(waiting?.reason, 'away')
+    assert.match(waiting?.message ?? '', /^Acme has turned off remote control/u)
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
 })

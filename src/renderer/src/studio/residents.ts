@@ -202,6 +202,8 @@ export type ResidentHome = {
   state: 'ready' | 'off' | 'policy' | 'away' | 'old' | 'asking'
   /** Null while there is no way to it. */
   target: EnvironmentTarget | null
+  /** For `away`: this computer's managed policy forbids connecting to it, in its words. */
+  why?: string
 }
 
 const HOME_STATES = { on: 'ready', off: 'off', policy: 'policy' } as const
@@ -227,6 +229,8 @@ export function residentHomeOf(
   const target = entry ? pairedDesktopTarget(entry) : null
   if (!entry || !target) return { name, target: null, state: 'away' }
   const there = all.find((desktop) => desktop.target.route === target.route)
+  if (entry.connection.notAllowed && entry.connection.detail)
+    return { name, target, state: 'away', why: entry.connection.detail }
   if (entry.connection.state === 'connecting' && !there) return { name, target, state: 'asking' }
   if (entry.connection.state !== 'up' && entry.connection.state !== 'connecting') return { name, target, state: 'away' }
   if (there) return { name, target, state: HOME_STATES[there.snapshot.availability] }

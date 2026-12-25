@@ -25,6 +25,19 @@
   compact, Auto-settle, highlight and skills. Each is left out where the chat has
   none, and a Studio from before this takes the package without them.
 
+### Added (an extension that the managed policy blocks)
+
+- `ThirdPartyModuleView.policyBlocked`: the Studio's managed policy does not
+  allow the extension. A desktop carries none of these into a chat's container.
+
+### Added (a managed policy that stops connections to paired machines)
+
+- `MeshMachineReachability.notAllowed` and `UsageReportMachine.notAllowed`: the
+  managed policy turns off remote control, so the paired machine is not asked.
+  `detail` has the policy's words.
+- `HomeMachineWaiting.message` comes with `away` in the same case. Without a
+  message, `away` still means that the home machine did not answer.
+
 ### Added (a caller's limit that holds everywhere)
 
 - `STUDIO_STRICT_CALLER_LIMIT_CAPABILITY` (`strict-caller-limit`): a chat that is

@@ -19,8 +19,11 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
+import { packExtensionFolder } from '../../../main/modules/extension-archive'
+import { readExtensionStandingContextSync } from '../../../main/modules/extension-standing-context'
+import { discoverUserModulesSync } from '../../../main/modules/user-module-registry'
 import { createModuleLifecycle } from '../../../main/modules/module-lifecycle'
 import { watchUserModuleRoot } from '../../../main/modules/user-module-watch'
 import { extensionSkillName } from './skill-frontmatter'
@@ -35,6 +38,9 @@ import {
   projectedExtensions,
   readAgentContributions,
 } from './projection'
+import { policyBlocksInstalled } from '../extension-policy'
+import { setMachinePolicyForTests } from '../../policy/machine-policy'
+import type { ManagedPolicy } from '../../../shared/policy/policy-schema'
 import {
   installedStudioPlatform,
   installStudioPlatform,
@@ -64,13 +70,13 @@ function setup() {
     })
   let version = 0
   // A source folder for each version of the extension the test installs.
-  const source = (contributes: Record<string, unknown>, files: Record<string, string> = {}) => {
+  const source = (contributes: Record<string, unknown>, files: Record<string, string> = {}, tier = 'declarative') => {
     version += 1
     return writeExtensionFolder(join(dataDir, `src-${version}`), {
       manifest: extensionManifest({
         id: 'tools',
         version: `1.0.${version}`,
-        tier: 'declarative',
+        tier,
         permissions: [],
         main: undefined,
         contributes,
@@ -102,6 +108,120 @@ const provider = (baseUrl = 'https://api.example.com') => ({
 const KEY = 'local.tools'
 const REVIEW = extensionSkillName(KEY, 'review')
 const SHIP = extensionSkillName(KEY, 'ship')
+
+const managed = (extensions: NonNullable<ManagedPolicy['limits']>['extensions']) =>
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { extensions } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+afterEach(() => setMachinePolicyForTests({ state: 'unmanaged' }))
+
+const HANDS_OUT = {
+  skills: [{ id: 'review', path: 'skills/review' }],
+  mcpServers: [http()],
+  panels: [{ id: 'board', title: 'Board', entry: 'panel.js' }],
+}
+const PANEL = { 'panel.js': "export function mount(root) { root.textContent = 'Board' }\n" }
+
+/** What agents, a window and the list of extensions are each given of the one extension installed. */
+async function given(dataDir: string, lifecycle: ReturnType<typeof createModuleLifecycle>) {
+  await lifecycle.reproject()
+  const { modules } = await lifecycle.installed()
+  return {
+    agents: projectedExtensions(dataDir).map((extension) => extension.key),
+    servers: chatExtensionContributions(dataDir).mcpServers.length,
+    window: (await lifecycle.contributions()).extensions.map((extension) => extension.id),
+    frame: (await lifecycle.frame({ moduleId: KEY, point: 'panels', id: 'board' })).ok,
+    listed: modules.map((module) => module.launch.message),
+  }
+}
+const NOTHING = {
+  agents: [],
+  servers: 0,
+  window: [],
+  frame: false,
+  listed: ['Your organization doesn’t allow it on this computer.'],
+}
+
+test('an extension that the managed policy blocks hands agents nothing and draws nothing, and is still listed', async () => {
+  const { dataDir, start, source } = setup()
+  const before = start()
+  const installed = await before.install(source(HANDS_OUT, PANEL, 'ui'))
+  if (!installed.ok) throw new Error(installed.message)
+  if (installed.approval.state === 'pending') await before.approve(KEY, installed.approval.fingerprint)
+  const everything = await given(dataDir, before)
+  expect(everything).toMatchObject({ agents: [KEY], servers: 1, window: [KEY], frame: true })
+
+  // IT deploys each policy, and BuildDog starts again.
+  for (const extensions of [{ enabled: false }, { allow: ['acme/*'] }, { catalogueOnly: true }]) {
+    managed(extensions)
+    expect(await given(dataDir, start())).toEqual(NOTHING)
+    // A desktop carries none that says this into a container.
+    expect((await start().installed()).modules.map((module) => module.policyBlocked)).toEqual([true])
+  }
+
+  // Lifting the policy gives it all back.
+  setMachinePolicyForTests({ state: 'unmanaged' })
+  expect(await given(dataDir, start())).toEqual(everything)
+})
+
+test('in a container, agents are given what the desktop carried there, and its panels stay blocked', async () => {
+  const delivered = (extensions: NonNullable<ManagedPolicy['limits']>['extensions']) =>
+    setMachinePolicyForTests({
+      state: 'managed',
+      policy: { version: 1, organization: 'Acme', limits: { extensions } },
+      source: { kind: 'delivered', location: 'the desktop' },
+      fingerprint: '0123456789abcdef',
+    })
+  const toAgents = { ...NOTHING, agents: [KEY], servers: 1 }
+  try {
+    for (const extensions of [{ allow: ['acme/*'] }, { catalogueOnly: true }]) {
+      vi.stubEnv('BUILDDOG_CONTAINER', '1')
+      const { dataDir, moduleRoot, start, source } = setup()
+      delivered(extensions)
+      const lifecycle = start()
+      const archive = await packExtensionFolder(source(HANDS_OUT, PANEL, 'ui'))
+      const installed = await lifecycle.installArchive(archive)
+      if (!installed.ok) throw new Error(installed.message)
+      if (installed.approval.state === 'pending') await lifecycle.approve(KEY, installed.approval.fingerprint)
+      expect(await given(dataDir, lifecycle)).toEqual(toAgents)
+      const { modules } = discoverUserModulesSync(moduleRoot, readExtensionStandingContextSync(dataDir))
+      expect(modules.map(policyBlocksInstalled(dataDir))).toEqual([true])
+
+      // The desktop switches off one that the policy blocks later.
+      await lifecycle.setEnabled(KEY, false)
+      expect((await given(dataDir, lifecycle)).agents).toEqual([])
+      await lifecycle.setEnabled(KEY, null)
+
+      // Extensions that are off altogether stay off there.
+      delivered({ enabled: false })
+      expect(await given(dataDir, start())).toEqual(NOTHING)
+
+      // On a machine of its own, neither the variable nor the way it was installed changes the policy.
+      managed(extensions)
+      expect(await given(dataDir, start())).toEqual(NOTHING)
+      vi.unstubAllEnvs()
+      delivered(extensions)
+      expect(await given(dataDir, start())).toEqual(NOTHING)
+      if (extensions.catalogueOnly) expect(await start().installArchive(archive)).toMatchObject({ ok: false })
+    }
+  } finally {
+    vi.unstubAllEnvs()
+  }
+})
+
+test('a folder installed under an allow list that leaves it out hands agents nothing', async () => {
+  const { dataDir, start, source } = setup()
+  managed({ allow: ['acme/*'] })
+  const lifecycle = start()
+  const installed = await lifecycle.install(source(HANDS_OUT, PANEL, 'ui'))
+  expect(installed.ok).toBe(true)
+  if (installed.ok && installed.approval.state === 'pending')
+    await lifecycle.approve(KEY, installed.approval.fingerprint)
+  expect(await given(dataDir, lifecycle)).toEqual(NOTHING)
+})
 
 test('a skill is listed, asks nothing, and its copy follows every install, update and uninstall', async () => {
   const { dataDir, start, source, root } = setup()

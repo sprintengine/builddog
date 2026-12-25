@@ -94,7 +94,7 @@ export type HomeMachineNamedItem = { id: string; name: string }
 
 /** Why something waits. */
 export type HomeMachineWaitingReason =
-  /** The home machine did not answer. It never comes with a message. */
+  /** The home machine did not answer, or, with a message, this desktop's managed policy forbids asking it. */
   | 'away'
   /** The home machine answers, but its BuildDog is too old to be one. */
   | 'needs_update'
@@ -113,7 +113,7 @@ export type HomeMachineWaiting = {
   items: HomeMachineNamedItem[]
   /** For `too_large` and `cannot_write`: the trouble is on the home machine rather than on this desktop. */
   onHome?: true
-  /** For `cannot_write`: what went wrong, in words. */
+  /** For `cannot_write`: what went wrong, in words. For `away`: the managed policy's refusal. */
   message?: string
 }
 

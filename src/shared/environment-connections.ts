@@ -46,6 +46,8 @@ export function sshConnection(
 /** A paired desktop's connection, from the mesh's last reachability check of it. */
 export function meshConnection(reach: MeshMachineReachability | undefined): EnvironmentConnection {
   if (!reach) return { state: 'unknown', detail: copy.shared.environmentConnections.paired, lastReachedAt: null }
+  // The policy's words stand alone: how long ago the machine answered says nothing about them.
+  if (reach.notAllowed) return { state: 'offline', detail: reach.detail, lastReachedAt: null, notAllowed: true }
   if (reach.unauthorized)
     return {
       state: 'signed-out',

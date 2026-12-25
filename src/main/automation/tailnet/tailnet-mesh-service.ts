@@ -25,6 +25,7 @@ import {
   type MeshForgetMachineResult,
 } from '../../../shared/tailnet-mesh'
 import type { StudioDatabase } from '../../../server/db/database'
+import { pairedMachinesRefusal } from '../../../server/policy/remote-control-policy'
 import { createTailnetMeshStore, type StoredMeshConnection, type TailnetMeshStore } from './tailnet-mesh-store'
 import type { TailnetPeerIdentity } from './tailnet-peer-identity'
 import { createPeerStudios, peerRefusal, peerStudioTicket, type PeerStudioTarget } from './tailnet-peer-studio'
@@ -54,6 +55,11 @@ import { errorMessage } from '../../../shared/errors'
 // itself, with the device tokens kept in main. A
 // window never holds a credential; what it asks of a paired machine (its
 // chats, what it holds, its boards) it asks that machine's Studio directly.
+//
+// Where the machine's managed policy turns remote control off
+// (`pairedMachinesRefusal`), nothing here reaches a paired machine: every
+// check, ticket and question is answered with the policy's words instead. The
+// pairings stay in the store, so they work again once the policy allows it.
 
 // ── Staying paired (pair-from-the-scan-and-stay-paired, phases 3, 4, 6) ─────
 //
@@ -227,7 +233,13 @@ export type MeshConnectionRemoved = { connectionId: string; environmentId: strin
 /** What one machine answered `usage.report`, or why it did not: away, on an older Studio, refused, or failing. */
 export type MeshUsageResult =
   | { ok: true; value: Record<string, unknown> }
-  | { ok: false; status: 'offline' | 'unsupported' | 'unauthorized' | 'error'; message: string }
+  | {
+      ok: false
+      status: 'offline' | 'unsupported' | 'unauthorized' | 'error'
+      message: string
+      /** This machine's managed policy forbids asking; `message` says so. */
+      notAllowed?: true
+    }
 
 /** How long a usage read gives a machine to say who it is: a sleeping laptop should not hold the dashboard's ask. */
 const USAGE_IDENTITY_TIMEOUT_MS = 5_000
@@ -756,9 +768,9 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
 
   function recordReachability(
     connection: MeshConnection,
-    answer: { reachable: boolean; unauthorized: boolean; detail: string | null },
+    answer: { reachable: boolean; unauthorized: boolean; detail: string | null; notAllowed?: true },
   ): void {
-    const previous = reachabilityFor(connection)
+    const { notAllowed: _before, ...previous } = reachabilityFor(connection)
     const now = Date.now()
     const next: MeshMachineReachability = {
       ...previous,
@@ -769,12 +781,18 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
       checkedAt: now,
       lastReachedAt: answer.reachable ? now : previous.lastReachedAt,
       detail: answer.reachable ? null : answer.detail,
+      ...(answer.notAllowed ? { notAllowed: true as const } : {}),
     }
     reachability.set(connection.id, next)
     broadcast({ kind: 'machine-reachability', ...next })
   }
 
   function probeReachability(connection: MeshConnection): Promise<void> {
+    const refusal = pairedMachinesRefusal()
+    if (refusal) {
+      recordReachability(connection, { reachable: false, unauthorized: false, detail: refusal, notAllowed: true })
+      return Promise.resolve()
+    }
     const inFlight = probes.get(connection.id)
     if (inFlight) return inFlight
     const checking: MeshMachineReachability = { ...reachabilityFor(connection), checking: true }
@@ -886,7 +904,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
 
   /** The five-minute check runs only while there is a machine to check. */
   function syncReachabilityTimer(): void {
-    const wanted = supervising && store.list().length > 0
+    const wanted = supervising && store.list().length > 0 && !pairedMachinesRefusal()
     if (wanted && !reachabilityTimer) {
       reachabilityTimer = setInterval(() => {
         // Nobody is looking: a row nobody can see does not need to be right.
@@ -918,6 +936,8 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
   }): Promise<MeshUsageResult> {
     const connection = connectionFor(input.connectionId)
     if (!connection) return { ok: false, status: 'error', message: copy.server.tailnetMesh.thatMachineIsNotPaired }
+    const refusal = pairedMachinesRefusal()
+    if (refusal) return { ok: false, status: 'offline', message: refusal, notAllowed: true }
     const identity = await readRemoteIdentity({
       endpoint: endpointOf(connection),
       token: connection.deviceToken,
@@ -978,6 +998,8 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
     const connection = connectionFor(connectionId)
     if (!connection)
       return { ok: false, code: 'unknown_route', message: copy.server.tailnetMesh.thatMachineIsNotPaired }
+    const refusal = pairedMachinesRefusal()
+    if (refusal) return { ok: false, code: 'unavailable', message: refusal }
     try {
       return { ok: true, ...(await peerStudioTicket(peerTarget(connection), origin, environmentId)) }
     } catch (error) {
@@ -1097,6 +1119,8 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
     async askStudio(connectionId, work, timeoutMs) {
       const connection = connectionFor(connectionId)
       if (!connection) throw new Error(copy.server.tailnetMesh.notPaired)
+      const refusal = pairedMachinesRefusal()
+      if (refusal) throw new Error(refusal)
       try {
         return await peerStudios.ask(peerTarget(connection), work, timeoutMs)
       } catch (error) {

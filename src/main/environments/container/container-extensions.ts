@@ -22,7 +22,7 @@ import { errorMessage } from '../../../shared/errors'
 // A chat's own container has the extensions of the desktop that made it
 // (docs/design/container-chats.md): every installed extension that is
 // switched on there and that the person approved there, or that needs no
-// approval. Development folders are not carried. Nothing is managed per
+// approval, unless the managed policy blocks it. Development folders are not carried. Nothing is managed per
 // container: the desktop brings the container's server to the same set when
 // it makes the container, and again each time that it connects to it, which
 // is each time that the container starts again after a rest.
@@ -92,6 +92,8 @@ export function carriedExtensions(
     return local(a) - local(b) || a.manifest.id.localeCompare(b.manifest.id)
   })
   for (const view of ordered) {
+    // The desktop judges each one by its own id and origin, which the container cannot tell.
+    if (view.policyBlocked) continue
     if (view.development || view.killed || view.signature === 'invalid') continue
     if (enabled.get(view.manifest.id) === false) continue
     const approval = view.approval
