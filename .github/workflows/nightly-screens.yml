@@ -17,7 +17,9 @@ name: Nightly screens
 #
 # Both sides are walked with the same screens, those of the newer commit, and
 # each on a runner of its own of the same image, so that fonts and drawing are
-# the same. Each side is walked twice, which tells what moves by itself.
+# the same. Each side is walked twice, which tells what moves by itself, and
+# the walk is split in three to be done sooner. A part that did not finish
+# fails the run, and nothing is compared.
 on:
   schedule:
     # 04:41 UTC, after the performance nightly and off the top of the hour.
@@ -112,7 +114,7 @@ jobs:
           } | tee -a "$GITHUB_OUTPUT"
 
   walk:
-    name: Walk the screens (${{ matrix.side }})
+    name: Walk the screens (${{ matrix.side }}, part ${{ matrix.part }} of 3)
     needs: resolve
     if: ${{ needs.resolve.outputs.run == 'true' }}
     runs-on: ubuntu-24.04
@@ -121,6 +123,7 @@ jobs:
       fail-fast: false
       matrix:
         side: [before, after]
+        part: [1, 2, 3]
     steps:
       - name: Checkout the screens
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -162,13 +165,13 @@ jobs:
         run: >-
           xvfb-run -a -s "-screen 0 1920x1200x24"
           node harness/scripts/screens/run.mjs
-          --app app --passes 2 --out "$RUNNER_TEMP/walk"
+          --app app --passes 2 --shard ${{ matrix.part }}/3 --out "$RUNNER_TEMP/walk"
 
       - name: Upload the walk
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: screens-${{ matrix.side }}
+          name: screens-${{ matrix.side }}-${{ matrix.part }}
           path: ${{ runner.temp }}/walk
           if-no-files-found: error
           retention-days: 7
@@ -194,11 +197,17 @@ jobs:
       - name: Install
         run: npm ci --ignore-scripts
 
-      - name: Download both walks
+      - name: Download the walk from before
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: screens-*
-          path: ${{ runner.temp }}/walks
+          pattern: screens-before-*
+          path: ${{ runner.temp }}/before
+
+      - name: Download the walk from after
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: screens-after-*
+          path: ${{ runner.temp }}/after
 
       - name: Compare
         env:
@@ -206,7 +215,7 @@ jobs:
           AFTER: ${{ needs.resolve.outputs.after }}
         run: >-
           npm run screens:compare --
-          "$RUNNER_TEMP/walks/screens-before" "$RUNNER_TEMP/walks/screens-after"
+          "$RUNNER_TEMP/before" "$RUNNER_TEMP/after"
           --out "$RUNNER_TEMP/changes"
           --title "Screens: ${BEFORE:0:9} to ${AFTER:0:9}"
 

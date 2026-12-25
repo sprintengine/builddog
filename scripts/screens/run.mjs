@@ -38,6 +38,9 @@
 //                   m 1280×800, l 1440×900, xl 1920×1080
 //   --themes light,dark
 //   --no-setup      skip first-run setup
+//   --shard 1/3     walk only the first of three equal parts, to split a walk
+//                   over machines. First-run setup goes with the first part.
+//                   Put each part's folder in one folder for compare.mjs
 //   --world <dir>   where the throwaway profile, home and project go. Give each
 //                   of two runs at once its own. The default is the same path
 //                   every time, because the app shows paths, and a path that
@@ -74,6 +77,7 @@ function parseArgs(argv) {
     sizes: ['s', 'l'],
     themes: ['light', 'dark'],
     setup: true,
+    shard: [1, 1],
   }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
@@ -89,10 +93,13 @@ function parseArgs(argv) {
     else if (arg === '--only') options.only = list()
     else if (arg === '--sizes') options.sizes = list()
     else if (arg === '--themes') options.themes = list()
+    else if (arg === '--shard') options.shard = argv[++i].split('/').map(Number)
     else if (arg === '--no-setup') options.setup = false
     else fail(`unknown option: ${arg}`)
   }
   if (!(options.passes >= 1)) fail('--passes takes a number of 1 or more')
+  const [part, parts] = options.shard
+  if (!(part >= 1 && part <= parts)) fail('--shard takes a part of a number, such as 1/3')
   for (const size of options.sizes) if (!SIZES[size]) fail(`unknown size: ${size}`)
   for (const theme of options.themes) if (theme !== 'light' && theme !== 'dark') fail(`unknown theme: ${theme}`)
   return options
@@ -170,7 +177,14 @@ function accessibilityTree(page) {
   return page.locator('body').ariaSnapshot({ timeout: 10_000 })
 }
 
-async function captureScreens(options, pass) {
+/** The screens that `--only` names, or all of them, and of those this part's. */
+function wantedScreens({ only, shard: [part, parts] }) {
+  const named = SCREENS.filter((screen) => !only || only.some((prefix) => screen.name.startsWith(prefix)))
+  const size = Math.ceil(named.length / parts)
+  return named.slice((part - 1) * size, part * size)
+}
+
+async function captureScreens(options, screens, pass) {
   const { outDir, shotsDir, treesDir, results } = pass
   const world = prepareWorld(options.app, join(options.world, 'app'))
   const docker = dockerRunning()
@@ -190,9 +204,6 @@ async function captureScreens(options, pass) {
     await seed(ui, log).catch((error) => log(`could not make every chat: ${describe(error)}`))
     await dismissToasts(ui)
 
-    const screens = SCREENS.filter(
-      (screen) => !options.only || options.only.some((prefix) => screen.name.startsWith(prefix)),
-    )
     for (const screen of screens) {
       results.push({
         name: screen.name,
@@ -360,12 +371,10 @@ async function walk(options, outDir) {
   claimWorld(options.world)
 
   const run = { startedAt: new Date().toISOString(), options, screens: pass.results, uncovered: null }
-  const wanted = SCREENS.some(
-    (screen) => !options.only || options.only.some((prefix) => screen.name.startsWith(prefix)),
-  )
-  if (wanted) await captureScreens(options, pass)
+  const wanted = wantedScreens(options)
+  if (wanted.length) await captureScreens(options, wanted, pass)
   const onlySetup = options.only?.some((prefix) => 'setup'.startsWith(prefix))
-  if (options.setup && (!options.only || onlySetup)) {
+  if (options.setup && options.shard[0] === 1 && (!options.only || onlySetup)) {
     log('first-run setup')
     await captureSetup(options, pass)
   }

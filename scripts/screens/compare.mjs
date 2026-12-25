@@ -33,7 +33,16 @@
 // run. To have an agent look at the changes, point it at compare.json: every
 // changed screen names its pictures there.
 
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -49,17 +58,24 @@ const NOISE_REACH = 3
 /** A picture that moves over more of itself than this between passes cannot be compared. */
 const MAX_NOISE = 0.25
 
+/**
+ * The passes of one side, each a map of its screens. A walk that was split
+ * (`--shard`) has a folder for each part, and their screens are put together.
+ */
 function loadSide(dir) {
-  const passes = readdirSync(dir)
-    .filter((name) => /^pass-\d+$/.test(name) && existsSync(join(dir, name, 'results.json')))
-    .sort()
-    .map((name) => {
-      const at = join(dir, name)
+  const folders = [dir, ...readdirSync(dir).map((name) => join(dir, name))].filter((at) => statSync(at).isDirectory())
+  const passes = new Map()
+  for (const folder of folders) {
+    for (const name of readdirSync(folder).sort()) {
+      const at = join(folder, name)
+      if (!/^pass-\d+$/.test(name) || !existsSync(join(at, 'results.json'))) continue
+      if (!passes.has(name)) passes.set(name, new Map())
       const run = JSON.parse(readFileSync(join(at, 'results.json'), 'utf8'))
-      return { at, screens: new Map(run.screens.map((screen) => [screen.name, screen])) }
-    })
-  if (!passes.length) throw new Error(`${dir} holds no finished pass of a walk`)
-  return passes
+      for (const screen of run.screens) passes.get(name).set(screen.name, { at, screen })
+    }
+  }
+  if (!passes.size) throw new Error(`${dir} holds no finished pass of a walk`)
+  return [...passes.values()]
 }
 
 /** 1 for each pixel that differs, or null when the pictures are not the same size. */
@@ -167,7 +183,7 @@ const inEvery = (lists) => lists[0].filter((item) => lists.every((list) => list.
 
 /** One side's say on a screen: how it went in the passes that tried it. */
 function sideOf(passes, name) {
-  const tries = passes.map((pass) => ({ at: pass.at, screen: pass.screens.get(name) })).filter((each) => each.screen)
+  const tries = passes.flatMap((pass) => pass.get(name) ?? [])
   if (!tries.length) return null
   if (tries.every((each) => each.screen.skipped)) return { skipped: tries[0].screen.skipped }
   // A step that failed in one pass and worked in another is a slip, not a fault.
@@ -178,7 +194,7 @@ function sideOf(passes, name) {
 
 function compareScreen(name, before, after, outDir) {
   const [old, now] = [sideOf(before, name), sideOf(after, name)]
-  const group = (after[0].screens.get(name) ?? before[0].screens.get(name)).group
+  const { group } = [...after, ...before].find((pass) => pass.has(name)).get(name).screen
   const row = { name, group, verdict: 'same', reasons: [], removed: [], added: [], pictures: [] }
   const settle = (verdict, ...reasons) => Object.assign(row, { verdict, reasons })
 
@@ -370,7 +386,7 @@ function summary(rows, title) {
 export function compareWalks(beforeDir, afterDir, outDir, title = 'What changed on the screens') {
   const [before, after] = [loadSide(beforeDir), loadSide(afterDir)]
   mkdirSync(join(outDir, 'pictures'), { recursive: true })
-  const names = new Set([...after, ...before].flatMap((pass) => [...pass.screens.keys()]))
+  const names = new Set([...after, ...before].flatMap((pass) => [...pass.keys()]))
   const rows = [...names].map((name) => compareScreen(name, before, after, outDir))
   writeFileSync(join(outDir, 'compare.json'), `${JSON.stringify({ title, screens: rows }, null, 2)}\n`)
   writeFileSync(join(outDir, 'index.html'), page(rows, title))
