@@ -24,7 +24,7 @@ const TYPESCRIPT_EXTENSIONS = new Set(['.ts', '.mts', '.cts'])
 const RESOLVE_EXTENSIONS = ['.ts', '.mts', '.js', '.mjs', '.cjs', '.cts']
 const SOURCE_FOR_OUTPUT: Record<string, string[]> = { '.js': ['.ts'], '.mjs': ['.mts'], '.cjs': ['.cts'] }
 
-function isFile(path: string): boolean {
+export function isFile(path: string): boolean {
   try {
     return statSync(path).isFile()
   } catch {
@@ -37,6 +37,22 @@ function real(path: string): string {
     return realpathSync(path)
   } catch {
     return path
+  }
+}
+
+/**
+ * Answers a file's path relative to `root`, or null when it is not inside it.
+ * Node names a loaded file by its real path, so a root reached through a link
+ * (macOS's /tmp is /private/tmp) is compared as that too.
+ */
+export function pathsInside(root: string): (file: string) => string | null {
+  const roots = [...new Set([resolve(root), real(root)])]
+  return (file) => {
+    for (const each of roots) {
+      const path = relative(each, file)
+      if (path && !path.startsWith('..') && !isAbsolute(path)) return path
+    }
+    return null
   }
 }
 
@@ -83,14 +99,8 @@ export const FALLBACK_REFUSED_SUBPATHS: ReadonlySet<string> = new Set(['./source
 export function installTypeScriptHooks(root: string, options: TypeScriptHookOptions = {}): boolean {
   const { registerHooks, stripTypeScriptTypes } = nodeModule as Partial<typeof nodeModule>
   if (typeof registerHooks !== 'function' || typeof stripTypeScriptTypes !== 'function') return false
-  // Node names a loaded file by its real path: a root reached through a link
-  // (macOS's /tmp is /private/tmp) is compared as that.
-  const roots = [...new Set([resolve(root), real(root)])]
-  const inside = (file: string) =>
-    roots.some((each) => {
-      const path = relative(each, file)
-      return path !== '' && !path.startsWith('..') && !isAbsolute(path)
-    })
+  const pathInside = pathsInside(root)
+  const inside = (file: string) => pathInside(file) !== null
   const fallback = Object.entries(options.fallbackPackages ?? {})
   // Node warns that its transpiler is experimental at every file: not the author's concern.
   const emitWarning = process.emitWarning.bind(process)
@@ -158,6 +168,7 @@ export function installTypeScriptHooks(root: string, options: TypeScriptHookOpti
 export function placeInFolder(error: unknown, root: string): string {
   const stack = error instanceof Error && typeof error.stack === 'string' ? error.stack : ''
   if (!stack) return ''
+  const pathInside = pathsInside(root)
   for (const line of stack.split('\n')) {
     const found = /(?:\(|\s)(file:\/\/[^\s()]+|[^\s()]+?):(\d+):(\d+)\)?\s*$/u.exec(line)
     if (!found) continue
@@ -169,11 +180,8 @@ export function placeInFolder(error: unknown, root: string): string {
         continue
       }
     }
-    for (const base of new Set([resolve(root), real(root)])) {
-      const inside = relative(base, file)
-      if (!inside || inside.startsWith('..') || isAbsolute(inside)) continue
-      return `${inside.split('\\').join('/')}:${found[2]}:${found[3]}`
-    }
+    const inside = pathInside(file)
+    if (inside) return `${inside.split('\\').join('/')}:${found[2]}:${found[3]}`
   }
   return ''
 }
