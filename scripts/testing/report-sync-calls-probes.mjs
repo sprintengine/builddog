@@ -7,18 +7,7 @@
 import assert from 'node:assert/strict'
 
 import { compareBaseline, countCalls, scanSource } from '../report-sync-calls.mjs'
-
-let failures = 0
-function probe(name, fn) {
-  try {
-    fn()
-    console.log(`ok - ${name}`)
-  } catch (error) {
-    failures += 1
-    console.error(`not ok - ${name}`)
-    console.error(error)
-  }
-}
+import { finishProbes, probe } from './probe.mjs'
 
 const names = (source, file = 'src/main/probe.ts') => scanSource(file, source).map((hit) => `${hit.family}:${hit.name}`)
 
@@ -112,8 +101,4 @@ probe('a fallen count fails until the baseline is rewritten, as the copy gate do
   ])
 })
 
-if (failures > 0) {
-  console.error(`\nreport-sync-calls probes: ${failures} failed`)
-  process.exit(1)
-}
-console.log('report-sync-calls probes: all passed')
+finishProbes('report-sync-calls')

@@ -14,18 +14,7 @@ import {
   sentenceLike,
 } from '../report-copy.mjs'
 import { toPosix } from '../lib/source-files.mjs'
-
-let failures = 0
-function probe(name, fn) {
-  try {
-    fn()
-    console.log(`ok - ${name}`)
-  } catch (error) {
-    failures += 1
-    console.error(`not ok - ${name}`)
-    console.error(error)
-  }
-}
+import { finishProbes, probe } from './probe.mjs'
 
 const words = (file, source) => scanSource(file, source).map((hit) => hit.text)
 
@@ -308,8 +297,4 @@ probe('a base branch named in CI but not fetched fails, rather than switching th
   assert.deepEqual(baseBaseline('origin/feat/x', true, present), { baseline: { 'a.ts': 2 } })
 })
 
-if (failures > 0) {
-  console.error(`\nreport-copy probes: ${failures} failed`)
-  process.exit(1)
-}
-console.log('report-copy probes: all passed')
+finishProbes('report-copy')
