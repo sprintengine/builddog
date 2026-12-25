@@ -8,7 +8,6 @@ import { space, typography, type Theme } from "../../theme/tokens";
 import type { RowTool } from "../../../../packages/conversation-timeline/src/public";
 import { DisclosureGlyph } from "./toolGlyphs";
 import { knowledgeReadsHead } from "./knowledgeStepLogic";
-import { copy } from "../../../../src/shared/copy";
 
 // The steps that used the chat's knowledge base, drawn as the desktop draws
 // them (`toolRows/KnowledgeRows.tsx`): the knowledge glyph in its purple, a
@@ -16,8 +15,6 @@ import { copy } from "../../../../src/shared/copy";
 // chat's ordinary step row with this glyph and its question
 // (`conversationParts.tsx`), so it opens onto its sources, or its whole
 // answer, as any step opens onto its detail.
-
-const words = copy.panels.agentChat.toolRows.knowledgeRow;
 
 /** The knowledge glyph, in its purple while the step is settled and went right. */
 export function KnowledgeStepGlyph({ live, failed }: { live: boolean; failed: boolean }) {
