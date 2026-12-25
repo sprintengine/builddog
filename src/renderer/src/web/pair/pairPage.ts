@@ -27,9 +27,16 @@ function say(text: string, showHelp: boolean): void {
   if (askForm) askForm.hidden = !showHelp
 }
 
+type Answer = { ok: boolean; body: Record<string, unknown> }
+
+/** The server's own words for a refusal, or ours where it gave none. */
+function refusalOf(answer: Answer, fallback: string): string {
+  return typeof answer.body.message === 'string' ? answer.body.message : fallback
+}
+
 type Waiting = { requestId: string; collect: string; code: string }
 
-async function post(path: string, body: unknown): Promise<{ ok: boolean; body: Record<string, unknown> }> {
+async function post(path: string, body: unknown): Promise<Answer> {
   const response = await fetch(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -73,9 +80,7 @@ function wait(waiting: Waiting): void {
     say(
       state === 'declined'
         ? copy.web.pair.pairPage.buildDogDeclinedThisBrowser
-        : typeof answer.body.message === 'string'
-          ? answer.body.message
-          : copy.web.pair.pairPage.theRequestExpiredAskAgain,
+        : refusalOf(answer, copy.web.pair.pairPage.theRequestExpiredAskAgain),
       true,
     )
   }
@@ -96,10 +101,7 @@ askForm?.addEventListener('submit', (event) => {
         wait({ requestId: answer.body.requestId, collect: answer.body.collect, code: answer.body.code })
         return
       }
-      say(
-        typeof answer.body.message === 'string' ? answer.body.message : copy.web.pair.pairPage.buildDogDidNotTakeThe,
-        true,
-      )
+      say(refusalOf(answer, copy.web.pair.pairPage.buildDogDidNotTakeThe), true)
     })
     .catch(() => say(copy.web.pair.pairPage.buildDogCouldNotBeReached, true))
     .finally(() => {
@@ -140,20 +142,13 @@ async function pair(): Promise<void> {
   }
   say(copy.web.pair.pairPage.pairingThisBrowser, false)
   try {
-    const response = await fetch('./pair/exchange', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code }),
-      credentials: 'same-origin',
-      cache: 'no-store',
-    })
-    const body = (await response.json().catch(() => ({}))) as { ok?: boolean; message?: string }
-    if (response.ok && body.ok) {
+    const answer = await post('./pair/exchange', { code })
+    if (answer.ok && answer.body.ok) {
       say(copy.web.pair.pairPage.pairedOpeningBuildDog, false)
       window.location.replace('./')
       return
     }
-    say(body.message ?? copy.web.pair.pairPage.thisPairingLinkWasUsed, true)
+    say(refusalOf(answer, copy.web.pair.pairPage.thisPairingLinkWasUsed), true)
   } catch {
     say(copy.web.pair.pairPage.buildDogCouldNotBeReached2, true)
   }
