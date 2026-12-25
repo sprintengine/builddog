@@ -452,6 +452,36 @@ test('several large screens replayed at once reach their panes, and the connecti
   assert.deepEqual(ended, [])
 })
 
+test('waiting output joins only the output it follows on from, so every push still says where it sits', async () => {
+  const { started, runtime } = await serve()
+  const owner = await client(started.path, OWNER_TOKEN)
+  const sub = await owner.subscribe('terminal.output', { sessionId: 'term-1' })
+  await owner.request('terminal.open', open('term-1'))
+  const { viewer } = runtime.terminals.get('term-1')!
+  const place = (from: number, offset: number) => ({ stream: 's', from, offset })
+  // All in one go, so each waits behind the screen: a pane shown again twice
+  // is caught up twice from the same place, and then the process prints on.
+  viewer!.deliver({ type: 'replay', data: 'x'.repeat(2 * 1024 * 1024), at: { stream: 's', offset: 13 } })
+  viewer!.deliver({ type: 'data', data: 'abc', at: place(10, 13) })
+  viewer!.deliver({ type: 'data', data: 'abc', at: place(10, 13) })
+  viewer!.deliver({ type: 'data', data: 'def', at: place(13, 16) })
+  viewer!.deliver({ type: 'data', data: 'trimmed' })
+  viewer!.deliver({ type: 'data', data: 'ghi', at: place(20, 23) })
+  const pushed: unknown[] = []
+  while (pushed.length < 4) {
+    const frame = await owner.line.next(
+      (each) => each.t === 'push' && each.sub === sub && (each.payload as TerminalOutputEvent).type === 'data',
+    )
+    if (frame.t === 'push') pushed.push(frame.payload)
+  }
+  assert.deepEqual(pushed, [
+    { type: 'data', data: 'abc', at: place(10, 13) },
+    { type: 'data', data: 'abcdef', at: place(10, 16) },
+    { type: 'data', data: 'trimmed' },
+    { type: 'data', data: 'ghi', at: place(20, 23) },
+  ])
+})
+
 test('the sessions stream sends each delta as it comes', async () => {
   const { started, runtime } = await serve()
   const owner = await client(started.path, OWNER_TOKEN)

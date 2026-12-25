@@ -266,7 +266,7 @@ type LiveEntry = {
   delta?: { key: string; event: ConversationEvent }
   partialToolUseId?: string
   /** A terminal's `data` push: the next one for the same subscription joins it while it waits. */
-  terminalData?: Extract<TerminalOutputEvent, { type: 'data' }>
+  terminalData?: TerminalData
   /**
    * Asked again as it is about to be written: false drops it. For a payload
    * whose authority can lapse while it waits behind a slow reader (an
@@ -312,6 +312,20 @@ type StreamTopic =
   | 'agentSecrets.asks'
 type FeedTopic = Exclude<StudioPushTopic, StreamTopic>
 type PushTable<Entry> = Readonly<Record<StudioPushTopic, Entry>>
+
+type TerminalData = Extract<TerminalOutputEvent, { type: 'data' }>
+
+/**
+ * Whether one piece of a terminal's output can join the piece before it as a
+ * single push: it begins where that one ends, or neither says where it sits.
+ * Two answers to a pane that was shown again twice begin at the same place,
+ * and joined they could not say so: the pane, which leaves out what it already
+ * holds by each push's position, would paint the output twice.
+ */
+function followsOn(before: TerminalData, next: TerminalData): boolean {
+  if (!before.at || !next.at) return !before.at && !next.at
+  return before.at.stream === next.at.stream && before.at.offset === next.at.from
+}
 
 export function createStudioRpcConnection(options: StudioRpcConnectionOptions): StudioRpcConnection {
   const { socket, authenticator, router, backend } = options
@@ -1125,7 +1139,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
    * in JSON) is queued as a paced unit, as a conversation's join is, so a
    * window showing several terminals at once is never taken for a reader that
    * stopped. What was queued for the pane before it is dropped: the replay
-   * holds it. Output waiting behind a slow reader joins the push before it,
+   * holds it. Output waiting behind a slow reader joins the push it follows on from,
    * and past `MAX_TERMINAL_QUEUED_BYTES` it is dropped and the pane repainted.
    */
   function subscribeTerminalOutput(id: string, params: StudioTopicParams<'terminal.output'>): void {
@@ -1159,15 +1173,12 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       if (repainting) return
       if (event.type === 'data') {
         const tail = pending.at(-1)
-        if (tail?.kind === 'live' && tail.sub === id && tail.terminalData) {
+        if (tail?.kind === 'live' && tail.sub === id && tail.terminalData && followsOn(tail.terminalData, event)) {
           const grown = Buffer.byteLength(JSON.stringify(event.data)) - 2
           if (queuedBytes(id) + grown > MAX_TERMINAL_QUEUED_BYTES) return repaint()
           const joined = tail.terminalData
           joined.data += event.data
-          const { at } = event
-          if (joined.at && at && joined.at.stream === at.stream && joined.at.offset === at.from)
-            joined.at = { ...at, from: joined.at.from }
-          else delete joined.at
+          if (joined.at && event.at) joined.at = { ...event.at, from: joined.at.from }
           tail.json = undefined
           tail.bytes += grown
           liveBytes += grown
