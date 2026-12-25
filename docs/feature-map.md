@@ -471,7 +471,9 @@ from the old row style and the lines each row draws are in `src/renderer/src/com
 the rows draw them in `src/renderer/src/components/workspace/sidebar/WorkspaceRow.tsx` and
 `src/renderer/src/components/workspace/sidebar/RemoteConversationRow.tsx` (so a chat on a paired machine gets the same row) with the shared pieces in
 `src/renderer/src/components/workspace/sidebar/rowParts.tsx` (`ProjectLine`, `RowPieces`) and
-`src/renderer/src/components/workspace/sidebar/rowSeat.tsx`. The By connection
+`src/renderer/src/components/workspace/sidebar/rowSeat.tsx`. What a row of this computer says of a chat with no session
+(after a restart, or a move to another agent) is in `src/renderer/src/components/workspace/sidebar/restingChats.ts`, with
+`src/renderer/src/components/workspace/sidebar/restingChats.test.ts`. The By connection
 folds are in `src/renderer/src/components/workspace/sidebar/connectionSections.ts`. The phone's own settings are in
 `mobile/src/features/conversations/chatGrouping.ts`. Tests:
 `src/renderer/src/components/workspace/sidebar/chatRowLayout.test.ts`,
