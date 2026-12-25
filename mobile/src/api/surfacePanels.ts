@@ -13,7 +13,7 @@ import {
 import { surfacePanelsOf, type PhonePanel } from "../features/panels/panelLogic";
 import { extensionQuoteToken } from "../../../src/shared/chat-quotes";
 import { copy } from "../../../src/shared/copy";
-import { desktopStudio, studioFailure, watchDesktopStudio, type DesktopStudioOptions, type DesktopTarget } from "./desktopStudio";
+import { askDesktop, desktopStudio, studioFailure, watchDesktopStudio, type DesktopStudioOptions, type DesktopTarget } from "./desktopStudio";
 import type { ApiResult } from "./types";
 
 // An extension's surface panels on a paired desktop, on the Studio protocol
@@ -31,8 +31,6 @@ import type { ApiResult } from "./types";
 // sentence that the panel shows. Nothing here is decided by the fact that
 // this is a phone.
 
-const LIST_TIMEOUT_MS = 15_000;
-
 /** Whether this pairing may list and view the desktop's surface panels there. */
 export function servesSurfacePanels(client: Pick<StudioClient, "supports" | "welcome">): boolean {
   return (
@@ -47,24 +45,12 @@ export function servesSurfacePanels(client: Pick<StudioClient, "supports" | "wel
  * list them. A desktop that serves none, or a pairing that may not see them,
  * is answered with none.
  */
-export async function listSurfacePanels(target: DesktopTarget, options: DesktopStudioOptions = {}): Promise<ApiResult<PhonePanel[]>> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const data = await Promise.race([
-      desktopStudio(target, options).then(async (client) =>
-        servesSurfacePanels(client) ? surfacePanelsOf(await client.request("extension.contributions", {})) : [],
-      ),
-      new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error(copy.phone.api.tailnetControlClient.theDesktopDidNotAnswer)), LIST_TIMEOUT_MS);
-      }),
-    ]);
-    return { ok: true, data };
-  } catch (error) {
-    const failed = studioFailure(error);
-    return { ok: false, errorCode: failed.errorCode, message: failed.message };
-  } finally {
-    clearTimeout(timer);
-  }
+export function listSurfacePanels(target: DesktopTarget, options: DesktopStudioOptions = {}): Promise<ApiResult<PhonePanel[]>> {
+  return askDesktop(
+    target,
+    async (client) => (servesSurfacePanels(client) ? surfacePanelsOf(await client.request("extension.contributions", {})) : []),
+    { ...options, silence: copy.phone.api.tailnetControlClient.theDesktopDidNotAnswer },
+  );
 }
 
 /**

@@ -5,7 +5,8 @@ import type {
   StudioScheduleDraft,
   StudioSchedules,
 } from "../../../packages/studio-protocol/src/public";
-import { desktopStudio, studioFailure, type DesktopStudioOptions } from "./desktopStudio";
+import { commandIdFor } from "./commandId";
+import { askDesktop, type DesktopStudioOptions } from "./desktopStudio";
 import { pairingMay } from "./pairingGrant";
 import type { ApiResult } from "./types";
 import { copy } from "../../../src/shared/copy";
@@ -201,36 +202,15 @@ export interface ScheduledAgentsApi {
   create(draft: ScheduleDraft): Promise<ApiResult<PhoneScheduledAgent>>;
 }
 
-function newCommandId(): string {
-  return `schedule-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
 export function createScheduledAgentsApi(
   options: { baseUrl: string; deviceToken: string },
   studio: DesktopStudioOptions = {},
 ): ScheduledAgentsApi {
-  /** One ask of the desktop's Studio, answered or failed in the phone's words within `timeoutMs`. */
-  async function ask<T>(work: (client: StudioClient) => Promise<T>, timeoutMs: number): Promise<ApiResult<T>> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      const data = await Promise.race([
-        desktopStudio(options, studio).then(work),
-        new Promise<never>((_resolve, reject) => {
-          timer = setTimeout(() => reject(new Error(copy.phone.api.scheduledAgents.theDesktopDidNotAnswer)), timeoutMs);
-        }),
-      ]);
-      return { ok: true, data };
-    } catch (error) {
-      const failed = studioFailure(error);
-      return { ok: false, errorCode: failed.errorCode, message: failed.message };
-    } finally {
-      clearTimeout(timer);
-    }
-  }
+  const ask = <T>(work: (client: StudioClient) => Promise<T>, timeoutMs: number) => askDesktop(options, work, { ...studio, timeoutMs });
   return {
     list: () => ask(async (client) => readScheduledAgents(await client.rpc["schedules.list"]({})), LIST_TIMEOUT_MS),
     async act(id, action) {
-      const commandId = newCommandId();
+      const commandId = commandIdFor("schedule");
       const method = scheduleActionMethod(action);
       const done = await ask<unknown>(
         (client) => client.request(method, { id, commandId }),
@@ -241,7 +221,7 @@ export function createScheduledAgentsApi(
         : { ok: false as const, errorCode: done.errorCode, message: done.message };
     },
     async create(draft) {
-      const commandId = newCommandId();
+      const commandId = commandIdFor("schedule");
       const made = await ask(
         (client) => client.rpc["schedules.create"]({ ...buildScheduleDraft(draft), commandId }),
         WRITE_TIMEOUT_MS,

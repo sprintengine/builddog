@@ -9152,7 +9152,6 @@ export const en = {
       // mobile/src/api/chatLifecycle.ts
       chatLifecycle: {
         desktopCannotMove: "This desktop can't move chats yet. Update BuildDog there first.",
-        theDesktopDidNotAnswer: 'The desktop didn’t answer in time.',
       },
       // mobile/src/api/conversationLaunch.ts
       conversationLaunch: {
@@ -9207,7 +9206,6 @@ export const en = {
       scheduledAgents: {
         scheduledAgent: 'Scheduled agent',
         theDesktopDidNotConfirm: 'The desktop didn’t confirm the schedule.',
-        theDesktopDidNotAnswer: 'The desktop didn’t answer in time.',
         sun: 'Sun',
         mon: 'Mon',
         tue: 'Tue',
@@ -9245,14 +9243,6 @@ export const en = {
         theDesktopDidNotAnswer: "The desktop didn't respond.",
         theDesktopAnswered: (status: unknown) => `The desktop sent an unexpected response (HTTP ${status}).`,
         thisDeviceIsNoLonger: 'This device is no longer paired with the desktop.',
-      },
-      // mobile/src/api/canvasBoards.ts
-      canvasBoards: {
-        theDesktopDidNotAnswer: 'The desktop didn’t answer in time.',
-      },
-      // mobile/src/api/desktopReads.ts
-      desktopReads: {
-        theDesktopDidNotAnswer: 'The desktop didn’t answer in time.',
       },
       // mobile/src/api/desktopStudio.ts
       desktopStudio: {

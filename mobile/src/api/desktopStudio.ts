@@ -9,7 +9,7 @@ import {
   type StudioWebSocketConstructor,
 } from "../../../packages/client-runtime/src/public";
 import type { StudioWelcomeFrame } from "../../../packages/studio-protocol/src/public";
-import type { ApiErrorCode } from "./types";
+import type { ApiErrorCode, ApiResult } from "./types";
 import { readPeerRefusal } from "./tailnetTransport";
 import type { AppStateSource } from "../components/appForeground";
 import { copy } from "../../../src/shared/copy";
@@ -32,6 +32,8 @@ import { copy } from "../../../src/shared/copy";
 
 const TICKET_PATH = "/tailnet/v1/ws-ticket";
 const TICKET_TIMEOUT_MS = 10_000;
+/** How long an ask may take, where its caller names no wait of its own. */
+const ASK_TIMEOUT_MS = 15_000;
 /**
  * How long a ticket to a chat container may take. The desktop starts a
  * stopped container first, and waits up to 150 seconds for that and 30 more
@@ -425,5 +427,36 @@ export function studioFailure(error: unknown): { errorCode: ApiErrorCode; messag
       return { errorCode: "unauthorized", message, code };
     default:
       return { errorCode: code === "not_found" || code === "invalid_params" ? "invalid_payload" : "desktop_unavailable", message, code };
+  }
+}
+
+/**
+ * One ask of the desktop's Studio, answered or failed in the phone's words
+ * within `timeoutMs`; `silence` is what a desktop that took longer earns. The
+ * connection itself stays, to answer the next.
+ */
+export async function askDesktop<T>(
+  target: DesktopTarget,
+  work: (client: StudioClient) => Promise<T>,
+  {
+    timeoutMs = ASK_TIMEOUT_MS,
+    silence = copy.phone.api.tailnetWorkspaces.theDesktopDidNotAnswer,
+    ...options
+  }: DesktopStudioOptions & { timeoutMs?: number; silence?: string } = {},
+): Promise<ApiResult<T>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const data = await Promise.race([
+      desktopStudio(target, options).then(work),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error(silence)), timeoutMs);
+      }),
+    ]);
+    return { ok: true, data };
+  } catch (error) {
+    const { errorCode, message } = studioFailure(error);
+    return { ok: false, errorCode, message };
+  } finally {
+    clearTimeout(timer);
   }
 }
