@@ -38,6 +38,7 @@ import { CliUpdatePanel, type CliUpdateRun } from './CliUpdatePanel'
 import { useCliModelManifest } from '../../store/cliModelManifestStore'
 import { CliModelList } from './CliModelList'
 import type { CliModelRefreshOutcome } from './modelDiscoveryLine'
+import { useCliVersionChecks } from './useCliVersionChecks'
 import { SettingCard, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
 import type { SettingsUpdateBadge } from '../../utils/settingsUpdateBadges'
 import { isImeKey } from '../../utils/imeKey'
@@ -320,7 +321,7 @@ export function AgentClisSection({
   // Installed version against the registry's newest, per CLI, for the machine
   // shown. Main compares hourly, on Re-check and after an update it ran.
   const cliVersionAdvisories = useWorkspaceStore((s) => s.cliVersionAdvisories[machine.id])
-  const checkCliVersions = useWorkspaceStore((s) => s.checkCliVersions)
+  const checkCliVersions = useCliVersionChecks().value
   const setCliRuntime = useWorkspaceStore((s) => s.setCliRuntime)
   const forgetCliModels = useWorkspaceStore((s) => s.forgetCliModels)
   const lastSelectedModel = useWorkspaceStore((s) => s.appSettings.lastSelectedAgentModel)
