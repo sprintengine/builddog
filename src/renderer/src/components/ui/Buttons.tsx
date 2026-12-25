@@ -182,6 +182,26 @@ const GHOST_TONE: Record<GhostTone, string> = {
 // two rules for one property at equal specificity, and which of them paints
 // would be a matter of stylesheet order. `:disabled:hover` outranks a plain
 // `:hover` on its own, so the guard needs no help winning.
+const ACCENT = [
+  // The layout without the shared dimming: an unavailable primary is a neutral
+  // well, not a faded accent (2026-11-04). At 45% the accent read as a primary
+  // still loading, and a form with nothing typed yet showed its loudest colour
+  // on the one thing it could not do.
+  SHARED_LAYOUT,
+  // Tier 1 (owner ruling 2026-10-04): the one faint lit top edge any
+  // control carries, and nothing under it. A class, not a `shadow-[...]`
+  // utility, so the disabled step drops it in the same place — see
+  // `.control-raised` in assets/index.css. It presses by the shared
+  // `.interactive` scale like everything else.
+  'control-raised',
+  'bg-[color:var(--accent-primary)] text-[color:var(--text-on-accent)]',
+  'hover:bg-[color:var(--accent-primary-hover)]',
+  FOCUS_RING_CLASS,
+  'disabled:bg-[color:var(--bg-active)] disabled:text-[color:var(--text-subtle)]',
+  'aria-disabled:bg-[color:var(--bg-active)] aria-disabled:text-[color:var(--text-subtle)]',
+  'disabled:hover:bg-[color:var(--bg-active)]',
+].join(' ')
+
 export const PrimaryButton = React.forwardRef<HTMLButtonElement, SizedButtonProps>(function PrimaryButton(
   { className, size = 'sm', align = 'center', busy, type, ...rest },
   ref,
@@ -192,29 +212,7 @@ export const PrimaryButton = React.forwardRef<HTMLButtonElement, SizedButtonProp
       type={type ?? 'button'}
       aria-busy={busy || undefined}
       {...rest}
-      className={[
-        // The layout without the shared dimming: an unavailable primary is a
-        // neutral well, like the composer's send (2026-11-04). At 45% the
-        // accent read as a primary still loading, and a form with nothing
-        // typed yet showed its loudest colour on the one thing it could not do.
-        SHARED_LAYOUT,
-        SIZE[size],
-        ALIGN[align],
-        cursorClass(busy),
-        // Tier 1 (owner ruling 2026-10-04): the one faint lit top edge any
-        // control carries, and nothing under it. A class, not a `shadow-[...]`
-        // utility, so the disabled step drops it in the same place — see
-        // `.control-raised` in assets/index.css. It presses by the shared
-        // `.interactive` scale like everything else.
-        'control-raised',
-        'bg-[color:var(--accent-primary)] text-[color:var(--text-on-accent)]',
-        'hover:bg-[color:var(--accent-primary-hover)]',
-        FOCUS_RING_CLASS,
-        'disabled:bg-[color:var(--bg-active)] disabled:text-[color:var(--text-subtle)]',
-        'aria-disabled:bg-[color:var(--bg-active)] aria-disabled:text-[color:var(--text-subtle)]',
-        'disabled:hover:bg-[color:var(--bg-active)]',
-        className ?? '',
-      ].join(' ')}
+      className={[ACCENT, SIZE[size], ALIGN[align], cursorClass(busy), className ?? ''].join(' ')}
     />
   )
 })
@@ -244,24 +242,7 @@ export const SendButton = React.forwardRef<HTMLButtonElement, SizedButtonProps>(
       type={type ?? 'button'}
       aria-busy={busy || undefined}
       {...rest}
-      className={[
-        // The layout without the shared dimming: with nothing to send it is a
-        // neutral disc, not a faded accent one (2026-11-04). A 45% green on the
-        // composer read as a primary that was loading, and it was the one
-        // coloured thing in an empty box.
-        SHARED_LAYOUT,
-        ROUND_SIZE[size],
-        ALIGN[align],
-        cursorClass(busy),
-        'control-raised',
-        'bg-[color:var(--accent-primary)] text-[color:var(--text-on-accent)]',
-        'hover:bg-[color:var(--accent-primary-hover)]',
-        FOCUS_RING_CLASS,
-        'disabled:bg-[color:var(--bg-active)] disabled:text-[color:var(--text-subtle)]',
-        'aria-disabled:bg-[color:var(--bg-active)] aria-disabled:text-[color:var(--text-subtle)]',
-        'disabled:hover:bg-[color:var(--bg-active)]',
-        className ?? '',
-      ].join(' ')}
+      className={[ACCENT, ROUND_SIZE[size], ALIGN[align], cursorClass(busy), className ?? ''].join(' ')}
     />
   )
 })

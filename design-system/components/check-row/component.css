@@ -135,7 +135,7 @@
  *
  * Two spellings, and the surface picks by what owns the state:
  *
- *   composite (default) — the row is a `treeitem`/`option` inside a widget
+ *   composite (default) — the row is an `option` inside a widget
  *   that is ONE tab stop, so the box must not be a 401st. It is drawn with the
  *   checkbox component's own box and marks, `aria-hidden`, and the row's
  *   `aria-checked` is the announced state.
@@ -246,50 +246,8 @@
   outline-offset: calc(-1 * var(--sem-focus-ring-offset));
 }
 
-/* ── Tree ────────────────────────────────────────────────────────────────
- * The File Explorer's shape: a disclosure chevron in a reserved slot ahead of
- * the box, and a depth indent.
- *
- * The indent is a UNITLESS depth, not a pixel value: `--ds-check-row-depth: 2`
- * multiplies one `space.lg` step, so the tree cannot drift off the scale one
- * level at a time, and a surface that wants a tighter tree changes one step
- * rather than every row.
- *
- * The chevron is decoration. Expansion is `aria-expanded` on the row itself,
- * which is what a `treeitem` announces; a second control inside the row would
- * be a second tab stop per level. */
-.ds-check-row--tree {
-  padding-left: calc(var(--sem-space-sm) + var(--sem-space-lg) * var(--ds-check-row-depth, 0));
-}
-
-.ds-check-row-twisty {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--sem-icon-size-xs);
-  height: var(--sem-icon-size-xs);
-  color: var(--sem-color-text-subtle);
-  transition: transform var(--sem-motion-duration-fast) var(--sem-motion-ease-standard);
-}
-
-.ds-check-row-twisty svg {
-  width: var(--sem-icon-size-xs);
-  height: var(--sem-icon-size-xs);
-}
-
-.ds-check-row[aria-expanded='true'] .ds-check-row-twisty {
-  transform: rotate(90deg);
-}
-
-/* A leaf keeps the slot and drops the mark: without the reservation every leaf
- * row's glyph sits one chevron to the left of its parent's. */
-.ds-check-row-twisty--leaf {
-  visibility: hidden;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .ds-check-row,
-  .ds-check-row-twisty {
+  .ds-check-row {
     transition: none;
   }
 }

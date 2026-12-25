@@ -1,10 +1,10 @@
 import React, { useCallback, useRef, useState, type JSX } from 'react'
 
 import { FilterGlyph } from './CommonGlyphs'
-import { MenuFlyoutItem, MenuItem } from './ContextMenu'
+import { MenuFlyoutItem, MenuItem, menuItemsOf, roveMenuFocus } from './ContextMenu'
 import { Popover } from './Popover'
 import type { SelectItem } from './Select'
-import { MENU_DIVIDER_CLASS, MENU_GROUP_LABEL_CLASS, MENU_ITEM_CLASS, MENU_LIST_CLASS } from './menuClasses'
+import { MENU_DIVIDER_CLASS, MENU_GROUP_LABEL_CLASS, MENU_LIST_CLASS } from './menuClasses'
 import { FOCUS_RING_CLASS } from './tokens'
 import { copy } from '../../../../shared/copy'
 
@@ -88,16 +88,6 @@ type FilterMenuProps = {
 
 const TRIGGER_BOX = { sm: 'h-6 w-6', md: 'size-control-sm' } as const
 
-// The rows that the arrow keys rove across: the options, and the rows that
-// open a flyout. A flyout's own options are its surface's to rove, not these.
-const OPTION_SELECTOR = '[data-filter-option="true"], [aria-haspopup="menu"]'
-
-function optionsOf(surface: HTMLElement): HTMLButtonElement[] {
-  return Array.from(surface.querySelectorAll<HTMLButtonElement>(OPTION_SELECTOR)).filter(
-    (node) => node.closest('[role="menu"]') === surface,
-  )
-}
-
 function isFlyout(item: FilterMenuOption | FilterMenuFlyout): item is FilterMenuFlyout {
   return 'kind' in item && item.kind === 'flyout'
 }
@@ -111,38 +101,14 @@ export function FilterMenu({ ariaLabel, groups, className, size = 'sm' }: Filter
   // keyboard-operable from its current state.
   const focusSelected = useCallback((surface: HTMLElement) => {
     surfaceRef.current = surface
-    const checked =
-      surface.querySelector<HTMLButtonElement>('[data-filter-option="true"][data-selected="true"]') ??
-      surface.querySelector<HTMLButtonElement>('[data-selected-flyout="true"] [aria-haspopup="menu"]')
-    const target = checked ?? optionsOf(surface)[0]
+    const checked = surface.querySelector<HTMLButtonElement>(
+      '[data-selected="true"], [data-selected-flyout="true"] [aria-haspopup="menu"]',
+    )
+    const target = checked ?? menuItemsOf(surface)[0]
     target?.focus()
   }, [])
 
-  const focusByOffset = (current: HTMLElement, offset: 1 | -1) => {
-    const surface = surfaceRef.current
-    if (!surface) return
-    const nodes = optionsOf(surface)
-    const idx = nodes.indexOf(current as HTMLButtonElement)
-    if (idx < 0 || nodes.length === 0) return
-    nodes[(idx + offset + nodes.length) % nodes.length]?.focus()
-  }
-
-  const onOptionKey = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      focusByOffset(event.currentTarget, 1)
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      focusByOffset(event.currentTarget, -1)
-    } else if (event.key === 'Home') {
-      event.preventDefault()
-      if (surfaceRef.current) optionsOf(surfaceRef.current)[0]?.focus()
-    } else if (event.key === 'End') {
-      event.preventDefault()
-      const nodes = surfaceRef.current ? optionsOf(surfaceRef.current) : []
-      nodes[nodes.length - 1]?.focus()
-    }
-  }
+  const onOptionKey = (event: React.KeyboardEvent<HTMLButtonElement>) => roveMenuFocus(event, surfaceRef.current)
 
   const active = groups.some(groupActive)
 
@@ -263,31 +229,18 @@ function FilterGroup({
         }
         const selected = item.value === current
         return (
-          <button
+          <MenuItem
             key={item.value}
-            type="button"
-            role="menuitemradio"
-            aria-checked={selected}
-            data-filter-option="true"
+            checked={selected}
+            selection="one-of"
             data-selected={selected || undefined}
-            // The checked option is the group's tab stop (radiogroup roving);
-            // Arrow/Home/End move within the surface, Enter/Space select.
-            tabIndex={selected ? 0 : -1}
+            icon={<OptionTick ticked={selected} />}
+            hint={item.hint}
             onKeyDown={onOptionKey}
             onClick={() => onSelect(item.value)}
-            className={[
-              MENU_ITEM_CLASS,
-              selected
-                ? 'text-[color:var(--text-strong)]'
-                : 'text-[color:var(--text-default)] hover:text-[color:var(--text-strong)]',
-            ].join(' ')}
           >
-            <OptionTick ticked={selected} />
-            <span className="min-w-0 flex-1 truncate">{item.label}</span>
-            {item.hint ? (
-              <span className="shrink-0 text-micro text-[color:var(--text-disabled)] font-mono">{item.hint}</span>
-            ) : null}
-          </button>
+            {item.label}
+          </MenuItem>
         )
       })}
     </div>
@@ -308,27 +261,15 @@ function FilterChecks({
     <div role="group" aria-label={group.label} className={`py-1 ${divider && !labelHidden ? 'mt-1.5' : ''}`}>
       <GroupStart label={group.label} labelHidden={labelHidden} divider={divider} />
       {group.items.map((item) => (
-        <button
+        <MenuItem
           key={item.value}
-          type="button"
-          role="menuitemcheckbox"
-          aria-checked={item.checked}
-          data-filter-option="true"
-          // Each box is its own choice, so none is the group's tab stop:
-          // Arrow/Home/End move within the surface, Enter/Space tick or untick.
-          tabIndex={-1}
+          checked={item.checked}
+          icon={<OptionTick ticked={item.checked} />}
           onKeyDown={onOptionKey}
           onClick={() => group.onToggle(item.value)}
-          className={[
-            MENU_ITEM_CLASS,
-            item.checked
-              ? 'text-[color:var(--text-strong)]'
-              : 'text-[color:var(--text-default)] hover:text-[color:var(--text-strong)]',
-          ].join(' ')}
         >
-          <OptionTick ticked={item.checked} />
-          <span className="min-w-0 flex-1 truncate">{item.label}</span>
-        </button>
+          {item.label}
+        </MenuItem>
       ))}
     </div>
   )

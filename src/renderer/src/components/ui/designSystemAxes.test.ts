@@ -483,20 +483,18 @@ test('designSystemAxes', async () => {
       /OVERLAY_SURFACE_CLASS[\s\S]*shadow-\[var\(--shadow-popover\)\]/,
       'the shared overlay chrome takes its elevation from the popover token',
     )
-    for (const file of ['Popover.tsx', 'ContextMenu.tsx']) {
+    for (const file of ['Popover.tsx', 'PointerPopover.tsx', 'ContextMenu.tsx']) {
       assert.match(
         code(join(KIT, file)),
         /OVERLAY_SURFACE_CLASS|MENU_SURFACE_CLASS/,
         `${file} draws the shared overlay chrome rather than a copy of it`,
       )
     }
-    for (const file of ['PointerPopover.tsx', 'CursorErrorPopover.tsx']) {
-      assert.match(
-        code(join(KIT, file)),
-        /shadow-\[var\(--shadow-popover\)\]/,
-        `${file} takes its elevation from the popover token, which is defined per theme`,
-      )
-    }
+    assert.match(
+      code(join(KIT, 'CursorErrorPopover.tsx')),
+      /shadow-\[var\(--shadow-popover\)\]/,
+      'CursorErrorPopover.tsx takes its elevation from the popover token, which is defined per theme',
+    )
     // The skill picker used to be on that list: its type-ahead drew its own
     // `absolute` shell. Since 2026-09-08 it rides `Popover`, so the elevation
     // reaches it through the shell and spelling the token here again would be

@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { OverlaySurfaceContext } from './overlaySurface'
 import { useClampedMenuPosition } from './ContextMenu'
 import { pointerLandedInPopoverWithin, popoverOpenWithin } from './Popover'
+import { OVERLAY_CHROME_CLASS, OVERLAY_SURFACE_CLASS } from './tokens'
 
 type PointerPopoverProps = {
   /** Viewport x of the open point (e.g. `event.clientX` or a button corner). */
@@ -151,19 +152,18 @@ export function PointerPopover({
       onDoubleClick={(event) => event.stopPropagation()}
       onMouseDown={(event) => event.stopPropagation()}
       onContextMenu={(event) => event.stopPropagation()}
-      onKeyDown={(event) => event.stopPropagation()}
+      // Escape passes: stopping it here would also stop the native event at
+      // React's root, before the document listeners that close this surface, or
+      // a menu opened from it, could hear it.
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') event.stopPropagation()
+      }}
       // The menu tier (`--z-menu`) keeps it above the popover layer, matching ContextMenu.
       style={{ position: 'fixed', left: pos.left, top: pos.top, zIndex: 'var(--z-menu)' }}
       className={[
-        // Clickable over a window-drag region; see OVERLAY_SURFACE_CLASS.
-        'app-no-drag rounded-md border border-[color:var(--border-strong)]',
-        // design-tokens-allow: canonical popover elevation shared by anchored app-shell surfaces (matches Popover)
-        // One ground per surface, written as one class each: `surface-glass`
-        // sets `background` and the raised arm sets `background-color`, so
-        // spelling both would leave which one wins to stylesheet order.
-        material === 'glass'
-          ? 'surface-glass shadow-[var(--shadow-popover)]'
-          : 'bg-[color:var(--bg-surface-raised)] shadow-[var(--shadow-popover)]',
+        // One ground per surface, as in Popover: stylesheet order would decide
+        // between two.
+        material === 'glass' ? `${OVERLAY_CHROME_CLASS} surface-glass` : OVERLAY_SURFACE_CLASS,
         surfaceClassName ?? '',
       ].join(' ')}
     >

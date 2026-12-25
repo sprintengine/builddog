@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { Badge, type MarkBadge } from './Badge'
+import { ChevronDownGlyph } from './CommonGlyphs'
 import { StatusDot } from './StatusDot'
 import { Switch } from './Switch'
 import { FOCUS_RING_CLASS, type StatusTone } from './tokens'
@@ -30,12 +30,9 @@ import { copy } from '../../../../shared/copy'
 //  3. **No version placeholder.** `version` absent means nothing is rendered
 //     there. A row that says "unknown" where a version goes has spent a
 //     high-signal slot on the absence of information.
-//  4. **One status idiom per list.** `health` and `badge` are both optional,
-//     and a list picks ONE. A dot on every row in a list where every row is
-//     healthy says nothing while looking like it says something (owner,
-//     2026-09-10: "it didn't tell me which CLIs were needing an update"); a
-//     badge marks the few rows that want the person, and is the number that
-//     says how much.
+//  4. **Health is for a list where it varies.** A mark on every row in a list
+//     where every row is healthy says nothing while looking like it says
+//     something (owner, 2026-09-10), so such a list omits `health`.
 //
 // The row draws no border. Rows separate by 12px vertical padding and the
 // standard hover fill — a box per row in a list of five reads as five panels.
@@ -51,18 +48,13 @@ export type ProviderRowProps = {
    *
    *  Omitted (or null) renders NO dot, which is the right call for a list whose
    *  state line already says the state in words for every row and whose rows are
-   *  overwhelmingly one tone — nine green dots down a column is decoration, and
-   *  it crowds out the badge that does have something to say. */
+   *  overwhelmingly one tone. */
   health?: StatusTone | null
-  /** The kit's corner count, docked on the mark's top-right. Omitted, or a
-   *  count of 0, renders nothing. */
-  badge?: MarkBadge | null
   /**
    * The provider is not present on this machine. Drops the mark by opacity and
    * the name to `--text-muted` (the state line's own ink, and the lowest that
    * still clears AA on this ground and its hover fill in both modes), so a scan
-   * down the list lands on what IS here. A `selected` row keeps the full ink:
-   * `--text-muted` falls under AA on the selected fill. It is not a disabled
+   * down the list lands on what IS here. It is not a disabled
    * state and never the only carrier of the fact: the state line still says
    * "Not installed — no `muse` on PATH", and every control on the row keeps
    * working (an Install button on a recessed row is the whole point).
@@ -91,17 +83,6 @@ export type ProviderRowProps = {
   /** Row-scoped actions (an Install button, a Get button) placed before the
    *  chevron. Keep to one: the row is not a toolbar. */
   actions?: React.ReactNode
-  /** Tier 1 selection, for lists whose row drives a detail pane beside them:
-   *  a neutral `--bg-selected` fill, no border and no accent, per the selection
-   *  tiers in `design-system/patterns/selection.html`. */
-  selected?: boolean
-  /** How a row in such a list BECOMES selected. Supplying it makes the mark and
-   *  text a single button — the `ConnectorRow` pattern — so the detail pane
-   *  opens by keyboard as well as by mouse, and the row's own action button
-   *  stays a separate tab stop rather than being swallowed by it. Ignored when
-   *  the row is disclosable: a row cannot both expand in place and drive a pane
-   *  beside it. */
-  onSelect?: () => void
   /** The per-instance detail revealed by the chevron. */
   children?: React.ReactNode
   /**
@@ -114,7 +95,6 @@ export type ProviderRowProps = {
   surface?: 'page' | 'card'
   /** `li` when the row is a child of a list card's `<ul>`. */
   as?: 'div' | 'li'
-  className?: string
 }
 
 /** Mono span for an identifier inside a state line — a path, an account, a
@@ -126,52 +106,22 @@ export function ProviderStateId({ children }: { children: React.ReactNode }) {
 
 // The dot's keyline: a 2px ring in whatever fill sits behind the row, so the dot
 // reads as its own object on top of the brand mark instead of a stain on it. A
-// static surface-coloured ring would halo once the row takes its hover or
-// selected fill, so all three states are named.
+// static surface-coloured ring would halo once the row takes its hover fill, so
+// both states are named.
 // design-tokens-allow: zero-blur 2px ring, not a glow — the no-glow-shadow rule targets non-zero blur radii on CTAs.
 const DOT_KEYLINE_RESTING = 'shadow-[0_0_0_2px_var(--bg-surface)]'
 // design-tokens-allow: same zero-blur keyline, on the list card's raised ground.
 const DOT_KEYLINE_RESTING_CARD = 'shadow-[0_0_0_2px_var(--bg-surface-raised)]'
-// design-tokens-allow: same zero-blur keyline, tracking the selected fill.
-const DOT_KEYLINE_SELECTED = 'shadow-[0_0_0_2px_var(--bg-selected)]'
 // design-tokens-allow: same zero-blur keyline, tracking the hover fill.
 const DOT_KEYLINE_HOVER = 'group-hover:shadow-[0_0_0_2px_var(--bg-hover)]'
 // The same grounds as fills, under the glyph: its ring is open in the middle.
 const DOT_GROUND_RESTING = 'bg-[color:var(--bg-surface)]'
 const DOT_GROUND_RESTING_CARD = 'bg-[color:var(--bg-surface-raised)]'
-const DOT_GROUND_SELECTED = 'bg-[color:var(--bg-selected)]'
 const DOT_GROUND_HOVER = 'group-hover:bg-[color:var(--bg-hover)]'
-
-function DisclosureChevron({ expanded }: { expanded: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      fill="none"
-      aria-hidden="true"
-      // Rotation, not two glyphs: the flip is the same mark turning, so the
-      // eye tracks one object rather than reading a substitution. Duration and
-      // easing come from the shared motion scale; the rotation is the only
-      // thing here that moves, so it is the only thing the reduced-motion
-      // guard has to switch off — the state still reads from the angle.
-      className={`size-icon-xs transition-transform duration-[var(--motion-fast)] ease-[var(--motion-ease)] motion-reduce:transition-none ${
-        expanded ? 'rotate-180' : ''
-      }`}
-    >
-      <path
-        d="M4.5 6.5L8 10L11.5 6.5"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
 
 export function ProviderRow({
   icon,
   health,
-  badge,
   recessed = false,
   name,
   version,
@@ -181,17 +131,13 @@ export function ProviderRow({
   expanded = false,
   onExpandedChange,
   actions,
-  selected = false,
-  onSelect,
   children,
   surface = 'page',
   as: Host = 'div',
-  className,
 }: ProviderRowProps) {
   const detailId = `${React.useId()}-detail`
   const inCard = surface === 'card'
   const disclosable = Boolean(onExpandedChange && children)
-  const selectable = Boolean(onSelect) && !disclosable
   const switchable = typeof enabled === 'boolean' && Boolean(onEnabledChange)
   const open = disclosable && expanded
 
@@ -199,110 +145,12 @@ export function ProviderRow({
     onExpandedChange?.(!expanded)
   }, [expanded, onExpandedChange])
 
-  // The mark and the text: one unit, because whichever way a row is driven they
-  // are driven together — the chevron's click target, the selection button's
-  // face, or neither.
-  const face = (
-    <>
-      <span
-        className={[
-          'relative mt-px grid size-icon-lg shrink-0 place-items-center',
-          // A brand mark is an image, so its contrast step is opacity rather
-          // than an ink token — the same move the sidebar makes on a row whose
-          // folder is gone. It takes the whole slot, marks included, and that
-          // is fine: a provider that is not here has nothing waiting on it, so
-          // recessed and badged is not a state either axis can produce.
-          recessed ? 'opacity-60' : '',
-        ].join(' ')}
-      >
-        {icon}
-        {/* The health mark, docked on the mark's corner: the tone's status
-            glyph (the app draws no status dots) on a disc of the row's own
-            ground, so the brand mark does not show through its ring.
-            Decorative: the state line carries the meaning, so the colour is
-            never the only thing saying it. Absent `health`, the row draws
-            none — see rule 4. */}
-        {health ? (
-          <span
-            aria-hidden="true"
-            data-health={health}
-            className={[
-              'absolute -left-1 -top-1 flex size-2.5 items-center justify-center rounded-full',
-              // Tracks the fill the face will actually take. A face that no
-              // longer paints a hover fill must not ring its dot in the hover
-              // colour either, or the keyline halos on a surface-coloured row.
-              disclosable || selectable ? `${DOT_KEYLINE_HOVER} ${DOT_GROUND_HOVER}` : '',
-              selected ? DOT_KEYLINE_SELECTED : inCard ? DOT_KEYLINE_RESTING_CARD : DOT_KEYLINE_RESTING,
-              selected ? DOT_GROUND_SELECTED : inCard ? DOT_GROUND_RESTING_CARD : DOT_GROUND_RESTING,
-            ].join(' ')}
-          >
-            <StatusDot tone={health} size={10} />
-          </span>
-        ) : null}
-        {/* The corner count, on the opposite corner from the dot so a surface
-            that somehow wants both still reads as two marks rather than one
-            smudge. Its ring is `--bg-surface`, the ground these lists sit on —
-            the primitive assumes the app ground, which is a different colour
-            here (the app rail overrides it the same way for its canvas). */}
-        {badge && badge.count > 0 ? (
-          <Badge
-            corner
-            tone={badge.tone ?? 'accent'}
-            count={badge.count}
-            max={99}
-            ariaLabel={badge.label}
-            className={inCard ? 'border-[color:var(--bg-surface-raised)]' : 'border-[color:var(--bg-surface)]'}
-          />
-        ) : null}
-      </span>
-
-      {/* At least 8rem wide, in the row and in a selectable face: trailing
-          controls that would leave the name and the state line less than that
-          wrap onto a line of their own (see the row below), so the state line
-          never breaks one word to a line. */}
-      <span className="min-w-0 flex-1 basis-32">
-        <span className="flex items-baseline gap-2">
-          {/* Name and version are a baseline PAIR — neither grows, so they
-              stay adjacent instead of the version drifting to the far edge on
-              a row with no trailing controls. Both may truncate; flex shrink
-              is proportional to content, so a `--version` that prints a whole
-              sentence (GNU bash) absorbs nearly all of it and the name
-              survives. The 45% cap is the backstop for the pathological case
-              an uncapped slot got wrong: a one-letter name beside a full
-              sentence of version output. */}
-          <span
-            className={`min-w-0 truncate text-body font-semibold ${
-              recessed && !selected ? 'text-[color:var(--text-muted)]' : 'text-[color:var(--text-strong)]'
-            }`}
-          >
-            {name}
-          </span>
-          {version ? (
-            <span
-              title={version}
-              className="min-w-0 max-w-[45%] truncate font-mono text-micro tabular-nums text-[color:var(--text-subtle)]"
-            >
-              {version}
-            </span>
-          ) : null}
-        </span>
-        <span className="mt-px block text-meta leading-[var(--text-line-default)] text-[color:var(--text-muted)]">
-          {stateLine}
-        </span>
-      </span>
-    </>
-  )
-
   return (
-    <Host className={className ?? ''}>
+    <Host>
       {/* Mouse users get the whole row as the hit target; the chevron is the
           only focusable control for it, so there is exactly one tab stop and
           one aria-expanded per row rather than a row-button wrapping a
-          button. A selectable row spends that one tab stop on its face button
-          instead, and its trailing action keeps its own. The face announces
-          `aria-pressed`, not `aria-expanded`: selection is a toggled state of
-          the row, and "expanded" belongs to the chevron's disclosure only —
-          a reader hearing "expanded" on a face with no pane is being lied to. */}
+          button. */}
       <div
         {...(disclosable ? { onClick: toggleExpanded } : {})}
         className={[
@@ -324,23 +172,78 @@ export function ProviderRow({
           // system a row that lights up says "you can act on me" — a marketplace
           // row whose only control is its Get button, or an onboarding row with
           // nothing behind a chevron, must not make that promise.
-          disclosable || selectable ? 'cursor-pointer hover:bg-[color:var(--bg-hover)]' : '',
-          selected ? 'bg-[color:var(--bg-selected)]' : '',
+          disclosable ? 'cursor-pointer hover:bg-[color:var(--bg-hover)]' : '',
         ].join(' ')}
       >
-        {selectable ? (
-          <button
-            type="button"
-            onClick={onSelect}
-            aria-pressed={selected}
-            aria-label={copy.ui.providerRow.showDetailsFor(name)}
-            className={`flex min-w-0 flex-1 basis-40 items-start gap-3 rounded-[var(--radius-xs)] text-left ${FOCUS_RING_CLASS}`}
-          >
-            {face}
-          </button>
-        ) : (
-          face
-        )}
+        <span
+          className={[
+            'relative mt-px grid size-icon-lg shrink-0 place-items-center',
+            // A brand mark is an image, so its contrast step is opacity rather
+            // than an ink token — the same move the sidebar makes on a row whose
+            // folder is gone.
+            recessed ? 'opacity-60' : '',
+          ].join(' ')}
+        >
+          {icon}
+          {/* The health mark, docked on the mark's corner: the tone's status
+              glyph (the app draws no status dots) on a disc of the row's own
+              ground, so the brand mark does not show through its ring.
+              Decorative: the state line carries the meaning, so the colour is
+              never the only thing saying it. Absent `health`, the row draws
+              none — see rule 4. */}
+          {health ? (
+            <span
+              aria-hidden="true"
+              data-health={health}
+              className={[
+                'absolute -left-1 -top-1 flex size-2.5 items-center justify-center rounded-full',
+                // Tracks the fill the face will actually take. A face that no
+                // longer paints a hover fill must not ring its dot in the hover
+                // colour either, or the keyline halos on a surface-coloured row.
+                disclosable ? `${DOT_KEYLINE_HOVER} ${DOT_GROUND_HOVER}` : '',
+                inCard ? DOT_KEYLINE_RESTING_CARD : DOT_KEYLINE_RESTING,
+                inCard ? DOT_GROUND_RESTING_CARD : DOT_GROUND_RESTING,
+              ].join(' ')}
+            >
+              <StatusDot tone={health} size={10} />
+            </span>
+          ) : null}
+        </span>
+
+        {/* At least 8rem wide: trailing
+            controls that would leave the name and the state line less than that
+            wrap onto a line of their own (see the row below), so the state line
+            never breaks one word to a line. */}
+        <span className="min-w-0 flex-1 basis-32">
+          <span className="flex items-baseline gap-2">
+            {/* Name and version are a baseline PAIR — neither grows, so they
+                stay adjacent instead of the version drifting to the far edge on
+                a row with no trailing controls. Both may truncate; flex shrink
+                is proportional to content, so a `--version` that prints a whole
+                sentence (GNU bash) absorbs nearly all of it and the name
+                survives. The 45% cap is the backstop for the pathological case
+                an uncapped slot got wrong: a one-letter name beside a full
+                sentence of version output. */}
+            <span
+              className={`min-w-0 truncate text-body font-semibold ${
+                recessed ? 'text-[color:var(--text-muted)]' : 'text-[color:var(--text-strong)]'
+              }`}
+            >
+              {name}
+            </span>
+            {version ? (
+              <span
+                title={version}
+                className="min-w-0 max-w-[45%] truncate font-mono text-micro tabular-nums text-[color:var(--text-subtle)]"
+              >
+                {version}
+              </span>
+            ) : null}
+          </span>
+          <span className="mt-px block text-meta leading-[var(--text-line-default)] text-[color:var(--text-muted)]">
+            {stateLine}
+          </span>
+        </span>
 
         {actions || disclosable || switchable ? (
           <span
@@ -368,7 +271,10 @@ export function ProviderRow({
                 // size are different numbers.
                 className={`interactive grid size-[var(--hit-target-min)] place-items-center rounded-[var(--radius-xs)] text-[color:var(--text-subtle)] hover:text-[color:var(--text-default)] ${FOCUS_RING_CLASS}`}
               >
-                <DisclosureChevron expanded={open} />
+                {/* One mark turning, not two glyphs, so the eye tracks one object. */}
+                <ChevronDownGlyph
+                  className={`size-icon-xs transition-transform duration-[var(--motion-fast)] ease-[var(--motion-ease)] motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+                />
               </button>
             ) : null}
             {switchable ? (

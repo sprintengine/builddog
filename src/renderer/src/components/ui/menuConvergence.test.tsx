@@ -125,10 +125,7 @@ test('menuConvergence', async () => {
     // scoped to the mount point matches nothing and passes vacuously — which is
     // how TerminalLinkMenu's suite sat green-then-red without anyone noticing.
     const surface = () => document.querySelector('[role="menu"], [role="listbox"]')
-    const firstRow = () =>
-      document.querySelector(
-        '[data-menu-item="true"], [data-overflow-item="true"], [data-filter-option="true"], [role="option"]',
-      )
+    const firstRow = () => document.querySelector('[data-menu-item="true"], [role="option"]')
 
     /** Open a Popover-hosted menu by clicking its trigger. */
     function openTrigger(): void {

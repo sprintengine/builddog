@@ -13,24 +13,25 @@ import React from 'react'
  * re-renders on every streamed token of an open chat.
  */
 export const HiddenFileInput = React.memo(
-  React.forwardRef<HTMLInputElement, { accept?: string; multiple?: boolean; onFiles: (files: File[]) => void }>(
-    function HiddenFileInput({ accept, multiple = true, onFiles }, ref) {
-      return (
-        <input
-          ref={ref}
-          type="file"
-          accept={accept}
-          multiple={multiple}
-          tabIndex={-1}
-          aria-hidden="true"
-          className="hidden"
-          onChange={(event) => {
-            const files = Array.from(event.currentTarget.files ?? [])
-            event.currentTarget.value = ''
-            if (files.length > 0) onFiles(files)
-          }}
-        />
-      )
-    },
-  ),
+  React.forwardRef<HTMLInputElement, { accept?: string; onFiles: (files: File[]) => void }>(function HiddenFileInput(
+    { accept, onFiles },
+    ref,
+  ) {
+    return (
+      <input
+        ref={ref}
+        type="file"
+        accept={accept}
+        multiple
+        tabIndex={-1}
+        aria-hidden="true"
+        className="hidden"
+        onChange={(event) => {
+          const files = Array.from(event.currentTarget.files ?? [])
+          event.currentTarget.value = ''
+          if (files.length > 0) onFiles(files)
+        }}
+      />
+    )
+  }),
 )

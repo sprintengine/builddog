@@ -16,14 +16,12 @@ type KbdChordProps = {
   /** Canonical or user-entered shortcut, e.g. "Primary+K" or "CmdOrCtrl+K". */
   chord?: string
   platform?: KeybindingPlatform
-  /** Visual separator between keys. Defaults to a thin '+' glyph. */
-  separator?: React.ReactNode
   /** Accessible name for the chord, e.g. "Command K". Joined keys when omitted. */
   ariaLabel?: string
   className?: string
 }
 
-export function KbdChord({ keys, chord, platform, separator, ariaLabel, className }: KbdChordProps) {
+export function KbdChord({ keys, chord, platform, ariaLabel, className }: KbdChordProps) {
   const renderedStrokes = chord ? keybindingToKbdKeys(chord, platform) : []
   const displayStrokes = renderedStrokes.length > 0 ? renderedStrokes : keys ? [keys] : []
   // `Shift Shift` is one gesture (a double tap), not a stroke followed by
@@ -33,7 +31,7 @@ export function KbdChord({ keys, chord, platform, separator, ariaLabel, classNam
     ariaLabel ??
     displayStrokes.map((stroke) => stroke.join(' ')).join(tapChord ? ' ' : ` ${copy.ui.kbdChord.thenWord} `)
   // Mac glyphs sit together ("⌘ K", no plus), as the menu bar draws them.
-  const sep = separator ?? (platform === 'darwin' ? null : '+')
+  const sep = platform === 'darwin' ? null : '+'
   return (
     <span role="img" aria-label={label} className={['inline-flex items-center gap-1', className ?? ''].join(' ')}>
       {displayStrokes.map((stroke, strokeIndex) => (

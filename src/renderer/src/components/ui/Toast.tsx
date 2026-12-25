@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import CliIcon from '../CliIcon'
 import { GhostButton, PrimaryButton } from './Buttons'
+import { CloseGlyph } from './CommonGlyphs'
 import { Spinner } from './Spinner'
 import { StatusDot } from './StatusDot'
 import type { Tone } from './tokens'
@@ -216,9 +217,7 @@ export function Toast({
             'focus-visible:focus-ring',
           ].join(' ')}
         >
-          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-            <path d="M2 2L8 8M8 2L2 8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-          </svg>
+          <CloseGlyph className="icon-xs" />
         </button>
       ) : null}
     </div>
