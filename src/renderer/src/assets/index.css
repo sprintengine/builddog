@@ -4784,6 +4784,14 @@ body[data-selection-pane-focused]
     animation-timeline: scroll(self inline);
   }
 
+  /* Each fade costs the window time on every frame it draws, seen or not. The
+     chats kept warm behind the one on screen, and a tool whose tab is not on
+     screen, hold hundreds of labels nobody can see, so theirs are off until
+     they are shown. Not `[inert]`: a region can be inert and still in view. */
+  :is([data-layer-state='warm'], [data-pane-collapsed]) .truncate {
+    animation: none;
+  }
+
   /* A mask hides the focus ring, which is drawn outside the box. */
   .truncate:focus-visible {
     animation: none;

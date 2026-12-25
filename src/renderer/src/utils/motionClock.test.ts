@@ -42,7 +42,7 @@ function cssAnimation(
 }
 
 function fakeDocument(animations: Animation[]) {
-  const listeners = new Set<() => void>()
+  const listeners = new Set<(event: { animationName: string }) => void>()
   const doc: MotionDocument & { animations: Animation[]; startAnimation(animation: Animation): void } = {
     animations,
     getAnimations: () => doc.animations,
@@ -53,7 +53,7 @@ function fakeDocument(animations: Animation[]) {
     },
     startAnimation(animation) {
       doc.animations = [...doc.animations, animation]
-      for (const listener of listeners) listener()
+      for (const listener of listeners) listener(animation as CSSAnimation)
     },
   }
   return doc
@@ -250,10 +250,42 @@ test('a loop that starts later wakes a resting clock and is caught at once', asy
   await settle()
   assert.equal(loop.playState, 'paused')
   assert.equal(timers.running, true)
-  // The loop ends (its element unmounts): the clock rests again.
+  // The loop ends (its element unmounts, which cancels it): the clock rests again.
   doc.animations = []
+  ;(loop as unknown as { playState: string }).playState = 'idle'
   timers.advance(MOTION_TICK_MS)
   assert.equal(timers.running, false)
+  assert.deepEqual(loop.advanced, [], 'a cancelled loop is not written to, which would start it again')
+  clock.dispose()
+})
+
+test('ticks step the loops already found, and only a new loop has the window listed again', async () => {
+  const first = cssAnimation('working-mark-wave')
+  const doc = fakeDocument([first])
+  let lists = 0
+  const getAnimations = doc.getAnimations
+  doc.getAnimations = () => {
+    lists++
+    return getAnimations()
+  }
+  const timers = fakeTimers()
+  const clock = createMotionClock(doc, fakeActivity(ACTIVE), timers)
+  await settle()
+  assert.equal(lists, 1)
+  for (let tick = 0; tick < 8; tick++) timers.advance(MOTION_TICK_MS)
+  assert.equal(lists, 1, 'a tick lists nothing')
+  // A list of cut labels mounts, each with its fade.
+  for (let label = 0; label < 5; label++) doc.startAnimation(cssAnimation('truncate-fade', { iterations: 1 }))
+  await settle()
+  assert.equal(lists, 1, 'a label fade is not a loop, so it is no reason to look')
+  const second = cssAnimation('ds-spinner-rotate')
+  doc.startAnimation(second)
+  await settle()
+  assert.equal(lists, 2)
+  assert.equal(second.playState, 'paused', 'a loop that starts mid-run is caught at once')
+  timers.advance(MOTION_TICK_MS)
+  assert.deepEqual(second.advanced, [MOTION_TICK_MS])
+  assert.equal(first.advanced.length, 9)
   clock.dispose()
 })
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Tooltip, type TooltipChildProps } from './Tooltip'
 
 type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right'
@@ -41,13 +41,21 @@ type TruncatedTextProps = {
   marquee?: boolean
 }
 
-function motionReduced(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
+// One query for every label: each asks on every render.
+let reducedMotion: { from: typeof window.matchMedia; query: MediaQueryList } | null = null
+function reducedMotionQuery(): MediaQueryList | null {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return null
+  if (reducedMotion?.from !== window.matchMedia) {
+    reducedMotion = { from: window.matchMedia, query: window.matchMedia('(prefers-reduced-motion: reduce)') }
+  }
+  return reducedMotion.query
 }
+function watchReducedMotion(changed: () => void): () => void {
+  const query = reducedMotionQuery()
+  query?.addEventListener?.('change', changed)
+  return () => query?.removeEventListener?.('change', changed)
+}
+const motionReduced = (): boolean => reducedMotionQuery()?.matches ?? false
 
 // Text that is cut where its box ends (fading out there, see `.truncate` in
 // assets/index.css) and surfaces the full string in a tooltip ONLY
@@ -55,7 +63,9 @@ function motionReduced(): boolean {
 // tooltip. Single-line (default) injects `truncate` and measures width;
 // `multiline` defers to the caller's `line-clamp-N` class and measures height.
 // Either way it re-checks on resize (the container, the element, and the
-// window). Use anywhere a label or description sits in a constrained box and
+// window). Text that slides instead of having a tooltip is not measured at all:
+// lists mount hundreds of these, and measuring them took most of the mount.
+// Use anywhere a label or description sits in a constrained box and
 // can show "…".
 export function TruncatedText({
   text,
@@ -68,8 +78,14 @@ export function TruncatedText({
 }: TruncatedTextProps) {
   const ref = useRef<HTMLElement | null>(null)
   const [overflowing, setOverflowing] = useState(false)
+  // A single cut line slides under a resting pointer and shows the rest of
+  // itself (utils/truncateMarquee), so a tooltip over it would say the same
+  // words a second time, on top of the row above. The tooltip is for where
+  // nothing slides: a clamped paragraph, and a person who asked for less motion.
+  const slides = !useSyncExternalStore(watchReducedMotion, motionReduced, motionReduced) && !multiline
 
   useEffect(() => {
+    if (slides) return
     const el = ref.current
     if (!el) return
     const check = () => {
@@ -97,7 +113,7 @@ export function TruncatedText({
     // observer must re-attach to the NEW host node, or it silently watches the
     // detached one and never fires again. setOverflowing with an unchanged value
     // schedules no re-render, so this cannot loop.
-  }, [text, multiline, overflowing])
+  }, [text, multiline, slides, overflowing])
 
   const element = React.createElement(as, {
     ref,
@@ -109,12 +125,7 @@ export function TruncatedText({
     children: text,
   }) as React.ReactElement<TooltipChildProps>
 
-  if (!overflowing) return element
-  // A single cut line slides under a resting pointer and shows the rest of
-  // itself (utils/truncateMarquee), so a tooltip over it would say the same
-  // words a second time, on top of the row above. The tooltip stays where
-  // nothing slides: a clamped paragraph, and a person who asked for less motion.
-  if (!multiline && !motionReduced()) return element
+  if (slides || !overflowing) return element
 
   // `max-w-full` holds the wrapper to the width the bare element had. In a column
   // that centres its children the wrapper would otherwise grow to the text's own

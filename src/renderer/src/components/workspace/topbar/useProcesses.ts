@@ -15,9 +15,11 @@ import { isWindowVisible } from '../../../utils/windowActivity'
 // The programs agents started on this window's machine, and the built-in
 // browser's tabs, for the account menu's Processes: read from the window's
 // Studio (`processes.list`, `browserTabs.list`), whichever machine that is.
-// Nothing pushes these, so they are asked for: every few seconds while the
-// list is on screen, and now and then otherwise, so the account row can say
-// how many were left behind.
+// Nothing pushes these, so they are asked for, and only while they can be read:
+// every few seconds while the list is on screen, and now and then while the
+// menu is open at its first page, whose row says how many were left behind.
+// With the menu closed nothing shows them, and each ask has the machine list
+// all its processes and ports, so it is asked again when the menu opens.
 
 export type ProcessesView = {
   /** The window's Studio serves either list; until then the row is absent. */
@@ -33,8 +35,8 @@ const NONE: ProcessesView = { offered: false, loaded: false, processes: [], tabs
 
 /** How often the list is read while it is open. */
 export const OPEN_POLL_MS = 5_000
-/** How often it is read while closed, for the account row's count. */
-export const CLOSED_POLL_MS = 60_000
+/** How often it is read while the menu is open without it, for the row's count. */
+export const ROW_POLL_MS = 60_000
 
 async function studio(): Promise<StudioClient | null> {
   const api = typeof window === 'undefined' ? null : window.api
@@ -60,7 +62,7 @@ function commandId(): string {
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
 
-export function useProcesses(open: boolean) {
+export function useProcesses({ menuOpen, listShown }: { menuOpen: boolean; listShown: boolean }) {
   const [view, setView] = useState<ProcessesView>(NONE)
   const alive = useRef(true)
   // Asks overlap (a poll in flight when a stop's own ask goes out): only the
@@ -115,18 +117,19 @@ export function useProcesses(open: boolean) {
     })
   }, [])
 
+  const pollMs = listShown ? OPEN_POLL_MS : menuOpen ? ROW_POLL_MS : null
   useEffect(() => {
-    void ask()
-    const timer = setInterval(
-      () => {
-        // A window nobody can see asks nothing.
-        if (!isWindowVisible()) return
-        void ask()
-      },
-      open ? OPEN_POLL_MS : CLOSED_POLL_MS,
-    )
+    // Asked once with the menu still closed, so that the row is there, with a
+    // count, the first time the menu opens.
+    if (pollMs !== null || asked.current === 0) void ask()
+    if (pollMs === null) return
+    const timer = setInterval(() => {
+      // A window nobody can see asks nothing.
+      if (!isWindowVisible()) return
+      void ask()
+    }, pollMs)
     return () => clearInterval(timer)
-  }, [ask, open])
+  }, [ask, pollMs])
 
   // A Studio that came back (or another one, after a reconnect) is asked again.
   useEffect(() => {
