@@ -375,6 +375,33 @@ try {
     await phone.context().close()
   })
 
+  await step("at a phone's width a sidebar opened while the app is still starting stays open", async () => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 780 }, isMobile: true })
+    const phone = await context.newPage()
+    // Pressed the moment the button is there, before New chat opens by itself.
+    await phone.addInitScript(() => {
+      const press = () => {
+        const toggle = [...document.querySelectorAll('button')].find(
+          (button) => /sidebar/iu.test(button.getAttribute('aria-label') ?? '') && button.offsetParent,
+        )
+        if (!toggle) return
+        observer.disconnect()
+        window.smokePressedBeforeNewChat = !document.querySelector('textarea, [contenteditable="true"]')
+        toggle.click()
+      }
+      const observer = new MutationObserver(press)
+      observer.observe(document, { subtree: true, childList: true, attributes: true })
+    })
+    await phone.goto(pairingLink())
+    await phone.waitForURL(`${origin}/`, { timeout: 15_000 })
+    await phone.locator('textarea, [contenteditable="true"]').first().waitFor({ state: 'attached', timeout: 15_000 })
+    assert.equal(await phone.evaluate(() => window.smokePressedBeforeNewChat), true, 'the press came first')
+    // Two frames, so that whatever New chat's opening does to the layout is drawn.
+    await phone.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    assert.equal(await phone.locator('aside[aria-label="Workspaces"]').isVisible(), true, 'the sidebar is still open')
+    await context.close()
+  })
+
   await step('a bundle replaced under an open tab makes it offer a reload', async () => {
     const index = join(webRoot, 'index.html')
     const html = readFileSync(index, 'utf8')
