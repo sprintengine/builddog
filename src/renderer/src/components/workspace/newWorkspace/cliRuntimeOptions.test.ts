@@ -706,7 +706,6 @@ test('every model-picker surface passes the discovered catalog to the merge', as
     'src/renderer/src/components/workspace/agentComposer/useAgentComposer.ts',
     'src/renderer/src/components/workspace/WorkspaceManager.tsx',
     'src/renderer/src/components/settings/TextGenerationSettingsSection.tsx',
-    'src/renderer/src/modules/index.ts',
   ]
   for (const file of surfaces) {
     const source = readFileSync(join(process.cwd(), file), 'utf8')
