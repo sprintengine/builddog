@@ -10,7 +10,7 @@ import type { RendererHost } from '../../../modules/renderer-host'
 import { windowStudioClient } from '../../../studio/windowStudioClient'
 import { quoteInChat, showInChat } from '../../panels/agentChat/chatDelivery'
 import { useOptionalConfirmDialog } from '../../ui/ConfirmDialog'
-import { createExtensionOpener, type ExtensionOpener } from '../extensionOpener'
+import { createExtensionOpener, openWebThrough, type ExtensionOpener } from '../extensionOpener'
 import { doorRowToRestore } from '../../../../../../packages/surface-reader/src/session'
 import {
   createMergedDoorSession,
@@ -22,7 +22,7 @@ import { useDoorServers, type DoorServer } from '../../../modules/door-servers'
 import { ownServerName } from '../../../modules/joined-frame-doors'
 import { holdEnvironmentStudio, WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
 import { createSurfacePanelSession, type SurfacePanelSession } from './surfacePanelSession'
-import { SurfacePanelView } from './SurfacePanelView'
+import { SurfaceMessage, SurfacePanelView } from './SurfacePanelView'
 
 // A door with `"ui": "surface"`: BuildDog draws it full window from the layout
 // and data that the extension's worker sends, with the renderer that draws a
@@ -99,9 +99,7 @@ export function SurfaceDoorPane({
       extensionKey,
       extensionName: extensionName ?? extensionKey,
       dialog: () => dialogsRef.current,
-      openWeb: async (url) =>
-        host ? (await host.openExternal(url)).ok : ((await window.api?.openExternal?.(url))?.ok ?? false),
-      openMail: (url) => void window.open(url, '_blank', 'noopener,noreferrer'),
+      openWeb: openWebThrough(host),
       signal: closing.signal,
     })
     const warn = (message: string): void => console.warn(`[extensions] ${extensionKey} door ${doorId}: ${message}`)
@@ -195,7 +193,7 @@ export function SurfaceDoorPane({
   if (failure && !others.length) {
     return (
       <div className="flex h-full items-center justify-center p-[var(--sem-space-lg)]">
-        <p className="max-w-[40ch] text-center text-muted">{failure}</p>
+        <SurfaceMessage>{failure}</SurfaceMessage>
       </div>
     )
   }

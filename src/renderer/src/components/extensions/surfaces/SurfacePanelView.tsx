@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactElement } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 
 import { copy } from '../../../../../shared/copy'
 import { OutlineButton } from '../../ui/Buttons'
@@ -33,6 +41,11 @@ function useAtLeast(element: HTMLElement | null, width: number): boolean {
     return () => observer.disconnect()
   }, [element, width])
   return wide
+}
+
+/** What a surface says in the place of its content, when there is none to draw. */
+export function SurfaceMessage({ children }: { children: ReactNode }): ReactElement {
+  return <p className="max-w-[40ch] text-center text-body text-[color:var(--text-muted)]">{children}</p>
 }
 
 export function SurfacePanelView({
@@ -74,7 +87,7 @@ export function SurfacePanelView({
       >
         {state.unavailable ? (
           <>
-            <p className="max-w-[40ch] text-center text-muted">{state.unavailable}</p>
+            <SurfaceMessage>{state.unavailable}</SurfaceMessage>
             {retry}
           </>
         ) : waited ? (

@@ -1,5 +1,6 @@
 import { copy } from '../../../../shared/copy'
 import { onExtensionRetired } from '../../modules/extension-surfaces'
+import type { RendererHost } from '../../modules/renderer-host'
 import type { ChoiceDialogOptions, DialogChoice } from '../ui/ConfirmDialog'
 
 // How a surface panel opens a web address in the system browser: a Link that
@@ -28,10 +29,20 @@ export type ExtensionOpenerOptions = {
   dialog: () => { choose(options: ChoiceDialogOptions): Promise<DialogChoice> } | null
   /** The system browser, once the person agreed. */
   openWeb: (url: string) => Promise<boolean>
-  /** A mail address. */
-  openMail: (url: string) => void
+  /** A mail address; absent, the window opens it. */
+  openMail?: (url: string) => void
   /** Aborted when the panel closes: a question that is still open is withdrawn. */
   signal: AbortSignal
+}
+
+/**
+ * The system browser, through the extension's host in this window. An
+ * extension that another machine runs has none here, and the window's own link
+ * path opens the address.
+ */
+export function openWebThrough(host: Pick<RendererHost, 'openExternal'> | null | undefined) {
+  return async (url: string): Promise<boolean> =>
+    host ? (await host.openExternal(url)).ok : ((await window.api?.openExternal?.(url))?.ok ?? false)
 }
 
 /** Open `url`, after asking the person when it is a web address. Answers whether it opened. */
@@ -42,7 +53,8 @@ export function createExtensionOpener(options: ExtensionOpenerOptions): Extensio
   return async (url) => {
     if (signal.aborted) return false
     if (/^mailto:/iu.test(url)) {
-      options.openMail(url)
+      if (options.openMail) options.openMail(url)
+      else window.open(url, '_blank', 'noopener,noreferrer')
       return true
     }
     let target: URL

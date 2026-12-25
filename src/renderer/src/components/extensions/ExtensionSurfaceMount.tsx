@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactElement } from 'react'
 
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import { THEME_TOKENS } from '../../../../../packages/extension-sdk/src/index'
 import { desktopExtensionFrameUrl, EXTENSION_FRAME_HOST_PATH_PREFIX } from '../../../../shared/extension-frames'
 import { isBuiltInTheme } from '../../../../shared/app-theme'
@@ -39,7 +40,7 @@ import { giveExtensionFrameFocus, holdExtensionFrameFocusGuard } from '../../mod
 import { attachDoorNavFrame, selectDoorNavRow, setDoorNav } from '../../modules/door-nav'
 import { EmptyState } from '../ui/EmptyState'
 import { useOptionalConfirmDialog } from '../ui/ConfirmDialog'
-import { createExtensionOpener } from './extensionOpener'
+import { createExtensionOpener, openWebThrough } from './extensionOpener'
 import { SurfaceDoorPane } from './surfaces/SurfaceDoorPane'
 import { SurfacePanelPane } from './surfaces/SurfacePanelPane'
 
@@ -273,7 +274,7 @@ function FrameSurfaceMount({
     setFailure(null)
     const fail = (error: unknown) => {
       if (closed) return
-      const message = sanitizeEntryMessage(error instanceof Error ? error.message : String(error), DRAW_FAILED)
+      const message = sanitizeEntryMessage(errorMessage(error), DRAW_FAILED)
       setFailure(message)
       // A custom editor stops waiting on a frame that failed: leaving it, or
       // saving, never hangs on a flush nobody will answer.
@@ -287,11 +288,7 @@ function FrameSurfaceMount({
       extensionKey,
       extensionName: loaded?.extension?.name ?? extensionKey,
       dialog: () => dialogsRef.current,
-      // Another machine's frame has no host here: the window's own link path opens it.
-      openWeb: async (url) =>
-        host ? (await host.openExternal(url)).ok : ((await window.api?.openExternal?.(url))?.ok ?? false),
-      // A frame's `links.open` takes web addresses alone (extension-frame-host.ts), so no mail address reaches here.
-      openMail: () => undefined,
+      openWeb: openWebThrough(host),
       signal: closing.signal,
     })
     // A desktop window stages the document with its shell; a browser tab,
