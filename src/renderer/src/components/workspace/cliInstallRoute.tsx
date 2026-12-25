@@ -17,9 +17,6 @@ import { copy } from '../../../../shared/copy'
 // The view itself is gone since 2026-09-25 (owner ruling) — Settings ▸ Agents is
 // the one list of agent CLIs, per machine — and a card whose `open.surface`
 // still names `agent-clis` lands here too (WorkspaceManager's card runner).
-//
-// A card that needs a CLI says so with `require.cli` and lets the Go picker
-// offer `CliInstallRosterRow`; it does not build a door of its own.
 export const AGENTS_SETTINGS_TAB = 'agents'
 
 function useOpenCliInstall(): () => void {
@@ -89,6 +86,3 @@ export function CliInstallCta() {
     </RowButton>
   )
 }
-
-// The same route as a picker roster row: on a machine with no agent CLI it is
-// the only row a picker can honestly offer.

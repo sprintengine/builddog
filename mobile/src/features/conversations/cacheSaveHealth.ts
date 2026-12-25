@@ -18,14 +18,14 @@ import { copy } from "../../../../src/shared/copy";
 export const CACHE_SAVE_NOTICE =
   copy.phone.conversations.cacheSaveHealth.thisChatCouldNotBe;
 
-export interface CacheSaveHealthLimits {
+interface CacheSaveHealthLimits {
   /** Failed writes in a row before the notice is shown. */
   failures: number;
   /** How long, from the first of them, the writes must have kept failing. */
   sinceMs: number;
 }
 
-export const CACHE_SAVE_LIMITS: CacheSaveHealthLimits = { failures: 3, sinceMs: 5_000 };
+const CACHE_SAVE_LIMITS: CacheSaveHealthLimits = { failures: 3, sinceMs: 5_000 };
 
 export function createCacheSaveHealth(limits: CacheSaveHealthLimits = CACHE_SAVE_LIMITS) {
   let failures = 0;

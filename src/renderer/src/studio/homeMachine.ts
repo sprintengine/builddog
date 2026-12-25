@@ -23,7 +23,7 @@ import {
 export type HomeMachineAnswer = { needsUpdate: true } | { needsUpdate?: undefined; state: HomeMachineState }
 
 /** This window's own desktop, as it is asked. */
-export const OWN_DESKTOP: EnvironmentTarget = { route: WINDOW_STUDIO_ROUTE, name: '' }
+export const OWN_DESKTOP: EnvironmentTarget = { route: WINDOW_STUDIO_ROUTE, name: 'BuildDog' }
 
 const nothing = () => undefined
 

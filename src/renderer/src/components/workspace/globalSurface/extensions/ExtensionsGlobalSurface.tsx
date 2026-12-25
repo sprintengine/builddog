@@ -29,7 +29,12 @@
 import React, { useCallback, useEffect, useMemo, useState, type JSX } from 'react'
 
 import type { McpServerConfig, WorkspaceSkill } from '../../../../../../shared/electron-api'
-import { LOCAL_SKILL_SOURCE_ID_PREFIX, type SkillHarness, type SkillSource } from '../../../../../../shared/skills'
+import {
+  LOCAL_SKILL_SOURCE_ID_PREFIX,
+  type ScanResult,
+  type SkillHarness,
+  type SkillSource,
+} from '../../../../../../shared/skills'
 import { SKILL_PACK_HARNESSES } from '../../../../../../shared/skill-harnesses'
 import type { AgentComposerConnector } from '../../agentComposer/useAgentComposer'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
@@ -41,6 +46,7 @@ import { AddSkillSourceModal } from './skills/AddSkillSourceModal'
 import { SkillsCatalogue } from './skills/SkillsCatalogue'
 import { useSkillSources } from './skills/useSkillSources'
 import { landingFromTarget, targetNamesPlace, targetTabId, type CatalogueLanding } from './catalogue/catalogueLanding'
+import type { SourceCatalogueProps } from './catalogue/SourceCatalogue'
 import { CatalogueViewSwitchContext } from './catalogue/catalogueViewSwitch'
 import {
   consumePendingExtensionsSurfaceTarget,
@@ -53,7 +59,6 @@ import {
 import { publishSurfaceView } from '../../surfaceView'
 import { agentSetupApi } from '../../../../studio/agentSetup'
 import { agentSkillsApi } from '../../../../studio/agentSkills'
-import { copy } from '../../../../../../shared/copy'
 
 export default function ExtensionsGlobalSurface(): JSX.Element {
   const activeWorkspaceRoot = useWorkspaceStore((s) => selectActiveWorkspace(s)?.folderPath ?? null)
@@ -203,8 +208,13 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
   // The query is deliberately KEPT: the tab is selected, which is what reads
   // the new source, and a search that was on when the person went and added a
   // source is a search they want the new source's answer to.
+  //
+  // The scan the add returned is taken as it is: a source that was in the list
+  // before (added again, or a built-in one) has a scan here already, which the
+  // refresh keeps.
   const openAddedSource = useCallback(
-    (source: SkillSource) => {
+    (source: SkillSource, scan: ScanResult) => {
+      sources.applySync(source, scan)
       sources.refreshSources()
       setTabId(source.id)
     },
@@ -220,14 +230,7 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
    */
   const addFromFile = useCallback(async (): Promise<void> => {
     setAddError(null)
-    if (typeof agentSkillsApi.skillsAddLocalSource !== 'function') {
-      setAddError(copy.workspace.globalSurface.extensions.extensionsGlobalSurface.addingAFolderNeedsA)
-      return
-    }
-    const defaultPath =
-      typeof agentSkillsApi.ensureDefaultUserSkillsDir === 'function'
-        ? await agentSkillsApi.ensureDefaultUserSkillsDir()
-        : undefined
+    const defaultPath = await agentSkillsApi.ensureDefaultUserSkillsDir()
     const path = await window.api.openDir(defaultPath ? { defaultPath } : undefined)
     if (!path) return
     // No `replace`: a folder already in the list is not an error to report but
@@ -244,7 +247,7 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
       setAddError(result.message)
       return
     }
-    openAddedSource(result.source)
+    openAddedSource(result.source, result.scan)
   }, [openAddedSource, sources.sources])
 
   const add = useMemo(
@@ -254,11 +257,6 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
     }),
     [addFromFile],
   )
-
-  // A tab change and nothing else: the query survives it (see its declaration).
-  const selectTab = useCallback((next: string) => {
-    setTabId(next)
-  }, [])
 
   // The page's Plugins / Skills switch (owner ruling 2026-11-03). A bare view
   // change: the source and the query survive it.
@@ -273,38 +271,31 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
     [view],
   )
 
+  const page: SourceCatalogueProps = {
+    sources,
+    workspaceRoot: activeWorkspaceRoot,
+    activeTabId: tabId,
+    // The query survives a tab change (see its declaration).
+    onSelectTab: setTabId,
+    query,
+    onQueryChange: setQuery,
+    landing,
+    onLanded: landed,
+    add,
+    onSourceAdded: openAddedSource,
+    addNotice: addError,
+    onDismissAddNotice: () => setAddError(null),
+  }
+
   return (
     <CatalogueViewSwitchContext.Provider value={viewSwitch}>
       {view === CATALOGUE_VIEWS.skills ? (
-        <SkillsCatalogue
-          sources={sources}
-          workspaceRoot={activeWorkspaceRoot}
-          activeTabId={tabId}
-          onSelectTab={selectTab}
-          query={query}
-          onQueryChange={setQuery}
-          landing={landing}
-          onLanded={landed}
-          add={add}
-          addNotice={addError}
-          onDismissAddNotice={() => setAddError(null)}
-          onUseSkillInNewAgent={useSkillInNewAgent}
-        />
+        <SkillsCatalogue {...page} onUseSkillInNewAgent={useSkillInNewAgent} />
       ) : (
         <PluginsCatalogue
-          sources={sources}
+          {...page}
           connectors={connectors}
-          workspaceRoot={activeWorkspaceRoot}
           harnesses={harnesses}
-          activeTabId={tabId}
-          onSelectTab={selectTab}
-          query={query}
-          onQueryChange={setQuery}
-          landing={landing}
-          onLanded={landed}
-          add={add}
-          addNotice={addError}
-          onDismissAddNotice={() => setAddError(null)}
           onAddMcpServers={addMcpServers}
           onRemoveMcpServers={removeMcpServers}
           onLaunchConnector={launchConnector}

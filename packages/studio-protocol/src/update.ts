@@ -1,4 +1,11 @@
-import { studioParams, studioParamsRefused, type StudioMethodDefinition, type StudioMethodTable } from './contract.js'
+import { id, record } from './checks.js'
+import {
+  studioNoParams,
+  studioParams,
+  studioParamsRefused,
+  type StudioMethodDefinition,
+  type StudioMethodTable,
+} from './contract.js'
 import type { StudioEnvironment, StudioServerIdentity } from './envelope.js'
 import {
   STUDIO_UPDATE_SESSION_CAPABILITY,
@@ -146,9 +153,6 @@ export const STUDIO_UPDATE_SESSION_METHODS: readonly StudioUpdateMethodName[] = 
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 function version(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1
 }
@@ -261,8 +265,7 @@ const start: StudioMethodDefinition<StudioUpdateMethodMap['update.start']> = {
   mutation: true,
   capability: STUDIO_UPDATE_SESSION_CAPABILITY,
   params: (value) => {
-    if (!(typeof value.commandId === 'string' && value.commandId.length > 0 && value.commandId.length <= 200))
-      return studioParamsRefused('"commandId" names this update request: 1 to 200 characters.')
+    if (!id(value.commandId)) return studioParamsRefused('"commandId" names this update request: 1 to 200 characters.')
     if (value.targetVersion !== undefined && !appVersion(value.targetVersion))
       return studioParamsRefused('"targetVersion" is a version of at most 64 characters.')
     return studioParams({
@@ -279,7 +282,7 @@ export const STUDIO_UPDATE_METHODS: StudioMethodTable<StudioUpdateMethodMap> = {
     scope: null,
     mutation: false,
     capability: STUDIO_UPDATE_SESSION_CAPABILITY,
-    params: () => studioParams({}),
+    params: studioNoParams,
   },
   'update.start': start,
 }

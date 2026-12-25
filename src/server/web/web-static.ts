@@ -1,6 +1,7 @@
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, normalize, relative, sep } from 'node:path'
+import { pipeline } from 'node:stream'
 
 import { webBuildIdOf } from '../../shared/web-client'
 
@@ -147,5 +148,6 @@ export function serveStaticFile(
     response.end()
     return
   }
-  createReadStream(path).pipe(response)
+  // A download that the browser gives up on closes its file.
+  pipeline(createReadStream(path), response, () => undefined)
 }

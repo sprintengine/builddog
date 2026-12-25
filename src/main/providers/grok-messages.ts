@@ -4,9 +4,8 @@
 
 import type { Usage } from '@agentclientprotocol/sdk/unstable'
 import type { AcpToolCall, AcpToolReading } from './acp-tool-calls'
+import { asRecord } from '../../shared/records'
 
-const record = (value: unknown): Record<string, unknown> | null =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
 const count = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
@@ -23,15 +22,15 @@ function resultText(result: Record<string, unknown>): string | undefined {
     case 'Bash':
       return decoded(result.output) ?? text(result.output_for_prompt)
     case 'TaskOutput':
-      return text(record(result.Result)?.output)
+      return text(asRecord(result.Result)?.output)
     case 'ListDir':
-      return text(record(result.Content)?.content)
+      return text(asRecord(result.Content)?.content)
     case 'ReadFile':
-      return text(record(result.FileContent)?.raw_output) ?? text(result.FileNotFound)
+      return text(asRecord(result.FileContent)?.raw_output) ?? text(result.FileNotFound)
     case 'Todo':
-      return text(record(result.TodosUpdated)?.summary_for_prompt)
+      return text(asRecord(result.TodosUpdated)?.summary_for_prompt)
     case 'MCP': {
-      const output = record(result.output)
+      const output = asRecord(result.output)
       return text(output?.OkayOutput) ?? text(output?.Error)
     }
     // Only the ids that Grok follows a monitor by.
@@ -44,7 +43,7 @@ function resultText(result: Record<string, unknown>): string | undefined {
 
 /** An MCP call as every agent's are named, from the one tool that Grok makes them all through. */
 function mcpCall(call: AcpToolCall): Pick<AcpToolReading, 'name' | 'rawInput' | 'role'> | undefined {
-  const input = record(call.rawInput)
+  const input = asRecord(call.rawInput)
   if (input?.variant !== 'UseTool' && call.title !== 'use_tool') return undefined
   const named = text(input?.tool_name)
   const split = named?.indexOf('__') ?? -1
@@ -59,10 +58,10 @@ function mcpCall(call: AcpToolCall): Pick<AcpToolReading, 'name' | 'rawInput' | 
  */
 export function readGrokToolCall(call: AcpToolCall): AcpToolReading {
   const reading: AcpToolReading = { ...call, ...mcpCall(call) }
-  const result = record(call.rawOutput)
+  const result = asRecord(call.rawOutput)
   if (!result || typeof result.type !== 'string') {
     // Before a command runs, its content is only the line that describes it.
-    if (record(call.rawInput)?.variant === 'Bash' && call.status !== 'completed' && call.status !== 'failed')
+    if (asRecord(call.rawInput)?.variant === 'Bash' && call.status !== 'completed' && call.status !== 'failed')
       reading.content = undefined
     return reading
   }
@@ -76,28 +75,28 @@ export function readGrokToolCall(call: AcpToolCall): AcpToolReading {
   const changed = call.content?.some((entry) => entry.type === 'diff')
   if (words !== undefined || changed) reading.rawOutput = words ?? ''
   if (call.status !== 'completed' && call.status !== 'failed') return reading
-  const exitCode = count(result.exit_code) ?? count(record(result.Result)?.exit_code)
+  const exitCode = count(result.exit_code) ?? count(asRecord(result.Result)?.exit_code)
   if (exitCode !== undefined) reading.exitCode = exitCode
   if ((exitCode || result.is_error === true) && call.status === 'completed') reading.status = 'failed'
   return reading
 }
 
 /** The tokens that the conversation takes up, which Grok adds to every update. */
-export const grokContextUsed = (updateMeta: unknown): number | undefined => count(record(updateMeta)?.totalTokens)
+export const grokContextUsed = (updateMeta: unknown): number | undefined => count(asRecord(updateMeta)?.totalTokens)
 
 /** How many tokens a model's context holds, from the model's own row in the handshake. */
 export function grokContextWindow(handshakeModels: unknown, modelId: string | undefined): number | undefined {
-  const state = record(handshakeModels)
+  const state = asRecord(handshakeModels)
   const id = modelId ?? state?.currentModelId
   const row = (Array.isArray(state?.availableModels) ? state.availableModels : []).find(
-    (entry) => record(entry)?.modelId === id,
+    (entry) => asRecord(entry)?.modelId === id,
   )
-  return count(record(record(row)?._meta)?.totalContextTokens) || undefined
+  return count(asRecord(asRecord(row)?._meta)?.totalContextTokens) || undefined
 }
 
 /** What a turn spent, off the answer to its prompt. The tokens read from the cache are counted in the input too. */
 export function grokTurnUsage(resultMeta: unknown): Usage | undefined {
-  const usage = record(record(resultMeta)?.usage)
+  const usage = asRecord(asRecord(resultMeta)?.usage)
   const input = count(usage?.inputTokens)
   const output = count(usage?.outputTokens)
   if (input === undefined || output === undefined) return undefined

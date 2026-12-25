@@ -34,7 +34,7 @@ import {
 } from 'electron'
 
 import { isHiddenPageErrorCode } from '../../../packages/extension-sdk/src/hidden-pages'
-import { EXTENSION_FRAME_SCHEME, extensionFrameHeaderCsp } from '../../shared/extension-frames'
+import { EXTENSION_FRAME_SCHEME } from '../../shared/extension-frames'
 import {
   HIDDEN_PAGE_PORT_CHANNEL,
   HIDDEN_PAGE_START_TIMEOUT_MS,
@@ -43,6 +43,7 @@ import {
   type HiddenPagePortMessage,
 } from '../../shared/hidden-pages'
 import { copy } from '../../shared/copy'
+import { stagedDocumentResponse, type StagedDocuments } from '../extension-frames/staged-documents'
 import { HiddenPageStartError, type HiddenPageTransport } from './hidden-page-host'
 import { createHiddenPageDocuments, createHiddenPagesShell } from './hidden-pages-shell'
 import type { ShellHiddenPages } from '../../server/extensions/hidden-pages/hidden-page-bridge'
@@ -62,28 +63,15 @@ export function isHiddenPageWindow(window: BrowserWindow): boolean {
   return hiddenPageWindows.has(window)
 }
 
-/** The documents the pages load, by hash (hidden-pages-shell.ts keeps them). */
-export type HiddenPageDocumentSource = { get(hash: string): string | undefined }
-
 let pagesSession: Session | null = null
 
 /** The pages' session, made ready the first time that a page starts. */
-function sessionFor(documents: HiddenPageDocumentSource): Session {
+function sessionFor(documents: Pick<StagedDocuments, 'get'>): Session {
   if (pagesSession) return pagesSession
   const made = electronSession.fromPartition(PARTITION, { cache: false })
   made.protocol.handle(EXTENSION_FRAME_SCHEME, (request) => {
     const hash = hiddenPageHashOf(request.url)
-    const html = request.method === 'GET' && hash !== null ? documents.get(hash) : undefined
-    if (html === undefined) return new Response('not_found', { status: 404 })
-    return new Response(html, {
-      status: 200,
-      headers: {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Content-Security-Policy': extensionFrameHeaderCsp(null),
-        'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': 'no-store',
-      },
-    })
+    return stagedDocumentResponse(request.method === 'GET' && hash !== null ? documents.get(hash) : undefined)
   })
   // The policy already keeps the page off the network; this is the same rule
   // said a second time, by the session, for anything that the policy misses.
@@ -127,7 +115,7 @@ export function readHiddenPagePortMessage(data: unknown): HiddenPagePortMessage 
 }
 
 export type HiddenPageWindowDeps = {
-  documents: HiddenPageDocumentSource
+  documents: Pick<StagedDocuments, 'get'>
   log?: (message: string, details?: Record<string, unknown>) => void
 }
 

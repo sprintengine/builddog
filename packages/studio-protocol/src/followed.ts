@@ -1,3 +1,4 @@
+import { COMMAND_ID, id } from './checks.js'
 import {
   studioParams,
   studioParamsRefused as refuse,
@@ -224,14 +225,9 @@ const operating: Held = { scope: 'conversation:operate', mutation: true, capabil
 const creating: Held = { scope: 'conversation:create', mutation: true, capability: STUDIO_CONVERSATIONS_CAPABILITY }
 
 const KEY = '"key" names the conversation: { workspaceId, agentId, workspaceRoot? }.'
-const COMMAND_ID = '"commandId" must be a string of 1 to 200 characters.'
 const WORKSPACE_ID = '"workspaceId" names the chat\'s workspace, as the conversation list gives it.'
 const QUESTION_ID = '"questionId" must be a string of 1 to 200 characters.'
 const SELECTION = '"selection" is { kind: "span" }, { kind: "uncommitted" } or { kind: "commit", hash }.'
-
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
 
 /** A chat by its workspace, whose record its rest and visit clock are. */
 function workspace(value: Record<string, unknown>): StudioParsed<{ workspaceId: string }> {

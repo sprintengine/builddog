@@ -50,6 +50,7 @@ import type {
   ConversationStopSessionInput,
 } from '../shared/conversation-runtime'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 // What an extension's companion sends its agent: the extensions' prompt hooks
 // check it in the runtime, as an extension's input, never a person's.
@@ -364,7 +365,7 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
       .respondToRequest({ sessionId, requestId, approved })
       .catch((error: unknown): ConversationSessionActionResult => ({
         ok: false,
-        message: error instanceof Error ? error.message : String(error),
+        message: errorMessage(error),
       }))
     entry.pendingSend = Promise.all([prior, response])
       .then(() => undefined)
@@ -521,7 +522,7 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
           return sent
         })
         .catch((error) => {
-          settleCollector(collector, { ok: false, message: error instanceof Error ? error.message : String(error) })
+          settleCollector(collector, { ok: false, message: errorMessage(error) })
         })
       entry.pendingSend = sendPromise
       const result = await done.promise
@@ -798,40 +799,14 @@ export function extractJson(text: string): unknown | undefined {
   return undefined
 }
 
-function lastFencedBlock(text: string): string | null {
-  const fence = /```(?:json)?\s*([\s\S]*?)```/gi
-  let match: RegExpExecArray | null
-  let last: string | null = null
-  while ((match = fence.exec(text)) !== null) {
-    const body = match[1]?.trim()
-    if (body) last = body
-  }
-  return last
+function lastFencedBlock(text: string): string | undefined {
+  return [...text.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)].map((match) => match[1]!.trim()).findLast(Boolean)
 }
 
 function outermostJsonSpan(text: string): string | null {
-  const firstBrace = firstIndexOfAny(text, ['{', '['])
-  const lastBrace = lastIndexOfAny(text, ['}', ']'])
-  if (firstBrace < 0 || lastBrace <= firstBrace) return null
-  return text.slice(firstBrace, lastBrace + 1)
-}
-
-function firstIndexOfAny(text: string, chars: string[]): number {
-  let best = -1
-  for (const char of chars) {
-    const index = text.indexOf(char)
-    if (index >= 0 && (best < 0 || index < best)) best = index
-  }
-  return best
-}
-
-function lastIndexOfAny(text: string, chars: string[]): number {
-  let best = -1
-  for (const char of chars) {
-    const index = text.lastIndexOf(char)
-    if (index > best) best = index
-  }
-  return best
+  const start = text.search(/[{[]/)
+  const end = Math.max(text.lastIndexOf('}'), text.lastIndexOf(']'))
+  return start < 0 || end <= start ? null : text.slice(start, end + 1)
 }
 
 // Redact secret-shaped keys from an event payload before it crosses IPC to a

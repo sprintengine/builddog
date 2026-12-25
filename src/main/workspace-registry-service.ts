@@ -34,6 +34,7 @@ import {
   type WorkspaceRegistryFieldStamps,
   type WorkspaceRegistryFile,
   type WorkspaceRegistryRecord,
+  WORKSPACE_REGISTRY_STAMPED_FIELDS,
   type WorkspaceRegistryStampedField,
   type WorkspaceRegistryRemovedEnvironment,
   type WorkspaceRegistryTombstone,
@@ -289,35 +290,13 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
   }
 
   function stampEditedFields(event: WorkspaceSyncEvent): void {
-    const stamp = (workspaceId: WorkspaceId, field: WorkspaceRegistryStampedField, editedAt: number): void => {
-      const record = getRecord(workspaceId)
-      if (record) {
-        record.fieldEditedAt = { ...emptyWorkspaceRegistryFieldStamps(), ...record.fieldEditedAt, [field]: editedAt }
-      }
-    }
-    switch (event.type) {
-      case 'workspace.renamed':
-        stamp(event.payload.workspaceId, 'name', event.payload.editedAt)
-        break
-      case 'workspace.fields_updated':
-        if (event.payload.patch.folderPath !== undefined) {
-          stamp(event.payload.workspaceId, 'folderPath', event.payload.editedAt)
-        }
-        if (event.payload.patch.settledAt !== undefined) {
-          stamp(event.payload.workspaceId, 'settledAt', event.payload.editedAt)
-        }
-        if (event.payload.patch.settledOverride !== undefined) {
-          stamp(event.payload.workspaceId, 'settledOverride', event.payload.editedAt)
-        }
-        if (event.payload.patch.autoSettleEnabled !== undefined) {
-          stamp(event.payload.workspaceId, 'autoSettleEnabled', event.payload.editedAt)
-        }
-        if (event.payload.patch.autoCompactEnabled !== undefined) {
-          stamp(event.payload.workspaceId, 'autoCompactEnabled', event.payload.editedAt)
-        }
-        break
-      default:
-        break
+    const edits = stampedEditsOf(event)
+    const record = edits.length > 0 && 'workspaceId' in event.payload ? getRecord(event.payload.workspaceId) : null
+    if (!record) return
+    record.fieldEditedAt = {
+      ...emptyWorkspaceRegistryFieldStamps(),
+      ...record.fieldEditedAt,
+      ...Object.fromEntries(edits),
     }
   }
 
@@ -394,7 +373,7 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
     // unstamped field reads as never-edited, so the first write wins rather
     // than the read throwing inside main's command path.
     const stamps = record.fieldEditedAt ?? emptyWorkspaceRegistryFieldStamps()
-    for (const [field, editedAt] of stampedFieldsForCommand(command)) {
+    for (const [field, editedAt] of stampedEditsOf(command)) {
       if (!shouldApplyFieldEdit(stamps[field] ?? 0, editedAt)) {
         return {
           ok: false,
@@ -639,25 +618,20 @@ function registryCommandWorkspaceId(command: WorkspaceSyncCommand): WorkspaceId 
   }
 }
 
-function stampedFieldsForCommand(command: WorkspaceSyncCommand): [WorkspaceRegistryStampedField, number][] {
-  switch (command.type) {
+/** The last-write-wins fields that a change edits, and when: what is checked against a stamp is what gets one. */
+function stampedEditsOf(change: WorkspaceSyncCommand | WorkspaceSyncEvent): [WorkspaceRegistryStampedField, number][] {
+  switch (change.type) {
     case 'workspace.rename':
-      return [['name', command.payload.editedAt]]
-    case 'workspace.update_fields': {
-      const fields: [WorkspaceRegistryStampedField, number][] = []
-      if (command.payload.patch.folderPath !== undefined) fields.push(['folderPath', command.payload.editedAt])
-      if (command.payload.patch.settledAt !== undefined) fields.push(['settledAt', command.payload.editedAt])
-      if (command.payload.patch.settledOverride !== undefined) {
-        fields.push(['settledOverride', command.payload.editedAt])
-      }
-      if (command.payload.patch.autoSettleEnabled !== undefined) {
-        fields.push(['autoSettleEnabled', command.payload.editedAt])
-      }
-      if (command.payload.patch.autoCompactEnabled !== undefined) {
-        fields.push(['autoCompactEnabled', command.payload.editedAt])
-      }
-      if (command.payload.patch.snoozedUntil !== undefined) fields.push(['snoozedUntil', command.payload.editedAt])
-      return fields
+    case 'workspace.renamed':
+      return [['name', change.payload.editedAt]]
+    case 'workspace.update_fields':
+    case 'workspace.fields_updated': {
+      const { editedAt } = change.payload
+      const patch: Partial<Record<WorkspaceRegistryStampedField, unknown>> = change.payload.patch
+      return WORKSPACE_REGISTRY_STAMPED_FIELDS.filter((field) => patch[field] !== undefined).map((field) => [
+        field,
+        editedAt,
+      ])
     }
     default:
       return []

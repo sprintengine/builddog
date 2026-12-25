@@ -21,7 +21,6 @@ import type { ChatSearchPlace } from './conversationHistoryProvider'
 export type ChatSearchPlacesInput = {
   /** This window's own chats the palette lists (rail-visible, from its own Studio's list), by id. */
   chats: () => ReadonlyMap<string, Pick<Workspace, 'id' | 'mode' | 'folderPath'>>
-  /** Every record this window keeps, for which of them follows another environment's chat. */
   /** This desktop's records and views, for which layer shows each chat. */
   windows: () => Parameters<typeof environmentChatsNow>[0]
   /** Open another environment's chat as its row does; the id of the chat here that shows it, or null. */

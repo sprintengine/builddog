@@ -1,3 +1,5 @@
+import { dataTransferHasFiles } from './imageFileTransfer'
+
 function isEditableInput(target: EventTarget | null): target is HTMLInputElement | HTMLTextAreaElement {
   if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return false
   if (target.disabled || target.readOnly) return false
@@ -39,12 +41,6 @@ function composerEditable(target: EventTarget | null): HTMLElement | null {
   return editable?.isContentEditable ? editable : null
 }
 
-function clipboardCarriesFiles(data: DataTransfer | null): boolean {
-  if (!data) return false
-  if (Array.from(data.types ?? []).includes('Files')) return true
-  return Array.from(data.items ?? []).some((item) => item.kind === 'file')
-}
-
 export function pasteIntoComposer(editable: HTMLElement, text: string): void {
   const clipboardData = new DataTransfer()
   clipboardData.setData('text/plain', text)
@@ -61,7 +57,7 @@ export function bindElectronClipboardPasteBridge(root: Document = document): () 
     if (composer) {
       // A screenshot is a paste with files and no text, and the composer
       // attaches it itself; a paste that is not stopped here reaches it.
-      if (clipboardCarriesFiles(event.clipboardData) || typeof DataTransfer !== 'function') return
+      if (dataTransferHasFiles(event.clipboardData) || typeof DataTransfer !== 'function') return
       event.preventDefault()
       void window.api
         .clipboardReadText()

@@ -116,7 +116,7 @@ test('neither an agent launch nor a plain terminal inherits the markers', () => 
   const cwd = join(temp, 'workspace')
   mkdirSync(cwd, { recursive: true })
   const launches = [
-    ['claude-code', () => getShellLaunchConfig(cwd, 'sid-agent', false, 'claude-code', undefined, {})],
+    ['claude-code', () => getShellLaunchConfig({ cwd, sessionId: 'sid-agent', cli: 'claude-code' })],
     ['plain terminal', () => getPlainShellLaunchConfig(cwd, 'sid-shell')],
   ] as const
   for (const [label, launch] of launches) {

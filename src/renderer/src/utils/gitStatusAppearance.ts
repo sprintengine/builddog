@@ -12,7 +12,6 @@ type GitScopeStatusInput = {
 } | null
 
 export type GitScopeStatusAppearance = {
-  dotClass: string
   label: string
 }
 
@@ -39,10 +38,9 @@ export function getGitStatusAppearance(status: GitFileStatus | null): GitStatusA
 }
 
 export function getGitScopeStatusAppearance(scope: GitScopeStatusInput): GitScopeStatusAppearance {
-  if (!scope) return { dotClass: 'bg-[color:var(--text-muted)]', label: copy.utils.gitStatusAppearance.unknown }
-  if (scope.missing) return { dotClass: 'bg-[color:var(--tone-error)]', label: copy.utils.gitStatusAppearance.missing }
-  if (scope.prunable)
-    return { dotClass: 'bg-[color:var(--tone-error)]', label: copy.utils.gitStatusAppearance.prunable }
-  if (scope.locked) return { dotClass: 'bg-[color:var(--tone-warn)]', label: copy.utils.gitStatusAppearance.locked }
-  return { dotClass: 'bg-[color:var(--tone-good)]', label: copy.utils.gitStatusAppearance.ready }
+  if (!scope) return { label: copy.utils.gitStatusAppearance.unknown }
+  if (scope.missing) return { label: copy.utils.gitStatusAppearance.missing }
+  if (scope.prunable) return { label: copy.utils.gitStatusAppearance.prunable }
+  if (scope.locked) return { label: copy.utils.gitStatusAppearance.locked }
+  return { label: copy.utils.gitStatusAppearance.ready }
 }

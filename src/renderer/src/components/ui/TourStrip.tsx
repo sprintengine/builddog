@@ -64,7 +64,7 @@ export function TourStrip({
       </span>
       <Pager
         inline
-        inlineNoun={count === 1 ? 'step' : 'steps'}
+        inlineNoun={copy.ui.tourStrip.stepNoun(count)}
         page={count === 0 ? 0 : index + 1}
         pageCount={count}
         rangeLabel={copy.ui.tourStrip.stepOf(index + 1, count)}

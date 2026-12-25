@@ -1,7 +1,7 @@
 // The model's reasoning, one quiet block per stretch of thinking, kept at the
 // point in the turn where it happened.
 
-import { memo, useId, useLayoutEffect, useRef } from 'react'
+import { memo, useId, useLayoutEffect, useRef, type JSX, type UIEvent } from 'react'
 import { RowButton } from '../../ui'
 import { ConversationMarkdown, useConversationLinkContext } from './conversationLinks'
 import { useConversationDisclosure } from './conversationViewState'
@@ -14,6 +14,78 @@ import { copy } from '../../../../../shared/copy'
 // enough to tell one block from the next without opening it; the timeline's
 // working line reads the same preview for the thought it shows.
 export { reasoningPreview }
+
+// The disclosure's row: the thought glyph, what it is, a preview while it is
+// closed, and the chevron. `quiet` is a row at rest between others.
+function ThoughtRow({
+  label,
+  live,
+  open,
+  text,
+  quiet = false,
+  bodyId,
+  onToggle,
+}: {
+  label: string
+  live: boolean
+  open: boolean
+  text: string
+  quiet?: boolean
+  bodyId: string
+  onToggle: () => void
+}): JSX.Element {
+  const preview = open ? '' : reasoningPreview(text)
+  return (
+    <RowButton
+      density="row"
+      className="group/tool-row text-meta"
+      aria-expanded={open}
+      aria-controls={open ? bodyId : undefined}
+      onClick={onToggle}
+    >
+      <span
+        className={`flex shrink-0 ${quiet ? 'text-[color:var(--text-disabled)] group-hover/tool-row:text-[color:var(--text-subtle)]' : 'text-[color:var(--text-subtle)]'}`}
+      >
+        <ThoughtGlyph />
+      </span>
+      <span
+        className={`shrink-0 ${live ? 'chat-shimmer' : ''} ${quiet && !live ? 'text-[color:var(--text-subtle)] group-hover/tool-row:text-[color:var(--text-muted)]' : 'text-[color:var(--text-muted)]'}`}
+      >
+        {label}
+        {live ? (
+          // The shimmer's bright band: a masked copy of the label (index.css).
+          <span className="chat-shimmer__glint" aria-hidden="true">
+            <span className="chat-shimmer__band" data-text={label} />
+          </span>
+        ) : null}
+      </span>
+      {preview ? (
+        <span className="min-w-0 truncate text-[color:var(--text-disabled)] group-hover/tool-row:text-[color:var(--text-subtle)]">
+          {preview}
+        </span>
+      ) : null}
+      <ChevronRightGlyph
+        className={`icon-xs ml-auto shrink-0 text-[color:var(--text-disabled)] transition-transform group-hover/tool-row:text-[color:var(--text-subtle)] ${open ? 'rotate-90' : ''}`}
+      />
+    </RowButton>
+  )
+}
+
+// A body that, while the text is live, follows its newest words down until the
+// person scrolls up to read, and again once they are back at the end. One
+// opened afresh starts at the newest text.
+function useFollowedEnd(open: boolean, live: boolean, count: number, newest: string | undefined) {
+  const ref = useRef<HTMLDivElement>(null)
+  const atEndRef = useRef(true)
+  useLayoutEffect(() => {
+    if (!open) atEndRef.current = true
+    else if (live && ref.current && atEndRef.current) ref.current.scrollTop = ref.current.scrollHeight
+  }, [open, live, count, newest])
+  const onScroll = ({ currentTarget: body }: UIEvent<HTMLElement>) => {
+    atEndRef.current = body.scrollHeight - body.scrollTop - body.clientHeight <= 4
+  }
+  return { ref, onScroll }
+}
 
 // The newest stretch of a working turn's reasoning, out in the open where it
 // happened (owner ruling 2026-11-20): an agent's thinking often says what it is
@@ -39,16 +111,9 @@ export const ReasoningBox = memo(function ReasoningBox({
   const context = useConversationLinkContext()
   const [open, setOpen] = useConversationDisclosure(context?.viewKey ?? '', `reasoning-box:${disclosureId}`, true)
   const bodyId = useId()
-  const bodyRef = useRef<HTMLDivElement>(null)
-  const atEndRef = useRef(true)
   const shown = texts.filter((text) => text.trim())
   const newest = shown.at(-1)
-  const count = shown.length
-  useLayoutEffect(() => {
-    const body = bodyRef.current
-    if (!open || !body || !atEndRef.current) return
-    body.scrollTop = body.scrollHeight
-  }, [count, newest, open])
+  const followed = useFollowedEnd(open, true, shown.length, newest)
   if (newest === undefined) return null
   const label = copy.panels.agentChat.reasoningBlock.reasoning
   return (
@@ -59,48 +124,13 @@ export const ReasoningBox = memo(function ReasoningBox({
       data-reasoning-box=""
       data-copy-exclude=""
     >
-      <RowButton
-        density="row"
-        className="group/tool-row text-meta"
-        aria-expanded={open}
-        aria-controls={open ? bodyId : undefined}
-        onClick={() => {
-          if (!open) atEndRef.current = true
-          setOpen(!open)
-        }}
-      >
-        <span className="flex shrink-0 text-[color:var(--text-subtle)]">
-          <ThoughtGlyph />
-        </span>
-        <span
-          className={`shrink-0 ${live ? 'chat-shimmer text-[color:var(--text-muted)]' : 'text-[color:var(--text-muted)]'}`}
-        >
-          {label}
-          {live ? (
-            <span className="chat-shimmer__glint" aria-hidden="true">
-              <span className="chat-shimmer__band" data-text={label} />
-            </span>
-          ) : null}
-        </span>
-        {open ? null : (
-          <span className="min-w-0 truncate text-[color:var(--text-disabled)] group-hover/tool-row:text-[color:var(--text-subtle)]">
-            {reasoningPreview(newest)}
-          </span>
-        )}
-        <ChevronRightGlyph
-          className={`icon-xs ml-auto shrink-0 text-[color:var(--text-disabled)] transition-transform group-hover/tool-row:text-[color:var(--text-subtle)] ${open ? 'rotate-90' : ''}`}
-        />
-      </RowButton>
+      <ThoughtRow label={label} live={live} open={open} text={newest} bodyId={bodyId} onToggle={() => setOpen(!open)} />
       {open ? (
         <div
-          ref={bodyRef}
+          {...followed}
           id={bodyId}
           role="region"
           aria-label={label}
-          onScroll={(event) => {
-            const body = event.currentTarget
-            atEndRef.current = body.scrollHeight - body.scrollTop - body.clientHeight <= 4
-          }}
           className="max-h-64 overflow-y-auto px-3 pb-2 text-[color:var(--text-muted)]"
         >
           {shown.map((text, index) => (
@@ -141,65 +171,29 @@ export const ReasoningBlock = memo(function ReasoningBlock({
   const context = useConversationLinkContext()
   const [open, setOpen] = useConversationDisclosure(context?.viewKey ?? '', `thought:${disclosureId}`, false)
   const bodyId = useId()
-  const bodyRef = useRef<HTMLDivElement>(null)
-  const atEndRef = useRef(true)
-  useLayoutEffect(() => {
-    const body = bodyRef.current
-    if (!live || !open || !body || !atEndRef.current) return
-    body.scrollTop = body.scrollHeight
-  }, [text, live, open])
+  const followed = useFollowedEnd(open, live, 1, text)
   const words = copy.panels.agentChat.reasoningBlock
   const label = live ? words.thinking : duration ? words.thoughtFor(duration) : words.thought
-  const preview = open ? '' : reasoningPreview(text)
   return (
     // How the model reached its answer, not the answer: a copied transcript
     // leaves it out, as the reply's own copy does.
     <div ref={ref} className="mb-1" data-reasoning-block="" data-copy-exclude="">
-      <RowButton
-        density="row"
-        className="group/tool-row text-meta"
-        aria-expanded={open}
-        aria-controls={open ? bodyId : undefined}
-        onClick={() => {
-          // A body opened afresh starts at the newest text.
-          if (!open) atEndRef.current = true
-          setOpen(!open)
-        }}
-      >
-        <span className="flex shrink-0 text-[color:var(--text-disabled)] group-hover/tool-row:text-[color:var(--text-subtle)]">
-          <ThoughtGlyph />
-        </span>
-        <span
-          className={`shrink-0 ${live ? 'chat-shimmer text-[color:var(--text-muted)]' : 'text-[color:var(--text-subtle)] group-hover/tool-row:text-[color:var(--text-muted)]'}`}
-        >
-          {label}
-          {live ? (
-            // The shimmer's bright band: a masked copy of the label (index.css).
-            <span className="chat-shimmer__glint" aria-hidden="true">
-              <span className="chat-shimmer__band" data-text={label} />
-            </span>
-          ) : null}
-        </span>
-        {preview ? (
-          <span className="min-w-0 truncate text-[color:var(--text-disabled)] group-hover/tool-row:text-[color:var(--text-subtle)]">
-            {preview}
-          </span>
-        ) : null}
-        <ChevronRightGlyph
-          className={`icon-xs ml-auto shrink-0 text-[color:var(--text-disabled)] transition-transform group-hover/tool-row:text-[color:var(--text-subtle)] ${open ? 'rotate-90' : ''}`}
-        />
-      </RowButton>
+      <ThoughtRow
+        quiet
+        label={label}
+        live={live}
+        open={open}
+        text={text}
+        bodyId={bodyId}
+        onToggle={() => setOpen(!open)}
+      />
       {open ? (
         // An aside, not the reply: indented off a hairline rule and set in the
         // muted tone, so bold, code and lists still read as themselves without
         // the trace competing with the answer it led to.
         <div
-          ref={bodyRef}
+          {...followed}
           id={bodyId}
-          onScroll={(event) => {
-            const body = event.currentTarget
-            atEndRef.current = body.scrollHeight - body.scrollTop - body.clientHeight <= 4
-          }}
           className="mb-1 ml-3 mt-0.5 max-h-96 overflow-y-auto border-l border-[color:var(--border-subtle)] pl-3 text-[color:var(--text-muted)]"
         >
           <ConversationMarkdown text={text} streaming={live} tone="muted" />

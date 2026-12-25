@@ -1,4 +1,4 @@
-import { STUDIO_SCOPES, type StudioScope } from './scopes.js'
+import type { StudioScope } from './scopes.js'
 
 // What a remote caller may do, named once for every way into a Studio: the
 // Studio protocol (local apps, browsers, embeds), the tailnet gateway (another
@@ -120,7 +120,8 @@ export function studioPrincipal(input: { owner: boolean; permissions: Iterable<S
  * `conversation:read`, as it always has: a client that drives a chat can see
  * what it is driving; `extensions:operate` carries `extension:read` and
  * `workspaces:operate` carries `workspace:read` the same way.
- * Every other scope carries the one permission it names.
+ * Every other scope carries the one permission it names. The permission a scope
+ * names is the last of its list.
  */
 export const STUDIO_SCOPE_PERMISSIONS: { readonly [S in StudioScope]: readonly StudioPermission[] } = {
   'conversation:read': ['conversation:read'],
@@ -139,24 +140,6 @@ export const STUDIO_SCOPE_PERMISSIONS: { readonly [S in StudioScope]: readonly S
   'access:manage': ['access:manage'],
 }
 
-/** The permission each Studio scope is the grant name for. */
-const STUDIO_SCOPE_NAMES: { readonly [S in StudioScope]: StudioPermission } = {
-  'conversation:read': 'conversation:read',
-  'conversation:operate': 'conversation:operate',
-  'conversation:create': 'conversation:create',
-  'providers:read': 'providers:read',
-  'files:read': 'filesystem:read',
-  'workspaces:read': 'workspace:read',
-  'tools:offer': 'tools:offer',
-  'files:write': 'filesystem:write',
-  'environment:maintain': 'environment:maintain',
-  'settings:write': 'settings:write',
-  'extensions:read': 'extension:read',
-  'extensions:operate': 'extension:operate',
-  'workspaces:operate': 'workspace:operate',
-  'access:manage': 'access:manage',
-}
-
 /**
  * What a method a client reaches under `scope` needs: the permission that
  * scope names. The method tables declare through this, so a method's scope
@@ -164,14 +147,15 @@ const STUDIO_SCOPE_NAMES: { readonly [S in StudioScope]: StudioPermission } = {
  * cannot disagree; a method that needs more spells its permissions out.
  */
 export function studioScopeRequires(scope: StudioScope): readonly StudioPermission[] {
-  return [STUDIO_SCOPE_NAMES[scope]]
+  return STUDIO_SCOPE_PERMISSIONS[scope].slice(-1)
 }
 
 /** The principal a Studio grant is: its owner flag, and what its scopes carry. Unknown scope names carry nothing. */
 export function studioGrantPrincipal(grant: { owner: boolean; scopes: readonly string[] }): StudioPrincipal {
-  const held = new Set(grant.scopes)
-  return studioPrincipal({
-    owner: grant.owner,
-    permissions: STUDIO_SCOPES.filter((scope) => held.has(scope)).flatMap((scope) => STUDIO_SCOPE_PERMISSIONS[scope]),
-  })
+  // Built plainly, since every frame of a stream is judged by one.
+  const permissions = new Set<StudioPermission>()
+  for (const scope of grant.scopes)
+    if (Object.hasOwn(STUDIO_SCOPE_PERMISSIONS, scope))
+      for (const permission of STUDIO_SCOPE_PERMISSIONS[scope as StudioScope]) permissions.add(permission)
+  return { owner: grant.owner, permissions }
 }

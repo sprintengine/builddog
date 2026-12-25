@@ -110,14 +110,6 @@ export type ChatBinding = {
    */
   hostUsageLimits?: HostUsageLimits
   /**
-   * Where a chat on another machine works, as that machine lists it: the
-   * branch its folder is on, whether that is a worktree, the files its
-   * checkout carries (null where it did not say) and the pull requests it
-   * opened. The strip under the composer draws them as it draws a local
-   * chat's own, which it reads off this machine's checkout and pull request
-   * record instead.
-   */
-  /**
    * Set where this chat is a sub-agent of another, drawn in its parent's place.
    * It is a chat of its own, but it works for its parent: it stays reachable
    * from Studio, so nothing here takes it out of Studio (resume in terminal,
@@ -133,6 +125,14 @@ export type ChatBinding = {
     /** Set while its task waits for its CLI to be signed in; its server carries on with it once it is. */
     signedOut?: Pick<StudioSubagent, 'cli' | 'failure' | 'error'>
   }
+  /**
+   * Where a chat on another machine works, as that machine lists it: the
+   * branch its folder is on, whether that is a worktree, the files its
+   * checkout carries (null where it did not say) and the pull requests it
+   * opened. The strip under the composer draws them as it draws a local
+   * chat's own, which it reads off this machine's checkout and pull request
+   * record instead.
+   */
   listed?: {
     branch: string | null
     worktree: boolean

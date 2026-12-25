@@ -185,7 +185,7 @@ test('designSystemAxes', async () => {
       // and its bare `rounded` went with the box it drew by hand.
       // 5 → 4, 2026-11-10: the notification row took the ramp's `rounded-sm`
       // when its actions moved to hover.
-      'components/workspace': 4, // 2026-11-05: the New chat tile's hand-drawn outcome chip went with the tile's redraw
+      'components/workspace': 1, // 2026-11-05: the New chat tile's hand-drawn outcome chip went with the tile's redraw
       // 35 → 34, 2026-09-06: the retired plan door's plan column was deleted
       // with its door (a70ba0931).
       // 34 → 26, 2026-09-08: SwitchboardBoardPanel, SwitchboardWorkspacePanel and
@@ -212,19 +212,9 @@ test('designSystemAxes', async () => {
       // became the kit's `KbdChord` — the drift its own spec had recorded.
       'components/ui': 1,
     },
-    // `utils/highlight.ts` is 14 of the 17: per-language terminal highlight rings,
-    // each a tuned inset glow in the language's own hue. They are content colour
-    // rather than surface elevation, and they have no token because the system
-    // does not ship a language palette — recorded here rather than allowlisted,
-    // so they stay visible as a debt with a known reason.
-    shadow: {
-      utils: 14,
-      // 3 → 2 when the agent composer's nested engine flyout gave up its
-      // hardcoded `0 18px 50px rgba(0,0,0,0.55)` for the shared floating chrome.
-      // The two that remained were inset hairlines, not elevation;
-      // 2 → 1 when the title bar's spawn split-button was deleted with its
-      // frame. Locked in rather than left as headroom.
-    },
+    // 14 → 0 when the highlight swatches gave up the glow and icon-rail shadows
+    // that no row wore. Locked in rather than left as headroom.
+    shadow: {},
     // 18 → 16 and backlog 1 → 0 when the overlay shells took their layer from the
     // `--z-*` tokens: the overlay dialogs gave up `z-50`, and the
     // agent composer's nested engine flyout named the popover
@@ -246,9 +236,12 @@ test('designSystemAxes', async () => {
       // when the queued message began floating over the transcript.
       // 5 → 4, 2026-10-08: the composer's drop overlay moved onto the ladder.
       // 4 → 3, 2026-11-21: the knowledge graph panel was removed.
-      'components/panels': 3,
+      // 3 → 1, 2026-12-25: the drop highlight that both terminal panes drew is
+      // drawn once, in the overlays that they share (components/terminal).
+      'components/panels': 1,
+      'components/terminal': 1,
       'components/ui': 1,
-      'components/auxWindows': 1,
+      'components/auxWindows': 0,
     },
     type: {
       // 10 → 9: the session composer's raw `text-sm` became the `text-body`
@@ -334,8 +327,8 @@ test('designSystemAxes', async () => {
       // 12 → 11, 2026-12-06: the skill offer's rule left with the area skills.
       // 11 → 10, 2026-12-11: the built-in Design door left for its extension.
       // 8 → 7, 2026-12-17: the canvas pane left with the built-in Canvas.
-      'components/workspace': 7,
-      'components/worktree': 1,
+      'components/workspace': 6,
+      'components/worktree': 0,
       utils: 5,
     },
   }
@@ -483,20 +476,18 @@ test('designSystemAxes', async () => {
       /OVERLAY_SURFACE_CLASS[\s\S]*shadow-\[var\(--shadow-popover\)\]/,
       'the shared overlay chrome takes its elevation from the popover token',
     )
-    for (const file of ['Popover.tsx', 'ContextMenu.tsx']) {
+    for (const file of ['Popover.tsx', 'PointerPopover.tsx', 'ContextMenu.tsx']) {
       assert.match(
         code(join(KIT, file)),
         /OVERLAY_SURFACE_CLASS|MENU_SURFACE_CLASS/,
         `${file} draws the shared overlay chrome rather than a copy of it`,
       )
     }
-    for (const file of ['PointerPopover.tsx', 'CursorErrorPopover.tsx']) {
-      assert.match(
-        code(join(KIT, file)),
-        /shadow-\[var\(--shadow-popover\)\]/,
-        `${file} takes its elevation from the popover token, which is defined per theme`,
-      )
-    }
+    assert.match(
+      code(join(KIT, 'CursorErrorPopover.tsx')),
+      /shadow-\[var\(--shadow-popover\)\]/,
+      'CursorErrorPopover.tsx takes its elevation from the popover token, which is defined per theme',
+    )
     // The skill picker used to be on that list: its type-ahead drew its own
     // `absolute` shell. Since 2026-09-08 it rides `Popover`, so the elevation
     // reaches it through the shell and spelling the token here again would be

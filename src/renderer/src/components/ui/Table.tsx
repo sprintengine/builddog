@@ -72,10 +72,12 @@ function TableHead({
   scope = 'col',
   sticky = true,
   className,
-}: TableCellProps & { sticky?: boolean }): JSX.Element {
+  'aria-sort': ariaSort,
+}: TableCellProps & { sticky?: boolean; 'aria-sort'?: React.AriaAttributes['aria-sort'] }): JSX.Element {
   return (
     <th
       scope={scope}
+      aria-sort={ariaSort}
       title={title}
       colSpan={colSpan}
       className={[

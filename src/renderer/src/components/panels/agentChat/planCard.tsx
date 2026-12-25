@@ -20,14 +20,15 @@ import { ConversationMarkdown, useConversationLinkContext } from './conversation
 import type { ChatServices } from './chatServices'
 import { useConversationTransport } from './conversationTransport'
 import { useShellReach } from './shellReach'
+import { errorMessage } from '../../../../../shared/errors'
 import { copy } from '../../../../../shared/copy'
 
 const HEADING = /^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/u
 
 // Past this a plan rests as a preview: about a screenful of prose, or a list
 // long enough that the answer under it would be pushed out of view.
-export const PLAN_PREVIEW_MAX_LINES = 20
-export const PLAN_PREVIEW_MAX_CHARS = 900
+const PLAN_PREVIEW_MAX_LINES = 20
+const PLAN_PREVIEW_MAX_CHARS = 900
 
 /** The plan's own name: its first heading, when it has one. */
 export function planTitle(plan: string): string | null {
@@ -64,7 +65,7 @@ async function openPlanInPane(services: ChatServices, target: PlanDocumentTarget
       document: { path: result.path },
     })
   } catch (error) {
-    failed(error instanceof Error ? error.message : String(error))
+    failed(errorMessage(error))
   }
 }
 

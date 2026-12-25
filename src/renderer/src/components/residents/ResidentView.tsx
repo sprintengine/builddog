@@ -2,6 +2,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useState, type JSX } 
 
 import type { Resident, ResidentComputer } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import { environmentStudioAvailable, type EnvironmentTarget } from '../../studio/environmentStudio'
 import {
   computerApi,
@@ -53,8 +54,7 @@ export function ResidentView({
     setOpening({ phase: 'opening' })
     residentsApi.open(target, id).then(
       (opened) => live && setOpening({ phase: 'open', chat: opened.chat }),
-      (error: unknown) =>
-        live && setOpening({ phase: 'failed', message: error instanceof Error ? error.message : String(error) }),
+      (error: unknown) => live && setOpening({ phase: 'failed', message: errorMessage(error) }),
     )
     return () => {
       live = false
@@ -165,7 +165,8 @@ export function ResidentView({
       ) : opening.phase === 'failed' ? (
         <Plate>
           <span className="font-semibold text-[color:var(--text-strong)]">{words.couldNotOpen(name)}</span>
-          <span>{computer.problem ?? opening.message}</span>
+          {/* A reason can carry a path with no space to break at. */}
+          <span className="max-w-full">{computer.problem ?? opening.message}</span>
           <OutlineButton size="md" onClick={open}>
             {words.tryAgain}
           </OutlineButton>
@@ -201,7 +202,7 @@ function ResidentChatPane({
 
 function Plate({ children }: { children: React.ReactNode }): JSX.Element {
   return (
-    <div className="resident-plate m-auto flex w-96 max-w-[calc(100%-2rem)] flex-col items-start gap-3 p-5 text-body text-[color:var(--text-default)]">
+    <div className="resident-plate m-auto flex w-96 max-w-[calc(100%-2rem)] flex-col items-start gap-3 p-5 text-body text-[color:var(--text-default)] [overflow-wrap:anywhere]">
       {children}
     </div>
   )

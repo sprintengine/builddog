@@ -1,6 +1,6 @@
 import { readModuleOverridesSync } from '../../../main/module-host/enablement-store'
 import { readExtensionStandingContextSync } from '../../../main/modules/extension-standing-context'
-import { discoverUserModules, type InstalledModule } from '../../../main/modules/user-module-registry'
+import { discoverUserModulesSync, type InstalledModule } from '../../../main/modules/user-module-registry'
 import { reconcileAgentContributions, type ReconcileResult } from './projection'
 
 export type ReconcileInstalledInput = {
@@ -19,8 +19,7 @@ export type ReconcileInstalledInput = {
  */
 export async function reconcileInstalledAgentContributions(input: ReconcileInstalledInput): Promise<ReconcileResult> {
   const modules =
-    input.modules ??
-    (await discoverUserModules(input.moduleRoot, readExtensionStandingContextSync(input.dataDir))).modules
+    input.modules ?? discoverUserModulesSync(input.moduleRoot, readExtensionStandingContextSync(input.dataDir)).modules
   const overrides = readModuleOverridesSync(input.dataDir)
   return reconcileAgentContributions({
     dataDir: input.dataDir,

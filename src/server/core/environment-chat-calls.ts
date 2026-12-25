@@ -1,3 +1,4 @@
+import { errorMessage } from '../../shared/errors'
 import { randomUUID } from 'node:crypto'
 
 import { StudioError } from '../../../packages/client-runtime/src/public'
@@ -91,8 +92,19 @@ export function refusalThere(route: string, name: string, refusal: { code?: stri
 /** A thrown refusal's code and words. */
 export const refusalOf = (error: unknown): { code?: string; message: string } => ({
   ...(error instanceof StudioError ? { code: error.code } : {}),
-  message: error instanceof Error ? error.message : String(error),
+  message: errorMessage(error),
 })
+
+/** This computer's client of the Studio at a route, or why there is none. */
+async function reach(clients: EnvironmentClients | null, route: string, capability: StudioCapability | null = null) {
+  const reached = await clients?.clientFor(route, capability)
+  if (reached?.ok) return reached
+  return {
+    ok: false as const,
+    code: 'unavailable' as const,
+    message: reached?.message ?? copy.server.core.environmentChatCalls.thatMachineCannotBeReached,
+  }
+}
 
 /** The method a conversation command is on a Studio, by its kind. */
 const COMMAND_METHOD_OF = new Map<string, StudioCommandMethod>(
@@ -130,10 +142,8 @@ export async function environmentCommand(
     }
   // A machine too old to hold the limit is said so as it is, as an update
   // to make, never as a chat running looser than the caller.
-  const reached = await clients?.clientFor(route, limit ? limitCapability(strictLimit) : null)
-  if (!reached)
-    return { ok: false, code: 'unavailable', message: copy.server.core.environmentChatCalls.thatMachineCannotBeReached }
-  if (!reached.ok) return { ok: false, code: 'unavailable', message: reached.message }
+  const reached = await reach(clients, route, limit ? limitCapability(strictLimit) : null)
+  if (!reached.ok) return reached
   const { kind: _kind, ...members } = command
   try {
     const answer = (await (reached.client.request as (method: string, params: unknown) => Promise<unknown>)(method, {
@@ -164,10 +174,8 @@ export async function environmentImageUploads(
   route: string,
   images: ReadonlyArray<{ mediaType: string; dataBase64: string; byteLength: number; name?: string }>,
 ): Promise<{ ok: true; uploadIds: string[] } | { ok: false; code: string; message: string }> {
-  const reached = await clients?.clientFor(route)
-  if (!reached)
-    return { ok: false, code: 'unavailable', message: copy.server.core.environmentChatCalls.thatMachineCannotBeReached }
-  if (!reached.ok) return { ok: false, code: 'unavailable', message: reached.message }
+  const reached = await reach(clients, route)
+  if (!reached.ok) return reached
   const { client } = reached
   const uploadIds: string[] = []
   try {
@@ -206,8 +214,7 @@ export async function environmentPage(
 ): Promise<
   { ok: true; events: ConversationEvent[]; hasMore: boolean; before: number | null } | { ok: false; message: string }
 > {
-  const reached = await clients?.clientFor(route)
-  if (!reached) return { ok: false, message: copy.server.core.environmentChatCalls.thatMachineCannotBeReached }
+  const reached = await reach(clients, route)
   if (!reached.ok) return { ok: false, message: reached.message }
   const read = await reached.client.conversations
     .loadEarlier(keyThere(route, key), page.before ?? Number.MAX_SAFE_INTEGER, page.turns)
@@ -221,7 +228,6 @@ export async function environmentPage(
   }
 }
 
-const UNREACHABLE = copy.server.core.environmentChatCalls.thatMachineCannotBeReached
 const PAIRED_CONTAINER = copy.server.core.environmentChatCalls.thatChatIsInA
 const DEVICE_RELAY = copy.server.core.environmentChatCalls.thatChatIsOnAnother
 
@@ -306,9 +312,8 @@ export function chatEnvironments(deps: {
   ): Promise<{ ok: true; answer: StudioMethodResult<M> } | { ok: false; code: string; message: string }> => {
     const woken = (await deps.containers?.wake(route)) ?? { ok: true }
     if (!woken.ok) return woken
-    const reached = await deps.clients?.clientFor(route, capability)
-    if (!reached) return { ok: false, code: 'unavailable', message: UNREACHABLE }
-    if (!reached.ok) return { ok: false, code: 'unavailable', message: reached.message }
+    const reached = await reach(deps.clients, route, capability)
+    if (!reached.ok) return reached
     try {
       return { ok: true, answer: await reached.client.request(method, params) }
     } catch (error) {
@@ -381,9 +386,8 @@ export function chatEnvironments(deps: {
       }
     // A machine too old to hold the caller's limit is told to update first.
     if (request.limit) {
-      const reached = await deps.clients?.clientFor(route, limitCapability(request.strictLimit))
-      if (!reached) return { ok: false, code: 'unavailable', message: UNREACHABLE }
-      if (!reached.ok) return { ok: false, code: 'unavailable', message: reached.message }
+      const reached = await reach(deps.clients, route, limitCapability(request.strictLimit))
+      if (!reached.ok) return reached
     }
     const created = await ask(route, STUDIO_CONVERSATION_CREATE_CAPABILITY, 'conversation.create', {
       commandId: request.launchCommandId ?? randomUUID(),

@@ -365,16 +365,9 @@ function VerifyShell() {
         : verifySessions,
       activeDeviceId: verifySession.deviceId,
       snapshot: verifySnapshot,
-      snapshotState: "ready",
-      snapshotError: null,
       isRefreshing: false,
       refreshSnapshot: noop,
-      lastUpdatedAt: Date.now() - 12_000,
       watchSnapshot: () => noop,
-      fleetRowStates: {
-        dev_verify: { kind: "ready" },
-        dev_mini: { kind: "idle" },
-      },
       isFleetRefreshing: false,
       refreshFleet: noop,
       sharedPlaces: null,
@@ -383,9 +376,7 @@ function VerifyShell() {
       removeSession: noop,
       renameSession: noop,
       connectSession: noop,
-      markCurrentDeviceRevoked: noop,
       markDeviceRevoked: noop,
-      disconnect: noop,
     };
   }, []);
 

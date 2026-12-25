@@ -54,6 +54,7 @@ import {
   type DesktopStudioOptions,
   type DesktopTarget,
 } from "./desktopStudio";
+import { newCommandId } from "./commandId";
 import { createSecretAsksApi, type SecretAsksApi } from "./secretAsks";
 import { copy } from "../../../src/shared/copy";
 
@@ -348,10 +349,6 @@ const COMMAND_METHOD = {
   fork: "conversation.fork",
 } as Record<ConversationCommand["kind"], StudioCommandMethod | "conversation.handoff" | "conversation.rewind" | "conversation.fork" | undefined>;
 
-function identifier(): string {
-  return globalThis.crypto?.randomUUID?.() ?? `phone-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-}
-
 /** A refusal's code and words, whatever threw it. */
 function refusalOf(error: unknown): { code?: string; message: string; retryAfterMs?: number } {
   if (error instanceof StudioError)
@@ -452,7 +449,7 @@ export function createDesktopConversationsApi(
       return (await client.request("editorState.read", { key })).shown;
     },
     skills: (key) => skills(studio, key),
-    secretAsks: createSecretAsksApi(target, studio, identifier),
+    secretAsks: createSecretAsksApi(target, studio, newCommandId),
     signIn: chatSignInCalls(target, studio),
   };
 }
@@ -475,7 +472,7 @@ function chatSignInCalls(target: DesktopTarget, studio: () => Promise<StudioClie
     start: async (input) => {
       const release = holdCarriedStudio(target);
       try {
-        const started = await (await studio()).request("providers.signInStart", { commandId: identifier(), ...input });
+        const started = await (await studio()).request("providers.signInStart", { commandId: newCommandId(), ...input });
         if (started.ok) held.set(started.id, release);
         else release();
         return started;
@@ -484,9 +481,9 @@ function chatSignInCalls(target: DesktopTarget, studio: () => Promise<StudioClie
         return { ok: false, message: studioFailure(error).message };
       }
     },
-    paste: async (id, code) => (await (await studio()).request("providers.signInPaste", { commandId: identifier(), id, code })).ok,
+    paste: async (id, code) => (await (await studio()).request("providers.signInPaste", { commandId: newCommandId(), id, code })).ok,
     wait: async (id) => {
-      const commandId = identifier();
+      const commandId = newCommandId();
       const ask = async () => (await studio()).request("providers.signInWait", { commandId, id });
       try {
         try {
@@ -503,7 +500,7 @@ function chatSignInCalls(target: DesktopTarget, studio: () => Promise<StudioClie
     },
     cancel: async (id) => {
       try {
-        await (await studio()).request("providers.signInCancel", { commandId: identifier(), id });
+        await (await studio()).request("providers.signInCancel", { commandId: newCommandId(), id });
       } finally {
         letGo(id);
       }
@@ -1074,7 +1071,7 @@ function openStream(input: {
 
   return {
     command(command, suppliedId) {
-      const commandId = suppliedId ?? identifier();
+      const commandId = suppliedId ?? newCommandId();
       if (command.kind === "send") {
         const problem = conversationSendProblem(commandId, command);
         if (problem) throw new Error(problem);
@@ -1127,8 +1124,8 @@ function openStream(input: {
           case "askSideQuestion":
             return reading.request("conversation.askSideQuestion", {
               key: ref,
-              commandId: identifier(),
-              questionId: identifier(),
+              commandId: newCommandId(),
+              questionId: newCommandId(),
               question: request.question,
             });
         }

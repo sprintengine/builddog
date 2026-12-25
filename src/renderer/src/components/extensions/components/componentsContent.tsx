@@ -25,6 +25,7 @@ import {
   callbackOf,
   MAX_HEIGHT_PX,
   QuietTextContext,
+  stringProp,
   textOf,
   toneInk,
   useComponents,
@@ -94,7 +95,7 @@ export function CodeView_({ node }: Props): JSX.Element {
  */
 export function LinkView({ node, path }: Props): JSX.Element {
   const view = useComponents()
-  const href = typeof node.props.href === 'string' ? node.props.href : undefined
+  const href = stringProp(node.props.href)
   const callback = callbackOf(node.props.onPress)
   const id = href ? componentGestureId.href(href) : callback ? componentGestureId.callback(callback) : null
   const ref = useGestureRef(id)
@@ -234,7 +235,7 @@ export function ImageView({ node }: Props): JSX.Element {
 export function KeyValueView({ node }: Props): JSX.Element {
   const items = (node.props.items ?? []) as Array<{ label: string; value: unknown; tone?: string; code?: boolean }>
   return (
-    <div aria-label={typeof node.props.label === 'string' ? node.props.label : undefined} role="group">
+    <div aria-label={stringProp(node.props.label)} role="group">
       <DefinitionList
         items={items.map((item, index) => {
           const text =

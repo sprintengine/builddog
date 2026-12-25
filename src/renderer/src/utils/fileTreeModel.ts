@@ -2,16 +2,16 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { normalizePathKey } from '../hooks/useGitStatus'
 import { isWatchEventIgnored, watchEventPaths } from '../../../shared/file-watch-event'
 import type { FileWatchEvent } from '../../../shared/ipc/filesystem'
-import { isPathOrChild } from './paths'
+import { isPathOrChild, movedTreePath } from './paths'
 import {
   isIgnoredTreeWatchPath,
   joinTreePath,
   parentDirectoriesForPath,
-  pathSeparatorFor,
   toTreeEntries,
   type FileTreeEntry,
 } from './fileTreeEntries'
 import { filesApi } from '../studio/files'
+import { errorMessage } from '../../../shared/errors'
 
 // The data side of a file tree, one per ROOT and shared by every view of that
 // root in this window: the directory listings read so far, one watch on the
@@ -105,12 +105,6 @@ const registry = new Map<string, Holder>()
 // that differ only in case are two folders on a case-sensitive filesystem.
 function modelKey(rootPath: string): string {
   return rootPath.replace(/[\\/]+$/, '') || rootPath
-}
-
-function remapPrefix(path: string, fromPath: string, toPath: string): string {
-  if (path === fromPath) return toPath
-  const prefix = `${fromPath}${pathSeparatorFor(fromPath)}`
-  return path.startsWith(prefix) ? `${toPath}${path.slice(fromPath.length)}` : path
 }
 
 function toRepoRelative(repoRoot: string, absolutePath: string): string | null {
@@ -296,7 +290,7 @@ function createFileTreeModel(rootPath: string, api: FileTreeModelApi): Holder {
         } catch (error) {
           if (disposed) return
           if (dirPath === rootPath) {
-            setSnapshot({ rootError: error instanceof Error ? error.message : String(error) })
+            setSnapshot({ rootError: errorMessage(error) })
             return
           }
           forget(dirPath)
@@ -412,10 +406,10 @@ function createFileTreeModel(rootPath: string, api: FileTreeModelApi): Holder {
       invalidateUnder(toPath)
       const next: Record<string, FileTreeEntry[]> = {}
       for (const [dirPath, entries] of Object.entries(snapshot.childrenByPath)) {
-        next[remapPrefix(dirPath, fromPath, toPath)] = entries.map((entry) => ({
+        next[movedTreePath(dirPath, fromPath, toPath)] = entries.map((entry) => ({
           ...entry,
-          path: remapPrefix(entry.path, fromPath, toPath),
-          parentPath: remapPrefix(entry.parentPath, fromPath, toPath),
+          path: movedTreePath(entry.path, fromPath, toPath),
+          parentPath: movedTreePath(entry.parentPath, fromPath, toPath),
         }))
       }
       setSnapshot({ childrenByPath: next })

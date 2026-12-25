@@ -288,7 +288,7 @@ test('NewAgentPanel', async () => {
     const { act } = await import('react')
     const { createRoot } = await import('react-dom/client')
     const NewAgentPanel = (await import('./NewAgentPanel')).default
-    const { resetRememberedMachineForTests: resetMachine } = await import('./NewAgentPanel')
+    const { resetRememberedMachineForTests: resetMachine } = await import('./newChatMachines')
     const { resetEnvironmentsForTests } = await import('../../../hooks/useEnvironments')
     const resetRememberedMachineForTests = () => {
       resetMachine()
@@ -1999,6 +1999,16 @@ test('NewAgentPanel', async () => {
         await settle()
         assert.ok(machineTrigger(again)?.textContent?.includes('Air'), 'reopening keeps the session’s last machine')
         assert.ok(again.text().includes('Choose a project'), 'two projects → nobody picks for you')
+        useToastStore.setState({ toasts: [] })
+        const field = composerField(again.container)
+        await act(async () => typeIntoComposer(field, 'Fix it'))
+        await act(async () => {
+          field.dispatchEvent(
+            new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+          )
+        })
+        assert.equal(useToastStore.getState().toasts[0]?.title, 'Choose a project', 'and Enter says why nothing starts')
+        useToastStore.setState({ toasts: [] })
         await pickMachine(again, 'Mini')
         assert.ok(buttonWithText(again.container, 'solo'), 'the Mini’s one project, picked on its page')
         await pickMachine(again, 'This device')
@@ -2813,6 +2823,7 @@ test('NewAgentPanel', async () => {
             folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo',
             projectOptions: [],
             onSelectProject: () => {},
+            launchesInBackground: true,
             onLaunchRemote: async (launch: Record<string, unknown>) => {
               remoteLaunches.push(launch)
             },
@@ -2830,6 +2841,12 @@ test('NewAgentPanel', async () => {
           await act(async () => {
             typeIntoComposer(field, 'hi')
           })
+          // A chat there opens as it starts, so the send offers no "keeps New chat open".
+          await act(async () => view.container.querySelector<HTMLElement>('[data-composer-send]')!.focus())
+          assert.equal(
+            dom.window.document.querySelector('[role="tooltip"]')?.textContent,
+            'Starts Claude Code as a chat',
+          )
           await act(async () => {
             field.dispatchEvent(
               new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
@@ -3674,6 +3691,51 @@ test('NewAgentPanel', async () => {
       resetNewChatDraftsForTests()
     })
 
+    await check('picking another machine drops the skills picked from the last one', async () => {
+      const { readNewChatDraft, writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
+      seedStore()
+      resetRememberedMachineForTests()
+      resetNewChatDraftsForTests()
+      const skill = {
+        id: 'triage',
+        name: 'triage',
+        source: 'custom',
+        harnesses: [],
+        installState: 'installed',
+      } as const
+      const park = () => writeNewChatDraft('win-skills', { prompt: 'fix it', skills: [skill as never] })
+      const kept = () => readNewChatDraft('win-skills')?.skills.map((entry) => entry.id)
+      meshConnections = [machine('m1', 'Air'), machine('m2', 'Mini')]
+      machineBrowse = (id) => ({
+        connectionId: id,
+        reachable: true,
+        unreachableReason: null,
+        unauthorized: false,
+        scopes: [],
+        workspaces: [workspace(`w-${id}`, `alpha-${id}`, '/srv/alpha')],
+        gaps: [],
+      })
+      const open = () => remoteRender({ initialSelection: { kind: 'conversation' }, draftKey: 'win-skills' })
+      park()
+      let view = await open()
+      await settle()
+      await pickMachine(view, 'Air')
+      assert.deepEqual(kept(), [], 'picked here, not sent to Air')
+      view.unmount()
+
+      // The machine that New chat opens on by itself keeps the draft's picks.
+      park()
+      view = await open()
+      await settle()
+      assert.ok(machineTrigger(view)?.textContent?.includes('Air'))
+      assert.deepEqual(kept(), ['triage'])
+      await pickMachine(view, 'Mini')
+      assert.deepEqual(kept(), [], 'picked on Air, not sent to Mini')
+      view.unmount()
+      resetRememberedMachineForTests()
+      resetNewChatDraftsForTests()
+    })
+
     await check('a paired machine offers No project, even with no project open', async () => {
       {
         seedStore()
@@ -4345,10 +4407,7 @@ test('NewAgentPanel', async () => {
       },
     )
 
-    // The chip and its menu were lifted out of this file into ProjectScopePicker
-    // so the Design door can ask the same question with the same control. New chat
-    // must be unchanged by the move: the chip is still here, and it still offers
-    // BOTH sources — Open a folder… and Import from Git.
+    // The chip offers both sources: Open a folder… and Import from Git.
     await check('the lifted project chip still opens New chat’s own sources', async () => {
       seedStore()
       resetRememberedMachineForTests()
@@ -4360,6 +4419,7 @@ test('NewAgentPanel', async () => {
           { path: '/other', label: 'other' },
         ],
         onSelectProject: () => {},
+        onCloneProject: async () => ({ ok: false, message: 'not here' }),
         onBrowseProject: () => {},
       })
       await settle()

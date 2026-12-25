@@ -7,6 +7,7 @@ import { normalizeTailnetScopes, type TailnetScope } from '../../../shared/tailn
 import { hashSecret, secretsMatch } from './secret-hash'
 import { DEFAULT_PAIR_REQUEST_TTL_MS, displayText, type TailnetDeviceStore } from './tailnet-devices'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // OAuth 2.1 for the tailnet MCP endpoint: the authorization server's state.
 //
@@ -272,7 +273,7 @@ export function createTailnetOAuthStore(options: {
     try {
       persist()
     } catch (error) {
-      options.log?.(`${TAILNET_OAUTH_FILENAME} could not be written: ${message(error)}`)
+      options.log?.(`${TAILNET_OAUTH_FILENAME} could not be written: ${errorMessage(error)}`)
     }
   }
 
@@ -685,7 +686,7 @@ function readStore(
     raw = readFileSync(join(userDataDir, TAILNET_OAUTH_FILENAME), 'utf8')
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { signingKey: null, grants: [], onDisk: 'readable' }
-    log?.(`Could not read ${TAILNET_OAUTH_FILENAME}: ${message(error)}`)
+    log?.(`Could not read ${TAILNET_OAUTH_FILENAME}: ${errorMessage(error)}`)
     return { signingKey: null, grants: [], onDisk: 'unreadable' }
   }
   try {
@@ -697,7 +698,7 @@ function readStore(
     return { signingKey: signingKey && signingKey.length >= 32 ? signingKey : null, grants, onDisk: 'readable' }
   } catch (error) {
     log?.(
-      `${TAILNET_OAUTH_FILENAME} is not valid JSON (${message(error)}); no OAuth sign-in is trusted until it is fixed.`,
+      `${TAILNET_OAUTH_FILENAME} is not valid JSON (${errorMessage(error)}); no OAuth sign-in is trusted until it is fixed.`,
     )
     return { signingKey: null, grants: [], onDisk: 'invalid' }
   }
@@ -735,8 +736,4 @@ function readStoredGrant(value: unknown): StoredGrant[] {
         : [],
     },
   ]
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

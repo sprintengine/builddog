@@ -21,6 +21,8 @@ import { defaultSendAt, sendTimeWords } from './sendTime'
 import { TimeField } from './TimeField'
 import { copy } from '../../../../../../shared/copy'
 
+const pickerWords = copy.workspace.agentComposer.schedule.schedulePicker
+
 /**
  * What the picker holds: a repeating schedule's cron, or one time to run at.
  * The cron is kept while Once is picked, so going back to a repeat finds the
@@ -29,24 +31,24 @@ import { copy } from '../../../../../../shared/copy'
 export type PickedSchedule = { cron: string; once: number | null }
 
 const TABS: { value: ScheduleTab | 'once'; label: string }[] = [
-  { value: 'once', label: copy.workspace.agentComposer.schedule.schedulePicker.once },
-  { value: 'daily', label: copy.workspace.agentComposer.schedule.schedulePicker.daily },
-  { value: 'weekly', label: copy.workspace.agentComposer.schedule.schedulePicker.weekly },
-  { value: 'monthly', label: copy.workspace.agentComposer.schedule.schedulePicker.monthly },
-  { value: 'cron', label: copy.workspace.agentComposer.schedule.schedulePicker.cron },
+  { value: 'once', label: pickerWords.once },
+  { value: 'daily', label: pickerWords.daily },
+  { value: 'weekly', label: pickerWords.weekly },
+  { value: 'monthly', label: pickerWords.monthly },
+  { value: 'cron', label: pickerWords.cron },
 ]
 
 const REPEAT_TABS = TABS.filter((tab) => tab.value !== 'once')
 
 // Monday first, the way a working week is read; the values are cron's.
 const WEEKDAYS: { value: number; short: string; name: string }[] = [
-  { value: 1, short: 'M', name: copy.workspace.agentComposer.schedule.schedulePicker.monday },
-  { value: 2, short: 'T', name: copy.workspace.agentComposer.schedule.schedulePicker.tuesday },
-  { value: 3, short: 'W', name: copy.workspace.agentComposer.schedule.schedulePicker.wednesday },
-  { value: 4, short: 'T', name: copy.workspace.agentComposer.schedule.schedulePicker.thursday },
-  { value: 5, short: 'F', name: copy.workspace.agentComposer.schedule.schedulePicker.friday },
-  { value: 6, short: 'S', name: copy.workspace.agentComposer.schedule.schedulePicker.saturday },
-  { value: 0, short: 'S', name: copy.workspace.agentComposer.schedule.schedulePicker.sunday },
+  { value: 1, short: 'M', name: pickerWords.monday },
+  { value: 2, short: 'T', name: pickerWords.tuesday },
+  { value: 3, short: 'W', name: pickerWords.wednesday },
+  { value: 4, short: 'T', name: pickerWords.thursday },
+  { value: 5, short: 'F', name: pickerWords.friday },
+  { value: 6, short: 'S', name: pickerWords.saturday },
+  { value: 0, short: 'S', name: pickerWords.sunday },
 ]
 
 const FIELD_LABEL: Record<(typeof CRON_FIELD_NAMES)[number], string> = {
@@ -68,8 +70,7 @@ export function readSchedule(
   const parsed = parseCronSchedule(cron)
   if (!parsed.ok) return { ok: false, message: parsed.error, ...(parsed.field ? { field: parsed.field } : {}) }
   const runs = nextScheduledAgentRuns({ cron, timezone }, now, PREVIEW_RUNS)
-  if (runs.length === 0)
-    return { ok: false, message: copy.workspace.agentComposer.schedule.schedulePicker.noSuchDateSoIt }
+  if (runs.length === 0) return { ok: false, message: pickerWords.noSuchDateSoIt }
   return { ok: true, words: describeCronSchedule(parsed.schedule), next: formatRunTimes(runs, timezone, now) }
 }
 
@@ -80,10 +81,9 @@ export function readPickedSchedule(
   now: number,
 ): ReturnType<typeof readSchedule> {
   if (schedule.once === null) return readSchedule(schedule.cron, timezone, now)
-  if (schedule.once <= now)
-    return { ok: false, message: copy.workspace.agentComposer.schedule.schedulePicker.thatTimeHasPassed }
+  if (schedule.once <= now) return { ok: false, message: pickerWords.thatTimeHasPassed }
   const when = sendTimeWords(schedule.once, now)
-  return { ok: true, words: copy.workspace.agentComposer.schedule.schedulePicker.once2(when), next: [when] }
+  return { ok: true, words: pickerWords.once2(when), next: [when] }
 }
 
 /**
@@ -107,12 +107,12 @@ export function ScheduleTag({
 }) {
   const [open, setOpen] = React.useState(false)
   const read = readPickedSchedule(schedule, timezone, Date.now())
-  const words = read.ok ? read.words : copy.workspace.agentComposer.schedule.schedulePicker.schedule
+  const words = read.ok ? read.words : pickerWords.schedule
   const editor = (
     <Popover
       open={open}
       onOpenChange={setOpen}
-      ariaLabel={copy.workspace.agentComposer.schedule.schedulePicker.schedule}
+      ariaLabel={pickerWords.schedule}
       popupRole="dialog"
       placement="bottom-start"
       surfaceClassName="w-[380px] p-3"
@@ -124,11 +124,9 @@ export function ScheduleTag({
           onClick={togglePopover}
           // The words name the schedule; the accessible name says what a press does.
           aria-label={
-            read.ok
-              ? copy.workspace.agentComposer.schedule.schedulePicker.changeScheduleNext(read.words, read.next[0])
-              : copy.workspace.agentComposer.schedule.schedulePicker.changeTheSchedule
+            read.ok ? pickerWords.changeScheduleNext(read.words, read.next[0]) : pickerWords.changeTheSchedule
           }
-          title={read.ok ? copy.workspace.agentComposer.schedule.schedulePicker.next(read.next[0]) : read.message}
+          title={read.ok ? pickerWords.next(read.next[0]) : read.message}
           data-schedule-tag="true"
           {...triggerProps}
         >
@@ -142,12 +140,7 @@ export function ScheduleTag({
   const glyph = <ScheduleGlyph className="icon-xs shrink-0 text-[color:var(--sem-color-pill-scheduled)]" />
   if (onRemove) {
     return (
-      <AttachmentChip
-        glyph={glyph}
-        label={words}
-        removeLabel={copy.workspace.agentComposer.schedule.schedulePicker.stopScheduling}
-        onRemove={onRemove}
-      >
+      <AttachmentChip glyph={glyph} label={words} removeLabel={pickerWords.stopScheduling} onRemove={onRemove}>
         {editor}
       </AttachmentChip>
     )
@@ -168,7 +161,7 @@ export function ScheduleTag({
 export function ScheduleFailureRow({ failure, onDismiss }: { failure: string; onDismiss: () => void }) {
   return (
     <ComposerTrayRow tone="error" onDismiss={onDismiss}>
-      {copy.workspace.agentComposer.schedule.schedulePicker.theLastRunDidNot}
+      {pickerWords.theLastRunDidNot}
       {failure}
     </ComposerTrayRow>
   )
@@ -193,11 +186,9 @@ export function SchedulePausedRow({
 }) {
   const sentence =
     pausedAt !== undefined
-      ? copy.workspace.agentComposer.schedule.schedulePicker.itStartsNoRunAt(pausedSinceWords(pausedAt, now))
+      ? pickerWords.itStartsNoRunAt(pausedSinceWords(pausedAt, now))
       : pausedAll
-        ? copy.workspace.agentComposer.schedule.schedulePicker.runNowStillRunsThis(
-            scheduledAgentsPauseWords(pausedAll, now),
-          )
+        ? pickerWords.runNowStillRunsThis(scheduledAgentsPauseWords(pausedAll, now))
         : null
   if (!sentence) return null
   return (
@@ -208,7 +199,7 @@ export function SchedulePausedRow({
       actions={
         pausedAt !== undefined ? (
           <GhostButton size="xs" onClick={onResume}>
-            {copy.workspace.agentComposer.schedule.schedulePicker.resume}
+            {pickerWords.resume}
           </GhostButton>
         ) : undefined
       }
@@ -250,7 +241,7 @@ export function ScheduleEditor({
 
   const tabs = (
     <SegmentedControl
-      ariaLabel={copy.workspace.agentComposer.schedule.schedulePicker.howOften}
+      ariaLabel={pickerWords.howOften}
       size="sm"
       items={repeatsOnly ? REPEAT_TABS : TABS}
       value={schedule.once !== null ? 'once' : state.tab}
@@ -290,12 +281,8 @@ export function ScheduleEditor({
       {tabs}
 
       {state.tab === 'weekly' ? (
-        <ScheduleSection label={copy.workspace.agentComposer.schedule.schedulePicker.on}>
-          <div
-            className="grid grid-cols-7 gap-1"
-            role="group"
-            aria-label={copy.workspace.agentComposer.schedule.schedulePicker.daysOfTheWeek}
-          >
+        <ScheduleSection label={pickerWords.on}>
+          <div className="grid grid-cols-7 gap-1" role="group" aria-label={pickerWords.daysOfTheWeek}>
             {WEEKDAYS.map((day) => {
               const on = state.weekdays.includes(day.value)
               return (
@@ -323,12 +310,8 @@ export function ScheduleEditor({
       ) : null}
 
       {state.tab === 'monthly' ? (
-        <ScheduleSection label={copy.workspace.agentComposer.schedule.schedulePicker.onDay}>
-          <div
-            className="grid grid-cols-7 gap-1"
-            role="group"
-            aria-label={copy.workspace.agentComposer.schedule.schedulePicker.daysOfTheMonth}
-          >
+        <ScheduleSection label={pickerWords.onDay}>
+          <div className="grid grid-cols-7 gap-1" role="group" aria-label={pickerWords.daysOfTheMonth}>
             {Array.from({ length: 31 }, (_, index) => index + 1).map((day) => {
               const on = state.monthDays.includes(day)
               return (
@@ -359,7 +342,7 @@ export function ScheduleEditor({
           onChange={(cronText) => update({ ...state, cronText })}
         />
       ) : (
-        <ScheduleSection label={copy.workspace.agentComposer.schedule.schedulePicker.at}>
+        <ScheduleSection label={pickerWords.at}>
           <div className="flex flex-wrap items-center gap-1.5">
             {state.times.map((time, index) => (
               <TimeField
@@ -377,7 +360,7 @@ export function ScheduleEditor({
               onClick={() => update({ ...state, times: [...state.times, nextFreeTime(state.times)] })}
               className="h-control-sm"
             >
-              {copy.workspace.agentComposer.schedule.schedulePicker.time}
+              {pickerWords.time}
             </ChipButton>
           </div>
         </ScheduleSection>
@@ -387,13 +370,13 @@ export function ScheduleEditor({
         className="rounded-md bg-[color:var(--bg-surface)] px-3 py-2"
         role="status"
         aria-live="polite"
-        aria-label={copy.workspace.agentComposer.schedule.schedulePicker.whatThisScheduleDoes}
+        aria-label={pickerWords.whatThisScheduleDoes}
       >
         {read.ok ? (
           <>
             <p className="text-heading font-medium text-[color:var(--text-strong)]">{read.words}</p>
             <p className="mt-0.5 text-meta tabular-nums text-[color:var(--text-subtle)]">
-              {copy.workspace.agentComposer.schedule.schedulePicker.next2}
+              {pickerWords.next2}
               {read.next.join(' · ')}
             </p>
           </>
@@ -401,7 +384,7 @@ export function ScheduleEditor({
           <>
             <p className="text-body text-[color:var(--tone-error)]">{read.message}</p>
             <p className="mt-0.5 text-meta text-[color:var(--text-subtle)]">
-              {copy.workspace.agentComposer.schedule.schedulePicker.keepingTheLastValidSchedule}
+              {pickerWords.keepingTheLastValidSchedule}
             </p>
           </>
         )}
@@ -410,7 +393,7 @@ export function ScheduleEditor({
       <div className="flex items-center gap-2 text-meta text-[color:var(--text-subtle)]">
         <ScheduleGlyph className="icon-xs shrink-0" />
         <span className="min-w-0 flex-1 truncate">
-          {copy.workspace.agentComposer.schedule.schedulePicker.yourTime}
+          {pickerWords.yourTime}
           {timezone}
         </span>
         {state.tab !== 'cron' && written ? (
@@ -455,7 +438,7 @@ function CronField({
         size="md"
         value={text}
         onChange={(event) => onChange(event.currentTarget.value)}
-        aria-label={copy.workspace.agentComposer.schedule.schedulePicker.cronSchedule}
+        aria-label={pickerWords.cronSchedule}
         aria-invalid={badField !== null || undefined}
         spellCheck={false}
         autoFocus

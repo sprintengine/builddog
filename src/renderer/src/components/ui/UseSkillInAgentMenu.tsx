@@ -17,7 +17,7 @@ import { InlineNotice } from './InlineNotice'
 import { MENU_LIST_CLASS } from './menuClasses'
 import { MenuDivider, MenuItem, roveMenuFocus } from './ContextMenu'
 import { OutlineButton, PrimaryButton } from './Buttons'
-import { Popover, type PopoverPlacement } from './Popover'
+import { Popover } from './Popover'
 import { Spinner } from './Spinner'
 import { listLiveAgentSessions, pickTargetSession, type LiveAgentSession } from '../../utils/useSkillInAgent'
 import { copy } from '../../../../shared/copy'
@@ -40,7 +40,6 @@ export type UseSkillInAgentMenuProps = {
   /** `outline` in a row of rows; `primary` when this is the page's one action. */
   emphasis?: 'outline' | 'primary'
   size?: 'sm' | 'md'
-  placement?: PopoverPlacement
   disabled?: boolean
   /** Said instead of the menu when nothing can take a skill (no folder open). */
   unavailableReason?: string | null
@@ -62,7 +61,6 @@ export function UseSkillInAgentMenu({
   label = copy.ui.useSkillInAgentMenu.useInAgent,
   emphasis = 'outline',
   size = 'sm',
-  placement = 'bottom-end',
   disabled = false,
   unavailableReason = null,
   directWhenSingle = false,
@@ -188,7 +186,7 @@ export function UseSkillInAgentMenu({
       onOpenChange={setOpen}
       ariaLabel={copy.ui.useSkillInAgentMenu.useInAnAgent(skillName)}
       popupRole="menu"
-      placement={placement}
+      placement="bottom-end"
       // The kit's list layer on the Popover's own `role="menu"` surface; the
       // rows are `MenuItem`, so arrow keys rove and a divider is the menu's own.
       surfaceClassName={`w-[240px] ${MENU_LIST_CLASS}`}

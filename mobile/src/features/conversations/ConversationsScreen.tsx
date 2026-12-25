@@ -1,5 +1,5 @@
 import { useFocusEffect } from "@react-navigation/native";
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, AppState, BackHandler, Easing, Keyboard, Pressable, SectionList, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { BottomSheet } from "../../components/BottomSheet";
@@ -711,10 +711,7 @@ export function ConversationsScreen({
             }
             onPress={() => {
               const starred = !menuRow.thread.highlight?.starred;
-              const color = menuRow.thread.highlight?.color;
-              changeInSheet(menuRow, { kind: "star", starred }, {
-                highlight: starred || color ? { starred, ...(color ? { color } : {}) } : undefined,
-              });
+              changeInSheet(menuRow, { kind: "star", starred }, { highlight: highlightWith(starred, menuRow.thread.highlight?.color) });
             }}
           />
         ) : null}
@@ -769,9 +766,7 @@ export function ConversationsScreen({
           <HighlightSwatches
             onPick={(color) => {
               const starred = menuRow.thread.highlight?.starred === true;
-              changeInSheet(menuRow, { kind: "color", color }, {
-                highlight: starred || color ? { starred, ...(color ? { color } : {}) } : undefined,
-              });
+              changeInSheet(menuRow, { kind: "color", color }, { highlight: highlightWith(starred, color) });
             }}
             value={menuRow.thread.highlight?.color ?? null}
           />
@@ -1182,9 +1177,9 @@ const ChatRow = memo(function ChatRow({
         accessibilityActions={actions.length ? actions : undefined}
         onAccessibilityAction={(event) => {
           if (pr && event.nativeEvent.actionName === "openPullRequest") {
-          if (onOpenPullRequest) onOpenPullRequest(pr.url);
-          else openPullRequest(pr);
-        }
+            if (onOpenPullRequest) onOpenPullRequest(pr.url);
+            else openPullRequest(pr);
+          }
           if (event.nativeEvent.actionName === "markUnread") onMarkUnread?.(row);
           if (event.nativeEvent.actionName === "snooze") onSnooze?.(row);
           if (event.nativeEvent.actionName === "wake") onWake?.(row);
@@ -1410,17 +1405,13 @@ function ShelfHeader({ count, open, onToggle }: { count: number; open: boolean; 
   );
 }
 
-/**
- * A desktop or machine in the Connection view: its mark in its colour (a
- * desktop wears the remote mark), its name, and how many chats, set as a
- * project's header is.
- */
-function ConnectionHeader({ name, mark, count }: { name: string; mark: MachineMarkView | null; count: number }) {
+/** A connection's or a project's header: its mark, its name, and how many chats. */
+function GroupHeader({ name, mark, ink, count }: { name: string; mark: ReactNode; ink?: string; count: number }) {
   const styles = useThemedStyles(createStyles);
   return (
     <View accessibilityLabel={`${name}, ${count} ${count === 1 ? "chat" : "chats"}`} accessibilityRole="header" style={styles.projectHeader}>
-      {mark ? <MachineGlyph colour={mark.colour} kind={mark.kind} size={iconSize.sm} /> : <RemoteMachineGlyph size={iconSize.sm} />}
-      <Text numberOfLines={1} style={[styles.projectHeaderText, styles.connectionHeaderText]}>
+      {mark}
+      <Text numberOfLines={1} style={[styles.projectHeaderText, ink ? { color: ink } : styles.connectionHeaderText]}>
         {name}
       </Text>
       <Text style={styles.projectCount}>{count}</Text>
@@ -1428,30 +1419,34 @@ function ConnectionHeader({ name, mark, count }: { name: string; mark: MachineMa
   );
 }
 
-/** A project in the project view: its folder in its hue, its name, and how many chats. */
-function ProjectHeader({
-  name,
-  hue,
-  count,
-  projectless,
-}: {
-  name: string;
-  hue: number | null;
-  count: number;
-  projectless: boolean;
-}) {
-  const styles = useThemedStyles(createStyles);
+/** A desktop or machine in the Connection view: its mark in its colour (a desktop wears the remote mark). */
+function ConnectionHeader({ name, mark, count }: { name: string; mark: MachineMarkView | null; count: number }) {
+  return (
+    <GroupHeader
+      count={count}
+      mark={mark ? <MachineGlyph colour={mark.colour} kind={mark.kind} size={iconSize.sm} /> : <RemoteMachineGlyph size={iconSize.sm} />}
+      name={name}
+    />
+  );
+}
+
+/** A project in the project view: its folder in its hue. */
+function ProjectHeader({ name, hue, count, projectless }: { name: string; hue: number | null; count: number; projectless: boolean }) {
   const { colors, isDark } = useTheme();
   const ink = projectHueColor(hue, isDark ? "dark" : "light") ?? colors.textMuted;
   return (
-    <View accessibilityLabel={`${name}, ${count} ${count === 1 ? "chat" : "chats"}`} accessibilityRole="header" style={styles.projectHeader}>
-      {projectless ? <NoProjectGlyph size={iconSize.sm} /> : <FolderGlyph ink={ink} size={iconSize.sm} />}
-      <Text numberOfLines={1} style={[styles.projectHeaderText, { color: ink }]}>
-        {name}
-      </Text>
-      <Text style={styles.projectCount}>{count}</Text>
-    </View>
+    <GroupHeader
+      count={count}
+      ink={ink}
+      mark={projectless ? <NoProjectGlyph size={iconSize.sm} /> : <FolderGlyph ink={ink} size={iconSize.sm} />}
+      name={name}
+    />
   );
+}
+
+/** A chat's highlight with its star and colour, or none where it has neither. */
+function highlightWith(starred: boolean, color: ConversationHighlightColor | null | undefined) {
+  return starred || color ? { starred, ...(color ? { color } : {}) } : undefined;
 }
 
 // The surface reaches no screen reader; the hint is where it is spoken.

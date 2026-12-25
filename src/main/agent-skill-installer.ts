@@ -53,6 +53,7 @@ import { isPathStrictlyInside } from './path-containment'
 import { skillDirStaysInRoot } from './skills/skill-dir-containment'
 import { realFolderPath, writeConfinedFile } from './confined-file'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 /**
  * Marker source for a copy this installer made of a skill that carried no
@@ -266,7 +267,7 @@ export function createAgentSkillInstaller(options: AgentSkillInstallerOptions = 
           changed.add(target.harnessId)
           outcomes.push({ ...base, status: 'removed' })
         } catch (error) {
-          outcomes.push({ ...base, status: 'failed', message: formatError(error) })
+          outcomes.push({ ...base, status: 'failed', message: errorMessage(error) })
         }
       }
       for (const harnessId of changed) invalidate(request.root, harnessId)
@@ -428,7 +429,7 @@ async function attachOne(input: {
     // after a write actually started: an unreadable directory we never touched
     // is somebody else's, whatever the error was.
     if (writing) await io.remove(target.absoluteDir).catch(() => {})
-    return { ...base, status: 'failed', message: formatError(error) }
+    return { ...base, status: 'failed', message: errorMessage(error) }
   }
 }
 
@@ -466,8 +467,4 @@ async function isManagedCopy(dir: string): Promise<boolean> {
     marker.source === ATTACHED_MARKER_SOURCE ||
     (typeof marker.sourceId === 'string' && marker.sourceId !== '')
   )
-}
-
-function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

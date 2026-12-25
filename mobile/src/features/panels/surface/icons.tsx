@@ -91,7 +91,8 @@ export function PanelIcon({
 }) {
   const { colors } = useTheme();
   const lifecycle = Object.hasOwn(LIFECYCLE, name) ? LIFECYCLE[name] : undefined;
-  if (lifecycle && !inked) return <LifecycleGlyph state={lifecycle} live={false} size={size} {...(label ? { label } : {})} />;
+  if (lifecycle)
+    return <LifecycleGlyph state={lifecycle} live={false} size={size} {...(inked ? { color } : {})} {...(label ? { label } : {})} />;
   if (Object.hasOwn(PULL_REQUEST, name)) {
     const mark = PULL_REQUEST[name as keyof typeof PULL_REQUEST];
     return (
@@ -103,7 +104,7 @@ export function PanelIcon({
       />
     );
   }
-  const path = (Object.hasOwn(PATHS, name) ? PATHS[name] : undefined) ?? (lifecycle ? PATHS.check : PATHS.extension);
+  const path = Object.hasOwn(PATHS, name) ? PATHS[name] : PATHS.extension;
   return (
     <GlyphFrame viewBox="0 0 24 24" color={color} size={size} {...(label ? { label } : {})}>
       <Path d={path} stroke="currentColor" strokeWidth={name === "more" ? 3 : 1.8} strokeLinecap="round" strokeLinejoin="round" />

@@ -53,7 +53,7 @@ export function configureWindowStudio(api: object, setup: WindowStudioSetup): vo
 }
 
 /** A transport over a fresh WebSocket per connection, each with a fresh ticket. */
-export function windowSocketTransport(api: TicketApi, setup: WindowStudioSetup = {}): StudioTransportFactory {
+function windowSocketTransport(api: TicketApi, setup: WindowStudioSetup = {}): StudioTransportFactory {
   return webSocketTransport({
     ticket: () => api.studioWindowTicket(),
     ...(setup.WebSocket ? { WebSocket: setup.WebSocket } : {}),

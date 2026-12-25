@@ -15,12 +15,14 @@ import { windowHasStudio, windowStudioClient } from './windowStudioClient'
 // drawn as it is.
 
 /** Whether a picture's address is on the web, and so has to be read through the BuildDog. */
-export function isRemoteArtwork(src: string): boolean {
+function isRemoteArtwork(src: string): boolean {
   return /^https?:\/\//iu.test(src)
 }
 
-// What each address answered: a `data:` URL, or null when it could not be read.
-const settled = new Map<string, string | null>()
+// Each picture that was read, as its `data:` URL. One that could not be read (a
+// laptop that is offline) is asked for again the next time that it is drawn;
+// the BuildDog paces how often its host is.
+const settled = new Map<string, string>()
 const pending = new Map<string, Promise<string | null>>()
 
 /** A web picture as a `data:` URL read through this window's BuildDog, or null when it cannot be read. */
@@ -40,7 +42,7 @@ export function readRemoteArtwork(url: string): Promise<string | null> {
       return null
     }
   })().then((result) => {
-    settled.set(url, result)
+    if (result !== null) settled.set(url, result)
     pending.delete(url)
     return result
   })

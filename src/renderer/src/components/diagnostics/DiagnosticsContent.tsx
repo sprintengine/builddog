@@ -187,6 +187,20 @@ function WarnMetric({
   )
 }
 
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <h2 className="mb-1 text-micro font-semibold text-[color:var(--text-muted)]">{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+/** What a section says in place of its figures. */
+function Note({ children }: { children: string }) {
+  return <p className="text-[color:var(--text-muted)]">{children}</p>
+}
+
 function SummaryStat({ label, value, tone }: { label: string; value: string; tone?: 'warn' }) {
   return (
     <div className="flex min-w-[96px] flex-col gap-0.5">
@@ -640,7 +654,7 @@ export default function DiagnosticsContent({ headerActions }: Props) {
               )
             })()
           ) : (
-            <p className="text-[color:var(--text-muted)]">{appCopy.diagnostics.diagnosticsContent.collectingSamples}</p>
+            <Note>{appCopy.diagnostics.diagnosticsContent.collectingSamples}</Note>
           )}
         </TabPanel>
 
@@ -652,10 +666,7 @@ export default function DiagnosticsContent({ headerActions }: Props) {
           className="flex flex-col gap-4"
         >
           {/* Process metrics */}
-          <section>
-            <h2 className="mb-1 text-micro font-semibold text-[color:var(--text-muted)]">
-              {appCopy.diagnostics.diagnosticsContent.processes}
-            </h2>
+          <Section title={appCopy.diagnostics.diagnosticsContent.processes}>
             {metrics && metrics.processes.length > 0 ? (
               <Table>
                 <thead>
@@ -684,17 +695,12 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                 </tbody>
               </Table>
             ) : (
-              <p className="text-[color:var(--text-muted)]">
-                {appCopy.diagnostics.diagnosticsContent.processMetricsUnavailable}
-              </p>
+              <Note>{appCopy.diagnostics.diagnosticsContent.processMetricsUnavailable}</Note>
             )}
-          </section>
+          </Section>
 
           {/* Memory trend + baseline diff */}
-          <section>
-            <h2 className="mb-1 text-micro font-semibold text-[color:var(--text-muted)]">
-              {appCopy.diagnostics.diagnosticsContent.memoryTrend}
-            </h2>
+          <Section title={appCopy.diagnostics.diagnosticsContent.memoryTrend}>
             {metricsTrend.current ? (
               <div className="flex flex-col gap-1 text-micro text-[color:var(--text-default)]">
                 <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
@@ -857,11 +863,9 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                 )}
               </div>
             ) : (
-              <p className="text-[color:var(--text-muted)]">
-                {appCopy.diagnostics.diagnosticsContent.collectingSamples}
-              </p>
+              <Note>{appCopy.diagnostics.diagnosticsContent.collectingSamples}</Note>
             )}
-          </section>
+          </Section>
         </TabPanel>
 
         {/* Rendering */}
@@ -872,12 +876,11 @@ export default function DiagnosticsContent({ headerActions }: Props) {
           className="flex flex-col gap-4"
         >
           {/* Long tasks */}
-          <section>
-            <h2 className="mb-1 text-micro font-semibold text-[color:var(--text-muted)]">
-              {appCopy.diagnostics.diagnosticsContent.longTasksMainThreadStalls(
-                Math.round(longTaskSummary.windowMs / 1000),
-              )}
-            </h2>
+          <Section
+            title={appCopy.diagnostics.diagnosticsContent.longTasksMainThreadStalls(
+              Math.round(longTaskSummary.windowMs / 1000),
+            )}
+          >
             <div className="flex flex-wrap gap-x-6 gap-y-1 text-micro tabular-nums text-[color:var(--text-default)]">
               <WarnMetric
                 flagged={longTaskSummary.count > 0}
@@ -894,15 +897,14 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                 )}
               </span>
             </div>
-          </section>
+          </Section>
 
           {/* Frame cadence (rAF) — per-frame jank the longtask observer misses */}
-          <section>
-            <h2 className="mb-1 text-micro font-semibold text-[color:var(--text-muted)]">
-              {appCopy.diagnostics.diagnosticsContent.renderingCadenceFramesLast(
-                Math.round(frameStats.windowMs / 1000),
-              )}
-            </h2>
+          <Section
+            title={appCopy.diagnostics.diagnosticsContent.renderingCadenceFramesLast(
+              Math.round(frameStats.windowMs / 1000),
+            )}
+          >
             <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-micro tabular-nums text-[color:var(--text-default)]">
               <WarnMetric
                 flagged={frameStats.fps !== null && frameStats.fps < 50}
@@ -928,13 +930,10 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                 <Sparkline values={frameDurations} title={appCopy.diagnostics.diagnosticsContent.frameDurationsMs} />
               </span>
             </div>
-          </section>
+          </Section>
 
           {/* Perf events rollup */}
-          <section>
-            <h2 className="mb-1 text-micro font-semibold text-[color:var(--text-muted)]">
-              {appCopy.diagnostics.diagnosticsContent.perfEvents(perfRollup.length)}
-            </h2>
+          <Section title={appCopy.diagnostics.diagnosticsContent.perfEvents(perfRollup.length)}>
             {perfRollup.length > 0 ? (
               <Table>
                 <thead>
@@ -963,9 +962,9 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                 </tbody>
               </Table>
             ) : (
-              <p className="text-[color:var(--text-muted)]">{appCopy.diagnostics.diagnosticsContent.noPerfEventsYet}</p>
+              <Note>{appCopy.diagnostics.diagnosticsContent.noPerfEventsYet}</Note>
             )}
-          </section>
+          </Section>
         </TabPanel>
 
         {/* Terminals */}
@@ -1061,18 +1060,13 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                 </tbody>
               </Table>
             ) : (
-              <p className="text-[color:var(--text-muted)]">
-                {appCopy.diagnostics.diagnosticsContent.noTerminalSessions}
-              </p>
+              <Note>{appCopy.diagnostics.diagnosticsContent.noTerminalSessions}</Note>
             )}
           </section>
 
           {/* Reaped terminals — audit trail of what the main-process reaper
             suspended/disposed this session, and from which workspace. */}
-          <section>
-            <h2 className="mb-1 text-micro font-semibold text-[color:var(--text-muted)]">
-              {appCopy.diagnostics.diagnosticsContent.reapedTerminals(metrics?.reapEvents?.length ?? 0)}
-            </h2>
+          <Section title={appCopy.diagnostics.diagnosticsContent.reapedTerminals(metrics?.reapEvents?.length ?? 0)}>
             {metrics?.reapEvents && metrics.reapEvents.length > 0 ? (
               <Table>
                 <thead>
@@ -1112,11 +1106,9 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                 </tbody>
               </Table>
             ) : (
-              <p className="text-[color:var(--text-muted)]">
-                {appCopy.diagnostics.diagnosticsContent.nothingReapedYetThisSession}
-              </p>
+              <Note>{appCopy.diagnostics.diagnosticsContent.nothingReapedYetThisSession}</Note>
             )}
-          </section>
+          </Section>
         </TabPanel>
 
         {/* Workspaces — per-workspace resident memory + terminal rollup */}
@@ -1126,11 +1118,7 @@ export default function DiagnosticsContent({ headerActions }: Props) {
           active={activeTab === 'workspaces'}
           className="flex flex-col gap-4"
         >
-          <section>
-            <h2 className="mb-1 text-micro font-semibold text-[color:var(--text-muted)]">
-              {appCopy.diagnostics.diagnosticsContent.workspaces2(workspacesByMemory.length)}
-            </h2>
-
+          <Section title={appCopy.diagnostics.diagnosticsContent.workspaces2(workspacesByMemory.length)}>
             {workspacesByMemory.length > 0 ? (
               <Table>
                 <thead>
@@ -1151,10 +1139,7 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                     const mem = workspaceMemoryById.get(workspace.workspaceId)
                     return (
                       <tr key={workspace.workspaceId} className="border-b border-[color:var(--border-subtle)]">
-                        <Td title={workspace.workspaceId}>
-                          {mem?.resident ? <span aria-hidden="true">● </span> : null}
-                          {workspace.workspaceName ?? workspace.workspaceId}
-                        </Td>
+                        <Td title={workspace.workspaceId}>{workspace.workspaceName ?? workspace.workspaceId}</Td>
                         <Td numeric>{mem ? formatBytes(mem.totalMemoryBytes) : '—'}</Td>
                         <Td numeric>{workspace.liveTerminalCount}</Td>
                         <Td numeric>{workspace.activeCount}</Td>
@@ -1180,11 +1165,9 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                 </tbody>
               </Table>
             ) : (
-              <p className="text-[color:var(--text-muted)]">
-                {appCopy.diagnostics.diagnosticsContent.noWorkspaceTerminals}
-              </p>
+              <Note>{appCopy.diagnostics.diagnosticsContent.noWorkspaceTerminals}</Note>
             )}
-          </section>
+          </Section>
         </TabPanel>
 
         {/* Subsystems */}
@@ -1195,10 +1178,7 @@ export default function DiagnosticsContent({ headerActions }: Props) {
           className="flex flex-col gap-4"
         >
           {/* Terminal scrollback + write throughput */}
-          <section>
-            <h2 className="mb-1 text-micro font-semibold text-[color:var(--text-muted)]">
-              {appCopy.diagnostics.diagnosticsContent.terminalSubsystem}
-            </h2>
+          <Section title={appCopy.diagnostics.diagnosticsContent.terminalSubsystem}>
             <div className="flex flex-wrap gap-x-6 gap-y-1 text-micro tabular-nums text-[color:var(--text-default)]">
               <span>
                 {appCopy.diagnostics.diagnosticsContent.scrollback(
@@ -1222,15 +1202,14 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                 )}
               </span>
             </div>
-          </section>
+          </Section>
 
           {/* IPC throughput */}
-          <section>
-            <h2 className="mb-1 text-micro font-semibold text-[color:var(--text-muted)]">
-              {appCopy.diagnostics.diagnosticsContent.iPCThroughput(
-                ipcThroughput ? ipcThroughput.channels.length : null,
-              )}
-            </h2>
+          <Section
+            title={appCopy.diagnostics.diagnosticsContent.iPCThroughput(
+              ipcThroughput ? ipcThroughput.channels.length : null,
+            )}
+          >
             {ipcThroughput && ipcThroughput.channels.length > 0 ? (
               <Table>
                 <thead>
@@ -1257,17 +1236,12 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                 </tbody>
               </Table>
             ) : (
-              <p className="text-[color:var(--text-muted)]">
-                {appCopy.diagnostics.diagnosticsContent.iPCAccountingNeedsDiagnosticsOn}
-              </p>
+              <Note>{appCopy.diagnostics.diagnosticsContent.iPCAccountingNeedsDiagnosticsOn}</Note>
             )}
-          </section>
+          </Section>
 
           {/* Replay profiles */}
-          <section>
-            <h2 className="mb-1 text-micro font-semibold text-[color:var(--text-muted)]">
-              {appCopy.diagnostics.diagnosticsContent.recentReplayProfiles(profiles.length)}
-            </h2>
+          <Section title={appCopy.diagnostics.diagnosticsContent.recentReplayProfiles(profiles.length)}>
             {profiles.length > 0 ? (
               <Table>
                 <thead>
@@ -1303,11 +1277,9 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                 </tbody>
               </Table>
             ) : (
-              <p className="text-[color:var(--text-muted)]">
-                {appCopy.diagnostics.diagnosticsContent.noReplayProfilesHereThey}
-              </p>
+              <Note>{appCopy.diagnostics.diagnosticsContent.noReplayProfilesHereThey}</Note>
             )}
-          </section>
+          </Section>
         </TabPanel>
       </div>
     </div>

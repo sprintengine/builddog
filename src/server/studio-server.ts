@@ -34,6 +34,7 @@ import { loadMachinePolicy, recordLoadedPolicy } from './policy/machine-policy'
 import type { WebFrontDoor, WebFrontDoorOptions } from './web/web-front-door'
 import type { StudioUpdates } from './update/studio-updates'
 import type { SignIns } from './machine/machine-sign-in'
+import { errorMessage } from '../shared/errors'
 
 // A Studio server under plain Node: the core and its gateway, with nothing of
 // Electron. The `studio-server` entry (main.ts) runs it from a shell; a later
@@ -232,7 +233,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
       ...(options.deliveredPolicy !== undefined ? { delivered: options.deliveredPolicy } : {}),
     })
   } catch (error) {
-    throw new StudioServerStartError(error instanceof Error ? error.message : String(error), EXIT_FAILED)
+    throw new StudioServerStartError(errorMessage(error), EXIT_FAILED)
   }
   const missing = missingRuntimePackages()
   if (missing.length > 0) {
@@ -247,10 +248,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
     mkdirSync(options.logsDir, { recursive: true, mode: 0o700 })
   } catch (error) {
     throw new StudioServerStartError(
-      copy.server.studioServer.theDataDirectoryCannotBe(
-        options.dataDir,
-        error instanceof Error ? error.message : String(error),
-      ),
+      copy.server.studioServer.theDataDirectoryCannotBe(options.dataDir, errorMessage(error)),
       EXIT_DATA_DIR_UNUSABLE,
     )
   }
@@ -450,10 +448,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
       })
     } catch (error) {
       await abandon()
-      throw new StudioServerStartError(
-        copy.server.studioServer.theWebListenerDidNot(error instanceof Error ? error.message : String(error)),
-        EXIT_FAILED,
-      )
+      throw new StudioServerStartError(copy.server.studioServer.theWebListenerDidNot(errorMessage(error)), EXIT_FAILED)
     }
   }
 

@@ -25,15 +25,6 @@ import type { MarketplacePluginEntry } from '../../src/shared/marketplace'
 // in verify-marketplace.ts for the rule and its reasoning.
 export const INLINE_CLI_PUBLISHER = { name: 'BuildDog Labs', verified: true } as const
 
-// Marketplace entry id for a bundled plugin id. Mirrors pluginRegistryIdForCli
-// (src/renderer/src/components/workspace/newWorkspace/cliRuntimeOptions.ts) —
-// identity today, but the seed test asserts parity with the real function so a
-// future mapping change over there fails the build here instead of silently
-// splitting the two id spaces.
-export function marketplaceIdForBundledPlugin(pluginId: string): string {
-  return pluginId
-}
-
 export type CliSeedBuild = {
   entries: MarketplacePluginEntry[]
   // Reviewable icon bytes per entry id, committed at icons/<id>.svg. The entry
@@ -95,7 +86,8 @@ export function buildCliSeedEntries(repoRoot: string): CliSeedBuild {
       throw new Error(`resources/plugins/${dirName}: icon "${manifest.icon}" does not exist.`)
     }
     const iconBytes = readFileSync(iconPath)
-    const entryId = marketplaceIdForBundledPlugin(manifest.id)
+    // An entry goes by its plugin's own id, so the two never name a CLI differently.
+    const entryId = manifest.id
     marks.set(entryId, iconBytes)
     entries.push({
       id: entryId,
@@ -114,8 +106,7 @@ export function buildCliSeedEntries(repoRoot: string): CliSeedBuild {
 
 // Rewrite the seed index's inline-CLI section: existing inline-CLI entries are
 // replaced wholesale, everything else rides through byte-verbatim, and the
-// generated entries land at the end (after the carried repo-authored entries,
-// matching generate-connector-catalogue.mjs's projection-then-carried order).
+// generated entries land at the end, after the entries it carries over.
 export function spliceCliSeedEntries(indexSource: string, entries: MarketplacePluginEntry[]): string {
   const index = JSON.parse(indexSource) as { plugins: Array<Record<string, unknown>> }
   const kept = index.plugins.filter((plugin) => plugin.cli === undefined)

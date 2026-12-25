@@ -107,18 +107,8 @@ export function readClaudeRateLimitInfo(raw: unknown, model?: string | null): Cl
   const refused = status === 'rejected' && !carriedByOverage
   const windowStatus: UsageLimitStatus = refused ? 'rejected' : status === 'allowed' ? 'allowed' : 'warning'
   const fraction = typeof raw.utilization === 'number' ? usagePercent(raw.utilization * 100) : null
-  const scope = windowId ? claudeUsageWindowScope(windowId) : undefined
   const limiting: UsageWindowUpdate | null = windowId
-    ? {
-        id: windowId,
-        label: claudeUsageWindowLabel(windowId, model),
-        ...modelOf(windowId, model),
-        ...(fraction !== null ? { usedPercent: fraction } : {}),
-        ...(resetsAt !== null ? { resetsAt } : {}),
-        ...(claudeUsageWindowDurationMs(windowId) ? { durationMs: claudeUsageWindowDurationMs(windowId) } : {}),
-        ...(scope ? { scope } : {}),
-        status: windowStatus,
-      }
+    ? { ...claudeWindow(windowId, fraction, resetsAt, model), status: windowStatus }
     : null
   const updates: UsageWindowUpdate[] = limiting ? [limiting] : []
   const unified = isRecord(raw.unifiedWindows) ? raw.unifiedWindows : null
@@ -134,15 +124,8 @@ export function readClaudeRateLimitInfo(raw: unknown, model?: string | null): Cl
       if (limiting.resetsAt === undefined && windowResetsAt !== null) limiting.resetsAt = windowResetsAt
       continue
     }
-    const windowScope = claudeUsageWindowScope(id)
     updates.push({
-      id,
-      label: claudeUsageWindowLabel(id, model),
-      ...modelOf(id, model),
-      usedPercent,
-      ...(windowResetsAt !== null ? { resetsAt: windowResetsAt } : {}),
-      ...(claudeUsageWindowDurationMs(id) ? { durationMs: claudeUsageWindowDurationMs(id) } : {}),
-      ...(windowScope ? { scope: windowScope } : {}),
+      ...claudeWindow(id, usedPercent, windowResetsAt, model),
       // Refused, the event says which window refuses, and it is not this one;
       // the store's own reading of a share decides. Let through, a window
       // past its cap is being carried.
@@ -156,10 +139,26 @@ export function readClaudeRateLimitInfo(raw: unknown, model?: string | null): Cl
   }
 }
 
-// The model family a window meters, carried beside the label that names it.
-function modelOf(id: string, model?: string | null): { model?: string } {
+/** A Claude window as one reading has it: what its id says, and the share and reset read, each left out when unknown. */
+function claudeWindow(
+  id: string,
+  usedPercent: number | null,
+  resetsAt: number | null,
+  model?: string | null,
+): UsageWindowUpdate {
+  // The model family that the window meters goes with the label that names it.
   const family = claudeUsageWindowModel(id, model)
-  return family ? { model: family } : {}
+  const durationMs = claudeUsageWindowDurationMs(id)
+  const scope = claudeUsageWindowScope(id)
+  return {
+    id,
+    label: claudeUsageWindowLabel(id, model),
+    ...(family ? { model: family } : {}),
+    ...(usedPercent !== null ? { usedPercent } : {}),
+    ...(resetsAt !== null ? { resetsAt } : {}),
+    ...(durationMs ? { durationMs } : {}),
+    ...(scope ? { scope } : {}),
+  }
 }
 
 /** One window from a Claude Code status line, as the forwarder carries it: 0..100, reset in epoch ms. */
@@ -177,17 +176,7 @@ export function claudeStatusLineUpdates(
     if (!isClaudeUsageWindowId(id) || !isRecord(reading)) continue
     const usedPercent = usagePercent(reading.usedPercentage)
     if (usedPercent === null) continue
-    const resetsAt = usageEpochMs(reading.resetsAt)
-    const scope = claudeUsageWindowScope(id)
-    updates.push({
-      id,
-      label: claudeUsageWindowLabel(id),
-      ...modelOf(id),
-      usedPercent,
-      ...(resetsAt !== null ? { resetsAt } : {}),
-      ...(claudeUsageWindowDurationMs(id) ? { durationMs: claudeUsageWindowDurationMs(id) } : {}),
-      ...(scope ? { scope } : {}),
-    })
+    updates.push(claudeWindow(id, usedPercent, usageEpochMs(reading.resetsAt)))
   }
   return updates
 }

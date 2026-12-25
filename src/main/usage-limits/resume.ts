@@ -19,6 +19,7 @@ import { readSubagentStatus } from '../../shared/conversation/subagents'
 import { copy } from '../../shared/copy'
 import { usageLimitProviderOfConversation } from '../../shared/usage-limits'
 import type { UsageRateLimitAnswer } from './store'
+import { errorMessage } from '../../shared/errors'
 
 // A chat a usage limit stopped picks up again when the limit resets.
 //
@@ -417,7 +418,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     writing = writing
       .then(() => deps.storage.write(body))
       .catch((error: unknown) => {
-        log(`Could not save the usage-limit resumes: ${error instanceof Error ? error.message : String(error)}`)
+        log(`Could not save the usage-limit resumes: ${errorMessage(error)}`)
       })
   }
 
@@ -823,6 +824,11 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     else arm()
   }
 
+  const sessionsOf = (chat: UsageLimitResumeChat): ConversationSessionSummary[] =>
+    deps
+      .listSessions()
+      .filter((session) => session.workspaceId === chat.workspaceId && session.agentId === chat.agentId)
+
   function fire(entry: PendingResume, at: number): void {
     const key = chatKey(entry)
     // not-copy: This goes only into the log line that a dropped resume writes, which no window shows.
@@ -847,12 +853,9 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     if ((entry.attempts ?? 0) >= MAX_RESUME_ATTEMPTS) return drop(`it was resumed ${MAX_RESUME_ATTEMPTS} times already`)
     // This chat's own sessions: another chat in its workspace being written to
     // is not this one's next step.
-    const sessions = deps
-      .listSessions()
-      .filter((session) => session.workspaceId === entry.workspaceId && session.agentId === entry.agentId)
-    const lastSent = Math.max(0, ...sessions.map((session) => session.lastUserMessageAt ?? 0))
+    const sessions = sessionsOf(entry)
     // not-copy: This reason goes only into the log line that a dropped resume writes, which no window shows.
-    if (lastSent > entry.hitAt) return drop('the person has written to it since')
+    if (lastSentTo(sessions) > entry.hitAt) return drop('the person has written to it since')
     // A sub-agent works for its parent: a parent that has gone has nobody to
     // tell, and one that the person has written to since has a new next step,
     // which may not want this sub-agent's work any more.
@@ -860,15 +863,8 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
       const parent = { workspaceId: entry.workspaceId, agentId: record.subagentOf }
       // not-copy: This reason goes only into the log line that a dropped resume writes, which no window shows.
       if (deps.chat(parent) === null) return drop('its parent was deleted')
-      const parentSent = Math.max(
-        0,
-        ...deps
-          .listSessions()
-          .filter((session) => session.workspaceId === parent.workspaceId && session.agentId === parent.agentId)
-          .map((session) => session.lastUserMessageAt ?? 0),
-      )
       // not-copy: This reason goes only into the log line that a dropped resume writes, which no window shows.
-      if (parentSent > entry.hitAt) return drop('the person has written to its parent since')
+      if (lastSentTo(sessionsOf(parent)) > entry.hitAt) return drop('the person has written to its parent since')
     }
     // Still held back by a window that resets later: wait for that one.
     const limit = entry.provider ? deps.rateLimit(entry.provider, at) : null
@@ -912,7 +908,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
       try {
         round = deps.beforeSubagentResume(entry, message)
       } catch (error) {
-        log(`A sub-agent's next round did not start: ${error instanceof Error ? error.message : String(error)}`)
+        log(`A sub-agent's next round did not start: ${errorMessage(error)}`)
         round = null
       }
       if (round === null) {
@@ -946,13 +942,13 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     try {
       result = await deps.send({ workspaceId: entry.workspaceId, agentId: entry.agentId }, message, commandIdOf(entry))
     } catch (error) {
-      result = { ok: false, message: error instanceof Error ? error.message : String(error) }
+      result = { ok: false, message: errorMessage(error) }
     }
     if (entry.round !== undefined) {
       try {
         deps.afterSubagentResume?.({ workspaceId: entry.workspaceId, agentId: entry.agentId }, result)
       } catch (error) {
-        log(`A sub-agent's resume was not followed up: ${error instanceof Error ? error.message : String(error)}`)
+        log(`A sub-agent's resume was not followed up: ${errorMessage(error)}`)
       }
     }
     if (result.ok || !running || frozen) return
@@ -985,6 +981,20 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
 
   // ── What a window asks ───────────────────────────────────────────────────
 
+  /** Schedule every chat whose notice waits on a reset still ahead. */
+  function scheduleWaiting(at: number): void {
+    for (const entry of pending.values())
+      if (
+        entry.reason !== 'restart' &&
+        entry.inFlight === undefined &&
+        entry.fireAt === null &&
+        entry.failure === undefined &&
+        entry.resetsAt !== null &&
+        entry.resetsAt > at
+      )
+        entry.fireAt = fireTimeFor(entry.resetsAt)
+  }
+
   function update(input: UsageLimitResumeUpdate): UsageLimitResumeState {
     if (input.kind === 'auto') {
       if (autoResume !== input.enabled) {
@@ -993,19 +1003,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
         // as it would have had it been on when the limit stopped them. A
         // resume that failed waits for its Retry; one cancelled is
         // scheduled again, which is what turning this on asks for.
-        if (autoResume) {
-          const at = now()
-          for (const entry of pending.values())
-            if (
-              entry.reason !== 'restart' &&
-              entry.inFlight === undefined &&
-              entry.fireAt === null &&
-              entry.failure === undefined &&
-              entry.resetsAt !== null &&
-              entry.resetsAt > at
-            )
-              entry.fireAt = fireTimeFor(entry.resetsAt)
-        }
+        if (autoResume) scheduleWaiting(now())
         // Off, it takes back every resume after a limit that is still only
         // scheduled: the notice stays, with Resume at reset. One under way has
         // gone already, and a restart's does not follow this setting.
@@ -1066,7 +1064,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
       await deps.storage.read().catch((error: unknown) => {
         unreadable = true
         log(
-          `The usage-limit resumes could not be read, so no change is saved until they can be: ${error instanceof Error ? error.message : String(error)}`,
+          `The usage-limit resumes could not be read, so no change is saved until they can be: ${errorMessage(error)}`,
         )
         return null
       }),
@@ -1080,17 +1078,8 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     // so, and dropped if the file remembers it as resumed already.
     const at = now()
     const heard = pending.size > 0
-    for (const [key, entry] of pending) {
-      if (wasResumed(entry, entry.hitAt)) pending.delete(key)
-      else if (
-        autoResume &&
-        entry.fireAt === null &&
-        entry.failure === undefined &&
-        entry.resetsAt !== null &&
-        entry.resetsAt > at
-      )
-        entry.fireAt = fireTimeFor(entry.resetsAt)
-    }
+    for (const [key, entry] of pending) if (wasResumed(entry, entry.hitAt)) pending.delete(key)
+    if (autoResume) scheduleWaiting(at)
     for (const entry of saved.pending) {
       if (pending.has(chatKey(entry))) continue
       // Work that the last stop cut short is said in its chat first, for a
@@ -1175,7 +1164,6 @@ function readPending(raw: unknown): PendingResume[] {
   // A usage limit's always has its provider; a restart's has one only when the chat's provider has limits.
   if (!provider && !restart) return []
   if (!time(raw.hitAt) || !time(raw.createdAt)) return []
-  const count = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value > 0
   const limit: UsageLimitKind = raw.limit === 'session' || raw.limit === 'weekly' ? raw.limit : null
   return [
     {
@@ -1190,15 +1178,13 @@ function readPending(raw: unknown): PendingResume[] {
       fireAt: time(raw.fireAt) ? raw.fireAt : null,
       ...(time(raw.dueSince) ? { dueSince: raw.dueSince } : {}),
       ...(typeof raw.failure === 'string' && raw.failure ? { failure: failureWords(raw.failure) } : {}),
-      ...(typeof raw.attempt === 'number' && Number.isInteger(raw.attempt) && raw.attempt > 0
-        ? { attempt: raw.attempt }
-        : {}),
+      ...(count(raw.attempt) ? { attempt: raw.attempt } : {}),
       ...(id(raw.parentAgentId) ? { parentAgentId: raw.parentAgentId } : {}),
       ...(Array.isArray(raw.cliSubagents) && raw.cliSubagents.length
         ? { cliSubagents: unique(raw.cliSubagents.flatMap((name) => subagentName(name) ?? [])) }
         : {}),
       ...(raw.stopped === false ? { stopped: false as const } : {}),
-      ...(count(raw.attempts) ? { attempts: raw.attempts as number } : {}),
+      ...(count(raw.attempts) ? { attempts: raw.attempts } : {}),
       ...(time(raw.inFlight) ? { inFlight: raw.inFlight } : {}),
       ...(time(raw.round) ? { round: raw.round } : {}),
       ...readLater(raw.later),
@@ -1227,10 +1213,13 @@ function failureKindOf(event: ConversationEvent): string | null {
 /** A sub-agent's name as a resume says it: one line, bounded; null for none. */
 function subagentName(value: unknown): string | null {
   if (typeof value !== 'string') return null
-  const flat = value.replace(/\s+/gu, ' ').trim()
-  if (!flat) return null
-  return flat.length > MAX_SUBAGENT_NAME_LENGTH ? `${flat.slice(0, MAX_SUBAGENT_NAME_LENGTH - 1).trimEnd()}…` : flat
+  return bounded(oneLine(value), MAX_SUBAGENT_NAME_LENGTH) || null
 }
+
+const oneLine = (text: string): string => text.replace(/\s+/gu, ' ').trim()
+
+const bounded = (text: string, max: number): string =>
+  text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text
 
 function unique(names: readonly string[]): string[] {
   return [...new Set(names)]
@@ -1238,9 +1227,8 @@ function unique(names: readonly string[]): string[] {
 
 /** A refusal in a few words, one line, as the notice shows it. */
 function failureWords(message: string | undefined): string {
-  const flat = (message ?? '').replace(/\s+/gu, ' ').trim().replace(/\.$/u, '')
-  if (!flat) return copy.main.usageLimits.resume.theChatRefusedIt
-  return flat.length > MAX_FAILURE_LENGTH ? `${flat.slice(0, MAX_FAILURE_LENGTH - 1).trimEnd()}…` : flat
+  const words = oneLine(message ?? '').replace(/\.$/u, '')
+  return bounded(words, MAX_FAILURE_LENGTH) || copy.main.usageLimits.resume.theChatRefusedIt
 }
 
 function readResumed(raw: unknown): ResumedHit[] {
@@ -1250,6 +1238,15 @@ function readResumed(raw: unknown): ResumedHit[] {
 
 function id(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= MAX_ID_LENGTH
+}
+
+function count(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0
+}
+
+/** When a person last wrote to any of these sessions, or 0. */
+function lastSentTo(sessions: readonly ConversationSessionSummary[]): number {
+  return Math.max(0, ...sessions.map((session) => session.lastUserMessageAt ?? 0))
 }
 
 function time(value: unknown): value is number {

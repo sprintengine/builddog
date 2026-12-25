@@ -255,8 +255,15 @@ export async function snapshot({ procRoot = '/proc', pidDir, keys, sampleMs = 50
  * script, that shell and everything under it. `selfPid` (this server) is never
  * in the list.
  */
-export function survivorPids({ procRoot = '/proc', pidDir, cliSessionId, key, uid, selfPid }) {
-  const rows = readProcessTable(procRoot)
+export function survivorPids({
+  procRoot = '/proc',
+  pidDir,
+  cliSessionId,
+  key,
+  uid,
+  selfPid,
+  rows = readProcessTable(procRoot),
+}) {
   if (!rows) return []
   const pids = new Set()
   if (cliSessionId) {
@@ -294,11 +301,13 @@ export function endAllSessions({ procRoot = '/proc', pidDir, uid, selfPid, kill 
   } catch {
     return []
   }
+  // Read once: every session's shell was running before any of them is ended.
+  const rows = readProcessTable(procRoot)
   const killed = []
   for (const name of names) {
     const match = /^(.+)\.pid$/u.exec(name)
     if (!match || !PID_KEY.test(match[1])) continue
-    for (const pid of survivorPids({ procRoot, pidDir: dir, cliSessionId: '', key: match[1], uid, selfPid })) {
+    for (const pid of survivorPids({ procRoot, pidDir: dir, cliSessionId: '', key: match[1], uid, selfPid, rows })) {
       try {
         kill(pid, 'SIGKILL')
         killed.push(pid)

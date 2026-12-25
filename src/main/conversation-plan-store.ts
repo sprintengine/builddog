@@ -9,6 +9,7 @@ import type {
 import { slugify } from '../shared/paths'
 import { ConversationAttachmentStore } from './conversation-attachment-store'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 // The plans an agent proposed, as files the workspace pane opens. The
 // transcript holds every plan's text; this turns one into a path.
@@ -69,7 +70,7 @@ export class ConversationPlanStore {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
         return {
           ok: false,
-          message: error instanceof Error ? error.message : copy.main.conversationPlanStore.thePlanCouldNotBe,
+          message: errorMessage(error, copy.main.conversationPlanStore.thePlanCouldNotBe),
         }
       }
     }

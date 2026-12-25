@@ -51,16 +51,6 @@ export const UPDATE_DOWNLOAD_PREFIX = `https://github.com/${UPDATE_REPOSITORY}/r
 export const UPDATE_MANIFEST_URL = `${UPDATE_DOWNLOAD_PREFIX}${UPDATE_MANIFEST_NAME}`;
 
 /**
- * The repositories whose release may serve the APK, spelled out: a pattern
- * over the owner or the repository would let in a release that someone else
- * publishes.
- */
-export const UPDATE_DOWNLOAD_REPOSITORIES = [UPDATE_REPOSITORY] as const;
-export const UPDATE_DOWNLOAD_PREFIXES = UPDATE_DOWNLOAD_REPOSITORIES.map(
-  (repository) => `https://github.com/${repository}/releases/download/${UPDATE_TAG}/`,
-);
-
-/**
  * SHA-256 of the release signing certificate, uppercase hex without colons
  * (`apksigner verify --print-certs` prints the same digest). Rotating the key
  * means changing this, and every installed build then needs one reinstall.
@@ -99,15 +89,15 @@ function normalizeSha256(value: unknown): string | null {
 }
 
 /**
- * Whether a download URL is an APK on the phone's own release. Only the file
- * name may vary, and only in a plain way: no query, no fragment, no slash, no
- * `..`, so the URL cannot walk to another release or another host.
+ * Whether a download URL is an APK on the phone's own release, whose owner,
+ * repository and tag are spelled out rather than matched by a pattern. Only
+ * the file name may vary, and only in a plain way: no query, no fragment, no
+ * slash, no `..`, so the URL cannot walk to another release or another host.
  */
 export function isTrustedApkUrl(url: unknown): url is string {
   if (typeof url !== "string") return false;
-  const prefix = UPDATE_DOWNLOAD_PREFIXES.find((each) => url.startsWith(each));
-  if (!prefix) return false;
-  const name = url.slice(prefix.length);
+  if (!url.startsWith(UPDATE_DOWNLOAD_PREFIX)) return false;
+  const name = url.slice(UPDATE_DOWNLOAD_PREFIX.length);
   return /^[A-Za-z0-9][A-Za-z0-9._-]*\.apk$/.test(name) && !name.includes("..");
 }
 

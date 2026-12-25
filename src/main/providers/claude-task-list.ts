@@ -30,7 +30,7 @@ type ClaudeTask = { subject: string; status: ClaudeTaskStatus; activeForm?: stri
 export type ClaudeTaskList = ReadonlyMap<string, ClaudeTask>
 
 /** A task as a todo write names it, which is what a todo row and the strip read. */
-export type ClaudeTaskTodo = { content: string; status: ClaudeTaskStatus; activeForm?: string }
+type ClaudeTaskTodo = { content: string; status: ClaudeTaskStatus; activeForm?: string }
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined

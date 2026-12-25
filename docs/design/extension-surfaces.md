@@ -209,8 +209,8 @@ reader.dispose()
 
 The envelopes are `SurfaceDown` and `SurfaceUp`, in
 `packages/extension-sdk/src/surfaces/envelope.ts`, which the SDK exports.
-`apply` takes A2UI that has no envelope, such as a surface translated from
-the basic catalogue; it changes no revision and answers no edit.
+`apply` takes A2UI that has no envelope, such as a surface that is only being
+checked; it changes no revision and answers no edit.
 
 **Every message is hostile input to the window.** A surface comes from a
 worker, which is third-party code, so the reader never throws into the
@@ -247,8 +247,8 @@ What it does:
   component is left out with a warning until it arrives.
 - **Templates are checked by the reader**, because the A2UI package checks a
   child list by its own rules, which know no key. A template has exactly
-  `componentId`, `path` and `key`. Only the basic catalogue's translator may
-  key one by position (section 5).
+  `componentId`, `path` and `key`. One keyed by position (`@index`)
+  is refused, since an item would lose its state when the list is reordered.
 - **No path passes through `__proto__`, `constructor` or `prototype`.** A
   message that names one in a template, a binding or a call's path is refused
   when it is applied.
@@ -326,70 +326,13 @@ delivers by hand (`deliverDown`, `deliverDownAt` for one out of its order,
 `reconnect()` subscribes again from a fresh snapshot. Later tests (the worker
 API, the pane tab, the phone's renderer) use it too.
 
-## 5. The basic catalogue mapped onto ours (built)
+## 5. Other catalogues are refused (built)
 
-A2UI that an agent or another server writes is written for the A2UI basic
-catalogue (`https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json`).
-`createBasicCatalogTranslator()` in `packages/surface-reader/src/basic-catalog.ts`
-translates such messages, one at a time, into messages for our catalogue. The
-reader itself reads only ours. The table is `BASIC_COMPONENT_RULES`, with the
-few cases that need more in `translateBasicComponent`. Data and functions pass
-through unchanged. The host passes the translator the sentences that are drawn
-in place of what cannot be mapped (`BasicCatalogCopy`), from
-`copy.extensions.basicCatalog` in `src/shared/copy/en.ts`.
-
-| Basic                          | Ours                                                                                                                              |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `Text`                         | `Text`; `caption` is muted small text; a literal text that starts with `#`, `##` or `###` is a `Heading`                          |
-| `Row`                          | `Row`; `spaceBetween` is `between`                                                                                                |
-| `Column`                       | `Stack`                                                                                                                           |
-| `List`                         | `Stack`, or `Row` when it is horizontal                                                                                           |
-| `Card`                         | `Card`, its `child` as its children                                                                                               |
-| `Tabs`                         | `Tabs`, with a `Tab` for each tab                                                                                                 |
-| `Divider`                      | `Separator`                                                                                                                       |
-| `Button`                       | `Button` with its child Text's text; `IconButton` when its child is an Icon; `primary` is solid and accent, `borderless` is ghost |
-| `TextField`                    | `Input`, or `Textarea` for `longText`; `obscured` is a password                                                                   |
-| `CheckBox`                     | `Checkbox`                                                                                                                        |
-| `ChoicePicker` with one choice | `RadioGroup`                                                                                                                      |
-| `Slider`                       | `Slider`, its `steps` as a `step`                                                                                                 |
-| `Icon`                         | `Icon`, by `BASIC_ICONS`; any other name in our spelling, which draws the neutral mark                                            |
-
-What cannot be mapped is drawn as a muted line of text that says so:
-
-- `Image`, `Video` and `AudioPlayer`: our catalogue draws only an
-  extension's own image files, and no media from an address.
-- `Modal`: a basic Modal opens from its trigger by itself. Ours opens from the
-  viewer's own data (section 8), so a Modal would be a Dialog with a path
-  under `/view` made up for it and a `set` on its trigger. That mapping is not
-  written yet.
-- `DateTimeInput`: the basic one is ISO 8601 text with date and time each
-  optional; ours is an instant in milliseconds.
-- `ChoicePicker` with several choices: our catalogue has no control for several
-  choices at once.
-
-Other gaps:
-
-- A basic template names no key. The translator gives it the reserved key
-  `@index`, which keys items by position, as the basic catalogue does, and
-  marks the template with a symbol that JSON cannot carry. The reader refuses
-  `@index` on a template without that mark, so no surface of our own can use
-  it. An item keyed by position loses its state when the list is reordered.
-- One basic choice is a list of one value, and ours is a string, so a
-  `RadioGroup` drawn from a basic `ChoicePicker` drops a list value with a
-  warning, and writes a string.
-- A Button's label is taken from its child Text when the Text arrives in the
-  same message or earlier. A Text that arrives later is not picked up.
-- `weight` is dropped, and `justify` other than start, center, end and
-  `spaceBetween` is dropped.
-- An option's label that is bound, a Tab's title that is bound, and an icon
-  given as an SVG path are not carried.
-- `formatString` replaces paths only. An expression that calls a function
-  inside `${}` is left empty, and so is a path to an object or a list.
-
-Tests: `packages/surface-reader/test/basic-catalog.test.ts` reads every one of
-the specification's 1.0 examples, copied into
-`packages/surface-reader/test/fixtures/basic-1.0/` with their licence, through
-the translator and the reader, and checks that each draws.
+The reader reads BuildDog's own catalogue only. A surface written for any
+other, the A2UI basic catalogue included, is refused with a sentence that
+names the catalogue to write for. `formatString` replaces paths only: an
+expression that calls a function inside `${}` is left empty, and so is a path
+to an object or a list.
 
 ## 6. The shared model and the view model (built)
 
@@ -700,7 +643,7 @@ extensions:
   stays a read, because it changes nothing but what this viewer looks at, and
   sending it twice does no harm.
 - `surfaces.saveSecret` takes `{ viewer, secret: { name, sites, value },
-  commandId }`, behind its own capability `surface-secrets` and
+commandId }`, behind its own capability `surface-secrets` and
   `extensions:operate`. It is what a person typed in a SecretField. The server
   saves it into the extension's own secrets, judged as the extension's own
   `set` is, and the worker is never sent it. The client then sends the

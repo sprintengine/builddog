@@ -22,7 +22,8 @@ import {
 import type { Workspace } from '../../../../shared/workspace'
 import { hasComponentTab, toggleComponentTab } from '../../utils/modelRegistry'
 import { useWorkspaceStore } from '../../store/workspaceStore'
-import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../modules'
+import { getRendererHost, selectModuleEnabled } from '../../modules'
+import { useModuleRegistryGeneration } from '../../hooks/useModuleRegistryGeneration'
 import { ModuleContributionBoundary } from '../../modules/ModuleContributionBoundary'
 import { copy } from '../../../../shared/copy'
 
@@ -31,11 +32,8 @@ export type BandActionsProps = {
   activeWorkspace: Pick<Workspace, 'id' | 'mode'> | null
   workspaceActionsEnabled: boolean | null
 
-  viewMenuRef: React.RefObject<HTMLDivElement | null>
   viewMenuOpen: boolean
-  setViewMenuOpen: React.Dispatch<React.SetStateAction<boolean>>
-  viewMenuTick: number
-  setViewMenuTick: React.Dispatch<React.SetStateAction<number>>
+  setViewMenuOpen: (open: boolean) => void
   /** The other popovers of the window close as this one opens. */
   onViewMenuOpened: () => void
 }
@@ -43,18 +41,14 @@ export type BandActionsProps = {
 export function BandActions({
   activeWorkspace,
   workspaceActionsEnabled,
-  viewMenuRef,
   viewMenuOpen,
   setViewMenuOpen,
-  viewMenuTick,
-  setViewMenuTick,
   onViewMenuOpened,
 }: BandActionsProps) {
+  // A row's check mark is read off the layout, which re-renders nothing here.
+  const [viewMenuTick, setViewMenuTick] = React.useState(0)
   const moduleOverrides = useWorkspaceStore((state) => state.appSettings.modules)
-  // A batch of extensions landing or leaving (installed, uninstalled, trust
-  // granted or revoked) changes what is enabled without changing the switches.
-  const [moduleRegistryGeneration, setModuleRegistryGeneration] = React.useState(0)
-  React.useEffect(() => onThirdPartyRendererModulesLoaded(() => setModuleRegistryGeneration((n) => n + 1)), [])
+  const moduleRegistryGeneration = useModuleRegistryGeneration()
   // Module-contributed top-bar controls, gated on live enablement so a module
   // toggle adds/removes its control without a reload (registry references are
   // stable; the memo recomputes when enablement or the extensions change).
@@ -98,7 +92,7 @@ export function BandActions({
          * `TriggerButton` fills its track — one `w-*` on the element, not two
          * for a stylesheet to choose between.
          */
-        <div ref={viewMenuRef} className="relative inline-flex w-control-sm min-[1000px]:w-auto">
+        <div className="relative inline-flex w-control-sm min-[1000px]:w-auto">
           <Popover
             open={viewMenuOpen}
             onOpenChange={(next) => {

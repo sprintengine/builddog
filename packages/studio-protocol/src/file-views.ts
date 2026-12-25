@@ -1,3 +1,4 @@
+import { COMMAND_ID, id } from './checks.js'
 import { studioParams, studioParamsRefused as refuse, type StudioMethodTable, type StudioParsed } from './contract.js'
 import type { ConversationCheckpointDiff } from './conversation.js'
 import { STUDIO_EDITOR_STATE_CAPABILITY, STUDIO_FILE_VIEWS_CAPABILITY } from './handshake.js'
@@ -123,10 +124,6 @@ const HASH = /^[0-9a-f]{64}$/
 const KEY = '"key" names the chat that showed the file.'
 const PATH = '"path" is the file’s absolute path, as the view was given it.'
 
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
-
 function viewed(value: Record<string, unknown>): StudioParsed<{ key: StudioConversationKey; path: string }> {
   const key = parseStudioConversationKey(value.key)
   if (!key) return refuse(KEY)
@@ -170,7 +167,7 @@ export const STUDIO_FILE_VIEWS_METHODS: StudioMethodTable<StudioFileViewsMethodM
     params: (value) => {
       const at = viewed(value)
       if (!at.ok) return at
-      if (!id(value.commandId)) return refuse('"commandId" must be a string of 1 to 200 characters.')
+      if (!id(value.commandId)) return refuse(COMMAND_ID)
       if (typeof value.text !== 'string') return refuse('"text" is the file’s new contents.')
       if (value.text.length > STUDIO_FILE_VIEW_MAX_BYTES)
         return refuse(`A view saves at most ${STUDIO_FILE_VIEW_MAX_BYTES} bytes.`, 'too_large')

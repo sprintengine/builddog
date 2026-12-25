@@ -31,6 +31,7 @@ import { compareItem, NO_BASE, type Base, type Checksum } from './compare'
 import { createHomeMachineStore } from './home-store'
 import { covers, isKnownItem, itemName, setupFileOf, type ItemSnapshot, type MachineItems } from './items'
 import { createReplacedItems, type ReplacedItems } from './replaced-items'
+import { errorMessage } from '../../shared/errors'
 
 // The home machine, on one desktop (docs/design/home-machine.md). One of the
 // owner's desktops is home, and its copy of the person's settings counts.
@@ -128,8 +129,6 @@ class HomeAway extends Error {}
 class HomeOutdated extends Error {}
 /** The choice changed, or this desktop stopped taking part, while a sync ran. */
 class SyncStopped extends Error {}
-
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 /** The later of two choices. Two made in the same millisecond are told apart by their ids, the same way on every desktop. */
 export function laterChoice(a: HomeMachineChoice | null, b: HomeMachineChoice | null): HomeMachineChoice | null {
@@ -334,7 +333,7 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
         timeoutMs,
       )
       .catch((error: unknown) => {
-        throw new HomeAway(messageOf(error))
+        throw new HomeAway(errorMessage(error))
       })
     // not-copy: only the log has this. The window has words of its own for `needs_update`.
     if (!answer) throw new HomeOutdated(`${peer.machineName} does not support ${STUDIO_HOME_MACHINE_CAPABILITY}`)
@@ -410,7 +409,7 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
     } catch (error) {
       for (const id of losing.keys()) {
         taken.delete(id)
-        answers.push({ id, result: 'failed', message: messageOf(error) })
+        answers.push({ id, result: 'failed', message: errorMessage(error) })
       }
       losing.clear()
     }
@@ -418,7 +417,7 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
     const failed = await items.apply(taken, sent.home, before)
     await backup
       ?.finish([...losing.keys()].some((id) => !failed.has(id)) ? 'deleted' : 'nothing')
-      .catch((error: unknown) => options.log?.(messageOf(error)))
+      .catch((error: unknown) => options.log?.(errorMessage(error)))
     const after = await items.snapshot()
     for (const id of taken.keys()) {
       const message = failed.get(id)
@@ -591,7 +590,7 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
       }
     } finally {
       const lost = wroteOver.length > 0 ? 'replaced' : backedUp ? 'deleted' : 'nothing'
-      await backup?.finish(lost).catch((error: unknown) => options.log?.(messageOf(error)))
+      await backup?.finish(lost).catch((error: unknown) => options.log?.(errorMessage(error)))
       if (backup && wroteOver.length > 0) tellReplaced(choice.name, wroteOver, backup.folder)
     }
 
@@ -630,7 +629,7 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
       waiting = [waitingFor('not_paired', unsent(await items.snapshot()))]
     } catch (error) {
       if (error instanceof SyncStopped) return !stopped
-      const message = messageOf(error)
+      const message = errorMessage(error)
       options.log?.(message)
       const reason = error instanceof HomeAway ? 'away' : error instanceof HomeOutdated ? 'needs_update' : null
       waiting = reason
@@ -670,7 +669,7 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
       if (await isHome()) await lookAtHome()
       else await sync()
     } catch (error) {
-      options.log?.(messageOf(error))
+      options.log?.(errorMessage(error))
     }
   }
 

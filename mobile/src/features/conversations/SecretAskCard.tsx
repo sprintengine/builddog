@@ -9,7 +9,7 @@ import type { SecretAnswered } from "../../api/secretAsks";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { SECRET_TEXT_INPUT_PROPS } from "../../components/secretTextInput";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { fontWeight, radius, raisedCard, raisedControl, space, typography, type Theme } from "../../theme/tokens";
+import { fontWeight, hitTargetMin, radius, raisedCard, raisedControl, space, typography, type Theme } from "../../theme/tokens";
 import { secretAskGoesTo, secretAskReady, secretAskSettled, secretPageHost } from "./secretAskLogic";
 
 // A password, a key or another secret that the chat's agent asks the person
@@ -229,7 +229,7 @@ const createStyles = (theme: Theme) => {
       ...raisedControl(theme),
       borderRadius: radius.control,
       padding: space.md,
-      minHeight: 44,
+      minHeight: hitTargetMin,
     },
     quiet: { ...typography.meta, color: colors.textMuted },
     problem: { ...typography.meta, color: colors.toneError },

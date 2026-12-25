@@ -217,8 +217,6 @@ export type SshResolved = {
   proxyJump: string | null
   strictHostKeyChecking: string | null
   forwardAgent: string | null
-  controlMaster: string | null
-  userKnownHostsFile: string | null
 }
 
 /** `ssh -G`'s `key value` lines as the fields Settings shows. */
@@ -242,8 +240,6 @@ export function parseSshG(output: string): SshResolved | null {
     proxyJump: proxy && proxy !== 'none' ? proxy : null,
     strictHostKeyChecking: fields.get('stricthostkeychecking') ?? null,
     forwardAgent: fields.get('forwardagent') ?? null,
-    controlMaster: fields.get('controlmaster') ?? null,
-    userKnownHostsFile: fields.get('userknownhostsfile') ?? null,
   }
 }
 

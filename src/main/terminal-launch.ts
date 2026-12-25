@@ -5,7 +5,6 @@ import { rm, stat, unlink } from 'fs/promises'
 import { homedir } from 'os'
 import { delimiter, dirname, join } from 'path'
 import type { AgentCli, CliRuntimeSettings, TerminalPathStyle } from '../shared/electron-api'
-import type { CliPermissionSetting } from '../shared/cli-permission-mode'
 import type { PluginContextInjectionMode } from '../shared/plugin-manifest'
 import {
   buildCursorHostContextPluginManifest,
@@ -19,19 +18,19 @@ import {
   cliTakesLaunchPlugins,
   planAgentLaunch,
   planAgentShellCommand,
-  pluginIdForCli,
-  renderAgentLaunchArgv,
+  POSIX_ENV_NAME,
+  quotePosixToken,
   renderCliLaunchEnv,
   resolveCliRuntimeSettings,
   type AgentLaunchPlanOptions,
+  type AgentLaunchRenderInput,
   type AgentPromptDelivery,
-  type PlannedAgentLaunch,
 } from './agent-launch-render'
 import { launchArgBudgetFor, quoteWindowsCommandLineArg } from './launch-arg-budget'
 import { RAISE_OOM_SCORE_SHELL_LINE } from './agent-oom-score'
 import { CLI_EXITED_OSC } from './deferred-prompt-delivery'
 import { buildLaunchStatusLineSetting } from './agent-state'
-import { usableLocalLauncherRef } from './integrations/launcher'
+import { quotePosix, usableLocalLauncherRef } from './integrations/launcher'
 import { resolveAgentStateSocketPath } from './agent-state-service'
 import { installedStudioPlatform, studioPlatform } from '../server/platform/platform'
 import {
@@ -65,7 +64,6 @@ export type ShellLaunchConfig = {
   args: string[]
   cwd?: string
   pathStyle: TerminalPathStyle
-  initialInput?: string
   env?: Record<string, string>
   startupScriptPath?: string
   /**
@@ -323,12 +321,6 @@ export function setLaunchSkillPluginDirsResolver(resolver: (() => Record<string,
   launchSkillPluginDirsResolver = resolver
 }
 
-/**
- * Whether this platform takes the app's plugin directories at launch.
- *
- * Exported so the workspace installer asks the same question: one answer, or
- * both halves write the hook and every event is reported twice.
- */
 // The status-line forwarder inside the app's own plugin copy. Published by
 // app-services alongside the plugin directories; empty until that copy lands.
 let launchStatusLineScriptResolver: (() => string) | null = null
@@ -392,40 +384,13 @@ function launchSettingsForLaunch(
 }
 
 /**
- * Whether this platform takes the app's plugin directories at launch. Every
- * platform does now. Native Windows was held back when the flag arrived,
- * because the copy then shared one set of substituted paths with WSL launches
- * and a Linux `claude` would have been handed `C:/…`; a WSL launch has had its
- * own copy inside the distribution since, so a native one gets this machine's,
- * with its hooks and status line run through the launcher. Kept a function so
- * the installers keep asking the same question the launch flag does.
+ * Whether a launch of this CLI passes `--plugin-dir`: the app's plugin copy has
+ * landed and the CLI takes one. The workspace installer skips the CLI on
+ * exactly this answer, so it must be the one the launch flag reads: a
+ * different one registers the hook twice, or not at all.
  */
-export function launchPluginsSupportedOnThisPlatform(_platform: NodeJS.Platform = process.platform): boolean {
-  return true
-}
-
-/**
- * Whether launches carry the app's plugin copy at all: the platform takes it
- * and the copy has landed. The workspace installer skips its Claude half on
- * exactly this answer, so it must be the same one the launch flag reads — on
- * Windows the copy materialises but no launch passes it, and a workspace
- * installer that only looked at the copy removed the hook the launch was never
- * going to register, leaving Claude there with no agent state.
- */
-export function appLaunchPluginsActive(
-  pluginDirs: readonly string[],
-  platform: NodeJS.Platform = process.platform,
-): boolean {
-  return launchPluginsSupportedOnThisPlatform(platform) && pluginDirs.length > 0
-}
-
-/** `appLaunchPluginsActive`, narrowed to one CLI: does THIS launch pass `--plugin-dir`. */
-export function launchCarriesAppPluginsFor(
-  cli: string,
-  pluginDirs: readonly string[],
-  platform: NodeJS.Platform = process.platform,
-): boolean {
-  return appLaunchPluginsActive(pluginDirs, platform) && cliTakesLaunchPlugins(cli)
+export function launchCarriesAppPluginsFor(cli: string, pluginDirs: readonly string[]): boolean {
+  return pluginDirs.length > 0 && cliTakesLaunchPlugins(cli)
 }
 
 // Apply this session's agent identity onto a base env: strip any inherited
@@ -515,26 +480,15 @@ function mergedLaunchExports(
   return Object.fromEntries(Object.entries(providerLaunchEnv).map(([key, value]) => [key, env[key] ?? value]))
 }
 
-/**
- * POSIX bootstrap fragment: managed-MCP env, then the CLI manifest's
- * `launch.env`. Empty when neither has anything to say.
- */
-export function buildLaunchShellBootstrap(
-  managedMcpEnv?: Record<string, string>,
-  providerLaunchEnv?: Record<string, string>,
-): string {
+/** POSIX bootstrap fragment: the CLI manifest's `launch.env`. Empty when it has nothing to say. */
+export function buildLaunchShellBootstrap(providerLaunchEnv: Record<string, string> = {}): string {
   const lines: string[] = []
-  for (const [key, value] of Object.entries(managedMcpEnv ?? {})) {
-    if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) {
-      lines.push(`export ${key}=${quotePosix(value)}`)
-    }
-  }
-  if (providerLaunchEnv && redirectsAnthropicEndpoint(providerLaunchEnv)) {
+  if (redirectsAnthropicEndpoint(providerLaunchEnv)) {
     lines.push('unset ANTHROPIC_API_KEY')
   }
-  for (const [key, value] of Object.entries(providerLaunchEnv ?? {})) {
+  for (const [key, value] of Object.entries(providerLaunchEnv)) {
     if (PROTECTED_LAUNCH_ENV_KEYS.has(key)) continue
-    if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) {
+    if (POSIX_ENV_NAME.test(key)) {
       lines.push(`export ${key}=${quotePosix(value)}`)
     }
   }
@@ -573,14 +527,6 @@ function normalizeTextPaths(
   return normalizedPrompt
 }
 
-function quotePosix(value: string): string {
-  return `'${value.replace(/'/g, `'"'"'`)}'`
-}
-
-function quotePosixCommand(value: string): string {
-  return /^[A-Za-z0-9._/-]+$/.test(value) ? value : quotePosix(value)
-}
-
 function powerShellBase64Literal(value: string): string {
   return `[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(${powerShellSingleQuoted(Buffer.from(value, 'utf8').toString('base64'))}))`
 }
@@ -612,15 +558,6 @@ export function buildNativeWindowsInvocation(args: string[]): string[] {
     `}`,
     `Remove-Item Env:BUILDDOG_LAUNCH_ARGS -ErrorAction SilentlyContinue`,
   ]
-}
-
-function getCliRuntimeSettings(
-  cli: AgentCli,
-  cliRuntimes?: Partial<Record<AgentCli, Partial<CliRuntimeSettings>>>,
-): CliRuntimeSettings {
-  // Delegates to the shared resolver so blank commands fall back to the plugin
-  // manifest binary at render time.
-  return resolveCliRuntimeSettings(cli, cliRuntimes)
 }
 
 function buildUserShellStartup(): string {
@@ -1069,7 +1006,7 @@ function getPosixShellPath(): string {
 
 function buildInteractiveShellExec(shellPath: string, shellName: string | undefined): string {
   const loginArg = isLoginShell(shellName) ? ' -l' : ''
-  return `exec ${quotePosixCommand(shellPath)}${loginArg}`
+  return `exec ${quotePosixToken(shellPath)}${loginArg}`
 }
 
 // A startup script for a shell on this machine (macOS, Linux, This PC). A WSL
@@ -1349,13 +1286,16 @@ function launchPlanOptions(
   }
 }
 
-/** What the caller of a launch acts on once the plan moved the prompt off the command line. */
-function promptDeliveryConfig(
+/** What a launch leaves its caller to reap, or to act on once the plan moved the prompt off the command line. */
+function launchLeftovers(
+  hostContext: HostContextDelivery,
   delivery: AgentPromptDelivery | undefined,
-): Pick<ShellLaunchConfig, 'deferredPrompt' | 'launchPromptPath'> {
-  if (delivery?.kind === 'input') return { deferredPrompt: delivery.text }
-  if (delivery?.kind === 'file') return { launchPromptPath: delivery.path }
-  return {}
+): Pick<ShellLaunchConfig, 'hostContextPath' | 'deferredPrompt' | 'launchPromptPath'> {
+  return {
+    ...(hostContext.filePath ? { hostContextPath: hostContext.filePath } : {}),
+    ...(delivery?.kind === 'input' ? { deferredPrompt: delivery.text } : {}),
+    ...(delivery?.kind === 'file' ? { launchPromptPath: delivery.path } : {}),
+  }
 }
 
 /** Reap a session's host-context document or plugin directory. */
@@ -1379,19 +1319,12 @@ export function cleanupHostContextFile(contextPath: string | undefined): Promise
 /** What a manifest's `contextInjection` templates render against. */
 export type HostContextRenderInputs = { contextFile?: string; contextText?: string }
 
-/** What a launch builder renders against: the host context, and the flags `integration` carries. */
-type LaunchRenderInputs = HostContextRenderInputs & { integrationArgs?: string[] }
-
-/** See `integration` on `getShellLaunchConfig`. */
+/** See `integration` on `AgentLaunchConfigInput`. */
 export type LaunchIntegrationRender = {
   args?: string[]
   env?: Record<string, string>
   settings?: Record<string, unknown>
   pluginDirs?: string[]
-}
-
-function integrationRenderInputs(integration: LaunchIntegrationRender | undefined): LaunchRenderInputs {
-  return integration?.args && integration.args.length > 0 ? { integrationArgs: integration.args } : {}
 }
 
 // Only beside the app's own directories: a launch that is not handed those (a
@@ -1445,60 +1378,6 @@ export function applyHostContextToPrompt(
   return wrapHostContextForPrompt(delivery.document, initialPrompt)
 }
 
-function buildWslShellScript(
-  scriptPath: string,
-  cwd: string,
-  sessionId: string,
-  resume = false,
-  cli: AgentCli = 'codex',
-  initialPrompt?: string,
-  cliRuntime?: CliRuntimeSettings,
-  cliPermissionPreset: CliPermissionSetting = 'none',
-  cliModel?: string,
-  knowledgeRootPath?: string,
-  managedMcpEnv?: Record<string, string>,
-  providerLaunchEnv?: Record<string, string>,
-  cliReasoning?: string,
-  hostContext: LaunchRenderInputs = {},
-  host: WslLaunchTarget = DEFAULT_WSL_TARGET,
-  planOptions: AgentLaunchPlanOptions = { budget: launchArgBudgetFor('wsl') },
-  onPlan?: (plan: PlannedAgentLaunch) => void,
-  launchSkills: readonly string[] = [],
-  agentSetup: AgentSetupMode = machineAgentSetup(),
-): string {
-  const shellInitialPrompt = normalizeTextPaths(initialPrompt, 'wsl', [cwd, knowledgeRootPath])
-  return [
-    wslPidFileLine(scriptPath, host),
-    buildUserShellStartup(),
-    wslHostEnvExports(host),
-    wslIdentityExports(host),
-    `cd ${quotePosix(toWslPath(cwd))}`,
-    buildLaunchShellBootstrap(managedMcpEnv, providerLaunchEnv),
-    ...agentConfigShellLines(cli, agentSetup),
-    // A chat from before BuildDog had its own folders finds its session there.
-    ...(resume ? agentSessionCopyShellLines(cli, sessionId, agentSetup) : []),
-    buildAgentLaunchCommand(
-      cli,
-      sessionId,
-      resume,
-      shellInitialPrompt,
-      cliRuntime,
-      cliPermissionPreset,
-      cliModel,
-      cliReasoning,
-      undefined,
-      hostContext,
-      pluginDirsForLaunch(cli, host, launchSkills),
-      launchSettingsForLaunch(cli, cwd, host),
-      planOptions,
-      onPlan,
-    ),
-    wslShellExec(host),
-  ]
-    .filter(Boolean)
-    .join('; ')
-}
-
 type WslLaunchTarget = Extract<HostLaunchTarget, { kind: 'wsl' }>
 
 const DEFAULT_WSL_TARGET: WslLaunchTarget = { kind: 'wsl', distro: null, env: {} }
@@ -1518,7 +1397,7 @@ function defaultLaunchTarget(): HostLaunchTarget {
  */
 function wslHostEnvExports(host: WslLaunchTarget): string {
   return Object.entries(host.env)
-    .filter(([key]) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(key))
+    .filter(([key]) => POSIX_ENV_NAME.test(key))
     .map(([key, value]) => `export ${key}=${quotePosix(value)}`)
     .join('; ')
 }
@@ -1555,72 +1434,67 @@ function wslShellExec(host: WslLaunchTarget): string {
   return `exec ${host.shell?.trim() || 'bash -li'}`
 }
 
-export function getShellLaunchConfig(
-  cwd: string,
-  sessionId: string,
-  resume = false,
-  cli: AgentCli = 'codex',
-  initialPrompt?: string,
-  cliRuntimes?: Partial<Record<AgentCli, Partial<CliRuntimeSettings>>>,
-  cliPermissionPreset: CliPermissionSetting = 'none',
-  cliModel?: string,
-  knowledgeRootPath?: string,
-  knowledgeRelativeRoot?: string,
-  managedMcpEnv?: Record<string, string>,
-  cliAuthToken?: string,
-  cliReasoning?: string,
-  // Absolute binary path resolved by the spawn pre-flight; see
-  // AgentLaunchRenderInput.resolvedBinaryPath. Undefined leaves the launch on
-  // the manifest binary name (Windows/WSL, or an undecided probe).
-  resolvedBinaryPath?: string,
-  // The machine this runs on (its host's `launchTarget()`). Absent is this
-  // machine as the platform runs it, which is all macOS and Linux ever have.
-  launchHost: HostLaunchTarget = defaultLaunchTarget(),
-  // What else the host context says about this launch. `editorTools`: the
-  // session is an agent bound to a workspace, so it can open files and diffs
-  // for the person through the app's gateway.
-  hostContextOptions: {
-    editorTools?: boolean
-    /**
-     * The sections that installed extensions add for this project
-     * (`contributes.agentContext`), matched and filled in by the server that
-     * starts the agent.
-     */
-    agentContext?: readonly string[]
-    /**
-     * The bundled skills this launch's prompt invokes. A launch that takes the app's plugin
-     * directories is handed each as a plugin of its own; see
-     * `bundledSkillDeliveredAtLaunch`, which answers from the same copy.
-     */
-    launchSkills?: readonly string[]
-    /**
-     * The setup that the chat's agent runs in (`chatAgentSetup`): BuildDog's
-     * own, which the launch points the agent at, unless it is the global one.
-     * This machine's when absent.
-     */
-    agentSetup?: AgentSetupMode
-    /**
-     * What the app hands this launch through the CLI's own per-launch channels
-     * instead of the repository: its flags (`--mcp-config <file>`, Codex's
-     * `-c` overrides), its environment (OpenCode's `OPENCODE_CONFIG_CONTENT`),
-     * settings for the one `--settings` document and plugin directories beside
-     * the app's own (`integrations/launch-integration.ts`). This machine only:
-     * a WSL launch is built from what its Studio server wrote inside the distribution.
-     */
-    integration?: LaunchIntegrationRender
-  } = {},
-): ShellLaunchConfig {
+export type AgentLaunchConfigInput = Pick<
+  AgentLaunchRenderInput,
+  'sessionId' | 'resume' | 'initialPrompt' | 'cliPermissionPreset' | 'cliModel' | 'cliReasoning' | 'resolvedBinaryPath'
+> & {
+  cwd: string
+  cli?: AgentCli
+  cliRuntimes?: Partial<Record<AgentCli, Partial<CliRuntimeSettings>>>
+  cliAuthToken?: string
+  knowledgeRootPath?: string
+  knowledgeRelativeRoot?: string
+  /**
+   * The machine this runs on (its host's `launchTarget()`). Absent is this
+   * machine as the platform runs it, which is all macOS and Linux ever have.
+   */
+  launchHost?: HostLaunchTarget
+  /**
+   * The session is an agent bound to a workspace, so it can open files and
+   * diffs for the person through the app's gateway, and its host context says so.
+   */
+  editorTools?: boolean
+  /**
+   * The sections that installed extensions add for this project
+   * (`contributes.agentContext`), matched and filled in by the server that
+   * starts the agent.
+   */
+  agentContext?: readonly string[]
+  /**
+   * The bundled skills this launch's prompt invokes. A launch that takes the app's plugin
+   * directories is handed each as a plugin of its own; see
+   * `bundledSkillDeliveredAtLaunch`, which answers from the same copy.
+   */
+  launchSkills?: readonly string[]
+  /**
+   * The setup that the chat's agent runs in (`chatAgentSetup`): BuildDog's
+   * own, which the launch points the agent at, unless it is the global one.
+   * This machine's when absent.
+   */
+  agentSetup?: AgentSetupMode
+  /**
+   * What the app hands this launch through the CLI's own per-launch channels
+   * instead of the repository: its flags (`--mcp-config <file>`, Codex's
+   * `-c` overrides), its environment (OpenCode's `OPENCODE_CONFIG_CONTENT`),
+   * settings for the one `--settings` document and plugin directories beside
+   * the app's own (`integrations/launch-integration.ts`). This machine only:
+   * a WSL launch is built from what its Studio server wrote inside the distribution.
+   */
+  integration?: LaunchIntegrationRender
+}
+
+export function getShellLaunchConfig(input: AgentLaunchConfigInput): ShellLaunchConfig {
+  const { cwd, sessionId, cli = 'codex', resume = false, knowledgeRootPath } = input
+  const launchHost = input.launchHost ?? defaultLaunchTarget()
   assertExistingDirectory(cwd)
   // The managed policy of this machine, which every launcher reaches here: a
   // CLI that it does not allow does not start, and a launch starts no looser
   // than its cap (agent-policy.ts).
   const refusedByPolicy = agentPolicyRefusal(cli)
   if (refusedByPolicy) throw new Error(refusedByPolicy)
-  cliPermissionPreset = capTerminalPermissionSetting(cliPermissionPreset, getPluginManifest(cli))
 
-  const cliRuntime = getCliRuntimeSettings(cli, cliRuntimes)
   // Never on WSL: what it would name are this machine's files.
-  const integration = launchHost.kind === 'wsl' ? undefined : hostContextOptions.integration
+  const integration = launchHost.kind === 'wsl' ? undefined : input.integration
 
   // The host's own context for this launch (the project's knowledge folder and
   // what installed extensions add for the project), built here so EVERY
@@ -1636,16 +1510,33 @@ export function getShellLaunchConfig(
     sessionId,
     cli,
     ...(knowledgeRootPath ? { knowledgeRootPath } : {}),
-    ...(knowledgeRelativeRoot ? { knowledgeRelativeRoot } : {}),
+    ...(input.knowledgeRelativeRoot ? { knowledgeRelativeRoot: input.knowledgeRelativeRoot } : {}),
     ...(onHost ? { onHost } : {}),
-    ...(hostContextOptions.editorTools ? { editorTools: true } : {}),
-    ...(hostContextOptions.agentContext?.length ? { extensionSections: hostContextOptions.agentContext } : {}),
+    ...(input.editorTools ? { editorTools: true } : {}),
+    ...(input.agentContext?.length ? { extensionSections: input.agentContext } : {}),
   })
-  const launchPrompt = applyHostContextToPrompt(hostContext, initialPrompt)
-  const hostContextPath = hostContext.filePath ?? undefined
-  // Whether the prompt rode the command line, set by whichever builder below
-  // renders this launch (see `planAgentLaunch`).
-  let promptDelivery: AgentPromptDelivery | undefined
+  const launchPrompt = applyHostContextToPrompt(hostContext, input.initialPrompt)
+  const launchSettings = withIntegrationSettings(launchSettingsForLaunch(cli, cwd, launchHost), integration)
+
+  // What every kind of machine renders alike; each adds its own prompt below.
+  const launch: AgentLaunchRenderInput = {
+    cli,
+    sessionId,
+    resume,
+    cliRuntime: resolveCliRuntimeSettings(cli, input.cliRuntimes),
+    cliPermissionPreset: capTerminalPermissionSetting(input.cliPermissionPreset ?? 'none', getPluginManifest(cli)),
+    cliModel: input.cliModel,
+    cliReasoning: input.cliReasoning,
+    colorScheme: getColorScheme(),
+    pluginDirs: withIntegrationPluginDirs(pluginDirsForLaunch(cli, launchHost, input.launchSkills), integration),
+    ...(launchSettings ? { launchSettings } : {}),
+    ...hostContextRenderInputs(hostContext, launchHost.kind === 'posix' ? null : launchHost.kind, [
+      cwd,
+      knowledgeRootPath,
+    ]),
+    ...(integration?.args?.length ? { integrationArgs: integration.args } : {}),
+  }
+  const planOptions = launchPlanOptions(launchHost, sessionId, cwd, onHost)
 
   // CLI manifests may redirect the agent at an alternate API endpoint via
   // `launch.env` (e.g. the Z.AI runtime points the `claude` binary at Z.AI's
@@ -1658,21 +1549,7 @@ export function getShellLaunchConfig(
   // last on every kind of launch host and win over the person's own.
   const manifestLaunchEnv = withPolicyAgentEnv(
     cli,
-    renderCliLaunchEnv({
-      cli,
-      sessionId,
-      initialPrompt: launchPrompt,
-      cliRuntime,
-      cliPermissionPreset,
-      cliModel,
-      cliReasoning,
-      colorScheme: getColorScheme(),
-      secretToken: cliAuthToken,
-      ...hostContextRenderInputs(hostContext, launchHost.kind === 'posix' ? null : launchHost.kind, [
-        cwd,
-        knowledgeRootPath,
-      ]),
-    }),
+    renderCliLaunchEnv({ ...launch, initialPrompt: launchPrompt, secretToken: input.cliAuthToken }),
   )
   // The agent's config folder is BuildDog's own (`agentConfigDir`), set
   // through the runtime's variable, unless the chat runs in the person's
@@ -1681,100 +1558,32 @@ export function getShellLaunchConfig(
   // BuildDog's value wins over one that the person's shell exported. On WSL
   // the folder is the distribution's own, so the startup script works it out
   // there (`agentConfigShellLines`).
-  const agentSetup = hostContextOptions.agentSetup ?? machineAgentSetup()
-  const providerLaunchEnv =
-    launchHost.kind === 'wsl'
-      ? manifestLaunchEnv
-      : {
-          ...manifestLaunchEnv,
-          ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), process.env, agentSetup)),
-        }
-
-  if (launchHost.kind === 'windows') {
-    const windowsCwd = wslToWindowsPath(cwd)
-    const windowsHostContext = {
-      ...hostContextRenderInputs(hostContext, 'windows', [cwd, knowledgeRootPath]),
-      ...integrationRenderInputs(integration),
-    }
-    const shellInitialPrompt = normalizeTextPaths(launchPrompt, 'windows', [
-      cwd,
-      knowledgeRootPath,
-      hostContext.filePath ?? undefined,
-    ])
-    if (!isWindowsPath(windowsCwd)) {
-      throw new Error(copy.main.terminalLaunch.workspacePathIsNotAvailable(cwd, cli))
-    }
-    const startupScriptPath = createTerminalStartupScript(
-      sessionId,
-      'ps1',
-      buildNativeAgentLaunchPowerShellScript(
-        cli,
-        sessionId,
-        resume,
-        windowsCwd,
-        shellInitialPrompt,
-        cliRuntime,
-        cliPermissionPreset,
-        cliModel,
-        cliReasoning,
-        windowsHostContext,
-        withIntegrationPluginDirs(pluginDirsForLaunch(cli, launchHost, hostContextOptions.launchSkills), integration),
-        withIntegrationSettings(launchSettingsForLaunch(cli, cwd, launchHost), integration),
-        launchPlanOptions(launchHost, sessionId, cwd),
-        (plan) => {
-          promptDelivery = plan.promptDelivery
-        },
-      ),
-    )
-
-    return {
-      command: 'powershell.exe',
-      // not-copy: arguments that PowerShell reads, not words that a person reads.
-      args: ['-NoLogo', '-NoExit', '-ExecutionPolicy', 'Bypass', '-File', startupScriptPath],
-      env: mergeProviderLaunchEnv(
-        mergeProviderLaunchEnv(
-          {
-            ...getTerminalEnv(),
-            ...managedMcpEnv,
-          },
-          providerLaunchEnv,
-        ),
-        integration?.env,
-      ),
-      cwd: windowsCwd,
-      pathStyle: 'windows',
-      startupScriptPath,
-      ...(hostContextPath ? { hostContextPath } : {}),
-      ...promptDeliveryConfig(promptDelivery),
-    }
-  }
+  const agentSetup = input.agentSetup ?? machineAgentSetup()
 
   if (launchHost.kind === 'wsl') {
-    const startup = wslStartupScript(sessionId, launchHost, (scriptPath) =>
-      buildWslShellScript(
-        scriptPath,
-        cwd,
-        sessionId,
-        resume,
-        cli,
-        launchPrompt,
-        cliRuntime,
-        cliPermissionPreset,
-        cliModel,
-        knowledgeRootPath,
-        managedMcpEnv,
-        providerLaunchEnv,
-        cliReasoning,
-        hostContextRenderInputs(hostContext, 'wsl', [cwd, knowledgeRootPath]),
-        launchHost,
-        launchPlanOptions(launchHost, sessionId, cwd, onHost),
-        (plan) => {
-          promptDelivery = plan.promptDelivery
-        },
-        hostContextOptions.launchSkills,
-        agentSetup,
-      ),
-    )
+    let delivery: AgentPromptDelivery | undefined
+    const startup = wslStartupScript(sessionId, launchHost, (scriptPath) => {
+      const { command, promptDelivery } = buildAgentLaunchCommand(
+        { ...launch, initialPrompt: normalizeTextPaths(launchPrompt, 'wsl', [cwd, knowledgeRootPath]) },
+        planOptions,
+      )
+      delivery = promptDelivery
+      return [
+        wslPidFileLine(scriptPath, launchHost),
+        buildUserShellStartup(),
+        wslHostEnvExports(launchHost),
+        wslIdentityExports(launchHost),
+        `cd ${quotePosix(toWslPath(cwd))}`,
+        buildLaunchShellBootstrap(manifestLaunchEnv),
+        ...agentConfigShellLines(cli, agentSetup),
+        // A chat from before BuildDog had its own folders finds its session there.
+        ...(resume ? agentSessionCopyShellLines(cli, sessionId, agentSetup) : []),
+        command,
+        wslShellExec(launchHost),
+      ]
+        .filter(Boolean)
+        .join('; ')
+    })
     return {
       command: 'wsl.exe',
       args: wslStartupArgs(cwd, startup.path, launchHost.distro),
@@ -1785,22 +1594,50 @@ export function getShellLaunchConfig(
       pathStyle: 'wsl',
       startupScriptPath: startup.path,
       hostFiles: [startup.file, ...hostFiles],
-      ...(hostContextPath ? { hostContextPath } : {}),
-      ...promptDeliveryConfig(promptDelivery),
+      ...launchLeftovers(hostContext, delivery),
+    }
+  }
+
+  const providerLaunchEnv = {
+    ...manifestLaunchEnv,
+    ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), process.env, agentSetup)),
+  }
+  const env = mergeProviderLaunchEnv(mergeProviderLaunchEnv(getTerminalEnv(), providerLaunchEnv), integration?.env)
+
+  if (launchHost.kind === 'windows') {
+    const windowsCwd = wslToWindowsPath(cwd)
+    if (!isWindowsPath(windowsCwd)) {
+      throw new Error(copy.main.terminalLaunch.workspacePathIsNotAvailable(cwd, cli))
+    }
+    const initialPrompt = normalizeTextPaths(launchPrompt, 'windows', [
+      cwd,
+      knowledgeRootPath,
+      hostContext.filePath ?? undefined,
+    ])
+    const { script, promptDelivery } = buildNativeAgentLaunchPowerShellScript(
+      { ...launch, initialPrompt },
+      windowsCwd,
+      planOptions,
+    )
+    const startupScriptPath = createTerminalStartupScript(sessionId, 'ps1', script)
+
+    return {
+      command: 'powershell.exe',
+      // not-copy: arguments that PowerShell reads, not words that a person reads.
+      args: ['-NoLogo', '-NoExit', '-ExecutionPolicy', 'Bypass', '-File', startupScriptPath],
+      env,
+      cwd: windowsCwd,
+      pathStyle: 'windows',
+      startupScriptPath,
+      ...launchLeftovers(hostContext, promptDelivery),
     }
   }
 
   const shellPath = getPosixShellPath()
   const shellName = shellPath.split(/[\\/]/).at(-1)
-  const env = mergeProviderLaunchEnv(
-    mergeProviderLaunchEnv(
-      {
-        ...getTerminalEnv(),
-        ...managedMcpEnv,
-      },
-      providerLaunchEnv,
-    ),
-    integration?.env,
+  const { command, promptDelivery } = buildAgentLaunchCommand(
+    { ...launch, initialPrompt: launchPrompt, resolvedBinaryPath: input.resolvedBinaryPath },
+    planOptions,
   )
   const launchCommand = [
     // The script re-exports the manifest's variables after the login profile,
@@ -1808,25 +1645,8 @@ export function getShellLaunchConfig(
     // said to by the person, the host context, a permission preset and the
     // launch integration at once, and exporting only the manifest's share
     // would drop the integration's MCP table and agent-state plugin.
-    buildLaunchShellBootstrap(managedMcpEnv, mergedLaunchExports(providerLaunchEnv, env)),
-    buildAgentLaunchCommand(
-      cli,
-      sessionId,
-      resume,
-      launchPrompt,
-      cliRuntime,
-      cliPermissionPreset,
-      cliModel,
-      cliReasoning,
-      resolvedBinaryPath,
-      { ...hostContextRenderInputs(hostContext, null, []), ...integrationRenderInputs(integration) },
-      withIntegrationPluginDirs(pluginDirsForLaunch(cli, launchHost, hostContextOptions.launchSkills), integration),
-      withIntegrationSettings(launchSettingsForLaunch(cli, cwd, launchHost), integration),
-      launchPlanOptions(launchHost, sessionId, cwd),
-      (plan) => {
-        promptDelivery = plan.promptDelivery
-      },
-    ),
+    buildLaunchShellBootstrap(mergedLaunchExports(providerLaunchEnv, env)),
+    command,
     buildInteractiveShellExec(shellPath, shellName),
   ]
     .filter(Boolean)
@@ -1840,8 +1660,7 @@ export function getShellLaunchConfig(
     env,
     pathStyle: 'posix',
     startupScriptPath,
-    ...(hostContextPath ? { hostContextPath } : {}),
-    ...promptDeliveryConfig(promptDelivery),
+    ...launchLeftovers(hostContext, promptDelivery),
   }
 }
 
@@ -1924,74 +1743,50 @@ export function getPlainShellLaunchConfig(
 // Exported for launch regression coverage: the startup script a native Windows
 // agent launch runs.
 export function buildNativeAgentLaunchPowerShellScript(
-  cli: AgentCli,
-  sessionId: string,
-  resume: boolean,
+  input: AgentLaunchRenderInput,
   cwd: string,
-  initialPrompt: string | undefined,
-  cliRuntime: CliRuntimeSettings,
-  cliPermissionPreset: CliPermissionSetting = 'none',
-  cliModel?: string,
-  cliReasoning?: string,
-  hostContext: LaunchRenderInputs = {},
-  pluginDirs: string[] = [],
-  launchSettings?: Record<string, unknown>,
   planOptions: AgentLaunchPlanOptions = { budget: launchArgBudgetFor('windows') },
-  onPlan?: (plan: PlannedAgentLaunch) => void,
-): string {
-  // Codex needs an explicit workspace and npm-shim unwrapping on Windows.
-  // Its argument rendering is shared with the other launch paths.
-  if (pluginIdForCli(cli) === 'codex') {
-    return buildCodexLegacyNativeAgentLaunchPowerShellScript(
-      sessionId,
-      resume,
-      cwd,
-      initialPrompt,
-      cliRuntime,
-      cliPermissionPreset,
-      cliModel,
-      cliReasoning,
-      hostContext,
-      getColorScheme(),
-      planOptions,
-      onPlan,
-    )
-  }
-
-  const plan = planAgentLaunch(
-    {
-      cli,
-      sessionId,
-      resume,
-      initialPrompt,
-      cliRuntime,
-      cliPermissionPreset,
-      cliModel,
-      cliReasoning,
-      colorScheme: getColorScheme(),
-      pluginDirs,
-      ...(launchSettings ? { launchSettings } : {}),
-      ...hostContext,
-    },
-    planOptions,
-  )
-  onPlan?.(plan)
-  const { argv, binary } = plan
+): { script: string; promptDelivery: AgentPromptDelivery } {
+  const { argv, binary, typedPromptEnv, promptDelivery } = planAgentLaunch(input, planOptions)
+  // Codex needs an explicit workspace, and its npm shim unwrapped.
+  const isCodex = input.cli === 'codex'
   // argv[0] is the binary; the remainder are the arguments PowerShell needs
   // to base64-encode for round-trip safety through nested quoting layers.
-  const args = argv.slice(1)
+  const args = isCodex ? ['-C', cwd, ...argv.slice(1)] : argv.slice(1)
+  const invocation = buildNativeWindowsInvocation(args)
+  // The shim is looked for once the arguments are encoded, so that it can put
+  // the script it stands for in front of them.
+  if (isCodex) invocation.splice(1, 0, ...CODEX_NPM_SHIM_LINES)
   // not-copy: This is a PowerShell script that the terminal runs, not words for a person.
-  return [
+  const script = [
     `$ErrorActionPreference = 'Continue'`,
     `Set-Location -LiteralPath ${powerShellSingleQuoted(cwd)}`,
     `$command = ${powerShellSingleQuoted(binary)}`,
     `$arguments = @(${args.map((arg) => powerShellBase64Literal(arg)).join(', ')})`,
-    ...powerShellTypedPromptEnvLines(plan.typedPromptEnv),
-    ...buildNativeWindowsInvocation(args),
-    ...powerShellClearTypedPromptEnvLines(plan.typedPromptEnv),
-    ...(plan.promptDelivery.kind === 'input' ? [POWERSHELL_CLI_EXITED_LINE] : []),
+    ...powerShellTypedPromptEnvLines(typedPromptEnv),
+    ...invocation,
+    ...powerShellClearTypedPromptEnvLines(typedPromptEnv),
+    ...(promptDelivery.kind === 'input' ? [POWERSHELL_CLI_EXITED_LINE] : []),
   ].join('\r\n')
+  return { script, promptDelivery }
 }
+
+// not-copy-block: PowerShell lines that the shell runs, not words that a person reads.
+const CODEX_NPM_SHIM_LINES = [
+  `$resolvedCommand = Get-Command $command -ErrorAction SilentlyContinue | Select-Object -First 1`,
+  `$resolvedSource = if ($resolvedCommand) { $resolvedCommand.Source } else { $null }`,
+  `$resolvedLeaf = if ($resolvedSource) { Split-Path -Leaf $resolvedSource } else { '' }`,
+  `$isCodexNpmShim = $resolvedLeaf -in @('codex.cmd', 'codex.ps1')`,
+  `if ($isCodexNpmShim) {`,
+  `  $codexJs = Join-Path (Split-Path -Parent $resolvedSource) 'node_modules\\@openai\\codex\\bin\\codex.js'`,
+  `  if (!(Test-Path -LiteralPath $codexJs)) { throw "Codex npm shim detected, but codex.js was not found at $codexJs." }`,
+  `  $command = 'node.exe'`,
+  `  $arguments = @($codexJs) + $arguments`,
+  // A Windows filename cannot contain a double quote; this file path ends
+  // in .js, so quoting it needs no trailing-backslash escaping either.
+  `  $env:BUILDDOG_LAUNCH_ARGS = '"' + $codexJs + '" ' + $env:BUILDDOG_LAUNCH_ARGS`,
+  `}`,
+]
 
 // The environment a launch whose first message is typed in adds (see
 // `PlannedAgentLaunch.typedPromptEnv`), set for the CLI the script is about to
@@ -2008,121 +1803,19 @@ function powerShellClearTypedPromptEnvLines(env: Record<string, string> | undefi
 }
 
 function typedPromptEnvEntries(env: Record<string, string> | undefined): Array<[string, string]> {
-  return Object.entries(env ?? {}).filter(([name]) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
-}
-
-// Exported for launch regression coverage. The legacy name is retained for
-// callers; only workspace propagation and executable resolution are specific
-// to Windows. Flags, context and resume behavior come from the manifest.
-export function buildCodexLegacyNativeAgentLaunchPowerShellScript(
-  sessionId: string,
-  resume: boolean,
-  cwd: string,
-  initialPrompt: string | undefined,
-  cliRuntime: CliRuntimeSettings,
-  cliPermissionPreset: CliPermissionSetting = 'none',
-  cliModel?: string,
-  cliReasoning?: string,
-  hostContext: LaunchRenderInputs = {},
-  colorScheme?: 'light' | 'dark',
-  // Fit the launch to the Windows command line (`planAgentLaunch`). Absent
-  // renders it as-is, which is what the script's own tests pin.
-  planOptions?: AgentLaunchPlanOptions,
-  onPlan?: (plan: PlannedAgentLaunch) => void,
-): string {
-  const renderInput = {
-    cli: 'codex' as const,
-    sessionId,
-    resume,
-    initialPrompt,
-    cliRuntime,
-    cliPermissionPreset,
-    cliModel,
-    cliReasoning,
-    colorScheme,
-    ...hostContext,
-  }
-  let rendered: { argv: string[]; binary: string }
-  let typedPrompt = false
-  let typedPromptEnv: Record<string, string> | undefined
-  if (planOptions) {
-    const plan = planAgentLaunch(renderInput, planOptions)
-    onPlan?.(plan)
-    rendered = plan
-    typedPrompt = plan.promptDelivery.kind === 'input'
-    typedPromptEnv = plan.typedPromptEnv
-  } else {
-    rendered = renderAgentLaunchArgv(renderInput)
-  }
-  const { argv, binary } = rendered
-  const args = ['-C', cwd, ...argv.slice(1)]
-  // Use the same native quoting as other agents. Splatting through Windows
-  // PowerShell 5.1 loses embedded quotes in TOML overrides and user prompts.
-  const [encodeArgs, ...invoke] = buildNativeWindowsInvocation(args)
-
-  // not-copy-block: PowerShell lines that the shell runs, not words that a person reads.
-  return [
-    `$ErrorActionPreference = 'Continue'`,
-    `Set-Location -LiteralPath ${powerShellSingleQuoted(cwd)}`,
-    `$command = ${powerShellSingleQuoted(binary)}`,
-    `$arguments = @(${args.map((arg) => powerShellBase64Literal(arg)).join(', ')})`,
-    encodeArgs,
-    `$resolvedCommand = Get-Command $command -ErrorAction SilentlyContinue | Select-Object -First 1`,
-    `$resolvedSource = if ($resolvedCommand) { $resolvedCommand.Source } else { $null }`,
-    `$resolvedLeaf = if ($resolvedSource) { Split-Path -Leaf $resolvedSource } else { '' }`,
-    `$isCodexNpmShim = $resolvedLeaf -in @('codex.cmd', 'codex.ps1')`,
-    `if ($isCodexNpmShim) {`,
-    `  $codexJs = Join-Path (Split-Path -Parent $resolvedSource) 'node_modules\\@openai\\codex\\bin\\codex.js'`,
-    `  if (!(Test-Path -LiteralPath $codexJs)) { throw "Codex npm shim detected, but codex.js was not found at $codexJs." }`,
-    `  $command = 'node.exe'`,
-    `  $arguments = @($codexJs) + $arguments`,
-    // A Windows filename cannot contain a double quote; this file path ends
-    // in .js, so quoting it needs no trailing-backslash escaping either.
-    `  $env:BUILDDOG_LAUNCH_ARGS = '"' + $codexJs + '" ' + $env:BUILDDOG_LAUNCH_ARGS`,
-    `}`,
-    ...powerShellTypedPromptEnvLines(typedPromptEnv),
-    ...invoke,
-    ...powerShellClearTypedPromptEnvLines(typedPromptEnv),
-    ...(typedPrompt ? [POWERSHELL_CLI_EXITED_LINE] : []),
-  ].join('\r\n')
+  return Object.entries(env ?? {}).filter(([name]) => POSIX_ENV_NAME.test(name))
 }
 
 function buildAgentLaunchCommand(
-  cli: AgentCli,
-  sessionId: string,
-  resume = false,
-  initialPrompt?: string,
-  cliRuntime?: CliRuntimeSettings,
-  cliPermissionPreset: CliPermissionSetting = 'none',
-  cliModel?: string,
-  cliReasoning?: string,
-  resolvedBinaryPath?: string,
-  hostContext: LaunchRenderInputs = {},
-  pluginDirs: string[] = [],
-  launchSettings?: Record<string, unknown>,
-  planOptions: AgentLaunchPlanOptions = { budget: launchArgBudgetFor('posix') },
-  onPlan?: (plan: PlannedAgentLaunch) => void,
-): string {
-  const { command, plan } = planAgentShellCommand(
-    {
-      cli,
-      sessionId,
-      resume,
-      initialPrompt,
-      cliRuntime,
-      cliPermissionPreset,
-      cliModel,
-      cliReasoning,
-      colorScheme: getColorScheme(),
-      resolvedBinaryPath,
-      pluginDirs,
-      ...(launchSettings ? { launchSettings } : {}),
-      ...hostContext,
-    },
-    planOptions,
-  )
-  onPlan?.(plan)
-  return plan.promptDelivery.kind === 'input' ? `${command}; ${POSIX_CLI_EXITED_LINE}` : command
+  input: AgentLaunchRenderInput,
+  planOptions: AgentLaunchPlanOptions,
+): { command: string; promptDelivery: AgentPromptDelivery } {
+  const { command, plan } = planAgentShellCommand(input, planOptions)
+  const { promptDelivery } = plan
+  return {
+    command: promptDelivery.kind === 'input' ? `${command}; ${POSIX_CLI_EXITED_LINE}` : command,
+    promptDelivery,
+  }
 }
 
 // A launch whose first message is typed in says when its CLI has exited, before

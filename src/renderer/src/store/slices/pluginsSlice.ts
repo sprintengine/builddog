@@ -5,6 +5,8 @@ import { reuseUnchanged } from '../../utils/reuseUnchanged'
 import { rememberCustomAgentNames } from '../../utils/customAgentNames'
 import { extensionsApi, type ExtensionsApi, windowHasStudio } from '../../studio/extensions'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
+import { refreshGate } from './refreshGate'
 
 // `resumeCapabilitiesForCli` moved to the shared resume-capability module
 // (main-process consumers resolve caps from
@@ -40,32 +42,12 @@ function getPluginsApi(): PluginsApi | null {
   return windowHasStudio() ? extensionsApi : null
 }
 
-function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 export function createPluginsSlice(
   set: PluginsSliceSet,
   deps: { getApi?: () => PluginsApi | null } = {},
 ): PluginsSlice {
   const getApi = deps.getApi ?? getPluginsApi
-  // Dedup concurrent refreshes (rapid window focus changes, startup + focus
-  // racing), but track the in-flight MODE so a foreground refresh is never
-  // swallowed by an in-flight background one. A foreground run (sets loading,
-  // surfaces errors) satisfies background callers too; a background run does not
-  // satisfy a foreground caller, so a foreground request queues its own
-  // foreground run after the background one settles.
-  let inFlight: { promise: Promise<void>; background: boolean } | null = null
-
-  const track = (background: boolean, work: Promise<void>): Promise<void> => {
-    const settled = work.finally(() => {
-      if (inFlight?.promise === settled) inFlight = null
-    })
-    inFlight = { promise: settled, background }
-    return settled
-  }
-
-  const runRefresh = async (background: boolean): Promise<void> => {
+  const runRefresh = async ({ background = false }: RefreshPluginCatalogOptions): Promise<void> => {
     if (!background) {
       set((state) => {
         state.pluginCatalogStatus = 'loading'
@@ -118,34 +100,20 @@ export function createPluginsSlice(
         set((state) => {
           state.pluginCatalogEntries = []
           state.pluginCatalogStatus = 'error'
-          state.pluginCatalogError = formatError(error)
+          state.pluginCatalogError = errorMessage(error)
         })
       }
     }
   }
+
+  const refresh = refreshGate(runRefresh)
 
   return {
     pluginCatalogEntries: [],
     pluginCatalogStatus: 'loading',
     pluginCatalogError: null,
 
-    refreshPluginCatalog: (options) => {
-      const background = options?.background ?? false
-      const current = inFlight
-      if (current) {
-        // Ride the in-flight refresh only when it already provides
-        // at-least-as-strong semantics: any caller can ride a foreground run, and
-        // a background caller can ride a background run. A foreground request
-        // during an in-flight background run must not inherit its no-loading /
-        // suppressed-error behavior, so queue a foreground run after it settles.
-        if (background || !current.background) return current.promise
-        return track(
-          false,
-          current.promise.then(() => runRefresh(false)),
-        )
-      }
-      return track(background, runRefresh(background))
-    },
+    refreshPluginCatalog: (options = {}) => refresh(options),
   }
 }
 

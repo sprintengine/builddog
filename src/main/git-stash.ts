@@ -1,5 +1,5 @@
 import type { GitCommandResult, GitStashEntry, GitStashListSnapshot } from './git'
-import { runGitCommand } from './git-utils'
+import { gitRefusal, runGitCommand } from './git-utils'
 import { copy } from '../shared/copy'
 
 // `%gd` is the selector (`stash@{0}`), `%H` the stash commit hash, `%at` the
@@ -47,7 +47,7 @@ export async function pushGitStash(
   const statusResult = await runGitCommand(repoRoot, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])
   if (!statusResult.ok) return statusResult
   if (statusResult.stdout.length === 0) {
-    return { ok: false, stdout: '', stderr: '', message: copy.main.gitStash.noLocalChangesToStash }
+    return gitRefusal(copy.main.gitStash.noLocalChangesToStash)
   }
 
   const args = ['stash', 'push']
@@ -69,19 +69,14 @@ async function resolveStashSelector(
   expectedHash: string,
 ): Promise<{ selector: string } | { error: GitCommandResult }> {
   if (!Number.isInteger(index) || index < 0 || !expectedHash.trim()) {
-    return { error: { ok: false, stdout: '', stderr: '', message: copy.main.gitStash.chooseAStashEntry } }
+    return { error: gitRefusal(copy.main.gitStash.chooseAStashEntry) }
   }
 
   const selector = `stash@{${index}}`
   const resolved = await runGitCommand(repoRoot, ['rev-parse', '--verify', '--quiet', selector])
   if (!resolved.ok || resolved.stdout.trim() !== expectedHash.trim()) {
     return {
-      error: {
-        ok: false,
-        stdout: '',
-        stderr: '',
-        message: copy.main.gitStash.theStashListChangedSince,
-      },
+      error: gitRefusal(copy.main.gitStash.theStashListChangedSince),
     }
   }
   return { selector }

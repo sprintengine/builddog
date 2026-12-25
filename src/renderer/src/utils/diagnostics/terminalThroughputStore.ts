@@ -18,7 +18,6 @@ export type TerminalThroughput = {
 }
 
 const samples: TerminalWriteSample[] = []
-const listeners = new Set<() => void>()
 
 export function recordTerminalWrite(sessionId: string, bytes: number, recordedAt = Date.now()): void {
   if (bytes <= 0) return
@@ -26,7 +25,6 @@ export function recordTerminalWrite(sessionId: string, bytes: number, recordedAt
   if (samples.length > TERMINAL_WRITE_HISTORY_LIMIT) {
     samples.splice(0, samples.length - TERMINAL_WRITE_HISTORY_LIMIT)
   }
-  for (const listener of listeners) listener()
 }
 
 export function getTerminalWriteSamples(): TerminalWriteSample[] {

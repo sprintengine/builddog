@@ -10,7 +10,8 @@ import { Tooltip, LinkButton, StatusDot } from '../../ui'
 import CliIcon from '../../CliIcon'
 import { RemoteMachineGlyph } from '../../AppIcons'
 import { WorkingSeatMark } from './rowParts'
-import { ROW_SEAT_CLASS } from './rowStyle'
+import { SeatTime } from './rowSeat'
+import { ROW_SEAT_CLASS, SEAT_STEPS_ASIDE_CLASS } from './rowStyle'
 import { PromptCacheMark } from '../PromptCacheMark'
 import { formatDiffCount } from '../../../utils/diffCount'
 import { copy } from '../../../../../shared/copy'
@@ -233,13 +234,7 @@ export function TerminalLineView({
           waiting mark when the row needs to say which line, else how long it
           has sat idle. */}
       <span className={ROW_SEAT_CLASS}>
-        <span
-          className={`inline-flex items-center gap-1 ${
-            seatOverlay
-              ? 'transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 group-data-[settle-flourish]:opacity-0'
-              : ''
-          }`}
-        >
+        <span className={`inline-flex items-center gap-1 ${seatOverlay ? SEAT_STEPS_ASIDE_CLASS : ''}`}>
           {rowOwnsStatus ? (
             // The row's own seat has said it. All that is left for the line is
             // the mark that says which terminal is waiting, on a row that has
@@ -275,16 +270,11 @@ export function TerminalLineView({
                   is not marked here — on every old chat in the list it would
                   be decoration — but the card says so. */}
               <PromptCacheMark reading={line.promptCache} working={false} includeCold={false} />
-              <Tooltip
-                content={`${line.idleLabel} ${formatRelativeMsAgo(line.idleSince!, now)} (${new Date(line.idleSince!).toLocaleString()})`}
-              >
-                <span className="text-meta tabular-nums text-[color:var(--text-subtle)]">
-                  <span aria-hidden="true">{idleText}</span>
-                  <span className="sr-only">
-                    {line.idleLabel} {formatRelativeMsAgo(line.idleSince!, now)}
-                  </span>
-                </span>
-              </Tooltip>
+              <SeatTime
+                tip={`${line.idleLabel} ${formatRelativeMsAgo(line.idleSince!, now)} (${new Date(line.idleSince!).toLocaleString()})`}
+                text={idleText}
+                spoken={`${line.idleLabel} ${formatRelativeMsAgo(line.idleSince!, now)}`}
+              />
             </>
           ) : null}
         </span>

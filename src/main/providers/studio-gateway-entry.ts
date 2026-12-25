@@ -23,7 +23,7 @@ import { MCP_CHANNEL_TOKEN_ENV } from '../../shared/studio-env'
 export type StudioMcpServerResolver = () => Promise<ConversationMcpServer | null>
 
 /** Who a chat's gateway connection says it is; the launch token is what proves it. */
-export type StudioGatewayIdentity = { workspaceId?: string; agentId?: string; cli: string }
+type StudioGatewayIdentity = { workspaceId?: string; agentId?: string; cli: string }
 
 /**
  * The gateway, stamped with the chat's identity, ahead of the session's own

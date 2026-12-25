@@ -10,7 +10,7 @@ import { parseGitWorktreePorcelain, runGitWorktreeListPorcelain } from '../git-w
 import { removeWorktreeLeftovers } from '../worktree-leftovers'
 import { removeLinkedWorktree } from '../worktree-removal'
 import { withWorktreeRegistryLock } from '../worktree-registry-lock'
-import type { SlotRecord } from './pool-store'
+import { newSlotRecord, type SlotRecord } from './pool-store'
 import { hasSlotMarker } from './slot-git'
 import { poolSlotNumber, poolSlotStemForContainer } from '../../shared/worktree-pool-slot-name'
 import { type PoolContext, type PoolRuntime, tail, messageOf } from './pool-context'
@@ -165,12 +165,12 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
     const lockName = leased ? agentWorktreeLockName(entry.lockedReason) : null
     const agentId = lockName !== null && lockName !== entry.branch ? lockName : null
     const adopted: SlotRecord = {
-      id: name,
-      path: entry.path,
-      state: leased ? 'leased' : free ? 'returning' : 'held',
-      baseRef: null,
-      baseSha: null,
-      error: null,
+      ...newSlotRecord({
+        id: name,
+        path: entry.path,
+        state: leased ? 'leased' : free ? 'returning' : 'held',
+        createdAt: ctx.now(),
+      }),
       lease: leased
         ? {
             leaseId: randomUUID(),
@@ -196,14 +196,6 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
               branch: entry.branch,
               since: ctx.now(),
             },
-      lastUsedAt: null,
-      createdAt: ctx.now(),
-      op: null,
-      uses: 0,
-      lastBranch: null,
-      size: null,
-      kept: null,
-      parked: null,
     }
     survivors.push(adopted)
     if (free) toReturn.push(adopted)

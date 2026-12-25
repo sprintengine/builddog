@@ -151,6 +151,28 @@ test('revoking an app that gave agents tools releases its names and forgets the 
   assert.equal(registry.isKnownToolset('game'), false)
 })
 
+test("a chat container's server offers to take its desktop's agent setups", async () => {
+  const root = await mkdtemp(join(tmpdir(), 'studio-rpc-service-setups-'))
+  const service = createStudioRpcService({
+    paths: { dataDir: () => root },
+    identity: { version: () => '0.0.0-test' },
+    backend: () => createFakeBackend(),
+    audit: () => ({ record: () => undefined }) as never,
+    containerSetups: { receive: async () => ({ applied: [], failed: [] }) },
+  })
+  service.provideChat({} as never)
+  await service.start()
+  cleanups.push(async () => {
+    await service.stop()
+    await rm(root, { recursive: true, force: true })
+  })
+  const client = await connectLineClient(service.getStatus().socketPath!)
+  cleanups.push(() => client.close())
+  client.send(hello({ token: service.ownerToken() }))
+  const welcome = await client.next((frame) => frame.t === 'welcome')
+  assert.ok(welcome.t === 'welcome' && welcome.capabilities.includes('container-agent-setups'))
+})
+
 test('resync delays double for a client that keeps falling behind and reset after a quiet spell', () => {
   let clock = 0
   const backoff = createResyncBackoff(() => clock)

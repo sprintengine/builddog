@@ -1,4 +1,4 @@
-import React, { useId, useState, type JSX } from 'react'
+import React, { useId, useMemo, useState, type JSX } from 'react'
 
 import { usageAgentLabel, type UsageAgentId } from '../../../../shared/usage-report'
 import { OVERLAY_SURFACE_CLASS } from '../ui/tokens'
@@ -30,27 +30,36 @@ export function UsageChart({
   series,
   window,
   formatValue,
-  formatAxis = formatValue,
+  formatAxis,
   formatPeriod,
-  muted = false,
+  muted,
 }: {
   title: string
   series: readonly UsageSeries[]
   window: UsageWindow
   formatValue: (value: number) => string
-  formatAxis?: (value: number) => string
+  formatAxis: (value: number) => string
   formatPeriod: (start: number, unit: UsageWindow['unit']) => string
   /** Drawn faded while a new answer is on its way, so the frame holds still. */
-  muted?: boolean
+  muted: boolean
 }): JSX.Element {
   const titleId = useId()
   const [active, setActive] = useState<number | null>(null)
   const count = window.periods.length
   const max = Math.max(0, ...series.flatMap((entry) => entry.values))
   const { top, step } = niceScale(max, TICKS)
-  const x = (index: number): number => (count > 1 ? (index / (count - 1)) * WIDTH : WIDTH / 2)
-  const y = (value: number): number => HEIGHT - (value / top) * HEIGHT
-  const painted = [...series].filter((entry) => entry.total > 0).sort((a, b) => b.total - a.total)
+  // Kept while the pointer moves, which redraws only the readout.
+  const painted = useMemo(() => {
+    const x = (index: number): number => (count > 1 ? (index / (count - 1)) * WIDTH : WIDTH / 2)
+    const y = (value: number): number => HEIGHT - (value / top) * HEIGHT
+    return series
+      .filter((entry) => entry.total > 0)
+      .sort((a, b) => b.total - a.total)
+      .map((entry) => {
+        const line = monotonePath(entry.values.map((value, index) => [x(index), y(value)] as const))
+        return { agent: entry.agent, line, area: `${line}L${x(count - 1)},${HEIGHT}L${x(0)},${HEIGHT}Z` }
+      })
+  }, [series, count, top])
 
   const pick = (event: React.PointerEvent<HTMLDivElement>): void => {
     const box = event.currentTarget.getBoundingClientRect()
@@ -119,33 +128,25 @@ export function UsageChart({
             preserveAspectRatio="none"
             aria-hidden="true"
           >
-            {ticks.map((value) => (
+            {ticks.map((value, index) => (
               <line
                 key={value}
                 x1={0}
                 x2={WIDTH}
-                y1={y(value)}
-                y2={y(value)}
+                y1={(index / TICKS) * HEIGHT}
+                y2={(index / TICKS) * HEIGHT}
                 stroke="var(--border-subtle)"
                 strokeWidth={1}
                 vectorEffect="non-scaling-stroke"
               />
             ))}
-            {painted.map((entry) => {
-              const line = monotonePath(entry.values.map((value, index) => [x(index), y(value)] as const))
-              return (
-                <path
-                  key={`fill-${entry.agent}`}
-                  d={`${line}L${x(count - 1)},${HEIGHT}L${x(0)},${HEIGHT}Z`}
-                  fill={usageAgentColor(entry.agent)}
-                  fillOpacity={0.12}
-                />
-              )
-            })}
+            {painted.map((entry) => (
+              <path key={`fill-${entry.agent}`} d={entry.area} fill={usageAgentColor(entry.agent)} fillOpacity={0.12} />
+            ))}
             {painted.map((entry) => (
               <path
                 key={`line-${entry.agent}`}
-                d={monotonePath(entry.values.map((value, index) => [x(index), y(value)] as const))}
+                d={entry.line}
                 fill="none"
                 stroke={usageAgentColor(entry.agent)}
                 strokeWidth={2}

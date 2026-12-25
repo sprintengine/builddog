@@ -48,7 +48,6 @@ export function createStudioWorktrees(worktrees: StudioWorktreePool): StudioWork
       'worktrees.setPoolSettings': ({ patch }) => pool.updateSettings(patch),
       'worktrees.inventory': ({ repoRoots, measure }) => inventory.read({ repoRoots, measure: measure === true }),
       'worktrees.poolAction': async ({ action }) => {
-        if (action.kind === 'release') return pool.action(action)
         if (action.kind === 'catch-up') {
           const outcome = await pool.catchUp(action.leaseId)
           // A move that changed the lockfile installs again, as a lease does,

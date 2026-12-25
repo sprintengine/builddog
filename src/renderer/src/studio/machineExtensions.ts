@@ -5,12 +5,14 @@ import {
 } from '../../../../packages/studio-protocol/src/public'
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 import {
   environmentCommandId,
   holdEnvironmentStudio,
   type EnvironmentHold,
   type EnvironmentTarget,
 } from './environmentStudio'
+import { followOnHold } from './followOnHold'
 import { extensionCatalogueApiOver, type ExtensionCatalogueApi } from './extensionCatalogue'
 import type { ExtensionsApi } from './extensions'
 import { moduleLifecycleOver, type ModuleLifecycleClient } from './moduleLifecycle'
@@ -65,35 +67,25 @@ export function holdMachineExtensions(
   const settings: ExtensionSettingsApi = {
     canChangeExtensionSettings: async () => studioGrantAllows((await client()).grant, 'extension.setSetting'),
     extensionSettings: async (moduleId) => (await (await client()).request('extension.settings', { moduleId })).values,
-    onExtensionSettingsChanged: (listener) => {
-      let stop: (() => void) | null = null
-      let ended = false
-      void client().then(
-        (connected) => {
-          if (ended) return
-          stop = connected.subscribe(
-            'extension.settingsChanged',
-            {},
-            { onPayload: (payload) => listener(payload.moduleId) },
-          )
-        },
-        () => undefined,
-      )
-      // What changed while the connection was away is not known: read every one again.
-      const unwatch = held.onState((state) => {
-        if (state === 'open') listener(null)
-      })
-      return () => {
-        ended = true
-        stop?.()
-        unwatch()
-      }
-    },
+    onExtensionSettingsChanged: (listener) =>
+      followOnHold(
+        held,
+        (connected) =>
+          connected.supports(STUDIO_EXTENSION_HOST_CAPABILITY)
+            ? connected.subscribe(
+                'extension.settingsChanged',
+                {},
+                { onPayload: (payload) => listener(payload.moduleId) },
+              )
+            : null,
+        // What changed while the connection was away is not known: read every one again.
+        () => listener(null),
+      ),
     setExtensionSetting: async (input) => {
       try {
         return await (await client()).request('extension.setSetting', { ...input, commandId: environmentCommandId() })
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : String(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     },
   }
@@ -105,26 +97,16 @@ export function holdMachineExtensions(
       return Object.fromEntries(modules.map((module) => [module.id, module.enabled]))
     },
     manages: async () => studioGrantAllows((await client()).grant, 'extension.approve'),
-    onChanged(listener) {
-      let stop: (() => void) | null = null
-      let ended = false
-      void client().then(
-        (connected) => {
-          if (ended) return
-          stop = connected.subscribe('extension.changed', {}, { onPayload: () => listener() })
-        },
-        () => undefined,
-      )
-      // A change carries nothing, and one made while the connection was away is never pushed: read again.
-      const unwatch = held.onState((state) => {
-        if (state === 'open') listener()
-      })
-      return () => {
-        ended = true
-        stop?.()
-        unwatch()
-      }
-    },
+    onChanged: (listener) =>
+      followOnHold(
+        held,
+        (connected) =>
+          connected.supports(STUDIO_EXTENSION_HOST_CAPABILITY)
+            ? connected.subscribe('extension.changed', {}, { onPayload: () => listener() })
+            : null,
+        // A change carries nothing, and one made while the connection was away is never pushed: read again.
+        listener,
+      ),
     lifecycle: moduleLifecycleOver(client),
     settings,
     catalogue: extensionCatalogueApiOver(client),

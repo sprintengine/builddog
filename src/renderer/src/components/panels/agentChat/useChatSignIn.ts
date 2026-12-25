@@ -5,6 +5,7 @@ import { cliForConversationProvider, conversationSignIn } from '../../../../../s
 import type { ConversationCliRuntimeOverrides } from '../../../../../shared/conversation-runtime'
 import { isWslHostId, type ExecutionHostId } from '../../../../../shared/execution-host'
 import { isCustomAgentCli } from '../../../../../shared/custom-agents'
+import { errorMessage } from '../../../../../shared/errors'
 import { copy } from '../../../../../shared/copy'
 import { customAgentName } from '../../../utils/customAgentNames'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -108,7 +109,7 @@ export function useChatSignIn(input: {
       // the bare reason.
       return result.ok ? { ok: true, finished: machineId !== null } : refused(result.message)
     } catch (err) {
-      return refused(err instanceof Error ? err.message : copy.panels.agentChatView.theTerminalCouldNotStart)
+      return refused(errorMessage(err, copy.panels.agentChatView.theTerminalCouldNotStart))
     }
   }, [signInProviderId, workspaceId, cliRuntimes, machineId, wslSignInHostId, hostSettings])
   return {

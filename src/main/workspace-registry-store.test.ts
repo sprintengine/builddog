@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, test, vi } from 'vitest'
+import { afterEach, test } from 'vitest'
 
 import {
   openStudioDatabase,
@@ -17,20 +17,6 @@ import {
   toWorkspaceRegistryRecord,
   type WorkspaceRegistryFile,
 } from '../shared/workspace-registry'
-
-// The whole-registry content key, counted: a write must not serialize the
-// whole registry to learn whether it changed (the row compare says so).
-const contentKeys = vi.hoisted(() => ({ count: 0 }))
-vi.mock('../shared/workspace-registry', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../shared/workspace-registry')>()
-  return {
-    ...actual,
-    serializeWorkspaceRegistryContent: (...args: Parameters<typeof actual.serializeWorkspaceRegistryContent>) => {
-      contentKeys.count += 1
-      return actual.serializeWorkspaceRegistryContent(...args)
-    },
-  }
-})
 import type { Workspace } from '../shared/workspace'
 import type { ChatView } from '../shared/chat-views'
 import { ownChatKey, TEST_OWN_ENVIRONMENT_ID } from '../shared/chat-views.test-helper'
@@ -121,13 +107,11 @@ test('a write whose rows match what was written is no write, found without seria
   const dir = tempDir()
   const db = counting(testDatabaseAt(dir))
   const store = createWorkspaceRegistryStore({ database: db.database })
-  contentKeys.count = 0
   store.write(registry('Alpha', 1))
   await store.flush()
   store.write(registry('Alpha', 1))
   await store.flush()
   assert.equal(db.batches.length, 1, 'no second write for the same rows')
-  assert.equal(contentKeys.count, 0, 'no whole-registry content key on a write')
 })
 
 test('the registry read at start counts as already written', async () => {

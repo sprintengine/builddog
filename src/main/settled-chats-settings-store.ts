@@ -21,6 +21,7 @@ import { join } from 'node:path'
 import { isRecord } from '../shared/records'
 import { normalizeSettledChatsSettings, type SettledChatsSettings } from '../shared/workspace-settlement'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 const FILE_NAME = 'settled-chats.json'
 
@@ -93,7 +94,7 @@ export function createSettledChatsSettingsStore(deps: SettledChatsSettingsStoreD
           level: 'warning',
           title: copy.main.settledChatsSettingsStore.settledChatsSettingsNotSaved,
           message: copy.main.settledChatsSettingsStore.theSettledChatsSettingsCould,
-          details: error instanceof Error ? error.message : String(error),
+          details: errorMessage(error),
         })
       }
       for (const listener of [...listeners]) listener()

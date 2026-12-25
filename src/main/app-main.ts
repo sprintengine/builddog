@@ -5,6 +5,7 @@ import { buildStamp as mainBuildStamp } from 'virtual:builddog-build-stamp'
 import { withoutDeepLinks } from '../shared/deep-link-scheme'
 import { registerAppLifecycle } from './app-lifecycle'
 import { createAppServices } from './app-services'
+import { settleWithin } from './boot-discovery'
 import { ensureExtensionFolders } from './extension-folders'
 import { ignoreMacosTypeOfServiceEinval, raiseConnectAttemptTimeout } from './network-defaults'
 import { registerAppRestartIpc } from './ipc/app-restart-ipc'
@@ -64,7 +65,7 @@ const serverHost = createDesktopServerHost({
   version: app.getVersion(),
   channel: channelForVersion(app.getVersion()) === 'nightly' ? 'nightly' : 'latest',
 })
-const services = createAppServices(DIAGNOSTICS_ENABLED, serverHost.link)
+const services = createAppServices(serverHost.link)
 
 registerCoreIpc(ipcMain, services, DIAGNOSTICS_ENABLED, {
   server: { windowTickets: serverHost.windowTickets },
@@ -167,14 +168,7 @@ registerAppLifecycle({
     // own drain writes the same down as its first leg.
     recordStoppedWork: async () => {
       if (!serverHost.link.isServing()) return
-      let budget: ReturnType<typeof setTimeout> | undefined
-      await Promise.race([
-        serverHost.link.rpc.call(SERVER_METHODS.recordStoppedWork).catch(() => undefined),
-        new Promise<void>((resolve) => {
-          budget = setTimeout(resolve, RECORD_STOPPED_WORK_BUDGET_MS)
-        }),
-      ])
-      clearTimeout(budget)
+      await settleWithin(serverHost.link.rpc.call(SERVER_METHODS.recordStoppedWork), RECORD_STOPPED_WORK_BUDGET_MS)
     },
   },
   backgroundMode: {

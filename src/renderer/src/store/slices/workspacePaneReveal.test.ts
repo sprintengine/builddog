@@ -4,7 +4,7 @@ import { test } from 'vitest'
 import type { WorkspaceId } from '../../../../shared/workspace'
 import { openGitDiff } from '../../utils/openGitDiff'
 import { useWorkspaceStore } from '../workspaceStore'
-import { normalizeWorkspacePaneState, partializeWorkspacePaneState } from './workspacePaneSlice'
+import { normalizeWorkspacePaneState } from './workspacePaneSlice'
 
 // An agent's editor.open_diff in the pane: what it asked for — the changelist,
 // the `paths` narrowing, the step and the range — has to survive the pane's own
@@ -51,13 +51,7 @@ test('a turn card’s reveal keeps the chat that it names, as a pop-out window n
   assert.equal(dropped?.tabs[0].diff?.reveal?.chat, undefined)
 })
 
-test('a restart restores the Diff tab but not the reveal', () => {
-  const persisted = partializeWorkspacePaneState({ open: true, activeTabId: 'tab-diff', tabs: [diffTab] })
-  const { reveal: _reveal, ...withoutReveal } = diffTab.diff
-  assert.deepEqual(persisted?.tabs[0].diff, withoutReveal)
-})
-
-test('the step the viewer has open rides the tab for the session, and a restart drops it', () => {
+test('the step the viewer has open rides the tab for the session', () => {
   const kept = { step: { kind: 'commit' as const, hash: 'b'.repeat(40) }, afterReveal: 'req-1' }
   const withKept = { ...diffTab, diff: { ...diffTab.diff, kept } }
   const pane = normalizeWorkspacePaneState({ open: true, activeTabId: 'tab-diff', tabs: [withKept] })
@@ -70,9 +64,6 @@ test('the step the viewer has open rides the tab for the session, and a restart 
   })
   assert.equal(bad?.tabs[0].diff?.kept, undefined)
   assert.equal(bad?.tabs[0].id, 'tab-diff')
-  const persisted = partializeWorkspacePaneState({ open: true, activeTabId: 'tab-diff', tabs: [withKept] })
-  assert.equal(persisted?.tabs[0].diff?.kept, undefined)
-  assert.equal(persisted?.tabs[0].diff?.reveal, undefined)
 })
 
 test('an agent diff, working tree or commit step, goes to the Diff tab and never takes focus', () => {

@@ -5,6 +5,7 @@ import { userInfo } from 'node:os'
 import { dirname } from 'node:path'
 
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // What every secret the server keeps at rest is sealed with: provider API keys,
 // the GitHub token, module secrets, the tokens this machine holds for its
@@ -152,7 +153,7 @@ export function createKeyFileSecretCipher(options: KeyFileSecretCipherOptions): 
       cipher = createDataKeySecretCipher(readOrCreateKey(options.keyPath, restrict))
       failure = null
     } catch (error) {
-      failure = { at: now(), message: error instanceof Error ? error.message : String(error) }
+      failure = { at: now(), message: errorMessage(error) }
     }
     return cipher
   }

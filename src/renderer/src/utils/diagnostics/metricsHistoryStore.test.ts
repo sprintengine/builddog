@@ -6,7 +6,6 @@ import {
   deriveMetricsSample,
   diffMetricsSamples,
   getMetricsPeaks,
-  resetMetricsPeaks,
   type MetricsSample,
 } from './metricsHistoryStore'
 import { test } from 'vitest'
@@ -113,7 +112,6 @@ test('metricsHistoryStore', async () => {
   })
 
   run('high-water marks track the max across appended samples, surviving a later dip', () => {
-    resetMetricsPeaks()
     const big = snapshot(NOW)
     big.processes[1].memoryBytes = 5000 * MIB // big renderer spike
     appendMetricsSample(deriveMetricsSample(big, null))
@@ -130,7 +128,6 @@ test('metricsHistoryStore', async () => {
   })
 
   run('high-water marks capture peak estimated system utilization', () => {
-    resetMetricsPeaks()
     const withSystem: ProcessMetricsSnapshot = {
       ...snapshot(NOW),
       systemMemory: {
@@ -147,9 +144,7 @@ test('metricsHistoryStore', async () => {
     appendMetricsSample(deriveMetricsSample(snapshot(NOW + 1000), null)) // no system memory
     const peaks = getMetricsPeaks()
     assert.equal(peaks.systemUtilizationRatio, 0.88)
-    assert.equal(peaks.systemUtilizationAt, NOW)
     assert.equal(peaks.systemUsedBytes, 14 * 1024 * MIB)
-    resetMetricsPeaks()
   })
 
   console.log('metrics history store tests passed')

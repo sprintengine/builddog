@@ -5,6 +5,8 @@ import { FILE_DROP_MIME, hasFileDropData, readFileDropPayload } from './terminal
 import { outgoingFileDragPayload } from './outgoingFileDrag'
 import { filesApi } from '../studio/files'
 import { copy as appCopy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
+import { bytesOfBase64 } from './clipboardImage'
 
 // DataTransfer plumbing shared by every surface that takes an image from a
 // paste or a drop — the chat composer (AgentChatView) and the new-chat launch
@@ -164,7 +166,7 @@ export async function pathsForPathlessFiles(files: File[]): Promise<{ paths: str
   try {
     return { paths: await window.api.uploadFiles(files), message: null }
   } catch (error) {
-    return { paths: [], message: error instanceof Error ? error.message : pathlessDropMessage(files) }
+    return { paths: [], message: errorMessage(error, pathlessDropMessage(files)) }
   }
 }
 
@@ -311,7 +313,7 @@ function pastedImagePathList(text: string): string[] | null {
 // prefix is dropped, and a file that is gone says so — the usual case, a
 // screenshot's temporary copy the system has already cleared.
 function pastedPathFailure(name: string, error: unknown): string {
-  const message = error instanceof Error ? error.message : ''
+  const message = errorMessage(error, '')
   if (/ENOENT/.test(message)) return appCopy.utils.imageFileTransfer.couldnTAttachNoLongerExists(name)
   const reason = message.replace(/^Error invoking remote method '[^']+': /, '').replace(/^Error: /, '')
   return reason
@@ -322,10 +324,7 @@ function pastedPathFailure(name: string, error: unknown): string {
 function fileFromDataUrl(dataUrl: string, name: string): File | null {
   const match = /^data:([^;,]+);base64,(.*)$/s.exec(dataUrl)
   if (!match) return null
-  const binary = atob(match[2])
-  const bytes = new Uint8Array(binary.length)
-  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
-  return new File([bytes], name, { type: match[1] })
+  return new File([bytesOfBase64(match[2])], name, { type: match[1] })
 }
 
 /**

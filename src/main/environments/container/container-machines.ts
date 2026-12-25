@@ -11,6 +11,7 @@ import type {
   SavedContainer,
 } from '../../../shared/containers'
 import { DEFAULT_SSH_ENVIRONMENT_SETTINGS, type SavedSshEnvironment } from '../../../shared/ssh-environments'
+import { errorMessage } from '../../../shared/errors'
 import type { RemoteNodeTarget } from '../../hosts/wsl-node-runtime'
 import { buildInstallArchive, type NodeBinary } from '../ssh/ssh-install'
 import {
@@ -209,7 +210,7 @@ export class ContainerMachines {
     try {
       return { ok: true, image: await this.deps.image() }
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   }
 
@@ -269,7 +270,7 @@ export class ContainerMachines {
       if (status.state === 'unreachable' && said) this.log(`Docker on ${where}: ${said}`)
       return { ...status, ...(planned.ok ? {} : { imageReady: false }), ...plan }
     } catch (error) {
-      this.log(`Docker on ${where} could not be asked: ${error instanceof Error ? error.message : String(error)}`)
+      this.log(`Docker on ${where} could not be asked: ${errorMessage(error)}`)
       return { ...parseDockerStatus('', where), ...plan }
     }
   }
@@ -652,7 +653,11 @@ export class ContainerMachines {
       this.deps.machines.setPreparing(id, words)
       options.onStep?.(words)
     }
-    let recorded = false
+    // Its making failed: what there is of it goes, and its record with it.
+    const undo = async (message: string): Promise<ContainerCreateResult> => {
+      await this.deps.machines.forget(id)
+      return { ok: false, message }
+    }
     try {
       // Saved before anything is built or started: the person sees it on the
       // list at once, and a making cut short (Studio quits, the machine goes
@@ -682,13 +687,8 @@ export class ContainerMachines {
         addedAt: container.createdAt,
         container,
       })
-      recorded = true
       const unbuilt = await this.ensureImage(request.host, image, docker, step)
-      if (unbuilt) {
-        await this.deps.machines.forget(id)
-        recorded = false
-        return { ok: false, message: unbuilt }
-      }
+      if (unbuilt) return await undo(unbuilt)
       if (needed.agent) {
         // Installed before the container starts, from the image just made, so its chat finds it there.
         // It is a step only when the cache lacks it: one installed already is found at once.
@@ -696,11 +696,7 @@ export class ContainerMachines {
         const uninstalled = await this.installAgentAt(request.host, agent, image.tag, context, engine, () =>
           step(copy.main.environments.container.containerAgents.installing(agent.name, where)),
         )
-        if (uninstalled) {
-          await this.deps.machines.forget(id)
-          recorded = false
-          return { ok: false, message: uninstalled }
-        }
+        if (uninstalled) return await undo(uninstalled)
         this.deps.machines.updateContainer(id, { agents: [needed.agent.cli] })
       }
       step(copy.main.environments.container.containerMachines.startingTheContainerOn(where))
@@ -727,28 +723,16 @@ export class ContainerMachines {
           message: copy.main.environments.container.containerMachines.dockerOnDidNotAnswer(where),
         }
       }
-      if (!started.ok) {
-        const removed = await this.deps.machines.forget(id)
-        recorded = !removed.ok
-        return {
-          ok: false,
-          message: copy.main.environments.container.containerMachines.theContainerDidNotStart(where, started.said),
-        }
-      }
+      if (!started.ok)
+        return await undo(
+          copy.main.environments.container.containerMachines.theContainerDidNotStart(where, started.said),
+        )
       // Ready for every CLI: the shared logins' folders, the home's links to them, and its first files.
       const unprepared = await this.prepareLogins(request.host, name, context, engine, needed.agent?.cli)
-      if (unprepared) {
-        await this.deps.machines.forget(id)
-        recorded = false
-        return { ok: false, message: unprepared }
-      }
+      if (unprepared) return await undo(unprepared)
       step(copy.main.environments.container.containerMachines.startingBuildDogsServerInThe)
       const connected = await this.deps.machines.connect(id)
-      if (!connected.ok) {
-        await this.deps.machines.forget(id)
-        recorded = false
-        return { ok: false, message: connected.message }
-      }
+      if (!connected.ok) return await undo(connected.message)
       this.deps.machines.updateContainer(id, { provisioning: false })
       let folder: string | null = null
       if (address) {
@@ -760,9 +744,9 @@ export class ContainerMachines {
       }
       return { ok: true, id, folder }
     } catch (error) {
-      if (recorded && this.deps.machines.get(id)?.container?.provisioning)
+      if (this.deps.machines.get(id)?.container?.provisioning)
         await this.deps.machines.forget(id).catch(() => undefined)
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
+      return { ok: false, message: errorMessage(error) }
     } finally {
       this.deps.machines.setPreparing(id, options.stayPreparing ?? null)
     }
@@ -925,7 +909,7 @@ export class ContainerMachines {
         }
       return { ok: true, ...work, chats: await this.chats(id), ...(container.loginFiles ? { loginFiles: true } : {}) }
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   }
 

@@ -24,12 +24,15 @@ import {
   defaultRunGit,
   gitRepoCacheDir,
   GitRepoReadError,
-  isGitAvailable,
   sweepGitRepoCache,
   type GitRunOptions,
   type GitRunResult,
 } from './git-repo-reader'
 import { test } from 'vitest'
+
+// The fetch that git itself starts to fill in a partial clone counts as not
+// asked for by the person, and git refuses `file://` there unless it is allowed.
+process.env.GIT_ALLOW_PROTOCOL = 'file'
 
 test('git-repo-reader', async () => {
   const POSIX = process.platform !== 'win32'
@@ -179,7 +182,11 @@ test('git-repo-reader', async () => {
   }
 
   async function main(): Promise<void> {
-    if (!(await isGitAvailable())) {
+    const gitRuns = await defaultRunGit(['--version'], { timeoutMs: 15_000 }).then(
+      () => true,
+      () => false,
+    )
+    if (!gitRuns) {
       console.log('# skipped - git is not on PATH, and this suite is about what git actually does')
       return
     }
@@ -192,15 +199,6 @@ test('git-repo-reader', async () => {
         runGit: over.runGit,
         remoteUrl: () => fixture.url,
       })
-
-    run('git is available here', async () => {
-      assert.equal(await isGitAvailable(), true)
-      assert.equal(
-        await isGitAvailable(() => Promise.reject(new Error('spawn ENOENT'))),
-        false,
-        'a machine without git says so rather than throwing',
-      )
-    })
 
     run('resolveCommit answers for HEAD, a branch and a tag', async () => {
       const reads = reader({ cacheDir: await cacheRoot() })
@@ -422,18 +420,6 @@ test('git-repo-reader', async () => {
       const listing = watcher.seen.find((call) => call.args.includes('init'))
       assert.equal(listing?.options.timeoutMs, 7_000, 'a command that only touches the clone stays local')
       assert.equal(listing?.options.env, undefined, 'and carries no credential config at all')
-
-      const both = createGitRepoReader({
-        cacheDir: await cacheRoot(),
-        remoteUrl: () => fixture.url,
-        runGit: watcher.runGit,
-        timeoutMs: 5_000,
-      })
-      const before = watcher.seen.length
-      await both.readTree('acme/widgets', fixture.second)
-      for (const call of watcher.seen.slice(before)) {
-        assert.equal(call.options.timeoutMs, 5_000, 'the deprecated single option still sets both')
-      }
     })
 
     run('eight reads of one repository are not serialised behind each other', async () => {

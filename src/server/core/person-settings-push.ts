@@ -1,3 +1,4 @@
+import { errorMessage } from '../../shared/errors'
 import { randomUUID } from 'node:crypto'
 
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
@@ -57,8 +58,6 @@ export function createPersonSettingsPush(deps: PersonSettingsPushDeps): PersonSe
   const ready = deps.ready ?? Promise.resolve()
   let disposed = false
 
-  const words = (error: unknown) => (error instanceof Error ? error.message : String(error))
-
   async function push(route: string, entry: Followed): Promise<void> {
     await ready.catch(() => undefined)
     if (disposed || followed.get(route) !== entry || entry.owner.state === 'closed') return
@@ -67,7 +66,7 @@ export function createPersonSettingsPush(deps: PersonSettingsPushDeps): PersonSe
     try {
       settings = deps.settingsFor(route)
     } catch (error) {
-      deps.log?.(`The settings for ${route} could not be read: ${words(error)}`)
+      deps.log?.(`The settings for ${route} could not be read: ${errorMessage(error)}`)
       return
     }
     const text = JSON.stringify(settings)
@@ -80,7 +79,7 @@ export function createPersonSettingsPush(deps: PersonSettingsPushDeps): PersonSe
     } catch (error) {
       // Sent again with the next change, unless a newer push has gone since.
       if (entry.sent === text) entry.sent = null
-      deps.log?.(`The settings were not handed to ${route}: ${words(error)}`)
+      deps.log?.(`The settings were not handed to ${route}: ${errorMessage(error)}`)
     } finally {
       entry.inFlight -= 1
     }

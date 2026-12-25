@@ -817,9 +817,9 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
       fake.undeclared.push({ what, needs: [requirement.extension] })
     return false
   }
-  // A host method, through the gate; throws as the host does.
   // `openPanel`'s budget, as the host keeps it (PANEL_OPEN_RATE_LIMIT), on the fake's clock.
   const panelOpenBudget = createPanelOpenBudget(now)
+  // A host method, through the gate; throws as the host does.
   function use(method: keyof typeof EXTENSION_MAIN_HOST_METHODS): void {
     const requirement = EXTENSION_MAIN_HOST_METHODS[method]
     // Every caller of `use` throws its refusal (an async method's becomes its rejection).

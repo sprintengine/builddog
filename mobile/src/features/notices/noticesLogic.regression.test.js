@@ -39,7 +39,7 @@ test("a chat waiting on a person is a needs-you notice that opens the chat", () 
   const notices = buildNotices({ chats: [chat({ phase: "waiting_for_input", updatedAt: minutesAgo(2) })], openedAt: {}, now: NOW });
   assert.equal(notices.length, 1);
   assert.equal(notices[0].lane, "needs-you");
-  assert.equal(notices[0].kind, "chat-waiting");
+  assert.match(notices[0].id, /^chat-waiting:/u);
   assert.equal(notices[0].title, "Maeve Doyle asked a question");
   assert.equal(notices[0].target.deviceId, "dev_1");
   assert.equal(notices[0].target.thread.agentId, "a1");
@@ -55,7 +55,7 @@ test("a waiting chat is not also a finished one, however recently it last opened
     now: NOW,
   });
   assert.deepEqual(
-    notices.map((notice) => notice.kind),
+    notices.map((notice) => notice.id.split(":")[0]),
     ["chat-waiting"],
   );
 });
@@ -124,9 +124,11 @@ test("read state is kept for the can-wait lane only, and the bell counts both ha
   assert.equal(bellCount(afterRead), 1);
 });
 
-test("read ids are pruned against the notices that still exist, so the set cannot grow forever", () => {
-  const notices = buildNotices({ chats: [chat({ updatedAt: minutesAgo(5) })], openedAt: {}, now: NOW });
-  assert.deepEqual(pruneReadIds([notices[0].id, "chat-finished:gone:gone:1"], notices), [notices[0].id]);
+test("a read notice stays read while its desktop is away, and is forgotten once a day has passed", () => {
+  const [notice] = buildNotices({ chats: [chat({ updatedAt: minutesAgo(5) })], openedAt: {}, now: NOW });
+  // No chats are listed here, as when the desktop sleeps or the app has only just opened.
+  assert.deepEqual(pruneReadIds([notice.id, "chat-finished:gone:gone:1"], NOW), [notice.id]);
+  assert.deepEqual(pruneReadIds([notice.id], NOW + 24 * 60 * 60_000), []);
 });
 
 test("notices are newest first, so the bell reads as a feed", () => {

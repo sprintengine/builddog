@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { StyleSheet, View, type ViewStyle } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { useTheme } from "../theme/ThemeProvider";
 import { focusRing } from "../theme/tokens";
@@ -55,7 +55,7 @@ export function useFocusRing() {
  * `radius` should be the control's own radius; the ring adds the offset so its
  * corners stay concentric with the control's rather than looking pinched.
  */
-export function FocusRing({ radius, style }: { radius: number; style?: ViewStyle }) {
+export function FocusRing({ radius }: { radius: number }) {
   const { colors } = useTheme();
 
   return (
@@ -76,7 +76,6 @@ export function FocusRing({ radius, style }: { radius: number; style?: ViewStyle
           borderColor: colors.borderFocus,
           borderRadius: radius + focusRing.offset + focusRing.width,
         },
-        style,
       ]}
     />
   );

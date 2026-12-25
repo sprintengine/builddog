@@ -7,7 +7,7 @@ import { isMachinePath } from '../shared/machine-paths'
 import { parseRemoteFetchUrls, stripRemoteCredentials } from '../shared/repository-identity'
 import { getGitRepoRoot } from './git'
 import { runGit } from './git-utils'
-import { branchNameFromHeadRef, HEAD_BRANCH_REF_ARGS } from './git-head-branch'
+import { readBranchName } from './git-branch-span'
 import { copy } from '../shared/copy'
 
 // A workspace's branch and remotes, for capability modules
@@ -29,15 +29,7 @@ export type WorkspaceGitInfoReaders = {
 
 const defaultReaders: WorkspaceGitInfoReaders = {
   readRepoRoot: (folderPath) => getGitRepoRoot(folderPath),
-  // `symbolic-ref` answers for a branch with no commits yet, and fails on a
-  // detached HEAD, which is the null the contract promises for it.
-  readBranch: async (repoRoot) => {
-    try {
-      return branchNameFromHeadRef(await runGit(repoRoot, [...HEAD_BRANCH_REF_ARGS]))
-    } catch {
-      return null
-    }
-  },
+  readBranch: readBranchName,
   readRemotes: (repoRoot) => runGit(repoRoot, ['remote', '-v']),
   readSshConfig: async () => {
     try {

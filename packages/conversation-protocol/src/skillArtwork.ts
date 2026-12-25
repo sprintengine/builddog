@@ -10,6 +10,8 @@
 // they are read where they appear and VALIDATED rather than trusted, because
 // a field nobody specified is a field publishers will put anything in.
 
+import { record } from './wireValues.js'
+
 /**
  * A plugin's own artwork: a glyph, an https picture, or both. A client draws
  * the glyph first, the picture when there is no glyph, and neither when
@@ -96,10 +98,9 @@ export function pluginLogoUrl(value: unknown): string {
  * reaches a drawing.
  */
 export function readConversationSkillArtwork(value: unknown): ConversationSkillArtwork | undefined {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
-  const record = value as Record<string, unknown>
-  const icon = pluginIconGlyph(record.icon)
-  const logo = pluginLogoUrl(record.logo)
+  if (!record(value)) return undefined
+  const icon = pluginIconGlyph(value.icon)
+  const logo = pluginLogoUrl(value.logo)
   if (icon === '' && logo === '') return undefined
   return { ...(icon === '' ? {} : { icon }), ...(logo === '' ? {} : { logo }) }
 }

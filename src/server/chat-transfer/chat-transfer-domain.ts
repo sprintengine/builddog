@@ -25,6 +25,7 @@ import { slugifyWorktreeName, worktreeContainerPath, workspaceProjectRootOf } fr
 import type { StudioDatabase } from '../db/database'
 import { canPackWork, ChatTransferError, packWork, unpackWork, type LeftWorktree } from './transfer-git'
 import { readTransferPackage, writeTransferPackage } from './transfer-package'
+import { errorMessage } from '../../shared/errors'
 
 // A chat that goes on on another of the owner's machines, seen from either
 // one (`chatTransfer.*`, packages/studio-protocol/src/chat-transfer.ts). The
@@ -365,11 +366,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
           carryOnMessage(from.name, value.branch),
           `transfer:${transferId}`,
         )
-        .catch((error: unknown) =>
-          deps.log(
-            `A chat that moved here was not told to carry on: ${error instanceof Error ? error.message : error}`,
-          ),
-        )
+        .catch((error: unknown) => deps.log(`A chat that moved here was not told to carry on: ${errorMessage(error)}`))
       return { ok: true, value }
     } catch (error) {
       if (error instanceof ChatTransferError) return refused('conflict', error.message)

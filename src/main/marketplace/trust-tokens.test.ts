@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import type { MarketplacePluginEntry } from '../../shared/marketplace'
-import { createTrustTokenStore, TRUST_TOKEN_TTL_MS, trustPinsMatch, type TrustPin } from './trust-tokens'
+import type { MarketplaceTrustPin } from '../../shared/electron-api'
+import { createTrustTokenStore, TRUST_TOKEN_TTL_MS, trustPinsMatch } from './trust-tokens'
 
-const PIN: TrustPin = {
+const PIN: MarketplaceTrustPin = {
   manifestSha256: 'b'.repeat(64),
   componentDigests: { 'skills/review': 'c'.repeat(64) },
 }
@@ -60,7 +61,7 @@ test('the entry the review read rides in its grant', () => {
 
 test('the issued pin cannot be changed by the caller afterwards', () => {
   const store = createTrustTokenStore()
-  const pin: TrustPin = { manifestSha256: 'b'.repeat(64), componentDigests: { a: '1' } }
+  const pin: MarketplaceTrustPin = { manifestSha256: 'b'.repeat(64), componentDigests: { a: '1' } }
   const token = store.issue({ entryId: 'plugin-a', pin })
   pin.componentDigests.a = '2'
   assert.equal(store.consume(token, 'plugin-a')?.pin.componentDigests.a, '1')

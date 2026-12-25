@@ -5,10 +5,12 @@ import { runGit } from './git-utils'
 export async function getGitBranches(repoRoot: string): Promise<GitBranchSnapshot> {
   // `lstrip=2`, not `short`: `short` keeps `heads/` on a branch that shares
   // its name with a tag, and that name is then shown and pushed as the branch.
+  // `for-each-ref`, not `branch`: on a detached HEAD `branch` lists
+  // `(HEAD detached at …)` first, as though it were the branch checked out.
   const branchOutput = await runGit(repoRoot, [
-    'branch',
+    'for-each-ref',
     '--format=%(refname:lstrip=2)%09%(HEAD)%09%(upstream:short)',
-    '--sort=refname',
+    'refs/heads',
   ])
   const branches = branchOutput
     .split(/\r?\n/)
@@ -101,47 +103,34 @@ export async function getGitCommitGraph(repoRoot: string, options: GitGraphOptio
   try {
     const limit = Math.min(Math.max(Math.floor(options.limit ?? 200), 1), 2000)
     const skip = Math.max(Math.floor(options.skip ?? 0), 0)
-    const githubRepoWebUrl = await getGitHubRepoWebUrl(repoRoot)
-
-    const totalCount =
-      Number.parseInt(
-        (await runGit(repoRoot, ['rev-list', '--branches', '--remotes', '--tags', '--count', 'HEAD', '--'])).trim(),
-        10,
-      ) || 0
-
-    let headHash: string | null = null
-    try {
-      headHash = (await runGit(repoRoot, ['rev-parse', 'HEAD'])).trim() || null
-    } catch {
-      headHash = null
-    }
-
-    let detached = false
-    if (headHash) {
-      try {
-        await runGit(repoRoot, ['symbolic-ref', '-q', 'HEAD'])
-        detached = false
-      } catch {
-        detached = true
-      }
-    }
-
+    // Reads that do not need one another: a graph opens as soon as the
+    // slowest answers rather than after all of them in turn.
+    const [githubRepoWebUrl, count, headHash, onBranch, stdout] = await Promise.all([
+      getGitHubRepoWebUrl(repoRoot),
+      runGit(repoRoot, ['rev-list', '--branches', '--remotes', '--tags', '--count', 'HEAD', '--']),
+      runGit(repoRoot, ['rev-parse', 'HEAD'])
+        .then((head) => head.trim() || null)
+        .catch(() => null),
+      runGit(repoRoot, ['symbolic-ref', '-q', 'HEAD'])
+        .then(() => true)
+        .catch(() => false),
+      runGit(repoRoot, [
+        'log',
+        '--branches',
+        '--remotes',
+        '--tags',
+        'HEAD',
+        '--date-order',
+        `--skip=${skip}`,
+        `--max-count=${limit}`,
+        '--date=format:%Y-%m-%d %H:%M',
+        '--pretty=format:%H%x1f%h%x1f%an%x1f%ad%x1f%P%x1f%D%x1f%s%x1e',
+        '--',
+      ]),
+    ])
+    const totalCount = Number.parseInt(count.trim(), 10) || 0
     const refs = await collectGitRefs(repoRoot, headHash)
     const refsByHash = groupRefsByHash(refs)
-
-    const stdout = await runGit(repoRoot, [
-      'log',
-      '--branches',
-      '--remotes',
-      '--tags',
-      'HEAD',
-      '--date-order',
-      `--skip=${skip}`,
-      `--max-count=${limit}`,
-      '--date=format:%Y-%m-%d %H:%M',
-      '--pretty=format:%H%x1f%h%x1f%an%x1f%ad%x1f%P%x1f%D%x1f%s%x1e',
-      '--',
-    ])
 
     const commits = stdout
       .split('\x1e')
@@ -174,7 +163,7 @@ export async function getGitCommitGraph(repoRoot: string, options: GitGraphOptio
       commits,
       refs,
       headHash,
-      detached,
+      detached: headHash !== null && !onBranch,
       totalCount,
       hasMore: skip + commits.length < totalCount,
       updatedAt: Date.now(),

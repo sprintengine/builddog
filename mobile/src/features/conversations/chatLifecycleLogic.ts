@@ -27,7 +27,7 @@ export const VISIT_LEAVE_DEDUPE_MS = 1_000;
  */
 export type VisitTrigger = "open" | "tick" | "leave";
 
-export interface VisitStampInput {
+interface VisitStampInput {
   trigger: VisitTrigger;
   now: number;
   /** When this phone last stamped a visit to the chat, or null when it never has. */
@@ -66,7 +66,7 @@ export function visitStampDue(input: VisitStampInput): boolean {
  *
  * A failed settle is removed, which brings the row back where it was.
  */
-export type PendingSettle = { state: "settling" } | { state: "settled"; confirmedAt: number };
+type PendingSettle = { state: "settling" } | { state: "settled"; confirmedAt: number };
 export type PendingSettles = Readonly<Record<string, PendingSettle>>;
 
 export function beginSettle(pending: PendingSettles, key: string): PendingSettles {

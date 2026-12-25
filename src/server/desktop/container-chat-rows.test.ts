@@ -103,8 +103,6 @@ test('a running chat container is read on its owner connection, and only its own
   )
   assert.equal(changes(), 1, 'the devices are told the list moved')
   assert.equal(rows.list({ workspaces: false })[0]!.workspace, undefined, 'no workspace for a grant that reads none')
-  assert.equal(rows.containerOf(ENV)?.machine, 'abcdef0123456789')
-  assert.equal(rows.containerOf('99999999-2222-3333-4444-555555555555'), null)
 })
 
 test('a change in the container is read again, and a stopped container keeps its last row across a restart', async () => {
@@ -144,15 +142,4 @@ test('a server whose environment id is not the one main recorded is not read, an
   assert.equal(gone.rows.list({ workspaces: true }).length, 1)
   gone.rows.setContainers([])
   assert.deepEqual(gone.rows.list({ workspaces: true }), [])
-  assert.equal(gone.rows.containerOf(ENV), null)
-})
-
-test('an environment id that two chat containers both report names neither of them', async () => {
-  const { rows, container } = setup()
-  const other = { ...container, machine: 'fedcba9876543210', workspaceId: 'chat-2' }
-  rows.setContainers([container])
-  assert.equal(rows.containerOf(ENV)?.machine, container.machine)
-  // An agent in the other container made its server say this one's id.
-  rows.setContainers([container, other])
-  assert.equal(rows.containerOf(ENV), null)
 })

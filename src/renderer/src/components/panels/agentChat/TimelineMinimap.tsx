@@ -158,11 +158,7 @@ export function TimelineMinimap({ navigation }: { navigation: TurnNavigation }):
   }
   const scheduleCollapse = () => {
     cancelCollapse()
-    collapseTimerRef.current = setTimeout(() => {
-      collapseTimerRef.current = null
-      setOpen(false)
-      setHovered(null)
-    }, MINIMAP_COLLAPSE_DELAY_MS)
+    collapseTimerRef.current = setTimeout(collapseNow, MINIMAP_COLLAPSE_DELAY_MS)
   }
   useEffect(
     () => () => {

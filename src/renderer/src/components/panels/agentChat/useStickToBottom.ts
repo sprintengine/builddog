@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
+import type { LegendListRef } from '@legendapp/list/react'
 
-export const FOLLOW_END_DISTANCE = 48
+const FOLLOW_END_DISTANCE = 48
 export function isNearConversationEnd(offset: number, content: number, viewport: number): boolean {
   return content - offset - viewport < FOLLOW_END_DISTANCE
 }
@@ -26,7 +27,23 @@ export function settleDisclosureResize(
   return wasFollowing && isNearConversationEnd(scroller.scrollTop, scroller.scrollHeight, scroller.clientHeight)
 }
 
-/** Shared follow state for DOM scrollers; virtual lists can feed native metrics. */
+/**
+ * Brings what a find or a quote landed on into view. One already comfortably
+ * on screen stays where it is; one at the very edge, or off it, is brought to
+ * the upper third, where the eye starts.
+ */
+export function scrollLandingIntoView(list: LegendListRef | null, target: Range | Element | null): void {
+  const scroller = list?.getScrollableNode()
+  if (!list || !scroller || !target) return
+  const rect = target.getBoundingClientRect()
+  const view = scroller.getBoundingClientRect()
+  const margin = Math.min(view.height / 6, 48)
+  if (rect.top >= view.top + margin && rect.bottom <= view.bottom - margin) return
+  const offset = scroller.scrollTop + rect.top - view.top - view.height / 3
+  void list.scrollToOffset({ offset: Math.max(0, offset), animated: false })
+}
+
+/** Whether the reader is at the transcript's end, from the metrics its list reports. */
 export function useStickToBottom(initialAtEnd = true) {
   const [atBottom, setAtBottom] = useState(initialAtEnd)
   const atBottomRef = useRef(initialAtEnd)
@@ -35,16 +52,5 @@ export function useStickToBottom(initialAtEnd = true) {
     atBottomRef.current = nearBottom
     setAtBottom(nearBottom)
   }, [])
-  const onScroll = useCallback(
-    (element: HTMLElement) => observeScroll(element.scrollTop, element.scrollHeight, element.clientHeight),
-    [observeScroll],
-  )
-  const followEnd = useCallback((element: HTMLElement, animated = true) => {
-    if (!atBottomRef.current) return
-    element.scrollTo({
-      top: element.scrollHeight,
-      behavior: animated && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant',
-    })
-  }, [])
-  return { atBottom, atBottomRef, setAtBottom, observeScroll, onScroll, followEnd }
+  return { atBottom, atBottomRef, setAtBottom, observeScroll }
 }

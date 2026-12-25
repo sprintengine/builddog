@@ -140,6 +140,25 @@ export type SlotRecord = {
   parked: SlotKeeper | null
 }
 
+/** A slot with nothing recorded about it yet but where it is. */
+export function newSlotRecord(slot: Pick<SlotRecord, 'id' | 'path' | 'state' | 'createdAt'>): SlotRecord {
+  return {
+    ...slot,
+    baseRef: null,
+    baseSha: null,
+    error: null,
+    lease: null,
+    held: null,
+    lastUsedAt: null,
+    op: null,
+    uses: 0,
+    lastBranch: null,
+    size: null,
+    kept: null,
+    parked: null,
+  }
+}
+
 export type PoolRecord = {
   version: number
   poolId: string

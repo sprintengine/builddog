@@ -2,6 +2,7 @@ import { presentToolItem } from "../../../../packages/conversation-protocol/src/
 import type { RowTool } from "../../../../packages/conversation-timeline/src/public";
 import { recordValue, stringValue } from "./conversationLogic";
 import { copy } from "../../../../src/shared/copy";
+import { basename } from "../../../../src/shared/paths";
 
 // Which steps in a chat carry a picture, and how big it is drawn. The picture
 // itself lives on the desktop, read by `conversation.picture` (api/desktopConversations.ts).
@@ -47,7 +48,7 @@ export function toolPicture(tool: RowTool): ToolPicture | null {
   if (presentToolItem(tool).icon !== "file_read") return null;
   const path = [input.path, input.file_path, input.filePath].map(stringValue).find(Boolean) ?? "";
   if (!isConversationImagePath(path)) return null;
-  return { placement: "expanded", label: path.trim().split(/[\\/]/u).at(-1) || copy.phone.conversations.conversationImageLogic.image };
+  return { placement: "expanded", label: basename(path.trim()) || copy.phone.conversations.conversationImageLogic.image };
 }
 
 /** A picture that a step read or returned: `image` is its place among those that the step returned. */
@@ -58,7 +59,7 @@ export function picturesOfSteps(tools: readonly RowTool[]): StepPicture[] {
   return tools.flatMap((tool): StepPicture[] => {
     if (tool.status !== "ok") return [];
     if (tool.images?.length)
-      return tool.images.map((path, image) => ({ toolUseId: tool.id, image, label: path.split(/[\\/]/u).at(-1) || path }));
+      return tool.images.map((path, image) => ({ toolUseId: tool.id, image, label: basename(path) }));
     const picture = toolPicture(tool);
     return picture?.placement === "expanded" ? [{ toolUseId: tool.id, label: picture.label }] : [];
   });

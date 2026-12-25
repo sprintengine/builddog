@@ -1,3 +1,4 @@
+import { cleanId, type Commanded, commandedBy, NAMES_COMMAND } from './checks.js'
 import {
   studioNoParams,
   studioParams,
@@ -53,8 +54,6 @@ export type WebDevicesStatus = { devices: WebDevice[]; requests: WebPairRequest[
 export const STUDIO_WEB_DEVICES_OWNER =
   'It lists, lets in and removes the browsers that reach this BuildDog over its web listener.'
 
-type Commanded<P> = P & { commandId: string }
-
 export type StudioWebDevicesMethodMap = {
   /** The paired browsers, the asking ones, and the listener's origins. */
   'webDevices.status': { params: Record<string, never>; result: WebDevicesStatus }
@@ -76,24 +75,10 @@ export type StudioWebDevicesTopicMap = {
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-const COMMAND_ID = '"commandId" names this command: a string of 1 to 200 characters.'
-
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200 && !value.includes('\0')
-}
-
-function commanded<P>(
-  read: (value: Record<string, unknown>) => StudioParsed<P>,
-): (value: Record<string, unknown>) => StudioParsed<Commanded<P>> {
-  return (value) => {
-    if (!id(value.commandId)) return refuse(COMMAND_ID)
-    const parsed = read(value)
-    return parsed.ok ? studioParams({ ...parsed.params, commandId: value.commandId }) : parsed
-  }
-}
+const commanded = commandedBy(cleanId, NAMES_COMMAND)
 
 const request = (value: Record<string, unknown>): StudioParsed<{ requestId: string }> =>
-  id(value.requestId) ? studioParams({ requestId: value.requestId }) : refuse('"requestId" names the request.')
+  cleanId(value.requestId) ? studioParams({ requestId: value.requestId }) : refuse('"requestId" names the request.')
 
 // ── The table ───────────────────────────────────────────────────────────────
 
@@ -109,7 +94,9 @@ export const STUDIO_WEB_DEVICES_METHODS: StudioMethodTable<StudioWebDevicesMetho
   'webDevices.status': { ...owner(false), params: studioNoParams },
   'webDevices.revoke': {
     ...owner(true),
-    params: commanded((value) => (id(value.id) ? studioParams({ id: value.id }) : refuse('"id" names the browser.'))),
+    params: commanded((value) =>
+      cleanId(value.id) ? studioParams({ id: value.id }) : refuse('"id" names the browser.'),
+    ),
   },
   'webDevices.approve': {
     ...owner(true),

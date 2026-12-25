@@ -42,30 +42,22 @@ export type FloatRect = { left: number; top: number; width: number; height: numb
  * miniature's own: a size saved by an older, resizable player is ignored, so
  * every player reads as the same small thumbnail.
  */
-function clampRect(
-  rect: { x: number; y: number; width: number; height: number },
-  viewport: { width: number; height: number },
-): FloatRect {
+function clampRect(at: { x: number; y: number }, viewport: { width: number; height: number }): FloatRect {
   const EDGE_GAP = edgeGap()
   const width = FLOAT_DEFAULT_WIDTH
   const height = FLOAT_DEFAULT_HEIGHT
   const maxLeft = Math.max(EDGE_GAP, viewport.width - width - EDGE_GAP)
   const maxTop = Math.max(EDGE_GAP, viewport.height - height - EDGE_GAP)
   return {
-    left: Math.min(Math.max(rect.x, EDGE_GAP), maxLeft),
-    top: Math.min(Math.max(rect.y, EDGE_GAP), maxTop),
+    left: Math.min(Math.max(at.x, EDGE_GAP), maxLeft),
+    top: Math.min(Math.max(at.y, EDGE_GAP), maxTop),
     width,
     height,
   }
 }
 
 /** The default corner: bottom-right, where a video player parks. */
-function defaultRect(viewport: { width: number; height: number }): {
-  x: number
-  y: number
-  width: number
-  height: number
-} {
+function defaultRect(viewport: { width: number; height: number }) {
   const EDGE_GAP = edgeGap()
   return {
     x: viewport.width - FLOAT_DEFAULT_WIDTH - EDGE_GAP,
@@ -123,7 +115,7 @@ function visibleComposerBox(): Box | null {
  * player with no rect of its own yet takes the default corner, lifted clear
  * of the composer.
  */
-export function useFloatRect(workspaceId: WorkspaceId, tab: WorkspacePaneTab | null): FloatRect | null {
+export function useFloatRect(tab: WorkspacePaneTab | null): FloatRect | null {
   const stored = tab?.float
   const [viewport, setViewport] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }))
   useEffect(() => {
@@ -139,7 +131,6 @@ export function useFloatRect(workspaceId: WorkspaceId, tab: WorkspacePaneTab | n
     [tabId, viewport],
   )
   if (!tab || !fallback) return null
-  void workspaceId
   return clampRect(stored ?? fallback, viewport)
 }
 
@@ -197,8 +188,6 @@ export function FloatingPlayerChrome({ workspaceId, tab, rect }: ChromeProps) {
       {
         x: current.rect.left + event.clientX - current.startX,
         y: current.rect.top + event.clientY - current.startY,
-        width: current.rect.width,
-        height: current.rect.height,
       },
       { width: window.innerWidth, height: window.innerHeight },
     )

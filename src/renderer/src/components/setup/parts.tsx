@@ -172,13 +172,37 @@ export function SetupGlyphTile({
   )
 }
 
+/** The tick that says something is done. */
+export function SetupCheckGlyph() {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden="true">
+      <path d="M3 8.5l3.2 3.2L13 4.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+/** A computer, for Your machines and for each machine in it. */
+export function SetupMachineGlyph() {
+  return (
+    <svg
+      viewBox="0 0 18 18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="2" y="3" width="14" height="9" rx="1.5" />
+      <path d="M6.5 15.5h5M9 12v3.5" />
+    </svg>
+  )
+}
+
 /** A green tick that says something is done, with an optional word or two after it. */
 export function SetupOk({ children }: { children?: React.ReactNode }) {
   return (
     <span className="setup-ok">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden="true">
-        <path d="M3 8.5l3.2 3.2L13 4.8" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <SetupCheckGlyph />
       {children}
     </span>
   )

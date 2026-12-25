@@ -22,6 +22,7 @@ import { fitEffort, pickedModelTraits, type ChatModelTraits } from "../../../../
 import { chatReasoningEfforts } from "../../../../src/shared/chat-reasoning-efforts";
 import type { CliCatalogModel, CliReasoningLevel, CliRuntime } from "./launchLogic";
 import { copy } from "../../../../src/shared/copy";
+import { isRecord } from "../../../../src/shared/records";
 
 /** One catalog id as the picker reads it; the catalog's grouping fields where the desktop sent them. */
 export type PickerModel = {
@@ -514,9 +515,9 @@ export type ModelPicks = Record<string, RememberedModelPick>;
 
 /** The picks as stored, with anything that is not one dropped. */
 export function normalizeModelPicks(raw: unknown): ModelPicks {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  if (!isRecord(raw)) return {};
   const picks: ModelPicks = {};
-  for (const [deviceId, value] of Object.entries(raw as Record<string, unknown>)) {
+  for (const [deviceId, value] of Object.entries(raw)) {
     if (!value || typeof value !== "object") continue;
     const { cli, model, effort } = value as Record<string, unknown>;
     if (typeof cli !== "string" || !cli) continue;

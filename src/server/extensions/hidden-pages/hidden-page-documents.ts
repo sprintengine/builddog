@@ -9,7 +9,8 @@ import { readSurfaceModules } from '../../../main/modules/extension-surface-entr
 import { isExtensionRunnable } from '../../../main/modules/module-signature'
 import type { InstalledModule } from '../../../main/modules/user-module-registry'
 import { copy } from '../../../shared/copy'
-import { buildHiddenPageDocument, hiddenPageHash } from './hidden-page-document'
+import { extensionFrameHash } from '../frames/frame-document'
+import { buildHiddenPageDocument } from './hidden-page-document'
 import type { HiddenPageDocumentAnswer } from './hidden-pages'
 
 const words = copy.server.extensions.hiddenPages
@@ -51,7 +52,7 @@ export function createHiddenPageDocuments(deps: {
         ? { modules: entry.modules, token: entry.token }
         : { modules: [], token: 'se-module-none-', problem: formatSourceProblem(entry.problem!) }),
     })
-    const built = { hash: hiddenPageHash(html), html }
+    const built = { hash: extensionFrameHash(html), html }
     if (entry.contentKey !== undefined) {
       kept.set(key, built)
       while (kept.size > KEPT_DOCUMENTS) kept.delete(kept.keys().next().value!)

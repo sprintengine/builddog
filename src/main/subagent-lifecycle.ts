@@ -1,6 +1,7 @@
 import { readAgentFailure, type AgentFailure } from '../../packages/conversation-protocol/src/failure'
 import type { AgentState } from '../shared/agent-state'
 import type { ConversationEvent, ConversationSessionSummary } from '../shared/conversation-runtime'
+import { errorMessage } from '../shared/errors'
 
 /**
  * A sub-agent's life after `subagent.start` (subagent-tools.ts), in the core,
@@ -163,7 +164,7 @@ export function createSubagentLifecycle(deps: SubagentLifecycleDeps): SubagentLi
   const log = deps.log ?? (() => undefined)
   const quietly = (work: Promise<unknown>, what: string) =>
     void work.catch((error: unknown) => {
-      log(`${what}: ${error instanceof Error ? error.message : String(error)}`)
+      log(`${what}: ${errorMessage(error)}`)
     })
 
   const agentOf = (chat: ChatRef) => deps.agentsOf(chat.workspaceId)?.[chat.agentId]

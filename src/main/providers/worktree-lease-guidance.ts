@@ -16,7 +16,7 @@ import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import { WORKTREE_LEASE_TOOL, WORKTREE_RELEASE_TOOL } from '../worktree-pool/worktree-pool-tools'
 
 /** The pool's two tools as a CLI shows them to its model, and the server they are on when the names do not say. */
-export type WorktreeLeaseToolNames = { lease: string; release: string; server?: string }
+type WorktreeLeaseToolNames = { lease: string; release: string; server?: string }
 
 /** As Claude Code files the gateway's tools: `mcp__<server id>__<tool, dots as underscores>`. */
 export const CLAUDE_WORKTREE_LEASE_TOOLS: WorktreeLeaseToolNames = {

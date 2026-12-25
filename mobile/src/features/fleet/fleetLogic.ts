@@ -6,12 +6,6 @@ import {
 import type { DesktopSessionStatus, MobileSession } from "../../api/types";
 import { copy } from "../../../../src/shared/copy";
 
-export type FleetRowState =
-  | { kind: "idle" }
-  | { kind: "loading" }
-  | { kind: "ready" }
-  | { kind: "error"; message: string };
-
 const statusOrder: Record<DesktopSessionStatus, number> = {
   online: 0,
   stale: 1,

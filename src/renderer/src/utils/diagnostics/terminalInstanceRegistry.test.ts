@@ -13,15 +13,14 @@ test('terminalInstanceRegistry', async () => {
     }
   }
 
-  run('totals lines and estimates bytes, sorted by lines desc', () => {
+  run('totals lines and estimates bytes', () => {
     const entries: ScrollbackEntry[] = [
-      { sessionId: 'small', lines: 100, cols: 80 },
-      { sessionId: 'big', lines: 25_000, cols: 120 },
+      { lines: 100, cols: 80 },
+      { lines: 25_000, cols: 120 },
     ]
     const footprint = computeScrollbackFootprint(entries)
     assert.equal(footprint.instanceCount, 2)
     assert.equal(footprint.totalLines, 25_100)
-    assert.equal(footprint.perSession[0].sessionId, 'big', 'largest scrollback first')
     const expected = 100 * 80 * ESTIMATED_BYTES_PER_CELL + 25_000 * 120 * ESTIMATED_BYTES_PER_CELL
     assert.equal(footprint.estimatedBytes, expected)
   })

@@ -1,10 +1,6 @@
 import type { CapabilityManifest, ModuleEnablementOverrides } from '../../../shared/modules/manifest'
 import { activeForChannel } from '../../../shared/modules/dev-only'
 import { resolveModuleEnablement } from '../../../shared/modules/resolve'
-import { toModuleWorkspaceView, type ModuleWorkspaceView } from '../../../shared/modules/workspace-view'
-import { STUDIO_EXTENSION_HOST_CAPABILITY } from '../../../../packages/studio-protocol/src/public'
-import { isModuleEvent } from '../../../shared/modules/events'
-import { followWindowStudioPush } from '../studio/windowStudioPush'
 import { windowModuleMethodCaller } from '../studio/moduleMethods'
 import { markStartup } from '../utils/startupTimeline'
 import { agentRuntimeRendererModule } from './agent-runtime-module'
@@ -13,15 +9,12 @@ import { gitRendererModule } from './git-module'
 import { scheduledAgentsRendererModule } from './scheduled-agents-module'
 import { createRendererHost, type RendererModule } from './renderer-host'
 import { setWindowOpener, setWindowTabFocuser } from './window-tab-focus'
-import { filesApi } from '../studio/files'
-import { gitApi } from '../studio/git'
 import { setContributedSyntaxes } from '../lib/highlight/contributedSyntaxes'
 import { setServedThemes } from '../utils/servedThemes'
 import { extensionsApi } from '../studio/extensions'
 import { watchWindowStudio, windowHasStudio, windowStudioState } from '../studio/windowStudioClient'
-import { copy } from '../../../shared/copy'
 import type { Workspace } from '../../../shared/workspace'
-import { activeWorkspaceIdOfWindow, chatViewOfWorkspace, windowOfWorkspace } from '../store/windowChatViews'
+import { activeWorkspaceIdOfWindow } from '../store/windowChatViews'
 
 // Bundled renderer capability modules. Features migrate onto the host one at a
 // time; this list grows as each renderer surface is extracted from the
@@ -88,66 +81,30 @@ for (const module of ACTIVE_RENDERER_MODULES) {
   module.registerRenderer?.(rendererHost.hostFor(module.manifest.id, module.manifest))
 }
 
-// One shared empty namespace for a module that has never written app-level
-// state. A stable reference, not a fresh `{}` per read: the app-state watcher
-// compares the previous and next namespace by identity, and a new object each
-// read would fire every subscriber on every unrelated store update.
-const EMPTY_MODULE_APP_STATE: Readonly<Record<string, unknown>> = Object.freeze({})
-
-// Same-keys-same-values, one level deep. The stored values are themselves stable
-// references across an unrelated write, so this is the right depth: it answers
-// "did MY namespace change?" without walking JSON the module owns.
-function shallowEqualEntries(a: Readonly<Record<string, unknown>>, b: Readonly<Record<string, unknown>>): boolean {
-  if (a === b) return true
-  const keys = Object.keys(a)
-  if (keys.length !== Object.keys(b).length) return false
-  return keys.every((key) => Object.is(a[key], b[key]))
-}
-
-// Host methods that gate on live enablement without a caller-supplied
-// predicate (the live-runtime methods) resolve it through this hook. The store
-// import is deferred so the eager module-registry graph stays store-free
-// (unit-test bundles construct this module without the store); until it lands
-// (a microtask after boot, before the React root renders any panel) the
-// kernel treats providers as enabled — and watches re-check on every
-// delivery, so nothing started in that window outlives the resolver. The
-// live-runtime surface factories (file watch, tab focus, chat runtimes)
-// ride the same deferred batch: they are only constructed inside this wiring
-// block, and importing them statically would make boot evaluate them — and
-// their transitive graph — before the first paint, for nothing that paint
-// shows.
+// The kernel's backends. The store import is deferred so the eager
+// module-registry graph stays store-free (unit-test bundles construct this
+// module without the store); until it lands (a microtask after boot, before the
+// React root renders any panel) the kernel treats every module as enabled. The
+// rest rides the same batch, because importing it statically would make boot
+// evaluate it before the first paint, for nothing that paint shows.
 if (typeof window !== 'undefined') {
   Promise.all([
     import('../store/workspaceStore'),
-    import('../store/slices/settingsSlice'),
     import('../utils/modelRegistry'),
-    import('../components/workspace/newWorkspace/cliRuntimeOptions'),
     import('../utils/workspaceWorktree'),
-    import('./workspace-file-watch'),
     import('./workspace-tabs'),
     import('./registry-snapshot'),
-    import('./workspace-list-watch'),
-    import('./color-scheme-watch'),
-    import('../hooks/useAppTheme'),
-    import('./workspace-opener'),
     import('../components/workspace/otherMachines/listedChatAgents'),
     import('../utils/agentEditorReveal'),
     import('../utils/openFileSurface'),
   ])
     .then(
       ([
-        { useWorkspaceStore, workspaceRegistryReady, __workspaceStoreBackupRecoveryPromise },
-        { moduleSettingsNamespace },
+        { useWorkspaceStore },
         modelRegistry,
-        cliRuntimeOptions,
         workspaceWorktree,
-        { createWorkspaceFileWatcher },
-        { createWindowOpener, createWindowTabFocuser, heldChatOfWindow, toModuleChatRuntimeOptions },
+        { createWindowOpener, createWindowTabFocuser, heldChatOfWindow },
         { buildModuleRegistrySnapshot, collectModuleSurfaces, startModuleRegistrySnapshotMirror },
-        { createWorkspaceListSource },
-        { createColorSchemeWatcher },
-        appTheme,
-        { createWorkspaceOpener },
         { listedAgentsOfChat },
         { queueEditorLanding, SURFACE_LANDING_LIFETIME_MS },
         { openFileSurface },
@@ -156,37 +113,6 @@ if (typeof window !== 'undefined') {
           selectModuleEnabled(useWorkspaceStore.getState().appSettings.modules, moduleId),
         )
         const currentWindowId = new URL(window.location.href).searchParams.get('windowId')?.trim() || 'primary'
-        const workspaceOpener = createWorkspaceOpener({
-          ready: Promise.all([workspaceRegistryReady, __workspaceStoreBackupRecoveryPromise]).then(() => undefined),
-          types: () => rendererHost.getWorkspaceTypes(),
-          enabled: (moduleId) => selectModuleEnabled(useWorkspaceStore.getState().appSettings.modules, moduleId),
-          isPrimaryWindow: () =>
-            currentWindowId === (useWorkspaceStore.getState().primaryWorkspaceWindowId || 'primary'),
-          findWorkspace: (typeId) =>
-            useWorkspaceStore.getState().workspaces.find((workspace) => workspace.mode === typeId)?.id,
-          createWorkspace: (type) =>
-            useWorkspaceStore.getState().addWorkspace(type.createTemplate(), {
-              name: type.label,
-              mode: type.id,
-              folderPath: null,
-              windowId: currentWindowId,
-            }),
-          focusWorkspace: (workspaceId) => {
-            const state = useWorkspaceStore.getState()
-            const owner = windowOfWorkspace(state, workspaceId)?.id
-            if (owner !== currentWindowId) state.moveWorkspaceToWindow(workspaceId, currentWindowId, owner)
-            useWorkspaceStore.getState().setActiveWorkspaceForWindow(currentWindowId, workspaceId)
-          },
-          wasOpened: (moduleId, key) =>
-            useWorkspaceStore.getState().appSettings.moduleSettings?.[moduleSettingsNamespace(moduleId)]?.[key] ===
-            true,
-          markOpened: (moduleId, key) => useWorkspaceStore.getState().setModuleSettingValue(moduleId, key, true),
-          onError: (typeId, error) => console.error(`[modules] could not open workspace type "${typeId}":`, error),
-        })
-        rendererHost.setWorkspaceOpener(workspaceOpener.open)
-        onThirdPartyRendererModulesLoaded(() => {
-          void workspaceOpener.openFirstLoads()
-        })
         if (windowHasStudio()) {
           extensionsApi.onThirdPartyModulesChanged(() => {
             void refreshThirdPartyRendererModules().catch((error) => {
@@ -194,9 +120,6 @@ if (typeof window !== 'undefined') {
             })
           })
         }
-        useWorkspaceStore.subscribe((state, previous) => {
-          if (state.appSettings.modules !== previous.appSettings.modules) void workspaceOpener.openFirstLoads()
-        })
         // Mirror the module registry to main, the same way enablement
         // is already mirrored: this process is the only one that knows the whole
         // universe (channel-narrowed bundled modules + loaded third-party ones)
@@ -250,139 +173,9 @@ if (typeof window !== 'undefined') {
               }),
           })
         }
-        // Workspace-view source for RendererHost.getWorkspace: a fresh snapshot
-        // object per lookup (never a store reference), null for unknown ids —
-        // the same shared mapping the main-side WorkspaceContextToken uses.
-        rendererHost.setWorkspaceResolver((workspaceId) => {
-          const workspace = useWorkspaceStore.getState().workspaces.find((entry) => entry.id === workspaceId)
-          return workspace ? toModuleWorkspaceView(workspace) : null
-        })
-        // The same mapping, one scope up: the whole open list, for a module
-        // surface that is not mounted inside any one workspace.
-        rendererHost.setWorkspaceListSource(
-          createWorkspaceListSource({
-            list: () =>
-              useWorkspaceStore
-                .getState()
-                .workspaces.map((workspace) => toModuleWorkspaceView(workspace))
-                .filter((view): view is ModuleWorkspaceView => view !== null),
-            subscribe: (cb) =>
-              useWorkspaceStore.subscribe((state, prev) => {
-                if (state.workspaces !== prev.workspaces) cb()
-              }),
-          }),
-        )
-        // Resolved light/dark, from the appearance preference and — while it is
-        // `system` — the OS media query: the same two inputs useResolvedColorScheme
-        // reads, so a module's Monaco and the app's own agree.
-        rendererHost.setColorSchemeWatcher(
-          createColorSchemeWatcher({
-            getScheme: () => appTheme.resolvedColorScheme(useWorkspaceStore.getState().appSettings.appearance.theme),
-            subscribe: (cb) => {
-              const stopStore = useWorkspaceStore.subscribe((state, prev) => {
-                // The theme, or what `system` resolves to on either side; the
-                // watcher dedupes a change that leaves the scheme as it was.
-                if (state.appSettings.appearance !== prev.appSettings.appearance) cb()
-              })
-              // Always attached, whatever the preference: the watcher dedupes,
-              // so an OS switch under an explicit theme costs one no-op read
-              // and a `system` preference never misses one.
-              const stopMedia = appTheme.subscribeSystemColorScheme(cb)
-              return () => {
-                stopStore()
-                stopMedia()
-              }
-            },
-          }),
-        )
-        // Per-module workspace-state bag: reads come straight off the
-        // store's view of the chat (`ChatView.moduleState`); writes go through
-        // the store action so the window sees them like any view field.
-        rendererHost.setWorkspaceModuleStateStore({
-          get: (workspaceId, moduleId) =>
-            chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.moduleState?.[moduleId],
-          set: (workspaceId, moduleId, state) =>
-            useWorkspaceStore.getState().setWorkspaceModuleState(workspaceId, moduleId, state),
-        })
-        // App-level module state: the `module:<id>` namespace inside
-        // app settings that already backs contributed Settings sections. Reads
-        // are synchronous off the store — that is the whole point, so a module's
-        // selector keeps its render timing — and writes go through the same
-        // store action the Settings surface uses, so persistence is identical.
-        rendererHost.setModuleAppStateStore({
-          get: (moduleId) =>
-            useWorkspaceStore.getState().appSettings.moduleSettings[moduleSettingsNamespace(moduleId)] ??
-            EMPTY_MODULE_APP_STATE,
-          set: (moduleId, key, value) => {
-            if (moduleId.trim().length === 0 || key.trim().length === 0) return false
-            useWorkspaceStore.getState().setModuleSettingValue(moduleId, key, value)
-            return true
-          },
-          subscribe: (moduleId, cb) => {
-            const namespace = moduleSettingsNamespace(moduleId)
-            const read = (state: { appSettings: { moduleSettings: Record<string, Record<string, unknown>> } }) =>
-              state.appSettings.moduleSettings[namespace] ?? EMPTY_MODULE_APP_STATE
-            return useWorkspaceStore.subscribe((state, prev) => {
-              const next = read(state)
-              // Shallow by value, not by identity: the store's write action
-              // renormalizes the WHOLE bag, so any module's write hands every
-              // other module a fresh namespace object. Comparing identity would
-              // wake every module's subscribers on every module's write — the
-              // contract this surface documents is "fires when YOUR namespace
-              // changes".
-              if (!shallowEqualEntries(next, read(prev))) cb(next)
-            })
-          },
-        })
-        // One `extension.events` stream of the window's Studio backs every
-        // module's subscriptions; the kernel filters each event down to the
-        // module and topic that asked for it.
         // A module's renderer half calls its own declared methods over the
         // same client: `extension.read` and `extension.operate`.
         rendererHost.setModuleMethodCaller(windowModuleMethodCaller())
-        rendererHost.setModuleEventSource((cb) =>
-          followWindowStudioPush({
-            topic: 'extension.events',
-            params: {},
-            capability: STUDIO_EXTENSION_HOST_CAPABILITY,
-            onPayload: (payload) => {
-              if (isModuleEvent(payload)) cb(payload)
-            },
-          }),
-        )
-        // Effective working root: the worktree for worktree-backed
-        // workspaces, the primary checkout otherwise. Every live-runtime surface
-        // below resolves workspace-relative paths against this, never against
-        // the durable folderPath the workspace view reports.
-        const resolveWorkingRoot = (workspaceId: string): string | null => {
-          const workspace = useWorkspaceStore.getState().workspaces.find((entry) => entry.id === workspaceId)
-          return workspace ? workspaceWorktree.workspaceWorkingRoot(workspace) : null
-        }
-        rendererHost.setWorkingRootResolver(resolveWorkingRoot)
-        // A workspace's branch and remotes: git asked, over the shell's git
-        // IPC, from the same working root every live-runtime surface uses.
-        rendererHost.setWorkspaceGitInfoSource(async (workspaceId) => {
-          const workspace = useWorkspaceStore.getState().workspaces.find((entry) => entry.id === workspaceId)
-          if (!workspace)
-            return { ok: false, code: 'unknown_workspace', message: copy.modules.index.noOpenWorkspace(workspaceId) }
-          const root = workspaceWorktree.workspaceWorkingRoot(workspace)
-          if (!root) return { ok: false, code: 'no_folder', message: copy.modules.index.theWorkspaceHasNoFolder }
-          if (typeof gitApi.getModuleWorkspaceGitInfo !== 'function') {
-            return { ok: false, code: 'unavailable', message: copy.modules.index.workspaceGitInformationIsNot }
-          }
-          return gitApi.getModuleWorkspaceGitInfo(root)
-        })
-        // File-watch backend over the shell's fs watch plumbing (the same
-        // window.api surface runStateSynchronizer rides).
-        rendererHost.setWorkspaceFileWatcher(
-          createWorkspaceFileWatcher({
-            resolveFolderPath: resolveWorkingRoot,
-            // A module may watch a file under a folder the shared watcher
-            // drops for everyone else (`node_modules/`, build output).
-            watchPath: (path, cb) => filesApi.watchPath(path, cb, { includeIgnored: true }),
-            readFile: (path) => filesApi.readfile(path),
-          }),
-        )
         // Tab focus reaches only the chats that this window holds, through
         // their views (workspace-tabs.ts): a chat on this machine by its
         // record, and a chat on a paired machine by the agents that its
@@ -441,27 +234,9 @@ if (typeof window !== 'undefined') {
               openFileSurface({ ...file, ...(line === undefined ? {} : { lineNumber: line }) }),
           }),
         )
-        // A module opens its own surfaces through the store actions its door
-        // and pane row call; the kernel has already checked the id is its own.
-        rendererHost.setSurfaceOpener({
-          openGlobalSurface: (id) => useWorkspaceStore.getState().openGlobalSurface(id),
-          openModalSurface: (id) => useWorkspaceStore.getState().openModalSurface(id),
-        })
-        // The chat runtimes, from the same availability-filtered catalog the
-        // shell's own chat picker narrows to CLIs with a conversation runtime.
-        rendererHost.setChatRuntimeSource(() => {
-          const state = useWorkspaceStore.getState()
-          return toModuleChatRuntimeOptions(
-            cliRuntimeOptions.selectAgentCliCatalog(
-              state.pluginCatalogStatus,
-              state.pluginCatalogEntries,
-              state.appSettings.cliRuntimes,
-              { map: state.cliAvailability, status: state.cliAvailabilityStatus },
-              state.appSettings.cliModelCatalog,
-            ),
-            state.appSettings.lastSelectedCli ?? null,
-          )
-        })
+        // A module opens its own doors through the store action a rail glyph
+        // calls; the kernel has already checked the id is its own.
+        rendererHost.setSurfaceOpener((id) => useWorkspaceStore.getState().openGlobalSurface(id))
         // The app's own external-link path: main opens http(s) in the system
         // browser (window:open-external), never in this window.
         if (typeof window.api?.openExternal === 'function') {
@@ -470,23 +245,12 @@ if (typeof window !== 'undefined') {
         // The workspace this window is showing: its own window record's
         // active workspace, the record WorkspaceManager reads, and null when
         // that id names no open workspace.
-        rendererHost.setActiveWorkspaceSource({
-          get: () => {
-            const state = useWorkspaceStore.getState()
-            const windowState =
-              state.workspaceWindows.find((entry) => entry.id === currentWindowId) ??
-              state.workspaceWindows.find((entry) => entry.id === (state.primaryWorkspaceWindowId || 'primary'))
-            return activeWorkspaceIdOfWindow(state, windowState)
-          },
-          subscribe: (onChange) =>
-            useWorkspaceStore.subscribe((state, prev) => {
-              if (
-                state.workspaceWindows !== prev.workspaceWindows ||
-                state.workspaces !== prev.workspaces ||
-                state.chatViews !== prev.chatViews
-              )
-                onChange()
-            }),
+        rendererHost.setActiveWorkspaceSource(() => {
+          const state = useWorkspaceStore.getState()
+          const windowState =
+            state.workspaceWindows.find((entry) => entry.id === currentWindowId) ??
+            state.workspaceWindows.find((entry) => entry.id === (state.primaryWorkspaceWindowId || 'primary'))
+          return activeWorkspaceIdOfWindow(state, windowState)
         })
         // Boot measurement: the deferred batch above is the one part of
         // boot that was moved OUT of the eager chunk to reach the first paint
@@ -588,8 +352,6 @@ export function refreshThirdPartyRendererModules(): Promise<void> {
 
 async function loadRendererModuleBatch(refresh: boolean): Promise<void> {
   try {
-    // Older preload bundles may not carry the bridge yet; treat that as "no
-    // third-party renderer entries" rather than failing the boot.
     if (!windowHasStudio()) return
     const [served, drawsFrames, drawsEditors] = await Promise.all([
       extensionsApi.listExtensionContributions(),

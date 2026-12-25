@@ -137,7 +137,8 @@ test('tour mode never remounts the diff editor: nothing in it renders one, or ke
     assert.equal(/<DiffEditor\b/.test(source), false, `${name} renders its own DiffEditor`)
   }
   const viewer = readFileSync(join(dir, '..', 'DiffViewer.tsx'), 'utf8')
-  const element = viewer.slice(viewer.indexOf('<DiffEditor'), viewer.indexOf('/>', viewer.indexOf('<DiffEditor')))
+  const body = readFileSync(join(dir, '..', 'DiffBody.tsx'), 'utf8')
+  const element = body.slice(body.indexOf('<DiffEditor'), body.indexOf('/>', body.indexOf('<DiffEditor')))
   assert.equal(/\bkey=/.test(element), false, 'the DiffEditor carries no key')
-  assert.equal(viewer.match(/<DiffEditor\b/g)?.length, 1, 'one DiffEditor, the one DiffBody renders')
+  assert.equal((viewer + body).match(/<DiffEditor\b/g)?.length, 1, 'one DiffEditor, the one DiffBody renders')
 })

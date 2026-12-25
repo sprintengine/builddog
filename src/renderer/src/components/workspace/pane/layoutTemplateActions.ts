@@ -12,9 +12,7 @@ import { onFollowedEnvironmentChats } from '../../../studio/environmentChats'
 import { listedAgentsOfChat, listedOpenLayoutOfChat } from '../otherMachines/listedChatAgents'
 import { normalizeLayoutTemplateName } from '../../../../../shared/layout-templates'
 import { showToast } from '../../../store/toastStore'
-import { saveOpenEditorFile, type EditorFileSave } from '../../../utils/editorFileSave'
 import { leaveExtensionEditor } from '../../../modules/extension-editors'
-import { overwriteOnDiskConfirmation } from '../../panels/editor/EditorDiskNotice'
 import { getModel, layoutSeededFromAgents, swapLayout } from '../../../utils/modelRegistry'
 import { paneChatOfView, paneReachOf } from '../../panels/agentChat/paneChat'
 import type { PromptDialogOptions } from '../../ui/ConfirmDialog'
@@ -33,6 +31,7 @@ import {
   templatePlacesOpenFiles,
 } from './layoutTemplates'
 import { closePaneTabAndItsTerminal } from './paneTerminals'
+import { saveFileBeforeClose, type AskToOverwrite } from './saveFileBeforeClose'
 import { bringBackPaneTab } from './popout/panePopOutHost'
 import { paneTabLabel } from './paneTabItem'
 
@@ -134,10 +133,7 @@ function swapPlanOf(
  * not saved: the person kept a copy on disk that changed, or the save was
  * refused, which a toast says.
  */
-async function saveOpenFilesBeforeClosing(
-  workspaceId: WorkspaceId,
-  askToConfirm: ((options: ReturnType<typeof overwriteOnDiskConfirmation>) => Promise<boolean>) | null,
-): Promise<boolean> {
+async function saveOpenFilesBeforeClosing(workspaceId: WorkspaceId, askToOverwrite: AskToOverwrite): Promise<boolean> {
   const inTabs = new Set<string>()
   getModel(workspaceId)?.visitNodes((node) => {
     if (!(node instanceof TabNode) || node.getComponent() !== 'file-editor') return
@@ -147,20 +143,7 @@ async function saveOpenFilesBeforeClosing(
   const view = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)
   for (const file of view?.editorState.openFiles.filter((open) => inTabs.has(open.path)) ?? []) {
     if (!(await leaveExtensionEditor(workspaceId, file.path, 'close'))) return false
-    if (!file.isDirty) continue
-    let saved: EditorFileSave
-    try {
-      saved = await saveOpenEditorFile(workspaceId, file, (name) =>
-        askToConfirm ? askToConfirm(overwriteOnDiskConfirmation(name)) : Promise.resolve(false),
-      )
-    } catch (error) {
-      saved = { kind: 'refused', message: error instanceof Error ? error.message : String(error) }
-    }
-    if (saved.kind === 'kept-disk') return false
-    if (saved.kind === 'refused') {
-      showToast({ tone: 'error', title: copy.store.workspaceStore.wasNotSaved(file.name), description: saved.message })
-      return false
-    }
+    if (file.isDirty && !(await saveFileBeforeClose(workspaceId, file, askToOverwrite))) return false
   }
   return true
 }
@@ -171,17 +154,17 @@ async function saveOpenFilesBeforeClosing(
  * the chat's own tools kept for them where it has them, and the rest closed.
  * Open files go where the template puts them. A template with no place for
  * them closes them, after saving any unsaved edits; when one is not saved,
- * the layout stays as it is. `askToConfirm` asks before a save goes over a copy
+ * the layout stays as it is. `askToOverwrite` asks before a save goes over a copy
  * on disk that changed. Answers whether the layout changed.
  */
 export async function applyLayoutTemplateToChat(
   workspaceId: WorkspaceId,
   templateId: string,
-  askToConfirm: ((options: ReturnType<typeof overwriteOnDiskConfirmation>) => Promise<boolean>) | null,
+  askToOverwrite: AskToOverwrite,
 ): Promise<boolean> {
   const template = layoutTemplateById(templateId, useWorkspaceStore.getState().appSettings.layoutTemplates)
   if (!getModel(workspaceId) || !chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)) return false
-  if (!templatePlacesOpenFiles(template.layout) && !(await saveOpenFilesBeforeClosing(workspaceId, askToConfirm)))
+  if (!templatePlacesOpenFiles(template.layout) && !(await saveOpenFilesBeforeClosing(workspaceId, askToOverwrite)))
     return false
   // Read again after the saves: the chat may have closed, or changed, meanwhile.
   const model = getModel(workspaceId)

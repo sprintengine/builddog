@@ -5,6 +5,7 @@ import { DESKTOP_LAUNCH_FIELDS, replacedEntries, type PersonSettingsSources } fr
 import { applySpeechSettingsPatch } from './speech/settings'
 import { normalizeTextGenerationSettings, type TextGenerationSettings } from './text-generation/contract'
 import { normalizeSettledChatsSettings, type SettledChatsSettings } from './workspace-settlement'
+import { stableJson } from './stable-json'
 
 // The person's settings, one by one, as the home machine keeps them the same
 // on the owner's desktops (docs/design/home-machine.md). Which settings are
@@ -58,15 +59,6 @@ const RUNTIME = /^cliRuntimes\/([^/]+)\/(models|removedModels)$/u
 /** Whether this build knows a preference by this name. */
 export function isPersonPreference(field: string): boolean {
   return FIXED.has(field) || RUNTIME.test(field)
-}
-
-/** A value as JSON with every record's keys in order, so that the same value always reads the same. */
-export function stableJson(value: unknown): string {
-  return JSON.stringify(value, (_key, each: unknown) =>
-    each && typeof each === 'object' && !Array.isArray(each)
-      ? Object.fromEntries(Object.entries(each).sort(([a], [b]) => (a < b ? -1 : 1)))
-      : each,
-  )
 }
 
 /** Each preference that is not at its default. */

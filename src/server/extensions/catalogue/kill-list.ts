@@ -1,12 +1,8 @@
-import {
-  KILL_LIST_FUTURE_SKEW_MS,
-  findKilled,
-  readKillList,
-  type KillList,
-  type KillListEntry,
-} from '../../../../packages/extension-sdk/src/catalogue'
+import { KILL_LIST_FUTURE_SKEW_MS, readKillList, type KillList } from '../../../../packages/extension-sdk/src/catalogue'
 import { readKillListCacheSync, writeKillListCache } from './catalogue-files'
 import { copy } from '../../../shared/copy'
+
+const words = copy.server.extensions.catalogue.killList
 
 // The kill list: extensions, or versions of them, that turned out harmful.
 // Studio reads it periodically, keeps the last copy in its data folder, and
@@ -24,7 +20,6 @@ const RETRY_CAP_MS = 2 * 60 * 60 * 1000
 
 export type KillListService = {
   current(): KillList | null
-  find(key: string, version: string): KillListEntry | null
   /** Fetch it now; answers the list kept after. Rejects when the fetch or the list is refused. */
   refresh(): Promise<KillList | null>
   /** Refresh every interval, and sooner after a failure; returns the stopper. */
@@ -45,12 +40,11 @@ export function createKillListService(deps: {
     const run = chain.then(async () => {
       const previous = readKillListCacheSync(deps.dataDir)
       const read = readKillList(await deps.fetch())
-      if (!read.ok) throw new Error(copy.server.extensions.catalogue.killList.theKillListWasRefused(read.message))
+      if (!read.ok) throw new Error(words.theKillListWasRefused(read.message))
       const next = read.list
-      if (Date.parse(next.generatedAt) > now() + KILL_LIST_FUTURE_SKEW_MS)
-        throw new Error(copy.server.extensions.catalogue.killList.theKillListIsDated)
+      if (Date.parse(next.generatedAt) > now() + KILL_LIST_FUTURE_SKEW_MS) throw new Error(words.theKillListIsDated)
       if (previous && Date.parse(next.generatedAt) < Date.parse(previous.generatedAt))
-        throw new Error(copy.server.extensions.catalogue.killList.theKillListIsOlder)
+        throw new Error(words.theKillListIsOlder)
       if (previous && JSON.stringify(previous) === JSON.stringify(next)) return previous
       await writeKillListCache(deps.dataDir, next)
       await deps.changed(previous, next)
@@ -61,7 +55,6 @@ export function createKillListService(deps: {
   }
   return {
     current: () => readKillListCacheSync(deps.dataDir),
-    find: (key, version) => findKilled(readKillListCacheSync(deps.dataDir), key, version),
     refresh,
     startPeriodic() {
       let failures = 0

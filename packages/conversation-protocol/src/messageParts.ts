@@ -2,14 +2,15 @@
 // the files and folders it @-mentions, and the files it attaches by path.
 // Every way a message reaches a chat reads them with these.
 
+import { record } from './wireValues.js'
+
 export type ConversationMentionRef = { path: string; kind: 'file' | 'folder'; line?: number; endLine?: number }
 export const MAX_CONVERSATION_MENTIONS = 50
 export function parseConversationMentions(value: unknown): ConversationMentionRef[] | null {
   if (!Array.isArray(value) || value.length > MAX_CONVERSATION_MENTIONS) return null
   const refs: ConversationMentionRef[] = []
-  for (const candidate of value) {
-    if (!candidate || typeof candidate !== 'object') return null
-    const raw = candidate as Record<string, unknown>
+  for (const raw of value) {
+    if (!record(raw)) return null
     if (
       typeof raw.path !== 'string' ||
       !raw.path ||
@@ -68,8 +69,8 @@ export function parseConversationAttachedFiles(value: unknown): ConversationAtta
   const files: ConversationAttachedFile[] = []
   const seen = new Set<string>()
   for (const candidate of value) {
-    if (!candidate || typeof candidate !== 'object') return null
-    const path = (candidate as Record<string, unknown>).path
+    if (!record(candidate)) return null
+    const path = candidate.path
     if (
       typeof path !== 'string' ||
       !path ||

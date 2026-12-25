@@ -1,13 +1,16 @@
-import type {
-  StudioErrorBody,
-  StudioExtensionsMethodMap,
-  StudioGrant,
-  StudioHandlerOf,
-} from '../../../packages/studio-protocol/src/public'
+import type { StudioExtensionsMethodMap } from '../../../packages/studio-protocol/src/public'
 import { isMachinePath } from '../../shared/machine-paths'
 import type { StudioCliCatalogue, StudioExtensions } from '../extensions/extensions-domain'
-import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
 import { copy } from '../../shared/copy'
+import {
+  familyOf,
+  ok,
+  unknownFolder,
+  unserved,
+  type FamilyHandlers,
+  type KeepAnswer,
+  type MayName,
+} from './studio-rpc-answers'
 
 // The router's answers to the extensions family (`marketplace.*`,
 // `cliPlugins.*`, `studioPlugin.status`, `extensionScaffold.*`,
@@ -18,118 +21,65 @@ import { copy } from '../../shared/copy'
 // first answer; and Studio's plugin is read in a folder a client that is not
 // an owner may name only inside the folders Studio knows.
 
-export type StudioExtensionsAsking = {
-  grant: StudioGrant
-  context: StudioRequestContext
-  voice: { failed(code: 'unavailable', detail: string | undefined, context: string): unknown }
-}
-
-type Method = keyof StudioExtensionsMethodMap
-export type StudioExtensionsHandlers = {
-  readonly [M in Method]: StudioHandlerOf<StudioExtensionsMethodMap[M], StudioExtensionsAsking>
-}
-
-type Refused<C extends string> = { ok: false; error: StudioErrorBody & { code: C } }
-type Kept = <A extends { ok: boolean; error?: StudioErrorBody }>(
-  id: string,
-  work: () => Promise<A>,
-  voice: StudioExtensionsAsking['voice'],
-  method: string,
-) => Promise<A | Refused<'unavailable'>>
-
-export type StudioExtensionsHandlerOptions = {
-  /** The domain; without it, every method but `cliPlugins.*` is answered `unavailable`. */
-  extensions?: StudioExtensions
-  /** The agent CLIs' catalogue, where there is no domain that has it. */
-  cliCatalogue?: StudioCliCatalogue
-  /** The first answer to a command id is every retry's. */
-  once: Kept
-  /** A client's command id, namespaced by the client. */
-  runtimeId(grant: StudioGrant, commandId: string): string
-  /** Whether the asker may name this folder: any, for an owner's own connection; else one Studio knows. */
-  mayName(
-    path: string,
-    asking: { grant: StudioGrant; context: StudioRequestContext },
-    purpose: StudioPathPurpose,
-  ): Promise<boolean>
-}
-
 const ON_ANOTHER_MACHINE = copy.server.rpc.studioExtensions.anExtensionIsMadeOn
 
 function onAnotherMachine(input: { folder?: string; parentDir?: string }): boolean {
   return [input.folder, input.parentDir].some((path) => path !== undefined && isMachinePath(path))
 }
 
-const unserved = (method: Method): Refused<'unavailable'> => ({
-  ok: false,
-  error: { code: 'unavailable', message: copy.server.rpc.studioExtensions.thisBuildDogDoesNotServe(method) },
-})
-
-function ok<T>(result: T): { ok: true; result: T } {
-  return { ok: true, result }
-}
-
-export function createStudioExtensionsHandlers(options: StudioExtensionsHandlerOptions): StudioExtensionsHandlers {
-  const { extensions } = options
-  const clis = extensions ?? options.cliCatalogue
-
-  /** A command carried out once under the client's id; its params without the id go to the domain. */
-  function command<M extends Method, R>(
-    method: M,
-    commandId: string,
-    asking: StudioExtensionsAsking,
-    work: (extensions: StudioExtensions) => Promise<R>,
-  ): Promise<{ ok: true; result: R } | Refused<'unavailable'>> | Refused<'unavailable'> {
-    if (!extensions) return unserved(method)
-    return options.once(
-      `${method}:${options.runtimeId(asking.grant, commandId)}`,
-      async () => ok(await work(extensions)),
-      asking.voice,
-      method,
-    )
-  }
+export function createStudioExtensionsHandlers({
+  extensions,
+  cliCatalogue,
+  kept,
+  mayName,
+}: {
+  /** The domain; without it, every method but `cliPlugins.*` is answered `unavailable`. */
+  extensions?: StudioExtensions
+  /** The agent CLIs' catalogue, where there is no domain that has it. */
+  cliCatalogue?: StudioCliCatalogue
+  kept: KeepAnswer
+  mayName: MayName
+}): FamilyHandlers<StudioExtensionsMethodMap> {
+  const { read, command, ask } = familyOf(() => extensions, kept)
+  const clis = familyOf(() => extensions ?? cliCatalogue, kept)
 
   return {
-    'marketplace.read': async (input) =>
-      extensions ? ok(await extensions.marketplace.read(input)) : unserved('marketplace.read'),
-    'marketplace.updateStates': async (input) =>
-      extensions ? ok(await extensions.marketplace.updateStates(input)) : unserved('marketplace.updateStates'),
-    'marketplace.verify': async ({ id }) =>
-      extensions ? ok(await extensions.marketplace.verify(id)) : unserved('marketplace.verify'),
+    'marketplace.read': (input) => read('marketplace.read', (domain) => domain.marketplace.read(input)),
+    'marketplace.updateStates': (input) =>
+      read('marketplace.updateStates', (domain) => domain.marketplace.updateStates(input)),
+    'marketplace.verify': ({ id }) => read('marketplace.verify', (domain) => domain.marketplace.verify(id)),
     'marketplace.install': ({ commandId, ...input }, asking) =>
-      command('marketplace.install', commandId, asking, (domain) => domain.marketplace.install(input)),
+      command('marketplace.install', asking, commandId, (domain) => domain.marketplace.install(input)),
     'marketplace.update': ({ commandId, ...input }, asking) =>
-      command('marketplace.update', commandId, asking, (domain) => domain.marketplace.update(input)),
+      command('marketplace.update', asking, commandId, (domain) => domain.marketplace.update(input)),
     'marketplace.uninstall': ({ commandId, ...input }, asking) =>
-      command('marketplace.uninstall', commandId, asking, (domain) => domain.marketplace.uninstall(input)),
+      command('marketplace.uninstall', asking, commandId, (domain) => domain.marketplace.uninstall(input)),
 
-    'cliPlugins.list': () => (clis ? ok(clis.cliPlugins()) : unserved('cliPlugins.list')),
-    'cliPlugins.availability': async (input) =>
-      clis ? ok(await clis.cliAvailability(input)) : unserved('cliPlugins.availability'),
+    'cliPlugins.list': () => clis.read('cliPlugins.list', (catalogue) => catalogue.cliPlugins()),
+    'cliPlugins.availability': (input) =>
+      clis.read('cliPlugins.availability', (catalogue) => catalogue.cliAvailability(input)),
     'cliPlugins.launchPreview': (input) =>
-      clis ? ok(clis.launchPreview(input)) : unserved('cliPlugins.launchPreview'),
+      clis.read('cliPlugins.launchPreview', (catalogue) => catalogue.launchPreview(input)),
 
-    'studioPlugin.status': async ({ workspaceFolder }, asking) => {
-      if (!extensions) return unserved('studioPlugin.status')
-      if (workspaceFolder !== null && !(await options.mayName(workspaceFolder, asking, 'read')))
-        return { ok: false, error: { code: 'not_found', message: copy.server.rpc.studioExtensions.thatFolderIsNotOne } }
-      const status = extensions.studioPluginStatus(workspaceFolder)
-      return status ? ok(await status) : unserved('studioPlugin.status')
-    },
+    'studioPlugin.status': ({ workspaceFolder }, asking) =>
+      ask('studioPlugin.status', async (domain) => {
+        if (workspaceFolder !== null && !(await mayName(workspaceFolder, asking, 'read'))) return unknownFolder()
+        const status = domain.studioPluginStatus(workspaceFolder)
+        return status ? ok(await status) : unserved('studioPlugin.status')
+      }),
 
-    'extensionScaffold.home': () =>
-      extensions ? ok({ folder: extensions.scaffold.home() }) : unserved('extensionScaffold.home'),
+    'extensionScaffold.home': () => read('extensionScaffold.home', (domain) => ({ folder: domain.scaffold.home() })),
     // A project is made on this Studio's own disk: a folder on an SSH machine
     // is not one of its folders, and is answered so rather than read here.
-    'extensionScaffold.target': (input) => {
-      if (!extensions) return unserved('extensionScaffold.target')
-      return ok({ target: onAnotherMachine(input) ? null : extensions.scaffold.target(input) })
-    },
+    'extensionScaffold.target': (input) =>
+      read('extensionScaffold.target', (domain) => ({
+        target: onAnotherMachine(input) ? null : domain.scaffold.target(input),
+      })),
     'extensionScaffold.create': ({ commandId, ...input }, asking) =>
       onAnotherMachine(input)
         ? ok({ ok: false, code: 'no_parent', message: ON_ANOTHER_MACHINE })
-        : command('extensionScaffold.create', commandId, asking, (domain) => domain.scaffold.create(input)),
+        : command('extensionScaffold.create', asking, commandId, (domain) => domain.scaffold.create(input)),
 
-    'sourcesFeed.get': async () => (extensions ? ok(await extensions.sourcesFeed()) : unserved('sourcesFeed.get')),
+    'sourcesFeed.get': () => read('sourcesFeed.get', (domain) => domain.sourcesFeed()),
   }
 }

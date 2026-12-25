@@ -28,7 +28,6 @@ import { gzipSync } from 'node:zlib'
 import { afterAll, beforeAll, test } from 'vitest'
 
 import {
-  buildStreamInstallScript,
   COMMITTED_MARKER,
   commitFailure,
   compoundScript,
@@ -38,6 +37,7 @@ import {
   REMOTE_DATA_REL,
   SEND_MARKER,
   serverTreeName,
+  streamInstallLines,
 } from './remote-install'
 import { buildTar } from './wsl-install'
 import { WSL_NODE_VERSION } from './wsl-node-runtime'
@@ -148,7 +148,18 @@ const local = (shell: string | string[], home: string, binFirst?: string) => () 
 }
 
 const script = (stageId: string, appVersion = '0.4.0', serverDigest = 'b'.repeat(64)) =>
-  buildStreamInstallScript({ stageId, appVersion, serverDigest, nodeDigest: NODE_DIGEST })
+  // The install as a session of its own: a connect embeds the same lines as one
+  // branch of its decision (`ssh-connect-script.ts`).
+  compoundScript([
+    'set -u',
+    `base=${remoteBase()}`,
+    `sum='${NODE_DIGEST}'`,
+    ...posixInstallFunctions(),
+    `printf '%s\\n' '${SEND_MARKER}'`,
+    'IFS= read -r decision || exit 0',
+    '[ "$decision" = install ] || exit 0',
+    ...streamInstallLines({ stageId, appVersion, serverDigest, nodeDigestVar: 'sum' }),
+  ])
 
 for (const [shell, argv] of SHELLS) {
   test.skipIf(!HAS_TAR)(`${shell}: a fresh install puts the runtime and the server in place, marked`, async () => {

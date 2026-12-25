@@ -31,9 +31,8 @@ import type { StudioPlatform } from '../platform/platform'
 //   activity agents leave in it.
 //
 // The desktop's shell uses the same services for what it prepares itself (a
-// module installs a built-in skill), so in process it builds them first, with
-// `createStudioAgentServices`, and hands them to the core; there is one of
-// each. Out of process the shell keeps its own copies over the same files.
+// module installs a built-in skill): its own copies, from
+// `createStudioAgentServices`, over the same files.
 
 export type StudioAgentServices = {
   mcpConfig: McpConfigService
@@ -70,12 +69,11 @@ export function createStudioAgents(
   platform: StudioPlatform,
   deps: {
     agentLaunchSettings: AgentLaunchSettingsStore
-    services?: StudioAgentServices
     /** What a desktop's shell adds to the skills (studio-agent-skills.ts). */
     skills?: StudioAgentSkillsDeps
   },
 ): StudioAgents {
-  const services = deps.services ?? createStudioAgentServices()
+  const services = createStudioAgentServices()
   const { agentLaunchSettings } = deps
   // This process's skill installs (a launch's skill, a module's) use the
   // manager that knows the CLI plugins.

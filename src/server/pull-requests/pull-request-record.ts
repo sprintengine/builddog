@@ -526,20 +526,11 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
   let unreadable = false
 
   // Every `gh` read passes through here. See MAX_CONCURRENT_GITHUB_READS.
-  let activeReads = 0
-  const waitingReads: (() => void)[] = []
-  async function withReadSlot<T>(run: () => Promise<T>): Promise<T> {
-    if (activeReads >= MAX_CONCURRENT_GITHUB_READS) {
-      await new Promise<void>((resolve) => waitingReads.push(resolve))
-    }
-    activeReads += 1
-    try {
-      return await run()
-    } finally {
-      activeReads -= 1
-      waitingReads.shift()?.()
-    }
-  }
+  const readSlots = createLane(MAX_CONCURRENT_GITHUB_READS)
+  // Extensions' reads have a lane of their own through the slots, so that the
+  // chats' reads keep the rest and an extension cannot pause the agents'
+  // watches. A budget and a bounded queue limit each extension as well.
+  const extensionLane = createLane(MAX_CONCURRENT_EXTENSION_READS)
 
   function mayAsk(url: string): boolean {
     if (disposed || now() < ghMissingUntil) return false
@@ -650,17 +641,17 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     put(unclaimed)
     unowned.add(entry.url)
     if (!isWatchable(unclaimed)) watch.disarm(entry.url)
-    keepUnownedUnderCap()
+    keepUnownedUnder(maxUnowned)
   }
 
   /**
    * Drop the oldest pull requests that no chat opened and that nothing holds
-   * while there are more than the cap. Held ones stay, since the holds keep
+   * while there are more than `limit`. Held ones stay, since the holds keep
    * limits of their own.
    */
-  function keepUnownedUnderCap(): void {
+  function keepUnownedUnder(limit: number): void {
     for (const url of [...unowned]) {
-      if (unowned.size <= maxUnowned) return
+      if (unowned.size <= limit) return
       if (holds.has(url)) continue
       const old = entries.get(url)
       if (old) drop(old)
@@ -726,16 +717,8 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     repoKey: string
     repoName: string
   }): BranchPullRequest | null {
-    if (unowned.size >= maxUnowned) {
-      for (const url of unowned) {
-        if (holds.has(url)) continue
-        const old = entries.get(url)
-        if (old) drop(old)
-        else unowned.delete(url)
-        break
-      }
-      if (unowned.size >= maxUnowned) return null
-    }
+    keepUnownedUnder(maxUnowned - 1)
+    if (unowned.size >= maxUnowned) return null
     const entry: BranchPullRequest = {
       url: target.url,
       repoKey: target.repoKey,
@@ -770,7 +753,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     holds.delete(url)
     const entry = entries.get(url)
     if (entry && !isWatchable(entry)) watch.disarm(url)
-    if (unowned.has(url)) keepUnownedUnderCap()
+    if (unowned.has(url)) keepUnownedUnder(maxUnowned)
   }
 
   function releaseHolder(holder: string): void {
@@ -867,23 +850,6 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     })
   }
 
-  // One extension's reads of GitHub: a budget, a bounded queue, and a lane
-  // of their own through the read slots, so that the chats' reads keep the
-  // rest of the slots and an extension cannot pause the agents' watches.
-  let extensionReadsActive = 0
-  const extensionReadsWaiting: (() => void)[] = []
-  async function withExtensionLane<T>(run: () => Promise<T>): Promise<T> {
-    if (extensionReadsActive >= MAX_CONCURRENT_EXTENSION_READS)
-      await new Promise<void>((resolve) => extensionReadsWaiting.push(resolve))
-    extensionReadsActive += 1
-    try {
-      return await run()
-    } finally {
-      extensionReadsActive -= 1
-      extensionReadsWaiting.shift()?.()
-    }
-  }
-
   /** Spend one of `reader`'s reads of GitHub, answering when; null when its budget for the window is spent. */
   function spendRead(reader: string): number | null {
     const at = now()
@@ -912,7 +878,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     if (queued >= MAX_QUEUED_EXTENSION_READS) return false
     queuedReads.set(reader, queued + 1)
     try {
-      await withExtensionLane(() => refresh(url, { checks: true }))
+      await extensionLane.run(() => refresh(url, { checks: true }))
     } finally {
       const left = (queuedReads.get(reader) ?? 1) - 1
       if (left > 0) queuedReads.set(reader, left)
@@ -1129,7 +1095,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
         message: copy.server.pullRequests.pullRequestRecord.thePullRequestRecordIs,
       }
     const id = conversationId(key)
-    touchActivity(openedAt, id)
+    keepLatest(openedAt, id, now())
     const existing = entries.get(classified.url)
     if (existing?.openedByWorkspaceId) {
       const owner = ownerOf(existing)
@@ -1250,7 +1216,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     const watched = watches.has(url)
     const checks = ask.checks === true || holds.has(url) || unowned.has(url)
     const read = (async () => {
-      const outcome = await withReadSlot(() =>
+      const outcome = await readSlots.run(() =>
         !mayAsk(url)
           ? Promise.resolve({ settled: false, reason: 'bad-request' } as const)
           : watched
@@ -1330,7 +1296,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
   }
 
   async function sweepBatch(batch: { host: string; urls: string[] }): Promise<void> {
-    const answer = await withReadSlot(() =>
+    const answer = await readSlots.run(() =>
       mayAsk(batch.urls[0]!) ? readFingerprints!(batch, { now }) : Promise.resolve(null),
     )
     if (disposed || answer === null) return
@@ -1544,6 +1510,8 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     const watched = entry ? watches.get(entry.url) : undefined
     if (!entry || !watched || !isTheirs(entry, key)) return false
     endWatch(entry.url, watched)
+    // What it had not told yet goes with it: nobody waits for it, and it would say that the watch goes on.
+    untold.drop(entry.url)
     persist()
     emitFor(entry)
     if (!isWatchable(entry)) watch.disarm(entry.url)
@@ -1597,26 +1565,10 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     if (!gitRoot || !branch) return
     const id = conversationId(key)
     const before = homes.get(id)?.checkout.branch
-    homes.delete(id)
-    homes.set(id, { checkout: { gitRoot, branch }, at: now() })
-    while (homes.size > MAX_CONVERSATIONS) {
-      const oldest = homes.keys().next().value
-      if (oldest === undefined) break
-      homes.delete(oldest)
-    }
+    keepLatest(homes, id, { checkout: { gitRoot, branch }, at: now() })
     // The branch decides which of its pull requests may say the branch landed.
     if (before !== branch && forConversation(key).some((entry) => entry.headRefName)) {
       emit({ workspaceIds: [key.workspaceId], conversations: [{ ...key }] })
-    }
-  }
-
-  function touchActivity(map: Map<string, number>, id: string): void {
-    map.delete(id)
-    map.set(id, now())
-    while (map.size > MAX_CONVERSATIONS) {
-      const oldest = map.keys().next().value
-      if (oldest === undefined) break
-      map.delete(oldest)
     }
   }
 
@@ -1735,7 +1687,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
       for (const handle of unreadableTimers) timers.clearTimeout(handle)
       unreadableTimers.clear()
       watch.dispose()
-      while (waitingReads.length > 0) waitingReads.shift()?.()
+      readSlots.release()
       refreshHolds.clear()
       refreshesInFlight.clear()
     },
@@ -1743,6 +1695,28 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
+
+/** Work of which at most `limit` runs at once; the rest waits its turn. */
+function createLane(limit: number) {
+  let active = 0
+  const waiting: (() => void)[] = []
+  return {
+    async run<T>(work: () => Promise<T>): Promise<T> {
+      if (active >= limit) await new Promise<void>((resolve) => waiting.push(resolve))
+      active += 1
+      try {
+        return await work()
+      } finally {
+        active -= 1
+        waiting.shift()?.()
+      }
+    },
+    /** Let everything that waits go on, for a record that is closed. */
+    release(): void {
+      for (const go of waiting.splice(0)) go()
+    },
+  }
+}
 
 function newestFirst(a: BranchPullRequest, b: BranchPullRequest): number {
   return b.openedAt - a.openedAt || b.number - a.number
@@ -1752,6 +1726,16 @@ function addTo(index: Map<string, Set<string>>, key: string, value: string): voi
   const values = index.get(key) ?? new Set<string>()
   values.add(value)
   index.set(key, values)
+}
+
+/** Keep what a conversation did last, letting go of the conversations that did nothing for longest. */
+function keepLatest<T>(map: Map<string, T>, id: string, value: T): void {
+  map.delete(id)
+  map.set(id, value)
+  for (const oldest of map.keys()) {
+    if (map.size <= MAX_CONVERSATIONS) return
+    map.delete(oldest)
+  }
 }
 
 function conversationId(key: PullRequestConversationKey): string {
@@ -1803,9 +1787,9 @@ function parseJson(text: string): unknown {
   }
 }
 
-/** A stored row: the pull request, its watch and its untold news. Null when it is not a well-formed pull request. */
+/** A row as stored; null when it is not a well-formed pull request. */
 function parseStoredRow(row: unknown): StoredRow | null {
-  const entry = parseEntry(row, null)
+  const entry = parseEntry(row)
   if (!entry || !isRecord(row)) return null
   return { entry, watch: parsePullRequestWatchState(row.watch), untold: row.untold }
 }
@@ -1821,7 +1805,7 @@ function ghRepoOf(repoKey: string): string {
 // The file survives restarts and a person can edit it, so it is read as
 // untrusted: a row that is not a well-formed pull request is dropped rather
 // than smuggled into a mark.
-function parseEntry(raw: unknown, branch: string | null): BranchPullRequest | null {
+function parseEntry(raw: unknown): BranchPullRequest | null {
   if (!isRecord(raw)) return null
   const url = typeof raw.url === 'string' ? canonicalPullRequestUrlOf(raw.url.trim()) : null
   if (!url) return null
@@ -1839,7 +1823,7 @@ function parseEntry(raw: unknown, branch: string | null): BranchPullRequest | nu
     typeof value === 'string' && value.length > 0 && value.length <= max ? value : null
   const workspaceId = text(raw.openedByWorkspaceId, 200)
   const agentId = workspaceId ? text(raw.openedByAgentId, 200) : null
-  const headRefName = text(raw.headRefName, 255) ?? (branch && branch.length <= 255 ? branch : null)
+  const headRefName = text(raw.headRefName, 255)
   return {
     url,
     // Re-derived from the URL rather than trusted: the key is what files a pull

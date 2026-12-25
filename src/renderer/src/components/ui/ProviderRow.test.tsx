@@ -126,85 +126,6 @@ test('ProviderRow', async () => {
     }
 
     // ---------------------------------------------------------------------------
-    // Selection: the face drives a pane beside the row, and it is a real tab stop
-    // ---------------------------------------------------------------------------
-    {
-      let selected = 0
-      let acted = 0
-      const { host, root, render } = mount(
-        <ProviderRow
-          {...BASE}
-          health="neutral"
-          onSelect={() => {
-            selected += 1
-          }}
-          actions={
-            <button
-              type="button"
-              onClick={() => {
-                acted += 1
-              }}
-            >
-              Get
-            </button>
-          }
-        />,
-      )
-      const face = host.querySelector('button[aria-label="Show details for Claude"]') as HTMLButtonElement
-      assert.ok(face, 'the mark and text become one button, so the pane opens by keyboard as well as by mouse')
-      assert.equal(
-        face.getAttribute('aria-pressed'),
-        'false',
-        'the face states whether it is the selected row — pressed, not "expanded", which belongs to the chevron',
-      )
-
-      act(() => face.click())
-      assert.equal(selected, 1, 'clicking the face selects the row')
-      assert.equal(acted, 0, 'and does not fire the row action')
-
-      const action = [...host.querySelectorAll('button')].find(
-        (node) => node.textContent === 'Get',
-      ) as HTMLButtonElement
-      assert.notEqual(action, face, 'the action keeps its own tab stop rather than nesting inside the face')
-      act(() => action.click())
-      assert.equal(acted, 1, 'the action fires on its own')
-      assert.equal(selected, 1, 'and does not also re-select the row')
-
-      // A selectable face is actionable, so it earns the hover fill and its dot
-      // tracks that fill instead of haloing on it.
-      const rowBox = host.firstElementChild?.firstElementChild as HTMLElement
-      assert.match(rowBox.className, /hover:bg-\[color:var\(--bg-hover\)\]/)
-      const dot = host.querySelector('[data-health]') as HTMLElement
-      assert.match(dot.className, /group-hover:shadow-\[0_0_0_2px_var\(--bg-hover\)\]/)
-
-      render(<ProviderRow {...BASE} health="good" selected onSelect={() => {}} stateLine="Added — Daily at 02:00" />)
-      const selectedFace = host.querySelector('button[aria-label="Show details for Claude"]') as HTMLButtonElement
-      assert.equal(selectedFace.getAttribute('aria-pressed'), 'true', 'selection is announced, not only painted')
-      assert.match(
-        (host.firstElementChild?.firstElementChild as HTMLElement).className,
-        /bg-\[color:var\(--bg-selected\)\]/,
-        'tier 1 selection is a neutral fill — no accent, no border',
-      )
-      unmount(root, host)
-    }
-
-    // A disclosable row keeps its single chevron tab stop: it cannot also be a
-    // selection face, because a row cannot both expand in place and drive a pane.
-    {
-      const { host, root } = mount(
-        <ProviderRow {...BASE} health="neutral" expanded={false} onExpandedChange={() => {}} onSelect={() => {}}>
-          <div>detail</div>
-        </ProviderRow>,
-      )
-      assert.equal(
-        host.querySelector('button[aria-label="Show details for Claude"]'),
-        null,
-        'disclosure wins: no second face button appears',
-      )
-      unmount(root, host)
-    }
-
-    // ---------------------------------------------------------------------------
     // Disclosure: expands in place, flips the chevron, collapse restores
     // ---------------------------------------------------------------------------
     {
@@ -454,18 +375,6 @@ test('ProviderRow', async () => {
     }
 
     // ---------------------------------------------------------------------------
-    // Selection is a neutral fill, per the selection tiers
-    // ---------------------------------------------------------------------------
-    {
-      const { host, root } = mount(<ProviderRow {...BASE} health="neutral" selected />)
-      const rowBox = host.firstElementChild?.firstElementChild as HTMLElement
-      assert.match(rowBox.className, /bg-\[color:var\(--bg-selected\)\]/)
-      assert.doesNotMatch(rowBox.className, /accent/, 'selection never spends the accent')
-      assert.doesNotMatch(rowBox.className, /border-l|border-\[color/, 'selection carries no left bar or box')
-      unmount(root, host)
-    }
-
-    // ---------------------------------------------------------------------------
     // The CLI probe → state mapping. A missing map entry is UNKNOWN, not missing.
     // ---------------------------------------------------------------------------
     {
@@ -549,7 +458,7 @@ test('ProviderRow', async () => {
     }
 
     // ---------------------------------------------------------------------------
-    // One status idiom: a list picks the dot OR the count, and may pick neither
+    // Health is optional: a list where it does not vary leaves it out
     // ---------------------------------------------------------------------------
     {
       // Health omitted: no dot at all. The owner's Agent CLIs list is nine green
@@ -557,42 +466,6 @@ test('ProviderRow', async () => {
       const { host, root } = mount(<ProviderRow {...BASE} stateLine="Ready — /usr/local/bin/claude" />)
       assert.equal(host.querySelector('[data-health]'), null, 'a row with no health draws no dot')
       assert.match(host.textContent ?? '', /Ready/, 'and the state line still carries the state in words')
-      unmount(root, host)
-    }
-
-    {
-      const { host, root, render } = mount(
-        <ProviderRow
-          {...BASE}
-          name="Codex"
-          badge={{ count: 1, label: 'Codex — update available: 0.153.4' }}
-          stateLine="Ready"
-        />,
-      )
-      const badge = host.querySelector('[role="status"]')
-      assert.ok(badge, 'the corner count renders')
-      assert.equal(badge?.textContent, '1', 'one update reads as 1 — on a row the count says WHICH, not how many')
-      assert.equal(
-        badge?.getAttribute('aria-label'),
-        'Codex — update available: 0.153.4',
-        'and it is named with the row and the version — a bare "1" on a logo is not a sentence',
-      )
-      assert.match(
-        badge?.className ?? '',
-        /absolute -right-1 -top-1/,
-        "docked on the mark's top-right — the opposite corner from the health dot",
-      )
-      assert.match(
-        badge?.className ?? '',
-        /border-\[color:var\(--bg-surface\)\]/,
-        'ringed in the ground these lists sit on, not the app ground the primitive assumes',
-      )
-
-      // Zero is not news. A counter reading 0 is a counter spent saying nothing.
-      render(<ProviderRow {...BASE} name="Codex" badge={{ count: 0, label: 'Codex' }} stateLine="Ready" />)
-      assert.equal(host.querySelector('[role="status"]'), null, 'a count of 0 draws nothing')
-      render(<ProviderRow {...BASE} name="Codex" badge={null} stateLine="Ready" />)
-      assert.equal(host.querySelector('[role="status"]'), null, 'and neither does a null badge')
       unmount(root, host)
     }
 
@@ -644,13 +517,7 @@ test('ProviderRow', async () => {
     {
       const { host, root } = mount(
         <ul>
-          <ProviderRow
-            {...BASE}
-            as="li"
-            surface="card"
-            health="good"
-            badge={{ count: 1, label: 'Claude — update available' }}
-          />
+          <ProviderRow {...BASE} as="li" surface="card" health="good" />
         </ul>,
       )
       const item = host.querySelector('ul > li')
@@ -668,8 +535,6 @@ test('ProviderRow', async () => {
         /--bg-surface-raised/,
         'the dot’s keyline tracks the card’s raised ground, or it halos',
       )
-      const badge = host.querySelector('[aria-label="Claude — update available"]') as HTMLElement | null
-      assert.match(badge?.className ?? '', /--bg-surface-raised/, 'and so does the corner count’s ring')
       unmount(root, host)
 
       // The default is untouched: a row loose on a page keeps its radius and inset.

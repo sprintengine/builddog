@@ -21,7 +21,7 @@ import { fontWeight, radius, space, typography, type Theme, type ThemeColors } f
 import { monoFontFamily } from "../../theme/fonts";
 import { copy } from "../../../../src/shared/copy";
 import type { ChatStatusPillId } from "../../../../packages/conversation-timeline/src/public";
-import { cliForChatProvider } from "./conversationListLogic";
+import { cliForChatProvider } from "./launchLogic";
 import { ToolKindGlyph } from "./toolGlyphs";
 import {
   backgroundTaskWord,
@@ -162,7 +162,7 @@ function wash(hex: string, ground: string, amount: number): string {
     .join("")}`;
 }
 
-export type ChatPillsProps = {
+type ChatPillsProps = {
   facts: PhonePillFacts;
   shown: boolean;
   onShownChange: (shown: boolean) => void;
@@ -230,7 +230,7 @@ export function ChatPills({
           accessibilityRole="button"
           hitSlop={space.sm}
           onPress={() => onShownChange(true)}
-          style={({ pressed }) => [styles.pill, styles.showPill, pillGround(colors, tone, pressed)]}
+          style={({ pressed }) => [styles.pill, pillGround(colors, tone, pressed)]}
         >
           <ChevronIcon direction="up" size={iconSize.xs} tone="textMuted" />
           {row.hiddenCount !== null ? (
@@ -406,7 +406,7 @@ export function ChatPills({
                   setOpen(null);
                   onOpenAgent?.(agent);
                 }}
-                style={styles.sheetRow}
+                style={({ pressed }) => [styles.sheetRow, pressed ? styles.pressed : null]}
               >
                 <CliLogo cli={cliForChatProvider(agent.providerId)} size={iconSize.md} />
                 <View style={styles.sheetRowMain}>
@@ -471,7 +471,7 @@ export function ChatPills({
                   setOpen(null);
                   onOpenPullRequest(pr);
                 }}
-                style={styles.sheetRow}
+                style={({ pressed }) => [styles.sheetRow, pressed ? styles.pressed : null]}
               >
                 <PullRequestStateGlyph state={pr.state} size={iconSize.md} color={colors.pillPr} />
                 <Text numberOfLines={2} style={styles.sheetRowText}>
@@ -575,7 +575,6 @@ function createStyles(theme: Theme) {
       borderWidth: 1,
       boxShadow: theme.depth.lift,
     },
-    showPill: { alignSelf: "flex-start" },
     pillText: { ...typography.meta, color: colors.textPrimary },
     count: { ...typography.meta, fontWeight: fontWeight.emphasis, fontVariant: ["tabular-nums"] },
     logos: { flexDirection: "row", alignItems: "center" },

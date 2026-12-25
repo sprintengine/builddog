@@ -1,7 +1,6 @@
 import { ScrollView, StyleSheet, Text } from "react-native";
 
-// The manifest is the one place the version lives, so the foot of Settings
-// reads it rather than keeping a second copy that can disagree with the build.
+// The version that the foot of Settings shows, where the app cannot ask the phone which build is installed.
 import appConfig from "../../../app.json";
 
 import { MobileSession } from "../../api/types";
@@ -21,6 +20,7 @@ import { DictationChoice } from "../dictation/DictationChoice";
 import { DoorIcon } from "../doors/DoorIcon";
 import { doorEntryTitle } from "../doors/machineDoors";
 import type { DesktopDoor } from "../doors/useDesktopDoors";
+import { apkUpdater } from "../updates/apkNative";
 import { CHAT_GROUPING_LABEL, type ChatGrouping, type ChatRowStyle } from "../conversations/chatGrouping";
 import { copy as appCopy } from "../../../../src/shared/copy";
 
@@ -181,12 +181,13 @@ export function SettingsScreen({
   );
 }
 
-/** "Sprint Engine 1.4.2 (218)" — the two numbers a bug report needs. */
+/** "BuildDog 1.4.2 (218)": the two numbers a bug report needs. A published Android build is numbered as it is made, not in the manifest. */
 function versionLine(): string {
-  const expo = appConfig.expo as { version?: string; ios?: { buildNumber?: string }; android?: { versionCode?: number } };
-  const version = expo.version ?? "—";
-  const build = expo.ios?.buildNumber ?? (expo.android?.versionCode !== undefined ? String(expo.android.versionCode) : null);
-  return appCopy.phone.settings.settingsScreen.buildDog(version, build);
+  const installed = apkUpdater?.installedApp();
+  return appCopy.phone.settings.settingsScreen.buildDog(
+    installed?.versionName ?? appConfig.expo.version,
+    installed ? String(installed.versionCode) : null,
+  );
 }
 
 const createStyles = ({ colors }: Theme) =>

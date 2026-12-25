@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import type { EventEmitter } from 'node:events'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -684,4 +685,17 @@ test('capability-watcher', async () => {
   })
 
   await suiteRun
+})
+
+test('a watch that errors, as Windows does when its folder is deleted, counts as a change', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'builddog-capability-watcher-error-'))
+  const heard: (string | null)[] = []
+  const handle = createFsWatchDirectory()({ path: folder, recursive: false }, (filename) => heard.push(filename))
+  try {
+    ;(handle as unknown as EventEmitter).emit('error', Object.assign(new Error('EPERM: watch'), { code: 'EPERM' }))
+    assert.deepEqual(heard, [null])
+  } finally {
+    handle.close()
+    await rm(folder, { recursive: true, force: true })
+  }
 })

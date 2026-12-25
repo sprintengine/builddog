@@ -1,4 +1,4 @@
-// What the diff window's toolbar and header strip SAY, decided away from React
+// What the diff window's toolbar SAYS, decided away from React
 // and Monaco so it can be read and tested on its own.
 // `diffNavigation.ts` is the same idea for the cursor.
 //
@@ -11,14 +11,13 @@
 //      always an `updateOptions` call and never a new editor.
 //   2. The file include box's tri-state and what a click on it does.
 //   3. The difference counter's sentence, and how many of the file's
-//      differences are in the index (T7, include-a-hunk).
-//   4. The header strip's two rev labels — which are just the revisions the
+//      differences are in the index.
+//   4. The names of the diff's two sides — which are just the revisions the
 //      loader already chose, said out loud.
 
 import type * as Monaco from 'monaco-editor'
 
 import type { HunkInclusionSummary } from '../../../../shared/git/hunks'
-import type { DiffViewMode } from '../../store/slices/settingsSlice'
 import type { DiffFileItem } from './diffFileList'
 import type { BranchDiffItem } from './branchSteps'
 import { copy } from '../../../../shared/copy'
@@ -28,19 +27,18 @@ import { copy } from '../../../../shared/copy'
  * ------------------------------------------------------------------ */
 
 /**
- * Everything about the diff a person can change from the toolbar. `diffView` is
- * the persisted app setting; the other three are this window's own session
- * state — they describe how you are reading THIS diff, not how you read diffs.
+ * What a person can change about the diff's text from the toolbar. It is this
+ * window's own session state: it describes how you are reading THIS diff, not
+ * how you read diffs.
  */
 export type DiffEditorPrefs = {
-  diffView: DiffViewMode
   /** Monaco's `hideUnchangedRegions` — the band's "collapse unchanged lines" toggle. */
   hideUnchanged: boolean
   wordWrap: boolean
   ignoreTrimWhitespace: boolean
 }
 
-export const DEFAULT_DIFF_EDITOR_PREFS: Omit<DiffEditorPrefs, 'diffView'> = {
+export const DEFAULT_DIFF_EDITOR_PREFS: DiffEditorPrefs = {
   // On, so a diff opens on its changes with the lines between them folded away.
   hideUnchanged: true,
   wordWrap: false,
@@ -70,7 +68,6 @@ export const DEFAULT_DIFF_EDITOR_PREFS: Omit<DiffEditorPrefs, 'diffView'> = {
  */
 export function liveDiffEditorOptions(prefs: DiffEditorPrefs): Monaco.editor.IDiffEditorOptions {
   return {
-    renderSideBySide: prefs.diffView === 'side-by-side',
     hideUnchangedRegions: { enabled: prefs.hideUnchanged },
     wordWrap: prefs.wordWrap ? 'on' : 'off',
     ignoreTrimWhitespace: prefs.ignoreTrimWhitespace,
@@ -78,14 +75,15 @@ export function liveDiffEditorOptions(prefs: DiffEditorPrefs): Monaco.editor.IDi
 }
 
 /** The options the editor is CONSTRUCTED with: the fixed ones, then the live
- *  ones at their current value, so a window that opens on "unified" opens
- *  unified rather than flickering through side-by-side. */
+ *  ones at their current value, so it opens as the toolbar says. */
 export function diffEditorOptions(
   prefs: DiffEditorPrefs,
   fontFamily: string,
 ): Monaco.editor.IStandaloneDiffEditorConstructionOptions {
   return {
     readOnly: true,
+    // Side by side is a different editor (RibbonDiffEditor), not a mode of this one.
+    renderSideBySide: false,
     fontSize: 13,
     fontFamily,
     minimap: { enabled: false },
@@ -114,7 +112,7 @@ export function diffEditorOptions(
  * ------------------------------------------------------------------ */
 
 /** The two flags `git status` gives per file, which is all the box reads. */
-export type GitStageFlags = { staged: boolean; unstaged: boolean }
+type GitStageFlags = { staged: boolean; unstaged: boolean }
 
 export type IncludeBoxState = {
   checked: boolean
@@ -162,7 +160,7 @@ export function isIncludable(item: DiffFileItem | null): boolean {
  * The difference counter
  * ------------------------------------------------------------------ */
 
-export type IncludedHunkCountInput = {
+type IncludedHunkCountInput = {
   item: DiffFileItem | null
   /** Monaco's line-change count for the file on screen. */
   differenceCount: number
@@ -204,21 +202,12 @@ export function includedHunkCount(input: IncludedHunkCountInput): number | null 
   return Math.max(0, Math.min(summary.included, summary.total))
 }
 
-/**
- * The number of differences the counter is counting: git's, whenever git has
- * answered, and Monaco's otherwise. Exported so the two callers of the sentence
- * — the label below and its test — read the same number.
- */
-export function differenceTotal(input: IncludedHunkCountInput): number {
-  return includedHunkCount(input) !== null && input.hunkSummary ? input.hunkSummary.total : input.differenceCount
-}
-
 /** "2 differences, 1 included" — the mockup's counter, in the three states it
  *  can honestly be in. */
 export function differenceCounterLabel(input: IncludedHunkCountInput): string {
   const { fileInclude } = input
   const included = includedHunkCount(input)
-  const total = differenceTotal(input)
+  const total = included !== null && input.hunkSummary ? input.hunkSummary.total : input.differenceCount
   if (total <= 0) return copy.auxWindows.diffToolbarModel.noDifferences
   const noun = copy.auxWindows.diffToolbarModel.differenceCount(total)
   if (included !== null) return copy.auxWindows.diffToolbarModel.someIncluded(noun, included)
@@ -234,24 +223,10 @@ export function differenceCounterLabel(input: IncludedHunkCountInput): string {
 }
 
 /* ------------------------------------------------------------------ *
- * The header strip
+ * The two sides' names
  * ------------------------------------------------------------------ */
 
-export type DiffSideLabel = {
-  text: string
-  /** A revision identifier, to be drawn in the mono face. Prose is not. */
-  mono: boolean
-}
-
-export type HeaderStripModel = {
-  /** The left half: what the file is being compared AGAINST. */
-  base: DiffSideLabel
-  /** The right half: what you are looking at. */
-  current: DiffSideLabel
-  includable: boolean
-}
-
-/** A revision, shortened for a 28px row. Anything that is not a hex oid — HEAD,
+/** A revision, shortened to be read in a row. Anything that is not a hex oid — HEAD,
  *  a branch name — is already short and is left exactly as git spells it. */
 export function shortRev(rev: string): string {
   const caret = rev.endsWith('^') ? '^' : ''
@@ -261,71 +236,36 @@ export function shortRev(rev: string): string {
 }
 
 /**
- * The two things the strip names, taken from the revisions `loadDiffContent`
- * already picked for this item — never re-derived, so the strip cannot disagree
- * with the diff under it.
+ * What a git diff's two sides are called, taken from the revisions
+ * `loadDiffContent` already picked for this item — never re-derived, so the
+ * names cannot disagree with the diff under them.
  *
  *   staged    HEAD            → the staged version   (HEAD ↔ index)
  *   unstaged  Staged version  → Current version      (index ↔ worktree)
  *   branch    <sha>           → <sha> or Current version
  *
  * A side that is not there — an addition's original, a deletion's modified — is
- * said in words rather than given a revision it never had. That is the case the
- * strip is easiest to get wrong: `HEAD` beside a file HEAD has never heard of.
+ * said in words rather than given a revision it never had: never `HEAD` beside
+ * a file HEAD has never heard of.
  */
-export function headerStripModel(item: DiffFileItem | null): HeaderStripModel | null {
-  if (!item) return null
-  const includable = isIncludable(item)
-
+export function diffSideNames(item: DiffFileItem): { base: string; current: string } {
+  const words = copy.auxWindows.diffToolbarModel
   if (item.kind === 'branch') {
-    const branch = item as BranchDiffItem
-    const base: DiffSideLabel =
-      branch.originalRev === null
-        ? { text: copy.auxWindows.diffToolbarModel.newFile, mono: false }
-        : { text: shortRev(branch.originalRev), mono: true }
-    const current: DiffSideLabel =
-      branch.modifiedRev === null
-        ? { text: copy.auxWindows.diffToolbarModel.deleted, mono: false }
-        : branch.modifiedRev === 'worktree'
-          ? { text: copy.auxWindows.diffToolbarModel.currentVersion, mono: false }
-          : { text: shortRev(branch.modifiedRev), mono: true }
-    return { base, current, includable }
-  }
-
-  if (item.kind === 'staged') {
+    const { originalRev, modifiedRev } = item as BranchDiffItem
     return {
-      base:
-        item.status === 'new'
-          ? { text: copy.auxWindows.diffToolbarModel.newFile, mono: false }
-          : {
-              // not-copy: HEAD is git's own name for the commit, shown as a revision like the short hashes beside it.
-              text: 'HEAD',
-              mono: true,
-            },
+      base: originalRev === null ? words.newFile : shortRev(originalRev),
       current:
-        item.status === 'deleted'
-          ? { text: copy.auxWindows.diffToolbarModel.deleted, mono: false }
-          : { text: copy.auxWindows.diffToolbarModel.stagedVersion, mono: false },
-      includable,
+        modifiedRev === null
+          ? words.deleted
+          : modifiedRev === 'worktree'
+            ? words.currentVersion
+            : shortRev(modifiedRev),
     }
   }
-
-  // unstaged: the index is the baseline. An untracked file has nothing there.
+  const staged = item.kind === 'staged'
   return {
-    base:
-      item.status === 'new'
-        ? { text: copy.auxWindows.diffToolbarModel.newFile, mono: false }
-        : { text: copy.auxWindows.diffToolbarModel.stagedVersion, mono: false },
-    current:
-      item.status === 'deleted'
-        ? { text: copy.auxWindows.diffToolbarModel.deleted, mono: false }
-        : { text: copy.auxWindows.diffToolbarModel.currentVersion, mono: false },
-    includable,
+    // not-copy: HEAD is git's own name for the commit, shown as a revision like the short hashes beside it.
+    base: item.status === 'new' ? words.newFile : staged ? 'HEAD' : words.stagedVersion,
+    current: item.status === 'deleted' ? words.deleted : staged ? words.stagedVersion : words.currentVersion,
   }
-}
-
-/** The names of a git diff's two sides, for words: `HEAD` and the working tree, a commit and its parent. */
-export function diffSideNames(item: DiffFileItem): { base: string; current: string } {
-  const header = headerStripModel(item)!
-  return { base: header.base.text, current: header.current.text }
 }

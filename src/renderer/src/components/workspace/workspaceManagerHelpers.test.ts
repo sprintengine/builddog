@@ -161,26 +161,6 @@ test('workspaceManagerHelpers', async () => {
     assert.equal(terminalItem?.group.kind, 'detached')
     assert.equal(terminalItem?.transport, 'terminal')
 
-    // Callers name the bucket; unrecognised ids keep the default. Sessions sharing
-    // a label share ONE bucket, so N orphans of one namespace are not N groups.
-    const labeled = getSessionItems([], [orphanPty], [guideSummary], {
-      resolveDetachedLabel: (workspaceId) => (workspaceId.startsWith('notebook-') ? 'Notebooks' : null),
-    })
-    const labeledGroups = new Map(labeled.map((item) => [item.group.id, item.group.label]))
-    assert.deepEqual(
-      [...labeledGroups.values()].sort(),
-      ['Notebooks', 'Other sessions'],
-      'the resolver names the module bucket and leaves the rest generic',
-    )
-
-    const twoNotebooks = getSessionItems(
-      [],
-      [],
-      [guideSummary, { ...guideSummary, sessionId: 'conv-guide-2', workspaceId: 'notebook-other' }],
-      { resolveDetachedLabel: () => 'Notebooks' },
-    )
-    assert.equal(new Set(twoNotebooks.map((item) => item.group.id)).size, 1, 'one bucket per label')
-
     // A live session with no workspaceId at all is still a live session.
     const idlessPty = {
       sessionId: 'pty-idless',

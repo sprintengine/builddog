@@ -12,6 +12,7 @@ import {
   type SideQuestionApi,
   type SideQuestionState,
 } from './sideQuestion'
+import { copy } from '../../../../../shared/copy'
 
 // The side question drawer's lifecycle: a question is asked with the aside's
 // earlier answers, its answer is shown, closing calls off one still out and
@@ -25,6 +26,8 @@ type Pending = {
   history: unknown
   settle: (r: ConversationSideQuestionResult) => void
 }
+
+const tooLong = copy.panels.agentChat.sideQuestion.answerTooLongToKeep
 
 let root: Root | null = null
 let host: HTMLElement | null = null
@@ -199,6 +202,11 @@ test('the marker opens the kept question, and opens it in place where there is n
   await act(async () => button().click())
   expect(button().getAttribute('aria-expanded')).toBe('true')
   expect(document.querySelector('[data-side-question-answer="true"]')?.textContent).toContain('src/parse.ts')
+  expect(document.body.textContent).not.toContain(tooLong)
+
+  // An answer that the chat kept only the beginning of says so there too.
+  await act(async () => root!.render(<SideQuestionMarker entry={{ ...keptQuestion, truncated: true }} />))
+  expect(document.querySelector('[data-side-question-answer="true"]')?.textContent).toContain(tooLong)
 })
 
 test('one question at a time: a second is not asked while the first is answered', async () => {

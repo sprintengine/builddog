@@ -9,7 +9,7 @@ export type UploadAsk = <M extends UploadMethod>(
 ) => Promise<StudioMethodResult<M>>
 
 /** The decoded length of base64 text, without decoding it. */
-function base64Bytes(base64: string): number {
+export function base64Bytes(base64: string): number {
   const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0
   return Math.floor((base64.length * 3) / 4) - padding
 }

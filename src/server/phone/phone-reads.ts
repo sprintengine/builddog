@@ -11,6 +11,7 @@ import {
   readMobilePullRequestDiff,
   type MobileControlPullRequestReader,
 } from '../../main/mobile/control/pull-request'
+import { errorMessage } from '../../shared/errors'
 
 // What a client away from the desktop reads through this Studio: the pages
 // that the machine shares on the tailnet (`shares.list`), and a pull request
@@ -47,7 +48,7 @@ function refusalOf(error: unknown): Refusal {
     if (error.code === 'invalid_payload') return refusal('invalid_params', error.message)
     return refusal('unavailable', error.message)
   }
-  return refusal('unavailable', error instanceof Error ? error.message : String(error))
+  return refusal('unavailable', errorMessage(error))
 }
 
 export function createStudioPhoneReads(deps: StudioPhoneReadsDeps = {}): StudioPhoneReads {

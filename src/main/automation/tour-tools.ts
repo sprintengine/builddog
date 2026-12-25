@@ -1,4 +1,9 @@
-import type { McpConnectionContext, McpToolRegistration, McpToolResult } from '../../shared/modules/mcp-tools'
+import {
+  toolSuccess,
+  type McpConnectionContext,
+  type McpToolRegistration,
+  type McpToolResult,
+} from '../../shared/modules/mcp-tools'
 import { parseTourCreate, parseTourUpdate } from '../../shared/tours/tour-input'
 import type { Tour } from '../../shared/tours/tour-types'
 import type { TourCaller, TourService } from '../tours/tour-service'
@@ -17,10 +22,6 @@ export const TOUR_MUTATION_TOOL_NAMES: readonly string[] = ['tour.create', 'tour
 export type TourToolsDeps = {
   service: TourService
   hasWorkspace: (workspaceId: string) => boolean
-}
-
-function success(structured: Record<string, unknown>): McpToolResult {
-  return { content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }], structuredContent: structured }
 }
 
 function failure(code: string, message: string, errors?: string[]): McpToolResult {
@@ -158,7 +159,7 @@ export function createTourTools(deps: TourToolsDeps): McpToolRegistration[] {
           : await deps.service.create(parsed.partial!, who, parsed.errors)
         if (!created.ok)
           return failure(created.code, copy.main.automation.tourTools.theTourWasNotCreated, created.errors)
-        return success({
+        return toolSuccess({
           ...tourView(created.tour),
           revealed: created.revealed,
           ...(created.revealed
@@ -212,7 +213,7 @@ export function createTourTools(deps: TourToolsDeps): McpToolRegistration[] {
         const updated = await deps.service.update(parsed.value, who)
         if (!updated.ok)
           return failure(updated.code, copy.main.automation.tourTools.theTourWasNotChanged, updated.errors)
-        return success(tourView(updated.tour))
+        return toolSuccess(tourView(updated.tour))
       },
     },
     {
@@ -232,7 +233,7 @@ export function createTourTools(deps: TourToolsDeps): McpToolRegistration[] {
         const stepId = typeof args.stepId === 'string' ? args.stepId : ''
         const result = await deps.service.goto(who.workspaceId, tourId, stepId, who.agentId)
         if (!result.ok) return failure(result.code, result.message)
-        return success({ moved: result.moved, reason: result.reason })
+        return toolSuccess({ moved: result.moved, reason: result.reason })
       },
     },
     {
@@ -250,7 +251,7 @@ export function createTourTools(deps: TourToolsDeps): McpToolRegistration[] {
         if ('content' in who) return who
         const result = await deps.service.status(who.workspaceId, typeof args.tourId === 'string' ? args.tourId : '')
         if (!result.ok) return failure(result.code, result.message)
-        return success(result.status as unknown as Record<string, unknown>)
+        return toolSuccess(result.status as unknown as Record<string, unknown>)
       },
     },
     {
@@ -272,7 +273,7 @@ export function createTourTools(deps: TourToolsDeps): McpToolRegistration[] {
           who.agentId,
         )
         if (!result.ok) return failure(result.message.startsWith('Only') ? 'forbidden' : 'not_found', result.message)
-        return success({ tourId: result.value.id, state: 'closed' })
+        return toolSuccess({ tourId: result.value.id, state: 'closed' })
       },
     },
   ]

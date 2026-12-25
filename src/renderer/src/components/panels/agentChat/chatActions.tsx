@@ -29,6 +29,7 @@ import {
   type TranscriptEntry,
 } from '../../../../../../packages/conversation-timeline/src/public'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 import {
   ActionsGlyph,
   ChatPillCard,
@@ -239,7 +240,7 @@ function MessagePage({
       .catch((error: unknown) =>
         showToast({
           tone: 'error',
-          title: copy.panels.agentChat.forkFromHere.couldnTFork(error instanceof Error ? error.message : String(error)),
+          title: copy.panels.agentChat.forkFromHere.couldnTFork(errorMessage(error)),
         }),
       )
   }

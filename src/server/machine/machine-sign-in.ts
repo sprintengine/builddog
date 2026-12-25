@@ -12,6 +12,7 @@ import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent
 import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../platform/agent-config-dirs'
 import { codexSharedLoginFolder } from '../../main/environments/container/container-logins'
 import { cliSpawnTarget } from '../../main/providers/cli-child-process'
+import { errorMessage } from '../../shared/errors'
 
 // Signing a chat's CLI in on the server's own machine, with no terminal
 // (decision R34; phase 8): the CLI's own login runs here as a plain child,
@@ -319,10 +320,7 @@ export function createSignIns(deps: SignInDeps) {
       await removePrivate()
       return {
         ok: false,
-        message: copy.server.machine.machineSignIn.couldNotStart(
-          flow.binary,
-          error instanceof Error ? error.message : String(error),
-        ),
+        message: copy.server.machine.machineSignIn.couldNotStart(flow.binary, errorMessage(error)),
       }
     }
     child.stdin.on('error', () => undefined)
@@ -369,7 +367,7 @@ export function createSignIns(deps: SignInDeps) {
             if (result.ok) await shareCodexLogin(privateFolder, shared)
             return result
           } catch (error) {
-            const why = error instanceof Error ? error.message : String(error)
+            const why = errorMessage(error)
             return { ok: false, message: copy.server.machine.machineSignIn.couldNotSaveSignIn(flow.name, why) }
           } finally {
             await removePrivate()

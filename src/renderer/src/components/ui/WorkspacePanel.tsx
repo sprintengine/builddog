@@ -22,23 +22,10 @@ type Props = {
   closeLabel?: string
   sidebar?: React.ReactNode
   children: React.ReactNode
-  bodyClassName?: string
-  contentClassName?: string
-  initialFocus?: boolean
 }
 
 export const WorkspacePanel = forwardRef<WorkspacePanelHandle, Props>(function WorkspacePanel(
-  {
-    title,
-    titleId,
-    onClose,
-    closeLabel = copy.ui.workspacePanel.close,
-    sidebar,
-    children,
-    bodyClassName,
-    contentClassName,
-    initialFocus = true,
-  },
+  { title, titleId, onClose, closeLabel = copy.ui.workspacePanel.close, sidebar, children },
   ref,
 ) {
   const sectionRef = useRef<HTMLElement>(null)
@@ -48,9 +35,8 @@ export const WorkspacePanel = forwardRef<WorkspacePanelHandle, Props>(function W
   }))
 
   useEffect(() => {
-    if (!initialFocus) return
     sectionRef.current?.focus()
-  }, [initialFocus])
+  }, [])
 
   const headingId = titleId ?? 'workspace-panel-title'
 
@@ -77,8 +63,8 @@ export const WorkspacePanel = forwardRef<WorkspacePanelHandle, Props>(function W
         {/* The body keeps its scrollbar's lane whether or not it scrolls, so
             the centred column below stays put when a section grows past the
             fold and the bar appears — the same reason the chat column does. */}
-        <div className={`min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] ${bodyClassName ?? ''}`}>
-          <div className={contentClassName ?? 'mx-auto w-full max-w-[760px] px-4 py-5'}>{children}</div>
+        <div className={`min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]`}>
+          <div className="mx-auto w-full max-w-[760px] px-4 py-5">{children}</div>
         </div>
       </div>
     </section>

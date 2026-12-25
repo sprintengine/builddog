@@ -1,5 +1,6 @@
 import type { TranscriptToolEntry } from './conversationProjection.js'
 import { presentedToolKind, type PresentableTool } from './protocol.js'
+import { asRecord } from './records.js'
 import { toolPresentationInput } from './stepOutcome.js'
 
 // How many lines a step's file change added and removed, read from what the
@@ -28,10 +29,6 @@ const MAX_ALIGNED_CELLS = 1_000_000
 const PATCH_START = /^\*\*\* Begin Patch/u
 const PATCH_FILE = /^\*\*\* (?:Add|Update|Delete) File: /u
 const HUNK_HEADER = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/u
-
-function fieldsOf(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
-}
 
 // A text's lines. A final newline ends the last line rather than starting an
 // empty one, so "a\nb\n" is two lines.
@@ -132,7 +129,7 @@ export function countPatchLines(patch: string): LineCounts | undefined {
  * and a patch is read as a patch. Undefined when the input is none of these.
  */
 export function countEditLines(input: unknown): LineCounts | undefined {
-  const fields = fieldsOf(input)
+  const fields = asRecord(input)
   if (!fields) return undefined
   if (Array.isArray(fields.edits)) {
     if (!fields.edits.length) return undefined

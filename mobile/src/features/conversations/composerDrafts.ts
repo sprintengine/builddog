@@ -8,9 +8,8 @@
 // Only the words: pictures are uploads tied to the session they were made
 // for, and are not worth holding past it.
 
-import {
-  CONVERSATION_MAX_MESSAGE_CHARS,
-} from "../../../../packages/conversation-protocol/src/public";
+import { CONVERSATION_MAX_MESSAGE_CHARS } from "../../../../packages/conversation-protocol/src/public";
+import { isRecord } from "../../../../src/shared/records";
 
 export type ComposerDraft = { text: string; at: number };
 export type ComposerDrafts = Record<string, ComposerDraft>;
@@ -28,9 +27,9 @@ export const draftKey = (chat: { deviceId: string; workspaceId: string; agentId:
 
 /** Whatever was read from disk, as drafts: anything malformed or expired is dropped. */
 export function normalizeDrafts(raw: unknown, now: number): ComposerDrafts {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  if (!isRecord(raw)) return {};
   const drafts: ComposerDrafts = {};
-  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+  for (const [key, value] of Object.entries(raw)) {
     if (!value || typeof value !== "object") continue;
     const { text, at } = value as { text?: unknown; at?: unknown };
     if (typeof text !== "string" || !text.trim() || typeof at !== "number" || !Number.isFinite(at)) continue;

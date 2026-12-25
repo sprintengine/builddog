@@ -16,11 +16,13 @@
 // 2 percent, the 2.7 KB that a streamed turn costs compressed had 54 bytes of
 // room, and one new field used it up.
 
-import { execFileSync, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { gitCommit } from './perf/compare.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const CEILINGS = join(ROOT, 'tests', 'measure', 'wire-ceilings.json')
@@ -44,14 +46,6 @@ function parseArgs(argv) {
     else fail(`unknown argument: ${arg}`)
   }
   return parsed
-}
-
-function commitSha() {
-  try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim() || null
-  } catch {
-    return null
-  }
 }
 
 /** Run the measurement and return its metrics. */
@@ -98,7 +92,7 @@ for (const [name, { value, unit }] of Object.entries(metrics)) console.log(`${na
 if (args.json) {
   // `resolve`, not `join`: an absolute --json path must land where it says.
   const target = resolve(ROOT, args.json)
-  writeFileSync(target, `${JSON.stringify({ schema: 1, commit: commitSha(), metrics }, null, 2)}\n`)
+  writeFileSync(target, `${JSON.stringify({ schema: 1, commit: gitCommit(ROOT), metrics }, null, 2)}\n`)
   console.log(`[measure-wire] wrote ${target}`)
 }
 

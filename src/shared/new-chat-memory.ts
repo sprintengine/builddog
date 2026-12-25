@@ -1,4 +1,5 @@
 import { normalizeProjectRootKey } from './knowledge-base'
+import { isRecord } from './records'
 
 // What a project's New chat remembers between chats (owner ruling 2026-12-03):
 // where its Worktree switch was last left. Some projects are worked on in
@@ -47,7 +48,7 @@ export function newChatWorktreeName(on: boolean): '' | null {
 /** The positions from a stored record, read fail-soft: an entry that is not true or false is dropped. */
 export function normalizeProjectNewChatWorktree(value: unknown): Record<string, boolean> {
   const remembered: Record<string, boolean> = {}
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return remembered
+  if (!isRecord(value)) return remembered
   for (const [rawKey, on] of Object.entries(value)) {
     const key = newChatMemoryKey(rawKey)
     if (key && typeof on === 'boolean') remembered[key] = on
@@ -57,7 +58,7 @@ export function normalizeProjectNewChatWorktree(value: unknown): Record<string, 
 
 /** A patch's positions, read fail-soft: true or false sets one, null removes it, anything else is dropped. */
 export function normalizeProjectNewChatWorktreePatch(value: unknown): Record<string, boolean | null> | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  if (!isRecord(value)) return null
   const patch: Record<string, boolean | null> = {}
   for (const [rawKey, on] of Object.entries(value)) {
     const key = newChatMemoryKey(rawKey)

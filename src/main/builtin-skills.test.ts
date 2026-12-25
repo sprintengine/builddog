@@ -10,8 +10,8 @@ import {
   BUILTIN_SKILLS_RESOURCE_DIR,
   createBuiltinSkillManager,
   ensureSkillInstalled,
-  resolveSkillById,
   setDefaultSkillManager,
+  findBuiltinSkill,
 } from './builtin-skills'
 import { onTestFinished, test } from 'vitest'
 import { FIXTURE_SKILL_ID, shipFixtureSkill } from '../../tests/fixture-skill'
@@ -279,8 +279,8 @@ test('builtin-skills', async () => {
     const manager = createBuiltinSkillManager({ sourceRoot: bundledRoot, listPlugins: () => [] })
     setDefaultSkillManager(manager)
 
-    assert.equal(resolveSkillById('review-guide'), null)
-    assert.equal(resolveSkillById(FIXTURE_SKILL_ID)?.id, FIXTURE_SKILL_ID)
+    assert.equal(findBuiltinSkill('review-guide'), null)
+    assert.equal(findBuiltinSkill(FIXTURE_SKILL_ID)?.id, FIXTURE_SKILL_ID)
     assert.deepEqual(
       (await manager.list()).map((skill) => skill.id),
       BUILTIN_SKILLS.map((skill) => skill.id),

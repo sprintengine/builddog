@@ -21,6 +21,7 @@ import type {
 } from './protocol.js'
 import {
   movesToAnotherAgent,
+  presentedToolKind,
   readKnowledgeStep,
   readAgentFailure,
   type AgentFailure,
@@ -38,6 +39,7 @@ import { readBackgroundTasks } from './backgroundTasks.js'
 import { endRunningWorkflows, foldWorkflow, readWorkflow } from './workflows.js'
 import { readConversationGoal } from './goal.js'
 import { agentNoticesOf } from './agentNotices.js'
+import { isRecord } from './records.js'
 
 // ── Pure projection ─────────────────────────────────────────────────────────
 
@@ -511,27 +513,23 @@ export function readQuestions(payload: Record<string, unknown> | undefined): Con
   if (!Array.isArray(raw)) return undefined
   const questions: ConversationQuestion[] = []
   for (const entry of raw) {
-    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
-    const record = entry as Record<string, unknown>
-    if (typeof record.question !== 'string' || !record.question.trim()) continue
-    const options = Array.isArray(record.options)
-      ? record.options
+    if (!isRecord(entry) || typeof entry.question !== 'string' || !entry.question.trim()) continue
+    const options = Array.isArray(entry.options)
+      ? entry.options
           .map((option) => {
-            if (!option || typeof option !== 'object' || Array.isArray(option)) return null
-            const optionRecord = option as Record<string, unknown>
-            if (typeof optionRecord.label !== 'string' || !optionRecord.label.trim()) return null
+            if (!isRecord(option) || typeof option.label !== 'string' || !option.label.trim()) return null
             return {
-              label: optionRecord.label,
-              ...(typeof optionRecord.description === 'string' ? { description: optionRecord.description } : {}),
+              label: option.label,
+              ...(typeof option.description === 'string' ? { description: option.description } : {}),
             }
           })
           .filter((option): option is { label: string; description?: string } => option !== null)
       : []
     questions.push({
-      question: record.question,
-      ...(typeof record.header === 'string' ? { header: record.header } : {}),
-      multiSelect: record.multiSelect === true,
-      allowFreeText: record.allowFreeText !== false,
+      question: entry.question,
+      ...(typeof entry.header === 'string' ? { header: entry.header } : {}),
+      multiSelect: entry.multiSelect === true,
+      allowFreeText: entry.allowFreeText !== false,
       options,
     })
   }
@@ -547,15 +545,14 @@ function readCheckpointSummary(
   payload: Record<string, unknown> | undefined,
 ): { files: number; addedLines: number; removedLines: number } | undefined {
   const summary = payload?.checkpointSummary
-  if (!summary || typeof summary !== 'object' || Array.isArray(summary)) return undefined
-  const values = summary as Record<string, unknown>
+  if (!isRecord(summary)) return undefined
   if (
-    typeof values.files !== 'number' ||
-    typeof values.addedLines !== 'number' ||
-    typeof values.removedLines !== 'number'
+    typeof summary.files !== 'number' ||
+    typeof summary.addedLines !== 'number' ||
+    typeof summary.removedLines !== 'number'
   )
     return undefined
-  return { files: values.files, addedLines: values.addedLines, removedLines: values.removedLines }
+  return { files: summary.files, addedLines: summary.addedLines, removedLines: summary.removedLines }
 }
 
 // A plan request names the agent's plan file on its payload; one recorded
@@ -564,9 +561,7 @@ function readPlanFilePath(payload: Record<string, unknown> | undefined): string 
   const named = readString(payload, 'planFilePath')
   if (named) return named
   const input = payload?.input
-  return input && typeof input === 'object' && !Array.isArray(input)
-    ? readString(input as Record<string, unknown>, 'planFilePath')
-    : undefined
+  return isRecord(input) ? readString(input, 'planFilePath') : undefined
 }
 
 // A payload's JSON value as it came. Payloads arrive structured-cloned (IPC) or
@@ -578,34 +573,20 @@ function readJson(payload: Record<string, unknown> | undefined, key: string): Co
   return value === undefined ? undefined : (value as ConversationJsonValue)
 }
 
-function inferToolKind(name: string): ConversationToolKind {
-  if (/^(Bash|Shell|Command)$/iu.test(name)) return 'command'
-  if (/^(Edit|MultiEdit|NotebookEdit)$/iu.test(name)) return 'file_edit'
-  if (/^(Read|Get-Content)$/iu.test(name)) return 'file_read'
-  if (/^(Write|Set-Content)$/iu.test(name)) return 'file_write'
-  if (/^(Grep|Glob|Search)$/iu.test(name)) return 'search'
-  if (/^(Task|Agent)$/iu.test(name)) return 'subagent'
-  if (name.startsWith('Web')) return 'web'
-  return 'other'
+function append<K, V>(lists: Map<K, V[]>, key: K, value: V): void {
+  const list = lists.get(key)
+  if (list) list.push(value)
+  else lists.set(key, [value])
 }
 
-function readToolKind(payload: Record<string, unknown> | undefined, name: string): ConversationToolKind {
-  const kind = payload?.kind
-  if (
-    kind === 'command' ||
-    kind === 'file_edit' ||
-    kind === 'file_read' ||
-    kind === 'file_write' ||
-    kind === 'search' ||
-    kind === 'list' ||
-    kind === 'web' ||
-    kind === 'mcp' ||
-    kind === 'subagent' ||
-    kind === 'todo' ||
-    kind === 'other'
-  )
-    return kind
-  return inferToolKind(name)
+/** The call's kind as its event says it, else the one that its tool's name implies. */
+function toolKindOf(payload: Record<string, unknown> | undefined, name: string): ConversationToolKind {
+  return presentedToolKind({ name, kind: payload?.kind as ConversationToolKind | undefined })
+}
+
+/** The call that an event names: a provider of an older transcript said it under another key. */
+export function readCallId(payload: Record<string, unknown> | undefined): string | undefined {
+  return readString(payload, 'toolUseId', 'callId', 'id', 'toolCallId')
 }
 
 /** The most files one step's report is read for. */
@@ -617,12 +598,11 @@ function readStepFileChanges(payload: Record<string, unknown> | undefined): Step
   if (!Array.isArray(reported)) return undefined
   const files: StepFileChanges = new Map()
   for (const change of reported.slice(0, MAX_STEP_FILES)) {
-    if (!change || typeof change !== 'object' || Array.isArray(change)) continue
-    const record = change as Record<string, unknown>
-    const path = readString(record, 'path')
+    if (!isRecord(change)) continue
+    const path = readString(change, 'path')
     if (!path || path.length > 4096) continue
-    const added = readNumber(record, 'additions') ?? readNumber(record, 'addedLines')
-    const removed = readNumber(record, 'deletions') ?? readNumber(record, 'removedLines')
+    const added = readNumber(change, 'additions') ?? readNumber(change, 'addedLines')
+    const removed = readNumber(change, 'deletions') ?? readNumber(change, 'removedLines')
     files.set(path, { ...(added !== undefined ? { added } : {}), ...(removed !== undefined ? { removed } : {}) })
   }
   return files
@@ -660,16 +640,16 @@ function stepChangesOfTurn(steps: ReadonlyMap<string, StepFileChanges> | undefin
   }
 }
 
-function readToolStatus(payload: Record<string, unknown> | undefined): ConversationToolStatus | undefined {
+export function readToolStatus(payload: Record<string, unknown> | undefined): ConversationToolStatus | undefined {
   const status = payload?.status
   return status === 'ok' || status === 'error' || status === 'declined' || status === 'stopped' ? status : undefined
 }
 
 export function readAnswers(payload: Record<string, unknown> | undefined): Record<string, string> | undefined {
   const raw = payload?.answers
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  if (!isRecord(raw)) return undefined
   const answers: Record<string, string> = {}
-  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+  for (const [key, value] of Object.entries(raw)) {
     if (typeof value === 'string') answers[key] = value
   }
   return Object.keys(answers).length > 0 ? answers : undefined
@@ -736,38 +716,9 @@ export type TurnAccumulator = {
 /** The files one step reported changing, by path, with its line counts where it gave them. */
 export type StepFileChanges = Map<string, { added?: number; removed?: number }>
 
-export type ToolAccumulator = {
-  id: string
-  // The turn this call was reported on — not necessarily its lane's turn.
-  turnId: string
-  name: string
-  status: 'running' | 'done'
-  output?: string
-  toolKind?: ConversationToolKind
-  input?: ConversationJsonValue
-  inputTruncated?: boolean
-  truncated?: boolean
-  totalBytes?: number
-  outputStatus?: ConversationToolStatus
-  exitCode?: number
-  mime?: string
-  images?: string[]
-  summary?: string
-  startedAt?: number
-  completedAt?: number
-  addedLines?: number
-  removedLines?: number
-  changedFiles?: TranscriptFileChange[]
-  subagentLane?: boolean
-  subagentType?: string
-  displayTitle?: string
-  serverName?: string
-  knowledge?: ConversationKnowledgeStep
-  parentToolUseId?: string
-  agent?: TranscriptAgentState
-  messages?: TranscriptAgentMessage[]
-  sent?: TranscriptAgentMessage[]
-}
+// A call while its events are folded. `turnId` is the turn it was reported on,
+// which is not always its lane's.
+export type ToolAccumulator = Omit<TranscriptToolEntry, 'kind' | 'children'>
 
 export const SESSION_STATUS_BY_EVENT: Partial<Record<ConversationEvent['type'], ConversationSessionStatus>> = {
   session_started: 'starting',
@@ -789,8 +740,6 @@ export function userEntryFromLocalTurn(userTurn: UserTurn): Extract<TranscriptEn
   }
 }
 
-// Events that, naming no turn, belong to the turn running when they came: an
-// older desktop's words, steps and requests named none.
 // The turn a lane started on an earlier page stands in (`laneFromEarlier`),
 // by the lane's call id. Not a turn the log has: no message or reply is its.
 const EARLIER_LANE_TURN = 'earlier-lane:'
@@ -800,6 +749,8 @@ export function isEarlierLaneTurn(turnId: string): boolean {
   return turnId.startsWith(EARLIER_LANE_TURN)
 }
 
+// Events that, naming no turn, belong to the turn running when they came: an
+// older desktop's words, steps and requests named none.
 const JOINS_RUNNING_TURN: ReadonlySet<string> = new Set([
   'content_delta',
   'reasoning_delta',
@@ -940,7 +891,7 @@ export function projectConversation(
   const startedHere = new Set<string>()
   for (const event of events) {
     if (event.type !== 'tool_started') continue
-    const id = readString(event.payload, 'toolUseId', 'callId', 'id', 'toolCallId')
+    const id = readCallId(event.payload)
     if (id) startedHere.add(id)
   }
 
@@ -983,7 +934,7 @@ export function projectConversation(
       id,
       turnId: turn.turnId,
       name: 'Agent',
-      toolKind: readToolKind(undefined, 'Agent'),
+      toolKind: 'subagent',
       ...(status?.description ? { input: { description: status.description } } : {}),
       status: 'running',
       startedAt: at,
@@ -1217,8 +1168,7 @@ export function projectConversation(
         if (!ownerTurnId) break
         const turn = ensureTurn(ownerTurnId)
         closeReasoning(turn, event.createdAt)
-        const id =
-          readString(event.payload, 'toolUseId', 'callId', 'id', 'toolCallId') ?? `${ownerTurnId}:${turn.tools.size}`
+        const id = readCallId(event.payload) ?? `${ownerTurnId}:${turn.tools.size}`
         const name = readString(event.payload, 'name', 'toolName', 'tool') ?? 'tool'
         // Prose before a tool explains that work, rather than ending the turn.
         // Updates to an existing call must not shift the explanation again.
@@ -1245,7 +1195,7 @@ export function projectConversation(
           // finished, with its output, and what the new report leaves out is
           // what the call had.
           reported.name = name
-          if (event.payload?.kind !== undefined) reported.toolKind = readToolKind(event.payload, name)
+          if (event.payload?.kind !== undefined) reported.toolKind = toolKindOf(event.payload, name)
           reported.input = readJson(event.payload, 'input') ?? reported.input
           reported.inputTruncated = readBoolean(event.payload, 'inputTruncated') ?? reported.inputTruncated
           reported.summary = readString(event.payload, 'summary') ?? reported.summary
@@ -1267,7 +1217,7 @@ export function projectConversation(
           id,
           turnId: ownerTurnId,
           name,
-          toolKind: readToolKind(event.payload, name),
+          toolKind: toolKindOf(event.payload, name),
           input: readJson(event.payload, 'input'),
           inputTruncated: readBoolean(event.payload, 'inputTruncated'),
           status: 'running',
@@ -1300,9 +1250,7 @@ export function projectConversation(
         // A background agent's answer goes to the lane its task started in,
         // as its statuses do (`lanesByTask`).
         const resultTaskId = backgroundResultTaskId(event.payload)
-        const id =
-          (resultTaskId && lanesByTask.get(resultTaskId)) ||
-          readString(event.payload, 'toolUseId', 'callId', 'id', 'toolCallId')
+        const id = (resultTaskId && lanesByTask.get(resultTaskId)) || readCallId(event.payload)
         // What a finished step changed counts toward its own turn's changes.
         // A step still running has changed nothing yet, as the desktop reads it.
         const files = event.payload?.partial === true ? undefined : readStepFileChanges(event.payload)
@@ -1379,7 +1327,7 @@ export function projectConversation(
         }
         const lane = laneFromEarlier(parentToolUseId, event.createdAt)
         if (lane) (lane.messages ??= []).push(message)
-        else pendingMessages.set(parentToolUseId, [...(pendingMessages.get(parentToolUseId) ?? []), message])
+        else append(pendingMessages, parentToolUseId, message)
         break
       }
       case 'approval_requested': {
@@ -1476,11 +1424,10 @@ export function projectConversation(
         }
         if (turnId) {
           ensureTurn(turnId)
-          const list = compactionsInTurn.get(turnId) ?? []
-          compactionsInTurn.set(turnId, [...list, compaction])
+          append(compactionsInTurn, turnId, compaction)
         } else {
           const after = turnOrder.at(-1) ?? ''
-          compactionsAfterTurn.set(after, [...(compactionsAfterTurn.get(after) ?? []), compaction])
+          append(compactionsAfterTurn, after, compaction)
         }
         break
       }
@@ -1537,7 +1484,7 @@ export function projectConversation(
         const madeFor = readString(event.payload, 'turnId')
         const own = madeFor ? turnOrder.indexOf(madeFor) : -1
         const after = (own >= 0 ? turnOrder[own - 1] : turnOrder.at(-1)) ?? ''
-        compactionsAfterTurn.set(after, [...(compactionsAfterTurn.get(after) ?? []), handoff])
+        append(compactionsAfterTurn, after, handoff)
         break
       }
       case 'chat_transferred':
@@ -1560,7 +1507,7 @@ export function projectConversation(
           createdAt: event.createdAt,
         }
         const after = turnOrder.at(-1) ?? ''
-        compactionsAfterTurn.set(after, [...(compactionsAfterTurn.get(after) ?? []), entry])
+        append(compactionsAfterTurn, after, entry)
         break
       }
       case 'command_output': {
@@ -1578,7 +1525,7 @@ export function projectConversation(
         }
         const key = turnId ?? ''
         if (turnId) ensureTurn(turnId)
-        commandOutputsInTurn.set(key, [...(commandOutputsInTurn.get(key) ?? []), entry])
+        append(commandOutputsInTurn, key, entry)
         break
       }
       case 'turn_completed': {
@@ -1871,9 +1818,7 @@ export function buildLaneIndex(turns: TurnAccumulator[], toolsById: Map<string, 
     for (const tool of turn.tools.values()) {
       const parentId = tool.parentToolUseId
       if (!parentId || parentId === tool.id || !toolsById.has(parentId)) continue
-      const siblings = childrenByParent.get(parentId)
-      if (siblings) siblings.push(tool)
-      else childrenByParent.set(parentId, [tool])
+      append(childrenByParent, parentId, tool)
     }
   }
   return { toolsById, childrenByParent, claimed: new Set() }

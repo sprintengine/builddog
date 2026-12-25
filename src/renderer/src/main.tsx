@@ -28,6 +28,7 @@ import { setTerminalRepaintPauseReporter } from './utils/terminalRepaintPause'
 import { bindScrollbarReveal } from './utils/scrollbarReveal'
 import { bindTruncateMarquee } from './utils/truncateMarquee'
 import { bindWindowActivityAttribute } from './utils/windowActivity'
+import { errorMessage } from '../../shared/errors'
 
 // Boot measurement. `timeOrigin` is this document's navigation start,
 // so the pair below brackets everything that happens before a line of app code
@@ -99,7 +100,7 @@ window.addEventListener('error', (event) => {
 window.addEventListener('unhandledrejection', (event) => {
   const reason = event.reason
   console.error('[RendererUnhandledRejection]', {
-    message: reason instanceof Error ? reason.message : String(reason),
+    message: errorMessage(reason),
     stack: reason instanceof Error ? reason.stack : undefined,
   })
 })
@@ -142,21 +143,18 @@ const THIRD_PARTY_MODULE_BOOT_TIMEOUT_MS = 3000
 // permission preset the person never chose; bounded like the modules above, so
 // a main that never answers costs a moment of defaults rather than a window.
 function waitForLaunchSettings(): Promise<void> {
-  return Promise.race([
-    launchSettingsReady,
-    new Promise<void>((resolveTimeout) => setTimeout(resolveTimeout, THIRD_PARTY_MODULE_BOOT_TIMEOUT_MS)),
-  ])
+  return withinBootTimeout(launchSettingsReady)
 }
 
-async function bootThirdPartyRendererModules(): Promise<void> {
-  try {
-    await Promise.race([
-      loadThirdPartyRendererModules(),
-      new Promise<void>((resolveTimeout) => setTimeout(resolveTimeout, THIRD_PARTY_MODULE_BOOT_TIMEOUT_MS)),
-    ])
-  } catch (error) {
-    console.error('[ThirdPartyModules] renderer entry loading failed', error)
-  }
+function bootThirdPartyRendererModules(): Promise<void> {
+  return withinBootTimeout(loadThirdPartyRendererModules()).catch((error: unknown) =>
+    console.error('[ThirdPartyModules] renderer entry loading failed', error),
+  )
+}
+
+function withinBootTimeout(work: Promise<unknown>): Promise<void> {
+  const timeout = new Promise<void>((resolve) => setTimeout(resolve, THIRD_PARTY_MODULE_BOOT_TIMEOUT_MS))
+  return Promise.race([work, timeout]).then(() => undefined)
 }
 
 // Tell main the app is actually on screen, which is what closes the splash and
@@ -165,17 +163,21 @@ async function bootThirdPartyRendererModules(): Promise<void> {
 // pulled away before there is something behind it. `ready-to-show` would have
 // been too early, which is why main waits for this instead. Main also holds a
 // hard timeout, so failing to get here delays the reveal rather than losing it.
-let bootCompleteSignalled = false
 function signalBootComplete(): void {
-  if (bootCompleteSignalled) return
-  bootCompleteSignalled = true
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       markStartup('renderer.first-paint')
-      if (typeof window.api?.notifyBootComplete !== 'function') return
       window.api.notifyBootComplete()
     })
   })
+}
+
+function renderRoot(children: React.ReactNode): void {
+  ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
+    <RootErrorBoundary>
+      <ConfirmDialogProvider>{children}</ConfirmDialogProvider>
+    </RootErrorBoundary>,
+  )
 }
 
 // The diagnostics window loads the same renderer bundle with `?view=diagnostics`
@@ -188,24 +190,14 @@ const isDiagnosticsWindow = searchParams.get('view') === 'diagnostics'
 const auxWindowKind = searchParams.get('aux')
 
 if (isDiagnosticsWindow) {
-  ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
-    <RootErrorBoundary>
-      <ConfirmDialogProvider>
-        <React.Suspense fallback={null}>
-          <DiagnosticsWindowApp />
-        </React.Suspense>
-      </ConfirmDialogProvider>
-    </RootErrorBoundary>,
+  renderRoot(
+    <React.Suspense fallback={null}>
+      <DiagnosticsWindowApp />
+    </React.Suspense>,
   )
 } else if (auxWindowKind) {
   loadMonacoAfterFirstPaint()
-  ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
-    <RootErrorBoundary>
-      <ConfirmDialogProvider>
-        <AuxWindowApp />
-      </ConfirmDialogProvider>
-    </RootErrorBoundary>,
-  )
+  renderRoot(<AuxWindowApp />)
 } else {
   // A fresh profile decides here whether it opens on first-run setup, so the
   // window is revealed at setup's size (components/setup/firstRunSetup.ts).
@@ -221,18 +213,16 @@ if (isDiagnosticsWindow) {
     // A chat that opens on a layout is laid out before its view is first drawn.
     startLayingOutNewChatViews()
     loadMonacoAfterFirstPaint()
-    ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
-      <RootErrorBoundary>
-        <ConfirmDialogProvider>
-          <WorkspaceManager />
-          <TabDropOutline
-            window={{ at: { kind: 'workspace', windowId: getCurrentWorkspaceWindowIdForSlice() }, workspaceId: null }}
-          />
-          <FirstRunSetupHost />
-          <SshPromptDialogHost />
-          <DevFolderApprovalHost />
-        </ConfirmDialogProvider>
-      </RootErrorBoundary>,
+    renderRoot(
+      <>
+        <WorkspaceManager />
+        <TabDropOutline
+          window={{ at: { kind: 'workspace', windowId: getCurrentWorkspaceWindowIdForSlice() }, workspaceId: null }}
+        />
+        <FirstRunSetupHost />
+        <SshPromptDialogHost />
+        <DevFolderApprovalHost />
+      </>,
     )
     markStartup('renderer.root-rendered')
     // Only the primary workspace window reveals itself. The diagnostics and aux

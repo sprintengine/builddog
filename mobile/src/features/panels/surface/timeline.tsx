@@ -20,9 +20,9 @@ import { WorkingMark } from "../../../components/WorkingMark";
 import { useTheme } from "../../../theme/ThemeProvider";
 import { controlSize, fontWeight, iconSize, radius, space, typography } from "../../../theme/tokens";
 import { formatElapsed } from "../../conversations/subagentLogic";
-import { MAX_HEIGHT_POINTS, callbackOf } from "../panelLogic";
+import { MAX_HEIGHT_POINTS } from "../panelLogic";
 import { TIMELINE_EARLIER_ROWS, atEnd, staysAtEnd, timelineCountsFrom, timelineSpoken, timelineStart, timelineTook } from "../timelineLogic";
-import { editAckOf, useHostValue, usePanelView } from "./context";
+import { stringProp, useNodeValue, usePanelView } from "./context";
 import { PanelIcon } from "./icons";
 
 // A surface panel's Timeline on the phone: always the list, whose branches
@@ -51,14 +51,7 @@ export function TimelineView({ node }: { node: ComponentNode; path: string }) {
   const view = usePanelView();
   const screen = useWindowDimensions();
   const items = (node.props.items as TimelineItemData[] | undefined) ?? NO_ITEMS;
-  const selection = useHostValue<string>({
-    value: typeof node.props.selected === "string" ? node.props.selected : undefined,
-    defaultValue: typeof node.props.defaultSelected === "string" ? node.props.defaultSelected : undefined,
-    fallback: "",
-    acked: editAckOf(node),
-    callback: callbackOf(node.props.onSelect),
-    send: (callback, key, edit) => view.send(callback, [{ key }], edit),
-  });
+  const selection = useNodeValue(node, { prop: "selected", read: stringProp, fallback: "", change: "onSelect", args: (key) => [{ key }] });
   const selected = selection.value;
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
   const model = useMemo(() => timelineModel(items), [items]);

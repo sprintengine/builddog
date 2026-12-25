@@ -7,7 +7,9 @@ import { copy } from "../../../src/shared/copy";
 import type { SanitizedSvg } from "../components/document/rich/svgSanitizer";
 import type { DoorStudio } from "../features/doors/doorHost";
 import { doorsOf, readRailIcon, type PhoneDoor } from "../features/doors/doorLogic";
+import { commandIdFor } from "./commandId";
 import {
+  askDesktop,
   carriedEnvironmentOf,
   desktopStudio,
   holdCarriedForRead,
@@ -46,8 +48,6 @@ export type DoorReadOptions = DesktopStudioOptions & {
   didNotAnswer?: string;
 };
 
-const LIST_TIMEOUT_MS = 15_000;
-
 /** Whether this desktop draws its extensions' frames for this pairing. */
 export function servesDoors(client: Pick<StudioClient, "supports" | "welcome">): boolean {
   return (
@@ -59,27 +59,14 @@ export function servesDoors(client: Pick<StudioClient, "supports" | "welcome">):
 }
 
 /** The doors of the desktop's extensions. A desktop that draws none for this pairing is answered with none. */
-export async function listDoors(target: DesktopTarget, options: DoorReadOptions = {}): Promise<ApiResult<PhoneDoor[]>> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const release = holdCarriedForRead(target, options.lingerMs);
-  try {
-    const data = await Promise.race([
-      desktopStudio(target, options).then(async (client) =>
-        servesDoors(client) ? doorsOf(await client.request("extension.contributions", {})) : [],
-      ),
-      new Promise<never>((_resolve, reject) => {
-        const silence = options.didNotAnswer ?? copy.phone.api.tailnetControlClient.theDesktopDidNotAnswer;
-        timer = setTimeout(() => reject(new Error(silence)), LIST_TIMEOUT_MS);
-      }),
-    ]);
-    return { ok: true, data };
-  } catch (error) {
-    const failed = studioFailure(error);
-    return { ok: false, errorCode: failed.errorCode, message: failed.message };
-  } finally {
-    clearTimeout(timer);
-    release();
-  }
+export function listDoors(target: DesktopTarget, options: DoorReadOptions = {}): Promise<ApiResult<PhoneDoor[]>> {
+  const { didNotAnswer = copy.phone.api.tailnetControlClient.theDesktopDidNotAnswer, lingerMs, ...studio } = options;
+  const release = holdCarriedForRead(target, lingerMs);
+  return askDesktop(
+    target,
+    async (client) => (servesDoors(client) ? doorsOf(await client.request("extension.contributions", {})) : []),
+    { ...studio, silence: didNotAnswer },
+  ).finally(release);
 }
 
 // One read per glyph and revision of its extension, on the server that hosts
@@ -114,11 +101,6 @@ export function doorRailIcon(target: DesktopTarget, door: PhoneDoor, options: Do
   return icon;
 }
 
-/** A fresh id for each host call, which names it in the desktop's audit. */
-function commandId(): string {
-  return `door-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
 /**
  * The desktop's Studio as a door's frame reaches it, over the phone's one
  * connection there. A push is followed once the connection is open, and the
@@ -147,7 +129,7 @@ export function doorStudio(target: DesktopTarget, options: DesktopStudioOptions 
       follow((opened) => opened.subscribe("extension.doorNav", { moduleId, doorId }, { onPayload: (heard) => deliver(heard.nav) })),
     async call(request) {
       try {
-        return await (await client()).request("extension.call", { ...request, commandId: commandId() });
+        return await (await client()).request("extension.call", { ...request, commandId: commandIdFor("door") });
       } catch (error) {
         return { ok: false, code: "unavailable", message: studioFailure(error).message };
       }

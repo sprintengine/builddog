@@ -60,7 +60,7 @@ export function attachedFileType(name: string): { kind: AttachedFileKind; label:
 }
 
 /** How many characters of a name a card shows, as on the desktop's card. */
-export const ATTACHED_FILE_NAME_CHARS = 24;
+const ATTACHED_FILE_NAME_CHARS = 24;
 
 /**
  * A file name cut in the middle to at most `max` characters, keeping its start

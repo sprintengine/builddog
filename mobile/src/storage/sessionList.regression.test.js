@@ -65,6 +65,34 @@ test("a pairing survives a relaunch, and a malformed record is dropped rather th
   );
 });
 
+test("a desktop paired while another's answer is being saved is kept, and both changes land", async () => {
+  const adapter = makeAdapter();
+  const store = createSessionListStore(adapter);
+  await store.upsertSession(makeSession());
+  const second = makeSession({ deviceId: "device_2", baseUrl: "http://build-box.tail1234.ts.net:8471" });
+
+  // The phone opens, re-reads the first desktop's identity, and a second is added meanwhile.
+  await Promise.all([store.updateSession(makeSession({ desktopName: "Renamed" })), store.addSession(second)]);
+
+  const { sessions } = await createSessionListStore(adapter).getSessionList();
+  assert.deepEqual(sessions.map((session) => [session.deviceId, session.desktopName]), [
+    ["device_1", "Renamed"],
+    ["device_2", "Work desktop"],
+  ]);
+});
+
+test("a change that could not be saved does not hold up the next one", async () => {
+  const adapter = makeAdapter();
+  const store = createSessionListStore(adapter);
+  const { setItem } = adapter;
+  adapter.setItem = async () => {
+    throw new Error("keychain locked");
+  };
+  await assert.rejects(store.upsertSession(makeSession()), /keychain locked/);
+  adapter.setItem = setItem;
+  assert.equal((await store.upsertSession(makeSession())).sessions.length, 1);
+});
+
 test("pairing additional desktops is additive and selecting/removing keeps others intact", async () => {
   const adapter = makeAdapter();
   const store = createSessionListStore(adapter);

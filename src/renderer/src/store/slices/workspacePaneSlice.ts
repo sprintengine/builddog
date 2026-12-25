@@ -216,8 +216,7 @@ function normalizeTab(input: unknown): WorkspacePaneTab | null {
     const repoRoot = typeof raw.diff.repoRoot === 'string' && raw.diff.repoRoot ? raw.diff.repoRoot : undefined
     const changelistId =
       typeof raw.diff.changelistId === 'string' && raw.diff.changelistId ? raw.diff.changelistId : undefined
-    // An agent's reveal (editor.open_diff) rides the tab for this session only
-    // — `partializeWorkspacePaneState` drops it — and is carried through here
+    // An agent's reveal (editor.open_diff) rides the tab, and is carried through here
     // because every pane write normalizes, and dropping it here dropped the
     // agent's narrowing, range and step before the viewer ever saw them.
     const reveal = normalizeDiffReveal(raw.diff.reveal)
@@ -360,35 +359,6 @@ function normalizeRecentUrls(input: unknown): string[] {
   return out
 }
 
-/**
- * What persists: the favicon is a per-load cache and is fetched again on load,
- * and whether a tab floats or sits in a pop-out window is this session's alone.
- */
-export function partializeWorkspacePaneState(input: unknown): WorkspacePaneState | undefined {
-  const record = normalizeWorkspacePaneState(input)
-  if (!record) return undefined
-  return {
-    ...record,
-    tabs: record.tabs.map((tab) => {
-      // `floating` is session-only alongside the favicon: the rect persists,
-      // the "is it floating right now" does not.
-      // So is an agent's reveal on a Diff tab: a restart must not re-narrow the
-      // viewer or re-highlight lines nobody asked about today. The step the
-      // viewer had open goes with it: a restart opens on the whole branch.
-      // And so is `poppedOut`: the window it names closes with the app, and a
-      // restart has to find the tab back in the pane rather than stranded as a
-      // placeholder for a window that is not there.
-      const withoutReveal =
-        tab.diff?.reveal !== undefined || tab.diff?.kept !== undefined
-          ? { ...tab, diff: (({ reveal: _reveal, kept: _kept, ...diff }) => diff)(tab.diff) }
-          : tab
-      if (!withoutReveal.faviconUrl && !withoutReveal.floating && !withoutReveal.poppedOut) return withoutReveal
-      const { faviconUrl: _faviconUrl, floating: _floating, poppedOut: _poppedOut, ...rest } = withoutReveal
-      return rest
-    }),
-  }
-}
-
 export type WorkspacePaneOpenInput = {
   kind: WorkspacePaneTabKind
   title?: string
@@ -413,12 +383,6 @@ export interface WorkspacePaneSliceActions {
    */
   openPaneTab: (id: WorkspaceId, input: WorkspacePaneOpenInput) => string | null
   closePaneTab: (id: WorkspaceId, tabId: string) => void
-  /**
-   * Move a tab to `toIndex` in the strip (clamped to it), the order the person
-   * dragged it into. It moves nothing else: the tab in front stays in front
-   * and the pane neither opens nor closes.
-   */
-  movePaneTab: (id: WorkspaceId, tabId: string, toIndex: number) => void
   /**
    * Bring a tab forward. `reveal: false` only records it: the layout reports a
    * tab the person selected there, which is already in front.
@@ -665,20 +629,6 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
         rememberClosedPaneTab(id, closed)
         pane.tabs.splice(index, 1)
         if (pane.activeTabId === tabId) pane.activeTabId = nextActiveAfterClose(pane.tabs, index)
-        ws.paneState = normalizeWorkspacePaneState(pane)
-      }),
-
-    movePaneTab: (id, tabId, toIndex) =>
-      set((state) => {
-        const ws = chatViewOfWorkspace(state, id)
-        const pane = ws?.paneState
-        if (!ws || !pane || !Number.isFinite(toIndex)) return
-        const from = pane.tabs.findIndex((tab) => tab.id === tabId)
-        const to = Math.min(Math.max(Math.trunc(toIndex), 0), pane.tabs.length - 1)
-        // A drop back where it started is no write, so nothing wakes.
-        if (from === -1 || from === to) return
-        const [tab] = pane.tabs.splice(from, 1)
-        pane.tabs.splice(to, 0, tab)
         ws.paneState = normalizeWorkspacePaneState(pane)
       }),
 

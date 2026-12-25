@@ -1,3 +1,4 @@
+import { errorMessage } from '../../shared/errors'
 import { randomUUID } from 'node:crypto'
 
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
@@ -55,9 +56,7 @@ export function createShownChatsPush(deps: ShownChatsPushDeps): ShownChatsPush {
     } catch (error) {
       // Sent again with the next change, unless a newer list has gone since.
       if (entry.sent === text) entry.sent = null
-      deps.log?.(
-        `${route} was not told which of its chats are on screen: ${error instanceof Error ? error.message : String(error)}`,
-      )
+      deps.log?.(`${route} was not told which of its chats are on screen: ${errorMessage(error)}`)
     }
   }
 

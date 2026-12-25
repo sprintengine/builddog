@@ -32,14 +32,16 @@ export function ResidentPicture({
   const [onScreen, setOnScreen] = useState(true)
   const [size, setSize] = useState<PageSize>({ width: 1280, height: 800 })
   const visible = useWindowPageVisible()
-  // Scrolled out of sight it is not followed.
+  const shown = view.open || view.help !== null
+  // Scrolled out of sight it is not followed. Watched afresh each time that it
+  // comes back, since the box leaves the page while there is nothing to show.
   useEffect(() => {
     if (!box.current || typeof IntersectionObserver !== 'function') return
     const observer = new IntersectionObserver((entries) => setOnScreen(entries.at(-1)?.isIntersecting ?? true))
     observer.observe(box.current)
     return () => observer.disconnect()
-  }, [])
-  if (!view.open && !view.help) return null
+  }, [shown])
+  if (!shown) return null
   return (
     <div ref={box} className="resident-plate mt-3 overflow-hidden" style={{ width: `min(${WIDTH}px, 100%)` }}>
       {view.open ? (

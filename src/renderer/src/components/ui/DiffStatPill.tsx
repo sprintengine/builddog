@@ -1,6 +1,5 @@
 import React from 'react'
 
-import { FOCUS_RING_CLASS } from './tokens'
 import { formatDiffCount } from '../../utils/diffCount'
 
 // DiffStatPill — how much a checkout has changed, as one small split pill: the
@@ -26,7 +25,6 @@ const HALF = 'flex items-center px-1.5'
 export function DiffStatPill({
   added,
   removed,
-  onClick,
   ariaLabel,
   bothHalves = false,
   className = '',
@@ -35,21 +33,15 @@ export function DiffStatPill({
   added: number
   /** What the removed half counts. */
   removed: number
-  /** Opens what the counts are of. Absent, the pill is a display. */
-  onClick?: () => void
-  /**
-   * The counts in words, which the halves cannot be: "3 files added, 2
-   * removed — open changes". Required for the button; on a display it names
-   * the pill as an image.
-   */
+  /** The counts in words, which the halves cannot be: "3 files added, 2 removed". */
   ariaLabel: string
   /** Draw both halves, a zero included. The caller has already decided that there is a change to show. */
   bothHalves?: boolean
   className?: string
 }): React.JSX.Element | null {
   if (!bothHalves && added <= 0 && removed <= 0) return null
-  const halves = (
-    <>
+  return (
+    <span role="img" aria-label={ariaLabel} data-diff-stat-pill="" className={`${SHELL} ${className}`}>
       {bothHalves || added > 0 ? (
         <span className={`${HALF} bg-[color:var(--tone-good-soft)] text-[color:var(--diff-added)]`}>
           +{formatDiffCount(added)}
@@ -60,30 +52,6 @@ export function DiffStatPill({
           −{formatDiffCount(removed)}
         </span>
       ) : null}
-    </>
-  )
-  if (!onClick) {
-    return (
-      <span role="img" aria-label={ariaLabel} data-diff-stat-pill="" className={`${SHELL} ${className}`}>
-        {halves}
-      </span>
-    )
-  }
-  return (
-    // A button of its own rather than a ghost around the pill: the pill IS the
-    // control's surface — two washes under one corner — and a ghost's ground
-    // and padding would draw a second box around it. The press scale and the
-    // focus ring are the kit's; the hover is a hairline on the pill's edge.
-    <button
-      type="button"
-      aria-label={ariaLabel}
-      onClick={onClick}
-      data-diff-stat-pill=""
-      className={`interactive ${SHELL} hover:ring-1 hover:ring-inset hover:ring-[color:var(--border-strong)] ${FOCUS_RING_CLASS} ${className}`}
-    >
-      <span aria-hidden="true" className="contents">
-        {halves}
-      </span>
-    </button>
+    </span>
   )
 }

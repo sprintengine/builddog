@@ -39,8 +39,14 @@ export function turnMetaParts(entry: AssistantEntry): TurnMetaParts {
     // The cached share, where the provider reports one: most of a long turn's
     // input is the conversation re-read from the prompt cache at a fraction of
     // the price, and "11.3M in" alone reads as 11.3M tokens paid in full.
-    const cached = entry.cachedInputTokens ? ` · ${formatTokenCount(entry.cachedInputTokens)} cached` : ''
-    parts.tokens = `${formatTokenCount(entry.inputTokens ?? 0)} in${cached} · ${formatTokenCount(entry.outputTokens ?? 0)} out`
+    const words = copy.panels.agentChat.turnMeta
+    parts.tokens = [
+      words.tokensIn(formatTokenCount(entry.inputTokens ?? 0)),
+      entry.cachedInputTokens ? words.tokensCached(formatTokenCount(entry.cachedInputTokens)) : undefined,
+      words.tokensOut(formatTokenCount(entry.outputTokens ?? 0)),
+    ]
+      .filter(Boolean)
+      .join(' · ')
   }
   if (entry.costUsd !== undefined && entry.costUsd > 0 && apiKeyBillingNotice(entry.apiKeySource) !== null) {
     parts.cost = entry.costUsd < 0.01 ? '<$0.01' : `$${entry.costUsd.toFixed(2)}`
@@ -48,13 +54,19 @@ export function turnMetaParts(entry: AssistantEntry): TurnMetaParts {
   return parts
 }
 
-const HOVER_REVEAL = 'opacity-0 group-hover/conversation:opacity-100 group-focus-within/conversation:opacity-100'
+// A message's actions (copy, clock, revert) and its meta line rest hidden so a
+// read-through is text only. A pointer reveals them over the row, the keyboard
+// reveals them as focus enters the row, and a touch screen, which has no hover
+// to ask with, always shows them.
+export const MESSAGE_ACTION_REVEAL =
+  'opacity-0 group-hover/conversation:opacity-100 group-focus-within/conversation:opacity-100 pointer-coarse:opacity-100'
 
 // The footer's own pieces, laid into the turn's meta line. They wait for hover
 // like the clock beside them, except the model right after a switch: that is
 // the one thing a reader scanning the transcript needs to see unprompted.
 export function TurnMeta({ entry, modelSwitched = false }: { entry: AssistantEntry; modelSwitched?: boolean }) {
   const { model, tokens, cost } = turnMetaParts(entry)
+  const quiet = `shrink-0 whitespace-nowrap tabular-nums text-[color:var(--text-subtle)] ${MESSAGE_ACTION_REVEAL}`
   return (
     <>
       {model && modelSwitched ? (
@@ -62,19 +74,9 @@ export function TurnMeta({ entry, modelSwitched = false }: { entry: AssistantEnt
           {model}
         </span>
       ) : null}
-      {model && !modelSwitched ? (
-        <span className={`shrink-0 whitespace-nowrap text-[color:var(--text-subtle)] ${HOVER_REVEAL}`}>{model}</span>
-      ) : null}
-      {tokens ? (
-        <span className={`shrink-0 whitespace-nowrap tabular-nums text-[color:var(--text-subtle)] ${HOVER_REVEAL}`}>
-          {tokens}
-        </span>
-      ) : null}
-      {cost ? (
-        <span className={`shrink-0 whitespace-nowrap tabular-nums text-[color:var(--text-subtle)] ${HOVER_REVEAL}`}>
-          {cost}
-        </span>
-      ) : null}
+      {model && !modelSwitched ? <span className={quiet}>{model}</span> : null}
+      {tokens ? <span className={quiet}>{tokens}</span> : null}
+      {cost ? <span className={quiet}>{cost}</span> : null}
     </>
   )
 }

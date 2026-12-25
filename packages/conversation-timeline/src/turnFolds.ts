@@ -1,5 +1,6 @@
 import type { TranscriptEntry, TranscriptToolEntry } from './conversationProjection.js'
 import { flattenToolEntries } from './conversationTimeline.js'
+import { isRecord } from './records.js'
 import { stepWentWrong } from './stepOutcome.js'
 
 // A turn reads in the order it happened: what the agent said and thought
@@ -45,6 +46,11 @@ export function isWorkflowCall(tool: TranscriptToolEntry): boolean {
 // the app's.
 const STUDIO_SERVER_ID = 'builddog'
 
+/** The call's name read by `name`, when the tool is one of Studio's own; null for any other server's. */
+function studioCall(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'>, name: RegExp): RegExpExecArray | null {
+  return tool.serverName === STUDIO_SERVER_ID || tool.name.includes(STUDIO_SERVER_ID) ? name.exec(tool.name) : null
+}
+
 /**
  * Studio's `plugin.offer`, under any runtime's spelling of it:
  * `mcp__builddog__plugin_offer`, `builddog.plugin_offer`,
@@ -53,8 +59,7 @@ const STUDIO_SERVER_ID = 'builddog'
  * server's tool of the same name draws no card of ours.
  */
 export function isPluginOffer(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'>): boolean {
-  const studio = tool.serverName === STUDIO_SERVER_ID || tool.name.includes(STUDIO_SERVER_ID)
-  return studio && /(?:^|[_./])plugin[._]offer$/u.test(tool.name)
+  return studioCall(tool, /(?:^|[_./])plugin[._]offer$/u) !== null
 }
 
 /**
@@ -63,8 +68,7 @@ export function isPluginOffer(tool: Pick<TranscriptToolEntry, 'name' | 'serverNa
  * `isPluginOffer` reads one.
  */
 export function isCliToolOffer(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'>): boolean {
-  const studio = tool.serverName === STUDIO_SERVER_ID || tool.name.includes(STUDIO_SERVER_ID)
-  return studio && /(?:^|[_./])plugin[._]offer_tool$/u.test(tool.name)
+  return studioCall(tool, /(?:^|[_./])plugin[._]offer_tool$/u) !== null
 }
 
 /**
@@ -73,8 +77,7 @@ export function isCliToolOffer(tool: Pick<TranscriptToolEntry, 'name' | 'serverN
  * an editor of each, in tabs.
  */
 export function isFileView(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'>): boolean {
-  const studio = tool.serverName === STUDIO_SERVER_ID || tool.name.includes(STUDIO_SERVER_ID)
-  return studio && /(?:^|[_./])file[._]view$/u.test(tool.name)
+  return studioCall(tool, /(?:^|[_./])file[._]view$/u) !== null
 }
 
 /**
@@ -83,8 +86,7 @@ export function isFileView(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'
  * shows, which each client reads from the chat's server and draws.
  */
 export function isEditorShow(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'>): boolean {
-  const studio = tool.serverName === STUDIO_SERVER_ID || tool.name.includes(STUDIO_SERVER_ID)
-  return studio && /(?:^|[_./])editor[._]open(?:_diff)?$/u.test(tool.name)
+  return studioCall(tool, /(?:^|[_./])editor[._]open(?:_diff)?$/u) !== null
 }
 
 /** The id of the chat's latest finished call that changed what its editor shows; null for none. */
@@ -108,13 +110,10 @@ export function latestEditorShowId(entries: readonly TranscriptEntry[]): string 
 export function agentSurfaceCall(
   tool: Pick<TranscriptToolEntry, 'name' | 'serverName' | 'input' | 'inputTruncated'>,
 ): 'show' | 'ask' | null {
-  const studio = tool.serverName === STUDIO_SERVER_ID || tool.name.includes(STUDIO_SERVER_ID)
-  const drawn = studio ? /(?:^|[_./])surface[._](show|ask)$/u.exec(tool.name) : null
+  const drawn = studioCall(tool, /(?:^|[_./])surface[._](show|ask)$/u)
   if (!drawn) return null
   const input = tool.input
-  const draws =
-    tool.inputTruncated === true ||
-    (typeof input === 'object' && input !== null && !Array.isArray(input) && 'components' in input)
+  const draws = tool.inputTruncated === true || (isRecord(input) && 'components' in input)
   return drawn[1] === 'show' || draws ? (drawn[1] as 'show' | 'ask') : null
 }
 
@@ -125,10 +124,9 @@ export function agentSurfaceCall(
  * which reads what came of an ask and so is a step of the work.
  */
 export function secretAskCall(tool: Pick<TranscriptToolEntry, 'name' | 'serverName' | 'input'>): string | null {
-  const studio = tool.serverName === STUDIO_SERVER_ID || tool.name.includes(STUDIO_SERVER_ID)
-  if (!studio || !/(?:^|[_./])secret[._]ask$/u.test(tool.name)) return null
-  const input = tool.input as Record<string, unknown> | undefined
-  return typeof input?.name === 'string' && typeof input.title === 'string' ? input.name : null
+  if (!studioCall(tool, /(?:^|[_./])secret[._]ask$/u)) return null
+  const input = tool.input
+  return isRecord(input) && typeof input.name === 'string' && typeof input.title === 'string' ? input.name : null
 }
 
 /** The agents a turn spawned, drawn as cards outside its runs' folds. */

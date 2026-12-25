@@ -4,6 +4,7 @@ import { distroOfUncPath, isWindowsPath, isWslDriveMountPath, wslToWindowsPath }
 import { namesNetworkLocation } from '../../../shared/network-paths'
 import { basename, isAbsoluteFilePath, joinFilePath, normalizeResolvedPath } from './paths'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 export type TerminalFileReference = {
   text: string
@@ -771,10 +772,7 @@ export function createTerminalFileLinkProvider({
             anchor,
           )
         } catch (error) {
-          onOpenError?.(
-            error instanceof Error ? error.message : copy.utils.terminalFileLinks.couldNotOpenTerminalFile,
-            anchor,
-          )
+          onOpenError?.(errorMessage(error, copy.utils.terminalFileLinks.couldNotOpenTerminalFile), anchor)
         }
       })()
     },

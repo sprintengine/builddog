@@ -186,12 +186,13 @@ export function createStudioRpcListener(options: StudioRpcListenerOptions): Stud
   }
 
   function removeDiscovery(socketPath: string): void {
+    const written = readDiscovery()
+    // Only this run's file: another Studio may have written its own since.
+    if (written?.pid !== process.pid || written.socketPath !== socketPath) return
     try {
-      const written = parseStudioServerDiscovery(JSON.parse(readFileSync(discoveryPath, 'utf8')))
-      // Only this run's file: another Studio may have written its own since.
-      if (written?.pid === process.pid && written.socketPath === socketPath) unlinkSync(discoveryPath)
+      unlinkSync(discoveryPath)
     } catch {
-      // Absent or unreadable: nothing of this run's to remove.
+      // Already gone.
     }
   }
 

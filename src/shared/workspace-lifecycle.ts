@@ -1,4 +1,5 @@
 import type { HighlightColor, Workspace, WorkspaceHighlight } from './workspace'
+import { isSnoozeUnexpired } from './workspace-snooze'
 import type { WorkspaceFieldsPatch } from './workspace-sync'
 import type { StudioChatSeen } from '../../packages/studio-protocol/src/public'
 
@@ -46,7 +47,7 @@ export function settleWorkspacePatch(
     // star, and the one other thing it puts away, the snooze, stays on the
     // record until a wake spends it. One already run out is the Woke mark, which the chat has
     // left behind by resting, and goes here, so no un-settle can bring it back.
-    ...(snoozeStillAhead(workspace, now) ? {} : wakeSnoozedWorkspacePatch()),
+    ...(isSnoozeUnexpired(workspace, now) ? {} : wakeSnoozedWorkspacePatch()),
     settledAt: now,
     settledOverride: override,
     ...(typeof workspace.lastTerminalActivityAt === 'number'
@@ -72,7 +73,7 @@ export function wakeWorkspacePatch(
   // Only a snooze a Settle kept is this patch's to touch. A row that is not
   // resting (one whose hand decision a keystroke spends) keeps its own.
   const keptBySettle = isSettledWorkspace(workspace) && typeof workspace.snoozedUntil === 'number'
-  const keepsSnooze = override === 'active' && snoozeStillAhead(workspace, now)
+  const keepsSnooze = override === 'active' && isSnoozeUnexpired(workspace, now)
   return {
     settledAt: null,
     settledOverride: override,
@@ -194,14 +195,6 @@ export type WorkspaceLifecycleRequest = {
 export type WorkspaceLifecycleResult =
   | { ok: true; workspaceId: string; committed: WorkspaceLifecycleSnapshot }
   | { ok: false; code: string; message: string; current?: WorkspaceLifecycleSnapshot }
-
-function snoozeStillAhead(workspace: Pick<Workspace, 'snoozedUntil'>, now: number): boolean {
-  return (
-    typeof workspace.snoozedUntil === 'number' &&
-    Number.isFinite(workspace.snoozedUntil) &&
-    workspace.snoozedUntil > now
-  )
-}
 
 /** Whether the person starred the chat: "keep this in front of me". */
 export function isStarred(highlight: WorkspaceHighlight | undefined | null): boolean {

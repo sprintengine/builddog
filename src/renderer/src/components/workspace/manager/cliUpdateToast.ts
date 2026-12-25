@@ -17,6 +17,7 @@ import { agentSettingsApi } from '../../../studio/agentSettings'
 import { copy } from '../../../../../shared/copy'
 import { ansiPlainText } from '../../../../../shared/conversation/ansi'
 import { cliUpdateFailureSentence } from '../../../../../shared/cli-update-failure'
+import { errorMessage } from '../../../../../shared/errors'
 
 // The CLI-update toast (owner ruling 2026-09-04): the CLI's glyph,
 // "Update available: Codex 0.153.3", and two buttons — Settings, and Update,
@@ -289,7 +290,7 @@ export async function runCliUpdateFromToast(
       tone: 'warn',
       cli,
       title: copy.workspace.manager.cliUpdateToast.didNotUpdate(name),
-      description: failure(error instanceof Error ? error.message : String(error)),
+      description: failure(errorMessage(error)),
     })
   } finally {
     if (progressTimer !== null) clearTimeout(progressTimer)

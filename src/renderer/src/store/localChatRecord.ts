@@ -1,3 +1,4 @@
+import { errorMessage } from '../../../shared/errors'
 import { copy } from '../../../shared/copy'
 import type { MeshConversationChange } from '../../../shared/tailnet-mesh'
 import type { Workspace } from '../../../shared/workspace'
@@ -34,7 +35,7 @@ const NO_STUDIO: LocalChatAnswer = {
 const refusalOf = (error: unknown): LocalChatAnswer => ({
   ok: false,
   code: 'unreachable',
-  message: error instanceof Error ? error.message : String(error),
+  message: errorMessage(error),
 })
 
 /** What a change asked of a chat draws on its row until its list says it. */

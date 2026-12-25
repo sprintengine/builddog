@@ -1,5 +1,6 @@
 import React from 'react'
 
+import { CloseGlyph, SearchGlyph } from './CommonGlyphs'
 import { FOCUS_RING_CLASS, FOCUS_RING_WITHIN_INPUT_CLASS } from './tokens'
 import { copy } from '../../../../shared/copy'
 
@@ -13,7 +14,6 @@ type InboxSearchInputProps = {
   onChange: (next: string) => void
   ariaLabel: string
   placeholder?: string
-  clearAriaLabel?: string
   autoFocus?: boolean
   /**
    * The id of the list this field filters. A filter and its results are two
@@ -45,7 +45,6 @@ export function InboxSearchInput({
   onChange,
   ariaLabel,
   placeholder,
-  clearAriaLabel = copy.ui.inboxSearchInput.clearSearch,
   autoFocus = false,
   controlsId,
   slidingMenuAutofocus = false,
@@ -69,7 +68,7 @@ export function InboxSearchInput({
         FOCUS_RING_WITHIN_INPUT_CLASS,
       ].join(' ')}
     >
-      <SearchGlyph />
+      <SearchGlyph className="icon-xs shrink-0 text-[color:var(--text-muted)]" />
       <input
         type="search"
         value={value}
@@ -97,40 +96,16 @@ export function InboxSearchInput({
         <button
           type="button"
           onClick={() => onChange('')}
-          aria-label={clearAriaLabel}
+          aria-label={copy.ui.inboxSearchInput.clearSearch}
           // 24px hit target with the 10px glyph unchanged: the padding is
           // transparent and pulled back into the field's own right padding so
           // the drawn cross stays where it was.
           className={`${trailing ? '' : '-mr-1.5'} flex h-6 w-6 shrink-0 items-center justify-center rounded text-[color:var(--text-muted)] hover:text-[color:var(--text-strong)] ${FOCUS_RING_CLASS}`}
         >
-          <CrossGlyph />
+          <CloseGlyph className="icon-xs shrink-0" />
         </button>
       ) : null}
       {trailing ? <span className="-mr-1.5 flex shrink-0 items-center">{trailing}</span> : null}
     </div>
-  )
-}
-
-function SearchGlyph() {
-  return (
-    <svg
-      width="11"
-      height="11"
-      viewBox="0 0 11 11"
-      aria-hidden="true"
-      focusable="false"
-      className="shrink-0 text-[color:var(--text-muted)]"
-    >
-      <circle cx="4.5" cy="4.5" r="3" stroke="currentColor" strokeWidth="1.2" fill="none" />
-      <path d="M7 7l2.5 2.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-function CrossGlyph() {
-  return (
-    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false" className="shrink-0">
-      <path d="M2.5 2.5l5 5M7.5 2.5l-5 5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
   )
 }

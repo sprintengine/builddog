@@ -7,6 +7,7 @@ import {
 } from '../../../../packages/studio-protocol/src/public'
 import { followWindowStudioPush, rereadOnReopen } from './windowStudioPush'
 import { windowStudioClient } from './windowStudioClient'
+import { randomId } from '../../../shared/random-id'
 
 // The window's way to the shared list of places (`places.list`, and the
 // `places.changed` push) on its own server. The Machines tab and the machines
@@ -54,5 +55,5 @@ export async function readRevokes(): Promise<SharedPlaceRevoke[]> {
 export async function writePlaceRecord(kind: SharedPlaceRecordKind, id: string): Promise<void> {
   const client = await windowStudioClient()
   if (!client.supports(STUDIO_SHARED_PLACES_CAPABILITY)) return
-  await client.request('places.record', { commandId: crypto.randomUUID(), kind, id })
+  await client.request('places.record', { commandId: randomId(), kind, id })
 }

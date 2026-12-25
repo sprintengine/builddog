@@ -2,8 +2,7 @@
 
 The pick-**and**-mark row, at the 24px hit-target floor: a file the person both
 chooses and ticks. The Git changes list is the surface it was drawn for — the
-tick *is* the index, checked means staged, mixed means partly staged — and the
-File Explorer's tree is the same row with a chevron and an indent.
+tick *is* the index, checked means staged, mixed means partly staged.
 
 Two questions live on one 24px line, and the whole component is about keeping
 them apart: **the tick is a value the row carries; the fill and the edge are
@@ -22,17 +21,14 @@ at one pitch or the list reads as noise.
 
 | Part | Class | Required |
 |---|---|---|
-| Row | `.ds-check-row` | yes — a `<div>` with `role="option"` or `role="treeitem"`, never a `<button>` |
+| Row | `.ds-check-row` | yes — a `<div>` with `role="option"`, never a `<button>` |
 | Cursor | `.ds-check-row-cursor` | no — the keyboard cursor mark, `aria-hidden` |
-| Twisty | `.ds-check-row-twisty` | `--tree` only — the disclosure chevron, `aria-hidden` |
-| Twisty (leaf) | `.ds-check-row-twisty--leaf` | `--tree` only — the slot kept, the mark dropped |
 | Check | `.ds-check-row-check` | yes — the 16px box slot, holding `components/checkbox`'s box |
 | Glyph | `.ds-check-row-glyph` | yes — a reserved 16px slot, present whether or not it is filled |
 | Name | `.ds-check-row-name` | yes — `flex: none`; never the part that truncates |
 | Directory | `.ds-check-row-dir` | no — `text.muted`, takes the remaining width, truncates first |
 | Trailing | `.ds-check-row-trailing` | no — display only: a status letter, a size, a count |
 | Body | `.ds-check-row-body` | no — a `<button>` wrapping glyph/name/directory, for a row outside a composite widget |
-| Depth | `--ds-check-row-depth` | `--tree` only — a unitless level, multiplying one `space.lg` step |
 | List | `.ds-check-row-list` | `--described` only — the surface the rows sit in: `border.subtle`, `radius.shell`, `bg.surface-raised`, hairlines between rows |
 | Text | `.ds-check-row-text` | `--described` only — the two-line stack that replaces the single `-name` |
 | Title | `.ds-check-row-title` | `--described` only — the name, at `font.weight.medium` on `text.primary` |
@@ -56,7 +52,7 @@ beside the name rather than inside a control.
 
 Two spellings, and what owns the state picks between them:
 
-- **Composite (the default).** The row is an `option` or a `treeitem` inside a
+- **Composite (the default).** The row is an `option` inside a
   widget that is **one tab stop** and walks with `aria-activedescendant`. The
   box must not be the 401st tab stop, so it is drawn with the checkbox
   component's own box and marks, marked `aria-hidden`, and the row's
@@ -159,13 +155,6 @@ walk; four hundred is the reason the composite spelling exists at all.
   hairlines. For a short set of consequential choices — the eight tailnet
   scopes on the pairing dialog — where the name alone does not say what
   granting it does. See the ruling below.
-- **`--tree`** — adds the chevron slot ahead of the box and a depth indent.
-  The indent is a **unitless depth** (`--ds-check-row-depth: 2`) multiplying one
-  `space.lg` step, not a pixel value, so a tree cannot drift off the scale one
-  level at a time and a surface that wants a tighter tree changes one step
-  rather than every row. Expansion is `aria-expanded` **on the row**, which is
-  what a `treeitem` announces; the chevron is decoration, because a control
-  inside the row would be a second tab stop per level.
 
 ## States
 
@@ -233,8 +222,7 @@ elements, and the row would move under the pointer.
 
 ## Accessibility
 
-- The row is a `<div role="option">` (a flat list) or `<div role="treeitem">`
-  (a tree), never a `<button>` — so the box may sit inside it, and so the list
+- The row is a `<div role="option">`, never a `<button>` — so the box may sit inside it, and so the list
   can be one tab stop.
 - **The list is one tab stop** — in a grouped list, the `role="group"` that
   holds the per-group listboxes is that stop (see the ruling above). It carries `tabindex="0"`, drives the row with
@@ -246,10 +234,7 @@ elements, and the row would move under the pointer.
 - Selection is `aria-selected`, which is a different question from
   `aria-checked` and must not be conflated: a person can stage a file they are
   not looking at, and look at a file they have not staged. An `option` always
-  declares it — that is what a listbox is — while a `treeitem` declares it only
-  when it *is* selected, because a tree emitting `aria-selected="false"` on
-  every node announces itself as selectable even when nothing in it can be
-  picked.
+  declares it — that is what a listbox is.
 - **A described row is the standalone spelling and is announced by its input.**
   It is a `<label>` around a real `<input type="checkbox">`: the row is not an
   `option`, carries no `role` and no `aria-checked`, and needs none — the input
@@ -262,16 +247,12 @@ elements, and the row would move under the pointer.
   would mark the smallest part of what the person is operating. The ring is
   drawn inward, for the base row's reason — the row is full-bleed against a
   surface that clips an outset ring.
-- A `treeitem` carries `aria-level`, and `aria-expanded` when it has children.
-  A leaf declares neither `aria-expanded` nor a chevron mark, but keeps the
-  chevron's slot.
 - The glyph is `aria-hidden`; the name carries the meaning. Where the glyph's
   kind is information a person needs, it goes in the row's accessible name or
   a tooltip, not in the hue alone.
 - The status tint on a name is never the only carrier of the status: the
   trailing slot's letter, or a visually-hidden clause, says "modified" in text.
-- Reduced motion removes the ground transition and the chevron's rotation; it
-  never removes the state change.
+- Reduced motion removes the ground transition; it never removes the state change.
 
 ## Shipped implementation
 

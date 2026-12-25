@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process'
 
 import { killProcessTree } from '../process-tree-kill'
 import { cliSpawnTarget } from '../providers/cli-child-process'
+import { errorMessage } from '../../shared/errors'
 
 export type CommandRunInput = {
   file: string
@@ -52,7 +53,7 @@ export const runCommand: RunCommand = (input) =>
       // On Windows the CLI was found as the launcher its package manager wrote.
       target = cliSpawnTarget(input.file, input.args, { env: input.env, cwd: input.cwd })
     } catch (error) {
-      const spawnError = error instanceof Error ? error.message : String(error)
+      const spawnError = errorMessage(error)
       resolve({ code: null, stdout: '', stderr: '', timedOut: false, spawnError })
       return
     }

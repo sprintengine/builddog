@@ -56,13 +56,12 @@ import {
   queuedBusyRetryDelay,
   restoreRefusedText,
   draftAfterRetried,
-  stopDisabledForPending,
 } from './agentChat/composerQueue'
 import { rememberCustomAgentNames } from '../../utils/customAgentNames'
 import { dataTransferHasFiles } from '../../utils/imageFileTransfer'
 import { formatStepDuration } from './agentChat/stepDuration'
 import { isAuthShapedFailure } from '../../../../../packages/conversation-timeline/src/agentFailure'
-import { ResolvedDecisions, UserTimelineRow, WorkTimeline } from './agentChat/timelineRows'
+import { AssistantTurnBlock, ResolvedDecisions, UserTimelineRow } from './agentChat/timelineRows'
 import { isConversationModelLocked, resolvePermissionPreset } from './agentChat/chatPermissions'
 import { parseOptionLabel } from './agentChat/pendingDock'
 import { projectConversation, type TranscriptEntry, type TranscriptToolEntry } from './agentChat/conversationProjection'
@@ -390,13 +389,6 @@ test('AgentChatView', async () => {
   )
   assert.match(readinessLabel({ kind: 'model-unavailable', providerId: 'p', modelId: 'm' }), /isn’t available here/)
   assert.equal(readinessLabel({ kind: 'error', message: 'boom' }), 'boom')
-
-  // --- Stop remains available while send promise is unresolved ---------------
-
-  assert.equal(stopDisabledForPending('sending'), false, 'unresolved send does not disable Stop')
-  assert.equal(stopDisabledForPending('starting'), false)
-  assert.equal(stopDisabledForPending('stopping'), true)
-  assert.equal(stopDisabledForPending(null), false)
 
   // --- Send-while-busy queues instead of erroring (D6/1776) -------------------
 
@@ -986,7 +978,15 @@ test('AgentChatView', async () => {
   assert.equal(idlessLane?.status, 'running', 'a child output never closes its parent lane')
   assert.equal(idlessLane?.children?.[0]?.status, 'done')
 
-  // --- the work timeline renders lanes as live rows, children nested ---------
+  // --- a turn renders its lanes as live rows, children nested ----------------
+
+  const drawTurn = (tools: TranscriptToolEntry[], status: 'streaming' | 'complete') =>
+    createElement(AssistantTurnBlock, {
+      entry: { kind: 'assistant', turnId: LANE_TURN, text: '', reasoning: '', status },
+      tools,
+      decisions: [],
+      chrome: { assistantName: 'Claude', onRetry: () => undefined, retryDisabled: false },
+    })
 
   // Drawn as a chat of the window's own Studio, welcomed, whose steps' paths are read and linked.
   const laneWindow = { api: { platform: 'darwin' } as Record<string, unknown> }
@@ -1002,7 +1002,7 @@ test('AgentChatView', async () => {
         cwd: '/repo',
         agentId: 'agent',
       } as Parameters<typeof ConversationLinkProvider>[0],
-      createElement(WorkTimeline, { tools: laneTools, live: true }),
+      drawTurn(laneTools, 'streaming'),
     ),
   )
   vi.unstubAllGlobals()
@@ -1024,8 +1024,7 @@ test('AgentChatView', async () => {
     'a running lane says it is working in words, beside how long it has been',
   )
 
-  // The same fan-out, finished: the settled work folds behind one closed
-  // summary line, with no step count, and nothing inside it is on screen.
+  // The same fan-out, finished: each agent keeps its row, closed over its steps.
   const finishedFanOut = projectConversation([
     ...fanOutEvents,
     ev('tool_output', { turnId: LANE_TURN, toolCallId: 'b1', output: 'hits', parentToolUseId: 'lane-b' }),
@@ -1035,14 +1034,12 @@ test('AgentChatView', async () => {
     ev('turn_completed', { turnId: LANE_TURN }),
   ])
   const doneLaneMarkup = renderToStaticMarkup(
-    createElement(WorkTimeline, {
-      tools: finishedFanOut.entries.filter((entry): entry is TranscriptToolEntry => entry.kind === 'tool'),
-      live: false,
-    }),
+    drawTurn(
+      finishedFanOut.entries.filter((entry): entry is TranscriptToolEntry => entry.kind === 'tool'),
+      'complete',
+    ),
   )
-  assert.ok(doneLaneMarkup.includes('Ran 2 agents'), 'the settled fan-out is summarised in one line')
-  assert.ok(!doneLaneMarkup.includes(' steps'), 'the summary does not count steps')
-  assert.ok(!doneLaneMarkup.includes('general-purpose agent'), 'settled lanes fold behind the closed summary')
+  assert.ok(doneLaneMarkup.includes('general-purpose agent'), 'a settled lane keeps its row')
   assert.ok(!doneLaneMarkup.includes('src/a.ts'), 'a finished lane replayed from history mounts collapsed')
   assert.ok(!doneLaneMarkup.includes('>running<'), 'nothing claims to be running once the fan-out is done')
 
@@ -1722,9 +1719,9 @@ test('AgentChatView', async () => {
     true,
     'every image attach entry point (paste, drop, picker) is gated on provider support',
   )
-  assert.equal(
-    (chatViewSource.match(/\} = queueComposerDraft\(text, attachments, draftMetadata\)/g) ?? []).length,
-    (chatViewSource.match(/setActionError\(queuedDropNotice\(dropped\)\)/g) ?? []).length,
+  assert.match(
+    chatViewSource,
+    /\} = queueComposerDraft\(draft\.trim\(\), attachments, draftMetadata\)[^}]*?setActionError\(queuedDropNotice\(dropped\)\)/,
     'a queued message that hit the cap tells the user, instead of trimming in silence',
   )
 

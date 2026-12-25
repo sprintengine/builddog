@@ -22,6 +22,7 @@ import {
 } from '../../../../../../packages/studio-protocol/src/public'
 import { uploadInPieces } from '../../../studio/uploadInPieces'
 import { mapWithLimit } from '../../../../../shared/concurrency'
+import { errorMessage } from '../../../../../shared/errors'
 import { randomId as commandId } from '../../../../../shared/random-id'
 import type {
   ConversationEvent,
@@ -69,9 +70,7 @@ const messageOf = (error: unknown): string =>
     ? CONNECTION_LOST
     : error instanceof StudioError
       ? presentStudioFailure(error).message
-      : error instanceof Error
-        ? error.message
-        : String(error)
+      : errorMessage(error)
 
 // How long a push stream first waits before following a client that replaced
 // one that closed, or retrying one that could not connect. Each failure in a
@@ -232,6 +231,85 @@ export function upload(
   return uploadInPieces((method, params) => ask(client, method, params), attachment, purpose)
 }
 
+/** Why a stored step or event could not be read, in the codes the view knows. */
+const readRefused = (read: { code: string; message: string }) => ({
+  ok: false as const,
+  code:
+    read.code === 'not_found'
+      ? ('not_found' as const)
+      : read.code === 'invalid_params'
+        ? ('invalid_input' as const)
+        : ('unavailable' as const),
+  message: read.message,
+})
+
+/** Follow something on the client once there is one, until told to stop; `failed` hears a client that never came. */
+function followOnClient(
+  client: ClientSource,
+  follow: (studio: StudioClient, following: () => boolean) => (() => void) | null,
+  failed: (error: unknown) => void,
+): () => void {
+  let stop: (() => void) | null = null
+  let stopped = false
+  void client().then(
+    (studio) => {
+      if (!stopped) stop = follow(studio, () => !stopped)
+    },
+    (error: unknown) => {
+      if (!stopped) failed(error)
+    },
+  )
+  return () => {
+    stopped = true
+    stop?.()
+  }
+}
+
+/** A message's pictures and files, sent up; `giveBack` is for a message that then does not go. */
+export type StagedUploads = { pictures: string[]; files: string[]; giveBack(): void }
+
+/**
+ * Send up what a message carries beside its words, a few at a time: its
+ * pictures, then its files, read off this computer's disk. What is sent up and
+ * never named by a message counts against this window until it expires, so
+ * where one fails the rest are given back, one still on its way included.
+ */
+export async function stageUploads(
+  client: ClientSource,
+  carried: Pick<ConversationSendTurnInput, 'attachments' | 'files'>,
+  readFile: (path: string) => Promise<AttachedFileBytes> = (path) => window.api.readAttachedFile(path),
+): Promise<StagedUploads> {
+  const staged: string[] = []
+  let abandoned = false
+  const discard = (uploadIds: string[]) => {
+    if (uploadIds.length) void ask(client, 'uploads.discard', { uploadIds }).catch(() => undefined)
+  }
+  const giveBack = () => {
+    abandoned = true
+    discard(staged.splice(0))
+  }
+  const keep = (uploadId: string) => {
+    if (abandoned) discard([uploadId])
+    else staged.push(uploadId)
+    return uploadId
+  }
+  try {
+    const pictures = await mapWithLimit(carried.attachments ?? [], UPLOADS_AT_ONCE, async (attachment) =>
+      keep(await upload(client, attachment)),
+    )
+    const files = await mapWithLimit(carried.files ?? [], UPLOADS_AT_ONCE, async (file) => {
+      const read = await readFile(file.path)
+      if (!read.ok) throw new Error(read.message)
+      const bytes = { mediaType: 'application/octet-stream', dataBase64: read.dataBase64, name: read.name }
+      return keep(await upload(client, bytes, 'attachment'))
+    })
+    return { pictures, files, giveBack }
+  } catch (error) {
+    giveBack()
+    throw error
+  }
+}
+
 function sessionFrame(frame: ConversationFollowFrame | { type: 'error'; message: string }): ConversationSessionFrame {
   // A wire event is the runtime's event as it was stored; the client validated its envelope.
   if (frame.type === 'snapshot')
@@ -281,7 +359,7 @@ function followPush<T extends 'conversation.commands' | 'conversation.events'>(
         const waitOut = (): void => {
           // A parked client (a refused ticket) is waited out without asking
           // for it, which would wake it only to be refused again.
-          if (connected.state === 'parked' || (connected.state !== 'closed' && connected.state !== 'open'))
+          if (connected.state !== 'closed' && connected.state !== 'open')
             timer = setTimeout(() => {
               timer = null
               if (!stopped) waitOut()
@@ -596,7 +674,6 @@ export function createStudioConversationParts(
   } = {},
 ): StudioTransportParts {
   const refOf = options.chatRef ?? keyRef
-  const readFile = options.readFile ?? ((path: string) => window.api.readAttachedFile(path))
   const send = async (input: ConversationSendTurnInput) => {
     const { attachments, files, commandId: given, ...rest } = input
     const sendsUp = Boolean(options.filesFromThisDisk && files?.length)
@@ -607,65 +684,37 @@ export function createStudioConversationParts(
     // Nor is a path on this disk any use to another machine.
     if (sendsUp && !(await client()).supports(STUDIO_SESSION_FILE_UPLOADS_CAPABILITY))
       throw new Error(copy.panels.agentChat.studioChat.buildDogOnThatMachineCannot)
-    // What this send staged, given back if the send cannot go: Studio would
-    // otherwise hold it against this window's budget until it expires. One
-    // that finishes staging after the send has failed is given back as it does.
-    const stagedIds: string[] = []
-    let abandoned = false
-    const giveBack = (uploadIds: string[]) => {
-      if (uploadIds.length) void ask(client, 'uploads.discard', { uploadIds }).catch(() => undefined)
-    }
+    // What goes up is given back if the send cannot go. A file sent up is kept
+    // by the machine, and the agent reads it there.
+    const staged = await stageUploads(client, { attachments, ...(sendsUp ? { files } : {}) }, options.readFile)
     try {
-      const staged = attachments?.length
-        ? await mapWithLimit(attachments, UPLOADS_AT_ONCE, async (attachment) => {
-            const uploadId = await upload(client, attachment)
-            if (abandoned) giveBack([uploadId])
-            else stagedIds.push(uploadId)
-            return {
-              id: attachment.id,
-              uploadId,
-              ...(attachment.name === undefined ? {} : { name: attachment.name }),
-            }
-          })
-        : undefined
-      // Read off this disk and sent up as the send goes, a held one included:
-      // the machine keeps them, and the agent reads them there.
-      const fileUploadIds = sendsUp
-        ? await mapWithLimit(files ?? [], UPLOADS_AT_ONCE, async (file) => {
-            const read = await readFile(file.path)
-            if (!read.ok) throw new Error(read.message)
-            const uploadId = await upload(
-              client,
-              { mediaType: 'application/octet-stream', dataBase64: read.dataBase64, name: read.name },
-              'attachment',
-            )
-            if (abandoned) giveBack([uploadId])
-            else stagedIds.push(uploadId)
-            return uploadId
-          })
-        : undefined
       return await askToSend(client, 'session.send', {
         ...rest,
         ...(files?.length && !sendsUp ? { files } : {}),
-        ...(fileUploadIds?.length ? { fileUploadIds } : {}),
-        ...(staged ? { attachments: staged } : {}),
+        ...(staged.files.length ? { fileUploadIds: staged.files } : {}),
+        ...(attachments?.length
+          ? {
+              attachments: attachments.map(({ id, name }, index) => ({
+                id,
+                uploadId: staged.pictures[index]!,
+                ...(name === undefined ? {} : { name }),
+              })),
+            }
+          : {}),
         commandId: given ?? commandId(),
       })
     } catch (error) {
       // A picture the send already carried is passed over by Studio.
-      abandoned = true
-      giveBack(stagedIds.splice(0))
+      staged.giveBack()
       throw error
     }
   }
   return {
-    subscribe(input, cb) {
-      let stop: (() => void) | null = null
-      let stopped = false
-      void client().then(
-        (connected) => {
-          if (stopped) return
-          stop = connected.conversations.follow(
+    subscribe: (input, cb) =>
+      followOnClient(
+        client,
+        (studio, following) =>
+          studio.conversations.follow(
             refOf(input.key),
             {
               ...(input.afterSeq === undefined ? {} : { afterSeq: input.afterSeq }),
@@ -676,20 +725,12 @@ export function createStudioConversationParts(
               resubscribe: false,
             },
             (frame) => {
-              if (!stopped) cb(sessionFrame(frame))
+              if (following()) cb(sessionFrame(frame))
             },
-          )
-        },
+          ),
         // As a subscription the runtime could not start: the view tries again.
-        (error: unknown) => {
-          if (!stopped) cb({ type: 'error', message: messageOf(error) })
-        },
-      )
-      return () => {
-        stopped = true
-        stop?.()
-      }
-    },
+        (error) => cb({ type: 'error', message: messageOf(error) }),
+      ),
     loadEarlier: (input) =>
       outcome(async () => {
         const page = await (
@@ -703,12 +744,7 @@ export function createStudioConversationParts(
       try {
         const read = await (await client()).conversations.toolDetail(refOf(input), input.toolUseId)
         if (read.ok) return { ok: true, detail: read.detail }
-        return {
-          ok: false,
-          code:
-            read.code === 'not_found' ? 'not_found' : read.code === 'invalid_params' ? 'invalid_input' : 'unavailable',
-          message: read.message,
-        }
+        return readRefused(read)
       } catch (error) {
         return { ok: false, code: 'unavailable', message: messageOf(error) }
       }
@@ -717,12 +753,7 @@ export function createStudioConversationParts(
       try {
         const read = await (await client()).conversations.event(refOf(input), input.seq, input.id)
         if (read.ok) return { ok: true, event: read.event as ConversationEvent }
-        return {
-          ok: false,
-          code:
-            read.code === 'not_found' ? 'not_found' : read.code === 'invalid_params' ? 'invalid_input' : 'unavailable',
-          message: read.message,
-        }
+        return readRefused(read)
       } catch (error) {
         return { ok: false, code: 'unavailable', message: messageOf(error) }
       }
@@ -731,15 +762,13 @@ export function createStudioConversationParts(
       outcome(async () => {
         const read = await (await client()).conversations.turnDiff(refOf(input.key), input.turnSeq, input.path)
         if (!read.ok) return { ok: false as const, message: read.message }
-        const { ok: _ok, ...diff } = read
-        return { ok: true as const, ...diff }
+        return read
       }),
     conversationDiff: (input) =>
       outcome(async () => {
         const read = await (await client()).conversations.conversationDiff(refOf(input.key), input.path)
         if (!read.ok) return { ok: false as const, message: read.message }
-        const { ok: _ok, ...diff } = read
-        return { ok: true as const, ...diff }
+        return read
       }),
     send: (input) => outcome(() => send(input)),
     interrupt: (input) =>
@@ -780,15 +809,14 @@ export function createStudioConversationParts(
         ask(client, 'conversation.setFastMode', { key: refOf(input.key), on: input.on, commandId: commandId() }),
       ),
     switchAgent: (input) =>
-      outcome(async () => {
-        const { notice } = await ask(client, 'conversation.setModel', {
+      commanded(() =>
+        ask(client, 'conversation.setModel', {
           key: refOf(input.key),
           commandId: commandId(),
           cli: input.cli,
           modelId: input.modelId,
-        })
-        return { ok: true as const, ...(notice ? { notice } : {}) }
-      }),
+        }),
+      ),
     attachment: (input) => outcome(() => ask(client, 'conversation.attachment', { ref: input.ref })),
     rewind: (input) =>
       outcome(() =>
@@ -802,36 +830,9 @@ export function createStudioConversationParts(
     // holds the message (`conversation-queued-attachments`).
     queue: (input) =>
       commanded(async () => {
-        // One command id for every try: a hold whose answer was lost is held
-        // there once, not once there and again here when the view keeps it.
-        const id = commandId()
-        const stagedIds: string[] = []
-        // Once the hold has failed, an upload still finishing is given back as it does.
-        let abandoned = false
-        const giveBack = (uploadIds: string[]) => {
-          if (uploadIds.length) void ask(client, 'uploads.discard', { uploadIds }).catch(() => undefined)
-        }
-        const kept = (uploadId: string) => {
-          if (abandoned) giveBack([uploadId])
-          else stagedIds.push(uploadId)
-          return uploadId
-        }
+        const staged = await stageUploads(client, input, options.readFile)
         try {
-          const pictures = await mapWithLimit(input.attachments ?? [], UPLOADS_AT_ONCE, async (attachment) =>
-            kept(await upload(client, attachment)),
-          )
-          const files = await mapWithLimit(input.files ?? [], UPLOADS_AT_ONCE, async (file) => {
-            const read = await readFile(file.path)
-            if (!read.ok) throw new Error(read.message)
-            return kept(
-              await upload(
-                client,
-                { mediaType: 'application/octet-stream', dataBase64: read.dataBase64, name: read.name },
-                'attachment',
-              ),
-            )
-          })
-          const uploadIds = [...pictures, ...files]
+          const uploadIds = [...staged.pictures, ...staged.files]
           if (input.leaves?.() === false) throw new Error(copy.panels.agentChatView.stoppedBeforeItWent)
           return await askUntilAnswered(client, 'conversation.send', {
             key: refOf(input.key),
@@ -840,12 +841,13 @@ export function createStudioConversationParts(
             ...(input.skills?.length ? { skills: input.skills.map((skill) => skill.id) } : {}),
             ...(input.mentions?.length ? { mentions: input.mentions } : {}),
             queue: true,
-            commandId: id,
+            // One for every try: a hold whose answer was lost is held there
+            // once, not once there and again here when the view keeps it.
+            commandId: commandId(),
           })
         } catch (error) {
           // Not held: what went up is given back rather than kept against this window.
-          abandoned = true
-          giveBack(stagedIds.splice(0))
+          staged.giveBack()
           throw error
         }
       }),
@@ -1028,53 +1030,38 @@ export function createStudioConversationParts(
           : { ok: false as const, conflict: true as const, currentHash: written.currentHash }
       }),
     // A surface that the chat's agent drew, followed and pressed where the chat lives (`agentSurfaces.*`).
-    followAgentSurface: (input, follower) => {
-      let stopped = false
-      let stop: (() => void) | null = null
-      void client().then(
+    followAgentSurface: (input, follower) =>
+      followOnClient(
+        client,
         (studio) => {
-          if (stopped) return
           follower.onAccess(studioGrantAllows(studio.grant, 'agentSurfaces.act'))
-          stop = studio.subscribe(
+          return studio.subscribe(
             'agentSurfaces.surface',
             { key: refOf(input.key), surfaceId: input.surfaceId },
             { onPayload: follower.onPayload, onEnd: (error) => follower.onEnd(error?.message ?? null) },
           )
         },
-        (error: unknown) => {
-          if (!stopped) follower.onEnd(messageOf(error))
-        },
-      )
-      return () => {
-        stopped = true
-        stop?.()
-      }
-    },
+        (error) => follower.onEnd(messageOf(error)),
+      ),
     actOnAgentSurface: (input) => ask(client, 'agentSurfaces.act', input),
     // What the chat's agent asks for in secret, seen and answered where the chat lives (`agentSecrets.*`).
-    followSecretAsks: (input, follower) => {
-      let stopped = false
-      let stop: (() => void) | null = null
-      void client().then(
+    followSecretAsks: (input, follower) =>
+      followOnClient(
+        client,
         (studio) => {
-          if (stopped) return
-          if (!studio.supports(STUDIO_AGENT_SECRETS_CAPABILITY)) return follower.onEnd()
+          if (!studio.supports(STUDIO_AGENT_SECRETS_CAPABILITY)) {
+            follower.onEnd()
+            return null
+          }
           follower.onAccess(studioGrantAllows(studio.grant, 'agentSecrets.save'))
-          stop = studio.subscribe(
+          return studio.subscribe(
             'agentSecrets.asks',
             { key: refOf(input.key) },
             { onPayload: ({ asks }) => follower.onAsks(asks), onEnd: () => follower.onEnd() },
           )
         },
-        () => {
-          if (!stopped) follower.onEnd()
-        },
-      )
-      return () => {
-        stopped = true
-        stop?.()
-      }
-    },
+        () => follower.onEnd(),
+      ),
     saveSecret: ({ key, name, values }) =>
       commanded(() => ask(client, 'agentSecrets.save', { key: refOf(key), name, values, commandId: commandId() })),
     dismissSecret: ({ key, name }) =>

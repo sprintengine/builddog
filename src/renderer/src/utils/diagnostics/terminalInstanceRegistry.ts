@@ -10,7 +10,6 @@ import type { Terminal } from '@xterm/xterm'
 export const ESTIMATED_BYTES_PER_CELL = 12
 
 export type ScrollbackEntry = {
-  sessionId: string
   lines: number
   cols: number
 }
@@ -19,15 +18,12 @@ export type ScrollbackFootprint = {
   instanceCount: number
   totalLines: number
   estimatedBytes: number
-  perSession: ScrollbackEntry[]
 }
 
 const instances = new Map<string, Terminal>()
-const listeners = new Set<() => void>()
 
 export function registerTerminalInstance(sessionId: string, term: Terminal): void {
   instances.set(sessionId, term)
-  for (const listener of listeners) listener()
 }
 
 /** Whether a pane with a live xterm is mounted for this session in this window. */
@@ -36,9 +32,7 @@ export function hasTerminalInstance(sessionId: string): boolean {
 }
 
 export function unregisterTerminalInstance(sessionId: string): void {
-  if (instances.delete(sessionId)) {
-    for (const listener of listeners) listener()
-  }
+  instances.delete(sessionId)
 }
 
 // Pure: turns per-terminal line/col readings into totals + a rough memory
@@ -50,15 +44,14 @@ export function computeScrollbackFootprint(entries: readonly ScrollbackEntry[]):
     totalLines += entry.lines
     estimatedBytes += entry.lines * entry.cols * ESTIMATED_BYTES_PER_CELL
   }
-  const perSession = [...entries].sort((a, b) => b.lines - a.lines)
-  return { instanceCount: entries.length, totalLines, estimatedBytes, perSession }
+  return { instanceCount: entries.length, totalLines, estimatedBytes }
 }
 
 // Browser-only: reads each live terminal's active buffer length. Guards every
 // access so a partially-initialized terminal can't throw.
 export function collectScrollbackFootprint(): ScrollbackFootprint {
   const entries: ScrollbackEntry[] = []
-  for (const [sessionId, term] of instances) {
+  for (const term of instances.values()) {
     let lines = 0
     let cols = 0
     try {
@@ -68,7 +61,7 @@ export function collectScrollbackFootprint(): ScrollbackFootprint {
       // Skip a terminal whose buffer isn't readable yet.
       continue
     }
-    entries.push({ sessionId, lines, cols })
+    entries.push({ lines, cols })
   }
   return computeScrollbackFootprint(entries)
 }

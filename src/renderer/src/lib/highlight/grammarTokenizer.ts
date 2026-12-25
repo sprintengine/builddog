@@ -2,6 +2,7 @@ import { createHighlighterCore, type HighlighterCore } from 'shiki/core'
 import { createOnigurumaEngine } from 'shiki/engine/oniguruma'
 
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import { CODE_THEME, CODE_THEME_REGISTRATION, codeRoleOfColor, type CodeRole } from './codeTheme'
 
 // What runs inside the grammar worker (grammarWorker.ts): an extension's
@@ -132,7 +133,7 @@ export function createGrammarTokenizer(
         }
         return { type: 'tokens', id: request.id, lines }
       } catch (error) {
-        return { type: 'failed', id: request.id, message: error instanceof Error ? error.message : String(error) }
+        return { type: 'failed', id: request.id, message: errorMessage(error) }
       }
     },
   }

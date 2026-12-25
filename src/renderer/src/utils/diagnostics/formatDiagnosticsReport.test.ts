@@ -149,7 +149,6 @@ test('formatDiagnosticsReport', async () => {
         systemUsedBytes: 14 * 1024 * MIB,
         systemUtilizationRatio: 0.9,
         totalRssAt: NOW - 30_000,
-        systemUtilizationAt: NOW - 30_000,
       },
     }
     const report = formatDiagnosticsReport({ aggregation, metrics: null, profiles: [], metricsTrend, now: NOW })

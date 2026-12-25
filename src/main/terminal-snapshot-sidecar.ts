@@ -11,6 +11,7 @@ import type {
   TerminalKind,
 } from '../shared/electron-api'
 import type { PromptCacheReading } from '../shared/prompt-cache'
+import { errorMessage } from '../shared/errors'
 
 // Durable suspend: per-terminal snapshot sidecars under
 // `<userData>/terminal-snapshots/<sessionId>.json`.
@@ -143,7 +144,7 @@ export function createTerminalSnapshotSidecarStore(options: {
       level: 'warning',
       title,
       message: 'Terminal snapshot sidecar operation failed.',
-      details: error instanceof Error ? error.message : String(error),
+      details: errorMessage(error),
     })
   }
 

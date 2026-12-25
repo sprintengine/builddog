@@ -37,6 +37,5 @@ export const verifySessions: MobileSession[] = [
 ];
 
 export const verifySnapshot: DesktopSnapshot = {
-  canReadPullRequests: true,
   webTargets: [],
 };

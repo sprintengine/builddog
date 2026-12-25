@@ -141,6 +141,8 @@ test("edits are read from what the step was called with: before and after, sever
   const write = editViews({ file_path: "/r/new.md", content: "# Title\n\nBody" })[0];
   assert.equal(write.contentsOnly, true);
   assert.equal(write.added, 3);
+  const ended = editViews({ file_path: "/r/new.md", content: "# Title\n\nBody\n" })[0];
+  assert.deepEqual([ended.added, ended.rows.length], [3, 3], "a final newline ends the last line, as the count on the step's row has it");
   const created = editViews({ path: "/r/c.ts", oldText: "", newText: "x" })[0];
   assert.equal(created.newFile, true);
   const unified = editViews({ path: "src/d.ts", patch: "--- a/src/d.ts\n+++ b/src/d.ts\n@@ -1,2 +1,2 @@\n keep\n-gone\n+here\n\\ No newline at end of file" });

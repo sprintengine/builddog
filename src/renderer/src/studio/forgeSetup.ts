@@ -1,17 +1,13 @@
 import {
   STUDIO_GIT_CAPABILITY,
   STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY,
-  type StudioCapability,
-  type StudioMethod,
-  type StudioMethodParams,
-  type StudioMethodResult,
   type StudioSignInDone,
   type StudioSignInStarted,
   type VersionControlForgeId,
   type VersionControlInstallResult,
   type VersionControlRepositoryPage,
 } from '../../../../packages/studio-protocol/src/public'
-import { windowStudioClient } from './windowStudioClient'
+import { windowStudioAsk } from './windowStudioAsk'
 import { copy } from '../../../shared/copy'
 
 // First-run setup's way to a forge's own tool on this desktop, over the
@@ -23,32 +19,20 @@ import { copy } from '../../../shared/copy'
 // through the same browser sign-in (`startAgentSignIn`).
 
 /** The sign-in that a forge's tool runs, as the server's sign-in table names it. */
-export const FORGE_SIGN_IN: Record<VersionControlForgeId, string> = { gh: 'github', glab: 'gitlab', tea: 'gitea' }
+const FORGE_SIGN_IN: Record<VersionControlForgeId, string> = { gh: 'github', glab: 'gitlab', tea: 'gitea' }
 
-function commandId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
-
-async function call<M extends StudioMethod>(
-  method: M,
-  params: StudioMethodParams<M>,
-  capability: StudioCapability,
-): Promise<StudioMethodResult<M>> {
-  const client = await windowStudioClient()
-  if (!client.supports(capability)) throw new Error(copy.studio.git.thisCopyOfBuildDogDoes)
-  return client.request(method, params)
-}
+const git = windowStudioAsk(STUDIO_GIT_CAPABILITY, copy.studio.git.thisCopyOfBuildDogDoes)
+const signIn = windowStudioAsk(STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY, copy.studio.git.thisCopyOfBuildDogDoes)
 
 export function installForgeTool(providerId: VersionControlForgeId): Promise<VersionControlInstallResult> {
-  return call('versionControl.install', { commandId: commandId(), providerId }, STUDIO_GIT_CAPABILITY)
+  return git.act('versionControl.install', { providerId })
 }
 
 export function listForgeRepositories(
   providerId: VersionControlForgeId,
   page: number,
 ): Promise<VersionControlRepositoryPage> {
-  return call('versionControl.listRepositories', { providerId, page }, STUDIO_GIT_CAPABILITY)
+  return git.call('versionControl.listRepositories', { providerId, page })
 }
 
 /**
@@ -57,37 +41,25 @@ export function listForgeRepositories(
  */
 export function startForgeSignIn(providerId: VersionControlForgeId, server?: string): Promise<StudioSignInStarted> {
   const name = FORGE_SIGN_IN[providerId]
-  return call(
-    'providers.signInStart',
-    { commandId: commandId(), providerId: server ? `${name}:${server}` : name },
-    STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY,
-  )
+  return signIn.act('providers.signInStart', { providerId: server ? `${name}:${server}` : name })
 }
 
 /** Start an agent CLI's browser sign-in on this desktop, by the CLI's id (`claude-code`, `codex`). */
 export function startAgentSignIn(cli: string): Promise<StudioSignInStarted> {
-  return call(
-    'providers.signInStart',
-    { commandId: commandId(), providerId: cli },
-    STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY,
-  )
+  return signIn.act('providers.signInStart', { providerId: cli })
 }
 
 /** Send back the code that the browser showed, to a sign-in that asked for one. */
 export async function pasteSignInCode(id: string, code: string): Promise<boolean> {
-  const answer = await call(
-    'providers.signInPaste',
-    { commandId: commandId(), id, code },
-    STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY,
-  )
+  const answer = await signIn.act('providers.signInPaste', { id, code })
   return answer.ok
 }
 
 /** Answered when the sign-in ends, however long the person takes. */
 export function waitForForgeSignIn(id: string): Promise<StudioSignInDone> {
-  return call('providers.signInWait', { commandId: commandId(), id }, STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY)
+  return signIn.act('providers.signInWait', { id })
 }
 
 export async function cancelForgeSignIn(id: string): Promise<void> {
-  await call('providers.signInCancel', { commandId: commandId(), id }, STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY)
+  await signIn.act('providers.signInCancel', { id })
 }

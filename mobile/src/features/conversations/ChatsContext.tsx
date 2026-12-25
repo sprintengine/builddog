@@ -75,7 +75,7 @@ import { chatLinkFor } from "../../../../packages/studio-protocol/src/public";
 import { copy } from "../../../../src/shared/copy";
 
 /** One paired desktop whose projects this phone may read. */
-export interface ChatDesktop {
+interface ChatDesktop {
   deviceId: string;
   name: string;
   /** Whether New may start a chat here: it streams chats and this phone may operate them. */
@@ -259,7 +259,37 @@ export interface ChatsValue {
 export const ChatsContext = createContext<ChatsValue | null>(null);
 
 /** How long a settle's or a snooze's Undo stays on offer: long enough to reach, short enough not to linger. */
-export const UNDO_TOAST_MS = 5_000;
+const UNDO_TOAST_MS = 5_000;
+
+/** A choice made in Settings and kept on this phone: `start` until the store has been read. */
+function useKeptChoice<T>(
+  start: T,
+  store: DeviceNotesStore | null | undefined,
+  read: (store: DeviceNotesStore) => Promise<T>,
+  save: (store: DeviceNotesStore, choice: T) => Promise<unknown>,
+): [T, (choice: T) => void] {
+  const [choice, setChoice] = useState(start);
+  // The two are the same at every render, so the first are held.
+  const [kept] = useState({ read, save });
+  useEffect(() => {
+    if (!store) return;
+    let live = true;
+    void kept.read(store).then((stored) => {
+      if (live) setChoice(() => stored);
+    });
+    return () => {
+      live = false;
+    };
+  }, [store, kept]);
+  const choose = useCallback(
+    (next: T) => {
+      setChoice(() => next);
+      if (store) void kept.save(store, next);
+    },
+    [store, kept],
+  );
+  return [choice, choose];
+}
 
 const chatKey = (row: ChatListRow) => JSON.stringify([row.deviceId, row.thread.workspaceId, row.thread.agentId]);
 
@@ -291,6 +321,13 @@ export function ChatsProvider({
   // every render, and the callbacks below should not churn with it.
   const toastRef = useRef(toast);
   toastRef.current = toast;
+  const sayRefused = useCallback((title: string, answer: { message?: string } | null) => {
+    toastRef.current.show({
+      title,
+      message: answer?.message ?? copy.phone.conversations.chatsContext.theDesktopDidNotAnswer,
+      tone: "error",
+    });
+  }, []);
   // Workspace reads need `workspace:read` and nothing else. A pairing without
   // the chat lane still gets them, so the list can name its projects the day
   // its Studio updates.
@@ -788,72 +825,29 @@ export function ChatsProvider({
     };
   }, [notesStore]);
 
-  const [chatGrouping, setChatGroupingState] = useState<ChatGrouping>("recent");
-  useEffect(() => {
-    if (!notesStore) return;
-    let live = true;
-    void notesStore.getChatGrouping().then((grouping) => {
-      if (live) setChatGroupingState(grouping);
-    });
-    return () => {
-      live = false;
-    };
-  }, [notesStore]);
-  const setChatGrouping = useCallback(
-    (grouping: ChatGrouping) => {
-      setChatGroupingState(grouping);
-      void notesStore?.saveChatGrouping(grouping);
-    },
-    [notesStore],
+  const [chatGrouping, setChatGrouping] = useKeptChoice<ChatGrouping>(
+    "recent",
+    notesStore,
+    (store) => store.getChatGrouping(),
+    (store, grouping) => store.saveChatGrouping(grouping),
   );
-
-  const [chatRowStyle, setChatRowStyleState] = useState<ChatRowStyle>("full");
-  const [chatLineDetail, setChatLineDetailState] = useState<ChatLineDetail>("project");
-  useEffect(() => {
-    if (!notesStore) return;
-    let live = true;
-    void notesStore.getChatRowStyle().then((style) => {
-      if (live) setChatRowStyleState(style);
-    });
-    void notesStore.getChatLineDetail().then((detail) => {
-      if (live) setChatLineDetailState(detail);
-    });
-    return () => {
-      live = false;
-    };
-  }, [notesStore]);
-  const setChatRowStyle = useCallback(
-    (style: ChatRowStyle) => {
-      setChatRowStyleState(style);
-      void notesStore?.saveChatRowStyle(style);
-    },
-    [notesStore],
+  const [chatRowStyle, setChatRowStyle] = useKeptChoice<ChatRowStyle>(
+    "full",
+    notesStore,
+    (store) => store.getChatRowStyle(),
+    (store, style) => store.saveChatRowStyle(style),
   );
-  const setChatLineDetail = useCallback(
-    (detail: ChatLineDetail) => {
-      setChatLineDetailState(detail);
-      void notesStore?.saveChatLineDetail(detail);
-    },
-    [notesStore],
+  const [chatLineDetail, setChatLineDetail] = useKeptChoice<ChatLineDetail>(
+    "project",
+    notesStore,
+    (store) => store.getChatLineDetail(),
+    (store, detail) => store.saveChatLineDetail(detail),
   );
-
-  const [followUpBehavior, setFollowUpBehaviorState] = useState<FollowUpBehavior>("steer");
-  useEffect(() => {
-    if (!notesStore) return;
-    let live = true;
-    void notesStore.getFollowUpBehavior().then((behavior) => {
-      if (live) setFollowUpBehaviorState(behavior);
-    });
-    return () => {
-      live = false;
-    };
-  }, [notesStore]);
-  const setFollowUpBehavior = useCallback(
-    (behavior: FollowUpBehavior) => {
-      setFollowUpBehaviorState(behavior);
-      void notesStore?.saveFollowUpBehavior(behavior);
-    },
-    [notesStore],
+  const [followUpBehavior, setFollowUpBehavior] = useKeptChoice<FollowUpBehavior>(
+    "steer",
+    notesStore,
+    (store) => store.getFollowUpBehavior(),
+    (store, behavior) => store.saveFollowUpBehavior(behavior),
   );
 
   const markChatOpened = useCallback(
@@ -893,11 +887,7 @@ export function ChatsProvider({
                   void refresh();
                   return;
                 }
-                toastRef.current.show({
-                  title: copy.phone.conversations.chatsContext.couldnTBringBack(title),
-                  message: undone?.message ?? copy.phone.conversations.chatsContext.theDesktopDidNotAnswer,
-                  tone: "error",
-                });
+                sayRefused(copy.phone.conversations.chatsContext.couldnTBringBack(title), undone);
               })();
             },
           },
@@ -905,14 +895,10 @@ export function ChatsProvider({
         return true;
       }
       setSettles((current) => failSettle(current, key));
-      toastRef.current.show({
-        title: copy.phone.conversations.chatsContext.couldnTSettle(chatRowTitle(row).title),
-        message: result?.message ?? copy.phone.conversations.chatsContext.theDesktopDidNotAnswer,
-        tone: "error",
-      });
+      sayRefused(copy.phone.conversations.chatsContext.couldnTSettle(chatRowTitle(row).title), result);
       return false;
     },
-    [lifecycleFor, refresh],
+    [lifecycleFor, refresh, sayRefused],
   );
 
   const snoozeChat = useCallback(
@@ -946,17 +932,11 @@ export function ChatsProvider({
         return true;
       }
       setSnoozes((current) => failSnooze(current, key));
-      toastRef.current.show({
-        title:
-          until === null
-            ? copy.phone.conversations.chatsContext.couldnTWake(chatRowTitle(row).title)
-            : copy.phone.conversations.chatsContext.couldnTSnooze(chatRowTitle(row).title),
-        message: result?.message ?? copy.phone.conversations.chatsContext.theDesktopDidNotAnswer,
-        tone: "error",
-      });
+      const refused = copy.phone.conversations.chatsContext[until === null ? "couldnTWake" : "couldnTSnooze"];
+      sayRefused(refused(chatRowTitle(row).title), result);
       return false;
     },
-    [lifecycleFor, refresh],
+    [lifecycleFor, refresh, sayRefused],
   );
   // Undo calls back into the snooze it is the toast of, as it is when pressed.
   const snoozeRef = useRef(snoozeChat);
@@ -990,14 +970,10 @@ export function ChatsProvider({
         return true;
       }
       if (heldUnread.current.get(key) === openedKeys) heldUnread.current.delete(key);
-      toastRef.current.show({
-        title: copy.phone.conversations.chatsContext.couldnTMarkUnread(chatRowTitle(row).title),
-        message: result?.message ?? copy.phone.conversations.chatsContext.theDesktopDidNotAnswer,
-        tone: "error",
-      });
+      sayRefused(copy.phone.conversations.chatsContext.couldnTMarkUnread(chatRowTitle(row).title), result);
       return false;
     },
-    [lifecycleFor, noteRewind, refresh],
+    [lifecycleFor, noteRewind, refresh, sayRefused],
   );
   const moveChat = useCallback(
     async (row: ChatListRow, project: { folderPath: string; projectName: string }) => {
@@ -1010,14 +986,10 @@ export function ChatsProvider({
         toastRef.current.show({ title: copy.phone.conversations.chatsContext.movedTo(title, project.projectName) });
         return true;
       }
-      toastRef.current.show({
-        title: copy.phone.conversations.chatsContext.couldnTMove(title),
-        message: result?.message ?? copy.phone.conversations.chatsContext.theDesktopDidNotAnswer,
-        tone: "error",
-      });
+      sayRefused(copy.phone.conversations.chatsContext.couldnTMove(title), result);
       return false;
     },
-    [lifecycleFor, refresh],
+    [lifecycleFor, refresh, sayRefused],
   );
   // The servers a chat can move between: every one whose chats are listed here
   // and that has said its environment id and that it serves moves.
@@ -1116,14 +1088,10 @@ export function ChatsProvider({
         void refresh();
         return true;
       }
-      toastRef.current.show({
-        title: copy.phone.conversations.chatsContext.couldnTChange(chatRowTitle(row).title),
-        message: result?.message ?? copy.phone.conversations.chatsContext.theDesktopDidNotAnswer,
-        tone: "error",
-      });
+      sayRefused(copy.phone.conversations.chatsContext.couldnTChange(chatRowTitle(row).title), result);
       return false;
     },
-    [lifecycleFor, refresh],
+    [lifecycleFor, refresh, sayRefused],
   );
   const visitChat = useCallback(
     (chat: { deviceId: string; workspaceId: string }, trigger: VisitTrigger, turnEndedAt: number | null = null) => {

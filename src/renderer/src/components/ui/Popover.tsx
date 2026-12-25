@@ -269,6 +269,19 @@ export function Popover({
   const containerRef = useRef<HTMLDivElement | null>(null)
   const surfaceRef = useRef<HTMLElement | null>(null)
   const popoverId = useId()
+  // A surface that closes with focus inside it hands focus back to its trigger,
+  // however it was closed: choosing an item only sets `open`, and focus would
+  // otherwise drop to <body>. React detaches the ref before it removes the node,
+  // so focus can still be seen here. Focus inside a popover opened from this one
+  // counts, since the two close together.
+  const attachSurface = useCallback((node: HTMLElement | null) => {
+    const focused = document.activeElement
+    const closing = surfaceRef.current
+    if (!node && focused && (closing?.contains(focused) || pointerLandedInPopoverWithin(closing, focused))) {
+      triggerRef.current?.focus({ preventScroll: true })
+    }
+    surfaceRef.current = node
+  }, [])
   const [position, setPosition] = useState<SurfacePosition | null>(null)
 
   const closePopover = useCallback(
@@ -437,7 +450,7 @@ export function Popover({
         closePopover,
         togglePopover,
         triggerProps: {
-          'aria-haspopup': popupRole === 'dialog' ? 'dialog' : popupRole,
+          'aria-haspopup': popupRole,
           'aria-expanded': open,
           'aria-controls': open ? popoverId : undefined,
         },
@@ -445,7 +458,7 @@ export function Popover({
       {open
         ? createPortal(
             <Surface
-              ref={surfaceRef as React.Ref<never>}
+              ref={attachSurface as React.Ref<never>}
               id={popoverId}
               role={popupRole}
               aria-label={ariaLabel}
@@ -461,15 +474,16 @@ export function Popover({
                 ['--popover-trigger-width' as string]: position ? `${position.triggerWidth}px` : undefined,
                 // Hidden until measured so the first paint never flashes at 0,0.
                 visibility: position ? 'visible' : 'hidden',
+                overflowY: 'auto',
+              }}
+              className={[
                 // The other half of "clamps 8px inside the viewport": a surface
                 // taller than the window is bounded to it and scrolls, rather
                 // than being pinned to the top edge and running off the bottom
                 // (the New chat project selector, with enough projects, lost
-                // its Browse… and Import rows exactly this way).
-                maxHeight: `calc(100vh - ${VIEWPORT_EDGE * 2}px)`,
-                overflowY: 'auto',
-              }}
-              className={[
+                // its Browse… and Import rows exactly this way). `:where` gives
+                // the bound no specificity, so a surface's own shorter cap wins.
+                '[:where(&)]:max-h-[calc(100vh-16px)]',
                 // The chrome is the shared one, so the surface a pointer-summoned
                 // menu draws for itself cannot drift from the surface an anchored
                 // one gets here. What sits on it owns its own inset.

@@ -36,7 +36,6 @@ function classes(el: HTMLElement): string[] {
 
 test('in a pane the header draws one subtle rule on the surface ground', () => {
   const el = header(<PanelHeader title="Files" />)
-  expect(el.dataset.edge).toBe('rule')
   expect(classes(el)).toContain('border-b')
   expect(classes(el)).toContain('border-[color:var(--border-subtle)]')
   expect(classes(el)).not.toContain('border-[color:var(--border-default)]')
@@ -49,33 +48,6 @@ test('inside an overlay the header separates by space: no rule and no ground', (
       <PanelHeader title="Notifications" count={3} />
     </OverlaySurfaceContext.Provider>,
   )
-  expect(el.dataset.edge).toBe('none')
   expect(classes(el)).not.toContain('border-b')
   expect(el.className).not.toMatch(/bg-\[color:/)
-})
-
-test('edge overrides where the header lives, both ways', () => {
-  const inOverlay = header(
-    <OverlaySurfaceContext.Provider value={true}>
-      <PanelHeader title="Remote" edge="rule" />
-    </OverlaySurfaceContext.Provider>,
-  )
-  expect(classes(inOverlay)).toContain('border-b')
-  act(() => root!.unmount())
-  host!.remove()
-
-  const flush = header(<PanelHeader title="Reviews" edge="none" />)
-  expect(classes(flush)).not.toContain('border-b')
-  act(() => root!.unmount())
-  host!.remove()
-
-  const overScroll = header(<PanelHeader title="Library" edge="scroll" />)
-  expect(overScroll.dataset.edge).toBe('scroll')
-  expect(classes(overScroll)).not.toContain('border-b')
-})
-
-test('the published divider={false} still drops the rule', () => {
-  const el = header(<PanelHeader title="Knowledge" divider={false} />)
-  expect(el.dataset.edge).toBe('none')
-  expect(classes(el)).not.toContain('border-b')
 })

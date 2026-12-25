@@ -8,7 +8,7 @@ import type { CliPermissionPreset } from '../shared/electron-api'
 import { renderAgentLaunchArgv } from './agent-launch-render'
 import { createPluginRegistry } from './plugin-registry'
 import { __resetPluginRegistryForTest, __setPluginRegistryForTest } from './plugin-registry-instance'
-import { buildCodexLegacyNativeAgentLaunchPowerShellScript } from './terminal-launch'
+import { buildNativeAgentLaunchPowerShellScript } from './terminal-launch'
 
 beforeAll(() => {
   const registry = createPluginRegistry({ bundledRoot: join(process.cwd(), 'resources/plugins') })
@@ -48,13 +48,16 @@ for (const preset of Object.keys(permissionArgs) as CliPermissionPreset[]) {
         ...permissionArgs[preset],
         ...(resume ? ['resume', 'session-example'] : ['--', 'fix the parser']),
       ])
-      const windows = buildCodexLegacyNativeAgentLaunchPowerShellScript(
-        input.sessionId,
-        resume,
+      const { script: windows } = buildNativeAgentLaunchPowerShellScript(
+        {
+          cli: 'codex',
+          sessionId: input.sessionId,
+          resume,
+          initialPrompt: input.initialPrompt,
+          cliRuntime: { command: '' },
+          cliPermissionPreset: preset,
+        },
         'C:\\work dir',
-        input.initialPrompt,
-        { command: '' },
-        preset,
       )
       assert.deepEqual(scriptArgs(windows), ['-C', 'C:\\work dir', ...rendered.argv.slice(1)])
       assert.equal(windows.includes('& $resolvedCommand.Source --% %BUILDDOG_LAUNCH_ARGS%'), true)
@@ -65,17 +68,19 @@ for (const preset of Object.keys(permissionArgs) as CliPermissionPreset[]) {
 test('Windows YOLO preserves quoted prompts, host context and reasoning through the native command line', () => {
   const prompt = 'Explain "permissions"\nKeep C:\\work dir\\ intact; %PATH% is text.'
   const contextText = 'Use the "project" rules.\nPath: C:\\work dir\\'
-  const script = buildCodexLegacyNativeAgentLaunchPowerShellScript(
-    'session-example',
-    false,
+  const { script } = buildNativeAgentLaunchPowerShellScript(
+    {
+      cli: 'codex',
+      sessionId: 'session-example',
+      initialPrompt: prompt,
+      cliRuntime: { command: 'C:\\agent bin\\codex.exe' },
+      cliPermissionPreset: 'bypass',
+      cliModel: 'gpt-5.6-sol',
+      cliReasoning: 'high',
+      colorScheme: 'dark',
+      contextText,
+    },
     'C:\\work dir',
-    prompt,
-    { command: 'C:\\agent bin\\codex.exe' },
-    'bypass',
-    'gpt-5.6-sol',
-    'high',
-    { contextText },
-    'dark',
   )
   const args = scriptArgs(script)
   assert.equal(args.at(-1), prompt)
@@ -103,16 +108,17 @@ test.skipIf(process.platform !== 'win32')(
       const shim = join(directory, 'codex.cmd')
       writeFileSync(shim, '@echo off\r\nexit /b 99\r\n')
       const prompt = 'Say "hello"\nKeep 100% and %PATH% literal.'
-      const script = buildCodexLegacyNativeAgentLaunchPowerShellScript(
-        'session-example',
-        false,
+      const { script } = buildNativeAgentLaunchPowerShellScript(
+        {
+          cli: 'codex',
+          sessionId: 'session-example',
+          initialPrompt: prompt,
+          cliRuntime: { command: shim },
+          cliPermissionPreset: 'bypass',
+          cliReasoning: 'high',
+          contextText: 'Use "project" rules.',
+        },
         directory,
-        prompt,
-        { command: shim },
-        'bypass',
-        undefined,
-        'high',
-        { contextText: 'Use "project" rules.' },
       )
       const scriptPath = join(directory, 'launch.ps1')
       writeFileSync(scriptPath, script)

@@ -62,8 +62,6 @@ test('paletteProvider', async () => {
     })
 
     const context = (): PaletteProviderContext => ({
-      workspaceRoot: '/repo',
-      workspaceId: 'ws-1',
       scope: 'all',
       // A NEW function every call, deliberately: the runner reads the context
       // through a ref precisely so this identity cannot restart a search.
@@ -130,7 +128,6 @@ test('paletteProvider', async () => {
       let warms = 0
       const provider: PaletteResultProvider = {
         id: 'ext',
-        group: 'extensions',
         respondsToEmptyQuery: true,
         warm: async () => {
           warms += 1
@@ -152,7 +149,6 @@ test('paletteProvider', async () => {
       let release: () => void = () => {}
       const provider: PaletteResultProvider = {
         id: 'ext',
-        group: 'extensions',
         respondsToEmptyQuery: true,
         warm: () =>
           new Promise<void>((resolve) => {
@@ -188,7 +184,6 @@ test('paletteProvider', async () => {
       let finishRegistry: () => void = () => {}
       const provider: PaletteResultProvider = {
         id: 'ext',
-        group: 'extensions',
         respondsToEmptyQuery: true,
         warm: async (_ctx, refresh) => {
           rows = [row('from-a-source')]
@@ -222,7 +217,6 @@ test('paletteProvider', async () => {
     run('a provider that throws on warm lists nothing rather than taking the palette down', async () => {
       const provider: PaletteResultProvider = {
         id: 'ext',
-        group: 'extensions',
         respondsToEmptyQuery: true,
         warm: () => {
           throw new Error('the store would not read')
@@ -247,7 +241,6 @@ test('paletteProvider', async () => {
       const pending: { query: string; resolve: (rows: PaletteCommand[]) => void }[] = []
       const provider: PaletteResultProvider = {
         id: 'disk',
-        group: 'files',
         minQueryLength: 1,
         cancel: () => cancelled.push('cancel'),
         load: (query) =>
@@ -279,7 +272,6 @@ test('paletteProvider', async () => {
       const asked: string[] = []
       const provider: PaletteResultProvider = {
         id: 'content',
-        group: 'content',
         minQueryLength: 2,
         load: (query) => {
           asked.push(query)
@@ -300,7 +292,6 @@ test('paletteProvider', async () => {
     run('a synchronous filter never flashes "Searching…"', async () => {
       const instant: PaletteResultProvider = {
         id: 'installed',
-        group: 'skills',
         respondsToEmptyQuery: true,
         load: () => [row('review')],
       }
@@ -316,7 +307,6 @@ test('paletteProvider', async () => {
       let calls = 0
       const provider: PaletteResultProvider = {
         id: 'disk',
-        group: 'files',
         minQueryLength: 1,
         debounceMs: 40,
         load: (query) => {
@@ -354,7 +344,6 @@ test('paletteProvider', async () => {
     run('a failure is shown instead of "No results"; a sibling provider still lists', async () => {
       const failing: PaletteResultProvider = {
         id: 'disk',
-        group: 'files',
         minQueryLength: 1,
         load: async () => {
           throw new Error('ripgrep is not installed')
@@ -362,7 +351,6 @@ test('paletteProvider', async () => {
       }
       const fine: PaletteResultProvider = {
         id: 'installed',
-        group: 'skills',
         respondsToEmptyQuery: true,
         load: () => [row('review')],
       }
@@ -385,7 +373,6 @@ test('paletteProvider', async () => {
       let resolveLate: (rows: PaletteCommand[]) => void = () => {}
       const provider: PaletteResultProvider = {
         id: 'disk',
-        group: 'files',
         minQueryLength: 1,
         cancel: () => {
           cancels += 1
@@ -419,7 +406,6 @@ test('paletteProvider', async () => {
       let release: () => void = () => {}
       const provider: PaletteResultProvider = {
         id: 'ext',
-        group: 'extensions',
         respondsToEmptyQuery: true,
         warm: () =>
           new Promise<void>((resolve) => {
@@ -450,7 +436,6 @@ test('paletteProvider', async () => {
       let calls = 0
       const provider: PaletteResultProvider = {
         id: 'disk',
-        group: 'files',
         minQueryLength: 1,
         load: () => {
           calls += 1
@@ -474,7 +459,6 @@ test('paletteProvider', async () => {
       const asked: string[] = []
       const provider: PaletteResultProvider = {
         id: 'installed',
-        group: 'skills',
         respondsToEmptyQuery: true,
         load: (query) => {
           asked.push(query)

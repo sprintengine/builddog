@@ -16,6 +16,7 @@ import {
 import { asRecord } from '../../../shared/records'
 import { isEnvironmentId } from '../../../../packages/studio-protocol/src/environment'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // The outbound client for tailnet remote control: the half that DIALS
 // another machine's listener. Everything else under `tailnet/` answers calls;
@@ -150,6 +151,31 @@ export function requestTailnetJson(input: {
   })
 }
 
+type Refusal = { ok: false; code: string; message: string }
+
+const unreachable = (endpoint: TailnetEndpoint, error: unknown): Refusal => ({
+  ok: false,
+  code: 'unreachable',
+  message: copy.main.automation.tailnet.tailnetRemoteClient.couldNotReach(
+    formatTailnetEndpoint(endpoint),
+    errorMessage(error),
+  ),
+})
+
+/**
+ * The other machine's own words. A pairing refusal is the one moment a person
+ * needs the exact reason: expired, already spent, a request already waiting
+ * there. `fallback` words an answer that gave none.
+ */
+function refusedBy(answer: JsonAnswer, fallback: (status: unknown) => string): Refusal {
+  const error = asRecord(asRecord(answer.body)?.error)
+  return {
+    ok: false,
+    code: typeof error?.code === 'string' ? error.code : `http_${answer.status}`,
+    message: typeof error?.message === 'string' ? error.message : fallback(answer.status),
+  }
+}
+
 /** Redeem a one-time pairing code for a device token this machine can keep. */
 export async function pairWithMachine(input: {
   endpoint: TailnetEndpoint
@@ -165,28 +191,11 @@ export async function pairWithMachine(input: {
       body: { pairingToken: input.pairingToken, deviceName: input.deviceName },
     })
   } catch (error) {
-    return {
-      ok: false,
-      code: 'unreachable',
-      message: copy.main.automation.tailnet.tailnetRemoteClient.couldNotReach(
-        formatTailnetEndpoint(input.endpoint),
-        message(error),
-      ),
-    }
+    return unreachable(input.endpoint, error)
   }
   const record = asRecord(answer.body)
   if (answer.status !== 200 || typeof record?.deviceToken !== 'string') {
-    const error = asRecord(record?.error)
-    return {
-      ok: false,
-      code: typeof error?.code === 'string' ? error.code : `http_${answer.status}`,
-      // The other machine's own words. A pairing refusal is the one moment a
-      // person needs the exact reason — expired, already spent, wrong code.
-      message:
-        typeof error?.message === 'string'
-          ? error.message
-          : copy.main.automation.tailnet.tailnetRemoteClient.pairingWasRefusedHTTP(answer.status),
-    }
+    return refusedBy(answer, copy.main.automation.tailnet.tailnetRemoteClient.pairingWasRefusedHTTP)
   }
   return {
     ok: true,
@@ -231,28 +240,11 @@ export async function requestPairingFromMachine(input: {
       },
     })
   } catch (error) {
-    return {
-      ok: false,
-      code: 'unreachable',
-      message: copy.main.automation.tailnet.tailnetRemoteClient.couldNotReach(
-        formatTailnetEndpoint(input.endpoint),
-        message(error),
-      ),
-    }
+    return unreachable(input.endpoint, error)
   }
   const record = asRecord(answer.body)
   if (answer.status !== 200 || typeof record?.requestId !== 'string') {
-    const error = asRecord(record?.error)
-    return {
-      ok: false,
-      code: typeof error?.code === 'string' ? error.code : `http_${answer.status}`,
-      // The other machine's own words again — "there is already a request
-      // waiting there" is the one thing a person needs to hear verbatim.
-      message:
-        typeof error?.message === 'string'
-          ? error.message
-          : copy.main.automation.tailnet.tailnetRemoteClient.theRequestWasRefusedHTTP(answer.status),
-    }
+    return refusedBy(answer, copy.main.automation.tailnet.tailnetRemoteClient.theRequestWasRefusedHTTP)
   }
   return {
     ok: true,
@@ -294,14 +286,7 @@ export async function collectPairingFromMachine(input: {
   } catch (error) {
     // A machine that has gone to sleep mid-wait is not a refusal: the caller
     // keeps polling rather than tearing the request down.
-    return {
-      ok: false,
-      code: 'unreachable',
-      message: copy.main.automation.tailnet.tailnetRemoteClient.couldNotReach(
-        formatTailnetEndpoint(input.endpoint),
-        message(error),
-      ),
-    }
+    return unreachable(input.endpoint, error)
   }
   const record = asRecord(answer.body)
   const status = typeof record?.status === 'string' ? record.status : ''
@@ -408,7 +393,10 @@ export async function readRemoteIdentity(input: {
 const UNAUTHORIZED_MESSAGE = copy.main.automation.tailnet.tailnetRemoteClient.thatMachineNoLongerAccepts
 
 function describeUnreachable(endpoint: TailnetEndpoint, error: unknown): string {
-  return copy.main.automation.tailnet.tailnetRemoteClient.didNotAnswer(formatTailnetEndpoint(endpoint), message(error))
+  return copy.main.automation.tailnet.tailnetRemoteClient.didNotAnswer(
+    formatTailnetEndpoint(endpoint),
+    errorMessage(error),
+  )
 }
 
 function readScopes(value: unknown): TailnetScope[] {
@@ -417,8 +405,4 @@ function readScopes(value: unknown): TailnetScope[] {
 
 function isPort(value: number): boolean {
   return Number.isInteger(value) && value > 0 && value <= 65535
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

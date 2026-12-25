@@ -1,9 +1,9 @@
+import { COMMAND_ID, type Commanded, commandedBy, record } from './checks.js'
 import {
   studioNoParams,
   studioParams,
   studioParamsRefused as refuse,
   type StudioMethodTable,
-  type StudioParsed,
   type StudioTopicTable,
 } from './contract.js'
 import { parseChatAddress } from './environment.js'
@@ -127,7 +127,6 @@ export const RESIDENT_JOB_MAX_CHARS = 4_000
 export const RESIDENT_ROUTINE_TITLE_MAX_CHARS = 120
 export const RESIDENT_ROUTINE_PROMPT_MAX_CHARS = 16_000
 
-type Command<P> = P & { commandId: string }
 type Refusals = 'not_found' | 'conflict'
 
 export type StudioResidentsMethodMap = {
@@ -135,59 +134,59 @@ export type StudioResidentsMethodMap = {
   'residents.list': { params: Record<string, never>; result: ResidentsSnapshot }
   /** Make one. `job` is what it should look after, which its chat starts with. */
   'residents.create': {
-    params: Command<{ name: string; look: ResidentLook; painting: string; job?: string }>
+    params: Commanded<{ name: string; look: ResidentLook; painting: string; job?: string }>
     result: { resident: Resident }
     errors: Refusals
   }
   'residents.update': {
-    params: Command<{ id: string; name?: string; look?: ResidentLook; painting?: string }>
+    params: Commanded<{ id: string; name?: string; look?: ResidentLook; painting?: string }>
     result: { resident: Resident }
     errors: Refusals
   }
   /** Delete one with its chat, folder and routines. The computer stays. */
-  'residents.delete': { params: Command<{ id: string }>; result: Record<string, never>; errors: Refusals }
+  'residents.delete': { params: Commanded<{ id: string }>; result: Record<string, never>; errors: Refusals }
   /** Wake the computer and make the chat if there is none, so that the answer's `chat` can be opened. */
-  'residents.open': { params: Command<{ id: string }>; result: { resident: Resident }; errors: Refusals }
-  'residents.seen': { params: Command<{ id: string }>; result: Record<string, never>; errors: Refusals }
+  'residents.open': { params: Commanded<{ id: string }>; result: { resident: Resident }; errors: Refusals }
+  'residents.seen': { params: Commanded<{ id: string }>; result: Record<string, never>; errors: Refusals }
   /** Make a routine, or change the one that `id` names. */
   'residents.routine.save': {
-    params: Command<{ id?: string; residentId: string; title: string; prompt: string; schedule: ResidentSchedule }>
+    params: Commanded<{ id?: string; residentId: string; title: string; prompt: string; schedule: ResidentSchedule }>
     result: { routine: ResidentRoutine }
     errors: Refusals
   }
   'residents.routine.pause': {
-    params: Command<{ id: string; paused: boolean }>
+    params: Commanded<{ id: string; paused: boolean }>
     result: { routine: ResidentRoutine }
     errors: Refusals
   }
-  'residents.routine.run': { params: Command<{ id: string }>; result: Record<string, never>; errors: Refusals }
-  'residents.routine.delete': { params: Command<{ id: string }>; result: Record<string, never>; errors: Refusals }
+  'residents.routine.run': { params: Commanded<{ id: string }>; result: Record<string, never>; errors: Refusals }
+  'residents.routine.delete': { params: Commanded<{ id: string }>; result: Record<string, never>; errors: Refusals }
   /** What the person typed for a key that the resident waits for. */
   'residents.key.save': {
-    params: Command<{ id: string; name: string; value: string }>
+    params: Commanded<{ id: string; name: string; value: string }>
     result: Record<string, never>
     errors: Refusals
   }
   /** Turn down a key that the resident waits for, or forget one that it holds. */
   'residents.key.forget': {
-    params: Command<{ id: string; name: string }>
+    params: Commanded<{ id: string; name: string }>
     result: Record<string, never>
     errors: Refusals
   }
   /** Let the resident write to a chat with full access that it asked about. */
   'residents.chat.allow': {
-    params: Command<{ id: string; chat: string }>
+    params: Commanded<{ id: string; chat: string }>
     result: Record<string, never>
     errors: Refusals
   }
   /** Say no to that, or take a yes back. */
   'residents.chat.forbid': {
-    params: Command<{ id: string; chat: string }>
+    params: Commanded<{ id: string; chat: string }>
     result: Record<string, never>
     errors: Refusals
   }
   /** Delete the container with every file and login in it. The residents stay and start afresh. */
-  'residents.computer.delete': { params: Command<object>; result: Record<string, never>; errors: Refusals }
+  'residents.computer.delete': { params: Commanded<object>; result: Record<string, never>; errors: Refusals }
 }
 
 export type StudioResidentsMethod = keyof StudioResidentsMethodMap
@@ -200,15 +199,13 @@ export type StudioResidentsTopicMap = {
 const text = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.trim().length > 0 && value.length <= max
 const id = (value: unknown): value is string => text(value, 200)
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 // A part or a painting is named by its id. An id that a client does not know
 // is drawn as the first of its kind, so a newer client's choice is kept.
 const partId = (value: unknown): value is string => typeof value === 'string' && /^[a-z][a-z0-9-]{0,31}$/u.test(value)
 
 /** A look read from any payload, or null when a part of it is missing or not an id. */
 export function parseResidentLook(value: unknown): ResidentLook | null {
-  if (!isRecord(value)) return null
+  if (!record(value)) return null
   const { colour, ears, head, eyes, snout } = value
   return partId(colour) && partId(ears) && partId(head) && partId(eyes) && partId(snout)
     ? { colour, ears, head, eyes, snout }
@@ -220,15 +217,7 @@ const LOOK = '"look" names a colour, ears, head, eyes and snout, each by its id.
 const KEY = '"id" names the agent, and "name" one of its keys.'
 const PAINTING = '"painting" names a painting by its id.'
 
-function commanded<P extends object>(
-  read: (value: Record<string, unknown>) => StudioParsed<P>,
-): (value: Record<string, unknown>) => StudioParsed<Command<P>> {
-  return (value) => {
-    if (!id(value.commandId)) return refuse('"commandId" must be a string of 1 to 200 characters.')
-    const parsed = read(value)
-    return parsed.ok ? studioParams({ ...parsed.params, commandId: value.commandId }) : parsed
-  }
-}
+const commanded = commandedBy(id, COMMAND_ID)
 
 const named = commanded((value) => (id(value.id) ? studioParams({ id: value.id }) : refuse('"id" must be given.')))
 
@@ -292,7 +281,7 @@ export const STUDIO_RESIDENTS_METHODS: StudioMethodTable<StudioResidentsMethodMa
       if (!text(value.prompt, RESIDENT_ROUTINE_PROMPT_MAX_CHARS))
         return refuse(`"prompt" says what to do, in 1 to ${RESIDENT_ROUTINE_PROMPT_MAX_CHARS} characters.`)
       const schedule = value.schedule
-      if (!isRecord(schedule) || !text(schedule.cron, 500) || !text(schedule.timezone, 100))
+      if (!record(schedule) || !text(schedule.cron, 500) || !text(schedule.timezone, 100))
         return refuse('"schedule" needs a "cron" and a "timezone".')
       return studioParams({
         ...(value.id !== undefined ? { id: value.id } : {}),

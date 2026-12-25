@@ -24,7 +24,6 @@ export function parentPortChannel(port: ParentPortLike): ServerControlChannel {
   const hub = createMessageHub()
   port.on('message', (event) => hub.dispatch(event.data, event.ports ?? []))
   return {
-    carriesPorts: true,
     send(frame) {
       port.postMessage(frame)
     },

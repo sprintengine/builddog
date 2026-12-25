@@ -1,7 +1,16 @@
 import React from 'react'
 
-import { Badge, ContextMenu, IconButton, MenuDivider, MenuItem, PauseGlyph, PlayGlyph, Tooltip } from '../../ui'
-import { FOCUS_RING_CLASS } from '../../ui/tokens'
+import {
+  Badge,
+  CloseGlyph,
+  ContextMenu,
+  IconButton,
+  MenuDivider,
+  MenuItem,
+  PauseGlyph,
+  PlayGlyph,
+  Tooltip,
+} from '../../ui'
 import { ScheduleGlyph } from '../../AppIcons'
 import CliIcon from '../../CliIcon'
 import {
@@ -11,7 +20,14 @@ import {
 } from '../../../../../shared/scheduled-agents'
 import { pausedSinceWords } from '../../../utils/scheduledAgentsPause'
 import { ProjectLine, type FlatProjectLine, type RowMachine } from './rowParts'
-import { ROW_SEAT_CLASS, SELECTED_ROW_ACCENT, SELECTION_EDGE_CLASS } from './rowStyle'
+import {
+  activeRowClass,
+  RESTING_ROW_CLASS,
+  ROW_ACTIONS_CLASS,
+  ROW_BOX_CLASS,
+  ROW_SEAT_CLASS,
+  SEAT_STEPS_ASIDE_CLASS,
+} from './rowStyle'
 import { copy } from '../../../../../shared/copy'
 
 const MINUTE_MS = 60_000
@@ -26,7 +42,7 @@ const MONTH_SHORT = copy.workspace.sidebar.scheduledAgentRow.monthsShort
  * week, "4 Oct" after that. A time still to come, so it always says "in" or a
  * day — never the bare "2h" a finished chat wears, which reads as "ago".
  */
-export function nextRunLabel(nextRunAt: number | null, now: number): string | null {
+function nextRunLabel(nextRunAt: number | null, now: number): string | null {
   if (nextRunAt === null) return null
   const remaining = nextRunAt - now
   if (remaining <= MINUTE_MS) return 'now'
@@ -41,7 +57,7 @@ export function nextRunLabel(nextRunAt: number | null, now: number): string | nu
 }
 
 /** Whether the card still says its last run did not start: until the person opens it. */
-export function scheduledAgentFailureUnseen(agent: ScheduledAgentView): string | null {
+function scheduledAgentFailureUnseen(agent: ScheduledAgentView): string | null {
   const run = agent.lastRun
   if (!run || run.ok) return null
   return (agent.lastFailureSeenAt ?? 0) < run.at ? run.message : null
@@ -57,7 +73,7 @@ export function scheduledAgentFailureUnseen(agent: ScheduledAgentView): string |
  * until the schedule is opened; a paused one says since when; otherwise the
  * line is the schedule in words.
  */
-export function scheduledAgentStatusLine(
+function scheduledAgentStatusLine(
   agent: ScheduledAgentView,
   runInProgress: 'working' | 'needs-input' | null,
   now: number = Date.now(),
@@ -169,7 +185,7 @@ export function ScheduledAgentRow({
 
   const seat = (
     <span className={ROW_SEAT_CLASS}>
-      <span className="inline-flex items-center gap-1 transition-opacity group-hover:opacity-0 group-focus-within:opacity-0">
+      <span className={`inline-flex items-center gap-1 ${SEAT_STEPS_ASIDE_CLASS}`}>
         {paused ? (
           <Badge
             tone="neutral"
@@ -195,7 +211,7 @@ export function ScheduledAgentRow({
           can reach them: pause or resume, which keeps the schedule and stops
           its runs a while; and close, which is how a scheduled agent is
           switched off for good. */}
-      <span className="pointer-events-none absolute inset-y-0 right-0 inline-flex items-center gap-0.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+      <span className={ROW_ACTIONS_CLASS}>
         {onTogglePause ? (
           <Tooltip content={pauseTip}>
             <IconButton
@@ -221,14 +237,7 @@ export function ScheduledAgentRow({
                 onClose()
               }}
             >
-              <svg className="icon-xs" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                <path
-                  d="M3.25 3.25L10.75 10.75M10.75 3.25L3.25 10.75"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <CloseGlyph className="icon-xs" />
             </IconButton>
           </Tooltip>
         ) : null}
@@ -257,21 +266,12 @@ export function ScheduledAgentRow({
         event.preventDefault()
         setMenu({ x: event.clientX, y: event.clientY })
       }}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          open()
-        }
-      }}
-      // The All chats card's own box — the same inset, rail, radius and
-      // rhythm — so a scheduled agent sits in the list as one of its rows.
-      className={`interactive group relative mx-1.5 my-0.5 flex min-h-control-sm cursor-pointer select-none flex-col justify-center gap-0.5 rounded-sm border-l-[4px] py-1 px-1.5 text-heading ${FOCUS_RING_CLASS} ${
-        // Selected as a chat row is: the neutral fill and the edge ring, no bar.
+      className={`${ROW_BOX_CLASS} pl-1.5 ${
         selected
-          ? `border-l-transparent ${SELECTED_ROW_ACCENT.bg} ${SELECTED_ROW_ACCENT.text} ${SELECTION_EDGE_CLASS}`
+          ? activeRowClass({})
           : paused
-            ? 'border-l-transparent text-[color:var(--text-muted)] hover:bg-[color:var(--bg-surface-raised)] hover:text-[color:var(--text-default)]'
-            : 'border-l-transparent text-[color:var(--text-default)] hover:bg-[color:var(--bg-surface-raised)] hover:text-[color:var(--text-strong)]'
+            ? 'text-[color:var(--text-muted)] hover:bg-[color:var(--bg-surface-raised)] hover:text-[color:var(--text-default)]'
+            : RESTING_ROW_CLASS
       }`}
     >
       <ProjectLine project={project} machine={machine}>

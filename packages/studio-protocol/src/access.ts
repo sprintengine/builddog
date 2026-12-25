@@ -1,3 +1,4 @@
+import { cleanId, cleanText, type Commanded, commandedBy, NAMES_COMMAND, record } from './checks.js'
 import {
   studioNoParams,
   studioParams,
@@ -53,8 +54,6 @@ export const STUDIO_MCP_HTTP_MINT_WINDOW =
 export const STUDIO_LOCAL_APPS_WINDOW =
   'It pairs and revokes the apps that reach this machine’s agents through its owner socket: a code it mints admits a process with every scope it names, up to a bypass ceiling, so it is decided at BuildDog’s own desktop window.'
 
-type Commanded<P> = P & { commandId: string }
-
 export type StudioAccessMethodMap = {
   /** The agents' gateway: whether it is up, its socket, and the bridge script stock MCP clients run. */
   'gateway.status': { params: Record<string, never>; result: AutomationServerStatus }
@@ -86,38 +85,19 @@ export type StudioAccessTopicMap = {
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-const COMMAND_ID = '"commandId" names this command: a string of 1 to 200 characters.'
 const PRESETS: readonly string[] = ['none', 'manual', 'auto', 'bypass']
 
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function text(value: unknown, max: number): value is string {
-  return typeof value === 'string' && value.length <= max && !value.includes('\0')
-}
-function id(value: unknown): value is string {
-  return text(value, 200) && value.length > 0
-}
-
-function commanded<P>(
-  read: (value: Record<string, unknown>) => StudioParsed<P>,
-): (value: Record<string, unknown>) => StudioParsed<Commanded<P>> {
-  return (value) => {
-    if (!id(value.commandId)) return refuse(COMMAND_ID)
-    const parsed = read(value)
-    return parsed.ok ? studioParams({ ...parsed.params, commandId: value.commandId }) : parsed
-  }
-}
+const commanded = commandedBy(cleanId, NAMES_COMMAND)
 
 const named = (value: Record<string, unknown>): StudioParsed<{ id: string }> =>
-  id(value.id) ? studioParams({ id: value.id }) : refuse('"id" names the one to change.')
+  cleanId(value.id) ? studioParams({ id: value.id }) : refuse('"id" names the one to change.')
 
 /** An offer's shape; the store checks each scope and the ceiling against what it pairs. */
 function offerInput(value: Record<string, unknown>): StudioParsed<{ input: StudioLocalAppOfferInput }> {
   const input = value.input
   if (!record(input)) return refuse('"input" is the app to pair: { name, scopes, ceiling, toolReach }.')
-  if (!text(input.name, 200)) return refuse('"name" is the app’s name.')
-  if (!Array.isArray(input.scopes) || input.scopes.length > 64 || !input.scopes.every((scope) => text(scope, 100)))
+  if (!cleanText(input.name, 200)) return refuse('"name" is the app’s name.')
+  if (!Array.isArray(input.scopes) || input.scopes.length > 64 || !input.scopes.every((scope) => cleanText(scope, 100)))
     return refuse('"scopes" is the list of scopes to grant.')
   if (typeof input.ceiling !== 'string' || !PRESETS.includes(input.ceiling))
     return refuse('"ceiling" is "none", "manual", "auto" or "bypass".')
@@ -133,7 +113,7 @@ function offerInput(value: Record<string, unknown>): StudioParsed<{ input: Studi
 }
 
 function reach(value: Record<string, unknown>): StudioParsed<{ id: string; reach: StudioLocalAppToolReach }> {
-  if (!id(value.id)) return refuse('"id" names the app.')
+  if (!cleanId(value.id)) return refuse('"id" names the app.')
   if (value.reach !== 'own' && value.reach !== 'all') return refuse('"reach" is "own" or "all".')
   return studioParams({ id: value.id, reach: value.reach })
 }
@@ -150,7 +130,7 @@ export const STUDIO_ACCESS_METHODS: StudioMethodTable<StudioAccessMethodMap> = {
   'mcpHttp.create': {
     ...ownWindow(STUDIO_MCP_HTTP_MINT_WINDOW, true),
     params: commanded((value) =>
-      text(value.name, 200) ? studioParams({ name: value.name }) : refuse('"name" is the client’s name.'),
+      cleanText(value.name, 200) ? studioParams({ name: value.name }) : refuse('"name" is the client’s name.'),
     ),
   },
   'mcpHttp.revoke': { ...owner(STUDIO_MCP_HTTP_OWNER, true), params: commanded(named) },

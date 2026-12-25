@@ -311,7 +311,7 @@ test('the quote shortcut is a registered chat command whose chord blocks nothing
   const command = getCommandDefinition(QUOTE_SELECTION_COMMAND)
   // ⌘⇧. on a Mac only: on Windows and Linux Ctrl+Shift+. raises reasoning effort.
   expect(command?.defaultKeybindings).toEqual(['shift+meta+.'])
-  expect(command?.handlerPath).toEqual({ kind: 'panel-event', eventId: QUOTE_SELECTION_COMMAND })
+  expect(command?.handledBy).toBe('panel')
   expect(hasBlockingKeybindingConflict(findKeybindingConflicts(command!, COMMAND_REGISTRY))).toBe(false)
 })
 

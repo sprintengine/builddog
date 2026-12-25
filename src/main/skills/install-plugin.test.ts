@@ -16,11 +16,11 @@ import {
   CLAUDE_SETTINGS_RELATIVE_PATH,
   claudePluginKey,
   installPlugin,
-  mcpServerConfigFromScanned,
   readEnabledClaudePlugins,
   selectPluginItems,
   uninstallPlugin,
 } from './install-plugin'
+import { mcpServerConfigFromScanned } from '../../shared/mcp/server-from-scanned'
 import { mergeInstalledPluginRecord } from './plugin-install-store'
 import { test } from 'vitest'
 

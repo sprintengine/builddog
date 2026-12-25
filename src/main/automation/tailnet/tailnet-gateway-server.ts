@@ -88,6 +88,7 @@ import {
   type PerMessageDeflate,
 } from './websocket-deflate'
 import { copy as appCopy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // The opt-in tailnet listener: the same ~60-tool gateway surface the local
 // socket serves, reachable from another machine on the tailnet.
@@ -420,7 +421,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
         options.fileUploads?.forgetDevice(tailnetStudioClientId(deviceId))
         options.fileUploads?.forgetDevice(deviceId)
       } catch (error) {
-        options.log?.(`tailnet uploads of a removed device were not removed: ${message(error)}`)
+        options.log?.(`tailnet uploads of a removed device were not removed: ${errorMessage(error)}`)
       }
     })
     // A narrowed grant needs no push to the RPC stream or the Studio socket:
@@ -438,7 +439,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
   function createListener(via: TailnetListenerKind): Server {
     const next = createServer((request, response) => {
       void handleRequest(request, response, via).catch((error) => {
-        options.log?.(`tailnet gateway request failed: ${message(error)}`)
+        options.log?.(`tailnet gateway request failed: ${errorMessage(error)}`)
         writeJson(response, 500, {
           error: {
             code: 'internal_error',
@@ -449,7 +450,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     })
     next.on('upgrade', (request, socket, head) => {
       void handleUpgrade(request, socket, head, via).catch((error) => {
-        options.log?.(`tailnet gateway upgrade failed: ${message(error)}`)
+        options.log?.(`tailnet gateway upgrade failed: ${errorMessage(error)}`)
         rejectUpgrade(socket, 500, 'internal_error')
       })
     })
@@ -750,7 +751,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       // The upgrade carries its credential in the query string, where it lands
       // in proxy logs and browser history — so what it carries is a 30-second
       // single-use ticket, never the long-lived device token.
-      const body = await readOptionalJsonBody(request, response, MAX_CONTROL_BODY_BYTES)
+      const body = await readJsonBody(request, response, MAX_CONTROL_BODY_BYTES, { empty: {} })
       if (body === undefined) return
       // A desktop window's Studio socket says the window's origin, as any
       // browser socket must; the ticket names it, and only it opens with it.
@@ -1075,12 +1076,12 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       if (outcome.kind === 'error') return jsonRpcErrorResponse(id, outcome.code, outcome.errorMessage)
       return { jsonrpc: '2.0', id, result: outcome.value }
     } catch (error) {
-      options.log?.(`tailnet tool dispatch threw: ${message(error)}`)
+      options.log?.(`tailnet tool dispatch threw: ${errorMessage(error)}`)
       if (isNotification) return null
       return jsonRpcErrorResponse(
         id,
         JSONRPC_INTERNAL_ERROR,
-        appCopy.main.automation.tailnet.tailnetGatewayServer.internalError(message(error)),
+        appCopy.main.automation.tailnet.tailnetGatewayServer.internalError(errorMessage(error)),
       )
     }
   }
@@ -1409,7 +1410,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
             return handleStreamMessage(session, text)
           })
           .catch((error: unknown) => {
-            options.log?.(`tailnet stream message failed: ${message(error)}`)
+            options.log?.(`tailnet stream message failed: ${errorMessage(error)}`)
           })
           .finally(() => {
             session.queued -= 1
@@ -1608,7 +1609,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     }
     const minted = await relay
       .ticket(environmentId, { deviceId: device.id, name: device.name, ...grant })
-      .catch((error: unknown) => ({ ok: false as const, code: 'unavailable', message: message(error) }))
+      .catch((error: unknown) => ({ ok: false as const, code: 'unavailable', message: errorMessage(error) }))
     if (!minted.ok) {
       writeJson(response, minted.code === 'unknown_route' ? 404 : 503, {
         error: { code: minted.code, message: minted.message },
@@ -1678,7 +1679,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       stream = await relay.open(environmentId)
     } catch (error) {
       relaySockets.delete(entry)
-      options.log?.(`tailnet carry to ${environmentId} did not open: ${message(error)}`)
+      options.log?.(`tailnet carry to ${environmentId} did not open: ${errorMessage(error)}`)
       return rejectUpgrade(socket, 503, 'environment_unavailable')
     }
     // Revoked, or gone, while it opened.
@@ -1900,17 +1901,10 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
    * Read and parse a JSON body, answering the client on failure.
    *
    * Returns `undefined` when it already wrote the response — callers must
-   * return immediately on that, and must not treat it as a valid body.
+   * return immediately on that, and must not treat it as a valid body. With
+   * `empty`, a body may be empty and reads as that: a ticket asked for with
+   * nothing to say.
    */
-  /** A body that may be empty, which reads as `{}`: a ticket asked for with nothing to say. */
-  function readOptionalJsonBody(
-    request: IncomingMessage,
-    response: ServerResponse,
-    maxBytes: number,
-  ): Promise<unknown | undefined> {
-    return readJsonBody(request, response, maxBytes, { empty: {} })
-  }
-
   async function readJsonBody(
     request: IncomingMessage,
     response: ServerResponse,
@@ -1943,7 +1937,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
         chunks.push(buffer)
       }
     } catch (error) {
-      writeJson(response, 400, { error: { code: 'body_read_failed', message: message(error) } })
+      writeJson(response, 400, { error: { code: 'body_read_failed', message: errorMessage(error) } })
       return undefined
     }
     if (response.headersSent) return undefined
@@ -2208,7 +2202,7 @@ function writeJsonText(response: ServerResponse, status: number, body: string): 
   response.end(body)
 }
 
-function rejectUpgrade(socket: Duplex, status: number, code: string, message?: string): void {
+function rejectUpgrade(socket: Duplex, status: number, code: string): void {
   // not-copy: the standard reason phrase of an HTTP status line, which the client's code parses.
   const reason =
     status === 401
@@ -2217,20 +2211,12 @@ function rejectUpgrade(socket: Duplex, status: number, code: string, message?: s
         ? 'Forbidden'
         : status === 404
           ? 'Not Found'
-          : status === 426
-            ? 'Upgrade Required'
-            : status === 503
-              ? 'Service Unavailable'
-              : 'Bad Request'
+          : status === 503
+            ? 'Service Unavailable'
+            : 'Bad Request'
   if (!socket.destroyed) {
-    // A sentence for a person goes as the body, as on the HTTP routes.
-    const body = message ? JSON.stringify({ error: { code, message } }) : ''
-    // not-copy: HTTP headers, which the client's code parses.
-    const typed = body
-      ? `Content-Type: application/json; charset=utf-8\r\nContent-Length: ${Buffer.byteLength(body)}\r\n`
-      : ''
-    // not-copy: an HTTP status line and headers, which the client's code parses. The sentence for a person is in the body.
-    socket.write(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\nX-Tailnet-Error: ${code}\r\n${typed}\r\n${body}`)
+    // not-copy: an HTTP status line and headers, which the client's code parses.
+    socket.write(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\nX-Tailnet-Error: ${code}\r\n\r\n`)
   }
   socket.destroy()
 }
@@ -2290,8 +2276,4 @@ function parseUrl(url: string | undefined): URL {
   } catch {
     return new URL('/', 'http://tailnet.invalid')
   }
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

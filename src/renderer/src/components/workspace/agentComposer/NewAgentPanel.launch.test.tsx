@@ -228,7 +228,7 @@ test('NewAgentPanel launch paths', async () => {
     const { act } = await import('react')
     const { createRoot } = await import('react-dom/client')
     const NewAgentPanel = (await import('./NewAgentPanel')).default
-    const { resetRememberedMachineForTests: resetMachine } = await import('./NewAgentPanel')
+    const { resetRememberedMachineForTests: resetMachine } = await import('./newChatMachines')
     const { forgetPlaceAnswer } = await import('./ContainerMenu')
     const { resetEnvironmentsForTests } = await import('../../../hooks/useEnvironments')
     const resetRememberedMachineForTests = () => {
@@ -681,6 +681,51 @@ test('NewAgentPanel launch paths', async () => {
         assert.equal(made[0]?.params.workspaceRoot, '/home/dev/app', 'in the folder typed for it')
         delete pairedStudio.answers['schedules.create']
         view.unmount()
+
+        // Edited there, a folder typed for it moves its runs to that folder.
+        const agent = {
+          id: 'sa-ssh',
+          prompt: 'Triage the new issues.',
+          schedule: { cron: '0 2 * * *', timezone: 'UTC' },
+          folderPath: '/home/dev/app',
+          hostId: null,
+          cli: 'claude-code',
+          cliModel: null,
+          permissionPreset: null,
+          skills: [],
+          mcpServers: [],
+          worktree: null,
+          ownerModuleId: null,
+          createdAt: 0,
+          updatedAt: 0,
+          lastRun: null,
+          lastFailureSeenAt: null,
+          nextRunAt: null,
+        }
+        const changed: Array<Record<string, unknown>> = []
+        pairedStudio.answers['schedules.update'] = (params) => {
+          changed.push(params)
+          return { schedule: agent }
+        }
+        const edit = await render({
+          ...scheduleProps(),
+          folderPath: null,
+          editingScheduledAgent: agent,
+          editingScheduledAgentRemote: {
+            route: 'ssh:ssh-1',
+            connectionId: null,
+            machineName: 'build-box',
+            pausedAll: null,
+          },
+        })
+        await settle()
+        await settle()
+        await typeFolderOnChip(edit, '/home/dev/other')
+        await click(sendOf(edit)!)
+        await settle()
+        assert.equal(changed[0]?.workspaceRoot, '/home/dev/other', 'saved in the folder typed')
+        delete pairedStudio.answers['schedules.update']
+        edit.unmount()
       } finally {
         delete api.containersEnabled
         delete api.sshEnvironmentsList

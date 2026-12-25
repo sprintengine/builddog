@@ -59,6 +59,15 @@ export function restartedExtensionServers(started: HandedExtensionServers, now: 
   )
 }
 
+/** The extensions' servers a session is handed: all but those of a name one of its own has. */
+export function handedToSession(
+  sessionServers: readonly ConversationMcpServer[],
+  extensionServers: readonly ConversationMcpServer[],
+): ConversationMcpServer[] {
+  const own = new Set(sessionServers.map((server) => server.id))
+  return extensionServers.filter((server) => !own.has(server.id))
+}
+
 /** The servers a child was started with that the extensions no longer hand as they were: gone, or changed. */
 export function withdrawnExtensionServers(started: HandedExtensionServers, now: HandedExtensionServers): string[] {
   if (started.generation === now.generation) return []

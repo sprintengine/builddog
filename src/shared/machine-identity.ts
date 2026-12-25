@@ -39,6 +39,7 @@ import {
   type MachineMarkSettings,
 } from '../../packages/studio-protocol/src/public'
 import { copy } from './copy'
+import { isRecord } from './records'
 
 // The kinds and colours a machine is drawn in, and a person's overrides
 // (keyed by machine id, `machineIdOf`), as the Studio protocol carries them in
@@ -267,8 +268,8 @@ export function normalizeMachineName(value: unknown): string | null {
  * empty one is none. A name alone is an override.
  */
 export function normalizeMachineMarkSetting(value: unknown): MachineMarkSetting | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  const raw = value as Record<string, unknown>
+  if (!isRecord(value)) return null
+  const raw = value
   const name = normalizeMachineName(raw.name)
   const mark: MachineMarkSetting = {
     ...(isMachineKind(raw.kind) ? { kind: raw.kind } : {}),
@@ -280,8 +281,8 @@ export function normalizeMachineMarkSetting(value: unknown): MachineMarkSetting 
 
 export function normalizeMachineMarkSettings(value: unknown): MachineMarkSettings {
   const marks: MachineMarkSettings = {}
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return marks
-  for (const [id, entry] of Object.entries(value as Record<string, unknown>)) {
+  if (!isRecord(value)) return marks
+  for (const [id, entry] of Object.entries(value)) {
     if (!id) continue
     const mark = normalizeMachineMarkSetting(entry)
     if (mark) marks[id] = mark

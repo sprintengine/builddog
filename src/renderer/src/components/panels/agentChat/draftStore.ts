@@ -8,11 +8,7 @@ export const MAX_COMPOSER_DRAFTS = 200
 export const MAX_TOTAL_DRAFT_CHARS = 1_000_000
 // Writes rewrite the whole blob, so a burst of edits and reads lands as one.
 const WRITE_DELAY_MS = 250
-export type { ConversationMentionRef as ComposerMentionRef } from '../../../../../shared/conversation/mentions'
-import {
-  parseConversationMentions,
-  type ConversationMentionRef as ComposerMentionRef,
-} from '../../../../../shared/conversation/mentions'
+import { parseConversationMentions, type ConversationMentionRef } from '../../../../../shared/conversation/mentions'
 import { clipKeepingQuotes } from '../../../../../shared/chat-quotes'
 import { forgottenEnvironments, isForgottenChat, isForgottenChatKey } from '../../../studio/forgottenEnvironments'
 import { chatMemoryKey } from './chatMemoryKeys'
@@ -23,37 +19,12 @@ import type { ConversationImageAttachment } from '../../../../../shared/conversa
 export type ComposerDraft = {
   text: string
   skillIds: string[]
-  mentions: ComposerMentionRef[]
+  mentions: ConversationMentionRef[]
   files: string[]
   updatedAt: number
 }
 export const EMPTY_DRAFT: ComposerDraft = { text: '', skillIds: [], mentions: [], files: [], updatedAt: 0 }
 
-/**
- * A message the composer sent and Studio has not yet answered: kept until it
- * does, so a reload or a restart in between finds it, and either sees it in
- * the chat's log or gives it back with a notice. Never lost unseen, and never
- * sent twice: given back, it keeps its command id, which a send of the same
- * words reuses, so Studio answers a late copy from its receipt.
- */
-export type PendingComposerSend = {
-  text: string
-  skillIds: string[]
-  mentions: ComposerMentionRef[]
-  files: string[]
-  /** Its pictures, when they fit beside the drafts (`MAX_PENDING_PICTURE_CHARS`). */
-  attachments: ConversationImageAttachment[]
-  /** How many of its pictures did not fit, and are named as lost when it is given back. */
-  picturesNotKept: number
-  commandId: string
-  /** The id its `user_message` echoes, by which the chat's log shows it landed. */
-  localTurnId: string
-  /** Whether it went from the composer (else: a first message, Retry, a queued message). */
-  fromDraft: boolean
-  at: number
-  /** Given back to the composer already: kept only for its command id. */
-  restored?: true
-}
 /**
  * A message that the person sent while the chat could not take it yet (its
  * machine was not answering, or a turn was at work), which waits in the chat
@@ -68,13 +39,29 @@ export type PendingComposerSend = {
 export type QueuedComposerTurn = {
   text: string
   skillIds: string[]
-  mentions: ComposerMentionRef[]
+  mentions: ConversationMentionRef[]
   files: string[]
   /** Its pictures, when they fit beside the drafts (`MAX_PENDING_PICTURE_CHARS`). */
   attachments: ConversationImageAttachment[]
   /** How many of its pictures did not fit, and are named as lost when it is put back. */
   picturesNotKept: number
   at: number
+}
+/**
+ * A message the composer sent and Studio has not yet answered: kept until it
+ * does, so a reload or a restart in between finds it, and either sees it in
+ * the chat's log or gives it back with a notice. Never lost unseen, and never
+ * sent twice: given back, it keeps its command id, which a send of the same
+ * words reuses, so Studio answers a late copy from its receipt.
+ */
+export type PendingComposerSend = QueuedComposerTurn & {
+  commandId: string
+  /** The id its `user_message` echoes, by which the chat's log shows it landed. */
+  localTurnId: string
+  /** Whether it went from the composer (else: a first message, Retry, a queued message). */
+  fromDraft: boolean
+  /** Given back to the composer already: kept only for its command id. */
+  restored?: true
 }
 /** The most a pending send's pictures may take in storage, which every draft shares. */
 export const MAX_PENDING_PICTURE_CHARS = 600_000
@@ -122,29 +109,26 @@ function normalizePictures(value: unknown): ConversationImageAttachment[] {
     : []
 }
 
-const picturesNotKeptOf = (value: unknown) => (typeof value === 'number' && value > 0 ? value : 0)
-
-function normalizeQueuedTurn(value: unknown): QueuedComposerTurn | null {
+/** What a queued turn and a pending send both keep, off either's stored record. */
+function normalizeKeptTurn(value: unknown): QueuedComposerTurn | null {
   if (!value || typeof value !== 'object') return null
   const raw = value as Partial<QueuedComposerTurn>
-  if (typeof raw.at !== 'number' || !Number.isFinite(raw.at)) return null
   const draft = normalizeDraft({ ...raw, updatedAt: raw.at })
   if (!draft) return null
-  const { updatedAt: _updatedAt, ...words } = draft
-  const turn: QueuedComposerTurn = {
+  const { updatedAt: at, ...words } = draft
+  return {
     ...words,
     attachments: normalizePictures(raw.attachments),
-    picturesNotKept: picturesNotKeptOf(raw.picturesNotKept),
-    at: raw.at,
+    picturesNotKept: typeof raw.picturesNotKept === 'number' && raw.picturesNotKept > 0 ? raw.picturesNotKept : 0,
+    at,
   }
-  return isEmptyQueuedTurn(turn) ? null : turn
 }
 
 // A chat's entry as this version writes it, or the one turn an older one wrote.
 const normalizeQueuedTurns = (value: unknown): QueuedComposerTurn[] =>
   (Array.isArray(value) ? value : [value])
-    .map(normalizeQueuedTurn)
-    .filter((turn): turn is QueuedComposerTurn => turn !== null)
+    .map(normalizeKeptTurn)
+    .filter((turn): turn is QueuedComposerTurn => turn !== null && !isEmptyQueuedTurn(turn))
 
 const isEmptyQueuedTurn = (turn: QueuedComposerTurn) =>
   !turn.text &&
@@ -155,23 +139,14 @@ const isEmptyQueuedTurn = (turn: QueuedComposerTurn) =>
   !turn.picturesNotKept
 
 function normalizePendingSend(value: unknown): PendingComposerSend | null {
-  if (!value || typeof value !== 'object') return null
+  const turn = normalizeKeptTurn(value)
   const raw = value as Partial<PendingComposerSend>
-  if (!isString(raw.text) || !isString(raw.commandId) || !isString(raw.localTurnId)) return null
-  if (typeof raw.at !== 'number' || !Number.isFinite(raw.at)) return null
-  const draft = normalizeDraft({ ...raw, updatedAt: raw.at })
-  if (!draft) return null
+  if (!turn || !isString(raw.commandId) || !isString(raw.localTurnId)) return null
   return {
-    text: draft.text,
-    skillIds: draft.skillIds,
-    mentions: draft.mentions,
-    files: draft.files,
-    attachments: normalizePictures(raw.attachments),
-    picturesNotKept: picturesNotKeptOf(raw.picturesNotKept),
+    ...turn,
     commandId: raw.commandId,
     localTurnId: raw.localTurnId,
     fromDraft: raw.fromDraft === true,
-    at: raw.at,
     ...(raw.restored === true ? { restored: true as const } : {}),
   }
 }
@@ -202,13 +177,6 @@ const draftChars = (draft: ComposerDraft) =>
   JSON.stringify(draft.mentions).length +
   JSON.stringify(draft.files).length
 
-/**
- * Storage that coalesces writes, and when the quota refuses one keeps the most
- * recently used drafts that fit. `evicted` hears which drafts had to go, so the
- * store forgets them too: otherwise every later write would serialise them
- * again and repeat the search. `failed` reports whether the last write landed,
- * for the composer's warning; `flush` writes now.
- */
 /** A persisted envelope without the drafts and pending sends of a removed machine's chats. */
 function withoutForgottenChats(blob: string): string {
   const forgotten = forgottenEnvironments()
@@ -225,6 +193,13 @@ function withoutForgottenChats(blob: string): string {
   }
 }
 
+/**
+ * Storage that coalesces writes, and when the quota refuses one keeps the most
+ * recently used drafts that fit. `evicted` hears which drafts had to go, so the
+ * store forgets them too: otherwise every later write would serialise them
+ * again and repeat the search. `failed` reports whether the last write landed,
+ * for the composer's warning; `flush` writes now.
+ */
 function draftStorage(storage: StateStorage, evicted: (keys: string[]) => void) {
   let pending: { name: string; value: string } | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -481,24 +456,22 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
         partialize: (state) => ({ drafts: state.drafts, sends: state.sends }),
         merge: (persisted, current) => {
           const forgotten = forgottenEnvironments()
-          const raw = persisted && typeof persisted === 'object' && 'drafts' in persisted ? persisted.drafts : null
-          const drafts: Record<string, ComposerDraft> = Object.create(null)
-          if (raw && typeof raw === 'object')
-            for (const [key, candidate] of Object.entries(raw)) {
-              // A removed machine's chat is not read back, whatever wrote it.
-              if (isForgottenChatKey(key, forgotten)) continue
-              const value = normalizeDraft(candidate)
-              if (value) drafts[key] = value
-            }
-          const rawSends = persisted && typeof persisted === 'object' && 'sends' in persisted ? persisted.sends : null
-          const sends: Record<string, PendingComposerSend> = Object.create(null)
-          if (rawSends && typeof rawSends === 'object')
-            for (const [key, candidate] of Object.entries(rawSends)) {
-              if (isForgottenChatKey(key, forgotten)) continue
-              const value = normalizePendingSend(candidate)
-              if (value) sends[key] = value
-            }
-          return { ...current, drafts: bounded(drafts), sends: boundedSends(sends) }
+          const stored = (persisted ?? {}) as { drafts?: unknown; sends?: unknown }
+          const readBack = <T>(records: unknown, normalize: (value: unknown) => T | null): Record<string, T> => {
+            const kept: Record<string, T> = Object.create(null)
+            if (records && typeof records === 'object')
+              for (const [key, candidate] of Object.entries(records)) {
+                // A removed machine's chat is not read back, whatever wrote it.
+                const value = isForgottenChatKey(key, forgotten) ? null : normalize(candidate)
+                if (value) kept[key] = value
+              }
+            return kept
+          }
+          return {
+            ...current,
+            drafts: bounded(readBack(stored.drafts, normalizeDraft)),
+            sends: boundedSends(readBack(stored.sends, normalizePendingSend)),
+          }
         },
       },
     ),

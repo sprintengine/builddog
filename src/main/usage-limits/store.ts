@@ -327,17 +327,14 @@ export function createUsageLimitsStore(options: { now?: () => number } = {}): Us
     state,
     rateLimit(provider, now = clock()) {
       const entry = entries.get(provider)
-      if (entry?.provided) {
-        const limiting = limitingWindows(entry.provided, now)
-        return limiting.windowId
-          ? { limited: true, resetsAt: limiting.resetsAt, windowId: limiting.windowId }
-          : { limited: false, resetsAt: null, windowId: null }
+      // An extension's reading answers alone, whatever the billing.
+      if (entry && (entry.provided || entry.billing !== 'api')) {
+        const limiting = limitingWindows(entry.provided ?? entry, now)
+        if (limiting.windowId) return { limited: true, ...limiting }
+        const hit = entry.provided ? null : entry.hit
+        if (hit && (hit.resetsAt === null || hit.resetsAt > now))
+          return { limited: true, resetsAt: hit.resetsAt, windowId: null }
       }
-      if (!entry || entry.billing === 'api') return { limited: false, resetsAt: null, windowId: null }
-      const limiting = limitingWindows(entry, now)
-      if (limiting.windowId) return { limited: true, resetsAt: limiting.resetsAt, windowId: limiting.windowId }
-      if (entry.hit && (entry.hit.resetsAt === null || entry.hit.resetsAt > now))
-        return { limited: true, resetsAt: entry.hit.resetsAt, windowId: null }
       return { limited: false, resetsAt: null, windowId: null }
     },
     onChanged(listener) {
@@ -366,19 +363,13 @@ export function createUsageLimitsStore(options: { now?: () => number } = {}): Us
       if (restored) publish()
     },
     persisted(now = clock()) {
-      const out: UsageLimitSnapshot[] = []
       // What an extension gave is not kept: it gives it again as it starts.
-      const reported: UsageLimitSnapshot[] = []
-      for (const provider of USAGE_LIMIT_PROVIDERS) {
+      return USAGE_LIMIT_PROVIDERS.flatMap((provider) => {
         const entry = entries.get(provider)
         const snapshot = entry ? reportedSnapshotOf(provider, entry) : null
-        if (snapshot) reported.push(snapshot)
-      }
-      for (const snapshot of reported) {
-        const windows = snapshot.windows.filter((window) => !usageWindowHasReset(window, now))
-        if (windows.length > 0) out.push({ ...snapshot, windows })
-      }
-      return out
+        const windows = snapshot?.windows.filter((window) => !usageWindowHasReset(window, now)) ?? []
+        return snapshot && windows.length > 0 ? [{ ...snapshot, windows }] : []
+      })
     },
   }
 }

@@ -18,7 +18,7 @@ import { inferConversationToolKind } from '../../shared/conversation/toolKind'
 // hosts the runtime, which a benchmark that drives a built server cannot
 // change without starting it again.
 
-export type MockReplayStep = {
+type MockReplayStep = {
   /** How long to wait after the step before it, at the recorded pace. */
   delayMs: number
   type: ConversationEvent['type']
@@ -30,7 +30,7 @@ export type MockReplayStep = {
   payload?: Record<string, unknown>
 }
 
-export type MockReplayRequest = { name: string; speed: number }
+type MockReplayRequest = { name: string; speed: number }
 
 const REPLAY_COMMAND = /^\/replay\s+(\S+)(?:\s+(\S+))?\s*$/
 

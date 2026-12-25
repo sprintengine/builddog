@@ -6,7 +6,7 @@ import { useThemedStyles } from "../theme/ThemeProvider";
 import { hitTargetMin, radius, type Theme } from "../theme/tokens";
 
 /** The drawn disc, in points. The touch target pads out to the floor around it. */
-export const SEND_BUTTON_SIZE = 36;
+const SEND_BUTTON_SIZE = 36;
 
 /**
  * The composer's send: a small round button in the accent with an up arrow,

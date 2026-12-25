@@ -18,8 +18,6 @@ import { buildNotices, splitNotices, bellCount } from "../features/notices/notic
 import { useNotices } from "../features/notices/NoticesContext";
 import { NoticesScreen } from "../features/notices/NoticesScreen";
 import { AppearanceScreen } from "../features/settings/AppearanceScreen";
-import { DesktopDetailScreen } from "../features/settings/DesktopDetailScreen";
-import { DesktopsScreen } from "../features/settings/DesktopsScreen";
 import { useChats } from "../features/conversations/ChatsContext";
 import { ChooseFolderScreen } from "../features/conversations/ChooseFolderScreen";
 import { ChooseProjectScreen } from "../features/conversations/ChooseProjectScreen";
@@ -72,7 +70,7 @@ import { useTheme } from "../theme/ThemeProvider";
 import { typography } from "../theme/tokens";
 import { copy } from "../../../src/shared/copy";
 import { stackScreenOptions } from "./navigationTheme";
-import { ChatGroupingRoute, PairingRoute, SettingsRoute } from "./routes";
+import { ChatGroupingRoute, DesktopRoute, PairingRoute, SettingsRoute } from "./routes";
 import { SnapshotWatch, useSessionData } from "./SessionDataProvider";
 import type { HomeStackParamList } from "./types";
 
@@ -82,12 +80,6 @@ type ChatParams = { deviceId: string; workspaceId: string; agentId: string };
 const sameChat = (params: Partial<ChatParams> | undefined, chat: ChatParams) =>
   params?.deviceId === chat.deviceId && params.workspaceId === chat.workspaceId && params.agentId === chat.agentId;
 
-/**
- * Back to a chat's own screen, under the screens pushed over it (its
- * subagents, their lists): popped to, so its socket, draft and place are as
- * left. A chat not in the stack below is not opened afresh from here; Back
- * stands in.
- */
 /**
  * What the chat's editor shows, opened over the chat on the phone that sent
  * its latest message (`editorShown.ts`): its files in the file view, else its
@@ -105,6 +97,12 @@ const openEditorShown =
     else navigation.push("ConversationChanges", { ...chat, turnSeq: 0, editorShown: shown.id });
   };
 
+/**
+ * Back to a chat's own screen, under the screens pushed over it (its
+ * subagents, their lists): popped to, so its socket, draft and place are as
+ * left. A chat not in the stack below is not opened afresh from here; Back
+ * stands in.
+ */
 function backToChat(
   navigation: { getState: () => { routes: readonly { name: string; params?: object }[] }; pop: (count: number) => void; goBack: () => void },
   chat: ChatParams,
@@ -163,10 +161,6 @@ function openNewChat(
   else navigation.navigate("NewChat", params);
 }
 
-/**
- * A chat in the top screen's place: a chat link's. Back from it is Back from
- * the screen it replaced.
- */
 /** New's route for a place chosen on the project screen, a folder screen or the new project form. */
 function newChatParams(choice: ProjectChoice): HomeStackParamList["NewChat"] {
   const place = { deviceId: choice.deviceId, desktopName: choice.desktopName, projectName: choice.projectName };
@@ -181,6 +175,20 @@ function newChatParams(choice: ProjectChoice): HomeStackParamList["NewChat"] {
   return { ...place, workspaceId: "", noProject: true };
 }
 
+/** New on a project just made or cloned, in its form's place: Back is Back to the projects, not to a form for one made already. */
+function openMadeProject(
+  navigation: NativeStackNavigationProp<HomeStackParamList>,
+  { deviceId, desktopName, scheduled }: { deviceId: string; desktopName: string; scheduled?: boolean },
+  { name, path }: { name: string; path: string },
+) {
+  const start = { kind: "folder", folder: path, repository: true } as const;
+  openNewChat(
+    navigation,
+    { ...newChatParams({ deviceId, desktopName, projectName: name, start }), ...(scheduled ? { scheduled } : {}) },
+    "replace",
+  );
+}
+
 /** The screens that bring in a place that no list has, for Choose project and for New's project pill. */
 function placeRoutes(navigation: NativeStackNavigationProp<HomeStackParamList>, scheduled: boolean): ProjectPlaceRoutes {
   const kept = scheduled ? { scheduled: true } : {};
@@ -191,6 +199,10 @@ function placeRoutes(navigation: NativeStackNavigationProp<HomeStackParamList>, 
   };
 }
 
+/**
+ * A chat in the top screen's place: a chat link's. Back from it is Back from
+ * the screen it replaced.
+ */
 const inPlaceOfTop = (target: HomeStackParamList["Conversation"]) => (state: NavigationState) => {
   // not-copy: this is a route name that the navigator matches, and no person reads it.
   const routes = routesInPlaceOfTop(state.routes, { name: "Conversation", params: target }, { name: "HomeOverview" });
@@ -212,17 +224,9 @@ export function AppNavigator() {
   const {
     session,
     sessions,
-    activeDeviceId,
     snapshot,
     isRefreshing,
     refreshSnapshot,
-    isFleetRefreshing,
-    refreshFleet,
-    sharedPlaces,
-    forgetPlace,
-    selectSession,
-    removeSession,
-    renameSession,
   } = useSessionData();
   const { chats, openedAt } = useChats();
   const { lastProject, refresh: refreshLastProject } = useLastProject();
@@ -267,6 +271,18 @@ export function AppNavigator() {
       ? (url: string) => navigation.push("PullRequest", { deviceId: chat.deviceId, url })
       : undefined,
   });
+  /** The same for a chat on a screen of its own, which also opens linked chats and extensions' panels. */
+  const chatScreenPushes = (navigation: NativeStackNavigationProp<HomeStackParamList>, chat: ChatParams) => ({
+    ...chatPushes(navigation, chat),
+    onBack: () => navigation.goBack(),
+    // not-copy: this is a route name that the navigator matches, and no person reads it.
+    onPairAgain: () => navigation.navigate("Pairing"),
+    onOpenLinked: ({ environmentId, chatId }: { environmentId: string; chatId: string }) =>
+      // not-copy: this is a route name that the navigator matches, and no person reads it.
+      navigation.push("ChatLink", { environment: environmentId, workspaceId: chatId }),
+    onOpenPanel: ({ extensionId, panelId, title }: { extensionId: string; panelId: string; title: string }) =>
+      navigation.push("SurfacePanel", { ...chat, extensionId, panelId, title }),
+  });
   const residentAt = ({ deviceId, residentId }: { deviceId: string; residentId?: string }) => {
     const snapshot = desktops.find((desktop) => desktop.session.deviceId === deviceId)?.agents.residents ?? null;
     return {
@@ -278,7 +294,7 @@ export function AppNavigator() {
 
   return (
     <HomeStack.Navigator screenOptions={stackScreenOptions(reducedMotion)}>
-      <HomeStack.Screen name="HomeOverview" listeners={{ focus: refreshLastProject }} options={{ headerShown: false }}>
+      <HomeStack.Screen name="HomeOverview" listeners={{ focus: refreshLastProject }}>
         {({ navigation }) => (
           <ConversationsScreen
             noticeCount={bellCount(lanes)}
@@ -303,7 +319,7 @@ export function AppNavigator() {
           />
         )}
       </HomeStack.Screen>
-      <HomeStack.Screen name="StartingChat" options={{ headerShown: false }}>
+      <HomeStack.Screen name="StartingChat">
         {({ navigation, route }) => (
           <StartingChatScreen
             text={route.params.text}
@@ -315,7 +331,7 @@ export function AppNavigator() {
       <HomeStack.Screen
         name="Conversation"
         // A chat that takes its starting screen's place is that screen becoming the chat: it does not slide in.
-        options={({ route }) => ({ headerShown: false, ...(route.params.replacesStarting ? { animation: "none" as const } : {}) })}
+        options={({ route }) => (route.params.replacesStarting ? { animation: "none" } : {})}
       >
         {({ navigation, route }) => {
           const chat = { deviceId: route.params.deviceId, workspaceId: route.params.thread.workspaceId, agentId: route.params.thread.agentId };
@@ -326,35 +342,18 @@ export function AppNavigator() {
               thread={route.params.thread}
               opening={route.params.opening}
               onOpeningTaken={() => navigation.setParams({ opening: undefined })}
-              onBack={() => navigation.goBack()}
-              // not-copy: this is a route name that the navigator matches, and no person reads it.
-              onPairAgain={() => navigation.navigate("Pairing")}
               parent={route.params.parent}
               onOpenParent={
                 route.params.parent
                   ? () => backToChat(navigation, { ...chat, agentId: route.params.parent!.agentId })
                   : undefined
               }
-              onOpenLinked={({ environmentId, chatId }) =>
-                // not-copy: this is a route name that the navigator matches, and no person reads it.
-                navigation.push("ChatLink", { environment: environmentId, workspaceId: chatId })
-              }
-              {...chatPushes(navigation, chat)}
-              onOpenPanel={(panel) =>
-                navigation.push("SurfacePanel", {
-                  deviceId: chat.deviceId,
-                  workspaceId: chat.workspaceId,
-                  agentId: chat.agentId,
-                  extensionId: panel.extensionId,
-                  panelId: panel.panelId,
-                  title: panel.title,
-                })
-              }
+              {...chatScreenPushes(navigation, chat)}
             />
           );
         }}
       </HomeStack.Screen>
-      <HomeStack.Screen name="ConversationAgents" options={{ headerShown: false }}>
+      <HomeStack.Screen name="ConversationAgents">
         {({ navigation, route }) => (
           <ConversationAgentsScreen
             conversation={route.params}
@@ -368,7 +367,7 @@ export function AppNavigator() {
           />
         )}
       </HomeStack.Screen>
-      <HomeStack.Screen name="ConversationAgent" options={{ headerShown: false }}>
+      <HomeStack.Screen name="ConversationAgent">
         {({ navigation, route }) => (
           <ConversationAgentScreen
             conversation={route.params}
@@ -391,7 +390,7 @@ export function AppNavigator() {
           />
         )}
       </HomeStack.Screen>
-      <HomeStack.Screen name="ConversationWorkflow" options={{ headerShown: false }}>
+      <HomeStack.Screen name="ConversationWorkflow">
         {({ navigation, route }) => (
           <ConversationWorkflowScreen
             conversation={route.params}
@@ -401,12 +400,12 @@ export function AppNavigator() {
           />
         )}
       </HomeStack.Screen>
-      <HomeStack.Screen name="ConversationPlan" options={{ headerShown: false }}>
+      <HomeStack.Screen name="ConversationPlan">
         {({ navigation, route }) => (
           <ConversationPlanScreen conversation={route.params} requestId={route.params.requestId} onBack={() => navigation.goBack()} />
         )}
       </HomeStack.Screen>
-      <HomeStack.Screen name="ConversationChanges" options={{ headerShown: false }}>
+      <HomeStack.Screen name="ConversationChanges">
         {({ navigation, route }) => (
           <ConversationChangesScreen
             conversation={route.params}
@@ -417,7 +416,7 @@ export function AppNavigator() {
           />
         )}
       </HomeStack.Screen>
-      <HomeStack.Screen name="ConversationEditorFiles" options={{ headerShown: false }}>
+      <HomeStack.Screen name="ConversationEditorFiles">
         {({ navigation, route }) => (
           <ConversationEditorFilesScreen
             conversation={route.params}
@@ -427,7 +426,7 @@ export function AppNavigator() {
           />
         )}
       </HomeStack.Screen>
-      <HomeStack.Screen name="ConversationFileDiff" options={{ headerShown: false }}>
+      <HomeStack.Screen name="ConversationFileDiff">
         {({ navigation, route }) => (
           <ConversationFileDiffScreen
             conversation={route.params}
@@ -441,7 +440,7 @@ export function AppNavigator() {
           />
         )}
       </HomeStack.Screen>
-      <HomeStack.Screen name="PullRequest" options={{ headerShown: false }}>
+      <HomeStack.Screen name="PullRequest">
         {({ navigation, route }) => (
           <PullRequestScreen
             onBack={() => navigation.goBack()}
@@ -452,7 +451,7 @@ export function AppNavigator() {
           />
         )}
       </HomeStack.Screen>
-      <HomeStack.Screen name="PullRequestFile" options={{ headerShown: false }}>
+      <HomeStack.Screen name="PullRequestFile">
         {({ navigation, route }) => (
           <PullRequestFileScreen
             key={route.params.path}
@@ -463,41 +462,16 @@ export function AppNavigator() {
           />
         )}
       </HomeStack.Screen>
-      <HomeStack.Screen name="ConversationLink" options={{ headerShown: false }}>
+      <HomeStack.Screen name="ConversationLink">
         {({ navigation, route }) => (
           <ConversationLinkScreen
             key={JSON.stringify([route.params.deviceId, route.params.workspaceId, route.params.agentId])}
             target={route.params}
-            onBack={() => navigation.goBack()}
-            // not-copy: this is a route name that the navigator matches, and no person reads it.
-            onPairAgain={() => navigation.navigate("Pairing")}
-            onOpenAgents={() => navigation.push("ConversationAgents", route.params)}
-            onOpenAgent={(laneId, item) => navigation.push("ConversationAgent", { ...route.params, laneId, item })}
-            onOpenSubagent={({ thread, parent }) =>
-              // not-copy: this is a route name that the navigator matches, and no person reads it.
-              navigation.push("Conversation", { deviceId: route.params.deviceId, thread, parent })
-            }
-            onOpenPlan={(requestId) => navigation.push("ConversationPlan", { ...route.params, requestId })}
-            onOpenChanges={(turnSeq) => navigation.push("ConversationChanges", { ...route.params, turnSeq })}
-            onOpenEditorShown={openEditorShown(navigation, route.params)}
-            onOpenFile={(file) => navigation.push("ConversationEditorFiles", { ...route.params, files: [file], linked: true })}
-            onOpenChat={({ workspaceId, agentId }) =>
-              navigation.push("ConversationLink", { deviceId: route.params.deviceId, workspaceId, agentId })
-            }
-            onOpenPanel={(panel) =>
-              navigation.push("SurfacePanel", {
-                deviceId: route.params.deviceId,
-                workspaceId: route.params.workspaceId,
-                agentId: route.params.agentId,
-                extensionId: panel.extensionId,
-                panelId: panel.panelId,
-                title: panel.title,
-              })
-            }
+            {...chatScreenPushes(navigation, route.params)}
           />
         )}
       </HomeStack.Screen>
-      <HomeStack.Screen name="ChatLink" options={{ headerShown: false }}>
+      <HomeStack.Screen name="ChatLink">
         {({ navigation, route }) => (
           <ChatLinkScreen
             key={JSON.stringify([route.params.environment ?? null, route.params.workspaceId, route.params.agent ?? null])}
@@ -572,18 +546,7 @@ export function AppNavigator() {
                 ...(route.params.scheduled ? { scheduled: true } : {}),
               })
             }
-            onCreated={(project) => {
-              // New takes the form's place: Back from it is Back to the projects, not to a form for one made already.
-              openNewChat(navigation, {
-                ...newChatParams({
-                  deviceId: route.params.deviceId,
-                  desktopName: route.params.desktopName,
-                  projectName: project.name,
-                  start: { kind: "folder", folder: project.path, repository: true },
-                }),
-                ...(route.params.scheduled ? { scheduled: true } : {}),
-              }, "replace");
-            }}
+            onCreated={(project) => openMadeProject(navigation, route.params, project)}
             {...(route.params.parentDir ? { parentDir: route.params.parentDir } : {})}
           />
         )}
@@ -594,18 +557,7 @@ export function AppNavigator() {
             desktopName={route.params.desktopName}
             deviceId={route.params.deviceId}
             onBack={() => navigation.goBack()}
-            onCloned={(clone) => {
-              // New takes the form's place, as after New project: Back from it is Back to the projects.
-              openNewChat(navigation, {
-                ...newChatParams({
-                  deviceId: route.params.deviceId,
-                  desktopName: route.params.desktopName,
-                  projectName: clone.name,
-                  start: { kind: "folder", folder: clone.path, repository: true },
-                }),
-                ...(route.params.scheduled ? { scheduled: true } : {}),
-              }, "replace");
-            }}
+            onCloned={(clone) => openMadeProject(navigation, route.params, clone)}
           />
         )}
       </HomeStack.Screen>
@@ -664,7 +616,7 @@ export function AppNavigator() {
           />
         )}
       </HomeStack.Screen>
-      <HomeStack.Screen name="Residents" options={{ headerShown: false }}>
+      <HomeStack.Screen name="Residents">
         {({ navigation }) => (
           <ResidentsScreen
             session={session}
@@ -677,7 +629,7 @@ export function AppNavigator() {
           />
         )}
       </HomeStack.Screen>
-      <HomeStack.Screen name="Resident" options={{ headerShown: false }}>
+      <HomeStack.Screen name="Resident">
         {({ navigation, route }) => {
           const { resident, snapshot } = residentAt(route.params);
           return (
@@ -698,7 +650,7 @@ export function AppNavigator() {
           );
         }}
       </HomeStack.Screen>
-      <HomeStack.Screen name="ResidentMaker" options={{ headerShown: false }}>
+      <HomeStack.Screen name="ResidentMaker">
         {({ navigation, route }) => {
           const { resident, session: desktop } = residentAt(route.params);
           // Deleted elsewhere while it was being changed: the form must not make a second one.
@@ -723,7 +675,7 @@ export function AppNavigator() {
           );
         }}
       </HomeStack.Screen>
-      <HomeStack.Screen name="ResidentRoutines" options={{ headerShown: false }}>
+      <HomeStack.Screen name="ResidentRoutines">
         {({ navigation, route }) => {
           const { resident, session: desktop, snapshot } = residentAt(route.params);
           return (
@@ -739,7 +691,7 @@ export function AppNavigator() {
           );
         }}
       </HomeStack.Screen>
-      <HomeStack.Screen name="ResidentRoutine" options={{ headerShown: false }}>
+      <HomeStack.Screen name="ResidentRoutine">
         {({ navigation, route }) => {
           const { session: desktop, snapshot } = residentAt(route.params);
           const editing = snapshot?.routines.find((routine) => routine.id === route.params.routineId);
@@ -756,7 +708,7 @@ export function AppNavigator() {
         }}
       </HomeStack.Screen>
       {/* A drag from the edge scrolls the page, so it does not also leave the screen. */}
-      <HomeStack.Screen name="ResidentBrowser" options={{ headerShown: false, gestureEnabled: false }}>
+      <HomeStack.Screen name="ResidentBrowser" options={{ gestureEnabled: false }}>
         {({ navigation, route }) => {
           const { resident } = residentAt(route.params);
           const session = chatSessionOf(sessions, route.params.chatDeviceId);
@@ -783,7 +735,6 @@ export function AppNavigator() {
               "residentId" in target ? navigation.navigate("Resident", target) : navigation.navigate("Conversation", target)
             }
             residents={residents}
-            onPruneRead={notices.prune}
             openedAt={openedAt}
             readIds={notices.readIds}
             chats={chats}
@@ -808,7 +759,7 @@ export function AppNavigator() {
           />
         )}
       </HomeStack.Screen>
-      <HomeStack.Screen name="SurfacePanel" options={{ headerShown: false }}>
+      <HomeStack.Screen name="SurfacePanel">
         {({ navigation, route }) => (
           <SurfacePanelScreen
             {...route.params}
@@ -817,7 +768,7 @@ export function AppNavigator() {
           />
         )}
       </HomeStack.Screen>
-      <HomeStack.Screen name="Door" options={{ headerShown: false }}>
+      <HomeStack.Screen name="Door">
         {({ navigation, route }) => (
           <DoorScreen
             {...route.params}
@@ -830,7 +781,7 @@ export function AppNavigator() {
           />
         )}
       </HomeStack.Screen>
-      <HomeStack.Screen name="Scheduled" options={{ headerShown: false }}>
+      <HomeStack.Screen name="Scheduled">
         {({ navigation }) => (
           <ScheduledAgentsScreen
             onBack={() => navigation.goBack()}
@@ -840,41 +791,16 @@ export function AppNavigator() {
         )}
       </HomeStack.Screen>
       <HomeStack.Screen name="Desktop">
-        {({ navigation, route }) =>
-          route.params.deviceId ? (
-            <>
-              {/* Its revoke button is offered when the snapshot's commands say so. */}
-              <SnapshotWatch />
-              <DesktopDetailScreen
-                isActive={route.params.deviceId === activeDeviceId}
-                onBack={() => navigation.goBack()}
-                onForget={() => {
-                  removeSession(route.params.deviceId);
-                  navigation.goBack();
-                }}
-                onRename={(name) => renameSession(route.params.deviceId, name)}
-                onSelect={() => selectSession(route.params.deviceId)}
-                // not-copy: this is a route name that the navigator matches, and no person reads it.
-                onStartPairing={() => navigation.navigate("Pairing")}
-                session={sessions.find((candidate) => candidate.deviceId === route.params.deviceId) ?? null}
-              />
-            </>
-          ) : (
-            <DesktopsScreen
-              activeDeviceId={activeDeviceId}
-              isFleetRefreshing={isFleetRefreshing}
-              onBack={() => navigation.goBack()}
-              // not-copy: this is a route name that the navigator matches, and no person reads it.
-              onOpenDesktop={(deviceId) => navigation.push("Desktop", { deviceId })}
-              onRefreshFleet={refreshFleet}
-              // not-copy: this is a route name that the navigator matches, and no person reads it.
-              onStartPairing={() => navigation.navigate("Pairing")}
-              sessions={sessions}
-              sharedPlaces={sharedPlaces}
-              onForgetPlace={forgetPlace}
-            />
-          )
-        }
+        {({ navigation, route }) => (
+          <DesktopRoute
+            deviceId={route.params.deviceId}
+            onBack={() => navigation.goBack()}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
+            onOpenDesktop={(deviceId) => navigation.push("Desktop", { deviceId })}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
+            onStartPairing={() => navigation.navigate("Pairing")}
+          />
+        )}
       </HomeStack.Screen>
       <HomeStack.Screen name="Web">
         {({ navigation }) => (
@@ -883,7 +809,7 @@ export function AppNavigator() {
             <WebTargetsScreen
               isRefreshing={isRefreshing}
               onBack={() => navigation.goBack()}
-              onOpen={(target) => void openWebTarget(target)}
+              onOpen={openWebTarget}
               onRefresh={refreshSnapshot}
               targets={readWebTargets(snapshot)}
             />

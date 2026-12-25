@@ -1,9 +1,9 @@
+import { type Commanded, commandedBy, id, NAMES_COMMAND, record } from './checks.js'
 import {
   studioNoParams,
   studioParams,
-  studioParamsRefused,
+  studioParamsRefused as refuse,
   type StudioMethodTable,
-  type StudioParamsRefusal,
   type StudioParsed,
 } from './contract.js'
 import type { McpClientTarget, McpSettings, McpTransport } from './agents.js'
@@ -340,8 +340,6 @@ export type BuiltinSkillStatus =
 
 // ── Methods ─────────────────────────────────────────────────────────────────
 
-type Commanded<T> = { commandId: string } & T
-
 /**
  * A project's knowledge folder: the workspace's folder and the folder's path
  * inside it. A folder, held to the ones Studio knows for a client that is not
@@ -419,17 +417,6 @@ export type StudioAgentSetupMethod = keyof StudioAgentSetupMethodMap
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-type Refusal = StudioParamsRefusal
-const refuse = (message: string): Refusal => studioParamsRefused(message)
-
-const COMMAND_ID = '"commandId" names this command: a string of 1 to 200 characters.'
-
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
 function folder(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 4096 && !value.includes('\0')
 }
@@ -440,15 +427,7 @@ function ids(value: unknown, max = 500): value is string[] {
   return Array.isArray(value) && value.length <= max && value.every(id)
 }
 
-function commanded<P>(
-  read: (value: Record<string, unknown>) => StudioParsed<P>,
-): (value: Record<string, unknown>) => StudioParsed<Commanded<P>> {
-  return (value) => {
-    if (!id(value.commandId)) return refuse(COMMAND_ID)
-    const parsed = read(value)
-    return parsed.ok ? studioParams({ commandId: value.commandId, ...parsed.params }) : parsed
-  }
-}
+const commanded = commandedBy(id, NAMES_COMMAND)
 
 function knowledgeRoot(value: Record<string, unknown>): StudioParsed<KnowledgeRootParams> {
   if (value.workspaceFolder !== null && !folder(value.workspaceFolder))

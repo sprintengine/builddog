@@ -4,6 +4,7 @@
 // `error.code`, never on the words; the codes and exit codes below are kept.
 
 import { writeSync } from 'node:fs'
+import { errorMessage } from './values.js'
 
 /** Every code an authoring command fails with. */
 export const CLI_ERROR_CODES = [
@@ -130,10 +131,7 @@ function writeAll(fd: number, text: string): void {
 
 export function createOutput(json: boolean): Output {
   const fail = (error: unknown): never => {
-    const failure =
-      error instanceof CliError
-        ? error
-        : new CliError('unavailable', error instanceof Error ? error.message : String(error))
+    const failure = error instanceof CliError ? error : new CliError('unavailable', errorMessage(error))
     if (json) {
       writeAll(
         1,

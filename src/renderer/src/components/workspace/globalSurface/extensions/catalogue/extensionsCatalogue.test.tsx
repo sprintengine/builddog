@@ -1158,6 +1158,109 @@ test('extensionsCatalogue', async () => {
       await closeDialog()
     })
 
+    // ── What a person does to a source, a skill or a plugin shows where they did it ──
+
+    const buttonNamed = (name: string, within: ParentNode = dom.window.document): HTMLElement => {
+      const found = [...within.querySelectorAll<HTMLElement>('button')].find(
+        (candidate) => candidate.textContent?.trim() === name,
+      )
+      assert.ok(found, `there is a "${name}" button`)
+      return found
+    }
+    const press = async (target: HTMLElement): Promise<void> => {
+      await act(async () => target.click())
+      await settle()
+    }
+    const openSkill = async (skillId: string): Promise<void> => {
+      await act(async () => dispatchExtensionsSurfaceTarget({ view: 'skills', sourceId: ACME_SOURCE.id, skillId }))
+      await settle()
+    }
+
+    await run('a failed install says why in the skill’s own page, and Remove never reads as removing', async () => {
+      api.workspaceSkillsList = async () => ({ ok: true, skills: [{ id: 'skill-0', installState: 'installed' }] })
+      let answer: (value: unknown) => void = () => {}
+      api.skillsInstall = () => new Promise((resolve) => (answer = resolve))
+      await openView('plugins')
+      await act(async () => root.render(React.createElement(ExtensionsGlobalSurface, { key: 'installed-skill' })))
+      await settle()
+      await openSkill('skills/engineering/skill-0')
+      await press(buttonNamed('Reinstall', dialog()!))
+      assert.ok(buttonNamed('Installing…', dialog()!))
+      assert.ok(buttonNamed('Remove', dialog()!), 'an install in progress is not a removal')
+      await act(async () => answer({ ok: false, message: 'The disk is full.' }))
+      await settle()
+      assert.ok(dialog()?.textContent?.includes('The disk is full.'), 'the list’s notice is behind the page')
+      await closeDialog()
+      delete api.skillsInstall
+    })
+
+    await run('a removed skill is reported on the source it was opened from, and not as a warning', async () => {
+      api.skillsUninstall = async () => ({ ok: true })
+      await openSkill('skills/engineering/skill-0')
+      await press(buttonNamed('Remove', dialog()!))
+      await closeDialog()
+      assert.ok(text().includes('skill-0 removed.'))
+      await press(tabNamed('acme/hub')!)
+      assert.equal(text().includes('skill-0 removed.'), false, 'another source’s tab does not carry it')
+      delete api.skillsUninstall
+      api.workspaceSkillsList = async () => ({ ok: true, skills: [] })
+    })
+
+    await run('a repository added again shows the scan it just got, not the one it had', async () => {
+      const again = { ...ACME_SCAN.skills[0], id: 'skills/engineering/brand-new', name: 'brand-new' }
+      api.skillsAddSource = async () => ({
+        ok: true,
+        source: ACME_SOURCE,
+        scan: { ...ACME_SCAN, skills: [again] },
+      })
+      await press(tabNamed('acme/skills')!)
+      assert.equal(text().includes('brand-new'), false)
+      await press(container.querySelector('button[aria-label="Add source"]') as HTMLElement)
+      await press(buttonNamed('Add skill source from GitHub…'))
+      const field = dialog()?.querySelector('input') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')?.set?.call(field, 'acme/skills')
+        field.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+      })
+      await press(buttonNamed('Add', dialog()!))
+      await press(buttonNamed('Done', dialog()!))
+      assert.ok(text().includes('brand-new'), 'the tab lists what the add found')
+      delete api.skillsAddSource
+    })
+
+    await run('a plugin its marketplace renamed opens as the installed one its row says it is', async () => {
+      useWorkspaceStore.setState(
+        windowViewsOf([
+          { id: 'w-door', name: 'door', mode: 'standard', folderPath: '/tmp/door', agents: {}, createdAt: 1 },
+        ]),
+      )
+      api.skillsListInstalledPlugins = async () => ({
+        ok: true,
+        plugins: [
+          {
+            workspaceRoot: '/tmp/door',
+            sourceId: HUB_SOURCE.id,
+            pluginId: 'old-one',
+            pluginName: 'old-one',
+            marketplaceName: 'acme-hub',
+            claudePluginKey: 'old-one@acme-hub',
+            skillDirNames: [],
+            mcpServerIds: [],
+            commitSha: 'a'.repeat(40),
+            installedAt: '2026-09-06T09:00:00.000Z',
+          },
+        ],
+      })
+      HUB_SCAN.pluginRenames = { 'old-one': 'read-one' }
+      await act(async () => root.render(React.createElement(ExtensionsGlobalSurface, { key: 'renamed-plugin' })))
+      await act(async () =>
+        dispatchExtensionsSurfaceTarget({ view: 'plugins', sourceId: HUB_SOURCE.id, pluginId: 'read-one' }),
+      )
+      await settle()
+      assert.ok(buttonNamed('Remove plugin', dialog()!), 'it can be removed')
+      await closeDialog()
+    })
+
     await act(async () => {
       root.unmount()
     })
@@ -1240,10 +1343,5 @@ test('extensionsCatalogue', async () => {
     console.log('extensions catalogue: ok')
   }
 
-  const suiteRun = main().catch((error) => {
-    console.error(error)
-    process.exitCode = 1
-  })
-
-  await suiteRun
+  await main()
 })

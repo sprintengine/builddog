@@ -37,15 +37,6 @@ import { copy } from '../copy'
 
 export type ModuleEventEnvelope = StudioModuleEvent
 
-/** Whether a value read off the stream is a module event: the kernel's stamp, then a topic. */
-export function isModuleEvent(value: unknown): value is ModuleEventEnvelope {
-  if (!value || typeof value !== 'object') return false
-  const event = value as Partial<ModuleEventEnvelope>
-  return (
-    typeof event.sourceModuleId === 'string' && typeof event.topic === 'string' && typeof event.emittedAt === 'number'
-  )
-}
-
 /**
  * Why a payload cannot cross the protocol, or null when it can: a JSON value
  * through and through. Read before the emit is delivered, so the module hears

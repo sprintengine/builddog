@@ -175,12 +175,11 @@ async function sameFile(
   return opened
 }
 
-async function openChecked(
+/** Where a path that must exist is: its real path, inside the workspace and outside every forbidden folder. */
+async function existingPath(
   scope: ExtensionFilesScope,
   path: unknown,
-  flags: number,
-  writing = false,
-): Promise<{ handle: FileHandle; shown: string; stats: Stats }> {
+): Promise<{ real: string; shown: string; root: string; forbidden: string[] }> {
   const parts = partsOf(path)
   const shown = parts.join('/')
   const { root, forbidden } = await realRoot(scope)
@@ -196,6 +195,16 @@ async function openChecked(
     )
   }
   contained(real, root, forbidden, shown)
+  return { real, shown, root, forbidden }
+}
+
+async function openChecked(
+  scope: ExtensionFilesScope,
+  path: unknown,
+  flags: number,
+  writing = false,
+): Promise<{ handle: FileHandle; shown: string; stats: Stats }> {
+  const { real, shown, root, forbidden } = await existingPath(scope, path)
   if (writing && inGitFolder(root, real))
     throw new ExtensionFileRefusal('not_permitted', copy.main.moduleHost.extensionFiles.isInAGitFolder(shown))
   let checked: Stats
@@ -260,21 +269,7 @@ export async function statExtensionFile(
   scope: ExtensionFilesScope,
   path: unknown,
 ): Promise<{ type: 'file' | 'directory' | 'other'; size: number; modifiedAt: number }> {
-  const parts = partsOf(path)
-  const shown = parts.join('/')
-  const { root, forbidden } = await realRoot(scope)
-  let real: string
-  try {
-    real = await realpath(join(root, ...parts))
-  } catch (error) {
-    throw new ExtensionFileRefusal(
-      missing(error) ? 'missing' : 'action_failed',
-      missing(error)
-        ? copy.main.moduleHost.extensionFiles.doesNotExist(shown)
-        : copy.main.moduleHost.extensionFiles.cannotBeRead(shown),
-    )
-  }
-  contained(real, root, forbidden, shown)
+  const { real } = await existingPath(scope, path)
   const stats = await lstat(real)
   return {
     type: stats.isFile() ? 'file' : stats.isDirectory() ? 'directory' : 'other',

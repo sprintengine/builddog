@@ -173,13 +173,15 @@ export function SurfaceTree({ tree, revision, pendingEdits, run, inert, locale, 
   }, [tree, revision, gestures]);
   // Positions are measured after every commit, and on a timer while waits run,
   // so a sibling that grew above a control is seen even when nothing else drew.
+  // Under another screen nothing can be tapped, so nothing is timed there.
   useEffect(() => {
     gestures.geometry.sample(gestures.clock());
   });
   useEffect(() => {
+    if (!sheets) return;
     const timer = setInterval(() => gestures.geometry.sample(gestures.clock()), COMPONENT_SETTLE_MS / 5);
     return () => clearInterval(timer);
-  }, [gestures]);
+  }, [gestures, sheets]);
 
   const value = useMemo<PanelViewValue>(
     () => ({

@@ -160,6 +160,24 @@ test('adding: the hosts of the SSH config are listed under the field with where 
   expect(useToastStore.getState().toasts.at(-1)?.title).toBe('Added build-box. Connecting to it now.')
 })
 
+test('a host still listed after the next letter shows where it goes, though its answer came late', async () => {
+  const answers: Array<() => void> = []
+  const late = {
+    ...api,
+    sshEnvironmentSuggestions: async () => ['build-box', 'db-box'],
+    sshEnvironmentResolve: async (host: string) => {
+      await new Promise<void>((resolve) => answers.push(resolve))
+      return api.sshEnvironmentResolve(host)
+    },
+  }
+  await render(<AddSshMachineDialog api={late as never} open onClose={() => undefined} />)
+  await type(field('SSH host or alias'), 'b')
+  await type(field('SSH host or alias'), 'bu')
+  answers.forEach((answer) => answer())
+  await flush()
+  expect(document.querySelector('[role="option"]')?.textContent).toBe('build-boxdev@192.0.2.10:2222 via bastion')
+})
+
 test('adding a host with a user name and a port, and the arrow keys pick from the list', async () => {
   await render(<AddSshMachineDialog api={api as never} open onClose={() => undefined} />)
   const host = field('SSH host or alias')

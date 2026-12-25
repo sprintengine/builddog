@@ -3,9 +3,6 @@ import {
   type ConversationImportInput,
   type ConversationImportResult,
   type ConversationImportScanResult,
-  type StudioMethod,
-  type StudioMethodParams,
-  type StudioMethodResult,
   type StudioPushTopic,
   type StudioTopicPayload,
   type UsageLimitResumeState,
@@ -15,8 +12,9 @@ import {
   type UsageReportResult,
 } from '../../../../packages/studio-protocol/src/public'
 import { followWindowStudioPush, rereadOnReopen } from './windowStudioPush'
-import { windowStudioClient } from './windowStudioClient'
+import { windowStudioAsk } from './windowStudioAsk'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // The window's way to what its Studio keeps beside its chats: the Studio
 // protocol's `usageLimits.*`, `usageLimitResumes.*`, `usage.report` and `conversationImport.*`, over the window's own
@@ -42,22 +40,7 @@ export type ChatStoresApi = {
   importConversations(input: ConversationImportInput): Promise<ConversationImportResult>
 }
 
-const UNSERVED = copy.studio.chatStores.thisCopyOfBuildDogDoes
-
-function randomId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
-
-function words(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
-async function call<M extends StudioMethod>(method: M, params: StudioMethodParams<M>): Promise<StudioMethodResult<M>> {
-  const client = await windowStudioClient()
-  if (!client.supports(STUDIO_CHAT_STORES_CAPABILITY)) throw new Error(UNSERVED)
-  return client.request(method, params)
-}
+const { call, act } = windowStudioAsk(STUDIO_CHAT_STORES_CAPABILITY, copy.studio.chatStores.thisCopyOfBuildDogDoes)
 
 /** A topic's pushes, and its state read again whenever the window's connection opens again. */
 function followState<T extends StudioPushTopic>(
@@ -80,9 +63,8 @@ export const chatStoresApi: ChatStoresApi = {
   usageLimitResumes: () => call('usageLimitResumes.get', {}),
   updateUsageLimitResume: (update) =>
     update.kind === 'auto'
-      ? call('usageLimitResumes.setAuto', { commandId: randomId(), enabled: update.enabled })
-      : call('usageLimitResumes.update', {
-          commandId: randomId(),
+      ? act('usageLimitResumes.setAuto', { enabled: update.enabled })
+      : act('usageLimitResumes.update', {
           workspaceId: update.workspaceId,
           agentId: update.agentId,
           action: update.kind,
@@ -93,21 +75,21 @@ export const chatStoresApi: ChatStoresApi = {
     try {
       return await call('usage.report', request)
     } catch (error) {
-      return { ok: false, message: words(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   },
   scanImportableConversations: async () => {
     try {
       return await call('conversationImport.scan', {})
     } catch (error) {
-      return { ok: false, message: words(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   },
   importConversations: async (input) => {
     try {
-      return await call('conversationImport.import', { commandId: randomId(), sessions: input.sessions })
+      return await act('conversationImport.import', { sessions: input.sessions })
     } catch (error) {
-      return { ok: false, message: words(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   },
 }

@@ -110,8 +110,6 @@ export type GitRepoReaderOptions = {
   networkTimeoutMs?: number
   /** Per-command timeout for a command that only touches the clone, ms; default 15_000. */
   localTimeoutMs?: number
-  /** @deprecated Sets both timeouts. Prefer `networkTimeoutMs` / `localTimeoutMs`. */
-  timeoutMs?: number
   /** Injected in tests: runs `git` with these args in this cwd and returns stdout. */
   runGit?: RunGit
   /**
@@ -349,16 +347,6 @@ function startGit(file: string, args: string[], env: NodeJS.ProcessEnv, options:
       })
     })
   })
-}
-
-/** True when a `git` the app can run is on PATH. The transport choice hangs on this. */
-export async function isGitAvailable(runGit: RunGit = defaultRunGit): Promise<boolean> {
-  try {
-    await runGit(['--version'], { timeoutMs: LOCAL_TIMEOUT_MS })
-    return true
-  } catch {
-    return false
-  }
 }
 
 // A host that is refusing us for a minute — a 429, a 5xx, GitHub's secondary
@@ -635,8 +623,8 @@ export function createGitRepoReader(options: GitRepoReaderOptions): SkillRepoRea
   const runGit = options.runGit ?? defaultRunGit
   const network = createSemaphore(Math.max(1, options.concurrency ?? DEFAULT_CONCURRENCY))
   const withRepoLock = createRepoLocks()
-  const networkTimeoutMs = options.networkTimeoutMs ?? options.timeoutMs ?? NETWORK_TIMEOUT_MS
-  const localTimeoutMs = options.localTimeoutMs ?? options.timeoutMs ?? LOCAL_TIMEOUT_MS
+  const networkTimeoutMs = options.networkTimeoutMs ?? NETWORK_TIMEOUT_MS
+  const localTimeoutMs = options.localTimeoutMs ?? LOCAL_TIMEOUT_MS
   // A commit is immutable, so both of these are correct for as long as the clone
   // holding it is: the listing never changes, and a commit already in the clone
   // never leaves it — unless the directory itself goes, which `ensureClone`

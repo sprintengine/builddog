@@ -1,6 +1,6 @@
 import { removeTestFolder, testDatabaseAt } from '../../../tests/studio-database'
 import { createMcpHttpRoutes } from './mcp-http-routes'
-import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { request as httpRequest, type IncomingHttpHeaders } from 'node:http'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -466,4 +466,33 @@ test('an owner browser uploads a dropped file and is answered its path; nobody e
   const reader = sessions.issue({ route: 'loopback', owner: false })
   if (!reader.ok) throw new Error('not paired')
   expect((await upload({ Cookie: `${sessions.cookieName}=${reader.secret}`, Origin: own() })).status).toBe(403)
+})
+
+// A process's open files can be read back only from `/proc`.
+test.skipIf(process.platform !== 'linux')('a download that the browser gives up on closes its file', async () => {
+  const file = join(dir, 'web', 'assets', 'big-abc123.js')
+  writeFileSync(file, Buffer.alloc(32 * 1024 * 1024))
+  const heldOpen = () =>
+    readdirSync('/proc/self/fd').filter((fd) => {
+      try {
+        return readlinkSync(`/proc/self/fd/${fd}`).endsWith('/big-abc123.js')
+      } catch {
+        return false
+      }
+    }).length
+  await new Promise<void>((resolve, reject) => {
+    const asked = httpRequest(
+      { host: '127.0.0.1', port, path: '/assets/big-abc123.js', headers: { host: `127.0.0.1:${port}` } },
+      (response) => {
+        response.once('data', () => {
+          expect(heldOpen()).toBe(1)
+          response.destroy()
+          resolve()
+        })
+      },
+    )
+    asked.on('error', reject)
+    asked.end()
+  })
+  await expect.poll(heldOpen).toBe(0)
 })

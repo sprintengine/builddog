@@ -7,6 +7,7 @@ import {
 import type { McpToolRegistration } from '../shared/modules/mcp-tools'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 import { offerGatewayTools } from './automation/offer-gateway-tools'
+import { errorMessage } from '../shared/errors'
 
 // The desktop's shell as a client of its own server: it offers the toolsets
 // only a screen can serve (the browser pane, the editor, tours and previews)
@@ -73,9 +74,7 @@ export function createDesktopShellTools(options: {
     try {
       offered.set(toolset.name, await offerGatewayTools(connected, toolset.name, toolset.registrations))
     } catch (error) {
-      options.log?.(
-        `The desktop could not offer its ${toolset.name} tools: ${error instanceof Error ? error.message : String(error)}`,
-      )
+      options.log?.(`The desktop could not offer its ${toolset.name} tools: ${errorMessage(error)}`)
     }
   }
 
@@ -95,9 +94,7 @@ export function createDesktopShellTools(options: {
       else if (!wanted && current) {
         offered.delete(toolset.name)
         await current.withdraw().catch((error: unknown) => {
-          options.log?.(
-            `The desktop could not withdraw its ${toolset.name} tools: ${error instanceof Error ? error.message : String(error)}`,
-          )
+          options.log?.(`The desktop could not withdraw its ${toolset.name} tools: ${errorMessage(error)}`)
         })
       }
     }
@@ -109,7 +106,7 @@ export function createDesktopShellTools(options: {
     try {
       client.tools.focus(options.focus.current())
     } catch (error) {
-      options.log?.(`The desktop's focus hint was not sent: ${error instanceof Error ? error.message : String(error)}`)
+      options.log?.(`The desktop's focus hint was not sent: ${errorMessage(error)}`)
     }
   }
 
@@ -157,9 +154,7 @@ export function createDesktopShellTools(options: {
       } catch (error) {
         // Said once: a server still starting is expected, not news each time.
         if (!reported)
-          options.log?.(
-            `The desktop's tools client did not connect yet, and keeps trying: ${error instanceof Error ? error.message : String(error)}`,
-          )
+          options.log?.(`The desktop's tools client did not connect yet, and keeps trying: ${errorMessage(error)}`)
         reported = true
       }
       await new Promise<void>((resolve) => {

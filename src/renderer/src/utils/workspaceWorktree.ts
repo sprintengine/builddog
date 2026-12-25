@@ -205,16 +205,6 @@ export function worktreeIdFromPath(pathValue: string, leaseId?: string | null): 
   return leaseId ? `${id}-${leaseId.slice(0, 8)}` : id
 }
 
-/** Branch a connector chat's worktree is created on: `connector/<id>-<uid>`. */
-export function connectorWorktreeBranch(connectorId: string, uid: string): string {
-  return `connector/${connectorId}-${uid}`
-}
-
-/** Directory name (under the worktree container) for a connector chat worktree. */
-export function connectorWorktreeSlug(connectorId: string, uid: string): string {
-  return `${connectorId}-${uid}`
-}
-
 /**
  * Wrap a single connector MCP server as a spawn-scoped McpSettings: sync ON (the
  * spawn writes the worktree .mcp.json from it) and exactly that one server — this

@@ -303,3 +303,32 @@ test('a turn’s card opened over Uncommitted lands on its file once the turn’
   await draw(sourceOf([a, b], false), b.path)
   expect(editor()?.dataset.modified).toBe('b.ts\n')
 })
+
+test('a file asked for again is shown again after the person has stepped to another', async () => {
+  const draw = (revealKey: string) =>
+    act(async () => {
+      root!.render(
+        <ConfirmDialogProvider>
+          <DiffSourceViewer
+            source={source}
+            focusPath={SETTINGS.path}
+            focusKind={null}
+            revealKey={revealKey}
+            workspaceId={WS}
+            variant="pane"
+          />
+        </ConfirmDialogProvider>,
+      )
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+  const source = plainSource()
+  await render(source)
+  await draw('ask-1')
+  await act(async () => {
+    ;(labelled(labels.nextFileName) as HTMLButtonElement).click()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  expect(editor()?.dataset.modified).toBe('echo done\n')
+  await draw('ask-2')
+  expect(editor()?.dataset.modified).toBe('{ "a": 2 }\n')
+})

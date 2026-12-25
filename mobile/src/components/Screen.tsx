@@ -1,39 +1,19 @@
-import { useContext, type ReactNode, type RefObject } from "react";
+import { type ReactNode, type RefObject } from "react";
 import { RefreshControl, ScrollView, StyleSheet } from "react-native";
-import { BottomTabBarHeightContext } from "@react-navigation/bottom-tabs";
 
 import { useTheme, useThemedStyles } from "../theme/ThemeProvider";
 import { space, type Theme } from "../theme/tokens";
 import { KeyboardRoom, useFootInset } from "./KeyboardRoom";
 import { Painting } from "./Painting";
 import { PopoutHost } from "./Popout";
-import { ScreenHeader, type ScreenGround } from "./ScreenHeader";
-import { StaleSnapshotBanner } from "./StaleSnapshotBanner";
+import { ScreenHeader, type ScreenHeaderProps } from "./ScreenHeader";
 
-interface ScreenChromeProps {
-  title?: string;
-  eyebrow?: string;
-  count?: number;
-  onBack?: () => void;
-  backLabel?: string;
-  trailing?: ReactNode;
-  monogram?: boolean;
-  subtitle?: ReactNode;
-  titleScale?: "nav" | "large";
-  flush?: boolean;
-  /**
-   * `agent` for the conversation: its ground, header included. A painting's
-   * name (`PaintingKind`) stands the screen on that painting in the BuildDog
-   * themes, header included, and on the page in Dark and Light.
-   */
-  ground?: ScreenGround;
+interface ScreenChromeProps extends ScreenHeaderProps {
   /**
    * A picture of the screen's own, in the place of the theme's painting and in
    * every theme: an agent's, behind its chat. Words on it go on something raised.
    */
   backdrop?: ReactNode;
-  /** Over the top bar's row: a search grown from a trailing button. */
-  overlay?: ReactNode;
 }
 
 interface ScreenProps extends ScreenChromeProps {
@@ -77,17 +57,12 @@ export function Screen({ onRefresh, refreshing = false, scroller, onScrolled, ch
  * Fixed header, caller-owned body. The body is expected to be the scroll
  * container (a `FlatList`/`SectionList`), which is what keeps the header pinned
  * while the list scrolls under it, exactly as the mockups draw it.
- *
- * `staleMessage` is for the one case a list cannot state itself: rows are on
- * screen, so the list's own error empty-state never renders, but the read that
- * would have refreshed them failed. Pass it only when there are rows to be stale.
  */
 export function ScreenFrame({
   children,
-  staleMessage,
   backdrop,
   ...chrome
-}: ScreenChromeProps & { staleMessage?: string | null; children: ReactNode }) {
+}: ScreenChromeProps & { children: ReactNode }) {
   const styles = useThemedStyles(createStyles);
 
   return (
@@ -95,7 +70,6 @@ export function ScreenFrame({
       {backdrop ??
         (chrome.ground && chrome.ground !== "app" && chrome.ground !== "agent" ? <Painting kind={chrome.ground} /> : null)}
       <ScreenHeader {...chrome} ground={backdrop ? "scene" : chrome.ground} />
-      {staleMessage ? <StaleSnapshotBanner message={staleMessage} /> : null}
       <KeyboardRoom style={styles.body}>
         {children}
       </KeyboardRoom>
@@ -103,16 +77,8 @@ export function ScreenFrame({
   );
 }
 
-/**
- * The tab bar already reserves the home indicator; outside the tabs (the auth,
- * pairing, and session-status gate) the screen must reserve it itself. It is 0
- * while the keyboard is up, which covers that strip.
- */
-export function useScreenBottomInset(): number {
-  const tabBarHeight = useContext(BottomTabBarHeightContext);
-  const footInset = useFootInset();
-  return tabBarHeight ?? footInset;
-}
+/** Room for the home indicator at a screen's foot; 0 while the keyboard is up, which covers that strip. */
+export const useScreenBottomInset = useFootInset;
 
 /** Themed pull-to-refresh, or `undefined` when the screen has nothing to refresh. */
 export function useRefreshControl(onRefresh: (() => void) | undefined, refreshing: boolean) {

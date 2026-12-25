@@ -18,6 +18,7 @@ import React from 'react'
 import { preloadableLazy } from '../../../utils/preloadableLazy'
 import { GhostButton, InlineNotice } from '../../ui'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 
 type ChatViewErrorBoundaryProps = {
   /** The chat shown; a different chat in the same pane starts clean. */
@@ -37,8 +38,7 @@ const CHUNK_FAILURE =
 /** Whether what a chat threw is its code failing to load, rather than the chat failing to render. */
 export function isChunkLoadFailure(error: unknown): boolean {
   if (error instanceof Error && error.name === 'ChunkLoadError') return true
-  const message = error instanceof Error ? error.message : String(error)
-  return CHUNK_FAILURE.test(message)
+  return CHUNK_FAILURE.test(errorMessage(error))
 }
 
 // The reloadable lazy components whose import failed, each with what starts it afresh.
@@ -88,8 +88,9 @@ function retryFailedLoads(): void {
 // What the chat threw, first line only and bounded: a message can carry a
 // path or a payload, and the notice is not the place to read either whole.
 function describeError(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error)
-  return (message.split('\n', 1)[0]?.trim() || 'The chat failed to render.').slice(0, 300)
+  return (
+    errorMessage(error).split('\n', 1)[0]?.trim() || copy.panels.agentChat.chatViewErrorBoundary.theChatFailedToRender
+  ).slice(0, 300)
 }
 
 export class ChatViewErrorBoundary extends React.Component<ChatViewErrorBoundaryProps, ChatViewErrorBoundaryState> {

@@ -22,6 +22,7 @@ import { applySpeechDictionary, cleanTranscript, speechVocabulary } from '../../
 import { effectiveSpeechSettings } from '../../shared/speech/settings'
 import { isSpeechWav, readSpeechWav } from '../../shared/speech/wav'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 const words = copy.server.speech
 
@@ -160,7 +161,7 @@ export function createSpeechService(options: SpeechServiceOptions): SpeechServic
         clientId: input.clientId,
       })
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   }
 

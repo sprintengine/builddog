@@ -62,6 +62,7 @@ import type { ImportedConversation } from './imported-transcript'
 import { opencodeDatabasePath, readOpencodeSession, scanOpencodeSessions } from './opencode-sessions'
 import { isFolder, type ScannedSession } from './session-files'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 /** A workspace as the import needs to see it: its folder, and the sessions its agents carry. */
 export type ConversationImportWorkspace = {
@@ -102,12 +103,6 @@ export type ConversationImportService = {
   importSessions: (input: ConversationImportInput) => Promise<ConversationImportResult>
 }
 
-const SOURCE_CLI: Record<ConversationImportSource, string> = {
-  'claude-code': 'claude-code',
-  codex: 'codex',
-  opencode: 'opencode',
-  grok: 'grok',
-}
 // not-copy: The table holds the product names of the command-line agents that the sessions come from.
 const SOURCE_NAME: Record<ConversationImportSource, string> = {
   'claude-code': 'Claude Code',
@@ -193,9 +188,7 @@ export function createConversationImportService(deps: ConversationImportServiceD
       if (!(await (entry.present ?? isFolder)(root))) continue
       found.push(entry.source)
       const scanned = await entry.scan(root).catch((error: unknown) => {
-        unreadable.push(
-          `${SOURCE_NAME[entry.source]}'s sessions in ${root} (${error instanceof Error ? error.message : String(error)})`,
-        )
+        unreadable.push(`${SOURCE_NAME[entry.source]}'s sessions in ${root} (${errorMessage(error)})`)
         return []
       })
       for (const session of scanned) {
@@ -245,10 +238,7 @@ export function createConversationImportService(deps: ConversationImportServiceD
     } catch (error) {
       return {
         ok: false,
-        message:
-          error instanceof Error
-            ? error.message
-            : copy.main.conversationImport.conversationImportService.savedSessionsCouldNotBe,
+        message: errorMessage(error, copy.main.conversationImport.conversationImportService.savedSessionsCouldNotBe),
       }
     }
   }
@@ -263,10 +253,7 @@ export function createConversationImportService(deps: ConversationImportServiceD
       } catch (error) {
         return {
           ok: false,
-          message:
-            error instanceof Error
-              ? error.message
-              : copy.main.conversationImport.conversationImportService.savedSessionsCouldNotBe,
+          message: errorMessage(error, copy.main.conversationImport.conversationImportService.savedSessionsCouldNotBe),
         }
       }
       byKey = lastScan ?? new Map<string, ScannedSession>()
@@ -315,7 +302,8 @@ export function createConversationImportService(deps: ConversationImportServiceD
     settings: AgentLaunchSettings,
   ): Promise<{ ok: true; workspaceId: string; agentId: string } | { ok: false; message: string }> {
     const entry = sources.find((candidate) => candidate.source === session.source)
-    const cli = SOURCE_CLI[session.source]
+    // A source is named by the id of its CLI.
+    const cli = session.source
     const providerId = conversationProviderForCli(cli)
     if (!entry || !providerId)
       return {
@@ -328,10 +316,7 @@ export function createConversationImportService(deps: ConversationImportServiceD
     } catch (error) {
       return {
         ok: false,
-        message:
-          error instanceof Error
-            ? error.message
-            : copy.main.conversationImport.conversationImportService.theSessionCouldNotBe,
+        message: errorMessage(error, copy.main.conversationImport.conversationImportService.theSessionCouldNotBe),
       }
     }
     if (!history.events.length)
@@ -350,7 +335,7 @@ export function createConversationImportService(deps: ConversationImportServiceD
         return {
           ok: false,
           message: copy.main.conversationImport.conversationImportService.theSessionCouldNotBeCopied(
-            error instanceof Error ? error.message : String(error),
+            errorMessage(error),
           ),
         }
       }
@@ -394,10 +379,7 @@ export function createConversationImportService(deps: ConversationImportServiceD
       })
       .catch((error: unknown): ConversationImportTranscriptResult => ({
         ok: false,
-        message:
-          error instanceof Error
-            ? error.message
-            : copy.main.conversationImport.conversationImportService.theConversationCouldNotBe,
+        message: errorMessage(error, copy.main.conversationImport.conversationImportService.theConversationCouldNotBe),
       }))
     if (!written.ok) {
       deps.removeWorkspace(created.workspaceId)

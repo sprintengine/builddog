@@ -9,20 +9,19 @@ import type { ComponentNode } from '../../../../../../packages/extension-sdk/src
 import { Timeline, type TimelineLayout } from '../../ui/Timeline'
 import { ComponentIcon } from './componentIcons'
 import { useHostValue } from './componentValue'
-import { callbackOf, editAckOf, MAX_HEIGHT_PX, useComponents } from './componentsContext'
+import { MAX_HEIGHT_PX, stringProp, useComponents } from './componentsContext'
 
 const NO_ITEMS: TimelineItemData[] = []
 const renderIcon = (name: string): JSX.Element => <ComponentIcon name={name} />
 
 export function TimelineView({ node }: { node: ComponentNode; path: string }): JSX.Element {
   const view = useComponents()
-  const selection = useHostValue<string>({
-    value: typeof node.props.selected === 'string' ? node.props.selected : undefined,
-    defaultValue: typeof node.props.defaultSelected === 'string' ? node.props.defaultSelected : undefined,
+  const selection = useHostValue<string>(node, {
+    value: stringProp(node.props.selected),
+    defaultValue: stringProp(node.props.defaultSelected),
     fallback: '',
-    acked: editAckOf(node),
-    callback: callbackOf(node.props.onSelect),
-    send: (callback, key, edit) => view.send(callback, [{ key }], edit),
+    on: node.props.onSelect,
+    args: (key) => [{ key }],
   })
   const max = MAX_HEIGHT_PX[String(node.props.maxHeight ?? 'none')]
   return (

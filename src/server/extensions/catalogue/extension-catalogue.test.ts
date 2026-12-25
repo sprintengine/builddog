@@ -699,6 +699,28 @@ describe('automatic updates', () => {
     expect(env.notices).toContainEqual(expect.objectContaining({ title: 'Notes updated to 1.1.0', severity: 'info' }))
   })
 
+  test('the hold-back counts from the start of the pass that saw the release, however long its read took', async () => {
+    const env = setup()
+    const { repo, v1, entry } = await installedV1(env)
+    env.commit(repo.folder, repo.dir, {
+      'extension.json': JSON.stringify(notesManifest({ version: '1.1.0' }), null, 2),
+    })
+    env.serveCatalogue('community', [entry([await env.release(repo.folder), v1])])
+
+    const reading = env.gate(env.urls.community)
+    const pass = env.lifecycle.catalogue.runUpdates()
+    await reading.reached
+    env.advance(5_000)
+    reading.release()
+    await pass
+    expect((await env.installed())[0]?.extension.version).toBe('1.0.0')
+
+    // The passes run on a fixed interval, so this one starts a whole hold-back after that one started.
+    env.advance(AUTO_UPDATE_HOLD_BACK_MS - 5_000)
+    await env.lifecycle.catalogue.runUpdates()
+    expect((await env.installed())[0]?.extension.version).toBe('1.1.0')
+  })
+
   test('an update whose access grows waits for approval, with a notice, and the running version keeps running', async () => {
     const env = setup()
     const { repo, v1, entry } = await installedV1(env)

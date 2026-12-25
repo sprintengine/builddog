@@ -81,3 +81,22 @@ test('a machine whose BuildDog draws no frames refuses the frame, and a call the
     studio.release()
   }
 })
+
+test('a frame there reads every setting again once a dropped connection is back', async () => {
+  const double = machine()
+  const studio = holdMachineFrameStudio(MACHINE)
+  const heard: Array<string | null> = []
+  const stop = studio.onSettingsChanged((moduleId) => heard.push(moduleId))
+  try {
+    await studio.client
+    double.setState(MACHINE.route, 'reconnecting')
+    assert.deepEqual(heard, [])
+    double.setState(MACHINE.route, 'open')
+    assert.deepEqual(heard, [null])
+    double.push('extension.settingsChanged', { moduleId: 'local.bell' })
+    assert.deepEqual(heard, [null, 'local.bell'])
+  } finally {
+    stop()
+    studio.release()
+  }
+})

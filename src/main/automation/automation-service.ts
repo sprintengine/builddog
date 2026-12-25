@@ -16,8 +16,8 @@ import type {
 import type { MeshEvent, TailnetForgetMachineResult } from '../../shared/tailnet-mesh'
 import type { TailnetApprovePairRequestResult } from './tailnet/tailnet-service'
 import type { TailnetPeerScan } from '../../shared/tailnet-peers'
-import { readAutomationSettings, writeAutomationSettings } from './automation-settings'
 import { createGatewayAuditStore, isAuditedCall, type GatewayAuditStore } from './gateway-audit'
+import type { McpToolCallEvent } from './mcp-dispatch'
 import { createMcpSocketServer, type McpSocketServerOptions } from './mcp-socket-server'
 import { createMcpHttpServer, MCP_HTTP_PATH, type McpHttpServer } from './mcp-http-server'
 import { createMcpHttpTokenStore, MCP_HTTP_FILE, type McpHttpTokenStore } from './mcp-http-tokens'
@@ -27,10 +27,10 @@ import { createTailnetMeshService, type TailnetMeshService } from './tailnet/tai
 import { createTailnetRemoteService, type TailnetRemoteService } from './tailnet/tailnet-service'
 import type { TailnetContainerRelay, TailnetStudioHost } from './tailnet/tailnet-studio-endpoint'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // Owns the always-on Studio MCP gateway lifecycle, local socket endpoint, and
-// discovery files external clients read to find it. The old enabled setting is
-// retained only as a compatibility API; it can no longer stop the gateway.
+// discovery files external clients read to find it. Nothing turns the gateway off.
 //
 // It also owns the OPT-IN tailnet listener, which serves the same
 // tool surface to paired devices on the Tailscale network. The two are
@@ -101,10 +101,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
         listener(value)
       } catch (error) {
         // not-copy: this warning goes only to the diagnostics log file, which no window shows.
-        warn(
-          'Tailnet remote control',
-          `A change could not be delivered: ${error instanceof Error ? error.message : String(error)}`,
-        )
+        warn('Tailnet remote control', `A change could not be delivered: ${errorMessage(error)}`)
       }
     }
   }
@@ -117,8 +114,6 @@ export function createAutomationService(options: AutomationServiceOptions) {
   let lastError: string | null = null
   let server: ReturnType<typeof createMcpSocketServer> | null = null
   let socketPath: string | null = null
-  let enabled = true
-  let settingsLoaded = false
   // Both transports write the SAME audit file, so a mutation is one record
   // whichever door it came through — the connection identity is what differs.
   let audit: GatewayAuditStore | null = null
@@ -137,24 +132,9 @@ export function createAutomationService(options: AutomationServiceOptions) {
   let httpServer: McpHttpServer | null = null
   let httpError: string | null = null
 
-  function loadSettings(): void {
-    if (settingsLoaded) return
-    settingsLoaded = true
-    const read = readAutomationSettings(options.resolveUserDataDir())
-    // The compatibility setting is read only for diagnostics. The
-    // Studio gateway is infrastructure and is always enabled.
-    enabled = true
-    if (read.error) {
-      lastError = read.error
-      // not-copy: this warning goes only to the diagnostics log file, which no window shows.
-      warn('Automation settings unreadable', read.error)
-    }
-  }
-
   function getStatus(): AutomationServerStatus {
-    loadSettings()
     return {
-      enabled,
+      enabled: true,
       running: server?.isRunning() ?? false,
       socketPath: server?.isRunning() ? socketPath : null,
       lastError,
@@ -170,7 +150,6 @@ export function createAutomationService(options: AutomationServiceOptions) {
 
   /** Start the instance-global Studio MCP gateway with the app. */
   async function initialize(): Promise<AutomationServerStatus> {
-    loadSettings()
     gatewayStarted = startServer()
     await gatewayStarted
     await syncHttpEndpoint()
@@ -184,23 +163,6 @@ export function createAutomationService(options: AutomationServiceOptions) {
     return getStatus()
   }
 
-  async function setEnabled(_next: boolean): Promise<AutomationServerStatus> {
-    loadSettings()
-    enabled = true
-    try {
-      // Compatibility API: old renderers may still call this toggle. Persist
-      // the new invariant and keep the gateway running instead of allowing a
-      // stale UI to disable every Studio agent's MCP contract.
-      writeAutomationSettings(options.resolveUserDataDir(), { enabled: true })
-    } catch (error) {
-      lastError = copy.main.automation.automationService.couldNotPersistTheAutomation(message(error))
-      // not-copy: this warning goes only to the diagnostics log file, which no window shows.
-      warn('Automation setting write failed', lastError)
-    }
-    await startServer()
-    return getStatus()
-  }
-
   function auditStore(): GatewayAuditStore {
     audit ??= createGatewayAuditStore({
       resolveUserDataDir: options.resolveUserDataDir,
@@ -208,6 +170,23 @@ export function createAutomationService(options: AutomationServiceOptions) {
       log: (text) => warn('BuildDog MCP audit', text),
     })
     return audit
+  }
+
+  /**
+   * Keep one call, from whichever door it came through, if it is one the audit
+   * keeps. A client tool is classified by its own offer, which the calling
+   * connection was listed; a token refused at the tailnet's door is kept too,
+   * though nothing ran.
+   */
+  function auditCall({ context, tool, ...call }: McpToolCallEvent): void {
+    if (
+      !isAuditedCall(
+        tool,
+        isStudioGatewayMutation(tool, () => options.resolveGatewayTools(context)),
+      )
+    )
+      return
+    auditStore().record({ connection: context.metadata, tool, ...call })
   }
 
   function tailnetService(): TailnetRemoteService {
@@ -230,17 +209,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
       ...(options.tailnetBindAddress === undefined
         ? {}
         : { resolveBindAddress: () => options.tailnetBindAddress ?? null }),
-      onToolCall: ({ context, tool, args, durationMs, result, error, servedBy }) => {
-        // A token refused at the door is kept too, though nothing ran.
-        if (
-          !isAuditedCall(
-            tool,
-            isStudioGatewayMutation(tool, () => options.resolveGatewayTools(context)),
-          )
-        )
-          return
-        auditStore().record({ connection: context.metadata, tool, args, durationMs, result, error, servedBy })
-      },
+      onToolCall: auditCall,
       onEvent: (payload) => announce(tailnetListeners, payload, options.onTailnetEvent),
       // The reverse half of a both-ways pairing lands in the mesh: the
       // machine that just asked to drive this one can now be driven back.
@@ -284,24 +253,13 @@ export function createAutomationService(options: AutomationServiceOptions) {
     if (server?.isRunning()) return
     const userDataDir = options.resolveUserDataDir()
     socketPath = resolveSocketPath(userDataDir)
-    const audit = auditStore()
     const next = createMcpSocketServer({
       socketPath,
       serverName: STUDIO_MCP_SERVER_ID,
       serverVersion: options.appVersion,
       resolveTools: options.resolveGatewayTools,
       ...(options.clientTools ? { clientTools: options.clientTools } : {}),
-      onToolCall: ({ context, tool, args, durationMs, result, error, servedBy }) => {
-        // A client tool is classified by its own offer, which this connection was listed.
-        if (
-          !isAuditedCall(
-            tool,
-            isStudioGatewayMutation(tool, () => options.resolveGatewayTools(context)),
-          )
-        )
-          return
-        audit.record({ connection: context.metadata, tool, args, durationMs, result, error, servedBy })
-      },
+      onToolCall: auditCall,
       // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       log: (text) => warn('Automation server', text),
       ...(options.holdsDataDir ? { mayRemoveStaleSocket: options.holdsDataDir } : {}),
@@ -317,7 +275,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
       // socket while status incorrectly reports stopped.
       await next.stop().catch(() => {})
       removeServerInfo(userDataDir)
-      lastError = copy.main.automation.automationService.automationServerFailedToStart(message(error))
+      lastError = copy.main.automation.automationService.automationServerFailedToStart(errorMessage(error))
       // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       warn('Automation server start failed', lastError)
     }
@@ -339,16 +297,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
       resolveTools: options.resolveGatewayTools,
       ...(options.clientTools ? { clientTools: options.clientTools } : {}),
       authenticate: (token) => httpTokenStore().authenticate(token),
-      onToolCall: ({ context, tool, args, durationMs, result, error, servedBy }) => {
-        if (
-          !isAuditedCall(
-            tool,
-            isStudioGatewayMutation(tool, () => options.resolveGatewayTools(context)),
-          )
-        )
-          return
-        auditStore().record({ connection: context.metadata, tool, args, durationMs, result, error, servedBy })
-      },
+      onToolCall: auditCall,
       // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       log: (text) => warn('BuildDog MCP over HTTP', text),
     })
@@ -367,7 +316,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
       }
       httpError = null
     } catch (error) {
-      httpError = copy.main.automation.automationService.theHTTPEndpointDidNot2(message(error))
+      httpError = copy.main.automation.automationService.theHTTPEndpointDidNot2(errorMessage(error))
       // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       warn('BuildDog MCP over HTTP', httpError)
     }
@@ -412,7 +361,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
       try {
         await current.stop()
       } catch (error) {
-        lastError = copy.main.automation.automationService.automationServerFailedToStop(message(error))
+        lastError = copy.main.automation.automationService.automationServerFailedToStop(errorMessage(error))
         // not-copy: this warning goes only to the diagnostics log file, which no window shows.
         warn('Automation server stop failed', lastError)
       }
@@ -471,7 +420,6 @@ export function createAutomationService(options: AutomationServiceOptions) {
     /** The one mutation audit, shared with every other listener (the Studio RPC's owner socket). */
     gatewayAudit: (): GatewayAuditStore => auditStore(),
     getStatus,
-    setEnabled,
     shutdown,
     getMcpHttpStatus,
     createMcpHttpClient,
@@ -577,8 +525,4 @@ function removeServerInfo(userDataDir: string): void {
   } catch {
     // Best-effort: a stale info file is detectable via its recorded pid.
   }
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

@@ -19,74 +19,14 @@
 // environment — so repeated runs are byte-identical. Malformed tokens fail
 // loudly (exit 1, token path on stderr); a missing/invalid bundle exits 2.
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 
-const VENDOR_NAMESPACE = 'com.builddog'
-const ALIAS_PATTERN = /^\{([a-z0-9.-]+)\}$/
-
-class BuildFailure extends Error {
-  constructor(message, code = 1) {
-    super(message)
-    this.code = code
-  }
-}
-
-function fail(message, code = 1) {
-  throw new BuildFailure(message, code)
-}
-
-// Exit via stream flush: under Electron utilityProcess the parent IPC port
-// keeps the event loop alive (the script never exits on its own) and a bare
-// process.exit() truncates buffered pipe output. Flushing both stdio streams
-// before the hard exit is correct under plain `node` too.
-function exitAfterFlush(code) {
-  process.stdout.write('', () => process.stderr.write('', () => process.exit(code)))
-}
-
-function collectTokens(node, path, out) {
-  if (typeof node !== 'object' || node === null || Array.isArray(node)) return out
-  if ('$value' in node) {
-    out.push({ path: path.join('.'), node })
-    return out
-  }
-  for (const [key, child] of Object.entries(node)) collectTokens(child, [...path, key], out)
-  return out
-}
-
-function cssVariableName(tokenPath) {
-  return `--${tokenPath.replace(/\./g, '-')}`
-}
-
-function tokenModes(token) {
-  const extensions = token.node.$extensions
-  const vendor = typeof extensions === 'object' && extensions !== null ? extensions[VENDOR_NAMESPACE] : undefined
-  const modes = typeof vendor === 'object' && vendor !== null ? vendor.modes : undefined
-  return typeof modes === 'object' && modes !== null ? modes : null
-}
+import { ALIAS_PATTERN, cssVariableName, fail, findBundleRoot, readTokens, run, tokenModes } from './bundle.mjs'
 
 function main() {
-  const rootArg = process.argv.slice(2).find((arg) => !arg.startsWith('--'))
-  const scriptDir = dirname(fileURLToPath(import.meta.url))
-  const bundleRoot = resolve(rootArg ?? join(scriptDir, '..'))
-
-  if (!existsSync(join(bundleRoot, 'design-system.json'))) {
-    fail(`Not a design-system bundle (no design-system.json): ${bundleRoot}`, 2)
-  }
-  const tokensPath = join(bundleRoot, 'foundations', 'tokens.tokens.json')
-  if (!existsSync(tokensPath)) {
-    fail(`Missing foundations/tokens.tokens.json in bundle: ${bundleRoot}`, 2)
-  }
-
-  let tokensDocument
-  try {
-    tokensDocument = JSON.parse(readFileSync(tokensPath, 'utf8'))
-  } catch (error) {
-    fail(`foundations/tokens.tokens.json is not valid JSON: ${error.message}`, 2)
-  }
-
-  const tokens = collectTokens(tokensDocument, [], [])
+  const bundleRoot = findBundleRoot()
+  const tokens = readTokens(bundleRoot)
   if (tokens.length === 0) fail('foundations/tokens.tokens.json contains no tokens')
   const tokenPaths = new Set(tokens.map((token) => token.path))
 
@@ -148,13 +88,7 @@ function main() {
   css += '}\n'
 
   writeFileSync(join(bundleRoot, 'foundations', 'tokens.css'), css)
-  return `wrote foundations/tokens.css (${tokens.length} tokens, ${darkOverrides.length} dark overrides)\n`
+  return { output: `wrote foundations/tokens.css (${tokens.length} tokens, ${darkOverrides.length} dark overrides)\n` }
 }
 
-try {
-  process.stdout.write(main())
-  exitAfterFlush(0)
-} catch (error) {
-  process.stderr.write(`${error.message}\n`)
-  exitAfterFlush(error instanceof BuildFailure ? error.code : 1)
-}
+run(main)

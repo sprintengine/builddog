@@ -157,8 +157,6 @@ export type GlobalSurfaceShellProps = {
   ariaLabel: string
   /** The surface bar. Omit for a canvas-only surface that self-chromes. */
   bar?: GlobalSurfaceBar
-  /** Attention strip below the bar (the "waiting on you" band); optional. */
-  attention?: React.ReactNode
   /** Internal list rail left of the canvas; optional. */
   rail?: React.ReactNode
   /**
@@ -187,7 +185,6 @@ export type GlobalSurfaceShellProps = {
 export function GlobalSurfaceShell({
   ariaLabel,
   bar,
-  attention,
   rail,
   onBack,
   canGoBack,
@@ -276,7 +273,6 @@ export function GlobalSurfaceShell({
             barSlot.el,
           )
         : null}
-      {attention ? <div className="shrink-0 border-b border-[color:var(--border-subtle)]">{attention}</div> : null}
       {rail && liftRail && railSlot.el ? createPortal(<div className="contents">{rail}</div>, railSlot.el) : null}
       <div className="flex min-h-0 flex-1">
         {rail && !liftRail ? (

@@ -5,6 +5,7 @@ import { isAbsolute, join } from 'node:path'
 
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 import { writeFileAtomically } from './config-file-write'
+import { errorMessage } from '../shared/errors'
 
 // The Linux build is an AppImage, and an AppImage installs nothing: the
 // `protocols` the build declares only reach a desktop entry when a separate
@@ -122,7 +123,7 @@ export async function registerLinuxUrlHandler(deps: LinuxUrlHandlerDeps, schemes
     try {
       await registerScheme(deps, dir, scheme, appImage)
     } catch (error) {
-      deps.log('warning', 'The link handler could not be registered', { scheme, error: message(error) })
+      deps.log('warning', 'The link handler could not be registered', { scheme, error: errorMessage(error) })
     }
   }
 }
@@ -191,13 +192,9 @@ async function run(deps: LinuxUrlHandlerDeps, file: string, args: string[]): Pro
     if (result.code !== 0) deps.log('warning', `${file} did not succeed`, { args, code: result.code })
     return result
   } catch (error) {
-    deps.log('warning', `${file} could not be run`, { args, error: message(error) })
+    deps.log('warning', `${file} could not be run`, { args, error: errorMessage(error) })
     return null
   }
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 // Long enough for a desktop database of a few hundred entries; a tool that

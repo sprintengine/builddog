@@ -480,7 +480,7 @@ export const STUDIO_ENVIRONMENT_ACCESS_METHODS: StudioMethodTable<StudioEnvironm
     scope: 'conversation:read',
     mutation: false,
     capability: STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
-    params: () => studioParams({}),
+    params: studioNoParams,
   },
   'environment.deviceTicket': {
     scope: null,
@@ -520,7 +520,7 @@ export const STUDIO_ENVIRONMENT_ACCESS_METHODS: StudioMethodTable<StudioEnvironm
     capability: STUDIO_ENVIRONMENT_WORK_CAPABILITY,
     owner: HOLDS,
     shell: HOLDS,
-    params: () => studioParams({}),
+    params: studioNoParams,
   },
   'environment.windowTicket': {
     scope: null,
@@ -645,7 +645,7 @@ export const STUDIO_ENVIRONMENT_ACCESS_METHODS: StudioMethodTable<StudioEnvironm
   'environment.pluginCopy': {
     ...terminalHost,
     // An older desktop's list of area skills is accepted and read no further.
-    params: () => studioParams({}),
+    params: studioNoParams,
   },
   'environment.git': {
     ...machine,

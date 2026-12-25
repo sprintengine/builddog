@@ -2,13 +2,24 @@
 // attention pulse, the machine and schedule marks, the project
 // line, the branch chip, the working timer and the number key's hint.
 
-import { KbdChord, LinkButton, MachineGlyph, MachineKindGlyph, RowButton, Tooltip, WorkingMark } from '../../ui'
+import { isImeKey } from '../../../utils/imeKey'
+import {
+  Input,
+  KbdChord,
+  LinkButton,
+  MachineGlyph,
+  MachineKindGlyph,
+  RowButton,
+  StarGlyph,
+  Tooltip,
+  WorkingMark,
+} from '../../ui'
 import { platformKeybindingsFromApiPlatform } from '../../../commands/effectiveKeybindings'
 import { useChatJumpHint } from './chatJumpHints'
 import { machineNameOf, type MachineRef } from '../../../../../shared/machine-identity'
 import { useMachineIdentity, useMachineName } from '../../../hooks/useMachineIdentity'
 import { useChangePulse } from '../../../hooks/useChangePulse'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { shortMachineName } from '../../remote/machineRowModel'
 import { FolderTypeIcon, NoProjectGlyph, ScheduleGlyph } from '../../AppIcons'
 import { projectlessScopeOf } from '../../../../../shared/projectless-chats'
@@ -18,6 +29,7 @@ import { useRelativeNow } from '../../../hooks/useRelativeNow'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { copy } from '../../../../../shared/copy'
 import type { ChatRowPiece } from './chatRowLayout'
+import type { DropSide } from './chatRowProps'
 import { remoteLastKnownWords, type RemoteLastKnown } from '../otherMachines/remoteListFreshness'
 import { useOpenRemoteSettings } from '../topbar/remoteGlyph'
 
@@ -46,16 +58,7 @@ import { useOpenRemoteSettings } from '../topbar/remoteGlyph'
 //
 // `trailing` sits after the fold, outside it: a control about the shelf's rows
 // (the Scheduled section's pause), never part of the button that folds them.
-export function ShelfFoldRow({
-  label,
-  count,
-  expanded,
-  controlsId,
-  onToggle,
-  flush = false,
-  trailing = null,
-  icon = null,
-}: {
+type ShelfFoldRowProps = {
   label: string
   count: number
   expanded: boolean
@@ -66,7 +69,18 @@ export function ShelfFoldRow({
   trailing?: React.ReactNode
   /** A mark before the label: the machine's glyph on a By connection fold. */
   icon?: React.ReactNode
-}) {
+}
+
+function ShelfFoldRow({
+  label,
+  count,
+  expanded,
+  controlsId,
+  onToggle,
+  flush = false,
+  trailing = null,
+  icon = null,
+}: ShelfFoldRowProps) {
   return (
     <div className="mx-1.5 my-0.5 flex items-center gap-1">
       {/* The kit's nav row. Only the alignment inset stays with the caller —
@@ -112,6 +126,30 @@ export function ShelfFoldRow({
   )
 }
 
+type ShelfFoldProps = Omit<ShelfFoldRowProps, 'controlsId'> & {
+  /** The rows' own element, which the fold row says it opens. */
+  id: string
+  /** The rows' group in words, where the fold's label alone does not say it. */
+  rowsLabel?: string
+  /** A line under the fold row that stays while it is folded. */
+  notice?: React.ReactNode
+  /** The rows, asked for only while the fold is open. */
+  children: () => React.ReactNode
+}
+
+/** A fold and the rows under it. The rows' element stays, empty and hidden, so the fold row always names a real one. */
+export function ShelfFold({ id, rowsLabel, notice, children, ...row }: ShelfFoldProps) {
+  return (
+    <>
+      <ShelfFoldRow {...row} controlsId={id} />
+      {notice}
+      <div id={id} role="group" aria-label={rowsLabel} hidden={!row.expanded}>
+        {row.expanded ? children() : null}
+      </div>
+    </>
+  )
+}
+
 /**
  * The one-shot flash a row plays when it STARTS needing you (`warn`), or when
  * a turn on it has just finished while you were elsewhere (`good`).
@@ -150,19 +188,6 @@ export function AttentionPulse({
   )
 }
 
-/**
- * How long the turn in flight has been running, beside the working mark (owner
- * direction 2026-09-04): the dots say work
- * is ongoing, this says for how long. The word is dropped — the dots already
- * carry it and the aria-label spells it out — because a 276px rail has no room
- * to repeat itself.
- *
- * It owns its own tick rather than riding the sidebar's shared `useRelativeNow`:
- * that runs at 30s and so cannot count seconds, and dropping IT to 1s would
- * re-render the whole tree once a second. Here one text node re-renders, and the
- * tick relaxes to 30s once the turn is past a minute and the seconds stop
- * mattering.
- */
 /** A machine other than this one, as a row knows it: who it is, and what to call it. */
 export type RowMachine = { ref: MachineRef | null; name: string }
 
@@ -179,7 +204,7 @@ export type RowMachine = { ref: MachineRef | null; name: string }
  * The NAME stays in the tooltip and the accessible name, never in the row's
  * own width: `mac-mini.example.ts.net` would take the row.
  */
-export function MachineRowGlyph({
+function MachineRowGlyph({
   machine,
   projectInk,
 }: {
@@ -447,34 +472,6 @@ export function RowPieces({
 }
 
 /**
- * Settle's one-click mark on a row's seat: `CheckIcon`'s geometry (24-grid,
- * M5 12.5L10 17L19 7.5) brought onto the 16-grid at its 1.4 stroke and inset
- * to the 12×12 live area. One drawing for a chat here and a chat on a paired
- * machine, which settle by the same gesture. An element rather than a
- * component: it has no state, and a row re-rendering need not render it too.
- */
-export const SETTLE_TICK_GLYPH = (
-  <svg viewBox="0 0 16 16" fill="none" className="icon-xs" aria-hidden="true">
-    <path
-      d="M3.75 8.5L6.5 11.25L12.25 5.25"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-)
-
-/** The sleeping row's one-click seat, Wake now: the clock is what is cancelled. */
-export const WAKE_ALARM_GLYPH = (
-  <svg viewBox="0 0 16 16" fill="none" className="icon-xs" aria-hidden="true">
-    <circle cx="8" cy="9" r="4.6" stroke="currentColor" strokeWidth="1.4" />
-    <path d="M8 6.6V9l1.6 1.1" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M2.6 4.2 4.7 2.5M13.4 4.2l-2.1-1.7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-  </svg>
-)
-
-/**
  * A seat's working mark: the dots alone while an agent works (owner request
  * 2026-12-13). The running time beside them was one more number on rows that
  * were already saying they were busy, and it moved the title's ellipsis as it
@@ -544,21 +541,14 @@ export const ChatJumpHint = React.memo(function ChatJumpHint({ rowKey }: { rowKe
  * a row, so its fold wears the plain desktop glyph in the label's ink, and
  * every other machine wears its own glyph in its own colour, as its rows do.
  */
-export function ConnectionFoldRow({
+export function ConnectionFold({
   machine,
   machineName,
-  count,
-  expanded,
-  controlsId,
-  onToggle,
-}: {
+  ...fold
+}: Omit<ShelfFoldProps, 'label' | 'icon' | 'flush'> & {
   machine: MachineRef
   /** The machine's own name; null for this computer. */
   machineName: string | null
-  count: number
-  expanded: boolean
-  controlsId: string
-  onToggle: () => void
 }) {
   const identity = useMachineIdentity(machine.kind === 'local' ? null : machine)
   const name = useMachineName(
@@ -566,13 +556,10 @@ export function ConnectionFoldRow({
     machineName === null ? copy.workspace.sidebar.rowParts.thisComputer : shortMachineName(machineName),
   )
   return (
-    <ShelfFoldRow
+    <ShelfFold
+      {...fold}
       label={name}
-      count={count}
-      expanded={expanded}
       flush
-      controlsId={controlsId}
-      onToggle={onToggle}
       icon={
         identity ? (
           <MachineGlyph identity={identity} />
@@ -582,6 +569,76 @@ export function ConnectionFoldRow({
           </span>
         )
       }
+    />
+  )
+}
+
+/**
+ * The field a chat's name is typed in, in its row. The kit's field, spliced
+ * into a row that has already decided its height: `size="none"` spends no ramp
+ * step, so the inset and the row's own type step stay here as layout. The
+ * default variant is the right ground — `--bg-field` IS `--bg-surface-raised`
+ * on an opaque window — and brings the border, the radius, the hover edge lift
+ * and the one focus ring with it.
+ */
+export function RenameField({
+  name,
+  value,
+  inputRef,
+  handlers,
+}: {
+  /** The name it has, for the field's label. */
+  name: string
+  value: string
+  /** Set while the field is on screen: a click on a row waits for it. */
+  inputRef: React.RefObject<HTMLInputElement | null>
+  handlers: { typeRename: (value: string) => void; commitRename: () => void; cancelRename: () => void }
+}) {
+  useEffect(() => {
+    inputRef.current?.focus()
+    inputRef.current?.select()
+  }, [inputRef])
+  return (
+    <Input
+      ref={inputRef}
+      size="none"
+      fullWidth={false}
+      aria-label={copy.workspace.workspaceSidebar.rename(name)}
+      value={value}
+      onChange={(event) => handlers.typeRename(event.target.value)}
+      onBlur={handlers.commitRename}
+      onClick={(event) => event.stopPropagation()}
+      // A double click selects a word here; on the row it starts the rename again.
+      onDoubleClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        if (isImeKey(event)) return
+        if (event.key === 'Enter') handlers.commitRename()
+        if (event.key === 'Escape') handlers.cancelRename()
+        event.stopPropagation()
+      }}
+      className="min-w-0 flex-1 px-1.5 py-0 text-heading"
+    />
+  )
+}
+
+/** The star before a starred chat's title. */
+export function RowStar() {
+  return (
+    <StarGlyph
+      filled
+      className="icon-xs shrink-0 text-[color:var(--tone-warn)]"
+      label={copy.workspace.workspaceSidebar.starred}
+    />
+  )
+}
+
+/** Where a row or a project's header dragged over this one would land, as a line on that side of it. */
+export function DropLine({ side }: { side: DropSide | null }) {
+  if (!side) return null
+  return (
+    <span
+      aria-hidden="true"
+      className={`absolute inset-x-1 ${side === 'before' ? 'top-[-1px]' : 'bottom-[-1px]'} h-[2px] rounded bg-[color:var(--accent-primary)]`}
     />
   )
 }

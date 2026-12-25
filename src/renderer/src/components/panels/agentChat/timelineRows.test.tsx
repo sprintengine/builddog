@@ -5,7 +5,14 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 
 import type { TranscriptEntry, TranscriptToolEntry } from './conversationProjection'
 import { formatMessageDateTime } from './liveElapsed'
-import { AssistantTurnBlock, TimelineRow, TurnErrorBlock, UserTimelineRow, type TimelineChrome } from './timelineRows'
+import {
+  AssistantTurnBlock,
+  StopAgentButton,
+  TimelineRow,
+  TurnErrorBlock,
+  UserTimelineRow,
+  type TimelineChrome,
+} from './timelineRows'
 import { selectionClipboard } from '../../../utils/selectionToMarkdown'
 
 type UserEntry = Extract<TranscriptEntry, { kind: 'user' }>
@@ -438,6 +445,12 @@ test('an open tool group names the rail it controls', async () => {
   await click(group)
   const rail = view.querySelector(`[id="${group.getAttribute('aria-controls')}"]`)
   expect(rail?.textContent).toContain('a')
+})
+
+test('a stop that never reached the agent’s machine can be pressed again', async () => {
+  const view = await mount(<StopAgentButton laneId="lane-1" stop={() => Promise.reject(new Error('not connected'))} />)
+  await click(button(view, 'Stop this agent'))
+  expect(button(view, 'Stop this agent')?.disabled).toBe(false)
 })
 
 test('the error details copy whole with one press', async () => {

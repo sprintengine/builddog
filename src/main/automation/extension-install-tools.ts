@@ -11,7 +11,6 @@ import type { JsonValue } from '../../../packages/extension-sdk/src/json-value'
 import type { ExtensionOpener } from '../../shared/extension-open'
 import { openableExtension, panelToOpen } from '../modules/extension-panel-open'
 import {
-  isRecord,
   toolError,
   toolSuccess,
   type McpConnectionContext,
@@ -22,6 +21,7 @@ import {
 import type { ModuleLifecycle } from '../modules/module-lifecycle'
 import type { ExtensionDevBackend } from './extension-dev-tools'
 import { copy } from '../../shared/copy'
+import { isResult } from './tool-results'
 
 // Installing, updating and opening a published extension from outside the
 // window, as tools on the Studio's gateway: what `builddog-extension
@@ -78,9 +78,6 @@ function lifecycleOf(deps: ExtensionInstallToolsDeps): ModuleLifecycle | McpTool
     toolError('unavailable', copy.main.automation.extensionInstallTools.thisBuildDogsExtensionsHaveNot)
   )
 }
-
-const isResult = (value: unknown): value is McpToolResult =>
-  isRecord(value) && Array.isArray((value as { content?: unknown }).content)
 
 function stringArg(args: Record<string, unknown>, key: string, max = 4096): string | null {
   const value = args[key]

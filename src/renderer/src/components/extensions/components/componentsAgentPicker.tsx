@@ -25,7 +25,7 @@ import type { AgentCli } from '../../../../../shared/workspace'
 import type { ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
 import { CliModelPickerButton } from '../../ui/CliModelPicker'
 import { TriggerButton } from '../../ui/TriggerButton'
-import { callbackOf, editAckOf, useComponents } from './componentsContext'
+import { callbackOf, textProp, useComponents } from './componentsContext'
 import { useHostValue } from './componentValue'
 
 type Props = { node: ComponentNode; path: string }
@@ -34,8 +34,6 @@ type Props = { node: ComponentNode; path: string }
 export type AgentChoiceArgs = { cli: string; model?: string; effort?: string }
 
 const t = copy.extensions.components.componentsAgentPicker
-
-const text = (value: unknown): string | undefined => (typeof value === 'string' && value ? value : undefined)
 
 /** One choice as one comparable string, so a render that repeats it is the same value. */
 function encode(choice: AgentChoiceArgs): string {
@@ -51,20 +49,18 @@ function decode(value: string): AgentChoiceArgs | null {
 export function AgentPickerView({ node }: Props): JSX.Element {
   const view = useComponents()
   const callback = callbackOf(node.props.onChange)
-  const given = text(node.props.cli)
-  const host = useHostValue<string>({
+  const given = textProp(node.props.cli)
+  const host = useHostValue<string>(node, {
     value: given
       ? encode({
           cli: given,
-          ...(text(node.props.model) ? { model: text(node.props.model) } : {}),
-          ...(text(node.props.effort) ? { effort: text(node.props.effort) } : {}),
+          ...(textProp(node.props.model) ? { model: textProp(node.props.model) } : {}),
+          ...(textProp(node.props.effort) ? { effort: textProp(node.props.effort) } : {}),
         })
       : undefined,
-    defaultValue: undefined,
     fallback: '',
-    acked: editAckOf(node),
-    callback,
-    send: (id, value, edit) => view.send(id, [decode(value)], edit),
+    on: node.props.onChange,
+    args: (value) => [decode(value)],
   })
   const label = String(node.props.label ?? '')
   const options = useMemo(() => chatRuntimeOptions(view.agentRuntimes), [view.agentRuntimes])

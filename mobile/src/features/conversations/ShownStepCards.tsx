@@ -22,6 +22,7 @@ import {
   type FileViewFile,
 } from "./shownSteps";
 import { showAllLabel } from "./toolOutput";
+import { ShowAllToggle } from "./ToolOutputPanel";
 import { copy } from "../../../../src/shared/copy";
 
 // What an agent showed the person, drawn as a card of its own rather than a
@@ -62,7 +63,7 @@ export function useChatFileViews(
 }
 
 /** What a card needs of the chat around it. */
-export type ShownCardSource = {
+type ShownCardSource = {
   /** The chat's shown files; null where the desktop does not serve them. */
   fileViews?: ChatFileViews | null;
   /** What the chat's agent asks the person for; null where the desktop does not keep it. */
@@ -307,16 +308,7 @@ function ShownFile({
             header={excerpt.total ? t.lines(excerpt.firstLine, shownTo, excerpt.total) : t.empty}
             language={fileViewLanguage(file.name)}
           />
-          {excerpt.hidden > 0 || all ? (
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={space.sm}
-              onPress={() => setAll(!all)}
-              style={({ pressed }) => [styles.toggle, pressed ? styles.pressed : null]}
-            >
-              <Text style={styles.toggleText}>{all ? t.showLess : showAllLabel(excerpt)}</Text>
-            </Pressable>
-          ) : null}
+          {excerpt.hidden > 0 || all ? <ShowAllToggle all={all} label={showAllLabel(excerpt)} onToggle={setAll} /> : null}
         </>
       ) : null}
       <Text style={styles.quiet}>{t.editOnDesktop(desktopName ?? t.theDesktop)}</Text>
@@ -411,7 +403,6 @@ const createStyles = (theme: Theme) => {
     quiet: { ...typography.meta, color: colors.textSubtle },
     failed: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm },
     errorText: { ...typography.meta, color: colors.toneError, flexShrink: 1 },
-    toggle: { alignSelf: "flex-start" },
     toggleText: { ...typography.meta, color: colors.accentPrimary, fontWeight: fontWeight.medium },
     pressed: { opacity: 0.6 },
   });

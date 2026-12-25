@@ -107,6 +107,7 @@ type DownloadProgressLike = {
 // checked against it at build time. See src/shared/releases-repo.ts.
 import { RELEASES_URL } from '../shared/releases-repo'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 type UpdaterModule = { autoUpdater: AppUpdater; CancellationToken: typeof CancellationToken }
 
@@ -208,6 +209,17 @@ function normalizeReleaseNotes(notes: UpdateInfoLike['releaseNotes']): string | 
 
 /** Download progress is logged at these marks, not on every event. */
 const LOGGED_PROGRESS_MARKS = [25, 50, 75]
+
+/** What the state says of an update while there is none. */
+const NO_UPDATE = {
+  updateVersion: null,
+  releaseName: null,
+  releaseNotes: null,
+  releaseNotesUrl: RELEASES_URL,
+  downloaded: false,
+  progress: null,
+  errorMessage: null,
+} satisfies Partial<AppUpdateState>
 
 function defaultInstallPlatform(): UpdateInstallPlatform {
   return {
@@ -354,13 +366,7 @@ export class BuildDogUpdateService {
       channel: isAppPackaged() ? this.track : 'dev',
       buildChannel: channelForVersion(appVersion),
       packaged: isAppPackaged(),
-      updateVersion: null,
-      releaseName: null,
-      releaseNotes: null,
-      releaseNotesUrl: RELEASES_URL,
-      downloaded: false,
-      progress: null,
-      errorMessage: null,
+      ...NO_UPDATE,
       lastCheckedAt: null,
       autoDownload: channelStore?.getAutoDownload?.() ?? false,
       installRequiresAdmin: false,
@@ -450,7 +456,7 @@ export class BuildDogUpdateService {
       })
       .catch((error: unknown) => {
         // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
-        this.logStep('warning', 'Installation not found', error instanceof Error ? error.message : String(error))
+        this.logStep('warning', 'Installation not found', errorMessage(error))
         return null
       })
     return this.windowsTarget
@@ -548,13 +554,7 @@ export class BuildDogUpdateService {
     this.updateState({
       status: 'idle',
       channel: isAppPackaged() ? track : 'dev',
-      updateVersion: null,
-      releaseName: null,
-      releaseNotes: null,
-      releaseNotesUrl: RELEASES_URL,
-      downloaded: false,
-      progress: null,
-      errorMessage: null,
+      ...NO_UPDATE,
     })
     if (!isAppPackaged()) {
       return { ok: true, state: this.getState(), message: getStatusMessage('idle') }
@@ -625,7 +625,7 @@ export class BuildDogUpdateService {
             : getStatusMessage(this.state.status),
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : copy.main.updateService.unableToCheckForUpdates
+      const message = errorMessage(error, copy.main.updateService.unableToCheckForUpdates)
       this.updateState({
         status: 'error',
         errorMessage: message,
@@ -668,7 +668,7 @@ export class BuildDogUpdateService {
       if (download.stale) {
         return { ok: false, state: this.getState(), message: STALE_DOWNLOAD_MESSAGE }
       }
-      const message = error instanceof Error ? error.message : copy.main.updateService.unableToDownloadUpdate
+      const message = errorMessage(error, copy.main.updateService.unableToDownloadUpdate)
       this.updateState({ status: 'error', errorMessage: message, failedStep: 'download' })
       // not-copy: This title goes only to the diagnostics log on disk, which no window shows.
       await this.logUpdateError('Update download failed', message, true, error)
@@ -854,7 +854,7 @@ export class BuildDogUpdateService {
           waitForPid: this.platform.pid,
         })
       } catch (error) {
-        return this.installNotStarted(error instanceof Error ? error.message : String(error))
+        return this.installNotStarted(errorMessage(error))
       }
 
       if (target.requiresAdmin) {
@@ -898,12 +898,7 @@ export class BuildDogUpdateService {
       })
     } catch (error) {
       // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
-      void this.writeDiagnosticLog({
-        level: 'warning',
-        source: 'update',
-        title: 'Shutdown before update failed',
-        message: error instanceof Error ? error.message : String(error),
-      }).catch(() => undefined)
+      this.logStep('warning', 'Shutdown before update failed', errorMessage(error))
     }
     // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
     this.logStep('info', 'Shutdown finished', `The app's shutdown took ${Date.now() - shutdownStarted} ms.`)
@@ -952,9 +947,7 @@ export class BuildDogUpdateService {
         // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
         this.logStep('info', 'Installer started', `The installer is running (pid ${pid}).`)
       } catch (error) {
-        const message = copy.main.updateService.theInstallerCouldNotBeStarted(
-          error instanceof Error ? error.message : String(error),
-        )
+        const message = copy.main.updateService.theInstallerCouldNotBeStarted(errorMessage(error))
         // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
         this.logStep('error', 'Installer did not start', message)
         // The services are down; come back on the current version, and let
@@ -989,7 +982,7 @@ export class BuildDogUpdateService {
       this.installNotes?.write(note)
     } catch (error) {
       // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
-      this.logStep('warning', 'Update note not written', error instanceof Error ? error.message : String(error))
+      this.logStep('warning', 'Update note not written', errorMessage(error))
     }
   }
 
@@ -1083,13 +1076,7 @@ export class BuildDogUpdateService {
     autoUpdater.on('update-not-available', () => {
       this.updateState({
         status: 'not_available',
-        updateVersion: null,
-        releaseName: null,
-        releaseNotes: null,
-        releaseNotesUrl: RELEASES_URL,
-        downloaded: false,
-        progress: null,
-        errorMessage: null,
+        ...NO_UPDATE,
         lastCheckedAt: new Date().toISOString(),
       })
     })

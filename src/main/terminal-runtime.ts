@@ -11,6 +11,7 @@ import type {
   TerminalSessionSnapshot,
   TerminalSpawnResult,
   TerminalVisibilityOptions,
+  TerminalReapEvent,
 } from '../shared/electron-api'
 import type {
   AgentPhaseEvent,
@@ -51,7 +52,7 @@ import {
   type GatewayLaunchIdentity,
 } from '../server/core/gateway-launch-tokens'
 import { resolveWslDistroForPath } from './hosts/wsl-distro'
-import type { HostAgentIntegration, HostLaunchTarget, HostProcessRef } from './hosts/execution-host'
+import type { ExecutionHost, HostAgentIntegration, HostLaunchTarget, HostProcessRef } from './hosts/execution-host'
 import type { LaunchIntegration } from './integrations/launch-integration'
 import {
   agentIdentityEnv,
@@ -61,6 +62,7 @@ import {
   getPlainShellLaunchConfig,
   getShellLaunchConfig,
   getTerminalEnv,
+  type ShellLaunchConfig,
 } from './terminal-launch'
 import {
   createDeferredPromptDelivery,
@@ -73,7 +75,7 @@ import { getTerminalErrorMessage } from './terminal-error'
 import { getPluginById } from './plugin-registry-instance'
 import { cliResumeCapabilities } from './cli-resume-capabilities'
 import { permissionRenderKey } from './plugin-render'
-import { cliCredentialLaunchBlock, pluginIdForCli } from './agent-launch-render'
+import { cliCredentialLaunchBlock } from './agent-launch-render'
 import {
   agentCliLaunchFailureResult,
   preflightAgentCliLaunch,
@@ -91,18 +93,19 @@ import {
   getTerminalSize,
   getTerminalSnapshot,
   getTerminalSnapshotBase,
-  getTerminalIdleTimeoutMs,
   isTerminalProcessAlive,
   isTerminalSessionStale,
   listSessionFileChanges,
   listSessionPullRequests,
   materializeTerminalReplay,
-  readTerminalOutputSince as readSessionOutputSince,
   parseSessionContextUsage,
   parseSessionFileChanges,
   parseSessionPrompts,
   noteFoldedFileChange,
   recordSessionFileChange,
+  TERMINAL_IDLE_TIMEOUT_MS,
+  type FailedTerminalSessionInput,
+  type TerminalSize,
   recordSessionStatusLine,
   recordTerminalInput,
   recordTerminalVisibility,
@@ -142,6 +145,7 @@ import { deliverTerminalEvent, type TerminalViewer } from '../server/terminals/t
 import { readTerminalOutputTail, type TerminalOutputTail } from './terminal-output-tail'
 import { worktreeLeases, type WorktreeLeases } from './worktree-leases'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 import { chatAgentSetup } from '../server/platform/agent-setup-mode'
 import type { AgentSetupMode } from '../../packages/studio-protocol/src/agent-sync'
 
@@ -247,13 +251,6 @@ export type TerminalRuntimeOptions = {
   // Installs the authoritative-agent-state reporter hook into the workspace
   // before a supported agent (Claude Code / Codex) launches, so the agent's
   // lifecycle hooks report its true phase over the agent-state socket. The
-  // Asked before an agent CLI is spawned, with the session that it resumes when
-  // it resumes one on this machine: the server waits there for the one-time
-  // import of the person's existing setup, and copies a session that only the
-  // runtime's global folder has into BuildDog's folder for it
-  // (server/agent-setup-import/). A WSL launch copies its session in the
-  // distribution instead (`agentSessionCopyShellLines`). Never refuses.
-  beforeAgentStart?(input: { cli: string; sessionId?: string; setup: AgentSetupMode }): Promise<void>
   // installer dispatches on `cli`. Strictly best-effort: the implementation
   // swallows its own failures, so awaiting it never blocks or fails a launch.
   // Absent in tests / when the feature is unwired (no-op).
@@ -271,6 +268,13 @@ export type TerminalRuntimeOptions = {
       agentSetup?: AgentSetupMode
     },
   ): Promise<void>
+  // Asked before an agent CLI is spawned, with the session that it resumes when
+  // it resumes one on this machine: the server waits there for the one-time
+  // import of the person's existing setup, and copies a session that only the
+  // runtime's global folder has into BuildDog's folder for it
+  // (server/agent-setup-import/). A WSL launch copies its session in the
+  // distribution instead (`agentSessionCopyShellLines`). Never refuses.
+  beforeAgentStart?(input: { cli: string; sessionId?: string; setup: AgentSetupMode }): Promise<void>
   // Durable suspend: per-terminal snapshot sidecars on disk, so a
   // suspended terminal reopens painted-and-paused after an app restart. Absent
   // when unwired (tests): suspend/quit skip persistence and rehydration never
@@ -388,18 +392,6 @@ export type TerminalRuntime = {
   // Applies an authoritative agent-state frame (from the lifecycle-hook reporter
   // socket) to the matching live session. Validated upstream by the service.
   ingestAgentStateFrame(frame: AgentStateFrame): void
-  // The session's retained output, for main-process readers (the agent control
-  // plane's `read`/`wait`). `undefined` means there is no such session — a
-  // known session with nothing buffered yet returns an empty string, which is a
-  // different answer. Distinct from the renderer replay path, which also
-  // prefers the serialized screen snapshot: this is the raw stream, because a
-  // caller matching a pattern needs the text the agent printed.
-  readTerminalOutput(sessionId: string): string | undefined
-  // Only what the session printed after `cursor` (the cursor an earlier call
-  // returned; 0 for "everything retained"). For a poller: the agent control
-  // plane's pattern wait asks this every 100 ms, and joining a multi-megabyte
-  // scrollback each time was the whole cost of a wait.
-  readTerminalOutputSince(sessionId: string, cursor: number): { text: string; cursor: number } | undefined
   // At most `maxBytes` of the newest output, optionally only what came after
   // `since`, decoded from the end of the buffer (terminal-output-tail.ts): for
   // `terminal.read`, where an agent follows a dev server's log and the cost of
@@ -446,37 +438,23 @@ let onObservedCheckoutResolved: TerminalRuntimeOptions['onObservedCheckoutResolv
 let onAgentToolCall: TerminalRuntimeOptions['onAgentToolCall']
 let onAgentSessionExit: TerminalRuntimeOptions['onAgentSessionExit']
 let leases: WorktreeLeases = worktreeLeases
-// Launches waiting for their folder's hold, by session (`spawnTerminal`).
-const spawnWaits = new Map<string, AbortController>()
+// Launches whose process has not started yet, by session (`spawnTerminal`).
+const pendingSpawns = new Map<string, AbortController>()
 
 // Whether a CLI can report authoritative agent state: true exactly when its
 // plugin manifest declares an `agentStateSpec` (the capability that also drives
 // the reporter install and the event→phase mapping — one lookup, no hand-kept
 // gate/installer lock-step). A CLI without the spec installs nothing and emits
 // no frames.
-function agentStateSupportsCli(cli: string | undefined): cli is string {
-  if (!cli) return false
-  return Boolean(getPluginById(pluginIdForCli(cli))?.manifest.agentStateSpec)
+//
+// The spec is also consulted per frame, to map the raw reporter event to a
+// phase (see resolveAgentStateEvent).
+function agentStateSpecOf(cli: string | undefined) {
+  return (cli && getPluginById(cli)?.manifest.agentStateSpec) || null
 }
 
-// The resolving plugin's agentStateSpec for a live session, consulted per
-// frame to map the raw reporter event to a phase (see resolveAgentStateEvent).
 let resolveObservedCheckout: ObservedCheckoutResolver = resolveCheckoutForCwd
 
-function agentStateSpecForSession(session: TerminalSession) {
-  const cli = session.cli
-  if (!cli) return null
-  return getPluginById(pluginIdForCli(cli))?.manifest.agentStateSpec ?? null
-}
-
-// True when the CLI resumes using the session id WE mint and pass at launch
-// (`sessionIdFromCaller`) — so our terminal key equals its resume id (Claude).
-// For these it is safe to resume against the terminal key when no harness id was
-// captured. CLIs that mint their own id (Codex) must NOT fall back to our key —
-// a bare `resume` (last session) is the correct default instead.
-function cliResumesWithCallerSessionId(cli: string | undefined): boolean {
-  return cliResumeCapabilities(cli).sessionIdFromCaller
-}
 export function createTerminalRuntime(options: TerminalRuntimeOptions): TerminalRuntime {
   resolveObservedCheckout = options.resolveObservedCheckout ?? resolveCheckoutForCwd
   agentSessionExitListeners.clear()
@@ -516,8 +494,6 @@ export function createTerminalRuntime(options: TerminalRuntimeOptions): Terminal
     registerAgentSessionExitListener,
     registerAgentPhaseListener,
     ingestAgentStateFrame,
-    readTerminalOutput,
-    readTerminalOutputSince,
     readTerminalOutputTail: readSessionOutputTail,
     subscribeSessionsChanged(listener) {
       terminalSessionsChangedListeners.add(listener)
@@ -550,7 +526,7 @@ export function createTerminalRuntime(options: TerminalRuntimeOptions): Terminal
       suspendTerminal: suspendTerminal,
       resumeTerminal: resumeTerminal,
       killTerminal(sessionId) {
-        spawnWaits.get(sessionId)?.abort()
+        pendingSpawns.get(sessionId)?.abort()
         disposeTerminal(sessionId)
       },
       setIdleSuspendThresholdMs: setIdleSuspendThresholdMs,
@@ -1031,8 +1007,7 @@ export function suspendTerminal(sessionId: string): void {
   // Snapshot the painted screen for a faithful blank-free reopen. Read the size
   // and materialize the retained stream BEFORE the kill, then render+serialize
   // off-thread (best-effort): a failure just leaves the raw replay in place.
-  const snapshotCols = session.process.cols
-  const snapshotRows = session.process.rows
+  const { cols, rows } = drawnSizeOf(session)
   const snapshotSource = materializeTerminalReplay(session)
   try {
     session.process.kill()
@@ -1045,7 +1020,7 @@ export function suspendTerminal(sessionId: string): void {
   // Verify by argv and SIGKILL survivors (resume uses the CLI's own
   // `--resume` token, which needs no live process).
   killSessionSurvivors(session)
-  void buildReplaySnapshot(snapshotSource, snapshotCols, snapshotRows).then((snapshot) => {
+  void buildReplaySnapshot(snapshotSource, cols, rows).then((snapshot) => {
     // Only attach if this exact session is still the suspended one (not disposed,
     // resumed, or replaced) — otherwise a stale snapshot could shadow live output.
     // Accept `suspending` too: it is set synchronously before the kill, while
@@ -1070,31 +1045,25 @@ export function suspendTerminal(sessionId: string): void {
       writeTerminalSnapshotSidecar(session, {
         snapshot: snapshot ?? undefined,
         rawReplay: snapshot ? undefined : snapshotSource,
-        cols: snapshotCols,
-        rows: snapshotRows,
       })
     }
   })
 }
 
 // A settled agent drops what it holds in memory. An agent whose pty ended on
-// its own is settled, but its tab stays open on its last screen and the agent
-// control plane can still read what it printed, synchronously. So, as suspend
+// its own is settled, but its tab stays open on its last screen and
+// `terminal.read` can still read what it printed, synchronously. So, as suspend
 // does, render that screen once and let the raw stream behind it go: every
 // reveal and reattach already prefers `replaySnapshot`, and
-// `readTerminalOutput` / `readTerminalOutputSince` answer from it once the
-// stream is released. Until the render lands the raw stream serves every read,
-// and a failed render keeps it as the fallback.
+// `readTerminalOutputTail` answers from it once the stream is released. Until
+// the render lands the raw stream serves every read, and a failed render keeps
+// it as the fallback.
 //
 // The sidecar written on exit keeps its raw dump; a restart renders it, and the
 // quit path rewrites it from this snapshot if the app is still running then.
 function settleExitedAgentScreen(session: TerminalSession, source: string): void {
   if (session.kind !== 'agent') return
-  // The size the CLI drew for: the last applied resize, else the size the pty
-  // was spawned at. An agent launched in the background may never have been
-  // fitted, and a render at a default 80 columns would garble its layout.
-  const cols = session.appliedCols ?? session.process.cols ?? 80
-  const rows = session.appliedRows ?? session.process.rows ?? 24
+  const { cols, rows } = drawnSizeOf(session)
   void buildReplaySnapshot(source, cols, rows).then((snapshot) => {
     if (!snapshot) return
     // Only onto this exact exited session: a respawn under the same id is a new
@@ -1139,18 +1108,26 @@ function settleSuspendedAgentRest(session: TerminalSession): void {
   setTerminalActivity(session, { kind: 'idle', since: restingSince }, { broadcast: false })
 }
 
+// The size the CLI drew for: the last applied resize, else the size the pty was
+// spawned at. An agent launched in the background may never have been fitted,
+// and a render at a default 80 columns would garble its layout.
+function drawnSizeOf(session: TerminalSession): TerminalSize {
+  return getTerminalSize(
+    session.appliedCols ?? session.process.cols ?? 80,
+    session.appliedRows ?? session.process.rows ?? 24,
+  )
+}
+
 function writeTerminalSnapshotSidecar(
   session: TerminalSession,
-  payload: { snapshot?: string; rawReplay?: string; cols: number; rows: number },
+  payload: { snapshot?: string; rawReplay?: string },
 ): void {
   if (!snapshotSidecars) return
   // Painted-pause is an agent-terminal promise (the paused footer, resume-on-
   // click); plain shells respawn fresh on reopen as they always have.
   if (session.kind !== 'agent') return
   if (!payload.snapshot && !payload.rawReplay) return
-  // A dead/mock pty can report undefined dimensions; clamp so the sidecar
-  // always validates on read (buildReplaySnapshot applies the same defaults).
-  const size = getTerminalSize(payload.cols, payload.rows)
+  const size = drawnSizeOf(session)
   snapshotSidecars.write({
     version: 1,
     sessionId: session.sessionId,
@@ -1273,12 +1250,7 @@ async function resumeTerminal(viewer: TerminalViewer, payload: TerminalSpawnPayl
     // plugin authored before agentStateSpec existed) must keep the frozen view
     // intact instead of erasing it and then failing to spawn anything.
     const resumeCli = payload.cli ?? existing.cli
-    if (
-      !payload.shellOnly &&
-      resumeCli &&
-      getPluginById(pluginIdForCli(resumeCli)) &&
-      !agentStateSupportsCli(resumeCli)
-    ) {
+    if (!payload.shellOnly && resumeCli && getPluginById(resumeCli) && !agentStateSpecOf(resumeCli)) {
       return {
         ok: false,
         sessionId: payload.sessionId,
@@ -1310,9 +1282,7 @@ function disposeTerminal(sessionId: string): void {
   // inlines its own loop), so quit never erases the sidecars it just wrote.
   snapshotSidecars?.remove(sessionId)
   session.deferredPrompt?.cancel()
-  cleanupTerminalStartupScript(session.startupScriptPath)
-  cleanupHostContextFile(session.hostContextPath)
-  cleanupHostContextFile(session.launchPromptPath)
+  cleanupLaunchFiles(session)
   discardHostLaunchFiles(session)
   terminalOutput.flush(sessionId, 'dispose')
   terminalDiagnostics.clear(sessionId)
@@ -1385,14 +1355,27 @@ function releaseSessionHost(session: TerminalSession): void {
   // The launch is over: a bridge it started, or anything that copied its
   // token, can no longer open an MCP channel on its machine.
   if (session.channelToken) {
-    hostRegistry().get(session.hostId).revokeChannelToken?.(session.channelToken)
-    revokeGatewayLaunchToken(session.channelToken)
+    revokeLaunchToken(hostRegistry().get(session.hostId), session.channelToken)
     session.channelToken = undefined
   }
   const lease = session.hostLease
   if (!lease) return
   session.hostLease = undefined
   hostRegistry().get(session.hostId).releaseSession(lease)
+}
+
+type LaunchFiles = Pick<TerminalSession, 'startupScriptPath' | 'hostContextPath' | 'launchPromptPath'>
+
+/** Remove what a launch wrote on this machine; paths inside a WSL distribution are left alone. */
+function cleanupLaunchFiles(files: LaunchFiles): void {
+  cleanupTerminalStartupScript(files.startupScriptPath)
+  void cleanupHostContextFile(files.hostContextPath)
+  void cleanupHostContextFile(files.launchPromptPath)
+}
+
+function revokeLaunchToken(host: ExecutionHost, token: string): void {
+  host.revokeChannelToken?.(token)
+  revokeGatewayLaunchToken(token)
 }
 
 // A launch's files on another machine (WSL: the startup script and the
@@ -1570,30 +1553,12 @@ export function reapStaleTerminals(
       lastSeenAt: getTerminalUnseenSince(session),
       unseenMs,
     })
-    recordReapEvent({
-      reapedAt: now,
-      reason: 'stale-dispose',
-      sessionId,
-      workspaceId: session.workspaceId ?? null,
-      agentId: session.agentId ?? null,
-      terminalId: session.terminalId ?? null,
-      cli: session.cli ?? null,
-      kind: session.kind,
-      unseenMs,
-    })
+    recordReaped(session, { reapedAt: now, reason: 'stale-dispose', unseenMs })
     // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
-    logReapDiagnostic?.({
-      level: 'info',
-      title: 'Terminal reaper',
-      message: 'Stale backstop disposed a terminal',
-      details: [
-        `Unseen for ${Math.round(unseenMs / 3_600_000)}h`,
-        `Kind: ${session.kind}; CLI: ${session.cli ?? 'unknown'}`,
-      ].join('\n'),
-      ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
-      ...(session.agentId ? { agentId: session.agentId } : {}),
-      sessionId,
-    })
+    logReaper(sessionId, 'Stale backstop disposed a terminal', [
+      `Unseen for ${Math.round(unseenMs / 3_600_000)}h`,
+      `Kind: ${session.kind}; CLI: ${session.cli ?? 'unknown'}`,
+    ])
     disposeTerminal(sessionId)
   }
   return staleSessionIds
@@ -1626,10 +1591,47 @@ export function reapStaleTerminals(
 const REAP_SKIP_LOG_INTERVAL_MS = 60 * 60 * 1000
 const reapSkipLogState = new Map<string, { hold: string; loggedAt: number }>()
 
+/** Whether a hold on this session is due a log entry, which it is then taken to have had. */
+function reapHoldLogDue(sessionId: string, hold: string, now: number): boolean {
+  const previous = reapSkipLogState.get(sessionId)
+  if (previous?.hold === hold && now - previous.loggedAt < REAP_SKIP_LOG_INTERVAL_MS) return false
+  reapSkipLogState.set(sessionId, { hold, loggedAt: now })
+  return true
+}
+
+/** One line of the reaper's trail in the diagnostics log on disk. */
+function logReaper(sessionId: string, message: string, details: string[]): void {
+  const session = terminals.get(sessionId)
+  // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
+  logReapDiagnostic?.({
+    level: 'info',
+    title: 'Terminal reaper',
+    message,
+    details: details.join('\n'),
+    ...(session?.workspaceId ? { workspaceId: session.workspaceId } : {}),
+    ...(session?.agentId ? { agentId: session.agentId } : {}),
+    sessionId,
+  })
+}
+
+function recordReaped(
+  session: TerminalSession,
+  event: Pick<TerminalReapEvent, 'reapedAt' | 'reason' | 'unseenMs' | 'idleMs'>,
+): void {
+  recordReapEvent({
+    ...event,
+    sessionId: session.sessionId,
+    workspaceId: session.workspaceId ?? null,
+    agentId: session.agentId ?? null,
+    terminalId: session.terminalId ?? null,
+    cli: session.cli ?? null,
+    kind: session.kind,
+  })
+}
+
 // True when `guardHolds` names this session, meaning the caller must skip it
-// this pass. Logs the skip (rate-limited like the gate audit above) so a
-// session parked by live work leaves the forensic trail the 2026-07-07
-// incident lacked.
+// this pass. Logs the skip (rate-limited like the gate audit) so a session
+// parked by live work leaves a trail.
 function recordGuardHoldSkip(
   sessionId: string,
   guardHolds: ReadonlyMap<string, string> | undefined,
@@ -1638,9 +1640,7 @@ function recordGuardHoldSkip(
 ): boolean {
   const hold = guardHolds?.get(sessionId)
   if (hold === undefined) return false
-  const previous = reapSkipLogState.get(sessionId)
-  if (!previous || previous.hold !== hold || now - previous.loggedAt >= REAP_SKIP_LOG_INTERVAL_MS) {
-    reapSkipLogState.set(sessionId, { hold, loggedAt: now })
+  if (reapHoldLogDue(sessionId, hold, now)) {
     const session = terminals.get(sessionId)
     logMainPerfEvent('TerminalRuntime', 'terminal-reap-held', {
       sessionId,
@@ -1649,20 +1649,12 @@ function recordGuardHoldSkip(
       cli: session?.cli ?? null,
       workspaceId: session?.workspaceId ?? null,
     })
-    // not-copy-block: This entry goes only to the diagnostics log on disk, which no window shows.
-    logReapDiagnostic?.({
-      level: 'info',
-      title: 'Terminal reaper',
-      message: `Reap held: ${hold}`,
-      details: [
-        `Sweep: ${sweep}`,
-        `CLI: ${session?.cli ?? 'unknown'}`,
-        'Killing the CLI would abort live work under it; re-evaluated next sweep.',
-      ].join('\n'),
-      ...(session?.workspaceId ? { workspaceId: session.workspaceId } : {}),
-      ...(session?.agentId ? { agentId: session.agentId } : {}),
-      sessionId,
-    })
+    // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
+    logReaper(sessionId, `Reap held: ${hold}`, [
+      `Sweep: ${sweep}`,
+      `CLI: ${session?.cli ?? 'unknown'}`,
+      'Killing the CLI would abort live work under it; re-evaluated next sweep.',
+    ])
   }
   return true
 }
@@ -1729,24 +1721,13 @@ export function runIdleAgentReapSweep(
       if (explanation.verdict !== 'held') continue
       if (explanation.hold === 'resting_recently' || explanation.hold === 'dead_process') continue
       if (explanation.restingForMs <= configuredSuspendIdleAfterMs) continue
-      const previous = reapSkipLogState.get(candidate.sessionId)
-      if (previous && previous.hold === explanation.hold && now - previous.loggedAt < REAP_SKIP_LOG_INTERVAL_MS) {
-        continue
-      }
-      reapSkipLogState.set(candidate.sessionId, { hold: explanation.hold, loggedAt: now })
+      if (!reapHoldLogDue(candidate.sessionId, explanation.hold, now)) continue
       // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
-      logReapDiagnostic({
-        level: 'info',
-        title: 'Terminal reaper',
-        message: `Idle sweep kept a rested agent: ${explanation.hold}`,
-        details: [
-          `Resting for ${Math.round(explanation.restingForMs / 60_000)}m (threshold ${Math.round(configuredSuspendIdleAfterMs / 60_000)}m)`,
-          `Phase: ${candidate.agentPhase ?? 'none (not an agent)'}`,
-          `CLI: ${candidate.cli ?? 'unknown'}`,
-        ].join('\n'),
-        ...(candidate.workspaceId ? { workspaceId: candidate.workspaceId } : {}),
-        sessionId: candidate.sessionId,
-      })
+      logReaper(candidate.sessionId, `Idle sweep kept a rested agent: ${explanation.hold}`, [
+        `Resting for ${Math.round(explanation.restingForMs / 60_000)}m (threshold ${Math.round(configuredSuspendIdleAfterMs / 60_000)}m)`,
+        `Phase: ${candidate.agentPhase ?? 'none (not an agent)'}`,
+        `CLI: ${candidate.cli ?? 'unknown'}`,
+      ])
     }
   }
 
@@ -1755,24 +1736,12 @@ export function runIdleAgentReapSweep(
   if (logReapDiagnostic) {
     for (const sessionId of decision.heldByRecencyFloorSessionIds) {
       const session = terminals.get(sessionId)
-      if (!session) continue
-      const previous = reapSkipLogState.get(sessionId)
-      if (previous && previous.hold === 'recency_floor' && now - previous.loggedAt < REAP_SKIP_LOG_INTERVAL_MS) {
-        continue
-      }
-      reapSkipLogState.set(sessionId, { hold: 'recency_floor', loggedAt: now })
+      if (!session || !reapHoldLogDue(sessionId, 'recency_floor', now)) continue
       // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
-      logReapDiagnostic({
-        level: 'info',
-        title: 'Terminal reaper',
-        message: 'Idle sweep kept a rested agent: recency_floor',
-        details: [
-          `Among the ${configuredKeepRecentAliveCount} most recently used live agents`,
-          `CLI: ${session.cli ?? 'unknown'}`,
-        ].join('\n'),
-        ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
-        sessionId,
-      })
+      logReaper(sessionId, 'Idle sweep kept a rested agent: recency_floor', [
+        `Among the ${configuredKeepRecentAliveCount} most recently used live agents`,
+        `CLI: ${session.cli ?? 'unknown'}`,
+      ])
     }
   }
 
@@ -1813,31 +1782,13 @@ export function runIdleAgentReapSweep(
       idleMs,
       action: 'suspend',
     })
-    recordReapEvent({
-      reapedAt: now,
-      reason: 'idle-suspend',
-      sessionId,
-      workspaceId: session.workspaceId ?? null,
-      agentId: session.agentId ?? null,
-      terminalId: session.terminalId ?? null,
-      cli: session.cli ?? null,
-      kind: session.kind,
-      idleMs,
-    })
-    // not-copy-block: This entry goes only to the diagnostics log on disk, which no window shows.
-    logReapDiagnostic?.({
-      level: 'info',
-      title: 'Terminal reaper',
-      message: 'Idle sweep suspended an agent',
-      details: [
-        `Idle for ${Math.round(idleMs / 60_000)}m (threshold ${Math.round(configuredSuspendIdleAfterMs / 60_000)}m)`,
-        `Phase: ${session.agentState?.phase ?? 'none (not an agent)'}`,
-        `CLI: ${session.cli ?? 'unknown'}`,
-      ].join('\n'),
-      ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
-      ...(session.agentId ? { agentId: session.agentId } : {}),
-      sessionId,
-    })
+    recordReaped(session, { reapedAt: now, reason: 'idle-suspend', idleMs })
+    // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
+    logReaper(sessionId, 'Idle sweep suspended an agent', [
+      `Idle for ${Math.round(idleMs / 60_000)}m (threshold ${Math.round(configuredSuspendIdleAfterMs / 60_000)}m)`,
+      `Phase: ${session.agentState?.phase ?? 'none (not an agent)'}`,
+      `CLI: ${session.cli ?? 'unknown'}`,
+    ])
     suspendTerminal(sessionId)
   }
   return actionableSessionIds
@@ -1949,7 +1900,7 @@ export function listTerminalRoots(): TerminalRootInfo[] {
 
 async function shutdownTerminalRuntime(): Promise<void> {
   stopStaleTerminalSweep()
-  for (const stop of spawnWaits.values()) stop.abort()
+  for (const stop of pendingSpawns.values()) stop.abort()
   await disposeAllTerminals()
   // A prompt that arrived just before quit is still being written.
   await agentPrompts?.flush()
@@ -1959,9 +1910,7 @@ async function disposeAllTerminals(): Promise<void> {
   const sessions = [...terminals.values()].filter((session) => !session.isDisposed)
   for (const session of sessions) {
     session.deferredPrompt?.cancel()
-    cleanupTerminalStartupScript(session.startupScriptPath)
-    cleanupHostContextFile(session.hostContextPath)
-    cleanupHostContextFile(session.launchPromptPath)
+    cleanupLaunchFiles(session)
     terminalOutput.flush(session.sessionId, 'dispose')
     terminalDiagnostics.clear(session.sessionId)
     clearTerminalIdleTimer(session)
@@ -1974,8 +1923,6 @@ async function disposeAllTerminals(): Promise<void> {
     writeTerminalSnapshotSidecar(session, {
       snapshot: session.replaySnapshot,
       rawReplay: session.replaySnapshot ? undefined : materializeTerminalReplay(session),
-      cols: session.appliedCols ?? 80,
-      rows: session.appliedRows ?? 24,
     })
     try {
       session.process.kill()
@@ -2125,8 +2072,8 @@ function scheduleTerminalIdleTransition(session: TerminalSession): void {
   // deleted (decision of record 2026-08-31).
   if (session.kind === 'agent') return
 
-  session.idleDeadline = Date.now() + getTerminalIdleTimeoutMs(session)
-  armTerminalIdleTimer(session, getTerminalIdleTimeoutMs(session))
+  session.idleDeadline = Date.now() + TERMINAL_IDLE_TIMEOUT_MS
+  armTerminalIdleTimer(session, TERMINAL_IDLE_TIMEOUT_MS)
 }
 
 /**
@@ -2140,7 +2087,7 @@ function extendTerminalIdleDeadline(session: TerminalSession): void {
     scheduleTerminalIdleTransition(session)
     return
   }
-  session.idleDeadline = Date.now() + getTerminalIdleTimeoutMs(session)
+  session.idleDeadline = Date.now() + TERMINAL_IDLE_TIMEOUT_MS
 }
 
 function armTerminalIdleTimer(session: TerminalSession, delayMs: number): void {
@@ -2352,7 +2299,7 @@ function scheduleObservedCheckoutResolution(session: TerminalSession, options: {
       logMainPerfEvent('TerminalRuntime', 'observed-checkout-resolve-failed', {
         sessionId: session.sessionId,
         cwd: target.cwd,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       })
       if (!session.isDisposed && terminals.get(session.sessionId) === session) broadcastTerminalSessionsChanged(session)
     })
@@ -2463,9 +2410,7 @@ async function readConversationPeekSessionState(sessionId: string): Promise<Conv
  * make the card say the runtime does not report its messages.
  */
 function cliReportsMessages(cli: string | undefined): boolean {
-  if (!cli) return false
-  const spec = getPluginById(pluginIdForCli(cli))?.manifest.agentStateSpec ?? null
-  return agentStateSpecReportsPrompts(spec)
+  return agentStateSpecReportsPrompts(agentStateSpecOf(cli))
 }
 
 function ingestAgentStateFrame(frame: AgentStateFrame): void {
@@ -2478,7 +2423,7 @@ function ingestAgentStateFrame(frame: AgentStateFrame): void {
   // the event name, is what the session-lifecycle bookkeeping below keys on:
   // each CLI spells its events its own way ('SessionEnd' vs 'sessionEnd'), and
   // the manifest already normalizes that into the phase vocabulary.
-  const resolved = resolveAgentStateEvent(agentStateSpecForSession(session), frame)
+  const resolved = resolveAgentStateEvent(agentStateSpecOf(session.cli), frame)
 
   if (!isTerminalProcessAlive(session)) return
   // Much of what a frame changes is deliberately not broadcast on its own (the
@@ -2522,7 +2467,7 @@ function ingestAgentStateFrame(frame: AgentStateFrame): void {
     frame.fileChange && noteFoldedFileChange(session, frame.fileChange, frame.toolUseId, frame.ts)
       ? frame.fileChange
       : null
-  const ledgerChanged = fileChange ? recordSessionFileChange(session, fileChange, frame.ts) : false
+  if (fileChange) recordSessionFileChange(session, fileChange, frame.ts)
   // The same edit, handed to the agent changelist feed. Here rather than after
   // the guards below for exactly the reason the ledger fold is: the edit already
   // happened, and a frame dropped as stale or as an unnamed event still carries
@@ -2573,7 +2518,7 @@ function ingestAgentStateFrame(frame: AgentStateFrame): void {
   // end still has to publish an edit or a context reading: they are rendered,
   // and this is the only place they would be.
   const publishLedgerChange = (): void => {
-    if ((ledgerChanged || statusLineChanged) && terminals.get(session.sessionId) === session) {
+    if ((fileChange || statusLineChanged) && terminals.get(session.sessionId) === session) {
       broadcastTerminalSessionsChanged(session)
     }
   }
@@ -2636,7 +2581,7 @@ function ingestAgentStateFrame(frame: AgentStateFrame): void {
   // or a straggler of the turn that just ended. See `keepsTurnEnd`.
   if (
     keepsTurnEnd({
-      spec: agentStateSpecForSession(session),
+      spec: agentStateSpecOf(session.cli),
       event: frame.event,
       resolution,
       outstandingBefore: previousBackgroundWork,
@@ -2744,7 +2689,7 @@ function ingestAgentStateFrame(frame: AgentStateFrame): void {
       attentionChanged ||
       cliSessionIdChanged ||
       promptChanged ||
-      ledgerChanged ||
+      fileChange ||
       statusLineChanged ||
       backgroundWorkChanged) &&
     terminals.get(session.sessionId) === session
@@ -2810,38 +2755,13 @@ function notifyAgentPhaseListeners(
   }
 }
 
-function retainFailedTerminalSession(input: {
-  sessionId: string
-  viewer?: TerminalViewer
-  message: string
-  exitCode?: number
-  kind?: TerminalSession['kind']
-  pathStyle?: TerminalSession['pathStyle']
-  workspaceId?: string
-  agentId?: string
-  agentName?: string
-  terminalId?: string
-  cli?: TerminalSession['cli']
-  cwd?: string
-  executionMode?: TerminalSession['executionMode']
-  worktreeId?: string
-  worktreePath?: string
-  agentSession?: TerminalSession['agentSession']
-  visible?: boolean
-}): TerminalSession {
+function retainFailedTerminalSession(input: Omit<FailedTerminalSessionInput, 'at'>): void {
   const at = Date.now()
-  if (terminals.has(input.sessionId)) {
-    disposeTerminal(input.sessionId)
-  }
-  const session = createFailedTerminalSession({
-    ...input,
-    at,
-    exitCode: input.exitCode ?? 1,
-  })
+  disposeTerminal(input.sessionId)
+  const session = createFailedTerminalSession({ ...input, at })
   terminals.set(input.sessionId, session)
   terminalDiagnostics.recordActivityTransition(session, { kind: 'working', since: at }, session.activity)
   broadcastTerminalSessionsChanged(session)
-  return session
 }
 
 function materializeAgentSessionIdentity(
@@ -2901,7 +2821,7 @@ function armDeferredPrompt(session: TerminalSession, text: string, personText: s
  * only reachable through a manifest that skipped validation.
  */
 function deferredPromptReadinessFor(cli: string | undefined): DeferredPromptReadiness | undefined {
-  const declared = cli ? getPluginById(pluginIdForCli(cli))?.manifest.promptInjection?.readiness : undefined
+  const declared = cli ? getPluginById(cli)?.manifest.promptInjection?.readiness : undefined
   if (!declared) return undefined
   if (declared.type === 'bracketed-paste') return { type: 'bracketed-paste', timeoutMs: declared.timeoutMs }
   try {
@@ -2963,11 +2883,7 @@ function reportUndeliveredPrompt(
   }
 }
 
-function attachTerminalSession(
-  sessionId: string,
-  terminalSession: TerminalSession,
-  initialInput: string | undefined,
-): void {
+function attachTerminalSession(sessionId: string, terminalSession: TerminalSession): void {
   terminals.set(sessionId, terminalSession)
   // Only a live pty holds its machine; a placeholder rehydrated from a sidecar
   // has no process and holds nothing.
@@ -3051,9 +2967,7 @@ function attachTerminalSession(
       }
       return
     }
-    cleanupTerminalStartupScript(terminalSession.startupScriptPath)
-    cleanupHostContextFile(terminalSession.hostContextPath)
-    cleanupHostContextFile(terminalSession.launchPromptPath)
+    cleanupLaunchFiles(terminalSession)
     discardHostLaunchFiles(terminalSession)
     terminalOutput.flush(sessionId, 'exit')
     if (terminals.get(sessionId) === terminalSession) terminalOutput.forgetSession(sessionId)
@@ -3079,8 +2993,6 @@ function attachTerminalSession(
       writeTerminalSnapshotSidecar(terminalSession, {
         snapshot: terminalSession.replaySnapshot,
         rawReplay,
-        cols: terminalSession.appliedCols ?? 80,
-        rows: terminalSession.appliedRows ?? 24,
       })
       if (rawReplay) settleExitedAgentScreen(terminalSession, rawReplay)
     }
@@ -3130,11 +3042,6 @@ function attachTerminalSession(
       deliverTerminalEvent(terminalSession.viewer, { type: 'exit', exitCode: event.exitCode })
     }
   })
-
-  if (initialInput) {
-    recordTerminalInput(terminalSession)
-    terminalSession.process.write(initialInput)
-  }
 }
 
 /**
@@ -3153,27 +3060,29 @@ async function spawnTerminal(
 ): Promise<TerminalSpawnResult> {
   const existing = terminals.get(payload.sessionId)
   if ((existing && !existing.isDisposed) || !payload.cwd) return spawnTerminalNow(viewer, payload, options.mayStart)
-  // Killing the session (or quitting) while it waits abandons the launch.
+  // Closing the terminal (or quitting) before its process starts abandons the
+  // launch: there is no session to dispose of yet, so nothing else would stop it.
   const stop = new AbortController()
-  spawnWaits.get(payload.sessionId)?.abort()
-  spawnWaits.set(payload.sessionId, stop)
-  let folderHold: Awaited<ReturnType<WorktreeLeases['acquireShared']>>
+  pendingSpawns.get(payload.sessionId)?.abort()
+  pendingSpawns.set(payload.sessionId, stop)
+  const mayStart = () =>
+    options.mayStart?.() ?? (stop.signal.aborted ? copy.main.terminalRuntime.closedBeforeItStarted : null)
   try {
-    folderHold = await leases.acquireShared(payload.cwd, {
+    const folderHold = await leases.acquireShared(payload.cwd, {
       reason: copy.main.terminalRuntime.aTerminalIsStartingIn,
       signal: stop.signal,
     })
+    if ('busy' in folderHold) return { ok: false, sessionId: payload.sessionId, message: folderHold.busy, exitCode: 1 }
+    try {
+      // Withdrawn while it waited for the folder: nothing is started.
+      const withdrawn = mayStart()
+      if (withdrawn) return { ok: false, sessionId: payload.sessionId, message: withdrawn, exitCode: 1 }
+      return await spawnTerminalNow(viewer, payload, mayStart)
+    } finally {
+      folderHold.release()
+    }
   } finally {
-    if (spawnWaits.get(payload.sessionId) === stop) spawnWaits.delete(payload.sessionId)
-  }
-  if ('busy' in folderHold) return { ok: false, sessionId: payload.sessionId, message: folderHold.busy, exitCode: 1 }
-  try {
-    // Withdrawn while it waited for the folder: nothing is started.
-    const withdrawn = options.mayStart?.() ?? null
-    if (withdrawn) return { ok: false, sessionId: payload.sessionId, message: withdrawn, exitCode: 1 }
-    return await spawnTerminalNow(viewer, payload, options.mayStart)
-  } finally {
-    folderHold.release()
+    if (pendingSpawns.get(payload.sessionId) === stop) pendingSpawns.delete(payload.sessionId)
   }
 }
 
@@ -3271,16 +3180,36 @@ async function spawnTerminalNow(
     return { ok: true, sessionId } satisfies TerminalSpawnResult
   }
 
+  const workingDirectory = cwd || process.cwd()
+  const sessionKind = kind ?? (shellOnly ? 'terminal' : 'agent')
+  const identity = {
+    kind: sessionKind,
+    workspaceId,
+    agentId,
+    agentName,
+    terminalId,
+    cli: shellOnly ? undefined : cli,
+    executionMode,
+    worktreeId,
+    worktreePath,
+    agentSession: materializeAgentSessionIdentity(sessionId, workspaceId, agentSession),
+    visible,
+  }
+  // Refused before anything of this terminal existed: only the caller hears it.
+  const refused = (message: string): TerminalSpawnResult => ({ ok: false, sessionId, message, exitCode: 1 })
+  // Failed as it was starting: the terminal stays listed, with the reason in its pane.
+  const failed = (message: string): TerminalSpawnResult => {
+    retainFailedTerminalSession({ ...identity, sessionId, viewer, message, cwd: workingDirectory })
+    deliverTerminalEvent(viewer, { type: 'error', message })
+    deliverTerminalEvent(viewer, { type: 'exit', exitCode: 1 })
+    return refused(message)
+  }
+
   // An omitted `cli` used to default to codex: a payload that named no agent
   // silently launched a different one, and reported success. Refuse instead of
   // guessing. Reattaching above needs no CLI, and plain shells carry none.
   if (!shellOnly && !cli) {
-    return {
-      ok: false,
-      sessionId,
-      message: copy.main.terminalRuntime.thisAgentTerminalDidNot,
-      exitCode: 1,
-    } satisfies TerminalSpawnResult
+    return refused(copy.main.terminalRuntime.thisAgentTerminalDidNot)
   }
   // Hooks-only selectability (decision of record 2026-08-31): a KNOWN plugin
   // whose manifest declares no agentStateSpec cannot report agent status and
@@ -3290,13 +3219,8 @@ async function spawnTerminalNow(
   // An id the registry doesn't know at all falls through — the launch render
   // rejects it with its own unknown-plugin error, and refusing here would
   // also refuse during a registry reload window.
-  if (!shellOnly && cli && getPluginById(pluginIdForCli(cli)) && !agentStateSupportsCli(cli)) {
-    return {
-      ok: false,
-      sessionId,
-      message: copy.main.terminalRuntime.agentCLICannotBeSelected(cli),
-      exitCode: 1,
-    } satisfies TerminalSpawnResult
+  if (!shellOnly && cli && getPluginById(cli) && !agentStateSpecOf(cli)) {
+    return refused(copy.main.terminalRuntime.agentCLICannotBeSelected(cli))
   }
   // Non-null on every path that reads it: a fresh agent spawn with no CLI
   // returned above, and shell-only spawns never reach an agent-CLI consumer.
@@ -3334,7 +3258,7 @@ async function spawnTerminalNow(
     } catch (error) {
       const message = getErrorMessage(error)
       logMainPerfEvent('TerminalRuntime', 'host-prepare-failed', { sessionId, hostId: host.id, message })
-      return { ok: false, sessionId, message, exitCode: 1 } satisfies TerminalSpawnResult
+      return refused(message)
     }
   }
   const hostIntegration = shellOnly ? null : host.agentIntegration()
@@ -3354,16 +3278,22 @@ async function spawnTerminalNow(
     workspaceId,
     agentId,
     terminalId,
-    kind: kind ?? (shellOnly ? 'terminal' : 'agent'),
+    kind: sessionKind,
     resumeRequested: resume,
     visible,
   })
 
-  const workingDirectory = cwd || process.cwd()
   let channelToken: string | undefined
-  // A first message the launch wrote to a file: the session reaps it once it
-  // owns it, and a spawn that fails before then reaps it here.
-  let unownedLaunchPromptPath: string | undefined
+  // What the launch wrote: the session reaps it once it owns it, and a launch
+  // that starts no process takes it back here, with its token.
+  let unowned: ShellLaunchConfig | undefined
+  const takeBack = (): void => {
+    if (channelToken) revokeLaunchToken(host, channelToken)
+    if (!unowned) return
+    cleanupLaunchFiles(unowned)
+    if (unowned.hostFiles?.length)
+      host.discardLaunchFiles?.([unowned.startupScriptPath, unowned.hostContextPath, unowned.launchPromptPath])
+  }
   try {
     // Resolve the agent's binary before this launch touches anything, and
     // refuse the spawn when the CLI is definitively absent. Both halves
@@ -3392,7 +3322,7 @@ async function spawnTerminalNow(
       if (preflight.status === 'resolved') resolvedBinaryPath = preflight.binaryPath
     }
 
-    if ((kind ?? (shellOnly ? 'terminal' : 'agent')) === 'agent') {
+    if (sessionKind === 'agent') {
       disposeOtherAgentSessions(sessionId, workspaceId, agentId)
     }
 
@@ -3422,26 +3352,7 @@ async function spawnTerminalNow(
         agentSetup,
       })
       if (!prepared.ok) {
-        retainFailedTerminalSession({
-          sessionId,
-          viewer,
-          message: prepared.message,
-          kind: kind ?? (shellOnly ? 'terminal' : 'agent'),
-          workspaceId,
-          agentId,
-          agentName,
-          terminalId,
-          cli: shellOnly ? undefined : cli,
-          cwd: workingDirectory,
-          executionMode,
-          worktreeId,
-          worktreePath,
-          agentSession: materializeAgentSessionIdentity(sessionId, workspaceId, agentSession),
-          visible,
-        })
-        deliverTerminalEvent(viewer, { type: 'error', message: prepared.message })
-        deliverTerminalEvent(viewer, { type: 'exit', exitCode: 1 })
-        return { ok: false, sessionId, message: prepared.message, exitCode: 1 } satisfies TerminalSpawnResult
+        return failed(prepared.message)
       }
       launchIntegration = prepared.integration
     }
@@ -3466,31 +3377,7 @@ async function spawnTerminalNow(
         pruneUnlistedServers: connectorLaunch === true,
       })
       if (!syncResult.ok) {
-        retainFailedTerminalSession({
-          sessionId,
-          viewer,
-          message: syncResult.message,
-          kind: kind ?? (shellOnly ? 'terminal' : 'agent'),
-          workspaceId,
-          agentId,
-          agentName,
-          terminalId,
-          cli: shellOnly ? undefined : cli,
-          cwd: workingDirectory,
-          executionMode,
-          worktreeId,
-          worktreePath,
-          agentSession: materializeAgentSessionIdentity(sessionId, workspaceId, agentSession),
-          visible,
-        })
-        deliverTerminalEvent(viewer, { type: 'error', message: syncResult.message })
-        deliverTerminalEvent(viewer, { type: 'exit', exitCode: 1 })
-        return {
-          ok: false,
-          sessionId,
-          message: syncResult.message,
-          exitCode: 1,
-        } satisfies TerminalSpawnResult
+        return failed(syncResult.message)
       }
     }
 
@@ -3542,7 +3429,9 @@ async function spawnTerminalNow(
     // captured id, pass empty so the manifest renders a bare `resume` (last
     // session) rather than `resume <terminal-key>`. Fresh launch: terminal key.
     const launchSessionId = resume
-      ? (cliSessionId ?? existingSession?.cliSessionId ?? (cliResumesWithCallerSessionId(cli) ? sessionId : ''))
+      ? (cliSessionId ??
+        existingSession?.cliSessionId ??
+        (cliResumeCapabilities(cli).sessionIdFromCaller ? sessionId : ''))
       : sessionId
     if (!shellOnly)
       await beforeAgentStart?.({
@@ -3567,7 +3456,7 @@ async function spawnTerminalNow(
         auth: authPlugin?.manifest.auth,
         secretConfigured: cliAuthSecret.ok,
       })
-      if (block) return { ok: false, sessionId, message: block.message, exitCode: 1 }
+      if (block) return refused(block.message)
     }
     // Every agent launch is issued its own gateway token, bound to its
     // conversation: the agent's MCP bridge presents it, and the gateway takes
@@ -3592,60 +3481,52 @@ async function spawnTerminalNow(
     const agentContext = shellOnly
       ? []
       : await (agentContextFor?.(workingDirectory) ?? Promise.resolve([])).catch(() => [] as readonly string[])
+    const launchConfig: ShellLaunchConfig = shellOnly
+      ? getPlainShellLaunchConfig(workingDirectory, sessionId, launchFor)
+      : getShellLaunchConfig({
+          cwd: workingDirectory,
+          sessionId: launchSessionId,
+          resume,
+          cli: agentCli,
+          initialPrompt,
+          cliRuntimes: launchCliRuntimes,
+          cliPermissionPreset: permissionRenderKey(
+            getPluginById(agentCli)?.manifest,
+            cliPermissionPreset,
+            cliPermissionMode,
+          ),
+          cliModel,
+          cliReasoning,
+          cliAuthToken,
+          knowledgeRootPath,
+          knowledgeRelativeRoot,
+          resolvedBinaryPath,
+          launchHost: launchFor,
+          // An agent bound to a workspace reaches the editor tools through its
+          // gateway connection, so its host context says when to use them.
+          editorTools: Boolean(workspaceId && agentId),
+          agentContext,
+          // The bundled skill this launch's prompt invokes, the one ensured
+          // above: a launch that takes the app's plugin directories is handed
+          // it as a plugin of its own, and the install above wrote nothing
+          // for it (`delivered-at-launch`).
+          launchSkills: spawnSkillId ? [spawnSkillId] : [],
+          agentSetup,
+          integration: { ...launchIntegration, env: { ...launchIntegration?.env, ...servers.env } },
+        })
     const {
       command,
       args,
       cwd: launchCwd,
       pathStyle,
-      initialInput,
       env,
       startupScriptPath,
       hostContextPath,
       deferredPrompt,
       launchPromptPath,
       hostFiles,
-    } = shellOnly
-      ? getPlainShellLaunchConfig(workingDirectory, sessionId, launchFor)
-      : getShellLaunchConfig(
-          workingDirectory,
-          launchSessionId,
-          resume,
-          agentCli,
-          initialPrompt,
-          launchCliRuntimes,
-          permissionRenderKey(getPluginById(agentCli)?.manifest, cliPermissionPreset, cliPermissionMode),
-          cliModel,
-          knowledgeRootPath,
-          knowledgeRelativeRoot,
-          undefined,
-          cliAuthToken,
-          cliReasoning,
-          resolvedBinaryPath,
-          launchFor,
-          {
-            // An agent bound to a workspace reaches the editor tools through its
-            // gateway connection, so its host context says when to use them.
-            editorTools: Boolean(workspaceId && agentId),
-            agentContext,
-            // The bundled skill this launch's prompt invokes, the one ensured
-            // above: a launch that takes the app's plugin directories is handed
-            // it as a plugin of its own, and the install above wrote nothing
-            // for it (`delivered-at-launch`).
-            launchSkills: spawnSkillId ? [spawnSkillId] : [],
-            agentSetup,
-            ...(launchIntegration || Object.keys(servers.env).length > 0
-              ? {
-                  integration: {
-                    args: launchIntegration?.args ?? [],
-                    env: { ...launchIntegration?.env, ...servers.env },
-                    ...(launchIntegration?.settings ? { settings: launchIntegration.settings } : {}),
-                    ...(launchIntegration?.pluginDirs ? { pluginDirs: launchIntegration.pluginDirs } : {}),
-                  },
-                }
-              : {}),
-          },
-        )
-    unownedLaunchPromptPath = launchPromptPath
+    } = launchConfig
+    unowned = launchConfig
     // A WSL launch's startup script (and host-context file) are written inside
     // the distribution by its Studio server, and the terminal runs them from there.
     if (hostFiles && hostFiles.length > 0) {
@@ -3661,8 +3542,8 @@ async function spawnTerminalNow(
     // launching a supported agent, so its lifecycle hooks report phase the
     // moment it starts. Awaited so the hooks exist when the CLI reads its
     // settings; best-effort inside (never throws), so it cannot fail a launch.
-    if (!shellOnly && agentStateSupportsCli(cli)) {
-      await prepareAgentStateHook?.(launchCwd ?? workingDirectory, cli, {
+    if (!shellOnly && agentStateSpecOf(cli)) {
+      await prepareAgentStateHook?.(launchCwd ?? workingDirectory, agentCli, {
         pathStyle: executionPathStyle,
         hostId: host.id,
         integration: hostIntegration,
@@ -3676,17 +3557,9 @@ async function spawnTerminalNow(
     // startup script runs for it. What it wrote for the launch is taken back.
     const withdrawn = mayStart?.() ?? null
     if (withdrawn) {
-      if (channelToken) {
-        host.revokeChannelToken?.(channelToken)
-        revokeGatewayLaunchToken(channelToken)
-      }
-      cleanupTerminalStartupScript(startupScriptPath)
-      void cleanupHostContextFile(hostContextPath)
-      if (unownedLaunchPromptPath) void cleanupHostContextFile(unownedLaunchPromptPath)
-      if (hostFiles && hostFiles.length > 0)
-        host.discardLaunchFiles?.([startupScriptPath, hostContextPath, launchPromptPath])
+      takeBack()
       logMainPerfEvent('TerminalRuntime', 'terminal-spawn-withdrawn', { sessionId, workspaceId })
-      return { ok: false, sessionId, message: withdrawn, exitCode: 1 } satisfies TerminalSpawnResult
+      return refused(withdrawn)
     }
     const initialSize = getTerminalSize(cols, rows)
     const termProcess = loadPty().spawn(command, args, {
@@ -3720,30 +3593,20 @@ async function spawnTerminalNow(
       exitedAt: null,
       isDisposed: false,
       activity: createInitialTerminalActivity(startedAt),
-      agentState: createInitialAgentState(kind ?? (shellOnly ? 'terminal' : 'agent'), startedAt),
+      agentState: createInitialAgentState(sessionKind, startedAt),
       lastTurnEndedAt: takeResumeTurnEnd(sessionId),
       observedCheckout: takeResumeObservedCheckout(sessionId),
       output: new TerminalReplayBuffer(),
-      kind: kind ?? (shellOnly ? 'terminal' : 'agent'),
+      ...identity,
       pathStyle,
       hostId: host.id,
-      workspaceId,
       launchWorkspaceId: workspaceId,
-      agentId,
-      agentName,
-      terminalId,
       // Seed the harness session id from the resume payload so it is known
       // (and snapshotted) immediately; the lifecycle hook refreshes it once
       // the relaunched agent reports its own id.
       cliSessionId: cliSessionId ?? undefined,
-      cli: shellOnly ? undefined : cli,
       cwd: launchCwd ?? workingDirectory,
-      executionMode,
-      worktreeId,
-      worktreePath,
-      agentSession: materializeAgentSessionIdentity(sessionId, workspaceId, agentSession),
       ...(agentRecord ? { agentRecord: shellOnly ? agentRecord : { ...agentRecord, agentSetup } } : {}),
-      visible,
       startedAt,
       lastOutputAt: startedAt,
       lastInputAt: null,
@@ -3754,77 +3617,15 @@ async function spawnTerminalNow(
       ...(channelToken ? { channelToken } : {}),
     }
     if (deferredPrompt) armDeferredPrompt(terminalSession, deferredPrompt, initialPrompt)
-    unownedLaunchPromptPath = undefined
+    unowned = undefined
 
-    attachTerminalSession(sessionId, terminalSession, initialInput)
+    attachTerminalSession(sessionId, terminalSession)
 
     return { ok: true, sessionId } satisfies TerminalSpawnResult
   } catch (error) {
-    if (channelToken) {
-      host.revokeChannelToken?.(channelToken)
-      revokeGatewayLaunchToken(channelToken)
-    }
-    if (unownedLaunchPromptPath) void cleanupHostContextFile(unownedLaunchPromptPath)
-    const message = getTerminalErrorMessage(error)
-    retainFailedTerminalSession({
-      sessionId,
-      viewer,
-      message,
-      kind: kind ?? (shellOnly ? 'terminal' : 'agent'),
-      workspaceId,
-      agentId,
-      agentName,
-      terminalId,
-      cli: shellOnly ? undefined : cli,
-      cwd: cwd || process.cwd(),
-      executionMode,
-      worktreeId,
-      worktreePath,
-      agentSession: materializeAgentSessionIdentity(sessionId, workspaceId, agentSession),
-      visible,
-    })
-    deliverTerminalEvent(viewer, { type: 'error', message })
-    deliverTerminalEvent(viewer, { type: 'exit', exitCode: 1 })
-    return {
-      ok: false,
-      sessionId,
-      message,
-      exitCode: 1,
-    } satisfies TerminalSpawnResult
+    takeBack()
+    return failed(getTerminalErrorMessage(error))
   }
-}
-
-// Raw retained output for a session, for in-process readers. A disposed session
-// is gone, so it reads as absent rather than as an empty screen.
-function readTerminalOutput(sessionId: string): string | undefined {
-  const session = terminals.get(sessionId)
-  if (!session || session.isDisposed) return undefined
-  // A paused or exited agent let go of its raw stream once its screen was
-  // rendered, so what is left to read is that screen and the scrollback above
-  // it — rendered as deep as a live pane keeps it, so the history the agent
-  // printed is all there, as text laid out on the screen rather than as the
-  // raw stream (cursor movement and repaints already applied). A snapshot
-  // exists only once the stream behind it has been released.
-  if (session.replaySnapshot) return session.replaySnapshot
-  return materializeTerminalReplay(session)
-}
-
-function readTerminalOutputSince(sessionId: string, cursor: number): { text: string; cursor: number } | undefined {
-  const session = terminals.get(sessionId)
-  if (!session || session.isDisposed) return undefined
-  const read = readSessionOutputSince(session, cursor)
-  // A paused or exited agent let go of its stream once its screen was
-  // rendered. A reader that had not yet seen the end of that stream is handed
-  // the rendered screen and its scrollback, which carry the text the stream
-  // did, instead of nothing: a pattern wait started after the release still
-  // sees what the agent printed.
-  // The screen can repeat text that reader already had: which part it missed
-  // cannot be told once the stream is gone, and a repeat is the lesser error
-  // for a reader looking for the agent's last words.
-  if (read.text === '' && (cursor === 0 || cursor < read.cursor) && session.replaySnapshot) {
-    return { text: session.replaySnapshot, cursor: read.cursor }
-  }
-  return { text: read.text, cursor: read.cursor }
 }
 
 function readSessionOutputTail(

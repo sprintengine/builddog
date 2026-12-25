@@ -81,13 +81,6 @@ export async function loadConversationCache(
     return null;
   }
 }
-export async function saveConversationCache(
-  deviceId: string,
-  key: ConversationKey,
-  value: CachedConversation,
-): Promise<void> {
-  await store.save(await stem(deviceId, key), value);
-}
 
 export async function updateConversationCache(
   deviceId: string,

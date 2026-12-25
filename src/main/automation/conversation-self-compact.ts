@@ -2,6 +2,7 @@ import type { ConversationEvent, ConversationSessionSummary } from '../../shared
 import { cliForConversationProvider } from '../../shared/conversation-harness'
 import { OWN_SETTLE_GRACE_MS } from './conversation-lifecycle'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // An agent compacting its own chat (`conversation.compact`). The case it is
 // for: an agent about to wait a long while (a CI run, a review, a slow build)
@@ -92,7 +93,7 @@ export function createConversationSelfCompact(deps: SelfCompactDeps) {
   const sendNow = (session: ConversationSessionSummary): Promise<{ ok: boolean; message?: string }> =>
     deps.send(session, `self-compact:${session.sessionId}:${Date.now()}:${(sent += 1)}`).catch((error: unknown) => ({
       ok: false,
-      message: error instanceof Error ? error.message : String(error),
+      message: errorMessage(error),
     }))
 
   /**

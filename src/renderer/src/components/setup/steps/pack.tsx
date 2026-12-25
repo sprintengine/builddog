@@ -2,7 +2,7 @@ import type React from 'react'
 
 import { copy } from '../../../../../shared/copy'
 import { CardButton } from '../../ui/CardButton'
-import { SetupGlyphTile } from '../parts'
+import { SetupCheckGlyph, SetupGlyphTile, SetupMachineGlyph } from '../parts'
 import { useSetupNavigation, type SetupStep, type SetupStepId } from '../setupStep'
 
 // Your pack: the hub after the short steps. Each tile opens an optional
@@ -10,19 +10,7 @@ import { useSetupNavigation, type SetupStep, type SetupStepId } from '../setupSt
 // needs none of them, so Finish is always one press away.
 
 const GLYPHS: Record<string, React.ReactElement> = {
-  machines: (
-    <svg
-      viewBox="0 0 18 18"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.6}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="2" y="3" width="14" height="9" rx="1.5" />
-      <path d="M6.5 15.5h5M9 12v3.5" />
-    </svg>
-  ),
+  machines: <SetupMachineGlyph />,
   phone: (
     <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round">
       <rect x="5" y="1.8" width="8" height="14.4" rx="2" />
@@ -48,19 +36,6 @@ const GLYPHS: Record<string, React.ReactElement> = {
   ),
 }
 
-const DONE_GLYPH = (
-  <svg
-    viewBox="0 0 16 16"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={2.2}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M3 8.5l3.2 3.2L13 4.8" />
-  </svg>
-)
-
 /** The sub-steps that the pack's tiles open, in the order that the tiles are drawn. */
 const PACK_SUB_STEPS = ['machines', 'phone', 'extensions', 'plugins'] as const satisfies readonly SetupStepId[]
 
@@ -73,7 +48,7 @@ function PackBody() {
         const done = subStepDone(id)
         return (
           <CardButton key={id} variant="raised" className="setup-hub-tile" onClick={() => openSubStep(id)}>
-            <SetupGlyphTile tone={done ? 'good' : 'ink'}>{done ? DONE_GLYPH : GLYPHS[id]}</SetupGlyphTile>
+            <SetupGlyphTile tone={done ? 'good' : 'ink'}>{done ? <SetupCheckGlyph /> : GLYPHS[id]}</SetupGlyphTile>
             <span className="setup-row-text">
               <span className="setup-row-title">{words.name}</span>
               <span className="setup-hub-summary">{done ? copy.setup.frame.setUp : words.summary}</span>

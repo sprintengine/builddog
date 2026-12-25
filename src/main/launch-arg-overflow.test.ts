@@ -22,7 +22,11 @@ import {
 } from './launch-arg-budget'
 import { createPluginRegistry } from './plugin-registry'
 import { __resetPluginRegistryForTest, __setPluginRegistryForTest } from './plugin-registry-instance'
-import { buildCodexLegacyNativeAgentLaunchPowerShellScript, getShellLaunchConfig } from './terminal-launch'
+import {
+  buildNativeAgentLaunchPowerShellScript,
+  getShellLaunchConfig,
+  type AgentLaunchConfigInput,
+} from './terminal-launch'
 import { installElectronPlatformOver } from '../../tests/electron-platform'
 
 vi.mock('electron', () => import('../../tests/stubs/electron'))
@@ -132,24 +136,12 @@ test('Codex gets its update check turned off only on a launch whose prompt is ty
 
 test('a Windows Codex launch script built on a plan carries no oversized argument', () => {
   const prompt = pastedLog(40_000)
-  let delivery: unknown
-  const script = buildCodexLegacyNativeAgentLaunchPowerShellScript(
-    'sid',
-    false,
+  const { script, promptDelivery } = buildNativeAgentLaunchPowerShellScript(
+    { cli: 'codex', sessionId: 'sid', initialPrompt: prompt, cliRuntime: { command: '' } },
     'C:\\Users\\dev\\repo',
-    prompt,
-    { command: '' },
-    'none',
-    undefined,
-    undefined,
-    {},
-    undefined,
     { budget: WINDOWS, log: () => {} },
-    (plan) => {
-      delivery = plan.promptDelivery
-    },
   )
-  assert.deepEqual(delivery, { kind: 'input', text: prompt })
+  assert.deepEqual(promptDelivery, { kind: 'input', text: prompt })
   // The arguments ride the script base64-encoded; a 40K prompt would be 53K+ of it.
   assert.ok(script.length < 8_000, `script is ${script.length} characters`)
 })
@@ -304,24 +296,15 @@ test('a resumed Claude Code session with a long message types it in too', () => 
 const SESSION_DIR = '/home/dev/.local/share/builddog/sessions/abc123def456'
 const PID_DIR = '/run/user/1000/builddog/abc123def456/sessions'
 
-function launch(cwd: string, prompt: string, target?: Parameters<typeof getShellLaunchConfig>[14]) {
-  return getShellLaunchConfig(
+function launch(cwd: string, prompt: string, target?: AgentLaunchConfigInput['launchHost']) {
+  return getShellLaunchConfig({
     cwd,
-    'sid-overflow',
-    false,
-    'claude-code',
-    prompt,
-    { 'claude-code': { command: 'claude' } },
-    'none',
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    target,
-  )
+    sessionId: 'sid-overflow',
+    cli: 'claude-code',
+    initialPrompt: prompt,
+    cliRuntimes: { 'claude-code': { command: 'claude' } },
+    launchHost: target,
+  })
 }
 
 test('a WSL launch with a 200 KB first message leaves it out of the startup script and hands it back', () => {

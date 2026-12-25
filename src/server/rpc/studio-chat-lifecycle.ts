@@ -1,15 +1,20 @@
 import type {
   StudioChatLifecycleMethod,
   StudioChatLifecycleMethodMap,
-  StudioGrant,
-  StudioHandlerOf,
 } from '../../../packages/studio-protocol/src/public'
 import type {
   StudioChatLifecycleAnswer,
   StudioChatLifecycleDomain,
   StudioChatLifecycleRefusal,
 } from '../chat-lifecycle/chat-lifecycle-domain'
-import { copy } from '../../shared/copy'
+import {
+  familyOf,
+  outcome,
+  unserved,
+  type FamilyHandlers,
+  type KeepAnswer,
+  type StudioAsking,
+} from './studio-rpc-answers'
 
 // The router's answers to `chat-lifecycle`: each method's call on the chat's
 // record, by its workspace, once the router has held the grant to the
@@ -17,60 +22,29 @@ import { copy } from '../../shared/copy'
 // after a dropped connection is answered with the first answer, so a mark
 // retried after another device changed the chat does not undo that change.
 
-type Asking = { grant: StudioGrant }
-
-export type StudioChatLifecycleHandlers<A extends Asking = Asking> = {
-  readonly [M in StudioChatLifecycleMethod]: StudioHandlerOf<StudioChatLifecycleMethodMap[M], A>
-}
-
-type Code = StudioChatLifecycleRefusal['code']
-type Answer<R, C extends Code = Code> = { ok: true; result: R } | { ok: false; error: { code: C; message: string } }
-
-export type StudioChatLifecycleHandlerOptions<A extends Asking = Asking> = {
+export function createStudioChatLifecycleHandlers(
   /** The chats' records; without them every method is answered `unavailable`. */
-  lifecycle?: StudioChatLifecycleDomain
-  /** The first answer to a method's command id, for every retry of it; new work otherwise. */
-  kept<R, C extends Code>(
-    method: StudioChatLifecycleMethod,
-    asking: A,
-    commandId: string,
-    work: () => Promise<Answer<R, C>>,
-  ): Promise<Answer<R, C | 'unavailable'>>
-}
-
-const unserved = (method: StudioChatLifecycleMethod) =>
-  ({
-    ok: false,
-    error: { code: 'unavailable', message: copy.server.rpc.studioChatLifecycle.thisBuildDogDoesNotServe(method) },
-  }) as const
-
-function answer<T, C extends Code>(outcome: StudioChatLifecycleAnswer<T, C>): Answer<T, C> {
-  return outcome.ok
-    ? { ok: true, result: outcome.value }
-    : { ok: false, error: { code: outcome.code, message: outcome.message } }
-}
-
-export function createStudioChatLifecycleHandlers<A extends Asking>(
-  options: StudioChatLifecycleHandlerOptions<A>,
-): StudioChatLifecycleHandlers<A> {
-  const { lifecycle } = options
+  lifecycle: StudioChatLifecycleDomain | undefined,
+  kept: KeepAnswer,
+): FamilyHandlers<StudioChatLifecycleMethodMap> {
+  const { read, ask } = familyOf(() => lifecycle, kept)
 
   /** A change to one chat, carried out once per command id. */
-  function change<M extends StudioChatLifecycleMethod, R, C extends Code>(
-    method: M,
-    asking: A,
+  const change = <R, C extends StudioChatLifecycleRefusal['code']>(
+    method: StudioChatLifecycleMethod,
+    asking: StudioAsking,
     params: { workspaceId: string; commandId: string },
     work: (
       lifecycle: StudioChatLifecycleDomain,
       workspaceId: string,
       byOwner: boolean,
     ) => Promise<StudioChatLifecycleAnswer<R, C>>,
-  ) {
-    if (!lifecycle) return unserved(method)
-    return options.kept(method, asking, params.commandId, async () =>
-      answer(await work(lifecycle, params.workspaceId, asking.grant.owner)),
+  ) =>
+    ask(method, (records) =>
+      kept(method, asking, params.commandId, async () =>
+        outcome(await work(records, params.workspaceId, asking.grant.owner)),
+      ),
     )
-  }
 
   return {
     'conversation.markUnread': (params, asking) =>
@@ -83,7 +57,7 @@ export function createStudioChatLifecycleHandlers<A extends Asking>(
       change('conversation.highlight', asking, params, (done, id, owner) =>
         done.highlight(
           id,
-          { ...(starred !== undefined ? { starred } : {}), ...(color !== undefined ? { color } : {}) },
+          { ...(starred === undefined ? {} : { starred }), ...(color === undefined ? {} : { color }) },
           owner,
         ),
       ),
@@ -109,13 +83,9 @@ export function createStudioChatLifecycleHandlers<A extends Asking>(
     },
     'conversation.delete': (params, asking) =>
       change('conversation.delete', asking, params, (done, id, owner) => done.delete(id, owner)),
-    'conversation.deletePlan': async ({ workspaceId }) => {
-      if (!lifecycle) return unserved('conversation.deletePlan')
-      return answer(await lifecycle.deletePlan(workspaceId))
-    },
-    'conversation.searchChats': async ({ query }) => {
-      if (!lifecycle) return unserved('conversation.searchChats')
-      return { ok: true, result: await lifecycle.searchChats(query) }
-    },
+    'conversation.deletePlan': ({ workspaceId }) =>
+      ask('conversation.deletePlan', async (records) => outcome(await records.deletePlan(workspaceId))),
+    'conversation.searchChats': ({ query }) =>
+      read('conversation.searchChats', (records) => records.searchChats(query)),
   }
 }

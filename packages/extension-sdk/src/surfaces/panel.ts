@@ -32,6 +32,7 @@ import { compileLayout, type SurfaceNode } from './layout.js'
 import { fitsSurfaceLimits, kib, measureSurfaceValue } from './measure.js'
 import {
   cloneJson,
+  isObject,
   deepFreeze,
   diffModel,
   unholdableIn,
@@ -46,6 +47,10 @@ import {
 
 // ── Limits ──────────────────────────────────────────────────────────────────
 
+/** What `definePanel` and the testing kit say of a layout that holds an `Image`. */
+export const IMAGE_NOT_DRAWN =
+  'An Image is not drawn yet: BuildDog shows an empty frame in its place. Leave it out until BuildDog draws images.'
+
 /**
  * What a panel's data may hold, and how often its changes go out.
  *
@@ -58,10 +63,6 @@ import {
  * together, as the difference since the last that went out, in one envelope
  * to each viewer. The reader takes at most 256 messages in one envelope.
  */
-/** What `definePanel` and the testing kit say of a layout that holds an `Image`. */
-export const IMAGE_NOT_DRAWN =
-  'An Image is not drawn yet: BuildDog shows an empty frame in its place. Leave it out until BuildDog draws images.'
-
 export const SURFACE_PANEL_LIMITS = {
   maxSharedSize: 448 * 1024,
   maxViewSize: 32 * 1024,
@@ -400,10 +401,6 @@ type Room = {
   lookers: number
 }
 
-function isObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 /**
  * Throws when `value`, which a write hands over at `keys`, cannot go into a
  * panel's data. Only the written value is walked, not the model around it.
@@ -417,18 +414,8 @@ function checkWritten(value: unknown, what: string, keys: readonly string[] = []
 
 /** Why a model or a view, once written, is too large, or null. The whole of it is measured once for each write. */
 function sizeProblem(value: JsonValue, what: string, maxSize: number): string | null {
-  const measured = measureSurfaceValue(value, {
-    maxSize,
-    maxObjects: SURFACE_PANEL_LIMITS.maxObjects,
-    maxDepth: SURFACE_PANEL_LIMITS.maxDepth,
-  })
-  if (
-    !fitsSurfaceLimits(measured, {
-      maxSize,
-      maxObjects: SURFACE_PANEL_LIMITS.maxObjects,
-      maxDepth: SURFACE_PANEL_LIMITS.maxDepth,
-    })
-  )
+  const limits = { maxSize, maxObjects: SURFACE_PANEL_LIMITS.maxObjects, maxDepth: SURFACE_PANEL_LIMITS.maxDepth }
+  if (!fitsSurfaceLimits(measureSurfaceValue(value, limits), limits))
     return `${what} is larger than a panel's data may be: at most ${kib(maxSize)}, ${SURFACE_PANEL_LIMITS.maxObjects} objects and lists, and ${SURFACE_PANEL_LIMITS.maxDepth} levels deep. Keep a list short and say how many it leaves out.`
   return null
 }

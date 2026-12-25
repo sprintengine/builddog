@@ -3,6 +3,7 @@ import { createServer, type Server, type Socket } from 'node:net'
 
 import { parseAgentStateFrame, type AgentStateFrame } from '../../main/agent-state'
 import { withOwnerOnlyUmask } from '../../main/private-socket-dir'
+import { errorMessage } from '../../shared/errors'
 
 // The agent-state reporter's listener: the local socket (a named pipe on
 // Windows) the hooks of every terminal agent this Studio starts write
@@ -83,7 +84,7 @@ export function createAgentStateListener(options: AgentStateListenerOptions): Ag
       })
     } catch (error) {
       // not-copy: A title in the diagnostics log file, which no window shows.
-      warn('Agent-state socket failed to start', message(error))
+      warn('Agent-state socket failed to start', errorMessage(error))
       return
     }
     if (stopped) {
@@ -140,7 +141,7 @@ export function createAgentStateListener(options: AgentStateListenerOptions): Ag
       options.onFrame(frame, line)
     } catch (error) {
       // not-copy: A title in the diagnostics log file, which no window shows.
-      warn('Agent-state frame handler threw', message(error))
+      warn('Agent-state frame handler threw', errorMessage(error))
     }
   }
 
@@ -172,8 +173,4 @@ export function createAgentStateListener(options: AgentStateListenerOptions): Ag
     ingestLine,
     isRunning: () => server !== null,
   }
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

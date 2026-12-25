@@ -13,6 +13,7 @@ import {
 } from '../../../../../shared/tailnet-mesh'
 import type {
   ConversationWireChanges,
+  ConversationWireLocalServer,
   ConversationWirePullRequest,
 } from '../../../../../../packages/conversation-protocol/src/public'
 import { classifyPullRequestUrl } from '../../../../../shared/git/pr-url'
@@ -122,7 +123,7 @@ export function remoteManageWritable(entry: RemoteBrowseEntry | undefined): Mesh
 }
 
 /** What a machine's row menu may do from here, for each of its chats. */
-type RemoteRowWrites = { lifecycle: boolean; rowMenu: boolean; markUnread: boolean; manage: MeshConversationManage }
+type RemoteRowWrites = { lifecycle: boolean; manage: MeshConversationManage }
 
 /**
  * Whether this pairing may write a machine's chats' rest and read state:
@@ -166,9 +167,8 @@ export type RemoteSessionRow = {
    */
   chatTitle: string
   cli: string | null
-  /** The remote workspace: its id, name, and folder there, and which repository that is. */
+  /** The remote workspace: its id and folder there, and which repository that is. */
   workspaceId: string
-  workspaceName: string | null
   workspaceRoot: string | null
   repository: RepositoryIdentity | null
   status: { label: string; tone: Tone }
@@ -212,25 +212,10 @@ export type RemoteSessionRow = {
   scheduledAgentId: string | null
   /** When the chat wakes, while it is snoozed over there; null from a machine that does not say, or awake. */
   snoozedUntil: number | null
-  /**
-   * The machine keeps this chat's rest and read state, and this pairing may
-   * write them (`remoteLifecycleWritable`), so Settle may be offered for it
-   * and a visit said.
-   */
-  lifecycle: boolean
   /** The chat's star and highlight colour, as its machine records them; null for neither. */
   highlight: WorkspaceHighlight | null
   /** Auto-settle is on for the chat over there. */
   autoSettle: boolean
-  /**
-   * Its machine takes the row menu's Star, Highlight color, Snooze and
-   * Auto-settle from here (`remoteLifecycleWritable`).
-   */
-  rowMenu: boolean
-  /** Its machine takes Mark unread from here (`remoteLifecycleWritable`). */
-  markUnread: boolean
-  /** What of the chat's management its machine takes from here (`remoteManageWritable`). */
-  manage: MeshConversationManage
   /**
    * Whether its machine compacts the chat by itself before its cache
    * expires, by its own switch or that machine's default; null from a
@@ -312,11 +297,11 @@ export type RemoteConversation = {
   autoSettle: boolean
   /** Its environment keeps its rest and read state, and this device may write them: Settle and visits are asked of it. */
   lifecycle: boolean
-  /** Its environment takes the row menu's marks from here (`RemoteSessionRow.rowMenu`). */
+  /** Its environment takes the row menu's Star, Highlight color, Snooze and Auto-settle from here (`remoteLifecycleWritable`). */
   rowMenu: boolean
-  /** Its environment takes Mark unread from here. */
+  /** Its environment takes Mark unread from here (`remoteLifecycleWritable`). */
   markUnread: boolean
-  /** What of the chat's management its environment takes from here (`RemoteSessionRow.manage`). */
+  /** What of the chat's management its environment takes from here (`remoteManageWritable`). */
   manage: MeshConversationManage
   /**
    * The Auto compact switch as its machine reads it, as a local chat's menu
@@ -357,6 +342,21 @@ export function branchPullRequestsOfWire(listed: readonly ConversationWirePullRe
   })
 }
 
+const NO_SERVERS: StudioLocalServer[] = []
+
+/**
+ * A paired machine's listed servers in the shape this computer's own record
+ * hands the strip, under the chat's agent there. What a server needs to run
+ * again (its command, its folder) is that machine's, and not listed.
+ */
+export function localServersOfWire(
+  agentId: string,
+  servers: readonly ConversationWireLocalServer[] | undefined,
+): StudioLocalServer[] {
+  if (!servers?.length) return NO_SERVERS
+  return servers.map((server) => ({ ...server, agentId, linkedAt: 0, stateAt: 0 }))
+}
+
 /**
  * What opening a row asks the app to do: focus the record here that holds the
  * chat, or, until windows arrange chats by address, open one onto it.
@@ -391,11 +391,9 @@ export type RemoteSessionOpenSpec = {
 function remoteChatRowOf(
   source: Pick<EnvironmentChatSourceView, 'route' | 'machineName'>,
   conversation: MeshConversation,
-  browse: MeshBrowse | null,
-  writes: RemoteRowWrites,
-  lastKnown = false,
+  remoteWorkspace: MeshWorkspace | null,
+  lastKnown: boolean,
 ): RemoteSessionRow {
-  const remoteWorkspace = browse?.workspaces.find((workspace) => workspace.id === conversation.workspaceId) ?? null
   const sessionId = meshConversationSessionId(conversation.workspaceId, conversation.agentId)
   // Its background work counts, as the machine's own sidebar counts it: a
   // chat whose turn is over while its agents or a monitor go on is working.
@@ -407,7 +405,7 @@ function remoteChatRowOf(
   // The chat's own title over there is its workspace's name there; the list
   // says it fresher than the browse does, and a list that carries none leaves
   // the browse's.
-  const workspaceName = conversation.chatTitle?.trim() || remoteWorkspace?.name || null
+  const chatTitle = conversation.chatTitle?.trim() || remoteWorkspace?.name || title
   return {
     key: `${source.route}:${sessionId}`,
     route: source.route,
@@ -415,10 +413,9 @@ function remoteChatRowOf(
     sessionId,
     remoteAgentId: conversation.agentId,
     title,
-    chatTitle: workspaceName ?? title,
+    chatTitle,
     cli: cliForConversationProvider(conversation.providerId),
     workspaceId: conversation.workspaceId,
-    workspaceName,
     workspaceRoot: remoteWorkspace?.folderPath ?? null,
     repository: remoteWorkspace?.repository ?? null,
     status:
@@ -435,14 +432,7 @@ function remoteChatRowOf(
     branch: conversation.branch ?? null,
     pullRequests: branchPullRequestsOfWire(conversation.pullRequests ?? []),
     modelId: conversation.modelId?.trim() || null,
-    // In the shape this computer's own record hands a list, under the chat's
-    // agent there; what a server needs to run again is that machine's.
-    localServers: (conversation.localServers ?? []).map((server) => ({
-      ...server,
-      agentId: conversation.agentId,
-      linkedAt: 0,
-      stateAt: 0,
-    })),
+    localServers: localServersOfWire(conversation.agentId, conversation.localServers),
     backgroundAgents: conversation.backgroundWork?.agents ?? 0,
     changes: conversation.changes ?? null,
     worktree: conversation.worktree === true,
@@ -461,14 +451,10 @@ function remoteChatRowOf(
     lastVisitedAt: conversation.lastVisitedAt ?? null,
     scheduledAgentId: conversation.scheduledAgentId ?? null,
     snoozedUntil: conversation.snoozedUntil ?? null,
-    lifecycle: writes.lifecycle,
     highlight: conversation.highlight
       ? { starred: conversation.highlight.starred, color: conversation.highlight.color ?? null }
       : null,
     autoSettle: conversation.autoSettle === true,
-    rowMenu: writes.rowMenu,
-    markUnread: writes.markUnread,
-    manage: writes.manage,
     autoCompact: typeof conversation.autoCompact === 'boolean' ? conversation.autoCompact : null,
     claude: cliForConversationProvider(conversation.providerId) === 'claude-code',
   }
@@ -651,8 +637,8 @@ function chatOf(
     snoozedUntil: row ? (row.snoozedUntil ?? null) : (lead?.snoozedUntil ?? null),
     autoSettle: row ? row.autoSettle === true : lead?.autoSettle === true,
     lifecycle: rest.writes.lifecycle,
-    rowMenu: rest.writes.rowMenu,
-    markUnread: rest.writes.markUnread,
+    rowMenu: rest.writes.lifecycle,
+    markUnread: rest.writes.lifecycle,
     manage: rest.writes.manage,
     // The switch is the chat's, kept on its record there; it works on a chat
     // any of whose agents is Claude's, as a local chat's does.
@@ -710,14 +696,6 @@ export type PendingNewChat = {
    * meanwhile.
    */
   starting?: StartingChatMessage
-}
-
-const NOTHING_TO_MANAGE: MeshConversationManage = {
-  rename: false,
-  autoCompact: false,
-  unwatchPullRequest: false,
-  deleteSettled: false,
-  search: false,
 }
 
 /** A chat that is starting on another machine, as its pane draws it until that machine answers. */
@@ -803,8 +781,6 @@ export function environmentChatRows(input: {
     const lastKnown = lastKnownOfSource(source, status)
     const writes: RemoteRowWrites = {
       lifecycle: remoteLifecycleWritable(entry),
-      rowMenu: remoteLifecycleWritable(entry),
-      markUnread: remoteLifecycleWritable(entry),
       manage: remoteManageWritable(entry),
     }
     // A layer a window shows another environment's chat in is that chat's
@@ -821,10 +797,16 @@ export function environmentChatRows(input: {
     const unlisted = new Set(
       (browse?.workspaces ?? []).filter((workspace) => workspace.resident).map((workspace) => workspace.id),
     )
+    const workspaceById = new Map((browse?.workspaces ?? []).map((workspace) => [workspace.id, workspace]))
     const agentsByChat = new Map<string, RemoteSessionRow[]>()
     for (const conversation of entry.conversations ?? []) {
       if (resting.has(conversation.workspaceId) || unlisted.has(conversation.workspaceId)) continue
-      const row = remoteChatRowOf(source, conversation, browse, writes, lastKnown !== null)
+      const row = remoteChatRowOf(
+        source,
+        conversation,
+        workspaceById.get(conversation.workspaceId) ?? null,
+        lastKnown !== null,
+      )
       const agents = agentsByChat.get(conversation.workspaceId)
       if (agents) agents.push(row)
       else agentsByChat.set(conversation.workspaceId, [row])
@@ -892,7 +874,7 @@ export function environmentChatRows(input: {
               lifecycle: false,
               rowMenu: false,
               markUnread: false,
-              manage: NOTHING_TO_MANAGE,
+              manage: NO_CHAT_MANAGE,
             }
           : drawnChat,
       )

@@ -19,10 +19,11 @@ import {
   type CliUpdateTarget,
 } from './cli-version-advisory-service'
 import type { CliUpdateAllItem, CliUpdateAllResult } from '../shared/ipc/cli-update-all'
-import { isWslHostId, LOCAL_HOST_ID, type ExecutionHostId } from '../shared/execution-host'
+import { runtimeHostId, type ExecutionHostId } from '../shared/execution-host'
 import type { CliModelDiscoveryInput } from '../shared/ipc/cli-model-discovery'
 import { copy } from '../shared/copy'
 import { discoverAndBroadcastCliModels } from './model-discovery/discovery-pass'
+import { errorMessage } from '../shared/errors'
 
 type Runtime = Partial<CliRuntimeSettings> | undefined
 
@@ -93,7 +94,7 @@ export function createCliRuntimes(
     runtime: Runtime,
     start: (onData: (chunk: string) => void) => Promise<CliInstallResult>,
   ): Promise<CliInstallResult> => {
-    const hostId = machineOf(runtime)
+    const hostId = runtimeHostId(runtime)
     const key = `${cli}\0${hostId}`
     const running = runs.get(key)
     if (running) return running.kind === kind ? running.result : Promise.resolve(alreadyRunning(cli, running.kind))
@@ -162,7 +163,7 @@ export function createCliRuntimes(
             }
           } catch (error) {
             item.state = 'failed'
-            item.error = error instanceof Error ? error.message : String(error)
+            item.error = errorMessage(error)
           }
           tell()
         }
@@ -202,7 +203,7 @@ export function createCliRuntimes(
       try {
         return await readAdvisories(input)
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : String(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     },
     setVersionChecksEnabled: (enabled) => (options.setChecksEnabled ?? setCliVersionChecksEnabled)(enabled),
@@ -210,12 +211,6 @@ export function createCliRuntimes(
     onUpdateAllProgress: (listener) => listen(progressListeners, listener),
     onAdvisoriesChanged: (listener) => (options.onAdvisoriesChanged ?? onCliVersionAdvisoriesChanged)(listener),
   }
-}
-
-// The machine a runtime override names, as the version check and the output
-// channel key it: a WSL distribution, else this machine.
-function machineOf(runtime: Runtime): ExecutionHostId {
-  return isWslHostId(runtime?.hostId) ? runtime.hostId : LOCAL_HOST_ID
 }
 
 function alreadyRunning(cli: AgentCli, kind: CliRun['kind']): CliInstallResult {
@@ -243,7 +238,7 @@ function alreadyRunning(cli: AgentCli, kind: CliRun['kind']): CliInstallResult {
 // refresh. Neither is awaited — the result goes back to Settings at once.
 function afterInstall(cli: AgentCli, runtime: Runtime, result: CliInstallResult, discoverModels: ModelDiscovery): void {
   if (!result.installed) return
-  const hostId = machineOf(runtime)
+  const hostId = runtimeHostId(runtime)
   void noteCliDetected(runtime, {
     cli,
     binary: runtime?.command?.trim() || cli,

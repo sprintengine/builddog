@@ -2,7 +2,16 @@
 // own controls. Each value control follows the edit protocol (componentValue.ts):
 // Studio owns what the person types, so a render never drops characters.
 
-import { useContext, useId, useMemo, type ComponentProps, type JSX, type ReactNode } from 'react'
+import {
+  useContext,
+  useId,
+  useMemo,
+  type ChangeEvent,
+  type ComponentProps,
+  type JSX,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 
 import type { ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
 import {
@@ -28,7 +37,16 @@ import { Tooltip } from '../../ui/Tooltip'
 import { componentGestureId, useGestureRef } from './componentGestures'
 import { ComponentIcon } from './componentIcons'
 import { useHostValue } from './componentValue'
-import { callbackOf, ColumnContext, editAckOf, isMac, useComponents, usePress } from './componentsContext'
+import {
+  booleanProp,
+  callbackOf,
+  ColumnContext,
+  isMac,
+  numberProp,
+  stringProp,
+  useComponents,
+  usePress,
+} from './componentsContext'
 import {
   CONTEXT_MENU_SHORTCUT,
   mergeRefs,
@@ -161,10 +179,7 @@ export function IconButtonView({ node }: Props): JSX.Element {
 export function ListView({ node, path }: Props): JSX.Element {
   const view = useComponents()
   return (
-    <ul
-      aria-label={typeof node.props.label === 'string' ? node.props.label : undefined}
-      className="m-0 flex list-none flex-col gap-0.5 p-0"
-    >
+    <ul aria-label={stringProp(node.props.label)} className="m-0 flex list-none flex-col gap-0.5 p-0">
       {view.renderChildren(node.children, path)}
     </ul>
   )
@@ -264,47 +279,51 @@ export function Labelled({
   )
 }
 
-/** The callbacks of a value control, and how an edit reaches the panel. */
-function useValueSend(node: ComponentNode, change = 'onChange') {
+/** What an Input and a Textarea share: their words, the text the person types, and what a submit sends. */
+function useTextField(node: ComponentNode) {
+  const id = useId()
   const view = useComponents()
-  const callback = callbackOf(node.props[change])
-  const send = (id: string, value: unknown, edit: number) => view.send(id, [value], edit)
-  return { view, callback, send }
+  const state = useHostValue<string>(node, {
+    value: stringProp(node.props.value),
+    defaultValue: stringProp(node.props.defaultValue),
+    fallback: '',
+    on: node.props.onChange,
+  })
+  const onSubmit = callbackOf(node.props.onSubmit)
+  const label = String(node.props.label ?? '')
+  return {
+    labelled: { id, label, hidden: node.props.labelHidden === true },
+    field: {
+      'aria-label': node.props.labelHidden ? label : undefined,
+      'aria-invalid': node.props.invalid === true || undefined,
+      value: state.value,
+      readOnly: state.readOnly || view.inert,
+      disabled: node.props.disabled === true,
+      placeholder: stringProp(node.props.placeholder),
+      maxLength: numberProp(node.props.maxLength),
+      onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        if (!view.inert) state.change(event.currentTarget.value)
+      },
+    },
+    submit: (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      if (!onSubmit || view.inert) return
+      event.preventDefault()
+      // Exactly what is on screen.
+      view.send(onSubmit, [event.currentTarget.value])
+    },
+  }
 }
 
 export function InputView({ node }: Props): JSX.Element {
-  const id = useId()
-  const { view, callback, send } = useValueSend(node)
-  const state = useHostValue<string>({
-    value: typeof node.props.value === 'string' ? node.props.value : undefined,
-    defaultValue: typeof node.props.defaultValue === 'string' ? node.props.defaultValue : undefined,
-    fallback: '',
-    acked: editAckOf(node),
-    callback,
-    send,
-  })
-  const submit = callbackOf(node.props.onSubmit)
-  const label = String(node.props.label ?? '')
+  const { labelled, field, submit } = useTextField(node)
   return (
-    <Labelled id={id} label={label} hidden={node.props.labelHidden === true}>
+    <Labelled {...labelled}>
       <Input
-        id={id}
+        id={labelled.id}
         type={node.props.type === 'password' ? 'password' : node.props.type === 'search' ? 'search' : 'text'}
-        aria-label={node.props.labelHidden ? label : undefined}
-        aria-invalid={node.props.invalid === true || undefined}
-        value={state.value}
-        readOnly={state.readOnly || view.inert}
-        disabled={node.props.disabled === true}
-        placeholder={typeof node.props.placeholder === 'string' ? node.props.placeholder : undefined}
-        maxLength={typeof node.props.maxLength === 'number' ? node.props.maxLength : undefined}
-        onChange={(event) => {
-          if (!view.inert) state.change(event.currentTarget.value)
-        }}
+        {...field}
         onKeyDown={(event) => {
-          if (event.key !== 'Enter' || event.nativeEvent.isComposing || !submit || view.inert) return
-          event.preventDefault()
-          // Exactly what is on screen.
-          view.send(submit, [event.currentTarget.value])
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) submit(event)
         }}
       />
     </Labelled>
@@ -312,38 +331,15 @@ export function InputView({ node }: Props): JSX.Element {
 }
 
 export function TextareaView({ node }: Props): JSX.Element {
-  const id = useId()
-  const { view, callback, send } = useValueSend(node)
-  const state = useHostValue<string>({
-    value: typeof node.props.value === 'string' ? node.props.value : undefined,
-    defaultValue: typeof node.props.defaultValue === 'string' ? node.props.defaultValue : undefined,
-    fallback: '',
-    acked: editAckOf(node),
-    callback,
-    send,
-  })
-  const submit = callbackOf(node.props.onSubmit)
-  const label = String(node.props.label ?? '')
+  const { labelled, field, submit } = useTextField(node)
   return (
-    <Labelled id={id} label={label} hidden={node.props.labelHidden === true}>
+    <Labelled {...labelled}>
       <Textarea
-        id={id}
-        rows={typeof node.props.rows === 'number' ? node.props.rows : 3}
-        aria-label={node.props.labelHidden ? label : undefined}
-        aria-invalid={node.props.invalid === true || undefined}
-        value={state.value}
-        readOnly={state.readOnly || view.inert}
-        disabled={node.props.disabled === true}
-        placeholder={typeof node.props.placeholder === 'string' ? node.props.placeholder : undefined}
-        maxLength={typeof node.props.maxLength === 'number' ? node.props.maxLength : undefined}
-        onChange={(event) => {
-          if (!view.inert) state.change(event.currentTarget.value)
-        }}
+        id={labelled.id}
+        rows={numberProp(node.props.rows) ?? 3}
+        {...field}
         onKeyDown={(event) => {
-          const chord = isMac() ? event.metaKey : event.ctrlKey
-          if (event.key !== 'Enter' || !chord || !submit || view.inert) return
-          event.preventDefault()
-          view.send(submit, [event.currentTarget.value])
+          if (event.key === 'Enter' && (isMac() ? event.metaKey : event.ctrlKey)) submit(event)
         }}
       />
     </Labelled>
@@ -352,14 +348,12 @@ export function TextareaView({ node }: Props): JSX.Element {
 
 export function SwitchView({ node }: Props): JSX.Element {
   const id = useId()
-  const { view, callback, send } = useValueSend(node)
-  const state = useHostValue<boolean>({
-    value: typeof node.props.checked === 'boolean' ? node.props.checked : undefined,
-    defaultValue: typeof node.props.defaultChecked === 'boolean' ? node.props.defaultChecked : undefined,
+  const view = useComponents()
+  const state = useHostValue<boolean>(node, {
+    value: booleanProp(node.props.checked),
+    defaultValue: booleanProp(node.props.defaultChecked),
     fallback: false,
-    acked: editAckOf(node),
-    callback,
-    send,
+    on: node.props.onChange,
   })
   const label = String(node.props.label ?? '')
   return (
@@ -380,16 +374,14 @@ export function SwitchView({ node }: Props): JSX.Element {
 }
 
 export function CheckboxView({ node }: Props): JSX.Element {
-  const { view, callback, send } = useValueSend(node)
-  const state = useHostValue<boolean>({
-    value: typeof node.props.checked === 'boolean' ? node.props.checked : undefined,
-    defaultValue: typeof node.props.defaultChecked === 'boolean' ? node.props.defaultChecked : undefined,
+  const view = useComponents()
+  const state = useHostValue<boolean>(node, {
+    value: booleanProp(node.props.checked),
+    defaultValue: booleanProp(node.props.defaultChecked),
     fallback: false,
-    acked: editAckOf(node),
-    callback,
-    send,
+    on: node.props.onChange,
   })
-  const description = typeof node.props.description === 'string' ? node.props.description : undefined
+  const description = stringProp(node.props.description)
   return (
     <Checkbox
       checked={state.value}
@@ -414,14 +406,12 @@ export function CheckboxView({ node }: Props): JSX.Element {
 
 export function SelectView({ node }: Props): JSX.Element {
   const id = useId()
-  const { view, callback, send } = useValueSend(node)
-  const state = useHostValue<string | null>({
-    value: typeof node.props.value === 'string' ? node.props.value : undefined,
-    defaultValue: typeof node.props.defaultValue === 'string' ? node.props.defaultValue : undefined,
+  const view = useComponents()
+  const state = useHostValue<string | null>(node, {
+    value: stringProp(node.props.value),
+    defaultValue: stringProp(node.props.defaultValue),
     fallback: null,
-    acked: editAckOf(node),
-    callback,
-    send,
+    on: node.props.onChange,
   })
   const options = (node.props.options ?? []) as Array<{ value: string; label: string; disabled?: boolean }>
   const label = String(node.props.label ?? '')
@@ -449,14 +439,12 @@ export function SelectView({ node }: Props): JSX.Element {
 
 export function RadioGroupView({ node }: Props): JSX.Element {
   const id = useId()
-  const { view, callback, send } = useValueSend(node)
-  const state = useHostValue<string | null>({
-    value: typeof node.props.value === 'string' ? node.props.value : undefined,
-    defaultValue: typeof node.props.defaultValue === 'string' ? node.props.defaultValue : undefined,
+  const view = useComponents()
+  const state = useHostValue<string | null>(node, {
+    value: stringProp(node.props.value),
+    defaultValue: stringProp(node.props.defaultValue),
     fallback: null,
-    acked: editAckOf(node),
-    callback,
-    send,
+    on: node.props.onChange,
   })
   const label = String(node.props.label ?? '')
   return (
@@ -484,7 +472,7 @@ const MAX_SLIDER_STOPS = 1001
 
 export function SliderView({ node }: Props): JSX.Element {
   const id = useId()
-  const { view, callback, send } = useValueSend(node)
+  const view = useComponents()
   const min = typeof node.props.min === 'number' ? node.props.min : 0
   const rawMax = typeof node.props.max === 'number' ? node.props.max : 100
   const max = rawMax > min ? rawMax : min + 1
@@ -497,13 +485,11 @@ export function SliderView({ node }: Props): JSX.Element {
       return { id: String(value), label: String(value) }
     })
   }, [min, max, step])
-  const state = useHostValue<number>({
-    value: typeof node.props.value === 'number' ? node.props.value : undefined,
-    defaultValue: typeof node.props.defaultValue === 'number' ? node.props.defaultValue : undefined,
+  const state = useHostValue<number>(node, {
+    value: numberProp(node.props.value),
+    defaultValue: numberProp(node.props.defaultValue),
     fallback: min,
-    acked: editAckOf(node),
-    callback,
-    send,
+    on: node.props.onChange,
   })
   const index = Math.max(0, Math.min(stops.length - 1, Math.round((state.value - min) / step)))
   const label = String(node.props.label ?? '')

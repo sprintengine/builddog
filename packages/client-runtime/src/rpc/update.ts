@@ -16,7 +16,7 @@ import {
   type StudioUpdateStatus,
   type StudioWelcomeFrame,
 } from '../protocol.js'
-import { StudioError, byeError } from './errors.js'
+import { StudioError, byeError, refusalError } from './errors.js'
 import type { StudioTransportFactory } from './transport.js'
 
 // Reaching a Studio to see how it stands and update it, whatever protocol it
@@ -119,10 +119,7 @@ export async function openStudioUpdateSession(options: StudioUpdateSessionOption
         pending.delete(frame.id)
         clearTimeout(waiter.timer)
         if (frame.ok) waiter.resolve(frame.result)
-        else
-          waiter.reject(
-            new StudioError(frame.error.code, frame.error.message, frame.error.retryAfterMs, frame.error.errorId),
-          )
+        else waiter.reject(refusalError(frame.error))
         return
       }
       default:

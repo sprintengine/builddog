@@ -9,7 +9,8 @@ import {
   type SharedPlaceRecordKind,
   type SharedPlaces,
 } from "../../../packages/studio-protocol/src/public";
-import { desktopStudio, type DesktopStudioOptions, type DesktopTarget } from "./desktopStudio";
+import { commandIdFor } from "./commandId";
+import { askDesktop, type DesktopStudioOptions, type DesktopTarget } from "./desktopStudio";
 
 // The shared list of places, as the phone reads it from each paired desktop,
 // and the introductions that it asks for (`places.list`, `places.introduce`).
@@ -30,21 +31,12 @@ async function ask<T>(
   options: DesktopStudioOptions,
   work: (client: StudioClient) => Promise<T | null>,
 ): Promise<T | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      desktopStudio(target, options).then((client) =>
-        client.supports(STUDIO_SHARED_PLACES_CAPABILITY) ? work(client) : null,
-      ),
-      new Promise<null>((resolve) => {
-        timer = setTimeout(() => resolve(null), timeoutMs);
-      }),
-    ]);
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
+  const answer = await askDesktop(
+    target,
+    async (client) => (client.supports(STUDIO_SHARED_PLACES_CAPABILITY) ? work(client) : null),
+    { ...options, timeoutMs },
+  );
+  return answer.ok ? (answer.data ?? null) : null;
 }
 
 /** The places that one desktop shares, or null where it shares none with this pairing or did not answer. */
@@ -64,7 +56,7 @@ export function askIntroduction(
 ): Promise<PlaceIntroduction | null> {
   return ask(target, INTRODUCE_TIMEOUT_MS, options, async (client) => {
     if (!studioGrantAllows(client.welcome.grant, "places.introduce")) return null;
-    const answer = await client.rpc["places.introduce"]({ commandId: newCommandId(), placeId });
+    const answer = await client.rpc["places.introduce"]({ commandId: commandIdFor("place"), placeId });
     return readPlaceIntroduction(answer, placeId);
   });
 }
@@ -78,12 +70,8 @@ export async function writePlaceRecord(
 ): Promise<boolean> {
   const done = await ask(target, ASK_TIMEOUT_MS, options, async (client) => {
     if (!studioGrantAllows(client.welcome.grant, "places.record")) return null;
-    await client.rpc["places.record"]({ commandId: newCommandId(), kind, id });
+    await client.rpc["places.record"]({ commandId: commandIdFor("place"), kind, id });
     return true;
   });
   return done === true;
-}
-
-function newCommandId(): string {
-  return `place-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }

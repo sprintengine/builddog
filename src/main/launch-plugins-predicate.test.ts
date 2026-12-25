@@ -19,7 +19,6 @@ import { createPluginRegistry } from './plugin-registry'
 import { __resetPluginRegistryForTest, __setPluginRegistryForTest } from './plugin-registry-instance'
 import { createStudioPluginService } from './studio-plugin-service'
 import {
-  appLaunchPluginsActive,
   cleanupTerminalStartupScript,
   getShellLaunchConfig,
   launchCarriesAppPluginsFor,
@@ -61,16 +60,9 @@ function withPlatform<T>(platform: NodeJS.Platform, run: () => T): T {
   }
 }
 
-test('on Windows the plugin copy is active for launches once it has landed', () => {
-  assert.equal(appLaunchPluginsActive(PLUGIN_DIRS, 'win32'), true)
-  assert.equal(launchCarriesAppPluginsFor('claude-code', PLUGIN_DIRS, 'win32'), true)
-  assert.equal(appLaunchPluginsActive([], 'win32'), false, 'no copy yet: the workspace install still runs')
-})
-
-test('elsewhere it is active once the copy has landed', () => {
-  assert.equal(appLaunchPluginsActive(['/Users/dev/plugin'], 'darwin'), true)
-  assert.equal(appLaunchPluginsActive([], 'darwin'), false, 'no copy yet: the workspace install still runs')
-  assert.equal(launchCarriesAppPluginsFor('claude-code', ['/Users/dev/plugin'], 'linux'), true)
+test('a launch carries the plugin copy once it has landed', () => {
+  assert.equal(launchCarriesAppPluginsFor('claude-code', PLUGIN_DIRS), true)
+  assert.equal(launchCarriesAppPluginsFor('claude-code', []), false, 'no copy yet: the workspace install still runs')
 })
 
 test('a WSL launch whose helper holds no copy passes no --plugin-dir, which is what the workspace installer is told', () => {
@@ -88,23 +80,13 @@ test('a WSL launch whose helper holds no copy passes no --plugin-dir, which is w
   ] as const
   for (const target of targets) {
     const config = withPlatform('win32', () =>
-      getShellLaunchConfig(
+      getShellLaunchConfig({
         cwd,
-        'sid-plugins',
-        false,
-        'claude-code',
-        undefined,
-        { 'claude-code': { command: 'claude' } },
-        'none',
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        target,
-      ),
+        sessionId: 'sid-plugins',
+        cli: 'claude-code',
+        cliRuntimes: { 'claude-code': { command: 'claude' } },
+        launchHost: target,
+      }),
     )
     // A WSL launch's script is handed to its helper to write inside the
     // distribution; any other is a file here.
@@ -128,28 +110,18 @@ test('a launch is handed a bundled skill as one more --plugin-dir only when its 
   mkdirSync(cwd, { recursive: true })
   const launchText = (launchSkills?: string[]): string => {
     const config = withPlatform('darwin', () =>
-      getShellLaunchConfig(
+      getShellLaunchConfig({
         cwd,
-        `sid-skills-${launchSkills?.join('-') ?? 'none'}`,
-        false,
-        'claude-code',
-        undefined,
-        { 'claude-code': { command: 'claude' } },
-        'none',
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        { kind: 'posix' },
-        launchSkills ? { launchSkills } : {},
-      ),
+        sessionId: `sid-skills-${launchSkills?.join('-') ?? 'none'}`,
+        cli: 'claude-code',
+        cliRuntimes: { 'claude-code': { command: 'claude' } },
+        launchHost: { kind: 'posix' },
+        launchSkills,
+      }),
     )
     try {
       const script = config.startupScriptPath ? readFileSync(config.startupScriptPath, 'utf8') : ''
-      return `${script}\n${JSON.stringify(config.args)}\n${config.initialInput ?? ''}`
+      return `${script}\n${JSON.stringify(config.args)}`
     } finally {
       cleanupTerminalStartupScript(config.startupScriptPath)
     }
@@ -188,8 +160,8 @@ test('on Windows, as elsewhere, the workspace gets no Claude hook once the plugi
     resolveUserDataDir: () => userData,
     resolveAgentStateSocketPath: () => join(userData, 'agent-state.sock'),
     listHarnesses: async (): Promise<SkillHarness[]> => ['agents', 'claude'],
-    // Exactly what app-services wires, with the platform pinned to Windows.
-    resolveLaunchPluginsActive: () => appLaunchPluginsActive(PLUGIN_DIRS, 'win32'),
+    // What app-services answers once the copy has landed.
+    resolveLaunchPluginsActive: () => true,
   })
   await service.ensureInstalledForRoots([workspace])
   const record = service.installed(workspace)
@@ -205,24 +177,14 @@ test('what the launch integration carries reaches the command line, the settings
   mkdirSync(cwd, { recursive: true })
   const launch = (cli: 'claude-code' | 'opencode' | 'codex', integration: Record<string, unknown>) => {
     const config = withPlatform('darwin', () =>
-      getShellLaunchConfig(
+      getShellLaunchConfig({
         cwd,
-        `sid-integration-${cli}`,
-        false,
+        sessionId: `sid-integration-${cli}`,
         cli,
-        undefined,
-        { [cli]: { command: cli === 'claude-code' ? 'claude' : cli } },
-        'none',
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        { kind: 'posix' },
-        { integration },
-      ),
+        cliRuntimes: { [cli]: { command: cli === 'claude-code' ? 'claude' : cli } },
+        launchHost: { kind: 'posix' },
+        integration,
+      }),
     )
     try {
       return {
@@ -265,24 +227,15 @@ test("an OpenCode terminal agent's permission rules join the integration's confi
   mkdirSync(cwd, { recursive: true })
   const mcp = { docs: { type: 'local', command: ['x'] } }
   const config = withPlatform('darwin', () =>
-    getShellLaunchConfig(
+    getShellLaunchConfig({
       cwd,
-      'sid-opencode-rules',
-      false,
-      'opencode',
-      undefined,
-      { opencode: { command: 'opencode' } },
-      'manual',
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      { kind: 'posix' },
-      { integration: { env: { OPENCODE_CONFIG_CONTENT: JSON.stringify({ mcp }) } } },
-    ),
+      sessionId: 'sid-opencode-rules',
+      cli: 'opencode',
+      cliRuntimes: { opencode: { command: 'opencode' } },
+      cliPermissionPreset: 'manual',
+      launchHost: { kind: 'posix' },
+      integration: { env: { OPENCODE_CONFIG_CONTENT: JSON.stringify({ mcp }) } },
+    }),
   )
   try {
     const script = config.startupScriptPath ? readFileSync(config.startupScriptPath, 'utf8') : ''

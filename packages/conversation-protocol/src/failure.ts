@@ -12,6 +12,8 @@
 // A kind that this build does not name reads as `unknown`, and an event whose
 // failure has no kind carries the message alone.
 
+import { record } from './wireValues.js'
+
 export const AGENT_FAILURE_KINDS = [
   /** The CLI's sign-in failed or expired. */
   'auth_expired',
@@ -64,16 +66,15 @@ const KNOWN: ReadonlySet<string> = new Set(AGENT_FAILURE_KINDS)
 
 /** A failure from the wire, or null when there is none to read; a kind this build does not know is `unknown`. */
 export function readAgentFailure(value: unknown): AgentFailure | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  const record = value as Record<string, unknown>
-  if (typeof record.kind !== 'string') return null
-  const kind = (KNOWN.has(record.kind) ? record.kind : 'unknown') as AgentFailureKind
+  if (!record(value)) return null
+  if (typeof value.kind !== 'string') return null
+  const kind = (KNOWN.has(value.kind) ? value.kind : 'unknown') as AgentFailureKind
   return {
     kind,
-    retryable: record.retryable === true,
-    ...(typeof record.resetAt === 'number' && Number.isFinite(record.resetAt) ? { resetAt: record.resetAt } : {}),
-    ...(typeof record.path === 'string' && record.path ? { path: record.path } : {}),
-    ...(typeof record.cli === 'string' && record.cli ? { cli: record.cli } : {}),
-    ...(record.terminalSignIn === true ? { terminalSignIn: true as const } : {}),
+    retryable: value.retryable === true,
+    ...(typeof value.resetAt === 'number' && Number.isFinite(value.resetAt) ? { resetAt: value.resetAt } : {}),
+    ...(typeof value.path === 'string' && value.path ? { path: value.path } : {}),
+    ...(typeof value.cli === 'string' && value.cli ? { cli: value.cli } : {}),
+    ...(value.terminalSignIn === true ? { terminalSignIn: true as const } : {}),
   }
 }

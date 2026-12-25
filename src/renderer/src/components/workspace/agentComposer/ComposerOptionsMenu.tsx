@@ -14,6 +14,8 @@ import type { AgentComposerSelection } from './useAgentComposer'
 import { ScheduleMenuRow, type ScheduleMenuModel } from './schedule/ScheduleMenu'
 import { copy } from '../../../../../shared/copy'
 
+const words = copy.workspace.agentComposer.composerOptionsMenu
+
 // What the New chat composer's "+" opens (owner ruling 2026-10-04): how the
 // launch starts, then what it starts with. It replaces the ⋯ menu that chose
 // the kind of launch and the Chat | Scheduled agent switch above the box, so
@@ -33,17 +35,17 @@ export type StartAs = AgentComposerSelection['kind']
 const START_AS: ReadonlyArray<{ kind: StartAs; label: string; glyph: (className: string) => React.ReactNode }> = [
   {
     kind: 'conversation',
-    label: copy.workspace.agentComposer.composerOptionsMenu.conversation,
+    label: words.conversation,
     glyph: (className) => <ConversationGlyph className={className} />,
   },
   {
     kind: 'general',
-    label: copy.workspace.agentComposer.composerOptionsMenu.terminalAgent,
+    label: words.terminalAgent,
     glyph: (className) => <TerminalAgentGlyph className={className} />,
   },
   {
     kind: 'terminal',
-    label: copy.workspace.agentComposer.composerOptionsMenu.terminal,
+    label: words.terminal,
     glyph: (className) => <TerminalPromptGlyph className={className} />,
   },
 ]
@@ -121,7 +123,7 @@ export function ComposerOptions({
     <>
       {choices.length > 1 ? (
         // The tiles say what a chat starts as; a heading over them adds nothing.
-        <div role="group" aria-label={copy.workspace.agentComposer.composerOptionsMenu.startAs}>
+        <div role="group" aria-label={words.startAs}>
           <div className="grid grid-cols-3 gap-0.5 px-1 pb-0.5 pt-1">
             {choices.map((entry) => {
               const checked = entry.kind === startAs
@@ -161,7 +163,7 @@ export function ComposerOptions({
             onAttach()
           }}
         >
-          {copy.workspace.agentComposer.composerOptionsMenu.attachFiles}
+          {words.attachFiles}
         </MenuItem>
       ) : null}
       {knowledge ?? null}
@@ -177,7 +179,7 @@ export function ComposerOptions({
             onSkills()
           }}
         >
-          {copy.workspace.agentComposer.composerOptionsMenu.skillsPluginsMCPs}
+          {words.skillsPluginsMCPs}
         </MenuItem>
       ) : null}
       {sideQuestion ? (
@@ -192,7 +194,7 @@ export function ComposerOptions({
             sideQuestion.onAsk()
           }}
         >
-          {copy.workspace.agentComposer.composerOptionsMenu.sideQuestion}
+          {words.sideQuestion}
         </MenuItem>
       ) : null}
       {schedule ? (
@@ -208,9 +210,7 @@ export function ComposerOptions({
         </>
       ) : null}
       {plainShell ? (
-        <p className="px-2.5 pb-1.5 pt-1 text-micro text-[color:var(--text-muted)]">
-          {copy.workspace.agentComposer.composerOptionsMenu.aPlainShellTakesNo}
-        </p>
+        <p className="px-2.5 pb-1.5 pt-1 text-micro text-[color:var(--text-muted)]">{words.aPlainShellTakesNo}</p>
       ) : null}
     </>
   )

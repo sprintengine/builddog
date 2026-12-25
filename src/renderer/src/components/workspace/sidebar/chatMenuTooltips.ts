@@ -55,7 +55,7 @@ function fileManager(): string {
 export const chatMenuTooltips = {
   open: (where: ChatMenuPlace = LOCAL) =>
     where.kind === 'local' ? words.openThisChat : words.followHere(where.machineName),
-  markUnread: (_where: ChatMenuPlace = LOCAL) => words.markLatestReplyUnread,
+  markUnread: () => words.markLatestReplyUnread,
   rename: (where: ChatMenuPlace = LOCAL) =>
     where.kind === 'local' || where.manage?.rename ? words.renameThisChat : words.renameOnThisComputerOnly,
   regenerateTitle: () => words.nameItAgain,
@@ -69,19 +69,17 @@ export const chatMenuTooltips = {
   /** Why Reveal folder is off: the folder is on another machine, or gone. */
   revealUnavailable: (where: ChatMenuPlace) =>
     where.kind === 'environment' ? words.folderIsOn(where.machineName) : words.folderNoLongerExists,
-  copyLink: (_where: ChatMenuPlace = LOCAL) => words.copyALinkToThisChat,
-  moveToNewWindow: (_where: ChatMenuPlace = LOCAL) => words.openInItsOwnWindow,
-  moveToMainWindow: (_where: ChatMenuPlace = LOCAL) => words.moveBackToTheMainWindow,
+  copyLink: () => words.copyALinkToThisChat,
+  moveToNewWindow: () => words.openInItsOwnWindow,
+  moveToMainWindow: () => words.moveBackToTheMainWindow,
   star: (starred: boolean, where: ChatMenuPlace = LOCAL) => words.star(starred, markKept(where)),
-  stopWatching: (pullRequest: number, _where: ChatMenuPlace = LOCAL) => words.stopWatchingPr(pullRequest),
+  stopWatching: (pullRequest: number) => words.stopWatchingPr(pullRequest),
   schedule: (paused: boolean) => (paused ? words.resumeTheSchedule : words.pauseTheSchedule),
-  settle: (working: boolean, _where: ChatMenuPlace = LOCAL) =>
-    working ? words.waitsForTheAgentsToFinish : words.putAwayAndStopItsAgents,
+  settle: (working: boolean) => (working ? words.waitsForTheAgentsToFinish : words.putAwayAndStopItsAgents),
   unsettle: () => words.bringBackToTheList,
-  snooze: (working: boolean, _where: ChatMenuPlace = LOCAL) =>
-    working ? words.waitsForTheAgentsToFinish : words.hideUntilATimeYouPick,
+  snooze: (working: boolean) => (working ? words.waitsForTheAgentsToFinish : words.hideUntilATimeYouPick),
   snoozeUntil: (label: string, whenLabel: string) => words.until(label, whenLabel),
-  wake: (_where: ChatMenuPlace = LOCAL) => words.bringBackToTheListNow,
+  wake: () => words.bringBackToTheListNow,
   // conversation-move.ts: the chat's sessions end, its history goes along,
   // and its agent starts in the new folder on the next turn.
   moveToProject: (working: boolean, where: ChatMenuPlace = LOCAL) =>
@@ -93,7 +91,7 @@ export const chatMenuTooltips = {
   continueOnAnotherMachine: (possible: boolean) =>
     possible ? words.continueOnAnotherMachine : words.noOtherMachineHasIt,
   continueOn: (machineName: string) => words.continueOn(machineName),
-  moveTo: (project: string, _where: ChatMenuPlace = LOCAL) => words.moveTo(project),
+  moveTo: (project: string) => words.moveTo(project),
   movedAlready: () => words.itIsInThisProject,
   moveInWorktree: () => words.worksInAWorktree,
   moveElsewhere: () => words.runsOnAnSshMachine,
@@ -101,11 +99,11 @@ export const chatMenuTooltips = {
   // from a wake, held while a pull request is open; or its pull requests
   // merging; never a starred, snoozed, open, working or waiting chat. The
   // pull request halves are settings, both on by default.
-  autoSettle: (_where: ChatMenuPlace = LOCAL, days = 3) => words.settleAfter(days),
+  autoSettle: (days = 3) => words.settleAfter(days),
   // Studio's own compaction before a cache expires (conversation-auto-compact.ts):
   // idle, Claude only, at least 100k tokens, a minute or five before expiry.
   // A chat left to the default follows Settings ▸ Agents until switched here.
-  autoCompact: (claude: boolean, _where: ChatMenuPlace = LOCAL, byDefault = false) =>
+  autoCompact: (claude: boolean, byDefault = false) =>
     claude ? words.compactWhileIdle(byDefault) : words.claudeChatsOnly,
   highlight: (color: HighlightColor | null, where: ChatMenuPlace = LOCAL) =>
     words.highlight(color === null ? null : getHighlightSwatch(color).label, markKept(where)),

@@ -3,6 +3,7 @@ import { isMachinePath } from '../../shared/machine-paths'
 import { machineRouteOfPath } from '../../shared/machine-spelling'
 import type { ConversationRuntime } from '../../main/conversation-runtime'
 import { copy } from '../../shared/copy'
+import type { ConversationSessionSummary } from '../../shared/conversation-runtime'
 
 // What everything that drives or reads chats calls: the session API both IPC
 // and the network wrap, the tailnet conversation host, the module conversation
@@ -58,7 +59,6 @@ export type ConversationBackendMember =
   | 'planDocument'
   | 'listThreads'
   | 'searchThreads'
-  | 'renameThread'
   | 'deleteTranscript'
   | 'readTranscript'
   | 'readPeekTranscript'
@@ -76,6 +76,24 @@ export type ConversationBackendMember =
   | 'forkAtTurn'
 
 export type ConversationBackend = Pick<ConversationRuntime, ConversationBackendMember>
+
+/** The session that ran last, of those given. */
+export const newestSession = (
+  sessions: readonly ConversationSessionSummary[],
+): ConversationSessionSummary | undefined =>
+  sessions.reduce<ConversationSessionSummary | undefined>(
+    (newest, session) => (newest && newest.updatedAt >= session.updatedAt ? newest : session),
+    undefined,
+  )
+
+/** The session a chat ran last here, stopped ones included. */
+export function newestSessionOf(
+  conversations: Pick<ConversationBackend, 'listSessions'>,
+  { workspaceId, agentId }: { workspaceId: string; agentId: string },
+): ConversationSessionSummary | undefined {
+  const listed = conversations.listSessions({ workspaceId, agentId })
+  return listed.ok ? newestSession(listed.sessions) : undefined
+}
 
 /**
  * The in-process backend: the runtime itself, seen only through the backend's

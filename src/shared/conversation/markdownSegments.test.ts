@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { createMarkdownSplitter, splitMarkdownSegments } from './markdownSegments'
+import { createMarkdownSplitter } from './markdownSegments'
+
+const splitMarkdownSegments = (source: string) => createMarkdownSplitter()(source)
 
 test('freezes after a closed top-level fence and its blank line', () => {
   const block = 'before\n\n```ts\nconst x = 1\n```\n\n'

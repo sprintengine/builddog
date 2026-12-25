@@ -27,6 +27,7 @@ import { listTerminals, writeTerminal } from '../studio/terminals'
 import { agentSetupApi } from '../studio/agentSetup'
 import { agentSkillsApi } from '../studio/agentSkills'
 import { copy as appCopy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 /**
  * The little a CLI entry has to tell this flow: who it is, what to call it, and
@@ -249,7 +250,7 @@ export async function useSkillInAgent(input: UseSkillInAgentInput): Promise<UseS
   } catch (error) {
     return {
       ok: false,
-      message: error instanceof Error ? error.message : appCopy.utils.useSkillInAgent.theAgentTerminalDidNot,
+      message: errorMessage(error, appCopy.utils.useSkillInAgent.theAgentTerminalDidNot),
     }
   }
 
@@ -359,7 +360,7 @@ export async function resolveWorkspaceSkill(input: {
   } catch (error) {
     return {
       ok: false,
-      message: error instanceof Error ? error.message : SKILL_NOT_IN_WORKSPACE_MESSAGE,
+      message: errorMessage(error, SKILL_NOT_IN_WORKSPACE_MESSAGE),
     }
   }
 }

@@ -7,8 +7,9 @@
  * which otherwise looks exactly like a restart that did nothing. Either way the
  * person hears about it once, and the diagnostics log has the steps.
  */
-import { readFileSync, renameSync, unlinkSync, writeFileSync } from 'fs'
+import { readFileSync, unlinkSync } from 'fs'
 import { join } from 'path'
+import { writeFileAtomicSync } from '../server/platform/atomic-file'
 import type { AppUpdateInstallOutcome } from '../shared/electron-api'
 import { copy } from '../shared/copy'
 
@@ -73,10 +74,7 @@ export function createUpdateInstallNoteStore(deps: { resolveUserDataDir: () => s
   return {
     /** Synchronous and small: it is written on the way out, and must land before the process goes. */
     write(note: UpdateInstallNote): void {
-      const target = filePath()
-      const tmp = `${target}.tmp-${process.pid}`
-      writeFileSync(tmp, `${JSON.stringify(note)}\n`, 'utf8')
-      renameSync(tmp, target)
+      writeFileAtomicSync(filePath(), `${JSON.stringify(note)}\n`)
     },
     /** Read the note and delete it: it is news once. Never throws. */
     consume(): UpdateInstallNote | null {

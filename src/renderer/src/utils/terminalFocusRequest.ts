@@ -14,7 +14,7 @@
 
 const TERMINAL_FOCUS_EVENT = 'builddog:focus-terminal'
 
-/** Who to focus. `agentId` addresses an agent pane, `terminalId` a plain terminal. */
+/** Who to focus, and how a mounted pane says who it is. `agentId` addresses an agent pane, `terminalId` a plain terminal. */
 export type TerminalFocusTarget = {
   workspaceId: string
   agentId?: string | null
@@ -22,13 +22,6 @@ export type TerminalFocusTarget = {
 }
 
 type TerminalFocusRequestDetail = TerminalFocusTarget & { handled: boolean }
-
-/** How a mounted pane identifies itself when deciding whether a request is for it. */
-export type TerminalFocusIdentity = {
-  workspaceId: string
-  agentId?: string | null
-  terminalId?: string | null
-}
 
 /**
  * Whether `request` addresses `identity`. Pure so the matching rules are testable
@@ -38,7 +31,7 @@ export type TerminalFocusIdentity = {
  * matches only on the kind it has. An agent pane never answers a terminal request
  * (and vice versa) even if the ids happen to collide across the two id spaces.
  */
-export function terminalFocusRequestMatches(request: TerminalFocusTarget, identity: TerminalFocusIdentity): boolean {
+export function terminalFocusRequestMatches(request: TerminalFocusTarget, identity: TerminalFocusTarget): boolean {
   if (request.workspaceId !== identity.workspaceId) return false
   if (request.agentId) return Boolean(identity.agentId) && request.agentId === identity.agentId
   if (request.terminalId) return Boolean(identity.terminalId) && request.terminalId === identity.terminalId
@@ -82,7 +75,7 @@ export function requestTerminalFocus(target: TerminalFocusTarget): boolean {
  * Subscribes a mounted terminal pane. `focus` runs only for requests naming it,
  * and marking the request handled is what stops the caller retrying.
  */
-export function onTerminalFocusRequest(identity: TerminalFocusIdentity, focus: () => void): () => void {
+export function onTerminalFocusRequest(identity: TerminalFocusTarget, focus: () => void): () => void {
   const listener = (event: Event): void => {
     const detail = (event as CustomEvent<TerminalFocusRequestDetail>).detail
     if (!detail || !terminalFocusRequestMatches(detail, identity)) return

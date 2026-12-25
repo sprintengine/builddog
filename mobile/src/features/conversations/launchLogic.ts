@@ -8,6 +8,7 @@ import {
 } from "../../../../packages/conversation-protocol/src/public";
 import { isCustomAgentCli } from "../../../../packages/studio-protocol/src/custom-agents";
 import { copy } from "../../../../src/shared/copy";
+import { isRecord } from "../../../../src/shared/records";
 
 export interface CliRuntimeModel {
   id: string;
@@ -299,10 +300,6 @@ export function offeredPermissionPresets(input: {
   return PERMISSION_PRESET_OPTIONS.filter((option) => allowed.has(option.id));
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 // The screens that make up New: the project picker, the composer, and the
 // chat that is starting while its desktop has not answered.
 const NEW_CHAT_FLOW = new Set(["ChooseProject", "NewChat", "StartingChat"]);
@@ -314,9 +311,13 @@ const NEW_CHAT_FLOW = new Set(["ChooseProject", "NewChat", "StartingChat"]);
  * is already made. Only the flow's own screens at the top of the stack go.
  */
 export function routesAfterNewChat<R extends { name: string }, C>(routes: readonly R[], chat: C): (R | C)[] {
+  return [...withoutNewChatFlow(routes), chat];
+}
+
+function withoutNewChatFlow<R extends { name: string }>(routes: readonly R[]): R[] {
   let end = routes.length;
   while (end > 0 && NEW_CHAT_FLOW.has(routes[end - 1].name)) end--;
-  return [...routes.slice(0, end), chat];
+  return routes.slice(0, end);
 }
 
 /**
@@ -342,8 +343,6 @@ export function routesAfterSchedule<R extends { name: string }, S extends { name
   routes: readonly R[],
   scheduledList: S,
 ): (R | S)[] {
-  let end = routes.length;
-  while (end > 0 && NEW_CHAT_FLOW.has(routes[end - 1].name)) end--;
-  const kept = routes.slice(0, end);
+  const kept = withoutNewChatFlow(routes);
   return kept[kept.length - 1]?.name === "Scheduled" ? kept : [...kept, scheduledList];
 }

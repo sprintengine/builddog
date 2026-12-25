@@ -112,31 +112,18 @@ test('the diff pill groups the digits of a big count, in tabular figures', async
   }
 })
 
-test('the clickable diff pill is one named button, its halves the diff channel’s inks on their washes', async () => {
+test('the diff pill is one named image, its halves the diff channel’s inks on their washes', async () => {
   const { DiffStatPill } = await import('./DiffStatPill')
-  let opened = 0
-  const view = await mount(
-    <DiffStatPill
-      added={3}
-      removed={2}
-      ariaLabel="3 files added, 2 removed — open changes"
-      onClick={() => {
-        opened += 1
-      }}
-    />,
-  )
+  const view = await mount(<DiffStatPill added={3} removed={2} ariaLabel="3 files added, 2 removed" />)
   try {
-    const buttons = view.container.querySelectorAll('button')
-    expect(buttons).toHaveLength(1)
-    expect(buttons[0]!.getAttribute('aria-label')).toBe('3 files added, 2 removed — open changes')
-    await view.act(async () => buttons[0]!.click())
-    expect(opened).toBe(1)
-    const [plus, minus] = Array.from(buttons[0]!.querySelectorAll('span span'))
+    const pill = view.container.querySelector('[role="img"]')!
+    expect(pill.getAttribute('aria-label')).toBe('3 files added, 2 removed')
+    const [plus, minus] = Array.from(pill.querySelectorAll('span'))
     expect(plus!.className).toContain('bg-[color:var(--tone-good-soft)]')
     expect(plus!.className).toContain('text-[color:var(--diff-added)]')
     expect(minus!.className).toContain('bg-[color:var(--tone-error-soft)]')
     expect(minus!.className).toContain('text-[color:var(--diff-removed)]')
-    expect(buttons[0]!.className).toContain('rounded-[var(--sem-radius-pill)]')
+    expect(pill.className).toContain('rounded-[var(--sem-radius-pill)]')
   } finally {
     await view.unmount()
   }

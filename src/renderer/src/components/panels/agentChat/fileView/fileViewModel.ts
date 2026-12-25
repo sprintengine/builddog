@@ -1,3 +1,4 @@
+import { isRecord } from '../../../../../../shared/records'
 import type { TranscriptToolEntry } from '../conversationProjection'
 
 // The decisions behind the editor an agent's `file.view` draws in a chat,
@@ -12,18 +13,14 @@ export type FileViewFile = { path: string; name: string; highlights: FileViewHig
 export const FILE_VIEW_SAVE_PAUSE_MS = 800
 
 /** The editor's height bounds, in lines: it grows with a short file, and scrolls past the most. */
-export const FILE_VIEW_MIN_LINES = 3
-export const FILE_VIEW_MAX_LINES = 18
-
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
+const FILE_VIEW_MIN_LINES = 3
+const FILE_VIEW_MAX_LINES = 18
 
 function highlightsOf(value: unknown): FileViewHighlight[] {
   if (!Array.isArray(value)) return []
   const ranges: FileViewHighlight[] = []
   for (const item of value) {
-    if (!record(item) || typeof item.from !== 'number' || !Number.isFinite(item.from)) continue
+    if (!isRecord(item) || typeof item.from !== 'number' || !Number.isFinite(item.from)) continue
     const from = Math.max(1, Math.trunc(item.from))
     const to = typeof item.to === 'number' && Number.isFinite(item.to) ? Math.max(from, Math.trunc(item.to)) : from
     const note = typeof item.note === 'string' && item.note.trim() ? item.note.trim() : undefined
@@ -48,10 +45,10 @@ export function fileViewFiles(tool: Pick<TranscriptToolEntry, 'output' | 'output
   } catch {
     return []
   }
-  if (!record(answer) || !Array.isArray(answer.files)) return []
+  if (!isRecord(answer) || !Array.isArray(answer.files)) return []
   const files: FileViewFile[] = []
   for (const item of answer.files) {
-    if (!record(item) || typeof item.path !== 'string' || !item.path) continue
+    if (!isRecord(item) || typeof item.path !== 'string' || !item.path) continue
     if (files.some((file) => file.path === item.path)) continue
     files.push({
       path: item.path,

@@ -41,7 +41,7 @@ import { copy as appCopy } from '../../../../../shared/copy'
 
 // The module bag is the chat's view's (`windowChatViews.ts`), read when the
 // menu is built.
-export function sidebarWorkspaceOf(workspace: Workspace): WorkspaceTypeSidebarWorkspace {
+function sidebarWorkspaceOf(workspace: Workspace): WorkspaceTypeSidebarWorkspace {
   return {
     id: workspace.id,
     name: workspace.name,
@@ -65,7 +65,7 @@ export function workspaceTypeRowActions(
  * app-wide default's word because the chat left it unset (absent where its
  * machine does not say).
  */
-export type AutoCompactSwitch = { on: boolean; claude: boolean; byDefault?: boolean }
+type AutoCompactSwitch = { on: boolean; claude: boolean; byDefault?: boolean }
 
 /**
  * A chat row's Auto compact switch: on by its own choice, or by the app-wide
@@ -102,7 +102,7 @@ export function canRegenerateRemoteTitle(chat: Pick<RemoteConversation, 'manage'
 }
 
 /** What the rest-and-marks half of a chat's menu dispatches, on a row here or a paired machine's. */
-export type ChatMarkAction =
+type ChatMarkAction =
   | 'toggle-star'
   | 'toggle-settle'
   | 'toggle-auto-settle'
@@ -128,7 +128,7 @@ const MOVE_PAGE = 'move'
 const MACHINE_PAGE = 'machine'
 
 /** From this many projects up, the Move to project page has a field to find one. */
-export const MOVE_PROJECT_SEARCH_FROM = 6
+const MOVE_PROJECT_SEARCH_FROM = 6
 
 /** A project a chat may move to, on the machine that keeps the chat. */
 export type ChatMoveProject = {
@@ -175,12 +175,10 @@ export function localChatMoveUnavailable(workspace: Workspace): { hint: string; 
  */
 function MoveToProjectPage({
   offer,
-  where,
   onMove,
   onClose,
 }: {
   offer: ChatMoveOffer
-  where: ChatMenuPlace
   onMove: (folder: string) => void
   onClose: () => void
 }) {
@@ -213,7 +211,7 @@ function MoveToProjectPage({
               trailing={
                 current ? <CheckIcon className="icon-xs shrink-0 text-[color:var(--accent-primary)]" /> : undefined
               }
-              tooltip={current ? tips.movedAlready() : tips.moveTo(project.name, where)}
+              tooltip={current ? tips.movedAlready() : tips.moveTo(project.name)}
               onClick={() => (current ? onClose() : onMove(project.folder))}
             >
               {project.name}
@@ -304,7 +302,7 @@ function ChatRestAndMarkItems({
         <ChatMenuItem
           disabled={working}
           hint={working ? appCopy.workspace.sidebar.contextMenus.working : undefined}
-          tooltip={tips.settle(working, where)}
+          tooltip={tips.settle(working)}
           onClick={() => onSelect('toggle-settle')}
         >
           {appCopy.workspace.sidebar.contextMenus.settle}
@@ -320,7 +318,7 @@ function ChatRestAndMarkItems({
           entry. Disabled, not hidden, when the agent is working: that one is
           temporary and the reason is worth showing. */}
       {snooze === 'wake' ? (
-        <ChatMenuItem tooltip={tips.wake(where)} onClick={() => onSelect('wake')}>
+        <ChatMenuItem tooltip={tips.wake()} onClick={() => onSelect('wake')}>
           {appCopy.workspace.sidebar.contextMenus.wakeNow}
         </ChatMenuItem>
       ) : snooze ? (
@@ -331,7 +329,7 @@ function ChatRestAndMarkItems({
           to={SNOOZE_PAGE}
           disabled={snooze.disabled || working}
           hint={working ? appCopy.workspace.sidebar.contextMenus.working : undefined}
-          tooltip={tips.snooze(working, where)}
+          tooltip={tips.snooze(working)}
         >
           {appCopy.workspace.sidebar.contextMenus.snooze}
         </SlidingMenuRow>
@@ -343,10 +341,7 @@ function ChatRestAndMarkItems({
         <ChatMenuItem
           checked={autoSettle}
           trailing={<SwitchGlyph checked={autoSettle} />}
-          tooltip={tips.autoSettle(
-            where,
-            where.kind === 'local' ? normalizeAutoSettleAfterDays(autoSettleDays) : undefined,
-          )}
+          tooltip={tips.autoSettle(where.kind === 'local' ? normalizeAutoSettleAfterDays(autoSettleDays) : undefined)}
           onClick={() => onSelect('toggle-auto-settle')}
         >
           {appCopy.workspace.sidebar.contextMenus.autoSettle}
@@ -363,7 +358,7 @@ function ChatRestAndMarkItems({
           disabled={!autoCompact.claude}
           hint={autoCompact.claude ? undefined : appCopy.workspace.sidebar.contextMenus.claudeOnly}
           trailing={<SwitchGlyph checked={autoCompact.claude && autoCompact.on} />}
-          tooltip={tips.autoCompact(autoCompact.claude, where, autoCompact.byDefault === true)}
+          tooltip={tips.autoCompact(autoCompact.claude, autoCompact.byDefault === true)}
           onClick={() => onSelect('toggle-auto-compact')}
         >
           {appCopy.workspace.sidebar.contextMenus.autoCompact}
@@ -407,7 +402,7 @@ export type EnvironmentChatMenuAction =
  * that started it, its workspace type's own actions, and Delete once it is
  * settled.
  */
-export type LocalChatMenuExtras = {
+type LocalChatMenuExtras = {
   /** The window's record of the chat, as its row draws it (`localChatRows`). */
   workspace: Workspace
   moduleOverrides: Parameters<typeof resolveEnabledWorkspaceType>[1]
@@ -540,7 +535,7 @@ export function EnvironmentChatContextMenu({
     if (id === MOVE_PAGE && move && onMove)
       return {
         title: appCopy.workspace.sidebar.contextMenus.moveToProject,
-        content: <MoveToProjectPage offer={move} where={where} onMove={onMove} onClose={onClose} />,
+        content: <MoveToProjectPage offer={move} onMove={onMove} onClose={onClose} />,
       }
     if (id === MACHINE_PAGE && transfer && onTransfer)
       return {
@@ -586,7 +581,7 @@ export function EnvironmentChatContextMenu({
               {appCopy.workspace.sidebar.contextMenus.open}
             </ChatMenuItem>
             {canMarkUnread ? (
-              <ChatMenuItem tooltip={tips.markUnread(where)} onClick={() => onSelect('mark-unread')}>
+              <ChatMenuItem tooltip={tips.markUnread()} onClick={() => onSelect('mark-unread')}>
                 {appCopy.workspace.sidebar.contextMenus.markUnread}
               </ChatMenuItem>
             ) : null}
@@ -668,17 +663,17 @@ export function EnvironmentChatContextMenu({
               </SlidingMenuRow>
             ) : null}
             {canCopyLink ? (
-              <ChatMenuItem tooltip={tips.copyLink(where)} onClick={() => onSelect('copy-link')}>
+              <ChatMenuItem tooltip={tips.copyLink()} onClick={() => onSelect('copy-link')}>
                 {appCopy.workspace.sidebar.contextMenus.copyLinkToChat}
               </ChatMenuItem>
             ) : null}
             {/* Opened in that window, as a local row is moved to it. */}
             {isDetachedWindow ? (
-              <ChatMenuItem tooltip={tips.moveToMainWindow(where)} onClick={() => onSelect('move-to-main-window')}>
+              <ChatMenuItem tooltip={tips.moveToMainWindow()} onClick={() => onSelect('move-to-main-window')}>
                 {appCopy.workspace.sidebar.contextMenus.moveToMainWindow}
               </ChatMenuItem>
             ) : (
-              <ChatMenuItem tooltip={tips.moveToNewWindow(where)} onClick={() => onSelect('move-to-new-window')}>
+              <ChatMenuItem tooltip={tips.moveToNewWindow()} onClick={() => onSelect('move-to-new-window')}>
                 {appCopy.workspace.sidebar.contextMenus.moveToNewWindow}
               </ChatMenuItem>
             )}
@@ -704,7 +699,7 @@ export function EnvironmentChatContextMenu({
                               leaves the chat as it is. Settle ends the watch too. */}
                         {watchedPullRequestNumber !== null ? (
                           <ChatMenuItem
-                            tooltip={tips.stopWatching(watchedPullRequestNumber, where)}
+                            tooltip={tips.stopWatching(watchedPullRequestNumber)}
                             onClick={() => onSelect('stop-watching')}
                           >
                             {appCopy.workspace.sidebar.contextMenus.stopWatching}
@@ -733,7 +728,7 @@ export function EnvironmentChatContextMenu({
                   <ChatMenuItem
                     disabled={working}
                     hint={working ? appCopy.workspace.sidebar.contextMenus.working : undefined}
-                    tooltip={tips.settle(working, where)}
+                    tooltip={tips.settle(working)}
                     onClick={() => onSelect('toggle-settle')}
                   >
                     {appCopy.workspace.sidebar.contextMenus.settle}
@@ -775,7 +770,7 @@ export function EnvironmentChatContextMenu({
   )
 }
 
-export type FolderMenuAction = 'new-chat' | 'reveal' | 'icon' | 'forget'
+type FolderMenuAction = 'new-chat' | 'reveal' | 'icon' | 'forget'
 
 export function FolderContextMenu({
   x,

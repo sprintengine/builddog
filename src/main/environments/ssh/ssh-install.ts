@@ -220,7 +220,7 @@ export async function buildInstallArchive(input: {
   return { tarGz, bytes: tarGz.length, unpackedBytes }
 }
 
-/** Every file of the tree, by its path inside it, sorted as `buildAppPayload` sorts them. */
+/** Every file of the tree, by its path inside it, sorted as `streamedAppPayload` sorts them. */
 function collectTree(dir: string): Array<{ path: string; data: Buffer }> {
   const out: Array<{ path: string; data: Buffer }> = []
   const walk = (at: string) => {

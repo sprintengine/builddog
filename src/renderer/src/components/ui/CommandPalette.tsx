@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState, type JSX } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { selectActiveWorkspaceId, selectChatViewOfWorkspace } from '../../store/windowChatViews'
 import { ScrollArea } from './ScrollArea'
@@ -36,7 +36,6 @@ import {
 import {
   usePaletteProviders,
   type PaletteCommand,
-  type PaletteProviderContext,
   type PaletteResultProvider,
   type PaletteRowMark,
 } from '../palette/paletteProvider'
@@ -109,6 +108,7 @@ import { scheduledAgentPaletteCommands } from '../palette/scheduledAgentsCommand
 import { layoutTemplatePaletteCommands } from '../palette/layoutTemplateCommands'
 import { applyLayoutTemplateToChat } from '../workspace/pane/layoutTemplateActions'
 import { WorkingMark } from './WorkingMark'
+import { SearchGlyph } from './CommonGlyphs'
 import { ExtensionIcon } from './ExtensionIcon'
 import { SkillMark } from './SkillMark'
 import { FileTypeGlyph } from './FileTypeGlyph'
@@ -577,30 +577,21 @@ export default function CommandPalette({
             shortcut: shortcutFor('panel.files.toggle'),
             // Through the shell's runner, as the shortcut is: an extension
             // that takes over this action runs here too.
-            run: () => {
-              onRunCommand('panel.files.toggle')
-              onClose()
-            },
+            run: runShellCommand('panel.files.toggle'),
           },
           {
             id: 'panel.editor.toggle',
             label: appCopy.ui.commandPalette.toggleCodeEditor,
             searchLabel: appCopy.ui.commandPalette.codeEditor,
             shortcut: shortcutFor('panel.editor.toggle'),
-            run: () => {
-              onRunCommand('panel.editor.toggle')
-              onClose()
-            },
+            run: runShellCommand('panel.editor.toggle'),
           },
           {
             id: 'panel.git.toggle',
             label: appCopy.ui.commandPalette.toggleGitPanel,
             searchLabel: appCopy.ui.commandPalette.gitPanel,
             shortcut: shortcutFor('panel.git.toggle'),
-            run: () => {
-              onRunCommand('panel.git.toggle')
-              onClose()
-            },
+            run: runShellCommand('panel.git.toggle'),
           },
           // The agents the focused chat sent off to work, on the agent's card.
           ...(panelCommandEnabled('panel.subagents.show')
@@ -610,10 +601,7 @@ export default function CommandPalette({
                   label: appCopy.ui.commandPalette.showSubagents,
                   searchLabel: appCopy.ui.commandPalette.subagents,
                   shortcut: shortcutFor('panel.subagents.show'),
-                  run: () => {
-                    onRunCommand('panel.subagents.show')
-                    onClose()
-                  },
+                  run: runShellCommand('panel.subagents.show'),
                 },
               ]
             : []),
@@ -655,10 +643,7 @@ export default function CommandPalette({
               label: appCopy.ui.commandPalette.openFile,
               keywords: 'open file browse disk pick outside workspace editor',
               shortcut: shortcutFor('file.open'),
-              run: () => {
-                onRunCommand('file.open')
-                onClose()
-              },
+              run: runShellCommand('file.open'),
             },
           ]
         : []),
@@ -668,10 +653,7 @@ export default function CommandPalette({
         // not-copy: search keywords that the palette matches against what a person types; they are never shown.
         keywords: 'cost tokens spend dashboard metrics statistics claude codex opencode gemini grok cursor',
         shortcut: shortcutFor('usage.show'),
-        run: () => {
-          onRunCommand('usage.show')
-          onClose()
-        },
+        run: runShellCommand('usage.show'),
       },
       ...(usageLimitsShown
         ? [
@@ -681,10 +663,7 @@ export default function CommandPalette({
               // not-copy: search keywords that the palette matches against what a person types; they are never shown.
               keywords: 'subscription plan limit five-hour weekly claude codex',
               shortcut: shortcutFor('usage.limits.show'),
-              run: () => {
-                onRunCommand('usage.limits.show')
-                onClose()
-              },
+              run: runShellCommand('usage.limits.show'),
             },
           ]
         : []),
@@ -788,10 +767,7 @@ export default function CommandPalette({
         shortcut: shortcutFor('chat.new'),
         mark: { kind: 'new-chat' as const },
         group: 'actions' as const,
-        run: () => {
-          onRunCommand('chat.new')
-          onClose()
-        },
+        run: runShellCommand('chat.new'),
       },
       ...(chatOpenId
         ? [
@@ -822,10 +798,7 @@ export default function CommandPalette({
         shortcut: shortcutFor('app.settings.open'),
         mark: { kind: 'settings' as const },
         group: 'actions' as const,
-        run: () => {
-          onRunCommand('app.settings.open')
-          onClose()
-        },
+        run: runShellCommand('app.settings.open'),
       },
       {
         id: 'app.settings.remote',
@@ -1106,7 +1079,6 @@ export default function CommandPalette({
     const openFilePaths = new Set(openFiles.map((file) => file.path))
     return {
       id: 'disk',
-      group: 'files',
       // Disk search is a subprocess per keystroke, so it waits for a pause the
       // in-memory filters do not need.
       debounceMs: DISK_SEARCH_DEBOUNCE_MS,
@@ -1232,7 +1204,6 @@ export default function CommandPalette({
     ]
     return {
       id: 'installed-skills',
-      group: 'skills',
       respondsToEmptyQuery: true,
       load: (searchQuery) =>
         orderPaletteCommands(rows, searchQuery).filter((row) => commandMatchesQuery(row, searchQuery)),
@@ -1318,16 +1289,7 @@ export default function CommandPalette({
     if (groupInScope('agents', scope)) active.push(conversationHistoryProvider)
     return active
   }, [skillsProvider, extensionsProvider, buildExtensionProvider, diskProvider, conversationHistoryProvider, scope])
-  const providerContext = useMemo(
-    (): PaletteProviderContext => ({
-      workspaceRoot: activeFolderPath,
-      workspaceId: activeWorkspaceId,
-      scope,
-      close: onClose,
-    }),
-    [activeFolderPath, activeWorkspaceId, scope, onClose],
-  )
-  const provided = usePaletteProviders(providers, query, providerContext)
+  const provided = usePaletteProviders(providers, query, { scope, close: onClose })
 
   // Matches are ranked, then grouped in the order the ranking first mentions
   // each group — so the arrow keys traverse exactly what the eye reads, and a
@@ -1553,7 +1515,7 @@ export default function CommandPalette({
       case 'go-to-file':
         return <FileTypeGlyph kind="generic" className="icon-sm shrink-0" />
       case 'search':
-        return <PaletteSearchGlyph />
+        return <SearchGlyph className="icon-sm shrink-0" />
       case 'settings':
         return <GeneralSettingsIcon className="icon-sm shrink-0" />
       case 'remote':
@@ -1640,7 +1602,7 @@ export default function CommandPalette({
             <div className="flex items-center gap-2 px-4 py-3">
               {/* The leading mark is the search glyph, not a ⌘: the field is a
                 search, and the chord that opened it is not what it is for. */}
-              <PaletteSearchGlyph className="icon-sm shrink-0 text-[color:var(--text-disabled)]" />
+              <SearchGlyph className="icon-sm shrink-0 text-[color:var(--text-disabled)]" />
               <input
                 ref={inputRef}
                 value={query}
@@ -1918,14 +1880,4 @@ export default function CommandPalette({
 function parentDirectory(path: string): string {
   const slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
   return slash === -1 ? '' : path.slice(0, slash)
-}
-
-/** The kit's search glyph (design-system/glyphs/search.svg). */
-function PaletteSearchGlyph({ className = 'icon-sm shrink-0' }: { className?: string }): JSX.Element {
-  return (
-    <svg viewBox="0 0 11 11" fill="none" aria-hidden="true" className={`${className} p-0.5`}>
-      <circle cx="4.5" cy="4.5" r="3" stroke="currentColor" strokeWidth="1.2" fill="none" />
-      <path d="M7 7l2.5 2.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-    </svg>
-  )
 }

@@ -1,10 +1,4 @@
-import {
-  studioNoParams,
-  studioParams,
-  studioParamsRefused,
-  type StudioMethodTable,
-  type StudioParamsRefusal,
-} from './contract.js'
+import { studioNoParams, studioParams, studioParamsRefused as refuse, type StudioMethodTable } from './contract.js'
 import { STUDIO_WORKSPACES_CAPABILITY } from './handshake.js'
 import { isStudioPath } from './key.js'
 import type { StudioChatLayoutRow } from './chat-layout.js'
@@ -156,11 +150,7 @@ export type StudioWorkspacesMethodMap = {
   }
 }
 
-export type StudioWorkspacesMethod = keyof StudioWorkspacesMethodMap
-
 // ── Validation ──────────────────────────────────────────────────────────────
-
-const refuse = (message: string): StudioParamsRefusal => studioParamsRefused(message)
 
 function id(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= 200

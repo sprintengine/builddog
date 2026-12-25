@@ -1,3 +1,4 @@
+import { errorMessage } from '../../../shared/errors'
 import { readFile, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
@@ -13,6 +14,8 @@ import { copy } from '../../../shared/copy'
 import { policyAllowsFeedOverrides } from '../../../shared/policy/policy-limits'
 import { managedFeedUrl } from '../../policy/feed-policy'
 import { machinePolicy } from '../../policy/machine-policy'
+
+const words = copy.server.extensions.catalogue.catalogueFetch
 
 // Where Studio reads its catalogues and the lists beside them, and how. The
 // official and community catalogues, the owner records, the release lock and
@@ -116,12 +119,9 @@ export async function readPublicFile(
     return readFile(path)
   }
   if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLoopback(parsed.hostname)))
-    throw new Error(copy.server.extensions.catalogue.catalogueFetch.isNotAnHttpsAddress(url))
+    throw new Error(words.isNotAnHttpsAddress(url))
   const controller = new AbortController()
-  const timer = setTimeout(
-    () => controller.abort(new Error(copy.server.extensions.catalogue.catalogueFetch.tookTooLongToAnswer(url))),
-    FETCH_TIMEOUT_MS,
-  )
+  const timer = setTimeout(() => controller.abort(new Error(words.tookTooLongToAnswer(url))), FETCH_TIMEOUT_MS)
   try {
     const response = await fetchFile(url, {
       cache: 'no-store',
@@ -131,32 +131,32 @@ export async function readPublicFile(
     }).catch((error: unknown) => {
       throw controller.signal.aborted ? error : unreachable(parsed.host, error)
     })
-    if (!response.ok)
-      throw new Error(copy.server.extensions.catalogue.catalogueFetch.answeredHTTP(url, response.status))
-    const declared = Number(response.headers.get('content-length') ?? '0')
-    if (Number.isFinite(declared) && declared > maxBytes) {
-      controller.abort()
-      throw new Error(tooLarge)
-    }
-    const reader = response.body?.getReader()
-    if (!reader) return Buffer.alloc(0)
-    const chunks: Uint8Array[] = []
-    let total = 0
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      total += value.byteLength
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => undefined)
-        controller.abort()
-        throw new Error(tooLarge)
-      }
-      chunks.push(value)
-    }
-    return Buffer.concat(chunks, total)
+    if (!response.ok) throw new Error(words.answeredHTTP(url, response.status))
+    return await readCappedBody(response, maxBytes, tooLarge)
   } finally {
     clearTimeout(timer)
   }
+}
+
+/**
+ * A response's body, refused with `tooLarge` past `maxBytes`: by its declared
+ * length, or while it arrives. A refused download is cancelled there and then.
+ */
+export async function readCappedBody(response: Response, maxBytes: number, tooLarge: string): Promise<Buffer> {
+  const reader = response.body?.getReader()
+  if (!reader) return Buffer.alloc(0)
+  const chunks: Uint8Array[] = []
+  let total = 0
+  let past = Number(response.headers.get('content-length') ?? '0') > maxBytes
+  while (!past) {
+    const { done, value } = await reader.read()
+    if (done) return Buffer.concat(chunks, total)
+    total += value.byteLength
+    past = total > maxBytes
+    chunks.push(value)
+  }
+  await reader.cancel().catch(() => undefined)
+  throw new Error(tooLarge)
 }
 
 const CERTIFICATE_CODES = new Set([
@@ -177,11 +177,10 @@ export function unreachable(host: string, error: unknown): Error {
   if (!(error instanceof Error)) return new Error(String(error))
   type Reason = { code?: unknown; message?: unknown; errors?: unknown }
   const cause = error.cause as Reason | undefined
-  const fetchCopy = copy.server.extensions.catalogue.catalogueFetch
   // Electron's `net.fetch` carries no cause: its message is the network
   // error's own name, such as `net::ERR_PROXY_CONNECTION_FAILED`.
   if ((!cause || typeof cause !== 'object') && error.message.startsWith('net::'))
-    return new Error(fetchCopy.couldNotReach(host, error.message), { cause: error })
+    return new Error(words.couldNotReach(host, error.message), { cause: error })
   if (!cause || typeof cause !== 'object') return error
   // A host with several addresses fails with one reason for each address.
   const reason = Array.isArray(cause.errors) && cause.errors.length > 0 ? (cause.errors[0] as Reason) : cause
@@ -189,7 +188,7 @@ export function unreachable(host: string, error: unknown): Error {
   const said = typeof reason.message === 'string' && reason.message ? reason.message : code
   if (!said) return error
   return new Error(
-    CERTIFICATE_CODES.has(code) ? fetchCopy.untrustedCertificate(host, said) : fetchCopy.couldNotReach(host, said),
+    CERTIFICATE_CODES.has(code) ? words.untrustedCertificate(host, said) : words.couldNotReach(host, said),
     { cause: error },
   )
 }
@@ -210,8 +209,7 @@ export async function answerPublicFileRead(params: unknown, fetchFile: FetchLike
     // not-copy: Only a server that breaks its own control protocol sends this.
     throw new Error(`A file to read is held to at most ${MAX_JSON_BYTES} bytes.`)
   // HTTPS only: what the server reads on this machine, it reads itself.
-  if (!URL.canParse(url) || new URL(url).protocol !== 'https:')
-    throw new Error(copy.server.extensions.catalogue.catalogueFetch.isNotAnHttpsAddress(url))
+  if (!URL.canParse(url) || new URL(url).protocol !== 'https:') throw new Error(words.isNotAnHttpsAddress(url))
   return new Uint8Array(await readPublicFile(url, maxBytes, tooLarge, fetchFile))
 }
 
@@ -221,18 +219,11 @@ export async function fetchCatalogueJson(
   maxBytes = MAX_JSON_BYTES,
   read: PublicFileReader = readPublicFile,
 ): Promise<unknown> {
-  const text = (
-    await read(url, maxBytes, copy.server.extensions.catalogue.catalogueFetch.isLargerThanBuildDogReads2(url))
-  ).toString('utf8')
+  const text = (await read(url, maxBytes, words.isLargerThanBuildDogReads2(url))).toString('utf8')
   try {
     return JSON.parse(text) as unknown
   } catch (error) {
-    throw new Error(
-      copy.server.extensions.catalogue.catalogueFetch.isNotJSON(
-        url,
-        error instanceof Error ? error.message : String(error),
-      ),
-    )
+    throw new Error(words.isNotJSON(url, errorMessage(error)))
   }
 }
 
@@ -242,7 +233,7 @@ export function fetchCatalogueBytes(
   maxBytes: number,
   read: PublicFileReader = readPublicFile,
 ): Promise<Buffer> {
-  return read(url, maxBytes, copy.server.extensions.catalogue.catalogueFetch.theImageIsLargerThan)
+  return read(url, maxBytes, words.theImageIsLargerThan)
 }
 
 /** One file of a fetched repository at its commit, capped. */
@@ -259,9 +250,8 @@ export async function readFetchedFile(
     })
   ).toString('utf8')
   const match = /^100(?:644|755) blob ([0-9a-f]{40}) +(\d+)\t/.exec(listing)
-  if (!match) throw new Error(copy.server.extensions.catalogue.catalogueFetch.theRepositoryHoldsNoAt(path))
-  if (Number(match[2]) > maxBytes)
-    throw new Error(copy.server.extensions.catalogue.catalogueFetch.isLargerThanBuildDogReads(path))
+  if (!match) throw new Error(words.theRepositoryHoldsNoAt(path))
+  if (Number(match[2]) > maxBytes) throw new Error(words.isLargerThanBuildDogReads(path))
   return runGit(['cat-file', 'blob', match[1]!], {
     ...options,
     cwd: fetched.repository,
@@ -284,12 +274,7 @@ export async function fetchGitCatalogue(
     try {
       return { raw: JSON.parse(bytes.toString('utf8')) as unknown, fetched }
     } catch (error) {
-      throw new Error(
-        copy.server.extensions.catalogue.catalogueFetch.isNotJSON2(
-          ADDED_CATALOGUE_FILENAME,
-          error instanceof Error ? error.message : String(error),
-        ),
-      )
+      throw new Error(words.isNotJSON2(ADDED_CATALOGUE_FILENAME, errorMessage(error)))
     }
   } catch (error) {
     await fetched.dispose()

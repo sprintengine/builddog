@@ -7,6 +7,7 @@ import type { StudioDatabase } from '../db/database'
 import { createRecordTable } from '../db/record-table'
 import { normalizeOrigin } from './web-origins'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // Embeds (phase 9 spec, 5.4; decisions R58 and R59): another page shows one
 // Studio conversation, read-only, in an iframe the server serves.
@@ -29,7 +30,7 @@ import { copy } from '../../shared/copy'
 // load into `frame-ancestors`. An embed with none cannot be framed at all.
 // Only the token's hash reaches disk (0600).
 
-export const EMBED_DEFAULT_TTL_MS = 24 * 60 * 60 * 1000
+const EMBED_DEFAULT_TTL_MS = 24 * 60 * 60 * 1000
 export const EMBED_MAX_TTL_MS = 30 * 24 * 60 * 60 * 1000
 const MAX_EMBEDS = 256
 const MAX_ORIGINS = 16
@@ -135,7 +136,7 @@ export function createEmbedStore(options: {
       try {
         listener(embedId)
       } catch (error) {
-        options.log?.(`an embed revocation listener threw: ${error instanceof Error ? error.message : String(error)}`)
+        options.log?.(`an embed revocation listener threw: ${errorMessage(error)}`)
       }
     }
   }

@@ -2,11 +2,11 @@ import { createHash } from 'node:crypto'
 import { realpath } from 'node:fs/promises'
 
 import type {
-  StudioErrorBody,
+  StudioErrorCode,
   StudioFileSystemMethod,
   StudioFileSystemMethodMap,
   StudioGrant,
-  StudioHandlerOf,
+  StudioMethod,
   StudioMethodParams,
   StudioMethodResult,
 } from '../../../packages/studio-protocol/src/public'
@@ -17,6 +17,18 @@ import { isMachinePath } from '../../shared/machine-paths'
 import type { StudioFileSystem, StudioFileSystemWatch } from '../files/studio-file-system'
 import type { StudioRequestContext } from './studio-rpc-types'
 import { copy } from '../../shared/copy'
+import {
+  notServed,
+  ok,
+  refuse,
+  unserved,
+  type Answered,
+  type FamilyHandlers,
+  type KeepAnswer,
+  type Refused,
+  type StudioAsking,
+  type TakeUpload,
+} from './studio-rpc-answers'
 
 // The router's answers to the files on this machine by path: the
 // `file-system` family, and the search, stat, picture and repository-root
@@ -37,24 +49,6 @@ import { copy } from '../../shared/copy'
 // Here it is refused, in words to an owner and
 // as unknown to anyone else, never resolved on this disk.
 
-export type StudioFileSystemAsking = {
-  grant: StudioGrant
-  context: StudioRequestContext
-  voice: { failed(code: 'unavailable', detail: string | undefined, context: string): unknown }
-}
-
-type Answer<M extends StudioFileSystemMethod> = StudioHandlerOf<StudioFileSystemMethodMap[M], StudioFileSystemAsking>
-
-export type StudioFileSystemHandlers = { readonly [M in StudioFileSystemMethod]: Answer<M> }
-
-type Refused<C extends string> = { ok: false; error: StudioErrorBody & { code: C } }
-type Kept = <A extends { ok: boolean; error?: StudioErrorBody }>(
-  id: string,
-  work: () => Promise<A>,
-  voice: StudioFileSystemAsking['voice'],
-  method: string,
-) => Promise<A | Refused<'unavailable'>>
-
 /**
  * Extensions' `editor.save.before` hooks on a save the person made, run as
  * the connection that asked: null at once when none hooks the point, else
@@ -74,30 +68,17 @@ export type StudioFileSystemHandlerOptions = {
   fileSystem?: StudioFileSystem
   /** Run on a `files.writeText` with `save`; absent, a save writes as any write does. */
   editorSaveHooks?: StudioEditorSaveHooks
-  /** The first answer to a command id is every retry's. */
-  once: Kept
-  /** A client's command id, namespaced by the client. */
-  runtimeId(grant: StudioGrant, commandId: string): string
-  /** The asker's finished upload of a capture, spent under the command id until it is settled by how it went. */
-  takeCapture(
-    asking: StudioFileSystemAsking,
-    uploadId: string,
-    commandId: string,
-  ):
-    | { ok: true; dataBase64: string; settle(kept: boolean): void }
-    | { ok: false; error: StudioErrorBody & { code: 'not_found' | 'invalid_params' } }
+  kept: KeepAnswer
+  takeUpload: TakeUpload
 }
 
 export const UNKNOWN_PATH = copy.server.rpc.studioFileSystem.thatPathIsNotIn
 const CHANGED_SINCE_READ = copy.server.rpc.studioFileSystem.thatFileChangedSinceIt
-export const ON_ANOTHER_MACHINE = copy.server.rpc.studioFileSystem.thatPathIsOnAn
+const ON_ANOTHER_MACHINE = copy.server.rpc.studioFileSystem.thatPathIsOnAn
 const ROOT_ITSELF = copy.server.rpc.studioFileSystem.aWorkspacesOwnFolderIs
 
-const refuse = <C extends string>(code: C, message: string): Refused<C> => ({ ok: false, error: { code, message } })
-const ok = <T>(result: T): { ok: true; result: T } => ({ ok: true, result })
-
 /** Where a path the asker named is: its path here; or none, and whether that is because it is on another machine. */
-export type Placed = { ok: true; path: string } | { ok: false; elsewhere?: true }
+type Placed = { ok: true; path: string } | { ok: false; elsewhere?: true }
 
 /** The refusal for a path that could not be placed. */
 export function unplaced(at: { ok: false; elsewhere?: true }): Refused<'not_found' | 'unavailable'> {
@@ -116,7 +97,7 @@ async function textHashOf(fs: StudioFileSystem, path: string): Promise<string | 
 }
 
 /** Whether the asker names any path as written: an owner's grant does, wherever it connects from. */
-export function namesAnyPath(asking: Pick<StudioFileSystemAsking, 'grant'>): boolean {
+export function namesAnyPath(asking: Pick<StudioAsking, 'grant'>): boolean {
   return asking.grant.owner
 }
 
@@ -127,7 +108,7 @@ export function namesAnyPath(asking: Pick<StudioFileSystemAsking, 'grant'>): boo
 export async function placePath(
   fileSystem: StudioFileSystem,
   raw: string,
-  asking: Pick<StudioFileSystemAsking, 'grant' | 'context'>,
+  asking: Pick<StudioAsking, 'grant' | 'context'>,
   purpose: 'read' | 'write',
 ): Promise<Placed> {
   const anyPath = namesAnyPath(asking)
@@ -149,16 +130,13 @@ async function isRoot(fileSystem: StudioFileSystem, path: string): Promise<boole
 
 export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerOptions) {
   const { fileSystem } = options
-  const unserved = (method: string) =>
-    refuse('unavailable', copy.server.rpc.studioFileSystem.thisBuildDogDoesNotServe2(method))
-
   /** Read about one path: refused when the asker may not name it, or when it is on another machine. */
   async function reading<T>(
-    method: string,
+    method: StudioMethod,
     raw: string,
-    asking: StudioFileSystemAsking,
+    asking: StudioAsking,
     here: (fs: StudioFileSystem, path: string) => Promise<T>,
-  ): Promise<{ ok: true; result: T } | Refused<'unavailable' | 'not_found'>> {
+  ): Promise<Answered<T, 'unavailable' | 'not_found'>> {
     if (!fileSystem) return unserved(method)
     const at = await placePath(fileSystem, raw, asking, 'read')
     if (!at.ok) return unplaced(at)
@@ -166,19 +144,19 @@ export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerO
   }
 
   /** Carry out a write once per command id, on paths the asker may change. */
-  function writing<M extends StudioFileSystemMethod, R extends string = never>(
+  function writing<M extends StudioFileSystemMethod, R extends StudioErrorCode = never>(
     method: M,
     params: StudioMethodParams<M> & { commandId: string },
-    asking: StudioFileSystemAsking,
+    asking: StudioAsking,
     paths: Array<{ raw: string; purpose: 'read' | 'write'; notRoot?: boolean }>,
     work: (fs: StudioFileSystem, placed: string[]) => Promise<StudioMethodResult<M> | { refused: Refused<R> }>,
   ) {
     if (!fileSystem) return unserved(method)
-    return options.once(
-      `${method}:${options.runtimeId(asking.grant, params.commandId)}`,
-      async (): Promise<
-        { ok: true; result: StudioMethodResult<M> } | Refused<'not_found' | 'unavailable'> | Refused<R>
-      > => {
+    return options.kept(
+      method,
+      asking,
+      params.commandId,
+      async (): Promise<Answered<StudioMethodResult<M>, 'not_found' | 'unavailable' | R>> => {
         const placed: string[] = []
         for (const { raw, purpose, notRoot } of paths) {
           const at = await placePath(fileSystem, raw, asking, purpose)
@@ -191,18 +169,12 @@ export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerO
         if (done && typeof done === 'object' && 'refused' in done) return done.refused
         return ok(done as StudioMethodResult<M>)
       },
-      asking.voice,
-      method,
     )
   }
 
-  const handlers: StudioFileSystemHandlers = {
-    'files.listDirectory': async ({ path }, asking) => {
-      if (!fileSystem) return unserved('files.listDirectory')
-      const at = await placePath(fileSystem, path, asking, 'read')
-      if (!at.ok) return unplaced(at)
-      return ok({ entries: await fileSystem.listDirectory(at.path) })
-    },
+  const handlers: FamilyHandlers<StudioFileSystemMethodMap> = {
+    'files.listDirectory': ({ path }, asking) =>
+      reading('files.listDirectory', path, asking, async (fs, at) => ({ entries: await fs.listDirectory(at) })),
     // Where a chat may start is where its folders are listed: the path is
     // placed as a create's folder is, so an owner names any and anyone else
     // only a folder Studio knows it may change. One that is not there or
@@ -217,13 +189,11 @@ export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerO
         return refuse('not_found', copy.server.rpc.studioFileSystem.thatFolderCannotBeRead)
       }
     },
-    'files.readText': async ({ path }, asking) => {
-      if (!fileSystem) return unserved('files.readText')
-      const at = await placePath(fileSystem, path, asking, 'read')
-      if (!at.ok) return unplaced(at)
-      // A path held to known folders is its checked real path: read it without following a link put there since.
-      return ok({ text: await fileSystem.readText(at.path, { confined: !namesAnyPath(asking) }) })
-    },
+    'files.readText': ({ path }, asking) =>
+      reading('files.readText', path, asking, async (fs, at) => ({
+        // A path held to known folders is its checked real path: read it without following a link put there since.
+        text: await fs.readText(at, { confined: !namesAnyPath(asking) }),
+      })),
     'files.exists': async ({ path }, asking) => {
       if (!fileSystem) return unserved('files.exists')
       const at = await placePath(fileSystem, path, asking, 'read')
@@ -311,11 +281,11 @@ export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerO
           async (fs, [folder]) => {
             const save = (bytes: string) => fs.saveCapture(folder!, name ?? '', { mediaType, dataBase64: bytes })
             if (uploadId === undefined) return { path: await save(dataBase64) }
-            const taken = options.takeCapture(asking, uploadId, commandId)
+            const taken = options.takeUpload(asking, uploadId, commandId, 'attachment')
             if (!taken.ok) return { refused: taken }
             let kept = false
             try {
-              const path = await save(taken.dataBase64)
+              const path = await save(taken.bytes.toString('base64'))
               kept = true
               return { path }
             } finally {
@@ -324,11 +294,8 @@ export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerO
           },
         )
       if (!fileSystem) return unserved('files.saveDroppedImage')
-      return options.once(
-        `files.saveDroppedImage:${options.runtimeId(asking.grant, commandId)}`,
-        async () => ok({ path: await fileSystem.saveDroppedImage({ mediaType, dataBase64 }) }),
-        asking.voice,
-        'files.saveDroppedImage',
+      return options.kept('files.saveDroppedImage', asking, commandId, async () =>
+        ok({ path: await fileSystem.saveDroppedImage({ mediaType, dataBase64 }) }),
       )
     },
     'files.createFile': (params, asking) =>
@@ -388,7 +355,7 @@ export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerO
 
   // The reads `chat.ts` declares by an absolute path, served here.
   const byPath = {
-    search: (input: StudioMethodParams<'files.search'>, asking: StudioFileSystemAsking) =>
+    search: (input: StudioMethodParams<'files.search'>, asking: StudioAsking) =>
       reading('files.search', input.rootPath, asking, (fs, at) =>
         fs.searchFiles(asking.context.slot, { ...input, rootPath: at }),
       ),
@@ -397,30 +364,27 @@ export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerO
       fileSystem.cancelFileSearch(context.slot, channel)
       return ok({} as Record<string, never>)
     },
-    stat: (path: string, asking: StudioFileSystemAsking) =>
-      reading('files.stat', path, asking, (fs, at) => fs.stat(at)),
-    readImage: async (path: string, purpose: 'attach' | 'play' | undefined, asking: StudioFileSystemAsking) => {
+    stat: (path: string, asking: StudioAsking) => reading('files.stat', path, asking, (fs, at) => fs.stat(at)),
+    readImage: async (path: string, purpose: 'attach' | 'play' | undefined, asking: StudioAsking) => {
       try {
         return await reading('files.readImage', path, asking, (fs, at) => fs.readImage(at, purpose ? { purpose } : {}))
       } catch (error) {
         // The one failure told in its own words: how large the file is, and how large it may be.
-        if (error instanceof FileTooLargeToReadError)
-          return { ok: false as const, error: { code: 'too_large' as const, message: error.message } }
+        if (error instanceof FileTooLargeToReadError) return refuse('too_large', error.message)
         throw error
       }
     },
-    repoRoot: (folderPath: string, hostId: string | undefined, asking: StudioFileSystemAsking) =>
+    repoRoot: (folderPath: string, hostId: string | undefined, asking: StudioAsking) =>
       reading('files.repoRoot', folderPath, asking, (fs, at) => fs.repoRoot(at, hostId)),
   }
 
   /** Follow a folder for `files.watchPath`: refused as unknown, or not there, in the subscriber's terms. */
   async function watch(
     params: { path: string; includeIgnored?: boolean },
-    asking: Pick<StudioFileSystemAsking, 'grant' | 'context'>,
+    asking: Pick<StudioAsking, 'grant' | 'context'>,
     listener: Parameters<StudioFileSystem['watch']>[2],
   ): Promise<StudioFileSystemWatch | { ok: false; code: 'not_found' | 'unavailable'; message: string }> {
-    if (!fileSystem)
-      return { ok: false, code: 'unavailable', message: copy.server.rpc.studioFileSystem.thisBuildDogDoesNotServe }
+    if (!fileSystem) return { ok: false, code: 'unavailable', message: notServed('files.watchPath') }
     const at = await placePath(fileSystem, params.path, asking, 'read')
     if (!at.ok) return { ok: false, ...unplaced(at).error }
     return fileSystem.watch(at.path, params.includeIgnored === true, listener)

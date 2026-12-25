@@ -73,16 +73,10 @@ export function sameChatPullRequests(a: readonly BranchPullRequest[], b: readonl
 }
 
 /**
- * The `#N` a chat row wears: the pull request the query names when it names
+ * The pull request a chat row wears: the one the query names when it names
  * one, so a search for `#482` shows `#482` even on a chat that holds several;
  * otherwise the one the sidebar's mark shows, which skips a closed one.
  */
-export function chatPullRequestBadge(pullRequests: readonly BranchPullRequest[], query: string): string | undefined {
-  const shown = chatPullRequestShown(pullRequests, query)
-  return shown ? `#${shown.number}` : undefined
-}
-
-/** The pull request behind `chatPullRequestBadge`, for a row that draws its state as well as its number. */
 export function chatPullRequestShown(
   pullRequests: readonly BranchPullRequest[],
   query: string,

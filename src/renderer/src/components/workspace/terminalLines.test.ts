@@ -145,8 +145,7 @@ test('terminalLines', async () => {
       '/repo': summary({}),
       '/repo/.claude/worktrees/rail': summary({
         branch: 'worktree-workspace-rail',
-        additions: 1048,
-        deletions: 21762,
+        files: { added: 40, updated: 6, removed: 12 },
         scope: 'worktree',
       }),
     }
@@ -167,10 +166,10 @@ test('terminalLines', async () => {
     })
     assert.equal(overflow, 0)
     assert.deepEqual(
-      lines.map((line) => [line.name, line.branch, line.worktree, line.additions, line.diffScope, line.cwd]),
+      lines.map((line) => [line.name, line.branch, line.worktree, line.files?.added, line.diffScope, line.cwd]),
       [
-        ['Agent', 'worktree-workspace-rail', true, 1048, 'worktree', '/repo/.claude/worktrees/rail/src'],
-        ['Agent', 'main', false, 202, 'folder', null],
+        ['Agent', 'worktree-workspace-rail', true, 40, 'worktree', '/repo/.claude/worktrees/rail/src'],
+        ['Agent', 'main', false, 5, 'folder', null],
       ],
       'the more recent line first; each on its own checkout',
     )
@@ -207,7 +206,7 @@ test('terminalLines', async () => {
     const pane = lines[3]
     assert.equal(pane.machineName, 'air.local', 'the machine is the glyph’s name, never line text')
     assert.equal(pane.branch, null, 'no branch is claimed for a pane of another machine')
-    assert.equal(pane.additions + pane.deletions, 0, 'no ±lines are claimed for a checkout on another disk')
+    assert.equal(pane.files, null, 'no changes are claimed for a checkout on another disk')
     assert.equal(lines[2].branch, 'main', 'a shell on the workspace checkout still names the branch')
   }
 
@@ -255,11 +254,8 @@ test('terminalLines', async () => {
     assert.equal(line.name, 'Gael Corry', 'the line names its agent, for the mark’s tooltip')
     assert.equal(line.branch, null, 'no branch the machine did not name')
     assert.deepEqual(line.pullRequests, [])
-    assert.equal(line.additions + line.deletions, 0)
     assert.equal(line.diffScope, 'folder')
-    assert.equal(line.changedFiles, 0)
     assert.equal(line.files, null, 'no file breakdown on the wire: the row draws NOTHING')
-    assert.equal(line.activeSubagents, 0)
     assert.equal(line.worktree, false)
     assert.equal(line.idleSince, 42)
     assert.equal(line.idleLabel, 'Idle')
@@ -282,7 +278,6 @@ test('terminalLines', async () => {
     const row = { sessionId: 'r3', title: 'Gael Corry', activity: 'working', since: 5, changes, worktree: true }
     const line = lineOfRemoteRow({ ...row, pullRequests: [] } as unknown as RemoteSessionRow)
     assert.deepEqual(line.files, { added: 1, updated: 2, removed: 1 })
-    assert.equal(line.changedFiles, 4)
     assert.equal(line.diffScope, 'worktree')
     assert.equal(line.worktree, true, 'the worktree its machine names')
     const merged = {
@@ -387,17 +382,14 @@ test('terminalLines', async () => {
       summaries,
     })
     assert.deepEqual(
-      lines.map((line) => [line.name, line.additions, line.deletions, line.changedFiles, line.diffScope]),
+      lines.map((line) => [line.name, line.files, line.diffScope]),
       [
-        ['Agent', 202, 122, 9, 'branch'],
-        ['Agent', 202, 122, 9, 'branch'],
+        ['Agent', { added: 5, updated: 3, removed: 1 }, 'branch'],
+        ['Agent', { added: 5, updated: 3, removed: 1 }, 'branch'],
       ],
       'the branch span on both lines; no ledger anywhere near the sidebar number',
     )
     assert.equal(lines[0].branch, 'feat/x')
-    // And the ledger still rides the snapshot untouched, for the peek and the
-    // changelist: the line simply does not read it.
-    assert.equal(lines[0].changedFiles, 9, 'the summary\u2019s file count, not the ledger\u2019s')
   }
 
   // A session in a worktree of its own reads THAT worktree's span — the
@@ -412,19 +404,18 @@ test('terminalLines', async () => {
       summaries: {
         '/repo/.claude/worktrees/rail': summary({
           branch: 'worktree-workspace-rail',
-          additions: 1048,
-          deletions: 21762,
+          files: { added: 40, updated: 6, removed: 12 },
           scope: 'worktree',
         }),
       },
     })
-    assert.deepEqual([lines[0].additions, lines[0].deletions, lines[0].diffScope], [1048, 21762, 'worktree'])
+    assert.deepEqual([lines[0].files, lines[0].diffScope], [{ added: 40, updated: 6, removed: 12 }, 'worktree'])
     assert.equal(lines[0].branch, 'worktree-workspace-rail')
     assert.equal(lines[0].worktree, true)
   }
 
   // A shell reads its checkout like every other line, whatever arrives on its
-  // snapshot — and it claims none of the session's own facts (subagents included).
+  // snapshot.
   {
     const { lines } = terminalLinesOf({
       workspace: workspace(),
@@ -435,14 +426,12 @@ test('terminalLines', async () => {
           cli: undefined,
           agentId: undefined,
           fileChanges: [edited('/repo/src/a.ts', 5, 5)],
-          activeSubagents: 2,
         }),
       ],
       meshPanes: [],
       summaries: { '/repo': summary({ additions: 202, deletions: 122 }) },
     })
-    assert.deepEqual([lines[0].additions, lines[0].deletions, lines[0].diffScope], [202, 122, 'folder'])
-    assert.equal(lines[0].activeSubagents, 0)
+    assert.deepEqual([lines[0].files, lines[0].diffScope], [{ added: 5, updated: 3, removed: 1 }, 'folder'])
   }
 
   // An agent that has written nothing, and one whose snapshot predates the
@@ -462,8 +451,8 @@ test('terminalLines', async () => {
     })
     for (const line of lines) {
       assert.deepEqual(
-        [line.additions, line.deletions, line.changedFiles, line.diffScope, line.activeSubagents],
-        [202, 122, 9, 'folder', 0],
+        [line.files, line.diffScope],
+        [{ added: 5, updated: 3, removed: 1 }, 'folder'],
         `${line.key} keeps the checkout reading`,
       )
     }
@@ -477,21 +466,8 @@ test('terminalLines', async () => {
       meshPanes: [{ tabId: 'mesh-conversation:c1:ws-9:agent-9', machineName: 'air.local', cli: 'codex' }],
       summaries: {},
     })
-    assert.equal(meshOnly.lines[0].activeSubagents, 0, 'a pane on another machine reports no subagents')
-    assert.equal(meshOnly.lines[0].changedFiles, 0)
-    assert.equal(meshOnly.lines[0].files, null, 'and nothing to draw')
+    assert.equal(meshOnly.lines[0].files, null, 'nothing to draw')
     assert.equal(meshOnly.lines[0].diffScope, 'folder')
-  }
-
-  // Subagents ride the line for a later renderer; nothing draws them yet.
-  {
-    const { lines } = terminalLinesOf({
-      workspace: workspace(),
-      sessions: [session({ sessionId: 's1', activeSubagents: 3 })],
-      meshPanes: [],
-      summaries: {},
-    })
-    assert.equal(lines[0].activeSubagents, 3)
   }
 
   // The numbers ARE files (owner decision 2026-09-09): green is what the checkout
@@ -607,12 +583,12 @@ test('terminalLines', async () => {
 
     assert.deepEqual(
       lineDiffOf(withUncommitted, [pr({ state: 'merged' })]),
-      { additions: 3, deletions: 1, changedFiles: 2, files: { added: 1, updated: 1, removed: 0 }, scope: 'landed' },
+      { files: { added: 1, updated: 1, removed: 0 }, scope: 'landed' },
       'a squash-landed branch shows what the checkout still carries — including WHICH files',
     )
     assert.deepEqual(
       lineDiffOf(span, [pr({ state: 'merged' })]),
-      { additions: 202, deletions: 122, changedFiles: 9, files: { added: 5, updated: 3, removed: 1 }, scope: 'branch' },
+      { files: { added: 5, updated: 3, removed: 1 }, scope: 'branch' },
       'a reading we could not take degrades to the span, never to a confident zero',
     )
     // An open pull request holds the branch's work, and its mark says so on
@@ -621,9 +597,6 @@ test('terminalLines', async () => {
     assert.deepEqual(
       lineDiffOf(withUncommitted, [pr({ state: 'open' })]),
       {
-        additions: 3,
-        deletions: 1,
-        changedFiles: 2,
         files: { added: 1, updated: 1, removed: 0 },
         scope: 'reviewing',
       },
@@ -669,7 +642,7 @@ test('terminalLines', async () => {
     // An unresolved checkout has no summary to read: exactly what it drew before.
     assert.deepEqual(
       lineDiffOf(undefined, [pr({ state: 'merged' })]),
-      { additions: 0, deletions: 0, changedFiles: 0, files: null, scope: 'folder' },
+      { files: null, scope: 'folder' },
       'no reading at all is not a landed reading',
     )
 
@@ -680,11 +653,6 @@ test('terminalLines', async () => {
     const { files: spanFiles, ...withoutFiles } = span
     void spanFiles
     assert.equal(lineDiffOf(withoutFiles, []).files, null, 'lines without files draw NOTHING')
-    assert.equal(
-      lineDiffOf(withoutFiles, []).additions,
-      202,
-      'the line counts still ride along for the surfaces that read them',
-    )
     const landedWithoutFiles = { ...span, uncommitted: { additions: 3, deletions: 1, changedFiles: 2 } }
     assert.equal(
       lineDiffOf(landedWithoutFiles, [pr({ state: 'merged' })]).files,
@@ -712,10 +680,7 @@ test('terminalLines', async () => {
       meshPanes: [],
       summaries,
     })
-    assert.deepEqual(
-      [merged.lines[0].additions, merged.lines[0].deletions, merged.lines[0].changedFiles, merged.lines[0].diffScope],
-      [3, 1, 2, 'landed'],
-    )
+    assert.equal(merged.lines[0].diffScope, 'landed')
     assert.deepEqual(
       merged.lines[0].files,
       { added: 0, updated: 2, removed: 0 },
@@ -728,14 +693,14 @@ test('terminalLines', async () => {
       meshPanes: [],
       summaries,
     })
-    assert.deepEqual([open.lines[0].additions, open.lines[0].diffScope], [3, 'reviewing'])
+    assert.deepEqual([open.lines[0].files?.updated, open.lines[0].diffScope], [2, 'reviewing'])
     const none = terminalLinesOf({
       workspace: workspace(),
       sessions: [session({ sessionId: 's1', pullRequests: [] })],
       meshPanes: [],
       summaries,
     })
-    assert.deepEqual([none.lines[0].additions, none.lines[0].diffScope], [202, 'branch'])
+    assert.deepEqual([none.lines[0].files?.updated, none.lines[0].diffScope], [3, 'branch'])
   }
 
   // The pull requests a line wears come straight off the session snapshot:

@@ -1,5 +1,6 @@
 import type { ApiResult } from "./types";
-import { desktopStudio, studioFailure, type DesktopStudioOptions } from "./desktopStudio";
+import { newCommandId } from "./commandId";
+import { askDesktop, desktopStudio, type DesktopStudioOptions } from "./desktopStudio";
 import { presentStudioFailure, type StudioClient } from "../../../packages/client-runtime/src/public";
 import {
   STUDIO_KNOWLEDGE_BASE_CAPABILITY,
@@ -15,6 +16,7 @@ import {
   type VersionControlRepository,
 } from "../../../packages/studio-protocol/src/public";
 import { copy } from "../../../src/shared/copy";
+import { isRecord } from "../../../src/shared/records";
 import { readCliRuntimes, type CliRuntime } from "../features/conversations/launchLogic";
 import { readPhoneMcpServers } from "../features/conversations/chatMcpLogic";
 import type { ChatMcpServer } from "../../../packages/conversation-timeline/src/public";
@@ -240,27 +242,13 @@ export function readWorkspaceCheckout(data: unknown, folderPath: string | null):
  * A read that has not answered in `READ_TIMEOUT_MS` fails as unavailable; the
  * connection itself stays, to answer the next.
  */
-async function ask<T>(
+function ask<T>(
   options: { baseUrl: string; deviceToken: string },
   read: (client: StudioClient) => Promise<T>,
   studio: DesktopStudioOptions,
   timeoutMs: number = READ_TIMEOUT_MS,
 ): Promise<ApiResult<T>> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const answer = await Promise.race([
-      desktopStudio(options, studio).then(read),
-      new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error(copy.phone.api.tailnetWorkspaces.theDesktopDidNotAnswer)), timeoutMs);
-      }),
-    ]);
-    return { ok: true, data: answer };
-  } catch (error) {
-    const failed = studioFailure(error);
-    return { ok: false, errorCode: failed.errorCode, message: failed.message };
-  } finally {
-    clearTimeout(timer);
-  }
+  return askDesktop(options, read, { ...studio, timeoutMs });
 }
 
 /** The desktop's projects, from `workspaces.list`'s rows: what the picker and the chat's pill show. */
@@ -346,7 +334,7 @@ export function createTailnetWorkspacesApi(
       ask(
         options,
         async (client) =>
-          knowledgeBaseClient(client).request("knowledgeBase.set", { commandId: commandId(), folder, choice }),
+          knowledgeBaseClient(client).request("knowledgeBase.set", { commandId: newCommandId(), folder, choice }),
         studio,
       ),
     listKnowledgeRepositories: () =>
@@ -379,7 +367,7 @@ export function createTailnetWorkspacesApi(
       ask(
         options,
         async (client) => {
-          const made = await client.rpc["github.newProject"]({ commandId: commandId(), input: { parentDir, name } });
+          const made = await client.rpc["github.newProject"]({ commandId: newCommandId(), input: { parentDir, name } });
           // The desktop's refusal is its own sentence, said where the name is typed.
           if (!made.ok) throw new Error(made.message);
           return { path: made.path, warning: made.warning };
@@ -406,7 +394,7 @@ export function createTailnetWorkspacesApi(
       ask(
         options,
         async (client) => {
-          const started = await client.rpc["providers.signInStart"]({ commandId: commandId(), providerId: "github" });
+          const started = await client.rpc["providers.signInStart"]({ commandId: newCommandId(), providerId: "github" });
           if (!started.ok) throw new Error(started.message);
           return { id: started.id, url: started.url, code: started.code };
         },
@@ -416,7 +404,7 @@ export function createTailnetWorkspacesApi(
       ask(
         options,
         async (client) => {
-          const asked = commandId();
+          const asked = newCommandId();
           const wait = () => client.rpc["providers.signInWait"]({ commandId: asked, id });
           // The browser that the sign-in opened sends this app to the background,
           // which can drop its connection: the same wait is asked once more.
@@ -431,7 +419,7 @@ export function createTailnetWorkspacesApi(
         SIGN_IN_TIMEOUT_MS,
       ),
     cancelSignIn: async (id) => {
-      await ask(options, (client) => client.rpc["providers.signInCancel"]({ commandId: commandId(), id }), studio);
+      await ask(options, (client) => client.rpc["providers.signInCancel"]({ commandId: newCommandId(), id }), studio);
     },
     cloneRepository: async (input, onProgress) => {
       let stop: (() => void) | null = null;
@@ -445,7 +433,7 @@ export function createTailnetWorkspacesApi(
                 if (progress.cloneId === input.cloneId) onProgress(progress);
               },
             });
-            return client.rpc["github.clone"]({ commandId: commandId(), input });
+            return client.rpc["github.clone"]({ commandId: newCommandId(), input });
           },
           studio,
           CLONE_TIMEOUT_MS,
@@ -458,7 +446,7 @@ export function createTailnetWorkspacesApi(
       ask(
         options,
         async (client) =>
-          newChatMemoryClient(client).request("newChatMemory.set", { commandId: commandId(), folder, worktree }),
+          newChatMemoryClient(client).request("newChatMemory.set", { commandId: newCommandId(), folder, worktree }),
         studio,
       ),
   };
@@ -477,10 +465,6 @@ function newChatMemoryClient(client: StudioClient): StudioClient {
 function knowledgeBaseClient(client: StudioClient): StudioClient {
   if (!client.supports(STUDIO_KNOWLEDGE_BASE_CAPABILITY)) throw new Error(copy.phone.knowledgeBase.desktopNeedsUpdate);
   return client;
-}
-
-function commandId(): string {
-  return globalThis.crypto?.randomUUID?.() ?? `phone-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
 /** The project key every "No project" chat of a desktop shares. */
@@ -522,9 +506,5 @@ export function oneHuePerProject<W extends Pick<DesktopWorkspace, "projectKey" |
  */
 export function readSettledAt(value: unknown): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 

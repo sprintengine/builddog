@@ -212,8 +212,6 @@ export function createGitRepoWatch(deps: GitRepoWatchDeps) {
   let fallbackTimer: unknown = null
   let fallbackRunning = false
 
-  const dirKey = (path: string): string => checkoutKey(path)
-
   const mark = (
     keys: Iterable<string>,
     kinds: readonly GitCheckoutChangeKind[],
@@ -253,9 +251,9 @@ export function createGitRepoWatch(deps: GitRepoWatchDeps) {
     [...checkouts.values()].filter((record) => record.dirs && predicate(record.dirs)).map((record) => record.key)
 
   const onDirEvent = (dir: string, filename: string | null): void => {
-    const key = dirKey(dir)
+    const key = checkoutKey(dir)
     const inRepo = (commonDir: string): string[] =>
-      checkoutsWhere((dirs) => dirKey(dirs.commonDir) === dirKey(commonDir))
+      checkoutsWhere((dirs) => checkoutKey(dirs.commonDir) === checkoutKey(commonDir))
 
     // `refs/`, `reftable/` or `worktrees/`: the shared ref store, so every
     // checkout of the repository.
@@ -263,18 +261,21 @@ export function createGitRepoWatch(deps: GitRepoWatchDeps) {
       const dirs = record.dirs
       if (!dirs) continue
       if (
-        key === dirKey(join(dirs.commonDir, 'refs')) ||
-        key === dirKey(join(dirs.commonDir, 'reftable')) ||
-        key === dirKey(join(dirs.commonDir, 'worktrees'))
+        key === checkoutKey(join(dirs.commonDir, 'refs')) ||
+        key === checkoutKey(join(dirs.commonDir, 'reftable')) ||
+        key === checkoutKey(join(dirs.commonDir, 'worktrees'))
       ) {
         mark(inRepo(dirs.commonDir), ['refs'], 'gitdir')
         return
       }
       // A linked checkout's own reftable holds its HEAD, as its HEAD file
       // does under the files backend.
-      if (dirKey(dirs.gitDir) !== dirKey(dirs.commonDir) && key === dirKey(join(dirs.gitDir, 'reftable'))) {
+      if (
+        checkoutKey(dirs.gitDir) !== checkoutKey(dirs.commonDir) &&
+        key === checkoutKey(join(dirs.gitDir, 'reftable'))
+      ) {
         mark(
-          checkoutsWhere((other) => dirKey(other.gitDir) === dirKey(dirs.gitDir)),
+          checkoutsWhere((other) => checkoutKey(other.gitDir) === checkoutKey(dirs.gitDir)),
           ['worktree', 'refs'],
           'gitdir',
         )
@@ -282,7 +283,7 @@ export function createGitRepoWatch(deps: GitRepoWatchDeps) {
       }
     }
 
-    const isCommonDir = checkoutsWhere((dirs) => dirKey(dirs.commonDir) === key).length > 0
+    const isCommonDir = checkoutsWhere((dirs) => checkoutKey(dirs.commonDir) === key).length > 0
     // `worktrees/` appears with the first linked worktree and goes with the
     // last one pruned. A watch asked for while it was missing, or held on the
     // folder that went, is taken again now; otherwise registering or removing
@@ -304,7 +305,7 @@ export function createGitRepoWatch(deps: GitRepoWatchDeps) {
     // HEAD, index, an operation marker: the checkout that owns this git dir
     // (for the common dir, that is the primary checkout).
     mark(
-      checkoutsWhere((dirs) => dirKey(dirs.gitDir) === key),
+      checkoutsWhere((dirs) => checkoutKey(dirs.gitDir) === key),
       kinds,
       'gitdir',
     )
@@ -320,7 +321,7 @@ export function createGitRepoWatch(deps: GitRepoWatchDeps) {
 
   /** A watcher on `dir`, or null when it is not there (no `worktrees/` yet) or not watchable. */
   const openWatcher = (dir: string, recursive: boolean): GitDirWatcher | null => {
-    const key = dirKey(dir)
+    const key = checkoutKey(dir)
     let watcher: GitDirWatcher
     try {
       watcher = watch(dir, { recursive }, (_event, filename) => onDirEvent(dir, filename))
@@ -347,7 +348,7 @@ export function createGitRepoWatch(deps: GitRepoWatchDeps) {
   // A folder's users are counted whether or not it could be watched, so one
   // that appears later is watched for exactly the checkouts that asked for it.
   const retainDir = (dir: string, recursive: boolean): void => {
-    const key = dirKey(dir)
+    const key = checkoutKey(dir)
     const existing = dirWatches.get(key)
     if (existing) {
       existing.users += 1
@@ -358,14 +359,14 @@ export function createGitRepoWatch(deps: GitRepoWatchDeps) {
   }
 
   const rewatchDir = (dir: string, options: { onlyIfMissing?: boolean } = {}): void => {
-    const entry = dirWatches.get(dirKey(dir))
+    const entry = dirWatches.get(checkoutKey(dir))
     if (!entry || (options.onlyIfMissing && entry.watcher)) return
     closeQuietly(entry.watcher)
     entry.watcher = openWatcher(dir, entry.recursive)
   }
 
   const releaseDir = (dir: string): void => {
-    const key = dirKey(dir)
+    const key = checkoutKey(dir)
     const existing = dirWatches.get(key)
     if (!existing) return
     existing.users -= 1
@@ -381,7 +382,7 @@ export function createGitRepoWatch(deps: GitRepoWatchDeps) {
       { dir: join(dirs.commonDir, 'reftable'), recursive: false },
       { dir: join(dirs.commonDir, 'worktrees'), recursive: false },
     ]
-    if (dirKey(dirs.gitDir) !== dirKey(dirs.commonDir)) {
+    if (checkoutKey(dirs.gitDir) !== checkoutKey(dirs.commonDir)) {
       list.push({ dir: dirs.gitDir, recursive: false }, { dir: join(dirs.gitDir, 'reftable'), recursive: false })
     }
     return list

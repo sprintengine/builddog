@@ -44,6 +44,8 @@ test('the model waits for hover unless the reply switched to it', () => {
   const entry = turn({ modelId: 'claude-opus-4-5' })
   expect(renderToStaticMarkup(<TurnMeta entry={entry} />)).not.toContain('data-turn-model')
   expect(renderToStaticMarkup(<TurnMeta entry={entry} />)).toContain('opacity-0')
+  // A touch screen has no hover to ask with, so there it shows, as the clock beside it does.
+  expect(renderToStaticMarkup(<TurnMeta entry={entry} />)).toContain('pointer-coarse:opacity-100')
   const switched = renderToStaticMarkup(<TurnMeta entry={entry} modelSwitched />)
   expect(switched).toContain('data-turn-model')
   expect(switched).toContain('claude-opus-4-5')

@@ -14,6 +14,7 @@
 
 import type { ScheduledAgent, ScheduledAgentLastRun } from '../../shared/scheduled-agents'
 import type { ScheduledAgentsStore } from './store'
+import { errorMessage } from '../../shared/errors'
 
 /** How many recent first-send outcomes are kept, for refusals that come after the run was written down. */
 const MAX_REMEMBERED = 32
@@ -37,7 +38,6 @@ export type ScheduledRunOutcomes = {
 }
 
 export function createScheduledRunOutcomes(deps: ScheduledRunOutcomesDeps): ScheduledRunOutcomes {
-  const describe = (error: unknown) => (error instanceof Error ? error.message : String(error))
   // A run's first message refused before its start was recorded, by the chat
   // it started in: the start is recorded as that failure instead.
   const refusedBeforeRecorded = new Map<string, string>()
@@ -76,7 +76,7 @@ export function createScheduledRunOutcomes(deps: ScheduledRunOutcomesDeps): Sche
         .then((gone) => {
           if (!gone) closed.delete(workspaceId)
         })
-        .catch((error: unknown) => deps.warn(describe(error)))
+        .catch((error: unknown) => deps.warn(errorMessage(error)))
         .then(() => deps.notifyChanged())
     },
     firstSendFailed(agentId, workspaceId, message) {
@@ -100,7 +100,7 @@ export function createScheduledRunOutcomes(deps: ScheduledRunOutcomesDeps): Sche
           remember(refusedBeforeRecorded, workspaceId, message)
         })
         // The store refuses writes while its file cannot be read.
-        .catch((error: unknown) => deps.warn(describe(error)))
+        .catch((error: unknown) => deps.warn(errorMessage(error)))
     },
   }
 }

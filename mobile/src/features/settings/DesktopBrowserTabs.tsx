@@ -1,16 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
-import { AppState, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
 
 import { closeDesktopBrowserTab, readDesktopBrowserTabs } from "../../api/desktopReads";
-import { studioTargetOf } from "../../api/desktopStudio";
 import type { MobileSession } from "../../api/types";
 import { CloseIcon } from "../../components/glyphs";
 import { IconButton } from "../../components/IconButton";
-import { SettingsCard, SettingsRow } from "../../components/SettingsRow";
+import { SettingsCard, SettingsGroupLabel, SettingsNote, SettingsRow } from "../../components/SettingsRow";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
-import type { StudioBrowserTab } from "../../../../packages/studio-protocol/src/public";
 import { tabMetaWords, tabTitle } from "./browserTabsLogic";
+import { useDesktopAnswer } from "./useDesktopAnswer";
 import { copy } from "../../../../src/shared/copy";
 
 // The pages open in a paired desktop's built-in browser, under that desktop
@@ -24,32 +23,15 @@ const POLL_MS = 10_000;
 
 export function DesktopBrowserTabs({ session }: { session: MobileSession }) {
   const styles = useThemedStyles(createStyles);
-  const [answer, setAnswer] = useState<{ tabs: StudioBrowserTab[]; canClose: boolean } | null>(null);
+  const { target, answer, read } = useDesktopAnswer(session, readDesktopBrowserTabs, POLL_MS);
   const [notice, setNotice] = useState<string | null>(null);
-  const target = studioTargetOf(session);
-
-  const read = useCallback(async () => {
-    const result = await readDesktopBrowserTabs(target);
-    if (result.ok) setAnswer(result.data ?? null);
-  }, [target.baseUrl, target.deviceToken]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    void read();
-    // A phone with the app out of front does not ask: nobody is looking.
-    const timer = setInterval(() => {
-      if (AppState.currentState === "active") void read();
-    }, POLL_MS);
-    return () => clearInterval(timer);
-  }, [read]);
 
   if (!answer) return null;
   const words = copy.phone.settings.desktopBrowserTabs;
   const now = Date.now();
   return (
     <View style={styles.section}>
-      <Text accessibilityRole="header" style={styles.heading}>
-        {words.browserTabs}
-      </Text>
+      <SettingsGroupLabel>{words.browserTabs}</SettingsGroupLabel>
       <SettingsCard>
         {answer.tabs.length === 0 ? (
           <Text style={styles.none}>{words.none}</Text>
@@ -78,7 +60,7 @@ export function DesktopBrowserTabs({ session }: { session: MobileSession }) {
           ))
         )}
       </SettingsCard>
-      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+      {notice ? <SettingsNote centered>{notice}</SettingsNote> : null}
     </View>
   );
 }
@@ -89,20 +71,10 @@ const createStyles = ({ colors }: Theme) =>
       gap: space.sm,
       paddingTop: space.lg,
     },
-    heading: {
-      ...typography.meta,
-      color: colors.textMuted,
-      paddingHorizontal: space.xs,
-    },
     none: {
       ...typography.meta,
       color: colors.textMuted,
       paddingHorizontal: space.xl,
       paddingVertical: space.lg,
-    },
-    notice: {
-      ...typography.meta,
-      color: colors.textMuted,
-      textAlign: "center",
     },
   });

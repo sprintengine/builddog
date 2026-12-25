@@ -1,5 +1,4 @@
 import { terminalMcpSecrets } from '../shared/mcp/terminal-secrets'
-import { readFile, readdir, stat } from 'fs/promises'
 import { existsSync, readdirSync, readFileSync, statSync } from 'fs'
 import { createHash } from 'crypto'
 import { isAbsolute, join, resolve } from 'path'
@@ -15,6 +14,7 @@ import type {
   PluginRegistryListEntry,
 } from '../shared/plugin-manifest'
 
+import { errorMessage } from '../shared/errors'
 import { validateManifestStructure } from './plugin-manifest-validate'
 import { declaredPermissionModes, declaredPermissionPresets, pluginHostedVia } from './plugin-render'
 import { copy } from '../shared/copy'
@@ -31,7 +31,6 @@ export type PluginRegistryOptions = {
 }
 
 export type PluginRegistry = {
-  load: () => Promise<PluginRegistryLoadReport>
   loadSync: () => PluginRegistryLoadReport
   list: () => PluginRegistryListEntry[]
   listConversationProviders: () => ConversationProviderListEntry[]
@@ -39,7 +38,6 @@ export type PluginRegistry = {
   loadedConversationProviders: () => LoadedConversationProvider[]
   get: (id: string) => LoadedPlugin | undefined
   getConversationProvider: (id: string) => LoadedConversationProvider | undefined
-  validateManifestSource: (source: string) => PluginManifestValidationResult
 }
 
 export type PluginRegistryLoadReport = {
@@ -88,12 +86,8 @@ export function createPluginRegistry(options: PluginRegistryOptions): PluginRegi
   const allProviders = () => [...providers.values(), ...(options.custom?.().providers ?? [])]
 
   return {
-    async load(): Promise<PluginRegistryLoadReport> {
-      return bundledReport(await readBundledRoot(resolveRoot(options.bundledRoot)))
-    },
-
     loadSync(): PluginRegistryLoadReport {
-      return bundledReport(readBundledRootSync(resolveRoot(options.bundledRoot)))
+      return bundledReport(readBundledRoot(resolveRoot(options.bundledRoot)))
     },
 
     list(): PluginRegistryListEntry[] {
@@ -129,8 +123,6 @@ export function createPluginRegistry(options: PluginRegistryOptions): PluginRegi
     getConversationProvider(id: string): LoadedConversationProvider | undefined {
       return providers.get(id) ?? options.custom?.().providers.find((provider) => provider.manifest.id === id)
     },
-
-    validateManifestSource,
   }
 }
 
@@ -143,16 +135,16 @@ type BundledEntry =
   | PluginRegistryLoadReport['rejected'][number]
 
 // One bundled folder's plugin.json, validated, its id held to its folder's name.
-function bundledEntry(entry: string, pluginRoot: string, read: () => string): BundledEntry | null {
+function bundledEntry(entry: string, pluginRoot: string): BundledEntry | null {
   const manifestPath = join(pluginRoot, 'plugin.json')
   if (!existsSync(manifestPath)) return null
   let raw: string
   try {
-    raw = read()
+    raw = readFileSync(manifestPath, 'utf-8')
   } catch (err) {
     return {
       manifestPath,
-      issues: [{ path: '', message: copy.main.pluginRegistry.couldNotReadPluginJson(formatError(err)) }],
+      issues: [{ path: '', message: copy.main.pluginRegistry.couldNotReadPluginJson(errorMessage(err)) }],
     }
   }
   const result = validateManifestSource(raw)
@@ -171,28 +163,7 @@ function bundledEntry(entry: string, pluginRoot: string, read: () => string): Bu
   return { manifest: result.manifest, manifestPath, pluginRoot }
 }
 
-async function readBundledRoot(root: string): Promise<BundledEntry[]> {
-  if (!existsSync(root)) return []
-  const entries = await readdir(root).catch(() => [] as string[])
-  const out: BundledEntry[] = []
-  for (const entry of entries.sort()) {
-    const pluginRoot = join(root, entry)
-    const isDir = await stat(pluginRoot).then(
-      (info) => info.isDirectory(),
-      () => false,
-    )
-    if (!isDir) continue
-    const raw = await readFile(join(pluginRoot, 'plugin.json'), 'utf-8').catch((error: unknown) => error)
-    const found = bundledEntry(entry, pluginRoot, () => {
-      if (typeof raw !== 'string') throw raw
-      return raw
-    })
-    if (found) out.push(found)
-  }
-  return out
-}
-
-function readBundledRootSync(root: string): BundledEntry[] {
+function readBundledRoot(root: string): BundledEntry[] {
   if (!existsSync(root)) return []
   let entries: string[] = []
   try {
@@ -208,7 +179,7 @@ function readBundledRootSync(root: string): BundledEntry[] {
     } catch {
       continue
     }
-    const found = bundledEntry(entry, pluginRoot, () => readFileSync(join(pluginRoot, 'plugin.json'), 'utf-8'))
+    const found = bundledEntry(entry, pluginRoot)
     if (found) out.push(found)
   }
   return out
@@ -221,7 +192,7 @@ export function validateManifestSource(source: string): PluginManifestValidation
   } catch (err) {
     return {
       ok: false,
-      issues: [{ path: '', message: copy.main.pluginRegistry.pluginJsonIsNotValid(formatError(err)) }],
+      issues: [{ path: '', message: copy.main.pluginRegistry.pluginJsonIsNotValid(errorMessage(err)) }],
     }
   }
   return validateManifestStructure(parsed)
@@ -264,11 +235,6 @@ function classifyBundledProviderAdapter(
 function resolveRoot(root: string): string {
   if (isAbsolute(root)) return root
   return resolve(process.cwd(), root)
-}
-
-function formatError(err: unknown): string {
-  if (err instanceof Error) return err.message
-  return String(err)
 }
 
 function manifestToListEntry(plugin: LoadedPlugin): PluginRegistryListEntry {

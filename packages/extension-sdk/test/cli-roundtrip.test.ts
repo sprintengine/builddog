@@ -181,6 +181,22 @@ test('pack refuses an invalid manifest, naming the field and the fix', () => {
   assert.equal(run.status, 1)
   assert.match(run.stderr, /contributes\.panels\[0\]\.entry: names "dist\/notes\.js", which does not exist/)
 
+  // A hidden page's entry and a door's rail glyph are files that extension.json names too.
+  const base = validManifest()
+  const unshipped = writeExtensionFixture({
+    ...base,
+    contributes: {
+      ...(base.contributes as object),
+      doors: [{ id: 'all', title: 'All notes', entry: 'dist/notes.js', railIcon: 'rail.svg' }],
+      hiddenPages: [{ id: 'measure', entry: 'dist/measure.js' }],
+    },
+  })
+  const packed = runCli(['pack', unshipped, '--out', join(workDir, `packed-${fixtureCount++}`)])
+  assert.match(packed.stderr, /contributes\.hiddenPages\[0\]\.entry: names "dist\/measure\.js"/)
+  assert.match(packed.stderr, /contributes\.doors\[0\]\.railIcon: names "rail\.svg"/)
+  assert.equal(packed.status, 1)
+  assert.match(runCli(['sign', unshipped, '--key', keyPath]).stderr, /contributes\.hiddenPages\[0\]\.entry/)
+
   const empty = join(workDir, `extension-${fixtureCount++}`)
   mkdirSync(empty)
   const none = runCli(['pack', empty])
@@ -206,9 +222,22 @@ test('pack copies an installable folder, never key material, and the copy still 
 
   assert.equal(runCli(['pack', dir, '--out', outDir]).status, 1, 'an existing output needs --force')
   assert.equal(runCli(['pack', dir, '--out', outDir, '--force']).status, 0)
+  writeFileSync(join(outDir, 'dist', 'old.js'), 'export {}\n')
+  const again = runCli(['pack', dir, '--out', outDir, '--force'])
+  assert.equal(again.status, 0)
+  assert.match(again.stderr, /dist\/old\.js.*is not in the extension/, 'a file left by an earlier pack is named')
   const inside = runCli(['pack', dir, '--out', join(dir, 'packed')])
   assert.equal(inside.status, 1)
   assert.match(inside.stderr, /outside the extension folder/)
+})
+
+test('a mistyped flag is refused in a sentence, with no stack trace', () => {
+  for (const command of ['keygen', 'pack', 'sign', 'verify']) {
+    const run = runCli([command, '--frce'])
+    assert.equal(run.status, 1)
+    assert.match(run.stderr, /^Unknown option '--frce'/, command)
+    assert.doesNotMatch(run.stderr, /\n\s+at /, command)
+  }
 })
 
 test('the plugin bundle commands are gone: skills and MCP servers are contributions in extension.json', () => {

@@ -1,9 +1,15 @@
+import { errorMessage } from '../../../../../../shared/errors'
 import { SPEECH_SAMPLE_RATE } from '../../../../../../shared/speech/wav'
 import { speechTakeOf } from './dictationAudio'
 // oxlint-disable-next-line import/default -- Vite answers the built worklet's URL as the default export
 import workletUrl from './dictationWorklet?worker&url'
 import type { DictationWorkletMessage } from './dictationWorklet'
-import { DICTATION_MAX_MS, DictationMicrophoneError, type DictationRecording } from './dictationSession'
+import {
+  DICTATION_MAX_MS,
+  DictationMicrophoneError,
+  type DictationMicrophoneFailure,
+  type DictationRecording,
+} from './dictationSession'
 
 // The page's half of a recording: the microphone that the system has chosen,
 // opened with `getUserMedia`, fed to the AudioWorklet that brings it down to
@@ -15,15 +21,18 @@ import { DICTATION_MAX_MS, DictationMicrophoneError, type DictationRecording } f
 /** The most samples kept: the cap, with a second to spare for the last batches in flight. */
 const MOST_SAMPLES = ((DICTATION_MAX_MS + 1_000) / 1_000) * SPEECH_SAMPLE_RATE
 
-function microphoneError(error: unknown): DictationMicrophoneError {
-  const name = error instanceof Error || error instanceof DOMException ? error.name : ''
-  const message = error instanceof Error || error instanceof DOMException ? error.message : String(error)
-  if (name === 'NotAllowedError' || name === 'SecurityError') return new DictationMicrophoneError('refused', message)
-  if (name === 'NotFoundError' || name === 'OverconstrainedError')
-    return new DictationMicrophoneError('missing', message)
-  if (name === 'NotReadableError' || name === 'AbortError') return new DictationMicrophoneError('busy', message)
-  return new DictationMicrophoneError('failed', message)
+/** Why `getUserMedia` refused, by its error's name. */
+const FAILURES: Readonly<Partial<Record<string, DictationMicrophoneFailure>>> = {
+  NotAllowedError: 'refused',
+  SecurityError: 'refused',
+  NotFoundError: 'missing',
+  OverconstrainedError: 'missing',
+  NotReadableError: 'busy',
+  AbortError: 'busy',
 }
+
+const microphoneError = (error: unknown) =>
+  new DictationMicrophoneError((error instanceof Error && FAILURES[error.name]) || 'failed', errorMessage(error))
 
 /** Open the microphone and start recording; rejects with a `DictationMicrophoneError`. */
 export async function startDictationRecording(events: { onLevel(level: number): void }): Promise<DictationRecording> {

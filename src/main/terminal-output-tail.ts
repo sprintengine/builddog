@@ -9,8 +9,7 @@ import { resyncTerminalReplayHead, type TerminalSession } from './terminal-sessi
  * older was left out. `cursor` is where it ends, to be passed back as `since`
  * so the next read returns only what came after. It is opaque to the reader:
  * `<generation>:<units>`, the replay buffer's generation and the stream
- * position in UTF-16 units (`output.appendedUnits`, the count
- * `readTerminalOutputSince` uses). The generation is there because a session
+ * position in UTF-16 units (`output.appendedUnits`). The generation is there because a session
  * can be handed a fresh buffer under the same id, whose count starts again at
  * zero, and a bare position from the old stream would land somewhere in the
  * new one. `truncated` says that output older than `text`, or part of the gap
@@ -42,8 +41,7 @@ const LINE_START_WINDOW = 8 * 1024
  * answer "nothing new" forever.
  *
  * A session whose raw stream was let go once its screen was rendered (a paused
- * or settled agent, `replaySnapshot`) answers from that rendered screen, as
- * `readTerminalOutputSince` does: a reader that had not seen the end of the
+ * or settled agent, `replaySnapshot`) answers from that rendered screen: a reader that had not seen the end of the
  * stream gets the last screen, which may repeat text it already had, and one
  * that had gets nothing, since nothing can be appended to a dead stream.
  */

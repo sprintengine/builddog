@@ -277,25 +277,15 @@ export function createPricing(
   }
 }
 
+let shippedPricing: Promise<UsagePricing> | null = null
+
 /**
  * The prices that ship with the app. The copy of the price list is read the
  * first time that a report asks for a price, not when the server starts,
  * because it is a few hundred kilobytes of JSON that most runs never need.
  */
-export function createPricingStore() {
-  let pricing: Promise<UsagePricing> | null = null
-  const load = (): Promise<UsagePricing> =>
-    (pricing ??= import('./model-prices.json').then((shipped) =>
-      createPricing(parseLiteLlmPrices(shipped.default.prices), { source: 'bundled', fetchedAt: null }),
-    ))
-  return {
-    /** The prices at hand. Nothing is fetched, so nothing is ever still refreshing. */
-    async peek(): Promise<{ pricing: UsagePricing; refreshing: boolean }> {
-      return { pricing: await load(), refreshing: false }
-    },
-    /** The prices to use now. */
-    get: load,
-  }
+export function loadShippedPricing(): Promise<UsagePricing> {
+  return (shippedPricing ??= import('./model-prices.json').then((shipped) =>
+    createPricing(parseLiteLlmPrices(shipped.default.prices), { source: 'bundled', fetchedAt: null }),
+  ))
 }
-
-export type PricingStore = ReturnType<typeof createPricingStore>

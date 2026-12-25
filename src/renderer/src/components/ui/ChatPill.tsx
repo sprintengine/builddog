@@ -375,7 +375,6 @@ export const ChatPillCard = React.forwardRef<
     id?: string
     ariaLabel: string
     title: React.ReactNode
-    sub?: React.ReactNode
     /** A search field, standing where the title would. */
     search?: React.ReactNode
     extra?: React.ReactNode
@@ -399,7 +398,7 @@ export const ChatPillCard = React.forwardRef<
     bare?: boolean
   }
 >(function ChatPillCard(
-  { id, ariaLabel, title, sub, search, extra, closeLabel, onClose, children, className, columns, fit, bare },
+  { id, ariaLabel, title, search, extra, closeLabel, onClose, children, className, columns, fit, bare },
   ref,
 ) {
   return (
@@ -429,7 +428,6 @@ export const ChatPillCard = React.forwardRef<
           ) : (
             <div className="flex min-w-0 flex-1 items-baseline gap-2">
               <span className="min-w-0 truncate font-medium text-[color:var(--text-strong)]">{title}</span>
-              {sub ? <span className="min-w-0 truncate text-meta text-[color:var(--text-subtle)]">{sub}</span> : null}
             </div>
           )}
           {search ? <span className="flex-1" /> : null}

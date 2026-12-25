@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Removed (exports that nothing used)
+
+- `environmentDescriptorOf`, `sameEnvironmentRoute`, `sameChatAddress`,
+  `studioTakesCallerLimit`, `parseStudioLocalServerOwner` and
+  `STUDIO_AGENT_SURFACE_ID_MAX`, and the types `StudioMethodErrorCode`,
+  `MarketplacePluginVerifyInput`, `SharedPlaceKind` and ten names for one
+  family's methods, such as `StudioTerminalsMethod` (`StudioMethod` names every
+  method). The wire is unchanged.
+
 ### Added (a caller's limit that holds everywhere)
 
 - `STUDIO_STRICT_CALLER_LIMIT_CAPABILITY` (`strict-caller-limit`): a chat that is
@@ -80,7 +89,7 @@
 - `files.searchContent` answers `engine: 'git'` when the machine has no ripgrep
   and `git grep` searched the folder instead (`StudioContentSearchEngine`). The
   matches have the same members. A BuildDog from before this answered `ok:
-  false` there. No client reads `engine` to show the matches.
+false` there. No client reads `engine` to show the matches.
 
 ### Added (a capture kept with its project on the chat's machine)
 
@@ -1885,7 +1894,7 @@ message }`); new error codes `module_unavailable` (the module does not run
   file's bytes) or for a capability the Studio does not advertise.
 - **Environments** (`environment.ts`): one way to name a Studio and a chat in
   it. `EnvironmentDescriptor` (a `welcome` under the client's name for the
-  machine, `environmentDescriptorOf`); `EnvironmentRoute` (`local`,
+  machine); `EnvironmentRoute` (`local`,
   `wsl:<distro>`, `ssh:<machine>`, `tailnet:<connection>`) with
   `formatEnvironmentRoute`, `parseEnvironmentRoute` and
   `orderEnvironmentRoutes` (this machine, WSL, tailnet, then SSH); and

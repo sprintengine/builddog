@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 
+import { errorMessage } from '../../../../../../shared/errors'
 import { readRecordingTheme, startGuestRecording, type GuestRecording } from './browserRecording'
 import { useRecordingTabsStore } from './recordingTabs'
 
@@ -41,7 +42,7 @@ export function useTabRecording(tabId: string, workspaceId: string): void {
           window.api.browserRecordingStarted({
             recordingId,
             ok: false,
-            message: error instanceof Error ? error.message : String(error),
+            message: errorMessage(error),
           })
           return
         }

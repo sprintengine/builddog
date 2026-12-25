@@ -16,6 +16,7 @@ const TREE_NAME = /^[a-z0-9][a-z0-9-]{0,40}$/u
 const MARKER = '.ready'
 export const MAX_TREE_BYTES = 32 * 1024 * 1024
 
+/** A relative path of plain segments: nothing absolute, no `..`, no backslash or NUL. */
 export function checkTreePath(path) {
   if (typeof path !== 'string' || path === '' || path.startsWith('/') || path.includes('\\') || path.includes('\0')) {
     return false
@@ -56,7 +57,7 @@ export function ensureTree({ base, name, digest, files }) {
     for (const file of files) {
       const target = join(staging, file.path)
       mkdirSync(dirname(target), { recursive: true })
-      writeFileSync(target, Buffer.from(file.b64, 'base64'), { mode: file.executable ? 0o700 : 0o600 })
+      writeFileSync(target, Buffer.from(file.b64, 'base64'), { mode: 0o600 })
     }
     writeFileSync(join(staging, MARKER), digest, { mode: 0o600 })
     if (existsSync(root)) {

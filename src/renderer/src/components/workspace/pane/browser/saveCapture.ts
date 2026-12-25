@@ -1,4 +1,5 @@
 import type { BrowserCaptureInput } from '../../../../../../shared/browser'
+import { errorMessage } from '../../../../../../shared/errors'
 import { paneSpellingOf } from '../../../../../../shared/machine-spelling'
 import { filesApi } from '../../../../studio/files'
 
@@ -23,6 +24,6 @@ export async function saveBrowserCapture(
     const path = await filesApi.saveCapture(folderPath, { name: taken.name, dataBase64: taken.dataBase64 })
     return { ok: true, path: paneSpellingOf(route)?.toMachine(path) ?? path }
   } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : String(error) }
+    return { ok: false, message: errorMessage(error) }
   }
 }

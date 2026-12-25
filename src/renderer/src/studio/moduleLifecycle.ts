@@ -6,6 +6,8 @@ import {
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import { windowStudioClient, windowStudioIsAnotherMachine, windowStudioWelcome } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
+import { randomId } from '../../../shared/random-id'
 
 // What runs on the window's Studio, changed from Settings: switching a module
 // on or off, installing an extension from a folder, approving it, and
@@ -46,15 +48,10 @@ export type ModuleLifecycleClient = {
   removeCatalogue(url: string): Promise<Result<'extension.catalogueRemove'>>
 }
 
-function commandId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
-
 const refused = (message: string) => ({ ok: false as const, code: 'unavailable' as const, message })
 
 /** One lifecycle command over a client: Studio's answer, or why it could not be asked. */
-export async function sendModuleLifecycle<M extends Lifecycle>(
+async function sendModuleLifecycle<M extends Lifecycle>(
   client: StudioClient,
   method: M,
   params: Params<M>,
@@ -62,9 +59,9 @@ export async function sendModuleLifecycle<M extends Lifecycle>(
   if (!client.supports(STUDIO_EXTENSION_HOST_CAPABILITY))
     return refused(copy.studio.moduleLifecycle.thisCopyOfBuildDogDoes)
   try {
-    return await client.request(method, { ...params, commandId: commandId() } as StudioModulesMethodMap[M]['params'])
+    return await client.request(method, { ...params, commandId: randomId() } as StudioModulesMethodMap[M]['params'])
   } catch (error) {
-    return refused(error instanceof Error ? error.message : String(error))
+    return refused(errorMessage(error))
   }
 }
 
@@ -75,7 +72,7 @@ export function moduleLifecycleOver(client: () => Promise<StudioClient>): Module
     try {
       connected = await client()
     } catch (error) {
-      return refused(error instanceof Error ? error.message : String(error))
+      return refused(errorMessage(error))
     }
     return sendModuleLifecycle(connected, method, params)
   }

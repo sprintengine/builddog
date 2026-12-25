@@ -8,6 +8,7 @@ import {
 } from './preview-proxy'
 import { listAgentListeners, type AgentListener } from './preview-ports'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The previews a web tab has open (phase 9 spec, 3.6; decision R77): which
 // ports may be offered, opening one on a listener of its own, and closing it
@@ -100,7 +101,7 @@ export function createPreviewService(options: PreviewServiceOptions): PreviewSer
       try {
         listener(sessionId, previews)
       } catch (error) {
-        options.log?.(`a previews listener threw: ${error instanceof Error ? error.message : String(error)}`)
+        options.log?.(`a previews listener threw: ${errorMessage(error)}`)
       }
     }
   }
@@ -167,9 +168,7 @@ export function createPreviewService(options: PreviewServiceOptions): PreviewSer
       } catch (error) {
         return {
           ok: false,
-          message: copy.server.web.previewService.thePreviewCouldNotStart(
-            error instanceof Error ? error.message : String(error),
-          ),
+          message: copy.server.web.previewService.thePreviewCouldNotStart(errorMessage(error)),
         }
       }
       open.set(previewId, { previewId, sessionId: input.sessionId, port, openedAt: now(), proxy, name })

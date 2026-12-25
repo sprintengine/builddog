@@ -28,6 +28,7 @@ import {
 import { readStudioEnv } from '../../shared/studio-env'
 import { managedFeedUrl } from '../../server/policy/feed-policy'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 const SOURCES_FEED_CACHE_FILENAME = 'sources-feed-cache.json'
 const SOURCES_FEED_SEED_FILENAME = 'sources.json'
@@ -166,7 +167,7 @@ export class HostedSourcesFeedClient {
         feedUrl,
         cache,
         seed,
-        copy.main.hostedFeed.sourcesFeedClient.couldntReachGitHub(formatError(error)),
+        copy.main.hostedFeed.sourcesFeedClient.couldntReachGitHub(errorMessage(error)),
         'offline',
       )
     }
@@ -219,7 +220,7 @@ export class HostedSourcesFeedClient {
         feedUrl,
         cache,
         seed,
-        copy.main.hostedFeed.sourcesFeedClient.theFeedCouldNotBeRead(formatError(error)),
+        copy.main.hostedFeed.sourcesFeedClient.theFeedCouldNotBeRead(errorMessage(error)),
         'offline',
       )
     }
@@ -357,8 +358,4 @@ async function defaultFetch(url: string, init: RequestInit): Promise<Response> {
   // not-copy: The Electron main process always has fetch, so this guard fires only in a runtime that the app does not ship.
   if (typeof globalThis.fetch !== 'function') throw new Error('fetch is not available in this runtime.')
   return globalThis.fetch(url, init)
-}
-
-function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

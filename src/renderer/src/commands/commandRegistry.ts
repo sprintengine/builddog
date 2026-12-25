@@ -18,7 +18,6 @@ export const COMMAND_REGISTRY = [
     category: 'settings',
     scopes: ['global'],
     defaultKeybindings: ['Primary+,'],
-    handlerPath: { kind: 'workspace-manager', handler: 'openSettings(false)' },
   }),
   // The theme picker, in Settings at its appearance page. A for "appearance".
   command({
@@ -27,7 +26,6 @@ export const COMMAND_REGISTRY = [
     category: 'settings',
     scopes: ['global'],
     defaultKeybindings: ['Primary+Alt+A'],
-    handlerPath: { kind: 'workspace-manager', handler: "openSettings(false, 'appearance')" },
   }),
   // Step the theme from light to dark to following the system, and round:
   // the light and dark themes are the ones picked for System's two sides.
@@ -37,14 +35,12 @@ export const COMMAND_REGISTRY = [
     category: 'settings',
     scopes: ['global'],
     defaultKeybindings: ['Primary+Alt+Shift+A'],
-    handlerPath: { kind: 'workspace-manager', handler: 'setAppearanceTheme(nextThemeInCycle(appearance))' },
   }),
   command({
     id: 'app.updates.check',
     title: appCopy.commands.commandRegistry.checkForUpdates,
     category: 'settings',
     scopes: ['global'],
-    handlerPath: { kind: 'app-menu', command: 'app.updates.check' },
   }),
   command({
     id: 'commandPalette.open',
@@ -52,7 +48,6 @@ export const COMMAND_REGISTRY = [
     category: 'command_palette',
     scopes: ['global'],
     defaultKeybindings: ['Primary+K'],
-    handlerPath: { kind: 'workspace-manager', handler: 'setCommandPaletteOpen(true)' },
   }),
   // Search Everywhere. `Shift Shift` is here for the reason a person reaches
   // for it: their hands are in a terminal and they
@@ -72,7 +67,6 @@ export const COMMAND_REGISTRY = [
     scopes: ['global'],
     // not-copy: a keybinding is a chord that the dispatcher parses, and the settings show it through its own formatter.
     defaultKeybindings: ['Shift Shift'],
-    handlerPath: { kind: 'workspace-manager', handler: 'setCommandPaletteOpen(true)' },
   }),
   // Go to file. The same overlay `commandPalette.open` raises, opened on its
   // Files tab, so the rows are file names in the project and a query is never
@@ -88,7 +82,6 @@ export const COMMAND_REGISTRY = [
     category: 'command_palette',
     scopes: ['global'],
     defaultKeybindings: ['Primary+P'],
-    handlerPath: { kind: 'workspace-manager', handler: 'setCommandPaletteOpen(true, "files")' },
   }),
   // Open file…: any one file on this computer, picked in its open dialog, in a
   // workspace or not, opened where the person opens files (renderer
@@ -100,7 +93,6 @@ export const COMMAND_REGISTRY = [
     title: appCopy.commands.commandRegistry.openFile,
     category: 'command_palette',
     scopes: ['global'],
-    handlerPath: { kind: 'workspace-manager', handler: 'openAnyFile(windowActiveWorkspaceId)' },
   }),
   // Find in Path. The same overlay `commandPalette.open` raises, opened filtered
   // to the file-backed groups — a snippet of code should not be ranked against
@@ -113,7 +105,6 @@ export const COMMAND_REGISTRY = [
     category: 'command_palette',
     scopes: ['global'],
     defaultKeybindings: ['Primary+Shift+F'],
-    handlerPath: { kind: 'workspace-manager', handler: 'setCommandPaletteOpen(true, "text")' },
   }),
   // Opens the pre-creation New Chat panel — the one way to start (owner,
   // 2026-09-04; the New workspace command and its hub are gone). Global-scope:
@@ -126,7 +117,6 @@ export const COMMAND_REGISTRY = [
     category: 'workspace',
     scopes: ['global'],
     defaultKeybindings: ['Primary+N', 'Primary+Shift+O'],
-    handlerPath: { kind: 'workspace-manager', handler: 'openNewChatPanel()' },
   }),
   // New chat, scoped to "No project": the chat runs in a folder of its own
   // that the app makes for it (shared/projectless-chats.ts), for a question or
@@ -139,7 +129,6 @@ export const COMMAND_REGISTRY = [
     category: 'workspace',
     scopes: ['global'],
     defaultKeybindings: ['Primary+Alt+N'],
-    handlerPath: { kind: 'workspace-manager', handler: 'openNewChatWithoutProject()' },
   }),
   // New chat in the project in front, with its worktree chip off, for a quick
   // change that belongs on the checkout as it is. ⌘⇧N because it is New chat
@@ -151,7 +140,6 @@ export const COMMAND_REGISTRY = [
     scopes: ['global'],
     defaultKeybindings: ['Primary+Shift+N'],
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: { kind: 'workspace-manager', handler: 'openNewChatPanel() with the worktree chip off' },
   }),
   // Start the chat typed in New chat and stay there, on a fresh empty box with
   // the same project and engine, to fire off the next task at once. ⌘⏎
@@ -172,11 +160,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Enter', 'Primary+Alt+Enter'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'NewAgentPanel',
-      action: 'onPromptKeyDown -> launch(prompt, { stay: true })',
-    },
+    handledBy: 'composer',
   }),
   // The New chat composer's pickers from the keyboard: ⌘⇧H opens the machine
   // the chat runs on (H for "host") and ⌘⇧X turns the worktree chip on or
@@ -191,7 +175,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Shift+H'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: { kind: 'context-bound', owner: 'NewAgentPanel', action: 'onPromptKeyDown -> machine chip click()' },
+    handledBy: 'composer',
   }),
   command({
     id: 'chat.new.worktree.toggle',
@@ -201,13 +185,13 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Shift+X'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: { kind: 'context-bound', owner: 'NewAgentPanel', action: 'onPromptKeyDown -> changeWorktree()' },
+    handledBy: 'composer',
   }),
   // Send what is in a chat's composer and go straight to New chat, to fire off
   // the next task while this one runs. ⌘⌥⏎: the chat's ⌘⏎ is the other of
   // queue and steer, and Option is the key that says "and then somewhere else". Resolved in the
   // composer's own keydown, after its pickers and an input method have had the
-  // key, so the window dispatcher's match runs nothing (context-bound); the
+  // key, so the window dispatcher's match runs nothing; the
   // scope is what puts it in the Shortcuts tab, rebindable and checked for
   // conflicts.
   command({
@@ -218,17 +202,13 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Alt+Enter'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'AgentChatView',
-      action: 'composer onKeyDown -> submitComposer(), then chat.new',
-    },
+    handledBy: 'composer',
   }),
   // Set the draft aside and clear the box, or, on an empty box, open the
   // stash to bring one back (agentChat/promptStashPicker.tsx). ⌘S because a
   // stash is the composer's save: the words are kept, just not here. Resolved
   // in each composer's own keydown, after its pickers and an input method, so
-  // the window dispatcher's match runs nothing (context-bound), and ⌘S in the
+  // the window dispatcher's match runs nothing, and ⌘S in the
   // code editor stays the editor's save. The scopes put it in the Shortcuts
   // tab, rebindable and checked for conflicts, for both composers.
   command({
@@ -239,11 +219,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+S'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'AgentChatView, NewAgentPanel',
-      action: 'composer onKeyDown -> usePromptStash().handleKeyDown',
-    },
+    handledBy: 'composer',
   }),
   // The chats waiting on the person, one press each: blocked on a question or
   // an approval first, then a failed turn, longest-waiting first within each —
@@ -257,11 +233,6 @@ export const COMMAND_REGISTRY = [
     scopes: ['global'],
     defaultKeybindings: ['Primary+Alt+J'],
     allowInEditableTarget: true,
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'WorkspaceManager',
-      action: 'nextWaitingChat(...) -> openRailChat(nextChat) | toast',
-    },
   }),
   // Settle the chat on screen, or bring it back if it is settled: the row's
   // Settle, from the keyboard. S for "settle"; ⌘⇧S is bound nowhere in the app
@@ -278,11 +249,6 @@ export const COMMAND_REGISTRY = [
     allowInEditableTarget: true,
     availability: ['activeWorkspace'],
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'WorkspaceSidebar',
-      action: 'chatSettleStep(activeWorkspace) -> settleWorkspaceById | setWorkspaceSettled(id, false) | toast',
-    },
   }),
   // Star the chat on screen, or unstar it: the row menu's Star, from the
   // keyboard and the palette. A star keeps the chat at the top of the list
@@ -298,16 +264,7 @@ export const COMMAND_REGISTRY = [
     allowInEditableTarget: true,
     availability: ['activeWorkspace'],
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'WorkspaceSidebar',
-      action:
-        'isStarred(activeWorkspace) -> setWorkspaceHighlight(id, { starred }) | changeRemoteChatMarks(toggle-star)',
-    },
   }),
-  // Name the chat on screen again from its conversation: the row menu's
-  // Regenerate title, for someone who renames chats often enough to want a
-  // key for it. No chord by default; one can be set in Keyboard shortcuts.
   // ⌘Z undoes the newest Settle or Snooze group while its toast shows
   // (sidebar/chatUndo.ts). Never from a text field, the code editor or a
   // terminal, whose ⌘Z is their own undo.
@@ -318,8 +275,10 @@ export const COMMAND_REGISTRY = [
     scopes: ['global'],
     defaultKeybindings: ['Primary+Z'],
     availability: ['undoAvailable'],
-    handlerPath: { kind: 'workspace-manager', handler: 'undoNewest()' },
   }),
+  // Name the chat on screen again from its conversation: the row menu's
+  // Regenerate title, for someone who renames chats often enough to want a
+  // key for it. No chord by default; one can be set in Keyboard shortcuts.
   command({
     id: 'chat.regenerateTitle',
     title: appCopy.commands.commandRegistry.regenerateChatTitle,
@@ -329,11 +288,6 @@ export const COMMAND_REGISTRY = [
     allowInEditableTarget: true,
     availability: ['activeWorkspace'],
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'WorkspaceSidebar',
-      action: 'canRegenerateTitleOf | canRegenerateRemoteTitle -> regenerateTitles(chats, remote) | toast',
-    },
   }),
   command({
     id: 'chat.newConversation',
@@ -341,7 +295,6 @@ export const COMMAND_REGISTRY = [
     category: 'workspace',
     scopes: ['global'],
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: { kind: 'workspace-manager', handler: 'openNewChatPanel(undefined, null, { kind: "conversation" })' },
   }),
   command({
     id: 'chat.newTerminalAgent',
@@ -349,7 +302,6 @@ export const COMMAND_REGISTRY = [
     category: 'workspace',
     scopes: ['global'],
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: { kind: 'workspace-manager', handler: 'openNewChatPanel(undefined, null, { kind: "general" })' },
   }),
   // The chat composer's model picker. Works from inside the
   // composer's textarea — that is where a person is when they want to change
@@ -364,7 +316,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Shift+M'],
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
-    handlerPath: { kind: 'panel-event', eventId: 'chat.modelPicker.toggle' },
+    handledBy: 'panel',
   }),
   // ⌘⇧E steps through the chat's effort levels and back to the CLI's own
   // default. E for "effort"; it works from the composer, where the person is
@@ -377,7 +329,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Shift+E'],
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
-    handlerPath: { kind: 'panel-event', eventId: 'chat.effort.cycle' },
+    handledBy: 'panel',
   }),
   // One step up or down the chat's effort levels, stopping at either end.
   // The keys are the ones people know for "more" and "less" thought, with the
@@ -391,7 +343,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Ctrl+Shift+.'],
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
-    handlerPath: { kind: 'panel-event', eventId: 'chat.effort.raise' },
+    handledBy: 'panel',
   }),
   command({
     id: 'chat.effort.lower',
@@ -401,7 +353,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Ctrl+Shift+,'],
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
-    handlerPath: { kind: 'panel-event', eventId: 'chat.effort.lower' },
+    handledBy: 'panel',
   }),
   // The permission mode menu, which sits on the model picker's trailing row:
   // ⌘⇧A opens the picker when it is closed and then the menu. A for "access".
@@ -414,7 +366,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Shift+A'],
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
-    handlerPath: { kind: 'panel-event', eventId: 'chat.permissionMode.open' },
+    handledBy: 'panel',
   }),
   // The queued message's Send now, from the keyboard: steered into the turn,
   // or sent once the turn is stopped where the provider takes no steer.
@@ -430,7 +382,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Ctrl+Enter', 'Primary+Shift+Enter'],
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
-    handlerPath: { kind: 'panel-event', eventId: 'chat.queued.sendNow' },
+    handledBy: 'panel',
   }),
   // The queued message's Edit, from the composer: the last queued message
   // comes back into the composer. ⌥↑ because the message is just above the
@@ -444,7 +396,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Alt+ArrowUp'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: { kind: 'context-bound', owner: 'AgentChatView', action: 'composer onKeyDown -> editLastQueued()' },
+    handledBy: 'composer',
   }),
   // Copy the chat's pull request number as "#123", to paste into a message
   // or a commit. K, as in the palette's ⌘K, is free with Shift held. It does
@@ -458,7 +410,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Shift+K'],
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
-    handlerPath: { kind: 'panel-event', eventId: 'chat.pullRequest.copyNumber' },
+    handledBy: 'panel',
   }),
   // Resume in terminal: the focused chat's conversation carried on by a
   // terminal agent running the CLI's own resume.
@@ -469,7 +421,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: [],
     availability: ['activeWorkspace'],
-    handlerPath: { kind: 'panel-event', eventId: 'chat.resumeInTerminal' },
+    handledBy: 'panel',
   }),
   // End the focused chat's agent process the way Settle and the idle sweep do,
   // keeping the conversation: the next message starts it again, resumed, and
@@ -483,7 +435,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: [],
     availability: ['activeWorkspace'],
-    handlerPath: { kind: 'panel-event', eventId: 'chat.restartSession' },
+    handledBy: 'panel',
   }),
   // Step through a conversation one prompt at a time — the chat's reading of
   // what `terminal.promptPrevious` / `terminal.promptNext` do in a shell, so it
@@ -497,7 +449,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: ['Primary+Shift+ArrowUp'],
     availability: ['activeWorkspace'],
-    handlerPath: { kind: 'panel-event', eventId: 'chat.turn.previous' },
+    handledBy: 'panel',
   }),
   command({
     id: 'chat.turn.next',
@@ -506,7 +458,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: ['Primary+Shift+ArrowDown'],
     availability: ['activeWorkspace'],
-    handlerPath: { kind: 'panel-event', eventId: 'chat.turn.next' },
+    handledBy: 'panel',
   }),
   // Play the focused chat back from its first message, a reply at a time, for
   // reading a finished conversation to a room. No chord: it is started rarely,
@@ -519,7 +471,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: [],
     availability: ['activeWorkspace'],
-    handlerPath: { kind: 'panel-event', eventId: 'chat.replay.start' },
+    handledBy: 'panel',
   }),
   // Export the focused chat, whole, to send to someone: onto the clipboard to
   // paste into an email, or as a file. No chords, for the reason Replay has
@@ -531,7 +483,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: [],
     availability: ['activeWorkspace'],
-    handlerPath: { kind: 'panel-event', eventId: 'chat.export.copy' },
+    handledBy: 'panel',
   }),
   command({
     id: 'chat.export.copyMarkdown',
@@ -540,7 +492,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: [],
     availability: ['activeWorkspace'],
-    handlerPath: { kind: 'panel-event', eventId: 'chat.export.copyMarkdown' },
+    handledBy: 'panel',
   }),
   command({
     id: 'chat.export.pdf',
@@ -549,7 +501,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: [],
     availability: ['activeWorkspace'],
-    handlerPath: { kind: 'panel-event', eventId: 'chat.export.pdf' },
+    handledBy: 'panel',
   }),
   command({
     id: 'chat.export.docx',
@@ -558,7 +510,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: [],
     availability: ['activeWorkspace'],
-    handlerPath: { kind: 'panel-event', eventId: 'chat.export.docx' },
+    handledBy: 'panel',
   }),
   command({
     id: 'chat.export.markdown',
@@ -567,7 +519,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: [],
     availability: ['activeWorkspace'],
-    handlerPath: { kind: 'panel-event', eventId: 'chat.export.markdown' },
+    handledBy: 'panel',
   }),
   // Find in the conversation you are reading: its messages, replies and plans,
   // a match at a time. ⌘F because that is where a person's hand goes to find
@@ -584,7 +536,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+F'],
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
-    handlerPath: { kind: 'panel-event', eventId: 'chat.find' },
+    handledBy: 'panel',
   }),
   // Quote what is selected in a conversation's transcript into its composer,
   // as the selection toolbar's Quote does. `>` is markdown's quote marker and
@@ -601,7 +553,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: ['Meta+Shift+.'],
     availability: ['activeWorkspace'],
-    handlerPath: { kind: 'panel-event', eventId: 'chat.quoteSelection' },
+    handledBy: 'panel',
   }),
   // Ask the focused chat a side question that stays out of it. B for "by the
   // way", Claude Code's own /btw. Not ⌘⇧/: macOS takes that chord for the
@@ -615,7 +567,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Shift+B'],
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
-    handlerPath: { kind: 'panel-event', eventId: 'chat.sideQuestion' },
+    handledBy: 'panel',
   }),
   // Dictate into the composer of the chat in front: a press starts and a
   // second press stops, and a press held down records until it is let go
@@ -630,7 +582,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Shift+D'],
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
-    handlerPath: { kind: 'panel-event', eventId: 'chat.dictate' },
+    handledBy: 'panel',
   }),
   // Step through the chats in the order the sidebar draws them. ⌘⇧] and
   // Ctrl+Tab are the keys people expect for stepping through what is open,
@@ -649,11 +601,6 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'WorkspaceManager',
-      action: 'getNextChat(numberedChats(drawn, ...), 1) -> openRailChat(nextChat)',
-    },
   }),
   command({
     id: 'workspace.switch.previous',
@@ -664,11 +611,6 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'WorkspaceManager',
-      action: 'getNextChat(numberedChats(drawn, ...), -1) -> openRailChat(previousChat)',
-    },
   }),
   // Back and forward through the places this window has shown. ⌘[ and ⌘] are
   // the back and forward keys people already know. They reach into a text
@@ -685,11 +627,6 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'WorkspaceManager',
-      action: 'stepNavigation(-1) -> showNavLocation: the page and its sidebar (windowNavigationHistory.ts)',
-    },
   }),
   command({
     id: 'workspace.history.forward',
@@ -700,11 +637,6 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'WorkspaceManager',
-      action: 'stepNavigation(1) -> showNavLocation: the page and its sidebar (windowNavigationHistory.ts)',
-    },
   }),
   ...Array.from({ length: 9 }, (_, index) => {
     const workspaceNumber = index + 1
@@ -716,11 +648,6 @@ export const COMMAND_REGISTRY = [
       defaultKeybindings: [`Primary+${workspaceNumber}`],
       availability: ['activeWorkspace'],
       // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-      handlerPath: {
-        kind: 'context-bound',
-        owner: 'WorkspaceManager',
-        action: `openRailChat(numberedChats(drawnSidebarChatKeys(document), ...)[${index}])`,
-      },
     })
   }),
   // F6 moves the keyboard to the next area of the window (the sidebar, the
@@ -736,7 +663,6 @@ export const COMMAND_REGISTRY = [
     scopes: ['global'],
     defaultKeybindings: ['F6', 'Primary+F6'],
     allowInEditableTarget: true,
-    handlerPath: { kind: 'workspace-manager', handler: 'moveFocusToAdjacentArea(1)' },
   }),
   command({
     id: 'focus.area.previous',
@@ -745,7 +671,6 @@ export const COMMAND_REGISTRY = [
     scopes: ['global'],
     defaultKeybindings: ['Shift+F6', 'Primary+Shift+F6'],
     allowInEditableTarget: true,
-    handlerPath: { kind: 'workspace-manager', handler: 'moveFocusToAdjacentArea(-1)' },
   }),
   command({
     id: 'workspace.sidebar.toggle',
@@ -753,7 +678,6 @@ export const COMMAND_REGISTRY = [
     category: 'workspace',
     scopes: ['global'],
     defaultKeybindings: ['Primary+B'],
-    handlerPath: { kind: 'workspace-manager', handler: 'setSidebarCollapsed(!sidebarCollapsed)' },
   }),
   command({
     id: 'layout.tab.next',
@@ -766,11 +690,6 @@ export const COMMAND_REGISTRY = [
     // Mac, ⌘⇧] and ⌘⇧[ do the same (`terminal.tab.next`).
     defaultKeybindings: ['Primary+Alt+]'],
     allowInEditableTarget: true,
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'WorkspaceManager',
-      action: 'cycleActiveLayoutTab(windowActiveWorkspaceId, 1)',
-    },
   }),
   command({
     id: 'layout.tab.previous',
@@ -779,11 +698,6 @@ export const COMMAND_REGISTRY = [
     scopes: ['global'],
     defaultKeybindings: ['Primary+Alt+['],
     allowInEditableTarget: true,
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'WorkspaceManager',
-      action: 'cycleActiveLayoutTab(windowActiveWorkspaceId, -1)',
-    },
   }),
   // ⌘W closes the tab in front. It reaches a terminal on macOS, where a ⌘W
   // that nothing took would close the whole window, and nowhere else that
@@ -797,11 +711,6 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'WorkspaceManager',
-      action: 'closeActiveLayoutTab(windowActiveWorkspaceId, terminalSessions)',
-    },
   }),
   // Reopen the tab closed last in this workspace, as the reopen chord does in
   // every tabbed app people already use. What comes back is a fresh tab of the
@@ -814,11 +723,6 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: ['Primary+Shift+T'],
     availability: ['activeWorkspace'],
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'WorkspaceManager',
-      action: 'reopenLastClosedTab(windowActiveWorkspaceId)',
-    },
   }),
   // Reveal-in-file-manager for the active checkout. The reveal target is the
   // checkout the title bar's branch chip describes (the followed agent's
@@ -840,7 +744,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: [],
     availability: ['activeWorkspace', 'activeRecord'],
-    handlerPath: { kind: 'panel-event', eventId: 'workspace.folder.reveal' },
+    handledBy: 'panel',
   }),
   // Open the followed checkout in the person's editor: the one they last
   // picked, else the first one this computer has. ⌘O, the open key. It routes
@@ -852,7 +756,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: ['Primary+O'],
     availability: ['activeWorkspace', 'activeRecord'],
-    handlerPath: { kind: 'panel-event', eventId: 'workspace.folder.openInEditor' },
+    handledBy: 'panel',
   }),
   // Files, Git and (later) the browser live in the workspace pane — the
   // full-height column on the right (browser-pane epic). The pane toggle takes
@@ -866,7 +770,6 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: ['Primary+Alt+B'],
     availability: ['activeWorkspace'],
-    handlerPath: { kind: 'workspace-manager', handler: 'toggleChatCard(windowActiveWorkspaceId)' },
   }),
   // Give the strip of the tool in front the whole layout, or put it back. ⌘⌥E,
   // one Option away like the pane's other keys.
@@ -878,7 +781,6 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Alt+E'],
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
-    handlerPath: { kind: 'workspace-manager', handler: 'maximisePaneTabStrip(windowActiveWorkspaceId)' },
   }),
   // Keep the chat's layout as a template that New chat offers, under a name
   // the person is asked for (pane/layoutTemplateActions.ts). View ▸ Layout
@@ -890,7 +792,6 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     availability: ['activeWorkspace'],
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: { kind: 'workspace-manager', handler: 'saveLayoutAsTemplate(windowActiveWorkspaceId, dialog)' },
   }),
   // The pane's browser. When it is on screen, ⌘⇧J leaves it there. When it is
   // behind another tab, it comes forward. When there is none, a new one opens.
@@ -903,11 +804,6 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'WorkspaceManager',
-      action: 'browser showing ? setPaneOpen(false) : showPaneTab(browser) | openPaneTab({ kind: "browser" })',
-    },
   }),
   // The "+" of the chat's strip from the keyboard: the menu of what can be
   // opened beside the chat. T for "tab", as a new tab is what it makes; ⌘T is
@@ -923,11 +819,6 @@ export const COMMAND_REGISTRY = [
     allowInEditableTarget: true,
     availability: ['activeWorkspace'],
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'PaneStripAddMenu',
-      action: "the chat strip's '+' -> setOpen(true)",
-    },
   }),
   command({
     id: 'panel.files.toggle',
@@ -939,7 +830,6 @@ export const COMMAND_REGISTRY = [
     // key (src/main/app-menu.ts).
     defaultKeybindings: ['Primary+Alt+F'],
     availability: ['activeWorkspace'],
-    handlerPath: { kind: 'app-menu', command: 'panel.files.toggle' },
   }),
   command({
     id: 'panel.editor.toggle',
@@ -950,7 +840,6 @@ export const COMMAND_REGISTRY = [
     // app menu carries the same key (src/main/app-menu.ts).
     defaultKeybindings: ['Primary+Alt+O'],
     availability: ['activeWorkspace'],
-    handlerPath: { kind: 'app-menu', command: 'panel.editor.toggle' },
   }),
   command({
     id: 'panel.git.toggle',
@@ -959,7 +848,6 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: ['Primary+Shift+G'],
     availability: ['activeWorkspace'],
-    handlerPath: { kind: 'app-menu', command: 'panel.git.toggle' },
   }),
   // A chat's subagents are listed on the agent's card, so this opens it there,
   // and leaves it open if it is. Unbound.
@@ -969,7 +857,6 @@ export const COMMAND_REGISTRY = [
     category: 'panel',
     scopes: ['workspace'],
     availability: ['activeWorkspace'],
-    handlerPath: { kind: 'workspace-manager', handler: "showChatCard(windowActiveWorkspaceId, 'subagents')" },
   }),
   command({
     id: 'git.worktrees.open',
@@ -977,7 +864,6 @@ export const COMMAND_REGISTRY = [
     category: 'git',
     scopes: ['workspace'],
     availability: ['activeWorkspace'],
-    handlerPath: { kind: 'workspace-manager', handler: "openPaneTab(windowActiveWorkspaceId, { kind: 'git' })" },
   }),
   // Git refresh/fetch/commit run the Git panel's real handlers via the
   // panel-command bridge, so they are only available while the Git tab is
@@ -991,7 +877,7 @@ export const COMMAND_REGISTRY = [
     category: 'git',
     scopes: ['workspace'],
     availability: ['activeWorkspace', 'gitPanelActive'],
-    handlerPath: { kind: 'panel-event', eventId: 'git.refresh' },
+    handledBy: 'panel',
   }),
   command({
     id: 'git.fetch',
@@ -999,7 +885,7 @@ export const COMMAND_REGISTRY = [
     category: 'git',
     scopes: ['workspace'],
     availability: ['activeWorkspace', 'gitPanelActive'],
-    handlerPath: { kind: 'panel-event', eventId: 'git.fetch' },
+    handledBy: 'panel',
   }),
   command({
     id: 'git.commit',
@@ -1007,7 +893,7 @@ export const COMMAND_REGISTRY = [
     category: 'git',
     scopes: ['workspace'],
     availability: ['activeWorkspace', 'gitPanelActive'],
-    handlerPath: { kind: 'panel-event', eventId: 'git.commit' },
+    handledBy: 'panel',
   }),
   // The Commit window's row actions, reachable from the keyboard with the menu
   // closed. They act on the changes list's SELECTION, so
@@ -1027,7 +913,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: ['Primary+D'],
     availability: ['activeWorkspace', 'gitPanelActive'],
-    handlerPath: { kind: 'panel-event', eventId: 'git.changes.showDiff' },
+    handledBy: 'panel',
   }),
   command({
     id: 'git.changes.discard',
@@ -1036,7 +922,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: ['Primary+Alt+Z'],
     availability: ['activeWorkspace', 'gitPanelActive'],
-    handlerPath: { kind: 'panel-event', eventId: 'git.changes.discard' },
+    handledBy: 'panel',
   }),
   command({
     id: 'git.changes.moveToChangelist',
@@ -1044,7 +930,7 @@ export const COMMAND_REGISTRY = [
     category: 'git',
     scopes: ['workspace'],
     availability: ['activeWorkspace', 'gitPanelActive'],
-    handlerPath: { kind: 'panel-event', eventId: 'git.changes.moveToChangelist' },
+    handledBy: 'panel',
   }),
   // No Fleet command: the Fleet panel was retired on 2026-09-05.
   // Paired machines' sessions are rows in
@@ -1057,7 +943,6 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: ["Primary+Shift+'"],
     availability: ['activeWorkspace', 'chatTerminal'],
-    handlerPath: { kind: 'workspace-manager', handler: 'addNewTerminal()' },
   }),
   // A new terminal from inside a terminal, the way a terminal app opens one.
   // ⌘N on a Mac only, on the `terminal` scope, which outranks New chat's ⌘N
@@ -1071,7 +956,6 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Meta+N'],
     availability: ['activeWorkspace', 'chatTerminal'],
     allowInEditableTarget: true,
-    handlerPath: { kind: 'workspace-manager', handler: 'addNewTerminal()' },
   }),
   // ⌘J goes between the chat and its terminal: from the terminal it puts the
   // keyboard back in the chat's composer, and from anywhere else it focuses
@@ -1086,12 +970,6 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace', 'chatTerminal'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'WorkspaceManager',
-      action:
-        'focus in a terminal ? focusChatComposer(windowActiveWorkspaceId) : focusOrAddTerminalTab | addNewTerminal()',
-    },
   }),
   // Find in the pane you are looking at — the scrollback of one terminal.
   //
@@ -1112,7 +990,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+F'],
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
-    handlerPath: { kind: 'panel-event', eventId: 'terminal.find' },
+    handledBy: 'panel',
   }),
   // Jump between the prompts OSC 133 marks. Same registry, same Shortcuts tab
   // and the same `terminal` scope as Find in Terminal — the scope
@@ -1132,7 +1010,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Shift+ArrowUp'],
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
-    handlerPath: { kind: 'panel-event', eventId: 'terminal.promptPrevious' },
+    handledBy: 'panel',
   }),
   command({
     id: 'terminal.promptNext',
@@ -1142,7 +1020,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Shift+ArrowDown'],
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
-    handlerPath: { kind: 'panel-event', eventId: 'terminal.promptNext' },
+    handledBy: 'panel',
   }),
   // Step through the pane's tabs from inside a terminal, which is how a person
   // steps through their terminals. On a Mac that is ⌘⇧] and ⌘⇧[, the keys a
@@ -1158,11 +1036,6 @@ export const COMMAND_REGISTRY = [
     scopes: ['terminal'],
     defaultKeybindings: ['Meta+Shift+]'],
     allowInEditableTarget: true,
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'WorkspaceManager',
-      action: 'cycleActiveLayoutTab(windowActiveWorkspaceId, 1)',
-    },
   }),
   command({
     id: 'terminal.tab.previous',
@@ -1171,11 +1044,6 @@ export const COMMAND_REGISTRY = [
     scopes: ['terminal'],
     defaultKeybindings: ['Meta+Shift+['],
     allowInEditableTarget: true,
-    handlerPath: {
-      kind: 'context-bound',
-      owner: 'WorkspaceManager',
-      action: 'cycleActiveLayoutTab(windowActiveWorkspaceId, -1)',
-    },
   }),
   // Stop acts on the active workspace's live terminal, so it needs one to
   // exist. It kills a session, so it ships without a default key.
@@ -1185,7 +1053,6 @@ export const COMMAND_REGISTRY = [
     category: 'terminal',
     scopes: ['workspace'],
     availability: ['activeWorkspace', 'terminalActive'],
-    handlerPath: { kind: 'workspace-manager', handler: 'stopActiveTerminal()' },
   }),
   // The Usage page (cost and tokens per agent, and the plan limits), the same
   // page the account menu's Usage row opens. U for "usage".
@@ -1195,10 +1062,7 @@ export const COMMAND_REGISTRY = [
     category: 'settings',
     scopes: ['global'],
     defaultKeybindings: ['Primary+U'],
-    handlerPath: { kind: 'workspace-manager', handler: 'openGlobalSurface(USAGE_SURFACE_ID)' },
   }),
-  // The performance diagnostics panel is a dev/diagnostics-only engineering
-  // tool (process metrics, terminal/replay footprint, retention warnings).
   // The subscription usage limits as a dialog, for a person with no Claude or
   // Codex chat open to open them from. Unbound.
   command({
@@ -1206,8 +1070,9 @@ export const COMMAND_REGISTRY = [
     title: appCopy.commands.commandRegistry.showUsageLimits,
     category: 'settings',
     scopes: ['global'],
-    handlerPath: { kind: 'workspace-manager', handler: 'setUsageLimitsOpen(true)' },
   }),
+  // The performance diagnostics panel is a dev/diagnostics-only engineering
+  // tool (process metrics, terminal/replay footprint, retention warnings).
   // Gated on diagnosticsEnabled so it never surfaces in a normal build; ships
   // unbound (users can bind it in Shortcuts settings).
   command({
@@ -1216,12 +1081,11 @@ export const COMMAND_REGISTRY = [
     category: 'diagnostics',
     scopes: ['global'],
     availability: ['diagnosticsEnabled'],
-    handlerPath: { kind: 'workspace-manager', handler: 'setDiagnosticsOpen(true)' },
   }),
 ] as const satisfies readonly CommandDefinition[]
 
-export type CommandId = (typeof COMMAND_REGISTRY)[number]['id']
+const COMMANDS_BY_ID = new Map<string, CommandDefinition>(COMMAND_REGISTRY.map((entry) => [entry.id, entry]))
 
 export function getCommandDefinition(commandId: string): CommandDefinition | undefined {
-  return COMMAND_REGISTRY.find((commandDefinition) => commandDefinition.id === commandId)
+  return COMMANDS_BY_ID.get(commandId)
 }

@@ -1,6 +1,7 @@
 import { ControlRpcError, type ControlRpc } from '../bootstrap/control-rpc'
 import { SHELL_BRIDGE_EVENTS, SHELL_BRIDGE_METHODS, type ShellBridge } from './shell-bridge'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The server's `ShellBridge` when the shell is another process: each member is
 // a request on the control channel, which the shell serves with its own
@@ -108,5 +109,5 @@ export function createRemoteShellBridge(rpc: ControlRpc): ShellBridge {
 function shellFailure(error: unknown): string {
   if (error instanceof ControlRpcError && error.code !== 'failed')
     return copy.server.shellBridge.remote.buildDogsWindowProcessIsNot
-  return error instanceof Error ? error.message : String(error)
+  return errorMessage(error)
 }

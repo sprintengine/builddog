@@ -32,6 +32,7 @@ import { resolveStoreTextGenerationEngine } from '../../../store/generatedWorksp
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { agentSettingsApi, windowHasStudio } from '../../../studio/agentSettings'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 
 /** Why the button cannot draft right now, in words its tooltip and accessible name carry. */
 export function commitMessageDraftUnavailableReason(input: {
@@ -80,7 +81,7 @@ export async function runCommitMessageDraft(steps: {
   try {
     result = await steps.request()
   } catch (error) {
-    result = { ok: false, code: 'transport', message: error instanceof Error ? error.message : String(error) }
+    result = { ok: false, code: 'transport', message: errorMessage(error) }
   }
   if (!steps.stillCurrent()) return { kind: 'stale' }
   if (!result.ok) return result.code === 'cancelled' ? { kind: 'stopped' } : { kind: 'failed', reason: result.message }

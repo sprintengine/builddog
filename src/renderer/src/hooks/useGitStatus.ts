@@ -1,3 +1,4 @@
+import { errorMessage as errorText } from '../../../shared/errors'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { logPerfEvent } from '../utils/perfDiagnostics'
 import { isWindowVisible, onWindowVisibilityChange } from '../utils/windowActivity'
@@ -6,7 +7,6 @@ import type { FileWatchEvent } from '../../../shared/ipc/filesystem'
 import { hostPlatform } from '../clientCapabilities'
 import { filesApi } from '../studio/files'
 import { gitApi } from '../studio/git'
-import { copy } from '../../../shared/copy'
 
 type UseGitStatusResult = {
   repoRoot: string | null
@@ -255,13 +255,13 @@ async function refreshGitStatusSubscription(
         cause,
         repoRoot: subscription.repoRoot,
         elapsedMs: Math.round(performance.now() - startedAt),
-        message: error instanceof Error ? error.message : String(error),
+        message: errorText(error),
         subscriberCount: subscription.subscribers.size,
       })
       subscription.status = null
       subscription.directoryStatus = {}
       subscription.signature = ''
-      subscription.errorMessage = error instanceof Error ? error.message : String(error)
+      subscription.errorMessage = errorText(error)
       notifyGitStatusSubscribers(subscription)
     } finally {
       subscription.refreshPromise = null
@@ -328,7 +328,7 @@ export function gitStatusWatchRefreshDelay(now: number, lastWatchRefreshAt: numb
 }
 
 function startGitStatusWatch(subscription: GitStatusSubscription): void {
-  if (subscription.watchStarting || subscription.stopWatching || typeof filesApi.watchPath !== 'function') return
+  if (subscription.watchStarting || subscription.stopWatching) return
   if (hostPlatform() === 'win32') {
     logPerfEvent('GitStatus', 'watch-disabled', {
       repoRoot: subscription.repoRoot,
@@ -410,11 +410,9 @@ function getGitStatusSubscription(repoRoot: string): GitStatusSubscription {
   // agent, or in a terminal — moves the index or HEAD, which main watches.
   // That is the one signal that reaches Windows too, where the working-tree
   // watch above is off.
-  if (typeof gitApi.watchGitCheckout === 'function') {
-    subscription.stopGitdirWatch = gitApi.watchGitCheckout(repoRoot, () => {
-      scheduleGitStatusRefresh(subscription, 'watch', GIT_STATUS_DEFAULT_REFRESH_DEBOUNCE_MS)
-    })
-  }
+  subscription.stopGitdirWatch = gitApi.watchGitCheckout(repoRoot, () => {
+    scheduleGitStatusRefresh(subscription, 'watch', GIT_STATUS_DEFAULT_REFRESH_DEBOUNCE_MS)
+  })
   return subscription
 }
 
@@ -465,8 +463,10 @@ function subscribeGitStatusRevision(repoRoot: string, subscriber: GitStatusRevis
 }
 
 function refreshSharedGitStatus(repoRoot: string | null): Promise<void> {
-  if (!repoRoot || typeof gitApi.getGitStatus !== 'function') return Promise.resolve()
-  return refreshGitStatusSubscription(getGitStatusSubscription(repoRoot), 'manual')
+  // Only one that a view still holds: a refresh that ends after its panel closed
+  // would otherwise start watching the repository again, with nothing to stop it.
+  const subscription = repoRoot ? gitStatusSubscriptions.get(normalizePathKey(repoRoot)) : undefined
+  return subscription ? refreshGitStatusSubscription(subscription, 'manual') : Promise.resolve()
 }
 
 function resolveSharedGitRepoRoot(rootPath: string): Promise<string | null> {
@@ -532,12 +532,6 @@ export function useGitStatus(rootPath: string | null): UseGitStatusResult {
     setRepoState(rootPath ? 'loading' : 'idle')
 
     if (!rootPath) return
-    if (typeof gitApi.getGitRepoRoot !== 'function' || typeof gitApi.getGitStatus !== 'function') {
-      setErrorMessage(copy.hooks.useGitStatus.gitIntegrationIsUnavailable)
-      setRepoState('error')
-      return
-    }
-
     resolveSharedGitRepoRoot(rootPath).then((nextRepoRoot) => {
       if (cancelled) return
       repoRootRef.current = nextRepoRoot

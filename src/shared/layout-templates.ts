@@ -1,5 +1,6 @@
 import type { LayoutTemplateSetting, LayoutTemplateSettings } from '../../packages/studio-protocol/src/agent-settings'
 import { parseStudioChatLayout } from '../../packages/studio-protocol/src/chat-layout'
+import { isRecord } from './records'
 
 // The chat layouts that the owner saved as templates, as the launch settings
 // keep them (`AgentLaunchSettings.layoutTemplates`): by id, each with its name
@@ -25,8 +26,8 @@ export function normalizeLayoutTemplateName(value: unknown): string | null {
 
 /** One saved template, read with care: null when it has no name or no layout that reads. */
 export function normalizeLayoutTemplateSetting(value: unknown): LayoutTemplateSetting | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  const raw = value as Record<string, unknown>
+  if (!isRecord(value)) return null
+  const raw = value
   const name = normalizeLayoutTemplateName(raw.name)
   const layout = parseStudioChatLayout(raw.layout)
   return name && layout ? { name, layout } : null
@@ -39,8 +40,8 @@ export function normalizeLayoutTemplateSetting(value: unknown): LayoutTemplateSe
  */
 export function normalizeLayoutTemplateSettings(value: unknown): LayoutTemplateSettings {
   const templates: LayoutTemplateSettings = {}
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return templates
-  for (const [id, entry] of Object.entries(value as Record<string, unknown>)) {
+  if (!isRecord(value)) return templates
+  for (const [id, entry] of Object.entries(value)) {
     if (!isSavedLayoutTemplateId(id)) continue
     const template = normalizeLayoutTemplateSetting(entry)
     if (template) templates[id] = template

@@ -28,7 +28,7 @@ export function agentCliUsesStableSessionIdForResume(caps: ResumeCapabilities | 
 }
 
 // Resolve a CLI's conversation-resume capabilities from the projected plugin
-// catalog. cli id == plugin id (pluginIdForCli is identity), so a direct id
+// catalog. cli id == plugin id, so a direct id
 // match is the lookup. Returns undefined when the CLI is absent from the catalog
 // (unknown or not yet loaded); the resume predicates then read false. This is
 // the pure half of the manifest-driven resume path — reducers/components

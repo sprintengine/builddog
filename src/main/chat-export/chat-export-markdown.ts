@@ -44,17 +44,7 @@ export function writeChatExportMarkdown(document: ChatExportDocument, assetFolde
   for (const message of document.messages) {
     sections.push('---')
     sections.push(`${'#'.repeat(MESSAGE_HEADING_LEVEL)} ${escapeText(messageHeading(message, document))}`)
-    if (message.kind === 'user') {
-      if (message.blocks.length) sections.push(blocks(message.blocks))
-      const pictures = message.images.map((image) => picture(image, files, assetFolder))
-      if (pictures.length) sections.push(pictures.join('\n\n'))
-      if (message.files.length)
-        sections.push(
-          copy.main.chatExport.chatExportMarkdown.attachedFiles(message.files.map((path) => code(path)).join(', ')),
-        )
-    } else {
-      for (const part of message.parts) sections.push(partOf(part))
-    }
+    sections.push(messageBody(message, files, assetFolder))
   }
   return { markdown: `${sections.filter(Boolean).join('\n\n')}\n`, files }
 }
@@ -65,18 +55,14 @@ export function writeChatExportMarkdown(document: ChatExportDocument, assetFolde
  * takes a message at a time (conversation-chat-tools.ts).
  */
 export function writeExportMessageMarkdown(message: ExportMessage): string {
-  const sections: string[] = []
-  if (message.kind === 'user') {
-    if (message.blocks.length) sections.push(blocks(message.blocks))
-    const pictures = message.images.map((image) => picture(image, [], null))
-    if (pictures.length) sections.push(pictures.join('\n\n'))
-    if (message.files.length)
-      sections.push(
-        copy.main.chatExport.chatExportMarkdown.attachedFiles(message.files.map((path) => code(path)).join(', ')),
-      )
-  } else {
-    for (const part of message.parts) sections.push(partOf(part))
-  }
+  return messageBody(message, [], null)
+}
+
+function messageBody(message: ExportMessage, files: MarkdownExport['files'], assetFolder: string | null): string {
+  if (message.kind !== 'user') return message.parts.map(partOf).filter(Boolean).join('\n\n')
+  const sections = [blocks(message.blocks), ...message.images.map((image) => picture(image, files, assetFolder))]
+  if (message.files.length)
+    sections.push(copy.main.chatExport.chatExportMarkdown.attachedFiles(message.files.map(code).join(', ')))
   return sections.filter(Boolean).join('\n\n')
 }
 

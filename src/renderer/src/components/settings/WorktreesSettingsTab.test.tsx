@@ -272,6 +272,44 @@ test('Remove on a ready slot asks, then removes it through the pool', async () =
   expect(calls.actions).toEqual([{ kind: 'evict', repoRoot: REPO, slotId: 'pool-03' }])
 })
 
+test('a ticked worktree that a chat takes is no longer counted as one to remove', async () => {
+  let poolChanged: (() => void) | null = null
+  let shown = inventory
+  Object.assign((window as unknown as { api: object }).api, {
+    onWorktreePoolChanged: (cb: () => void) => {
+      poolChanged = cb
+      return () => {}
+    },
+    getWorktreeInventory: async () => shown,
+  })
+  await render()
+  const tick = (name: string) => click(rowNamed(name)!.querySelector<HTMLElement>('input[type="checkbox"]')!)
+  await tick('pool-03')
+  await tick('pool-04')
+  expect(host.textContent).toContain('2 selected')
+  const [project] = inventory.projects
+  const [lease] = project!.pool!.slots
+  shown = {
+    ...inventory,
+    projects: [
+      {
+        ...project!,
+        pool: {
+          ...project!.pool!,
+          slots: project!.pool!.slots.map((slot) =>
+            slot.id === 'pool-03' ? { ...slot, state: 'leased' as const, lease: lease!.lease } : slot,
+          ),
+        },
+      },
+    ],
+  }
+  await act(async () => {
+    poolChanged?.()
+    await new Promise((resolve) => setTimeout(resolve, 450))
+  })
+  expect(host.textContent).toContain('1 selected')
+})
+
 test('Free up space removes the extra ready slot and the merged worktree, keeping the newest ready one', async () => {
   await render()
   await click(button(host, 'Free up space…'))

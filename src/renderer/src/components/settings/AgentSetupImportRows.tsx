@@ -3,6 +3,7 @@ import React, { useState } from 'react'
 import type { AgentSetupImportRuntime } from '../../../../../packages/studio-protocol/src/public'
 import { agentSetupImportCli, agentSyncHoldsWords, agentSyncRuntimeName } from '../../../../shared/agent-sync-words'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import { showToast } from '../../store/toastStore'
 import { answerAgentSetupImport } from '../../studio/agentSetupImport'
 import CliIcon from '../CliIcon'
@@ -37,7 +38,7 @@ export function AgentSetupImportRows({
     } catch (error) {
       showToast({
         tone: 'error',
-        title: words.couldNotImport(error instanceof Error ? error.message : String(error)),
+        title: words.couldNotImport(errorMessage(error)),
       })
     } finally {
       setBusy(false)

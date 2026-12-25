@@ -59,14 +59,10 @@ const lifecycleUnsupported = (says: (machineName: string) => string) => (machine
  * reaches a send, else follow them. Asked on the window's one connection to
  * that machine, the one its chat source follows.
  */
-export async function listEnvironmentChats(target: EnvironmentTarget): Promise<MeshConversationListResult> {
-  return listEnvironmentChatsThrough(target, (work) => withEnvironmentStudio(target, work))
-}
-
-/** `listEnvironmentChats`, asked through the given connection (`environmentChats.ts` asks on the client it holds). */
-export async function listEnvironmentChatsThrough(
+export async function listEnvironmentChats(
   target: EnvironmentTarget,
-  ask: EnvironmentAsk,
+  /** How it is asked: `environmentChats.ts` asks on the client that it holds. */
+  ask: EnvironmentAsk = (work) => withEnvironmentStudio(target, work),
 ): Promise<MeshConversationListResult> {
   const unsupported = {
     ok: false as const,
@@ -417,7 +413,7 @@ const PLAN_FATES = new Set(['remove', 'keep'])
 const KEPT_BECAUSE = new Set(['changes', 'shared', 'not-made-here', 'other-machine', 'unreadable'])
 
 /** A machine's delete plan as it answered, kept to what this build reads; null members are left as null. */
-export function deletePlanOf(workspaceId: string, value: Record<string, unknown>): MeshConversationDeletePlanResult {
+function deletePlanOf(workspaceId: string, value: Record<string, unknown>): MeshConversationDeletePlanResult {
   const count = (entry: unknown) =>
     typeof entry === 'number' && Number.isSafeInteger(entry) && entry >= 0 ? entry : null
   const worktrees = (Array.isArray(value.worktrees) ? value.worktrees : []).flatMap((entry) => {
@@ -451,7 +447,7 @@ export function deletePlanOf(workspaceId: string, value: Record<string, unknown>
  * A machine's rules as it listed them, kept to the ones this build can read:
  * each project by its folder's name, never the path on that machine.
  */
-export function approvalRulesOf(listed: unknown): MeshApprovalRulesResult {
+function approvalRulesOf(listed: unknown): MeshApprovalRulesResult {
   const text = (entry: unknown): entry is string =>
     typeof entry === 'string' && entry.length > 0 && entry.length <= 2_000
   const rules = (Array.isArray(listed) ? listed : []).slice(0, 2_000).flatMap((entry) => {
@@ -476,7 +472,7 @@ export function approvalRulesOf(listed: unknown): MeshApprovalRulesResult {
 const HIT_FROM = new Set(['person', 'agent', 'studio'])
 
 /** A machine's search answer, kept to the chats and matches this build can read. */
-export function searchAnswerOf(value: Record<string, unknown>): MeshConversationSearchResult {
+function searchAnswerOf(value: Record<string, unknown>): MeshConversationSearchResult {
   const chats = (Array.isArray(value.chats) ? value.chats : []).slice(0, 50).flatMap((entry) => {
     if (!entry || typeof entry !== 'object') return []
     const chat = entry as Record<string, unknown>

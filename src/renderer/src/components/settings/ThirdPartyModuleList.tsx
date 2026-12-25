@@ -1,7 +1,6 @@
 import React, { type JSX } from 'react'
 
 import type {
-  ExtensionApprovalState,
   ModuleEnablementOverrides,
   ModuleManifestIssue,
   ThirdPartyModuleView,
@@ -13,7 +12,6 @@ import {
 } from '../../../../shared/modules/permissions'
 import { getModuleContributionError } from '../../modules/ModuleContributionBoundary'
 import { getExtensionContributionsState as getThirdPartyRendererLoadState } from '../../modules/extension-contributions'
-import type { Tone } from '../ui/tokens'
 import { Badge, EmptyState, GhostButton, InlineNotice, OutlineButton, SettingCard, type OverflowMenuItem } from '../ui'
 import { deriveContributions, moduleDoorIcon } from './extensionContributions'
 import {
@@ -46,17 +44,6 @@ import { copy as appCopy } from '../../../../shared/copy'
 // that need review come first in the list — the decision they owe is the first
 // thing on the page — then the trusted ones with their one switch. The rows and the
 // details are in ExtensionRow; what talks to main is in useThirdPartyExtensions.
-
-type ApprovalPresentation = { tone: Tone; label: string }
-
-// The approval state in words, for the Plugins door's installed inventory.
-export const APPROVAL_PRESENTATION: Record<ExtensionApprovalState, ApprovalPresentation> = {
-  approved: { tone: 'good', label: appCopy.settings.thirdPartyModuleList.approved },
-  'not-needed': { tone: 'good', label: appCopy.settings.thirdPartyModuleList.contentOnly },
-  pending: { tone: 'warn', label: appCopy.settings.thirdPartyModuleList.needsApproval },
-  unavailable: { tone: 'error', label: appCopy.settings.thirdPartyModuleList.cannotBeApproved },
-  invalid: { tone: 'error', label: appCopy.settings.thirdPartyModuleList.invalidSignature },
-}
 
 // Requested-access chips, in the full wording: what a review for a
 // marketplace or GitHub install reads out. The broad scopes and unrecognized

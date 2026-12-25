@@ -93,6 +93,12 @@ interface NotificationStore {
   clearAll: () => void
 }
 
+/** Newest first, the oldest falling off past the cap. */
+function file(state: Pick<NotificationStore, 'notifications'>, notification: AppNotification): void {
+  state.notifications.unshift(notification)
+  state.notifications.splice(MAX_NOTIFICATIONS)
+}
+
 export const useNotificationStore = create<NotificationStore>()(
   persist(
     immer((set) => ({
@@ -107,12 +113,7 @@ export const useNotificationStore = create<NotificationStore>()(
           read: false,
         }
 
-        set((state) => {
-          state.notifications.unshift(notification)
-          if (state.notifications.length > MAX_NOTIFICATIONS) {
-            state.notifications.length = MAX_NOTIFICATIONS
-          }
-        })
+        set((state) => file(state, notification))
 
         return notification
       },
@@ -146,10 +147,7 @@ export const useNotificationStore = create<NotificationStore>()(
               state.filedModuleNotificationIds.length - MAX_FILED_MODULE_NOTIFICATION_IDS,
             )
           }
-          state.notifications.unshift({ ...entry, read: false })
-          if (state.notifications.length > MAX_NOTIFICATIONS) {
-            state.notifications.length = MAX_NOTIFICATIONS
-          }
+          file(state, { ...entry, read: false })
         })
         return filed
       },

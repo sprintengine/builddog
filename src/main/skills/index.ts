@@ -30,6 +30,7 @@ import {
   type SkillSource,
 } from '../../shared/skills'
 import type {
+  InstalledPluginRecord,
   SkillAddLocalSourceInput,
   SkillAddSourceInput,
   SkillAddSourceResult,
@@ -83,11 +84,12 @@ import { createPluginInstallStore, mergeInstalledPluginRecord, type PluginInstal
 import type { SkillRepoReader, SkillRepoTransport } from './repo-reader'
 import { scanSkillTree, SKILL_MARKETPLACE_MANIFEST_PATH } from './scan'
 import {
-  dedupeScannedMcpServers,
+  dedupeScannedServers,
   followLinkedPlugins,
   linkedRepositoryBudget,
   LinkedPluginReadError,
-  readPluginComponents,
+  listedSkillsByPlugin,
+  readLinkedPlugin,
   scanPluginTree,
   type LinkedPluginRepoReader,
 } from './scan-plugins'
@@ -103,6 +105,7 @@ import {
 } from './sync'
 import { readStudioEnv } from '../../shared/studio-env'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // How many entry documents a scan reads to fill in names and descriptions. The
 // listing is what makes a source browsable, so this runs at scan time and the
@@ -374,7 +377,7 @@ export function createSkillsService(
         })
         return mergedIntoBuiltin ? { ok: true, source, scan, mergedIntoBuiltin: true } : { ok: true, source, scan }
       } catch (error) {
-        const message = describeFetchError(error)
+        const message = errorMessage(error)
         skillSourceLog('source-add', { id, outcome: 'failed', message })
         return { ok: false, message }
       }
@@ -425,7 +428,7 @@ export function createSkillsService(
         await store.putSource(source, scan)
         return { ok: true, source, scan }
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : String(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     },
 
@@ -443,7 +446,7 @@ export function createSkillsService(
       try {
         removed = await store.removeSource(id)
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
+        const message = errorMessage(error)
         skillSourceLog('source-remove', { id, outcome: 'failed', message })
         return { ok: false, message }
       }
@@ -476,7 +479,7 @@ export function createSkillsService(
         } catch (error) {
           // A folder that outgrew the walk's cap since it was added: the reason
           // is the reader's to see, not a rejected IPC call.
-          return { ok: false, message: error instanceof Error ? error.message : String(error) }
+          return { ok: false, message: errorMessage(error) }
         }
       }
       if (source.kind !== 'github') {
@@ -498,7 +501,7 @@ export function createSkillsService(
           const seed = await studioMarketplaceSeed()
           if (seed) return { ok: true, source, scan: seed }
         }
-        return { ok: false, message: describeFetchError(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     },
 
@@ -514,7 +517,7 @@ export function createSkillsService(
         }
         return { ok: true, path: found.file.path, content: bytes.toString('utf8') }
       } catch (error) {
-        return { ok: false, message: describeFetchError(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     },
 
@@ -614,35 +617,10 @@ export function createSkillsService(
         rescan.source = { ...rescan.source, headSha: rescan.source.commitSha, headCheckedAt: new Date().toISOString() }
         await store.putSource(rescan.source, rescan.scan)
       } catch (error) {
-        return { ok: false, message: describeFetchError(error) }
+        return { ok: false, message: errorMessage(error) }
       }
 
-      const changes = diffScannedSkills(previous, rescan.scan)
-      const workspaceRoot = input.workspaceRoot?.trim() ?? ''
-      // Sources are app-level and the door opens without a workspace, so a sync
-      // with none still refreshes the copies installed for every project.
-      const copied = await refreshCopies(workspaceRoot, source.id, rescan.scan, (skill, file) =>
-        readSkillBytes(rescan.source, skill, file),
-      )
-
-      return {
-        ok: true,
-        source: rescan.source,
-        scan: rescan.scan,
-        added: changes.added.length,
-        removed: changes.removed.length,
-        refreshed: copied.refreshed.length,
-        failures: copied.failures,
-        // The servers this source installed, re-read at the same commit as the
-        // skills. Independent of the workspace: MCP settings are app-level, so
-        // a sync with no workspace open still refreshes them.
-        mcpServers: refreshSourceMcpServers({
-          sourceId: source.id,
-          servers: input.mcpServers ?? [],
-          scan: rescan.scan,
-          commitSha: rescan.scan.commitSha,
-        }),
-      }
+      return finishSync(rescan.source, previous, rescan.scan, input)
     },
 
     /**
@@ -696,23 +674,37 @@ export function createSkillsService(
     } catch (error) {
       // A failed sync leaves the list exactly as it was and says why, the same
       // rule the repository path follows.
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
+      return { ok: false, message: errorMessage(error) }
     }
     const synced: SkillSource = { ...source, scannedAt: new Date().toISOString() }
     await store.putSource(synced, scan)
+    return finishSync(synced, previous, scan, input)
+  }
+
+  /** What a re-read source changed, once the copies and servers installed from it are brought up to date. */
+  async function finishSync(
+    source: SkillSource,
+    previous: ScanResult | null,
+    scan: ScanResult,
+    input: SkillSyncSourceInput,
+  ): Promise<SkillSyncSourceOutcome> {
     const changes = diffScannedSkills(previous, scan)
-    const workspaceRoot = (input.workspaceRoot ?? '').trim()
-    const copied = await refreshCopies(workspaceRoot, source.id, scan, (skill, file) =>
-      readSkillBytes(synced, skill, file),
+    // Sources are app-level and the door opens without a workspace, so a sync
+    // with none still refreshes the copies installed for every project.
+    const copied = await refreshCopies(input.workspaceRoot?.trim() ?? '', source.id, scan, (skill, file) =>
+      readSkillBytes(source, skill, file),
     )
     return {
       ok: true,
-      source: synced,
+      source,
       scan,
       added: changes.added.length,
       removed: changes.removed.length,
       refreshed: copied.refreshed.length,
       failures: copied.failures,
+      // The servers this source installed, re-read at the same commit as the
+      // skills. Independent of the workspace: MCP settings are app-level, so a
+      // sync with no workspace open still refreshes them.
       mcpServers: refreshSourceMcpServers({
         sourceId: source.id,
         servers: input.mcpServers ?? [],
@@ -757,46 +749,23 @@ export function createSkillsService(
       // `all`, because these ARE the plugin's components rather than a source's
       // skill listing: dropping one here would shrink a plugin's declared
       // contents with nothing on screen to say why.
-      const { all: skills } = await enrichSkills(inDir, (skill) =>
-        reader
-          .readFile(repo, commitSha, joinRepoPath(skill.id, SKILL_ENTRY_FILE))
-          .then((bytes) => bytes?.toString('utf8') ?? null),
-      )
-      const read = await readPluginComponents({
-        dir,
-        entries: [...entries],
+      const { all: skills } = await enrichSkills(inDir, textReader(reader, repo, commitSha))
+      // An entry may name its skills itself instead of the plugin shipping a
+      // `skills/` directory, and only the marketplace's own manifest says so.
+      const manifest = await readSourceBytes(source, SKILL_MARKETPLACE_MANIFEST_PATH)
+      // Opening a plugin is a full read of its one repository, entry documents
+      // included, so it supersedes whatever the scan's budgeted follow left
+      // behind — including a `pending` or `unreadable` verdict this read has
+      // just disproved (linked-plugins ruling, 2026-09-06).
+      const updated = await readLinkedPlugin({
+        plugin,
+        status: 'read',
+        sha: commitSha,
+        entries,
         skills,
-        readFile: (path) =>
-          reader
-            .readFile(repo, commitSha, path)
-            .then((bytes) => bytes?.toString('utf8') ?? null)
-            .catch(() => null),
+        listedSkills: listedSkillsByPlugin(manifest.toString('utf8')).get(plugin.id) ?? [],
+        readFile: textReader(reader, repo, commitSha),
       })
-      const updated: ScannedPlugin = {
-        ...plugin,
-        version: plugin.version || read.manifest?.version || '',
-        description: plugin.description || read.manifest?.description || '',
-        author: plugin.author || read.manifest?.author || '',
-        homepage: plugin.homepage || read.manifest?.homepage || '',
-        // `origin.sha` is what the MARKETPLACE pinned and stays that, '' and
-        // all; the commit this read used is recorded beside it. Writing it into
-        // the origin made an unpinned entry look pinned and quietly moved every
-        // later install onto a commit a scan happened to see (linked-plugins
-        // review, 2026-09-06).
-        readCommit: commitSha,
-        // Opening a plugin is a full read of its one repository, entry
-        // documents included, so it supersedes whatever the scan's budgeted
-        // follow left behind — including a `pending` or `unreadable` verdict
-        // this read has just disproved (linked-plugins ruling, 2026-09-06).
-        // Unless files went missing on the way: then it is partly read, and
-        // saying so is what keeps the hooks acknowledgement honest.
-        componentsKnown: read.unreadFiles.length === 0,
-        readState: read.unreadFiles.length > 0 ? { status: 'partial', unread: read.unreadFiles } : { status: 'read' },
-        components: {
-          ...read.components,
-          mcpServers: read.components.mcpServers.map((server) => ({ ...server, declaredBy: plugin.id })),
-        },
-      }
       const nextScan: ScanResult = {
         ...scan,
         plugins: scanPlugins(scan).map((candidate) => (candidate.id === plugin.id ? updated : candidate)),
@@ -804,7 +773,7 @@ export function createSkillsService(
       await store.putSource(source, nextScan)
       return { ok: true, source, scan: nextScan, plugin: updated }
     } catch (error) {
-      return { ok: false, message: describeFetchError(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   }
 
@@ -987,7 +956,7 @@ export function createSkillsService(
           readFile: (file) => readFileInside(root, join(root, ...file.path.split('/'))),
         }
       } catch (error) {
-        return { ok: false, message: describeFetchError(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     }
     if (bytesRepo === '' || splitSkillRepo(bytesRepo) === null) {
@@ -1012,7 +981,7 @@ export function createSkillsService(
         },
       }
     } catch (error) {
-      return { ok: false, message: describeFetchError(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   }
 
@@ -1030,14 +999,7 @@ export function createSkillsService(
       }
       const mcpServerIds = record.mcpServerIds.filter((id) => id !== mcpServerId)
       if (mcpServerIds.length === 0 && record.skillDirNames.length === 0) {
-        const result = await uninstallPlugin({
-          workspaceRoot,
-          pluginId: record.pluginId,
-          marketplaceName: record.marketplaceName,
-          skillDirNames: [],
-          pluginDirName: record.pluginDirName ?? '',
-          allHarnesses: SKILL_PACK_HARNESSES,
-        })
+        const result = await uninstallRecordedPlugin(record)
         if (!result.ok) return result
         await installs.remove(workspaceRoot, record.sourceId, record.pluginId)
         return { ...result, mcpServerIds: [mcpServerId] }
@@ -1051,14 +1013,7 @@ export function createSkillsService(
         warnings: [],
       }
     }
-    const result = await uninstallPlugin({
-      workspaceRoot,
-      pluginId: record.pluginId,
-      marketplaceName: record.marketplaceName,
-      skillDirNames: record.skillDirNames,
-      pluginDirName: record.pluginDirName ?? '',
-      allHarnesses: SKILL_PACK_HARNESSES,
-    })
+    const result = await uninstallRecordedPlugin(record)
     if (!result.ok) return result
     await installs.remove(workspaceRoot, record.sourceId, record.pluginId)
     return { ...result, mcpServerIds: record.mcpServerIds }
@@ -1078,7 +1033,7 @@ export function createSkillsService(
     const enabled = await readEnabledClaudePlugins(workspaceRoot)
     const foreign = [...enabled]
       .filter((key) => !known.has(key))
-      .map((key): InstalledPluginRecordShape => {
+      .map((key): InstalledPluginRecord => {
         const at = key.lastIndexOf('@')
         return {
           workspaceRoot,
@@ -1124,8 +1079,12 @@ export function createSkillsService(
     return { ok: true, source: located.source, skill: located.skill, file }
   }
 
-  async function readSkillBytes(source: SkillSource, skill: ScannedSkill, file: SkillFileRef): Promise<Buffer> {
-    const repoPath = joinRepoPath(skill.id, file.path)
+  function readSkillBytes(source: SkillSource, skill: ScannedSkill, file: SkillFileRef): Promise<Buffer> {
+    return readSourceBytes(source, joinRepoPath(skill.id, file.path))
+  }
+
+  /** One file of a source, by its path from the source's root. */
+  async function readSourceBytes(source: SkillSource, repoPath: string): Promise<Buffer> {
     const seeded = await readStudioSeedBytes(source, repoPath)
     if (seeded) return seeded
     if (source.kind === 'github') {
@@ -1134,7 +1093,7 @@ export function createSkillsService(
     }
     const root = localRootFor(source.id)
     if (!root) throw new SkillFetchError(copy.main.skills.index.isNotAvailableInThis(source.name))
-    return readFileInside(root, join(root, ...skill.id.split('/').filter(Boolean), ...file.path.split('/')))
+    return readFileInside(root, join(root, ...repoPath.split('/').filter(Boolean)))
   }
 
   /**
@@ -1183,19 +1142,13 @@ async function scanGithubSource(
   const repo = skillRepoName(ref)
   const commitSha = await reader.resolveCommit(repo, ref.ref)
   const entries = [...(await reader.readTree(repo, commitSha))]
+  const readText = textReader(reader, repo, commitSha)
   const manifest = entries.some((entry) => entry.type === 'blob' && entry.path === SKILL_MARKETPLACE_MANIFEST_PATH)
-    ? await reader
-        .readFile(repo, commitSha, SKILL_MARKETPLACE_MANIFEST_PATH)
-        .then((bytes) => bytes?.toString('utf8') ?? null)
-        .catch(() => null)
+    ? await readText(SKILL_MARKETPLACE_MANIFEST_PATH)
     : null
 
   const scanned = scanSkillTree({ entries, commitSha, marketplaceManifest: manifest })
-  const { all, skills, skippedNoDescription } = await enrichSkills(scanned.skills, (skill) =>
-    reader
-      .readFile(repo, commitSha, joinRepoPath(skill.id, SKILL_ENTRY_FILE))
-      .then((bytes) => bytes?.toString('utf8') ?? null),
-  )
+  const { all, skills, skippedNoDescription } = await enrichSkills(scanned.skills, readText)
   // The plugins and MCP servers the same tree declares. Their manifests are a
   // handful of small raw reads at the pinned commit; one that fails leaves its
   // plugin listed under the marketplace's own words.
@@ -1209,11 +1162,7 @@ async function scanGithubSource(
     // list is still a directory the plugin shipped.
     skills: all,
     marketplaceManifest: manifest,
-    readFile: (path) =>
-      reader
-        .readFile(repo, commitSha, path)
-        .then((bytes) => bytes?.toString('utf8') ?? null)
-        .catch(() => null),
+    readFile: readText,
   })
   // …and the plugins that live in OTHER repositories, read at the commits this
   // marketplace pinned (linked-plugins ruling, 2026-09-06). One tree listing
@@ -1240,18 +1189,22 @@ async function scanGithubSource(
     // The source's server list is the reach of everything it lists, in-tree and
     // linked alike: 15 was the in-tree count, and it was not what this
     // repository actually offers.
-    mcpServers: dedupeScannedMcpServers([...plugins.mcpServers, ...followed.mcpServers]),
+    mcpServers: dedupeScannedServers([...plugins.mcpServers, ...followed.mcpServers]),
   }
 
-  const name = repo
   return {
     source: {
       id,
       kind: 'github',
       name: ref.repo,
-      repo: name,
+      repo,
       monogram: skillSourceMonogram(ref.repo),
-      blurb: describeSourceBlurb(name, skills.length, scan.plugins?.length ?? 0, scan.mcpServers?.length ?? 0),
+      blurb: copy.main.skills.index.sourceBlurb(
+        repo,
+        skills.length,
+        scan.plugins?.length ?? 0,
+        scan.mcpServers?.length ?? 0,
+      ),
       commitSha,
       scannedAt: new Date().toISOString(),
     },
@@ -1318,7 +1271,7 @@ function apiSkillRepoReader(github: SkillGithubOptions): SkillRepoReader {
 function linkedPluginReaderOver(context: RepoContext): LinkedPluginRepoReader {
   const { reader, transport } = context
   const rethrow = (error: unknown): never => {
-    throw new LinkedPluginReadError(describeFetchError(error), linkedFailureKind(error, transport))
+    throw new LinkedPluginReadError(errorMessage(error), linkedFailureKind(error, transport))
   }
   return {
     resolveCommit: (repo, ref) => reader.resolveCommit(repo, ref).catch(rethrow),
@@ -1346,6 +1299,15 @@ function linkedPluginReaderOver(context: RepoContext): LinkedPluginRepoReader {
       })
     },
   }
+}
+
+/** One repository's files as text at a commit; null for one that is missing or could not be read. */
+function textReader(reader: SkillRepoReader, repo: string, sha: string): (path: string) => Promise<string | null> {
+  return (path) =>
+    reader
+      .readFile(repo, sha, path)
+      .then((bytes) => bytes?.toString('utf8') ?? null)
+      .catch(() => null)
 }
 
 /**
@@ -1399,7 +1361,7 @@ function retryDelayMs(error: unknown): number | null {
  */
 async function enrichSkills(
   skills: readonly ScannedSkill[],
-  readEntry: (skill: ScannedSkill) => Promise<string | null>,
+  readText: (path: string) => Promise<string | null>,
 ): Promise<{ all: ScannedSkill[]; skills: ScannedSkill[]; skippedNoDescription: number }> {
   const enriched = [...skills]
   const skipped = new Set<number>()
@@ -1409,7 +1371,7 @@ async function enrichSkills(
       const index = cursor
       cursor += 1
       // null is "not read"; '' is a document that exists and says nothing.
-      const raw = await readEntry(enriched[index]).catch(() => null)
+      const raw = await readText(joinRepoPath(enriched[index].id, SKILL_ENTRY_FILE))
       if (raw === null) continue
       const frontmatter = parseSkillFrontmatter(raw)
       if (frontmatter.description === '') {
@@ -1460,6 +1422,18 @@ function isUtf8Text(bytes: Buffer): boolean {
   return Buffer.compare(Buffer.from(bytes.toString('utf8'), 'utf8'), bytes) === 0
 }
 
+/** Take back everything the receipt says an install wrote, from every harness directory. */
+function uninstallRecordedPlugin(record: InstalledPluginRecord): ReturnType<typeof uninstallPlugin> {
+  return uninstallPlugin({
+    workspaceRoot: record.workspaceRoot,
+    pluginId: record.pluginId,
+    marketplaceName: record.marketplaceName,
+    skillDirNames: record.skillDirNames,
+    pluginDirName: record.pluginDirName ?? '',
+    allHarnesses: SKILL_PACK_HARNESSES,
+  })
+}
+
 /**
  * A skill removed from the workspace is also dropped from every plugin receipt
  * that named it, so Remove on the plugin still knows what is left — and a
@@ -1476,14 +1450,7 @@ async function pruneSkillFromPluginReceipts(
     if (!record.skillDirNames.includes(dirName)) continue
     const skillDirNames = record.skillDirNames.filter((name) => name !== dirName)
     if (skillDirNames.length === 0 && record.mcpServerIds.length === 0) {
-      await uninstallPlugin({
-        workspaceRoot,
-        pluginId: record.pluginId,
-        marketplaceName: record.marketplaceName,
-        skillDirNames: [],
-        pluginDirName: record.pluginDirName ?? '',
-        allHarnesses: SKILL_PACK_HARNESSES,
-      })
+      await uninstallRecordedPlugin({ ...record, skillDirNames })
       await installs.remove(workspaceRoot, record.sourceId, record.pluginId)
       continue
     }
@@ -1518,15 +1485,4 @@ function linkedFailureKind(error: unknown, transport: SkillRepoTransport): 'rate
   if (!(error instanceof SkillFetchError)) return 'unreadable'
   if (error.rateLimit?.exhausted === true) return 'rate-limited'
   return error.statusCode === undefined ? 'offline' : 'unreadable'
-}
-
-function describeFetchError(error: unknown): string {
-  if (error instanceof SkillFetchError) return error.message
-  return error instanceof Error ? error.message : String(error)
-}
-
-type InstalledPluginRecordShape = import('../../shared/electron-api').InstalledPluginRecord
-
-function describeSourceBlurb(name: string, skills: number, plugins: number, servers: number): string {
-  return copy.main.skills.index.sourceBlurb(name, skills, plugins, servers)
 }

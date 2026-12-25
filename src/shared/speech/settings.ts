@@ -20,6 +20,7 @@ import {
   type SpeechDictionaryEntry,
   type SpeechSettings,
 } from '../../../packages/studio-protocol/src/speech'
+import { isRecord } from '../records'
 
 export type { SpeechDictionaryEntry, SpeechSettings }
 
@@ -41,9 +42,6 @@ export function effectiveSpeechSettings(settings: SpeechSettings | null | undefi
     dictionary: settings?.dictionary ?? [],
   }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** A word or phrase of the dictionary: trimmed, on one line, and not too long. Null when it is not one. */
 function phrase(value: unknown): string | null {

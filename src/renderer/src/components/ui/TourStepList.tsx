@@ -131,14 +131,7 @@ export function TourReadyCard({
   onStart: () => void
   onDismiss: () => void
 }): JSX.Element {
-  const meta = [
-    `${stepCount} ${stepCount === 1 ? 'step' : 'steps'}`,
-    `${fileCount} ${fileCount === 1 ? 'file' : 'files'}`,
-    authorName ? `by ${authorName}` : null,
-    closed ? 'closed' : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const meta = copy.ui.tourStepList.meta(stepCount, fileCount, authorName, closed)
   return (
     <div className="tour-ready-scrim absolute inset-0 flex items-center justify-center px-6">
       <section aria-label={copy.ui.tourStepList.tourReady(title)} className="tour-ready-card w-full max-w-md">

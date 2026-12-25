@@ -21,8 +21,7 @@ import { copy } from "../../../../src/shared/copy";
  * incognito, for untrusted document HTML). The browser is also where a person
  * would want a preview: their own session, their own devtools.
  *
- * Every URL has already passed `isOpenableTailnetUrl`; the check runs again at
- * the tap because the list may have been polled since it was drawn.
+ * Every URL has already passed `isOpenableTailnetUrl` (`readWebTargets`).
  */
 export function WebTargetsScreen({
   targets,
@@ -68,14 +67,9 @@ export function WebTargetsScreen({
   );
 }
 
-/** Hands a validated target to the system browser. Exported so the route can reuse it. */
-export async function openWebTarget(target: WebTarget): Promise<boolean> {
-  try {
-    await Linking.openURL(target.url);
-    return true;
-  } catch {
-    return false;
-  }
+/** Hands a validated target to the system browser. */
+export function openWebTarget(target: WebTarget): void {
+  Linking.openURL(target.url).catch(() => undefined);
 }
 
 const createStyles = ({ colors }: Theme) =>

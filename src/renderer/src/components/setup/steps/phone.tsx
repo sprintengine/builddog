@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 import { encodeQrCode } from '../../../../../shared/qr-code'
 import type { TailnetPairingOfferView, TailnetRemoteStatus } from '../../../../../shared/tailnet'
 import { tailnetApi } from '../../../studio/tailnet'
@@ -21,10 +22,6 @@ import { useSetupState, type SetupStep } from '../setupStep'
 // says so and offers to turn it on. When Tailscale is not running, it says so.
 
 const words = copy.setup.phone
-
-function message(cause: unknown, fallback: string): string {
-  return cause instanceof Error && cause.message ? cause.message : fallback
-}
 
 function PhoneBody() {
   const [status, setStatus] = useState<TailnetRemoteStatus | null>(null)
@@ -47,7 +44,7 @@ function PhoneBody() {
         setPairedBefore(new Set(read.devices.map((device) => device.id)))
       })
       .catch((cause: unknown) => {
-        if (open) setError(message(cause, words.couldNotMakeCode))
+        if (open) setError(errorMessage(cause, words.couldNotMakeCode))
       })
     const stop = tailnetApi.onTailnetEvent((payload) => setStatus(payload.status))
     return () => {
@@ -69,7 +66,7 @@ function PhoneBody() {
         // The status names the new offer, which is what makes it live here.
         setStatus(await tailnetApi.tailnetGetStatus())
       } catch (cause) {
-        setError(message(cause, words.couldNotMakeCode))
+        setError(errorMessage(cause, words.couldNotMakeCode))
       } finally {
         setBusy(false)
       }
@@ -85,7 +82,7 @@ function PhoneBody() {
     tailnetApi
       .tailnetSetEnabled(true)
       .then(setStatus)
-      .catch((cause: unknown) => setError(message(cause, words.notListening)))
+      .catch((cause: unknown) => setError(errorMessage(cause, words.notListening)))
       .finally(() => setBusy(false))
   }
 

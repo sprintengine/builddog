@@ -6,6 +6,7 @@ import { useAnsiPlainText } from '../../hooks/useAnsiPlainText'
 import { GhostButton, InlineNotice, LifecycleGlyph, PrimaryButton, Select, Spinner, type SelectItem } from '../ui'
 import { agentSettingsApi } from '../../studio/agentSettings'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 export type CliInstallControlProps = {
   cli: string
@@ -135,11 +136,7 @@ export function CliInstallControl({
     const available = await agentSettingsApi.cliInstallMethods(cli, { command, ...(hostId ? { hostId } : {}) })
     if (!mountedRef.current) return
     setMethods(available)
-    const preferred =
-      available.find((method) => method.recommended && method.available) ??
-      available.find((method) => method.available) ??
-      available[0]
-    setSelectedMethodId(preferred?.id ?? '')
+    setSelectedMethodId(preferredMethodId(available))
   }, [cli, command, hostId])
 
   // The methods list, loaded once and kept: host-driven mode needs it to answer
@@ -252,7 +249,7 @@ export function CliInstallControl({
       }
     } catch (error) {
       if (mountedRef.current) {
-        setInstallError(error instanceof Error ? error.message : String(error))
+        setInstallError(errorMessage(error))
       }
     } finally {
       unsubscribe()

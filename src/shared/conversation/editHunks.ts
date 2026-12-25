@@ -2,6 +2,7 @@ import { structuredPatch, diffWordsWithSpace } from 'diff'
 import { parseUnifiedDiff, type DiffHunk } from '../git/hunks'
 import type { ConversationJsonValue } from '../conversation-runtime'
 import { copy } from '../copy'
+import { asRecord } from '../records'
 
 export type ConversationEdit = {
   path: string
@@ -14,30 +15,19 @@ export type ConversationEdit = {
   contentsOnly?: boolean
   limited?: boolean
 }
-function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
-}
 
 /** Reconstruct just the recorded hunk context, never today's file contents. */
 export function editPreviewSources(edit: ConversationEdit): { original: string; modified: string } {
-  return {
-    original: edit.hunks
+  const side = (mark: '-' | '+') =>
+    edit.hunks
       .map((hunk) =>
         hunk.lines
-          .filter((line) => line.startsWith(' ') || line.startsWith('-'))
+          .filter((line) => line.startsWith(' ') || line.startsWith(mark))
           .map((line) => line.slice(1))
           .join('\n'),
       )
-      .join(`\n${copy.shared.conversation.editHunks.omittedUnchangedLines}\n`),
-    modified: edit.hunks
-      .map((hunk) =>
-        hunk.lines
-          .filter((line) => line.startsWith(' ') || line.startsWith('+'))
-          .map((line) => line.slice(1))
-          .join('\n'),
-      )
-      .join(`\n${copy.shared.conversation.editHunks.omittedUnchangedLines}\n`),
-  }
+      .join(`\n${copy.shared.conversation.editHunks.omittedUnchangedLines}\n`)
+  return { original: side('-'), modified: side('+') }
 }
 function text(value: unknown): string {
   return typeof value === 'string' ? value : ''
@@ -55,11 +45,11 @@ function counted(path: string, hunks: DiffHunk[], newFile: boolean): Conversatio
 
 /** Hunks are display data only; reverting is always delegated to the checkpoint service. */
 export function deriveEditHunks(value: ConversationJsonValue | undefined): ConversationEdit[] {
-  const input = record(value)
+  const input = asRecord(value) ?? {}
   const path = text(input.path ?? input.file_path ?? input.filePath)
   if (Array.isArray(input.edits))
     return input.edits.flatMap((edit) =>
-      deriveEditHunks({ ...record(edit), path: text(record(edit).path) || path } as ConversationJsonValue),
+      deriveEditHunks({ ...asRecord(edit), path: text(asRecord(edit)?.path) || path } as ConversationJsonValue),
     )
   if (typeof input.patch === 'string') {
     const patch = input.patch.startsWith('diff --git ') ? input.patch : `diff --git a/${path} b/${path}\n${input.patch}`

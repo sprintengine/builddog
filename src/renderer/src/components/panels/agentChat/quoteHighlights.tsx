@@ -167,7 +167,6 @@ export function placeQuoteBadge(last: DOMRect, column: DOMRect | null): { right:
 // come round again (a quote taken back out, a token pasted from another chat),
 // and a range found for one passage must not be drawn for another.
 type Anchor = Pick<ChatQuote, 'turnId' | 'exact' | 'prefix' | 'suffix'>
-const quoteKey = (quote: Anchor) => quoteAnchorKey(quote)
 
 function sameBadges(a: readonly Badge[], b: readonly Badge[]): boolean {
   return (
@@ -273,7 +272,7 @@ export const QuoteHighlights = memo(function QuoteHighlights({
         entry = { elements, ranges: new Map() }
         cache.set(quote.turnId, entry)
       }
-      const key = quoteKey(quote)
+      const key = quoteAnchorKey(quote)
       let range = entry.ranges.get(key)
       if (range === undefined) {
         range = rangeForQuote(elements, quote)
@@ -404,7 +403,7 @@ export const QuoteHighlights = memo(function QuoteHighlights({
       for (const entry of placedRef.current) {
         const rect = hits(entry.rects, point.x, point.y) ?? hitsBadge(entry, point)
         if (!rect) continue
-        const key = quoteKey(entry.quote)
+        const key = quoteAnchorKey(entry.quote)
         keepOpen()
         if (hoveredRef.current === key) return
         hoveredRef.current = key
@@ -443,8 +442,8 @@ export const QuoteHighlights = memo(function QuoteHighlights({
   )
 
   // A card for a quote that has gone (removed, or the draft sent) goes with it.
-  const cardKey = card ? quoteKey(card.quote) : null
-  const cardQuote = cardKey ? quotes.find((quote) => quoteKey(quote) === cardKey) : null
+  const cardKey = card ? quoteAnchorKey(card.quote) : null
+  const cardQuote = cardKey ? quotes.find((quote) => quoteAnchorKey(quote) === cardKey) : null
   useEffect(() => {
     if (card && !cardQuote) setCard(null)
   }, [card, cardQuote])
@@ -455,15 +454,15 @@ export const QuoteHighlights = memo(function QuoteHighlights({
     const control: QuoteHighlightControl = {
       rectOf(quote) {
         const root = transcriptRef.current
-        const key = quoteKey(quote)
-        const entry = placedRef.current.find((placed) => quoteKey(placed.quote) === key)
+        const key = quoteAnchorKey(quote)
+        const entry = placedRef.current.find((placed) => quoteAnchorKey(placed.quote) === key)
         if (!root || !entry?.range.startContainer.isConnected) return null
         const rect = entry.range.getBoundingClientRect()
         const box = root.getBoundingClientRect()
         return rect.bottom < box.top || rect.top > box.bottom ? null : rect
       },
       flash(quote) {
-        flashRef.current = { key: quoteKey(quote), until: Date.now() + FLASH_WAIT_MS, landed: false }
+        flashRef.current = { key: quoteAnchorKey(quote), until: Date.now() + FLASH_WAIT_MS, landed: false }
         schedule()
       },
     }
@@ -510,7 +509,7 @@ export const QuoteHighlights = memo(function QuoteHighlights({
           onPointerEnter={keepOpen}
           onPointerLeave={closeSoon}
           onEdit={() => {
-            const rect = placedRef.current.find((placed) => quoteKey(placed.quote) === cardKey)
+            const rect = placedRef.current.find((placed) => quoteAnchorKey(placed.quote) === cardKey)
             setCard(null)
             onEdit(
               cardQuote,

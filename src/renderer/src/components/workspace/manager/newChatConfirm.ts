@@ -12,10 +12,13 @@ import type { AgentComposerConfirm } from '../agentComposer/useAgentComposer'
 // and close the door unless ⌘⏎ asked to stay.
 //
 // Store-free, so every kind is tested without a window: WorkspaceManager hands
-// in the starts, which persist the remembered pick and seed the solo workspace.
+// in the start, which persists the remembered pick and seeds the solo workspace.
+
+/** What the composer picked, the machine New chat stands on, and the layout template it opens the chat on. */
+export type NewChatDoorConfirm = AgentComposerConfirm & { hostId?: ExecutionHostId | null; layoutTemplateId?: string }
 
 export type NewChatConfirmRequest = {
-  confirm: AgentComposerConfirm
+  confirm: NewChatDoorConfirm
   /** The project the door was scoped to, or the one its selector picked. */
   scopedFolder: string | null
   startupPrompt?: string
@@ -26,8 +29,18 @@ export type NewChatConfirmRequest = {
   startupFiles?: string[]
   /** ⌘⏎: the chat starts out of sight and New chat stays up for the next one. */
   background?: boolean
-  /** The machine New chat stands on, which makes a worktree too. */
-  hostId?: ExecutionHostId | null
+}
+
+/** Where one chat starts, and what it starts with. */
+export type NewChatStart = Pick<
+  NewChatConfirmRequest,
+  'startupPrompt' | 'startupImages' | 'startupFiles' | 'background'
+> & {
+  /** The chat's folder: its worktree when it has one, null while `pendingWorktree` is being made. */
+  folderPath: string | null
+  worktree?: WorkspaceWorktree
+  /** Opened before its worktree: no folder yet, and this on its agent. */
+  pendingWorktree?: PendingNewChatWorktree
 }
 
 /**
@@ -54,25 +67,7 @@ export type NewChatConfirmHost = {
     scopedFolder: string,
     requestedName: string,
   ) => Extract<NewChatWorktreeResult, { ok: true }> | null
-  startTerminal: (folderPath: string | null, background?: boolean) => WorkspaceId | null
-  startGeneral: (
-    confirm: Extract<AgentComposerConfirm, { kind: 'general' }>,
-    folderPath: string | null,
-    startupPrompt: string | undefined,
-    worktree: WorkspaceWorktree | undefined,
-    background?: boolean,
-  ) => WorkspaceId | null
-  startConversation: (
-    confirm: Extract<AgentComposerConfirm, { kind: 'conversation' }>,
-    folderPath: string | null,
-    startupPrompt: string | undefined,
-    worktree: WorkspaceWorktree | undefined,
-    startupImages: string[] | undefined,
-    startupFiles: string[] | undefined,
-    background?: boolean,
-    /** Opened before its worktree: no folder yet, and this on its agent. */
-    pendingWorktree?: PendingNewChatWorktree,
-  ) => WorkspaceId | null
+  start: (confirm: NewChatDoorConfirm, start: NewChatStart) => WorkspaceId | null
   /** Make the worktree a chat opened with `pendingWorktree` is waiting on. */
   prepareWorktree: (workspaceId: WorkspaceId) => void
   /**
@@ -93,7 +88,9 @@ export async function confirmNewChatWith(
   host: NewChatConfirmHost,
   request: NewChatConfirmRequest,
 ): Promise<WorkspaceId | null> {
-  const { confirm, scopedFolder, startupPrompt, extension, startupImages, startupFiles, background } = request
+  const { confirm, scopedFolder, startupPrompt, extension, background } = request
+  const { startupImages, startupFiles } = request
+  const start = { startupPrompt, startupImages, startupFiles, background }
   // A folder on an SSH machine or a paired desktop is that machine's: a chat there is created
   // there, by its address, from New chat with that machine picked. This
   // computer never keeps a record of one, which nothing would run (no row,
@@ -110,7 +107,8 @@ export async function confirmNewChatWith(
   if (!extension && (!scopedFolder?.trim() || isProjectlessChatsRoot(scopedFolder))) {
     const folderPath = await host.makeProjectlessFolder(startupPrompt)
     if (!folderPath) return null
-    const created = startProjectless(host, request, folderPath)
+    // Not a use of any project, so the pickers' ordering is left alone.
+    const created = host.start(confirm, { ...start, folderPath })
     if (!background) host.closePanel()
     return created
   }
@@ -127,16 +125,16 @@ export async function confirmNewChatWith(
   // (utils/newChatWorktree.ts).
   if (!extension && confirm.kind === 'conversation' && confirm.worktree && scopedFolder && !readyWorktree) {
     const projectFolder = workspaceProjectRootOf({ folderPath: scopedFolder }) ?? scopedFolder
-    const created = host.startConversation(
-      confirm,
-      null,
-      startupPrompt,
-      { repoRoot: projectFolder },
-      startupImages,
-      startupFiles,
-      background,
-      { name: confirm.worktree.name, projectFolder, ...(request.hostId ? { hostId: request.hostId } : {}) },
-    )
+    const created = host.start(confirm, {
+      ...start,
+      folderPath: null,
+      worktree: { repoRoot: projectFolder },
+      pendingWorktree: {
+        name: confirm.worktree.name,
+        projectFolder,
+        ...(confirm.hostId ? { hostId: confirm.hostId } : {}),
+      },
+    })
     if (created) {
       host.prepareWorktree(created)
       host.recordProjectUse(projectFolder)
@@ -168,29 +166,10 @@ export async function confirmNewChatWith(
     folderPath = made.folderPath
     worktree = made.worktree
   }
-  let created: WorkspaceId | null = null
-  switch (confirm.kind) {
-    case 'terminal':
-      created = host.startTerminal(folderPath, background)
-      break
-    // MCP picks were synced into the workspace's CLI config on pick
-    // (SkillsAndMcpsPicker), so the spawn has nothing to route: the agent
-    // starts in the workspace and finds them there.
-    case 'general':
-      created = host.startGeneral(confirm, folderPath, startupPrompt, worktree, background)
-      break
-    case 'conversation':
-      created = host.startConversation(
-        confirm,
-        folderPath,
-        startupPrompt,
-        worktree,
-        startupImages,
-        startupFiles,
-        background,
-      )
-      break
-  }
+  // MCP picks were synced into the workspace's CLI config on pick
+  // (SkillsAndMcpsPicker), so the start has nothing to route: the agent starts
+  // in the workspace and finds them there.
+  const created = host.start(confirm, { ...start, folderPath, worktree })
   // Every chat started here is a use of its project, whatever kind it is: the
   // folder the picker offered, which for a chat with Worktree on is the
   // checkout its worktree was cut from, and for an extension its own folder,
@@ -200,29 +179,4 @@ export async function confirmNewChatWith(
   // ⌘⏎ stays on New chat; the panel empties itself for the next one.
   if (!background) host.closePanel()
   return created
-}
-
-// Not a use of any project, so the pickers' ordering is left alone.
-function startProjectless(
-  host: NewChatConfirmHost,
-  request: NewChatConfirmRequest,
-  folderPath: string,
-): WorkspaceId | null {
-  const { confirm, startupPrompt, startupImages, startupFiles, background } = request
-  switch (confirm.kind) {
-    case 'terminal':
-      return host.startTerminal(folderPath, background)
-    case 'general':
-      return host.startGeneral(confirm, folderPath, startupPrompt, undefined, background)
-    case 'conversation':
-      return host.startConversation(
-        confirm,
-        folderPath,
-        startupPrompt,
-        undefined,
-        startupImages,
-        startupFiles,
-        background,
-      )
-  }
 }

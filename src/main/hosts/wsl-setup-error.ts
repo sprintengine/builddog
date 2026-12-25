@@ -23,9 +23,7 @@ export type WslSetupErrorCode =
   | 'node-run'
   | 'unsupported-arch'
   | 'install'
-  | 'protocol'
   | 'start'
-  | 'stopped'
 
 export class WslSetupError extends Error {
   readonly fatal: boolean

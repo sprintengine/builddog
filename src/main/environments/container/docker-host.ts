@@ -54,7 +54,7 @@ export function shellQuote(value: string): string {
  */
 export function dockerSearchPath(
   basePath: string | undefined,
-  options: { platform?: NodeJS.Platform; home?: string; loginPath?: string | null } = {},
+  options: { platform?: NodeJS.Platform; home?: string } = {},
 ): string {
   const platform = options.platform ?? process.platform
   const home = options.home ?? homedir()
@@ -71,7 +71,7 @@ export function dockerSearchPath(
         : []
   const seen = new Set<string>()
   const out: string[] = []
-  for (const entry of [...(options.loginPath ?? '').split(delimiter), ...(basePath ?? '').split(delimiter), ...extra]) {
+  for (const entry of [...(basePath ?? '').split(delimiter), ...extra]) {
     if (!entry || seen.has(entry)) continue
     seen.add(entry)
     out.push(entry)
@@ -83,15 +83,13 @@ export function dockerSearchPath(
 export function localHostRunner(
   options: {
     env?: NodeJS.ProcessEnv
-    loginPath?: () => string | null
     /** Add Docker's usual homes to PATH (the default); a suite that stands its own `docker` in turns it off. */
     searchPath?: boolean
   } = {},
 ): HostRunner {
   return (script) => {
     const env = { ...(options.env ?? process.env) }
-    if (options.searchPath !== false)
-      env.PATH = dockerSearchPath(env.PATH, { loginPath: options.loginPath?.() ?? null })
+    if (options.searchPath !== false) env.PATH = dockerSearchPath(env.PATH)
     const child = spawn('/bin/sh', ['-c', script], { env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     child.stdin.on('error', () => undefined)
     return child

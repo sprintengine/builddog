@@ -35,7 +35,7 @@ import { withConfigFileLock, writeFileAtomically } from '../config-file-write'
 import type { GitCommandResult } from '../git'
 import { runGitCommand } from '../git-utils'
 import { runGitWorktreeListPorcelain } from '../git-worktree-list'
-import { isManagedStudioGatewayEntry, removeCodexManagedServers } from '../mcp-config-service'
+import { isManagedOpencodeGateway, isManagedStudioGatewayEntry, removeCodexManagedServers } from '../mcp-config-service'
 import { isOwnUrlHandlerEntry } from '../linux-url-handler'
 import { hashSkillDirectory, MANAGED_SKILL_MANIFEST_FILE, readManagedSkillManifest } from '../builtin-skills'
 import { readSkillProvenance } from '../skills/install'
@@ -46,6 +46,7 @@ import { LAUNCH_SKILL_COPY_MARKER } from './launch-integration'
 import { ledgerKey, type IntegrationLedger, type IntegrationLedgerEntry } from './ledger'
 import { removeMarkedBlock, WORKTREE_EXCLUDE_FILE, WORKTREE_EXCLUDE_START } from './worktree-exclude'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 type RunGit = (cwd: string, args: string[]) => Promise<GitCommandResult>
 
@@ -273,10 +274,6 @@ const COMMITTED_TEXT: Partial<Record<LedgerKind, readonly string[]>> = {
   'mcp-approval': [STUDIO_MCP_SERVER_ID],
 }
 
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 /**
  * Whether git tracks a file, or anything inside a directory. Fails closed: an
  * answer other than "not a repository" or an empty listing counts as tracked,
@@ -332,7 +329,7 @@ async function editJson(
     try {
       raw = await readFile(path, 'utf8')
     } catch (error) {
-      return (error as NodeJS.ErrnoException).code === 'ENOENT' ? skip(ALREADY_GONE) : skip(message(error))
+      return (error as NodeJS.ErrnoException).code === 'ENOENT' ? skip(ALREADY_GONE) : skip(errorMessage(error))
     }
     let parsed: unknown
     try {
@@ -384,12 +381,6 @@ function dropKey(
   delete inner[id]
   if (Object.keys(inner).length === 0) delete holder[record]
   return true
-}
-
-function isOpencodeGateway(value: unknown): boolean {
-  if (!isRecord(value) || !Array.isArray(value.command)) return false
-  const [command, ...args] = value.command as unknown[]
-  return isManagedStudioGatewayEntry({ command, args, env: isRecord(value.environment) ? value.environment : {} })
 }
 
 // ── What a ledger path may be, before anything is deleted at it ─────────────
@@ -630,7 +621,7 @@ async function removeEntry(
       if (basename(entry.path) === 'opencode.json') {
         return editJson(
           entry.path,
-          (value) => dropKey(value, 'mcp', STUDIO_MCP_SERVER_ID, isOpencodeGateway),
+          (value) => dropKey(value, 'mcp', STUDIO_MCP_SERVER_ID, isManagedOpencodeGateway),
           deleteIfEmpty,
         )
       }
@@ -744,7 +735,7 @@ export async function removeIntegrations(
       try {
         result = await removeEntry(entry, deps, options)
       } catch (error) {
-        result = { status: 'failed', reason: message(error) }
+        result = { status: 'failed', reason: errorMessage(error) }
       }
     }
     const item = toItem(entry)

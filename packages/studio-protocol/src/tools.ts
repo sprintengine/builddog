@@ -1,10 +1,10 @@
+import { COMMAND_ID, id, record, text } from './checks.js'
 import {
   studioNoParams,
   studioParams,
-  studioParamsRefused,
+  studioParamsRefused as refuse,
   type StudioMethodTable,
   type StudioParamsRefusal,
-  type StudioParamsRefusalCode,
   type StudioTopicTable,
 } from './contract.js'
 import { STUDIO_CLIENT_TOOLS_CAPABILITY } from './handshake.js'
@@ -290,8 +290,6 @@ export type StudioToolsMethodMap = {
   }
 }
 
-export type StudioToolsMethod = keyof StudioToolsMethodMap
-
 export type StudioToolsTopicMap = {
   /** The catalog as `tools.catalog` answers it, whole, on every change. */
   'tools.catalog': { params: Record<string, never>; payload: { toolsets: StudioToolsetListing[] }; stream: 'push' }
@@ -299,19 +297,6 @@ export type StudioToolsTopicMap = {
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-type Refusal = StudioParamsRefusal
-const refuse = (message: string, code: StudioParamsRefusalCode = 'invalid_params'): Refusal =>
-  studioParamsRefused(message, code)
-
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
-function text(value: unknown, max: number): value is string {
-  return typeof value === 'string' && value.length <= max
-}
 function finite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
@@ -365,7 +350,7 @@ function outsideRef(value: unknown, depth = 0): string | null {
  * schema's root. A schema is not validated further: the client owns its
  * handler and checks its own input, as every gateway tool does.
  */
-export function parseStudioToolsetOffer(value: unknown): { ok: true; offer: StudioToolsetOffer } | Refusal {
+export function parseStudioToolsetOffer(value: unknown): { ok: true; offer: StudioToolsetOffer } | StudioParamsRefusal {
   if (!record(value)) return refuse('"toolset" is { name, title?, description?, tools }.')
   let encoded: string
   try {
@@ -620,7 +605,7 @@ export const STUDIO_TOOLS_METHODS: StudioMethodTable<StudioToolsMethodMap> = {
       if (typeof value.toolset !== 'string' || !STUDIO_TOOLSET_NAME_PATTERN.test(value.toolset))
         return refuse('"toolset" names an app toolset.')
       if (typeof value.granted !== 'boolean') return refuse('"granted" is true or false.')
-      if (!id(value.commandId)) return refuse('"commandId" must be a string of 1 to 200 characters.')
+      if (!id(value.commandId)) return refuse(COMMAND_ID)
       return studioParams({ key, toolset: value.toolset, granted: value.granted, commandId: value.commandId })
     },
   },

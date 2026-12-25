@@ -28,6 +28,7 @@ import {
 import { AGENT_SPAWN_PERMISSION_OPTIONS, PRESET_CHIP_LABEL } from '../workspace/agentComposer/agentSpawnShared'
 import { SettingCard, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // Settings → Agents, under the MCP gateway: the applications on this machine
 // paired with Studio's owner socket (the Studio RPC that @builddog/agent-sdk
@@ -159,7 +160,7 @@ export function LocalAppsSettings() {
       setDraft(null)
       setNow(Date.now())
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : copy.settings.localAppsSettings.couldntMakeAPairingCode)
+      setError(errorMessage(failure, copy.settings.localAppsSettings.couldntMakeAPairingCode))
     }
   }
 

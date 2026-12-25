@@ -86,7 +86,7 @@ export type StudioLocalAppStore = {
   onChanged(listener: () => void): () => void
 }
 
-function ownerGrant(): StudioGrant {
+export function ownerGrant(): StudioGrant {
   return {
     clientId: OWNER_CLIENT_ID,
     name: STUDIO_PRODUCT_NAME,

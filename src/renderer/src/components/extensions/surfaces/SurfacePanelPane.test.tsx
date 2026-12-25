@@ -11,7 +11,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { Button, call, definePanel, Stack } from '../../../../../../packages/extension-sdk/src/surfaces/index'
 import type { SurfaceDown } from '../../../../../../packages/extension-sdk/src/surfaces/envelope'
 import { offerPanelOpenArgs } from '../../../modules/extension-panel-args'
-import type { InternalRendererHost } from '../../../modules/renderer-host'
+import type { RendererHost } from '../../../modules/renderer-host'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { SurfacePanelPane } from './SurfacePanelPane'
 
@@ -107,7 +107,7 @@ test('a session that the pane makes again subscribes with the args that the tab 
           panelId="tasks"
           workspaceId="ws"
           paneTabId="tab-1"
-          host={host as InternalRendererHost}
+          host={host as RendererHost}
         />,
       ),
     )

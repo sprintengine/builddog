@@ -271,24 +271,15 @@ function launchInWsl(
   target: WslTarget,
   agentContext?: readonly string[],
 ): ReturnType<typeof getShellLaunchConfig> {
-  return getShellLaunchConfig(
+  return getShellLaunchConfig({
     cwd,
     sessionId,
-    false,
-    'claude-code',
-    'hello',
-    { 'claude-code': { command: 'claude', hostId: target.distro ? `wsl:${target.distro}` : undefined } },
-    'none',
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    { sessionDir: SESSION_DIR, pidDir: PID_DIR, ...target },
-    agentContext ? { agentContext } : undefined,
-  )
+    cli: 'claude-code',
+    initialPrompt: 'hello',
+    cliRuntimes: { 'claude-code': { command: 'claude', hostId: target.distro ? `wsl:${target.distro}` : undefined } },
+    launchHost: { sessionDir: SESSION_DIR, pidDir: PID_DIR, ...target },
+    agentContext,
+  })
 }
 
 test('an agent in WSL gets its identity and the helper socket as exports, not through WSLENV', () => {

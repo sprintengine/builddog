@@ -1,4 +1,4 @@
-import { FENCE_CLOSER, FENCE_OPENER } from './markdownFileLinks'
+import { fenceAfter, type Fence } from './markdownFileLinks'
 
 // Claude Code's Explanatory and Learning output styles frame a teaching note
 // as a block of lines joined by single newlines:
@@ -23,19 +23,13 @@ export function keepInsightLineBreaks(markdown: string): string {
   if (!markdown.includes('★ Insight')) return markdown
   const lines = markdown.split('\n')
   const out: string[] = []
-  let fence: { char: string; width: number } | null = null
+  let fence: Fence | null = null
   let inside = false
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index]
-    if (fence) {
-      const closer = FENCE_CLOSER.exec(line)
-      if (closer && closer[1][0] === fence.char && closer[1].length >= fence.width) fence = null
-      out.push(line)
-      continue
-    }
-    const opener = !inside ? FENCE_OPENER.exec(line) : null
-    if (opener && (opener[1][0] === '~' || !line.slice(opener[0].length).includes('`'))) {
-      fence = { char: opener[1][0], width: opener[1].length }
+    const nextFence: Fence | null = inside ? null : fenceAfter(fence, line)
+    if (fence || nextFence) {
+      fence = nextFence
       out.push(line)
       continue
     }

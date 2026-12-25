@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // Whether the tailnet listener runs, and on which port.
 //
@@ -60,7 +61,7 @@ export function readTailnetSettings(userDataDir: string): TailnetSettingsReadRes
     if (code === 'ENOENT') return { settings: defaults, error: null }
     return {
       settings: defaults,
-      error: copy.main.automation.tailnet.tailnetSettings.couldNotRead(TAILNET_SETTINGS_FILENAME, message(error)),
+      error: copy.main.automation.tailnet.tailnetSettings.couldNotRead(TAILNET_SETTINGS_FILENAME, errorMessage(error)),
     }
   }
   try {
@@ -86,7 +87,7 @@ export function readTailnetSettings(userDataDir: string): TailnetSettingsReadRes
       settings: defaults,
       error: copy.main.automation.tailnet.tailnetSettings.isNotValidJSONTailnet(
         TAILNET_SETTINGS_FILENAME,
-        message(error),
+        errorMessage(error),
       ),
     }
   }
@@ -109,8 +110,4 @@ export function writeTailnetSettings(userDataDir: string, settings: TailnetSetti
 /** Port 0 is excluded: an ephemeral port cannot be discovered or written down. */
 function isUsablePort(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 65535
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

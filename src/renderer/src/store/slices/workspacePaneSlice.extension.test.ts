@@ -3,11 +3,7 @@ import { test } from 'vitest'
 
 import type { WorkspacePaneState } from '../../../../shared/workspace'
 import { paneCarrier } from './workspacePaneSlice.test-helper'
-import {
-  createWorkspacePaneSlice,
-  normalizeWorkspacePaneState,
-  partializeWorkspacePaneState,
-} from './workspacePaneSlice'
+import { createWorkspacePaneSlice, normalizeWorkspacePaneState } from './workspacePaneSlice'
 
 // An extension tab draws one panel an installed extension declares: it names
 // the extension's install key and the panel's id. A tab that names neither has
@@ -76,7 +72,7 @@ test('the normalizer drops an extension tab that names no panel, and a second ta
 })
 
 test('an extension tab persists with what it draws', () => {
-  const persisted = partializeWorkspacePaneState({
+  const persisted = normalizeWorkspacePaneState({
     open: true,
     activeTabId: 'a',
     tabs: [{ id: 'a', kind: 'extension', title: 'Notes', extension: NOTES }],

@@ -295,7 +295,7 @@ export type MockAdapterSessionInput = {
 }
 
 /** A tool call as a provider hands it to extensions' hooks. */
-export type ConversationToolHookCall = {
+type ConversationToolHookCall = {
   tool: string
   input: Record<string, unknown>
   callId: string | null

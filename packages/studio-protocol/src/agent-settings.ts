@@ -1,10 +1,10 @@
+import { type Commanded, commandedBy, id, NAMES_COMMAND, record, text } from './checks.js'
 import {
   studioNoParams,
   studioParams,
-  studioParamsRefused,
+  studioParamsRefused as refuse,
   type StudioMethodDefinition,
   type StudioMethodTable,
-  type StudioParamsRefusal,
   type StudioParsed,
   type StudioTopicTable,
 } from './contract.js'
@@ -695,8 +695,6 @@ export type PersonSettings = {
 
 // ── Methods ─────────────────────────────────────────────────────────────────
 
-type Commanded<T> = { commandId: string } & T
-
 export type StudioAgentSettingsMethodMap = {
   /** Probe one CLI on one machine; the Studio's shared answer takes the result on. */
   'cliRuntimes.detect': { params: { cli: AgentCli; runtime?: CliRuntimeTarget }; result: CliDetectResult }
@@ -806,24 +804,11 @@ export type StudioAgentSettingsTopicMap = {
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-type Refusal = StudioParamsRefusal
-const refuse = (message: string): Refusal => studioParamsRefused(message)
-
-const COMMAND_ID = '"commandId" names this command: a string of 1 to 200 characters.'
 const CLI = '"cli" names the CLI: a string of 1 to 200 characters.'
 const HOST = '"hostId" is "local" or "wsl:<distribution>".'
 const ENGINE = '"engine" is { cli, model, reasoning? }.'
 const RUNTIMES = '"cliRuntimes" maps a CLI to { command?, hostId? }.'
 
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
-function text(value: unknown, max: number): value is string {
-  return typeof value === 'string' && value.length <= max
-}
 function hostId(value: unknown): value is ExecutionHostId {
   return value === 'local' || (typeof value === 'string' && value.startsWith('wsl:') && value.length <= 300)
 }
@@ -847,15 +832,7 @@ function cliAndRuntime(value: Record<string, unknown>): StudioParsed<{ cli: Agen
   return studioParams({ cli: value.cli, ...(Object.keys(runtime).length > 0 ? { runtime } : {}) })
 }
 
-function commanded<P>(
-  read: (value: Record<string, unknown>) => StudioParsed<P>,
-): (value: Record<string, unknown>) => StudioParsed<Commanded<P>> {
-  return (value) => {
-    if (!id(value.commandId)) return refuse(COMMAND_ID)
-    const parsed = read(value)
-    return parsed.ok ? studioParams({ commandId: value.commandId, ...parsed.params }) : parsed
-  }
-}
+const commanded = commandedBy(id, NAMES_COMMAND)
 
 /** Per-CLI overrides: a command and a machine, each optional. */
 function cliRuntimes(value: unknown): TextGenerationCliRuntimeOverrides | null {

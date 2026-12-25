@@ -23,6 +23,8 @@ import type { ModuleFileDigests } from '../../../shared/modules/manifest'
 import { convertClaudePlugin } from './claude-plugin-extension'
 import { copy } from '../../../shared/copy'
 
+const words = copy.server.extensions.catalogue.catalogueCheckout
+
 // One extension's folder at one commit, written into a staging folder of its
 // own, its manifest read and its content identity computed exactly as the
 // install computes it. The install copies this folder; nothing here runs the
@@ -98,8 +100,7 @@ export async function checkOutExtension(input: {
   claudePlugins?: boolean
   git: GitOptions
 }): Promise<CheckOutResult> {
-  if (!isFetchableGitUrl(input.url, input.git))
-    return { ok: false, message: copy.server.extensions.catalogue.catalogueCheckout.theGitURLMustUse }
+  if (!isFetchableGitUrl(input.url, input.git)) return { ok: false, message: words.theGitURLMustUse }
   let fetched: Awaited<ReturnType<typeof fetchGitCommit>>
   try {
     fetched = await fetchGitCommit({ url: input.url, ref: input.ref, ...input.git })
@@ -109,15 +110,11 @@ export async function checkOutExtension(input: {
       ? {
           ok: false,
           code: 'git_auth_failed',
-          message: copy.server.extensions.catalogue.catalogueCheckout.thisMachinesGitCredentialsCannot(input.url, why),
+          message: words.thisMachinesGitCredentialsCannot(input.url, why),
         }
       : {
           ok: false,
-          message: copy.server.extensions.catalogue.catalogueCheckout.buildDogCouldNotFetchAt(
-            input.url,
-            input.ref,
-            why,
-          ),
+          message: words.buildDogCouldNotFetchAt(input.url, input.ref, why),
         }
   }
   const staging = await mkdtemp(join(tmpdir(), 'builddog-extension-install-'))
@@ -150,19 +147,12 @@ export async function checkOutExtension(input: {
       if (folders && folders.length > 0)
         return {
           ok: false,
-          message: copy.server.extensions.catalogue.catalogueCheckout.isAClaudeCodePluginMarketplace(
-            input.path,
-            folders.join(', '),
-          ),
+          message: words.isAClaudeCodePluginMarketplace(input.path, folders.join(', ')),
           folders,
         }
       return {
         ok: false,
-        message: copy.server.extensions.catalogue.catalogueCheckout.thereIsNoManifestIn(
-          EXTENSION_MANIFEST_FILENAME,
-          input.path,
-          fetched.commit.slice(0, 12),
-        ),
+        message: words.thereIsNoManifestIn(EXTENSION_MANIFEST_FILENAME, input.path, fetched.commit.slice(0, 12)),
       }
     }
     const parsed = parseExtensionManifest(source)
@@ -170,7 +160,7 @@ export async function checkOutExtension(input: {
       await dispose()
       return {
         ok: false,
-        message: copy.server.extensions.catalogue.catalogueCheckout.itsExtensionJsonIsInvalid(
+        message: words.itsExtensionJsonIsInvalid(
           parsed.issues.map((issue) => `${issue.path} ${issue.message}`).join('; '),
         ),
       }
@@ -180,7 +170,7 @@ export async function checkOutExtension(input: {
       await dispose()
       return {
         ok: false,
-        message: copy.server.extensions.catalogue.catalogueCheckout.itHoldsFilesAnExtension(
+        message: words.itHoldsFilesAnExtension(
           digests.issues.map((issue) => `${issue.path} ${issue.message}`).join('; '),
         ),
       }
@@ -202,7 +192,7 @@ export async function checkOutExtension(input: {
     await dispose()
     return {
       ok: false,
-      message: copy.server.extensions.catalogue.catalogueCheckout.buildDogCouldNotCheckThe((error as Error).message),
+      message: words.buildDogCouldNotCheckThe((error as Error).message),
     }
   } finally {
     await fetched.dispose()

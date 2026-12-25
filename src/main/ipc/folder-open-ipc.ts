@@ -371,6 +371,12 @@ export function pickInstalledBundle(candidates: readonly string[], home: string)
   return [...bundles].sort((a, b) => rank(a) - rank(b))[0] ?? null
 }
 
+const refused = (
+  target: FolderOpenTargetId,
+  reason: Extract<FolderOpenResult, { ok: false }>['reason'],
+  message: string,
+): FolderOpenResult => ({ ok: false, target, reason, message })
+
 export function registerFolderOpenIpc(ipcMain: IpcMain, deps: FolderOpenIpcDependencies): void {
   ipcMain.handle('fs:folder-open-targets', async (): Promise<FolderOpenTargetAvailability[]> => {
     return listFolderOpenTargetAvailability(deps.resolveLauncher)
@@ -385,36 +391,26 @@ export function registerFolderOpenIpc(ipcMain: IpcMain, deps: FolderOpenIpcDepen
 
     const folderPath = typeof request?.path === 'string' ? request.path : ''
     if (!folderPath.trim()) {
-      return { ok: false, target, reason: 'path_unavailable', message: copy.main.ipc.folderOpenIpc.noFolderWasGivenTo }
+      return refused(target, 'path_unavailable', copy.main.ipc.folderOpenIpc.noFolderWasGivenTo)
     }
     // A folder on a paired desktop is that desktop's: nothing installed here
     // reaches it, so it is opened there.
     if (isPairedPath(folderPath))
-      return {
-        ok: false,
-        target,
-        reason: 'path_unavailable',
-        message: copy.main.ipc.folderOpenIpc.thatFolderIsOnAnother,
-      }
+      return refused(target, 'path_unavailable', copy.main.ipc.folderOpenIpc.thatFolderIsOnAnother)
     // A folder on an SSH machine is not on this disk, and never reaches it:
     // the editor, installed here, opens it over SSH from its Remote - SSH link.
     if (isMachinePath(folderPath)) return openOverSsh(target, folderPath, deps)
     try {
       await deps.assertPathReachable(folderPath)
     } catch (error) {
-      return { ok: false, target, reason: 'path_unavailable', message: errorMessage(error) }
+      return refused(target, 'path_unavailable', errorMessage(error))
     }
 
     // Resolved again at launch time rather than trusted from the probe: an
     // editor can be uninstalled between the menu opening and the click.
     const launcher = await deps.resolveLauncher(target)
     if (!launcher) {
-      return {
-        ok: false,
-        target,
-        reason: 'target_unavailable',
-        message: copy.main.ipc.folderOpenIpc.isNotInstalled(TARGET_NAMES[target]),
-      }
+      return refused(target, 'target_unavailable', copy.main.ipc.folderOpenIpc.isNotInstalled(TARGET_NAMES[target]))
     }
 
     if (launcher.kind === 'reveal') {
@@ -422,17 +418,16 @@ export function registerFolderOpenIpc(ipcMain: IpcMain, deps: FolderOpenIpcDepen
         await deps.showItemInFolder(folderPath)
         return { ok: true, target }
       } catch (error) {
-        return { ok: false, target, reason: 'launch_failed', message: errorMessage(error) }
+        return refused(target, 'launch_failed', errorMessage(error))
       }
     }
 
     if (!launcherTakesPath(launcher, folderPath)) {
-      return {
-        ok: false,
+      return refused(
         target,
-        reason: 'launch_failed',
-        message: copy.main.ipc.folderOpenIpc.isOpenedThroughItsCommand(TARGET_NAMES[target]),
-      }
+        'launch_failed',
+        copy.main.ipc.folderOpenIpc.isOpenedThroughItsCommand(TARGET_NAMES[target]),
+      )
     }
 
     // A spawn that cannot even start (a rejected launcher call) is still a
@@ -441,10 +436,10 @@ export function registerFolderOpenIpc(ipcMain: IpcMain, deps: FolderOpenIpcDepen
     try {
       outcome = await deps.runLauncher(launcher.command, [...launcher.args, folderPath])
     } catch (error) {
-      return { ok: false, target, reason: 'launch_failed', message: errorMessage(error) }
+      return refused(target, 'launch_failed', errorMessage(error))
     }
     if (!outcome.ok) {
-      return { ok: false, target, reason: 'launch_failed', message: outcome.message }
+      return refused(target, 'launch_failed', outcome.message)
     }
     return { ok: true, target }
   })
@@ -458,29 +453,19 @@ async function openOverSsh(
   const onMachine = parseMachinePath(spelled)
   const destination = onMachine ? (deps.sshDestination?.(onMachine.id) ?? null) : null
   if (!onMachine || destination === null)
-    return { ok: false, target, reason: 'path_unavailable', message: copy.main.ipc.folderOpenIpc.thatSSHMachineIsNot }
+    return refused(target, 'path_unavailable', copy.main.ipc.folderOpenIpc.thatSSHMachineIsNot)
   const remotePath = onMachine.path
   if (!folderOpenTargetOpensOverSsh(target) || !deps.openExternal)
-    return {
-      ok: false,
-      target,
-      reason: 'target_unavailable',
-      message: copy.main.ipc.folderOpenIpc.cannotOpenAFolderOn(TARGET_NAMES[target]),
-    }
+    return refused(target, 'target_unavailable', copy.main.ipc.folderOpenIpc.cannotOpenAFolderOn(TARGET_NAMES[target]))
   const link = sshRemoteFolderUrl(target, destination, remotePath)
-  if (!link.ok) return { ok: false, target, reason: 'path_unavailable', message: link.message }
+  if (!link.ok) return refused(target, 'path_unavailable', link.message)
   if (!(await deps.resolveLauncher(target)))
-    return {
-      ok: false,
-      target,
-      reason: 'target_unavailable',
-      message: copy.main.ipc.folderOpenIpc.isNotInstalled(TARGET_NAMES[target]),
-    }
+    return refused(target, 'target_unavailable', copy.main.ipc.folderOpenIpc.isNotInstalled(TARGET_NAMES[target]))
   try {
     await deps.openExternal(link.url)
     return { ok: true, target }
   } catch (error) {
-    return { ok: false, target, reason: 'launch_failed', message: errorMessage(error) }
+    return refused(target, 'launch_failed', errorMessage(error))
   }
 }
 

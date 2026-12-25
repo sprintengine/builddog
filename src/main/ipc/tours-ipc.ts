@@ -41,34 +41,26 @@ export function registerToursIpc(ipcMain: IpcMain, service: TourService): void {
     const parsed = playbackOf(playback)
     if (ws && tour && parsed) await service.reportPlayback(ws, tour, parsed)
   })
-  ipcMain.handle(
-    'tours:ask',
-    async (_event, workspaceId: unknown, tourId: unknown, stepId: unknown, question: unknown) => {
-      const ws = str(workspaceId)
-      const tour = str(tourId)
-      const step = str(stepId)
-      const text = str(question, 8_000)
-      if (!ws || !tour || !step || !text) return { ok: false, message: copy.main.ipc.toursIpc.nothingToAsk }
-      return service.ask(ws, tour, step, text)
-    },
-  )
+  const onAsk = (channel: string, ask: (...asked: Parameters<TourService['ask']>) => unknown): void =>
+    ipcMain.handle(
+      channel,
+      async (_event, workspaceId: unknown, tourId: unknown, stepId: unknown, question: unknown) => {
+        const ws = str(workspaceId)
+        const tour = str(tourId)
+        const step = str(stepId)
+        const text = str(question, 8_000)
+        if (!ws || !tour || !step || !text) return { ok: false, message: copy.main.ipc.toursIpc.nothingToAsk }
+        return ask(ws, tour, step, text)
+      },
+    )
+  onAsk('tours:ask', (...asked) => service.ask(...asked))
+  onAsk('tours:ask-new-agent', (...asked) => service.askNewAgent(...asked))
   ipcMain.handle('tours:cancel-ask', async (_event, workspaceId: unknown, tourId: unknown, askId: unknown) => {
     const ws = str(workspaceId)
     const tour = str(tourId)
     const ask = str(askId)
     if (ws && tour && ask) await service.cancelAsk(ws, tour, ask)
   })
-  ipcMain.handle(
-    'tours:ask-new-agent',
-    async (_event, workspaceId: unknown, tourId: unknown, stepId: unknown, question: unknown) => {
-      const ws = str(workspaceId)
-      const tour = str(tourId)
-      const step = str(stepId)
-      const text = str(question, 8_000)
-      if (!ws || !tour || !step || !text) return { ok: false, message: copy.main.ipc.toursIpc.nothingToAsk }
-      return service.askNewAgent(ws, tour, step, text)
-    },
-  )
   ipcMain.on('tours:reveal-ack', (_event, requestId: unknown) => {
     const id = str(requestId)
     if (id) service.acknowledgeReveal(id)

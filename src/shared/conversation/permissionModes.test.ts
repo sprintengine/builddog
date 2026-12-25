@@ -60,6 +60,11 @@ test('auto answers reads and edits inside the workspace', () => {
   assert.equal(permissionModeAllows('auto', edit({ file_path: 'a.ts', edits: [{ old_string: 'a' }] }), root), true)
 })
 
+test('auto answers a search that names no place in a Windows workspace', () => {
+  const grep: PermissionModeRequest = { action: 'Grep', toolKind: 'search', input: { pattern: 'x' } }
+  assert.equal(permissionModeAllows('auto', grep, 'C:\\Users\\dev\\app'), true)
+})
+
 test('auto answers MCP tools, but never the gateway tools that start an agent', () => {
   assert.equal(permissionModeAllows('auto', { action: 'mcp__github__create_pr', toolKind: 'mcp' }, root), true)
   assert.equal(permissionModeAllows('auto', { action: 'mcp__builddog__agent_launch', toolKind: 'mcp' }, root), false)

@@ -6,14 +6,17 @@ import { spawn } from 'node:child_process'
 import {
   existsSync,
   lstatSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   statSync,
   writeFileSync,
   mkdirSync,
 } from 'node:fs'
 import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -21,8 +24,6 @@ import { parse } from 'es-module-lexer/js'
 
 import type { PanelCheck, PanelCheckAnswer } from './check-panel.js'
 import { CliError } from './cli-output.js'
-import { parseLanguageConfiguration, parseTextMateGrammar } from './content-syntaxes.js'
-import { parseThemeFile } from './content-themes.js'
 import {
   DOOR_RAIL_ICON_MAX_BYTES,
   EXTENSION_MANIFEST_FILENAME,
@@ -34,7 +35,8 @@ import {
   railIconProblem,
   type ExtensionManifest,
 } from './extension-manifest.js'
-import { surfaceHostCallIssues, workerHostCallIssues } from './host-calls.js'
+import { contentFileIssues, declaredExtensionFiles } from './extension-files.js'
+import { surfaceHostCallIssues, workerHostCallIssues, type HostCallIssue } from './host-calls.js'
 import { computeModuleFileDigestsSync, isDevelopmentSkippedPath } from './module-files.js'
 import { IMPORTS_SURFACES_PATTERN } from './sdk-package.js'
 import { extensionContentFingerprint } from './signing.js'
@@ -54,35 +56,6 @@ const HERE = (() => {
     return process.cwd()
   }
 })()
-
-/** Every file extension.json names, with where it names it. */
-export function declaredExtensionFiles(manifest: ExtensionManifest): Array<{ path: string; file: string }> {
-  const files: Array<{ path: string; file: string }> = []
-  if (manifest.main) files.push({ path: 'main', file: manifest.main })
-  for (const point of EXTENSION_SURFACE_POINTS)
-    manifest.contributes[point].forEach((surface, index) => {
-      // A surface panel has no entry: its worker draws it.
-      if (surface.entry !== undefined) files.push({ path: `contributes.${point}[${index}].entry`, file: surface.entry })
-    })
-  manifest.contributes.hiddenPages.forEach((page, index) =>
-    files.push({ path: `contributes.hiddenPages[${index}].entry`, file: page.entry }),
-  )
-  manifest.contributes.syntaxes.forEach((syntax, index) => {
-    files.push({ path: `contributes.syntaxes[${index}].path`, file: syntax.path })
-    if (syntax.configuration)
-      files.push({ path: `contributes.syntaxes[${index}].configuration`, file: syntax.configuration })
-  })
-  manifest.contributes.themes.forEach((theme, index) =>
-    files.push({ path: `contributes.themes[${index}].path`, file: theme.path }),
-  )
-  manifest.contributes.doors.forEach((door, index) => {
-    if (door.railIcon) files.push({ path: `contributes.doors[${index}].railIcon`, file: door.railIcon })
-  })
-  if (manifest.icon) files.push({ path: 'icon', file: manifest.icon })
-  if (manifest.cover) files.push({ path: 'cover', file: manifest.cover })
-  manifest.screenshots?.forEach((file, index) => files.push({ path: `screenshots[${index}]`, file }))
-  return files
-}
 
 /** A file of the folder as Studio reads a development folder's, or null. */
 function reader(root: string): (path: string) => string | null {
@@ -110,68 +83,49 @@ export type SurfaceCheck = {
 
 /**
  * Each surface's module graph as Studio builds it, and whether its entry has
- * what Studio runs: `mount` for a frame that draws itself.
+ * what Studio runs: `mount`, for a frame that draws itself and for a hidden page.
  */
-export function checkSurfaces(root: string, manifest: ExtensionManifest): SurfaceCheck[] {
+function checkSurfaces(root: string, manifest: ExtensionManifest): SurfaceCheck[] {
   const read = reader(root)
   const checks: SurfaceCheck[] = []
-  for (const point of EXTENSION_SURFACE_POINTS) {
-    for (const surface of manifest.contributes[point]) {
-      // A surface panel has no module to build: `check` runs its worker's layout instead.
-      if (surface.entry === undefined) continue
-      const graph = buildSurfaceModules(surface.entry, read)
-      const base = { point, id: surface.id, entry: surface.entry }
-      if (!graph.ok) {
-        checks.push({ ...base, ok: false, problem: formatSourceProblem(graph.problem) })
-        continue
-      }
-      const own = graph.modules
-      const entry = own.at(-1)!
-      let exported: string[] = []
-      try {
-        exported = parse(entry.code)[1].map((each) => (each as { name?: string }).name ?? '')
-      } catch {
-        exported = []
-      }
-      // The host calls its files write out, against what Studio offers this extension.
-      const hostCalls = own.flatMap((module) =>
-        surfaceHostCallIssues(module.path, read(module.path) ?? '', point, manifest),
-      )
-      const problems = [
-        ...(exported.includes('mount') ? [] : [`${surface.entry} must export mount(root, studio).`]),
-        ...hostCalls.map((issue) => formatSourceProblem(issue)),
-      ]
-      const counted = { modules: own.length }
-      checks.push(
-        problems.length === 0
-          ? { ...base, ok: true, ...counted }
-          : { ...base, ok: false, ...counted, problem: problems.join('; ') },
-      )
-    }
-  }
-  // A hidden page's entry is built as a frame's is, and needs `mount` too;
-  // its `studio` only serves, so it has no host calls to check.
-  for (const page of manifest.contributes.hiddenPages) {
-    const graph = buildSurfaceModules(page.entry, read)
-    const base = { point: 'hiddenPages', id: page.id, entry: page.entry }
+  const check = (point: string, id: string, entry: string, hostCallIssues: (path: string) => HostCallIssue[]) => {
+    const graph = buildSurfaceModules(entry, read)
     if (!graph.ok) {
-      checks.push({ ...base, ok: false, problem: formatSourceProblem(graph.problem) })
-      continue
+      checks.push({ point, id, entry, ok: false, problem: formatSourceProblem(graph.problem) })
+      return
     }
-    let exported: string[] = []
-    try {
-      exported = parse(graph.modules.at(-1)!.code)[1].map((each) => (each as { name?: string }).name ?? '')
-    } catch {
-      exported = []
-    }
-    const counted = { modules: graph.modules.length }
-    checks.push(
-      exported.includes('mount')
-        ? { ...base, ok: true, ...counted }
-        : { ...base, ok: false, ...counted, problem: `${page.entry} must export mount(root, studio).` },
-    )
+    const problems = [
+      ...(exportsMount(graph.modules.at(-1)!.code) ? [] : [`${entry} must export mount(root, studio).`]),
+      ...graph.modules.flatMap((module) => hostCallIssues(module.path).map(formatSourceProblem)),
+    ]
+    checks.push({
+      point,
+      id,
+      entry,
+      ok: problems.length === 0,
+      modules: graph.modules.length,
+      ...(problems.length === 0 ? {} : { problem: problems.join('; ') }),
+    })
   }
+  for (const point of EXTENSION_SURFACE_POINTS)
+    for (const surface of manifest.contributes[point])
+      // A surface panel has no module to build: `check` runs its worker's layout instead.
+      if (surface.entry !== undefined)
+        // The host calls its files write out, against what Studio offers this extension.
+        check(point, surface.id, surface.entry, (path) =>
+          surfaceHostCallIssues(path, read(path) ?? '', point, manifest),
+        )
+  // A hidden page's `studio` only serves, so it has no host calls to check.
+  for (const page of manifest.contributes.hiddenPages) check('hiddenPages', page.id, page.entry, () => [])
   return checks
+}
+
+function exportsMount(code: string): boolean {
+  try {
+    return parse(code)[1].some((each) => (each as { name?: string }).name === 'mount')
+  } catch {
+    return false
+  }
 }
 
 export type ValidatedExtension = {
@@ -222,43 +176,14 @@ export function validateExtensionFolder(dir: string): ValidatedExtension {
   }
   if (manifest.main && !WORKER_EXTENSIONS.some((extension) => manifest.main!.toLowerCase().endsWith(extension)))
     issues.push({ path: 'main', message: `a worker's main is ${WORKER_EXTENSIONS.join(', ')}.` })
-  const workerSource = manifest.main ? reader(root)(manifest.main) : null
+  const read = reader(root)
+  const workerSource = manifest.main ? read(manifest.main) : null
   if (manifest.main && workerSource !== null)
     for (const issue of workerHostCallIssues(manifest.main, workerSource, manifest))
       issues.push({ path: 'main', message: formatSourceProblem(issue) })
   // The skill folders and agent context files it hands agents, checked as Studio checks them when it loads it.
   issues.push(...skillFolderIssues(manifest, root), ...agentContextFileIssues(manifest, root))
-  manifest.contributes.syntaxes.forEach((syntax, index) => {
-    const read = reader(root)
-    const grammar = read(syntax.path)
-    if (grammar !== null) {
-      const checked = parseTextMateGrammar(grammar, syntax.scopeName)
-      if (!checked.ok)
-        for (const issue of checked.issues)
-          issues.push({ path: `contributes.syntaxes[${index}].path`, message: `${syntax.path}: ${issue.message}` })
-    }
-    const configuration = syntax.configuration ? read(syntax.configuration) : null
-    if (configuration !== null) {
-      const checked = parseLanguageConfiguration(configuration)
-      if (!checked.ok)
-        for (const issue of checked.issues)
-          issues.push({
-            path: `contributes.syntaxes[${index}].configuration`,
-            message: `${syntax.configuration}: ${issue.message}`,
-          })
-    }
-  })
-  manifest.contributes.themes.forEach((theme, index) => {
-    const text = reader(root)(theme.path)
-    if (text === null) return
-    const checked = parseThemeFile(text)
-    if (!checked.ok)
-      for (const issue of checked.issues)
-        issues.push({
-          path: `contributes.themes[${index}].path`,
-          message: `${theme.path}${issue.path ? ` (${issue.path})` : ''}: ${issue.message}`,
-        })
-  })
+  issues.push(...contentFileIssues(manifest, read))
   // A door's rail glyph, held to the size and kind that Studio serves.
   manifest.contributes.doors.forEach((door, index) => {
     if (!door.railIcon) return
@@ -274,7 +199,7 @@ export function validateExtensionFolder(dir: string): ValidatedExtension {
       issues.push({ path, message: `${door.railIcon} is larger than ${DOOR_RAIL_ICON_MAX_BYTES / 1024} KiB.` })
       return
     }
-    const text = reader(root)(door.railIcon)
+    const text = read(door.railIcon)
     const problem = text === null ? null : railIconProblem(text)
     if (problem) issues.push({ path, message: `${door.railIcon} ${problem}` })
   })
@@ -517,38 +442,55 @@ export type WorkerCheck =
   | { ok: true; methods: unknown[]; tools: string[]; hooks: string[]; logs: string[] }
   | { ok: false; error: string; logs: string[] }
 
-/** Activate the worker against the SDK's fake host in a child process, and say what it registered or where it failed. */
-export function checkWorker(validated: ValidatedExtension): Promise<WorkerCheck | null> {
-  const main = validated.manifest.main
-  if (!main) return Promise.resolve(null)
+/**
+ * Run one of check's children, which prints its answer as one JSON line, or
+ * say why it gave none. Its temporary files, such as the fake host's data
+ * folder, go into a folder that is removed once it has ended.
+ */
+function runCheckChild<T>(
+  validated: ValidatedExtension,
+  script: string,
+  args: string[],
+  seconds: number,
+  late: string,
+): Promise<{ answer: T } | { error: string }> {
+  const temporary = mkdtempSync(join(tmpdir(), 'builddog-check-'))
   return new Promise((settle) => {
-    const child = spawn(
-      process.execPath,
-      [join(HERE, 'check-worker.js'), validated.root, main, join(validated.root, EXTENSION_MANIFEST_FILENAME)],
-      { cwd: validated.root, stdio: ['ignore', 'pipe', 'pipe'] },
-    )
+    const child = spawn(process.execPath, [join(HERE, script), validated.root, ...args], {
+      cwd: validated.root,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, TMPDIR: temporary, TEMP: temporary, TMP: temporary },
+    })
     let out = ''
     let err = ''
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => (out += chunk))
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => (err += chunk))
-    const timer = setTimeout(() => child.kill(), 15_000)
+    const timer = setTimeout(() => child.kill(), seconds * 1000)
     child.on('close', () => {
       clearTimeout(timer)
-      const line = out.trim().split('\n').at(-1) ?? ''
+      rmSync(temporary, { recursive: true, force: true })
       try {
-        settle(JSON.parse(line) as WorkerCheck)
+        settle({ answer: JSON.parse(out.trim().split('\n').at(-1) ?? '') as T })
       } catch {
-        settle({
-          ok: false,
-          error: (err.trim() || 'The worker did not finish activating within 15 seconds.')
-            .split('\n')
-            .slice(0, 6)
-            .join('\n'),
-          logs: [],
-        })
+        const error = err.trim() || `${late} within ${seconds} seconds.`
+        settle({ error: error.split('\n').slice(0, 6).join('\n') })
       }
     })
   })
+}
+
+/** Activate the worker against the SDK's fake host in a child process, and say what it registered or where it failed. */
+async function checkWorker(validated: ValidatedExtension): Promise<WorkerCheck | null> {
+  const main = validated.manifest.main
+  if (!main) return null
+  const run = await runCheckChild<WorkerCheck>(
+    validated,
+    'check-worker.js',
+    [main, join(validated.root, EXTENSION_MANIFEST_FILENAME)],
+    15,
+    'The worker did not finish activating',
+  )
+  return 'answer' in run ? run.answer : { ok: false, error: run.error, logs: [] }
 }
 
 /** What `check` says of the surface panels: each scenario's drawing, and the issues that fail it. */
@@ -565,56 +507,40 @@ export type PanelsCheck = {
  * wrong. A layout that the catalogue refuses, a model over its limits and a
  * message that the reader refuses fail the check.
  */
-export function checkPanels(validated: ValidatedExtension): Promise<PanelsCheck | null> {
+async function checkPanels(validated: ValidatedExtension): Promise<PanelsCheck | null> {
   // A surface panel or door is opened in the headless viewer, on the worker that defines it.
   const entry = validated.manifest.main ?? ''
-  const panels = [
-    ...validated.manifest.contributes.panels
-      .filter((panel) => panel.ui === 'surface')
-      .map((panel) => ({ point: 'panels' as const, id: panel.id, entry })),
-    ...validated.manifest.contributes.doors
-      .filter((door) => door.ui === 'surface')
-      .map((door) => ({ point: 'doors' as const, id: door.id, entry })),
-  ]
-  if (panels.length === 0) return Promise.resolve(null)
-  return new Promise((settle) => {
-    const child = spawn(
-      process.execPath,
-      [
-        join(HERE, 'check-panel.js'),
-        validated.root,
-        join(validated.root, EXTENSION_MANIFEST_FILENAME),
-        JSON.stringify(panels),
-      ],
-      { cwd: validated.root, stdio: ['ignore', 'pipe', 'pipe'] },
-    )
-    let out = ''
-    let err = ''
-    child.stdout.setEncoding('utf8').on('data', (chunk: string) => (out += chunk))
-    child.stderr.setEncoding('utf8').on('data', (chunk: string) => (err += chunk))
-    const timer = setTimeout(() => child.kill(), 30_000)
-    child.on('close', () => {
-      clearTimeout(timer)
-      const line = out.trim().split('\n').at(-1) ?? ''
-      try {
-        const answer = JSON.parse(line) as PanelCheckAnswer
-        const ok = answer.panels.every(
-          (panel) => panel.problem === undefined && panel.results.every((result) => result.errors.length === 0),
-        )
-        settle({ ok, ...answer })
-      } catch {
-        const message = (err.trim() || 'The panels did not finish rendering within 30 seconds.')
-          .split('\n')
-          .slice(0, 6)
-          .join('\n')
-        settle({
-          ok: false,
-          panels: panels.map((panel) => ({ ...panel, problem: message, results: [] })),
-          logs: [],
-        })
-      }
-    })
-  })
+  const panels = (['panels', 'doors'] as const).flatMap((point) =>
+    validated.manifest.contributes[point]
+      .filter((surface) => surface.ui === 'surface')
+      .map((surface) => ({ point, id: surface.id, entry })),
+  )
+  if (panels.length === 0) return null
+  const run = await runCheckChild<PanelCheckAnswer>(
+    validated,
+    'check-panel.js',
+    [join(validated.root, EXTENSION_MANIFEST_FILENAME), JSON.stringify(panels)],
+    30,
+    'The panels did not finish rendering',
+  )
+  if ('error' in run)
+    return { ok: false, panels: panels.map((panel) => ({ ...panel, problem: run.error, results: [] })), logs: [] }
+  const ok = run.answer.panels.every(
+    (panel) => panel.problem === undefined && panel.results.every((result) => result.errors.length === 0),
+  )
+  return { ok, ...run.answer }
+}
+
+/** What `check` finds beyond what `validateExtensionFolder` refuses: how its worker and its surface panels run. */
+export async function checkExtension(validated: ValidatedExtension) {
+  const worker = await checkWorker(validated)
+  const panels = await checkPanels(validated)
+  return {
+    ok: (worker?.ok ?? true) && (panels?.ok ?? true),
+    worker,
+    surfaces: validated.surfaces,
+    ...(panels ? { panels } : {}),
+  }
 }
 
 const CONTRIBUTION_NOUNS: Record<string, string> = {

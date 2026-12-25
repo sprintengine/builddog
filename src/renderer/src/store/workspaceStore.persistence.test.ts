@@ -29,6 +29,8 @@ test('workspaceStore.persistence', async () => {
     state: {
       appSettings?: unknown
       sidebarCollapsed?: boolean
+      sidebarWidth?: number
+      diffOpensInWindow?: boolean
     }
     version: number
   }
@@ -486,9 +488,12 @@ test('workspaceStore.persistence', async () => {
         recentWorkspaceFolders: ['/Users/example/recovered'],
       },
       sidebarCollapsed: true,
+      sidebarWidth: 333,
+      diffOpensInWindow: !useWorkspaceStore.getState().diffOpensInWindow,
     },
     version: 46,
   } satisfies SettingsRecord)
+  const diffOpenedInWindow = useWorkspaceStore.getState().diffOpensInWindow
   backupReadResponse = {
     ok: true,
     payload: {
@@ -523,6 +528,10 @@ test('workspaceStore.persistence', async () => {
   assert.deepEqual(recoveredState.appSettings.projectKnowledgeRoots, {})
   assert.deepEqual(recoveredState.appSettings.recentWorkspaceFolders, ['/Users/example/recovered'])
   assert.equal(recoveredState.sidebarCollapsed, true, 'recovery restores sidebarCollapsed')
+  // Every stored setting comes back, or the next change would write this
+  // window's defaults over the ones just recovered.
+  assert.equal(recoveredState.sidebarWidth, 333)
+  assert.equal(recoveredState.diffOpensInWindow, !diffOpenedInWindow)
   assert.equal(stored['builddog-app-settings'], backupSettings, 'the settings key is written back')
   assert.equal(diagnosticLog.length, 1)
   assert.equal((diagnosticLog[0].payload as { storageSource: string }).storageSource, 'backup')

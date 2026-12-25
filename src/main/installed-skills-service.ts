@@ -26,6 +26,7 @@ import {
 import { isWslDriveMountPath, wslToWindowsPath } from '../shared/host-paths'
 import type { WslHome } from './wsl-home'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 /** `plugin` is the name of the CLI plugin that brings the folder, which picks its skills' artwork. */
 type Root = { path: string; scope: InstalledSkill['scope']; origin: string; managed?: boolean; plugin?: string }
@@ -47,7 +48,6 @@ type Options = {
   probeWsl?: (distro?: string | null) => Promise<WslHome | null>
 }
 
-const message = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 const missing = (error: unknown): boolean => (error as NodeJS.ErrnoException).code === 'ENOENT'
 
 /**
@@ -117,7 +117,6 @@ export function claudeReceiptRoots(
   return roots
 }
 
-/** Discovery is independent of the catalogue and never installs anything. */
 /**
  * The artwork a skill in `path` wears: a skill a CLI plugin brings, by the
  * plugin's name; a copy the app installed, by the source and path its marker
@@ -232,7 +231,7 @@ export function createInstalledSkillsService(options: Options) {
             add(join(folder, directory, name, 'skills'), scope, copy.main.installedSkillsService.plugin(name), true)
           }
         } catch (error) {
-          if (!missing(error)) diagnostics.push(`${folder}: ${message(error)}`)
+          if (!missing(error)) diagnostics.push(`${folder}: ${errorMessage(error)}`)
         }
       }
     }
@@ -246,7 +245,7 @@ export function createInstalledSkillsService(options: Options) {
               add(hostPath(path), 'global', copy.main.installedSkillsService.configuredSkillsFolder)
           }
       } catch (error) {
-        if (!missing(error)) diagnostics.push(`${cliHome}/config.toml: ${message(error)}`)
+        if (!missing(error)) diagnostics.push(`${cliHome}/config.toml: ${errorMessage(error)}`)
       }
     }
     if (harness === 'codex') {
@@ -287,15 +286,15 @@ export function createInstalledSkillsService(options: Options) {
                       name,
                     )
                 } catch (error) {
-                  if (!missing(error)) diagnostics.push(`${installed}: ${message(error)}`)
+                  if (!missing(error)) diagnostics.push(`${installed}: ${errorMessage(error)}`)
                 }
               }
             } catch (error) {
-              if (!missing(error)) diagnostics.push(`${cache}: ${message(error)}`)
+              if (!missing(error)) diagnostics.push(`${cache}: ${errorMessage(error)}`)
             }
           }
         } catch (error) {
-          if (!missing(error)) diagnostics.push(`${config}: ${message(error)}`)
+          if (!missing(error)) diagnostics.push(`${config}: ${errorMessage(error)}`)
         }
       }
     }
@@ -306,19 +305,20 @@ export function createInstalledSkillsService(options: Options) {
         add(root.path, root.scope, root.origin, true, root.plugin)
     } catch (error) {
       if (!missing(error))
-        diagnostics.push(copy.main.installedSkillsService.cannotReadPluginInstallations(message(error)))
+        diagnostics.push(copy.main.installedSkillsService.cannotReadPluginInstallations(errorMessage(error)))
     }
     return roots
   }
 
-  async function fingerprint(path: string): Promise<string> {
+  async function fingerprint(path: string): Promise<{ stamp: string; content: Buffer; linked: boolean }> {
     const entry = await lstat(path)
     const content = await readFile(join(path, 'SKILL.md'))
-    return createHash('sha256')
+    const stamp = createHash('sha256')
       .update(`${entry.dev}:${entry.ino}:${entry.mtimeMs}:`)
       .update(await realpath(path))
       .update(content)
       .digest('hex')
+    return { stamp, content, linked: entry.isSymbolicLink() }
   }
 
   async function list(input: InstalledSkillsInput): Promise<InstalledSkillsResult> {
@@ -339,10 +339,14 @@ export function createInstalledSkillsService(options: Options) {
       await Promise.all(
         roots.map(async (root) => {
           let entries: string[]
+          let removable: boolean
           try {
             entries = await readdir(root.path)
+            // A symlinked parent is shared storage. Removing its child would
+            // mutate the shared target; only a leaf symlink is safe to unlink.
+            removable = !root.managed && (await realpath(root.path)) === root.path
           } catch (error) {
-            if (!missing(error)) diagnostics.push(`${root.path}: ${message(error)}`)
+            if (!missing(error)) diagnostics.push(`${root.path}: ${errorMessage(error)}`)
             return
           }
           for (const name of entries.sort()) {
@@ -350,17 +354,11 @@ export function createInstalledSkillsService(options: Options) {
             const path = join(root.path, name)
             try {
               if (!(await stat(path)).isDirectory()) continue
-              const text = await readFile(join(path, 'SKILL.md'), 'utf8')
-              const metadata = parseSkillFrontmatter(text)
-              const entry = await lstat(path)
-              const stamp = await fingerprint(path)
+              const { stamp, content, linked } = await fingerprint(path)
+              const metadata = parseSkillFrontmatter(content.toString('utf8'))
               const id = createHash('sha256')
                 .update(`${contextKey(input)}:${path}:${stamp}`)
                 .digest('hex')
-              // A symlinked parent is shared storage. Removing its child would
-              // mutate the shared target; only a leaf symlink is safe to unlink.
-              const sharedParent = (await realpath(dirname(path))) !== resolve(dirname(path))
-              const removable = !root.managed && !sharedParent
               const pluginArtwork = await skillArtworkAt(path, root.plugin, artwork)
               skills.push({
                 id,
@@ -369,7 +367,7 @@ export function createInstalledSkillsService(options: Options) {
                 path,
                 scope: root.scope,
                 origin: root.origin,
-                linked: entry.isSymbolicLink(),
+                linked,
                 removable,
                 ...(pluginArtwork ? { pluginArtwork } : {}),
                 ...(!removable
@@ -383,7 +381,7 @@ export function createInstalledSkillsService(options: Options) {
               observed.set(id, { path, fingerprint: stamp, context: contextKey(input) })
               if (observed.size > 10000) observed.delete(observed.keys().next().value!)
             } catch (error) {
-              if (!missing(error)) diagnostics.push(`${path}: ${message(error)}`)
+              if (!missing(error)) diagnostics.push(`${path}: ${errorMessage(error)}`)
             }
           }
         }),
@@ -396,7 +394,7 @@ export function createInstalledSkillsService(options: Options) {
         diagnostics,
       }
     } catch (error) {
-      return { ok: false, message: message(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   }
 
@@ -408,7 +406,7 @@ export function createInstalledSkillsService(options: Options) {
       const current = await list(input)
       if (!current.ok) return current
       const skill = current.skills.find((row) => row.id === input.installationId)
-      if (!skill || (await fingerprint(seen.path)) !== seen.fingerprint)
+      if (!skill || (await fingerprint(seen.path)).stamp !== seen.fingerprint)
         return { ok: false, message: copy.main.installedSkillsService.thisInstallationChangedRefreshAnd }
       if (!skill.removable)
         return { ok: false, message: skill.removalNote || copy.main.installedSkillsService.thisSkillIsManaged }
@@ -416,7 +414,7 @@ export function createInstalledSkillsService(options: Options) {
       observed.delete(input.installationId)
       return { ok: true }
     } catch (error) {
-      return { ok: false, message: message(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   }
   return { list, remove }

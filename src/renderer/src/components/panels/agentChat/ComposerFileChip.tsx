@@ -17,6 +17,7 @@ import { AttachmentFileCard } from '../../ui/AttachmentChip'
 import { ContextMenu, MenuItem } from '../../ui/ContextMenu'
 import { FileTypeGlyph, FolderGlyph } from '../../ui/FileTypeGlyph'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 
 // What main said about each path, kept for the window's life so a card that
 // re-mounts (every chat switch, the transcript's virtual list) draws at once
@@ -91,7 +92,7 @@ async function revealAttachedFile(path: string): Promise<void> {
     showToast({
       tone: 'error',
       title: copy.panels.agentChat.composerFileChip.couldNotShow(attachedFileName(path)),
-      description: error instanceof Error ? error.message : String(error),
+      description: errorMessage(error),
     })
   }
 }
@@ -102,7 +103,7 @@ async function openAttachedFile(path: string): Promise<void> {
   try {
     await window.api.openAttachedFile(path)
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorMessage(error)
     showToast({
       tone: 'error',
       title: copy.panels.agentChat.composerFileChip.couldNotOpen(attachedFileName(path)),

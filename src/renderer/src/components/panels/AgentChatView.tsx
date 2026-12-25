@@ -45,7 +45,11 @@ import { useWorkspaceStore } from '../../store/workspaceStore'
 import { workspaceSyncClient } from '../../store/workspaceSyncClient'
 import { ScheduleGlyph } from '../AppIcons'
 import { copySelectionAsMarkdown } from '../../utils/selectionToMarkdown'
-import { getEffectiveKeybindings, platformKeybindingsFromApiPlatform } from '../../commands/effectiveKeybindings'
+import {
+  getEffectiveKeybindingLabel,
+  getEffectiveKeybindings,
+  platformKeybindingsFromApiPlatform,
+} from '../../commands/effectiveKeybindings'
 import { keydownMatchesKeybindings } from '../../commands/commandDispatcher'
 import { runAppCommand } from '../../commands/appCommandRunner'
 import { showToast } from '../../store/toastStore'
@@ -271,9 +275,9 @@ import { pasteIntoComposer } from '../../utils/clipboardPasteBridge'
 const SEND_AND_NEW_COMMAND = 'chat.sendAndNew'
 const EDIT_LAST_QUEUED_COMMAND = 'chat.queued.editLast'
 
-/** System Settings on Privacy & Security › Files and Folders; says so when it would not open. */
 const selectionOf = ({ selectionStart, selectionEnd }: ComposerFieldHandle) => ({ selectionStart, selectionEnd })
 
+/** System Settings on Privacy & Security › Files and Folders; says so when it would not open. */
 function openMacosPrivacySettings(): void {
   void window.api
     .openExternal(MACOS_FILES_AND_FOLDERS_SETTINGS_URL)
@@ -289,10 +293,11 @@ function openMacosPrivacySettings(): void {
       showToast({
         tone: 'error',
         title: appCopy.panels.agentChatView.systemSettingsDidNotOpen,
-        description: error instanceof Error ? error.message : String(error),
+        description: errorMessage(error),
       }),
     )
 }
+import { errorMessage } from '../../../../shared/errors'
 import { settleDisclosureResize, useStickToBottom } from './agentChat/useStickToBottom'
 import {
   END_FOLLOW_TRIGGERS,
@@ -423,13 +428,13 @@ import {
   composerSendAction,
   draftAfterRetried,
   isConversationBusy,
+  metadataAhead,
   moveQueuedTurn,
   QUEUED_BUSY_RETRIES,
   queueComposerDraft,
   queuedBusyRetryDelay,
   queuedDropNotice,
   restoreRefusedText,
-  stopDisabledForPending,
   type PendingAction,
   type QueuedTurn,
 } from './agentChat/composerQueue'
@@ -1051,11 +1056,7 @@ function ConversationChatBodyAt({
     }
     const [turn] = left
     setDraft((current) => [turn.text, current].filter(Boolean).join('\n'))
-    setDraftMetadata((current) => ({
-      skillIds: [...new Set([...turn.skillIds, ...current.skillIds])],
-      mentions: [...turn.mentions, ...current.mentions],
-      files: [...new Set([...turn.files, ...current.files])],
-    }))
+    setDraftMetadata((current) => metadataAhead(turn, current))
     if (turn.attachments.length > 0)
       setAttachments((current) => [...turn.attachments, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN))
     showToast({
@@ -1224,7 +1225,7 @@ function ConversationChatBodyAt({
         if (!cancelled)
           setReadiness({
             kind: 'error',
-            message: err instanceof Error ? err.message : appCopy.panels.agentChatView.providerCheckFailed,
+            message: errorMessage(err, appCopy.panels.agentChatView.providerCheckFailed),
           })
       }
     })()
@@ -1559,13 +1560,24 @@ function ConversationChatBodyAt({
   // latest" pill appears once they scroll up. Keyed on events.length so token
   // appends (which don't change the row count) also keep the view pinned.
   const { atBottom, atBottomRef, setAtBottom, observeScroll } = useStickToBottom(scrollMemoryRef.current?.atEnd ?? true)
+  const pauseFollowing = useCallback(() => {
+    atBottomRef.current = false
+    setAtBottom(false)
+  }, [atBottomRef, setAtBottom])
+  const goToEnd = useCallback(
+    (animated: boolean) => {
+      void listRef.current?.scrollToEnd({ animated })
+      atBottomRef.current = true
+      setAtBottom(true)
+    },
+    [atBottomRef, setAtBottom],
+  )
   const loadEarlier = useCallback((): Promise<void> => {
     // Let the list preserve its visible row when a page is prepended, even if
     // the currently loaded page is short enough to also count as at the end.
-    atBottomRef.current = false
-    setAtBottom(false)
+    pauseFollowing()
     return fetchEarlier()
-  }, [fetchEarlier, atBottomRef, setAtBottom])
+  }, [fetchEarlier, pauseFollowing])
   const stackScope = useSubagentStackScope()
   const { flashRowId, clearFlash, searching, jumpToRow } = useConversationSearchJump({
     workspaceId,
@@ -1575,10 +1587,7 @@ function ConversationChatBodyAt({
     hasMore,
     loadingEarlier,
     loadEarlier,
-    pauseFollowing: () => {
-      atBottomRef.current = false
-      setAtBottom(false)
-    },
+    pauseFollowing,
     scrollToRow: (index) => {
       // Tail padding is only needed for a newly sent prompt. Applying it to a
       // historical row pins every following row for measurement in the list.
@@ -1590,11 +1599,7 @@ function ConversationChatBodyAt({
       caughtUp,
       catchUp,
       following: () => atBottomRef.current,
-      resumeFollowing: () => {
-        void listRef.current?.scrollToEnd({ animated: false })
-        atBottomRef.current = true
-        setAtBottom(true)
-      },
+      resumeFollowing: () => goToEnd(false),
       uncover: () => {
         if (stackScope && readSubagentViews(stackScope.workspaceId, stackScope.rootAgentId).length > 0)
           popSubagentViewsTo(stackScope.workspaceId, stackScope.rootAgentId, 0)
@@ -1637,11 +1642,7 @@ function ConversationChatBodyAt({
     scrollRoot: () => transcriptRef.current,
     // The remembered row is gone: open where a conversation opens anyway, and
     // follow it from there.
-    fallbackToEnd: () => {
-      void listRef.current?.scrollToEnd({ animated: false })
-      atBottomRef.current = true
-      setAtBottom(true)
-    },
+    fallbackToEnd: () => goToEnd(false),
     restore: (index, offset) => {
       const list = listRef.current
       if (!list) return
@@ -1700,11 +1701,7 @@ function ConversationChatBodyAt({
     [readLogScroll],
   )
   useEffect(() => () => cancelAnimationFrame(scrollFrameRef.current), [])
-  const jumpToLatest = useCallback(() => {
-    void listRef.current?.scrollToEnd({ animated: !prefersReducedMotion() })
-    atBottomRef.current = true
-    setAtBottom(true)
-  }, [atBottomRef, setAtBottom])
+  const jumpToLatest = useCallback(() => goToEnd(!prefersReducedMotion()), [goToEnd])
   const preserveDisclosurePosition = useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
       const target = event.target instanceof Element ? event.target.closest('button[aria-expanded]') : null
@@ -1760,8 +1757,7 @@ function ConversationChatBodyAt({
     if (index < 0 && !caughtUp) return
     setLandedOpening(opening)
     if (index < 0) return
-    atBottomRef.current = false
-    setAtBottom(false)
+    pauseFollowing()
     setAnchoredUserId(null)
     // A list that mounted with this opening started at the divider; one
     // already mounted (a chat kept warm behind another) is moved there a
@@ -1772,7 +1768,7 @@ function ConversationChatBodyAt({
       if (openingRef.current !== opening) return
       void listRef.current?.scrollToIndex({ index, viewPosition: 0, animated: false })
     })
-  }, [opening, landedOpening, hydrated, caughtUp, seeksSeenReply, unreadRowIndex, searching, atBottomRef, setAtBottom])
+  }, [opening, landedOpening, hydrated, caughtUp, seeksSeenReply, unreadRowIndex, searching, pauseFollowing])
   // The page back the divider waits for, one at a time.
   useEffect(() => {
     if (!seeksSeenReply || searching || !caughtUp || loadingEarlier) return
@@ -1932,7 +1928,7 @@ function ConversationChatBodyAt({
     } catch (error) {
       return {
         ok: false,
-        message: error instanceof Error ? error.message : appCopy.panels.agentChatView.couldNotStartTheConversation,
+        message: errorMessage(error, appCopy.panels.agentChatView.couldNotStartTheConversation),
       }
     }
   }, [agentId, cliRuntimes, conversation, permissionMode, permissionPreset, workspaceId, workspaceRoot, transport])
@@ -2026,7 +2022,7 @@ function ConversationChatBodyAt({
         }
       } catch (err) {
         updateBinding(previous)
-        setActionError(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotChangeToolPermissions)
+        setActionError(errorMessage(err, appCopy.panels.agentChatView.couldNotChangeToolPermissions))
       } finally {
         setPermissionChanging(false)
       }
@@ -2078,7 +2074,6 @@ function ConversationChatBodyAt({
       // tells the agent where each is, the bubble draws them as cards, and
       // the text stays what the person typed.
       const files = attachedFilesOf(metadata.files)
-      const putBack = (current: string) => (restoreAhead ? restoreRefusedText(current, text) : current || text)
       if (
         (!text &&
           turnAttachments.length === 0 &&
@@ -2141,13 +2136,25 @@ function ConversationChatBodyAt({
       unlandedDraftSendsRef.current.set(localTurnId, draftSend)
       const activeSession = await ensureSession()
       const thisSend = { text, attachments: turnAttachments, metadata }
-      if (!activeSession) {
-        unlandedDraftSendsRef.current.delete(localTurnId)
-        finishDraftSend(draftSend, false)
-        // The turn never left: its bubble comes down with the text going back.
+      const takeDownBubble = () => {
         setUserTurns((current) => current.filter((turn) => turn.id !== localTurnId))
         setTurnRequestedAt(null)
         if (pendingUserScrollIdRef.current === `user:${localTurnId}`) pendingUserScrollIdRef.current = null
+      }
+      // The turn never left: its bubble comes down with what it held going back
+      // to the composer, its images unless new ones are staged there already.
+      const giveBack = () => {
+        takeDownBubble()
+        if (!fromDraft) {
+          setDraft((current) => (restoreAhead ? restoreRefusedText(current, text) : current || text))
+          setDraftMetadata((current) => metadataAhead(metadata, current))
+        }
+        if (turnAttachments.length) setAttachments((current) => (current.length ? current : turnAttachments))
+      }
+      if (!activeSession) {
+        unlandedDraftSendsRef.current.delete(localTurnId)
+        finishDraftSend(draftSend, false)
+        giveBack()
         // The session's own failure is already on the line; it is this send's.
         setActionError((current) => {
           const message = composerErrorMessage(current)
@@ -2156,19 +2163,6 @@ function ConversationChatBodyAt({
         sendInFlightRef.current = false
         setSendInFlight(false)
         setPending(null)
-        if (!fromDraft) {
-          setDraft(putBack)
-          setDraftMetadata((current) => ({
-            skillIds: [...new Set([...metadata.skillIds, ...current.skillIds])],
-            mentions: [...metadata.mentions, ...current.mentions],
-            files: [...new Set([...metadata.files, ...current.files])],
-          }))
-        }
-        // The turn never left, so hand the staged images back rather than make
-        // the user re-attach them — unless they already staged new ones.
-        if (turnAttachments.length > 0) {
-          setAttachments((current) => (current.length === 0 ? turnAttachments : current))
-        }
         return false
       }
       newChatAgentStarted(agentId, agentRef.current)
@@ -2207,43 +2201,21 @@ function ConversationChatBodyAt({
           result.code === 'busy' &&
           onBusy?.('retryAfterMs' in result ? result.retryAfterMs : undefined)
         ) {
-          setUserTurns((current) => current.filter((turn) => turn.id !== localTurnId))
-          setTurnRequestedAt(null)
-          if (pendingUserScrollIdRef.current === `user:${localTurnId}`) pendingUserScrollIdRef.current = null
+          takeDownBubble()
           return true
         }
         // A failed send keeps the mode and effort the user chose. Rolling them
         // back would quietly turn a plan-mode resend into one that can write.
         if (!result.ok) {
           setActionError({ message: result.message, retry: thisSend })
-          setUserTurns((current) => current.filter((turn) => turn.id !== localTurnId))
-          setTurnRequestedAt(null)
-          if (turnAttachments.length) setAttachments((current) => (current.length ? current : turnAttachments))
-          if (!fromDraft) {
-            setDraft(putBack)
-            setDraftMetadata((current) => ({
-              skillIds: [...new Set([...metadata.skillIds, ...current.skillIds])],
-              mentions: [...metadata.mentions, ...current.mentions],
-              files: [...new Set([...metadata.files, ...current.files])],
-            }))
-          }
+          giveBack()
         }
         return result.ok
       } catch (err) {
         finishDraftSend(draftSend, false)
-        setUserTurns((current) => current.filter((turn) => turn.id !== localTurnId))
-        setTurnRequestedAt(null)
-        if (!fromDraft) {
-          setDraft(putBack)
-          setDraftMetadata((current) => ({
-            skillIds: [...new Set([...metadata.skillIds, ...current.skillIds])],
-            mentions: [...metadata.mentions, ...current.mentions],
-            files: [...new Set([...metadata.files, ...current.files])],
-          }))
-        }
-        if (turnAttachments.length) setAttachments((current) => (current.length ? current : turnAttachments))
+        giveBack()
         setActionError({
-          message: err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotSendTheMessage,
+          message: errorMessage(err, appCopy.panels.agentChatView.couldNotSendTheMessage),
           retry: thisSend,
         })
         return false
@@ -2352,7 +2324,7 @@ function ConversationChatBodyAt({
         } catch (err) {
           return {
             ok: false,
-            message: err instanceof Error ? err.message : appCopy.panels.agentChatView.theMessageDidNotReach,
+            message: errorMessage(err, appCopy.panels.agentChatView.theMessageDidNotReach),
           }
         }
       })
@@ -2443,6 +2415,22 @@ function ConversationChatBodyAt({
   // Set further down, where what each needs is known.
   const openPermissionMenuRef = useRef<() => void>(() => undefined)
   const copyPullRequestNumberRef = useRef<() => void>(() => undefined)
+  const hasDraft =
+    draft.trim() !== '' ||
+    attachments.length > 0 ||
+    draftMetadata.mentions.length > 0 ||
+    draftMetadata.skillIds.length > 0 ||
+    draftMetadata.files.length > 0
+  // The draft as one message, out of the composer. The cap is the IPC
+  // boundary's; trimming to it is right, hiding the trim is not: the user must
+  // know which images did not make the queue.
+  const takeDraft = useCallback((): QueuedTurn => {
+    const { turn, dropped } = queueComposerDraft(draft.trim(), attachments, draftMetadata)
+    clearDraft()
+    setAttachments([])
+    setActionError(queuedDropNotice(dropped))
+    return turn
+  }, [draft, attachments, draftMetadata, clearDraft])
   const commitDraft = useCallback(
     (forceQueue: boolean): boolean => {
       if (waitsForDictation(forceQueue ? 'queue' : 'send')) return false
@@ -2455,21 +2443,11 @@ function ConversationChatBodyAt({
       if (readiness.kind !== 'ready') {
         if (!(startupHolding || waitsForMachine) || (!text && attachments.length === 0 && !draftMetadata.files.length))
           return false
-        const { turn, dropped } = queueComposerDraft(text, attachments, draftMetadata)
+        const turn = takeDraft()
         setQueuedTurns((current) => [...current, turn])
-        clearDraft()
-        setAttachments([])
-        setActionError(queuedDropNotice(dropped))
         return true
       }
-      if (
-        !text &&
-        attachments.length === 0 &&
-        !draftMetadata.mentions.length &&
-        !draftMetadata.skillIds.length &&
-        !draftMetadata.files.length
-      )
-        return false
+      if (!hasDraft) return false
       // A time is picked: the draft is scheduled, whatever the turn is doing.
       if (sendAt !== null) {
         void scheduleDraftRef.current()
@@ -2497,12 +2475,7 @@ function ConversationChatBodyAt({
               canSteer,
               sendNowAvailable,
             })
-        // The cap is the IPC boundary's; trimming to it is right, hiding the trim
-        // is not — the user must know which images did not make the queue.
-        const { turn, dropped } = queueComposerDraft(text, attachments, draftMetadata)
-        clearDraft()
-        setAttachments([])
-        setActionError(queuedDropNotice(dropped))
+        const turn = takeDraft()
         // The draft alone: a message already queued keeps its place.
         if (declinesRef.current !== null && !forceQueue) void steerTurnRef.current(turn, declinesRef.current)
         else if (dispatch === 'steer') void steerTurnRef.current(turn)
@@ -2528,7 +2501,8 @@ function ConversationChatBodyAt({
       attachments,
       draft,
       draftMetadata,
-      clearDraft,
+      hasDraft,
+      takeDraft,
       projection.activeTurn,
       projection.awaitingApproval,
       pending,
@@ -2722,8 +2696,7 @@ function ConversationChatBodyAt({
     // back ahead of anything typed while the chat waited.
     const keepAsDraft = (words: string) => {
       setDraft((current) => restoreRefusedText(current, words))
-      if (startupFiles?.length)
-        setDraftMetadata((current) => ({ ...current, files: [...new Set([...startupFiles, ...current.files])] }))
+      if (startupFiles?.length) setDraftMetadata((current) => metadataAhead({ files: startupFiles }, current))
     }
     if (!startupTakesImages) {
       const withPaths = [text, ...paths.map(quotePromptPath)].filter(Boolean).join(' ')
@@ -2748,7 +2721,7 @@ function ConversationChatBodyAt({
             turnAttachments.push(await readImageAttachment(file, `att-${attachmentSeqRef.current}-${Date.now()}`))
           }
       } catch (err) {
-        failure = err instanceof Error ? err.message : appCopy.panels.agentChatView.thatImageCouldNotBe
+        failure = errorMessage(err, appCopy.panels.agentChatView.thatImageCouldNotBe)
       } finally {
         setAttachingCount((count) => Math.max(0, count - paths.length))
       }
@@ -2810,7 +2783,7 @@ function ConversationChatBodyAt({
           try {
             accepted.push(await readImageAttachment(file, `att-${attachmentSeqRef.current}-${Date.now()}`))
           } catch (err) {
-            firstError ??= err instanceof Error ? err.message : appCopy.panels.agentChatView.thatImageCouldNotBe
+            firstError ??= errorMessage(err, appCopy.panels.agentChatView.thatImageCouldNotBe)
           }
         }
       } finally {
@@ -2888,7 +2861,7 @@ function ConversationChatBodyAt({
           updateBinding({ conversationMode: 'default' })
         }
       } catch (err) {
-        setActionError(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotRecordTheApproval)
+        setActionError(errorMessage(err, appCopy.panels.agentChatView.couldNotRecordTheApproval))
       } finally {
         setRespondingRequestId(null)
       }
@@ -2913,7 +2886,7 @@ function ConversationChatBodyAt({
         if (result.ok) allowed = true
         else setActionError(forgetLostSession(result) ? LOST_REQUEST : result.message)
       } catch (err) {
-        setActionError(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotRecordTheApproval)
+        setActionError(errorMessage(err, appCopy.panels.agentChatView.couldNotRecordTheApproval))
       } finally {
         setRespondingRequestId(null)
       }
@@ -2930,7 +2903,7 @@ function ConversationChatBodyAt({
       // A session that is gone has nothing running to stop.
       if (!result.ok && !forgetLostSession(result)) setActionError(result.message)
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotInterruptTheTurn)
+      setActionError(errorMessage(err, appCopy.panels.agentChatView.couldNotInterruptTheTurn))
     } finally {
       setPending(null)
     }
@@ -2963,7 +2936,7 @@ function ConversationChatBodyAt({
               if (!result.ok && !forgetLostSession(result)) setActionError(result.message)
               return result.ok
             } catch (err) {
-              setActionError(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotStopTheAgent)
+              setActionError(errorMessage(err, appCopy.panels.agentChatView.couldNotStopTheAgent))
               return false
             }
           }
@@ -3123,7 +3096,7 @@ function ConversationChatBodyAt({
         setUserTurns((current) => current.filter((entry) => entry.id !== localTurnId))
       }
     } catch (err) {
-      requeue(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotSendTheMessage)
+      requeue(errorMessage(err, appCopy.panels.agentChatView.couldNotSendTheMessage))
     } finally {
       landedSteerIdsRef.current.delete(localTurnId)
       setSteeringTurnId((current) => (current === localTurnId ? null : current))
@@ -3158,7 +3131,7 @@ function ConversationChatBodyAt({
       if (!result.ok) setActionError(result.message)
       return result.ok
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : couldNot)
+      setActionError(errorMessage(err, couldNot))
       return false
     } finally {
       takingBackRef.current.delete(message.id)
@@ -3216,7 +3189,7 @@ function ConversationChatBodyAt({
       (result) => {
         if (!result.ok) setActionError(result.message)
       },
-      (err: unknown) => setActionError(err instanceof Error ? err.message : failed),
+      (err: unknown) => setActionError(errorMessage(err, failed)),
     )
   }
 
@@ -3233,11 +3206,7 @@ function ConversationChatBodyAt({
   // pictures come back into the composer, ahead of what is typed there.
   const editQueuedTurn = (turn: QueuedTurn) => {
     setDraft((current) => [turn.text, current].filter(Boolean).join('\n'))
-    setDraftMetadata({
-      skillIds: [...new Set([...turn.metadata.skillIds, ...draftMetadata.skillIds])],
-      mentions: [...turn.metadata.mentions, ...draftMetadata.mentions],
-      files: [...new Set([...turn.metadata.files, ...draftMetadata.files])],
-    })
+    setDraftMetadata((current) => metadataAhead(turn.metadata, current))
     setAttachments((current) => [...turn.attachments, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN))
     removeQueuedTurn(turn)
     composerRef.current?.focus()
@@ -3271,11 +3240,7 @@ function ConversationChatBodyAt({
     if (!(await removeHostQueued(message))) return
     setDraft((current) => [message.text, current].filter(Boolean).join('\n'))
     if (message.skills?.length || message.mentions?.length)
-      setDraftMetadata((current) => ({
-        ...current,
-        skillIds: [...new Set([...(message.skills ?? []), ...current.skillIds])],
-        mentions: [...(message.mentions ?? []), ...current.mentions],
-      }))
+      setDraftMetadata((current) => metadataAhead({ skillIds: message.skills, mentions: message.mentions }, current))
     const left = heldMessageCarries({ images: message.images, files: message.files })
     if (left)
       setActionError(
@@ -3327,13 +3292,6 @@ function ConversationChatBodyAt({
       if (submitComposer()) runAppCommand('workspace.switch.next')
       return
     }
-    const text = draft.trim()
-    const hasDraft =
-      text.length > 0 ||
-      attachments.length > 0 ||
-      draftMetadata.mentions.length > 0 ||
-      draftMetadata.skillIds.length > 0 ||
-      draftMetadata.files.length > 0
     const dispatch = resolveComposerDispatch({
       busy: true,
       behavior: followUpBehavior,
@@ -3349,10 +3307,7 @@ function ConversationChatBodyAt({
       sendFirstQueuedNow()
       return
     }
-    const { turn, dropped } = queueComposerDraft(text, attachments, draftMetadata)
-    clearDraft()
-    setAttachments([])
-    setActionError(queuedDropNotice(dropped))
+    const turn = takeDraft()
     // Held by the server that runs the chat, which then stops the turn for it.
     // A steer goes into that turn instead.
     if (handsQueueToHost && dispatch !== 'steer') {
@@ -3433,15 +3388,13 @@ function ConversationChatBodyAt({
   // reads there as "no", and a stop would throw away the turn it was asked in.
   const stopsTurnOnEscape = (event: ComposerKeyEvent): boolean => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat) return false
-    if (!projection.activeTurn || !operate || stopDisabledForPending(pending)) return false
+    if (!projection.activeTurn || !operate || pending === 'stopping') return false
     if (modelMenuOpen || composerMenu) return false
     if (shape.pendingApprovals.length > 0) return false
     return !window.getSelection()?.toString().trim()
   }
-  const sendNowShortcutLabel = renderKeybinding(
-    'Primary+Enter',
-    window.api.platform === 'darwin' ? 'darwin' : window.api.platform === 'win32' ? 'windows' : 'linux',
-  )
+  const keyPlatform = platformKeybindingsFromApiPlatform(window.api.platform)
+  const sendNowShortcutLabel = renderKeybinding('Primary+Enter', keyPlatform)
 
   // Retry re-sends the last user message. The projection's entries are the
   // authoritative source — after an app restart the message only exists in the
@@ -3556,26 +3509,13 @@ function ConversationChatBodyAt({
   const restoreDraftRef = useRef<(draft: EditFromHereDraft) => void>(() => undefined)
   restoreDraftRef.current = (restored) => {
     setDraft((current) => [restored.text, current].filter(Boolean).join('\n\n'))
-    setDraftMetadata({
-      // The files the message carried come back as their cards.
-      files: [...new Set([...restored.files, ...draftMetadata.files])],
-      skillIds: [...new Set([...restored.skills, ...draftMetadata.skillIds])],
-      mentions: [
-        ...restored.mentions,
-        ...draftMetadata.mentions.filter(
-          (mention) => !restored.mentions.some((kept) => kept.path === mention.path && kept.kind === mention.kind),
-        ),
-      ],
-    })
+    setDraftMetadata((current) => metadataAhead({ ...restored, skillIds: restored.skills }, current))
     setAttachments((current) => [...restored.attachments, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN))
     composerRef.current?.focus()
   }
   const restoreDraft = useCallback((draft: EditFromHereDraft) => restoreDraftRef.current(draft), [])
 
   const ready = readiness.kind === 'ready'
-  // The launcher's message, not sent yet but on its way: drawn as the bubble
-  // it will be, with what it waits on, until the send puts up its own.
-  const startupWaiting = startupHolding
   // The session cannot take a live turn right now (streaming, awaiting approval,
   // or an in-flight send). A submit made while busy queues instead of erroring.
   const composerBusy =
@@ -3740,9 +3680,7 @@ function ConversationChatBodyAt({
           setPermissionNotice(result.notice ?? null)
         })
         .catch((error: unknown) =>
-          setActionError(
-            error instanceof Error ? error.message : appCopy.panels.agentChatView.couldNotChangeTheReasoning,
-          ),
+          setActionError(errorMessage(error, appCopy.panels.agentChatView.couldNotChangeTheReasoning)),
         )
       return
     }
@@ -3756,7 +3694,7 @@ function ConversationChatBodyAt({
     setActionError(null)
     setPermissionNotice(null)
     void transport
-      .setFastMode({ key: { workspaceRoot: binding.sessionRoot ?? '', workspaceId, agentId }, on })
+      .setFastMode({ key: chatKey, on })
       .then((result) => {
         if (!result.ok) {
           setActionError(result.message)
@@ -3765,9 +3703,7 @@ function ConversationChatBodyAt({
         updateBinding({ conversationFast: on ? true : undefined })
         setPermissionNotice(result.notice ?? null)
       })
-      .catch((error: unknown) =>
-        setActionError(error instanceof Error ? error.message : appCopy.panels.agentChatView.couldNotChangeFast),
-      )
+      .catch((error: unknown) => setActionError(errorMessage(error, appCopy.panels.agentChatView.couldNotChangeFast)))
   }
   const cycleEffortRef = useRef(() => {})
   cycleEffortRef.current = () => changeReasoningEffort(nextConversationEffort(chatEfforts, runsAtEffort))
@@ -3803,14 +3739,11 @@ function ConversationChatBodyAt({
       if (!sessionId && !(await ensureSession()) && workspaceRoot) return
       const result = await resumeChatInTerminal({ workspaceId, agentId })
       setActionError(result.ok ? null : result.message)
-    })().catch((error: unknown) =>
-      setActionError(error instanceof Error ? error.message : appCopy.panels.agentChatView.theChatCouldNotBe2),
-    )
+    })().catch((error: unknown) => setActionError(errorMessage(error, appCopy.panels.agentChatView.theChatCouldNotBe2)))
   }
   const keybindingSettings = useWorkspaceStore((s) => s.appSettings.keybindings)
   const sendAndNewKeys = getEffectiveKeybindings(SEND_AND_NEW_COMMAND, keybindingSettings)
   const editQueuedKeys = getEffectiveKeybindings(EDIT_LAST_QUEUED_COMMAND, keybindingSettings)
-  const keyPlatform = platformKeybindingsFromApiPlatform(window.api.platform)
   const toggleModelPickerRef = useRef<() => void>(() => {})
   // The picker stays reachable once the chat has started: its model is fixed
   // then, but effort and permissions are not.
@@ -3862,10 +3795,7 @@ function ConversationChatBodyAt({
       setAnchoredUserId(null)
       void listRef.current?.scrollToIndex({ index, viewPosition: 0, animated: false })
     },
-    pauseFollowing: () => {
-      atBottomRef.current = false
-      setAtBottom(false)
-    },
+    pauseFollowing,
     hasMore,
     loadingEarlier,
     loadEarlier,
@@ -3943,16 +3873,13 @@ function ConversationChatBodyAt({
   startReplayRef.current = () => {
     const run = ++replayRunRef.current
     setReplay({ status: 'loading' })
-    const root = binding.sessionRoot ?? workspaceRoot
-    const held = { events, hasMore: hasMore && root !== null, beforeCursor }
-    const key = { workspaceRoot: root ?? '', workspaceId, agentId }
-    void loadWholeConversation((input) => transport.loadEarlier(input), key, held)
+    const held = { events, hasMore: hasMore && chatKey.workspaceRoot !== '', beforeCursor }
+    void loadWholeConversation((input) => transport.loadEarlier(input), chatKey, held)
       .then((all) => {
         if (replayRunRef.current === run) setReplay({ status: 'ready', events: all })
       })
       .catch((error: unknown) => {
-        if (replayRunRef.current === run)
-          setReplay({ status: 'error', message: error instanceof Error ? error.message : String(error) })
+        if (replayRunRef.current === run) setReplay({ status: 'error', message: errorMessage(error) })
       })
   }
   const leaveReplay = useCallback(() => {
@@ -4012,7 +3939,7 @@ function ConversationChatBodyAt({
     }
     const result = await restart({ key: chatKey }).catch((error: unknown) => ({
       ok: false as const,
-      message: error instanceof Error ? error.message : String(error),
+      message: errorMessage(error),
     }))
     if (!result.ok) {
       showToast({
@@ -4083,10 +4010,7 @@ function ConversationChatBodyAt({
     transcriptRef,
     shellRef,
     jumpToRow,
-    pauseFollowing: () => {
-      atBottomRef.current = false
-      setAtBottom(false)
-    },
+    pauseFollowing,
     focusFallback: () => composerRef.current?.focus(),
   })
   const openChatFind = chatFind.openFind
@@ -4102,8 +4026,7 @@ function ConversationChatBodyAt({
   })
   remoteExportSourceRef.current = async () => {
     const held = { events, hasMore, beforeCursor }
-    const key = { workspaceRoot: binding.sessionRoot ?? '', workspaceId, agentId }
-    const all = await loadWholeConversation((input) => transport.loadEarlier(input), key, held)
+    const all = await loadWholeConversation((input) => transport.loadEarlier(input), chatKey, held)
     return {
       events: all,
       // The pictures stay on that machine: named in the export, not drawn.
@@ -4164,30 +4087,13 @@ function ConversationChatBodyAt({
       }),
     [workspaceId, agentId, stepTurn, openChatFind, exportable, exportsFromView],
   )
-  const modelPickerShortcutLabel = useMemo(() => {
-    const keybinding = getEffectiveKeybindings(MODEL_PICKER_TOGGLE_COMMAND, keybindingSettings)[0]
-    if (!keybinding) return null
-    const platform = window.api.platform === 'darwin' ? 'darwin' : window.api.platform === 'win32' ? 'windows' : 'linux'
-    return renderKeybinding(keybinding, platform)
-  }, [keybindingSettings])
-  const dictationShortcutLabel = useMemo(() => {
-    const keybinding = getEffectiveKeybindings(DICTATE_COMMAND, keybindingSettings)[0]
-    if (!keybinding) return null
-    const platform = window.api.platform === 'darwin' ? 'darwin' : window.api.platform === 'win32' ? 'windows' : 'linux'
-    return renderKeybinding(keybinding, platform)
-  }, [keybindingSettings])
-  const sideQuestionShortcutLabel = useMemo(() => {
-    const keybinding = getEffectiveKeybindings(SIDE_QUESTION_COMMAND, keybindingSettings)[0]
-    if (!keybinding) return null
-    const platform = window.api.platform === 'darwin' ? 'darwin' : window.api.platform === 'win32' ? 'windows' : 'linux'
-    return renderKeybinding(keybinding, platform)
-  }, [keybindingSettings])
-  const quoteShortcutLabel = useMemo(() => {
-    const keybinding = getEffectiveKeybindings(QUOTE_SELECTION_COMMAND, keybindingSettings)[0]
-    if (!keybinding) return null
-    const platform = window.api.platform === 'darwin' ? 'darwin' : window.api.platform === 'win32' ? 'windows' : 'linux'
-    return renderKeybinding(keybinding, platform)
-  }, [keybindingSettings])
+  const [modelPickerShortcutLabel, dictationShortcutLabel, sideQuestionShortcutLabel, quoteShortcutLabel] = useMemo(
+    () =>
+      [MODEL_PICKER_TOGGLE_COMMAND, DICTATE_COMMAND, SIDE_QUESTION_COMMAND, QUOTE_SELECTION_COMMAND].map((command) =>
+        getEffectiveKeybindingLabel(command, keybindingSettings, keyPlatform),
+      ),
+    [keybindingSettings, keyPlatform],
+  )
   const [modelChanging, setModelChanging] = useState(false)
   const selectModel = (providerId: string, modelId: string) => {
     setModelMenuOpen(false)
@@ -4232,7 +4138,7 @@ function ConversationChatBodyAt({
         setPermissionNotice(result.notice ?? null)
       })
       .catch((error: unknown) =>
-        setActionError(error instanceof Error ? error.message : appCopy.panels.agentChatView.couldNotChangeTheModel),
+        setActionError(errorMessage(error, appCopy.panels.agentChatView.couldNotChangeTheModel)),
       )
       .finally(() => setModelChanging(false))
   }
@@ -4241,13 +4147,12 @@ function ConversationChatBodyAt({
   // and the session here is over with the agent that had it.
   const switchAgent = (cli: string, modelId: string) => {
     setModelMenuOpen(false)
-    const root = binding.sessionRoot ?? workspaceRoot
-    if (modelChanging || !transport.switchAgent || !root) return
+    if (modelChanging || !transport.switchAgent || !chatKey.workspaceRoot) return
     setActionError(null)
     setPermissionNotice(null)
     setModelChanging(true)
     void transport
-      .switchAgent({ key: { workspaceRoot: root, workspaceId, agentId }, cli, modelId })
+      .switchAgent({ key: chatKey, cli, modelId })
       .then((result) => {
         if (!result.ok) {
           setActionError(result.message)
@@ -4260,7 +4165,7 @@ function ConversationChatBodyAt({
         setPermissionNotice(result.notice ?? null)
       })
       .catch((error: unknown) =>
-        setActionError(error instanceof Error ? error.message : appCopy.panels.agentChatView.couldNotChangeTheAgent),
+        setActionError(errorMessage(error, appCopy.panels.agentChatView.couldNotChangeTheAgent)),
       )
       .finally(() => setModelChanging(false))
   }
@@ -4410,6 +4315,17 @@ function ConversationChatBodyAt({
     [updateBinding, setDraftMetadata],
   )
   const runMcpServerAction = useChatMcpAction()
+  const liveMcpActions = useMemo(
+    () =>
+      runMcpServerAction && sessionId && mcpServerActions?.length
+        ? {
+            available: mcpServerActions,
+            run: (serverId: string, action: ConversationMcpServerAction) =>
+              runMcpServerAction({ sessionId, serverId, action }),
+          }
+        : undefined,
+    [runMcpServerAction, sessionId, mcpServerActions],
+  )
   // The project's knowledge base, on the machine that holds this chat: the
   // "+" menu sets it there, for the project's next chats (owner ruling
   // 2026-12-03). Read as the chat opens, since the Knowledge pill says where
@@ -4449,28 +4365,10 @@ function ConversationChatBodyAt({
             // A live chat can reconnect its servers, switch them, and sign in
             // to one, as far as its CLI lets it; one on a paired machine as
             // far as that machine takes it, which its session says.
-            ...(runMcpServerAction && sessionId && mcpServerActions?.length
-              ? {
-                  mcpActions: {
-                    available: mcpServerActions,
-                    run: (serverId: string, action: ConversationMcpServerAction) =>
-                      runMcpServerAction({ sessionId, serverId, action }),
-                  },
-                }
-              : {}),
+            ...(liveMcpActions ? { mcpActions: liveMcpActions } : {}),
           }
         : undefined,
-    [
-      supportsSkills,
-      workspaceRoot,
-      attachedSkills,
-      setAttachedSkills,
-      chatCli,
-      pairedSkills,
-      runMcpServerAction,
-      sessionId,
-      mcpServerActions,
-    ],
+    [supportsSkills, workspaceRoot, attachedSkills, setAttachedSkills, chatCli, pairedSkills, liveMcpActions],
   )
   // What this chat lends the Extensions page beside it (`chatMcpReach.ts`):
   // the folder and CLI whose servers it reads, and its hand on them. The page
@@ -4482,17 +4380,9 @@ function ConversationChatBodyAt({
     return lendChatMcpReach(workspaceId, {
       workspaceRoot,
       cli: chatCli,
-      ...(runMcpServerAction && sessionId && mcpServerActions?.length
-        ? {
-            actions: {
-              available: mcpServerActions,
-              run: (serverId: string, action: ConversationMcpServerAction) =>
-                runMcpServerAction({ sessionId, serverId, action }),
-            },
-          }
-        : {}),
+      ...(liveMcpActions ? { actions: liveMcpActions } : {}),
     })
-  }, [chatCli, mcpServerActions, pairedSkills, runMcpServerAction, sessionId, workspaceId, workspaceRoot])
+  }, [chatCli, liveMcpActions, pairedSkills, workspaceId, workspaceRoot])
   // What a plugin card an agent drew lends from this chat: its CLI, whose
   // servers it reads, and a sign-in on this chat's own servers.
   const pluginOfferChat = useMemo<PluginOfferChat>(
@@ -4756,15 +4646,14 @@ function ConversationChatBodyAt({
     if (handingOffRef.current || !transport.handoff) return
     handingOffRef.current = true
     try {
-      const root = binding.sessionRoot ?? workspaceRoot
-      if (!root) throw new Error(appCopy.panels.agentChatView.thisChatHasNoFolder)
-      const handed = await transport.handoff({ key: { workspaceRoot: root, workspaceId, agentId } })
+      if (!chatKey.workspaceRoot) throw new Error(appCopy.panels.agentChatView.thisChatHasNoFolder)
+      const handed = await transport.handoff({ key: chatKey })
       if (!handed.ok) throw new Error(handed.message)
     } catch (error) {
       showToast({
         tone: 'error',
         title: appCopy.panels.agentChatView.theChatWasNotHanded,
-        description: error instanceof Error ? error.message : String(error),
+        description: errorMessage(error),
       })
     } finally {
       handingOffRef.current = false
@@ -5007,12 +4896,19 @@ function ConversationChatBodyAt({
     !isSubagent &&
     (hostSession === undefined || session?.permissionPreset !== undefined) &&
     Boolean(capabilities?.approvals || capabilities?.permissionPresets?.length)
-  const presetRefusals = chatPermissionRefusals({
-    cli: chatCli,
-    allowed: capabilities?.permissionPresets,
-    permissionModes: transport.capabilities.permissionModes,
-    ...(environment.label ? { machineName: environment.label } : {}),
-  })
+  const allowedPresets = capabilities?.permissionPresets
+  const { permissionModes } = transport.capabilities
+  const machineLabel = environment.label
+  const presetRefusals = useMemo(
+    () =>
+      chatPermissionRefusals({
+        cli: chatCli,
+        allowed: allowedPresets,
+        permissionModes,
+        ...(machineLabel ? { machineName: machineLabel } : {}),
+      }),
+    [chatCli, allowedPresets, permissionModes, machineLabel],
+  )
   // The CLI's modes under its own names. A mode of its own is offered where
   // this chat's runtime maps it: a local chat says which it maps, and a remote
   // one says so where its machine lists them (`conversation-cli-permission-modes`);
@@ -5333,7 +5229,7 @@ function ConversationChatBodyAt({
       } catch (err) {
         result = {
           ok: false,
-          message: err instanceof Error ? err.message : appCopy.panels.agentChatView.itDidNotAnswer,
+          message: errorMessage(err, appCopy.panels.agentChatView.itDidNotAnswer),
         }
       }
       if (!result.ok)
@@ -5393,7 +5289,7 @@ function ConversationChatBodyAt({
         ...(untilLimitReset ? { untilLimitReset } : {}),
       })) ?? { ok: false, message: appCopy.panels.agentChatView.itDoesNotScheduleMessages }
     } catch (err) {
-      kept = { ok: false, message: err instanceof Error ? err.message : appCopy.panels.agentChatView.itDidNotAnswer2 }
+      kept = { ok: false, message: errorMessage(err, appCopy.panels.agentChatView.itDidNotAnswer2) }
     }
     if (!kept.ok) {
       setActionError(
@@ -5901,17 +5797,7 @@ function ConversationChatBodyAt({
         : null,
     [mcpOffered, mcpPillServers, chatCli, mcpCardOpen, mcpCardId, closeMcpCard, openMcpCard],
   )
-  const mcpCardActions = useMemo(
-    () =>
-      operate && runMcpServerAction && sessionId && mcpServerActions?.length
-        ? {
-            available: mcpServerActions,
-            run: (serverId: string, action: ConversationMcpServerAction) =>
-              runMcpServerAction({ sessionId, serverId, action }),
-          }
-        : undefined,
-    [operate, runMcpServerAction, sessionId, mcpServerActions],
-  )
+  const mcpCardActions = operate ? liveMcpActions : undefined
   const openExtensionsSurface = useWorkspaceStore((state) => state.openExtensionsSurface)
   // Every "Add a server" (the MCP card's, and the knowledge base's MCP page in
   // the "+") goes to one place: the Extensions page on its MCP servers filter,
@@ -6053,7 +5939,7 @@ function ConversationChatBodyAt({
               {/* A long-lived agent's thread can leave no rows from a page of turns in which it only
                   worked. The list stays then, so that its Load earlier stays. */}
               {rowsWithStatus.length === 0 && !(residentThread && hasMore) && !questionAsked ? (
-                startupWaiting ? (
+                startupHolding ? (
                   <PendingFirstMessage
                     text={startupPrompt ?? ''}
                     files={[...(startupImages ?? []), ...(startupFiles ?? [])]}
@@ -6907,7 +6793,7 @@ function ConversationChatBodyAt({
                               : appCopy.panels.agentChatView.stopResponding
                           }
                           onClick={stopResponding}
-                          disabled={stopDisabledForPending(pending)}
+                          disabled={pending === 'stopping'}
                         >
                           <StopGlyph className="icon-sm shrink-0" />
                         </ComposerActionButton>

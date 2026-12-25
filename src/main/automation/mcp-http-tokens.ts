@@ -6,6 +6,7 @@ import { MCP_HTTP_CLIENT_NAME_MAX, MCP_HTTP_MAX_CLIENTS, type McpHttpClientView 
 import { writeFileAtomically } from '../config-file-write'
 import { hashSecret, secretsMatch } from './tailnet/secret-hash'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // The bearer tokens the loopback HTTP endpoint takes, one per client the
 // person made one for, and the port it listens on.
@@ -81,9 +82,7 @@ export function createMcpHttpTokenStore(options: {
     const body = `${JSON.stringify({ version: FORMAT_VERSION, port, clients }, null, 2)}\n`
     writing = writing
       .then(() => write(options.file, body))
-      .catch((error: unknown) =>
-        options.log?.(`MCP HTTP tokens were not saved: ${error instanceof Error ? error.message : String(error)}`),
-      )
+      .catch((error: unknown) => options.log?.(`MCP HTTP tokens were not saved: ${errorMessage(error)}`))
   }
 
   return {

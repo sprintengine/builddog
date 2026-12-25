@@ -249,19 +249,17 @@ function FileViewFrame({
         onKeepMine={() => void keepMine(file.path)}
         onRetry={() => void save(file.path, entry.hash)}
       />
-      {files.map((each) => (
-        <TabPanel key={each.path} idPrefix={idPrefix} tabId={each.path} active={each.path === file.path}>
-          {entries[each.path] && entries[each.path]!.hash !== null ? (
-            <FileViewEditor
-              file={each}
-              entry={entries[each.path]!}
-              readOnly={!editable}
-              onChange={(text) => typed(each.path, text)}
-              onSave={() => void save(each.path)}
-            />
-          ) : null}
-        </TabPanel>
-      ))}
+      <TabPanel key={file.path} idPrefix={idPrefix} tabId={file.path} active>
+        {entry.hash !== null ? (
+          <FileViewEditor
+            file={file}
+            entry={entry}
+            readOnly={!editable}
+            onChange={(text) => typed(file.path, text)}
+            onSave={() => void save(file.path)}
+          />
+        ) : null}
+      </TabPanel>
     </div>
   )
 }
@@ -386,7 +384,7 @@ function FileViewEditor({
   }
 
   return (
-    <div className="file-view-editor" aria-label={t.file(file.path)}>
+    <div className="file-view-editor">
       <MonacoEditor
         height={height}
         beforeMount={configureMonacoLanguages}
@@ -400,6 +398,7 @@ function FileViewEditor({
           if (value !== undefined) onChange(value)
         }}
         options={{
+          ariaLabel: t.file(file.path),
           readOnly,
           fontSize: 12,
           lineHeight: LINE_HEIGHT,

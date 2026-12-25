@@ -33,7 +33,7 @@ import { getExtensionsSurfaceHost } from './extensionsSurfaceHost'
 import { copy } from '../../../../../../shared/copy'
 
 /** `onInstallFirst` said no; its host has already said why on its own surface. */
-export const INSTALL_DID_NOT_FINISH_MESSAGE =
+const INSTALL_DID_NOT_FINISH_MESSAGE =
   copy.workspace.globalSurface.extensions.useSkillInAgentAction.theInstallDidNotFinish
 
 /** The shell unmounted between the menu opening and the row being chosen. */

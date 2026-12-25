@@ -92,6 +92,7 @@ import type {
   ModuleSecretFetchResult,
   ModuleSecretsError,
 } from './brokers.js'
+import { errorMessage } from './values.js'
 
 /** What every service fake is built with. */
 export type FakeServiceContext = {
@@ -359,7 +360,7 @@ function storageRegistry(context: FakeServiceContext): { registry: object; handl
       try {
         text = JSON.stringify(input.value)
       } catch (error) {
-        return failure('invalid_value', error instanceof Error ? error.message : String(error))
+        return failure('invalid_value', errorMessage(error))
       }
       if (text === undefined) return failure('invalid_value', 'Value must be JSON-serializable (undefined is not).')
       if (Buffer.byteLength(text, 'utf8') > MODULE_STORAGE_VALUE_LIMIT_BYTES) {
@@ -735,6 +736,14 @@ function conversationsRegistry(context: FakeServiceContext): { registry: object;
     return once(commandId, async () => run(record))
   }
 
+  /** A method that answers a waiting request: the fake keeps what the module answered. */
+  const answers =
+    (method: string) => (_m: string, ref: ModuleConversationRef, input: { requestId: string; commandId?: string }) =>
+      operate(ref, input?.commandId, (record) => {
+        record.answers.push({ requestId: input.requestId, method, input: structuredClone(input) })
+        return { ok: true }
+      })
+
   // A fresh worktree of the project, in a workspace of its own, as the host
   // cuts one: only for a project the fake knows as a git repository.
   function worktreeOf(
@@ -869,21 +878,9 @@ function conversationsRegistry(context: FakeServiceContext): { registry: object;
         record.interrupted += 1
         return { ok: true }
       }),
-    respondToApproval: (_m: string, ref: ModuleConversationRef, input: { requestId: string; commandId?: string }) =>
-      operate(ref, input?.commandId, (record) => {
-        record.answers.push({ requestId: input.requestId, method: 'respondToApproval', input: structuredClone(input) })
-        return { ok: true }
-      }),
-    answerQuestion: (_m: string, ref: ModuleConversationRef, input: { requestId: string; commandId?: string }) =>
-      operate(ref, input?.commandId, (record) => {
-        record.answers.push({ requestId: input.requestId, method: 'answerQuestion', input: structuredClone(input) })
-        return { ok: true }
-      }),
-    resolvePlan: (_m: string, ref: ModuleConversationRef, input: { requestId: string; commandId?: string }) =>
-      operate(ref, input?.commandId, (record) => {
-        record.answers.push({ requestId: input.requestId, method: 'resolvePlan', input: structuredClone(input) })
-        return { ok: true }
-      }),
+    respondToApproval: answers('respondToApproval'),
+    answerQuestion: answers('answerQuestion'),
+    resolvePlan: answers('resolvePlan'),
     setPermissionPreset: (
       _m: string,
       ref: ModuleConversationRef,

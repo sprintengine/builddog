@@ -1,4 +1,5 @@
 import { isImageFile } from '../../utils/files'
+import { errorMessage } from '../../../../shared/errors'
 
 export type ExternalFileKind = 'text' | 'image'
 
@@ -75,7 +76,7 @@ export async function loadExternalFileBuffer(
     const content = await api.readfile(path)
     return { kind, value: content, saved: content, loading: false, error: null }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorMessage(error)
     if (kind === 'image') {
       return { kind, dataUrl: null, loading: false, error: message }
     }

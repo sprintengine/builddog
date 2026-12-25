@@ -21,8 +21,9 @@ import { SettingsRow, SettingToggle } from './SettingsAtoms'
 import { showToast } from '../../store/toastStore'
 import { isImeKey } from '../../utils/imeKey'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
-// An SSH machine's parts of Settings › Machines (phase 8): its row's own
+// An SSH machine's parts of Settings › Machines: its row's own
 // actions, its detail, and the dialog that adds one. The row itself is the
 // machine list's (`MachinesSettingsTab`), as every machine's is. One field adds
 // a machine: a host from the SSH config, picked from the list under the field,
@@ -225,7 +226,7 @@ export function useSshMachineMenu(
         destructive: true,
         onSelect: () =>
           void forgetSshMachine(machine, machines, api, confirmDialog).then(report, (error: unknown) =>
-            report(error instanceof Error ? error.message : String(error)),
+            report(errorMessage(error)),
           ),
       },
     ]
@@ -253,7 +254,7 @@ function SshDiagnosticsDialog({
       .sshEnvironmentDiagnostics(machine.id)
       .then(
         (read) => read,
-        (error: unknown) => ({ ok: false as const, message: error instanceof Error ? error.message : String(error) }),
+        (error: unknown) => ({ ok: false as const, message: errorMessage(error) }),
       )
       .then((read) => {
         if (current) setResult(read)
@@ -427,9 +428,9 @@ function AddSshMachineForm({ api, onAdded }: { api: Api; onAdded: () => void }):
   const [active, setActive] = useState(-1)
 
   useEffect(() => {
-    if (typeof api.sshEnvironmentSuggestions !== 'function') return
-    void Promise.resolve(api.sshEnvironmentSuggestions())
-      .then((names) => setSuggestions(Array.isArray(names) ? names : []))
+    void api
+      .sshEnvironmentSuggestions()
+      .then(setSuggestions)
       .catch(() => undefined)
   }, [api])
 
@@ -444,20 +445,17 @@ function AddSshMachineForm({ api, onAdded }: { api: Api; onAdded: () => void }):
   const shownKey = showList ? matches.join('\n') : ''
   useEffect(() => {
     if (!shownKey) return
-    let current = true
     for (const name of shownKey.split('\n')) {
       if (name in addresses) continue
       setAddresses((known) => ({ ...known, [name]: null }))
       void api
         .sshEnvironmentResolve(name)
         .then((resolved) => {
-          if (current && resolved.ok) setAddresses((known) => ({ ...known, [name]: sshAddress(resolved.resolved) }))
+          if (resolved.ok) setAddresses((known) => ({ ...known, [name]: sshAddress(resolved.resolved) }))
         })
         .catch(() => undefined)
     }
-    return () => {
-      current = false
-    }
+    // An answer is kept however late it comes, since its host is not asked again.
     // `addresses` is read to skip the hosts already asked, not to ask again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, shownKey])
@@ -491,7 +489,7 @@ function AddSshMachineForm({ api, onAdded }: { api: Api; onAdded: () => void }):
       // The person's own press, so ssh may ask them (a new host key, a password) in this app's dialogs.
       if (result.id) void api.sshEnvironmentConnect(result.id).catch(() => undefined)
     } catch (thrown) {
-      setError(thrown instanceof Error ? thrown.message : String(thrown))
+      setError(errorMessage(thrown))
     } finally {
       setBusy(false)
     }

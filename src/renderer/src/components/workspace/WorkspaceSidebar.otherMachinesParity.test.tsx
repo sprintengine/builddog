@@ -23,6 +23,8 @@ import { useWorkspaceStore } from '../../store/workspaceStore'
 import { farViewOf, windowViewsOf } from '../../utils/windowViews.test-helper'
 import { CHAT_JUMP_HINT_DELAY_MS } from './sidebar/chatJumpHints'
 import { dispatchPanelCommandEvent } from '../../utils/panelCommands'
+import { serializeTabDragPayload, TAB_DRAG_MIME } from '../../utils/tabDragPayload'
+import { resetNewChatDraftsForTests, writeNewChatDraft } from './agentComposer/newChatDraft'
 import WorkspaceSidebar from './WorkspaceSidebar'
 
 // What the keyboard and a selection of several chats do with a chat on
@@ -247,6 +249,7 @@ afterEach(() => {
   host.remove()
   followEnvironmentChats([])
   resetPendingChatChanges()
+  resetNewChatDraftsForTests()
   useWorkspaceStore.setState(storeAtFirst, true)
   useToastStore.setState({ toasts: [] } as never)
 })
@@ -560,4 +563,120 @@ test('F2 does nothing for the open chat of a machine that is away', async () => 
   await revoke(SSH)
   await pressF2()
   expect(renameField()).toBeNull()
+})
+
+test("a starred chat that is alone in its project there keeps the project's name on its row", async () => {
+  listed[WSL] = [
+    far('u1', 'Ubuntu first', 2, {
+      folderPath: '/home/dev/worktrees/fix-tabs',
+      worktree: { branch: 'agent/fix-tabs', projectFolder: '/home/dev/compiler' },
+      highlight: { starred: true, color: null },
+    }),
+  ]
+  await readAgain(WSL)
+  await draw(LOCAL(), 'w1')
+  expect(rowOf('Ubuntu first').textContent).toContain('compiler')
+  expect(rowOf('Ubuntu first').textContent).not.toContain('fix-tabs')
+})
+
+test('a project that is only on another machine offers no drop to a dragged tab, since it takes none', async () => {
+  await draw(LOCAL(), 'w1')
+  act(() => useWorkspaceStore.setState({ chatListView: 'projects' }))
+  const dragOver = (project: string) => {
+    const header = [...host.querySelectorAll('header')].find((each) => each.textContent?.includes(project))!
+    const payload = serializeTabDragPayload({
+      sourceWorkspaceId: 'w1',
+      tabId: 'tab-1',
+      component: 'terminal',
+      name: 'Shell',
+      config: null,
+      className: null,
+    })
+    const dataTransfer = { types: [TAB_DRAG_MIME], dropEffect: 'none', getData: () => payload }
+    act(() => void header.dispatchEvent(Object.assign(new Event('dragover', { bubbles: true }), { dataTransfer })))
+    return dataTransfer.dropEffect
+  }
+  expect(dragOver('projA')).toBe('move')
+  expect(dragOver('parser')).toBe('none')
+})
+
+test("a double click renames another machine's chat, and a middle press settles it, as on this computer's", async () => {
+  await draw(LOCAL(), 'w1')
+  act(() => void rowOf('Ubuntu first').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
+  expect(document.activeElement).toBe(renameField())
+  expect(renameField()!.value).toBe('Ubuntu first')
+  act(() => void renameField()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+
+  const middlePress = async (name: string) => {
+    const press = new MouseEvent('mousedown', { button: 1, bubbles: true, cancelable: true })
+    act(() => void rowOf(name).dispatchEvent(press))
+    await settled()
+  }
+  await middlePress('Ubuntu second')
+  expect(asked()).toEqual(['settle u2'])
+
+  // A machine that is away takes neither.
+  await revoke(SSH)
+  act(() => void rowOf('Build box chat').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
+  expect(renameField()).toBeNull()
+  await middlePress('Build box chat')
+  expect(asked()).toEqual(['settle u2'])
+})
+
+test('a double click in the rename field selects a word and keeps what was typed, on either kind of row', async () => {
+  await draw(LOCAL(), 'w1')
+  for (const name of ['Alpha', 'Ubuntu first']) {
+    act(() => void rowOf(name).dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
+    const field = renameField() ?? host.querySelector<HTMLInputElement>('[role="treeitem"] input')!
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'Typed so far')
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    act(() => void field.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
+    expect(field.value).toBe('Typed so far')
+    act(() => void field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  }
+})
+
+const pressOn = (key: string, init: KeyboardEventInit = {}) =>
+  act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...init })))
+const tabStops = () => [...host.querySelectorAll<HTMLElement>('[role="treeitem"]')].filter((row) => row.tabIndex === 0)
+
+test('the arrow keys go through a kept draft and back, and it is the way in when it is the only row', async () => {
+  act(() => void writeNewChatDraft('window-1', { prompt: 'Ask about the release' }))
+  const over = { onOpenDraft: () => {} }
+  await draw(LOCAL(), 'w1', over)
+  act(() => rowOf('Build box chat').focus())
+  pressOn('ArrowDown')
+  const draft = host.querySelector<HTMLElement>('[data-new-chat-draft]')!
+  expect(document.activeElement).toBe(draft)
+  expect(tabStops()).toEqual([draft])
+  pressOn('ArrowUp')
+  expect(document.activeElement).toBe(rowOf('Build box chat'))
+  expect(tabStops()).toEqual([rowOf('Build box chat')])
+
+  listed = { [WSL]: [], [SSH]: [] }
+  await readAgain(WSL)
+  await readAgain(SSH)
+  await draw([], null, over)
+  expect(tabStops()).toEqual([host.querySelector('[data-new-chat-draft]')])
+})
+
+test('changing how the chats are grouped keeps one row in the tab order', async () => {
+  await draw(LOCAL(), 'w1')
+  for (const view of ['projects', 'all', 'status'] as const) {
+    act(() => useWorkspaceStore.setState({ chatListView: view } as never))
+    expect(tabStops()).toHaveLength(1)
+  }
+})
+
+test("marking another machine's chat unread while it is on screen marks it as the person leaves it", async () => {
+  const now = Date.now()
+  listed[WSL] = [far('u1', 'Ubuntu first', 2, { lastTurnEndedAt: now - 3 * HOUR, lastVisitedAt: now - 2 * HOUR })]
+  await readAgain(WSL)
+  await draw(LOCAL(), layerOf(WSL, 'u1'))
+  await chooseFromMenu('Ubuntu first', 'Mark unread')
+  expect(asked()).toEqual([])
+  await draw(LOCAL(), 'w1')
+  expect(asked()).toEqual(['markUnread u1'])
 })

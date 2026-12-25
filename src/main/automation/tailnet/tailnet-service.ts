@@ -46,6 +46,7 @@ import { readSelfDnsName } from './tailscale-serve'
 import { TAILNET_MCP_PATH } from './tailnet-routes'
 import { readStudioEnvironmentId } from '../../../server/environment/environment-id'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // Lifecycle for tailnet remote control: settings, paired devices, and the
 // listener itself.
@@ -575,7 +576,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
             enabled: true,
             state: 'error',
             origin: null,
-            message: copy.main.automation.tailnet.tailnetService.hTTPSCouldNotStart(message(error)),
+            message: copy.main.automation.tailnet.tailnetService.hTTPSCouldNotStart(errorMessage(error)),
           }
         }
         if (https.state !== 'on') await current.closeServeListener().catch(() => {})
@@ -596,7 +597,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
       try {
         await session.stop()
       } catch (error) {
-        options.log?.(`tailnet HTTPS could not be withdrawn: ${message(error)}`)
+        options.log?.(`tailnet HTTPS could not be withdrawn: ${errorMessage(error)}`)
       }
     }
     await current?.closeServeListener().catch(() => {})
@@ -718,7 +719,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
       // A port already taken is not a "not yet": nothing about the interface
       // will change it, so the beat stops rather than re-announcing forever.
       stopWatchingForInterface()
-      lastError = copy.main.automation.tailnet.tailnetService.tailnetRemoteControlFailedTo(message(error))
+      lastError = copy.main.automation.tailnet.tailnetService.tailnetRemoteControlFailedTo(errorMessage(error))
       options.log?.(lastError)
       emit({ kind: 'listener', running: false, error: lastError })
     }
@@ -781,7 +782,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
       try {
         await current.stop()
       } catch (error) {
-        options.log?.(`Tailnet remote control could not close its listener cleanly: ${message(error)}`)
+        options.log?.(`Tailnet remote control could not close its listener cleanly: ${errorMessage(error)}`)
       }
     }
     // Whatever the gateway was holding cannot be holding it any more: the
@@ -810,7 +811,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
     try {
       await current.stop()
     } catch (error) {
-      lastError = copy.main.automation.tailnet.tailnetService.tailnetRemoteControlFailedTo2(message(error))
+      lastError = copy.main.automation.tailnet.tailnetService.tailnetRemoteControlFailedTo2(errorMessage(error))
       options.log?.(lastError)
     }
     // The gateway's close path announced every socket teardown; whatever is
@@ -837,7 +838,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
       await (
         options.withdrawStaleHttps ??
         (() => withdrawRecordedGatewayHttps({ recordDir: options.resolveUserDataDir(), log: options.log }))
-      )().catch((error: unknown) => options.log?.(`tailnet HTTPS cleanup failed: ${message(error)}`))
+      )().catch((error: unknown) => options.log?.(`tailnet HTTPS cleanup failed: ${errorMessage(error)}`))
       await startServer()
       return getStatus()
     },
@@ -853,7 +854,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
         writeTailnetSettings(options.resolveUserDataDir(), settings)
         lastError = null
       } catch (error) {
-        lastError = copy.main.automation.tailnet.tailnetService.couldNotPersistTheTailnet(message(error))
+        lastError = copy.main.automation.tailnet.tailnetService.couldNotPersistTheTailnet(errorMessage(error))
         options.log?.(lastError)
       }
       let announced: boolean
@@ -1021,7 +1022,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
       try {
         writeTailnetSettings(options.resolveUserDataDir(), settings)
       } catch (error) {
-        lastError = copy.main.automation.tailnet.tailnetService.couldNotPersistTheHTTPS(message(error))
+        lastError = copy.main.automation.tailnet.tailnetService.couldNotPersistTheHTTPS(errorMessage(error))
         options.log?.(lastError)
       }
       https = { ...https, enabled: settings.https === true }
@@ -1087,8 +1088,4 @@ export function formatEndpoint(address: string, port: number): string {
 export function pairingUrl(address: string, port: number, token: string): string {
   const query = new URLSearchParams({ endpoint: formatEndpoint(address, port), token })
   return `builddog-tailnet://pair?${query.toString()}`
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

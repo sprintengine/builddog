@@ -9,6 +9,7 @@ import { environmentRefusal, pairedTarget, withEnvironmentStudio } from '../../s
 import { environmentConversationTransport } from '../panels/agentChat/environmentChat'
 import { isWindowVisible, onWindowVisibilityChange, type WindowActivity } from '../../utils/windowActivity'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import type { TurnCheckpointReader } from './turnScopes'
 
 // Where a diff viewer reads a checkout that is not on this computer: a chat on
@@ -49,7 +50,7 @@ async function answer<T extends object>(
   try {
     return { ok: true, ...(await work()) }
   } catch (failure) {
-    return { ok: false, message: failure instanceof Error ? failure.message : String(failure) }
+    return { ok: false, message: errorMessage(failure) }
   }
 }
 

@@ -92,18 +92,15 @@ export type ExtensionEvents = {
   bind(sink: ExtensionEventSink | null): void
 }
 
-export function createExtensionEvents(options: { log?: (line: string) => void } = {}): ExtensionEvents {
+export function createExtensionEvents(): ExtensionEvents {
   let sink: ExtensionEventSink | null = null
   type Listener = { hear: (payload: unknown) => void; moduleId: string | undefined }
   const listeners = new Map<ExtensionEventName, Set<Listener>>(EXTENSION_EVENTS.map((event) => [event, new Set()]))
-  const tell = (event: ExtensionEventName, listener: Listener, payload: unknown): boolean => {
+  const tell = (listener: Listener, payload: unknown): boolean => {
     try {
       listener.hear(structuredClone(payload))
       return true
-    } catch (error) {
-      options.log?.(
-        `event ${event} could not reach a client: ${error instanceof Error ? error.message : String(error)}`,
-      )
+    } catch {
       return false
     }
   }
@@ -113,8 +110,7 @@ export function createExtensionEvents(options: { log?: (line: string) => void } 
     if (!read) return []
     try {
       return read().map((payload) => structuredClone(payload))
-    } catch (error) {
-      options.log?.(`the current ${event} could not be read: ${error instanceof Error ? error.message : String(error)}`)
+    } catch {
       return []
     }
   }
@@ -128,13 +124,11 @@ export function createExtensionEvents(options: { log?: (line: string) => void } 
       if (sink?.eventsListed(event)) {
         try {
           sink.deliverEvent(event, payload)
-        } catch (error) {
-          options.log?.(
-            `event ${event} could not reach the workers: ${error instanceof Error ? error.message : String(error)}`,
-          )
+        } catch {
+          // The workers' failure must not keep the frames from hearing it.
         }
       }
-      for (const listener of [...listeners.get(event)!]) tell(event, listener, payload)
+      for (const listener of [...listeners.get(event)!]) tell(listener, payload)
     },
     emitTo(moduleId, event, payload, invoker) {
       const worker = sink?.deliverEventTo
@@ -149,7 +143,7 @@ export function createExtensionEvents(options: { log?: (line: string) => void } 
         }
       let surfaces = 0
       for (const listener of [...listeners.get(event)!])
-        if (listener.moduleId === moduleId && tell(event, listener, payload)) surfaces += 1
+        if (listener.moduleId === moduleId && tell(listener, payload)) surfaces += 1
       return { worker, surfaces }
     },
     listen(event, listener, moduleId) {
@@ -162,7 +156,6 @@ export function createExtensionEvents(options: { log?: (line: string) => void } 
     },
     admit(moduleId, event, invoker) {
       const spec = EXTENSION_EVENT_SPECS[event]
-      const grant = sink ? sink.grantOf(moduleId) : null
       if (!sink)
         return {
           ok: false,
@@ -173,7 +166,7 @@ export function createExtensionEvents(options: { log?: (line: string) => void } 
         extensionId: moduleId,
         method: copy.server.extensions.events.extensionEvents.theEvent(event),
         requirement: { extension: spec.permission, invoker: spec.invoker, refusal: 'answer' },
-        grant,
+        grant: sink.grantOf(moduleId),
         invoker,
       })
     },

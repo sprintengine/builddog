@@ -1,6 +1,7 @@
 import { createServer, type AddressInfo, type Server, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // How a client on this computer reaches an environment's Studio that only
 // main can reach: a WSL distribution's or an
@@ -39,9 +40,7 @@ export async function spliceToEnvironment(
   try {
     stream = await open()
   } catch (error) {
-    log(
-      `A connection to the machine's BuildDog could not be carried: ${error instanceof Error ? error.message : String(error)}`,
-    )
+    log(`A connection to the machine's BuildDog could not be carried: ${errorMessage(error)}`)
     socket.destroy()
     return
   }

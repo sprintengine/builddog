@@ -10,6 +10,7 @@ import { portDuplex } from '../ipc/port-duplex'
 import type { MessagePortLike } from '../ipc/port-duplex'
 import { lineTransport, readTicket } from '../wsl/studio-door'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // Another environment's Studio for the desktop's server when it runs as a
 // process of its own. Main holds each SSH
@@ -147,13 +148,11 @@ export function createShellEnvironmentClients(deps: ShellEnvironmentClientsDeps)
           }
         return { ok: true, client: routeStudioClient(owner.client, route), name: owner.label }
       } catch (error) {
-        deps.log?.(`Could not reach ${route}: ${error instanceof Error ? error.message : String(error)}`)
+        deps.log?.(`Could not reach ${route}: ${errorMessage(error)}`)
         return {
           ok: false,
           code: 'unavailable',
-          message: copy.server.desktop.shellEnvironmentClients.thatSSHMachineIsNot(
-            error instanceof Error ? error.message : String(error),
-          ),
+          message: copy.server.desktop.shellEnvironmentClients.thatSSHMachineIsNot(errorMessage(error)),
         }
       }
     },

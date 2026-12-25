@@ -117,7 +117,7 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
     return events
       .filter((event) => event.sequence > sequence)
       .slice(-maxReplayEvents)
-      .map(clone)
+      .map((event) => structuredClone(event))
   }
 
   function dispatch(input: DispatchInput): WorkspaceSyncCommandResult {
@@ -406,7 +406,7 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
       sequence: nextSequence,
       createdAt: now(),
       payload: created
-        ? clone(created)
+        ? structuredClone(created)
         : eventPayloadForCommand(command, state(), resolveResumeCapabilities, now, registry.addressing),
     } as WorkspaceSyncEvent
 
@@ -418,9 +418,9 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
     events.push(event)
     if (events.length > maxReplayEvents) events.splice(0, events.length - maxReplayEvents)
     if (announce) {
-      for (const listener of eventListeners) listener(clone(event))
+      for (const listener of eventListeners) listener(structuredClone(event))
     }
-    return { ok: true, event: clone(event) }
+    return { ok: true, event: structuredClone(event) }
   }
 }
 
@@ -432,7 +432,7 @@ function stateToSnapshot(state: WorkspaceSyncState): WorkspaceSyncSnapshot {
   const { lastAppliedWorkspaceSyncSequence: sequence, ...snapshotState } = state
   return {
     sequence,
-    state: clone(snapshotState),
+    state: structuredClone(snapshotState),
   }
 }
 
@@ -677,7 +677,7 @@ function validateWorkspaceCreated(
         // A create an older window queued may still name the machine an SSH
         // or WSL chat was a copy of (`environment`): no record does since
         // format 10, so the record is this computer's chat without it.
-        workspace: withoutRetiredFields(clone(payload.workspace)) as Workspace,
+        workspace: withoutRetiredFields(structuredClone(payload.workspace)) as Workspace,
         windowId,
         insert: { kind: 'folder_head', folderPath },
         // A chat started from this window without being brought to the
@@ -744,7 +744,7 @@ function validateUpdateLayout(
       type: 'workspace.update_layout',
       payload: {
         chat,
-        layoutModel: clone(payload.layoutModel) as unknown as ChatView['layoutModel'],
+        layoutModel: structuredClone(payload.layoutModel) as unknown as ChatView['layoutModel'],
         editedAt,
       },
     },
@@ -778,11 +778,11 @@ const EDITABLE_FIELDS = [
 // `typeof` tests — a string clock would make the rest sweep read NaN, an
 // unknown override would park a row out of the sweep forever.
 const FIELD_VALUE_CHECKS: Partial<Record<(typeof EDITABLE_FIELDS)[number], (value: unknown) => boolean>> = {
-  settledAt: (value) => value === null || (typeof value === 'number' && Number.isFinite(value)),
+  settledAt: isClockOrNull,
   settledOverride: (value) => value === null || value === 'settled' || value === 'active',
   autoSettleEnabled: (value) => value === null || typeof value === 'boolean',
   autoCompactEnabled: (value) => value === null || typeof value === 'boolean',
-  snoozedUntil: (value) => value === null || (typeof value === 'number' && Number.isFinite(value)),
+  snoozedUntil: isClockOrNull,
   // A star and one of the row menu's colours: what a paired device reads back
   // off the chat list (`parseConversationWireHighlight`).
   highlight: (value) =>
@@ -790,10 +790,10 @@ const FIELD_VALUE_CHECKS: Partial<Record<(typeof EDITABLE_FIELDS)[number], (valu
     (isRecord(value) &&
       typeof value.starred === 'boolean' &&
       (value.color === null || isConversationHighlightColor(value.color))),
-  lastTerminalActivityAt: (value) => value === null || (typeof value === 'number' && Number.isFinite(value)),
-  lastUserMessageAt: (value) => value === null || (typeof value === 'number' && Number.isFinite(value)),
-  lastTurnEndedAt: (value) => value === null || (typeof value === 'number' && Number.isFinite(value)),
-  lastVisitedAt: (value) => value === null || (typeof value === 'number' && Number.isFinite(value)),
+  lastTerminalActivityAt: isClockOrNull,
+  lastUserMessageAt: isClockOrNull,
+  lastTurnEndedAt: isClockOrNull,
+  lastVisitedAt: isClockOrNull,
 }
 
 function fieldValueIsWellFormed(key: string, value: unknown): boolean {
@@ -817,7 +817,7 @@ function validateUpdateFields(payload: Record<string, unknown>): ValidationResul
     if (!fieldValueIsWellFormed(key, value)) {
       return reject('invalid_field_value', copy.main.workspaceSyncService.workspaceFieldWasSentA(key))
     }
-    ;(patch as Record<string, unknown>)[key] = clone(value)
+    ;(patch as Record<string, unknown>)[key] = structuredClone(value)
   }
   if (Object.keys(patch).length === 0) {
     return reject('empty_patch', copy.main.workspaceSyncService.fieldCommandsRequireAtLeast)
@@ -845,7 +845,7 @@ function validateUpdateAgent(payload: Record<string, unknown>): ValidationResult
       payload: {
         workspaceId,
         agentId,
-        patch: payload.patch === null ? null : (clone(payload.patch) as Partial<AgentState>),
+        patch: payload.patch === null ? null : (structuredClone(payload.patch) as Partial<AgentState>),
         configEditedAt,
       },
     },
@@ -1064,7 +1064,7 @@ function eventPayloadForCommand(
   if (command.type === 'workspace_window.close') {
     const closing = state.workspaceWindows.find((windowState) => windowState.id === command.payload.windowId)
     return {
-      ...clone(command.payload),
+      ...structuredClone(command.payload),
       movedChats: closing ? [...closing.chats] : [],
     }
   }
@@ -1074,7 +1074,7 @@ function eventPayloadForCommand(
     // instead of re-deriving resume behavior from `cli`.
     const caps = resolveResumeCapabilities(command.payload.cli)
     return {
-      ...clone(command.payload),
+      ...structuredClone(command.payload),
       cliResumeAvailable: caps.resumeSession,
       cliUsesStableSessionId: caps.sessionIdFromCaller,
     }
@@ -1082,13 +1082,13 @@ function eventPayloadForCommand(
   if (command.type === 'chat_view.place') {
     // The registry ranks two views of one address; every window applies its outcome.
     return {
-      ...clone(command.payload),
-      ...clone(chatViewPlacement(state, command.payload.route, command.payload.environmentId)),
+      ...structuredClone(command.payload),
+      ...structuredClone(chatViewPlacement(state, command.payload.route, command.payload.environmentId)),
     }
   }
   if (command.type === 'chat_view.open') {
     return {
-      view: clone(chatViewToOpen(state, command.payload.chat, addressing)),
+      view: structuredClone(chatViewToOpen(state, command.payload.chat, addressing)),
       windowId: command.payload.windowId,
       activate: command.payload.activate,
       ...(command.payload.revealAgent ? { revealAgent: { ...command.payload.revealAgent } } : {}),
@@ -1103,7 +1103,7 @@ function eventPayloadForCommand(
       droppedChats: removed ? chatViewsDroppedWith(remaining, [removed], addressing) : [],
     }
   }
-  return clone(command.payload)
+  return structuredClone(command.payload)
 }
 
 function eventTypeForCommand(command: WorkspaceSyncCommand): WorkspaceSyncEventType {
@@ -1164,15 +1164,15 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
+function isClockOrNull(value: unknown): boolean {
+  return value === null || isFiniteNumber(value)
+}
+
 function isBounds(value: unknown): value is { x: number; y: number; width: number; height: number } {
   if (!isRecord(value)) return false
   return (
     isFiniteNumber(value.x) && isFiniteNumber(value.y) && isFiniteNumber(value.width) && isFiniteNumber(value.height)
   )
-}
-
-function clone<T>(value: T): T {
-  return globalThis.structuredClone ? globalThis.structuredClone(value) : JSON.parse(JSON.stringify(value))
 }
 
 /** A window's command with each agent it adds marked as the person's; anything else as it came. */

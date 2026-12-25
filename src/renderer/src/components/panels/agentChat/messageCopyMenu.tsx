@@ -6,7 +6,7 @@ import type { ClipboardImage } from '../../../utils/clipboardImage'
 import { copy as appCopy } from '../../../../../shared/copy'
 
 /** What a message's right-click menu copies. Built only when an item is picked. */
-export type MessageCopySource = {
+type MessageCopySource = {
   /** The menu's accessible name: what was right-clicked, "Reply" or "Message". */
   name: string
   /** The item that copies both flavours, named as the row's glyph is: "Copy reply". */
@@ -60,79 +60,46 @@ export function useMessageCopyMenu(source: MessageCopySource | null): {
     const selection = selectionClipboard(scope.ownerDocument.getSelection(), scope)
     setPoint({ x: event.clientX, y: event.clientY, selection, link: messageLinkAt(target) })
   }
-  const close = () => setPoint(null)
+  const item = (label: string, act: () => void) => (
+    <MenuItem
+      onClick={() => {
+        setPoint(null)
+        act()
+      }}
+    >
+      {label}
+    </MenuItem>
+  )
+  const words = appCopy.panels.agentChat.messageCopyMenu
+  const { selection, link } = point ?? {}
   const menu =
     point && source ? (
-      <ContextMenu x={point.x} y={point.y} ariaLabel={source.name} onClose={close}>
-        {point.link?.kind === 'web' ? (
+      <ContextMenu x={point.x} y={point.y} ariaLabel={source.name} onClose={() => setPoint(null)}>
+        {/* The anchor's own click, so the link opens exactly as a click on it
+            would: in the system browser from a window, in a new tab from a browser. */}
+        {link?.kind === 'web' ? item(words.openLink, () => link.anchor.click()) : null}
+        {link ? (
           <>
-            <MenuItem
-              onClick={() => {
-                const anchor = point.link!.anchor
-                close()
-                // The anchor's own click, so the link opens exactly as a click
-                // on it would: in the system browser from a window, in a new
-                // tab from a browser.
-                anchor.click()
-              }}
-            >
-              {appCopy.panels.agentChat.messageCopyMenu.openLink}
-            </MenuItem>
-            <MenuItem
-              onClick={() => {
-                const href = point.link!.href
-                close()
-                void copyToClipboardWithToast(() => href)
-              }}
-            >
-              {appCopy.panels.agentChat.messageCopyMenu.copyLink}
-            </MenuItem>
-            <MenuDivider />
-          </>
-        ) : point.link?.kind === 'mail' ? (
-          <>
-            <MenuItem
-              onClick={() => {
-                const address = point.link!.href
-                close()
-                void copyToClipboardWithToast(() => address)
-              }}
-            >
-              {appCopy.panels.agentChat.messageCopyMenu.copyEmailAddress}
-            </MenuItem>
+            {item(link.kind === 'web' ? words.copyLink : words.copyEmailAddress, () => {
+              void copyToClipboardWithToast(() => link.href)
+            })}
             <MenuDivider />
           </>
         ) : null}
-        {point.selection ? (
-          <MenuItem
-            onClick={() => {
-              const selected = point.selection!
-              close()
-              void copyToClipboardWithToast(() => selected.text, { html: () => selected.html })
-            }}
-          >
-            {appCopy.panels.agentChat.messageCopyMenu.copySelection}
-          </MenuItem>
-        ) : null}
-        <MenuItem
-          onClick={() => {
-            close()
-            void copyToClipboardWithToast(source.markdown, { html: source.html, image: source.image })
-          }}
-        >
-          {source.label}
-        </MenuItem>
+        {selection
+          ? item(words.copySelection, () => {
+              void copyToClipboardWithToast(() => selection.text, { html: () => selection.html })
+            })
+          : null}
+        {item(source.label, () => {
+          void copyToClipboardWithToast(source.markdown, { html: source.html, image: source.image })
+        })}
         {/* Pictures alone have no markdown to give. */}
-        {source.markdown().trim() ? (
-          <MenuItem
-            onClick={() => {
-              close()
+        {source.markdown().trim()
+          ? item(words.copyAsMarkdown, () => {
               void copyToClipboardWithToast(source.markdown)
-            }}
-          >
-            {appCopy.panels.agentChat.messageCopyMenu.copyAsMarkdown}
-          </MenuItem>
-        ) : null}
+            })
+          : null}
       </ContextMenu>
     ) : null
   return { onContextMenu, menu }

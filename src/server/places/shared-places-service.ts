@@ -20,6 +20,7 @@ import { mergeSharedPlaces } from '../../shared/shared-places'
 import { tailnetDeviceIsOwners } from '../../shared/tailnet'
 import { writeFileAtomic } from '../platform/atomic-file'
 import type { Introductions } from './introductions'
+import { errorMessage } from '../../shared/errors'
 
 // The shared list of places on one machine (`places.list`): the places that
 // this machine added itself, the lists that it learned from the owner's other
@@ -154,7 +155,7 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
   /** Make one change in turn, once the cache has been read. */
   function inTurn(change: () => Promise<void> | void): Promise<void> {
     const next = queue.then(load).then(change)
-    queue = next.catch((error: unknown) => options.log?.(`The shared places could not change: ${message(error)}`))
+    queue = next.catch((error: unknown) => options.log?.(`The shared places could not change: ${errorMessage(error)}`))
     return queue
   }
 
@@ -164,7 +165,7 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
       await mkdir(options.dataDir(), { recursive: true })
       await writeFileAtomic(file(), `${JSON.stringify({ version: 1, ...next }, null, 2)}\n`, { mode: 0o600 })
     } catch (error) {
-      options.log?.(`Could not write ${SHARED_PLACES_FILE}: ${message(error)}`)
+      options.log?.(`Could not write ${SHARED_PLACES_FILE}: ${errorMessage(error)}`)
     }
   }
 
@@ -179,7 +180,7 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
       try {
         listener(shared)
       } catch (error) {
-        options.log?.(`A listener to the shared places threw: ${message(error)}`)
+        options.log?.(`A listener to the shared places threw: ${errorMessage(error)}`)
       }
     }
   }
@@ -212,7 +213,7 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
       try {
         options.act?.(entry)
       } catch (error) {
-        options.log?.(`A ${entry.kind} record could not be acted on: ${message(error)}`)
+        options.log?.(`A ${entry.kind} record could not be acted on: ${errorMessage(error)}`)
       }
     }
   }
@@ -261,7 +262,7 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
     if (!tailnetDeviceIsOwners(peer.scopes)) return
     try {
       const answer = await reach.ask(peer.id, async (client) =>
-        // A BuildDog from before the shared list knows nothing to share.
+        // A server that keeps no shared list knows nothing to share.
         client.supports(STUDIO_SHARED_PLACES_CAPABILITY) ? client.request('places.list', {}) : null,
       )
       if (answer) await hear(answer, peer.id)
@@ -269,7 +270,7 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
       for (const written of kept.written) if (!held.get(keyOf(written))?.has(peer.id)) await tell(peer, reach, written)
     } catch (error) {
       // Away, or refused: what was heard before stands until it answers again.
-      options.log?.(`Could not ask ${peer.machineName} for its places: ${message(error)}`)
+      options.log?.(`Could not ask ${peer.machineName} for its places: ${errorMessage(error)}`)
     }
   }
 
@@ -325,7 +326,7 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
             .filter((peer) => tailnetDeviceIsOwners(peer.scopes))
             .map((peer) =>
               tell(peer, reach, told).catch((error: unknown) =>
-                options.log?.(`Could not tell ${peer.machineName} of a ${told.kind}: ${message(error)}`),
+                options.log?.(`Could not tell ${peer.machineName} of a ${told.kind}: ${errorMessage(error)}`),
               ),
             ),
         )
@@ -384,7 +385,7 @@ async function readText(path: string, log?: (message: string) => void): Promise<
   try {
     return await readFile(path, 'utf8')
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') log?.(`Could not read ${path}: ${message(error)}`)
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') log?.(`Could not read ${path}: ${errorMessage(error)}`)
     return null
   }
 }
@@ -423,8 +424,4 @@ function parseKept(text: string | null, self: EnvironmentId): Kept {
     learned: mergeSharedPlaces({ ...learned, lists: learned.lists.filter((entry) => entry.addedBy !== self) }),
     written: readWritten(value.written),
   }
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

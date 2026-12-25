@@ -224,10 +224,7 @@ export async function unshareServePort(
  * someone turned off elsewhere.
  */
 export async function readServedPorts(deps: TailscaleServeDeps = {}): Promise<Map<number, number>> {
-  const read = deps.read ?? runTailscale
-  const raw = await read(['serve', 'status', '--json'], SERVE_STATUS_TIMEOUT_MS)
-  if (raw === null) return new Map()
-  return parseServedPorts(raw)
+  return (await readServedPortsOrNull(deps)) ?? new Map()
 }
 
 /**

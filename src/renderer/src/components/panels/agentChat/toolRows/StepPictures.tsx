@@ -1,6 +1,7 @@
 import { presentToolItem } from '../../../../../../shared/conversation/presentation'
 import { copy as appCopy } from '../../../../../../shared/copy'
 import type { TranscriptToolEntry } from '../conversationProjection'
+import { attachedFileName } from '../../../../utils/attachedFiles'
 import { systemViewer, ViewablePicture } from '../pictureViewer'
 import { useToolImage } from '../useLocalImage'
 import { previewsAsImage, stepWentWrong, toolPresentationInput } from './ToolRow'
@@ -45,7 +46,7 @@ function Thumbnail({ toolUseId, path, image }: StepPicture) {
   const { resolved, src, failed } = useToolImage(toolUseId, path, image)
   if (!resolved || failed) return null
   if (!src) return <span className="h-14 w-20 rounded-sm bg-[color:var(--bg-hover)]" />
-  const name = path.split(/[\\/]/u).at(-1) ?? path
+  const name = attachedFileName(path)
   return (
     <ViewablePicture
       src={src}

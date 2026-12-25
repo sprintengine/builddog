@@ -126,3 +126,14 @@ test('the in-memory filter matches and ranks like the walk did', () => {
   assert.equal(limited.results.length, 2)
   assert.equal(limited.truncated, true)
 })
+
+test('the best match is listed however many worse ones come before it', () => {
+  const files = Array.from({ length: 1000 }, (_, index) => `src/domain/${999 - index}.ts`)
+  files.push('src/main.ts')
+  const result = filterFileList('/Users/dev/main', files, 'main', 3)
+  assert.deepEqual(
+    result.results.map((entry) => entry.path.slice('/Users/dev/main/'.length)),
+    ['src/main.ts', 'src/domain/0.ts', 'src/domain/1.ts'],
+  )
+  assert.equal(result.truncated, true)
+})

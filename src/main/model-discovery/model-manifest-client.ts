@@ -7,7 +7,7 @@
 // release newer than the saved copy wins over it.
 //
 // Never fatal: a machine that never reaches GitHub uses what it shipped with.
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import {
@@ -17,6 +17,7 @@ import {
   parseCliModelManifest,
   type CliModelManifest,
 } from '../../shared/cli-model-manifest'
+import { writeFileAtomic } from '../../server/platform/atomic-file'
 import { studioPlatform } from '../../server/platform/platform'
 import { managedFeedUrl, type ManagedFeedUrl } from '../../server/policy/feed-policy'
 
@@ -81,10 +82,8 @@ export function createModelManifestClient(options: ModelManifestClientOptions): 
   const save = async (manifest: CliModelManifest): Promise<void> => {
     const path = options.cachePath()
     if (!path) return
-    const temp = `${path}.${process.pid}.tmp`
     await mkdir(dirname(path), { recursive: true })
-    await writeFile(temp, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
-    await rename(temp, path)
+    await writeFileAtomic(path, `${JSON.stringify(manifest, null, 2)}\n`)
     saved = manifest
   }
 

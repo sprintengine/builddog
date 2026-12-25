@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { AgentSetupImportRuntime, AgentSetupMode } from '../../../../../../packages/studio-protocol/src/public'
 import { agentSetupImportCli, agentSyncHoldsWords, agentSyncRuntimeName } from '../../../../../shared/agent-sync-words'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 import {
   answerAgentSetupImport,
   chooseWindowAgentSetup,
@@ -57,7 +58,7 @@ function AgentSetupBody() {
         if (alive) setRead({ setup, runtimes: offer?.runtimes ?? [] })
       },
       (error: unknown) => {
-        if (alive) setReadFailed(words.couldNotRead(error instanceof Error ? error.message : String(error)))
+        if (alive) setReadFailed(words.couldNotRead(errorMessage(error)))
       },
     )
     return () => {
@@ -78,7 +79,7 @@ function AgentSetupBody() {
       await chooseWindowAgentSetup(choice)
       if (choice === 'builddog') await answerAgentSetupImport(ticked)
     } catch (error) {
-      setProblem(words.couldNotApply(error instanceof Error ? error.message : String(error)))
+      setProblem(words.couldNotApply(errorMessage(error)))
       return false
     }
     return true

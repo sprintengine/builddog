@@ -1,4 +1,5 @@
 import type { KatexOptions } from 'katex'
+import { errorMessage } from '../../../../shared/errors'
 
 // Math in a reply, set with KaTeX. The typesetter and its stylesheet (whose
 // fonts are most of its weight) are loaded the first time a formula is drawn,
@@ -74,7 +75,7 @@ export function typesetMath(engine: Katex, tex: string, display: boolean): Types
   try {
     result = { html: engine.renderToString(tex, { ...OPTIONS, displayMode: display }) }
   } catch (error) {
-    result = { error: error instanceof Error ? error.message : String(error) }
+    result = { error: errorMessage(error) }
   }
   cache.set(key, result)
   if (cache.size > MAX_CACHED) cache.delete(cache.keys().next().value!)

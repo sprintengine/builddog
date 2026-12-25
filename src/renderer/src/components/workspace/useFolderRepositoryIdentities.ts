@@ -27,16 +27,10 @@ import { gitApi } from '../../studio/git'
 // volume would otherwise wear its `folder:` hue now and its `repo:` one the
 // next time it was awake.
 //
-// Two consequences follow, and both are here rather than at the call site:
-//
-//  * A window with no reader at all (a preload that predates it, a test harness
-//    with a narrower api) answers `null` for every folder. An open question
-//    that can never be answered would hold every project colourless for ever,
-//    which is worse than the path key it would have got anyway.
-//  * A read that did not settle is re-asked, a few times, on a timer that
-//    matches main's own retry window. Without it the folder would stay absent
-//    for the component's life — the hook asks once per folder — and a volume
-//    that woke up a second later would never be noticed.
+// So a read that did not settle is re-asked, a few times, on a timer that
+// matches main's own retry window. Without it the folder would stay absent for
+// the component's life, because the hook asks once per folder, and a volume that
+// woke up a second later would never be noticed.
 
 export type FolderIdentityMap = ReadonlyMap<string, RepositoryIdentity | null>
 
@@ -84,27 +78,17 @@ export function useFolderRepositoryIdentities(
   const wanted = [...new Set(folderPaths.flatMap((path) => (path?.trim() ? [path.trim()] : [])))].sort()
   const wantedKey = wanted.join('\n')
   useEffect(() => {
-    const read = gitApi.getGitRepositoryIdentity
     let cancelled = false
     let retryTimer: ReturnType<typeof setTimeout> | null = null
     const missing = wanted.filter((path) => !identities.has(folderIdentityKey(path)))
     if (missing.length === 0) return
-    // A window whose preload predates the reader (or a test harness that stubs
-    // a narrower api) simply has no identities: every folder groups by path.
-    // Recorded as a null ANSWER, not left unasked — see the note above.
-    if (typeof read !== 'function') {
-      setIdentities((current) => {
-        const next = new Map(current)
-        for (const path of missing) next.set(folderIdentityKey(path), null)
-        return next
-      })
-      return
-    }
     void Promise.all(
       missing.map(async (path) => {
         // A read that threw did not settle either: the folder stays absent and
         // is asked again, rather than being written down as "no remote".
-        const answer = await read(path).then(readAnswerOf, () => ({ identity: null, settled: false }))
+        const answer = await gitApi
+          .getGitRepositoryIdentity(path)
+          .then(readAnswerOf, () => ({ identity: null, settled: false }))
         return [folderIdentityKey(path), answer] as const
       }),
     ).then((entries) => {

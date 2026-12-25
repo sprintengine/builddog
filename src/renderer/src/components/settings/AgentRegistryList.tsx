@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 
 import type { RegistryAgent, RegistryAgentsResult } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import { agentSettingsApi } from '../../studio/agentSettings'
 import { EmptyState, InboxSearchInput, InlineNotice, RowButton, Spinner } from '../ui'
 import { ExtensionIcon } from '../ui/ExtensionIcon'
@@ -42,7 +43,7 @@ export function AgentRegistryList({
       if (!next.agents && !next.message) onCommand()
       else setList(next)
     } catch (error) {
-      setList({ agents: null, message: error instanceof Error ? error.message : String(error) })
+      setList({ agents: null, message: errorMessage(error) })
     }
     // `onCommand` is only for an answer without a list, and a new one of it is no reason to read again.
     // eslint-disable-next-line react-hooks/exhaustive-deps

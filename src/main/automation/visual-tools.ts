@@ -1,5 +1,5 @@
 import { copy } from '../../shared/copy'
-import type { McpToolRegistration, McpToolResult } from '../../shared/modules/mcp-tools'
+import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { MAX_VISUAL_SOURCE } from '../../shared/visual-document'
 import {
   PREVIEW_DEFAULT_WIDTH,
@@ -8,18 +8,10 @@ import {
   previewVisual,
   type VisualPreviewDeps,
 } from '../visual/visual-preview'
+import { failure } from './tool-results'
 
 // `visual.preview`: an agent draws a ```visual block the way the chat will
 // before it posts it, and reads back the picture, the height and the console.
-
-function failure(code: string, message: string): McpToolResult {
-  const structured = { error: { code, message } }
-  return {
-    content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
-    structuredContent: structured,
-    isError: true,
-  }
-}
 
 /** Strips a ```visual fence an agent passed whole, so the markup inside is what is drawn. */
 export function visualSourceOf(input: string): string {

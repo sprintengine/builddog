@@ -9,7 +9,6 @@ import { join, resolve } from 'node:path'
 
 import { buildCliSeedEntries, spliceCliSeedEntries } from './cli-entries'
 import { validateMarketplaceIndex } from '../../src/shared/marketplace'
-import { pluginRegistryIdForCli } from '../../src/renderer/src/components/workspace/newWorkspace/cliRuntimeOptions'
 import { test } from 'vitest'
 
 test("cli-entries", async () => {
@@ -60,13 +59,12 @@ function testSeedValidatesThroughAppSchema(): void {
   }
 }
 
-function testEntryIdsFollowThePluginRegistryMapping(): void {
-  // The trap in the item: entry ids come from pluginRegistryIdForCli, never
-  // assumed equal to the plugin folder id. The generator mirrors that mapping;
-  // this assertion is what turns a future mapping change into a build failure.
+function testEntryIdsAreThePluginIds(): void {
+  // The entry and the plugin it names share one id, so a CLI has one name in
+  // the marketplace and in the app.
   for (const entry of entries) {
     assert.ok(entry.cli, `${entry.id} must carry an inline cli block`)
-    assert.equal(entry.id, pluginRegistryIdForCli(entry.cli.pluginId), `${entry.id} must equal pluginRegistryIdForCli(${entry.cli.pluginId})`)
+    assert.equal(entry.id, entry.cli.pluginId, `${entry.id} must be its plugin's own id`)
   }
 }
 
@@ -74,6 +72,6 @@ testEveryBundledPluginHasAnEntry()
 testCommittedSeedIsByteIdentical()
 testCommittedIconMarksMatch()
 testSeedValidatesThroughAppSchema()
-testEntryIdsFollowThePluginRegistryMapping()
+testEntryIdsAreThePluginIds()
 console.log('marketplace inline-CLI seed tests passed')
 })

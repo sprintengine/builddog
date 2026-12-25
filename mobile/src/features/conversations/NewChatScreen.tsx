@@ -55,7 +55,7 @@ import {
   type AttachSource,
   type PickedImage,
 } from "./composerOptions";
-import { chatLaunchAvailability, chatOpenedKey, startedProjectKey } from "./conversationListLogic";
+import { chatListWithin, chatLaunchAvailability, chatOpenedKey, startedProjectKey } from "./conversationListLogic";
 import { newChatStartKey, type NewChatStart } from "./folderPickLogic";
 import { pickChatImages } from "./pickChatImage";
 import { pickChatFile } from "./pickChatFile";
@@ -103,6 +103,7 @@ import { dictatedDraft, joinDictation, messageWithDictation } from "../dictation
 import { useComposerDictation } from "../dictation/useComposerDictation";
 import { studioTargetOf } from "../../api/desktopStudio";
 import { copy as appCopy } from "../../../../src/shared/copy";
+import { errorMessage } from "../../../../src/shared/errors";
 
 /**
  * How long the list may take to answer after a launch before the chat opens
@@ -233,9 +234,6 @@ export function NewChatScreen({
   // A schedule runs in a project or a folder: under no project there is none to name.
   const scheduleOffered =
     !!onScheduled && !!session && canOperateSchedules(session) && target.start.kind !== "none";
-  // A one-time run is `schedule.create`'s `once`: every desktop that takes a
-  // schedule from the phone takes a one-time one.
-  const onceOffered = scheduleOffered;
 
   const [prompt, setPrompt] = useState("");
   // The prompt is a draft until Start, so dictation can fill it; the words are
@@ -555,15 +553,14 @@ export function NewChatScreen({
   // The "+"'s Schedule page, as the desktop's "+" menu has it: a quick time
   // makes New a scheduled agent that runs once then; Custom… opens the
   // schedule's own sheet, on what is set or a one-time run at the next whole
-  // hour (the desktop's default repeat where a desktop takes no one-time run);
-  // Don't schedule starts a chat again.
+  // hour; Don't schedule starts a chat again.
   const openSchedule = () => {
-    if (!scheduled) setScheduled({ cron: DEFAULT_SCHEDULE_CRON, once: onceOffered ? defaultSendAt(Date.now()) : null });
+    if (!scheduled) setScheduled({ cron: DEFAULT_SCHEDULE_CRON, once: defaultSendAt(Date.now()) });
     setSheet("schedule");
     if (state.status === "error") setState({ status: "editing" });
   };
   const scheduleMenu: PhoneScheduleMenu | null =
-    scheduleOffered && onceOffered
+    scheduleOffered
       ? {
           target: "chat",
           currentAt: scheduled?.once ?? null,
@@ -576,12 +573,10 @@ export function NewChatScreen({
         }
       : null;
 
-  // Another machine may not take a one-time run, or let this phone schedule at all.
+  // Another machine may not let this phone schedule at all.
   useEffect(() => {
-    if (!scheduled) return;
     if (!scheduleOffered) setScheduled(null);
-    else if (scheduled.once !== null && !onceOffered) setScheduled({ cron: scheduled.cron, once: null });
-  }, [scheduled, scheduleOffered, onceOffered]);
+  }, [scheduleOffered]);
 
   const scheduleRun = async (paired: MobileSession, draft: string, picked: PickedSchedule, options: { worktree: boolean }) => {
     if (picked.once !== null && picked.once <= Date.now()) {
@@ -627,6 +622,15 @@ export function NewChatScreen({
     void rememberRecentSetup({ cli: selection.cli, model: selection.model, effort: pickedEffort, fast: pickedFast, access: preset });
   };
 
+  // The agent and how it runs, as a launch takes them.
+  const pickedSetup = {
+    cli: selection.cli ?? undefined,
+    cliModel: selection.cli ? (selection.model ?? undefined) : undefined,
+    effort: pickedEffort ?? undefined,
+    fast: pickedFast || undefined,
+    permissionPreset: preset ?? undefined,
+  };
+
   const startChat = async (paired: MobileSession, draft: string, options: { worktree: boolean }) => {
     const text = draft.trim();
     // The chat list's + opens New here next, however New came to this place.
@@ -643,12 +647,8 @@ export function NewChatScreen({
       ...(launchFolder ? { folder: launchFolder } : {}),
       ...(startIn.kind === "none" ? { noProject: true } : {}),
       newChat: true,
-      cli: selection.cli ?? undefined,
-      cliModel: selection.cli ? (selection.model ?? undefined) : undefined,
-      effort: pickedEffort ?? undefined,
-      fast: pickedFast || undefined,
+      ...pickedSetup,
       worktree: options.worktree,
-      permissionPreset: preset ?? undefined,
     };
     let conversation: LaunchedConversation;
     let opening: { text: string; uploads: { id: string; name: string }[] } | null = null;
@@ -738,11 +738,7 @@ export function NewChatScreen({
         newChat: true,
         container: true,
         prompt: text,
-        cli: selection.cli ?? undefined,
-        cliModel: selection.cli ? (selection.model ?? undefined) : undefined,
-        effort: pickedEffort ?? undefined,
-        fast: pickedFast || undefined,
-        permissionPreset: preset ?? undefined,
+        ...pickedSetup,
       },
       { onContainerSetup: setSetupSteps },
     );
@@ -796,7 +792,7 @@ export function NewChatScreen({
       if (scheduled) await scheduleRun(session, draft, scheduled, { worktree: worktreeChosen });
       else await startChat(session, draft, { worktree: worktreeChosen });
     } catch (error) {
-      setState({ status: "error", message: error instanceof Error ? error.message : appCopy.phone.conversations.newChatScreen.theChatDidNotStart });
+      setState({ status: "error", message: errorMessage(error, appCopy.phone.conversations.newChatScreen.theChatDidNotStart) });
     } finally {
       launching.current = false;
     }
@@ -829,7 +825,7 @@ export function NewChatScreen({
     } catch (error) {
       setState({
         status: "error",
-        message: error instanceof Error ? error.message : source === "file" ? appCopy.phone.conversations.newChatScreen.theFileCouldNotBe : appCopy.phone.conversations.newChatScreen.thePictureCouldNotBe,
+        message: errorMessage(error, source === "file" ? appCopy.phone.conversations.newChatScreen.theFileCouldNotBe : appCopy.phone.conversations.newChatScreen.thePictureCouldNotBe),
       });
     } finally {
       setPicking(false);
@@ -1297,7 +1293,7 @@ export function NewChatScreen({
         <ScheduleSheet
           onChange={setScheduled}
           onClose={() => setSheet(null)}
-          onceOffered={onceOffered}
+          onceOffered
           schedule={scheduled}
           timezone={timezone}
           visible={sheet === "schedule"}
@@ -1311,25 +1307,11 @@ export function NewChatScreen({
  * The listed thread for a chat that has just started, or null when the list
  * is slow or failed. Never throws: the tool's own answer is enough to open on.
  */
-async function listedThread(
-  session: MobileSession,
-  conversation: LaunchedConversation,
-): Promise<ConversationThread | null> {
-  const api = createDesktopConversationsApi(studioTargetOf(session));
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), LISTED_THREAD_WAIT_MS);
-  });
-  try {
-    return await Promise.race([
-      api.list().then((threads) => findLaunchedThread(threads, conversation)),
-      timeout,
-    ]);
-  } catch {
-    return null;
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
+function listedThread(session: MobileSession, conversation: LaunchedConversation): Promise<ConversationThread | null> {
+  const listed = createDesktopConversationsApi(studioTargetOf(session))
+    .list()
+    .then((threads) => findLaunchedThread(threads, conversation));
+  return chatListWithin(listed, LISTED_THREAD_WAIT_MS).catch(() => null);
 }
 
 const createStyles = (theme: Theme) => {

@@ -42,6 +42,7 @@ import {
 } from './launch-permission-cap'
 import { copy } from '../../shared/copy'
 import { conversationSignInName } from '../conversation-sign-in-name'
+import { errorMessage } from '../../shared/errors'
 
 /**
  * Sub-agents: a chat starts another chat that belongs to it, on any CLI that
@@ -549,10 +550,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
             },
           } satisfies ConversationLaunchRequest)
         } catch (error) {
-          return toolError(
-            'launch_failed',
-            error instanceof Error ? error.message : copy.main.automation.subagentTools.theSubAgentCouldNot,
-          )
+          return toolError('launch_failed', errorMessage(error, copy.main.automation.subagentTools.theSubAgentCouldNot))
         } finally {
           const left = (starting.get(startKey) ?? 1) - 1
           if (left > 0) starting.set(startKey, left)
@@ -771,10 +769,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
               })
           },
           (error: unknown) =>
-            lifecycle.fail(
-              chat,
-              error instanceof Error ? error.message : copy.main.automation.subagentTools.theTaskDidNotReach,
-            ),
+            lifecycle.fail(chat, errorMessage(error, copy.main.automation.subagentTools.theTaskDidNotReach)),
         )
 
         if (args.wait === true) return toolSuccess(await waited(chats, workspaceId, agentId, timeoutMs))

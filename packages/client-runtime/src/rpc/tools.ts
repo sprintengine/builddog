@@ -1,4 +1,4 @@
-import { StudioError } from './errors.js'
+import { StudioError, errorText } from './errors.js'
 import {
   STUDIO_CLIENT_TOOLS_CAPABILITY,
   STUDIO_MAX_TOOL_RESULT_BYTES,
@@ -342,7 +342,7 @@ export function createClientTools(deps: {
               ok: false,
               error: {
                 code: 'tool_failed',
-                message: (error instanceof Error ? error.message : String(error)).slice(0, 2_000) || 'The tool failed.',
+                message: errorText(error).slice(0, 2_000) || 'The tool failed.',
               },
             }
     }

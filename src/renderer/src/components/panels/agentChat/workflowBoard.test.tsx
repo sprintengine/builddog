@@ -105,11 +105,11 @@ const entries: TranscriptEntry[] = [
   } as TranscriptEntry,
 ]
 
-function render(onOpenAgent = vi.fn(), onBack = vi.fn()) {
+function render(onOpenAgent = vi.fn(), onBack = vi.fn(), shown = workflow) {
   act(() =>
     root.render(
       <WorkflowBoardContent
-        workflow={workflow}
+        workflow={shown}
         entries={entries}
         cli="claude-code"
         workspaceId="ws-1"
@@ -165,6 +165,31 @@ test('a card opens a pop-out beside it whose agents open as chats; Esc closes it
   expect(onBack).not.toHaveBeenCalled()
   act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
   expect(onBack).toHaveBeenCalled()
+})
+
+test('a pop-out stays where it opened when its agent finishes and its card moves to another column', () => {
+  // The board spans 0–1000; every card on the page is at 400–700, and one taken off it is nowhere.
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    if (!this.isConnected) return new DOMRect()
+    return this.hasAttribute('data-workflow-card') ? new DOMRect(400, 50, 300, 80) : new DOMRect(0, 0, 1000, 800)
+  })
+  render()
+  act(() => column('Running').querySelector<HTMLElement>('[data-workflow-card]')!.click())
+  const place = () => host.querySelector<HTMLElement>('[data-workflow-popout]')!.style.cssText
+  const opened = place()
+  expect(opened).toContain('left: 92px')
+  const finished: ConversationWorkflow = {
+    ...workflow,
+    agents: workflow.agents.map((agent) =>
+      agent.index === 1 ? { ...agent, state: 'done', durationMs: 9_000 } : agent,
+    ),
+  }
+  // The render that moves the card, and the board's next update after it.
+  render(undefined, undefined, finished)
+  render(undefined, undefined, { ...finished })
+  expect(column('Running').querySelector('[data-workflow-card]')).toBeNull()
+  expect(place()).toBe(opened)
+  vi.restoreAllMocks()
 })
 
 test('a queued card opens nothing but its title and a row for its agent', () => {

@@ -256,3 +256,25 @@ test('a save over a version on disk the tab never showed asks first, and docking
   assert.deepEqual(writes, [{ path: FILE, content: 'v1 mine\n' }])
   assert.equal(unsavedMark(), false)
 })
+
+test('a save that fails says so and keeps the edits in the editor', async () => {
+  const editor = await openWindow('v1\n')
+  await act(async () => editor.type('v1 mine\n'))
+  const api = window.api as unknown as Record<string, unknown>
+  const previousWrite = api.writefile
+  api.writefile = async () => {
+    throw new Error('EACCES: permission denied')
+  }
+  try {
+    await pressSave()
+  } finally {
+    api.writefile = previousWrite
+  }
+  assert.match(notice() ?? '', /permission denied/u)
+  assert.equal(editor.disposed, false, 'the editor stays open')
+  assert.equal(unsavedMark(), true)
+
+  await pressSave()
+  assert.deepEqual(writes, [{ path: FILE, content: 'v1 mine\n' }])
+  assert.equal(notice(), null)
+})

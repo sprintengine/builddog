@@ -17,7 +17,7 @@ import {
   type TailnetShareStatus,
 } from '../../../../packages/studio-protocol/src/public'
 import { followWindowStudioPush } from './windowStudioPush'
-import { windowStudioClient } from './windowStudioClient'
+import { windowStudioAsk } from './windowStudioAsk'
 import { copy } from '../../../shared/copy'
 
 // The window's way to who reaches its Studio over the tailnet, and to the
@@ -91,42 +91,26 @@ export type TailnetApi = {
   onMeshEvent(cb: (event: MeshEvent) => void): () => void
 }
 
-function commandId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
-
-async function served() {
-  const client = await windowStudioClient()
-  if (!client.supports(STUDIO_TAILNET_CAPABILITY)) throw new Error(copy.studio.tailnet.thisCopyOfBuildDogDoes)
-  return client
-}
+const { call, act } = windowStudioAsk(STUDIO_TAILNET_CAPABILITY, copy.studio.tailnet.thisCopyOfBuildDogDoes)
 
 export const tailnetApi: TailnetApi = {
-  tailnetGetStatus: async () => (await served()).request('tailnet.status', {}),
-  tailnetSetEnabled: async (enabled) =>
-    (await served()).request('tailnet.setEnabled', { enabled, commandId: commandId() }),
-  tailnetOfferPairing: async (scopes) =>
-    (await served()).request('tailnet.offerPairing', { ...(scopes ? { scopes } : {}), commandId: commandId() }),
-  tailnetCancelPairing: async () => (await served()).request('tailnet.cancelPairing', { commandId: commandId() }),
-  tailnetRevokeDevice: async (id) => (await served()).request('tailnet.revokeDevice', { id, commandId: commandId() }),
-  tailnetUpdateDeviceScopes: async (id, scopes) =>
-    (await served()).request('tailnet.updateDeviceScopes', { id, scopes, commandId: commandId() }),
-  tailnetSetHttps: async (enabled) => (await served()).request('tailnet.setHttps', { enabled, commandId: commandId() }),
-  tailnetResetMcpRegistrations: async () =>
-    (await served()).request('tailnet.resetMcpRegistrations', { commandId: commandId() }),
-  tailnetForgetMachine: async (input) =>
-    (await served()).request('tailnet.forgetMachine', {
+  tailnetGetStatus: () => call('tailnet.status', {}),
+  tailnetSetEnabled: (enabled) => act('tailnet.setEnabled', { enabled }),
+  tailnetOfferPairing: (scopes) => act('tailnet.offerPairing', { ...(scopes ? { scopes } : {}) }),
+  tailnetCancelPairing: () => act('tailnet.cancelPairing', {}),
+  tailnetRevokeDevice: (id) => act('tailnet.revokeDevice', { id }),
+  tailnetUpdateDeviceScopes: (id, scopes) => act('tailnet.updateDeviceScopes', { id, scopes }),
+  tailnetSetHttps: (enabled) => act('tailnet.setHttps', { enabled }),
+  tailnetResetMcpRegistrations: () => act('tailnet.resetMcpRegistrations', {}),
+  tailnetForgetMachine: (input) =>
+    act('tailnet.forgetMachine', {
       ...(input.deviceId ? { deviceId: input.deviceId } : {}),
       ...(input.connectionId ? { connectionId: input.connectionId } : {}),
-      commandId: commandId(),
     }),
-  tailnetApprovePairRequest: async (id, scopes, code) =>
-    (await served()).request('tailnet.approvePairRequest', { id, scopes, code, commandId: commandId() }),
-  tailnetDenyPairRequest: async (id) =>
-    (await served()).request('tailnet.denyPairRequest', { id, commandId: commandId() }),
-  tailnetListPeers: async () => (await served()).request('tailnet.peers', {}),
-  tailnetGetLiveState: async () => (await served()).request('tailnet.liveState', {}),
+  tailnetApprovePairRequest: (id, scopes, code) => act('tailnet.approvePairRequest', { id, scopes, code }),
+  tailnetDenyPairRequest: (id) => act('tailnet.denyPairRequest', { id }),
+  tailnetListPeers: () => call('tailnet.peers', {}),
+  tailnetGetLiveState: () => call('tailnet.liveState', {}),
   onTailnetEvent: (cb) =>
     followWindowStudioPush({
       topic: 'tailnet.changed',
@@ -134,27 +118,24 @@ export const tailnetApi: TailnetApi = {
       capability: STUDIO_TAILNET_CAPABILITY,
       onPayload: cb,
     }),
-  tailnetShareStatus: async () => (await served()).request('tailnet.shares', {}),
-  tailnetSharePort: async (localPort) =>
-    (await served()).request('tailnet.share', { localPort, commandId: commandId() }),
-  tailnetUnsharePort: async (servePort) =>
-    (await served()).request('tailnet.unshare', { servePort, commandId: commandId() }),
-  meshListConnections: async () => (await served()).request('mesh.connections', {}),
-  meshPair: async (pairingUrl) => (await served()).request('mesh.pair', { pairingUrl, commandId: commandId() }),
-  meshRequestPairing: async (endpoint, options) =>
-    (await served()).request('mesh.requestPairing', {
+  tailnetShareStatus: () => call('tailnet.shares', {}),
+  tailnetSharePort: (localPort) => act('tailnet.share', { localPort }),
+  tailnetUnsharePort: (servePort) => act('tailnet.unshare', { servePort }),
+  meshListConnections: () => call('mesh.connections', {}),
+  meshPair: (pairingUrl) => act('mesh.pair', { pairingUrl }),
+  meshRequestPairing: (endpoint, options) =>
+    act('mesh.requestPairing', {
       endpoint,
       // Omitted rather than sent empty when the caller names nothing, so each
       // end's own default stays in force.
       ...(options?.scopes ? { scopes: options.scopes } : {}),
       ...(options?.reverseScopes ? { reverseScopes: options.reverseScopes } : {}),
-      commandId: commandId(),
     }),
   meshCancelPairing: async (requestId) => {
-    await (await served()).request('mesh.cancelPairing', { requestId, commandId: commandId() })
+    await act('mesh.cancelPairing', { requestId })
   },
-  meshForget: async (connectionId) => (await served()).request('mesh.forget', { connectionId, commandId: commandId() }),
-  meshGetLiveState: async () => (await served()).request('mesh.liveState', {}),
+  meshForget: (connectionId) => act('mesh.forget', { connectionId }),
+  meshGetLiveState: () => call('mesh.liveState', {}),
   onMeshEvent: (cb) =>
     followWindowStudioPush({
       topic: 'mesh.changed',

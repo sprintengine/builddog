@@ -1,5 +1,6 @@
 import type { ChatView } from '../../../../../shared/chat-views'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 
 // Move to New Window for a chat opened by its address (another machine's):
 // the registry opens the chat in a window being made now, and the native
@@ -49,7 +50,7 @@ async function moveToNewWindow(chat: Chat, deps: ChatInNewWindowDeps): Promise<s
   })
   const made = await deps.createWindow(deps.newWindowId).catch((error: unknown) => ({
     ok: false as const,
-    message: error instanceof Error ? error.message : String(error),
+    message: errorMessage(error),
   }))
   const landed = await opening
   if (made.ok) return landed

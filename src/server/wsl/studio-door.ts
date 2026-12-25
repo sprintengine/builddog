@@ -3,6 +3,7 @@ import { StringDecoder } from 'node:string_decoder'
 
 import type { StudioTransport } from '../../../packages/client-runtime/src/public'
 import { copy } from '../../shared/copy'
+import { createLineSplitter } from '../platform/line-splitter'
 
 // A Studio protocol connection over an admitted `studio` front-door stream
 // (a WSL server's door, or an SSH machine's through its relay): the door says
@@ -13,17 +14,12 @@ export function lineTransport(stream: Duplex, ticket: string): StudioTransport {
   const decoder = new StringDecoder('utf8')
   const messageListeners: Array<(frame: string) => void> = []
   const closeListeners: Array<(error?: Error) => void> = []
-  let buffer = ''
   let failure: Error | undefined
+  const take = createLineSplitter((line) => {
+    if (line.trim()) for (const listener of messageListeners) listener(line)
+  })
   stream.on('data', (chunk: Buffer | string) => {
-    buffer += typeof chunk === 'string' ? chunk : decoder.write(chunk)
-    let newline = buffer.indexOf('\n')
-    while (newline !== -1) {
-      const line = buffer.slice(0, newline)
-      buffer = buffer.slice(newline + 1)
-      if (line.trim()) for (const listener of messageListeners) listener(line)
-      newline = buffer.indexOf('\n')
-    }
+    take(typeof chunk === 'string' ? chunk : decoder.write(chunk))
   })
   stream.on('error', (error: Error) => {
     failure = error
@@ -52,6 +48,7 @@ export function readTicket(stream: Duplex, timeoutMs = 10_000): Promise<string> 
     const done = (error: Error | null, ticket?: string) => {
       clearTimeout(timer)
       stream.off('readable', onReadable)
+      stream.off('error', onClose)
       stream.off('close', onClose)
       if (error) reject(error)
       else resolve(ticket!)
@@ -79,6 +76,7 @@ export function readTicket(stream: Duplex, timeoutMs = 10_000): Promise<string> 
     const timer = setTimeout(() => done(new Error(copy.server.wsl.studioDoor.theBuildDogServerGaveNo)), timeoutMs)
     timer.unref?.()
     stream.on('readable', onReadable)
+    stream.once('error', onClose)
     stream.once('close', onClose)
   })
 }

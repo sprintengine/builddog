@@ -4,6 +4,8 @@ import type { AgentCli, AgentCliAvailabilityMap, CliRuntimeSettings } from '../.
 import { reuseUnchanged } from '../../utils/reuseUnchanged'
 import { extensionsApi, type ExtensionsApi, windowHasStudio } from '../../studio/extensions'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
+import { refreshGate } from './refreshGate'
 
 // Whether the detected-availability map is trustworthy yet. Pickers only filter
 // out uninstalled CLIs once this is `ready` with at least one installed entry;
@@ -51,28 +53,11 @@ function getCliAvailabilityApi(): CliAvailabilityApi | null {
   return windowHasStudio() ? extensionsApi : null
 }
 
-function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 export function createCliAvailabilitySlice(
   set: CliAvailabilitySliceSet,
   deps: { getApi?: () => CliAvailabilityApi | null } = {},
 ): CliAvailabilitySlice {
   const getApi = deps.getApi ?? getCliAvailabilityApi
-  // Dedup concurrent refreshes but track the in-flight MODE so a foreground
-  // request is never swallowed by an in-flight background one — same contract as
-  // refreshPluginCatalog.
-  let inFlight: { promise: Promise<void>; background: boolean } | null = null
-
-  const track = (background: boolean, work: Promise<void>): Promise<void> => {
-    const settled = work.finally(() => {
-      if (inFlight?.promise === settled) inFlight = null
-    })
-    inFlight = { promise: settled, background }
-    return settled
-  }
-
   const runRefresh = async (options: RefreshCliAvailabilityOptions): Promise<void> => {
     const background = options.background ?? false
     if (!background) {
@@ -121,11 +106,13 @@ export function createCliAvailabilitySlice(
         set((state) => {
           state.cliAvailability = {}
           state.cliAvailabilityStatus = 'error'
-          state.cliAvailabilityError = formatError(error)
+          state.cliAvailabilityError = errorMessage(error)
         })
       }
     }
   }
+
+  const refresh = refreshGate(runRefresh)
 
   return {
     cliAvailability: {},
@@ -133,20 +120,6 @@ export function createCliAvailabilitySlice(
     cliAvailabilityError: null,
     cliAvailabilityCheckedAt: null,
 
-    refreshCliAvailability: (options) => {
-      const opts = options ?? {}
-      const background = opts.background ?? false
-      const current = inFlight
-      if (current) {
-        // A foreground request must not inherit an in-flight background run's
-        // no-loading/suppressed-error behavior; queue a foreground run after it.
-        if (background || !current.background) return current.promise
-        return track(
-          false,
-          current.promise.then(() => runRefresh(opts)),
-        )
-      }
-      return track(background, runRefresh(opts))
-    },
+    refreshCliAvailability: (options = {}) => refresh(options),
   }
 }

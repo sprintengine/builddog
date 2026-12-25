@@ -22,11 +22,12 @@
 //
 // `--root <dir>` scans that tree instead of this checkout.
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
-const rootFlag = process.argv.indexOf('--root')
-const root = rootFlag !== -1 ? process.argv[rootFlag + 1] : process.cwd()
+import { finish, scanRoot, walkFiles } from './lib/source-files.mjs'
+
+const root = scanRoot()
 
 const MODULE = 'src/server/platform/agent-config-dirs.ts'
 const DIRS = ['src/main', 'src/server', 'src/shared', 'src/preload', 'packages']
@@ -56,24 +57,15 @@ const RULES = [
 const ALLOW = /agent-config-dir-allow:\s*\S/
 const COMMENT = /^\s*(\/\/|\*|\/\*)/
 
-function* walk(dir) {
-  if (!existsSync(dir)) return
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry)
-    if (statSync(full).isDirectory()) {
-      if (!SKIP_DIRS.has(entry)) yield* walk(full)
-    } else if (/\.(ts|tsx|mjs|js)$/.test(entry) && !/\.test(-helper)?\.|\.d\.ts$/.test(entry)) yield full
-  }
-}
+const isSource = (name) => /\.(ts|tsx|mjs|js)$/.test(name) && !/\.test(-helper)?\.|\.d\.ts$/.test(name)
 
 const violations = []
 let scanned = 0
 for (const dir of DIRS) {
-  for (const file of walk(join(root, dir))) {
-    const path = relative(root, file).split(sep).join('/')
+  for (const path of walkFiles(root, dir, isSource, SKIP_DIRS)) {
     if (path === MODULE) continue
     scanned += 1
-    const lines = readFileSync(file, 'utf8').split('\n')
+    const lines = readFileSync(join(root, path), 'utf8').split('\n')
     lines.forEach((line, index) => {
       if (COMMENT.test(line)) return
       // A reviewed exception says why, on its line or on the comment line above it.
@@ -88,10 +80,8 @@ for (const dir of DIRS) {
   }
 }
 
-if (violations.length > 0) {
-  console.error('Agent config folder gate failed:')
-  for (const violation of violations) console.error(`  ${violation}`)
-  console.error("  A project's own folder of the same name says so: `agent-config-dir-allow: <reason>`.")
-  process.exit(1)
-}
-console.log(`lint-agent-config-dirs: ok (${scanned} files; 0 violations)`)
+finish(violations, {
+  failed: 'Agent config folder gate failed',
+  hint: "  A project's own folder of the same name says so: `agent-config-dir-allow: <reason>`.",
+  passed: `lint-agent-config-dirs: ok (${scanned} files; 0 violations)`,
+})

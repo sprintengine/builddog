@@ -1,3 +1,4 @@
+import { COMMAND_ID, id, integer, record } from './checks.js'
 import {
   CONVERSATION_SEND_MODES,
   explainRejectedConversationMessage,
@@ -18,10 +19,10 @@ import {
   type ConversationWirePermissionPreset,
 } from './conversation.js'
 import {
+  studioNoParams,
   studioParams,
   studioParamsRefused,
   type StudioAnswerOf,
-  type StudioErrorCodeOf,
   type StudioHandlersOf,
   type StudioMethodDefinition,
   type StudioMethodSpec,
@@ -38,6 +39,7 @@ import { STUDIO_CONVERSATION_CREATE_CAPABILITY, STUDIO_CONVERSATIONS_CAPABILITY 
 import type { StudioEnvironment, StudioGrant, StudioServerIdentity } from './envelope.js'
 import {
   authorizeStudioAccess,
+  studioAccessFor,
   studioGrantPrincipal,
   studioScopeRequires,
   type StudioAccess,
@@ -351,11 +353,10 @@ export type StudioContainerPlace = { kind: 'local' } | { kind: 'ssh'; machine: s
 
 /** A place as a client sends it, checked; null for anything else. */
 export function parseStudioContainerPlace(value: unknown): StudioContainerPlace | null {
-  if (value === null || typeof value !== 'object') return null
-  const record = value as Record<string, unknown>
-  if (record.kind === 'local') return { kind: 'local' }
-  if (record.kind === 'ssh' && typeof record.machine === 'string' && /^[A-Za-z0-9_-]{1,64}$/u.test(record.machine))
-    return { kind: 'ssh', machine: record.machine }
+  if (!record(value)) return null
+  if (value.kind === 'local') return { kind: 'local' }
+  if (value.kind === 'ssh' && typeof value.machine === 'string' && /^[A-Za-z0-9_-]{1,64}$/u.test(value.machine))
+    return { kind: 'ssh', machine: value.machine }
   return null
 }
 
@@ -563,8 +564,6 @@ type StudioConversationMethodMap = {
 export type StudioMethod = keyof StudioMethodMap
 export type StudioMethodParams<M extends StudioMethod> = StudioMethodMap[M]['params']
 export type StudioMethodResult<M extends StudioMethod> = StudioMethodMap[M]['result']
-/** Every code a method may answer with: the common ones and its own. */
-export type StudioMethodErrorCode<M extends StudioMethod> = StudioErrorCodeOf<StudioMethodMap[M]>
 /** A method's answer, as the server's handler gives it. */
 export type StudioMethodAnswer<M extends StudioMethod> = StudioAnswerOf<StudioMethodMap[M]>
 /** A handler for every method, each answering its own method's result: the server's half of the table. */
@@ -603,16 +602,6 @@ export const STUDIO_COMMAND_METHODS = {
 
 export type StudioCommandMethod = keyof typeof STUDIO_COMMAND_METHODS
 
-/**
- * Whether a method's `limit` is its caller's permission limit
- * (`caller-limit`): the command methods' and `conversation.create`'s. Other
- * methods' `limit` is a count (a search's, a list's), which is no limit on
- * anyone.
- */
-export function studioTakesCallerLimit(method: string): boolean {
-  return method === 'conversation.create' || Object.hasOwn(STUDIO_COMMAND_METHODS, method)
-}
-
 /** A command's params as the conversation command they carry, with its conversation and id. */
 export type StudioParsedCommand = {
   key: StudioConversationKey
@@ -620,17 +609,10 @@ export type StudioParsedCommand = {
   command: ConversationCommand
 } & StudioCallerLimit
 
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
-function integer(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-}
 const refuse = (code: StudioParamsRefusalCode, message: string): StudioParamsRefusal =>
   studioParamsRefused(message, code)
 
 const KEY_REQUIRED = '"key" names the conversation: { workspaceId, agentId, workspaceRoot? }.'
-const COMMAND_ID = '"commandId" must be a string of 1 to 200 characters.'
 const STRICT_LIMIT = '"strictLimit", when given, is true.'
 const LIMIT = '"limit", when given, is a permission preset: "none", "manual", "auto" or "bypass".'
 
@@ -732,8 +714,6 @@ function command<K extends ConversationCommand['kind'], M extends StudioCommandM
 ): StudioMethodDefinition<{ params: CommandParams<K>; result: unknown }> {
   return { ...spec, params: commandParams(method, kind) }
 }
-
-const noParams = (): StudioParsed<Record<string, never>> => studioParams({})
 
 /**
  * How New chat starts one, beyond the contract's create: as a chat of its own
@@ -900,9 +880,9 @@ export function parseStudioConversationCreate(
 }
 
 const STUDIO_CONVERSATION_METHODS: StudioMethodTable<StudioConversationMethodMap> = {
-  'server.info': { ...read(null), params: noParams },
-  'server.ping': { ...read(null), params: noParams },
-  'conversation.list': { ...read(), params: noParams },
+  'server.info': { ...read(null), params: studioNoParams },
+  'server.ping': { ...read(null), params: studioNoParams },
+  'conversation.list': { ...read(), params: studioNoParams },
   'conversation.create': {
     scope: 'conversation:create',
     mutation: true,
@@ -1203,11 +1183,15 @@ export function studioSpecPermissions(spec: StudioSpec): readonly StudioPermissi
   return [...new Set(needed)]
 }
 
-function studioSpecAccess(table: object, name: string): StudioAccess | undefined {
-  // Own keys only: `constructor` is not a method.
-  if (!Object.hasOwn(table, name)) return undefined
-  const spec = (table as Record<string, StudioSpec>)[name]
-  return { permissions: studioSpecPermissions(spec), ...(spec.owner ? { owner: spec.owner } : {}) }
+function studioAccessTable(specs: Record<string, StudioSpec>): Readonly<Record<string, StudioAccess>> {
+  return Object.freeze(
+    Object.fromEntries(
+      Object.entries(specs).map(([name, spec]) => [
+        name,
+        { permissions: studioSpecPermissions(spec), ...(spec.owner ? { owner: spec.owner } : {}) },
+      ]),
+    ),
+  )
 }
 
 /** A grant as it stands, the method it asks for, and the answer: unknown methods are refused. */
@@ -1215,7 +1199,7 @@ export function authorizeStudioMethod(
   grant: { owner: boolean; scopes: readonly string[] },
   method: string,
 ): StudioAuthorization {
-  return authorizeStudioAccess(studioGrantPrincipal(grant), studioSpecAccess(STUDIO_METHODS, method))
+  return authorizeStudioAccess(studioGrantPrincipal(grant), studioAccessFor(STUDIO_METHOD_ACCESS, method))
 }
 
 /** The same for a topic, on subscribing and again before each frame goes out. */
@@ -1223,7 +1207,7 @@ export function authorizeStudioTopic(
   grant: { owner: boolean; scopes: readonly string[] },
   topic: string,
 ): StudioAuthorization {
-  return authorizeStudioAccess(studioGrantPrincipal(grant), studioSpecAccess(STUDIO_TOPICS, topic))
+  return authorizeStudioAccess(studioGrantPrincipal(grant), studioAccessFor(STUDIO_TOPIC_ACCESS, topic))
 }
 
 /**
@@ -1231,24 +1215,10 @@ export function authorizeStudioTopic(
  * it needs and whether it is an owner's only. A client reads what a grant
  * reaches here (`studioGrantAllows`), never off `grant.owner`.
  */
-export const STUDIO_METHOD_ACCESS = Object.freeze(
-  Object.fromEntries(
-    (Object.keys(STUDIO_METHODS) as StudioMethod[]).map((method) => [
-      method,
-      studioSpecAccess(STUDIO_METHODS, method) as StudioAccess,
-    ]),
-  ),
-) as { readonly [M in StudioMethod]: StudioAccess }
+export const STUDIO_METHOD_ACCESS = studioAccessTable(STUDIO_METHODS) as { readonly [M in StudioMethod]: StudioAccess }
 
 /** The same for each topic. */
-export const STUDIO_TOPIC_ACCESS = Object.freeze(
-  Object.fromEntries(
-    (Object.keys(STUDIO_TOPICS) as StudioTopic[]).map((topic) => [
-      topic,
-      studioSpecAccess(STUDIO_TOPICS, topic) as StudioAccess,
-    ]),
-  ),
-) as { readonly [T in StudioTopic]: StudioAccess }
+export const STUDIO_TOPIC_ACCESS = studioAccessTable(STUDIO_TOPICS) as { readonly [T in StudioTopic]: StudioAccess }
 
 /**
  * Whether a grant as it stands reaches a method: the server's grant check
@@ -1278,10 +1248,6 @@ export function studioRefusedGrantName(spec: StudioSpec, permission: StudioPermi
 
 export type { StudioParamsRefusal } from './contract.js'
 export type StudioParsedParams<M extends StudioMethod> = StudioParsed<StudioMethodParams<M>>
-
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 /** Validate a request's params by its method's own validator, keeping only the members the method defines. */
 export function parseStudioMethodParams<M extends StudioMethod>(method: M, params: unknown): StudioParsedParams<M> {

@@ -1,4 +1,5 @@
 import type {
+  StudioExtensionCallAnswer,
   StudioExtensionDoorNav,
   StudioModuleAnswer,
   StudioModuleEvent,
@@ -6,11 +7,11 @@ import type {
 } from '../../../packages/studio-protocol/src/public'
 import type { ExtensionInvoker } from '../../main/module-host/extension-invocation'
 import type { ExtensionFrameCallRequest } from '../../main/module-host/extension-frame-calls'
-import type { StudioExtensionCallAnswer } from '../../../packages/studio-protocol/src/public'
 import type { ModuleLifecycle } from '../../main/modules/module-lifecycle'
 import type { SurfacePanelHub } from '../extensions/surfaces/surface-hub'
 import type { SpeechService } from '../speech/speech-service'
 import { copy } from '../../shared/copy'
+import { errorMessage } from '../../shared/errors'
 
 // What a Studio's modules say to its clients, between the module kernel and
 // the Studio RPC: the kernel delivers each event and bell row here, and every
@@ -149,9 +150,7 @@ export function createStudioModuleHub(options: { log?: (message: string) => void
       try {
         listener(value)
       } catch (error) {
-        options.log?.(
-          `A module ${what} could not be sent to a client: ${error instanceof Error ? error.message : String(error)}`,
-        )
+        options.log?.(`A module ${what} could not be sent to a client: ${errorMessage(error)}`)
       }
     }
   }

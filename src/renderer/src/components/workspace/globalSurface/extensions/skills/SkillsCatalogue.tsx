@@ -14,7 +14,7 @@
 // Reading a skill: the row opens `SkillPage` as a dialog over the list, which
 // is where Install lives for the skill in hand.
 
-import React, { useCallback, useEffect, useMemo, useState, type JSX } from 'react'
+import React, { useCallback, useMemo, useState, type JSX } from 'react'
 
 import {
   scanPlugins,
@@ -23,62 +23,33 @@ import {
   type ScannedPlugin,
   type SkillSource,
 } from '../../../../../../../shared/skills'
-import { GhostButton, InlineNotice, Spinner, StatusDot, Tooltip, TruncatedText } from '../../../../ui'
+import { GhostButton, StatusDot, Tooltip, TruncatedText } from '../../../../ui'
 import { SkillMark } from '../../../../ui/SkillMark'
 import { ConnectorRow } from '../../../../panels/ConnectorsPanel/ConnectorRow'
 import { InstalledExtensionsInventory } from '../../../../panels/ConnectorsPanel/InstalledExtensionsInventory'
 import { useWorkspaceStore } from '../../../../../store/workspaceStore'
 import type { SkillInstallScope, WorkspaceSkill } from '../../../../../../../shared/electron-api'
+import type { CatalogueSection } from '../catalogue/CatalogueSurface'
 import {
-  CatalogueHead,
-  CatalogueSurface,
-  type CatalogueAddMenu,
-  type CatalogueSection,
-} from '../catalogue/CatalogueSurface'
-import {
-  catalogueMonogram,
-  catalogueTabLabel,
-  deriveCatalogueTabs,
-  resolveCatalogueTab,
-  INSTALLED_TAB_ID,
-  type CatalogueCount,
-} from '../catalogue/catalogueTabs'
-import { RecommendedSources } from '../catalogue/RecommendedSources'
-import { SourceAvatar } from '../catalogue/SourceAvatar'
+  countSources,
+  NO_SOURCE,
+  SourceCatalogueView,
+  useSourceCatalogue,
+  type SourceCatalogueProps,
+} from '../catalogue/SourceCatalogue'
+import { INSTALLED_TAB_ID } from '../catalogue/catalogueTabs'
+import { searchAcrossSources } from '../catalogue/catalogueSearch'
 import { extensionIconProps, skillArtwork } from '../catalogue/pluginArtwork'
 import { skillPluginFinder } from '../../../../../../../shared/skill-plugin-artwork'
-import { SourceTabActions, useSourceSync, type SourceSyncResult } from '../catalogue/SourceTabActions'
-import { SourceStatusLine } from '../catalogue/SourceStatusLine'
-import { sourceStatus, type SourceOutcome } from '../catalogue/sourceStatus'
-import { openGitHubSettings } from '../catalogue/useGitHubToken'
-import { resolveCatalogueLanding, type CatalogueLanding } from '../catalogue/catalogueLanding'
-import {
-  crossSourceStateLine,
-  isCrossSourceQuery,
-  searchAcrossSources,
-  unreadSourcesLine,
-} from '../catalogue/catalogueSearch'
 import { SkillPage } from './SkillPage'
-import type { SkillSourcesState } from './useSkillSources'
-import {
-  deriveInstallAvailability,
-  deriveSkillCatalogueGroups,
-  findSkill,
-  sourceDisplayName,
-  summarizeInstallRun,
-  summarizeSyncRun,
-  type SkillListItem,
-} from './skillsSurfaceModel'
+import { deriveSkillCatalogueGroups, findSkill, type SkillListItem } from './skillsSurfaceModel'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
-import { copy as appCopy } from '../../../../../../../shared/copy'
+import { copy } from '../../../../../../../shared/copy'
 
-const MISSING_API_MESSAGE = appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.skillsNeedAnAppRestart
+const words = copy.workspace.globalSurface.extensions.skills.skillsCatalogue
 
 /** The row's icon slot, in one place: the artwork ladder asks for its size. */
 const ROW_ICON_SIZE = 36
-
-/** The source's mark before a section heading, when the sections are sources. */
-const SECTION_AVATAR_SIZE = 22
 
 /**
  * A row names its SOURCE: with a query on, the rows come from every source at
@@ -95,207 +66,56 @@ function skillRowKey(row: SkillRow): string {
   return `${row.sourceId} ${row.item.skillId}`
 }
 
-/** The Installed section's source id: no source at all. */
-const NO_SOURCE = ''
-
 export function SkillsCatalogue({
-  sources,
-  workspaceRoot,
-  activeTabId,
-  onSelectTab,
-  query,
-  onQueryChange,
-  landing = null,
-  onLanded,
-  add,
-  addNotice,
-  onDismissAddNotice,
   onUseSkillInNewAgent,
-}: {
-  sources: SkillSourcesState
-  workspaceRoot: string | null
-  activeTabId: string | null
-  onSelectTab: (tabId: string) => void
-  query: string
-  onQueryChange: (value: string) => void
-  /**
-   * A deep link's skill to open once its source's scan is in hand
-   * (catalogueLanding.ts). The door holds it; this view resolves it and calls
-   * `onLanded` when it has, landed or missed.
-   */
-  landing?: CatalogueLanding | null
-  onLanded?: () => void
-  add: CatalogueAddMenu
-  /** A source that could not be added — stated where the person is looking. */
-  addNotice: string | null
-  onDismissAddNotice: () => void
-  onUseSkillInNewAgent: (skill: WorkspaceSkill) => void
-}): JSX.Element {
+  ...page
+}: SourceCatalogueProps & { onUseSkillInNewAgent: (skill: WorkspaceSkill) => void }): JSX.Element {
+  const { sources, workspaceRoot, query } = page
   // The open skill, by the source it came from and its id within it.
   const [openSkill, setOpenSkill] = useState<{ sourceId: string; skillId: string } | null>(null)
-  const [installing, setInstalling] = useState<string | null>(null)
-  const [report, setReport] = useState<{
-    sourceId: string
-    outcome: SourceOutcome | null
-    error: string | null
-  } | null>(null)
   const [inventoryNonce, setInventoryNonce] = useState(0)
-  const [skillMessage, setSkillMessage] = useState<string | null>(null)
-  // A deep link that could not be honoured in full, said once where the
-  // person landed instead.
-  const [landingNotice, setLandingNotice] = useState<string | null>(null)
   const moduleOverrides = useWorkspaceStore((s) => s.appSettings.modules)
 
-  const counts = useMemo<Record<string, CatalogueCount>>(() => {
-    const map: Record<string, CatalogueCount> = {}
-    for (const source of sources.sources) {
-      const load = sources.scans[source.id]
-      map[source.id] =
-        !load || load.status === 'loading'
-          ? { status: 'loading' }
-          : load.status === 'error'
-            ? { status: 'error', message: load.message }
-            : { status: 'ready', count: load.scan.skills.length }
-    }
-    return map
-  }, [sources.scans, sources.sources])
-
-  const tabs = deriveCatalogueTabs({
+  const counts = useMemo(
+    () => countSources({ sources: sources.sources, scans: sources.scans }, (_, scan) => scan.skills.length),
+    [sources.scans, sources.sources],
+  )
+  const catalogue = useSourceCatalogue(page, {
     kind: 'skills',
-    sources: sources.sources,
     // Installed skills are workspace-scoped and read over IPC by the inventory
-    // below; this is the count the same read already gave the door.
+    // below; this is the count the same read already gave the page.
     installedCount: sources.installedRead.status === 'ready' ? sources.installedDirNames.size : null,
     counts,
+    has: hasSkill,
+    onOpen: (sourceId, skillId) => setOpenSkill({ sourceId, skillId }),
   })
-  const tabId = resolveCatalogueTab(tabs, activeTabId)
-  const activeSource = tabs.find((tab) => tab.id === tabId)?.source ?? null
-  const activeScan = activeSource ? sources.scans[activeSource.id] : undefined
-  const scan = activeScan && activeScan.status === 'ready' ? activeScan.scan : null
-  // A query reads every source at once (catalogueSearch.ts); an empty box is
-  // the tab, as before.
-  const searching = isCrossSourceQuery(query)
-  const onSynced = (source: SkillSource, result: SourceSyncResult): void => {
-    sources.applySync(source, result.scan)
-    sources.refreshInstalled()
-    setReport({
-      sourceId: source.id,
-      outcome: { text: summarizeSyncRun(result), tone: result.failures.length > 0 ? 'warn' : 'info' },
-      error: null,
-    })
-  }
-  const onSyncFailed = (source: SkillSource, message: string): void =>
-    setReport({ sourceId: source.id, outcome: null, error: message })
-  // One Sync for the head's button and the status line's Try again.
-  const sourceSync = useSourceSync({ workspaceRoot, onSynced, onSyncFailed })
-
-  // Every source and every ready scan by id: a row names its source, and the
-  // open page, the install and the artwork are all looked up from the row's
-  // source rather than the tab's.
-  const sourceById = useMemo(() => new Map(sources.sources.map((source) => [source.id, source])), [sources.sources])
-  const readyScan = useCallback(
-    (sourceId: string): ScanResult | null => {
-      const load = sources.scans[sourceId]
-      return load && load.status === 'ready' ? load.scan : null
-    },
-    [sources.scans],
-  )
-
-  // The tab being looked at is the one whose source is read. A repository that
-  // has never been scanned is a network read, so it waits for this rather than
-  // firing on mount for every source in the list (useSkillSources).
-  const ensureScan = sources.ensureScan
-  useEffect(() => {
-    if (activeSource) ensureScan(activeSource.id)
-  }, [activeSource, ensureScan])
-
-  // A deep link's skill: opened the moment its source's scan is in hand,
-  // which may be now, or after the read the tab selection just started. What
-  // cannot be opened is said under the head, and the person stays on the
-  // source's tab (or the view) rather than a blank (catalogueLanding.ts).
-  useEffect(() => {
-    if (!landing) return
-    const outcome = resolveCatalogueLanding({
-      landing,
-      sourcesLoad: sources.sourcesLoad,
-      sources: sources.sources,
-      scans: sources.scans,
-      noun: 'skill',
-      has: (candidate, id) => findSkill(candidate, id) !== null,
-    })
-    if (outcome.status === 'waiting') return
-    if (outcome.status === 'landed') {
-      if (outcome.source.id !== tabId) onSelectTab(outcome.source.id)
-      if (outcome.itemId) setOpenSkill({ sourceId: outcome.source.id, skillId: outcome.itemId })
-      // A link that landed retires the notice an earlier one left: it named
-      // what could not be opened THEN, and standing over the page that just
-      // opened it would read as a warning about this skill (review, 2026-09-10).
-      setLandingNotice(null)
-    } else {
-      setLandingNotice(outcome.notice)
-    }
-    onLanded?.()
-  }, [landing, onLanded, onSelectTab, sources.scans, sources.sources, sources.sourcesLoad, tabId])
+  const { activeSource, scan, searching, sourceById, readyScan, report, setReport, busy: installing, act } = catalogue
 
   const installSkill = useCallback(
     // Reports whether the skill landed, so the page's one "Install and use"
     // action can go on to hand it to an agent — and stop when it did not.
     // `global` (the default) installs for every agent in every chat and
     // project; `workspace` installs into the open folder only.
-    async (source: SkillSource, skillId: string, scope: SkillInstallScope = 'global'): Promise<boolean> => {
-      if (scope === 'workspace' && !workspaceRoot) return false
-      if (typeof agentSkillsApi.skillsInstall !== 'function') {
-        setReport({ sourceId: source.id, outcome: null, error: MISSING_API_MESSAGE })
-        return false
-      }
-      setInstalling(skillId)
-      setReport(null)
-      try {
+    (source: SkillSource, skillId: string, scope: SkillInstallScope = 'global'): Promise<boolean> =>
+      act(source.id, skillId, async () => {
         const result = await agentSkillsApi.skillsInstall({ sourceId: source.id, skillId, workspaceRoot, scope })
-        setReport(
-          result.ok
-            ? { sourceId: source.id, outcome: { text: summarizeInstallRun(1, []), tone: 'info' }, error: null }
-            : {
-                sourceId: source.id,
-                outcome: null,
-                error: summarizeInstallRun(0, [{ skillId, message: result.message }]),
-              },
-        )
         return result.ok
-      } catch (error) {
-        setReport({
-          sourceId: source.id,
-          outcome: null,
-          error: summarizeInstallRun(0, [{ skillId, message: describe(error) }]),
-        })
-        return false
-      } finally {
-        setInstalling(null)
-        sources.refreshInstalled()
-      }
-    },
-    [sources, workspaceRoot],
+          ? { ok: true, text: words.installedOneSkill }
+          : { ok: false, message: words.didNotInstall(skillDirName(skillId), result.message) }
+      }),
+    [act, workspaceRoot],
   )
 
   // Removing an installed skill takes its directory back out of every harness
   // dir that holds a copy. The outcome is stated: a removal that failed must
   // never leave the row looking gone.
-  const removeSkill = useCallback(
-    async (dirName: string): Promise<void> => {
-      setSkillMessage(null)
-      try {
-        const result = await agentSkillsApi.skillsUninstall({ workspaceRoot, dirName })
-        setSkillMessage(result.ok ? `${dirName} removed.` : result.message)
-        if (result.ok) {
-          setInventoryNonce((count) => count + 1)
-          sources.refreshInstalled()
-        }
-      } catch (error) {
-        setSkillMessage(describe(error))
-      }
-    },
-    [sources, workspaceRoot],
-  )
+  const removeSkill = (sourceId: string, dirName: string): Promise<boolean> =>
+    act(sourceId, null, async () => {
+      const result = await agentSkillsApi.skillsUninstall({ workspaceRoot, dirName })
+      if (!result.ok) return result
+      setInventoryNonce((count) => count + 1)
+      return { ok: true, text: words.removed(dirName) }
+    })
 
   // With a query on, every source the door holds a scan for, grouped by
   // source and flat within it (the folder groups are a source's own shape,
@@ -338,27 +158,15 @@ export function SkillsCatalogue({
   }, [query, searching, sources.installedDirNames, sources.scans, sources.sources])
 
   const sections = useMemo<CatalogueSection<SkillRow>[]>(() => {
-    if (crossSearch) {
-      return crossSearch.sections.map((section) => ({
-        key: section.key,
-        label: section.label,
-        items: section.items,
-        leading: section.source ? (
-          <SourceAvatar
-            source={section.source}
-            monogram={catalogueMonogram(section.source)}
-            size={SECTION_AVATAR_SIZE}
-          />
-        ) : undefined,
-      }))
-    }
-    if (!activeSource || !scan) return []
-    return deriveSkillCatalogueGroups({ scan, installedDirNames: sources.installedDirNames, query }).map((group) => ({
-      key: group.key,
-      label: group.label,
-      items: group.items.map((item) => ({ sourceId: activeSource.id, item })),
-    }))
-  }, [activeSource, crossSearch, query, scan, sources.installedDirNames])
+    if (searching || !activeSource || !scan) return []
+    return deriveSkillCatalogueGroups({ scan, installedDirNames: sources.installedDirNames, query: '' }).map(
+      (group) => ({
+        key: group.key,
+        label: group.label,
+        items: group.items.map((item) => ({ sourceId: activeSource.id, item })),
+      }),
+    )
+  }, [activeSource, scan, searching, sources.installedDirNames])
 
   // A skill wears its plugin's mark when it ships inside one, so each scan's
   // plugins are indexed by the skills they hold (`skillPluginFinder`), once
@@ -368,11 +176,11 @@ export function SkillsCatalogue({
   const pluginsBySource = useMemo(() => {
     const bySource = new Map<string, (skillId: string) => ScannedPlugin | undefined>()
     for (const source of sources.sources) {
-      const load = sources.scans[source.id]
-      if (load && load.status === 'ready') bySource.set(source.id, skillPluginFinder(scanPlugins(load.scan)))
+      const sourceScan = readyScan(source.id)
+      if (sourceScan) bySource.set(source.id, skillPluginFinder(scanPlugins(sourceScan)))
     }
     return bySource
-  }, [sources.scans, sources.sources])
+  }, [readyScan, sources.sources])
 
   const renderRow = useCallback(
     (row: SkillRow): React.ReactNode => {
@@ -395,17 +203,10 @@ export function SkillsCatalogue({
           // The plugin it ships inside, when that is what tells it apart from
           // the row above it: "access · discord", "access · telegram".
           meta={item.plugin || undefined}
-          summary={
-            orphan
-              ? appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.installedInThisWorkspace
-              : item.description ||
-                appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.fileCount(item.fileCount)
-          }
+          summary={orphan ? words.installedInThisWorkspace : item.description || words.fileCount(item.fileCount)}
           // Not "Skill": every row in the Skills door is one. What a chip is for
           // is a fact the name does not carry.
-          chips={
-            item.hasExecutables ? [appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.runsScripts] : []
-          }
+          chips={item.hasExecutables ? [words.runsScripts] : []}
           // A name the Agent Skills specification would reject is stated on the
           // row: the skill still lists, and still installs. Truncated like the
           // summary above it, because a row is one line per fact — the detail
@@ -422,21 +223,17 @@ export function SkillsCatalogue({
           onOpen={orphan ? undefined : () => setOpenSkill({ sourceId: row.sourceId, skillId: item.skillId })}
           actions={
             item.installed ? (
-              <span className="pr-1 text-meta font-medium text-[color:var(--accent-primary)]">
-                {appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.installed}
-              </span>
+              <span className="pr-1 text-meta font-medium text-[color:var(--accent-primary)]">{words.installed}</span>
             ) : installing !== null && installing !== item.skillId ? (
               // A disabled Install says why rather than leaving a blocked cursor to guess at.
-              <Tooltip
-                content={appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.waitForTheOtherInstall}
-              >
+              <Tooltip content={words.waitForTheOtherInstall}>
                 <GhostButton
                   size="sm"
                   disabled
                   className="border border-[color:var(--border-default)]"
-                  aria-label={appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.install(item.name)}
+                  aria-label={words.install(item.name)}
                 >
-                  {appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.install2}
+                  {words.install2}
                 </GhostButton>
               </Tooltip>
             ) : (
@@ -445,11 +242,9 @@ export function SkillsCatalogue({
                 disabled={installing !== null}
                 onClick={() => rowSource && void installSkill(rowSource, item.skillId)}
                 className="border border-[color:var(--border-default)]"
-                aria-label={appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.install(item.name)}
+                aria-label={words.install(item.name)}
               >
-                {installing === item.skillId
-                  ? appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.installing
-                  : appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.install2}
+                {installing === item.skillId ? words.installing : words.install2}
               </GhostButton>
             )
           }
@@ -458,187 +253,6 @@ export function SkillsCatalogue({
     },
     [installSkill, installing, openSkill, pluginsBySource, sourceById],
   )
-
-  // A report belongs to the source it happened on. Under a search the rows of
-  // every source are on screen, so every source's report is too.
-  const thisReport = report && (searching || report.sourceId === activeSource?.id) ? report : null
-
-  const head = crossSearch ? (
-    <CatalogueHead name="All sources" stateLine={crossSourceStateLine(crossSearch)} />
-  ) : tabId === INSTALLED_TAB_ID ? (
-    <CatalogueHead name="Installed" />
-  ) : activeSource ? (
-    <CatalogueHead
-      monogram={<SourceAvatar source={activeSource} monogram={catalogueMonogram(activeSource)} />}
-      name={catalogueTabLabel(activeSource)}
-      // Where it comes from, and nothing else: the repository, or the folder
-      // on this machine. What it holds is on the tab and the section heading;
-      // what happened to it last is a notice below.
-      stateLine={activeSource.path || sourceDisplayName(activeSource)}
-      actions={
-        <SourceTabActions
-          source={activeSource}
-          workspaceRoot={workspaceRoot}
-          sync={sourceSync}
-          onSynced={onSynced}
-          // The manual update check reports into the same status line a sync
-          // reports into: one place the source says what just happened to it.
-          onCheckReport={(source, message) =>
-            setReport({ sourceId: source.id, outcome: { text: message, tone: 'info' }, error: null })
-          }
-          onSyncFailed={onSyncFailed}
-          onRemoved={() => {
-            sources.refreshSources()
-            onSelectTab(INSTALLED_TAB_ID)
-          }}
-        />
-      }
-    />
-  ) : null
-
-  // The Skills tab says only whether the listing is the build's own copy; how
-  // much of a marketplace's plugins were read is the Plugins tab's to say.
-  const status = sourceStatus({
-    outcome: thisReport?.outcome ?? null,
-    scan: searching || !scan ? null : { bundled: scan.bundled },
-    // No plugins are passed, so no advice turns on the token.
-    tokenConfigured: false,
-    transport: sources.transport,
-    gitInstalled: sources.gitInstalled,
-  })
-  const unreadLine = crossSearch ? unreadSourcesLine(crossSearch.unread) : null
-  const notices = (
-    <>
-      {landingNotice ? (
-        <InlineNotice
-          tone="warn"
-          action={
-            <GhostButton onClick={() => setLandingNotice(null)}>
-              {appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.dismiss}
-            </GhostButton>
-          }
-        >
-          {landingNotice}
-        </InlineNotice>
-      ) : null}
-      {thisReport?.error ? (
-        <InlineNotice
-          tone="error"
-          title={appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.thatDidNotComplete}
-          hint={thisReport.error}
-        />
-      ) : null}
-      {/* What the last Sync or update check on this source reported, and
-          whether this listing is the copy the build shipped rather than a
-          read of the repository: one line under the head. */}
-      <SourceStatusLine
-        status={status}
-        syncing={activeSource !== null && sourceSync.syncingId === activeSource?.id}
-        onRetry={() => {
-          if (activeSource) void sourceSync.run(activeSource)
-        }}
-        onOpenGitHubSettings={openGitHubSettings}
-      />
-      {/* A search that did not cover every source says which it left out and
-          why, rather than reading as a complete answer. */}
-      {unreadLine ? <InlineNotice tone="warn">{unreadLine}</InlineNotice> : null}
-      {addNotice ? (
-        <InlineNotice
-          tone="error"
-          title={appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.thatSourceWasNotAdded}
-          hint={addNotice}
-          action={
-            <GhostButton onClick={onDismissAddNotice}>
-              {appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.dismiss}
-            </GhostButton>
-          }
-        />
-      ) : null}
-      {skillMessage ? <InlineNotice tone="warn">{skillMessage}</InlineNotice> : null}
-    </>
-  )
-
-  const body = ((): React.ReactNode => {
-    if (sources.sourcesLoad.status === 'error') {
-      return (
-        <InlineNotice
-          tone="error"
-          title={appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.couldnTReadYourSkill}
-          hint={appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.nothingChangedTryAgainOr}
-          detail={sources.sourcesLoad.message}
-          action={
-            <GhostButton onClick={sources.refreshSources}>
-              {appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.tryAgain}
-            </GhostButton>
-          }
-        />
-      )
-    }
-    // Under a search the sections ARE the body, whatever tab is selected; the
-    // only state that is not a list is the source list itself still loading.
-    if (searching) {
-      return sources.sourcesLoad.status === 'loading' ? (
-        <LoadingLine label={appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.loadingSkillSources} />
-      ) : null
-    }
-    if (tabId === INSTALLED_TAB_ID) {
-      return (
-        <div className="space-y-6">
-          <InstalledExtensionsInventory
-            key={inventoryNonce}
-            mcpServers={[]}
-            moduleOverrides={moduleOverrides}
-            workspaceRoot={workspaceRoot}
-            kinds={['skill']}
-            sourceGrouping={{ sources: sources.sources, records: sources.installedPlugins }}
-            paging={{ noun: 'skill', query }}
-            onRemoveSkill={(dirName) => void removeSkill(dirName)}
-            onUseSkillInNewAgent={onUseSkillInNewAgent}
-          />
-          {/* Where somebody stands when they have run out of skills to install:
-              under what they have, the places to get more. */}
-          <RecommendedSources
-            existingSources={sources.sources}
-            onAdded={(sourceId) => {
-              sources.refreshSources()
-              onSelectTab(sourceId)
-            }}
-          />
-        </div>
-      )
-    }
-    if (!activeSource)
-      return (
-        <LoadingLine label={appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.loadingSkillSources} />
-      )
-    if (!activeScan || activeScan.status === 'loading') {
-      return (
-        <LoadingLine
-          label={appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.reading(
-            catalogueTabLabel(activeSource),
-          )}
-        />
-      )
-    }
-    if (activeScan.status === 'error') {
-      return (
-        <InlineNotice
-          tone="error"
-          title={appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.couldnTRead(
-            catalogueTabLabel(activeSource),
-          )}
-          hint={appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.itsSkillsCanTBe}
-          detail={activeScan.message}
-          action={
-            <GhostButton onClick={() => sources.refreshScan(activeSource.id)}>
-              {appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.tryAgain}
-            </GhostButton>
-          }
-        />
-      )
-    }
-    return null
-  })()
 
   // The open skill's OWN source and scan — the row's, which under a search
   // need not be the tab's.
@@ -654,57 +268,57 @@ export function SkillsCatalogue({
         plugin={pluginsBySource.get(openSource.id)?.(opened.id)}
         installed={sources.installedDirNames.has(skillDirName(opened.id))}
         installing={installing !== null}
-        availability={deriveInstallAvailability(1)}
         workspaceRoot={workspaceRoot}
         onInstall={() => void installSkill(openSource, opened.id)}
         onInstallInWorkspace={workspaceRoot ? () => void installSkill(openSource, opened.id, 'workspace') : undefined}
         onInstallForUse={() => installSkill(openSource, opened.id)}
         onRemove={
           sources.installedDirNames.has(skillDirName(opened.id))
-            ? () => void removeSkill(skillDirName(opened.id))
+            ? () => void removeSkill(openSource.id, skillDirName(opened.id))
             : undefined
         }
-        onClose={() => setOpenSkill(null)}
+        error={report?.sourceId === openSource.id && report.tone === 'error' ? report.text : null}
+        onClose={() => {
+          // The page showed its own failure, so the list under it does not repeat it.
+          if (report?.tone === 'error') setReport(null)
+          setOpenSkill(null)
+        }}
       />
     ) : null
 
   return (
-    <CatalogueSurface<SkillRow>
-      title={appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.skills}
-      tabs={tabs}
-      activeTabId={tabId}
-      onSelectTab={(next) => {
-        setOpenSkill(null)
-        onSelectTab(next)
-      }}
-      search={{
-        query,
-        onQueryChange,
-        placeholder: appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.searchAllSources,
-        scope: 'sources',
-      }}
-      add={add}
-      head={head}
-      notices={notices}
-      body={body}
+    <SourceCatalogueView<SkillRow>
+      catalogue={catalogue}
+      title={words.skills}
+      crossSearch={crossSearch}
       sections={sections}
+      // The Skills tab says only whether the listing is the build's own copy;
+      // how much of a marketplace's plugins were read is the Plugins tab's to
+      // say, so no advice here turns on the token.
+      statusScan={scan ? { bundled: scan.bundled } : null}
+      tokenConfigured={false}
+      installed={
+        <InstalledExtensionsInventory
+          key={inventoryNonce}
+          mcpServers={[]}
+          moduleOverrides={moduleOverrides}
+          workspaceRoot={workspaceRoot}
+          kind="skill"
+          sourceGrouping={{ sources: sources.sources, records: sources.installedPlugins }}
+          paging={{ noun: 'skill', query }}
+          onRemoveSkill={(dirName) => void removeSkill(NO_SOURCE, dirName)}
+          onUseSkillInNewAgent={onUseSkillInNewAgent}
+        />
+      }
+      tabAfterRemove={INSTALLED_TAB_ID}
+      onLeaveTab={() => setOpenSkill(null)}
       renderRow={renderRow}
       rowKey={skillRowKey}
-      noun="skill"
       detail={detail}
     />
   )
 }
 
-function LoadingLine({ label }: { label: string }): JSX.Element {
-  return (
-    <div className="flex items-center gap-2 py-8 text-body text-[color:var(--text-muted)]">
-      <Spinner size={14} />
-      {label}
-    </div>
-  )
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
+function hasSkill(scan: ScanResult, skillId: string): boolean {
+  return findSkill(scan, skillId) !== null
 }
