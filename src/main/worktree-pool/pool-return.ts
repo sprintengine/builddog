@@ -420,8 +420,10 @@ export async function returnUnused(
         entries.push({ ...base, verdict: 'in-use', detail: verdict.reason })
         continue
       }
+      // An agent's own lease goes for good: only a chat comes back to its branch.
+      const comesBackOn = verdict.keeper?.agentId === null ? { comesBackOn: verdict.keeper.branch } : {}
       if (input.dryRun) {
-        entries.push({ ...base, verdict: 'returned', detail: givenBackHow })
+        entries.push({ ...base, verdict: 'returned', detail: givenBackHow, ...comesBackOn })
         continue
       }
       // not-copy: This reason goes only into the pool's log lines about the return, which no window shows.
@@ -435,6 +437,7 @@ export async function returnUnused(
               ...base,
               verdict: 'returned',
               detail: verdict.keeper ? givenBackHow : copy.main.worktreePool.poolReturn.nobodyOnRecordCanCome,
+              ...comesBackOn,
             }
           : outcome === 'held'
             ? { ...base, verdict: 'held', detail: after?.held?.detail ?? after?.held?.reason }
@@ -477,6 +480,7 @@ export async function returnUnused(
       const entry = await removeIdleSlot(ctx, pool, slot, facts, input.dryRun === true)
       const earlier = entries.findIndex((each) => comparablePath(each.path) === comparablePath(slot.path))
       if (earlier >= 0) {
+        entry.comesBackOn = entries[earlier].comesBackOn
         // Given back a moment ago: it was a lease, not a spare.
         if (entry.verdict === 'evicted') {
           entry.branch = entries[earlier].branch

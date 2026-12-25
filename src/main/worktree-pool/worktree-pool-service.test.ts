@@ -3801,3 +3801,57 @@ test("a sub-agent's own worktree stays while it holds work of its own, and is ke
   assert.equal(restored.ok, true, restored.ok ? '' : restored.message)
   assert.equal(await git(child.path, 'branch', '--show-current'), child.branch)
 })
+
+test('the clean-up keeps the branch that a chat’s agent moved to, asked for or on its schedule', async () => {
+  for (const asked of [true, false]) {
+    const harness = makeService({ chats: [], userData: join(caseDir, `user-data-${asked}`) })
+    installWorktreePool(harness.service)
+    const chat = await lease(harness, `chat-${asked}`)
+    harness.chats!.push(chatOn(chat, 'ws-1'))
+    // Its agent goes on on a branch of its own, which is squash-merged.
+    const moved = `agent/fix-login-${asked}`
+    const file = `fix-${asked}.txt`
+    await git(chat.path, 'switch', '-q', '-c', moved)
+    await writeFile(join(chat.path, file), 'fix\n')
+    await git(chat.path, 'add', '.')
+    await git(chat.path, 'commit', '-q', '-m', 'fix login')
+    await pushToOrigin(file, 'fix\n')
+    await git(repo, 'fetch', '-q', 'origin')
+    harness.clock.offset += 48 * HOUR
+    // The chat's record names the lease's branch until the pool gives the slot back.
+    const record = {
+      ...chatInCheckout(),
+      id: 'ws-1',
+      folderPath: chat.path,
+      worktree: { branch: chat.branch, repoRoot: repo },
+    }
+
+    if (asked) {
+      const cleanup = cleanupToolOf(harness, [record])
+      assert.deepEqual((await cleanup({ dryRun: true })).projects[0].deletedBranches, [], 'the dry run says the same')
+      const [project] = (await cleanup({})).projects
+      assert.deepEqual(
+        project.removed.map((entry) => entry.path),
+        [chat.path],
+      )
+      assert.deepEqual(project.deletedBranches, [])
+    } else {
+      const report = await cleanupAgentWorktrees(
+        { repoRoot: repo, protectedPaths: [chat.path], agentIds: [], agentKeys: [], keepBranches: [chat.branch] },
+        {
+          pool: harness.service,
+          livePaths: () => [],
+          now: () => Date.now() + harness.clock.offset,
+          log: () => {},
+        },
+      )
+      assert.equal(report.deletedBranches?.includes(moved), false)
+    }
+
+    assert.deepEqual(harness.givenBackOn, [{ path: chat.path, branch: moved, leaseBranch: chat.branch }])
+    const back = await restoreGitWorktree({ repoRoot: repo, path: chat.path, branchName: moved })
+    assert.equal(back.ok, true, back.ok ? '' : back.message)
+    assert.equal(await git(chat.path, 'branch', '--show-current'), moved)
+    await harness.service.shutdown()
+  }
+})
