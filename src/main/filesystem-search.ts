@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'child_process'
-import { opendir, stat } from 'fs/promises'
+import { lstat, opendir, stat } from 'fs/promises'
 import { basename, dirname, join, sep } from 'path'
+import type { Stats } from 'fs'
 import type {
   ContentSearchEntry,
   ContentSearchResult,
@@ -699,6 +700,70 @@ const WALKER_EXCLUDED_NAMES = new Set(FILE_SEARCH_DEFAULT_EXCLUDES)
 
 type MentionIgnoreLayer = { prefix: string; rules: Ignore; priority: number }
 
+/** One folder as the mention walk last read it, and what tells that it still reads so. */
+type MentionFolder = {
+  stamp: string
+  /** The rules it was read under. A parent read again hands down new ones, and this folder is read again too. */
+  inherited: readonly MentionIgnoreLayer[]
+  layers: readonly MentionIgnoreLayer[]
+  ruleFiles: Array<{ path: string; stamp: string }>
+  ruleBytes: number
+  /** Every entry on disk, the ones left out included. */
+  visited: number
+  entries: Array<{ path: string; isDir: boolean }>
+}
+
+const MENTION_RULE_FILES = ['.gitignore', '.ignore', '.rgignore']
+const NO_MENTION_RULES: readonly MentionIgnoreLayer[] = []
+/** The coarsest clock of a file system that a project is likely to be on (FAT's). */
+const STAMP_SETTLES_MS = 2_000
+
+/**
+ * What changes when a folder gains, loses or renames an entry, or a file is
+ * written. Null while the last change is so recent that another could leave
+ * the same times behind: what was read then is not kept.
+ */
+function diskStamp({ dev, ino, size, mtimeMs, ctimeMs }: Stats): string | null {
+  if (Date.now() - Math.max(mtimeMs, ctimeMs) < STAMP_SETTLES_MS) return null
+  return `${dev}:${ino}:${size}:${mtimeMs}:${ctimeMs}`
+}
+
+/**
+ * The folders that the mention walk has read, per root. Every search still
+ * walks the project, so a file that an agent has just made is found, but a
+ * folder that has not changed costs one look at its times instead of a read of
+ * its entries and a match of each against the ignore rules. No watcher is
+ * asked, because on Linux it sees the root folder alone.
+ */
+const mentionFolders = new Map<string, { folders: Map<string, MentionFolder>; idleTimer: NodeJS.Timeout }>()
+
+function mentionFoldersOf(rootPath: string): Map<string, MentionFolder> {
+  const held = mentionFolders.get(rootPath)
+  if (held) clearTimeout(held.idleTimer)
+  const folders = held?.folders ?? new Map<string, MentionFolder>()
+  const idleTimer = setTimeout(() => mentionFolders.delete(rootPath), FILE_LIST_IDLE_MS)
+  idleTimer.unref?.()
+  mentionFolders.set(rootPath, { folders, idleTimer })
+  return folders
+}
+
+async function mentionFolderIsCurrent(
+  rootPath: string,
+  path: string,
+  held: MentionFolder,
+  inherited: readonly MentionIgnoreLayer[],
+): Promise<boolean> {
+  if (held.inherited !== inherited) return false
+  try {
+    if (diskStamp(await stat(join(rootPath, path))) !== held.stamp) return false
+    for (const rule of held.ruleFiles)
+      if (diskStamp(await lstat(join(rootPath, rule.path))) !== rule.stamp) return false
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Mention search ranks the whole bounded walk, not an arbitrary first page.
  * Each ignore file stays relative to its own directory. Later/deeper rules
  * override matching ancestors; ignore-file precedence follows the search engine.
@@ -716,12 +781,20 @@ async function searchMentionPaths(
       .slice(0, 1000)
       .filter(([, stamp]) => typeof stamp === 'number' && Number.isFinite(stamp)),
   )
-  const pending: Array<{ path: string; layers: MentionIgnoreLayer[] }> = [{ path: '', layers: [] }]
+  const folders = mentionFoldersOf(rootPath)
+  const pending: Array<{ path: string; layers: readonly MentionIgnoreLayer[] }> = [
+    { path: '', layers: NO_MENTION_RULES },
+  ]
   const matches: MentionCandidate[] = []
   let visited = 0,
     ruleBytes = 0,
     truncated = false
   const deadline = Date.now() + 5000
+  const take = ({ path, isDir }: { path: string; isDir: boolean }, layers: readonly MentionIgnoreLayer[]) => {
+    if (isDir) pending.push({ path, layers })
+    if (mentionMatchTier(path, query) > 0)
+      matches.push({ path, kind: isDir ? 'folder' : 'file', recentAt: visits.get(path) })
+  }
   while (pending.length) {
     if (superseded()) return noMatches('walker')
     if (visited >= 50_000 || Date.now() > deadline) {
@@ -729,19 +802,35 @@ async function searchMentionPaths(
       break
     }
     const directory = pending.pop()!
-    const layers = [...directory.layers]
+    const held = folders.get(directory.path)
+    if (held && (await mentionFolderIsCurrent(rootPath, directory.path, held, directory.layers))) {
+      visited += held.visited
+      ruleBytes += held.ruleBytes
+      if (ruleBytes > 1024 * 1024) truncated = true
+      else for (const entry of held.entries) take(entry, held.layers)
+      continue
+    }
+    folders.delete(directory.path)
+    // Taken before the folder is read, so that a change made meanwhile shows.
+    const stamp = await stat(join(rootPath, directory.path)).then(diskStamp, () => null)
+    const own: MentionIgnoreLayer[] = []
+    const ruleFiles: Array<{ path: string; stamp: string | null }> = []
+    const ruleBytesBefore = ruleBytes
     let readableRules = true
-    for (const [priority, name] of ['.gitignore', '.ignore', '.rgignore'].entries()) {
+    for (const [priority, name] of MENTION_RULE_FILES.entries()) {
+      const path = join(directory.path, name)
       let file
       try {
-        file = await openConfinedExistingFile(rootPath, join(directory.path, name))
+        const ruleStamp = diskStamp(await lstat(join(rootPath, path)))
+        file = await openConfinedExistingFile(rootPath, path)
         const body = await readBoundedConversationFile(file, 64 * 1024)
         ruleBytes += body.length
         if (ruleBytes > 1024 * 1024) {
           readableRules = false
           break
         }
-        layers.push({
+        ruleFiles.push({ path, stamp: ruleStamp })
+        own.push({
           prefix: directory.path ? `${directory.path}/` : '',
           rules: ignore({ ignorecase: false }).add(body.toString('utf8')),
           priority,
@@ -757,18 +846,25 @@ async function searchMentionPaths(
       truncated = true
       continue
     }
-    layers.sort((a, b) => a.priority - b.priority)
+    // A folder with no rules of its own hands on the very ones it was given, so
+    // that a change in it does not have every folder below it read again.
+    const layers =
+      own.length === 0 ? directory.layers : [...directory.layers, ...own].sort((a, b) => a.priority - b.priority)
     let dir
     try {
       dir = await opendir(join(rootPath, directory.path))
     } catch {
       continue
     }
+    const visitedBefore = visited
+    const entries: MentionFolder['entries'] = []
+    let whole = true
     try {
       for await (const entry of dir) {
         if (superseded()) return noMatches('walker')
         if (++visited > 50_000 || Date.now() > deadline) {
           truncated = true
+          whole = false
           break
         }
         if (entry.name.startsWith('.') || entry.isSymbolicLink()) continue
@@ -782,13 +878,24 @@ async function searchMentionPaths(
           else if (match.unignored) ignored = false
         }
         if (ignored) continue
-        if (isDir) pending.push({ path, layers })
-        if (mentionMatchTier(path, query) > 0)
-          matches.push({ path, kind: isDir ? 'folder' : 'file', recentAt: visits.get(path) })
+        entries.push({ path, isDir })
+        take({ path, isDir }, layers)
       }
     } catch {
       truncated = true
+      whole = false
     }
+    const settled = ruleFiles.filter((rule): rule is { path: string; stamp: string } => rule.stamp !== null)
+    if (whole && stamp !== null && settled.length === ruleFiles.length)
+      folders.set(directory.path, {
+        stamp,
+        inherited: directory.layers,
+        layers,
+        ruleFiles: settled,
+        ruleBytes: ruleBytes - ruleBytesBefore,
+        visited: visited - visitedBefore,
+        entries,
+      })
   }
   return {
     ok: true,
