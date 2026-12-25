@@ -100,9 +100,11 @@ async function windowOver(
           })
         : server.attach(stream, { authenticator, ownWindow: true, windowKey }),
   })
+  let tickets = 0
   let failing = options.failFirstTickets ?? 0
   const api = {
     studioWindowTicket: async () => {
+      tickets += 1
       if (failing > 0) {
         failing -= 1
         throw new Error('Studio is not up yet.')
@@ -120,6 +122,8 @@ async function windowOver(
   })
   return {
     api,
+    /** How many connections the window has asked for. */
+    connects: () => tickets,
     /** The server goes and a new one takes its place: every connection drops and is made again. */
     async restart() {
       await server.stop(1)
@@ -247,9 +251,10 @@ test('a pane hidden across a reconnect is sent only what it missed when it is sh
   const { runtime, window, pane, lastShown } = await paneHoldingOne()
   await setTerminalVisible('term-1', false)
   const client = await windowStudioClient(window.api)
+  // The drop can be over before it is looked for, so the wait is for a connection that was asked for after it.
+  const connects = window.connects()
   await window.restart()
-  await until(() => client.state !== 'open', 'the drop')
-  await until(() => client.state === 'open', 'the reconnect')
+  await until(() => window.connects() > connects && client.state === 'open', 'the reconnect')
   await new Promise((resolve) => setTimeout(resolve, 20))
   runtime.emit('term-1', 'two')
   await setTerminalVisible('term-1', true)

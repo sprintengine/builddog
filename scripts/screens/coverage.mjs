@@ -1,32 +1,47 @@
-// What the app has that no screen in screens.mjs shows: Settings sections,
-// first-run setup steps, pane kinds, and components that draw a dialog or a
-// drawer. They are read from the source, so a section or dialog that is added
-// later shows up here until a screen covers it.
+// The parts of the app that a screen in screens.mjs has to show, read from the
+// source: Settings sections, pane kinds, the pages and
+// windows that the app loads on demand, and components that draw a dialog or a
+// drawer. One that is added later is here at once, so `npm run lint`
+// (scripts/check-screens.mjs) fails until a screen covers it.
+//
+// A confirmation is not a part of its own, because every one of them is the
+// same dialog with other words. Neither is a step of first-run setup: the walk
+// goes through setup from its first step to its last (run.mjs), whatever they are.
 
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
+
+const RENDERER = 'src/renderer/src'
 
 function read(root, path) {
   return readFileSync(join(root, path), 'utf8')
 }
 
-function settingsSections(root) {
-  const source = read(root, 'src/renderer/src/components/settings/SettingsPanel.tsx')
-  const start = source.indexOf('const settingsTabs')
-  const block = source.slice(start, source.indexOf('\n]', start))
-  return [...block.matchAll(/\{ id: '([a-z-]+)'/g)].map((match) => match[1])
+function between(source, start, end) {
+  const from = source.indexOf(start)
+  return from < 0 ? '' : source.slice(from, source.indexOf(end, from))
 }
 
-function setupSteps(root) {
-  const source = read(root, 'src/renderer/src/components/setup/steps/index.ts')
-  const start = source.indexOf('export const SETUP_ORDER')
-  const block = source.slice(start, source.indexOf(']', start))
-  return [...block.matchAll(/'([A-Za-z-]+)'/g)].map((match) => match[1])
+function settingsSections(root) {
+  const source = read(root, `${RENDERER}/components/settings/SettingsPanel.tsx`)
+  return [...between(source, 'const settingsTabs', '\n]').matchAll(/\{ id: '([a-z-]+)'/g)].map((match) => match[1])
 }
 
 function paneKinds(root) {
-  const source = read(root, 'src/renderer/src/components/workspace/pane/paneKinds.tsx')
+  const source = read(root, `${RENDERER}/components/workspace/pane/paneKinds.tsx`)
   return [...source.matchAll(/\{ kind: '([a-z]+)', label:/g)].map((match) => match[1])
+}
+
+// The files that decide what a whole window shows. What they load on demand is
+// a page, a window or something that opens over one.
+const WINDOW_ROOTS = ['main.tsx', 'components/workspace/WorkspaceManager.tsx', 'components/auxWindows/AuxWindowApp.tsx']
+
+function pagesAndWindows(root) {
+  return WINDOW_ROOTS.flatMap((path) =>
+    [...read(root, `${RENDERER}/${path}`).matchAll(/[lL]azy\(\s*\(\) =>\s*import\('([^']+)'\)/g)].map((match) =>
+      basename(match[1]),
+    ),
+  )
 }
 
 function walk(dir, files = []) {
@@ -38,29 +53,31 @@ function walk(dir, files = []) {
   return files
 }
 
-// A component that opens a dialog or a drawer of its own. The shared
-// primitives that every dialog is built from are left out.
-function dialogComponents(root) {
-  const base = join(root, 'src/renderer/src')
-  const primitives = new Set(['Modal', 'Drawer', 'ConfirmDialog', 'componentsOverlays'])
-  const found = []
-  for (const file of walk(base)) {
-    const name = basename(file, '.tsx')
-    if (primitives.has(name)) continue
-    if (/<(Modal|Drawer)[\s>]/.test(readFileSync(file, 'utf8'))) found.push({ name, path: relative(root, file) })
-  }
-  return found.sort((a, b) => a.name.localeCompare(b.name))
+// The shared primitives that every dialog is built from are left out.
+const PRIMITIVES = new Set(['Modal', 'Drawer', 'ConfirmDialog', 'componentsOverlays'])
+
+function dialogs(root) {
+  return walk(join(root, RENDERER))
+    .filter(
+      (file) => !PRIMITIVES.has(basename(file, '.tsx')) && /<(Modal|Drawer)[\s>]/.test(readFileSync(file, 'utf8')),
+    )
+    .map((file) => ({ name: basename(file, '.tsx'), path: relative(root, file) }))
 }
 
-/** The parts of the app that no captured screen covers, by kind. */
+/** Every part, by the tag that a screen's `covers` names it by, with where it is. */
+export function parts(root) {
+  const found = new Map()
+  const add = (tag, where) => {
+    if (!found.has(tag)) found.set(tag, where)
+  }
+  for (const id of settingsSections(root)) add(`settings:${id}`, 'a Settings section')
+  for (const kind of paneKinds(root)) add(`pane:${kind}`, 'a pane kind')
+  for (const name of pagesAndWindows(root)) add(`component:${name}`, 'a page or a window')
+  for (const { name, path } of dialogs(root)) add(`component:${name}`, path)
+  return found
+}
+
+/** The tags of the parts that no captured screen covers. */
 export function uncovered(root, covered) {
-  const has = (tag) => covered.has(tag)
-  return {
-    settings: settingsSections(root).filter((id) => !has(`settings:${id}`)),
-    setup: setupSteps(root).filter((id) => !has(`setup:${id}`)),
-    panes: paneKinds(root).filter((kind) => !has(`pane:${kind}`)),
-    dialogs: dialogComponents(root).filter((entry) => !has(`component:${entry.name}`)),
-  }
+  return [...parts(root).keys()].filter((tag) => !covered.has(tag))
 }
-
-export { setupSteps }

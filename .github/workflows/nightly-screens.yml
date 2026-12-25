@@ -1,0 +1,231 @@
+name: Nightly screens
+
+# Every night, the real desktop app is driven through every screen that it has,
+# at the head of main and at the commit that the night before walked, and the
+# two are compared (scripts/screens/). It runs on main by schedule, on any
+# branch by hand, and never on a pull request, and it blocks nothing.
+#
+# By hand: give it a branch, and it compares that branch with the commit of
+# main that the branch grew from, so what main gained since does not show.
+#
+# The result is on the run's summary, and the `screens-changes` artifact holds
+# a page with the changed screens alone, before beside after. A changed screen
+# is not a fault and leaves the run green. The run fails when a screen that
+# worked cannot be reached any more, when one puts a new error in the console,
+# or when a screen could not be walked on either side, so that a walk that
+# learnt nothing can never pass for a clean one.
+#
+# Both sides are walked with the same screens, those of the newer commit, and
+# each on a runner of its own of the same image, so that fonts and drawing are
+# the same. Each side is walked twice, which tells what moves by itself, and
+# the walk is split in three to be done sooner. A part that did not finish
+# fails the run, and nothing is compared.
+on:
+  schedule:
+    # 04:41 UTC, after the performance nightly and off the top of the hour.
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch, tag or commit to look at (default: the branch that this runs on)'
+        required: false
+        default: ''
+        type: string
+      base:
+        description: 'What to compare it with (default: where the branch left main)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-screens-${{ inputs.branch || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # The repository's visibility is read through the API, because a scheduled
+  # run's event carries no repository. While it is private nothing is walked,
+  # since the minutes are billed there.
+  resolve:
+    name: Resolve the commits
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.resolve.outputs.run }}
+      before: ${{ steps.resolve.outputs.before }}
+      after: ${{ steps.resolve.outputs.after }}
+      harness: ${{ steps.resolve.outputs.harness }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Find the two commits
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          BRANCH: ${{ inputs.branch }}
+          BASE: ${{ inputs.base }}
+        run: |
+          set -euo pipefail
+          commit() {
+            git rev-parse --verify --quiet --end-of-options "origin/$1^{commit}" \
+              || git rev-parse --verify --quiet --end-of-options "$1^{commit}" \
+              || { echo "::error::There is no branch, tag or commit named $1." >&2; return 1; }
+          }
+          if [ -n "$BRANCH" ]; then after=$(commit "$BRANCH"); else after=$(git rev-parse HEAD); fi
+          if [ -n "$BASE" ]; then
+            before=$(commit "$BASE")
+          elif [ "$EVENT" = schedule ]; then
+            before=$(gh api "repos/${REPOSITORY}/actions/workflows/nightly-screens.yml/runs?branch=main&event=schedule&status=completed&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // ""')
+            if [ -z "$before" ] || ! git merge-base --is-ancestor "$before" "$after" 2>/dev/null; then
+              before=$(git rev-list -n 1 --first-parent --before='24 hours ago' "$after")
+            fi
+          else
+            before=$(git merge-base origin/main "$after")
+            # On main itself there is nothing to have left, so the commit before it.
+            if [ "$before" = "$after" ]; then before=$(git rev-parse "$after^1"); fi
+          fi
+          # The screens of the newer commit, or this run's own when that commit has none yet.
+          if git cat-file -e "$after:scripts/screens/compare.mjs" 2>/dev/null; then harness=$after; else harness=$(git rev-parse HEAD); fi
+          run=true
+          if [ "$(gh api "repos/${REPOSITORY}" --jq '.private')" != false ]; then
+            run=false
+            echo 'The repository is private, so nothing is walked.' >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$before" = "$after" ]; then
+            run=false
+            echo "Nothing has changed since ${before} was walked." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          {
+            echo "run=$run"
+            echo "before=$before"
+            echo "after=$after"
+            echo "harness=$harness"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  walk:
+    name: Walk the screens (${{ matrix.side }}, part ${{ matrix.part }} of 3)
+    needs: resolve
+    if: ${{ needs.resolve.outputs.run == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [before, after]
+        part: [1, 2, 3]
+    steps:
+      - name: Checkout the screens
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.resolve.outputs.harness }}
+          path: harness
+
+      - name: Checkout the app
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.resolve.outputs[matrix.side] }}
+          path: app
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: harness/.nvmrc
+          cache: npm
+          cache-dependency-path: |
+            harness/package-lock.json
+            app/package-lock.json
+
+      # The screens need two packages and no build, so their install runs no scripts.
+      - name: Install the screens
+        working-directory: harness
+        run: npm ci --ignore-scripts
+
+      - name: Install and build the app
+        working-directory: app
+        run: npm ci && npm run build
+
+      # Ubuntu 24.04 refuses the sandbox that Chromium makes for itself.
+      - name: Let Electron start
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Walk every screen, twice
+        run: >-
+          xvfb-run -a -s "-screen 0 1920x1200x24"
+          node harness/scripts/screens/run.mjs
+          --app app --passes 2 --shard ${{ matrix.part }}/3 --out "$RUNNER_TEMP/walk"
+
+      - name: Upload the walk
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens-${{ matrix.side }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/walk
+          if-no-files-found: error
+          retention-days: 7
+
+  compare:
+    name: Compare the screens
+    needs: [resolve, walk]
+    # A part that stopped early still has screens to compare.
+    if: ${{ !cancelled() && needs.resolve.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout the screens
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.resolve.outputs.harness }}
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci --ignore-scripts
+
+      - name: Download the walk from before
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: screens-before-*
+          path: ${{ runner.temp }}/before
+
+      - name: Download the walk from after
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: screens-after-*
+          path: ${{ runner.temp }}/after
+
+      - name: Compare
+        env:
+          BEFORE: ${{ needs.resolve.outputs.before }}
+          AFTER: ${{ needs.resolve.outputs.after }}
+        run: >-
+          npm run screens:compare --
+          "$RUNNER_TEMP/before" "$RUNNER_TEMP/after"
+          --out "$RUNNER_TEMP/changes"
+          --title "Screens: ${BEFORE:0:9} to ${AFTER:0:9}"
+
+      - name: Upload the changes
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens-changes
+          path: ${{ runner.temp }}/changes
+          if-no-files-found: warn
+          retention-days: 30
