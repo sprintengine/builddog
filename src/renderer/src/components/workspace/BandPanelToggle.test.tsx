@@ -144,3 +144,17 @@ test('a popover whose chat gains room becomes the floating card', async () => {
   assert.deepEqual(readChatCard(WS), { agentId: 'agent-1', fits: true, shown: true })
   assert.equal((await paneOf())?.open, true)
 })
+
+test('"Create PR" ends the popover, which would cover the dialog that it opens', async () => {
+  const { placeChat } = await cardStore()
+  const container = await renderSwitches({ ...FILES_TAB, open: false })
+  act(() => placeChat(WS, 'agent-1', false))
+  await act(async () => paneSwitch(container)!.click())
+  const card = popover()!
+  assert.ok(card)
+  const create = dom.window.document.createElement('button')
+  create.setAttribute('data-create-pull-request', '')
+  card.append(create)
+  await act(async () => create.click())
+  assert.equal(popover(), null)
+})
