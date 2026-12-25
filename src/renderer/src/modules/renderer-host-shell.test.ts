@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict'
-import { afterEach, test } from 'vitest'
+import { test } from 'vitest'
 
 import type { CapabilityManifest } from '../../../shared/modules/manifest'
-import { getSurfaceView, publishSurfaceView } from '../components/workspace/surfaceView'
 import { createRendererHost, type ModuleToastSink } from './renderer-host'
 
 // The renderer host's shell-facing members: who a module is, what it may tell
 // the person (toast), where it may send them (openExternal, its own door from
-// a bell row), and what it may know about the window (the active workspace,
-// the surface view it publishes).
+// a bell row), and what it may know about the window (the active workspace).
 
 const Component = () => null
 const Icon = () => null
@@ -17,36 +15,10 @@ function manifest(id: string, over: Partial<CapabilityManifest> = {}): Capabilit
   return { id, displayName: 'Task Board', version: 1, defaultEnabled: true, source: 'third-party', ...over }
 }
 
-afterEach(() => {
-  publishSurfaceView('acme.board', null)
-})
-
 test('a host knows its module id', () => {
   const kernel = createRendererHost()
   assert.equal(kernel.hostFor('acme.board').moduleId, 'acme.board')
   assert.equal(kernel.hostFor('acme.radar', manifest('acme.radar')).moduleId, 'acme.radar')
-})
-
-test('supports() answers the window-wired capabilities live', () => {
-  const kernel = createRendererHost()
-  const host = kernel.hostFor('acme.board')
-  for (const capability of ['notifications', 'toast', 'open-external']) {
-    assert.equal(host.supports(capability), false, `${capability} is false until the window wires it`)
-  }
-  for (const capability of ['module-id']) {
-    assert.equal(host.supports(capability), true, `${capability} is real in this build`)
-  }
-  for (const capability of ['command-context', 'surface-view', 'door-badges', 'skills', 'ui-kit-extras']) {
-    assert.equal(host.supports(capability as never), false, `${capability} is no longer a capability`)
-  }
-  kernel.setModuleNotificationsWired(true)
-  kernel.setToastSink(() => () => undefined)
-  kernel.setExternalLinkOpener(async () => ({ ok: true }))
-  assert.equal(host.supports('notifications'), true)
-  assert.equal(host.supports('toast'), true)
-  assert.equal(host.supports('open-external'), true)
-  kernel.setToastSink(null)
-  assert.equal(host.supports('toast'), false, 'a toast region that unmounted takes the answer with it')
 })
 
 test('a toast is validated, stamped with the module name, and gated on enablement', () => {
@@ -97,64 +69,15 @@ test('a toast is validated, stamped with the module name, and gated on enablemen
   assert.equal(shown.length, 1, 'a disabled module shows nothing')
 })
 
-test('the active workspace reads and watches the wired source, deduped', () => {
+test('the active workspace is read live from the wired source', () => {
   const kernel = createRendererHost()
   const host = kernel.hostFor('acme.board')
-  const unwired: Array<string | null> = []
-  host.watchActiveWorkspace((id) => unwired.push(id))
-  assert.deepEqual(unwired, [null], 'unwired, a watch still fires once')
-  assert.equal(host.getActiveWorkspaceId(), null)
-
+  assert.equal(host.getActiveWorkspaceId(), null, 'unwired, no workspace')
   let current: string | null = 'ws-1'
-  const listeners = new Set<() => void>()
-  kernel.setActiveWorkspaceSource({
-    get: () => current,
-    subscribe: (onChange) => {
-      listeners.add(onChange)
-      return () => listeners.delete(onChange)
-    },
-  })
-  const seen: Array<string | null> = []
-  const stop = host.watchActiveWorkspace((id) => seen.push(id))
-  const fire = () => {
-    for (const listener of [...listeners]) listener()
-  }
-  fire()
-  current = 'ws-2'
-  fire()
+  kernel.setActiveWorkspaceSource(() => current)
+  assert.equal(host.getActiveWorkspaceId(), 'ws-1')
   current = null
-  fire()
-  stop()
-  current = 'ws-3'
-  fire()
-  assert.deepEqual(seen, ['ws-1', 'ws-2', null], 'once now, then each change, until unsubscribed')
-  assert.equal(host.getActiveWorkspaceId(), 'ws-3')
-})
-
-test("setSurfaceView publishes one of the module's own views only", () => {
-  const kernel = createRendererHost()
-  const board = kernel.hostFor('acme.board')
-  board.registerGlobalSurface({
-    id: 'acme.board',
-    label: 'Board',
-    Icon,
-    views: [
-      { id: 'lanes', label: 'Lanes', Icon, open: () => {} },
-      { id: 'archive', label: 'Archive', Icon, open: () => {} },
-    ],
-    Component,
-  })
-  kernel.hostFor('acme.other').registerGlobalSurface({ id: 'acme.other', Component })
-
-  assert.equal(board.setSurfaceView('acme.board', 'archive'), true)
-  assert.equal(getSurfaceView('acme.board'), 'archive')
-  assert.equal(board.setSurfaceView('acme.board', 'nope'), false, 'an undeclared view is refused')
-  assert.equal(getSurfaceView('acme.board'), 'archive')
-  assert.equal(board.setSurfaceView('acme.other', null), false, "another module's surface is refused")
-  assert.equal(board.setSurfaceView('acme.board', null), true)
-  assert.equal(getSurfaceView('acme.board'), null)
-  kernel.setModuleEnablementResolver(() => false)
-  assert.equal(board.setSurfaceView('acme.board', 'lanes'), false, 'a disabled module publishes nothing')
+  assert.equal(host.getActiveWorkspaceId(), null)
 })
 
 test('openExternal takes http(s) only, through the wired opener', async () => {
@@ -223,7 +146,7 @@ test("a bell row's Open lands on its own module's door, and never another's", ()
     null,
     'nothing opens before the shell wires its opener',
   )
-  kernel.setSurfaceOpener({ openGlobalSurface: (id) => events.push(`open:${id}`), openModalSurface: () => {} })
+  kernel.setSurfaceOpener((id) => events.push(`open:${id}`))
 
   kernel.moduleSurfaceTargetOpener('acme.insights', { surfaceId: 'acme.insights', viewId: 'standup' })?.()
   kernel.moduleSurfaceTargetOpener('acme.insights', { surfaceId: 'acme.insights' })?.()

@@ -13,12 +13,12 @@ import {
   resolveExtensionEditor,
 } from './extension-editors'
 import { registerExtensionSurface, retireExtensionSurfaces } from './extension-surfaces'
-import type { InternalRendererHost } from './renderer-host'
+import type { RendererHost } from './renderer-host'
 
 // Which editor a file opens in: the best default match, an option only when
 // chosen, and the text editor whenever the person asks for it.
 
-const host = {} as InternalRendererHost
+const host = {} as RendererHost
 let on = true
 
 function editor(key: string, id: string, more: Record<string, unknown>) {

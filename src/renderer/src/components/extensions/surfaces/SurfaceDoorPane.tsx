@@ -6,7 +6,7 @@ import { copy } from '../../../../../shared/copy'
 import { extensionSurfaceId } from '../../../../../shared/modules/extension-ids'
 import { attachDoorNavFrame, getDoorNav, setDoorNav } from '../../../modules/door-nav'
 import { openWindowChat, openWindowChatOn, openWindowFile } from '../../../modules/window-tab-focus'
-import type { InternalRendererHost } from '../../../modules/renderer-host'
+import type { RendererHost } from '../../../modules/renderer-host'
 import { windowStudioClient } from '../../../studio/windowStudioClient'
 import { quoteInChat, showInChat } from '../../panels/agentChat/chatDelivery'
 import { useOptionalConfirmDialog } from '../../ui/ConfirmDialog'
@@ -62,7 +62,7 @@ export function SurfaceDoorPane({
   extensionKey: string
   doorId: string
   /** The extension's host in this window: where a press opens a link. */
-  host?: InternalRendererHost
+  host?: RendererHost
   /** The extension's name, as the question before opening a link gives it; absent, its key. */
   extensionName?: string
   /** Whether the window's own server has the door. False for a door that only other servers have. */

@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 
 import { STUDIO_EXTENSION_HOST_CAPABILITY } from '../../../../../packages/studio-protocol/src/public'
-import { getRendererHost } from '../../modules'
 import { startModuleNotificationIngest } from '../../modules/module-notifications'
 import { followWindowStudioPush } from '../../studio/windowStudioPush'
 import { useNotificationStore } from '../../store/notificationStore'
@@ -11,14 +10,12 @@ import { useNotificationStore } from '../../store/notificationStore'
  * the window's shell is mounted: the `extension.notifications` stream of the
  * window's Studio, which sends the rows its server still keeps and then each
  * new one. Filed once per delivery id, so a row heard again after a reconnect,
- * or cleared since, is not filed twice. Mounted by every workspace window,
- * which is also what makes `supports('notifications')` true in a renderer.
+ * or cleared since, is not filed twice. Mounted by every workspace window.
  */
 export function useModuleNotificationIngest(): void {
   useEffect(() => {
     if (typeof window.api?.studioWindowTicket !== 'function') return
-    const host = getRendererHost()
-    const stop = startModuleNotificationIngest({
+    return startModuleNotificationIngest({
       subscribe: (cb) =>
         followWindowStudioPush({
           topic: 'extension.notifications',
@@ -28,10 +25,5 @@ export function useModuleNotificationIngest(): void {
         }),
       file: (deliveryId, entry) => useNotificationStore.getState().fileModuleNotification(deliveryId, entry),
     })
-    host.setModuleNotificationsWired(true)
-    return () => {
-      stop()
-      host.setModuleNotificationsWired(false)
-    }
   }, [])
 }

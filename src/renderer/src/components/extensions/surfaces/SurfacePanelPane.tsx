@@ -5,7 +5,7 @@ import { STUDIO_SURFACE_PANELS_CAPABILITY } from '../../../../../../packages/stu
 import { copy } from '../../../../../shared/copy'
 import { onPanelOpenArgs, takePanelOpenArgs } from '../../../modules/extension-panel-args'
 import { focusWindowChat, openWindowChat, openWindowChatOn, openWindowFile } from '../../../modules/window-tab-focus'
-import type { InternalRendererHost } from '../../../modules/renderer-host'
+import type { RendererHost } from '../../../modules/renderer-host'
 import { holdEnvironmentStudio } from '../../../studio/environmentStudio'
 import { windowStudioClient } from '../../../studio/windowStudioClient'
 import { quoteInChat, showInChat } from '../../panels/agentChat/chatDelivery'
@@ -38,7 +38,7 @@ export function SurfacePanelPane({
   workspaceId: string
   paneTabId?: string
   /** The extension's host in this window, when this window's Studio runs it: where a press opens a link or a file. */
-  host?: InternalRendererHost
+  host?: RendererHost
   /** The extension's name, as the question before opening a link gives it; absent, its key. */
   extensionName?: string
 }): ReactElement {

@@ -10,7 +10,7 @@ import type { ExtensionCommandContext } from '../../../../packages/extension-sdk
 import type { ExtensionManifestView } from '../../../shared/modules/manifest'
 import { runAppCommand } from '../commands/appCommandRunner'
 import { getCommandDefinition } from '../commands/commandRegistry'
-import type { InternalRendererHost } from './renderer-host'
+import type { RendererHost } from './renderer-host'
 
 // A worker command that declares `replaces` runs in place of one of Studio's
 // own actions when the person fires that action from its shortcut, the
@@ -36,7 +36,7 @@ export type ExtensionReplacement = {
   action: ExtensionReplaceableAction
   /** When it was installed; the earliest of two that replace one action does. Absent reads as the latest. */
   installedAt?: number
-  host: Pick<InternalRendererHost, 'methods' | 'getActiveWorkspaceId'>
+  host: Pick<RendererHost, 'methods' | 'getActiveWorkspaceId'>
   /** Whether the extension is switched on and served now: asked again each time the action fires. */
   live: () => boolean
 }
