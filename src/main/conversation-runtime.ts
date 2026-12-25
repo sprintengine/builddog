@@ -1253,10 +1253,15 @@ export class ConversationRuntime {
       ...(knowledge.folder || server ? { line: knowledge.instruction } : {}),
       input: { instruction: knowledge.instruction, ...(knowledge.folder ? { folder: knowledge.folder } : {}) },
       ...(mcpServer ? { mcpServer } : {}),
-      match: {
-        ...(knowledge.folder ? { folder: knowledge.folder } : {}),
-        ...(server ? { server: { id: server.id, name: server.name || server.id } } : {}),
-      },
+      // A dog bot's instructions come this way with neither: it was told of no knowledge base.
+      ...(knowledge.folder || server
+        ? {
+            match: {
+              ...(knowledge.folder ? { folder: knowledge.folder } : {}),
+              ...(server ? { server: { id: server.id, name: server.name || server.id } } : {}),
+            },
+          }
+        : {}),
       ...(knowledge.notice ? { notice: knowledge.notice } : {}),
     }
   }

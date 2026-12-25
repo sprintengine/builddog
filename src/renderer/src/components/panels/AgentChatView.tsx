@@ -4330,7 +4330,8 @@ function ConversationChatBodyAt({
   // "+" menu sets it there, for the project's next chats (owner ruling
   // 2026-12-03). Read as the chat opens, since the Knowledge pill says where
   // it is; it is the setting each of the chat's sessions is told as it starts.
-  const knowledgeFolder = chatFolder ?? workspaceRoot ?? null
+  // A dog bot is given its own instructions in its place, so its chat has none.
+  const knowledgeFolder = residentThread ? null : (chatFolder ?? workspaceRoot ?? null)
   const knowledge = useKnowledgeBase(
     knowledgeFolder
       ? {

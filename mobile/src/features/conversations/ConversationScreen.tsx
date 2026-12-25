@@ -695,8 +695,9 @@ export function ConversationScreen({
     workspacesApi: workspacesApi ?? null,
     delegates: !parent,
   });
-  // Read as the chat opens: the Knowledge pill says where it is.
-  const knowledge = usePhoneKnowledgeBase(workspacesApi ?? null, deviceId, chatFolder, { eager: true });
+  // Read as the chat opens: the Knowledge pill says where it is. A dog bot is
+  // given its own instructions in its place, so its chat has none.
+  const knowledge = usePhoneKnowledgeBase(resident ? null : (workspacesApi ?? null), deviceId, chatFolder, { eager: true });
   useEffect(() => {
     let current = true;
     // The list it was opened from has usually just read this; that answer
