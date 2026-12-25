@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { policedSetting, useManagedPolicy } from '../../studio/managedPolicy'
 import { createEnvironmentChat } from '../../studio/environmentDiscovery'
 import { startingEnvironmentChat } from '../../studio/pendingChatChanges'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
@@ -46,7 +45,6 @@ import type { SoloChatSeed } from '../../store/slices/workspacesSlice'
 import { normalizeAgentRuntime } from '../../store/slices/agentsSlice'
 import {
   AFTER_SETUP_NEW_CHAT_AGENT,
-  DEFAULT_CHECK_CLI_VERSIONS,
   DEFAULT_AGENT_SPAWN_PERMISSION_PRESET,
   normalizeSelectedCli,
   SETTINGS_SURFACE_ID,
@@ -399,6 +397,7 @@ import { retractSettledCliUpdateToasts, showCliUpdateToast } from './manager/cli
 import { showWorktreeInstallToast } from './manager/worktreeInstallToast'
 import { subscribeAppUpdateState } from '../../store/appUpdateStore'
 import { useSettingsUpdateBadges } from '../settings/useSettingsUpdateBadges'
+import { useCliVersionChecks } from '../settings/useCliVersionChecks'
 import { selectSubagentIds, selectWorkspaceManagerWorkspaces } from './manager/workspaceSelector'
 import { preloadableLazy } from '../../utils/preloadableLazy'
 import { hasTerminalInstance } from '../../utils/diagnostics/terminalInstanceRegistry'
@@ -1861,13 +1860,7 @@ export default function WorkspaceManager() {
   // up, and every later push lands in the store.
   // The organisation's managed policy may lock the switch or only set its
   // default; the server holds a locked value whatever this window sends.
-  const managedPolicy = useManagedPolicy()
-  const checkCliVersions = policedSetting(
-    managedPolicy,
-    'checkCliVersions',
-    useWorkspaceStore((s) => s.checkCliVersions),
-    DEFAULT_CHECK_CLI_VERSIONS,
-  ).value
+  const checkCliVersions = useCliVersionChecks().value
   useEffect(() => {
     if (windowHasStudio()) void agentSettingsApi.cliVersionChecksSetEnabled(checkCliVersions).catch(() => undefined)
     // The read compares what startup detection found; it probes nothing.

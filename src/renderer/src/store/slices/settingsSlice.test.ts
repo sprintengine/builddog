@@ -381,6 +381,7 @@ test('settingsSlice', async () => {
     diffOpensInWindow: true,
     diffView: 'side-by-side' as DiffViewMode,
     checkCliVersions: true,
+    checkCliVersionsChosen: false,
     agentConfigAdoptionResult: null,
   }
   const slice = createSettingsSlice((mutator) => mutator(carrier))
@@ -1630,6 +1631,7 @@ function pageCarrier() {
     diffOpensInWindow: true,
     diffView: 'side-by-side' as DiffViewMode,
     checkCliVersions: true,
+    checkCliVersionsChosen: false,
     agentConfigAdoptionResult: null,
   }
   let writes = 0
@@ -1714,4 +1716,11 @@ test('a modal request for Settings or Usage opens the page', () => {
   slice.openModalSurface('settings')
   assert.equal(carrier.activeGlobalSurface, SETTINGS_SURFACE_ID)
   assert.equal(carrier.activeModalSurface, null)
+})
+
+test('using the switch for CLI version checks records that the person chose', () => {
+  const { carrier, slice } = pageCarrier()
+  slice.setCheckCliVersions(true)
+  assert.equal(carrier.checkCliVersions, true)
+  assert.equal(carrier.checkCliVersionsChosen, true)
 })
