@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 
+import { followPushedState, sharedFollow } from './pushedState'
 import { windowChatStores, type ChatStoresApi } from '../studio/chatStores'
 
 import type { UsageLimitResumeState, UsageLimitResumeUpdate } from '../../../shared/usage-limit-resume'
@@ -27,57 +28,23 @@ type UsageLimitResumeApi = Partial<
   Pick<ChatStoresApi, 'usageLimitResumes' | 'updateUsageLimitResume' | 'onUsageLimitResumesChanged'>
 >
 
-const defaultApi = (): UsageLimitResumeApi | null => windowChatStores()
-
-let holders = 0
-let release: (() => void) | null = null
-
-function subscribe(api: UsageLimitResumeApi): () => void {
-  let pushed = false
-  let cancelled = false
-  const unsubscribe =
-    typeof api.onUsageLimitResumesChanged === 'function'
-      ? api.onUsageLimitResumesChanged((state) => {
-          pushed = true
-          useUsageLimitResumeStore.getState().setState(state)
-        })
-      : () => {}
-  if (typeof api.usageLimitResumes === 'function') {
-    void api
-      .usageLimitResumes()
-      .then((state) => {
-        // A push that landed first is the newer of the two.
-        if (!cancelled && !pushed) useUsageLimitResumeStore.getState().setState(state)
-      })
-      .catch(() => {})
-  }
-  return () => {
-    cancelled = true
-    unsubscribe()
-  }
-}
+const follow = sharedFollow((api: UsageLimitResumeApi) =>
+  followPushedState({
+    read: () => api.usageLimitResumes?.(),
+    subscribe: (take) => api.onUsageLimitResumesChanged?.(take),
+    take: useUsageLimitResumeStore.getState().setState,
+  }),
+)
 
 /** Keep the store on main's answer while the caller draws it. Returns the release. */
-export function retainUsageLimitResumes(api: UsageLimitResumeApi | null = defaultApi()): () => void {
-  if (!api) return () => {}
-  holders += 1
-  if (holders === 1) release = subscribe(api)
-  let released = false
-  return () => {
-    if (released) return
-    released = true
-    holders -= 1
-    if (holders === 0) {
-      release?.()
-      release = null
-    }
-  }
+export function retainUsageLimitResumes(api: UsageLimitResumeApi | null = windowChatStores()): () => void {
+  return api ? follow(api) : () => {}
 }
 
 /** Ask main for a change; the store takes main's answer, which is the state after it. */
 export async function updateUsageLimitResume(
   update: UsageLimitResumeUpdate,
-  api: UsageLimitResumeApi | null = defaultApi(),
+  api: UsageLimitResumeApi | null = windowChatStores(),
 ): Promise<void> {
   if (typeof api?.updateUsageLimitResume !== 'function') return
   try {

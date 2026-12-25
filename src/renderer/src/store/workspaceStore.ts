@@ -1,10 +1,6 @@
-import type { ContainerHost } from '../../../shared/containers'
-import type { ProjectIconSetting } from '../../../shared/project-icon'
 import { create, type Mutate, type StoreApi, type UseBoundStore } from 'zustand'
 import { persist, type PersistStorage, type StorageValue } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
-import type { IJsonModel } from 'flexlayout-react'
-import type { ChatViewKey } from '../../../shared/chat-views'
 import {
   chatViewOfWorkspace,
   layerIdOfChatView,
@@ -12,86 +8,19 @@ import {
   selectActiveWorkspaceId,
   windowChatView,
   windowLeftEmpty,
-  type WindowChatView,
 } from './windowChatViews'
 import { renamePendingAgentReveals, requestAgentReveal } from '../utils/pendingAgentReveals'
-import type {
-  Workspace,
-  WorkspaceGitPanelState,
-  WorkspaceId,
-  WorkspaceWindowId,
-  WorkspaceWindowState,
-  LayoutTemplate,
-  AgentState,
-  AgentId,
-  CliPermissionPreset,
-  AgentCli,
-  AgentCliModelSelection,
-  AgentConfigAdoptionResult,
-  AppSettings,
-  ChatLayoutTemplate,
-  CliRuntimeSettings,
-  FollowUpBehavior,
-  NewChatAgentChoice,
-  AgentExecution,
-  WorkspaceWorktreeState,
-  WorktreeEntry,
-  WorkspaceHighlight,
-  McpServerConfig,
-  PaneDock,
-  PaneDockKind,
-} from '../../../shared/workspace'
-import type {
-  AppTheme,
-  ChatWidth,
-  ClockFormat,
-  ReplyStreaming,
-  ResolvedAppTheme,
-  WindowMaterial,
-} from '../../../shared/app-theme'
-import { noteLaunchedAgentArrived, type LaunchedAgentProjection } from '../utils/launchedAgentProjection'
-import type { DiscoveredCliModelCatalog } from '../../../shared/cli-model-catalog'
-import type { WorkspaceLifecycleResult } from '../../../shared/workspace-lifecycle'
-import type { TextGenerationWritingStyle } from '../../../shared/text-generation/writing-style'
-import type { CommandId } from '../commands/commandRegistry'
-import type { CatalogueView } from '../components/workspace/globalSurface/extensions/extensionsSurfaceTarget'
-import type { ExtensionsFilter } from '../components/extensions/extensionsPageModel'
-import {
-  createSettingsSlice,
-  isChatListView,
-  normalizeAppSettings,
-  type ChatListView,
-  type DiffViewMode,
-  type ExtensionsPageState,
-  type SettingsOverlayOptions,
-  type SettingsOverlayState,
-} from './slices/settingsSlice'
+import type { Workspace, WorkspaceId, AppSettings } from '../../../shared/workspace'
+import { noteLaunchedAgentArrived } from '../utils/launchedAgentProjection'
+import { createSettingsSlice, isChatListView, normalizeAppSettings, type SettingsSlice } from './slices/settingsSlice'
 import { clampSidebarWidth } from '../components/workspace/sidebarWidth'
-import { normalizeChatRowLayout, type ChatRowLayout } from '../components/workspace/sidebar/chatRowLayout'
+import { normalizeChatRowLayout } from '../components/workspace/sidebar/chatRowLayout'
 import { createWorkspacePaneSlice, type WorkspacePaneSliceActions } from './slices/workspacePaneSlice'
 import { createFocusedAgentSlice, type FocusedAgentSlice } from './slices/focusedAgentSlice'
-import {
-  createWorkspacesSlice,
-  getCurrentWorkspaceWindowIdForSlice,
-  type SoloChatSeed,
-  type WorkspacesSlice,
-  type WorkspacesSliceDependencies,
-} from './slices/workspacesSlice'
-import { createLayoutSlice } from './slices/layoutSlice'
-import {
-  createAgentsSlice,
-  defaultAgent,
-  defaultEditorState,
-  isPathOrChild,
-  normalizeAgentState,
-  pickWorkspaceAgentName,
-} from './slices/agentsSlice'
-import {
-  createWorktreesSlice,
-  defaultWorkspaceWorktreeState,
-  normalizeWorkspaceWorktreeState,
-} from './slices/worktreesSlice'
-import { createKnowledgeSlice } from './slices/knowledgeSlice'
+import { createWorkspacesSlice, type WorkspacesSlice } from './slices/workspacesSlice'
+import { createLayoutSlice, type LayoutSlice } from './slices/layoutSlice'
+import { createAgentsSlice, type AgentsSlice, defaultAgent } from './slices/agentsSlice'
+import { createWorktreesSlice, type WorktreesSlice } from './slices/worktreesSlice'
 import { createCliAvailabilitySlice, type CliAvailabilitySlice } from './slices/cliAvailabilitySlice'
 import { createPluginsSlice, type PluginsSlice } from './slices/pluginsSlice'
 import { createCliVersionAdvisorySlice, type CliVersionAdvisorySlice } from './slices/cliVersionAdvisorySlice'
@@ -104,6 +33,7 @@ import { isPlaceholderAgentName } from '../utils/agentNames'
 import { applyAgentPatch, applyWorkspaceFieldsPatch } from '../../../shared/workspace-sync'
 import {
   configureWorkspaceSyncClient,
+  getCurrentWorkspaceWindowIdForSlice,
   workspaceSyncClient,
   type AgentTerminalLaunchStateApply,
   type AgentTerminalSessionApply,
@@ -112,10 +42,6 @@ import {
   type WorkspaceCreatedApply,
   type WorkspaceMovedApply,
   type WorkspacePlacementApply,
-  type ChatViewOpenedApply,
-  type ChatViewClosedApply,
-  type ChatViewsForgottenApply,
-  type ChatViewsPlacedApply,
 } from './workspaceSyncClient'
 import {
   APP_SETTINGS_STORAGE_KEY,
@@ -134,12 +60,6 @@ import {
   withLaunchSettings,
   withoutLaunchSettings,
 } from './launchSettingsReadModel'
-import type {
-  ProjectColorSetting,
-  WorkspaceFolderRole,
-  WorkspaceRegistryEmptyState,
-  WorkspaceWorktree,
-} from '../../../shared/workspace'
 import { windowModuleSwitches, type ModuleSwitchStore } from '../studio/moduleSwitches'
 import { windowHasStudio } from '../studio/extensions'
 import { configureTerminals, listTerminals } from '../studio/terminals'
@@ -148,321 +68,19 @@ import { workspaceSyncApi, workspaceSyncReachable } from '../studio/workspaceSyn
 import { copy as appCopy } from '../../../shared/copy'
 import { forgetRemovedMachine, reconcileRemovedEnvironments } from '../studio/environmentOwnedData'
 
+/** Everything the store holds; each slice declares and documents its own part. */
 export interface WorkspaceStore
-  extends PluginsSlice, CliAvailabilitySlice, CliVersionAdvisorySlice, WorkspacePaneSliceActions, FocusedAgentSlice {
-  workspaces: Workspace[]
-  /** How this desktop arranges each chat a window holds, by key (`windowChatViews.ts`). */
-  chatViews: WindowChatView[]
-  /** The chat this window shows, by view key; `selectActiveWorkspaceId` reads its record. */
-  activeChat: ChatViewKey | null
-  /** This Studio's environment id, as its own views say it; null until a snapshot holds one. */
-  ownEnvironmentId: string | null
-  workspaceWindows: WorkspaceWindowState[]
-  primaryWorkspaceWindowId: WorkspaceWindowId
-  workspaceRegistryEmptyState: WorkspaceRegistryEmptyState | null
-  appSettings: AppSettings
-  sidebarCollapsed: boolean
-  setSidebarCollapsed: (collapsed: boolean) => void
-  // Which shape the chat rail lists conversations in: the project tree,
-  // every chat by status or by date, or one stream of every chat
-  // newest-first. Persisted in the settings envelope beside sidebarWidth, and
-  // set both from Settings ▸ Sidebar and from the rail's grouping menu.
-  chatListView: ChatListView
-  setChatListView: (view: ChatListView) => void
-  // What each chat's row draws, line by line (`sidebar/chatRowLayout.ts`).
-  // Persisted beside chatListView and set from the same two places.
-  chatRowLayout: ChatRowLayout
-  setChatRowLayout: (layout: ChatRowLayout) => void
-  sidebarWidth: number
-  setSidebarWidth: (width: number) => void
-  // Bumped after a skill/plugin install or uninstall so pickers re-read the
-  // workspace registry without a restart.
-  openFilesInExternalWindow: boolean
-  setOpenFilesInExternalWindow: (enabled: boolean) => void
-  diffOpensInWindow: boolean
-  setDiffOpensInWindow: (enabled: boolean) => void
-  diffView: DiffViewMode
-  setDiffView: (view: DiffViewMode) => void
-  checkCliVersions: boolean
-  setCheckCliVersions: (enabled: boolean) => void
-  // The Settings page's request and the section it shows — not whether it is
-  // showing; `activeGlobalSurface === SETTINGS_SURFACE_ID` says that.
-  settingsOverlay: SettingsOverlayState
-  openSettingsOverlay: (opts?: SettingsOverlayOptions) => void
-  setSettingsSection: (section: string, opts?: { inPlace?: boolean }) => void
-  closeSettingsOverlay: () => void
-  // Opens the Extensions door on one of its views, optionally on that
-  // view's Installed tab (source-tabs ruling, 2026-09-05).
-  openExtensionsSurface: (opts?: { view?: CatalogueView; installed?: boolean }) => void
-  // The Extensions page's filter and search, and the ways to set them
-  // (settingsSlice.ts says why the store holds them).
-  extensionsPage: ExtensionsPageState
-  openExtensionsPage: (opts?: { filter?: ExtensionsFilter }) => void
-  setExtensionsPageFilter: (filter: ExtensionsFilter) => void
-  setExtensionsPageQuery: (query: string) => void
-  // The door-routed full-page surface for this window (global-surfaces epic
-  // 1704): a registered surface id or null when a workspace owns the card
-  // region. Transient and unsynced (absent from extractSettingsFields /
-  // partializeWorkspaceStoreState). Opening a door sets
-  // it; activating any workspace clears it — the sidebar's one-selected-thing
-  // invariant.
-  activeGlobalSurface: string | null
-  openGlobalSurface: (surfaceId: string) => void
-  closeGlobalSurface: () => void
-  // The modal surface floating over this window (doors→modals, 2026-09-01): a
-  // registered modal-surface id or null. Transient/unsynced like
-  // activeGlobalSurface, but a float over the card region rather than a mount
-  // kind — closing it lands where the user was. One at a time; activating a
-  // workspace clears it.
-  activeModalSurface: string | null
-  // The workspace the open modal was opened from, when its opener had one.
-  activeModalSurfaceWorkspaceId: string | null
-  openModalSurface: (surfaceId: string, options?: { workspaceId?: string }) => void
-  closeModalSurface: () => void
-  reorderWorkspaces: (orderedIds: WorkspaceId[]) => void
-  registerWorkspaceWindow: (windowId: WorkspaceWindowId, kind?: WorkspaceWindowState['kind']) => void
-  updateWorkspaceWindowPlacement: (
-    windowId: WorkspaceWindowId,
-    placement: Pick<WorkspaceWindowState, 'bounds' | 'isMaximized' | 'displayId'>,
-  ) => void
-  closeWorkspaceWindow: (windowId: WorkspaceWindowId, fallbackWindowId?: WorkspaceWindowId) => void
-  moveWorkspaceToWindow: (
-    workspaceId: WorkspaceId,
-    targetWindowId: WorkspaceWindowId,
-    sourceWindowId?: WorkspaceWindowId | null,
-    /** The target is a window being made now (Move to New Window): the registry may make it for an open. */
-    options?: { newWindow?: true },
-  ) => void
-  setActiveWorkspaceForWindow: (windowId: WorkspaceWindowId, workspaceId: WorkspaceId) => void
-  applyWorkspaceActiveChangedEvent: (apply: WorkspaceActiveChangedApply) => void
-  applyWorkspaceMovedEvent: (apply: WorkspaceMovedApply) => void
-  applyWorkspaceClosedEvent: (apply: WorkspaceClosedApply) => void
-  applyWorkspacePlacementEvent: (apply: WorkspacePlacementApply) => void
-  applyWorkspaceCreatedEvent: (apply: WorkspaceCreatedApply) => void
-  applyChatViewsPlacedEvent: (apply: ChatViewsPlacedApply) => void
-  /** Main removed a record: it goes, and its chat's view with it (`dropViewsOfRemovedRecords`). */
-  applyWorkspaceRemovedEvent: (workspaceId: WorkspaceId, droppedChats?: readonly ChatViewKey[]) => void
-  applyChatViewsForgottenEvent: (apply: ChatViewsForgottenApply) => void
-  applyChatViewOpenedEvent: (apply: ChatViewOpenedApply) => void
-  applyChatViewClosedEvent: (apply: ChatViewClosedApply) => void
-  openWorkspaceInWindow: (windowId: WorkspaceWindowId, workspaceId: WorkspaceId) => Promise<boolean>
-  openChatInWindow: WorkspacesSlice['openChatInWindow']
-  closeChatAtAddress: WorkspacesSlice['closeChatAtAddress']
-  forgetFolder: (folderPath: string) => void
-  setWorkspaceHighlight: (id: WorkspaceId, highlight: Partial<WorkspaceHighlight>) => void
-  clearWorkspaceHighlight: (id: WorkspaceId) => void
-  /**
-   * Settle or Un-settle a chat by hand: applied here at once, and decided in
-   * main on this window's reading of the chat, which may refuse it (a chat
-   * that changed meanwhile, an agent at work). Resolves to main's answer.
-   */
-  setWorkspaceSettled: (id: WorkspaceId, settled: boolean) => Promise<WorkspaceLifecycleResult | null>
-  /**
-   * Mark a chat's worktree as given back by the agent worktree cleanup (a
-   * stamp), or as on disk again (`null`). See `WorkspaceWorktree.reclaimedAt`.
-   */
-  setWorkspaceWorktreeReclaimed: (id: WorkspaceId, reclaimedAt: number | null) => void
-  /**
-   * Give a New chat that opened before its worktree was made the folder it
-   * runs in: the worktree with its marker, or the project itself with none.
-   */
-  setWorkspaceChatFolder: (id: WorkspaceId, folderPath: string, worktree: WorkspaceWorktree | null) => void
-  /** Take a chat out of auto-settling (idle and merge alike), or put it back. */
-  setWorkspaceAutoSettle: (id: WorkspaceId, enabled: boolean) => void
-  /** This chat's Auto compact: on, off, or `null` to follow the app-wide default. */
-  setWorkspaceAutoCompact: (id: WorkspaceId, enabled: boolean | null) => void
-  /**
-   * Put a chat to sleep until `wakeAt`, or wake it now with `null`. The RECORD
-   * only: suspending the chat's terminals is the sidebar's half of the gesture
-   * (`snoozeWorkspaceById`). See `utils/workspaceSnooze.ts`.
-   */
-  setWorkspaceSnoozed: (id: WorkspaceId, wakeAt: number | null) => Promise<WorkspaceLifecycleResult | null>
-  recordWorkspaceTerminalActivity: (id: WorkspaceId, lastInputAt: number) => void
-  recordWorkspaceUserMessage: (id: WorkspaceId, at: number) => void
-  recordWorkspaceTurnEnd: (id: WorkspaceId, at: number) => void
-  speaksForWorkspace: (id: WorkspaceId) => boolean
-  reconcileWorkspaceAgentLaunchFlags: (sessions: TerminalSessionSnapshot[]) => void
-  projectLaunchedAgentSessions: (sessions: TerminalSessionSnapshot[]) => LaunchedAgentProjection[]
-  setCliRuntime: (cli: AgentCli, update: Partial<CliRuntimeSettings>) => void
-  setHostSettings: (
-    hostId: import('../../../shared/execution-host').ExecutionHostId,
-    settings: import('../../../shared/execution-host').ExecutionHostSettings | null,
-  ) => void
-  setMachineMark: (
-    machineId: string,
-    mark: import('../../../shared/machine-identity').MachineMarkSetting | null,
-  ) => void
-  setCliModelCatalog: (cli: AgentCli, catalog: DiscoveredCliModelCatalog | null) => void
-  setMcpSyncEnabled: (enabled: boolean) => void
-  upsertMcpServer: (server: McpServerConfig) => void
-  /** Sync's writer: the same upsert, without turning MCP config sync back on. */
-  refreshMcpServersFromSource: (servers: McpServerConfig[]) => void
-  removeMcpServer: (serverId: string) => void
-  setMcpServerEnabled: (serverId: string, enabled: boolean) => void
-  setLastSelectedCli: (cli: AgentCli) => void
-  /** The prefix new worktree branches start with (Settings ▸ Worktrees); sanitized, `''` for none. */
-  setWorktreeBranchPrefix: (prefix: string) => void
-  setAutoCompactChats: (enabled: boolean) => void
-  recordProjectUse: (folderPath: string) => void
-  setTextGenerationEnabled: (enabled: boolean) => void
-  setTextGenerationEngine: (selection: AgentCliModelSelection | null) => void
-  setTextGenerationWritingStyle: (style: Partial<TextGenerationWritingStyle>) => void
-  setLastNewChatAgent: (choice: NewChatAgentChoice) => void
-  /**
-   * Set one project's colour, keyed by `projectColorKey` (utils/projectColor).
-   * `'none'` is a stored "no colour"; `null` deletes the override, returning the
-   * project to its hashed hue.
-   */
-  setProjectColor: (key: string, color: ProjectColorSetting | null) => void
-  /** Set one project's icon, keyed by its folder; `null` returns it to the detected one. */
-  setProjectIcon: (folderPath: string, icon: ProjectIconSetting | null) => void
-  setLastAgentSpawnPermissionPreset: (preset: CliPermissionPreset) => void
-  /** The preset spawns on one CLI launch with; `null` returns it to the app-wide default. */
-  setCliPermissionPreset: (cli: AgentCli, preset: CliPermissionPreset | null, mode?: string | null) => void
-  setLastSelectedAgentModel: (selection: AgentCliModelSelection | null) => void
-  /** Drop retired model ids from every remembered launch default for `cli`. */
-  forgetCliModels: (cli: AgentCli, modelIds: readonly string[]) => void
-  setLastSelectedAgentReasoning: (cli: AgentCli, reasoning: string | null) => void
-  setCommandKeybindings: (commandId: CommandId, keybindings: string[]) => void
-  setCommandKeybindingDisabled: (commandId: CommandId, disabled: boolean) => void
-  resetCommandKeybindings: (commandId: CommandId) => void
-  resetAllKeybindings: () => void
-  setProjectKnowledgeRoot: (
-    projectRoot: string,
-    knowledge: import('../../../shared/knowledge-base').ProjectKnowledgeValue | null,
-  ) => void
-  setTerminalIdleSuspendMinutes: (minutes: number) => void
-  setTerminalKeepRecentAlive: (count: number) => void
-  rememberProjectFolder: (
-    folderPath: string,
-    hostId?: import('../../../shared/execution-host').ExecutionHostId | null,
-  ) => void
-  setSettleOnPullRequestMerge: (enabled: boolean) => void
-  /** Keep a chat with an open pull request out of the idle rule (Settings ▸ Settled chats). */
-  setKeepChatsWithOpenPullRequest: (enabled: boolean) => void
-  setSidebarWorkingSection: (enabled: boolean) => void
-  setSidebarHoverReveal: (enabled: boolean) => void
-  setAutoSettleAfterDays: (days: number) => void
-  setBrowserAutoFloatAgentPreview: (enabled: boolean) => void
-  setPaneDock: (kind: PaneDockKind, dock: PaneDock) => void
-  addLayoutTemplate: (template: ChatLayoutTemplate) => void
-  renameLayoutTemplate: (id: string, name: string) => void
-  deleteLayoutTemplate: (id: string) => void
-  setLastLayoutTemplate: (id: string) => void
-  /** What Enter does in a chat whose agent is working: queue the message, or steer the turn with it. */
-  setFollowUpBehavior: (behavior: FollowUpBehavior) => void
-  /** Where new chats start: null for this computer, or a place that makes each a fresh container. */
-  setNewChatContainer: (place: ContainerHost | null) => void
-  /** Keep the app (and its running agents) alive after the last window closes. */
-  setKeepRunningInBackground: (enabled: boolean) => void
-  setModuleEnabled: (moduleId: string, enabled: boolean) => void
-  /** Drop what the app kept for uninstalled modules: the enablement choice and the settings namespace. */
-  forgetModules: (moduleIds: readonly string[]) => void
-  /** Write one value in a module's `module:<id>` settings namespace; `undefined` deletes the key. */
-  setModuleSettingValue: (moduleId: string, key: string, value: unknown) => void
-  dismissFirstRunCliCard: () => void
-  markAgentConfigAdopted: () => void
-  markConversationImportOffered: () => void
-  markFirstRunSetupDone: () => void
-  markHomeMachineSuggested: () => void
-  // Transient outcome of the silent first-run config adoption, read out as one
-  // line in Settings → Agents. Not persisted (see extractSettingsFields).
-  agentConfigAdoptionResult: AgentConfigAdoptionResult | null
-  setAgentConfigAdoptionResult: (result: AgentConfigAdoptionResult | null) => void
-  setAppearanceTheme: (theme: AppTheme) => void
-  setAppearanceSystemTheme: (side: 'light' | 'dark', theme: ResolvedAppTheme) => void
-  setAppearanceWindowMaterial: (material: WindowMaterial) => void
-  setAppearanceChatContrast: (contrast: number) => void
-  setAppearanceChatWidth: (width: ChatWidth) => void
-  setAppearanceClockFormat: (format: ClockFormat) => void
-  setAppearanceReplyStreaming: (mode: ReplyStreaming) => void
-  setAppearanceAgentCharacters: (enabled: boolean) => void
-  setAppearanceDog: (enabled: boolean) => void
-  setAppearanceUsageLimits: (enabled: boolean) => void
-  setAppearanceChatPills: (shown: boolean) => void
-  setAppearanceComposerTrayMinimised: (minimised: boolean) => void
-  setAppearanceQuietProjectIcons: (enabled: boolean) => void
-  setAppearanceInterfaceFont: (family: string) => void
-  setAppearanceCodeFont: (family: string) => void
-  addWorkspace: (
-    template: LayoutTemplate,
-    options?: {
-      name?: string
-      folderPath?: string | null
-      // Where this computer runs the chat's terminals; see Workspace.hostId.
-      hostId?: import('../../../shared/execution-host').ExecutionHostId | null
-      worktree?: WorkspaceWorktree | null
-      templateAgentCli?: AgentCli | null
-      seedAgent?: SoloChatSeed | null
-      // A dragged-out agent tab: keep its id, and move its record in from here.
-      moveLayoutAgentsFrom?: WorkspaceId
-      mode?: Workspace['mode']
-      // Executor-triggered creation: skip the door-surface clear.
-      background?: boolean
-      // False: the workspace joins its window without coming to the front, as
-      // a chat started with ⌘⏎ from New chat does. Absent, it becomes the
-      // window's active workspace.
-      activate?: false
-      windowId?: WorkspaceWindowId | null
-    },
-  ) => WorkspaceId
-  removeWorkspace: (id: WorkspaceId) => void
-  renameWorkspace: (id: WorkspaceId, name: string) => void
-  autoTitleWorkspaceFromPrompt: (id: WorkspaceId, prompt: string) => string | null
-  applyGeneratedWorkspaceTitle: (id: WorkspaceId, title: string, replacing: string | null) => boolean
-  setActiveWorkspace: (id: WorkspaceId) => void
-  updateLayout: (id: WorkspaceId, model: IJsonModel) => void
-  setFolderPath: (id: WorkspaceId, folderPath: string | null) => void
-  setFolderMissing: (id: WorkspaceId, folderMissing: boolean) => void
-  setFileExplorerExpandedPaths: (id: WorkspaceId, expandedPaths: string[]) => void
-  setFileExplorerFolderRole: (id: WorkspaceId, folderPath: string, role: WorkspaceFolderRole | null) => void
-  setFileExplorerSelectedPath: (id: WorkspaceId, selectedPath: string | null) => void
-  setGitPanelState: (id: WorkspaceId, patch: Partial<Omit<WorkspaceGitPanelState, 'commitDraftsByScopeId'>>) => void
-  /** Remember which agent this workspace is on — the Diff surfaces' default
-   *  changelist (agent changelists). See workspacesSlice. */
-  setLastActiveAgent: (id: WorkspaceId, agentId: string | null) => void
-  setGitCommitDraft: (id: WorkspaceId, scopeId: string, text: string) => void
-  clearGitCommitDraft: (id: WorkspaceId, scopeId: string) => void
-  /**
-   * Write one module's entry in a workspace's per-module state bag;
-   * null/undefined removes it. False for an unknown workspace.
-   */
-  setWorkspaceModuleState: (workspaceId: WorkspaceId, moduleId: string, state: unknown) => boolean
-  updateAgent: (workspaceId: WorkspaceId, agentId: AgentId, update: Partial<AgentState>) => void
-  removeAgent: (workspaceId: WorkspaceId, agentId: AgentId) => void
-  applyAgentTerminalSessionEvent: (apply: AgentTerminalSessionApply) => void
-  applyAgentTerminalLaunchStateEvent: (apply: AgentTerminalLaunchStateApply) => void
-  setAgentExecution: (workspaceId: WorkspaceId, agentId: AgentId, execution: Partial<AgentExecution>) => void
-  setWorkspaceWorktreeState: (workspaceId: WorkspaceId, worktreeState: Partial<WorkspaceWorktreeState> | null) => void
-  upsertWorktreeEntry: (workspaceId: WorkspaceId, entry: WorktreeEntry) => void
-  markWorktreeMissing: (workspaceId: WorkspaceId, worktreeId: string, missingAt?: number) => void
-  removeWorktreeEntry: (workspaceId: WorkspaceId, worktreeId: string) => void
-  appendStream: (workspaceId: WorkspaceId, agentId: AgentId, chunk: string) => void
-  commitStream: (workspaceId: WorkspaceId, agentId: AgentId) => void
-
-  // Per-workspace editor actions
-  openFile: (workspaceId: WorkspaceId, path: string, name: string, content: string) => void
-  closeFile: (workspaceId: WorkspaceId, path: string) => void
-  setActiveFile: (workspaceId: WorkspaceId, path: string) => void
-  updateFileContent: (workspaceId: WorkspaceId, path: string, content: string) => void
-  markFileClean: (workspaceId: WorkspaceId, path: string) => void
-  markFileDirty: (workspaceId: WorkspaceId, path: string) => void
-  remapOpenFiles: (workspaceId: WorkspaceId, fromPath: string, toPath: string) => void
-  removeOpenFilesForPath: (workspaceId: WorkspaceId, path: string) => void
-
-  moveAgentToWorkspace: (sourceWorkspaceId: WorkspaceId, destWorkspaceId: WorkspaceId, agentId: AgentId) => boolean
-  moveOpenFileToWorkspace: (sourceWorkspaceId: WorkspaceId, destWorkspaceId: WorkspaceId, path: string) => void
-}
-
-const workspacesSliceDeps: WorkspacesSliceDependencies = {
-  defaultAgent,
-  defaultEditorState,
-  defaultWorkspaceWorktreeState,
-  normalizeAgentState,
-  normalizeWorkspaceWorktreeState,
-  pickWorkspaceAgentName,
-  isPathOrChild,
-}
+  extends
+    SettingsSlice,
+    LayoutSlice,
+    AgentsSlice,
+    WorktreesSlice,
+    PluginsSlice,
+    CliAvailabilitySlice,
+    CliVersionAdvisorySlice,
+    WorkspacePaneSliceActions,
+    FocusedAgentSlice,
+    WorkspacesSlice {}
 
 // Module-level hydration context: getItem populates it during async hydrate;
 // onRehydrateStorage reads it once after the store finishes hydrating and emits
@@ -539,29 +157,9 @@ function scheduleBackupWrite(): void {
 // that leaves them alone (a tab click, a terminal clock, a focus change) costs
 // a handful of reference comparisons and serializes nothing.
 
-type SettingsEnvelopeState = {
-  appSettings: unknown
-  sidebarCollapsed: unknown
-  chatListView: unknown
-  chatRowLayout: unknown
-  sidebarWidth: unknown
-  openFilesInExternalWindow: unknown
-  diffOpensInWindow: unknown
-  diffView: unknown
-  checkCliVersions: unknown
-}
+type SettingsEnvelopeState = Record<(typeof SETTINGS_ENVELOPE_FIELDS)[number], unknown>
 
 let lastWrittenSettingsSerialized: string | null = null
-
-// The agent-launch fields are main's (launchSettingsReadModel.ts): never
-// written to this window's settings envelope, and ignored in one an older
-// build wrote.
-
-/** The envelope's `appSettings`, the launch fields removed. */
-function persistableAppSettings(appSettings: unknown): unknown {
-  if (!appSettings || typeof appSettings !== 'object' || Array.isArray(appSettings)) return appSettings
-  return withoutLaunchSettings(appSettings as Record<string, unknown>)
-}
 
 /**
  * The hydrated `appSettings`: the persisted envelope normalized with its
@@ -575,6 +173,39 @@ function mergePersistedAppSettings(
 ): AppSettings {
   const normalized = normalizeAppSettings(persisted ? withoutLaunchSettings(persisted) : undefined, workspaces)
   return withLaunchSettings(normalized, launchSettingsFromAppSettings(current), workspaces)
+}
+
+/**
+ * The state with a stored settings envelope laid over it, whether it was read
+ * from this window's storage or from the backup. The registry fields that an
+ * older envelope still holds are main's, and `workspacePaneWidth` is the width
+ * of a pane column that is gone: only the settings fields are taken.
+ */
+function mergeStoredSettings(stored: unknown, current: WorkspaceStore): WorkspaceStore {
+  const settings = (stored ?? {}) as Partial<SettingsEnvelopeState>
+  const kept = Object.fromEntries(
+    SETTINGS_ENVELOPE_FIELDS.filter((key) => settings[key] !== undefined).map((key) => [key, settings[key]]),
+  )
+  return {
+    ...current,
+    ...kept,
+    sidebarCollapsed:
+      typeof settings.sidebarCollapsed === 'boolean' ? settings.sidebarCollapsed : current.sidebarCollapsed,
+    // A value this build does not know (an older or newer name for a rail
+    // shape) falls back to the default rather than leaving the rail in a shape
+    // nothing renders.
+    chatListView: isChatListView(settings.chatListView) ? settings.chatListView : current.chatListView,
+    // A stored layout is repaired rather than dropped, so one piece a later
+    // build added does not cost the person the rest of their rows.
+    chatRowLayout: normalizeChatRowLayout(settings.chatRowLayout) ?? current.chatRowLayout,
+    sidebarWidth:
+      typeof settings.sidebarWidth === 'number' ? clampSidebarWidth(settings.sidebarWidth) : current.sidebarWidth,
+    appSettings: mergePersistedAppSettings(
+      settings.appSettings as Partial<AppSettings> | undefined,
+      current.appSettings,
+      current.workspaces,
+    ),
+  }
 }
 
 function preserveAgentTerminalMetadata(
@@ -640,10 +271,11 @@ export const SETTINGS_ENVELOPE_FIELDS = [
   'checkCliVersions',
 ] as const
 
-function extractSettingsFields(state: Record<string, unknown>): SettingsEnvelopeState {
+function extractSettingsFields(state: SettingsEnvelopeState): SettingsEnvelopeState {
   const fields: Record<string, unknown> = {}
   for (const key of SETTINGS_ENVELOPE_FIELDS) fields[key] = state[key]
-  // Never the launch fields: main owns them (see persistableAppSettings).
+  // Never the launch fields: main owns them (launchSettingsReadModel.ts), so
+  // they are not written, and ignored in an envelope that an older build wrote.
   if (fields.appSettings && typeof fields.appSettings === 'object') {
     fields.appSettings = withoutLaunchSettings(fields.appSettings as Record<string, unknown>)
   }
@@ -652,17 +284,13 @@ function extractSettingsFields(state: Record<string, unknown>): SettingsEnvelope
 
 /**
  * What the persist middleware hands `setItem` on every store write: the
- * settings fields, by reference, and the workspace list, by reference only.
+ * settings fields, by reference.
  *
  * Nothing here is copied or normalized. The write path decides from reference
  * equality whether anything it owns changed, and only then pays for
  * serialization. The registry is not in it: main persists the registry.
- * `workspaces` rides along so a change to the list
- * can ask main to refresh the userData backup; it is never written from here.
  */
-type PersistedWorkspaceSlice = SettingsEnvelopeState & { workspaces: WorkspaceStore['workspaces'] }
-
-function partializeWorkspaceStoreState(s: WorkspaceStore): PersistedWorkspaceSlice {
+function partializeWorkspaceStoreState(s: WorkspaceStore): SettingsEnvelopeState {
   return {
     appSettings: s.appSettings,
     sidebarCollapsed: s.sidebarCollapsed,
@@ -673,31 +301,22 @@ function partializeWorkspaceStoreState(s: WorkspaceStore): PersistedWorkspaceSli
     diffOpensInWindow: s.diffOpensInWindow,
     diffView: s.diffView,
     checkCliVersions: s.checkCliVersions,
-    workspaces: s.workspaces,
   }
 }
 
-function settingsFieldsUnchanged(previous: PersistedWorkspaceSlice, next: PersistedWorkspaceSlice): boolean {
+function settingsFieldsUnchanged(previous: SettingsEnvelopeState, next: SettingsEnvelopeState): boolean {
   for (const key of SETTINGS_ENVELOPE_FIELDS) {
     if (previous[key] !== next[key]) return false
   }
   return true
 }
 
-/** The settings key's on-disk envelope, launch fields stripped (see persistableAppSettings). */
-function serializeSettingsEnvelope(state: PersistedWorkspaceSlice, version: number): string {
-  const settingsFields = extractSettingsFields(state as unknown as Record<string, unknown>)
-  return JSON.stringify({
-    state: { ...settingsFields, appSettings: persistableAppSettings(settingsFields.appSettings) },
-    version,
-  })
+/** The settings key's on-disk envelope, launch fields stripped (see extractSettingsFields). */
+function serializeSettingsEnvelope(state: SettingsEnvelopeState, version: number): string {
+  return JSON.stringify({ state: extractSettingsFields(state), version })
 }
 
-export function __workspaceStorePartializeForTests(
-  s: WorkspaceStore,
-): ReturnType<typeof partializeWorkspaceStoreState> {
-  return partializeWorkspaceStoreState(s)
-}
+export const __workspaceStorePartializeForTests = partializeWorkspaceStoreState
 
 function readSettingsKey(): { raw: string | null; envelope: { state: SettingsEnvelopeState; version: number } | null } {
   if (typeof window === 'undefined') return { raw: null, envelope: null }
@@ -749,10 +368,10 @@ function parseSettingsEnvelopeState(raw: string | null): SettingsEnvelopeState |
 // person could notice is lost if the process dies without a pagehide.
 const SETTINGS_WRITE_COALESCE_MS = 250
 let settingsWriteTimer: ReturnType<typeof setTimeout> | null = null
-let pendingSettingsWrite: { state: PersistedWorkspaceSlice; version: number } | null = null
+let pendingSettingsWrite: { state: SettingsEnvelopeState; version: number } | null = null
 // The last slice setItem saw, for the reference comparison. Null until the
 // first write after hydration, which is therefore always examined in full.
-let lastPersistedSlice: PersistedWorkspaceSlice | null = null
+let lastPersistedSlice: SettingsEnvelopeState | null = null
 // Set while `adoptStoredSettings` applies settings another window saved: they
 // are already on disk, so the write the store would make of them is skipped.
 let adoptingStoredSettings = false
@@ -772,7 +391,7 @@ export function flushWorkspaceSettingsWrite(): void {
   if (!pending || typeof window === 'undefined') return
   // Content dedup on top of the reference check: a setter that rebuilds
   // `appSettings` with the same values changes the reference, not the data.
-  const settingsSerialized = JSON.stringify(extractSettingsFields(pending.state as unknown as Record<string, unknown>))
+  const settingsSerialized = JSON.stringify(extractSettingsFields(pending.state))
   if (settingsSerialized === lastWrittenSettingsSerialized) return
   try {
     window.localStorage.setItem(APP_SETTINGS_STORAGE_KEY, serializeSettingsEnvelope(pending.state, pending.version))
@@ -800,8 +419,8 @@ function installSettingsFlushOnExit(): void {
 }
 installSettingsFlushOnExit()
 
-const workspaceStateStorage: PersistStorage<PersistedWorkspaceSlice> = {
-  getItem: (_name: string): StorageValue<PersistedWorkspaceSlice> | null => {
+const workspaceStateStorage: PersistStorage<SettingsEnvelopeState> = {
+  getItem: (_name: string): StorageValue<SettingsEnvelopeState> | null => {
     if (typeof window === 'undefined') {
       hydrationContext.storageSource = 'fresh'
       return null
@@ -809,7 +428,6 @@ const workspaceStateStorage: PersistStorage<PersistedWorkspaceSlice> = {
 
     const settings = readSettingsKey()
     const settingsState = settings.envelope?.state ?? null
-    const mergedState: Record<string, unknown> = { ...settingsState }
     // If it is absent we treat this as a true cold-start. Zustand will create
     // the store from defaults; partialize will not write until a real
     // mutation happens. A later recovery may upgrade 'fresh' to 'backup'
@@ -834,15 +452,8 @@ const workspaceStateStorage: PersistStorage<PersistedWorkspaceSlice> = {
     const version = settings.envelope?.version ?? 0
     // Seed the settings dedup baseline so the first post-hydrate setItem can
     // decide whether to re-serialize that key.
-    lastWrittenSettingsSerialized = JSON.stringify(extractSettingsFields(mergedState))
-    // Handed to the middleware as an object: both halves were just parsed, so
-    // a stringify-and-parse round trip here would only copy them. A key whose
-    // value is undefined is dropped, as that round trip used to drop it, so
-    // merge's spread cannot blank a field in the current state.
-    for (const key of Object.keys(mergedState)) {
-      if (mergedState[key] === undefined) delete mergedState[key]
-    }
-    return { state: mergedState as unknown as PersistedWorkspaceSlice, version }
+    lastWrittenSettingsSerialized = JSON.stringify(extractSettingsFields(settingsState))
+    return { state: settingsState, version }
   },
 
   // The persist middleware calls this after EVERY store write, including the
@@ -852,7 +463,7 @@ const workspaceStateStorage: PersistStorage<PersistedWorkspaceSlice> = {
   // early when the window goes away (`flushWorkspaceSettingsWrite`).
   //
   // Main owns the workspace registry, so this window writes only settings.
-  setItem: (_name: string, value: StorageValue<PersistedWorkspaceSlice>): void => {
+  setItem: (_name: string, value: StorageValue<SettingsEnvelopeState>): void => {
     if (typeof window === 'undefined') return
     if (PERSISTS_NOTHING) return
     const next = value.state
@@ -864,7 +475,7 @@ const workspaceStateStorage: PersistStorage<PersistedWorkspaceSlice> = {
       if (settingsWriteTimer !== null) clearTimeout(settingsWriteTimer)
       settingsWriteTimer = null
       pendingSettingsWrite = null
-      lastWrittenSettingsSerialized = JSON.stringify(extractSettingsFields(next as unknown as Record<string, unknown>))
+      lastWrittenSettingsSerialized = JSON.stringify(extractSettingsFields(next))
       return
     }
 
@@ -939,19 +550,7 @@ async function attemptBackupRecovery(): Promise<void> {
       // Best-effort write-back; the in-memory recovery still proceeds.
     }
     hydrationContext.storageSource = 'backup'
-    useWorkspaceStore.setState((current) => {
-      const workspaces = current.workspaces as Workspace[]
-      const appSettings =
-        recovered.appSettings !== undefined
-          ? normalizeAppSettings(recovered.appSettings as Partial<AppSettings>, workspaces)
-          : current.appSettings
-      return {
-        ...current,
-        // The launch fields are main's: this window keeps its copy of main's record over a backup's.
-        appSettings: withLaunchSettings(appSettings, launchSettingsFromAppSettings(current.appSettings), workspaces),
-        ...(typeof recovered.sidebarCollapsed === 'boolean' ? { sidebarCollapsed: recovered.sidebarCollapsed } : {}),
-      }
-    })
+    useWorkspaceStore.setState((current) => mergeStoredSettings(recovered, current))
     // The dedup baseline is what is stored now, so the next settings write is compared with it.
     lastWrittenSettingsSerialized = null
   } catch (error) {
@@ -988,13 +587,12 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
       ...createLayoutSlice(set),
       ...createAgentsSlice(set),
       ...createWorktreesSlice(set),
-      ...createKnowledgeSlice(set),
       ...createPluginsSlice(set),
       ...createCliAvailabilitySlice(set),
       ...createCliVersionAdvisorySlice(set),
       ...createWorkspacePaneSlice(set),
       ...createFocusedAgentSlice(set),
-      ...createWorkspacesSlice(set, workspacesSliceDeps, get),
+      ...createWorkspacesSlice(set, get),
     })),
     {
       name: WORKSPACE_STORAGE_KEY,
@@ -1007,54 +605,7 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
       // a migrate function, because without one it drops a stored state whose
       // version is not the current one.
       migrate: (persisted) => persisted,
-      merge: (persisted, current) => {
-        const state = persisted as
-          | Partial<{
-              // The registry fields are main's; they are read here only to be left out.
-              workspaces?: unknown
-              activeWorkspaceId?: unknown
-              workspaceWindows?: unknown
-              primaryWorkspaceWindowId?: unknown
-              workspaceRegistryEmptyState?: unknown
-              appSettings?: Partial<AppSettings>
-              sidebarCollapsed?: boolean
-              chatListView?: string
-              chatRowLayout?: unknown
-              sidebarWidth?: number
-              // The width of the pane column that every tool now docks in
-              // place of. A settings file from before still has it, and it is
-              // dropped here.
-              workspacePaneWidth?: unknown
-            }>
-          | undefined
-        // Only the settings are this window's: the registry comes from main.
-        const {
-          workspaces: _workspaces,
-          activeWorkspaceId: _active,
-          workspaceWindows: _windows,
-          primaryWorkspaceWindowId: _primary,
-          workspaceRegistryEmptyState: _empty,
-          workspacePaneWidth: _paneWidth,
-          ...persistedRest
-        } = state ?? {}
-        const workspaces = current.workspaces
-        return {
-          ...current,
-          ...persistedRest,
-          sidebarCollapsed:
-            typeof state?.sidebarCollapsed === 'boolean' ? state.sidebarCollapsed : current.sidebarCollapsed,
-          // A value this build does not know (an older or newer name for a
-          // rail shape) falls back to the default rather than leaving the rail
-          // in a shape nothing renders.
-          chatListView: isChatListView(state?.chatListView) ? state.chatListView : current.chatListView,
-          // A stored layout is repaired rather than dropped, so one piece a
-          // later build added does not cost the person the rest of their rows.
-          chatRowLayout: normalizeChatRowLayout(state?.chatRowLayout) ?? current.chatRowLayout,
-          sidebarWidth:
-            typeof state?.sidebarWidth === 'number' ? clampSidebarWidth(state.sidebarWidth) : current.sidebarWidth,
-          appSettings: mergePersistedAppSettings(state?.appSettings, current.appSettings, workspaces),
-        }
-      },
+      merge: (persisted, current) => mergeStoredSettings(persisted, current),
       partialize: partializeWorkspaceStoreState,
       // Hydration diagnostic emission moved to attemptBackupRecovery so the
       // single canonical entry reflects the final storageSource and any
@@ -1276,13 +827,7 @@ export const workspaceRegistryReady = new Promise<void>((resolve) => {
 function initWorkspaceSyncClient(): void {
   if (typeof window === 'undefined') return
   // Applying an imported (accepted or broadcast) event must not re-emit a
-  // command — the no-echo contract. It no longer needs the persist-suppression
-  // and dedup-baseline plumbing it used to: with the registry out of
-  // localStorage, an apply cannot trigger a registry write, and there is no
-  // storage listener left to echo it back.
-  const applyImportedSyncEvent = (apply: () => void): void => {
-    apply()
-  }
+  // command: none of these handlers dispatches.
   const patchWorkspace = (workspaceId: WorkspaceId, patch: (workspace: Workspace) => Workspace): void => {
     useWorkspaceStore.setState((current) => ({
       ...current,
@@ -1293,73 +838,64 @@ function initWorkspaceSyncClient(): void {
     applyRegistrySnapshot: (snapshot) => {
       // A machine removed while this window was not open to hear it: its chats go first.
       void reconcileRemovedEnvironments(snapshot.state.removedEnvironments ?? [])
-      applyImportedSyncEvent(() => adoptRegistrySnapshot(snapshot))
+      adoptRegistrySnapshot(snapshot)
     },
     applyWorkspaceRenamed: (apply) =>
-      applyImportedSyncEvent(() =>
-        patchWorkspace(apply.workspaceId, (workspace) => ({
-          ...workspace,
-          name: apply.name,
-          ...(apply.titleLocked !== undefined ? { titleLocked: apply.titleLocked } : {}),
-        })),
-      ),
+      patchWorkspace(apply.workspaceId, (workspace) => ({
+        ...workspace,
+        name: apply.name,
+        ...(apply.titleLocked !== undefined ? { titleLocked: apply.titleLocked } : {}),
+      })),
     applyWorkspaceLayoutUpdated: (apply) =>
-      applyImportedSyncEvent(() =>
-        useWorkspaceStore.setState((current) => ({
-          ...current,
-          chatViews: current.chatViews.map((view) =>
-            view.key === apply.chat
-              ? {
-                  ...view,
-                  layoutModel: apply.layoutModel,
-                  layoutEditedAt: apply.editedAt,
-                }
-              : view,
-          ),
-        })),
-      ),
-    applyWorkspaceFieldsUpdated: (apply) =>
-      applyImportedSyncEvent(() => {
-        let settled = false
-        let snoozed = false
-        patchWorkspace(apply.workspaceId, (workspace) => {
-          // The shared patch contract: absent = no opinion, null = cleared, a
-          // clock only advances (`applyWorkspaceFieldsPatch`).
-          const next = { ...workspace } as Record<string, unknown>
-          applyWorkspaceFieldsPatch(next, apply.patch)
-          settled = !isSettledWorkspace(workspace) && isSettledWorkspace(next as Workspace)
-          const now = Date.now()
-          snoozed = !isSnoozeUnexpired(workspace, now) && isSnoozeUnexpired(next as Workspace, now)
-          return next as Workspace
-        })
-        // Settled somewhere else: the sidebar ends its processes and moves
-        // the person on, as a Settle made here does.
-        if (settled) noteWorkspaceSettledElsewhere(apply.workspaceId)
-        // Snoozed somewhere else (a paired desktop's row menu): the sidebar
-        // pauses its processes, as a Snooze made here does.
-        else if (snoozed) noteWorkspaceSnoozedElsewhere(apply.workspaceId)
-      }),
+      useWorkspaceStore.setState((current) => ({
+        ...current,
+        chatViews: current.chatViews.map((view) =>
+          view.key === apply.chat
+            ? {
+                ...view,
+                layoutModel: apply.layoutModel,
+                layoutEditedAt: apply.editedAt,
+              }
+            : view,
+        ),
+      })),
+    applyWorkspaceFieldsUpdated: (apply) => {
+      let settled = false
+      let snoozed = false
+      patchWorkspace(apply.workspaceId, (workspace) => {
+        // The shared patch contract: absent = no opinion, null = cleared, a
+        // clock only advances (`applyWorkspaceFieldsPatch`).
+        const next = { ...workspace } as Record<string, unknown>
+        applyWorkspaceFieldsPatch(next, apply.patch)
+        settled = !isSettledWorkspace(workspace) && isSettledWorkspace(next as Workspace)
+        const now = Date.now()
+        snoozed = !isSnoozeUnexpired(workspace, now) && isSnoozeUnexpired(next as Workspace, now)
+        return next as Workspace
+      })
+      // Settled somewhere else: the sidebar ends its processes and moves
+      // the person on, as a Settle made here does.
+      if (settled) noteWorkspaceSettledElsewhere(apply.workspaceId)
+      // Snoozed somewhere else (a paired desktop's row menu): the sidebar
+      // pauses its processes, as a Snooze made here does.
+      else if (snoozed) noteWorkspaceSnoozedElsewhere(apply.workspaceId)
+    },
     applyWorkspaceAgentUpdated: (apply) =>
-      applyImportedSyncEvent(() =>
-        patchWorkspace(apply.workspaceId, (workspace) => {
-          if (apply.patch === null) {
-            const { [apply.agentId]: _removed, ...agents } = workspace.agents
-            return { ...workspace, agents }
-          }
-          // An agent that arrives on the bus while this window runs may be one
-          // main just launched and registered; the session tick decides whether
-          // it gets a tab. A snapshot never counts, so a reload reveals nothing.
-          if (!workspace.agents[apply.agentId]) noteLaunchedAgentArrived(workspace.id, apply.agentId)
-          const agent = { ...(workspace.agents[apply.agentId] ?? defaultAgent(apply.agentId)) }
-          applyAgentPatch(agent, apply.patch)
-          agent.configEditedAt = apply.configEditedAt
-          return { ...workspace, agents: { ...workspace.agents, [apply.agentId]: agent } }
-        }),
-      ),
+      patchWorkspace(apply.workspaceId, (workspace) => {
+        if (apply.patch === null) {
+          const { [apply.agentId]: _removed, ...agents } = workspace.agents
+          return { ...workspace, agents }
+        }
+        // An agent that arrives on the bus while this window runs may be one
+        // main just launched and registered; the session tick decides whether
+        // it gets a tab. A snapshot never counts, so a reload reveals nothing.
+        if (!workspace.agents[apply.agentId]) noteLaunchedAgentArrived(workspace.id, apply.agentId)
+        const agent = { ...(workspace.agents[apply.agentId] ?? defaultAgent(apply.agentId)) }
+        applyAgentPatch(agent, apply.patch)
+        agent.configEditedAt = apply.configEditedAt
+        return { ...workspace, agents: { ...workspace.agents, [apply.agentId]: agent } }
+      }),
     applyWorkspaceRemoved: (apply) =>
-      applyImportedSyncEvent(() =>
-        useWorkspaceStore.getState().applyWorkspaceRemovedEvent(apply.workspaceId, apply.droppedChats),
-      ),
+      useWorkspaceStore.getState().applyWorkspaceRemovedEvent(apply.workspaceId, apply.droppedChats),
     applyChatViewsPlaced: (apply) => {
       // A detached window the place itself left with no chat closes, as one
       // whose last chat moved out does (`windowLeftEmpty`). One that held no
@@ -1368,20 +904,20 @@ function initWorkspaceSyncClient(): void {
       const windowId = getCurrentWorkspaceWindowIdForSlice()
       const heldChats = !windowLeftEmpty(useWorkspaceStore.getState(), windowId)
       renamePendingAgentReveals(apply.becomes)
-      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsPlacedEvent(apply))
+      useWorkspaceStore.getState().applyChatViewsPlacedEvent(apply)
       if (heldChats) closeWindowIfLeftEmpty(windowId)
     },
     applyChatViewsForgotten: (apply) => {
       // A machine removed: this window lets go of what it keeps of the chats of
       // the Studios whose last route went, as the shell named them (`environmentOwnedData.ts`).
       void forgetRemovedMachine(apply)
-      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsForgottenEvent(apply))
+      useWorkspaceStore.getState().applyChatViewsForgottenEvent(apply)
     },
     // An open that took this detached window's last chat elsewhere closes it, as after a place.
     applyChatViewOpened: (apply) => {
       const windowId = getCurrentWorkspaceWindowIdForSlice()
       const heldChats = !windowLeftEmpty(useWorkspaceStore.getState(), windowId)
-      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewOpenedEvent(apply))
+      useWorkspaceStore.getState().applyChatViewOpenedEvent(apply)
       if (heldChats) closeWindowIfLeftEmpty(windowId)
       // The agent asked for comes to the front in the window the chat opened in, whichever window asked.
       if (apply.isCurrentWindow && apply.revealAgent) {
@@ -1395,23 +931,22 @@ function initWorkspaceSyncClient(): void {
     applyChatViewClosed: (apply) => {
       const windowId = getCurrentWorkspaceWindowIdForSlice()
       const heldChats = !windowLeftEmpty(useWorkspaceStore.getState(), windowId)
-      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewClosedEvent(apply))
+      useWorkspaceStore.getState().applyChatViewClosedEvent(apply)
       if (heldChats) closeWindowIfLeftEmpty(windowId)
     },
     applyActiveChanged: (apply: WorkspaceActiveChangedApply) =>
-      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyWorkspaceActiveChangedEvent(apply)),
-    applyWorkspaceMoved: (apply: WorkspaceMovedApply) =>
-      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyWorkspaceMovedEvent(apply)),
+      useWorkspaceStore.getState().applyWorkspaceActiveChangedEvent(apply),
+    applyWorkspaceMoved: (apply: WorkspaceMovedApply) => useWorkspaceStore.getState().applyWorkspaceMovedEvent(apply),
     applyWorkspaceClosed: (apply: WorkspaceClosedApply) =>
-      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyWorkspaceClosedEvent(apply)),
+      useWorkspaceStore.getState().applyWorkspaceClosedEvent(apply),
     applyWorkspacePlacement: (apply: WorkspacePlacementApply) =>
-      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyWorkspacePlacementEvent(apply)),
+      useWorkspaceStore.getState().applyWorkspacePlacementEvent(apply),
     applyWorkspaceCreated: (apply: WorkspaceCreatedApply) =>
-      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyWorkspaceCreatedEvent(apply)),
+      useWorkspaceStore.getState().applyWorkspaceCreatedEvent(apply),
     applyAgentTerminalSession: (apply: AgentTerminalSessionApply) =>
-      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyAgentTerminalSessionEvent(apply)),
+      useWorkspaceStore.getState().applyAgentTerminalSessionEvent(apply),
     applyAgentTerminalLaunchState: (apply: AgentTerminalLaunchStateApply) =>
-      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyAgentTerminalLaunchStateEvent(apply)),
+      useWorkspaceStore.getState().applyAgentTerminalLaunchStateEvent(apply),
     // An unanswered create goes again as this window holds it now, with the
     // layout, pane tabs and module state its view has: the registry takes
     // them out into the view, as it did the first time.

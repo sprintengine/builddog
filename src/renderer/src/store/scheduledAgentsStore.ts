@@ -9,59 +9,36 @@ import { useSyncExternalStore } from 'react'
 
 import type { ScheduledAgentView, ScheduledAgentsPause } from '../../../shared/scheduled-agents'
 import { schedulesApi } from '../studio/schedules'
+import { followPushedState } from './pushedState'
 
 const EMPTY: ScheduledAgentView[] = []
-let agents: ScheduledAgentView[] = EMPTY
+let agents = EMPTY
 let pausedAll: ScheduledAgentsPause | null = null
 let started = false
-// Whether a broadcast has landed: main sends the whole list on every change,
-// so one that arrives before the first fetch answers is newer than that answer.
-let broadcastSeen = false
-let pauseBroadcastSeen = false
 const listeners = new Set<() => void>()
-
-function publish(next: unknown): void {
-  // Anything but a list is no list: an older main, or a stubbed bridge.
-  agents = Array.isArray(next) ? (next as ScheduledAgentView[]) : EMPTY
-  for (const listener of listeners) listener()
-}
-
-function publishPause(next: unknown): void {
-  // Anything but a pause is none: an older main says nothing of one.
-  const pause = next as Partial<ScheduledAgentsPause> | null | undefined
-  pausedAll =
-    pause && typeof pause.since === 'number' && (pause.until === null || typeof pause.until === 'number')
-      ? { since: pause.since, until: pause.until }
-      : null
-  for (const listener of listeners) listener()
-}
 
 function start(): void {
   if (started) return
   started = true
+  const tell = () => listeners.forEach((listener) => listener())
   // The Studio's `schedules.list` and `schedules.changed`, over the window's
   // own connection. A window with no Studio hears nothing and lists none.
-  const bridge = schedulesApi
-  bridge.onScheduledAgentsChanged((next) => {
-    broadcastSeen = true
-    publish(next)
+  followPushedState({
+    read: () => schedulesApi.listScheduledAgents(),
+    subscribe: (take) => schedulesApi.onScheduledAgentsChanged(take),
+    take: (next) => {
+      agents = Array.isArray(next) ? next : EMPTY
+      tell()
+    },
   })
-  void bridge
-    .listScheduledAgents()
-    .then((listed) => {
-      if (!broadcastSeen) publish(listed)
-    })
-    .catch(() => undefined)
-  bridge.onScheduledAgentsPauseChanged((next) => {
-    pauseBroadcastSeen = true
-    publishPause(next)
+  followPushedState({
+    read: () => schedulesApi.getScheduledAgentsPause(),
+    subscribe: (take) => schedulesApi.onScheduledAgentsPauseChanged(take),
+    take: (next) => {
+      pausedAll = next && typeof next.since === 'number' ? next : null
+      tell()
+    },
   })
-  void bridge
-    .getScheduledAgentsPause()
-    .then((pause) => {
-      if (!pauseBroadcastSeen) publishPause(pause)
-    })
-    .catch(() => undefined)
 }
 
 function subscribe(listener: () => void): () => void {
@@ -84,7 +61,5 @@ export function resetScheduledAgentsStoreForTests(): void {
   agents = EMPTY
   pausedAll = null
   started = false
-  broadcastSeen = false
-  pauseBroadcastSeen = false
   listeners.clear()
 }

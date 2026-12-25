@@ -1,3 +1,4 @@
+import { errorMessage } from '../../../shared/errors'
 import type {
   WindowPlacement,
   WorkspaceFieldsPatch,
@@ -19,9 +20,7 @@ import type {
 import { workspaceSyncApi, workspaceSyncReachable, type WorkspaceSyncApi } from '../studio/workspaceSync'
 import { copy } from '../../../shared/copy'
 
-// Defined locally (matching WorkspaceManager/workspacesSlice) so this adapter
-// does not import a store slice, keeping the module dependency graph acyclic.
-const PRIMARY_WORKSPACE_WINDOW_ID: WorkspaceWindowId = 'primary'
+export const PRIMARY_WORKSPACE_WINDOW_ID: WorkspaceWindowId = 'primary'
 
 // Renderer-side adapter for the main-mediated workspace sync bus. It keeps
 // WorkspaceManager and the store free of IPC mechanics: it dispatches scoped
@@ -123,7 +122,6 @@ type WorkspaceLayoutUpdatedApply = {
   editedAt: number
 }
 
-/** A route answered with its environment id: the views waiting on it take their address. */
 /** A route answered with its id, and what the registry made of its views (`chatViewPlacement`). */
 export type ChatViewsPlacedApply = ChatViewPlacement & { route: string; environmentId: string; createdAt: number }
 
@@ -419,7 +417,7 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
   const unansweredAgain = (entry: Unanswered, error: unknown): void => {
     if (!unanswered.includes(entry)) return
     if (!answerWasLost(error)) {
-      settle(entry, { ok: false, message: error instanceof Error ? error.message : String(error) })
+      settle(entry, { ok: false, message: errorMessage(error) })
       return
     }
     entry.sends += 1
@@ -657,7 +655,7 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
       log({
         phase: 'snapshot',
         reason: 'snapshot_failed',
-        message: copy.store.workspaceSyncClient.failedToReadTheWorkspace,
+        message: copy.store.workspaceSyncClient.failedToReadTheWorkspace3,
       })
     }
   }
@@ -773,23 +771,7 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
 
     // Seed the mirror from main's registry and take its sequence as the
     // baseline, so events at or below it are treated as already applied.
-    void api
-      .workspaceSyncGetSnapshot()
-      .then((snapshot) => {
-        if (!Number.isFinite(snapshot?.sequence)) return
-        // Same ordering guard as the gap recovery above: a broadcast may have
-        // already applied while this fetch was in flight.
-        if (snapshot.sequence < lastAppliedSequence) return
-        deps.applyRegistrySnapshot(snapshot)
-        lastAppliedSequence = Math.max(lastAppliedSequence, snapshot.sequence)
-      })
-      .catch(() => {
-        log({
-          phase: 'snapshot',
-          reason: 'snapshot_failed',
-          message: copy.store.workspaceSyncClient.failedToReadTheWorkspace3,
-        })
-      })
+    void recoverSnapshotBaseline(api)
 
     return () => stop()
   }
@@ -1024,7 +1006,8 @@ function defaultGetApi(): WorkspaceSyncClientApi | null {
   return workspaceSyncReachable('workspaceSyncDispatch') ? workspaceSyncApi : null
 }
 
-function defaultGetWindowId(): WorkspaceWindowId {
+/** The window this renderer draws, as main named it in the page's address. */
+export function getCurrentWorkspaceWindowIdForSlice(): WorkspaceWindowId {
   if (typeof window === 'undefined') return PRIMARY_WORKSPACE_WINDOW_ID
   try {
     return new URL(window.location.href).searchParams.get('windowId')?.trim() || PRIMARY_WORKSPACE_WINDOW_ID
@@ -1033,36 +1016,10 @@ function defaultGetWindowId(): WorkspaceWindowId {
   }
 }
 
-// The apply callbacks are injected by workspaceStore.ts after the store is
-// created, avoiding an import cycle (store → slice → client → store). Each
-// handler runs under the store's persist-suppression so an imported event never
-// re-emits a command or echoes back through the storage rollback path.
-export type WorkspaceSyncEventHandlers = {
-  applyActiveChanged: (apply: WorkspaceActiveChangedApply) => void
-  applyWorkspaceMoved: (apply: WorkspaceMovedApply) => void
-  applyWorkspaceClosed: (apply: WorkspaceClosedApply) => void
-  applyWorkspacePlacement: (apply: WorkspacePlacementApply) => void
-  applyWorkspaceCreated: (apply: WorkspaceCreatedApply) => void
-  applyAgentTerminalSession: (apply: AgentTerminalSessionApply) => void
-  applyAgentTerminalLaunchState: (apply: AgentTerminalLaunchStateApply) => void
-  applyWorkspaceRenamed: (apply: WorkspaceRenamedApply) => void
-  applyWorkspaceLayoutUpdated: (apply: WorkspaceLayoutUpdatedApply) => void
-  applyWorkspaceFieldsUpdated: (apply: WorkspaceFieldsUpdatedApply) => void
-  applyWorkspaceAgentUpdated: (apply: WorkspaceAgentUpdatedApply) => void
-  applyWorkspaceRemoved: (apply: WorkspaceRemovedApply) => void
-  applyChatViewsPlaced: (apply: ChatViewsPlacedApply) => void
-  applyChatViewsForgotten: (apply: ChatViewsForgottenApply) => void
-  applyChatViewOpened: (apply: ChatViewOpenedApply) => void
-  applyChatViewClosed: (apply: ChatViewClosedApply) => void
-  applyRegistrySnapshot: (snapshot: WorkspaceSyncSnapshot) => void
-  currentWorkspace?: (workspaceId: WorkspaceId) => (Workspace & Partial<ChatViewArrangement>) | null
-  reportUnsavedWorkspace?: (workspace: Workspace, message: string) => void
-}
-
 /** Where this window keeps the new chats main has not answered for, across a reload. */
 function unansweredCreatesStorage(): WorkspaceSyncClientDependencies['unansweredCreates'] {
   if (typeof window === 'undefined') return undefined
-  const key = () => `builddog-unanswered-workspace-creates:${defaultGetWindowId()}`
+  const key = () => `builddog-unanswered-workspace-creates:${getCurrentWorkspaceWindowIdForSlice()}`
   return {
     read: () => {
       const raw = window.localStorage.getItem(key())
@@ -1075,33 +1032,21 @@ function unansweredCreatesStorage(): WorkspaceSyncClientDependencies['unanswered
   }
 }
 
-let configuredHandlers: WorkspaceSyncEventHandlers | null = null
+type WindowParts = 'getApi' | 'getWindowId' | 'unansweredCreates' | 'logDiagnostic'
 
-export function configureWorkspaceSyncClient(handlers: WorkspaceSyncEventHandlers): void {
-  configuredHandlers = handlers
+const windowParts: Pick<WorkspaceSyncClientDependencies, WindowParts> = {
+  getApi: defaultGetApi,
+  getWindowId: getCurrentWorkspaceWindowIdForSlice,
+  unansweredCreates: unansweredCreatesStorage(),
 }
 
-export const workspaceSyncClient = createWorkspaceSyncClient({
-  getApi: defaultGetApi,
-  getWindowId: defaultGetWindowId,
-  applyActiveChanged: (apply) => configuredHandlers?.applyActiveChanged(apply),
-  applyWorkspaceMoved: (apply) => configuredHandlers?.applyWorkspaceMoved(apply),
-  applyWorkspaceClosed: (apply) => configuredHandlers?.applyWorkspaceClosed(apply),
-  applyWorkspacePlacement: (apply) => configuredHandlers?.applyWorkspacePlacement(apply),
-  applyWorkspaceCreated: (apply) => configuredHandlers?.applyWorkspaceCreated(apply),
-  applyAgentTerminalSession: (apply) => configuredHandlers?.applyAgentTerminalSession(apply),
-  applyAgentTerminalLaunchState: (apply) => configuredHandlers?.applyAgentTerminalLaunchState(apply),
-  applyWorkspaceRenamed: (apply) => configuredHandlers?.applyWorkspaceRenamed(apply),
-  applyWorkspaceLayoutUpdated: (apply) => configuredHandlers?.applyWorkspaceLayoutUpdated(apply),
-  applyWorkspaceFieldsUpdated: (apply) => configuredHandlers?.applyWorkspaceFieldsUpdated(apply),
-  applyWorkspaceAgentUpdated: (apply) => configuredHandlers?.applyWorkspaceAgentUpdated(apply),
-  applyWorkspaceRemoved: (apply) => configuredHandlers?.applyWorkspaceRemoved(apply),
-  applyChatViewsPlaced: (apply) => configuredHandlers?.applyChatViewsPlaced(apply),
-  applyChatViewsForgotten: (apply) => configuredHandlers?.applyChatViewsForgotten(apply),
-  applyChatViewOpened: (apply) => configuredHandlers?.applyChatViewOpened(apply),
-  applyChatViewClosed: (apply) => configuredHandlers?.applyChatViewClosed(apply),
-  applyRegistrySnapshot: (snapshot) => configuredHandlers?.applyRegistrySnapshot(snapshot),
-  currentWorkspace: (workspaceId) => configuredHandlers?.currentWorkspace?.(workspaceId) ?? null,
-  reportUnsavedWorkspace: (workspace, message) => configuredHandlers?.reportUnsavedWorkspace?.(workspace, message),
-  unansweredCreates: unansweredCreatesStorage(),
-})
+/**
+ * Give the window's client the store it applies to. workspaceStore.ts does it
+ * once the store exists and before it starts the client, which avoids an
+ * import cycle (store → slice → client → store).
+ */
+export function configureWorkspaceSyncClient(handlers: Omit<WorkspaceSyncClientDependencies, WindowParts>): void {
+  Object.assign(windowParts, handlers)
+}
+
+export const workspaceSyncClient = createWorkspaceSyncClient(windowParts as WorkspaceSyncClientDependencies)

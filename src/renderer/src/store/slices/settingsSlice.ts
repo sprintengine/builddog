@@ -28,7 +28,7 @@ import {
   type TextGenerationWritingStyle,
 } from '../../../../shared/text-generation/writing-style'
 import { normalizeMcpSourceRef } from '../../../../shared/mcp/normalize-server'
-import { normalizeProjectKnowledgeRoots } from './knowledgeSlice'
+import { normalizeProjectKnowledgeRoots } from '../../../../shared/knowledge-base'
 import { launchSettingsClient } from '../launchSettingsClient'
 import { isProjectColorSetting, type ProjectColorSetting } from '../../utils/projectColor'
 import { isProjectIconSetting, normalizeProjectIcons, type ProjectIconSetting } from '../../../../shared/project-icon'
@@ -67,7 +67,6 @@ import {
 } from '../../../../shared/layout-templates'
 import { parseContainerHost, type ContainerHost } from '../../../../shared/containers'
 import type { DiscoveredCliModel, DiscoveredCliModelCatalog } from '../../../../shared/cli-model-catalog'
-import {} from '../onboardingState'
 import { SIDEBAR_DEFAULT_WIDTH, clampSidebarWidth } from '../../components/workspace/sidebarWidth'
 import {
   DEFAULT_CHAT_ROW_LAYOUT,
@@ -1049,7 +1048,6 @@ export interface SettingsSliceActions {
   // CLI's entry wholesale — a model the CLI no longer lists is gone from the
   // discovered layer — and never touches `cliRuntimes[cli].models`.
   setCliModelCatalog: (cli: AgentCli, catalog: DiscoveredCliModelCatalog | null) => void
-  setMcpSyncEnabled: (enabled: boolean) => void
   upsertMcpServer: (server: McpServerConfig) => void
   /**
    * Write back the servers a source's Sync refreshed. Distinct from
@@ -1201,6 +1199,7 @@ export interface SettingsSliceActions {
   deleteLayoutTemplate: (id: string) => void
   /** The layout template that New chat starts on next time. */
   setLastLayoutTemplate: (id: string) => void
+  /** What Enter does in a chat whose agent is working: queue the message, or steer the turn with it. */
   setFollowUpBehavior: (behavior: FollowUpBehavior) => void
   /** Where new chats start: null for this computer, or a place that makes each a fresh container. */
   setNewChatContainer: (place: ContainerHost | null) => void
@@ -1243,6 +1242,10 @@ function clearSettingsRequest(state: SettingsSliceCarrier): void {
 }
 
 export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
+  const patchAppearance = (patch: Partial<AppearanceSettings>): void =>
+    set((state) => {
+      state.appSettings.appearance = normalizeAppearanceSettings({ ...state.appSettings.appearance, ...patch })
+    })
   // Hoisted out of the object literal so the named conveniences below can call
   // it rather than restate it: a restated copy is how two openers drift.
   const showGlobalSurface = (state: SettingsSliceCarrier, surfaceId: string): void => {
@@ -1438,9 +1441,8 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
         state.activeModalSurfaceWorkspaceId = null
       }),
 
-    // The five launch settings below (CLI runtimes, MCP, the last-selected CLI,
-    // the spawn permission preset; knowledge roots live in knowledgeSlice) are
-    // main's. Each setter applies its change here at once, then sends main the
+    // The launch settings below (CLI runtimes, MCP servers, the last-selected
+    // CLI, the spawn permission preset) are main's. Each setter applies its change here at once, then sends main the
     // part it changed; main's answer replaces this window's copy
     // (launchSettingsClient).
     setCliRuntime: (cli, update) => {
@@ -1508,16 +1510,6 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
         }
         state.appSettings.cliModelCatalog = Object.keys(next).length > 0 ? next : undefined
       }),
-
-    setMcpSyncEnabled: (enabled) => {
-      set((state) => {
-        state.appSettings.mcp = normalizeMcpSettings({
-          ...state.appSettings.mcp,
-          syncEnabled: enabled,
-        })
-      })
-      launchSettingsClient.update({ mcp: { syncEnabled: enabled } })
-    },
 
     upsertMcpServer: (server) => {
       const normalized = normalizeMcpServer(server)
@@ -2006,124 +1998,21 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
         state.appSettings.keepRunningInBackground = enabled === true
       }),
 
-    setAppearanceTheme: (theme) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          theme,
-        })
-      }),
-
+    setAppearanceTheme: (theme) => patchAppearance({ theme }),
     setAppearanceSystemTheme: (side, theme) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          [side === 'light' ? 'systemLightTheme' : 'systemDarkTheme']: theme,
-        })
-      }),
-
-    setAppearanceWindowMaterial: (material) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          windowMaterial: material,
-        })
-      }),
-
-    setAppearanceChatContrast: (contrast) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          chatContrast: contrast,
-        })
-      }),
-
-    setAppearanceChatWidth: (width) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          chatWidth: width,
-        })
-      }),
-
-    setAppearanceClockFormat: (format) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          clockFormat: format,
-        })
-      }),
-
-    setAppearanceReplyStreaming: (mode) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          replyStreaming: mode,
-        })
-      }),
-
-    setAppearanceAgentCharacters: (enabled) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          agentCharacters: enabled,
-        })
-      }),
-
-    setAppearanceDog: (enabled) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          dog: enabled,
-        })
-      }),
-
-    setAppearanceUsageLimits: (enabled) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          usageLimits: enabled,
-        })
-      }),
-
-    setAppearanceChatPills: (shown) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          chatPills: shown,
-        })
-      }),
-
-    setAppearanceComposerTrayMinimised: (minimised) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          composerTrayMinimised: minimised,
-        })
-      }),
-
-    setAppearanceQuietProjectIcons: (enabled) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          quietProjectIcons: enabled,
-        })
-      }),
-
-    setAppearanceInterfaceFont: (family) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          interfaceFont: family,
-        })
-      }),
-
-    setAppearanceCodeFont: (family) =>
-      set((state) => {
-        state.appSettings.appearance = normalizeAppearanceSettings({
-          ...state.appSettings.appearance,
-          codeFont: family,
-        })
-      }),
+      patchAppearance({ [side === 'light' ? 'systemLightTheme' : 'systemDarkTheme']: theme }),
+    setAppearanceWindowMaterial: (material) => patchAppearance({ windowMaterial: material }),
+    setAppearanceChatContrast: (contrast) => patchAppearance({ chatContrast: contrast }),
+    setAppearanceChatWidth: (width) => patchAppearance({ chatWidth: width }),
+    setAppearanceClockFormat: (format) => patchAppearance({ clockFormat: format }),
+    setAppearanceReplyStreaming: (mode) => patchAppearance({ replyStreaming: mode }),
+    setAppearanceAgentCharacters: (enabled) => patchAppearance({ agentCharacters: enabled }),
+    setAppearanceDog: (enabled) => patchAppearance({ dog: enabled }),
+    setAppearanceUsageLimits: (enabled) => patchAppearance({ usageLimits: enabled }),
+    setAppearanceChatPills: (shown) => patchAppearance({ chatPills: shown }),
+    setAppearanceComposerTrayMinimised: (minimised) => patchAppearance({ composerTrayMinimised: minimised }),
+    setAppearanceQuietProjectIcons: (enabled) => patchAppearance({ quietProjectIcons: enabled }),
+    setAppearanceInterfaceFont: (family) => patchAppearance({ interfaceFont: family }),
+    setAppearanceCodeFont: (family) => patchAppearance({ codeFont: family }),
   }
 }

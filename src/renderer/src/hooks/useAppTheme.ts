@@ -1,21 +1,10 @@
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react'
 import { useWorkspaceStore } from '../store/workspaceStore'
 import { clientSupports } from '../clientCapabilities'
 import { setClockFormat } from '../utils/clockFormat'
 import { applyAppearanceFonts } from '../utils/fonts'
 import { setReplyStreaming } from '../utils/replyStreaming'
-import {
-  DEFAULT_CHAT_CONTRAST,
-  effectiveWindowMaterial,
-  normalizeChatContrast,
-  resolveAppTheme,
-  type AppearanceSettings,
-  type AppTheme,
-  type ChatWidth,
-  type ColorScheme,
-  type ResolvedAppTheme,
-  type WindowMaterial,
-} from '../../../shared/app-theme'
+import { DEFAULT_CHAT_CONTRAST, effectiveWindowMaterial, normalizeChatContrast, resolveAppTheme, type AppearanceSettings, type AppTheme, type ChatWidth, type ColorScheme, type ResolvedAppTheme, type WindowMaterial } from '../../../shared/app-theme'
 import { paintFor, rememberPaints, THEME_VARIABLE_NAMES, type ThemePaint } from '../utils/themePaint'
 import { servedThemesVersion, subscribeServedThemes } from '../utils/servedThemes'
 
@@ -221,18 +210,7 @@ export function useAppTheme({ mirrorToMain = true }: { mirrorToMain?: boolean } 
     applyTheme(theme, mirrorToMain)
 
     if (theme !== 'system') return undefined
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return undefined
-    }
-    const media = window.matchMedia(LIGHT_MEDIA_QUERY)
-    const onChange = (): void => applyTheme('system', mirrorToMain)
-    if (typeof media.addEventListener === 'function') {
-      media.addEventListener('change', onChange)
-      return () => media.removeEventListener('change', onChange)
-    }
-    // Safari < 14 fallback.
-    media.addListener(onChange)
-    return () => media.removeListener(onChange)
+    return subscribeSystemColorScheme(() => applyTheme('system', mirrorToMain))
   }, [mirrorToMain, theme, systemThemes])
 }
 
@@ -251,14 +229,8 @@ export function subscribeSystemColorScheme(onChange: () => void): () => void {
     return () => {}
   }
   const media = window.matchMedia(LIGHT_MEDIA_QUERY)
-  const listener = (): void => onChange()
-  if (typeof media.addEventListener === 'function') {
-    media.addEventListener('change', listener)
-    return () => media.removeEventListener('change', listener)
-  }
-  // Safari < 14 fallback.
-  media.addListener(listener)
-  return () => media.removeListener(listener)
+  media.addEventListener('change', onChange)
+  return () => media.removeEventListener('change', onChange)
 }
 
 // Resolved light/dark surface of the active theme, reactive to both an explicit
@@ -267,60 +239,10 @@ export function subscribeSystemColorScheme(onChange: () => void): () => void {
 // must pick a matching base theme read this instead of the raw preference.
 export function useResolvedColorScheme(): ColorScheme {
   const theme = useWorkspaceStore((s) => s.appSettings.appearance.theme)
-  const systemThemes = useSystemThemes()
-  const [scheme, setScheme] = useState<ColorScheme>(() => paintFor(resolveTheme(theme)).scheme)
-
-  useEffect(() => {
-    setScheme(paintFor(resolveTheme(theme)).scheme)
-
-    if (theme !== 'system') return undefined
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return undefined
-    }
-    const media = window.matchMedia(LIGHT_MEDIA_QUERY)
-    const onChange = (): void => setScheme(paintFor(resolveTheme('system')).scheme)
-    if (typeof media.addEventListener === 'function') {
-      media.addEventListener('change', onChange)
-      return () => media.removeEventListener('change', onChange)
-    }
-    // Safari < 14 fallback.
-    media.addListener(onChange)
-    return () => media.removeListener(onChange)
-  }, [theme, systemThemes])
-
-  return scheme
-}
-
-// The concrete resolved theme id of the active preference, reactive to both an
-// explicit theme change and — under `system` — an OS light/dark switch (the
-// store value stays `'system'`, so the media query is the only signal). Surfaces
-// that key off the specific theme rather than just its light/dark scheme (e.g.
-// per-theme backdrop plates) read this. Mirrors useResolvedColorScheme but
-// returns the full id instead of collapsing to a scheme.
-export function useResolvedTheme(): ResolvedAppTheme {
-  const theme = useWorkspaceStore((s) => s.appSettings.appearance.theme)
-  const systemThemes = useSystemThemes()
-  const [resolved, setResolved] = useState<ResolvedAppTheme>(() => resolveTheme(theme))
-
-  useEffect(() => {
-    setResolved(resolveTheme(theme))
-
-    if (theme !== 'system') return undefined
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return undefined
-    }
-    const media = window.matchMedia(LIGHT_MEDIA_QUERY)
-    const onChange = (): void => setResolved(resolveTheme('system'))
-    if (typeof media.addEventListener === 'function') {
-      media.addEventListener('change', onChange)
-      return () => media.removeEventListener('change', onChange)
-    }
-    // Safari < 14 fallback.
-    media.addListener(onChange)
-    return () => media.removeListener(onChange)
-  }, [theme, systemThemes])
-
-  return resolved
+  // Renders again when the theme chosen for a side of the OS switch changes.
+  useSystemThemes()
+  const resolved = (): ColorScheme => resolvedColorScheme(theme)
+  return useSyncExternalStore(subscribeSystemColorScheme, resolved, resolved)
 }
 
 // Monaco ships only a light (`vs`) and dark (`vs-dark`) built-in base theme, so

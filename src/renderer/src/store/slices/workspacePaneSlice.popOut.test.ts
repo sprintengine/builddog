@@ -3,11 +3,7 @@ import { test } from 'vitest'
 
 import type { WorkspacePaneState } from '../../../../shared/workspace'
 import { paneCarrier } from './workspacePaneSlice.test-helper'
-import {
-  createWorkspacePaneSlice,
-  normalizeWorkspacePaneState,
-  partializeWorkspacePaneState,
-} from './workspacePaneSlice'
+import { createWorkspacePaneSlice, normalizeWorkspacePaneState } from './workspacePaneSlice'
 
 // A pane tab popped out into a window of its own: the mark the pane keeps on
 // it, where the pane's own view goes when a tab leaves, how tabs come back, and
@@ -127,11 +123,6 @@ test('the mark survives every pane write but never a persist', () => {
     ['pop-1', 'pop-1'],
     'the normalizer every write runs keeps it',
   )
-  const persisted = partializeWorkspacePaneState(marked)
-  assert.deepEqual(persisted?.tabs, [
-    { id: 'a', kind: 'files' },
-    { id: 'b', kind: 'browser', url: 'http://localhost:5173' },
-  ])
   assert.equal(
     normalizeWorkspacePaneState({ ...marked, tabs: [{ id: 'a', kind: 'files', poppedOut: 'x y' }] })?.tabs[0].poppedOut,
     undefined,

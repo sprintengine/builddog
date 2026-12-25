@@ -2,11 +2,7 @@ import assert from 'node:assert/strict'
 
 import type { WorkspacePaneState } from '../../../../shared/workspace'
 import { paneCarrier } from './workspacePaneSlice.test-helper'
-import {
-  createWorkspacePaneSlice,
-  normalizeWorkspacePaneState,
-  partializeWorkspacePaneState,
-} from './workspacePaneSlice'
+import { createWorkspacePaneSlice, normalizeWorkspacePaneState } from './workspacePaneSlice'
 import { takePaneReveal } from '../../components/workspace/pane/paneReveal'
 import { registerPaneSlot } from '../../components/workspace/pane/paneSlots'
 import { test } from 'vitest'
@@ -57,19 +53,6 @@ test('workspacePaneSlice', async () => {
     })
     assert.equal(normalizeWorkspacePaneState(undefined), undefined)
     assert.equal(normalizeWorkspacePaneState('nope'), undefined)
-  })
-
-  run('partialize keeps the record but drops the favicon cache', () => {
-    const persisted = partializeWorkspacePaneState({
-      open: false,
-      activeTabId: 'f',
-      tabs: [{ id: 'f', kind: 'browser', url: 'http://localhost:5173', faviconUrl: 'data:image/png;base64,AAAA' }],
-    })
-    assert.deepEqual(persisted, {
-      open: false,
-      activeTabId: 'f',
-      tabs: [{ id: 'f', kind: 'browser', url: 'http://localhost:5173' }],
-    })
   })
 
   // --- the actions ------------------------------------------------------------
@@ -197,10 +180,6 @@ test('workspacePaneSlice', async () => {
     assert.equal(pane().tabs.length, 1)
     assert.equal(pane().tabs[0].id, id)
     assert.equal(pane().tabs[0].diff?.repoRoot, '/repos/other')
-    // And it survives a persist round trip: a restart reopens the tab on the
-    // repository it was reading, not on the workspace's.
-    const restored = normalizeWorkspacePaneState(partializeWorkspacePaneState(pane()))
-    assert.equal(restored?.tabs[0].diff?.repoRoot, '/repos/other')
     // A Diff tab opened from the pane's own + menu names no repository; absent
     // is absent, and the pane falls back to the workspace's worktree.
     const bare = carrierWith()

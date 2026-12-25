@@ -3,11 +3,7 @@ import { test } from 'vitest'
 
 import type { WorkspacePaneState } from '../../../../shared/workspace'
 import { paneCarrier } from './workspacePaneSlice.test-helper'
-import {
-  createWorkspacePaneSlice,
-  normalizeWorkspacePaneState,
-  partializeWorkspacePaneState,
-} from './workspacePaneSlice'
+import { createWorkspacePaneSlice, normalizeWorkspacePaneState } from './workspacePaneSlice'
 
 // A Document tab reads one markdown file — a plan an agent proposed. It is
 // always opened ON a file, so a tab without one is not kept, and a file that
@@ -62,7 +58,7 @@ test('the normalizer drops a document tab without an absolute path, and a second
 })
 
 test('a document tab persists with its file', () => {
-  const persisted = partializeWorkspacePaneState({
+  const persisted = normalizeWorkspacePaneState({
     open: true,
     activeTabId: 'a',
     tabs: [{ id: 'a', kind: 'document', title: 'Ship the pane', document: { path: PLAN } }],

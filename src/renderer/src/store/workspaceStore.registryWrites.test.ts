@@ -15,7 +15,8 @@ vi.mock('../studio/terminals', () => import('../studio/terminals.double'))
 
 // Main owns the registry. A move that only changed the window's store left
 // main, every other window and the next start with the agent in the chat it
-// was dragged out of.
+// was dragged out of; the same goes for forgetting a project and for giving a
+// chat another folder.
 
 beforeEach(() => vi.resetModules())
 afterEach(() => vi.unstubAllGlobals())
@@ -171,4 +172,38 @@ test('an agent dragged out into a new chat is in that chat’s create, so main n
     ['workspace.created', 'workspace.update_agent'],
     'the create goes first, and the source lets go of the agent only after it',
   )
+})
+
+test('forgetting a project removes its chats from main, for other windows and the next start', async () => {
+  const app = await harness()
+  const other = { ...workspace('elsewhere', {}), folderPath: '/other' }
+  app.bus.adoptWorkspace(other, 'primary', '/other', 'system')
+
+  app.store.getState().forgetFolder('/repo')
+
+  assert.equal(
+    app.store.getState().workspaces.some((ws) => ws.folderPath === '/repo'),
+    false,
+  )
+  const left = (registry: Pick<typeof app.registry, 'getRecords'>) => registry.getRecords().map((record) => record.id)
+  await vi.waitFor(() => assert.deepEqual(left(app.registry), ['elsewhere']))
+  assert.deepEqual(
+    left(createWorkspaceRegistryService({ addressing: testChatViewAddressing(), store: app.disk })),
+    ['elsewhere'],
+    'they do not come back with the next start',
+  )
+})
+
+test('a folder picked for a chat is the chat’s folder in main, for the next start', async () => {
+  const app = await harness()
+  app.store.getState().setFolderMissing('b', true)
+  app.store.getState().setFolderPath('b', '/found')
+
+  await vi.waitFor(() => assert.equal(app.registry.getRecord('b')?.folderPath, '/found'))
+  const restarted = createWorkspaceRegistryService({ addressing: testChatViewAddressing(), store: app.disk })
+  assert.equal(restarted.getRecord('b')?.folderPath, '/found')
+
+  const sent = app.commands.length
+  app.store.getState().setFolderPath('b', '/found')
+  assert.equal(app.commands.length, sent, 'the folder it already has is not sent again')
 })

@@ -129,9 +129,6 @@ interface AgentsSliceActions {
   updateAgent: (workspaceId: WorkspaceId, agentId: AgentId, update: Partial<AgentState>) => void
   applyAgentTerminalSessionEvent: (apply: AgentTerminalSessionApply) => void
   applyAgentTerminalLaunchStateEvent: (apply: AgentTerminalLaunchStateApply) => void
-  setAgentExecution: (workspaceId: WorkspaceId, agentId: AgentId, execution: Partial<AgentExecution>) => void
-  appendStream: (workspaceId: WorkspaceId, agentId: AgentId, chunk: string) => void
-  commitStream: (workspaceId: WorkspaceId, agentId: AgentId) => void
   reconcileWorkspaceAgentLaunchFlags: (sessions: TerminalSessionSnapshot[]) => void
   /**
    * Mint the agent records for sessions the MAIN process launched and
@@ -233,46 +230,6 @@ export function createAgentsSlice(set: AgentsSliceSet): AgentsSlice {
         if (cliOnboardingPromptSent !== undefined) agent.cliOnboardingPromptSent = cliOnboardingPromptSent
         if (cliResumeAvailable !== undefined) agent.cliResumeAvailable = cliResumeAvailable
         agent.execution = normalizeAgentExecution(agent.execution)
-      }),
-
-    setAgentExecution: (workspaceId, agentId, execution) =>
-      set((state) => {
-        const ws = state.workspaces.find((w) => w.id === workspaceId)
-        if (!ws) return
-        if (!ws.agents[agentId]) ws.agents[agentId] = defaultAgent(agentId)
-        ws.agents[agentId].execution = normalizeAgentExecution({
-          ...ws.agents[agentId].execution,
-          ...execution,
-        })
-      }),
-
-    appendStream: (workspaceId, agentId, chunk) =>
-      set((state) => {
-        const ws = state.workspaces.find((w) => w.id === workspaceId)
-        if (!ws) return
-        if (!ws.agents[agentId]) ws.agents[agentId] = defaultAgent(agentId)
-        ws.agents[agentId].streamBuffer += chunk
-        ws.agents[agentId].status = 'streaming'
-      }),
-
-    commitStream: (workspaceId, agentId) =>
-      set((state) => {
-        const ws = state.workspaces.find((w) => w.id === workspaceId)
-        const agent = ws?.agents[agentId]
-        if (!agent) return
-
-        if (agent.streamBuffer) {
-          agent.messages.push({
-            role: 'assistant',
-            content: agent.streamBuffer,
-            timestamp: Date.now(),
-          })
-          agent.streamBuffer = ''
-        }
-
-        if (agent.status !== 'error') {
-          agent.status = 'complete'
-        }
       }),
 
     projectLaunchedAgentSessions: (sessions) => {
@@ -451,6 +408,7 @@ export function createAgentsSlice(set: AgentsSliceSet): AgentsSlice {
           const suffix = file.path === fromPath ? '' : file.path.slice(fromPath.length)
           file.path = `${toPath}${suffix}`
           file.name = file.path.split(/[/\\]/).filter(Boolean).pop() ?? file.name
+          file.language = detectLanguage(file.name)
         })
 
         if (ws.editorState.activeFilePath === fromPath) {
