@@ -261,9 +261,6 @@ export function buildExtensionRows(
   return rows
 }
 
-/** What the row for a never-read source says under its name. */
-export const SOURCE_NOT_READ_DESCRIPTION = copy.palette.extensionsProvider.notReadYetOpenIt
-
 /** The badge on a never-read source's row. */
 export const SOURCE_NOT_READ_BADGE = copy.palette.extensionsProvider.notReadYet
 
@@ -274,7 +271,7 @@ function unreadSourceRow(source: SkillSource): ExtensionSourceRow {
     sourceId: source.id,
     sourceName: source.name,
     name: source.name,
-    description: SOURCE_NOT_READ_DESCRIPTION,
+    description: copy.palette.extensionsProvider.notReadYetOpenIt,
     keywords: matchText([source.repo, source.path, source.blurb]),
     icon: extensionIconProps(sourceArtwork(source, source.name, PALETTE_ROW_ICON_SIZE)),
   }
@@ -327,16 +324,13 @@ function pluginRow(plugin: ScannedPlugin, source: SkillSource): ExtensionPluginR
   }
 }
 
-/** The first-party registry's own name, as the badge on its rows. */
-export const REGISTRY_SOURCE_NAME = copy.palette.extensionsProvider.marketplace
-
 function registryRow(entry: MarketplacePluginEntry, registryUrl: string | null): ExtensionPluginRow {
   const icon = resolveIconUrl(registryUrl, entry.icon)
   return {
     kind: 'plugin',
     id: `ext-registry-${entry.id}`,
     sourceId: '',
-    sourceName: REGISTRY_SOURCE_NAME,
+    sourceName: copy.palette.extensionsProvider.marketplace,
     pluginId: entry.id,
     name: entry.name,
     description: entry.summary,
@@ -466,7 +460,6 @@ export function createExtensionsProvider(deps: ExtensionsProviderDeps): PaletteR
 
   return {
     id: 'extensions',
-    group: 'extensions',
     respondsToEmptyQuery: true,
     warm: async (_context, refresh) => {
       // The sources land first and are shown first; the registry, which may be

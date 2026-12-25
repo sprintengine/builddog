@@ -47,7 +47,6 @@ export function createConversationHistoryProvider(options: {
   let generation = 0
   return {
     id: 'conversation-history',
-    group: 'agents',
     debounceMs: CONVERSATION_SEARCH_DEBOUNCE_MS,
     minQueryLength: CONVERSATION_SEARCH_MIN_QUERY,
     cancel: () => {

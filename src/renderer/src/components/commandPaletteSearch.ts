@@ -292,40 +292,25 @@ export type PaletteRankable = CommandSearchFields & {
   installed?: boolean
 }
 
-/** Score first, then what you already have, then the canonical group order. */
-export function comparePaletteMatches(a: PaletteRankable, b: PaletteRankable, query: string): number {
-  const scoreDelta = scoreCommandMatch(b, query) - scoreCommandMatch(a, query)
-  if (scoreDelta !== 0) return scoreDelta
-  if (a.installed !== undefined && b.installed !== undefined) {
-    const installedDelta = Number(b.installed) - Number(a.installed)
-    if (installedDelta !== 0) return installedDelta
-  }
-  return paletteGroupRank(a.group) - paletteGroupRank(b.group)
-}
-
 /**
  * The ranked list, in the order the palette renders and the arrow keys
- * traverse. Stable, so rows that tie keep the order their providers produced
+ * traverse: score first, then what you already have, then the canonical group
+ * order. Stable, so rows that tie keep the order their providers produced
  * them in — which is how a source's own ordering survives.
  *
  * Each row is scored once, not once per comparison: with every source's skills
- * and plugins in the list this sorts a few thousand rows per keystroke, and
- * scoring inside the comparator lower-cased three fields of two rows some
- * n·log(n) times over. Same order as `comparePaletteMatches`, by construction —
- * that function stays the statement of the rule and the thing the tests read.
+ * and plugins in the list this sorts a few thousand rows per keystroke.
  */
 export function orderPaletteCommands<T extends PaletteRankable>(commands: readonly T[], query: string): T[] {
   return commands
-    .map((command, index) => ({ command, index, score: scoreCommandMatch(command, query) }))
+    .map((command) => ({ command, score: scoreCommandMatch(command, query) }))
     .sort((a, b) => {
       if (a.score !== b.score) return b.score - a.score
       if (a.command.installed !== undefined && b.command.installed !== undefined) {
         const installedDelta = Number(b.command.installed) - Number(a.command.installed)
         if (installedDelta !== 0) return installedDelta
       }
-      const groupDelta = paletteGroupRank(a.command.group) - paletteGroupRank(b.command.group)
-      if (groupDelta !== 0) return groupDelta
-      return a.index - b.index
+      return paletteGroupRank(a.command.group) - paletteGroupRank(b.command.group)
     })
     .map((entry) => entry.command)
 }

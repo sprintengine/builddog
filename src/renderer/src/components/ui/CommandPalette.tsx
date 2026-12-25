@@ -36,7 +36,6 @@ import {
 import {
   usePaletteProviders,
   type PaletteCommand,
-  type PaletteProviderContext,
   type PaletteResultProvider,
   type PaletteRowMark,
 } from '../palette/paletteProvider'
@@ -1106,7 +1105,6 @@ export default function CommandPalette({
     const openFilePaths = new Set(openFiles.map((file) => file.path))
     return {
       id: 'disk',
-      group: 'files',
       // Disk search is a subprocess per keystroke, so it waits for a pause the
       // in-memory filters do not need.
       debounceMs: DISK_SEARCH_DEBOUNCE_MS,
@@ -1232,7 +1230,6 @@ export default function CommandPalette({
     ]
     return {
       id: 'installed-skills',
-      group: 'skills',
       respondsToEmptyQuery: true,
       load: (searchQuery) =>
         orderPaletteCommands(rows, searchQuery).filter((row) => commandMatchesQuery(row, searchQuery)),
@@ -1318,16 +1315,7 @@ export default function CommandPalette({
     if (groupInScope('agents', scope)) active.push(conversationHistoryProvider)
     return active
   }, [skillsProvider, extensionsProvider, buildExtensionProvider, diskProvider, conversationHistoryProvider, scope])
-  const providerContext = useMemo(
-    (): PaletteProviderContext => ({
-      workspaceRoot: activeFolderPath,
-      workspaceId: activeWorkspaceId,
-      scope,
-      close: onClose,
-    }),
-    [activeFolderPath, activeWorkspaceId, scope, onClose],
-  )
-  const provided = usePaletteProviders(providers, query, providerContext)
+  const provided = usePaletteProviders(providers, query, { scope, close: onClose })
 
   // Matches are ranked, then grouped in the order the ranking first mentions
   // each group — so the arrow keys traverse exactly what the eye reads, and a

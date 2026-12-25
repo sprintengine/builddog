@@ -4,7 +4,6 @@ import { commandMatchesQuery } from '../commandPaletteSearch'
 import type { RemoteConversation } from '../workspace/otherMachines/remoteSessionsModel'
 import {
   chatMatchReason,
-  chatPullRequestBadge,
   chatPullRequestShown,
   chatSearchKeywords,
   environmentChatFacts,
@@ -90,22 +89,22 @@ test('lists that search and badge the same compare equal; a new title does not',
 test('the badge names the pull request the query names', () => {
   const older = pullRequest({ url: 'https://github.com/acme/app/pull/12', number: 12, openedAt: 1 })
   const newer = pullRequest({ openedAt: 2 })
-  expect(chatPullRequestBadge([older, newer], '#12')).toBe('#12')
-  expect(chatPullRequestBadge([older, newer], '  ACME/APP#12 ')).toBe('#12')
+  expect(chatPullRequestShown([older, newer], '#12')?.number).toBe(12)
+  expect(chatPullRequestShown([older, newer], '  ACME/APP#12 ')?.number).toBe(12)
 })
 
 test('without a query naming one, the badge is the mark the sidebar shows', () => {
   const merged = pullRequest({ url: 'https://github.com/acme/app/pull/12', number: 12, state: 'merged', openedAt: 3 })
   const open = pullRequest({ openedAt: 2 })
-  expect(chatPullRequestBadge([merged, open], '')).toBe('#12482')
-  expect(chatPullRequestBadge([merged, open], 'updater')).toBe('#12482')
+  expect(chatPullRequestShown([merged, open], '')?.number).toBe(12482)
+  expect(chatPullRequestShown([merged, open], 'updater')?.number).toBe(12482)
 })
 
 test('a chat whose only pull request closed unmerged wears no badge unless it is searched for', () => {
   const closed = pullRequest({ state: 'closed' })
-  expect(chatPullRequestBadge([closed], '')).toBeUndefined()
-  expect(chatPullRequestBadge([closed], '#12482')).toBe('#12482')
-  expect(chatPullRequestBadge([], '#12482')).toBeUndefined()
+  expect(chatPullRequestShown([closed], '')).toBeNull()
+  expect(chatPullRequestShown([closed], '#12482')?.number).toBe(12482)
+  expect(chatPullRequestShown([], '#12482')).toBeNull()
 })
 
 test('a chat found by its pull request says so under its title, with the title the word was in', () => {
