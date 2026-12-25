@@ -77,19 +77,6 @@ export function dataDirCandidates(options: DataDirSearch & { dataDir?: string } 
   return found
 }
 
-/** The discovery file in the data folder, or null when the folder has none. */
-export function infoPath(dataDir?: string): string | null {
-  const [dir] = dataDirCandidates(dataDir ? { dataDir } : {})
-  if (!dir) return null
-  const path = join(dir, INFO_FILENAME)
-  try {
-    statSync(path)
-    return path
-  } catch {
-    return null
-  }
-}
-
 const notRunning = (detail: string) =>
   new CliError('studio_unavailable', `No running BuildDog could be reached: ${detail}`, undefined, [
     'Start BuildDog on this machine, or pass --data-dir <its data folder> for another profile.',
@@ -173,6 +160,12 @@ async function reachSocket(
     ['Start BuildDog on this machine, or pass --data-dir <its data folder> for another profile.'],
   )
 }
+
+/** How an extension stands with the person's approval, as BuildDog answers it. */
+export type Approval = { state: string; fingerprint?: string; growth?: string[] }
+
+/** Said while an extension waits: only the person approves, in BuildDog's window. */
+export const WAITING_WORDS = 'waiting for approval in BuildDog'
 
 export type BuildDogTools = {
   /** The data folder of the BuildDog that answered. */
@@ -291,5 +284,18 @@ export async function connectBuildDog(options: DataDirSearch & { dataDir?: strin
       socket.end()
       socket.destroy()
     },
+  }
+}
+
+/** Connect to the running BuildDog for one piece of work. */
+export async function withStudio<T>(
+  dataDir: string | undefined,
+  work: (studio: BuildDogTools) => Promise<T>,
+): Promise<T> {
+  const studio = await connectBuildDog(dataDir ? { dataDir } : {})
+  try {
+    return await work(studio)
+  } finally {
+    studio.close()
   }
 }

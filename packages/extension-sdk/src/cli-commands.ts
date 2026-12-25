@@ -23,6 +23,7 @@ import {
   devUnload,
   devWatch,
   extensionDirOf,
+  keyOrDir,
   listExtensions,
   shot,
 } from './cli-dev.js'
@@ -51,6 +52,10 @@ function positiveInt(value: string | undefined, name: string): number | undefine
   const number = Number(value)
   if (!Number.isInteger(number) || number <= 0) throw new CliError('invalid_argument', `--${name} is a whole number.`)
   return number
+}
+
+function dataDirOf(values: { 'data-dir'?: string | undefined }): { dataDir?: string } {
+  return values['data-dir'] ? { dataDir: values['data-dir'] } : {}
 }
 
 async function run(output: Output, command: string, args: string[]): Promise<void> {
@@ -142,13 +147,13 @@ async function run(output: Output, command: string, args: string[]): Promise<voi
     const id = values.panel ?? values.door ?? values.settings
     const width = positiveInt(values.width, 'width')
     const height = positiveInt(values.height, 'height')
-    await shot(output, /^[a-z0-9-]+\.[a-z0-9-]+$/u.test(target) ? target : extensionDirOf(target), {
+    await shot(output, keyOrDir(target), {
       ...(point && id ? { point, id } : {}),
       ...(values.theme ? { theme: values.theme as 'light' | 'dark' } : {}),
       ...(width ? { width } : {}),
       ...(height ? { height } : {}),
       ...(values.out ? { out: values.out } : {}),
-      ...(values['data-dir'] ? { dataDir: values['data-dir'] } : {}),
+      ...dataDirOf(values),
     })
     return
   }
@@ -160,11 +165,11 @@ async function run(output: Output, command: string, args: string[]): Promise<voi
       options: { ...COMMON, after: { type: 'string' } },
       allowPositionals: true,
     })
-    const dataDir = values['data-dir'] ? { dataDir: values['data-dir'] } : {}
+    const dataDir = dataDirOf(values)
     if (command === 'list') return listExtensions(output, dataDir)
     const target = positionals[0]
     if (!target) throw new CliError('invalid_argument', 'logs <key|dir> [--after <seq>]')
-    return devLogs(output, /^[a-z0-9-]+\.[a-z0-9-]+$/u.test(target) ? target : extensionDirOf(target), {
+    return devLogs(output, keyOrDir(target), {
       ...dataDir,
       ...(values.after ? { after: Number(values.after) } : {}),
     })
@@ -184,7 +189,7 @@ async function run(output: Output, command: string, args: string[]): Promise<voi
       },
       allowPositionals: true,
     })
-    const dataDir = values['data-dir'] ? { dataDir: values['data-dir'] } : {}
+    const dataDir = dataDirOf(values)
     const target = positionals[0]
     if (command === 'install') {
       if (!target)
@@ -228,9 +233,8 @@ async function run(output: Output, command: string, args: string[]): Promise<voi
     },
     allowPositionals: true,
   })
-  const dataDir = values['data-dir'] ? { dataDir: values['data-dir'] } : {}
+  const dataDir = dataDirOf(values)
   const target = positionals[0]
-  const keyOrDir = (value: string) => (/^[a-z0-9-]+\.[a-z0-9-]+$/u.test(value) ? value : extensionDirOf(value))
   switch (sub) {
     case 'load':
       return devLoad(output, extensionDirOf(target ?? '.'), dataDir)

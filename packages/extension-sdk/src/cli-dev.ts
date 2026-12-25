@@ -4,14 +4,13 @@
 // (one JSON object per line with --json) until Ctrl-C.
 
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
-import { isAbsolute, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 
 import { CliError, type Output } from './cli-output.js'
-import { connectBuildDog, type BuildDogTools } from './cli-studio.js'
+import { connectBuildDog, WAITING_WORDS, withStudio, type Approval, type BuildDogTools } from './cli-studio.js'
 import { checkExtension, panelCheckWords, validateExtensionFolder } from './cli-authoring.js'
 import { EXTENSION_MANIFEST_FILENAME, parseExtensionManifest } from './extension-manifest.js'
 
-type Approval = { state: string; fingerprint?: string; growth?: string[] }
 type LoadAnswer = { moduleId: string; path: string; added: boolean; approval: Approval; latestEvent?: number }
 type Launch = { status?: string; message?: string; mainLoaded?: boolean }
 type ListedFolder = {
@@ -33,9 +32,6 @@ type DevEvent = {
   growth?: string[]
   fingerprint?: string
 }
-
-/** Said while a folder waits: only the person approves, in Studio's window. */
-const WAITING_WORDS = 'waiting for approval in BuildDog'
 
 /**
  * The refusal while a folder waits for approval: what it would be granted.
@@ -73,26 +69,43 @@ function isInFolder(path: string, folder: string): boolean {
   return path === folder || path.startsWith(`${folder}/`) || path.startsWith(`${folder}\\`)
 }
 
-async function withStudio<T>(dataDir: string | undefined, work: (studio: BuildDogTools) => Promise<T>): Promise<T> {
-  const studio = await connectBuildDog(dataDir ? { dataDir } : {})
-  try {
-    return await work(studio)
-  } finally {
-    studio.close()
-  }
+/** Whether `target` is an install key, such as `acme.notes`, and not a folder of that name here. */
+function namesKey(target: string): boolean {
+  return isInstallKey(target) && !existsSync(target)
+}
+
+async function listedFolders(studio: BuildDogTools): Promise<ListedFolder[]> {
+  return ((await studio.call('extension.dev.list', {})).folders ?? []) as ListedFolder[]
+}
+
+/** Whether a listed folder waits for the person's approval. */
+function isWaiting(folder: ListedFolder): boolean {
+  return folder.waiting === true || folder.approval?.state === 'pending'
 }
 
 /** The extension a command names: a folder (its development folder) or an install key. */
 async function moduleIdOf(studio: BuildDogTools, target: string): Promise<string> {
-  if (/^[a-z0-9-]+\.[a-z0-9-]+$/u.test(target) && !existsSync(target)) return target
+  if (namesKey(target)) return target
   const folder = canonical(target)
-  const listed = (await studio.call('extension.dev.list', {})) as { folders?: ListedFolder[] }
-  const found = (listed.folders ?? []).find((entry) => isInFolder(folder, entry.path))
+  const found = (await listedFolders(studio)).find((entry) => isInFolder(folder, entry.path))
   if (found?.moduleId) return found.moduleId
   if (found) throw new CliError('extension_invalid', found.error ?? `${folder} holds no extension BuildDog loads.`)
   throw new CliError('not_found', `${folder} is not a development folder loaded in BuildDog.`, undefined, [
     `builddog-extension dev load ${folder}`,
   ])
+}
+
+/** One call of the dev loop's tools about the extension that a command names. */
+function callFor(
+  target: string,
+  options: { dataDir?: string },
+  tool: string,
+  args: Record<string, unknown>,
+  timeoutMs?: number,
+): Promise<Record<string, unknown>> {
+  return withStudio(options.dataDir, async (studio) =>
+    studio.call(tool, { moduleId: await moduleIdOf(studio, target), ...args }, timeoutMs),
+  )
 }
 
 export async function devLoad(output: Output, dir: string, options: { dataDir?: string }) {
@@ -113,10 +126,10 @@ export async function devLoad(output: Output, dir: string, options: { dataDir?: 
  */
 export async function devReload(output: Output, target: string | undefined, options: { dataDir?: string }) {
   const answers = await withStudio(options.dataDir, async (studio) => {
-    const listed = ((await studio.call('extension.dev.list', {})) as { folders?: ListedFolder[] }).folders ?? []
+    const listed = await listedFolders(studio)
     let paths = listed.map((folder) => folder.path)
     if (target !== undefined) {
-      const byKey = /^[a-z0-9-]+\.[a-z0-9-]+$/u.test(target) && !existsSync(target)
+      const byKey = namesKey(target)
       const path = byKey ? null : canonical(target)
       const found = listed.find((folder) => (byKey ? folder.moduleId === target : isInFolder(path!, folder.path)))
       if (!found)
@@ -144,9 +157,8 @@ export async function devReload(output: Output, target: string | undefined, opti
 }
 
 export async function devUnload(output: Output, target: string, options: { dataDir?: string }) {
-  const looksLikeKey = /^[a-z0-9-]+\.[a-z0-9-]+$/u.test(target) && !existsSync(target)
   const answer = await withStudio(options.dataDir, (studio) =>
-    studio.call('extension.dev.unload', looksLikeKey ? { moduleId: target } : { path: canonical(target) }),
+    studio.call('extension.dev.unload', namesKey(target) ? { moduleId: target } : { path: canonical(target) }),
   )
   output.done(answer, `Removed ${String(answer.path)} from BuildDog's development folders.`)
 }
@@ -160,7 +172,7 @@ export async function devList(output: Output, options: { dataDir?: string }) {
       ? 'No development folders.'
       : folders.map((folder) =>
           folder.moduleId
-            ? `${folder.moduleId}  ${folder.waiting || folder.approval?.state === 'pending' ? WAITING_WORDS : (folder.approval?.state ?? '')}  ${folder.path}`
+            ? `${folder.moduleId}  ${isWaiting(folder) ? WAITING_WORDS : (folder.approval?.state ?? '')}  ${folder.path}`
             : `(invalid)  ${folder.path}: ${folder.error ?? ''}`,
         ),
   )
@@ -199,10 +211,7 @@ function eventWords(event: DevEvent): string {
 }
 
 export async function devLogs(output: Output, target: string, options: { dataDir?: string; after?: number }) {
-  const answer = await withStudio(options.dataDir, async (studio) => {
-    const moduleId = await moduleIdOf(studio, target)
-    return studio.call('extension.dev.events', { moduleId, after: options.after ?? 0, limit: 500 })
-  })
+  const answer = await callFor(target, options, 'extension.dev.events', { after: options.after ?? 0, limit: 500 })
   const events = (answer.events ?? []) as DevEvent[]
   output.done(answer, events.length === 0 ? 'Nothing logged yet.' : events.map(eventWords))
 }
@@ -213,19 +222,17 @@ export async function devRequest(
   method: string,
   options: { data?: unknown; access?: 'read' | 'operate'; timeoutMs?: number; dataDir?: string },
 ) {
-  const answer = await withStudio(options.dataDir, async (studio) => {
-    const moduleId = await moduleIdOf(studio, target)
-    return studio.call(
-      'extension.dev.request',
-      {
-        moduleId,
-        method,
-        access: options.access ?? 'operate',
-        ...(options.data === undefined ? {} : { params: options.data }),
-      },
-      options.timeoutMs,
-    )
-  })
+  const answer = await callFor(
+    target,
+    options,
+    'extension.dev.request',
+    {
+      method,
+      access: options.access ?? 'operate',
+      ...(options.data === undefined ? {} : { params: options.data }),
+    },
+    options.timeoutMs,
+  )
   output.done(answer, JSON.stringify(answer.result, null, 2))
 }
 
@@ -235,10 +242,7 @@ export async function devHook(
   point: string,
   options: { data: unknown; dataDir?: string },
 ) {
-  const answer = await withStudio(options.dataDir, async (studio) => {
-    const moduleId = await moduleIdOf(studio, target)
-    return studio.call('extension.dev.hook', { moduleId, point, event: options.data }, 30_000)
-  })
+  const answer = await callFor(target, options, 'extension.dev.hook', { point, event: options.data }, 30_000)
   output.done(answer, JSON.stringify(answer.answer, null, 2))
 }
 
@@ -248,13 +252,9 @@ export async function devEmit(
   topic: string,
   options: { data?: unknown; dataDir?: string },
 ) {
-  const answer = await withStudio(options.dataDir, async (studio) => {
-    const moduleId = await moduleIdOf(studio, target)
-    return studio.call('extension.dev.emit', {
-      moduleId,
-      topic,
-      ...(options.data === undefined ? {} : { payload: options.data }),
-    })
+  const answer = await callFor(target, options, 'extension.dev.emit', {
+    topic,
+    ...(options.data === undefined ? {} : { payload: options.data }),
   })
   output.done(answer, `Sent "${topic}" to ${String(answer.moduleId)}'s open frames.`)
 }
@@ -266,10 +266,7 @@ export async function devBuildDogEvent(
   event: string,
   options: { data?: unknown; dataDir?: string },
 ) {
-  const answer = await withStudio(options.dataDir, async (studio) => {
-    const moduleId = await moduleIdOf(studio, target)
-    return studio.call('extension.dev.studioEvent', { moduleId, event, payload: options.data })
-  })
+  const answer = await callFor(target, options, 'extension.dev.studioEvent', { event, payload: options.data })
   output.done(
     answer,
     answer.surfacesWithheld
@@ -322,15 +319,11 @@ function framedSurfaces(dir: string) {
 function surfaceOf(dir: string | null, options: ShotOptions): { point: string; id: string } {
   const unframed =
     'A surface panel has no frame to picture: check it with `check`, and test it with the testing kit’s `openSurface`.'
-  if (options.point === 'panels' && options.id && dir) {
-    const named = manifestOf(dir).contributes.panels.find((panel) => panel.id === options.id)
+  if (dir && options.id && (options.point === 'panels' || options.point === 'doors')) {
+    const named = manifestOf(dir).contributes[options.point].find((surface) => surface.id === options.id)
+    const [noun, kind] = options.point === 'panels' ? ['Panel', 'panel'] : ['Door', 'door']
     if (named?.ui === 'surface')
-      throw new CliError('invalid_argument', `Panel "${options.id}" is a surface panel. ${unframed}`)
-  }
-  if (options.point === 'doors' && options.id && dir) {
-    const named = manifestOf(dir).contributes.doors.find((door) => door.id === options.id)
-    if (named?.ui === 'surface')
-      throw new CliError('invalid_argument', `Door "${options.id}" is a surface door. ${unframed}`)
+      throw new CliError('invalid_argument', `${noun} "${options.id}" is a surface ${kind}. ${unframed}`)
   }
   if (options.point && options.id) return { point: options.point, id: options.id }
   if (!dir) throw new CliError('invalid_argument', 'Name the surface: --panel <id>, --door <id> or --settings <id>.')
@@ -358,12 +351,10 @@ export async function takeShot(studio: BuildDogTools, target: string, options: S
   const folder = existsSync(target) ? canonical(target) : null
   const surface = surfaceOf(folder, options)
   const moduleId = await moduleIdOf(studio, target)
-  const base =
-    options.outDir ?? (folder ? join(folder, '.builddog', 'shots') : join(process.cwd(), '.builddog', 'shots'))
+  const base = options.outDir ?? join(folder ?? process.cwd(), '.builddog', 'shots')
   const name = `${moduleId}-${surface.id}`
   const out = options.out ? resolve(options.out) : join(base, `${name}.png`)
-  if (!isAbsolute(out) || !out.toLowerCase().endsWith('.png'))
-    throw new CliError('invalid_argument', '--out is a .png file.')
+  if (!out.toLowerCase().endsWith('.png')) throw new CliError('invalid_argument', '--out is a .png file.')
   return studio.call(
     'visual.extension_shot',
     {
@@ -405,11 +396,10 @@ async function liveStatus(
   studio: BuildDogTools,
   path: string,
 ): Promise<{ ok: boolean; status: string; message?: string }> {
-  const listed = ((await studio.call('extension.dev.list', {})) as { folders?: ListedFolder[] }).folders ?? []
-  const folder = listed.find((entry) => entry.path === path)
+  const folder = (await listedFolders(studio)).find((entry) => entry.path === path)
   if (!folder) return { ok: false, status: 'not_loaded', message: `${path} is not loaded in BuildDog.` }
   if (!folder.moduleId) return { ok: false, status: 'invalid', ...(folder.error ? { message: folder.error } : {}) }
-  if (folder.waiting || folder.approval?.state === 'pending') return { ok: false, status: 'awaiting_approval' }
+  if (isWaiting(folder)) return { ok: false, status: 'awaiting_approval' }
   const status = folder.launch?.status ?? 'unknown'
   return {
     ok: status === 'runs_worker' || status === 'runs_without_worker',
@@ -422,10 +412,9 @@ async function liveStatus(
 async function untilApproved(studio: BuildDogTools, path: string): Promise<void> {
   for (;;) {
     await new Promise((settle) => setTimeout(settle, 1000))
-    const listed = ((await studio.call('extension.dev.list', {})) as { folders?: ListedFolder[] }).folders ?? []
-    const folder = listed.find((entry) => entry.path === path)
+    const folder = (await listedFolders(studio)).find((entry) => entry.path === path)
     if (!folder) throw new CliError('not_found', `${path} was removed from BuildDog while it waited for approval.`)
-    if (folder.moduleId && !folder.waiting && folder.approval?.state !== 'pending') return
+    if (folder.moduleId && !isWaiting(folder)) return
   }
 }
 
@@ -561,6 +550,16 @@ export async function devWatch(
     }
     if (reloaded) await afterLoad()
   }
+}
+
+/** Whether a value is written as an install key: `<publisher>.<id>`. */
+function isInstallKey(value: string): boolean {
+  return /^[a-z0-9-]+\.[a-z0-9-]+$/u.test(value)
+}
+
+/** What a command names: an install key as it is, or a project's extension folder. */
+export function keyOrDir(value: string): string {
+  return isInstallKey(value) ? value : extensionDirOf(value)
 }
 
 /** Where a project's extension folder is: `dir` itself, or its `extension/`. */

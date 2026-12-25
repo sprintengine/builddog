@@ -1,26 +1,15 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { test } from 'vitest'
 
-import { connectBuildDog, dataDirCandidates, infoPath } from '../src/cli-studio.js'
+import { connectBuildDog, dataDirCandidates } from '../src/cli-studio.js'
 import { CliError } from '../src/cli-output.js'
 
 // Which discovery file the commands that reach a running BuildDog read.
-
-test('the discovery file is the one under BuildDog’s name', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'cli-studio-info-'))
-  try {
-    assert.equal(infoPath(dir), null)
-    writeFileSync(join(dir, 'builddog-mcp-info.json'), '{}')
-    assert.equal(infoPath(dir), join(dir, 'builddog-mcp-info.json'))
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-})
 
 /** A gateway that answers `initialize` and nothing else, listening on `socketPath`. */
 async function gateway(socketPath: string): Promise<Server> {
