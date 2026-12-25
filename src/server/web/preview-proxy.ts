@@ -69,6 +69,8 @@ export type PreviewProxyOptions = {
   targetPort: number
   /** Studio's own origins: the only pages that may frame the preview. */
   studioOrigins: readonly string[]
+  /** The preview is reached over HTTPS (a `tailscale serve` port): its cookie is `Secure`. */
+  secure?: boolean
   now?: () => number
   log?: (message: string) => void
 }
@@ -249,7 +251,7 @@ export function createPreviewProxy(options: PreviewProxyOptions): PreviewProxy {
     response.writeHead(302, {
       Location: '/',
       // not-copy: A Set-Cookie header value, which the browser reads and no person does.
-      'Set-Cookie': `${name}=${secret}; Path=/; HttpOnly; SameSite=Strict`,
+      'Set-Cookie': `${name}=${secret}; Path=/; HttpOnly; SameSite=Strict${options.secure ? '; Secure' : ''}`,
       'Referrer-Policy': 'no-referrer',
       'Cache-Control': 'no-store',
       'Content-Length': '0',

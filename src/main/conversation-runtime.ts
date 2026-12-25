@@ -946,7 +946,7 @@ export class ConversationRuntime {
       write: (path, detail) => this.toolDetailStore.write(path, detail),
       ...(options.toolDetailWriteWindowMs !== undefined ? { windowMs: options.toolDetailWriteWindowMs } : {}),
     })
-    this.randomId = options.randomId ?? (() => Math.random().toString(36).slice(2, 10))
+    this.randomId = options.randomId ?? (() => randomUUID().replaceAll('-', '').slice(0, 8))
     this.resolveSkills = options.resolveSkills ?? createConversationSkillsResolver()
     this.prepareChatFolder = options.prepareChatFolder ?? (() => Promise.resolve({ ok: true }))
     this.agentContextFor = options.agentContextFor ?? defaultAgentContextFor
