@@ -91,7 +91,7 @@ const EPOCH_FACTS = [
 ] as const
 
 /** A listed workspace's row facts (`chat-rows`), each kept only when it reads as what it says. */
-export function meshWorkspaceRowOf(record: Record<string, unknown>): MeshWorkspaceRow {
+function meshWorkspaceRowOf(record: Record<string, unknown>): MeshWorkspaceRow {
   const row: MeshWorkspaceRow = {}
   for (const fact of EPOCH_FACTS) {
     const value = record[fact]
@@ -187,14 +187,10 @@ export type EnvironmentBrowse = {
  * chats' records its Studio keeps for this one (its welcome). One that does
  * not answer keeps nothing here; one that refuses this desktop says so.
  */
-export async function browseEnvironment(target: EnvironmentTarget): Promise<EnvironmentBrowse> {
-  return browseEnvironmentThrough(target, (work) => withEnvironmentStudio(target, work))
-}
-
-/** `browseEnvironment`, asked through the given connection (`environmentChats.ts` asks on the client it holds). */
-export async function browseEnvironmentThrough(
+export async function browseEnvironment(
   target: EnvironmentTarget,
-  ask: EnvironmentAsk,
+  /** How it is asked: `environmentChats.ts` asks on the client that it holds. */
+  ask: EnvironmentAsk = (work) => withEnvironmentStudio(target, work),
 ): Promise<EnvironmentBrowse> {
   const unanswered = { workspaces: [], takesFolder: false, grantScopes: [] }
   try {

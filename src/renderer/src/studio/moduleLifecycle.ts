@@ -51,7 +51,7 @@ export type ModuleLifecycleClient = {
 const refused = (message: string) => ({ ok: false as const, code: 'unavailable' as const, message })
 
 /** One lifecycle command over a client: Studio's answer, or why it could not be asked. */
-export async function sendModuleLifecycle<M extends Lifecycle>(
+async function sendModuleLifecycle<M extends Lifecycle>(
   client: StudioClient,
   method: M,
   params: Params<M>,

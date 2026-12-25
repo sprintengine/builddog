@@ -56,7 +56,7 @@ export function markEnvironmentsForgotten(environmentIds: Iterable<string>, at: 
 // the removal was. Unlike the record above it stays when the machine is let
 // back in, so a removal the Studio still keeps (`removedEnvironments` in its
 // snapshot) is applied once, never again over what came after it.
-export const APPLIED_REMOVALS_KEY = 'builddog-applied-removals'
+const APPLIED_REMOVALS_KEY = 'builddog-applied-removals'
 
 /** How long an applied removal is remembered: as long as the Studio keeps the removal itself. */
 const APPLIED_REMOVAL_TTL_MS = 30 * 24 * 60 * 60 * 1000

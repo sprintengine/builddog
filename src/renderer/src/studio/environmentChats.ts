@@ -19,7 +19,7 @@ import type { ConversationEvent, ConversationSessionSummary } from '../../../sha
 import type { MeshConversation, MeshConversationAccess } from '../../../shared/tailnet-mesh'
 import { createStudioChatServices } from '../components/panels/agentChat/studioChat'
 import { windowActivity, type WindowActivity } from '../utils/windowActivity'
-import { listEnvironmentChatsThrough } from './environmentChatRecords'
+import { listEnvironmentChats } from './environmentChatRecords'
 import {
   ANSWER_GRACE_MS,
   listFailureOf,
@@ -32,7 +32,7 @@ import {
 import { windowEnvironmentChatSnapshots, type EnvironmentChatSnapshots } from './environmentChatSnapshots'
 import { cachedRowsOf, windowEnvironmentChatsCache, type EnvironmentChatsCache } from './environmentChatsCache'
 import { rememberEnvironment } from './forgottenEnvironments'
-import { browseEnvironmentThrough, type EnvironmentBrowse } from './environmentDiscovery'
+import { browseEnvironment, type EnvironmentBrowse } from './environmentDiscovery'
 import {
   environmentRefusal,
   holdEnvironmentStudio,
@@ -544,11 +544,10 @@ export function createEnvironmentChatSource(
     let failed = false
     let notAnswered = false
     void (async () => {
-      const result = wantBrowse ? await browseEnvironmentThrough(target, ask) : null
+      const result = wantBrowse ? await browseEnvironment(target, ask) : null
       // Its chats too, once it has answered. A device that may not read them,
       // or a Studio that does not serve them, lists none.
-      const listed =
-        wantList && (result === null || result.reachable) ? await listEnvironmentChatsThrough(target, ask) : null
+      const listed = wantList && (result === null || result.reachable) ? await listEnvironmentChats(target, ask) : null
       // A paired desktop's chat containers, read with its own chats. A read that fails keeps the last list.
       const containers =
         listed?.ok && parseEnvironmentRoute(target.route)?.kind === 'tailnet'

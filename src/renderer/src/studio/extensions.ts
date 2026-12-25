@@ -23,8 +23,6 @@ import {
   type HostedSourcesFeedReadResult,
   type MarketplacePluginRegistryInstallInput,
   type MarketplacePluginRegistryInstallResult,
-  type MarketplacePluginUninstallInput,
-  type MarketplacePluginUninstallResult,
   type MarketplacePluginVerifyResult,
   type MarketplaceRegistryReadInput,
   type MarketplaceRegistryReadResult,
@@ -67,8 +65,6 @@ export type ExtensionsApi = {
   updateMarketplacePluginFromRegistry(
     input: MarketplacePluginRegistryInstallInput,
   ): Promise<MarketplacePluginRegistryInstallResult>
-  /** Remove a plugin and what it put in place; `pluginId` is its id or one of its modules'. */
-  uninstallMarketplacePlugin(input: MarketplacePluginUninstallInput): Promise<MarketplacePluginUninstallResult>
   pluginsList(): Promise<PluginRegistryListResult>
   pluginsDetectAvailability(input?: PluginDetectAvailabilityInput): Promise<PluginAvailabilityResult>
   /** What launching a CLI at these settings would run. */
@@ -149,11 +145,6 @@ export const extensionsApi: ExtensionsApi = {
   updateMarketplacePluginFromRegistry: (input) =>
     answered(
       () => extensions.act('marketplace.update', input),
-      (message) => ({ ok: false, message }),
-    ),
-  uninstallMarketplacePlugin: (input) =>
-    answered(
-      () => extensions.act('marketplace.uninstall', input),
       (message) => ({ ok: false, message }),
     ),
   pluginsList: () => clis.call('cliPlugins.list', {}),

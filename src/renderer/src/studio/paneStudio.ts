@@ -96,7 +96,7 @@ export function distributionOfDrivePath(path: string): string | null {
 }
 
 /** Two machines, or a machine and this computer, named in one ask; or a machine path that names none. */
-export const MIXED_MACHINES = copy.studio.paneStudio.thatNamesFilesOnTwo
+const MIXED_MACHINES = copy.studio.paneStudio.thatNamesFilesOnTwo
 
 /** `machine` is the route of the machine an ask's folders are on. */
 type Where = { machine: string } | { machine: null } | { mixed: true }
@@ -135,7 +135,7 @@ function whereOf({ routes, local }: Named): Where {
 const paired = (route: string): boolean => pairedConnectionOf(route) !== null || route.startsWith('relay:')
 
 /** The machine a route reaches, named as the window names it. */
-export function machineTargetOf(route: string): EnvironmentTarget {
+function machineTargetOf(route: string): EnvironmentTarget {
   if (route.startsWith('ssh:')) return { route, name: copy.studio.paneStudio.theSSHMachine }
   if (route.startsWith('wsl:')) return { route, name: `WSL: ${route.slice('wsl:'.length)}` }
   const followed = followedEnvironmentTargets().find((target) => target.route === route)

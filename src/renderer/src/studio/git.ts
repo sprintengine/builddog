@@ -17,7 +17,6 @@ import {
   type GitGraphOptions,
   type GitGraphSnapshot,
   type GitHubOwnerListResult,
-  type GitHubRepoListResult,
   type GitHubTokenStatus,
   type GitHunkRef,
   type GitHunkScope,
@@ -135,7 +134,6 @@ export type GitApi = {
   getGitHubTokenStatus(): Promise<GitHubTokenStatus>
   setGitHubToken(token: string): Promise<GitHubTokenStatus>
   clearGitHubToken(): Promise<GitHubTokenStatus>
-  listGitHubRepos(): Promise<GitHubRepoListResult>
   cloneRepository(input: RepositoryCloneInput): Promise<RepositoryCloneResult>
   cancelRepositoryClone(cloneId: string): Promise<void>
   createNewProject(input: NewProjectInput): Promise<NewProjectResult>
@@ -319,7 +317,6 @@ export const gitApi: GitApi = {
   getGitHubTokenStatus: () => call('github.tokenStatus', {}),
   setGitHubToken: (token) => act('github.setToken', { token }),
   clearGitHubToken: () => act('github.clearToken', {}),
-  listGitHubRepos: () => call('github.listRepos', {}),
   cloneRepository: (input) => act('github.clone', { input }),
   cancelRepositoryClone: async (cloneId) => {
     await act('github.cancelClone', { cloneId })

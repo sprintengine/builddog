@@ -46,7 +46,6 @@ export type FilesApi = {
   ): Promise<StudioFileSearchResult>
   searchContent(rootPath: string, query: string, options?: { limit?: number }): Promise<ContentSearchResult>
   cancelContentSearch(): Promise<void>
-  cancelFileSearch(channel?: string): Promise<void>
   readfile(path: string): Promise<string>
   /** `purpose: 'attach'`: read to be attached to a message, under the attachment's ceiling rather than the preview's. */
   readImageDataUrl(path: string, options?: { purpose?: 'attach' }): Promise<string>
@@ -75,8 +74,6 @@ export type FilesApi = {
   saveCapture(folderPath: string, input: { name: string; dataBase64: string }): Promise<string>
   createFile(parentDir: string, name: string): Promise<string>
   createDir(parentDir: string, name: string): Promise<string>
-  /** As `createDir`, but a folder already there (and any missing parents) is fine. */
-  ensureDir(parentDir: string, name: string): Promise<string>
   renamePath(sourcePath: string, nextName: string): Promise<string>
   movePath(sourcePath: string, destinationDir: string): Promise<string>
   /** A copy beside its name's others (`a copy.txt`) in the destination. */
@@ -129,9 +126,6 @@ export const filesApi: FilesApi = {
   cancelContentSearch: async () => {
     await call('files.cancelContentSearch', {})
   },
-  cancelFileSearch: async (channel) => {
-    await call('files.cancelSearch', channel === undefined ? {} : { channel }, mention)
-  },
   readfile: async (path) => (await call('files.readText', { path })).text,
   readImageDataUrl: async (path, options = {}) =>
     (await call('files.readImage', { path, ...(options.purpose ? { purpose: options.purpose } : {}) }, mention))
@@ -177,8 +171,6 @@ export const filesApi: FilesApi = {
     (await call('files.createFile', { commandId: randomId(), parentPath, name })).path,
   createDir: async (parentPath, name) =>
     (await call('files.createDirectory', { commandId: randomId(), parentPath, name })).path,
-  ensureDir: async (parentPath, name) =>
-    (await call('files.createDirectory', { commandId: randomId(), parentPath, name, existing: 'keep' })).path,
   renamePath: async (path, name) => (await call('files.rename', { commandId: randomId(), path, name })).path,
   movePath: async (path, toFolder) => (await call('files.move', { commandId: randomId(), path, toFolder })).path,
   copyPath: async (path, toFolder) =>

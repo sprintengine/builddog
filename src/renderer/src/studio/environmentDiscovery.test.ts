@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, test, vi } from 'vitest'
 
 import { closeEnvironmentStudios, configureEnvironmentStudio } from './environmentStudio'
-import { browseEnvironmentThrough, createEnvironmentChat } from './environmentDiscovery'
+import { browseEnvironment, createEnvironmentChat } from './environmentDiscovery'
 
 // A chat started on another machine whose answer never came back. The machine
 // may have made it all the same, so the window asks once more, under the same
@@ -284,7 +284,7 @@ test('a browse reads the layout a chat opens with, and passes over one that is n
     { id: 'w-run', name: 'Nightly check', folderPath: '/Users/dev/app', openLayout },
     { id: 'w-odd', name: 'Odd', folderPath: '/Users/dev/app', openLayout: { type: 'row', children: [] } },
   ]
-  const browse = await browseEnvironmentThrough(MACHINE, (work) =>
+  const browse = await browseEnvironment(MACHINE, (work) =>
     work({
       supports: () => true,
       grant: { scopes: ['workspaces:read'], owner: true },

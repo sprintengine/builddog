@@ -19,7 +19,7 @@ import { copy } from '../../../shared/copy'
 // through the same browser sign-in (`startAgentSignIn`).
 
 /** The sign-in that a forge's tool runs, as the server's sign-in table names it. */
-export const FORGE_SIGN_IN: Record<VersionControlForgeId, string> = { gh: 'github', glab: 'gitlab', tea: 'gitea' }
+const FORGE_SIGN_IN: Record<VersionControlForgeId, string> = { gh: 'github', glab: 'gitlab', tea: 'gitea' }
 
 const git = windowStudioAsk(STUDIO_GIT_CAPABILITY, copy.studio.git.thisCopyOfBuildDogDoes)
 const signIn = windowStudioAsk(STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY, copy.studio.git.thisCopyOfBuildDogDoes)

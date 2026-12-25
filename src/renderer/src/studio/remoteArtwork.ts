@@ -15,7 +15,7 @@ import { windowHasStudio, windowStudioClient } from './windowStudioClient'
 // drawn as it is.
 
 /** Whether a picture's address is on the web, and so has to be read through the BuildDog. */
-export function isRemoteArtwork(src: string): boolean {
+function isRemoteArtwork(src: string): boolean {
   return /^https?:\/\//iu.test(src)
 }
 

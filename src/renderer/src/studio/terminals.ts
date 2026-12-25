@@ -8,7 +8,6 @@ import {
 import type {
   AgentCli,
   CliRuntimeSettings,
-  ConversationPeek,
   TerminalPromptUndelivered,
   TerminalSessionSnapshot,
   TerminalSessionsDelta,
@@ -613,11 +612,6 @@ function createTerminals(connection: TerminalsConnection) {
       return (await (await terminalsClient()).request('terminal.refreshPullRequests', { sessionId })).asked
     },
 
-    /** The peek of a terminal agent's or a chat's session: its first message and the ones since. */
-    async readSessionPeek(sessionId: string): Promise<ConversationPeek> {
-      return (await terminalsClient()).request('terminal.peek', { sessionId })
-    },
-
     async takeUndeliveredPrompts(): Promise<TerminalPromptUndelivered[]> {
       return (await (await terminalsClient()).request('terminal.takeUndeliveredPrompts', {})).prompts
     },
@@ -724,7 +718,6 @@ export const {
   setTerminalReapExempt,
   configureTerminals,
   refreshTerminalPullRequests,
-  readSessionPeek,
   takeUndeliveredPrompts,
   ackTerminal,
   writeTerminal,

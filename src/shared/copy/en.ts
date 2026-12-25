@@ -14908,10 +14908,6 @@ export const en = {
     moduleLifecycle: {
       thisCopyOfBuildDogDoes: 'This copy of BuildDog can’t run extensions.',
     },
-    // src/renderer/src/studio/moduleSwitches.ts
-    moduleSwitches: {
-      thisWindowHasNoBuildDog: 'This window isn’t connected to BuildDog, so it can’t turn features on or off.',
-    },
     // src/renderer/src/studio/schedules.ts
     schedules: {
       thisCopyOfBuildDogDoes: 'This window can’t show scheduled agents from this copy of BuildDog.',
