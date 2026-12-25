@@ -17,6 +17,7 @@ import { fencedCode, remarkFencedCodeValue, singleFencedCode } from './markdownF
 import { isMarkdownFragmentHref, MARKDOWN_FRAGMENT_PREFIX, markdownFragmentTarget } from './markdownHeadingIds'
 import { DisplayMath, InlineMath, isMathLanguage } from './markdownMath'
 import { MARKDOWN_PLUGINS, MATH_PLUGINS, repairReplyMarkdown, USER_TEXT_PLUGINS } from './markdownPlugins'
+import { keptMarkdownTree, rehypeKeepTree, rehypeKeptTree } from './markdownTreeCache'
 import { copy as appCopy } from '../../../shared/copy'
 
 /**
@@ -990,27 +991,38 @@ function MarkdownRenderer({
     ? (url, key, node) => (key === 'src' ? url : hrefTransform(url, key, node))
     : hrefTransform
 
+  // A finished message is drawn from the tree of the last time it was drawn
+  // (`markdownTreeCache.ts`). Only where the surface renders its links and
+  // images itself: then every URL is left as written, and the tree depends on
+  // nothing but the text and its passes. Not one still streaming, or a segment
+  // of one: its text is never asked for again.
+  const passes = options.userText ? 'user' : math ? 'math' : 'plain'
+  const keeps = Boolean(renderLink && renderImage) && !lineChanges && !options.streaming && !options.bare
+  const kept = keeps ? keptMarkdownTree(passes, source) : undefined
+
   // A segment that is one fenced block skips the parse of its body, which a
   // streaming file would otherwise pay again in full on every token
   // (`markdownFence.ts`). Not where line changes read source positions, nor
   // for a person's own text, which has a plugin of its own.
-  const fenced = lineChanges || options.userText ? null : singleFencedCode(source)
+  const fenced = kept || lineChanges || options.userText ? null : singleFencedCode(source)
+  const remarkPlugins = kept
+    ? []
+    : fenced
+      ? [remarkFencedCodeValue(fenced.value), ...MARKDOWN_PLUGINS]
+      : options.userText
+        ? USER_TEXT_PLUGINS
+        : math
+          ? MATH_PLUGINS
+          : MARKDOWN_PLUGINS
   const content = (
     <StreamingContext.Provider value={options.streaming ?? false}>
       <ReactMarkdown
-        remarkPlugins={
-          fenced
-            ? [remarkFencedCodeValue(fenced.value), ...MARKDOWN_PLUGINS]
-            : options.userText
-              ? USER_TEXT_PLUGINS
-              : options.math
-                ? MATH_PLUGINS
-                : MARKDOWN_PLUGINS
-        }
+        remarkPlugins={remarkPlugins}
+        rehypePlugins={kept ? [rehypeKeptTree(kept)] : keeps ? [rehypeKeepTree(passes, source)] : []}
         components={components}
         urlTransform={urlTransform}
       >
-        {fenced ? fenced.placeholder : source}
+        {kept ? '' : fenced ? fenced.placeholder : source}
       </ReactMarkdown>
     </StreamingContext.Provider>
   )
