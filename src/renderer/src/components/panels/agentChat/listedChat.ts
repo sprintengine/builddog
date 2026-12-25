@@ -401,7 +401,13 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
   // Bumped after an accepted model switch, so the list is read again and the
   // chip names what the machine says the chat is now on.
   const [listVersion, setListVersion] = useState(0)
-  const readListAgain = useCallback(() => setListVersion((version) => version + 1), [])
+  // When the newest list taken was asked, or the newest command answered: a
+  // list asked before that may still say what the command has changed since.
+  const newestAsked = useRef(0)
+  const readListAgain = useCallback(() => {
+    newestAsked.current = Date.now()
+    setListVersion((version) => version + 1)
+  }, [])
   const features = useMemo(() => remoteSessionFeatures(welcome), [welcome])
   // What the chat is called now, kept with its last-known conversation.
   const titleRef = useRef<string | undefined>(undefined)
@@ -462,30 +468,6 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
     }
   }, [key, target, machineName])
 
-  // The machine's list names the conversation's title, model and what its
-  // provider can do. Read on open, whenever the window reaches the machine
-  // again, and whenever its chats move there (the source's list is read
-  // again then too). Not while it is away: it would only wait out its timeout.
-  useEffect(() => {
-    // A drop still inside its quiet time leaves the link live, but the list
-    // waits for the connection all the same; it is read again once it is back.
-    if (link !== 'live' || snapshot.stale) return
-    let cancelled = false
-    void listEnvironmentChats(target).then((result) => {
-      if (cancelled || !result.ok) return
-      // The pane's tab reads its mark, model and clock off this list too.
-      publishRemoteConversationList(connectionId, result.conversations)
-      setThread(
-        result.conversations.find(
-          (entry) => entry.workspaceId === remoteWorkspaceId && entry.agentId === remoteAgentId,
-        ) ?? null,
-      )
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [connectionId, target, remoteWorkspaceId, remoteAgentId, link, listVersion, snapshot])
-
   // The chat's live session there, as that machine's sessions list it: what it
   // can do now, from its own Studio. A chat at rest has none listed.
   const liveSession = useMemo(() => {
@@ -494,6 +476,48 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
     const sessions = snapshot.byAddress.get(formatChatAddress({ environmentId, chatId: remoteWorkspaceId })) ?? []
     return sessions.find((candidate) => candidate.agentId === remoteAgentId) ?? null
   }, [snapshot, remoteWorkspaceId, remoteAgentId])
+
+  // The machine's list names the conversation's title, model and what its
+  // provider can do. The source of its chats reads that list whenever the
+  // machine says it moved, and each one it brings back is taken as it is. The
+  // pane reads it itself on open, whenever the window reaches the machine
+  // again, after a command, and when this chat's own session or what the
+  // machine holds moved: a model, an effort or a sub-agent changed there moves
+  // those without the machine saying that the list did. Not for every other
+  // move of the source: another chat's step is no news of this one, and each
+  // read is the machine's whole list. Not while it is away either: a read
+  // would only wait out its timeout. A drop still inside its quiet time leaves
+  // the link live, but the list waits for the connection all the same.
+  const reachable = link === 'live' && !snapshot.stale
+  const { browse, conversations: heldList, listAskedAt: heldAskedAt } = snapshot.rows
+  const takeList = useCallback(
+    (conversations: readonly MeshConversation[], askedAt: number) => {
+      if (askedAt < newestAsked.current) return
+      newestAsked.current = askedAt
+      // The pane's tab reads its mark, model and clock off this list too.
+      publishRemoteConversationList(connectionId, conversations)
+      setThread(
+        conversations.find((entry) => entry.workspaceId === remoteWorkspaceId && entry.agentId === remoteAgentId) ??
+          null,
+      )
+    },
+    [connectionId, remoteWorkspaceId, remoteAgentId],
+  )
+  useEffect(() => {
+    if (reachable && heldList && heldAskedAt !== undefined) takeList(heldList, heldAskedAt)
+  }, [reachable, heldList, heldAskedAt, takeList])
+  const liveSessionText = useMemo(() => JSON.stringify(liveSession), [liveSession])
+  useEffect(() => {
+    if (!reachable) return
+    let cancelled = false
+    const askedAt = Date.now()
+    void listEnvironmentChats(target).then((result) => {
+      if (!cancelled && result.ok) takeList(result.conversations, askedAt)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [target, reachable, listVersion, browse, liveSessionText, takeList])
 
   // What the machine holds for the chat beside its turn, and its sub-agents,
   // on the chat's own push topics there.
