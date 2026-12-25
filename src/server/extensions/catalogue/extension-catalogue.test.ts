@@ -1,4 +1,4 @@
-import { keepTestApprovalsIn } from '../../../../tests/studio-database'
+import { keepTestApprovalsIn, removeTestFolder } from '../../../../tests/studio-database'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
@@ -8,7 +8,6 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
-  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
@@ -36,8 +35,8 @@ import type { ManagedPolicy } from '../../../shared/policy/policy-schema'
 // the folder it sits in (`<tmp>/repos/acme/notes`), as a git URL's owner is.
 
 const dirs: string[] = []
-afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+afterEach(async () => {
+  for (const dir of dirs.splice(0)) await removeTestFolder(dir)
 })
 
 const git = (cwd: string, ...args: string[]) =>
