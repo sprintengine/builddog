@@ -37,6 +37,7 @@ import { STUDIO_CONVERSATION_CREATE_CAPABILITY, STUDIO_CONVERSATIONS_CAPABILITY 
 import type { StudioEnvironment, StudioGrant, StudioServerIdentity } from './envelope.js'
 import {
   authorizeStudioAccess,
+  studioAccessFor,
   studioGrantPrincipal,
   studioScopeRequires,
   type StudioAccess,
@@ -1190,11 +1191,15 @@ export function studioSpecPermissions(spec: StudioSpec): readonly StudioPermissi
   return [...new Set(needed)]
 }
 
-function studioSpecAccess(table: object, name: string): StudioAccess | undefined {
-  // Own keys only: `constructor` is not a method.
-  if (!Object.hasOwn(table, name)) return undefined
-  const spec = (table as Record<string, StudioSpec>)[name]
-  return { permissions: studioSpecPermissions(spec), ...(spec.owner ? { owner: spec.owner } : {}) }
+function studioAccessTable(specs: Record<string, StudioSpec>): Readonly<Record<string, StudioAccess>> {
+  return Object.freeze(
+    Object.fromEntries(
+      Object.entries(specs).map(([name, spec]) => [
+        name,
+        { permissions: studioSpecPermissions(spec), ...(spec.owner ? { owner: spec.owner } : {}) },
+      ]),
+    ),
+  )
 }
 
 /** A grant as it stands, the method it asks for, and the answer: unknown methods are refused. */
@@ -1202,7 +1207,7 @@ export function authorizeStudioMethod(
   grant: { owner: boolean; scopes: readonly string[] },
   method: string,
 ): StudioAuthorization {
-  return authorizeStudioAccess(studioGrantPrincipal(grant), studioSpecAccess(STUDIO_METHODS, method))
+  return authorizeStudioAccess(studioGrantPrincipal(grant), studioAccessFor(STUDIO_METHOD_ACCESS, method))
 }
 
 /** The same for a topic, on subscribing and again before each frame goes out. */
@@ -1210,7 +1215,7 @@ export function authorizeStudioTopic(
   grant: { owner: boolean; scopes: readonly string[] },
   topic: string,
 ): StudioAuthorization {
-  return authorizeStudioAccess(studioGrantPrincipal(grant), studioSpecAccess(STUDIO_TOPICS, topic))
+  return authorizeStudioAccess(studioGrantPrincipal(grant), studioAccessFor(STUDIO_TOPIC_ACCESS, topic))
 }
 
 /**
@@ -1218,24 +1223,10 @@ export function authorizeStudioTopic(
  * it needs and whether it is an owner's only. A client reads what a grant
  * reaches here (`studioGrantAllows`), never off `grant.owner`.
  */
-export const STUDIO_METHOD_ACCESS = Object.freeze(
-  Object.fromEntries(
-    (Object.keys(STUDIO_METHODS) as StudioMethod[]).map((method) => [
-      method,
-      studioSpecAccess(STUDIO_METHODS, method) as StudioAccess,
-    ]),
-  ),
-) as { readonly [M in StudioMethod]: StudioAccess }
+export const STUDIO_METHOD_ACCESS = studioAccessTable(STUDIO_METHODS) as { readonly [M in StudioMethod]: StudioAccess }
 
 /** The same for each topic. */
-export const STUDIO_TOPIC_ACCESS = Object.freeze(
-  Object.fromEntries(
-    (Object.keys(STUDIO_TOPICS) as StudioTopic[]).map((topic) => [
-      topic,
-      studioSpecAccess(STUDIO_TOPICS, topic) as StudioAccess,
-    ]),
-  ),
-) as { readonly [T in StudioTopic]: StudioAccess }
+export const STUDIO_TOPIC_ACCESS = studioAccessTable(STUDIO_TOPICS) as { readonly [T in StudioTopic]: StudioAccess }
 
 /**
  * Whether a grant as it stands reaches a method: the server's grant check
