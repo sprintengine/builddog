@@ -479,8 +479,7 @@ async function add(args: string[]): Promise<void> {
   console.log('Next: npm install (a part may add dependencies), then npm run check.')
 }
 
-const [command, ...rest] = process.argv.slice(2)
-const authoring = new Set([
+const AUTHORING_COMMANDS: ReadonlySet<string> = new Set([
   'validate',
   'inspect',
   'test',
@@ -494,35 +493,32 @@ const authoring = new Set([
   'update',
   'open',
 ])
-if (command && authoring.has(command)) {
-  import('./cli-commands.js')
-    .then(({ runAuthoringCommand }) => runAuthoringCommand(command, rest))
-    .catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)))
-} else
+
+async function main([command, ...rest]: string[]): Promise<void> {
+  if (command && AUTHORING_COMMANDS.has(command)) {
+    const { runAuthoringCommand } = await import('./cli-commands.js')
+    return runAuthoringCommand(command, rest)
+  }
   switch (command) {
     case 'init':
-      init(rest).catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)))
-      break
+      return init(rest)
     case 'add':
-      add(rest).catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)))
-      break
+      return add(rest)
     case 'keygen':
-      keygen(rest)
-      break
+      return keygen(rest)
     case 'pack':
-      pack(rest)
-      break
+      return pack(rest)
     case 'sign':
-      signCommand(rest)
-      break
+      return signCommand(rest)
     case 'verify':
-      verifyCommand(rest)
-      break
+      return verifyCommand(rest)
     case undefined:
     case '--help':
     case '-h':
-      console.log(USAGE)
-      break
+      return console.log(USAGE)
     default:
       fail(`Unknown command "${command}".\n\n${USAGE}`)
   }
+}
+
+main(process.argv.slice(2)).catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)))

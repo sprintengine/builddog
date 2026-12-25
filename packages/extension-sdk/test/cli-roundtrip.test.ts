@@ -231,6 +231,15 @@ test('pack copies an installable folder, never key material, and the copy still 
   assert.match(inside.stderr, /outside the extension folder/)
 })
 
+test('a mistyped flag is refused in a sentence, with no stack trace', () => {
+  for (const command of ['keygen', 'pack', 'sign', 'verify']) {
+    const run = runCli([command, '--frce'])
+    assert.equal(run.status, 1)
+    assert.match(run.stderr, /^Unknown option '--frce'/, command)
+    assert.doesNotMatch(run.stderr, /\n\s+at /, command)
+  }
+})
+
 test('the plugin bundle commands are gone: skills and MCP servers are contributions in extension.json', () => {
   const run = runCli(['plugin', 'scaffold', 'gone-plugin-fixture'])
   assert.equal(run.status, 1)
