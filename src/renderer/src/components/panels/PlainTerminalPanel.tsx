@@ -376,6 +376,7 @@ function PlainTerminalPanelOnItsMachine({
 
     const onDataDisposable = term.onData((data) => {
       terminalDiagnostics.recordInput(data)
+      outputQueue.noteInput()
       terminals.writeTerminal(sessionId, data)
       terminalDiagnostics.recordInputDispatch(data)
     })

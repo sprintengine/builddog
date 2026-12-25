@@ -10,7 +10,7 @@ const LOW = 10
 const STALL_MS = 40
 
 function harness() {
-  const sent: Array<{ type: string; data: string }> = []
+  const sent: Array<{ type: string; data: string; at?: unknown }> = []
   const viewer: TerminalViewer = { isGone: () => false, deliver: () => undefined }
   const session = {
     sessionId: 'session_flow',
@@ -23,7 +23,9 @@ function harness() {
   const buffer = createTerminalOutputBuffer({
     getSession: (sessionId) => (sessionId === session.sessionId ? session : undefined),
     sendTerminalEvent: (_viewer, event) =>
-      sent.push({ type: event.type, data: event.type === 'data' ? event.data : '' }),
+      sent.push(
+        event.type === 'data' ? { type: 'data', data: event.data, at: event.at } : { type: event.type, data: '' },
+      ),
     recordDataBatch: () => undefined,
     flowControl: {
       highWatermark: HIGH,
@@ -180,4 +182,31 @@ test('trimming a pending batch never starts inside a multi-byte character', () =
   assert.ok(forwarded.includes('Too much output at once'), 'the bound was hit')
   assert.equal(forwarded.includes('�'), false, 'no replacement character after the notice')
   assert.ok(forwarded.endsWith('€€€'))
+})
+
+test('each batch says where it sits in the stream, unless it has a hole or joins two streams', () => {
+  const { sent, session, buffer, emit } = harness()
+  const place = () => sent.at(-1)?.at
+  const first = session.output.generation
+  emit('é1')
+  emit('2')
+  buffer.flush(session.sessionId)
+  assert.deepEqual(place(), { stream: first, from: 0, offset: 4 }, 'counted in bytes')
+  emit('3')
+  buffer.flush(session.sessionId)
+  assert.deepEqual(place(), { stream: first, from: 4, offset: 5 }, 'from where the last one ended')
+
+  emit('x'.repeat(200 * 1024))
+  emit('y'.repeat(200 * 1024))
+  buffer.flush(session.sessionId)
+  assert.equal(place(), undefined, 'its oldest output was dropped')
+
+  emit('the old process')
+  session.output = new TerminalReplayBuffer()
+  emit('the new one')
+  buffer.flush(session.sessionId)
+  assert.equal(place(), undefined, 'a respawn began a new stream inside it')
+  emit('!')
+  buffer.flush(session.sessionId)
+  assert.deepEqual(place(), { stream: session.output.generation, from: 11, offset: 12 })
 })

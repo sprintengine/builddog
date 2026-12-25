@@ -21,6 +21,7 @@ import {
   onTerminalSessionsDelta,
   openTerminal,
   resetTerminalsForTests,
+  setTerminalVisible,
   terminalWritePieces,
   writeTerminal,
 } from './terminals'
@@ -169,22 +170,97 @@ test('a pane keeps its output when the connection comes back and when the client
   await until(() => data === 'one ', 'output before anything happened')
 
   // The server restarts: the connection drops and is made again, and the
-  // pane is shown again fresh on the new one, so it is routed to again.
+  // pane is shown again on the new one, so it is routed to again and sent
+  // what was printed while it was away.
   await window.restart()
+  runtime.emit('term-1', 'två ')
   await until(
-    () => runtime.shown.some((shown) => shown.sessionId === 'term-1' && shown.freshPane && shown.visible),
-    'shown again fresh on the new connection',
+    () => runtime.shown.some((shown) => shown.sessionId === 'term-1' && shown.after?.offset === 4 && shown.visible),
+    'shown again on the new connection, saying where it got to',
   )
-  await until(() => replays >= 1, 'and repainted')
-  runtime.emit('term-1', 'two ')
-  await until(() => data === 'one two ', 'output after the reconnect')
+  runtime.emit('term-1', 'three ')
+  await until(() => data === 'one två three ', 'what it missed, then what came next')
 
   // The window's client closes for good and a new one takes its place.
   const shownBefore = runtime.shown.length
   ;(await windowStudioClient(window.api)).close()
   await until(() => runtime.shown.length > shownBefore, 'shown again by the new client')
-  runtime.emit('term-1', 'three')
-  await until(() => data === 'one two three', 'output on the new client')
+  runtime.emit('term-1', 'four')
+  await until(() => data === 'one två three four', 'output on the new client')
+  assert.equal(replays, 0, 'its screen is never sent again')
+})
+
+/** A pane on 'term-1' that holds 'one ', and how to hand it an event as the Studio would. */
+async function paneHoldingOne() {
+  const runtime = createFakeTerminalRuntime()
+  const window = await windowOver(runtime)
+  const pane = { data: '', replays: [] as string[] }
+  cleanups.push(
+    onTerminalData('term-1', (chunk) => (pane.data += chunk)),
+    onTerminalReplay('term-1', (screen) => pane.replays.push(screen)),
+  )
+  await openTerminal('term-1', 80, 24)
+  runtime.emit('term-1', 'one ')
+  await until(() => pane.data === 'one ', 'the first output')
+  const terminal = runtime.terminals.get('term-1')!
+  const push = (data: string, from: number) =>
+    terminal.viewer!.deliver({
+      type: 'data',
+      data,
+      at: { stream: 'fake', from, offset: from + Buffer.byteLength(data) },
+    })
+  const lastShown = () => runtime.shown.at(-1)
+  return { runtime, window, pane, terminal, push, lastShown }
+}
+
+test('output the pane already holds is not painted twice, and is answered for', async () => {
+  const { pane, terminal, push } = await paneHoldingOne()
+  // A show sent again after a second drop is answered from where the pane was at the first.
+  push('one två ', 0)
+  await until(() => pane.data === 'one två ', 'only what is new')
+  await until(() => terminal.acked === 4, 'the rest is acknowledged, since no pane will parse it')
+  push('two', 5)
+  push('.', 9)
+  await until(() => pane.data.endsWith('.'), 'and the output goes on from there')
+  assert.equal(pane.data, 'one två .')
+})
+
+test('a pane that missed output is painted in full after a reconnect', async () => {
+  const { runtime, window, pane, push, lastShown } = await paneHoldingOne()
+  push('later', 40)
+  await until(() => pane.data === 'one later', 'the output after the hole')
+  push('!', 45)
+  await until(() => pane.data === 'one later!', 'and what follows it')
+  await window.restart()
+  await until(() => pane.replays.length === 1, 'the screen in full')
+  assert.equal(lastShown()?.freshPane, true)
+  assert.equal(lastShown()?.after, undefined)
+
+  // The replay says where the pane is again, so the next one is short.
+  await window.restart()
+  runtime.emit('term-1', 'two')
+  await until(() => pane.data === 'one later!two', 'only what it missed')
+  assert.equal(pane.replays.length, 1)
+})
+
+test('a pane hidden across a reconnect is sent only what it missed when it is shown', async () => {
+  const { runtime, window, pane, lastShown } = await paneHoldingOne()
+  await setTerminalVisible('term-1', false)
+  const client = await windowStudioClient(window.api)
+  await window.restart()
+  await until(() => client.state !== 'open', 'the drop')
+  await until(() => client.state === 'open', 'the reconnect')
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  runtime.emit('term-1', 'two')
+  await setTerminalVisible('term-1', true)
+  await until(() => pane.data === 'one two', 'what it missed')
+  assert.deepEqual(lastShown()?.after, { stream: 'fake', offset: 4 })
+  assert.deepEqual(pane.replays, [])
+
+  // A pane built in its place holds none of it.
+  await setTerminalVisible('term-1', true, { freshPane: true })
+  assert.equal(lastShown()?.after, undefined)
+  await until(() => pane.replays.length === 1, 'painted in full')
 })
 
 test('the sessions stream starts, and the list is read, even when the first connect fails', async () => {

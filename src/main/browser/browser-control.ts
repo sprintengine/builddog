@@ -462,7 +462,14 @@ export function createBrowserControl(manager: BrowserControlManager) {
         if (!dbg.isAttached()) dbg.attach('1.3')
         await dbg.sendCommand('Runtime.enable')
         await dbg.sendCommand('Log.enable')
-        await dbg.sendCommand('Network.enable', { maxPostDataSize: 0 })
+        // Only a request's address and outcome are read, never its body. Left
+        // at its defaults, Chromium keeps the bodies too, in the page's own
+        // process and for as long as the tab is open.
+        await dbg.sendCommand('Network.enable', {
+          maxPostDataSize: 0,
+          maxTotalBufferSize: 0,
+          maxResourceBufferSize: 0,
+        })
         await dbg.sendCommand('Page.enable')
         existing.attached = true
       } catch (error) {

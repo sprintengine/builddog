@@ -1964,9 +1964,9 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         all.resize(sessionId, cols, rows)
         return {}
       }),
-    'terminal.setVisible': ({ sessionId, visible, freshPane }, { context }) =>
+    'terminal.setVisible': ({ sessionId, visible, freshPane, after }, { context }) =>
       terminals.read('terminal.setVisible', (all) => {
-        all.setVisible(sessionId, visible, freshPane === true, caller(context))
+        all.setVisible(sessionId, visible, { freshPane, after }, caller(context))
         return {}
       }),
     'terminal.suspend': ({ sessionId }) =>
