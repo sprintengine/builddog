@@ -658,6 +658,17 @@ test('a long request still going out does not get its line pinged early', async 
   assert.equal(client.state, 'open')
 })
 
+test('a wake’s ping can be given less time than the heartbeat’s', async () => {
+  const { target, client, pings } = await clocked({ heartbeat: { wakeTimeoutMs: 5_000 } })
+  target.silence()
+  client.wake()
+  await turns(() => pings() === 1, 'the wake’s ping')
+  vi.advanceTimersByTime(4_900)
+  assert.equal(target.tickets.length, 1)
+  vi.advanceTimersByTime(100)
+  await turns(() => target.tickets.length === 2, 'the line given up')
+})
+
 test('a server restarted on another port is found again by the next ticket, and its streams resume', async () => {
   const target = window()
   const client = await connected(target)

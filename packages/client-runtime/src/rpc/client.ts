@@ -133,15 +133,18 @@ export type ConnectOptions = {
    * After `intervalMs` with nothing heard from Studio, ask it for a ping; if
    * nothing is heard within `timeoutMs` more, the connection is dropped and
    * made again. A socket a sleeping machine left half-open never closes by
-   * itself; this is how it is found. `false` turns it off. `timeoutMs` is
-   * also how long a wake's ping may go unanswered.
+   * itself; this is how it is found. `false` turns it off.
    *
    * While Studio owes an answer (a request, or a stream just opened) and
    * nothing at all has been heard for 3 s since it was asked, the ping goes
    * out then rather than at the end of `intervalMs`. It has the same
    * `timeoutMs`, so a slow request on a line that works is only pinged.
+   *
+   * `wakeTimeoutMs` is how long a wake's ping may go unanswered; absent, it is
+   * `timeoutMs`. It is for a client whose sockets rarely outlive a sleep, such
+   * as a phone's.
    */
-  heartbeat?: false | { intervalMs?: number; timeoutMs?: number }
+  heartbeat?: false | { intervalMs?: number; timeoutMs?: number; wakeTimeoutMs?: number }
   /**
    * How long a read may go unanswered before it is refused `timeout`, waiting
    * through a reconnect included. A mutation waits for its answer however long
@@ -354,6 +357,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
       : {
           intervalMs: options.heartbeat?.intervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS,
           timeoutMs: options.heartbeat?.timeoutMs ?? DEFAULT_HEARTBEAT_TIMEOUT_MS,
+          wakeTimeoutMs: options.heartbeat?.wakeTimeoutMs,
         }
   const readTimeoutMs = options.readTimeoutMs ?? DEFAULT_READ_TIMEOUT_MS
 
@@ -1097,7 +1101,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
     // Each step has its own deadline: the transport's own (a WebSocket's open
     // timeout) and the hello's.
     connectTimeoutMs: null,
-    pingTimeoutMs: heartbeat?.timeoutMs ?? DEFAULT_HEARTBEAT_TIMEOUT_MS,
+    pingTimeoutMs: heartbeat?.wakeTimeoutMs ?? heartbeat?.timeoutMs ?? DEFAULT_HEARTBEAT_TIMEOUT_MS,
   })
   supervisor.subscribe((connection) => {
     if (state === 'closed') return
