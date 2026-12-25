@@ -9,12 +9,13 @@
 // `/compact` then answers "Not enough messages to compact." on a conversation
 // the transcript shows as hundreds of thousands of tokens long.
 //
-// So before a child resumes a session, its file is read once: a broken link is
+// So before a child resumes a session, its file is read through: a broken link is
 // relinked to the entry written just before it (the turn the lost message
 // answered), with the original kept beside it. The same read finds the saved
 // cost total the CLI restores on resume, so that total is not booked again as
 // the first turn's cost.
 
+import { createReadStream } from 'node:fs'
 import { copyFile, cp, mkdir, readdir, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { copy } from '../../shared/copy'
@@ -104,6 +105,67 @@ async function isFile(path: string): Promise<boolean> {
 
 type Row = { uuid?: unknown; parentUuid?: unknown; type?: unknown; isSidechain?: unknown; totalCostUSD?: unknown }
 
+/** Whether the CLI links this row into the conversation, so that a resume walks through it. */
+function inChain(row: Row): row is Row & { uuid: string } {
+  return (
+    typeof row.uuid === 'string' &&
+    row.isSidechain !== true &&
+    typeof row.type === 'string' &&
+    CHAIN_TYPES.has(row.type)
+  )
+}
+
+function parseRow(line: string): Row | null {
+  if (!line.trim()) return null
+  try {
+    const parsed: unknown = JSON.parse(line)
+    return parsed && typeof parsed === 'object' ? (parsed as Row) : null
+  } catch {
+    return null
+  }
+}
+
+function savedCost(row: Row): number | null {
+  return row.type === 'cost-state' && typeof row.totalCostUSD === 'number' && Number.isFinite(row.totalCostUSD)
+    ? row.totalCostUSD
+    : null
+}
+
+/**
+ * Reads the file a piece at a time, keeping no line of it: almost every chain
+ * is whole, a long chat's file is hundreds of megabytes, and the server that
+ * reads it is serving every other chat meanwhile.
+ */
+async function readChain(path: string): Promise<{ broken: boolean; savedCostUsd: number | null }> {
+  const uuids = new Set<string>()
+  // Parents named before a line of their own: gone, unless one comes later.
+  const awaited = new Set<string>()
+  let chainStarted = false
+  let savedCostUsd: number | null = null
+  const read = (line: string): void => {
+    const row = parseRow(line)
+    if (!row) return
+    if (typeof row.uuid === 'string') uuids.add(row.uuid)
+    savedCostUsd = savedCost(row) ?? savedCostUsd
+    if (!inChain(row)) return
+    if (chainStarted && typeof row.parentUuid === 'string' && !uuids.has(row.parentUuid)) awaited.add(row.parentUuid)
+    chainStarted = true
+  }
+  let unfinished: string[] = []
+  for await (const chunk of createReadStream(path, 'utf8') as AsyncIterable<string>) {
+    const lines = chunk.split('\n')
+    const rest = lines.pop() ?? ''
+    if (lines.length > 0) {
+      lines[0] = unfinished.join('') + lines[0]
+      unfinished = []
+      lines.forEach(read)
+    }
+    unfinished.push(rest)
+  }
+  read(unfinished.join(''))
+  return { broken: [...awaited].some((parent) => !uuids.has(parent)), savedCostUsd }
+}
+
 /**
  * Reads the session's file, relinks any entry whose parent is missing, and
  * returns the saved cost total. Never throws: a file it cannot read is the
@@ -119,29 +181,15 @@ export async function ensureResumableTranscript(
     const path = await findTranscript(configDir, cwd, sessionId)
     if (!path) return { kind: 'missing' }
     if ((await stat(path)).size > MAX_TRANSCRIPT_BYTES) return { kind: 'unreadable' }
-    const text = await readFile(path, 'utf8')
-    const lines = text.split('\n')
-    const rows: Array<Row | null> = lines.map((line) => {
-      if (!line.trim()) return null
-      try {
-        const parsed: unknown = JSON.parse(line)
-        return parsed && typeof parsed === 'object' ? (parsed as Row) : null
-      } catch {
-        return null
-      }
-    })
-    const uuids = new Set<string>()
-    let savedCostUsd: number | null = null
-    for (const row of rows) {
-      if (typeof row?.uuid === 'string') uuids.add(row.uuid)
-      if (row?.type === 'cost-state' && typeof row.totalCostUSD === 'number' && Number.isFinite(row.totalCostUSD))
-        savedCostUsd = row.totalCostUSD
-    }
+    const { broken, savedCostUsd } = await readChain(path)
+    if (!broken) return { kind: 'ok', savedCostUsd }
+    const lines = (await readFile(path, 'utf8')).split('\n')
+    const rows = lines.map(parseRow)
+    const uuids = new Set<unknown>(rows.map((row) => row?.uuid))
     let previous: string | null = null
     let links = 0
     rows.forEach((row, index) => {
-      if (!row || typeof row.uuid !== 'string' || row.isSidechain === true) return
-      if (typeof row.type !== 'string' || !CHAIN_TYPES.has(row.type)) return
+      if (!row || !inChain(row)) return
       if (typeof row.parentUuid === 'string' && !uuids.has(row.parentUuid) && previous) {
         row.parentUuid = previous
         lines[index] = JSON.stringify(row)
