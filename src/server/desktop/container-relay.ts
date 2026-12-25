@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { Duplex } from 'node:stream'
 
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
@@ -7,6 +8,7 @@ import type { TailnetContainerRelay } from '../../main/automation/tailnet/tailne
 import type { ChatContainerEntry } from '../../shared/containers'
 import { copy } from '../../shared/copy'
 import { errorMessage } from '../../shared/errors'
+import type { WslEnvironmentManager } from '../wsl/wsl-environment-manager'
 
 // How this desktop carries a paired device to a server that it holds: a chat
 // container or a container made by hand that it made, or one of its WSL
@@ -35,7 +37,9 @@ import { errorMessage } from '../../shared/errors'
 // is a container made again, or another server, and is refused. It mints the
 // device's ticket on this desktop's owner connection, so the device's
 // connection ends with that connection. While a carried socket is open, a
-// chat container counts as used, as a window that has the chat open does.
+// chat container counts as used, as a window that has the chat open does, and
+// a WSL distribution's server is held, so that neither is stopped for being
+// idle under the device. An SSH machine's server is never stopped for that.
 
 /** A WSL distribution or an SSH machine of this desktop's, never a container. */
 export type CarriedMachine = { kind: 'wsl'; distro: string } | { kind: 'ssh'; machine: string }
@@ -75,6 +79,42 @@ export function containerNamed(
 
 /** A machine's server as it runs now: this desktop's owner client of it, and a way to its window listener. */
 export type CarriedServer = { owner: StudioClient; open(): Promise<Duplex> }
+
+/**
+ * A distribution's server as a device is carried to it, or null while it does
+ * not run. It is held while a carried socket is open, because the device talks
+ * to that server and this desktop does not see it do so. The hold is taken
+ * only while the server runs: taking one starts a stopped server, and nothing
+ * is started from afar.
+ */
+export function carriedDistribution(
+  manager: Pick<WslEnvironmentManager, 'current' | 'hold' | 'release'>,
+  distro: string,
+): CarriedServer | null {
+  // The raw owner connection, whose welcome names the distribution's own server.
+  const connection = manager.current(distro)
+  if (!connection || connection.owner.state === 'closed') return null
+  return {
+    owner: connection.owner,
+    async open() {
+      const now = manager.current(distro)
+      if (!now) throw new Error(copy.server.desktop.containerRelay.notRunning)
+      const key = `device:${randomUUID()}`
+      manager.hold(distro, key)
+      const release = (): void => manager.release(distro, key)
+      try {
+        const stream = await now.open('ws')
+        // Every end of a stream comes to `close`, and one that has closed already will not say so again.
+        if (stream.destroyed) release()
+        else stream.once('close', release)
+        return stream
+      } catch (error) {
+        release()
+        throw error
+      }
+    },
+  }
+}
 
 export type ContainerRelayDeps = {
   /** This desktop's container whose server has this id, chat's own or made by hand; null for any other id. */
@@ -184,7 +224,8 @@ export function createContainerRelay(deps: ContainerRelayDeps): TailnetContainer
     async open(environmentId) {
       const carried = await carriedOf(environmentId)
       if (!carried) throw new Error(words.notCarriedHere)
-      // A distribution or an SSH machine is opened only while its server runs, and its use is not told.
+      // A distribution or an SSH machine is opened only while its server runs.
+      // A distribution's server is held by its own stream (`carriedDistribution`).
       if (carried.kind === 'machine') {
         const server = await runningOf(carried.machine)
         if (!server) throw new Error(words.notRunning)

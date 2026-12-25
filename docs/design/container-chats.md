@@ -797,7 +797,8 @@ door to its window listener's `/device` path
 the headers there; the device names nothing but the id. Main opens that front
 door for a container that the desktop made, and for a saved SSH machine only
 while it is connected. The socket counts against the device's 32 sockets,
-keeps a chat container from resting while it is open, and closes when the
+keeps a chat container from resting and a WSL distribution's server from
+stopping for being idle while it is open, and closes when the
 device is removed or its grant changes (becoming the owner's own or no longer
 being it included), or when the desktop's owner connection to that server
 ends. The long-lived agents' container is carried only for the owner's own

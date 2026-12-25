@@ -47,6 +47,7 @@ import { followRelayedAgentState } from './agent-state-relay'
 import { createWslLaunchTokens } from './wsl-launch-tokens'
 import { terminalHostOf } from './wsl-terminal-host-client'
 import { createWslEnvironmentAccess } from './wsl-environment-access'
+import { carriedDistribution } from '../desktop/container-relay'
 import { setMachinePolicyForTests } from '../policy/machine-policy'
 import { policyFingerprint } from '../policy/policy-source'
 import type { ManagedPolicy } from '../../shared/policy/policy-schema'
@@ -839,6 +840,21 @@ test("a WSL terminal holds its server: its agent's reports reach this PC through
   )
   // Let go: idle again, and stopped.
   wsl.release('Ubuntu', 'sid-1')
+  await waitFor(() => wsl.status('Ubuntu').state === 'stopped', 10_000)
+}, 60_000)
+
+test('a server that a paired device is connected to is not stopped for being idle until the device leaves', async () => {
+  const home = fakeHome('idle-device')
+  const { manager: wsl } = manager({ homes: { Ubuntu: home }, idleMs: 500 })
+  assert.equal(carriedDistribution(wsl, 'Ubuntu'), null, 'a stopped server is not started for a device')
+  await wsl.connect('Ubuntu')
+  const stream = await carriedDistribution(wsl, 'Ubuntu')!.open()
+  stream.on('error', () => undefined)
+  // Well past the idle bound: still running while the device's socket is open.
+  await new Promise((resolve) => setTimeout(resolve, 2_000))
+  assert.equal(stream.destroyed, false)
+  assert.equal(wsl.status('Ubuntu').state, 'ready')
+  stream.destroy()
   await waitFor(() => wsl.status('Ubuntu').state === 'stopped', 10_000)
 }, 60_000)
 
