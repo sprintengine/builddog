@@ -10,39 +10,21 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 
+import { activateOf, collectConsole, finish } from './check-child.js'
 import { installTypeScriptHooks, placeInFolder } from './source-hooks.js'
 import { ownSdkPackages } from './own-sdk.js'
 import { createFakeMainHost, type FakeExtensionManifest } from './testing.js'
 
 const [root = '', main = '', manifestPath = ''] = process.argv.slice(2)
 
-function finish(answer: Record<string, unknown>): void {
-  // Exit once the line is written: a pipe takes stdout asynchronously, and
-  // exiting at once would cut an answer longer than the pipe's buffer.
-  process.stdout.write(`${JSON.stringify(answer)}\n`, () => process.exit(0))
-}
-
 async function run(): Promise<void> {
   installTypeScriptHooks(root, { fallbackPackages: ownSdkPackages() })
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as FakeExtensionManifest
   const fake = createFakeMainHost({ manifest, moduleRoot: root })
-  const logs: string[] = []
-  for (const level of ['log', 'warn', 'error'] as const) {
-    console[level] = (...args: unknown[]) => {
-      logs.push(args.map((arg) => (typeof arg === 'string' ? arg : JSON.stringify(arg))).join(' '))
-    }
-  }
+  const logs = collectConsole()
   try {
     const entry = createRequire(resolve(root, main))(resolve(root, main)) as Record<string, unknown>
-    const activate =
-      typeof entry.activate === 'function'
-        ? entry.activate
-        : typeof entry.default === 'function'
-          ? entry.default
-          : (entry.default as { activate?: unknown } | undefined)?.activate
-    if (typeof activate !== 'function')
-      throw new Error(`${main} must export activate(studio), as a named export or its default.`)
-    await (activate as (host: unknown) => unknown)(fake.host)
+    await activateOf(entry, main)(fake.host)
     // Registrations a worker makes while it starts settle on the next turns.
     await new Promise((settle) => setTimeout(settle, 50))
     finish({

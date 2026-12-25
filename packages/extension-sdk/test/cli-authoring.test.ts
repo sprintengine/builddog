@@ -189,6 +189,21 @@ test('check activates the worker and builds each surface; a worker that throws f
   assert.match(throwing.answer.error?.message ?? '', /src\/greet\.ts:2:7 boom/u)
 })
 
+test('check passes a worker that logs what JSON cannot hold, and prints it readably', () => {
+  const answer = run([
+    'check',
+    extension('cli-logs', {
+      ...GOOD,
+      'src/main.ts':
+        "export default function activate(studio: any): void {\n  console.log(studio.getModuleDataDir())\n  const server: any = { port: 1 }\n  server.self = server\n  console.log('listening', server)\n  console.error(new Error('went wrong'))\n}\n",
+    }),
+  ])
+  assert.equal(answer.status, 0, JSON.stringify(answer.answer))
+  const { logs } = answer.answer.result?.worker as { logs: string[] }
+  assert.match(logs[1]!, /^listening .*port: 1.*\[Circular/u)
+  assert.match(logs[2]!, /went wrong/u)
+})
+
 const SURFACE_WORKER = `import { action, bind, Button, definePanel, Heading, Stack, Text } from '@builddog/extension-sdk/surfaces'
 const counter = definePanel({
   id: 'counter',
