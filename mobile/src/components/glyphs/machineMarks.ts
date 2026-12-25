@@ -12,6 +12,7 @@
 // `MachineGlyph` renders from.
 
 import type { ThemeColors } from "../../theme/tokens";
+import { isRecord } from "../../../../src/shared/records";
 
 /**
  * The kinds a machine is drawn as, in the desktop's order. Phones and tablets
@@ -128,9 +129,8 @@ export function readMachineColour(value: unknown): MachineColour {
  * all: a desktop that sent one meant the machine to wear a mark.
  */
 export function readMachineMark(value: unknown): MachineMark | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const raw = value as Record<string, unknown>;
-  return { kind: readMachineKind(raw.kind), colour: readMachineColour(raw.color) };
+  if (!isRecord(value)) return null;
+  return { kind: readMachineKind(value.kind), colour: readMachineColour(value.color) };
 }
 
 /** The theme ink a mark's colour resolves to. */

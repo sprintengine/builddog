@@ -16,6 +16,7 @@ import {
   type VersionControlRepository,
 } from "../../../packages/studio-protocol/src/public";
 import { copy } from "../../../src/shared/copy";
+import { isRecord } from "../../../src/shared/records";
 import { readCliRuntimes, type CliRuntime } from "../features/conversations/launchLogic";
 import { readPhoneMcpServers } from "../features/conversations/chatMcpLogic";
 import type { ChatMcpServer } from "../../../packages/conversation-timeline/src/public";
@@ -505,9 +506,5 @@ export function oneHuePerProject<W extends Pick<DesktopWorkspace, "projectKey" |
  */
 export function readSettledAt(value: unknown): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 

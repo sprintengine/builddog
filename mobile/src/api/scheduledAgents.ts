@@ -10,6 +10,7 @@ import { askDesktop, type DesktopStudioOptions } from "./desktopStudio";
 import { pairingMay } from "./pairingGrant";
 import type { ApiResult } from "./types";
 import { copy } from "../../../src/shared/copy";
+import { isRecord } from "../../../src/shared/records";
 
 // A desktop's scheduled agents, from the phone: the desktop's `schedules.*`
 // on its Studio protocol (desktopStudio.ts), answered by the same service its
@@ -240,8 +241,4 @@ function instantOf(value: unknown): number | null {
   if (typeof value !== "string" || !value) return null;
   const at = Date.parse(value);
   return Number.isFinite(at) ? at : null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

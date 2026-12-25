@@ -9,6 +9,7 @@
 // (`desktopStudio.ts`, `chatOffers.ts`).
 
 import { copy } from "../../../src/shared/copy";
+import { isRecord } from "../../../src/shared/records";
 
 /** What a gateway declared, as stored on the session. Absent means a Studio that declared nothing. */
 export interface TailnetTransportDeclaration {
@@ -17,8 +18,7 @@ export interface TailnetTransportDeclaration {
 
 /** Reads the declaration out of any gateway answer that may carry one: pair, identity, health. */
 export function readTransportDeclaration(body: unknown): TailnetTransportDeclaration {
-  if (!body || typeof body !== "object" || Array.isArray(body)) return { transportVersion: null };
-  const version = (body as Record<string, unknown>).transportVersion;
+  const version = isRecord(body) ? body.transportVersion : null;
   return {
     transportVersion: typeof version === "number" && Number.isInteger(version) && version >= 0 ? version : null,
   };
@@ -119,10 +119,8 @@ export const PEER_MISMATCH_SENTENCE =
   copy.phone.api.tailnetTransport.theDesktopPairedThisPhone;
 
 export function readPeerRefusal(status: number, body: unknown): TailnetPeerRefusal | null {
-  if (status !== 401 || !body || typeof body !== "object" || Array.isArray(body)) return null;
-  const error = (body as Record<string, unknown>).error;
-  if (!error || typeof error !== "object" || Array.isArray(error)) return null;
-  const code = (error as Record<string, unknown>).code;
+  if (status !== 401 || !isRecord(body) || !isRecord(body.error)) return null;
+  const { code } = body.error;
   if (code === "peer_unverified") return { code, message: PEER_UNVERIFIED_SENTENCE };
   if (code === "peer_mismatch") return { code, message: PEER_MISMATCH_SENTENCE };
   return null;

@@ -11,6 +11,7 @@ import {
 import { readFollowUpBehavior, type FollowUpBehavior } from "../features/conversations/followUp";
 import type { ThemePreference } from "../theme/ThemeProvider";
 import { copy } from "../../../src/shared/copy";
+import { isRecord } from "../../../src/shared/records";
 
 export interface SessionStorageAdapter {
   isAvailable(): Promise<boolean>;
@@ -333,9 +334,9 @@ export function readStoredChatsOpened(value: string | null): Record<string, numb
   if (!value) return {};
   try {
     const parsed = JSON.parse(value) as unknown;
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+    if (!isRecord(parsed)) return {};
     const out: Record<string, number> = {};
-    for (const [key, at] of Object.entries(parsed as Record<string, unknown>)) {
+    for (const [key, at] of Object.entries(parsed)) {
       if (key && typeof at === "number" && Number.isFinite(at) && at > 0) out[key] = at;
     }
     return out;
@@ -465,7 +466,7 @@ export function upsertSessionIntoList(sessions: MobileSession[], session: Mobile
 export function readStoredSessionList(value: string): StoredSessionList {
   try {
     const parsed = JSON.parse(value) as unknown;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    if (!isRecord(parsed)) {
       return emptySessionList;
     }
     const list = parsed as Partial<StoredSessionList>;
@@ -532,18 +533,16 @@ function isStringArray(value: unknown): value is string[] {
 }
 
 function isStoredMachineMark(value: unknown): boolean {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const mark = value as Record<string, unknown>;
-  return typeof mark.kind === "string" && typeof mark.color === "string";
+  return isRecord(value) && typeof value.kind === "string" && typeof value.color === "string";
 }
 
 /** A stored v3 pairing, validated field by field; anything malformed is dropped rather than misread. */
 export function isStoredSession(value: unknown): value is MobileSession {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
+  if (!isRecord(value)) {
     return false;
   }
 
-  const session = value as Partial<MobileSession>;
+  const session: Partial<MobileSession> = value;
   return (
     typeof session.deviceId === "string" &&
     typeof session.desktopName === "string" &&
