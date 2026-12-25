@@ -12,7 +12,7 @@ import type { TerminalViewer } from './terminal-viewer'
 // screen, its output is what a test emits, and it streams to one viewer the
 // way the real runtime does (`src/main/terminal-runtime.ts`): an open or a
 // show adopts a viewer when the routed one has gone, and is answered with a
-// replay of the screen.
+// replay of the screen, or with what followed the position it says it holds.
 
 export type FakeTerminal = {
   snapshot: TerminalSessionSnapshot
@@ -25,7 +25,13 @@ export type FakeTerminal = {
 export type FakeTerminalRuntime = StudioTerminalRuntime & {
   terminals: Map<string, FakeTerminal>
   /** Every show or hide, with who asked and whether it was fresh. */
-  shown: Array<{ sessionId: string; visible: boolean; freshPane: boolean; viewer: TerminalViewer | undefined }>
+  shown: Array<{
+    sessionId: string
+    visible: boolean
+    freshPane: boolean
+    after?: TerminalVisibilityOptions['after']
+    viewer: TerminalViewer | undefined
+  }>
   /** A start waits this long before it answers: a folder's hold being waited on. */
   spawnDelayMs: number
   undelivered: TerminalPromptUndelivered[]
@@ -69,12 +75,18 @@ export function createFakeTerminalRuntime(): FakeTerminalRuntime {
   const deliver = (terminal: FakeTerminal, event: Parameters<TerminalViewer['deliver']>[0]) => {
     if (terminal.viewer && !terminal.viewer.isGone()) terminal.viewer.deliver(event)
   }
+  const replayTo = (terminal: FakeTerminal) =>
+    deliver(terminal, {
+      type: 'replay',
+      data: terminal.screen,
+      at: { stream: 'fake', offset: Buffer.byteLength(terminal.screen) },
+    })
   const start = async (viewer: TerminalViewer, params: TerminalOpenParams) => {
     if (runtime.spawnDelayMs) await new Promise((resolve) => setTimeout(resolve, runtime.spawnDelayMs))
     const known = runtime.terminals.get(params.sessionId)
     if (known) {
       known.viewer = viewer
-      deliver(known, { type: 'replay', data: known.screen })
+      replayTo(known)
       return { ok: true as const, sessionId: params.sessionId }
     }
     runtime.terminals.set(params.sessionId, {
@@ -107,13 +119,23 @@ export function createFakeTerminalRuntime(): FakeTerminalRuntime {
     }),
     listTerminals: () => [...runtime.terminals.values()].map((terminal) => terminal.snapshot),
     setTerminalVisible(sessionId, visible, viewer, options?: TerminalVisibilityOptions) {
-      runtime.shown.push({ sessionId, visible, freshPane: options?.freshPane === true, viewer })
+      runtime.shown.push({ sessionId, visible, freshPane: options?.freshPane === true, after: options?.after, viewer })
       const terminal = runtime.terminals.get(sessionId)
       if (!terminal || !visible || !viewer) return
       const adopted = terminal.viewer !== viewer && (terminal.viewer?.isGone() ?? true)
       if (adopted) terminal.viewer = viewer
-      if (terminal.viewer === viewer && (adopted || options?.freshPane))
-        deliver(terminal, { type: 'replay', data: terminal.screen })
+      if (terminal.viewer !== viewer) return
+      const after = options?.after
+      if (after?.stream === 'fake') {
+        const bytes = Buffer.from(terminal.screen)
+        const data = bytes.subarray(after.offset).toString()
+        if (data)
+          deliver(terminal, {
+            type: 'data',
+            data,
+            at: { stream: 'fake', from: after.offset, offset: bytes.length },
+          })
+      } else if (adopted || options?.freshPane || after) replayTo(terminal)
     },
     suspendTerminal: () => undefined,
     killTerminal(sessionId) {
@@ -142,8 +164,13 @@ export function createFakeTerminalRuntime(): FakeTerminalRuntime {
     emit(sessionId, data) {
       const terminal = runtime.terminals.get(sessionId)
       if (!terminal) return
+      const from = Buffer.byteLength(terminal.screen)
       terminal.screen += data
-      deliver(terminal, { type: 'data', data })
+      deliver(terminal, {
+        type: 'data',
+        data,
+        at: { stream: 'fake', from, offset: from + Buffer.byteLength(data) },
+      })
     },
     delta: (delta) => deltaListeners.forEach((listener) => listener(delta)),
     promptUndelivered: () => promptListeners.forEach((listener) => listener()),

@@ -7,6 +7,7 @@ import { createElectronPlatform } from './platform/electron-platform'
 import { prepareDataFolderAtStart, refuseStartOverDataFolder } from './data-folder-set-aside'
 import { attachStartupTimeline } from './startup-timeline'
 import { avoidHyprlandColorManagerCrash } from './hyprland-color-manager'
+import { outliveGpuCrashes } from './gpu-crash-limit'
 import { clearStaleGpuCaches } from './gpu-cache'
 import { ensureGuiLocale } from './gui-locale'
 import { REMOVE_INTEGRATIONS_FLAG } from '../shared/integration-removal'
@@ -106,6 +107,7 @@ if (!claimAppInstance(app)) {
 function startApp(): void {
   // Chromium features are fixed once the app is ready.
   avoidHyprlandColorManagerCrash(app)
+  outliveGpuCrashes(app)
   // Chromium opens its GPU caches on the first event-loop turn, before `ready`.
   clearStaleGpuCaches(app.getPath('userData'), process.versions.electron)
   // Before the app is imported, so every terminal and agent it spawns inherits it.

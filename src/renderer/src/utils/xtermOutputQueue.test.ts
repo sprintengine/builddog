@@ -722,3 +722,48 @@ test('output drains without an animation frame when frames stop coming', () => {
     globalThis.clearTimeout = realClearTimeout
   }
 })
+
+test('the echo of a keystroke is parsed at once; anything else waits for a frame, and nothing is overtaken', () => {
+  const realWindow = globalThis.window
+  const frames: Array<() => void> = []
+  globalThis.window = {
+    requestAnimationFrame: (callback: () => void) => frames.push(callback),
+  } as unknown as Window & typeof globalThis
+  const nextFrame = () => {
+    for (const frame of frames.splice(0)) frame()
+  }
+  try {
+    const writes: string[] = []
+    let parsed: (() => void) | undefined
+    const term = {
+      write: (data: string, callback: () => void) => {
+        writes.push(data)
+        parsed = callback
+      },
+    } as unknown as Terminal
+    const queue = createXtermOutputQueue(term, { recordWrite: () => {} })
+    queue.enqueue('build output')
+    assert.deepEqual(writes, [], 'nobody typed')
+    queue.noteInput()
+    queue.enqueue('a')
+    assert.deepEqual(writes, [], 'output is waiting, so the echo waits behind it')
+    nextFrame()
+    parsed!()
+    parsed!()
+    assert.deepEqual(writes.splice(0), ['build output', 'a'])
+
+    queue.enqueue('b')
+    assert.deepEqual(writes, ['b'], 'no frame needed')
+    queue.enqueue('c')
+    assert.deepEqual(writes, ['b'], 'one write at a time')
+    parsed!()
+    parsed!()
+    assert.deepEqual(writes.splice(0), ['b', 'c'])
+
+    queue.enqueue('x'.repeat(5_000))
+    assert.deepEqual(writes, [], 'a flood is not an echo')
+    queue.dispose()
+  } finally {
+    globalThis.window = realWindow
+  }
+})

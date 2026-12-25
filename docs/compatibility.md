@@ -1117,7 +1117,10 @@ from the list saved when it paired, so a scope added later reaches it at once.
 `terminal.suspend`, `terminal.close`, `terminal.setReapExempt`, and the
 owner-only `terminal.takeUndeliveredPrompts` and `terminal.configure`; and the
 streams `terminal.output` (one session's `replay`, `data`, `exit` and `error`,
-for the pane that opened or showed it), `terminal.sessions` (deltas; ask
+for the pane that opened or showed it; `replay` and `data` say `at` which place
+in the session's output they reach, and a pane shown again on a new connection
+sends the last one as `after` in `terminal.setVisible`, so it is sent only what
+it missed), `terminal.sessions` (deltas; ask
 `terminal.list` after subscribing) and the owner-only
 `terminal.promptUndelivered`. Every one is an owner's: the app's own windows, an
 owner's browser tab and the owner's credential reach them, and no paired device

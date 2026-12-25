@@ -19,6 +19,11 @@ const TERMINAL_WRITE_FRAME_BUDGET_MS = 8
 // How long a scheduled drain waits for an animation frame before draining
 // without one (see `scheduleDrain`).
 const DRAIN_WITHOUT_FRAME_MS = 250
+// What counts as a keystroke's echo: output this small, this soon after the
+// person typed. The server sends the same output on without batching it
+// (terminal-output-buffer.ts in main).
+const ECHO_WINDOW_MS = 250
+const ECHO_MAX_CHARS = 4096
 // RIS: full terminal reset, as an escape sequence so it is parsed in order
 // with the replay it precedes.
 const FULL_RESET = '\x1bc'
@@ -117,6 +122,7 @@ export function createXtermOutputQueue(term: Terminal, { recordWrite, onConsumed
   let writing = false
   let disposed = false
   let queuedChars = 0
+  let typedAt = Number.NEGATIVE_INFINITY
   // Live output enqueued and not yet reported as consumed. A counter rather
   // than a mark per chunk: chunks are split and trimmed on their way through,
   // and what main needs is the amount, which the counter keeps exact while
@@ -341,8 +347,21 @@ export function createXtermOutputQueue(term: Terminal, { recordWrite, onConsumed
         unreported += data.length
       }
       trimQueue()
+      // An echo is parsed now. xterm paints on the frame after it has parsed,
+      // so one that waited for a frame here would be seen a frame late. It is
+      // never put ahead of anything: with output waiting, or a write under way,
+      // it takes its turn.
+      const waiting = queue.length > 1 || scheduled || writing
+      if (!waiting && data.length <= ECHO_MAX_CHARS && performance.now() - typedAt <= ECHO_WINDOW_MS) {
+        drain()
+        return
+      }
       // A no-op while paused; the resume handler is what restarts the drain.
       scheduleDrain()
+    },
+    /** The person typed into the pane: what comes back next is likely the echo. */
+    noteInput: () => {
+      typedAt = performance.now()
     },
     clear: () => {
       // Drop everything queued-but-not-yet-written without tearing the queue

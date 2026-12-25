@@ -5197,6 +5197,7 @@ export const en = {
       unableToCheckForUpdates: 'Couldn’t check for updates.',
       updateDownloadsAreOnlyAvailable: 'Update downloads are only available in packaged builds.',
       unableToDownloadUpdate: 'Couldn’t download the update.',
+      updateServerStoppedAnswering: 'The update server stopped answering. Check your connection and try again.',
       couldNotTellWhereBuildDog: 'BuildDog couldn’t find its own install folder, so the update wasn’t installed.',
       theDownloadedUpdateCouldNot: 'The downloaded update is missing. Check for updates to download it again.',
       windowsDidNotGetAdministrator: (fromVersion: unknown) =>

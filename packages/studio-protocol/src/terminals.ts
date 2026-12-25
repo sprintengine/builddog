@@ -353,12 +353,21 @@ export type TerminalPromptUndelivered = {
 // One process row from Electron's app.getAppMetrics() plus throttled child
 
 /**
+ * A place in a session's output: which stream (a session that is started again
+ * under the same id begins a new one) and how many of its bytes come before.
+ */
+export type TerminalStreamPosition = { stream: string; offset: number }
+
+/**
  * How a pane reports its visibility. `freshPane` says the xterm was just built
  * and holds nothing, so the Studio must paint it in full when it is shown
- * rather than send only what an earlier pane in its place missed.
+ * rather than send only what an earlier pane in its place missed. `after` says
+ * the opposite, on a new connection: the pane still holds everything up to
+ * there, so it is sent only what follows, when the Studio still has all of it.
  */
 export type TerminalVisibilityOptions = {
   freshPane?: boolean
+  after?: TerminalStreamPosition
 }
 
 export type TerminalSpawnResult =
@@ -392,10 +401,15 @@ export type TerminalOpenParams = TerminalSpawnMetadata & {
  * subscriber opens or shows the terminal (`replay`, which replaces whatever
  * it painted); what the process printed since (`data`); that it exited; or
  * why it could not start.
+ *
+ * `at` says where the text sits in the session's stream, for `after` on a
+ * later connection: a replay brings the pane up to a position, and data covers
+ * the bytes `from` one offset up to another. Data without it has a hole or
+ * joins two streams, and a pane sent it can no longer say what it holds.
  */
 export type TerminalOutputEvent =
-  | { type: 'replay'; data: string }
-  | { type: 'data'; data: string }
+  | { type: 'replay'; data: string; at?: TerminalStreamPosition }
+  | { type: 'data'; data: string; at?: TerminalStreamPosition & { from: number } }
   | { type: 'exit'; exitCode: number }
   | { type: 'error'; message: string }
 
@@ -465,10 +479,12 @@ export type StudioTerminalsMethodMap = {
   /**
    * The pane is shown or hidden. Shown, the caller's subscription becomes the
    * one the output goes to; `freshPane` says it painted nothing yet, so it is
-   * sent a full replay.
+   * sent a full replay; `after` says what it still holds from an earlier
+   * connection, so it is sent what follows as `data`, or a full replay when
+   * that is not all kept any more.
    */
   'terminal.setVisible': {
-    params: SessionId & { visible: boolean; freshPane?: boolean }
+    params: SessionId & { visible: boolean; freshPane?: boolean; after?: TerminalStreamPosition }
     result: Record<string, never>
   }
   /** End the process to free its memory and keep the screen; the next `terminal.resume` starts it again. */
@@ -495,7 +511,7 @@ export type StudioTerminalsTopicMap = {
    * One session's output, for the pane that shows it. Subscribing does not
    * take the output over: `terminal.open` or `terminal.setVisible` does, and
    * is answered with a `replay` here. Nothing is replayed on (re)subscribing;
-   * a client opens the terminal again after a reconnect, as after a reload.
+   * a client opens or shows the terminal again after a reconnect.
    */
   'terminal.output': { params: SessionId; payload: TerminalOutputEvent; stream: 'push' }
   /** What changed among the sessions. Call `terminal.list` after (re)subscribing. */
@@ -677,7 +693,14 @@ export const STUDIO_TERMINALS_METHODS: StudioMethodTable<StudioTerminalsMethodMa
       if (typeof value.visible !== 'boolean') return refuse('"visible" is true or false.')
       if (value.freshPane !== undefined && typeof value.freshPane !== 'boolean')
         return refuse('"freshPane" is true or false.')
-      return studioParams({ visible: value.visible, ...(value.freshPane === true ? { freshPane: true } : {}) })
+      const after = value.after as Partial<TerminalStreamPosition> | null | undefined
+      if (after !== undefined && !(id(after?.stream) && count(after?.offset, Number.MAX_SAFE_INTEGER)))
+        return refuse('"after" is a stream and an offset in it.')
+      return studioParams({
+        visible: value.visible,
+        ...(value.freshPane === true ? { freshPane: true } : {}),
+        ...(after ? { after: { stream: after.stream!, offset: after.offset! } } : {}),
+      })
     }),
   },
   'terminal.suspend': { ...owners, params: parseSessionId },

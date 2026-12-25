@@ -86,6 +86,14 @@ export type RecentSetups = { rows: ReadonlyArray<RecentSetupRow>; onSelect: (key
 // One rendered list entry: a model row under the key its star is stored as.
 type VisibleEntry = { row: ModelRow; key: string }
 
+type ModelRowActions = {
+  highlight: (entryKey: string) => void
+  toggleStar: (entryKey: string) => void
+  /** ArrowLeft on the star hands focus back to the field that owns it. */
+  leaveStar: () => void
+  choose: (row: ModelRow, entryKey: string) => void
+}
+
 type ModelRow = {
   key: string
   cli: AgentCli
@@ -326,12 +334,13 @@ export function CliModelPopoverSurface({
     row,
     key: modelFavouriteKey(row.cli, row.model),
   })
+  const recentEntries = React.useMemo(() => (recents?.rows ?? []).map(recentEntry), [recents?.rows])
   const visible: VisibleEntry[] = searching
     ? rows.filter((row) => rowMatchesQuery(row, query)).map(composeEntry)
     : activeFilter === FAVOURITES_FILTER
       ? starredEntries
       : activeFilter === RECENT_FILTER
-        ? (recents?.rows ?? []).map(recentEntry)
+        ? recentEntries
         : rows.filter((row) => row.cli === activeFilter).map(composeEntry)
 
   // The id tells apart two rows that would otherwise read the same. Beside a
@@ -409,6 +418,18 @@ export function CliModelPopoverSurface({
     }
     onSelectModel(row.cli, row.model)
   }
+
+  // What a row can ask for, as one object that never changes: the rows are
+  // memoised, and a callback made per render would have every model drawn again
+  // on each arrow key. Each call reaches the latest render's own functions.
+  const latestChoose = React.useRef(choose)
+  latestChoose.current = choose
+  const [rowActions] = React.useState<ModelRowActions>(() => ({
+    highlight: setActiveKey,
+    toggleStar: toggleModelFavourite,
+    leaveStar: () => searchRef.current?.focus(),
+    choose: (row, entryKey) => latestChoose.current({ row, key: entryKey }),
+  }))
 
   // ⌘1–⌘9 pin to the first nine rows of the CURRENT filter, so the chord a row
   // advertises is the row it selects. Bound on the whole surface, because the
@@ -653,14 +674,12 @@ export function CliModelPopoverSurface({
                 active={activeIndex === index}
                 chord={index < QUICK_SELECT_LIMIT ? index + 1 : undefined}
                 chordModifier={chordModifier}
-                chordShown={chordsShown}
+                chordShown={chordsShown && index < QUICK_SELECT_LIMIT}
                 showId={repeatedNames.has(entry.row.name)}
                 showProvider={searching || activeFilter === FAVOURITES_FILTER}
                 starred={favouriteSet.has(entry.key)}
-                onHighlight={() => setActiveKey(entry.key)}
-                onToggleStar={() => toggleModelFavourite(entry.key)}
-                onLeaveStar={() => searchRef.current?.focus()}
-                onSelect={() => choose(entry)}
+                entryKey={entry.key}
+                actions={rowActions}
               />
             ))
           )}
@@ -791,7 +810,10 @@ function RailButton({
 // and no key handler of its own. `aria-selected` still marks the CURRENT
 // runtime, which is a different fact from the highlight and outlives it —
 // `data-active` carries the highlight for the tests that assert on it.
-function ModelRowView({
+//
+// Memoised: the surface holds the highlight, and a provider such as OpenCode can
+// list hundreds of models, so a move of the highlight draws two rows, not all.
+const ModelRowView = React.memo(function ModelRowView({
   id,
   rowRef,
   row,
@@ -803,10 +825,8 @@ function ModelRowView({
   showId,
   showProvider,
   starred,
-  onHighlight,
-  onToggleStar,
-  onLeaveStar,
-  onSelect,
+  entryKey,
+  actions,
 }: {
   id: string
   rowRef?: React.Ref<HTMLDivElement>
@@ -824,11 +844,10 @@ function ModelRowView({
   /** True while the list spans more than one provider (searching, or the starred filter). */
   showProvider: boolean
   starred: boolean
-  onHighlight: () => void
-  onToggleStar: () => void
-  /** ArrowLeft on the star hands focus back to the field that owns it. */
-  onLeaveStar: () => void
-  onSelect: () => void
+  /** The key the row's star is stored under, which names the row to `actions`. */
+  entryKey: string
+  /** The same object on every render. */
+  actions: ModelRowActions
 }): JSX.Element {
   const detail = [showProvider && row.model !== null ? row.provider : null, showId ? row.monoId : null]
     .filter(Boolean)
@@ -841,8 +860,8 @@ function ModelRowView({
       aria-selected={selected}
       data-model-row="true"
       data-active={active ? 'true' : undefined}
-      onClick={onSelect}
-      onPointerEnter={onHighlight}
+      onClick={() => actions.choose(row, entryKey)}
+      onPointerEnter={() => actions.highlight(entryKey)}
       className={[
         'interactive group/row flex w-full cursor-pointer items-center gap-2 rounded-sm py-1.5 pl-2 pr-1.5 text-left',
         selected
@@ -899,7 +918,7 @@ function ModelRowView({
           tabIndex={-1}
           onClick={(event) => {
             event.stopPropagation()
-            onToggleStar()
+            actions.toggleStar(entryKey)
           }}
           onKeyDown={(event) => {
             event.stopPropagation()
@@ -909,7 +928,7 @@ function ModelRowView({
             // second one that always means the same thing.
             if (event.key !== 'ArrowLeft') return
             event.preventDefault()
-            onLeaveStar()
+            actions.leaveStar()
           }}
           className={[
             'interactive grid size-5 shrink-0 place-items-center rounded-xs',
@@ -939,7 +958,7 @@ function ModelRowView({
       )}
     </div>
   )
-}
+})
 
 // The chord the rows advertise. Cmd on macOS, Ctrl elsewhere — the handler
 // accepts either, so a mislabelled platform is cosmetic, not a dead shortcut.

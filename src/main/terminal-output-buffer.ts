@@ -66,6 +66,10 @@ type PendingBatch = {
   // The session's stream offset once the newest chunk in this batch was
   // appended — how far the pane has been sent when this batch goes out.
   endOffset: number
+  // Where the batch begins, and in which stream; null once it no longer holds
+  // everything from there to `endOffset` (it was trimmed, or a respawn began a
+  // new stream partway).
+  start: { stream: string; offset: number } | null
   timer: NodeJS.Timeout
 }
 
@@ -101,7 +105,12 @@ export function createTerminalOutputBuffer({
     // and the reveal path resends them, so forwarding here would only
     // duplicate the tail.
     if (session?.visible !== false) {
-      sendTerminalEvent(pending.session.viewer, { type: 'data', data })
+      const { start, endOffset } = pending
+      sendTerminalEvent(pending.session.viewer, {
+        type: 'data',
+        data,
+        ...(start ? { at: { stream: start.stream, from: start.offset, offset: endOffset } } : {}),
+      })
       if (session) {
         session.rendererDeliveredOffset = pending.endOffset
         session.rendererDeliveredTo = session.viewer
@@ -132,8 +141,10 @@ export function createTerminalOutputBuffer({
       pending.bytes += bytes
       pending.units += data.length
       pending.endOffset = session.output.endOffset
+      if (pending.start?.stream !== session.output.generation) pending.start = null
       if (pending.bytes > TERMINAL_PENDING_DATA_LIMIT) {
         const trimmed = trimPendingTerminalChunks(pending.chunks, TERMINAL_PENDING_DATA_LIMIT)
+        pending.start = null
         pending.chunks = trimmed.chunks
         pending.bytes = trimmed.bytes
         pending.units = trimmed.chunks.reduce((total, chunk) => total + chunk.length, 0)
@@ -152,6 +163,7 @@ export function createTerminalOutputBuffer({
       bytes,
       units: data.length,
       endOffset: session.output.endOffset,
+      start: { stream: session.output.generation, offset: session.output.endOffset - bytes },
       timer,
     })
     evaluateFlow(session)

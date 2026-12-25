@@ -323,7 +323,8 @@ test('GitHub: gh creates it with the body from a file, and an existing one is ta
       return answer
     },
   }
-  const creator = createPullRequestCreator({ gh, listBranch: lookupOf(NONE).listBranch })
+  const lookup = lookupOf(NONE)
+  const creator = createPullRequestCreator({ gh, listBranch: lookup.listBranch })
   assert.deepEqual(await creator.create(clone, { title: 'feat: marks', body: '## Why\n\nMarks.' }), {
     ok: true,
     kind: 'created',
@@ -340,6 +341,7 @@ test('GitHub: gh creates it with the body from a file, and an existing one is ta
     'feat: marks',
   ])
   assert.equal(calls[0].body, '## Why\n\nMarks.')
+  assert.deepEqual(lookup.asked, [], 'gh refuses a second pull request itself, so none is looked for first')
 
   answer = {
     found: true,
@@ -455,6 +457,7 @@ test('GitLab with glab opens the merge request here, and a branch with an open o
     url: 'https://gitlab.com/acme/app/-/merge_requests/7',
   })
   assert.ok(asked.some((args) => args.includes('--source-branch=feature/marks') && args[1] === 'create'))
+  assert.equal(asked.filter((args) => args[1] === 'list').length, 1, 'listed for the button, not again to create')
 
   listed = JSON.stringify([
     { state: 'opened', source_branch: 'feature/marks', web_url: 'https://gitlab.com/acme/app/-/merge_requests/7' },

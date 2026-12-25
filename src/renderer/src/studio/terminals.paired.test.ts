@@ -151,15 +151,17 @@ test("the owner's own device opens a shell on the paired desktop, in the chat's 
   assert.deepEqual(runtime.terminals.get('terminal-t1')?.written, ['ls\r'])
 
   // The desktop's server restarts: the connection drops and is made again,
-  // and the pane is shown again fresh there, so its output is routed to it.
+  // and the pane is shown again there, saying how far it got: it is sent what
+  // it missed, not the whole screen over the tailnet.
   await desktop.restart()
+  runtime.emit('terminal-t1', 'two ')
   await until(
-    () => runtime.shown.some((shown) => shown.sessionId === 'terminal-t1' && shown.freshPane && shown.visible),
-    'shown again fresh on the new connection',
+    () => runtime.shown.some((shown) => shown.sessionId === 'terminal-t1' && shown.after?.offset === 4),
+    'shown again on the new connection',
   )
-  await until(() => replays >= 1, 'and repainted')
-  runtime.emit('terminal-t1', 'two')
-  await until(() => data === 'one two', 'output after the reconnect')
+  runtime.emit('terminal-t1', 'three')
+  await until(() => data === 'one two three', 'what it missed, and the output after')
+  assert.equal(replays, 0, 'not repainted')
 
   await terminals.closeTerminal('terminal-t1')
   assert.equal(runtime.terminals.has('terminal-t1'), false, 'closed on the desktop')

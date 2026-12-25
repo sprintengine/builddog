@@ -86,6 +86,8 @@ import { ConversationOutbox } from '../../main/conversation-outbox'
 import { createExtensionHooks } from '../extensions/hooks/extension-hooks'
 import { createExtensionEvents } from '../extensions/events/extension-events'
 import { followStudioEvents } from '../extensions/events/studio-events'
+import { followChatCheckoutActivity } from '../git/chat-checkout-activity'
+import { getGitRepoWatch } from '../git/checkout-watch'
 import { createExtensionTerminals, workspacesShownIn } from '../../main/module-host/extension-terminals'
 import { headlessTerminalViewer } from '../terminals/terminal-viewer'
 import { isWslHostId, LOCAL_HOST_ID, workspaceHostIdOf } from '../../shared/execution-host'
@@ -182,6 +184,7 @@ import { openDataDirDatabase, takeDataDir } from './take-data-dir'
 import { chatKey } from '../db/chat-logs'
 import { sweepDataFolder } from './data-folder-sweep'
 import { beginChatMoveStatements, endChatMove, settleInterruptedChatMoves, undoChatMoveStatements } from './chat-moves'
+import { createFreeSpaceReclaimer } from '../db/free-space'
 import { createSnapshotStorage } from '../db/snapshot-storage'
 import { conversationStorageSegment } from '../../main/conversation-index'
 import { workspaceStorePath } from '../../main/workspace-store'
@@ -1162,6 +1165,13 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       firstMessages,
       log: log('Data folder'),
     })
+  // What deleted chats took of the disk, given back a little at a time: those
+  // deleted now, and what an earlier run did not get to.
+  const freeSpace = createFreeSpaceReclaimer(database, log('Data folder'))
+  freeSpace.soon()
+  workspaceSyncService.subscribeEvents((event) => {
+    if (event.type === 'workspace.removed') freeSpace.soon()
+  })
   // Starting a chat for a caller with no window to start it in (a paired
   // machine's New chat, `conversation.create`, a module). The record goes
   // through the sequenced bus like any agent the core registers, so every
@@ -1268,6 +1278,20 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       RECORDED_CHAT_PROVIDERS.includes(event.providerId)
     )
       chatSessionRecord.note(sessionId)
+  })
+  // A chat's turn that worked in its checkout, or a revert there, for the
+  // views of that checkout's git (git/chat-checkout-activity.ts).
+  followChatCheckoutActivity({
+    onEvent: (listener) => conversationRuntime.onEvent(listener),
+    folderOf: ({ sessionId, workspaceId, agentId }) => {
+      const record = workspaceRegistry.getRecord(workspaceId)
+      return (
+        conversationRuntime.sessionWorkspaceRoot(sessionId) ??
+        conversationWorkingRoot(record?.agents[agentId], record?.folderPath)
+      )
+    },
+    resolveCheckout: resolveCheckoutForCwd,
+    noteActivity: (gitRoot) => getGitRepoWatch().noteActivity(gitRoot),
   })
   // The sessions a person ran in an agent CLI's own terminal, brought in as
   // chats (conversation-import-service.ts). The CLIs' homes it reads are this
@@ -2494,6 +2518,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     }
     // Last, once every store has written: its close checkpoints the WAL.
     stopKeepingApprovals()
+    freeSpace.stop()
     await database.close().catch(() => undefined)
     dataDirLock?.release()
   }

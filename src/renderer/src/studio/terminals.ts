@@ -4,6 +4,7 @@ import {
   STUDIO_TERMINAL_MAX_WRITE_UNITS,
   type TerminalOpenParams,
   type TerminalOutputEvent,
+  type TerminalStreamPosition,
 } from '../../../../packages/studio-protocol/src/public'
 import type {
   AgentCli,
@@ -45,9 +46,10 @@ import { randomId } from '../../../shared/random-id'
 //   in the window, bound to the connection's current client. A subscription
 //   that fails is tried again; a client that is replaced (one that closed for
 //   good) is left for the new one; and after any reconnect a pane that was
-//   showing is shown again fresh, since the Studio routes output to the
+//   showing is shown again, since the Studio routes output to the
 //   subscription that last opened or showed the terminal, and that one was the
-//   old connection's.
+//   old connection's. It says how far into the output the pane got, and is sent
+//   what it missed; a pane that cannot say is painted in full.
 // - Writes in order, one in flight per terminal, a paste longer than the
 //   protocol's limit split into pieces. Every piece carries this window's
 //   writer id for the terminal and the next `seq`, so a piece the client sends
@@ -200,6 +202,12 @@ type Follow = {
   /** What the pane last said: whether it shows the terminal, and on which connection it said so. */
   visible: boolean | null
   shownOn: number
+  /**
+   * How far into the session's output the pane holds everything: undefined
+   * while it holds nothing (just built), null once that cannot be said, until
+   * a replay says it again.
+   */
+  held: TerminalStreamPosition | null | undefined
   /** The connection that refused it for good, if one did: that one is not asked again. */
   refusedOn: number
   /** Lets go of the connection's hold once nothing listens. */
@@ -295,8 +303,10 @@ function createTerminals(connection: TerminalsConnection) {
         }
       }
     }
-    if (event.type === 'replay') call(follow.listeners.replay, event.data)
-    else if (event.type === 'data') call(follow.listeners.data, event.data)
+    if (event.type === 'replay') {
+      follow.held = event.at ?? null
+      call(follow.listeners.replay, event.data)
+    } else if (event.type === 'data') call(follow.listeners.data, takeData(follow, event))
     else if (event.type === 'error') call(follow.listeners.error, event.message)
     else {
       // An exit is heard once, as a terminal's process ends once.
@@ -310,6 +320,41 @@ function createTerminals(connection: TerminalsConnection) {
         }
       }
     }
+  }
+
+  /**
+   * Note how far this data brings the pane, and answer what of it the pane
+   * does not hold yet: a show the client sent again after a second drop is
+   * answered from where the pane was at the first.
+   */
+  function takeData(follow: Follow, { data, at }: Extract<TerminalOutputEvent, { type: 'data' }>): string {
+    const { held } = follow
+    follow.held = null
+    if (!at || follow.listeners.data.size === 0) return data
+    const reached = { stream: at.stream, offset: at.offset }
+    // A stream from its start, on a pane that holds nothing or all it was sent of the last one.
+    if (held?.stream !== at.stream) {
+      if (held !== null && at.from === 0) follow.held = reached
+      return data
+    }
+    if (at.from > held.offset) return data
+    if (at.from === held.offset) {
+      follow.held = reached
+      return data
+    }
+    follow.held = reached.offset > held.offset ? reached : held
+    const fresh = new TextDecoder('utf-8', { ignoreBOM: true }).decode(
+      new TextEncoder().encode(data).subarray(held.offset - at.from),
+    )
+    // The Studio counts all of it as sent, so the part no pane will parse is answered for here.
+    ackTerminal(follow.sessionId, data.length - fresh.length)
+    return fresh
+  }
+
+  function ackTerminal(sessionId: string, units: number): void {
+    const client = follows.get(sessionId)?.client
+    if (!client || client.state !== 'open' || !(units > 0)) return
+    void client.request('terminal.ack', { sessionId, units: Math.floor(units) }).catch(() => undefined)
   }
 
   function retryBind(follow: Follow): void {
@@ -383,7 +428,11 @@ function createTerminals(connection: TerminalsConnection) {
         follow.shownOn = connectionGeneration
         void terminalsClient(follow.sessionId)
           .then((client) =>
-            client.request('terminal.setVisible', { sessionId: follow.sessionId, visible: true, freshPane: true }),
+            client.request('terminal.setVisible', {
+              sessionId: follow.sessionId,
+              visible: true,
+              ...(follow.held ? { after: follow.held } : { freshPane: true }),
+            }),
           )
           .catch(() => undefined)
       }
@@ -405,6 +454,7 @@ function createTerminals(connection: TerminalsConnection) {
       retry: null,
       visible: null,
       shownOn: 0,
+      held: undefined,
       refusedOn: NEVER_REFUSED,
       release: connection.hold(),
     }
@@ -429,6 +479,12 @@ function createTerminals(connection: TerminalsConnection) {
       follow.stop?.()
       follow.release()
     }
+  }
+
+  /** The pane was just built: whatever was painted before it is not on it. */
+  function noteFreshPane(sessionId: string): void {
+    const follow = follows.get(sessionId)
+    if (follow) follow.held = undefined
   }
 
   function noteShown(sessionId: string, visible: boolean): void {
@@ -539,6 +595,7 @@ function createTerminals(connection: TerminalsConnection) {
       try {
         const client = await terminalsClient(params.sessionId)
         noteShown(params.sessionId, params.visible !== false)
+        noteFreshPane(params.sessionId)
         return await client.request('terminal.open', params)
       } catch (error) {
         return failed(params.sessionId, error)
@@ -559,11 +616,17 @@ function createTerminals(connection: TerminalsConnection) {
 
     async setTerminalVisible(sessionId: string, visible: boolean, options?: TerminalVisibilityOptions): Promise<void> {
       const client = await terminalsClient(sessionId)
+      const freshPane = options?.freshPane === true
+      if (freshPane) noteFreshPane(sessionId)
+      // Hidden across a reconnect: the Studio no longer knows what this pane holds.
+      const follow = follows.get(sessionId)
+      const after = visible && !freshPane && follow && follow.shownOn < connectionGeneration ? follow.held : null
       noteShown(sessionId, visible)
       await client.request('terminal.setVisible', {
         sessionId,
         visible,
-        ...(options?.freshPane === true ? { freshPane: true } : {}),
+        ...(freshPane ? { freshPane: true } : {}),
+        ...(after ? { after } : {}),
       })
     },
 
@@ -617,11 +680,7 @@ function createTerminals(connection: TerminalsConnection) {
     },
 
     /** The pane parsed this many units of the output it was sent. Only a followed session's pane speaks. */
-    ackTerminal(sessionId: string, units: number): void {
-      const client = follows.get(sessionId)?.client
-      if (!client || client.state !== 'open' || !(units > 0)) return
-      void client.request('terminal.ack', { sessionId, units: Math.floor(units) }).catch(() => undefined)
-    },
+    ackTerminal,
 
     /**
      * Type into the session, after whatever this window typed into it before.

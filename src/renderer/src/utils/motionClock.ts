@@ -23,16 +23,30 @@ import { windowActivity, type WindowActivity, type WindowActivityState } from '.
 // region) is left where it stands, and resumes on the clock once the
 // stylesheet lets it go. While the window is hidden or in the background the
 // clock stops, and every loop it holds stays on the frame it reached.
+//
+// Listing the window's animations is kept off the tick. Every `.truncate` label
+// carries a scroll-driven animation (the fade in index.css), so the list runs
+// to hundreds of entries that never loop, and building it takes milliseconds.
+// The clock lists them when something may have changed (a loop starts, the
+// stylesheet lets one go, the window comes back) and steps the loops it found
+// until then.
 
 /** How often the held loops advance. Eight frames a second keeps them moving. */
 export const MOTION_TICK_MS = 125
+
+/**
+ * The fade on cut labels (`.truncate` in index.css). It announces itself like
+ * any other animation, once per cut label in a list that mounts, and it never
+ * loops, so it is no reason to look for loops.
+ */
+const LABEL_FADE = 'truncate-fade'
 
 type MotionView = { getComputedStyle(element: Element, pseudoElement?: string | null): CSSStyleDeclaration }
 
 export type MotionDocument = {
   getAnimations(): Animation[]
-  addEventListener(type: 'animationstart', listener: () => void): void
-  removeEventListener(type: 'animationstart', listener: () => void): void
+  addEventListener(type: 'animationstart', listener: (event: { animationName: string }) => void): void
+  removeEventListener(type: 'animationstart', listener: (event: { animationName: string }) => void): void
   defaultView: MotionView | null
 }
 
@@ -93,20 +107,32 @@ export function createMotionClock(
   // The loops this clock has paused. One it has not yet seen is caught where it
   // stands, not advanced: it has been running on its own until now.
   const held = new WeakSet<Animation>()
+  // Every loop found by the last look, those the stylesheet holds included.
+  let loops: { animation: Animation; source: MotionDocument }[] = []
   let timer: unknown = null
   let lastTick = 0
   let wakeQueued = false
   const isActive = (state: WindowActivityState = activity.get()): boolean => state.visible && state.focused
 
+  const findLoops = (): void => {
+    loops = []
+    for (const source of documents) {
+      for (const animation of source.getAnimations()) if (isLoop(animation)) loops.push({ animation, source })
+    }
+  }
+
+  // A loop whose element is gone, or is no longer drawn, is cancelled by the
+  // browser and reads `idle`. It is dropped, never stepped: writing a time to it
+  // would start it again. Drawn again, it is a new animation that announces itself.
+  //
   // Reads every loop's play state before writing to any of them: a write marks
   // its element's style dirty, and a read after it would recompute style once
   // per loop instead of once per sweep. Says whether any loop is free to move.
   const sweep = (elapsed: number): boolean => {
     const free: Animation[] = []
-    for (const source of documents) {
-      for (const animation of source.getAnimations()) {
-        if (isLoop(animation) && !heldByStylesheet(animation, source.defaultView)) free.push(animation)
-      }
+    loops = loops.filter(({ animation, source }) => documents.has(source) && animation.playState !== 'idle')
+    for (const { animation, source } of loops) {
+      if (!heldByStylesheet(animation, source.defaultView)) free.push(animation)
     }
     for (const animation of free) {
       if (!held.has(animation)) {
@@ -138,6 +164,7 @@ export function createMotionClock(
   const start = (): void => {
     if (timer !== null || !isActive()) return
     lastTick = timers.now()
+    findLoops()
     if (!sweep(0)) return
     timer = timers.setInterval(tick, MOTION_TICK_MS)
   }
@@ -154,14 +181,19 @@ export function createMotionClock(
     wakeQueued = true
     timers.defer(() => {
       wakeQueued = false
-      if (timer === null && isActive()) start()
-      else sweep(0)
+      if (timer === null && isActive()) return start()
+      findLoops()
+      sweep(0)
     })
+  }
+  const onAnimationStart = (event: { animationName: string }): void => {
+    if (event.animationName !== LABEL_FADE) wake()
   }
 
   const unsubscribe = activity.subscribe((state) => {
     if (isActive(state)) return start()
     stop()
+    findLoops()
     sweep(0)
   })
   const unwatch = watchStylesheetRelease?.(wake) ?? (() => undefined)
@@ -169,10 +201,10 @@ export function createMotionClock(
   const addDocument = (source: MotionDocument): (() => void) => {
     if (documents.has(source)) return () => undefined
     documents.add(source)
-    source.addEventListener('animationstart', wake)
+    source.addEventListener('animationstart', onAnimationStart)
     wake()
     return () => {
-      source.removeEventListener('animationstart', wake)
+      source.removeEventListener('animationstart', onAnimationStart)
       documents.delete(source)
     }
   }
@@ -183,10 +215,11 @@ export function createMotionClock(
     addDocument,
     dispose() {
       stop()
+      loops = []
       unsubscribe()
       unwatch()
       for (const source of [...documents]) {
-        source.removeEventListener('animationstart', wake)
+        source.removeEventListener('animationstart', onAnimationStart)
         documents.delete(source)
       }
     },

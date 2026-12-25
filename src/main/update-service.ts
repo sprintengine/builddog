@@ -31,6 +31,7 @@ import {
   type WindowsInstallTarget,
 } from './windows-update-install'
 import { broadcastToAllWindows } from './window-broadcast'
+import { timeOutQuietRequests } from './update-request-timeout'
 
 type WriteDiagnosticLog = (input: DiagnosticLogInput) => Promise<DiagnosticLogEntry>
 
@@ -410,6 +411,7 @@ export class BuildDogUpdateService {
       // download electron-updater started itself would carry a cancellation
       // token this service never sees, and a channel switch could not stop it.
       autoUpdater.autoDownload = false
+      timeOutQuietRequests(autoUpdater)
       this.holdTrackToPolicy()
       applyUpdaterChannel(autoUpdater, this.track, getAppVersion())
       // A managed policy can name an internal feed. It is a plain folder of
