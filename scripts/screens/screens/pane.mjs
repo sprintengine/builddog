@@ -1,7 +1,14 @@
 // The pane beside a chat.
 // What a screen is made of is said in ../screens.mjs.
 
-import { closeTool, openPane } from '../ui.mjs'
+import { closeTool, installExtension, openPane, setStandIn, uninstallExtension } from '../ui.mjs'
+
+async function moveChatTo(ui, engine) {
+  await ui.button(/^Engine: /, { exact: false }).click()
+  await ui.page.getByRole('radio', { name: engine, exact: true }).click()
+  await ui.page.getByRole('option', { name: engine }).first().click()
+  await ui.waitFor(ui.button(`Engine: ${engine}`))
+}
 
 export default [
   {
@@ -35,4 +42,41 @@ export default [
     },
     after: closeTool,
   })),
+  {
+    // A chat that moves to another agent hands over a file of its messages,
+    // and its line in the chat opens that file in the pane.
+    name: 'pane-document',
+    group: 'Pane',
+    covers: ['pane:document'],
+    run: async (ui) => {
+      await setStandIn(ui, 'kimi', true)
+      await ui.openChat('tool')
+      await moveChatTo(ui, 'Kimi Code')
+      await ui.click('Open file')
+      await ui.waitFor(ui.page.getByText('This is the text of a conversation that another agent had'))
+      await ui.moveMouseAway()
+    },
+    // No message went to the other agent, so moving back takes the move away.
+    after: async (ui) => {
+      await closeTool(ui)
+      await ui.openChat('tool')
+      await moveChatTo(ui, 'OpenCode').finally(() => setStandIn(ui, 'kimi', false))
+    },
+  },
+  {
+    // The panel of an extension that was installed from a folder.
+    name: 'pane-extension',
+    group: 'Pane',
+    covers: ['pane:extension'],
+    run: async (ui) => {
+      await installExtension(ui)
+      await ui.openChat('reply')
+      await openPane(ui, 'Token count')
+      await ui.page.frameLocator('iframe').getByText('src/lexer.ts has 84 tokens.').waitFor({ timeout: 10_000 })
+    },
+    after: async (ui) => {
+      await closeTool(ui)
+      await uninstallExtension(ui)
+    },
+  },
 ]

@@ -17,7 +17,8 @@
 //   thing cannot pass.
 // - `after(ui)` puts back what the steps changed. Escape is pressed after
 //   every screen anyway, so a menu or a dialog needs no `after`.
-// - `needs: 'docker'` skips a screen when Docker is not running.
+// - `needs: 'docker'` skips a screen when Docker is not running, and
+//   `needs: 'ssh'` when the machine has no ssh.
 
 import chat from './screens/chat.mjs'
 import newChat from './screens/new-chat.mjs'
@@ -26,5 +27,6 @@ import palette from './screens/palette.mjs'
 import pane from './screens/pane.mjs'
 import settings from './screens/settings.mjs'
 import sidebar from './screens/sidebar.mjs'
+import windows from './screens/windows.mjs'
 
-export const SCREENS = [...newChat, ...chat, ...sidebar, ...palette, ...pane, ...pages, ...settings]
+export const SCREENS = [...newChat, ...chat, ...sidebar, ...palette, ...pane, ...pages, ...windows, ...settings]

@@ -123,6 +123,17 @@ function dockerRunning() {
   }
 }
 
+/** The app runs the system's own ssh first, and else the one on its PATH. */
+function sshInstalled() {
+  try {
+    // ssh -V writes its version and connects to nothing.
+    execFileSync('ssh', ['-V'], { stdio: 'ignore', timeout: 15_000 })
+    return true
+  } catch {
+    return false
+  }
+}
+
 function stamp() {
   return new Date().toISOString().replace(/[:T]/g, '-').replace(/\..*/, '')
 }
@@ -202,6 +213,10 @@ async function captureScreens(options, pass) {
         const result = results.find((each) => each.name === screen.name)
         if (screen.needs === 'docker' && !docker) {
           result.skipped = 'Skipped: Docker is not running.'
+          continue
+        }
+        if (screen.needs === 'ssh' && !sshInstalled()) {
+          result.skipped = 'Skipped: ssh is not installed.'
           continue
         }
         errorsInto(result.errors)

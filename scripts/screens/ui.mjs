@@ -3,7 +3,17 @@
 // Each step waits for what it needs, so a screen fails with a message that
 // says which step did not happen rather than a picture of the wrong thing.
 
+import { cpSync, existsSync, rmSync, symlinkSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { PROJECT_NAME, launchApp, prepareWorld } from './profile.mjs'
+
 const STEP_MS = 10_000
+const HERE = dirname(fileURLToPath(import.meta.url))
+
+// The app that a window belongs to, for a window of a second app (`openFreshApp`).
+const APP_OF = new WeakMap()
 
 export function makeUi(app, page) {
   page.setDefaultTimeout(STEP_MS)
@@ -19,6 +29,8 @@ export function makeUi(app, page) {
     async command(id) {
       await app.evaluate(({ BrowserWindow }, commandId) => {
         const win = BrowserWindow.getAllWindows().find((each) => {
+          // A window that was just closed can still be listed.
+          if (each.isDestroyed() || each.webContents.isDestroyed()) return false
           const url = each.webContents.getURL()
           return /index\.html/.test(url) && !/aux=/.test(url)
         })
@@ -159,7 +171,7 @@ export function makeUi(app, page) {
  * that is still loading, would otherwise read as a change in the next run.
  */
 export async function captureWindow(app, page) {
-  const window = await app.browserWindow(page)
+  const window = await (APP_OF.get(page) ?? app).browserWindow(page)
   const base64 = await window.evaluate(async (win) => {
     const until = Date.now() + 3000
     let last = (await win.webContents.capturePage()).toPNG()
@@ -197,6 +209,8 @@ export async function setWindowSize(app, width, height) {
   await app.evaluate(
     ({ BrowserWindow }, [w, h]) => {
       const win = BrowserWindow.getAllWindows().find((each) => {
+        // A window that was just closed can still be listed.
+        if (each.isDestroyed() || each.webContents.isDestroyed()) return false
         const url = each.webContents.getURL()
         return /index\.html/.test(url) && !/aux=/.test(url)
       })
@@ -216,7 +230,7 @@ export async function setWindowSize(app, width, height) {
  * scheme are set, and the switch waits until the page has repainted.
  */
 export async function setTheme(app, page, mode) {
-  await app.evaluate(({ nativeTheme }, value) => {
+  await (APP_OF.get(page) ?? app).evaluate(({ nativeTheme }, value) => {
     nativeTheme.themeSource = value
   }, mode)
   await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' })
@@ -241,4 +255,100 @@ export async function openPane(ui, kind) {
 export async function closeTool(ui) {
   await ui.command('layout.tab.close')
   await ui.wait(300)
+}
+
+/** Closes every window but the main one. */
+export async function closeOtherWindows(ui) {
+  for (const window of ui.app.windows()) if (window !== ui.page) await window.close().catch(() => {})
+}
+
+/** The walked checkout, and the world that `prepareWorld` made for its app. */
+export async function worldOf(ui) {
+  const { root, home } = await ui.app.evaluate(({ app }) => ({ root: app.getAppPath(), home: process.env.HOME }))
+  const work = dirname(home)
+  return { root, work, bin: join(work, 'bin'), projects: join(work, 'projects') }
+}
+
+/**
+ * Starts a second app on a fresh profile that is past first-run setup and has
+ * no chats, and returns its window at the main window's size once it shows
+ * `heading`. `plant` puts files in its world before it starts, and
+ * `closeFreshApps` ends it.
+ */
+export async function openFreshApp(ui, { name, plant, heading }) {
+  const { root, work } = await worldOf(ui)
+  const at = join(dirname(work), name)
+  rmSync(at, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  const world = prepareWorld(root, at)
+  await plant({ ...world, bin: join(at, 'bin') })
+  const { app, page } = await launchApp(root, world)
+  APP_OF.set(page, app)
+  freshApps.push(app)
+  await stopMotion(page)
+  await page.getByRole('heading', { name: heading }).waitFor({ timeout: 60_000 })
+  // The app places its own window as it starts, so the size is set after that.
+  const main = await ui.app.browserWindow(ui.page)
+  const [width, height] = await main.evaluate((window) => window.getContentSize())
+  await setWindowSize(app, width, height)
+  await page.mouse.move(width - 4, Math.round(height / 2))
+  await page.waitForTimeout(800)
+  return page
+}
+
+const freshApps = []
+
+export async function closeFreshApps() {
+  for (const app of freshApps.splice(0)) await app.close().catch(() => {})
+}
+
+/**
+ * Puts the stand-in agent on the app's PATH under another agent's name, or
+ * takes it away, and has Settings look for the agents again.
+ */
+export async function setStandIn(ui, name, there) {
+  const link = join((await worldOf(ui)).bin, name)
+  if (there && !existsSync(link)) symlinkSync(resolve(HERE, '../../tests/docker/bin/opencode'), link)
+  if (!there) rmSync(link, { force: true })
+  await ui.settings('agents')
+  await ui.click(/^Re-check every CLI/)
+  const missing = ui.page.getByText(`Couldn’t find ${name} on PATH`).first()
+  await missing.waitFor({ state: there ? 'hidden' : 'visible', timeout: STEP_MS })
+}
+
+const EXTENSION = 'Token count'
+
+/** Installs the walk's own small extension (extension/) from a folder, as a person does in Settings. */
+export async function installExtension(ui) {
+  const { projects } = await worldOf(ui)
+  const folder = join(projects, 'token-count')
+  cpSync(join(HERE, 'extension'), folder, { recursive: true })
+  await ui.settings('modules')
+  // The folder picker is answered by this variable, with no dialog. It names the project for every other screen.
+  await answerFolderPicker(ui, folder)
+  try {
+    await ui.click('Install')
+    await ui.page.getByRole('menuitem', { name: 'From a folder' }).click()
+    await ui.click('Approve and turn on')
+    await ui.waitFor(ui.page.getByRole('switch', { name: new RegExp(EXTENSION) }))
+  } finally {
+    await answerFolderPicker(ui, join(projects, PROJECT_NAME))
+  }
+}
+
+function answerFolderPicker(ui, folder) {
+  return ui.app.evaluate((_electron, dir) => {
+    process.env.BUILDDOG_TEST_OPEN_DIR = dir
+  }, folder)
+}
+
+export async function uninstallExtension(ui) {
+  await ui.settings('modules')
+  await ui.click(EXTENSION)
+  await ui.page
+    .getByRole('dialog', { name: `${EXTENSION} details` })
+    .getByRole('button', { name: 'Uninstall' })
+    .click()
+  const sure = ui.page.getByRole('dialog', { name: `Uninstall ${EXTENSION}?` })
+  await sure.getByRole('button', { name: 'Uninstall' }).click()
+  await ui.button(EXTENSION).waitFor({ state: 'hidden', timeout: STEP_MS })
 }

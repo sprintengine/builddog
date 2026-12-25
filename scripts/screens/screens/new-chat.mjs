@@ -2,7 +2,7 @@
 // What a screen is made of is said in ../screens.mjs.
 
 export default [
-  { name: 'new-chat', group: 'New chat', run: (ui) => ui.newChat() },
+  { name: 'new-chat', group: 'New chat', covers: ['component:NewAgentPanel'], run: (ui) => ui.newChat() },
   {
     name: 'new-chat-project-menu',
     group: 'New chat',
