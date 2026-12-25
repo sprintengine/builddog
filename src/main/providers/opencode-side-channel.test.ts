@@ -1,15 +1,16 @@
 import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 
 import type { ConversationEvent } from '../../shared/conversation-runtime'
 import { deriveEditHunks } from '../../shared/conversation/editHunks'
 import { ACP_PROFILES, createAcpConversationProvider, probeAcpModels } from './acp-conversation-provider'
 import { pickedOptions } from './acp-questions'
-import { opencodeAskedCall, openOpencodeSideChannel } from './opencode-side-channel'
+import { opencodeAskedCall, openOpencodeSideChannel, type AcpSideChannel } from './opencode-side-channel'
 
 // `opencode acp` with its server in the same process. Every event and answer on the server is in the shape that
 // OpenCode 1.18.32 sent live on 2026-12-22, with ids shortened. VERSION: what the handshake says. NO_SERVER: the
@@ -153,6 +154,58 @@ test("OpenCode's questions reach the person, with several answers and typed ones
     expect((await f.log()).at(-1)).toBe('POST /question/que_1/reject {}')
   } finally {
     await f.cleanup()
+  }
+})
+
+test('an event of many megabytes is put together once, and the ones after it are read wherever the stream was cut', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'opencode-side-'))
+  const launch = (await openOpencodeSideChannel(() => root))!
+  const big = `data: ${JSON.stringify({ type: 'message.part.updated', picture: 'x'.repeat(4_000_000) })}`
+  const retry = (attempt: number) =>
+    `data: ${JSON.stringify({ type: 'session.status', properties: { status: { type: 'retry', attempt, message: 'é' } } })}`
+  const server = createServer(async (_request, response) => {
+    response.writeHead(200, { 'content-type': 'text/event-stream' })
+    const write = (text: string | Buffer) =>
+      new Promise<void>((done) => response.write(text, () => setTimeout(done, 5)))
+    const cut = Buffer.from(retry(2))
+    const inside = cut.indexOf(Buffer.from('é')) + 1
+    for (const piece of [`${retry(1)}\n`, `\n${big}`, '\n', '\n', cut.subarray(0, inside), cut.subarray(inside)])
+      await write(piece)
+    await write(`\n\n${retry(3)}\n\n`)
+  })
+  await new Promise<void>((done) => server.listen(Number(launch.args.at(-1)), '127.0.0.1', done))
+  // How much text was searched for the end of an event.
+  let searched = 0
+  const split = String.prototype.split
+  const spy = vi.spyOn(String.prototype, 'split').mockImplementation(function (this: string, ...args: unknown[]) {
+    if (args[0] === '\n\n') searched += this.length
+    return Reflect.apply(split, this, args) as string[]
+  })
+  try {
+    const said: Array<[number, string]> = []
+    const channel = await new Promise<AcpSideChannel>((done, failed) => {
+      const opened = launch.connect({
+        permission: async () => undefined,
+        questions: async () => null,
+        retrying: ({ attempt, message }) => {
+          said.push([attempt, message])
+          if (attempt === 3) opened.then(done, failed)
+        },
+      })
+      opened.catch(failed)
+    })
+    channel.close()
+    expect(said).toEqual([
+      [1, 'é'],
+      [2, 'é'],
+      [3, 'é'],
+    ])
+    expect(searched).toBeLessThan(2 * big.length)
+  } finally {
+    spy.mockRestore()
+    server.closeAllConnections()
+    server.close()
+    await rm(root, { recursive: true, force: true })
   }
 })
 
