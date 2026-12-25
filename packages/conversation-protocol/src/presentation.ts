@@ -97,7 +97,6 @@ function mcpTitle(name: string, displayTitle: string, serverName: string): strin
   return server && !tool.toLowerCase().startsWith(server.toLowerCase()) ? `${server}: ${tool}` : tool
 }
 
-/** Presentation is shared by desktop and remote clients; malformed tools stay readable. */
 /** A step's kind as its presentation reads it: the one it names, else the one its tool's name implies. */
 export function presentedToolKind(item: Pick<PresentableTool, 'name' | 'kind'>): ConversationToolKind {
   const safe = fields(item)
@@ -127,6 +126,7 @@ export function presentedToolTone(item: Pick<PresentableTool, 'status' | 'exitCo
             : 'neutral'
 }
 
+/** Presentation is shared by desktop and remote clients; malformed tools stay readable. */
 export function presentToolItem(
   item: PresentableTool,
   labelCommand?: (command: string) => { title: string } | string,
@@ -210,7 +210,7 @@ export function toolActionVerb(name: string, live: boolean): string {
 export function summarizeToolGroup(items: PresentableTool[]): string {
   const counts = new Map<ConversationToolKind, number>()
   for (const item of items) {
-    const kind = presentToolItem(item).icon
+    const kind = presentedToolKind(item)
     counts.set(kind, (counts.get(kind) ?? 0) + 1)
   }
   const nouns: Record<ConversationToolKind, string> = {
