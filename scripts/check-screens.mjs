@@ -13,17 +13,13 @@ import { SCREENS } from './screens/screens.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const known = parts(root)
-// First-run setup is walked step by step (run.mjs), so it needs no screen.
-const covered = new Set([
-  ...SCREENS.flatMap((screen) => screen.covers ?? []),
-  ...[...known.keys()].filter((tag) => tag.startsWith('setup:')),
-])
+const covered = new Set(SCREENS.flatMap((screen) => screen.covers ?? []))
 const excused = new Set(Object.keys(NOT_PICTURED))
 const problems = []
 
 // The source is read with patterns, and one that stops matching would find
 // nothing missing for ever after.
-for (const kind of ['settings:', 'setup:', 'pane:', 'component:']) {
+for (const kind of ['settings:', 'pane:', 'component:']) {
   if (![...known.keys()].some((tag) => tag.startsWith(kind)))
     problems.push(`no ${kind} part was found in the source: scripts/screens/coverage.mjs no longer reads it`)
 }

@@ -2,8 +2,8 @@
 // The screens themselves are in screens/, a file for each part of the app.
 //
 // A screen is a name, a group, the steps that bring the window to it from
-// anywhere, and what it covers. `covers` names the Settings sections, setup
-// steps, pane kinds, pages, windows and dialogs that the screen shows.
+// anywhere, and what it covers. `covers` names the Settings sections,
+// pane kinds, pages, windows and dialogs that the screen shows.
 // `npm run lint` fails while the app has one of those that no screen covers
 // (coverage.mjs), so a new screen of the app comes with a screen here.
 //

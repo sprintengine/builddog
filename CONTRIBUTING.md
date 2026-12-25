@@ -212,7 +212,7 @@ request. It fails for a screen that can no longer be reached or that puts a new
 error in the console, and reports a changed one without failing.
 
 **A new screen needs a screen here.** `npm run lint` reads the app's Settings
-sections, setup steps, pane kinds, pages, windows and dialogs from the source,
+sections, pane kinds, pages, windows and dialogs from the source,
 and fails for one that no screen covers. Add it to the file for its part of the
 app in `scripts/screens/screens/`, and name what it shows in `covers`;
 `scripts/screens/screens.mjs` says how. A part that a throwaway profile cannot

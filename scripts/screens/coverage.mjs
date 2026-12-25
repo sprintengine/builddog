@@ -1,11 +1,12 @@
 // The parts of the app that a screen in screens.mjs has to show, read from the
-// source: Settings sections, first-run setup steps, pane kinds, the pages and
+// source: Settings sections, pane kinds, the pages and
 // windows that the app loads on demand, and components that draw a dialog or a
 // drawer. One that is added later is here at once, so `npm run lint`
 // (scripts/check-screens.mjs) fails until a screen covers it.
 //
 // A confirmation is not a part of its own, because every one of them is the
-// same dialog with other words.
+// same dialog with other words. Neither is a step of first-run setup: the walk
+// goes through setup from its first step to its last (run.mjs), whatever they are.
 
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
@@ -24,11 +25,6 @@ function between(source, start, end) {
 function settingsSections(root) {
   const source = read(root, `${RENDERER}/components/settings/SettingsPanel.tsx`)
   return [...between(source, 'const settingsTabs', '\n]').matchAll(/\{ id: '([a-z-]+)'/g)].map((match) => match[1])
-}
-
-export function setupSteps(root) {
-  const source = read(root, `${RENDERER}/components/setup/steps/index.ts`)
-  return [...between(source, 'export const SETUP_ORDER', '\n]').matchAll(/'([A-Za-z-]+)'/g)].map((match) => match[1])
 }
 
 function paneKinds(root) {
@@ -75,7 +71,6 @@ export function parts(root) {
     if (!found.has(tag)) found.set(tag, where)
   }
   for (const id of settingsSections(root)) add(`settings:${id}`, 'a Settings section')
-  for (const id of setupSteps(root)) add(`setup:${id}`, 'a first-run setup step')
   for (const kind of paneKinds(root)) add(`pane:${kind}`, 'a pane kind')
   for (const name of pagesAndWindows(root)) add(`component:${name}`, 'a page or a window')
   for (const { name, path } of dialogs(root)) add(`component:${name}`, path)

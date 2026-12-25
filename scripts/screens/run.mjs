@@ -57,7 +57,7 @@ import { homedir, tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { setupSteps, uncovered } from './coverage.mjs'
+import { uncovered } from './coverage.mjs'
 import { launchApp, prepareWorld } from './profile.mjs'
 import { writeReport } from './report.mjs'
 import { SCREENS } from './screens.mjs'
@@ -321,11 +321,7 @@ async function captureSetup(options, pass) {
       }
       // The last step has no button: it hands the window back by itself.
       await ui.wait(advanced ? 1200 : 3500)
-      if (!(await page.locator('.setup-surface').count())) {
-        // Every step was passed through, so every step is covered.
-        result.covers = setupSteps(options.app).map((id) => `setup:${id}`)
-        break
-      }
+      if (!(await page.locator('.setup-surface').count())) break
       if (!advanced) {
         result.failures.push(`step ${step}: no button that moves setup on`)
         break
