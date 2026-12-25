@@ -1,6 +1,7 @@
 import type { ConversationJsonValue, ConversationToolKind, ConversationToolStatus } from './tool-types.js'
 import { inferConversationToolKind } from './toolKind.js'
 import { labelCommand as describeCommand } from './commandLabel.js'
+import { fields } from './wireValues.js'
 
 export type PresentableTool = {
   kind?: ConversationToolKind
@@ -33,9 +34,6 @@ const verbs: Record<ConversationToolKind, [string, string]> = {
   subagent: ['Ran', 'Running'],
   todo: ['Updated', 'Updating'],
   other: ['Called', 'Calling'],
-}
-function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
 }
 function read(input: Record<string, unknown>, ...keys: string[]): string {
   for (const key of keys) if (typeof input[key] === 'string') return input[key]
@@ -102,7 +100,7 @@ function mcpTitle(name: string, displayTitle: string, serverName: string): strin
 /** Presentation is shared by desktop and remote clients; malformed tools stay readable. */
 /** A step's kind as its presentation reads it: the one it names, else the one its tool's name implies. */
 export function presentedToolKind(item: Pick<PresentableTool, 'name' | 'kind'>): ConversationToolKind {
-  const safe = record(item)
+  const safe = fields(item)
   const name = typeof safe.name === 'string' ? safe.name : 'Tool'
   return safe.kind && Object.hasOwn(verbs, String(safe.kind))
     ? (safe.kind as ConversationToolKind)
@@ -114,7 +112,7 @@ export function presentedToolKind(item: Pick<PresentableTool, 'name' | 'kind'>):
  * view that only needs to know whether a step went wrong does not word it.
  */
 export function presentedToolTone(item: Pick<PresentableTool, 'status' | 'exitCode'>): ToolPresentation['tone'] {
-  const safe = record(item)
+  const safe = fields(item)
   const exitCode = typeof safe.exitCode === 'number' ? safe.exitCode : undefined
   return safe.status === 'running'
     ? 'running'
@@ -133,10 +131,10 @@ export function presentToolItem(
   item: PresentableTool,
   labelCommand?: (command: string) => { title: string } | string,
 ): ToolPresentation {
-  const safe = record(item)
+  const safe = fields(item)
   const name = typeof safe.name === 'string' ? safe.name : 'Tool'
   const kind = presentedToolKind(item)
-  const input = record(safe.input)
+  const input = fields(safe.input)
   const live = safe.status === 'running'
   const verb = verbs[kind][live ? 1 : 0]
   const path = read(input, 'path', 'file_path', 'filePath')

@@ -18,6 +18,7 @@ import {
   type ConversationCommand,
   type ConversationUsageLimitResumeAction,
 } from './commands.js'
+import { id, record } from './wireValues.js'
 
 // The server half of the full contract: what a Studio accepts from a client.
 // `parseConversationClientFrame` (index.ts) is the contract as it first
@@ -27,14 +28,8 @@ import {
 /** A client frame under the full contract. */
 export type ConversationClientMessage = { type: 'command'; commandId: string; command: ConversationCommand }
 
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 // A skill's directory name, as the desktop's chat runtime accepts one.
 const SKILL_ID = /^[\w.-]{1,200}(?::[\w.-]{1,200})?$/
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
 // A user message's `seq`: the first event of a chat is 1.
 function turnSeq(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1

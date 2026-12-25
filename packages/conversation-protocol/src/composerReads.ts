@@ -5,6 +5,7 @@
 // machine's words are not trusted to be the shape they claim.
 
 import { readConversationSkillArtwork, type ConversationSkillArtwork } from './skillArtwork.js'
+import { integer, record } from './wireValues.js'
 
 /** The most matches a file search answers with. */
 export const CONVERSATION_MAX_FILE_SEARCH_RESULTS = 50
@@ -90,10 +91,6 @@ export type ConversationCommandCatalog = {
   error?: string
 }
 
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
 function words(value: unknown, max: number): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value.slice(0, max) : undefined
 }
@@ -104,10 +101,7 @@ const COMMAND_NAME = /^[^\s/][^\s]{0,199}$/u
 /** A command list's answer, or null when it is not one. A command this client cannot read is dropped. */
 export function parseConversationCommandsAnswer(value: unknown): ConversationCommandsAnswer | null {
   if (!record(value) || typeof value.cli !== 'string' || !value.cli || !Array.isArray(value.commands)) return null
-  const fetchedAt =
-    typeof value.fetchedAt === 'number' && Number.isSafeInteger(value.fetchedAt) && value.fetchedAt >= 0
-      ? value.fetchedAt
-      : 0
+  const fetchedAt = integer(value.fetchedAt) ? value.fetchedAt : 0
   const commands: ConversationWireSlashCommand[] = []
   for (const entry of value.commands) {
     if (commands.length >= CONVERSATION_MAX_COMMANDS) break

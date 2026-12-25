@@ -4,6 +4,7 @@ import {
   type ConversationRequestDecision,
 } from './commands.js'
 import type { ConversationLaneSend } from './send.js'
+import { id, record } from './wireValues.js'
 
 export * from './tool-types.js'
 export * from './presentation.js'
@@ -253,12 +254,6 @@ export type ConversationServerFrame =
     }
   | { type: 'error'; code: ConversationWireErrorCode; message: string; retryAfterMs?: number }
 
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
 function answers(value: unknown): value is Record<string, string> {
   if (!record(value)) return false
   const entries = Object.entries(value)
