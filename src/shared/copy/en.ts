@@ -4807,6 +4807,8 @@ export const en = {
         `${organization} manages BuildDog on this computer and doesn’t allow agents that people add themselves.`,
       customCannotBeHeldToTheCap: (organization: string) =>
         `${organization} manages BuildDog on this computer and wants agents to ask before they act. BuildDog can’t make an agent that you added do that, so it doesn’t run here.`,
+      terminalCannotBeHeldToTheCap: (organization: string, cli: string) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. BuildDog can’t hold ${cli} to that limit in a terminal at this permission level, so it didn’t start. Choose another permission level or another agent.`,
     },
     // src/main/mcp-sign-in-return.ts: an MCP server's sign-in, finished from the address a browser ended on.
     mcpSignInReturn: {
