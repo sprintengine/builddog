@@ -293,7 +293,8 @@ A chat goes on on another machine with `chatTransfer.*` (capability
 project's code and starts an agent). The two machines do not ask each other
 anything: the client carries the chat. `begin` on the chat's machine ends its
 session, stops it from taking messages and packs its conversation and its work,
-and answers `busy` while its agent works. `read` gives the package in parts of
+and answers `busy` while its agent works. It answers `conflict` while the chat
+has a message scheduled for later, which would otherwise stay behind. `read` gives the package in parts of
 512 KB, `receive` takes them on the other machine and answers how many bytes it
 holds, and `arrive` makes the worktree and the chat there. `finish` then tells
 the first machine where the chat went, and `cancel` gives the chat back.

@@ -86,7 +86,7 @@ async function machine(dir: string, name: string, origin: string) {
   const sent: Sent[] = []
   const hold: { until?: Promise<void> } = {}
   const told: string[] = []
-  const flags = { installed: true, failCreate: false }
+  const flags = { installed: true, failCreate: false, scheduled: false }
   const dataDir = join(dir, `${name}-data`)
   const database = openTestDatabase(await mkdtemp(join(dir, `${name}-db-`)))
   const runtime: ConversationRuntime = new ConversationRuntime({
@@ -106,6 +106,7 @@ async function machine(dir: string, name: string, origin: string) {
     runtime,
     readPictures: (events) => readChatPictures(runtime, events),
     messageWaiting: () => false,
+    messageScheduled: () => flags.scheduled,
     createWorkspace: (request) => {
       if (flags.failCreate) return { ok: false, message: 'The disk is full.' }
       const id = `${name}-${++made}`
@@ -397,4 +398,20 @@ test('a machine whose managed policy refuses the chat’s agent turns the chat a
   } finally {
     setMachinePolicyForTests({ state: 'unmanaged' })
   }
+})
+
+test('a chat with a message scheduled for later does not move, says why at once, and still takes messages', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  await laptop.say(chat, 'Hello')
+  laptop.flags.scheduled = true
+  const refused = await laptop.transfers.begin(chat, desk.place)
+  // A client waits and asks again for as long as the answer is `busy`.
+  assert.ok(!refused.ok && refused.code === 'conflict')
+  assert.match(refused.message, /has a scheduled message\. Send it now or delete it/u)
+  assert.equal(await laptop.transfers.away(chat), null)
+  assert.ok((await laptop.say(chat, 'Go on'))?.ok)
+
+  laptop.flags.scheduled = false
+  assert.ok((await laptop.transfers.begin(chat, desk.place)).ok)
 })

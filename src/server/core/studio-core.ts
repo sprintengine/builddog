@@ -77,6 +77,7 @@ import {
 } from '../../main/conversation-first-messages'
 import { createSubagentLifecycle, subagentChangesOf } from '../../main/subagent-lifecycle'
 import { createConversationCheckoutChanges } from '../../main/conversation-checkout-changes'
+import { isStillAhead } from '../../shared/scheduled-messages'
 import { createChatTransferDomain } from '../chat-transfer/chat-transfer-domain'
 import { readChatPictures } from '../../main/chat-export/chat-export-source'
 import { createConversationImportService } from '../../main/conversation-import/conversation-import-service'
@@ -1309,6 +1310,13 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     runtime: conversationRuntime,
     readPictures: (events) => readChatPictures(conversationRuntime, events),
     messageWaiting: (workspaceId) => messageWaitingIn(workspaceId),
+    messageScheduled: (chat) =>
+      scheduledMessages
+        .state()
+        .messages.some(
+          (message) =>
+            message.workspaceId === chat.workspaceId && message.agentId === chat.agentId && isStillAhead(message),
+        ),
     ...systemWorkspaces,
     settle: (workspaceId, settled) => void conversationLifecycle.settle(workspaceId, settled, 'system'),
     send: async (chat, message, commandId) => {

@@ -77,6 +77,8 @@ export type ChatTransferDeps = {
   readPictures(events: readonly ConversationEvent[]): Promise<Record<string, { mediaType: string; dataBase64: string }>>
   /** Whether a message is held for the chat, to go in when its turn ends. */
   messageWaiting(workspaceId: string): boolean
+  /** Whether the person has a message that goes to the chat later, at a time or when a usage limit resets. */
+  messageScheduled(chat: { workspaceId: string; agentId: string }): boolean
   createWorkspace(request: WorkspaceCreateRequest): { ok: true; workspaceId: string } | { ok: false; message: string }
   removeWorkspace(workspaceId: string): void
   /** Settle the chat that left, or bring back one that stays. */
@@ -224,6 +226,8 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
     if (earlier?.state === 'moved') return refused('conflict', words().wentTo(earlier.body.to.name))
     if (earlier && earlier.body.to.environmentId !== to.environmentId)
       return refused('conflict', words().onItsWayTo(earlier.body.to.name))
+    // It would stay behind and fail there, unseen. Not `busy`, which a client waits on: this may be days away.
+    if (deps.messageScheduled(chat)) return refused('conflict', words().messageScheduled)
     if (deps.messageWaiting(chat.workspaceId)) return refused('busy', words().messageWaits)
     // A move that was cut short goes on under the id it had, so the other
     // machine knows it when it has arrived there already.
