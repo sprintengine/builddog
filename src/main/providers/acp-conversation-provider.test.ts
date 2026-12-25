@@ -40,6 +40,7 @@ import type {
   ConversationPermissionPreset,
 } from '../../shared/conversation-runtime'
 import type { ConversationCommandCatalog } from '../../shared/conversation/commands'
+import { setMachinePolicyForTests } from '../../server/policy/machine-policy'
 import { conversationCommandsFor, onConversationCommandsChanged } from '../conversation-commands/registry'
 import { projectConversation } from '../../../packages/conversation-timeline/src/conversationProjection'
 import { deriveTaskList } from '../../../packages/conversation-timeline/src/chatPills'
@@ -3536,5 +3537,23 @@ test('an agent that offers no session modes runs every turn as it is', async () 
     }
   } finally {
     await f.cleanup()
+  }
+})
+
+test('an agent that the managed policy refuses is not started to list its models', async () => {
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { agents: { allow: ['codex'] } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    const detect = vi.fn(async () => process.execPath)
+    await expect(
+      probeAcpModels(shippedAcpProfile('grok-agent'), tmpdir(), { detect, buildEnv: async () => ({}) }),
+    ).rejects.toThrow(/Acme manages BuildDog on this computer and doesn’t allow grok/u)
+    expect(detect).not.toHaveBeenCalled()
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
   }
 })

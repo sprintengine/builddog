@@ -19,6 +19,7 @@ vi.mock('../cli-runtime-install', () => ({
 }))
 import type { ModelInfo } from '@anthropic-ai/claude-agent-sdk'
 
+import { setMachinePolicyForTests } from '../../server/policy/machine-policy'
 import { mapAgentSdkModels, probeAgentSdkModels, probeEnv, type AgentSdkProbeDeps } from './agent-sdk-probe'
 import { CliModelProbeError } from './probe-types'
 import { agentConfigDir, localAgentConfigContext } from '../../server/platform/agent-config-dirs'
@@ -152,4 +153,27 @@ test('a probe drops the terminal override and turns the IDE lookup off', () => {
 test('a build that answers without a list fails in words, not with a type error', async () => {
   const { deps } = fakeSdk(async () => undefined as unknown as ModelInfo[])
   await assert.rejects(probeAgentSdkModels(CONTEXT, deps), /answered, but didn't list any models\./)
+})
+
+test('every question to Claude Code carries the managed policy’s variables, over the person’s own', () => {
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: {
+      version: 1,
+      organization: 'Acme',
+      limits: {
+        agents: { env: { 'claude-code': { CLAUDE_CODE_USE_BEDROCK: '1' } } },
+        agentTelemetry: { enabled: false },
+      },
+    },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    const env = probeEnv({ PATH: '/usr/bin', CLAUDE_CODE_USE_BEDROCK: '0' })
+    assert.equal(env.CLAUDE_CODE_USE_BEDROCK, '1')
+    assert.equal(env.DISABLE_TELEMETRY, '1')
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
 })

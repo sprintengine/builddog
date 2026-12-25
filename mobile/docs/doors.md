@@ -122,9 +122,8 @@ A press inside an item goes to that item's server, and a press on the rest
 of the door goes to every server. The door's list joins every server's rows,
 with each machine's rows under its name. An item of a server that is away is
 drawn dimmed and takes no touch until the server is back. A chat that a press
-names opens only from a desktop's own server, since the phone does not list a
-machine's chats, and the door says that the chat could not be opened
-otherwise.
+names opens on the server that the press went to, a desktop's or one of its
+machines' (`doorChatDeviceId`).
 
 ## A frame door's joined list
 

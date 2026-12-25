@@ -817,6 +817,54 @@ test('the composer offers one engine chip — no plan toggle, no separate permis
   }
 })
 
+// A chat that was launched in Ask is held in it. A running session lets go of
+// it as the preset changes; with none, the view's record has to.
+test.each([
+  { name: 'no session runs', lost: false, readOnly: false, mode: 'default' },
+  { name: 'its server lost the session', lost: true, readOnly: false, mode: 'default' },
+  { name: 'it is a read-only sub-agent', lost: false, readOnly: true, mode: 'ask' },
+])('picking a permission preset in a chat held in Ask, when $name', async ({ lost, readOnly, mode }) => {
+  const capabilities = { approvals: true, permissionPresets: ['bypass', 'none'] }
+  const setPermission = vi.fn(async () => ({
+    ok: false,
+    code: 'session_not_found',
+    message: 'Conversation session is invalid.',
+  }))
+  const chat = await mountChat({
+    providerId: 'claude-agent',
+    modelId: 'opus',
+    capabilities,
+    agent: {
+      cliPermissionPreset: 'manual',
+      conversationMode: 'ask',
+      conversationModeHeld: true,
+      ...(readOnly ? { subagentReadOnly: true } : {}),
+    },
+    sendTurn: async () => ({ ok: true }),
+    api: { conversationSessionSetPermission: setPermission },
+  })
+  const buttons = () => Array.from(chat.dom.window.document.querySelectorAll('button'))
+  const labelled = (start: string) => buttons().find((item) => item.getAttribute('aria-label')?.startsWith(start))!
+  try {
+    if (lost) {
+      await chat.act(async () => chat.type('hi'))
+      await chat.act(async () => chat.enter())
+      await settleStudio(chat.act)
+    }
+    await chat.act(async () => labelled('Engine:').click())
+    await chat.act(async () => labelled('Permissions:').click())
+    const bypass = Array.from(
+      chat.dom.window.document.querySelectorAll<HTMLElement>('[role="menuitemradio"], [role="option"]'),
+    ).find((item) => item.textContent?.includes('Bypass'))!
+    await chat.act(async () => bypass.click())
+    await settleStudio(chat.act)
+    expect(setPermission).toHaveBeenCalledTimes(lost ? 1 : 0)
+    expect(chat.agent()).toMatchObject({ cliPermissionPreset: 'bypass', conversationMode: mode })
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('a chat named after its model is renamed from the agent-name pool', async () => {
   const chat = await mountChat({
     providerId: 'claude-agent',

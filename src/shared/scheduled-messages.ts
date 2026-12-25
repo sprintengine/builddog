@@ -11,6 +11,7 @@
 // turn's end is the exception: that machine handed over its pictures and files
 // with it, which this computer keeps until the message goes (`carries`).
 
+import type { ScheduledMessage } from '../../packages/studio-protocol/src/chat-stores'
 import { isProviderWideUsageWindow, type UsageLimitSnapshot } from './usage-limits'
 
 export { MAX_SCHEDULED_MESSAGE_LENGTH } from '../../packages/studio-protocol/src/public'
@@ -55,4 +56,11 @@ export function isId(value: unknown): value is string {
 
 export function isTime(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
+}
+
+/** Whether a message is to go at a later time: not held for a turn's end, not due or going now, and not refused. */
+export function isStillAhead(
+  message: Pick<ScheduledMessage, 'queued' | 'waitingSince' | 'sending' | 'failure'>,
+): boolean {
+  return !message.queued && message.waitingSince === undefined && !message.sending && message.failure === undefined
 }

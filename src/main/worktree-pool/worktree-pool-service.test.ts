@@ -3801,3 +3801,113 @@ test("a sub-agent's own worktree stays while it holds work of its own, and is ke
   assert.equal(restored.ok, true, restored.ok ? '' : restored.message)
   assert.equal(await git(child.path, 'branch', '--show-current'), child.branch)
 })
+
+test('the clean-up keeps the branch that a chat’s agent moved to, asked for or on its schedule', async () => {
+  for (const asked of [true, false]) {
+    const harness = makeService({ chats: [], userData: join(caseDir, `user-data-${asked}`) })
+    installWorktreePool(harness.service)
+    const chat = await lease(harness, `chat-${asked}`)
+    harness.chats!.push(chatOn(chat, 'ws-1'))
+    // Its agent goes on on a branch of its own, which is squash-merged.
+    const moved = `agent/fix-login-${asked}`
+    const file = `fix-${asked}.txt`
+    await git(chat.path, 'switch', '-q', '-c', moved)
+    await writeFile(join(chat.path, file), 'fix\n')
+    await git(chat.path, 'add', '.')
+    await git(chat.path, 'commit', '-q', '-m', 'fix login')
+    await pushToOrigin(file, 'fix\n')
+    await git(repo, 'fetch', '-q', 'origin')
+    harness.clock.offset += 48 * HOUR
+    // The chat's record names the lease's branch until the pool gives the slot back.
+    const record = {
+      ...chatInCheckout(),
+      id: 'ws-1',
+      folderPath: chat.path,
+      worktree: { branch: chat.branch, repoRoot: repo },
+    }
+
+    if (asked) {
+      const cleanup = cleanupToolOf(harness, [record])
+      assert.deepEqual((await cleanup({ dryRun: true })).projects[0].deletedBranches, [], 'the dry run says the same')
+      const [project] = (await cleanup({})).projects
+      assert.deepEqual(
+        project.removed.map((entry) => entry.path),
+        [chat.path],
+      )
+      assert.deepEqual(project.deletedBranches, [])
+    } else {
+      const report = await cleanupAgentWorktrees(
+        { repoRoot: repo, protectedPaths: [chat.path], agentIds: [], agentKeys: [], keepBranches: [chat.branch] },
+        {
+          pool: harness.service,
+          livePaths: () => [],
+          now: () => Date.now() + harness.clock.offset,
+          log: () => {},
+        },
+      )
+      assert.equal(report.deletedBranches?.includes(moved), false)
+    }
+
+    assert.deepEqual(harness.givenBackOn, [{ path: chat.path, branch: moved, leaseBranch: chat.branch }])
+    const back = await restoreGitWorktree({ repoRoot: repo, path: chat.path, branchName: moved })
+    assert.equal(back.ok, true, back.ok ? '' : back.message)
+    assert.equal(await git(chat.path, 'branch', '--show-current'), moved)
+    await harness.service.shutdown()
+  }
+})
+
+test('worktree.cleanup names the ignored files that go with a worktree, before and after, and never says that they are saved', async () => {
+  const harness = makeService({ chats: [] })
+  const parked = await lease(harness, 'parked')
+  harness.chats!.push(chatOn(parked, 'ws-2'))
+  await sweep(harness, [parked.path], 3)
+  assert.equal((await slotAt(harness, slotIdOf(parked.path))).parked?.branch, parked.branch)
+  const chat = await lease(harness, 'chat')
+  const own = await harness.service.lease({
+    repoRoot: repo,
+    name: 'own',
+    owner: 'agent-1',
+    agentId: 'agent-1',
+    workspaceId: 'ws-main',
+  })
+  assert.ok(own.ok)
+  const nobody = await lease(harness, 'nobody')
+  const plain = await lease(harness, 'plain')
+  harness.chats!.push(
+    chatOn(chat, 'ws-1'),
+    chatOn({ path: repo, branch: '' }, 'ws-main', { branch: null, agentIds: ['agent-1'] }),
+  )
+  const paths = [chat.path, parked.path, own.path, nobody.path, plain.path]
+  for (const path of [chat.path, parked.path, own.path, nobody.path])
+    await writeFile(join(path, '.env'), 'KEY=typed-by-the-person\n')
+  await mkdir(join(plain.path, 'node_modules'))
+  await writeFile(join(plain.path, 'node_modules', 'made-again.js'), '\n')
+  harness.clock.offset += 2 * HOUR
+  const cleanup = cleanupToolOf(harness, [
+    { ...chatInCheckout(), agents: { 'agent-1': {} } },
+    ...[chat, parked].map((leased, index) => ({
+      ...chatInCheckout(),
+      id: `ws-${index + 1}`,
+      folderPath: leased.path,
+      worktree: { branch: leased.branch, repoRoot: repo },
+    })),
+  ])
+
+  const hows = async (dryRun: boolean) => {
+    const [project] = (await cleanup({ dryRun })).projects
+    assert.deepEqual(project.removed.map((entry) => entry.path).sort(), [...paths].sort())
+    return new Map(project.removed.map((entry) => [entry.path, entry.how]))
+  }
+  const before = await hows(true)
+  for (const path of [chat.path, parked.path, own.path, nobody.path])
+    assert.match(before.get(path)!, /One thing that git ignores would be deleted with it, .*: \.env$/)
+  assert.doesNotMatch(before.get(plain.path)!, /git ignores/, 'what an install makes again is not named')
+
+  const after = await hows(false)
+  for (const path of [chat.path, parked.path, own.path, nobody.path]) {
+    assert.match(after.get(path)!, /One thing that git ignores went with it, .*: \.env$/)
+    assert.doesNotMatch(after.get(path)!, /saved elsewhere/)
+    assert.equal(await exists(path), false)
+  }
+  assert.equal(after.get(plain.path), 'nobody uses it and everything in it is saved elsewhere, so it was removed')
+})

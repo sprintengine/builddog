@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest'
 
-import { USAGE_LIMITS_READ_EVERY_MS, claudeUsageUpdates, createUsageLimitsRefresher } from './refresh'
+import { setMachinePolicyForTests } from '../../server/policy/machine-policy'
+import { USAGE_LIMITS_READ_EVERY_MS, claudeUsageUpdates, createUsageLimitsRefresher, usageLimitReads } from './refresh'
 import { createUsageLimitsStore } from './store'
 
 const MINUTE = 60_000
@@ -69,4 +70,23 @@ test('Claude Code’s answer is read as percents and reset times, and an unknown
     { id: 'seven_day', usedPercent: 7.5 },
   ])
   expect(claudeUsageUpdates(undefined)).toEqual([])
+})
+
+test('a CLI that the managed policy refuses is not started to say where the limits stand', async () => {
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { agents: { allow: ['cursor'] } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    // A reading looks these up before it finds and starts the CLI.
+    const runtimes = vi.fn(() => ({}))
+    const read = usageLimitReads(runtimes)
+    expect(await read.claude()).toEqual([])
+    expect(await read.codex()).toEqual([])
+    expect(runtimes).not.toHaveBeenCalled()
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
 })

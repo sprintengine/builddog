@@ -110,10 +110,10 @@ export type DoorScreenProps = DoorToOpen & {
   /** Another door of the same extension, which a door's frame asked to open. */
   onOpenDoor: (door: DoorToOpen) => void;
   /**
-   * A chat of a desktop, by the desktop, its workspace and its agent's id,
-   * which a surface door asked to open. The door hands this only a press that
-   * went to a desktop's own server. Absent where the phone cannot open the
-   * door's chats, and the door then says that the chat could not be opened.
+   * A chat of a desktop or of one of its machines, by the id that it is opened
+   * under (`doorChatDeviceId`), its workspace and its agent's id, which a
+   * surface door asked to open. Absent where the phone cannot open the door's
+   * chats, and the door then says that the chat could not be opened.
    */
   onOpenChat?: (target: PressedChat & { deviceId: string }) => void;
 };

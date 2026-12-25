@@ -11,6 +11,7 @@ import { isCustomAgentCli } from '../../shared/custom-agents'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../platform/agent-config-dirs'
 import { codexSharedLoginFolder } from '../../main/environments/container/container-logins'
+import { agentPolicyRefusal, withPolicyAgentEnv } from '../../main/agent-policy'
 import { cliSpawnTarget } from '../../main/providers/cli-child-process'
 import { errorMessage } from '../../shared/errors'
 
@@ -141,6 +142,10 @@ function signInFlow(cli: string): SignInFlow | null {
   if (cli.startsWith(`${GITEA_SIGN_IN}:`)) return giteaSignInFlow(cli.slice(GITEA_SIGN_IN.length + 1))
   return null
 }
+
+/** Whether a sign-in is a code host's tool. The managed policy's list of agents is not about those. */
+const isCodeHostSignIn = (cli: string): boolean =>
+  cli === GITHUB_SIGN_IN || cli === GITLAB_SIGN_IN || cli.split(':')[0] === GITEA_SIGN_IN
 
 /**
  * The flow a sign-in names: a CLI's id or GitHub's (`SIGN_IN_FLOWS`), else a
@@ -289,6 +294,9 @@ export function createSignIns(deps: SignInDeps) {
   ): Promise<SignInStarted> {
     const flow = signInFlow(cli)
     if (!flow) return { ok: false, message: copy.server.machine.machineSignIn.hasNoSignInBuildDog(cli) }
+    const agent = !isCodeHostSignIn(cli)
+    const refused = agent ? agentPolicyRefusal(cli) : null
+    if (refused) return { ok: false, message: refused }
     const binary = await deps.resolve(flow.binary, cli)
     if (!binary) return { ok: false, message: copy.server.machine.machineSignIn.isNotInstalledOnThis(flow.binary) }
     const base = deps.env?.() ?? process.env
@@ -297,12 +305,15 @@ export function createSignIns(deps: SignInDeps) {
     const removePrivate = async () => {
       if (privateFolder) await rm(privateFolder, { recursive: true, force: true }).catch(() => undefined)
     }
-    const env = {
+    const launchEnv: NodeJS.ProcessEnv = {
       ...base,
       ...flow.env,
       // Windows has no `true` to run, so its page opens as before.
       ...(elsewhere && platform !== 'win32' ? flow.elsewhereEnv : {}),
       ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), base, setup)),
+    }
+    const env = {
+      ...(agent ? withPolicyAgentEnv(cli, launchEnv) : launchEnv),
       ...(privateFolder ? { CODEX_HOME: privateFolder } : {}),
     }
     // On Windows a CLI is often the launcher that its package manager wrote

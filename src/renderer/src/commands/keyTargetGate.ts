@@ -74,6 +74,11 @@ function isDialogTarget(target: EventTarget | null | undefined): boolean {
   return isInside(target, '[role="dialog"][aria-modal="true"]')
 }
 
+// Ctrl+J, which is the line feed key in a terminal.
+function isLineFeedPress(press: GatedPress): boolean {
+  return press.ctrlKey === true && press.metaKey !== true && press.altKey !== true && press.key?.toLowerCase() === 'j'
+}
+
 /**
  * Whether a shell command's chord is the shell's to take from where it was
  * pressed. Most commands are settled by `allowInEditableTarget` alone; these
@@ -119,6 +124,9 @@ function isDialogTarget(target: EventTarget | null | undefined): boolean {
  *   not the whole window, which is what the app menu's Close Window does with
  *   a key that nothing took. Off macOS Ctrl+W in a terminal stays the shell's,
  *   where it deletes a word.
+ * - `terminal.focus` (⌘J) goes from a terminal back to the composer. Off macOS
+ *   it is Ctrl+J, which a shell and the programs in it read as a line feed, so
+ *   a terminal keeps it there. Any other key that it is bound to still acts.
  *
  * A chord the shell does not take goes on to the surface it was pressed in.
  */
@@ -158,6 +166,8 @@ export function shellTakesChordFrom(
       !isGlobalShortcutSuppressedTarget(target) ||
       (platform === 'darwin' && press.metaKey === true && isTerminalKeyTarget(target))
     )
+  if (commandId === 'terminal.focus')
+    return platform === 'darwin' || !isTerminalKeyTarget(target) || !isLineFeedPress(press)
   if (commandId === 'chat.find') return isChatTarget(target) && !isCodeSurfaceTarget(target)
   if (commandId === 'pane.add') {
     if (isCodeSurfaceTarget(target)) return false

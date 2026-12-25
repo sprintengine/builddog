@@ -49,6 +49,7 @@ import {
   buildPullRequestTextPrompt,
   readPullRequestTextOutput,
 } from '../../shared/text-generation/pull-request-text'
+import { agentPolicyRefusal, withPolicyAgentEnv } from '../agent-policy'
 import { detectAgentCliAvailability } from '../cli-availability'
 import { defaultProbeEnv } from '../cli-runtime-install'
 import { prepareAgentConfigLaunchEnv } from '../../server/platform/agent-config-dirs'
@@ -378,6 +379,10 @@ async function resolveBinary(
   cliRuntimes: TextGenerationCliRuntimeOverrides | undefined,
   detect: NonNullable<TextGenerationServiceDeps['detect']>,
 ): Promise<{ ok: true; path: string } | Failure> {
+  // Every call comes through here, so the managed policy's list of CLIs holds
+  // for a title, a draft and an extension's prompt as it does for a chat.
+  const refused = agentPolicyRefusal(cli)
+  if (refused) return failed('unavailable', refused)
   const detection = await detect(cli, cliRuntimes?.[cli])
   if (detection.error !== null) return failed('unavailable', words.couldNotBeProbed(cli, detection.error))
   if (!detection.installed) return failed('unavailable', words.isNotInstalledOnThis(cli))
@@ -395,15 +400,16 @@ async function resolveBinary(
 // (measured 2026-09-08, claude 2.1.265: 10-23 s per call); with
 // `MAX_THINKING_TOKENS=0` the same call answers in ~3 s with the same title.
 // A title is a lookup, not a reasoning task. Codex has no such split; it
-// inherits the same PATH untouched.
+// inherits the same PATH untouched. The managed policy's variables are set
+// last, as for a chat, so a pinned endpoint outlives the stripping.
 function engineEnv(cli: string, readEnv: (() => Record<string, string>) | undefined): Record<string, string> {
   // The CLI runs as a chat's does, against its folder in BuildDog's own setup.
   const base = readEnv ? readEnv() : { ...stringEnv(defaultProbeEnv()), ...prepareAgentConfigLaunchEnv(cli) }
-  if (cli !== 'claude-code') return base
+  if (cli !== 'claude-code') return withPolicyAgentEnv(cli, base)
   const next = { ...base }
   for (const key of STRIPPED_ANTHROPIC_AUTH_ENV_KEYS) delete next[key]
   next.MAX_THINKING_TOKENS = '0'
-  return next
+  return withPolicyAgentEnv(cli, next)
 }
 
 function stringEnv(env: NodeJS.ProcessEnv): Record<string, string> {

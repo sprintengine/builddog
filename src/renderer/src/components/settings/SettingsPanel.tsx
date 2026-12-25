@@ -2,7 +2,7 @@ import { selectActiveWorkspace } from '../../store/windowChatViews'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { forceCliModelRefresh } from '../../store/cliModelDiscovery'
-import { DEFAULT_CHECK_CLI_VERSIONS, type ChatListView } from '../../store/slices/settingsSlice'
+import type { ChatListView } from '../../store/slices/settingsSlice'
 import { ChatRowBuilder } from './ChatRowBuilder'
 import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../modules'
 import type { RegisteredSettingsSection } from '../../modules/renderer-host'
@@ -104,6 +104,7 @@ import { SettingsSearchField } from './SettingsSearchField'
 import { TicketTrackerSection } from './TicketTrackerSection'
 import { UpdateChannelSettings } from './UpdateChannelSettings'
 import { AppVersionRow } from './AppVersionRow'
+import { useCliVersionChecks } from './useCliVersionChecks'
 import { useSettingsUpdateBadges } from './useSettingsUpdateBadges'
 import { subscribeAppUpdateState, useAppUpdateStore } from '../../store/appUpdateStore'
 import type { SettingsUpdateBadge } from '../../utils/settingsUpdateBadges'
@@ -112,7 +113,6 @@ import { ResidentsSettingsTab } from './ResidentsSettingsTab'
 import { DictationSettingsTab } from './DictationSettingsTab'
 import { DogGlyph } from '../dog/DogGlyph'
 import { copy as appCopy } from '../../../../shared/copy'
-import { policedSetting, useManagedPolicy } from '../../studio/managedPolicy'
 
 interface Props {
   onClose: () => void
@@ -378,16 +378,9 @@ export default function SettingsPanel({
   const agentConfigAdoptionResult = useWorkspaceStore((s) => s.agentConfigAdoptionResult)
   const cliAvailabilityCheckedAt = useWorkspaceStore((s) => s.cliAvailabilityCheckedAt)
   const refreshCliVersionAdvisories = useWorkspaceStore((s) => s.refreshCliVersionAdvisories)
-  const checkCliVersions = useWorkspaceStore((s) => s.checkCliVersions)
   const setCheckCliVersions = useWorkspaceStore((s) => s.setCheckCliVersions)
   // The organisation's managed policy may lock the version check, or only set its default.
-  const managedPolicy = useManagedPolicy()
-  const cliVersionChecks = policedSetting(
-    managedPolicy,
-    'checkCliVersions',
-    checkCliVersions,
-    DEFAULT_CHECK_CLI_VERSIONS,
-  )
+  const cliVersionChecks = useCliVersionChecks()
   const installedPluginRows = useMemo(() => orderInstalledPlugins(pluginCatalogEntries), [pluginCatalogEntries])
   const projectKnowledgeRoots = useWorkspaceStore(
     (s) => s.appSettings.projectKnowledgeRoots ?? EMPTY_PROJECT_KNOWLEDGE_ROOTS,
@@ -565,7 +558,7 @@ export default function SettingsPanel({
     setAgentsRechecking(true)
     setAgentsGhRecheck((count) => count + 1)
     try {
-      await refreshCliVersionAdvisories({ detect: true, ...(checkCliVersions ? { force: true } : {}) })
+      await refreshCliVersionAdvisories({ detect: true, ...(cliVersionChecks.value ? { force: true } : {}) })
       await refreshCliAvailability({ cliRuntimes })
       // After detection, so a CLI updated or signed in since is asked as it is
       // now, and what it lists replaces what the pickers hold.
@@ -574,7 +567,7 @@ export default function SettingsPanel({
     } finally {
       setAgentsRechecking(false)
     }
-  }, [checkCliVersions, cliRuntimes, refreshCliAvailability, refreshCliVersionAdvisories, reloadAgentsMachine])
+  }, [cliVersionChecks.value, cliRuntimes, refreshCliAvailability, refreshCliVersionAdvisories, reloadAgentsMachine])
 
   // If the active tab is no longer visible (e.g. the Mobile module was disabled
   // while its tab was active), fall back to the first visible tab so the panel

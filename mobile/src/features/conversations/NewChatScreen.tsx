@@ -839,6 +839,8 @@ export function NewChatScreen({
     setRuntimes([]);
     setSelection({ cli: null, model: null });
     setEffort(null);
+    // Coming back before the other machine's models were read restores the remembered pick again.
+    restoredFor.current = null;
     setFast(false);
     if (state.status === "error") setState({ status: "editing" });
   };

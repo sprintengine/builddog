@@ -320,8 +320,8 @@ export function parseRegQuery(output: string, rootPath: string): RegistryKey {
 /**
  * Turn a registry key into a policy document, by the schema. An object is a
  * subkey and a leaf is a value. A number is a REG_DWORD, which also carries a
- * true or false as 1 or 0. A list is a REG_MULTI_SZ, or a subkey whose values
- * are named 1, 2 and so on (how an ADMX list writes one). A value of a type
+ * true or false as 1 or 0. A list is a REG_MULTI_SZ, or a subkey with one
+ * value for each entry (how an ADMX list writes one). A value of a type
  * that the schema does not expect is passed on as text, so that the check
  * that follows names it.
  */
@@ -359,9 +359,17 @@ function registryValue(value: { type: string; data: string }, field: PolicyField
   return value.data
 }
 
+/**
+ * The entries of a list's subkey: the values named 1, 2 and so on in that
+ * order, and then any others. The first ADMX template left Windows to name
+ * each value after its own entry, and policies made with it are still
+ * deployed. The key's own default value, which reg.exe prints in parentheses,
+ * is not an entry.
+ */
 function listFromKey(key: RegistryKey): string[] {
+  const place = (name: string): number => (/^\d+$/u.test(name) ? Number(name) : Infinity)
   return [...key.values.entries()]
-    .filter(([name]) => /^\d+$/u.test(name))
-    .sort(([a], [b]) => Number(a) - Number(b))
+    .filter(([name]) => !/^\(.*\)$/u.test(name))
+    .sort(([a], [b]) => (place(a) === place(b) ? 0 : place(a) - place(b)))
     .map(([, value]) => value.data)
 }

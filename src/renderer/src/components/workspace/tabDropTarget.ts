@@ -5,14 +5,17 @@ import type { WindowAtPoint } from '../../../../shared/ipc/window'
 // inside the tab's own window never reaches this: the layout handles it.
 //
 // - An open file opens in the editor window, wherever it is let go. Over the
-//   editor window, it joins that window's tabs.
+//   editor window, it joins that window's tabs. One that is read from its
+//   chat's server stays, because the editor window reads only by path.
 // - A tool joins a pop-out window of its own chat. Over the desktop it pops
 //   out into a new window. Over any other window it stays, because a tool
 //   belongs to its chat.
 // - A chat moves into the workspace window that it is let go over, or into a
 //   new window over the desktop. Over any other window it stays.
 
-export type DraggedTab = { kind: 'file' } | { kind: 'tool'; paneTabId: string; poppedOut: boolean } | { kind: 'chat' }
+export type DraggedTab =
+  /** `onServer`: read from its chat's server, not by its path (`serverDocuments.ts`). */
+  { kind: 'file'; onServer?: true } | { kind: 'tool'; paneTabId: string; poppedOut: boolean } | { kind: 'chat' }
 
 export type TabDropAction =
   | { type: 'none' }
@@ -34,7 +37,7 @@ const NONE: TabDropAction = { type: 'none' }
 export function tabDropAction(tab: DraggedTab, target: WindowAtPoint | null, context: TabDropContext): TabDropAction {
   switch (tab.kind) {
     case 'file':
-      return { type: 'pop-out-file' }
+      return tab.onServer ? NONE : { type: 'pop-out-file' }
     case 'tool':
       // A tool that is out in a window already is only its placeholder here.
       if (tab.poppedOut) return NONE

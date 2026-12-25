@@ -187,6 +187,32 @@ test('WorkspaceSidebar.folderTabDrop', async () => {
     assert.notEqual(created.folderPath, '/projA', 'the destination is the drop target, not the source workspace folder')
     assert.equal(created.name, 'Bran Shea', 'the new workspace takes the dragged tab name')
 
+    // A tab from another window goes where that window sends it when its drag
+    // ends, so no target here takes it as well.
+    const { tabDragSignalType } = await import('./tabDragSignal')
+    const fromWindow = (windowId: string): DataTransfer => {
+      const signal = tabDragSignalType({ tab: { kind: 'chat' }, workspaceId: 'w1', windowId })
+      return { ...tabDataTransfer(payload, TAB_DRAG_MIME), types: [TAB_DRAG_MIME, signal] }
+    }
+    const newChat = [...container.querySelectorAll('button')].find((el) => el.textContent?.includes('New chat'))
+    const bravo = container.querySelector('[data-workspace-id="w2"]') as HTMLElement
+    assert.ok(newChat && bravo, 'the sidebar renders New chat and a row for Bravo')
+    const activeBefore = useWorkspaceStore.getState().activeChat
+    for (const target of [projB, newChat, bravo]) {
+      const over = fromWindow('win2')
+      act(() => {
+        fireDrag(target, 'dragover', over)
+        fireDrag(target, 'drop', fromWindow('win2'))
+      })
+      assert.equal(over.dropEffect, 'none', 'a tab of another window is not offered a move here')
+    }
+    assert.equal(storeWorkspaces().length, baseline + 1, 'and dropping it changes nothing')
+    assert.equal(useWorkspaceStore.getState().activeChat, activeBefore, 'nor does it open the chat under it')
+    act(() => {
+      fireDrag(projB, 'drop', fromWindow('win1'))
+    })
+    assert.equal(storeWorkspaces().length, baseline + 2, 'a tab of this window still moves')
+
     // A missing folder cannot host a new workspace — the folder context menu hides
     // "New workspace" for the same reason, so the drop is refused outright rather
     // than creating a workspace pointed at a path that is gone.
@@ -203,7 +229,7 @@ test('WorkspaceSidebar.folderTabDrop', async () => {
     act(() => {
       fireDrag(gone, 'drop', tabDataTransfer(payload, TAB_DRAG_MIME))
     })
-    assert.equal(storeWorkspaces().length, baseline + 1, 'dropping on a missing folder creates nothing')
+    assert.equal(storeWorkspaces().length, baseline + 2, 'dropping on a missing folder creates nothing')
 
     // Regression: the folder header still carries the folder-reorder drag, which
     // shares these handlers. A non-tab drag must never reach the extract path.
@@ -218,7 +244,7 @@ test('WorkspaceSidebar.folderTabDrop', async () => {
       fireDrag(projB, 'dragover', reorderTransfer)
       fireDrag(projB, 'drop', reorderTransfer)
     })
-    assert.equal(storeWorkspaces().length, baseline + 1, 'a folder-reorder drag creates no workspace')
+    assert.equal(storeWorkspaces().length, baseline + 2, 'a folder-reorder drag creates no workspace')
 
     // An agent keeps its id when it moves. Two chats made before agent ids were
     // minted both have an `agent-1`: dropping one's onto the other is refused

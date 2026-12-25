@@ -13,6 +13,7 @@ const { test } = require("node:test");
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");
 const {
   chatMachinesOf,
+  doorChatDeviceId,
   doorEntriesOf,
   doorEntryTitle,
   doorMachinesOf,
@@ -26,6 +27,7 @@ const {
 } = require(
   path.join(buildRoot, "src/features/doors/machineDoors.js"),
 );
+const { chatSessionOf } = require(path.join(buildRoot, "src/features/conversations/containerChats.js"));
 const { runPlacesPass } = require(path.join(buildRoot, "src/features/settings/phonePlaces.js"));
 
 const desk = {
@@ -290,4 +292,12 @@ test("the entries are in the rail's order: by extension name, then install key, 
     { origin: ubuntu, doors: [canvas, notes, help] },
   ]);
   assert.deepEqual(entries.map(doorEntryTitle), ["Canvas", "Canvas on Ubuntu", "Notes", "Tasks", "Help"]);
+});
+
+test("a chat that a machine's door names opens on that machine, and the desktop's own on the desktop", () => {
+  const reached = (machine) => chatSessionOf([desk], doorChatDeviceId({ session: desk, machine }));
+  assert.equal(reached(null), desk);
+  const there = reached({ environmentId: ubuntu.id, name: ubuntu.name });
+  assert.equal(there.machine, ubuntu.id);
+  assert.equal(there.baseUrl, desk.baseUrl);
 });

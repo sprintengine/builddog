@@ -53,6 +53,12 @@ test('an open file lights up the editor window and no other', () => {
   }
 })
 
+test('a file that is read from its chat’s server says so, and lights up no window', () => {
+  const onServer: TabDragSignal = { ...fileFromPrimary, tab: { kind: 'file', onServer: true } }
+  assert.deepEqual(readTabDragSignal(typesOf(onServer)), onServer)
+  assert.equal(windowTakesDrag(typesOf(onServer), editor), false)
+})
+
 test('a tool lights up a pop-out of its own chat and no other window', () => {
   assert.equal(windowTakesDrag(typesOf(toolOfChatA), popOutOfChatA), true)
   for (const window of [popOutOfChatB, primary, secondWindow, editor]) {

@@ -27,13 +27,54 @@ const desktop = (deviceId) => ({
   tailnetScopes: ["workspace:read", "conversation:operate"],
 });
 
-function harness({ chatsPerDesktop = 3, threads = null } = {}) {
+/** Servers that say their welcome when a case says so, and the phone's own reader of what each offers. */
+function studioWelcomes() {
+  const said = new Map();
+  const listeners = new Set();
+  const keyOf = ({ baseUrl, machine }) => `${baseUrl} ${machine ?? ""}`;
+  return {
+    say(target) {
+      said.set(keyOf(target), {
+        capabilities: ["conversations", "conversation-sessions", "chat-transfer", "workspaces"],
+        conversation: { protocolVersion: 1, minProtocolVersion: 1, capabilities: [] },
+        grant: { clientId: "c", name: "phone", owner: true, scopes: ["conversation:read", "conversation:operate", "conversation:create", "workspace:read", "workspace:operate"], ceiling: "bypass" },
+      });
+      for (const listener of [...listeners]) if (listener.key === keyOf(target)) listener.heard();
+    },
+    chatOffers(react) {
+      const file = path.resolve(path.dirname(compiled), "../../api/chatOffers.js");
+      const requireThere = createRequire(file);
+      const module = { exports: {} };
+      vm.runInNewContext(fs.readFileSync(file, "utf8"), {
+        exports: module.exports,
+        module,
+        require(name) {
+          if (name === "react") return react;
+          if (!name.endsWith("/desktopStudio")) return requireThere(name);
+          return {
+            ...requireThere(name),
+            desktopWelcome: (target) => said.get(keyOf(target)) ?? null,
+            onDesktopWelcome(target, heard) {
+              const listener = { key: keyOf(target), heard };
+              listeners.add(listener);
+              return () => listeners.delete(listener);
+            },
+          };
+        },
+      });
+      return module.exports;
+    },
+  };
+}
+
+function harness({ chatsPerDesktop = 3, threads = null, welcomes = null } = {}) {
+  // `welcomes`, when given, is what `studioWelcomes` made: each server's offers are then read from its own welcome.
   // `threads`, when given, is what every desktop lists, read afresh each time.
   // `fail`, by desktop, is the error its next list reads throw.
   // `containers`, by desktop, is what its container list answers, or an error it throws.
   // `held`, by desktop, is a promise its list waits for before it answers.
   // `listed`, by desktop or by `<desktop>+<machine>`, is what that list answers in place of `threads`.
-  const desk = { workspaceIds: ["w"], threads, fail: {}, containers: {}, listed: {}, held: {} };
+  const desk = { workspaceIds: ["w"], threads, fail: {}, containers: {}, listed: {}, held: {}, projectKey: "p" };
   // The shared list of places, as the session data provider holds it, and the
   // calls made to each machine's own rest.
   const sessionDataContext = { name: "SessionDataContext" };
@@ -111,7 +152,7 @@ function harness({ chatsPerDesktop = 3, threads = null } = {}) {
       await tick();
       return {
         ok: true,
-        data: desk.workspaceIds.map((workspaceId) => ({ workspaceId, name: workspaceId, projectName: "project", projectKey: "p" })),
+        data: desk.workspaceIds.map((workspaceId) => ({ workspaceId, name: workspaceId, projectName: "project", projectKey: desk.projectKey })),
       };
     },
   };
@@ -171,6 +212,7 @@ function harness({ chatsPerDesktop = 3, threads = null } = {}) {
         // What each desktop's welcome says, read from the case's pairing: its
         // Studio keeps its chats' rest where the case says `chat-lifecycle`.
         if (name.endsWith("/chatOffers")) {
+          if (welcomes) return welcomes.chatOffers(react);
           const real = localRequire("../../api/chatOffers.js");
           const offersOf = (target) => {
             const session = props.sessions.find((entry) => entry.baseUrl === target.baseUrl);
@@ -933,6 +975,37 @@ test("a desktop's machines' chats are listed from each machine under its own id,
   h.render();
   await settle(h);
   assert.deepEqual(ids(), [["one", "own"]]);
+});
+
+test("a chat can continue on a desktop's machine once that machine has said its welcome, under the machine's name", async () => {
+  const welcomes = studioWelcomes();
+  const h = harness({ threads: [{ workspaceId: "w", agentId: "own", phase: "idle", title: "own" }], welcomes });
+  h.desk.projectKey = "repo:github.com/acme/app";
+  const owner = { ...desktop("one"), environmentId: "env-one", tailnetScopes: ["workspace:read", "conversation:operate", "machine:operate"] };
+  const machineIs = (id, name) => {
+    h.sessionData.sharedPlaces = {
+      lists: [{ addedBy: "env-one", at: 1, places: [{ id, kind: "wsl", name, addedAt: 1, via: "env-one" }] }],
+      records: [],
+    };
+  };
+  const placesFrom = async (deviceId) => (await h.value().transferMachines({ deviceId, workspaceId: "w" })).map((found) => found.place.name).join();
+  machineIs("env-ubuntu", "Ubuntu");
+  welcomes.say(owner);
+  h.render({ sessions: [owner], activeDeviceId: "one" });
+  await settle(h);
+  assert.equal(await placesFrom("one"), "");
+  // The list's read reaches the machine, which says its welcome while the desktop says nothing new.
+  welcomes.say({ ...owner, machine: "env-ubuntu" });
+  await settle(h);
+  assert.equal(await placesFrom("one"), "Ubuntu");
+  assert.equal(await placesFrom("one#m:env-ubuntu"), "Desktop one");
+  // Another machine in its place is heard as well.
+  machineIs("env-debian", "Debian");
+  h.render();
+  await settle(h);
+  welcomes.say({ ...owner, machine: "env-debian" });
+  await settle(h);
+  assert.equal(await placesFrom("one"), "Debian");
 });
 
 test("a machine chat's project and knowledge base are read from its machine, under the chat's id", async () => {

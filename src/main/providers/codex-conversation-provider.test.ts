@@ -14,6 +14,7 @@ import {
   isManagedPermissionRefusal,
   codexChildEnv,
   codexMcpServerArgs,
+  askCodex,
   probeCodexConversationCommands,
   type CodexConversationProviderOptions,
 } from './codex-conversation-provider'
@@ -29,6 +30,7 @@ import type {
   ConversationMcpServer,
   ConversationPermissionPreset,
 } from '../../shared/conversation-runtime'
+import { setMachinePolicyForTests } from '../../server/policy/machine-policy'
 import { resolveGatewayLaunchToken } from '../../server/core/gateway-launch-tokens'
 import { conversationCommandsFor } from '../conversation-commands/registry'
 import { onUsageLimitHit, resetUsageLimitsStore, usageLimitsStore, usageRateLimit } from '../usage-limits/store'
@@ -3286,4 +3288,45 @@ test('a turn at no picked effort puts the thread back on its own, since Codex ke
     return (turns().at(-1)?.params as { effort?: string }).effort
   }
   expect([await run(), await run(), await run('ultra'), await run()]).toEqual(['low', undefined, 'ultra', 'low'])
+})
+
+test('a question to Codex asks the managed policy first, and carries its variables', async () => {
+  const environments: NodeJS.ProcessEnv[] = []
+  const ask = () =>
+    askCodex(
+      { cwd: '/workspace/probe' },
+      {
+        resolveExecutable: async () => '/usr/bin/codex',
+        buildEnv: async () => ({ ACME_PINNED: 'no' }),
+        createTransport: ({ env }) => {
+          environments.push(env ?? {})
+          return {
+            pid: 1,
+            request: async () => ({}),
+            notify: () => undefined,
+            respond: () => undefined,
+            reject: () => undefined,
+            close: () => undefined,
+          }
+        },
+      },
+      async () => 'answered',
+    )
+  const manage = (agents: { allow: string[]; env?: Record<string, Record<string, string>> }) =>
+    setMachinePolicyForTests({
+      state: 'managed',
+      policy: { version: 1, organization: 'Acme', limits: { agents } },
+      source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+      fingerprint: '0123456789abcdef',
+    })
+  try {
+    manage({ allow: ['codex'], env: { codex: { ACME_PINNED: 'yes' } } })
+    expect(await ask()).toBe('answered')
+    expect(environments.map((env) => env.ACME_PINNED)).toEqual(['yes'])
+    manage({ allow: ['claude-code'] })
+    await expect(ask()).rejects.toThrow(/Acme manages BuildDog on this computer/u)
+    expect(environments).toHaveLength(1)
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
 })

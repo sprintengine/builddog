@@ -17,6 +17,7 @@ import type { ModelInfo, Options, SDKUserMessage } from '@anthropic-ai/claude-ag
 import type { DiscoveredCliModel } from '../../shared/cli-model-catalog'
 import { defaultProbeEnv } from '../cli-runtime-install'
 import { stripAnthropicAuthEnv } from '../providers/claude-agent-provider'
+import { cliProbeEnv } from '../cli-probe-env'
 import { claudeProbeSpawn } from '../providers/claude-local-process'
 import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../../server/platform/agent-config-dirs'
 import { CliModelProbeError, type CliModelProbeContext } from './probe-types'
@@ -79,13 +80,19 @@ function withClaudeConfigDir(env: Record<string, string>): Record<string, string
 /**
  * A probe asks one question and exits, so nothing an IDE connection brings can
  * reach its answer. Claude Code still looks for a running IDE at startup, and
- * on Windows that lookup is a `tasklist` process tree per probe. Both probes
- * that start Claude Code (models here, commands in
- * conversation-commands/claude.ts) run with it off.
+ * on Windows that lookup is a `tasklist` process tree per probe. Every probe
+ * that starts Claude Code (models here, commands in
+ * conversation-commands/claude.ts, usage limits in usage-limits/refresh.ts)
+ * runs with it off, and with the managed policy's variables set last.
  */
 export function probeEnv(env: Record<string, string>): Record<string, string> {
   const { FORCE_CODE_TERMINAL: _terminal, ...rest } = env
-  return { ...rest, CLAUDE_CODE_AUTO_CONNECT_IDE: '0', CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL: '1' }
+  return {
+    ...rest,
+    CLAUDE_CODE_AUTO_CONNECT_IDE: '0',
+    CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL: '1',
+    ...cliProbeEnv('claude-code'),
+  }
 }
 
 // An input stream with no turns in it. It ends when the probe is torn down, so

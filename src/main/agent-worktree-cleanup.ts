@@ -560,6 +560,9 @@ export async function cleanupAgentWorktrees(
     }
   }
 
+  // The caller read these off the chats' records before the sweep. A chat whose
+  // slot is given back on the branch that its agent moved to is on that one now.
+  const keepBranches = new Set(input.keepBranches)
   if (pool) {
     // Read again now: a chat's session or a terminal that started in a slot
     // while the worktrees above were checked keeps that slot.
@@ -571,7 +574,10 @@ export async function cleanupAgentWorktrees(
       dryRun,
       nothingInProgress: input.nothingInProgress === true,
     })
-    for (const entry of swept) record(poolEntry(entry))
+    for (const entry of swept) {
+      if (entry.comesBackOn) keepBranches.add(entry.comesBackOn)
+      record(poolEntry(entry))
+    }
   }
 
   const deletedBranches =
@@ -580,7 +586,7 @@ export async function cleanupAgentWorktrees(
           root,
           defaultRef,
           { made, studioMade, forget: (branches) => ledger.forget(root, branches) },
-          new Set(input.keepBranches),
+          keepBranches,
           dryRun,
           runGit,
           log,

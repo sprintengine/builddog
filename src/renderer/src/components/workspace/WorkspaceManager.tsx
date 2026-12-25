@@ -192,7 +192,13 @@ import {
   windowChatsRead,
 } from './otherMachines/environmentChatsNow'
 import { setWindowRouteChatOpener } from '../../modules/window-tab-focus'
-import { machineNameOfRoute, paneReachNow, paneTerminalsNow, useChatShells } from '../panels/agentChat/paneChat'
+import {
+  machineNameOfRoute,
+  paneReachNow,
+  paneTerminalsNow,
+  useChatShells,
+  usePaneReach,
+} from '../panels/agentChat/paneChat'
 import { wakeOnOpening } from './otherMachines/environmentChatWake'
 import { openChatInNewWindow } from './manager/chatInNewWindow'
 import { useListedChatTitle, useNewAgentPlaceIn, useWorkingLayerIds } from './otherMachines/listedChatAgents'
@@ -1041,6 +1047,7 @@ export default function WorkspaceManager() {
   // `activeFile` is intentionally omitted: no command declares it yet, and
   // inventing a value here would be a fake precondition.
   const undoAvailable = useUndoAvailable()
+  const chatTerminal = Boolean(usePaneReach(windowActiveWorkspaceId ?? '').terminal)
   const commandAvailability = useMemo((): CommandAvailabilityContext => {
     const commandView = chatViewOfWorkspace(useWorkspaceStore.getState(), windowActiveWorkspaceId)
     const context: CommandAvailabilityContext = {}
@@ -1048,8 +1055,7 @@ export default function WorkspaceManager() {
     // What needs this computer's record of the chat (not another machine's chat held by address).
     if (workspaceActionsEnabled && activeWorkspace) context.activeRecord = true
     // A terminal opens on the chat's own machine, wherever that machine runs them.
-    if (workspaceActionsEnabled && windowActiveWorkspaceId && paneReachNow(windowActiveWorkspaceId).terminal)
-      context.chatTerminal = true
+    if (workspaceActionsEnabled && windowActiveWorkspaceId && chatTerminal) context.chatTerminal = true
     // The performance diagnostics panel is an engineering tool, offered only in
     // dev or when BUILDDOG_DIAGNOSTICS=1 (matching the View-menu gate).
     if (window.api.isDevelopment || window.api.isDiagnosticsEnabled) context.diagnosticsEnabled = true
@@ -1074,6 +1080,7 @@ export default function WorkspaceManager() {
     activeCommandScopes,
     windowActiveWorkspaceId,
     activeChatShells,
+    chatTerminal,
     undoAvailable,
   ])
   // Resolution runs against EVERY workspace, not just this window's, so a session
@@ -3927,6 +3934,10 @@ export default function WorkspaceManager() {
       }
       if (commandId === 'layout.tab.close') {
         if (!windowActiveWorkspaceId) return false
+        // New chat, a page or a chat that is starting covers the chat, so there
+        // is no tab in front to close. The key is still taken: one that nothing
+        // took would close the whole window.
+        if (chatCovered) return true
         // Primary+W closes the pane's active tab while the pane owns focus; the
         // binding keeps its FlexLayout meaning everywhere else. Read live, not
         // from the render closure: this callback is retained across renders and
@@ -4112,6 +4123,7 @@ export default function WorkspaceManager() {
       settingsOverlayOpen,
       windowActiveWorkspaceId,
       activeGlobalSurface,
+      chatCovered,
       railChatsNow,
       openRailChat,
       visibleWorkspaceIdSet,

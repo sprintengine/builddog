@@ -124,7 +124,12 @@ test('a route that the list leaves out on purpose keeps its connection while the
   } as never
   configureEnvironmentStudio(api, {
     connect: async (route) =>
-      ({ state: 'open', close: () => closed.push(route), closed: new Promise(() => {}) }) as never,
+      ({
+        state: 'open',
+        supports: () => true,
+        close: () => closed.push(route),
+        closed: new Promise(() => {}),
+      }) as never,
   })
   const listChanged = async () => {
     changed()

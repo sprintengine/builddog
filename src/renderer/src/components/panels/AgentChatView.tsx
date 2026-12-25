@@ -1993,7 +1993,17 @@ function ConversationChatBodyAt({
       setActionError(null)
       setPermissionNotice(null)
       const previous = { cliPermissionPreset: agent?.cliPermissionPreset, cliPermissionMode: agent?.cliPermissionMode }
-      updateBinding({ cliPermissionPreset: next, cliPermissionMode: nextMode })
+      // A chat held in Ask leaves it when the person picks a preset, or its next
+      // turn would refuse everything but reads while the pill says otherwise. A
+      // running session does this itself, so the record does it only without
+      // one. A sub-agent that was started read-only stays in Ask.
+      const leavesAsk =
+        agent?.conversationMode === 'ask' && !agent.subagentReadOnly ? { conversationMode: 'default' as const } : {}
+      updateBinding({
+        cliPermissionPreset: next,
+        cliPermissionMode: nextMode,
+        ...(sessionId ? {} : leavesAsk),
+      })
       if (!sessionId) return
       setPermissionChanging(true)
       try {
@@ -2004,7 +2014,10 @@ function ConversationChatBodyAt({
         })
         // No session there any more: the record carries the preset, and the
         // next session starts on it.
-        if (forgetLostSession(answered)) return
+        if (forgetLostSession(answered)) {
+          updateBinding(leavesAsk)
+          return
+        }
         // A remote command answers without a session: the preset it accepted
         // is the one now in force over there, on the session this pane holds.
         const result = answered.ok
@@ -2030,6 +2043,8 @@ function ConversationChatBodyAt({
     [
       agent?.cliPermissionMode,
       agent?.cliPermissionPreset,
+      agent?.conversationMode,
+      agent?.subagentReadOnly,
       permissionChanging,
       permissionMode,
       permissionPreset,
@@ -4330,7 +4345,8 @@ function ConversationChatBodyAt({
   // "+" menu sets it there, for the project's next chats (owner ruling
   // 2026-12-03). Read as the chat opens, since the Knowledge pill says where
   // it is; it is the setting each of the chat's sessions is told as it starts.
-  const knowledgeFolder = chatFolder ?? workspaceRoot ?? null
+  // A dog bot is given its own instructions in its place, so its chat has none.
+  const knowledgeFolder = residentThread ? null : (chatFolder ?? workspaceRoot ?? null)
   const knowledge = useKnowledgeBase(
     knowledgeFolder
       ? {

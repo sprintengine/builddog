@@ -1864,6 +1864,24 @@ test('a chat over there shows the Knowledge pill for its project there, and its 
   }
 })
 
+test("a dog bot's chat offers no knowledge base and shows no Knowledge pill, since the bot is never given one", async () => {
+  const chat = await mountRemote({
+    access: 'operate',
+    knowledgeBase: 'served',
+    knowledgeBaseThere: { kind: 'folder', path: '/Users/dev/notes/studio-knowledge' },
+    resident: { face: { name: 'Biscuit', look: LOOK }, foot: null, keepsKeys: false },
+  })
+  try {
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(chat.document.querySelector('[data-chat-pill="knowledge"]')).toBeNull()
+    await optionsMenu(chat)
+    expect(chat.document.querySelector('[data-composer-knowledge="true"]')).toBeNull()
+    expect(chat.studio.calls.filter((call) => call.method.startsWith('knowledgeBase.'))).toEqual([])
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('a chat over there whose project has no knowledge base there, or whose machine predates them, has no Knowledge pill', async () => {
   for (const knowledgeBase of ['served', 'outdated'] as const) {
     const chat = await mountRemote({ access: 'operate', knowledgeBase })

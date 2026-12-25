@@ -282,9 +282,12 @@ export function createUsageLimitsStore(options: { now?: () => number } = {}): Us
         return
       }
       // Whole each time: a window that the reading leaves out is gone. One
-      // that it names again keeps what `mergeWindow` carries across readings.
+      // that it names again keeps what `mergeWindow` carries across readings,
+      // but for its status below the limit: with no word on it, such a window
+      // is allowed, however full the last reading was.
       const merged = { windows: new Map(entry.provided?.windows) }
-      for (const update of reading.windows) mergeWindow(merged, update, at)
+      for (const update of reading.windows)
+        mergeWindow(merged, (update.usedPercent ?? 100) < 100 ? { status: 'allowed', ...update } : update, at)
       const named = new Set(reading.windows.map((update) => update.id))
       for (const id of [...merged.windows.keys()]) if (!named.has(id)) merged.windows.delete(id)
       entry.provided = {
