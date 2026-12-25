@@ -36,7 +36,7 @@ export function useModuleNotificationRows(): ModuleNotificationRows {
   return useMemo(() => {
     const doors = new Map<string, string>()
     for (const row of rows) {
-      if (row.rowId && !isExtensionsRowId(row.rowId)) doors.set(row.rowId, row.moduleId)
+      if (!isExtensionsRowId(row.rowId)) doors.set(row.rowId, row.moduleId)
     }
     return { doors, fallbackByModule: doorBadgeModuleFallbackRows(doorBadges) }
   }, [rows, doorBadges])
@@ -75,7 +75,7 @@ export function useExtensionsBadges(): ExtensionsBadges {
       plugins: copy.workspace.useExtensionsBadges.plugins,
       skills: copy.workspace.useExtensionsBadges.skills,
     }
-    for (const row of rows) if (row.rowId) byRow[row.rowId] = row.label
+    for (const row of rows) byRow[row.rowId] = row.label
     return byRow
   }, [rows])
 

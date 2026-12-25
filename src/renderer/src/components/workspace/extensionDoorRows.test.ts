@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import React from 'react'
 
 import type { RegisteredGlobalSurface } from '../../modules/renderer-host'
-import { extensionContributionRows } from './extensionContributionRows'
+import { extensionContributionRows } from './extensionDoorRows'
 import { test } from 'vitest'
 
 const Icon = ({ className }: { className?: string }) => React.createElement('svg', { className })

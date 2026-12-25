@@ -24,7 +24,6 @@ import {
 import { useConversationImportScan } from '../onboarding/useConversationImportScan'
 import { useFirstRunSetup } from '../setup/firstRunSetup'
 import { importableCount } from '../onboarding/conversationImport'
-import { planAgentConfigAdoption } from '../onboarding/agentConfigAdoption'
 import { EmptyState as KitEmptyState, PrimaryButton } from '../ui'
 import { MODAL_SURFACE_SELECTOR, Modal } from '../ui/Modal'
 import { SuspenseFallback } from '../ui/SuspenseFallback'
@@ -68,7 +67,8 @@ import { startCliModelDiscovery } from '../../store/cliModelDiscovery'
 import { focusedChatEngine } from './agentComposer/focusedChatEngine'
 import { subscribeCliVersionAdvisoryChanges } from '../../store/slices/cliVersionAdvisorySlice'
 import { discoveredModelAdditions, newModelsNotice, sourceUpdatesNotice } from '../../utils/feedNotifications'
-import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../modules'
+import { getRendererHost, selectModuleEnabled } from '../../modules'
+import { useModuleRegistryGeneration } from '../../hooks/useModuleRegistryGeneration'
 import { canOpenAnyFile, openAnyFile } from '../../utils/openAnyFile'
 import {
   deriveWorkspaceIdleSince,
@@ -98,12 +98,11 @@ import { combinedAgentActivity, conversationFinishedAt, conversationLastInputAt 
 import type {
   AgentCli,
   AgentExecution,
-  AgentId,
   Workspace,
   WorkspaceId,
   WorkspaceMode,
   WorkspaceWindowId,
-  WorkspaceWorktree,
+  WorkspaceWindowState,
 } from '../../../../shared/workspace'
 import { useCliModelManifest } from '../../store/cliModelManifestStore'
 import { agentWorktreePaths, workspaceProjectRoot, worktreeIdFromPath } from '../../utils/workspaceWorktree'
@@ -136,7 +135,6 @@ import {
   toggleEditorTab,
   visibleTerminalTabInLayout,
 } from '../../utils/modelRegistry'
-import { agentCliSupportsConversationResume, agentCliUsesStableSessionIdForResume } from '../../utils/agentCliResume'
 import { useConfirmDialog } from '../ui/ConfirmDialog'
 import { useDeleteSettledChats } from '../../hooks/useDeleteSettledChats'
 import {
@@ -173,9 +171,15 @@ import { DoorNavPeek } from '../extensions/ExtensionDoorPage'
 import { clampSidebarWidth } from './sidebarWidth'
 import { extensionBriefMarkdown } from '../../../../shared/extension-scaffold'
 import { createWorkspaceChatOpener } from './manager/workspaceChatOpener'
-import { confirmNewChatWith, type NewChatExtension } from './manager/newChatConfirm'
+import {
+  confirmNewChatWith,
+  type NewChatConfirmRequest,
+  type NewChatDoorConfirm,
+  type NewChatStart,
+} from './manager/newChatConfirm'
+import { runFirstRunAgentConfigAdoption } from './manager/firstRunAgentConfigAdoption'
+import { openSessionItem } from './manager/openSessionItem'
 import { obtainNewChatWorktree, prepareNewChatWorktree, takeReadyNewChatWorktree } from '../../utils/newChatWorktree'
-import type { AgentState } from '../../../../shared/agent-state'
 import { chatAgentsOfferedIn } from './manager/chatAgentsOffered'
 import { chatHereOfRows, openChatLink } from './manager/chatLinkOpener'
 import {
@@ -303,7 +307,7 @@ import { nextThemeInCycle } from '../../../../shared/app-theme'
 import { reopenLastClosedTab } from './manager/reopenClosedTab'
 import { terminateWorkspaceTerminals } from './workspaceTerminalTermination'
 import { clientSupports } from '../../clientCapabilities'
-import { WindowControls, windowCaptionReserve } from './WindowControls'
+import { WindowControls, WINDOW_CONTROLS_WIDTH } from './WindowControls'
 import { WorkspaceFolderReveal } from './WorkspaceFolderReveal'
 import { BandActions } from './BandActions'
 import { useAccountSurfaces } from './AccountSurfaces'
@@ -360,6 +364,7 @@ import { getElectronAccelerator } from '../../commands/effectiveKeybindings'
 import { type KeybindingPlatform } from '../../commands/keybindings'
 import type { CommandAvailabilityContext } from '../../commands/availability'
 import type { CommandScope, ModuleCommandContext } from '../../commands/types'
+import { basename } from '../../utils/paths'
 import { dispatchPanelCommandEvent } from '../../utils/panelCommands'
 import {
   closeTerminal,
@@ -409,7 +414,6 @@ import {
 } from './manager/layoutTabActions'
 import { windowChatServices } from '../panels/agentChat/windowChat'
 import { agentSettingsApi, windowHasStudio } from '../../studio/agentSettings'
-import { agentSetupApi } from '../../studio/agentSetup'
 import { agentSkillsApi } from '../../studio/agentSkills'
 import { gitApi } from '../../studio/git'
 import { hostsApi } from '../../studio/hosts'
@@ -418,6 +422,7 @@ import { extensionsApi } from '../../studio/extensions'
 import { workspaceSyncApi } from '../../studio/workspaceSync'
 import { APP_MENU_BAR_IDS, type AppMenuBarId } from '../../../../shared/app-menu-bar'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // The pre-creation New Chat panel — agent + engine chooser that creates nothing
 // until the user starts the chat. Code-split out of the eager boot chunk;
@@ -503,10 +508,6 @@ const CORE_RESIDENTS_SURFACE = {
   railPlacement: 'sidebar',
   Component: ResidentsSurface,
 } as const
-// The Diff popout — the pane's Diff tab floated in a workbench modal — was a
-// third host for one viewer and is gone. A
-// diff opens in its own OS window or in the pane's tab; the `diff` modal
-// surface id is unclaimed again.
 // The Extensions page (owner, 2026-12-03 and 2026-12-04): what the rail's
 // Extensions glyph opens, in the main area, with the chats beside it. It is
 // shaped like a registered global surface so the mount path is the same as
@@ -564,12 +565,8 @@ function paneOpenOf(workspaceId: string): () => boolean {
 // Display name for a New Chat project scope: the folder's last path segment.
 function newChatFolderLabel(path: string): string {
   if (isProjectlessChatsRoot(path)) return PROJECTLESS_CHATS_LABEL
-  return path.split(/[\\/]/).filter(Boolean).pop() ?? path
+  return basename(path)
 }
-
-// Automations is a content-area destination (not a modal): it renders inside the
-// workspace card in place of workspace content, like the New chat door.
-// Lazy so the control center + schema-driven editor stay out of the boot chunk.
 
 // A shell with no app menu (a browser tab) draws no menu button at all.
 const NO_MENUBAR_ITEMS: readonly AppMenuBarId[] = []
@@ -580,8 +577,6 @@ const NO_STARTING_CHATS: readonly string[] = []
 const NEW_CHAT_STARTED_TOAST_ID = 'new-chat-started-in-background'
 const SOLO_CHAT_TEMPLATE = LAYOUT_TEMPLATES.find((template) => template.id === 'solo') ?? null
 
-/** What New chat's door confirms: the launch, the machine it picked, and the layout template it picked. */
-type NewChatDoorConfirm = AgentComposerConfirm & { hostId?: ExecutionHostId | null; layoutTemplateId?: string }
 const MENU_ACCELERATOR_COMMAND_IDS = [
   'app.settings.open',
   'pane.toggle',
@@ -691,12 +686,6 @@ export default function WorkspaceManager() {
   const dismissFirstRunCliCard = useWorkspaceStore((s) => s.dismissFirstRunCliCard)
   const conversationImportOffered = useWorkspaceStore((s) => s.appSettings.conversationImportOffered)
   const markConversationImportOffered = useWorkspaceStore((s) => s.markConversationImportOffered)
-  const hasAdoptedAgentConfig = useWorkspaceStore((s) => s.appSettings.hasAdoptedAgentConfig)
-  const markAgentConfigAdopted = useWorkspaceStore((s) => s.markAgentConfigAdopted)
-  // Silent first-run config adoption: detection and the real adoptAgentConfig
-  // IPC both run here, once per profile, against the newly-created workspace
-  // root — the earliest moment a real folder exists to write into.
-  const setAgentConfigAdoptionResult = useWorkspaceStore((s) => s.setAgentConfigAdoptionResult)
   const setActiveWorkspaceForWindow = useWorkspaceStore((s) => s.setActiveWorkspaceForWindow)
   const registerWorkspaceWindow = useWorkspaceStore((s) => s.registerWorkspaceWindow)
   const updateWorkspaceWindowPlacement = useWorkspaceStore((s) => s.updateWorkspaceWindowPlacement)
@@ -730,7 +719,6 @@ export default function WorkspaceManager() {
   // it which workspace it is acting on.
   const activeModalSurfaceWorkspaceId = useWorkspaceStore((s) => s.activeModalSurfaceWorkspaceId)
   const closeModalSurface = useWorkspaceStore((s) => s.closeModalSurface)
-  const openModalSurface = useWorkspaceStore((s) => s.openModalSurface)
   // The door-routed full-page surface for this window (global-surfaces epic 1704):
   // its registered id, or null when a workspace owns the card region.
   const activeGlobalSurface = useWorkspaceStore((s) => s.activeGlobalSurface)
@@ -756,7 +744,10 @@ export default function WorkspaceManager() {
   const cliAvailabilityStatus = useWorkspaceStore((s) => s.cliAvailabilityStatus)
   const lastNewChatAgent = useWorkspaceStore((s) => s.appSettings.lastNewChatAgent)
   const setLastNewChatAgent = useWorkspaceStore((s) => s.setLastNewChatAgent)
-  const lastAgentSpawnPermissionPreset = useWorkspaceStore(
+  // The app-wide default preset: what a CLI nobody has set resolves to. A
+  // preset is remembered per CLI (ui/cliPermissionPresets), so no spawn surface
+  // writes this one; Settings is where it is changed.
+  const agentSpawnPermissionPreset = useWorkspaceStore(
     (s) => s.appSettings.lastAgentSpawnPermissionPreset ?? DEFAULT_AGENT_SPAWN_PERMISSION_PRESET,
   )
   const lastSelectedAgentModel = useWorkspaceStore((s) => s.appSettings.lastSelectedAgentModel ?? null)
@@ -784,23 +775,12 @@ export default function WorkspaceManager() {
   // The records behind the views this window holds, and behind its active
   // view: read by key off the store (`windowChatViews.ts`), compared by value so
   // a layout write elsewhere re-renders nothing here.
+  const ownWindowState = ({ workspaceWindows: windows }: { workspaceWindows: WorkspaceWindowState[] }) =>
+    windows.find((candidate) => candidate.id === workspaceWindowId) ??
+    windows.find((candidate) => candidate.id === primaryWorkspaceWindowId)
   const windowWorkspaceIdsOf = useMemo(() => memoizedWorkspaceIdsOfWindow(), [])
-  const currentWindowWorkspaceIds = useWorkspaceStore(
-    useShallow((s) =>
-      windowWorkspaceIdsOf(
-        s,
-        s.workspaceWindows.find((candidate) => candidate.id === workspaceWindowId) ??
-          s.workspaceWindows.find((candidate) => candidate.id === primaryWorkspaceWindowId),
-      ),
-    ),
-  )
-  const currentWindowActiveWorkspaceId = useWorkspaceStore((s) =>
-    activeWorkspaceIdOfWindow(
-      s,
-      s.workspaceWindows.find((candidate) => candidate.id === workspaceWindowId) ??
-        s.workspaceWindows.find((candidate) => candidate.id === primaryWorkspaceWindowId),
-    ),
-  )
+  const currentWindowWorkspaceIds = useWorkspaceStore(useShallow((s) => windowWorkspaceIdsOf(s, ownWindowState(s))))
+  const currentWindowActiveWorkspaceId = useWorkspaceStore((s) => activeWorkspaceIdOfWindow(s, ownWindowState(s)))
   const visibleWorkspaceIdSet = useMemo(
     () => new Set(currentWindowWorkspaceIds ?? workspaces.map((workspace) => workspace.id)),
     [currentWindowWorkspaceIds, workspaces],
@@ -940,9 +920,6 @@ export default function WorkspaceManager() {
   })
   // The chats in the rail's pop-out; a door's list there leaves the sidebar where it is.
   const sidebarRevealed = sidebarReveal.chatsShown
-  // Guards the async adoption against a second workspace creation landing before
-  // the persisted `hasAdoptedAgentConfig` flag has been written.
-  const adoptionInFlightRef = useRef(false)
   const [showPalette, setShowPalette] = useState(false)
   // Which groups the palette opens filtered to. ⌘K and Shift Shift raise the
   // full launcher; ⌘⇧F raises the same overlay narrowed to files and their
@@ -956,14 +933,7 @@ export default function WorkspaceManager() {
   const [paletteTarget, setPaletteTarget] = useState<PaletteAgentTarget | null>(null)
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false)
   const [usageLimitsOpen, setUsageLimitsOpen] = useState(false)
-  // The app-wide default preset, straight from settings. It used to be mirrored
-  // into local state so a spawn surface could edit it; a preset is remembered
-  // per CLI now (ui/cliPermissionPresets), so nothing on a spawn surface writes
-  // this any more — it is the fallback a CLI nobody has set resolves to, and
-  // Settings is where it is changed.
-  const agentSpawnPermissionPreset = lastAgentSpawnPermissionPreset
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
-  const [viewMenuTick, setViewMenuTick] = useState(0)
   const [accountOpen, setAccountOpen] = useState(false)
   const [terminalSessions, setTerminalSessions] = useState<TerminalSessionSnapshot[]>([])
   // Conversation (chat) agents live outside the terminal runtime; their
@@ -979,7 +949,6 @@ export default function WorkspaceManager() {
     isMaximized: false,
     isFullScreen: false,
   })
-  const viewMenuRef = useRef<HTMLDivElement>(null)
   const reportedTerminalLastInputRef = useRef<Map<string, number>>(new Map())
   const reportedUserMessageRef = useRef<Map<string, number>>(new Map())
   const reportedTurnEndRef = useRef<Map<string, number>>(new Map())
@@ -1037,12 +1006,7 @@ export default function WorkspaceManager() {
         .map(([commandId]) => commandId),
     )
   }, [keybindingSettings?.disabled])
-  // Third-party renderer modules normally finish loading before the React
-  // root renders, but the boot has a timeout race — when a slow load lands
-  // after first render, this generation bump recomputes the registry-derived
-  // memos so late-registered types still activate scopes and commands.
-  const [moduleRegistryGeneration, setModuleRegistryGeneration] = useState(0)
-  useEffect(() => onThirdPartyRendererModulesLoaded(() => setModuleRegistryGeneration((n) => n + 1)), [])
+  const moduleRegistryGeneration = useModuleRegistryGeneration()
   const activeCommandScopes = useMemo((): CommandScope[] => {
     const scopes: CommandScope[] = ['global']
     if (!workspaceActionsEnabled) return scopes
@@ -1052,15 +1016,15 @@ export default function WorkspaceManager() {
     // commands gate on "my workspace is active" without a shell enum arm per
     // module.
     const owningModule = getRendererHost().getWorkspaceTypeModule(activeLayer.mode)
-    if (owningModule && selectModuleEnabled(moduleEnablement, owningModule)) {
+    if (owningModule && moduleEnabled(owningModule)) {
       scopes.push(`panel:${owningModule}`)
     }
     return scopes
     // moduleRegistryGeneration: a late third-party load re-derives the
     // registry-backed panel scope for the already-active workspace.
-    // moduleEnablement: a live module toggle must drop its panel scope
+    // moduleEnabled: a live module toggle must drop its panel scope
     // without a reload.
-  }, [activeLayer, workspaceActionsEnabled, moduleRegistryGeneration, moduleEnablement])
+  }, [activeLayer, workspaceActionsEnabled, moduleRegistryGeneration, moduleEnabled])
   // The published context view module availability predicates evaluate
   // against — shared by the dispatcher and the palette so both agree.
   const moduleCommandContext = useMemo(
@@ -1096,7 +1060,7 @@ export default function WorkspaceManager() {
     const pane = commandView?.paneState
     if (
       windowActiveWorkspaceId &&
-      selectModuleEnabled(moduleEnablement, 'git') &&
+      moduleEnabled('git') &&
       pane?.tabs.some((tab) => tab.kind === 'git' && isPaneTabOnScreen(windowActiveWorkspaceId, tab.id))
     ) {
       context.gitPanelActive = true
@@ -1106,7 +1070,7 @@ export default function WorkspaceManager() {
   }, [
     workspaceActionsEnabled,
     activeWorkspace,
-    moduleEnablement,
+    moduleEnabled,
     activeCommandScopes,
     windowActiveWorkspaceId,
     activeChatShells,
@@ -1129,11 +1093,6 @@ export default function WorkspaceManager() {
     accountOpen,
     setAccountOpen,
   })
-  const closeTopPopovers = useCallback(() => {
-    setAccountOpen(false)
-  }, [])
-  const settingsOpen = settingsOverlayOpen
-  const ownsGlobalSupervisors = isPrimaryWorkspaceWindow
   // Opening a chat whose worktree that cleanup gave back starts bringing it
   // back at once, not when the first of its panels asks for the folder
   // (chatWorktreeRestore.ts); every panel then waits on the same restore. A
@@ -1163,15 +1122,15 @@ export default function WorkspaceManager() {
     warmLimit: WORKSPACE_LAYOUT_WARM_HIDDEN_LIMIT,
   })
   const workspaceTypeSupervisors = useMemo(
-    () => collectWorkspaceTypeSupervisors(getRendererHost().getWorkspaceTypes(moduleEnabled), ownsGlobalSupervisors),
-    [moduleEnabled, ownsGlobalSupervisors, moduleRegistryGeneration],
+    () => collectWorkspaceTypeSupervisors(getRendererHost().getWorkspaceTypes(moduleEnabled), isPrimaryWorkspaceWindow),
+    [moduleEnabled, isPrimaryWorkspaceWindow, moduleRegistryGeneration],
   )
   // The merge point output for keyboard dispatch: shell registry + enabled
   // module commands. Recomputed when enablement changes, so toggling a module
   // adds/removes its keybindings without a reload.
   const commandContributions = useMemo(
-    () => getRendererHost().getCommandContributions((moduleId) => selectModuleEnabled(moduleEnablement, moduleId)),
-    [moduleEnablement, moduleRegistryGeneration],
+    () => getRendererHost().getCommandContributions(moduleEnabled),
+    [moduleEnabled, moduleRegistryGeneration],
   )
   // Resolve the active door-routed full-page surface (global-surfaces epic 1704)
   // to its registered component, gated on the owning module's live enablement.
@@ -1197,10 +1156,10 @@ export default function WorkspaceManager() {
     return resolveActiveDoorSurface(
       activeGlobalSurface,
       (id) => getRendererHost().getGlobalSurface(id),
-      (moduleId) => selectModuleEnabled(moduleEnablement, moduleId),
+      moduleEnabled,
       (target) => openExtensionsSurface(target),
     )
-  }, [activeGlobalSurface, moduleEnablement, moduleRegistryGeneration, openExtensionsSurface])
+  }, [activeGlobalSurface, moduleEnabled, moduleRegistryGeneration, openExtensionsSurface])
   // The starting chat shows while nothing else has the card: New chat opened
   // again lets it go, and a door covers it until the door closes.
   const startingShown =
@@ -1276,10 +1235,10 @@ export default function WorkspaceManager() {
     return resolveActiveModalSurface(
       activeModalSurface,
       (id) => getRendererHost().getModalSurface(id),
-      (moduleId) => selectModuleEnabled(moduleEnablement, moduleId),
+      moduleEnabled,
       (target) => openExtensionsSurface(target),
     )
-  }, [activeModalSurface, moduleEnablement, moduleRegistryGeneration, openExtensionsSurface])
+  }, [activeModalSurface, moduleEnabled, moduleRegistryGeneration, openExtensionsSurface])
 
   // The first-run "you have no agent CLI" card. Two halves:
   //   - shouldShowFirstRunCliCard is the honest answer to "does this machine
@@ -1445,15 +1404,15 @@ export default function WorkspaceManager() {
   // list, in rail order. Same registry, same gating and same late-loader bump
   // as the Extensions drawer's rows.
   const railSurfaces = useMemo(
-    () => railSurfacesOf(getRendererHost().getGlobalSurfaces((id) => selectModuleEnabled(moduleEnablement, id))),
-    [moduleEnablement, moduleRegistryGeneration],
+    () => railSurfacesOf(getRendererHost().getGlobalSurfaces(moduleEnabled)),
+    [moduleEnabled, moduleRegistryGeneration],
   )
   // The extensions' doors that stand on the rail below the app's own glyphs: every door that
   // names a `railIcon`, from the same registry and gating, so a switched-off
   // or removed extension takes its glyph with it.
   const railDoors = useMemo(
-    () => railDoorsOf(getRendererHost().getGlobalSurfaces((id) => selectModuleEnabled(moduleEnablement, id))),
-    [moduleEnablement, moduleRegistryGeneration],
+    () => railDoorsOf(getRendererHost().getGlobalSurfaces(moduleEnabled)),
+    [moduleEnabled, moduleRegistryGeneration],
   )
   const openRailSurface = useCallback(
     (surface: RailSurface) => {
@@ -1562,14 +1521,6 @@ export default function WorkspaceManager() {
     return () => window.removeEventListener('keydown', onKey)
   }, [activeGlobalSurfaceEntry, surfaceRegionEl, leaveGlobalSurface])
 
-  const pickNewChatName = useCallback(
-    (folderPath: string | null): string =>
-      nextNewChatName(
-        workspaces.filter((workspace) => workspace.folderPath === folderPath).map((workspace) => workspace.name),
-      ),
-    [workspaces],
-  )
-
   // Agent CLIs offered across every renderer picker (sidebar New chat, top-bar
   // spawn menu, New workspace roster). Driven by the installed-plugin catalog
   // from T2 plus any configured cliRuntimes, so the lists scale with installed
@@ -1601,15 +1552,6 @@ export default function WorkspaceManager() {
       cliModelManifest,
     ],
   )
-  // The CLI a new spawn should launch: the remembered one when it is installed,
-  // otherwise the first installed entry — and `null` when this machine has no
-  // agent CLI at all. The old rescue answered with the remembered id
-  // in that case, seeding an agent against a binary that is not here; a spawn
-  // that gets `null` opens the install surface instead.
-  const launchableSpawnCli = (cli: AgentCli): AgentCli | null => resolveLaunchableAgentCli(cli, agentCliCatalog)
-  const routeToCliInstall = (): void => {
-    openSettingsOverlay({ initialTab: AGENTS_SETTINGS_TAB })
-  }
 
   // Conversation spawn is offered only in standard workspaces; a module-owned
   // agents stay terminal/MCP-owned (AgentPanel enforces this too).
@@ -1617,300 +1559,160 @@ export default function WorkspaceManager() {
   // A chat's own "+" also leaves it out where the chat's terminals run in a
   // WSL distribution: a chat agent there is the distribution's (`chatAgentsOfferedIn`).
   const chatAgentInTabEnabled = chatAgentsOfferedIn(activeWorkspace)
-  // Bring over an existing Claude Code / Codex setup, silently, at the first
-  // workspace creation. This used to be a question on the wizard's essentials
-  // step — "we found N, adopt them?" — whose answer was replayed here. There is
-  // no card now, so it adopts everything it finds, once per profile.
-  //
-  // It cannot run any earlier: `agent-config-import.ts` requires a real
-  // `workspaceRoot` that passes `isDirectory()`, and until this moment there is
-  // no folder. The outcome is read out as one line in Settings → Agents — and a
-  // failure says so, because silently dropping an adoption is worse than
-  // admitting it failed.
-  const runFirstRunAgentConfigAdoption = useCallback(
-    (workspaceRoot: string | null) => {
-      // Early-out before the detect IPC, not just before the write: a profile
-      // that already adopted should not probe the user's home directory again on
-      // every workspace it ever creates.
-      if (hasAdoptedAgentConfig) return
-      // No root, nothing to adopt into: a chat started with no project picked
-      // (or on a remote machine) is not a failure to report — the flag stays
-      // unset and the next rooted creation adopts.
-      if (!workspaceRoot) return
-      // The persisted flag is only set once the adopt IPC returns, so two creates
-      // in quick succession would both pass the check above and adopt twice. The
-      // ref closes that window synchronously.
-      if (adoptionInFlightRef.current) return
-      adoptionInFlightRef.current = true
-      void (async () => {
-        try {
-          let detected: { mcpServerKeys: string[]; skillKeys: string[] } | null = null
-          try {
-            const detection = await agentSetupApi.detectExistingAgentConfig()
-            if (!detection.ok) {
-              // Detection itself failed. Report it and leave the profile
-              // un-adopted so the next workspace creation tries again — claiming
-              // "adopted" here would bury a real failure under a flag.
-              setAgentConfigAdoptionResult({ status: 'failed', message: detection.message })
-              return
-            }
-            detected = {
-              mcpServerKeys: detection.mcpServers.map((server) => server.key),
-              // Non-adoptable skills (custom ones) are visible in Settings but
-              // never travel through this path.
-              skillKeys: detection.skills.filter((skill) => skill.adoptable).map((skill) => skill.key),
-            }
-          } catch (error) {
-            setAgentConfigAdoptionResult({
-              status: 'failed',
-              message: error instanceof Error ? error.message : String(error),
-            })
-            return
-          }
-
-          const plan = planAgentConfigAdoption({ hasAdoptedAgentConfig, workspaceRoot, detected })
-          if (plan.kind === 'skip') return
-          if (plan.kind === 'nothing-detected') {
-            // A real answer, and a silent one: a user who never had Claude Code
-            // or Codex has nothing to be told about. The profile is still marked
-            // so the detect probe never runs again.
-            markAgentConfigAdopted()
-            return
-          }
-          if (plan.kind === 'missing-root') {
-            setAgentConfigAdoptionResult(plan.result)
-            return
-          }
-
-          setAgentConfigAdoptionResult({ status: 'adopting' })
-          try {
-            const result = await agentSetupApi.adoptAgentConfig({
-              workspaceRoot: plan.workspaceRoot,
-              mcpServerKeys: plan.mcpServerKeys,
-              skillKeys: plan.skillKeys,
-            })
-            if (result.ok) {
-              markAgentConfigAdopted()
-              setAgentConfigAdoptionResult({
-                status: 'adopted',
-                mcpServerCount: result.adoptedMcpServers.length,
-                skillCount: result.adoptedSkills.length,
-                warnings: result.warnings,
-              })
-            } else {
-              setAgentConfigAdoptionResult({ status: 'failed', message: result.message })
-            }
-          } catch (error) {
-            setAgentConfigAdoptionResult({
-              status: 'failed',
-              message: error instanceof Error ? error.message : String(error),
-            })
-          }
-        } finally {
-          adoptionInFlightRef.current = false
-        }
-      })()
-    },
-    [hasAdoptedAgentConfig, markAgentConfigAdopted, setAgentConfigAdoptionResult],
-  )
-
-  // Create a fresh single-agent "solo chat" workspace. `folderPath === undefined`
-  // inherits the active workspace's folder (the plain New chat default); an
-  // explicit value (sidebar) targets that folder. `seedAgent` opens a specific
-  // agent (terminal/general/conversation) in the new workspace, seeded at
-  // creation so it is race-free before first render. Shared by createNewChat and
-  // the Open-in-new-chat handlers.
-  //
-  // `newChatHostRef` is the machine the New chat door stands on while one of
-  // its launches is being made (set and cleared by confirmNewChatNow), null
-  // at every other moment.
-  const newChatHostRef = useRef<ExecutionHostId | null>(null)
-  // The layout template that the New chat door's launch opens its chat on,
-  // held as `newChatHostRef` is, and null at every other moment: a chat made
-  // anywhere else opens on its conversation alone.
-  const newChatLayoutTemplateRef = useRef<string | null>(null)
   // ⌘⏎ from New chat (`chat.new.launchInBackground`): the chats it creates
   // out of sight, held mounted until their agent is under way and watched
   // for a failure the person, still on New chat, would not see (newChatStay.ts).
   const newChatStayRef = useRef<NewChatStay | null>(null)
   newChatStayRef.current ??= createNewChatStay()
   const newChatStay = newChatStayRef.current
-  const createSoloChatWorkspace = useCallback(
-    (opts: {
-      folderPath?: string | null
-      templateAgentCli?: AgentCli | null
-      seedAgent?: SoloChatSeed
-      name?: string
-      // Marks the new solo chat as worktree-backed (connector chats). `folderPath`
-      // must already point at the worktree so resolveWorkspaceWorktree resolves the
-      // Git view/glyph to it.
-      worktree?: WorkspaceWorktree
-      // The machine it runs on. Absent: the New chat door's pick when one is
-      // confirming, else the active workspace's when the folder is inherited
-      // from it, else the distribution the folder lives in, else this machine.
-      hostId?: ExecutionHostId | null
-      // ⌘⏎ from New chat: created without coming to the front (newChatStay.ts).
-      background?: boolean
-    }): WorkspaceId | null => {
-      if (!SOLO_CHAT_TEMPLATE) {
-        publishDiagnosticSync({
-          level: 'error',
-          source: 'workspace',
-          title: appCopy.workspace.workspaceManager.newChatUnavailable,
-          message: appCopy.workspace.workspaceManager.theSoloLayoutTemplateIs,
-        })
-        return null
-      }
-      const targetFolderPath = opts.folderPath === undefined ? (activeWorkspace?.folderPath ?? null) : opts.folderPath
-      const hostId =
-        opts.hostId ??
-        newChatHostRef.current ??
-        (opts.folderPath === undefined ? activeWorkspace?.hostId : null) ?? // chat-locality-allow: New chat runs its terminals where the chat in front runs them
-        hostIdForFolder(targetFolderPath)
-      // No chat of this computer seeded with a chat agent its runtime would refuse.
-      const refused = soloChatRefusal(hostId, opts.seedAgent)
-      if (refused) {
-        showToast({ tone: 'error', title: appCopy.workspace.workspaceManager.chatNotStarted, description: refused })
-        return null
-      }
-      // The id is returned so a caller that must reach the agent it just seeded
-      // can find it without racing the mount.
-      const createdId = addWorkspace(SOLO_CHAT_TEMPLATE, {
-        name: opts.name ?? pickNewChatName(targetFolderPath),
-        folderPath: targetFolderPath,
-        windowId: workspaceWindowId,
-        templateAgentCli: opts.templateAgentCli,
-        seedAgent: opts.seedAgent,
-        ...(opts.worktree ? { worktree: opts.worktree } : {}),
-        ...(hostId ? { hostId } : {}),
-        ...(opts.background ? { activate: false as const } : {}),
+  // Create the single-agent "solo chat" workspace that a New chat confirm asked
+  // for, on the machine and the layout template its door stood on. `seedAgent`
+  // is its agent, seeded at creation so it is race-free before first render.
+  const createSoloChatWorkspace = (
+    confirm: NewChatDoorConfirm,
+    { folderPath, worktree, background, pendingWorktree }: NewChatStart,
+    seedAgent: SoloChatSeed,
+    templateAgentCli?: AgentCli,
+  ): WorkspaceId | null => {
+    if (!SOLO_CHAT_TEMPLATE) {
+      publishDiagnosticSync({
+        level: 'error',
+        source: 'workspace',
+        title: appCopy.workspace.workspaceManager.newChatUnavailable,
+        message: appCopy.workspace.workspaceManager.theSoloLayoutTemplateIs,
       })
-      // The template is laid out now, before the chat's layout is first drawn.
-      if (createdId && newChatLayoutTemplateRef.current)
-        applyLayoutTemplate(createdId, newChatLayoutTemplateRef.current)
-      if (createdId && opts.background) {
-        newChatStay.started(createdId)
-        setStartingInBackgroundIds(newChatStay.starting())
-      }
-      // A real workspace root now exists — for a fresh profile this is the first
-      // one — which is the earliest point an existing agent config can be
-      // adopted. Guarded once-per-profile inside; a chat with no project, or a
-      // remote one, has no local root and passes null, which is skipped quietly.
-      runFirstRunAgentConfigAdoption(targetFolderPath)
-      closeSettingsOverlay()
-      return createdId
-    },
-    [
-      activeWorkspace?.folderPath,
-      activeWorkspace?.hostId, // chat-locality-allow: New chat's terminal host follows the chat in front
-      addWorkspace,
-      closeSettingsOverlay,
-      newChatStay,
-      pickNewChatName,
-      runFirstRunAgentConfigAdoption,
-      workspaceWindowId,
-    ],
-  )
+      return null
+    }
+    // With no folder yet, the machine is the one the project is on.
+    const hostId = confirm.hostId ?? hostIdForFolder(pendingWorktree?.projectFolder ?? folderPath)
+    // No chat of this computer seeded with a chat agent its runtime would refuse.
+    const refused = soloChatRefusal(hostId, seedAgent)
+    if (refused) {
+      showToast({ tone: 'error', title: appCopy.workspace.workspaceManager.chatNotStarted, description: refused })
+      return null
+    }
+    const createdId = addWorkspace(SOLO_CHAT_TEMPLATE, {
+      name: nextNewChatName(
+        workspaces.filter((workspace) => workspace.folderPath === folderPath).map((workspace) => workspace.name),
+      ),
+      folderPath,
+      windowId: workspaceWindowId,
+      templateAgentCli,
+      seedAgent,
+      ...(worktree ? { worktree } : {}),
+      ...(hostId ? { hostId } : {}),
+      ...(background ? { activate: false as const } : {}),
+    })
+    // The template is laid out now, before the chat's layout is first drawn.
+    if (createdId && confirm.layoutTemplateId) applyLayoutTemplate(createdId, confirm.layoutTemplateId)
+    if (createdId && background) {
+      newChatStay.started(createdId)
+      setStartingInBackgroundIds(newChatStay.starting())
+    }
+    // A real workspace root now exists — for a fresh profile this is the first
+    // one — which is the earliest point an existing agent config can be
+    // adopted. Guarded once-per-profile inside; a chat with no project, or a
+    // remote one, has no local root and passes null, which is skipped quietly.
+    void runFirstRunAgentConfigAdoption(folderPath)
+    closeSettingsOverlay()
+    return createdId
+  }
 
-  const createNewChat = useCallback(
-    (
-      folderPath?: string | null,
-      cli?: AgentCli,
-      skills?: WorkspaceSkill[],
-      // What the launch surface typed. A new chat is a solo workspace whose agent
-      // starts itself, so the prompt rides its seed patch rather than a tab.
-      startupPrompt?: string,
-      // The chat lives in a worktree the door just made: `folderPath` IS that
-      // worktree, and the marker carries its branch for the Git view and row.
-      worktree?: WorkspaceWorktree,
-      // The model the composer is standing on. Always handed over from the
-      // confirm so the terminal starts on the chip, not on a later re-read of
-      // the remembered defaults. `null` is the CLI's own default.
-      selectedModel?: string | null,
-      // The effort of that same row. Same contract as the model: present on the
-      // confirm, `null` for the CLI's own default.
-      selectedReasoning?: string | null,
-      // A bundled skill the startup prompt already invokes: the launch carries
-      // it, and nothing is parked at the prompt the way an attached skill's
-      // invocation is.
-      promptSkillId?: string,
-      // ⌘⏎ from New chat: created without coming to the front.
-      background?: boolean,
-    ): { workspaceId: WorkspaceId; agentId: AgentId } | null => {
-      const chosenCli = cli && cli.trim() ? cli.trim() : null
-      // A plain New chat rides the app's remembered CLI unless the caller named
-      // one. The result is clamped to an installed catalog entry so a stale value
-      // cannot seed a chat with an uninstalled plugin id; explicit picks come
-      // from the catalog already.
-      const templateAgentCli = resolveTemplateAgentCli(chosenCli, lastSelectedCli, agentCliCatalog)
-      // A New chat seeds an agent that starts itself, so on a machine with no
-      // agent CLI it would create a workspace around a binary that is not here.
-      // The install is the honest answer to "start a chat" instead.
-      if (!resolveLaunchableAgentCli(templateAgentCli, agentCliCatalog)) {
-        openSettingsOverlay({ initialTab: AGENTS_SETTINGS_TAB })
-        return null
-      }
-      // Ride the remembered model when it belongs to the spawning CLI. Seeded via
-      // an agentPatch (no tabName, so the layout is untouched). The patch always
-      // carries the composer's permission preset.
-      const cliModel =
-        selectedModel !== undefined
-          ? (selectedModel ?? undefined)
-          : resolveSurfaceModel(templateAgentCli, lastSelectedAgentModel ?? undefined)
-      const cliReasoning =
-        selectedReasoning !== undefined
-          ? (selectedReasoning ?? undefined)
-          : resolveCliReasoning(templateAgentCli, lastSelectedAgentModel ?? undefined)
-      const workspaceId = createSoloChatWorkspace({
-        folderPath,
-        templateAgentCli,
-        ...(worktree ? { worktree } : {}),
-        ...(background ? { background } : {}),
-        seedAgent: {
-          agentPatch: {
-            ...(cliModel ? { cliModel } : {}),
-            ...(cliReasoning ? { cliReasoning } : {}),
-            cliPermissionPreset: resolveCliPermissionPreset(templateAgentCli, agentSpawnPermissionPreset),
-            ...cliPermissionModePatch(templateAgentCli),
-            ...(startupPrompt ? { cliStartupPrompt: startupPrompt } : {}),
-            ...skillsSpawnAgentPatch(
-              skills ?? [],
-              pluginCatalogEntries.find((entry) => entry.id === templateAgentCli)?.skillIntegration,
-            ),
-            ...(promptSkillId ? { spawnSkillId: promptSkillId } : {}),
-          },
+  // A terminal agent in a fresh chat: it starts itself, so the prompt rides its
+  // seed patch rather than a tab.
+  const startTerminalAgentChat = (
+    confirm: Extract<NewChatDoorConfirm, { kind: 'general' }>,
+    start: NewChatStart,
+  ): WorkspaceId | null => {
+    const chosenCli = confirm.cli.trim() || null
+    // The pick is clamped to an installed catalog entry so a stale value cannot
+    // seed a chat with an uninstalled plugin id.
+    const templateAgentCli = resolveTemplateAgentCli(chosenCli, lastSelectedCli, agentCliCatalog)
+    // On a machine with no agent CLI this would create a workspace around a
+    // binary that is not here. The install is the honest answer to "start a
+    // chat" instead.
+    if (!resolveLaunchableAgentCli(templateAgentCli, agentCliCatalog)) {
+      openSettingsOverlay({ initialTab: AGENTS_SETTINGS_TAB })
+      return null
+    }
+    // The confirm names the model and effort of the row the composer stood on,
+    // `null` for the CLI's own default; one that names neither rides the
+    // remembered ones when they belong to the spawning CLI.
+    const cliModel =
+      confirm.model !== undefined
+        ? confirm.model
+        : resolveSurfaceModel(templateAgentCli, lastSelectedAgentModel ?? undefined)
+    const cliReasoning =
+      confirm.reasoning !== undefined
+        ? confirm.reasoning
+        : resolveCliReasoning(templateAgentCli, lastSelectedAgentModel ?? undefined)
+    const workspaceId = createSoloChatWorkspace(
+      confirm,
+      start,
+      {
+        agentPatch: {
+          ...(cliModel ? { cliModel } : {}),
+          ...(cliReasoning ? { cliReasoning } : {}),
+          cliPermissionPreset: resolveCliPermissionPreset(templateAgentCli, agentSpawnPermissionPreset),
+          ...cliPermissionModePatch(templateAgentCli),
+          ...(start.startupPrompt ? { cliStartupPrompt: start.startupPrompt } : {}),
+          ...skillsSpawnAgentPatch(
+            confirm.skills ?? [],
+            pluginCatalogEntries.find((entry) => entry.id === templateAgentCli)?.skillIntegration,
+          ),
         },
-      })
-      // Remember an explicit pick as the app-wide default CLI: a New chat is the
-      // app's own agent, so the CLI it was started on is the answer every surface
-      // without a remembered CLI of its own falls back to.
-      if (chosenCli) setLastSelectedCli(chosenCli)
-      // The use of its project is counted by the caller (the New chat
-      // confirm), once for every kind of chat it starts.
-      // The solo template carries exactly one agent tab, and the seed patch above
-      // was merged onto it at creation, so the lone agent record IS this chat's
-      // agent. Read back rather than guessed: `addWorkspace` minted its id, which
-      // is not the template's placeholder.
-      if (!workspaceId) return null
-      const created = useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === workspaceId)
-      const agentId = Object.keys(created?.agents ?? {})[0]
-      return agentId ? { workspaceId, agentId } : null
-    },
-    [
-      agentCliCatalog,
-      agentSpawnPermissionPreset,
-      createSoloChatWorkspace,
-      openSettingsOverlay,
-      pluginCatalogEntries,
-      lastSelectedAgentModel,
-      lastSelectedCli,
-      setLastSelectedCli,
-    ],
-  )
+      },
+      templateAgentCli,
+    )
+    // Remember an explicit pick as the app-wide default CLI: a New chat is the
+    // app's own agent, so the CLI it was started on is the answer every surface
+    // without a remembered CLI of its own falls back to.
+    if (chosenCli) setLastSelectedCli(chosenCli)
+    return workspaceId
+  }
 
-  // The isolated connector-chat runtime (a worktree per connector, single-
-  // server MCP) left with the Skills & MCPs picker: MCP picks are synced into
-  // the workspace's CLI config on pick and the agent starts in the workspace.
+  // A chat agent in a fresh chat: the conversation runtime patch instead of a
+  // CLI. The seed names no tab, so the solo workspace names the agent from the
+  // shared pool as it does a terminal agent's. The prompt rides the seed as the
+  // chat's first message.
+  const startConversationChat = (
+    confirm: Extract<NewChatDoorConfirm, { kind: 'conversation' }>,
+    start: NewChatStart,
+  ): WorkspaceId | null => {
+    const seed = conversationNewChatSeed(confirm, {
+      prompt: start.startupPrompt,
+      images: start.startupImages,
+      files: start.startupFiles,
+      permissionPreset: resolveCliPermissionPreset(confirm.cli, agentSpawnPermissionPreset),
+      ...cliPermissionModeLaunch(confirm.cli),
+    })
+    if (!seed) return null
+    const workspaceId = createSoloChatWorkspace(confirm, start, {
+      agentPatch: {
+        ...seed.agentPatch,
+        ...(start.pendingWorktree ? { chatPendingWorktree: start.pendingWorktree } : {}),
+      },
+    })
+    const made = useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === workspaceId)
+    newChatAgentMade(Object.keys(made?.agents ?? {})[0])
+    return workspaceId
+  }
+
+  // Each start also remembers its kind, so the next New chat opens on it.
+  const startNewChat = (confirm: NewChatDoorConfirm, start: NewChatStart): WorkspaceId | null => {
+    setLastNewChatAgent({ kind: confirm.kind })
+    switch (confirm.kind) {
+      case 'terminal':
+        return createSoloChatWorkspace(confirm, start, {
+          terminal: { terminalId: `terminal-${nanoid(6)}` },
+          tabName: appCopy.workspace.workspaceManager.terminal,
+        })
+      case 'general':
+        return startTerminalAgentChat(confirm, start)
+      case 'conversation':
+        return startConversationChat(confirm, start)
+    }
+  }
 
   const openSettings = useCallback(
     (checkForUpdates = false, targetTab: string | null = null) => {
@@ -1925,11 +1727,6 @@ export default function WorkspaceManager() {
     registerWorkspaceWindow(workspaceWindowId, isPrimaryWorkspaceWindow ? 'primary' : 'detached')
   }, [isPrimaryWorkspaceWindow, registerWorkspaceWindow, workspaceWindowId])
 
-  // The plugin catalog loads once at startup (workspaceStore) and on explicit
-  // Settings retry. Re-sync it when this window regains focus / becomes visible
-  // so plugins installed or removed while the user was away show up without an
-  // app reload. Background mode avoids a loading flicker; refreshPluginCatalog
-  // dedups concurrent calls during rapid focus changes.
   // Plugin sources: the hourly check says which repositories moved past the commit
   // they were scanned at. Only drift the check DISCOVERED is news — a source
   // already marked stays marked on its rail row and is not announced again.
@@ -2095,6 +1892,11 @@ export default function WorkspaceManager() {
     [],
   )
 
+  // The plugin catalog loads once at startup (workspaceStore) and on explicit
+  // Settings retry. Re-sync it when this window regains focus / becomes visible
+  // so plugins installed or removed while the user was away show up without an
+  // app reload. Background mode avoids a loading flicker; refreshPluginCatalog
+  // dedups concurrent calls during rapid focus changes.
   useEffect(
     () =>
       subscribePluginCatalogRefreshOnFocus(() => {
@@ -2163,7 +1965,7 @@ export default function WorkspaceManager() {
   )
   useEffect(() => {
     const windowName = activeWorkspace?.name?.trim() || listedActiveTitle?.trim()
-    const projectName = activeWorkspace?.folderPath ? folderName(activeWorkspace.folderPath) : null
+    const projectName = activeWorkspace?.folderPath ? basename(activeWorkspace.folderPath) : null
     document.title = [windowName, projectName, 'BuildDog'].filter(Boolean).join(' - ')
   }, [activeWorkspace?.folderPath, activeWorkspace?.name, listedActiveTitle])
 
@@ -2368,35 +2170,26 @@ export default function WorkspaceManager() {
       idleChatLimit: WORKSPACE_LAYOUT_RETAINED_IDLE_CHAT_LIMIT,
     })
 
+    const previousReasons = workspaceLayoutRetentionReasonsRef.current
     const nextReasons: Record<string, WorkspaceLayoutRetentionReason> = {}
+    const logDecision = (event: string, decision: { workspaceId: string; reason: string; busy: boolean }) =>
+      logPerfEvent('WorkspaceManager', event, {
+        workspaceId: decision.workspaceId,
+        activeWorkspaceId: windowActiveWorkspaceId,
+        reason: decision.reason,
+        busy: decision.busy,
+        mountedCount: retention.retainedWorkspaceIds.length,
+        visibleWorkspaceCount: visibleWorkspaceIds.length,
+        inactiveLimit: WORKSPACE_LAYOUT_RETAINED_INACTIVE_LIMIT,
+        busyLimit: WORKSPACE_LAYOUT_BUSY_RETAINED_LIMIT,
+        idleUnloadMs: WORKSPACE_LAYOUT_IDLE_UNLOAD_MS,
+      })
     for (const retained of retention.retained) {
       nextReasons[retained.workspaceId] = retained.reason
-      if (workspaceLayoutRetentionReasonsRef.current[retained.workspaceId] === retained.reason) continue
-      logPerfEvent('WorkspaceManager', 'workspace-layout-retained', {
-        workspaceId: retained.workspaceId,
-        activeWorkspaceId: windowActiveWorkspaceId,
-        reason: retained.reason,
-        busy: retained.busy,
-        mountedCount: retention.retainedWorkspaceIds.length,
-        visibleWorkspaceCount: visibleWorkspaceIds.length,
-        inactiveLimit: WORKSPACE_LAYOUT_RETAINED_INACTIVE_LIMIT,
-        busyLimit: WORKSPACE_LAYOUT_BUSY_RETAINED_LIMIT,
-        idleUnloadMs: WORKSPACE_LAYOUT_IDLE_UNLOAD_MS,
-      })
+      if (previousReasons[retained.workspaceId] !== retained.reason) logDecision('workspace-layout-retained', retained)
     }
     for (const evicted of retention.evicted) {
-      if (workspaceLayoutRetentionReasonsRef.current[evicted.workspaceId] === undefined) continue
-      logPerfEvent('WorkspaceManager', 'workspace-layout-evicted', {
-        workspaceId: evicted.workspaceId,
-        activeWorkspaceId: windowActiveWorkspaceId,
-        reason: evicted.reason,
-        busy: evicted.busy,
-        mountedCount: retention.retainedWorkspaceIds.length,
-        visibleWorkspaceCount: visibleWorkspaceIds.length,
-        inactiveLimit: WORKSPACE_LAYOUT_RETAINED_INACTIVE_LIMIT,
-        busyLimit: WORKSPACE_LAYOUT_BUSY_RETAINED_LIMIT,
-        idleUnloadMs: WORKSPACE_LAYOUT_IDLE_UNLOAD_MS,
-      })
+      if (previousReasons[evicted.workspaceId] !== undefined) logDecision('workspace-layout-evicted', evicted)
     }
     workspaceLayoutRetentionReasonsRef.current = nextReasons
 
@@ -2493,66 +2286,44 @@ export default function WorkspaceManager() {
       // check, so a session that did not move has nothing new to say.
       const changed = change.upserted
 
+      // Report each workspace's latest `atOf`, once per value.
+      const reportLatest = (
+        reported: Map<string, number>,
+        atOf: (session: TerminalSessionSnapshot) => number | null | undefined,
+        record: (workspaceId: string, at: number) => void,
+      ) => {
+        const latest = new Map<string, number>()
+        for (const session of changed) {
+          const at = atOf(session)
+          if (typeof session.workspaceId !== 'string' || typeof at !== 'number') continue
+          latest.set(session.workspaceId, Math.max(at, latest.get(session.workspaceId) ?? at))
+        }
+        for (const [workspaceId, at] of latest) {
+          if (at <= (reported.get(workspaceId) ?? Number.NEGATIVE_INFINITY)) continue
+          reported.set(workspaceId, at)
+          record(workspaceId, at)
+        }
+      }
+
       // Persist "last typed" recency from lastInputAt, not lastOutputAt: opening a
       // workspace replays scrollback / triggers a TUI repaint, and counting that
       // output made every reopened workspace jump to "now". Only genuine input moves it.
-      const lastInputByWorkspace = new Map<string, number>()
-      for (const session of changed) {
-        if (typeof session.workspaceId !== 'string') continue
-        if (typeof session.lastInputAt !== 'number') continue
-        const current = lastInputByWorkspace.get(session.workspaceId)
-        if (current === undefined || session.lastInputAt > current) {
-          lastInputByWorkspace.set(session.workspaceId, session.lastInputAt)
-        }
-      }
-      for (const [workspaceId, lastInputAt] of lastInputByWorkspace) {
-        const lastReported = reportedTerminalLastInputRef.current.get(workspaceId)
-        if (lastReported !== undefined && lastReported >= lastInputAt) continue
-        reportedTerminalLastInputRef.current.set(workspaceId, lastInputAt)
-        recordWorkspaceTerminalActivity(workspaceId, lastInputAt)
-      }
-
+      reportLatest(
+        reportedTerminalLastInputRef.current,
+        (session) => session.lastInputAt,
+        recordWorkspaceTerminalActivity,
+      )
       // Persist "last message the person sent" the same way, from the
       // `UserPromptSubmit` prompt each session carries. This is what the
       // sidebar orders by: keystrokes above answer "did the person touch this
       // terminal", which reordered the list when someone pressed an arrow key,
       // and a message answers "did the person say something here", which is
       // the event they mean when they expect a chat to move.
-      const userMessageByWorkspace = new Map<string, number>()
-      for (const session of changed) {
-        if (typeof session.workspaceId !== 'string') continue
-        const at = session.lastPrompt?.at
-        if (typeof at !== 'number') continue
-        const current = userMessageByWorkspace.get(session.workspaceId)
-        if (current === undefined || at > current) {
-          userMessageByWorkspace.set(session.workspaceId, at)
-        }
-      }
-      for (const [workspaceId, at] of userMessageByWorkspace) {
-        const lastReported = reportedUserMessageRef.current.get(workspaceId)
-        if (lastReported !== undefined && lastReported >= at) continue
-        reportedUserMessageRef.current.set(workspaceId, at)
-        recordWorkspaceUserMessage(workspaceId, at)
-      }
-
+      reportLatest(reportedUserMessageRef.current, (session) => session.lastPrompt?.at, recordWorkspaceUserMessage)
       // Persist "last finished" the same way, from the hook-reported turn end
       // each session carries, so a parked chat still knows when its agent
       // stopped after the session is gone (owner, 2026-09-05).
-      const turnEndByWorkspace = new Map<string, number>()
-      for (const session of changed) {
-        if (typeof session.workspaceId !== 'string') continue
-        if (typeof session.lastTurnEndedAt !== 'number') continue
-        const current = turnEndByWorkspace.get(session.workspaceId)
-        if (current === undefined || session.lastTurnEndedAt > current) {
-          turnEndByWorkspace.set(session.workspaceId, session.lastTurnEndedAt)
-        }
-      }
-      for (const [workspaceId, at] of turnEndByWorkspace) {
-        const lastReported = reportedTurnEndRef.current.get(workspaceId)
-        if (lastReported !== undefined && lastReported >= at) continue
-        reportedTurnEndRef.current.set(workspaceId, at)
-        recordWorkspaceTurnEnd(workspaceId, at)
-      }
+      reportLatest(reportedTurnEndRef.current, (session) => session.lastTurnEndedAt, recordWorkspaceTurnEnd)
 
       // Name a new chat after the first real prompt sent inside it, so a sidebar
       // of them says what each was for instead of "Chat 44". The requester
@@ -2593,7 +2364,7 @@ export default function WorkspaceManager() {
           // A launch into a standard workspace is something the operator asked
           // for and gets the view; a launch into a rail-hidden host (Automations,
           // a module's background host) gets its tab without moving anyone into it.
-          { activateWorkspace: !host || !isHiddenFromRail(host, moduleEnablement) },
+          { activateWorkspace: !host || !isHiddenFromRail(host, useWorkspaceStore.getState().appSettings.modules) },
         )
       }
       for (const projected of projectLaunchedAgentSessions(sessions)) {
@@ -2666,14 +2437,6 @@ export default function WorkspaceManager() {
     }
   }, [])
 
-  // Outside-click and Escape for the top-bar menus (sessions, view,
-  // account) are owned by the Popover primitive: its surface
-  // is portaled to <body>, so a manual `menuRef.contains(target)` guard here would
-  // read every click inside the portaled surface as "outside" and close the menu
-  // before the row's click lands — which silently broke agent spawning. Each
-  // Popover's onOpenChange already drives these open-states, so no handler is
-  // needed (mirrors the account menu, which never had one).
-
   const handleForgetFolder = useCallback(
     (folderPath: string) => {
       const normalize = (value: string) => value.replace(/\\/g, '/').replace(/\/+$/u, '').toLowerCase()
@@ -2710,7 +2473,7 @@ export default function WorkspaceManager() {
       } catch (error) {
         result = {
           ok: false,
-          message: error instanceof Error ? error.message : String(error),
+          message: errorMessage(error),
         }
       }
       if (!result.ok) {
@@ -2744,10 +2507,6 @@ export default function WorkspaceManager() {
       workspaceWindowId,
     ],
   )
-
-  const handleRevealFolder = useCallback((folderPath: string) => {
-    void window.api.showItemInFolder(folderPath)
-  }, [])
 
   // Each workspace's chats, grouped once. A workspace whose chats did not move
   // keeps its array (the store keeps each unchanged session's object), so the
@@ -3033,9 +2792,12 @@ export default function WorkspaceManager() {
     const activeWorkspace = useWorkspaceStore
       .getState()
       .workspaces.find((workspace) => workspace.id === windowActiveWorkspaceId)
-    const spawnCli = launchableSpawnCli(cli)
+    // The remembered CLI when it is installed, otherwise the first installed one.
+    // Null when this machine has no agent CLI at all: a spawn then opens the
+    // install surface, never an agent on a binary that is not here.
+    const spawnCli = resolveLaunchableAgentCli(cli, agentCliCatalog)
     if (!spawnCli) {
-      routeToCliInstall()
+      openSettingsOverlay({ initialTab: AGENTS_SETTINGS_TAB })
       return
     }
     // The clamp above answers with SOME installed runtime — the first in the
@@ -3175,117 +2937,6 @@ export default function WorkspaceManager() {
       return
     }
     addTerminalTab(windowActiveWorkspaceId, newId, appCopy.workspace.workspaceManager.terminal)
-  }
-
-  // Open-in-new-chat: spawn the chosen agent in a fresh solo-chat workspace
-  // instead of the active workspace. `folderPath === undefined` inherits the
-  // active workspace's folder (the top bar's Open-in-new-chat); the sidebar New
-  // chat picker passes the right-clicked folder. Each mirrors its in-workspace
-  // spawn counterpart, but seeds the agent at creation time via
-  // createSoloChatWorkspace so it lands race-free before the new model mounts.
-  const openGeneralInNewChat = (
-    cli?: AgentCli,
-    folderPath?: string | null,
-    skills?: WorkspaceSkill[],
-    startupPrompt?: string,
-    worktree?: WorkspaceWorktree,
-    // The rest of the row the composer is standing on (see `createNewChat`).
-    selectedModel?: string | null,
-    selectedReasoning?: string | null,
-    background?: boolean,
-  ) =>
-    createNewChat(
-      folderPath,
-      cli,
-      skills,
-      startupPrompt,
-      worktree,
-      selectedModel,
-      selectedReasoning,
-      undefined,
-      background,
-    )
-
-  const openTerminalInNewChat = (folderPath?: string | null, background?: boolean): WorkspaceId | null =>
-    createSoloChatWorkspace({
-      folderPath,
-      seedAgent: {
-        terminal: { terminalId: `terminal-${nanoid(6)}` },
-        tabName: appCopy.workspace.workspaceManager.terminal,
-      },
-      ...(background ? { background } : {}),
-    })
-
-  // A chat agent in a fresh chat: same seed mechanism as the CLI paths, with the
-  // conversation runtime patch instead of a CLI. The seed names no tab, so the
-  // solo workspace names the agent from the shared pool as it does a terminal
-  // agent's. The prompt rides the seed as the chat's first message.
-  const openConversationInNewChat = (
-    folderPath: string | null | undefined,
-    confirm: Parameters<typeof conversationNewChatSeed>[0] & { cli?: AgentCli },
-    startupPrompt?: string,
-    // The worktree New chat made for it: `folderPath` is already the worktree,
-    // and the marker files the chat under the project it was cut from.
-    worktree?: WorkspaceWorktree,
-    startupImages?: string[],
-    // Its files attached by path, sent as the first message's `files`.
-    startupFiles?: string[],
-    background?: boolean,
-    // Opened before its worktree: `folderPath` is null, the marker names the
-    // project alone, and the agent waits on this (utils/newChatWorktree.ts).
-    pendingWorktree?: NonNullable<AgentState['chatPendingWorktree']>,
-  ): WorkspaceId | null => {
-    const seed = conversationNewChatSeed(confirm, {
-      prompt: startupPrompt,
-      images: startupImages,
-      files: startupFiles,
-      permissionPreset: resolveCliPermissionPreset(confirm.cli, agentSpawnPermissionPreset),
-      ...cliPermissionModeLaunch(confirm.cli),
-    })
-    if (!seed) return null
-    return createSoloChatWorkspace({
-      folderPath,
-      seedAgent: {
-        agentPatch: { ...seed.agentPatch, ...(pendingWorktree ? { chatPendingWorktree: pendingWorktree } : {}) },
-      },
-      ...(worktree ? { worktree } : {}),
-      ...(background ? { background } : {}),
-      // With no folder yet, the machine is the one the project is on.
-      ...(pendingWorktree ? { hostId: pendingWorktree.hostId ?? hostIdForFolder(pendingWorktree.projectFolder) } : {}),
-    })
-  }
-
-  // New-chat picks: each spawns the chosen agent in a fresh chat AND remembers
-  // the choice as the default for a plain "New chat in project" click, so the
-  // sidebar can show what will spawn and repeat it without reopening the picker.
-  // Shared by the sidebar new-chat picker and the top bar's Open-in-new-chat.
-  const pickNewChatTerminal = (folderPath?: string | null, background?: boolean): WorkspaceId | null => {
-    setLastNewChatAgent({ kind: 'terminal' })
-    return openTerminalInNewChat(folderPath, background)
-  }
-  const pickNewChatGeneral = (
-    cli?: AgentCli,
-    folderPath?: string | null,
-    skills?: WorkspaceSkill[],
-    startupPrompt?: string,
-    worktree?: WorkspaceWorktree,
-    selectedModel?: string | null,
-    selectedReasoning?: string | null,
-    background?: boolean,
-  ): WorkspaceId | null => {
-    setLastNewChatAgent({ kind: 'general' })
-    return (
-      openGeneralInNewChat(
-        cli,
-        folderPath,
-        skills,
-        startupPrompt,
-        worktree,
-        selectedModel,
-        selectedReasoning,
-        background,
-      )?.workspaceId ?? null
-    )
   }
 
   // Open the pre-creation New Chat panel. `folderPath === undefined` inherits the
@@ -3707,7 +3358,7 @@ export default function WorkspaceManager() {
       showToast({
         tone: 'error',
         title: appCopy.workspace.workspaceManager.couldNotStartWithoutA,
-        description: caught instanceof Error ? caught.message : String(caught),
+        description: errorMessage(caught),
       })
       return null
     }
@@ -3742,7 +3393,7 @@ export default function WorkspaceManager() {
   const cloneNewChatProject = useCallback(async (input: RepositoryCloneInput): Promise<RepositoryCloneResult> => {
     const cloned = await gitApi.cloneRepository(input).catch((caught: unknown): RepositoryCloneResult => ({
       ok: false,
-      message: caught instanceof Error ? caught.message : appCopy.workspace.workspaceManager.couldNotCloneTheRepository,
+      message: errorMessage(caught, appCopy.workspace.workspaceManager.couldNotCloneTheRepository),
     }))
     if (!cloned.ok) return cloned
     // The clone is a project from now on, whether or not a chat is started in
@@ -3786,10 +3437,6 @@ export default function WorkspaceManager() {
   useEffect(() => {
     if (activeGlobalSurfaceEntry) setNewChatPanelState(null)
   }, [activeGlobalSurfaceEntry])
-  // Map the composer's confirm to the existing new-chat spawn handlers (which
-  // persist lastNewChatAgent and seed the solo workspace), then close the panel.
-  // `folderPathOverride` is the project the door's own selector picked;
-  // omitting it falls back to the panel's scope.
   // One confirm at a time: minting a worktree takes real seconds on a large
   // repo (copyIncludedFiles), and a second Enter during that window used to
   // mint a second worktree and a second chat.
@@ -3797,168 +3444,72 @@ export default function WorkspaceManager() {
   // Answers the chat it created, or null when it created none: a confirm
   // already running, a worktree or an extension project that could not be
   // made (each says why).
-  const confirmNewChat = async (
-    confirm: NewChatDoorConfirm,
-    folderPathOverride?: string | null,
-    startupPrompt?: string,
-    extension?: NewChatExtension,
-    // A chat's staged images, sent as images with `startupPrompt`.
-    startupImages?: string[],
-    // A chat's files attached by path, sent as its first message's `files`.
-    startupFiles?: string[],
-    // ⌘⏎: the chat starts out of sight and New chat stays up for the next one.
-    background?: boolean,
-  ): Promise<WorkspaceId | null> => {
+  const confirmNewChat = async (request: NewChatConfirmRequest): Promise<WorkspaceId | null> => {
     if (newChatConfirmInFlight.current) return null
     newChatConfirmInFlight.current = true
+    const { hostId } = request.confirm
     try {
-      return await confirmNewChatNow(
-        confirm,
-        folderPathOverride,
-        startupPrompt,
-        extension,
-        startupImages,
-        startupFiles,
-        background,
+      return await confirmNewChatWith(
+        {
+          makeExtension: async ({ id, folder }, prompt) => {
+            const made = await extensionsApi
+              .extensionScaffoldCreate({
+                id,
+                ...(folder ? { folder } : {}),
+                ideaMarkdown: extensionBriefMarkdown(id, prompt),
+              })
+              .catch((caught: unknown) => ({
+                ok: false as const,
+                message: errorMessage(caught, appCopy.workspace.workspaceManager.theProjectCouldNotBe),
+              }))
+            if (made.ok) return made.folder
+            showToast({
+              tone: 'error',
+              title: appCopy.workspace.workspaceManager.wasNotCreated(id),
+              description: made.message,
+            })
+            return null
+          },
+          // The one New chat made while the person typed, when it can be taken.
+          makeWorktree: (folder, name) => obtainNewChatWorktree(folder, name, hostId),
+          takeReadyWorktree: (folder, name) => takeReadyNewChatWorktree(folder, name, hostId),
+          makeProjectlessFolder: async (prompt) => {
+            try {
+              return await workspaceSyncApi.createProjectlessChatFolder(prompt)
+            } catch (caught) {
+              showToast({
+                tone: 'error',
+                title: appCopy.workspace.workspaceManager.theChatWasNotStarted,
+                description: errorMessage(caught, appCopy.workspace.workspaceManager.itsFolderCouldNotBe),
+              })
+              return null
+            }
+          },
+          start: startNewChat,
+          prepareWorktree: (workspaceId) => void prepareNewChatWorktree(workspaceId),
+          titleFromPrompt: (workspaceId, prompt) =>
+            void generatedWorkspaceTitleRequester().titleFromPrompt(workspaceId, prompt),
+          recordProjectUse: (folder) => {
+            recordProjectUse(folder)
+            // Last opened on the machine that New chat stood on.
+            if (hostId) useWorkspaceStore.getState().rememberProjectFolder(folder, hostId)
+          },
+          closePanel: closeNewChatPanel,
+          refuseElsewhere: (folder) =>
+            showToast({
+              tone: 'error',
+              title: appCopy.workspace.workspaceManager.chatNotStarted,
+              description: isPairedPath(folder)
+                ? appCopy.workspace.workspaceManager.thatFolderIsOnAPairedComputer
+                : appCopy.workspace.workspaceManager.thatFolderIsOnAnSshMachine,
+            }),
+        },
+        request,
       )
     } finally {
       newChatConfirmInFlight.current = false
     }
   }
-  const confirmNewChatNow = async (
-    confirm: NewChatDoorConfirm,
-    folderPathOverride?: string | null,
-    startupPrompt?: string,
-    extension?: NewChatExtension,
-    startupImages?: string[],
-    startupFiles?: string[],
-    background?: boolean,
-  ): Promise<WorkspaceId | null> => {
-    const scopedFolder = folderPathOverride !== undefined ? folderPathOverride : (newChatPanelState?.folderPath ?? null)
-    // The machine the door's dropdown stands on, and the layout template it
-    // picked, ride every creation below (they all end in
-    // createSoloChatWorkspace), then let go.
-    newChatHostRef.current = confirm.hostId ?? null
-    newChatLayoutTemplateRef.current = confirm.layoutTemplateId ?? null
-    try {
-      return await confirmNewChatOnHost(
-        confirm,
-        scopedFolder,
-        startupPrompt,
-        extension,
-        startupImages,
-        startupFiles,
-        background,
-      )
-    } finally {
-      newChatHostRef.current = null
-      newChatLayoutTemplateRef.current = null
-    }
-  }
-  const confirmNewChatOnHost = async (
-    confirm: NewChatDoorConfirm,
-    scopedFolder: string | null,
-    startupPrompt?: string,
-    extension?: NewChatExtension,
-    startupImages?: string[],
-    startupFiles?: string[],
-    background?: boolean,
-  ): Promise<WorkspaceId | null> =>
-    confirmNewChatWith(
-      {
-        makeExtension: async ({ id, folder }, prompt) => {
-          const made = await extensionsApi
-            .extensionScaffoldCreate({
-              id,
-              ...(folder ? { folder } : {}),
-              ideaMarkdown: extensionBriefMarkdown(id, prompt),
-            })
-            .catch((caught: unknown) => ({
-              ok: false as const,
-              message:
-                caught instanceof Error ? caught.message : appCopy.workspace.workspaceManager.theProjectCouldNotBe,
-            }))
-          if (made.ok) return made.folder
-          showToast({
-            tone: 'error',
-            title: appCopy.workspace.workspaceManager.wasNotCreated(id),
-            description: made.message,
-          })
-          return null
-        },
-        // The one New chat made while the person typed, when it can be taken.
-        makeWorktree: (folder, name) => obtainNewChatWorktree(folder, name, newChatHostRef.current),
-        takeReadyWorktree: (folder, name) => takeReadyNewChatWorktree(folder, name, newChatHostRef.current),
-        makeProjectlessFolder: async (prompt) => {
-          try {
-            return await workspaceSyncApi.createProjectlessChatFolder(prompt)
-          } catch (caught) {
-            showToast({
-              tone: 'error',
-              title: appCopy.workspace.workspaceManager.theChatWasNotStarted,
-              description:
-                caught instanceof Error ? caught.message : appCopy.workspace.workspaceManager.itsFolderCouldNotBe,
-            })
-            return null
-          }
-        },
-        startTerminal: pickNewChatTerminal,
-        startGeneral: (general, folderPath, prompt, worktree, inBackground) =>
-          pickNewChatGeneral(
-            general.cli,
-            folderPath,
-            general.skills,
-            prompt,
-            worktree,
-            general.model,
-            general.reasoning,
-            inBackground,
-          ),
-        startConversation: (conversation, folderPath, prompt, worktree, images, files, inBackground, pending) => {
-          setLastNewChatAgent({ kind: 'conversation' })
-          const workspaceId = openConversationInNewChat(
-            folderPath,
-            conversation,
-            prompt,
-            worktree,
-            images,
-            files,
-            inBackground,
-            pending,
-          )
-          const made = useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === workspaceId)
-          newChatAgentMade(Object.keys(made?.agents ?? {})[0])
-          return workspaceId
-        },
-        prepareWorktree: (workspaceId) => void prepareNewChatWorktree(workspaceId),
-        titleFromPrompt: (workspaceId, prompt) =>
-          void generatedWorkspaceTitleRequester().titleFromPrompt(workspaceId, prompt),
-        recordProjectUse: (folder) => {
-          recordProjectUse(folder)
-          // Last opened on the machine that New chat stood on.
-          if (newChatHostRef.current) useWorkspaceStore.getState().rememberProjectFolder(folder, newChatHostRef.current)
-        },
-        closePanel: closeNewChatPanel,
-        refuseElsewhere: (folder) =>
-          showToast({
-            tone: 'error',
-            title: appCopy.workspace.workspaceManager.chatNotStarted,
-            description: isPairedPath(folder)
-              ? appCopy.workspace.workspaceManager.thatFolderIsOnAPairedComputer
-              : appCopy.workspace.workspaceManager.thatFolderIsOnAnSshMachine,
-          }),
-      },
-      {
-        confirm,
-        scopedFolder,
-        startupPrompt,
-        extension,
-        startupImages,
-        startupFiles,
-        background,
-        hostId: newChatHostRef.current,
-      },
-    )
 
   // ⌘⏎ from New chat started `workspaceId` out of sight (or did not, and has
   // said why): the toast is the way to it for the person who wants to look
@@ -4179,14 +3730,9 @@ export default function WorkspaceManager() {
     [closeNewChatPanel, openEnvironmentChatAt, recordProjectUse, showNewChatPanel, workspaceWindowId],
   )
 
-  // Optional workspaceId targets a single workspace's panel. The mode-scoped
-  // panels ignore it, but the Git panel (which can be mounted in several
-  // background workspaces at once) uses it so a destructive command like commit
-  // only runs in the active workspace's repo, never a stale background one.
-  const dispatchPanelCommand = useCallback((id: string, workspaceId?: string) => {
-    dispatchPanelCommandEvent(id, workspaceId)
-  }, [])
-
+  // A panel command sent with a workspace id reaches that workspace's panel only.
+  // The Git panel can be mounted in several background workspaces at once, so a
+  // destructive command like commit runs only in the active workspace's repo.
   const runCommand = useCallback(
     (commandId: string): boolean => {
       if (commandId === 'app.settings.open') {
@@ -4279,7 +3825,7 @@ export default function WorkspaceManager() {
         // The chat on screen, which the sidebar settles or renames the way its
         // row would: it owns the hand-off to the next chat and the remote ask.
         if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
-        dispatchPanelCommand(commandId, windowActiveWorkspaceId)
+        dispatchPanelCommandEvent(commandId, windowActiveWorkspaceId)
         return true
       }
       if (commandId === 'workspace.history.back' || commandId === 'workspace.history.forward') {
@@ -4296,11 +3842,7 @@ export default function WorkspaceManager() {
             // and resolves from the app (CORE_EXTENSIONS_PAGE_SURFACE), so a
             // registry-only predicate found nothing and Back/Forward stepped
             // straight past the one door the rail's own glyph opens.
-            return surfaceEntryReachable(
-              candidate.id,
-              (id) => getRendererHost().getGlobalSurface(id),
-              (moduleId) => selectModuleEnabled(moduleEnablement, moduleId),
-            )
+            return surfaceEntryReachable(candidate.id, (id) => getRendererHost().getGlobalSurface(id), moduleEnabled)
           }
           // The New chat door is a place:
           // reachable while it is not the one showing AND something is parked
@@ -4446,7 +3988,7 @@ export default function WorkspaceManager() {
         if (!showChatStrip(windowActiveWorkspaceId)) return false
         const workspaceId = windowActiveWorkspaceId
         window.requestAnimationFrame(() =>
-          window.requestAnimationFrame(() => dispatchPanelCommand(commandId, workspaceId)),
+          window.requestAnimationFrame(() => dispatchPanelCommandEvent(commandId, workspaceId)),
         )
         return true
       }
@@ -4526,7 +4068,7 @@ export default function WorkspaceManager() {
         // worktree resolution and the failure surface. Handling it here instead
         // would be a second path to the same IPC with its own idea of which
         // folder the workspace is checked out in.
-        dispatchPanelCommand(commandId, windowActiveWorkspaceId)
+        dispatchPanelCommandEvent(commandId, windowActiveWorkspaceId)
         return true
       }
       if (commandId === 'git.refresh' || commandId === 'git.fetch' || commandId === 'git.commit') {
@@ -4534,7 +4076,7 @@ export default function WorkspaceManager() {
         // Routed to the active workspace's mounted Git panel; availability
         // (gitPanelActive) keeps this reachable only while that panel is open, and
         // the workspace target prevents firing in a background repo.
-        dispatchPanelCommand(commandId, windowActiveWorkspaceId)
+        dispatchPanelCommandEvent(commandId, windowActiveWorkspaceId)
         return true
       }
       // Module-contributed commands carry their handler callback directly; an
@@ -4543,7 +4085,7 @@ export default function WorkspaceManager() {
       // command whose module was just toggled off.
       const moduleCommand = getRendererHost().getModuleCommand(commandId)
       if (moduleCommand) {
-        if (!selectModuleEnabled(moduleEnablement, moduleCommand.moduleId)) return false
+        if (!moduleEnabled(moduleCommand.moduleId)) return false
         // The handler hears the context its availability was judged on: which
         // workspace "this" is, in this window.
         void moduleCommand.run(moduleCommandContext)
@@ -4554,7 +4096,7 @@ export default function WorkspaceManager() {
       // ids and the chat view's model-picker toggle alike); module-contributed
       // ids were handled above.
       if (getCommandDefinition(commandId)?.handlerPath.kind === 'panel-event') {
-        dispatchPanelCommand(commandId)
+        dispatchPanelCommandEvent(commandId)
         return true
       }
       return false
@@ -4570,18 +4112,15 @@ export default function WorkspaceManager() {
       settingsOverlayOpen,
       windowActiveWorkspaceId,
       activeGlobalSurface,
-      openModalSurface,
       railChatsNow,
       openRailChat,
       visibleWorkspaceIdSet,
-      setActiveWorkspaceForWindow,
       stepNavigation,
       workspaceWindowId,
       terminalSessions,
       activeChatShells,
-      moduleEnablement,
+      moduleEnabled,
       moduleCommandContext,
-      dispatchPanelCommand,
       activityByWorkspaceId,
       conversationSessions,
       dialog,
@@ -4884,62 +4423,20 @@ export default function WorkspaceManager() {
     [windowActiveWorkspaceId, chatAgentInTabEnabled, agentSpawnPermissionPreset, lastNewChatAgent, newAgentInChat],
   )
 
-  const openSession = async (item: SessionItem) => {
-    // A detached row has no workspace to activate and no pane to focus. The
-    // surfaces that list it already withhold their open affordance, so this is
-    // the defensive floor, not a silent fallback path.
-    if (item.group.kind !== 'workspace') return
-    const workspace = item.group.workspace
-    // A session row can carry an agentId that has no workspace.agents record;
-    // updateAgent would fabricate one and focusOrAddAgentTab would open a pane
-    // for it. For those rows activation is plain workspace focus only.
-    const agentId = item.agentId && workspace.agents[item.agentId] ? item.agentId : null
-    const status = await terminalStatus(item.sessionId)
-    if (!status.processAlive) {
-      setTerminalSessions((sessions) => sessions.filter((session) => session.sessionId !== item.sessionId))
-      if (agentId) {
-        updateAgent(workspace.id, agentId, {
-          cliStartRequested: false,
-          cliHasLaunched: false,
-          cliOnboardingPromptSent: false,
-        })
-      }
-      return
-    }
-
-    if (agentId) {
-      const itemResumeCaps = resumeCapabilitiesForCli(item.cli, pluginCatalogEntries)
-      updateAgent(workspace.id, agentId, {
-        name: item.label,
-        cli: item.cli,
-        cliSessionId: item.sessionId,
-        cliStartRequested: true,
-        cliHasLaunched: true,
-        cliResumeAvailable: agentCliSupportsConversationResume(itemResumeCaps) ? true : undefined,
-        cliUsesStableSessionId: agentCliUsesStableSessionIdForResume(itemResumeCaps) ? true : undefined,
-      })
-    }
-
-    setActiveWorkspaceForWindow(workspaceWindowId, workspace.id)
-    setAccountOpen(false)
-
-    if (!agentId && !item.terminalId) return
-    requestAnimationFrame(() => {
-      const opened = agentId
-        ? focusOrAddAgentTab(workspace.id, agentId, item.label)
-        : item.terminalId
-          ? focusOrAddTerminalTab(workspace.id, item.terminalId, item.label)
-          : false
-      if (opened) return
-      window.setTimeout(() => {
-        if (agentId) {
-          focusOrAddAgentTab(workspace.id, agentId, item.label)
-        } else if (item.terminalId) {
-          focusOrAddTerminalTab(workspace.id, item.terminalId, item.label)
-        }
-      }, 0)
+  const openSession = (item: SessionItem) =>
+    openSessionItem(item, {
+      terminalStatus,
+      forgetSession: (sessionId) =>
+        setTerminalSessions((sessions) => sessions.filter((session) => session.sessionId !== sessionId)),
+      updateAgent,
+      resumeCapabilities: (cli) => resumeCapabilitiesForCli(cli, pluginCatalogEntries),
+      showWorkspace: (workspaceId) => {
+        sidebarSelectWorkspace(workspaceId)
+        setAccountOpen(false)
+      },
+      focusAgentTab: focusOrAddAgentTab,
+      focusTerminalTab: focusOrAddTerminalTab,
     })
-  }
 
   // Kill one session's process and reset its derived agent/automation state, but
   // leave the terminalSessions list to the caller so a batch stop can prune in a
@@ -4958,7 +4455,7 @@ export default function WorkspaceManager() {
     // a row that has a workspace behind it.
     const workspace = item.group.kind === 'workspace' ? item.group.workspace : null
     if (!workspace) return
-    // Guarded like openSession: a detached row's agentId has no
+    // Guarded like openSessionItem: a detached row's agentId has no
     // workspace.agents record, and updateAgent would fabricate one.
     if (item.agentId && workspace.agents[item.agentId]) {
       updateAgent(workspace.id, item.agentId, {
@@ -5185,7 +4682,6 @@ export default function WorkspaceManager() {
         moveHere: (chatId, fromWindowId) => moveWorkspaceToWindow(chatId, workspaceWindowId, fromWindowId),
         select: sidebarSelectWorkspace,
         heldHere: (chatId) => openWorkspaceInWindow(workspaceWindowId, chatId),
-        // A view a window here holds at the address opens even while its machine is away.
         // A view a window here holds at the address opens by that address,
         // as its row would (its snooze spent), even while its machine is away.
         openHeld: (address, agentId) => {
@@ -5275,7 +4771,7 @@ export default function WorkspaceManager() {
   const captionButtons = window.api.platform !== 'darwin' && clientSupports('window-controls')
   const menubarItems =
     window.api.platform !== 'darwin' && clientSupports('app-menu') ? APP_MENU_BAR_IDS : NO_MENUBAR_ITEMS
-  const sidebarRevealFolder = useStableCallback(handleRevealFolder)
+  const sidebarRevealFolder = useStableCallback((folderPath: string) => void window.api.showItemInFolder(folderPath))
   const sidebarOpenRemoteSession = useStableCallback(openRemoteSession)
   const openNewChatFromLayer = useStableCallback(() => openNewChatPanel())
   const isFullScreen = windowState.isFullScreen
@@ -5390,7 +4886,7 @@ export default function WorkspaceManager() {
                 openAt={accountSurfaces.openAt}
                 accountInBand={!railHoldsAccount}
                 openSettings={openSettings}
-                settingsOpen={settingsOpen}
+                settingsOpen={settingsOverlayOpen}
                 settingsBadge={settingsUpdateBadges.rail}
                 updateButton={<AppUpdateRailButton />}
                 openUsage={openUsageDashboard}
@@ -5619,16 +5115,16 @@ export default function WorkspaceManager() {
                                 // Each closes the panel (and forgets the draft)
                                 // itself, unless ⌘⏎ started it out of sight.
                                 const background = stay === true
-                                const start = async () =>
-                                  confirmNewChat(
+                                const start = () =>
+                                  confirmNewChat({
                                     confirm,
-                                    newChatPanelState.folderPath,
-                                    prompt,
+                                    scopedFolder: newChatPanelState.folderPath,
+                                    startupPrompt: prompt,
                                     extension,
-                                    images,
-                                    files,
+                                    startupImages: images,
+                                    startupFiles: files,
                                     background,
-                                  )
+                                  })
                                 // One confirm at a time, as for ⏎: refused before it
                                 // starts, and the panel hands the prompt back.
                                 if (background)
@@ -5673,7 +5169,9 @@ export default function WorkspaceManager() {
                                   description: [
                                     words,
                                     agent.nextRunAt
-                                      ? `next ${formatRunTimes([agent.nextRunAt], agent.schedule.timezone, Date.now())[0]}`
+                                      ? appCopy.workspace.workspaceManager.nextRun(
+                                          formatRunTimes([agent.nextRunAt], agent.schedule.timezone, Date.now())[0],
+                                        )
                                       : null,
                                   ]
                                     .filter(Boolean)
@@ -5846,7 +5344,7 @@ export default function WorkspaceManager() {
             <WorkspaceBand
               activeWorkspaceId={windowActiveWorkspaceId}
               isMac={nativeMacChrome}
-              captionReserve={!captionButtons ? 0 : windowCaptionReserve(nativeMacChrome)}
+              captionReserve={captionButtons ? WINDOW_CONTROLS_WIDTH : 0}
               isFullScreen={windowState.isFullScreen}
               sidebarCollapsed={narrowViewport || sidebarCollapsed}
               besideRail={!narrowViewport}
@@ -5875,12 +5373,9 @@ export default function WorkspaceManager() {
                 <BandActions
                   activeWorkspace={activeLayer}
                   workspaceActionsEnabled={workspaceActionsEnabled}
-                  viewMenuRef={viewMenuRef}
                   viewMenuOpen={viewMenuOpen}
                   setViewMenuOpen={setViewMenuOpen}
-                  viewMenuTick={viewMenuTick}
-                  setViewMenuTick={setViewMenuTick}
-                  onViewMenuOpened={closeTopPopovers}
+                  onViewMenuOpened={() => setAccountOpen(false)}
                 />
               }
             />
@@ -5941,9 +5436,6 @@ export default function WorkspaceManager() {
   )
 }
 
-// New chat opens on the General agent, the only agent a plain spawn has. A
-// module constant, so the launch surface's props hold still between renders.
-
 function getWorkspaceWindowIdFromLocation(): WorkspaceWindowId {
   try {
     const value = new URL(window.location.href).searchParams.get('windowId')?.trim()
@@ -5951,12 +5443,6 @@ function getWorkspaceWindowIdFromLocation(): WorkspaceWindowId {
   } catch {
     return PRIMARY_WORKSPACE_WINDOW_ID
   }
-}
-
-function folderName(folderPath: string): string {
-  const normalized = folderPath.replace(/\\/g, '/').replace(/\/+$/u, '')
-  const slash = normalized.lastIndexOf('/')
-  return slash >= 0 ? normalized.slice(slash + 1) || normalized : normalized
 }
 
 // The kit's EmptyState. This shipped in `--text-disabled` ink with a
