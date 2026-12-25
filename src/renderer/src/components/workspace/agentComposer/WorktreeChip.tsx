@@ -3,6 +3,8 @@ import React from 'react'
 import { ChipButton, Input, Tooltip, WorktreeGlyph } from '../../ui'
 import { copy } from '../../../../../shared/copy'
 
+const words = copy.workspace.agentComposer.worktreeChip
+
 /**
  * Worktree, in the New chat composer's context strip (owner ruling
  * 2026-10-04; it sat beside the agent picker from 2026-09-30). A switch that
@@ -27,21 +29,14 @@ export function WorktreeChip({
   const inputRef = React.useRef<HTMLInputElement>(null)
   return (
     <span data-worktree-chip={on ? 'on' : 'off'} className="inline-flex shrink-0 items-center gap-0.5">
-      <Tooltip
-        content={
-          on
-            ? copy.workspace.agentComposer.worktreeChip.runsInAWorktreeOf
-            : copy.workspace.agentComposer.worktreeChip.runInAWorktreeOf
-        }
-        placement="top"
-      >
+      <Tooltip content={on ? words.runsInAWorktreeOf : words.runInAWorktreeOf} placement="top">
         <ChipButton
           variant="raised"
           // One name for the switch in both states; `aria-pressed` says which.
           // A name that changed with the state would be read as a different
           // control each time it was pressed.
           pressed={on}
-          aria-label={copy.workspace.agentComposer.worktreeChip.runInAWorktree}
+          aria-label={words.runInAWorktree}
           onClick={() => {
             if (on) {
               onChange(null)
@@ -55,9 +50,7 @@ export function WorktreeChip({
               mark steps down to disabled ink as well, so the two states read
               apart at a glance rather than by the word alone. */}
           <WorktreeGlyph className={`icon-xs shrink-0${on ? '' : ' text-[color:var(--text-disabled)]'}`} />
-          {on
-            ? copy.workspace.agentComposer.worktreeChip.worktree
-            : copy.workspace.agentComposer.worktreeChip.noWorktree}
+          {on ? words.worktree : words.noWorktree}
         </ChipButton>
       </Tooltip>
       {on ? (
@@ -70,8 +63,8 @@ export function WorktreeChip({
           fullWidth={false}
           value={name ?? ''}
           onChange={(event) => onChange(event.currentTarget.value)}
-          placeholder={copy.workspace.agentComposer.worktreeChip.autoNamed}
-          aria-label={copy.workspace.agentComposer.worktreeChip.worktreeNameLeaveEmptyTo}
+          placeholder={words.autoNamed}
+          aria-label={words.worktreeNameLeaveEmptyTo}
           className="field-sizing-content h-control-xs min-w-[8ch] max-w-[160px] px-1 font-mono text-meta"
         />
       ) : null}

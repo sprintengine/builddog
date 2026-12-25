@@ -230,7 +230,7 @@ export function MachineScopePicker({
       popupRole="menu"
       placement="bottom-start"
       surfaceClassName={`w-[300px] max-w-[calc(100vw-16px)] ${MENU_LIST_CLASS}`}
-      onOpenAutoFocus={focusMachineMenu}
+      onOpenAutoFocus={focusSlidingMenu}
       renderTrigger={({ ref, triggerProps, togglePopover, closePopover }) => {
         closeRef.current = closePopover
         return (
@@ -257,17 +257,4 @@ export function MachineScopePicker({
       />
     </Popover>
   )
-}
-
-/**
- * Focus the machine in force as the menu opens. The surface is still hidden
- * while it is first measured, and a hidden row takes no focus, so a miss is
- * tried again on the next frame, once it shows.
- */
-function focusMachineMenu(surface: HTMLElement): void {
-  focusSlidingMenu(surface)
-  if (surface.contains(document.activeElement)) return
-  requestAnimationFrame(() => {
-    if (surface.isConnected && !surface.contains(document.activeElement)) focusSlidingMenu(surface)
-  })
 }

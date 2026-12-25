@@ -242,26 +242,6 @@ test('ProjectSourceMenu', async () => {
       }
     }
 
-    await check('opening the list puts the focus in its search field, once the surface shows', async () => {
-      const { focusProjectSearch } = await import('./ProjectSourceMenu')
-      const surface = dom.window.document.createElement('div')
-      surface.innerHTML = '<input aria-label="Search projects"><button>builddog</button>'
-      dom.window.document.body.appendChild(surface)
-      const field = surface.querySelector('input')!
-      // Still hidden while the popover measures it: the first focus lands nowhere.
-      const realFocus = field.focus.bind(field)
-      let tries = 0
-      field.focus = () => {
-        tries += 1
-        if (tries > 1) realFocus()
-      }
-      focusProjectSearch(surface)
-      assert.notEqual(dom.window.document.activeElement, field)
-      await settle()
-      assert.equal(dom.window.document.activeElement, field, 'the next frame puts it there')
-      surface.remove()
-    })
-
     await check('a search that finds nothing says so', async () => {
       const view = await mount(async () => ({ ok: false, message: 'unused' }))
       try {

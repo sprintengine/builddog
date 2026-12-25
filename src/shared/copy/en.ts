@@ -18433,7 +18433,6 @@ export const en = {
       },
       // src/renderer/src/components/workspace/agentComposer/ProjectScopePicker.tsx
       projectScopePicker: {
-        couldNotCloneTheRepository: 'Couldn’t clone the repository.',
         cloned: (value: unknown) => `Cloned ${value}`,
         couldNotCreateTheProject: 'Couldn’t create the project.',
         created: (label: unknown) => `Created ${label}`,
@@ -18692,6 +18691,7 @@ export const en = {
       spawnFooter: {
         permissions: 'Permissions',
         permissions2: (label: string) => `Permissions: ${label}`,
+        noTerminalSetting: (cli: string) => `${cli} has no setting for this in a terminal.`,
       },
       // src/renderer/src/components/workspace/agentComposer/suggestionBank.ts
       suggestionBank: {

@@ -6,11 +6,10 @@ import { isDogFolder } from '../../../../../shared/dog-folder'
 import { isProjectlessChatsRoot } from '../../../../../shared/projectless-chats'
 import { projectFolderKey } from '../../../../../shared/host-paths'
 import { basename } from '../../../utils/paths'
-import { showToast } from '../../../store/toastStore'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { useProjectColors } from '../../../hooks/useProjectColors'
 import { projectColorKey, resolveProjectColor, type ProjectColor } from '../../../utils/projectColor'
-import { ChipButton, Popover } from '../../ui'
+import { ChipButton, focusSlidingMenu, Popover } from '../../ui'
 import { FolderIdentityIcon } from '../FolderIdentityIcon'
 import {
   folderIdentityKey,
@@ -19,31 +18,22 @@ import {
 } from '../useFolderRepositoryIdentities'
 import { resolveDefaultParentPath } from '../newWorkspace/folderCreation'
 import {
-  focusProjectSearch,
   ProjectSourceMenu,
   type ProjectCloneRequest,
   type ProjectCloneResult,
   type ProjectSourceOption,
 } from './ProjectSourceMenu'
 import { ChipCaretGlyph } from './agentSpawnShared'
+import { adoptNewProject } from './machineProjectSources'
 import type { NewProjectRequest } from '../newWorkspace/NewProjectStep'
 import type { NewProjectResult } from '../../../../../shared/electron-api'
 import { filesApi } from '../../../studio/files'
 import { gitApi } from '../../../studio/git'
 import { copy } from '../../../../../shared/copy'
 
+const words = copy.workspace.agentComposer.projectScopePicker
+
 // "Which project is this about?", as one chip.
-//
-// It was a local function inside `NewAgentPanel` until the Design door needed
-// the same control: that door opens from the Extensions drawer and silently
-// bound to whichever workspace happened to be focused last, so pointing the app
-// at a different folder made it claim knowledge of a project the user never
-// chose (owner, 2026-09-07). Two surfaces asking the same question have to ask
-// it with the same control, so the chip lives here and `ProjectSourceMenu` — the
-// searchable body it opens — stays exactly where it was, beside it.
-//
-// New chat's behaviour is unchanged by the move: same chip, same menu, same
-// clone handling, same recents.
 //
 // The chip WEARS THE PROJECT'S COLOUR (owner ruling 2026-09-09, backlog item
 // `one-colour-per-project-on-the-folder-glyph`, decision 7). The owner's
@@ -60,22 +50,16 @@ export type ProjectScopeOption = ProjectSourceOption
 
 export function ProjectScopePicker({
   label,
-  branch,
   options,
   selectedPath,
   onSelect,
   onStartWithoutProject,
   onBrowse,
   onClone,
-  importFromGit = true,
-  ariaLabel = copy.workspace.agentComposer.projectScopePicker.projectThisAgentRunsIn,
   color,
-  unfiled,
   identities,
 }: {
   label: string
-  /** Checked-out branch, shown after the project name. Null on a door with no checkout. */
-  branch: string | null
   options: ProjectScopeOption[]
   selectedPath: string | null
   onSelect: (path: string) => void
@@ -86,36 +70,15 @@ export function ProjectScopePicker({
   /**
    * Runs the clone and ADOPTS the result. It lives with the host rather than in
    * the menu: the popover can close mid-clone, and a success that arrived into
-   * an unmounted menu used to be lost. Absent falls back to cloning in place.
+   * an unmounted menu used to be lost. Absent, no import is offered.
    */
   onClone?: (request: ProjectCloneRequest) => Promise<ProjectCloneResult>
   /**
-   * Whether Import from Git is one of the sources. The Design door says no: its
-   * product model is bring/render/point-at, a system is a folder that already
-   * exists on the user's disk, and offering to clone one would be a second way
-   * in that the epic explicitly cut.
+   * The chosen project's hue. A project is a repository, and the host holds the
+   * repository identity behind `selectedPath`: it reads it for the machine list
+   * anyway. `null` is an unseen project, or a person who chose "No colour".
    */
-  importFromGit?: boolean
-  /** What the trigger is called, for a host whose question is not "which project does this agent run in". */
-  ariaLabel?: string
-  /**
-   * The chosen project's hue, when the HOST already knows it.
-   *
-   * A project is a repository, and only the host holds the
-   * repository identity behind `selectedPath` — New chat reads it for the
-   * machine list anyway. Passing it here is therefore the accurate answer, and
-   * `null` is a real one: an unseen project, or a person who chose "No colour".
-   * Omitting the prop entirely asks this component to resolve the hue from the
-   * path alone, which is right for a folder with no remote and simply misses —
-   * a plain folder glyph — for one that has.
-   */
-  color?: ProjectColor | null
-  /**
-   * No project is chosen, so the glyph is the dashed grey outline: no folder is
-   * not a project. Defaults to "nothing is selected", which is what
-   * it means on every host that passes `selectedPath` honestly.
-   */
-  unfiled?: boolean
+  color: ProjectColor | null
   /**
    * Which repository each offered folder is a clone of, so the rows in the
    * popover wear their own hues rather than only the chosen one.
@@ -124,11 +87,9 @@ export function ProjectScopePicker({
    * this map (`useFolderRepositoryIdentities` over the scope and every option),
    * and a second reader would repeat every IPC for the same answer. It covers
    * the folders the HOST knows; the recents below are this component's own rows
-   * and it asks for those itself. A host with no map still gets colours — the
-   * rows fall back to the folder key, which finds the projects that have no
-   * remote and misses the rest, and a miss is a plain glyph, never a wrong one.
+   * and it asks for those itself.
    */
-  identities?: FolderIdentityMap
+  identities: FolderIdentityMap
 }) {
   // Projects this app knows beyond the ones open in this window: the recent
   // folders the workspace hub lists. Searching the selector covers them too,
@@ -188,17 +149,13 @@ export function ProjectScopePicker({
       // folder keys by its path and re-keys to `repo:` a beat later, and since
       // the hue is hashed from the key, painting early shows one colour and
       // then another. An answered "not a repository" is a stored null and an
-      // unasked folder is absent, so `has` is the test. A host with no map at
-      // all (the Design door) never learns the repository, so for it the path
-      // key is already final.
-      if (identities && !identities.has(key) && !recentIdentities.has(key)) return null
-      const repository = identities?.get(key) ?? recentIdentities.get(key) ?? null
+      // unasked folder is absent, so `has` is the test.
+      if (!identities.has(key) && !recentIdentities.has(key)) return null
+      const repository = identities.get(key) ?? recentIdentities.get(key) ?? null
       return resolveProjectColor(projectColors, projectColorKey({ folderPath, repository }))
     },
     [identities, projectColors, recentIdentities],
   )
-  const chipColor = color === undefined ? colorOf(selectedPath) : color
-  const chipUnfiled = unfiled ?? !selectedPath?.trim()
   // Cold start: nothing open and nothing recent still needs somewhere for a
   // clone to land, so the app's default parent (the hub's own fallback) is
   // asked for once rather than telling the person to open a project first.
@@ -223,32 +180,7 @@ export function ProjectScopePicker({
     recentFolders: [...options.map((option) => option.path), ...storedRecentFolders],
     fallbackParent,
   })
-  // A host that runs the clone itself outlives this popover; without one the
-  // panel clones in place (the tab-strip host offers no picker, so in practice
-  // this is the door with an older host).
-  const runClone = React.useCallback(
-    async (request: ProjectCloneRequest): Promise<ProjectCloneResult> => {
-      if (onClone) return onClone(request)
-      const cloned = await gitApi.cloneRepository(request).catch((caught: unknown): ProjectCloneResult => ({
-        ok: false,
-        message:
-          caught instanceof Error
-            ? caught.message
-            : copy.workspace.agentComposer.projectScopePicker.couldNotCloneTheRepository,
-      }))
-      if (!cloned.ok) return cloned
-      useWorkspaceStore.getState().rememberProjectFolder(cloned.path)
-      showToast({
-        tone: 'good',
-        title: copy.workspace.agentComposer.projectScopePicker.cloned(basename(cloned.path) || cloned.path),
-        description: cloned.path,
-      })
-      onSelect(cloned.path)
-      return { ok: true, path: cloned.path }
-    },
-    [onClone, onSelect],
-  )
-  // A new project is made here for the same reason a fallback clone is: this
+  // A new project is made here, not in the menu: this
   // chip outlives the popover, so the project is adopted even if the menu
   // closed while GitHub was answering.
   const createProject = React.useCallback(
@@ -256,33 +188,13 @@ export function ProjectScopePicker({
       const made = await gitApi.createNewProject(request).catch((caught: unknown): NewProjectResult => ({
         ok: false,
         reason: 'failed',
-        message:
-          caught instanceof Error
-            ? caught.message
-            : copy.workspace.agentComposer.projectScopePicker.couldNotCreateTheProject,
+        message: caught instanceof Error ? caught.message : words.couldNotCreateTheProject,
       }))
       if (!made.ok) return made
       // A project made here is listed from now on, as a clone is, whether or
       // not a chat is started in it.
       useWorkspaceStore.getState().rememberProjectFolder(made.path)
-      const label = basename(made.path) || made.path
-      showToast(
-        made.warning
-          ? {
-              tone: 'warn',
-              title: copy.workspace.agentComposer.projectScopePicker.created(label),
-              description: made.warning,
-            }
-          : {
-              tone: 'good',
-              title: made.repository
-                ? copy.workspace.agentComposer.projectScopePicker.createdAndPublishedIt(label)
-                : copy.workspace.agentComposer.projectScopePicker.created(label),
-              description: made.repository ? made.repository.htmlUrl : made.path,
-            },
-      )
-      onSelect(made.path)
-      return made
+      return adoptNewProject(made, onSelect)
     },
     [onSelect],
   )
@@ -291,10 +203,10 @@ export function ProjectScopePicker({
     <Popover
       open={open}
       onOpenChange={setOpen}
-      ariaLabel={ariaLabel}
+      ariaLabel={words.projectThisAgentRunsIn}
       popupRole="menu"
       placement="bottom-start"
-      onOpenAutoFocus={focusProjectSearch}
+      onOpenAutoFocus={focusSlidingMenu}
       // A long project name gives way before the controls beside it do: the
       // chip may shrink, and its name truncates rather than pushing the
       // Worktree switch off the end of a narrow strip.
@@ -320,13 +232,10 @@ export function ProjectScopePicker({
           <FolderIdentityIcon
             folderPath={selectedPath}
             className="icon-xs shrink-0"
-            color={chipColor}
-            unfiled={chipUnfiled}
+            color={color}
+            unfiled={!selectedPath?.trim()}
           />
-          <span className="min-w-0 truncate">
-            {label}
-            {branch ? ` · ${branch}` : ''}
-          </span>
+          <span className="min-w-0 truncate">{label}</span>
           <ChipCaretGlyph />
         </ChipButton>
       )}
@@ -339,14 +248,12 @@ export function ProjectScopePicker({
         options={orderedOptions}
         selectedPath={selectedPath}
         defaultParent={defaultParent}
-        onSelect={(path) => onSelect(path)}
+        onSelect={onSelect}
         colorOf={colorOf}
         onStartWithoutProject={onStartWithoutProject}
         onBrowse={onBrowse}
-        onClone={importFromGit ? runClone : undefined}
-        // A host that takes no clones takes no new projects either: both are a
-        // way to a project that is not on the disk yet.
-        onCreateProject={importFromGit ? createProject : undefined}
+        onClone={onClone}
+        onCreateProject={createProject}
         onClose={() => setOpen(false)}
       />
     </Popover>

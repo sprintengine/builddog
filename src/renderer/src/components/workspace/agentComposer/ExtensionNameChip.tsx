@@ -6,6 +6,8 @@ import { ChipButton, CloseIconButton, Input, Tooltip } from '../../ui'
 import { FolderGlyph } from '../../ui/FileTypeGlyph'
 import { copy } from '../../../../../shared/copy'
 
+const words = copy.workspace.agentComposer.extensionNameChip
+
 /**
  * The extension's name, on the launch row where the worktree chip sits in a
  * plain New chat (owner, 2026-09-30): the same shape — a glyph and a field
@@ -48,14 +50,7 @@ export function ExtensionNameChip({
       }`}
       onClick={() => inputRef.current?.focus()}
     >
-      <Tooltip
-        content={
-          fromFolder
-            ? copy.workspace.agentComposer.extensionNameChip.namedAfterItsFolder
-            : copy.workspace.agentComposer.extensionNameChip.extensionIdAndFolderName
-        }
-        placement="top"
-      >
+      <Tooltip content={fromFolder ? words.namedAfterItsFolder : words.extensionIdAndFolderName} placement="top">
         <span className="inline-flex">
           <ExtensionsGlyph className="icon-xs text-[color:var(--extension-ink)]" />
         </span>
@@ -71,8 +66,8 @@ export function ExtensionNameChip({
         fullWidth={false}
         value={name}
         onChange={(event) => onChange(extensionIdFromName(event.currentTarget.value, { typing: true }))}
-        placeholder={copy.workspace.agentComposer.extensionNameChip.extensionName}
-        aria-label={copy.workspace.agentComposer.extensionNameChip.extensionName}
+        placeholder={words.extensionName}
+        aria-label={words.extensionName}
         aria-invalid={invalid || undefined}
         readOnly={fromFolder}
         spellCheck={false}
@@ -111,35 +106,21 @@ export function ExtensionFolderChip({
     <span className="inline-flex min-w-0 items-center gap-0.5" data-extension-folder={picked ? 'picked' : 'home'}>
       <Tooltip
         content={
-          picked
-            ? copy.workspace.agentComposer.extensionNameChip.madeInChooseAnotherFolder(folder)
-            : copy.workspace.agentComposer.extensionNameChip.newFolderChooseYourOwn(
-                folder ?? copy.workspace.agentComposer.extensionNameChip.inExtensions,
-              )
+          picked ? words.madeInChooseAnotherFolder(folder) : words.newFolderChooseYourOwn(folder ?? words.inExtensions)
         }
         placement="top"
       >
         <ChipButton
           variant="raised"
           onClick={onPick}
-          aria-label={copy.workspace.agentComposer.extensionNameChip.extensionFolder(
-            folder ?? copy.workspace.agentComposer.extensionNameChip.notChosen,
-          )}
+          aria-label={words.extensionFolder(folder ?? words.notChosen)}
           className="min-w-0"
         >
           <FolderGlyph className="icon-xs shrink-0 text-[color:var(--extension-ink)]" />
-          <span className="min-w-0 truncate">
-            {label ?? copy.workspace.agentComposer.extensionNameChip.chooseAFolder}
-          </span>
+          <span className="min-w-0 truncate">{label ?? words.chooseAFolder}</span>
         </ChipButton>
       </Tooltip>
-      {picked ? (
-        <CloseIconButton
-          size="xs"
-          aria-label={copy.workspace.agentComposer.extensionNameChip.makeItInANew}
-          onClick={onReset}
-        />
-      ) : null}
+      {picked ? <CloseIconButton size="xs" aria-label={words.makeItInANew} onClick={onReset} /> : null}
     </span>
   )
 }

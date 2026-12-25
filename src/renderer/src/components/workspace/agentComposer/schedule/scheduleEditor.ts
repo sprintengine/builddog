@@ -7,6 +7,8 @@
 import { parseCronSchedule, type CronLine } from '../../../../../../shared/cron'
 import { copy } from '../../../../../../shared/copy'
 
+const words = copy.workspace.agentComposer.schedule.scheduleEditor
+
 export type ScheduleTab = 'daily' | 'weekly' | 'monthly' | 'cron'
 
 /** Minutes past midnight. */
@@ -128,28 +130,20 @@ function clockText(time: ScheduleTime): string {
 
 // not-copy: the parser matches these against the short weekday names that Intl.DateTimeFormat writes for en-US, so they must stay exactly as that format writes them.
 const INTL_WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const WEEKDAY_SHORT = [
-  copy.workspace.agentComposer.schedule.scheduleEditor.sun,
-  copy.workspace.agentComposer.schedule.scheduleEditor.mon,
-  copy.workspace.agentComposer.schedule.scheduleEditor.tue,
-  copy.workspace.agentComposer.schedule.scheduleEditor.wed,
-  copy.workspace.agentComposer.schedule.scheduleEditor.thu,
-  copy.workspace.agentComposer.schedule.scheduleEditor.fri,
-  copy.workspace.agentComposer.schedule.scheduleEditor.sat,
-]
+const WEEKDAY_SHORT = [words.sun, words.mon, words.tue, words.wed, words.thu, words.fri, words.sat]
 const MONTH_SHORT = [
-  copy.workspace.agentComposer.schedule.scheduleEditor.jan,
-  copy.workspace.agentComposer.schedule.scheduleEditor.feb,
-  copy.workspace.agentComposer.schedule.scheduleEditor.mar,
-  copy.workspace.agentComposer.schedule.scheduleEditor.apr,
-  copy.workspace.agentComposer.schedule.scheduleEditor.may,
-  copy.workspace.agentComposer.schedule.scheduleEditor.jun,
-  copy.workspace.agentComposer.schedule.scheduleEditor.jul,
-  copy.workspace.agentComposer.schedule.scheduleEditor.aug,
-  copy.workspace.agentComposer.schedule.scheduleEditor.sep,
-  copy.workspace.agentComposer.schedule.scheduleEditor.oct,
-  copy.workspace.agentComposer.schedule.scheduleEditor.nov,
-  copy.workspace.agentComposer.schedule.scheduleEditor.dec,
+  words.jan,
+  words.feb,
+  words.mar,
+  words.apr,
+  words.may,
+  words.jun,
+  words.jul,
+  words.aug,
+  words.sep,
+  words.oct,
+  words.nov,
+  words.dec,
 ]
 
 /**
@@ -191,8 +185,8 @@ export function formatRunTimes(instants: number[], timeZone: string, now: number
     // the date, and the same time on another day drops the time.
     if (before?.date === at.date) return at.clock
     const clock = before?.clock === at.clock ? '' : ` ${at.clock}`
-    if (at.date === today) return copy.workspace.agentComposer.schedule.scheduleEditor.today(clock)
-    if (at.date === tomorrow) return copy.workspace.agentComposer.schedule.scheduleEditor.tomorrow(clock)
+    if (at.date === today) return words.today(clock)
+    if (at.date === tomorrow) return words.tomorrow(clock)
     return `${WEEKDAY_SHORT[at.weekday] ?? ''} ${at.day} ${MONTH_SHORT[at.month - 1] ?? ''}${clock}`
   })
 }

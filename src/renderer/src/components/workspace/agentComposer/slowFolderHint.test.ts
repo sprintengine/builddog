@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { defaultNewChatHostId, hostRefusesFolder, slowFolderHint } from './NewAgentPanel'
+import { slowFolderHint } from './NewAgentPanel'
+import { defaultNewChatHostId, hostRefusesFolder } from './newChatMachines'
 
 const UNC = '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo'
 
