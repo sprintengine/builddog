@@ -167,7 +167,9 @@ test('the desktop server composes, serves a window over its listener and the she
   const mirror = await shellRpc.call<ServerMirrorState>(SERVER_METHODS.mirrorSnapshot)
   // A window writes the launch settings over the Studio protocol.
   assert.equal(typeof mirror.launchSettings.settings.cliRuntimes, 'object')
-  assert.ok(Array.isArray(mirror.state.workspaces))
+  assert.ok(Array.isArray(mirror.snapshot.state.workspaces))
+  // Once: a second copy of every record would cross on every change, read by nobody.
+  assert.equal('state' in mirror, false)
 
   // A GitHub token is sealed by the shell's keychain, byte for byte.
   await shellRpc.call(SERVER_METHODS.githubToken, { op: 'write', token: 'ghp_example' })

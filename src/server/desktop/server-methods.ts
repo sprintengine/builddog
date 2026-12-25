@@ -1,6 +1,6 @@
 import type { ResidentComputer } from '../../../packages/studio-protocol/src/public'
 import type { AgentLaunchSettings, AgentLaunchSettingsRecord } from '../../shared/launch-settings'
-import type { WorkspaceSyncSnapshot, WorkspaceSyncState } from '../../shared/workspace-sync'
+import type { WorkspaceSyncSnapshot } from '../../shared/workspace-sync'
 import type { MeshConnection, MeshMachineReachability } from '../../shared/tailnet-mesh'
 
 // What the shell and its out-of-process server say to each other on the
@@ -359,8 +359,8 @@ export type ResidentsWakeAnswer = { ok: true; machine: string; environmentId: st
 /** What `shellConnect` answers: the shell's connection, and the ticket its hello presents. */
 export type ShellConnectResult = { connectionId: string; ticket: string }
 
+/** Every record, sent on every change of any: it carries only what the mirror reads. */
 export type ServerMirrorRegistry = {
-  state: WorkspaceSyncState
   snapshot: WorkspaceSyncSnapshot
 }
 
