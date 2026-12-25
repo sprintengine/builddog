@@ -31,6 +31,7 @@ import type {
   CliModelDiscoveryResult,
 } from '../../shared/ipc/cli-model-discovery'
 import { detectAgentCliAvailability } from '../cli-availability'
+import { agentPolicyRefusal } from '../agent-policy'
 import { cliProbeEnv } from '../cli-probe-env'
 import { agentConfigShellLines, prepareAgentConfigLaunchEnv } from '../../server/platform/agent-config-dirs'
 import { runCliCommand } from '../cli-runtime-install'
@@ -294,7 +295,8 @@ export async function discoverCliModels(
     return finish([])
   }
   const wanted = input.clis ? new Set(input.clis) : null
-  const clis = registered.filter((cli) => !wanted || wanted.has(cli.id))
+  // A CLI that the managed policy refuses is not started, not even to be asked this.
+  const clis = registered.filter((cli) => (!wanted || wanted.has(cli.id)) && !agentPolicyRefusal(cli.id))
   const probes = deps.probes ?? CLI_MODEL_PROBES
   const probed = clis.filter((cli) => probes[cli.id])
   const cliRuntimes = input.cliRuntimes ?? {}

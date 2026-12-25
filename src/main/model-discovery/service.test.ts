@@ -8,6 +8,7 @@ import type { AgentCliAvailabilityMap } from '../../shared/electron-api'
 import type { DiscoveredCliModel, DiscoveredCliModelCatalog } from '../../shared/cli-model-catalog'
 import type { CliModelDiscoveryInput } from '../../shared/ipc/cli-model-discovery'
 import { CliModelProbeError, type CliModelProbe } from './probe-types'
+import { setMachinePolicyForTests } from '../../server/policy/machine-policy'
 import { agentConfigDir, agentConfigShellLines, localAgentConfigContext } from '../../server/platform/agent-config-dirs'
 import {
   carryFirstSeenAt,
@@ -428,4 +429,24 @@ test('carryFirstSeenAt dates none of the models that one read adds in bulk', () 
     ).map((row) => row.firstSeenAt),
     ['2026-09-01T00:00:00.000Z', now, now, now, now],
   )
+})
+
+test('a CLI that the managed policy refuses is never started to list its models', async () => {
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { agents: { allow: ['codex'] } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    const h = harness()
+    const result = await discoverCliModels({ force: true }, h.deps)
+    assert.deepEqual(h.runs, ['codex'])
+    assert.deepEqual(
+      result.entries.map((entry) => entry.cli),
+      ['codex'],
+    )
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
 })
