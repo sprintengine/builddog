@@ -230,10 +230,10 @@ export const PluginOfferCard = memo(function PluginOfferCard({
           list, whose rows contain their paint, so a dialog opened in the row
           is clipped to it rather than drawn over the window. Keys and pastes
           stop at its edge, or the chat would take typing meant for the dialog
-          into its composer. */}
+          into its composer. Escape goes on: the dialog hears it on the window. */}
       {installing
         ? createPortal(
-            <div onKeyDown={stopPropagation} onPaste={stopPropagation}>
+            <div onKeyDown={keepTyping} onPaste={stopPropagation}>
               <PluginInstallDialog
                 source={source}
                 plugin={plugin}
@@ -254,4 +254,8 @@ export const PluginOfferCard = memo(function PluginOfferCard({
 
 function stopPropagation(event: React.SyntheticEvent): void {
   event.stopPropagation()
+}
+
+function keepTyping(event: React.KeyboardEvent): void {
+  if (event.key !== 'Escape') event.stopPropagation()
 }

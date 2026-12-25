@@ -194,6 +194,18 @@ test('an offered plugin shows its name and description, and Install opens the di
   expect(button('Manage')).toBeDefined()
 })
 
+test('Escape closes the install dialog, from inside it, and installs nothing', async () => {
+  await render()
+  await act(async () => button('Install')!.click())
+  await act(async () => {
+    button('Trust & install')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    )
+  })
+  expect(document.body.textContent).not.toContain('Install Sentry?')
+  expect(installs).toEqual([])
+})
+
 test("a chat the window's own Studio does not run draws its tool row: that environment's plugins are its own", async () => {
   reach.openDocument = false
   await render()
