@@ -882,7 +882,7 @@ export function AppNavigator() {
             <WebTargetsScreen
               isRefreshing={isRefreshing}
               onBack={() => navigation.goBack()}
-              onOpen={(target) => void openWebTarget(target)}
+              onOpen={openWebTarget}
               onRefresh={refreshSnapshot}
               targets={readWebTargets(snapshot)}
             />

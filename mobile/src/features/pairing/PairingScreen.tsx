@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { completeTailnetPairing } from "../../api/tailnetControlClient";
@@ -39,7 +39,6 @@ export function PairingScreen({ onCancel, onConnected, initialPairingLink }: Pai
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 
-  const payloadInputRef = useRef<TextInput>(null);
   const [pairingInput, setPairingInput] = useState(initialPairingLink?.url ?? "");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPairing, setIsPairing] = useState(false);
@@ -147,7 +146,6 @@ export function PairingScreen({ onCancel, onConnected, initialPairingLink }: Pai
         </View>
 
         <TextInput
-          ref={payloadInputRef}
           accessibilityLabel={appCopy.phone.pairing.pairingScreen.pairingLink}
           autoCapitalize="none"
           autoCorrect={false}
