@@ -71,8 +71,9 @@ type VisibilityProbe = {
   checkVisibility?: (options?: { checkVisibilityCSS?: boolean; visibilityProperty?: boolean }) => boolean
 }
 
-function isContainerRendered(container: HTMLElement): boolean {
-  const probe = container as HTMLElement & VisibilityProbe
+/** Whether an element is drawn. An engine without checkVisibility cannot tell, and the answer is then yes. */
+export function isElementRendered(element: Element): boolean {
+  const probe = element as Element & VisibilityProbe
   if (typeof probe.checkVisibility !== 'function') return true
   return probe.checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true })
 }
@@ -105,7 +106,7 @@ export function createTerminalFitScheduler(
 
   const schedule = (): void => {
     if (disposed) return
-    if (!isContainerRendered(container)) {
+    if (!isElementRendered(container)) {
       pendingReveal = true
       return
     }
