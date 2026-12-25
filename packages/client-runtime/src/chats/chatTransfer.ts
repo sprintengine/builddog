@@ -4,7 +4,7 @@ import {
   type StudioChatTransferPlace,
 } from '../protocol.js'
 import type { StudioClient } from '../rpc/client.js'
-import { StudioError } from '../rpc/errors.js'
+import { StudioError, errorText } from '../rpc/errors.js'
 
 // Carrying a chat from one machine to another (`chatTransfer.*`). The two
 // machines do not know each other, so the client reads the chat from one and
@@ -81,7 +81,6 @@ const PASSING: ReadonlySet<string> = new Set([
 const codeOf = (error: unknown) => (error instanceof StudioError ? error.code : null)
 const passing = (error: unknown) =>
   error instanceof StudioError && (PASSING.has(error.code) || error.retryAfterMs !== undefined)
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 class CalledOff extends Error {}
 
@@ -138,7 +137,7 @@ export async function carryChat(options: CarryChatOptions): Promise<ChatTransfer
   } catch (error) {
     if (error instanceof Unsettled) return { ok: false, stayed: false, cancelled: false, message: error.message }
     const cancelled = error instanceof CalledOff
-    const message = cancelled ? '' : messageOf(error)
+    const message = cancelled ? '' : errorText(error)
     // A move that was refused locked nothing, or the chat was locked by an
     // earlier one, which the other machine has to be asked about first.
     if (!notThere) return { ok: false, stayed: !mayBeLocked, cancelled, message }
@@ -173,7 +172,7 @@ export async function carryChat(options: CarryChatOptions): Promise<ChatTransfer
       } catch (error) {
         if (codeOf(error) !== 'busy') throw error
         mayBeLocked = false
-        report({ stage: 'waiting', message: messageOf(error) })
+        report({ stage: 'waiting', message: errorText(error) })
         await wait(RETRY_MS)
       }
     }
@@ -217,7 +216,7 @@ export async function carryChat(options: CarryChatOptions): Promise<ChatTransfer
       )
     } catch (error) {
       // An answer in words says that no chat was made. No answer says nothing.
-      if (passing(error)) throw new Unsettled(messageOf(error))
+      if (passing(error)) throw new Unsettled(errorText(error))
       throw error
     }
   }
@@ -246,7 +245,7 @@ export async function keepChat(options: ChatTransferOptions & { transferId: stri
     await cancel(options)
     return { ok: false, stayed: true, cancelled: true, message: '' }
   } catch (error) {
-    return { ok: false, stayed: false, cancelled: false, message: messageOf(error) }
+    return { ok: false, stayed: false, cancelled: false, message: errorText(error) }
   }
 }
 
