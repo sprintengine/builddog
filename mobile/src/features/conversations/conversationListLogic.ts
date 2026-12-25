@@ -798,11 +798,11 @@ export function chatDateSections(rows: readonly ChatListRow[], now: number): Cha
   });
 }
 
-/** Search covers what the row shows: the title summary, the agent, the project, the machine and the CLI. */
+/** Search covers what the row shows: the title that it goes by, the chat's title summary, the agent, the project, the machine and the CLI. */
 export function matchesChatSearch(row: ChatListRow, query: string): boolean {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
-  return [row.thread.chatTitle, row.workspaceTitle, row.thread.title, row.projectName, row.desktopName, chatCliMark(row.thread).label].some((value) =>
+  return [row.thread.agentTitle, row.thread.chatTitle, row.workspaceTitle, row.thread.title, row.projectName, row.desktopName, chatCliMark(row.thread).label].some((value) =>
     value?.toLowerCase().includes(needle),
   );
 }

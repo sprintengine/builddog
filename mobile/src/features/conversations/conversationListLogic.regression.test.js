@@ -404,6 +404,8 @@ test("search covers the title, the project, the machine and the CLI", () => {
   assert.equal(matchesChatSearch(item, "build"), true);
   assert.equal(matchesChatSearch(item, "claude code"), true);
   assert.equal(matchesChatSearch(item, "relay"), false);
+  const second = { ...item, thread: { ...item.thread, agentTitle: "Fix the relay" } };
+  assert.equal(matchesChatSearch(second, "relay"), true, "a chat's second agent is found by the title its row shows");
   assert.equal(matchesChatSearch({ ...item, projectName: null }, "mobile"), false);
 });
 
