@@ -3,6 +3,7 @@ import React, { type JSX } from 'react'
 import { ScheduleGlyph } from '../AppIcons'
 import CliIcon from '../CliIcon'
 import { ChipButton } from './ChipButton'
+import { ChevronDownGlyph, SearchGlyph } from './CommonGlyphs'
 import { NewChip } from './NewChip'
 import { Popover } from './Popover'
 import { StarGlyph } from './StarGlyph'
@@ -603,7 +604,7 @@ export function CliModelPopoverSurface({
             popover opens: without it the surface opens with a focused element
             and nothing marking it. */}
         <div className={`flex items-center gap-2 px-3 py-2 ${FOCUS_RING_WITHIN_INPUT_CLASS}`}>
-          <SearchGlyph />
+          <SearchGlyph className="icon-xs shrink-0 text-[color:var(--text-muted)]" />
           <input
             ref={searchRef}
             type="search"
@@ -970,22 +971,6 @@ function usePrimaryHeld(): boolean {
   return held
 }
 
-function SearchGlyph(): JSX.Element {
-  return (
-    <svg
-      width="11"
-      height="11"
-      viewBox="0 0 11 11"
-      aria-hidden="true"
-      focusable="false"
-      className="shrink-0 text-[color:var(--text-muted)]"
-    >
-      <circle cx="4.5" cy="4.5" r="3" stroke="currentColor" strokeWidth="1.2" fill="none" />
-      <path d="M7 7l2.5 2.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-    </svg>
-  )
-}
-
 // The two controls as a host embeds them: the model trigger (provider glyph +
 // model name) and, when the runtime has a second axis to offer, the reasoning
 // selector beside it. One inline-flex wrapper, so a host lays this out as the
@@ -1101,7 +1086,7 @@ export function CliModelPickerButton({
                 <CliIcon cli={selected.value} className="size-icon-sm shrink-0 text-[color:var(--text-muted)]" />
               ) : null}
               <span className="min-w-0 flex-1 truncate">{placeholder ?? modelLabel}</span>
-              <ChevronGlyph className="shrink-0 text-[color:var(--text-disabled)]" />
+              <ChevronDownGlyph className="size-icon-xs shrink-0 text-[color:var(--text-disabled)]" />
             </TriggerButton>
           </Tooltip>
         )}
@@ -1127,19 +1112,5 @@ export function CliModelPickerButton({
         />
       </Popover>
     </span>
-  )
-}
-
-function ChevronGlyph({ className }: { className?: string }): JSX.Element {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className={`size-icon-xs ${className ?? ''}`}>
-      <path
-        d="M4.5 6.5L8 10l3.5-3.5"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   )
 }

@@ -1,6 +1,7 @@
 import React, { useId } from 'react'
 import { AGENT_TAB_CLASS, AGENT_TAB_RING_CLASS, AgentPill } from './AgentPresence'
 import { Badge } from './Badge'
+import { CloseGlyph } from './CommonGlyphs'
 import { Tooltip } from './Tooltip'
 import { FOCUS_RING_CLASS, FOCUS_RING_INSET_CLASS } from './tokens'
 import { useFadingScroll } from './useFadingScroll'
@@ -327,9 +328,7 @@ export function Tabs<T extends string = string>({
                 FOCUS_RING_CLASS,
               ].join(' ')}
             >
-              <svg viewBox="0 0 16 16" fill="none" className="icon-xs" aria-hidden="true">
-                <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-              </svg>
+              <CloseGlyph className="icon-xs" />
             </button>
           </span>
         )

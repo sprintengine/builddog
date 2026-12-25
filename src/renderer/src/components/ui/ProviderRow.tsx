@@ -1,5 +1,6 @@
 import React from 'react'
 
+import { ChevronDownGlyph } from './CommonGlyphs'
 import { StatusDot } from './StatusDot'
 import { Switch } from './Switch'
 import { FOCUS_RING_CLASS, type StatusTone } from './tokens'
@@ -117,32 +118,6 @@ const DOT_KEYLINE_HOVER = 'group-hover:shadow-[0_0_0_2px_var(--bg-hover)]'
 const DOT_GROUND_RESTING = 'bg-[color:var(--bg-surface)]'
 const DOT_GROUND_RESTING_CARD = 'bg-[color:var(--bg-surface-raised)]'
 const DOT_GROUND_HOVER = 'group-hover:bg-[color:var(--bg-hover)]'
-
-function DisclosureChevron({ expanded }: { expanded: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      fill="none"
-      aria-hidden="true"
-      // Rotation, not two glyphs: the flip is the same mark turning, so the
-      // eye tracks one object rather than reading a substitution. Duration and
-      // easing come from the shared motion scale; the rotation is the only
-      // thing here that moves, so it is the only thing the reduced-motion
-      // guard has to switch off — the state still reads from the angle.
-      className={`size-icon-xs transition-transform duration-[var(--motion-fast)] ease-[var(--motion-ease)] motion-reduce:transition-none ${
-        expanded ? 'rotate-180' : ''
-      }`}
-    >
-      <path
-        d="M4.5 6.5L8 10L11.5 6.5"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
 
 export function ProviderRow({
   icon,
@@ -296,7 +271,10 @@ export function ProviderRow({
                 // size are different numbers.
                 className={`interactive grid size-[var(--hit-target-min)] place-items-center rounded-[var(--radius-xs)] text-[color:var(--text-subtle)] hover:text-[color:var(--text-default)] ${FOCUS_RING_CLASS}`}
               >
-                <DisclosureChevron expanded={open} />
+                {/* One mark turning, not two glyphs, so the eye tracks one object. */}
+                <ChevronDownGlyph
+                  className={`size-icon-xs transition-transform duration-[var(--motion-fast)] ease-[var(--motion-ease)] motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+                />
               </button>
             ) : null}
             {switchable ? (

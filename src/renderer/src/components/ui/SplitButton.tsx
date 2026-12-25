@@ -38,6 +38,7 @@
 // `roveMenuFocus` for arrow-key nav, so this adds no menu idiom of its own.
 
 import React from 'react'
+import { ChevronDownGlyph } from './CommonGlyphs'
 import { Popover } from './Popover'
 import { Tooltip } from './Tooltip'
 import { MenuItem, menuItemsOf, roveMenuFocus } from './ContextMenu'
@@ -177,20 +178,6 @@ function CheckGlyph() {
   )
 }
 
-function ChevronGlyph() {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-icon-xs">
-      <path
-        d="M4.5 6.5L8 10L11.5 6.5"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
 export function SplitButton({
   label,
   primaryAriaLabel,
@@ -313,7 +300,7 @@ export function SplitButton({
               open ? 'bg-[color:var(--bg-hover)] text-[color:var(--text-strong)]' : '',
             ].join(' ')}
           >
-            <ChevronGlyph />
+            <ChevronDownGlyph className="size-icon-xs" />
           </button>
         </span>
       )}
