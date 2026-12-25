@@ -10,6 +10,7 @@ import { summarizePluginInstall } from '../../../workspace/globalSurface/extensi
 import { describeServer, initialSelection, PRESELECT_SKILLS_UP_TO, pluginReadWhole } from './pluginOfferModel'
 import { installChosenPlugin } from './installChosenPlugin'
 import { agentSkillsApi } from '../../../../studio/agentSkills'
+import { errorMessage } from '../../../../../../shared/errors'
 import { copy as appCopy } from '../../../../../../shared/copy'
 
 // The one step between an agent's offer and anything landing on disk: what
@@ -75,7 +76,7 @@ export function PluginInstallDialog({
         setSelection(initialSelection(read.plugin))
       })
       .catch((cause: unknown) => {
-        if (!cancelled) setReadError(cause instanceof Error ? cause.message : String(cause))
+        if (!cancelled) setReadError(errorMessage(cause))
       })
     return () => {
       cancelled = true
@@ -101,7 +102,7 @@ export function PluginInstallDialog({
       })
       onInstalled()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause))
+      setError(errorMessage(cause))
     } finally {
       setBusy(false)
     }

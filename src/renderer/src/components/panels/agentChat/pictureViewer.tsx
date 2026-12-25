@@ -7,6 +7,7 @@ import { showToast } from '../../../store/toastStore'
 import { DrawingViewer } from './diagramViewer'
 import type { DiagramSize } from './diagramViewerModel'
 import { ChevronRightGlyph } from './toolRows/ToolKindGlyph'
+import { errorMessage } from '../../../../../shared/errors'
 import { copy as appCopy } from '../../../../../shared/copy'
 
 // A picture in a chat is held to the chat's column. A click opens it in the
@@ -91,7 +92,7 @@ export function systemViewer(src: string, name?: string): PictureElsewhere {
         showToast({
           tone: 'error',
           title: appCopy.panels.agentChat.pictureViewer.couldNotOpenThatImage,
-          description: error instanceof Error ? error.message : String(error),
+          description: errorMessage(error),
         }),
       )
     },

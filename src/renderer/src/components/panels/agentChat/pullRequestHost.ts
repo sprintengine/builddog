@@ -5,6 +5,7 @@ import type {
   PushForPullRequestOutcome,
 } from '../../../../../shared/git/pull-request-create'
 import type { StudioClient } from '../../../../../../packages/client-runtime/src/public'
+import { errorMessage } from '../../../../../shared/errors'
 import { randomId } from '../../../../../shared/random-id'
 import { windowStudioClient } from '../../../studio/windowStudioClient'
 import { copy } from '../../../../../shared/copy'
@@ -59,7 +60,6 @@ export function studioPullRequestHost(
   const said = (message: string) =>
     machine ? copy.panels.agentChat.pullRequestHost.onMachine(machine, message) : message
   const recorded = new Map<string, { ok: true } | { ok: false; message: string }>()
-  const failed = (error: unknown) => (error instanceof Error ? error.message : String(error))
   return {
     state: async () => {
       const connected = await client().catch(() => null)
@@ -79,7 +79,7 @@ export function studioPullRequestHost(
                 message: result.code === 'text_generation_off' ? result.message : draftFailed(result.message),
               },
         )
-        .catch((error: unknown) => ({ ok: false as const, message: draftFailed(failed(error)) })),
+        .catch((error: unknown) => ({ ok: false as const, message: draftFailed(errorMessage(error)) })),
     }),
     cancelDraft: async (draftId) => {
       await client()
@@ -91,7 +91,7 @@ export function studioPullRequestHost(
         .then((connected) =>
           connected.request('pullRequests.push', { conversation, commandId: randomId(), ...(pin ? { pin } : {}) }),
         )
-        .catch((error: unknown) => ({ ok: false as const, message: failed(error) }))
+        .catch((error: unknown) => ({ ok: false as const, message: errorMessage(error) }))
         .then((pushed) => (pushed.ok ? pushed : { ...pushed, message: said(pushed.message) })),
     create: async (text, pin) => {
       const created = await client()
@@ -103,7 +103,7 @@ export function studioPullRequestHost(
             ...(pin ? { pin } : {}),
           }),
         )
-        .catch((error: unknown) => ({ ok: false as const, message: failed(error) }))
+        .catch((error: unknown) => ({ ok: false as const, message: errorMessage(error) }))
       if (!created.ok) return { ...created, message: said(created.message) }
       if (created.kind !== 'created')
         return 'reason' in created && created.reason ? { ...created, reason: said(created.reason) } : created

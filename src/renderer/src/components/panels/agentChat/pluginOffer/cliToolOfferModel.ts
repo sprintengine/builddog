@@ -1,12 +1,12 @@
 import { isCliToolId, type CliToolCheck, type CliToolId } from '../../../../../../shared/cli-tools'
+import { asRecord } from '../../../../../../shared/records'
 
 // The decisions behind the card that an agent's `plugin.offer_tool` draws, kept
 // apart from the drawing so that each can be tested on its own.
 
 /** The tool that the agent named, or null when the call named none that BuildDog knows. */
 export function cliToolOfferId(input: unknown): CliToolId | null {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return null
-  const { toolId } = input as Record<string, unknown>
+  const toolId = asRecord(input)?.toolId
   return isCliToolId(toolId) ? toolId : null
 }
 

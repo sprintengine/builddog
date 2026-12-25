@@ -1,5 +1,4 @@
-import { StudioError } from '../../../../../../packages/client-runtime/src/public'
-import { negotiateChatCapabilities } from '../../../../../../packages/client-runtime/src/public'
+import { negotiateChatCapabilities, StudioError } from '../../../../../../packages/client-runtime/src/public'
 import {
   STUDIO_COMMAND_METHODS,
   STUDIO_LOCAL_SERVER_SHARE_CAPABILITY,
@@ -8,6 +7,7 @@ import {
 } from '../../../../../../packages/studio-protocol/src/public'
 import type { ConversationSendTurnInput } from '../../../../../shared/conversation-runtime'
 import type { MeshConversationKey } from '../../../../../shared/tailnet-mesh'
+import { errorMessage } from '../../../../../shared/errors'
 import { randomId } from '../../../../../shared/random-id'
 import { environmentChatSourceFor } from '../../../studio/environmentChats'
 import { askEnvironment, pairedTarget, type EnvironmentTarget } from '../../../studio/environmentStudio'
@@ -28,7 +28,8 @@ import {
   commanded,
   createStudioConversationParts,
   outcome,
-  upload,
+  stageUploads,
+  type StagedUploads,
 } from './studioChat'
 import { copy } from '../../../../../shared/copy'
 import { readyEnvironmentForSend } from '../../../studio/chatContainers'
@@ -61,7 +62,7 @@ type Result = { ok: true; notice?: string } | { ok: false; message: string; code
 
 const failed = (error: unknown): { ok: false; message: string; code?: string } => ({
   ok: false,
-  message: error instanceof Error ? error.message : String(error),
+  message: errorMessage(error),
   ...(error instanceof StudioError ? { code: error.code } : {}),
 })
 
@@ -88,7 +89,8 @@ export function createPairedChatTransport(input: {
   // The view's key names the pane's workspace here; the chat is that
   // machine's, by its ids there. One transport per chat (a sub-agent's is its own).
   const ref = { workspaceId: key.workspaceId, agentId: key.agentId }
-  const parts = createStudioConversationParts(client, { chatRef: () => ref })
+  // A paired chat's session is woken by a keyed send there and never started from here.
+  const { startSession: _startSession, ...parts } = createStudioConversationParts(client, { chatRef: () => ref })
   // That machine's providers, command lists and history, as its environment transport reads them.
   const { services } = environmentConversationTransport(target)
 
@@ -99,30 +101,6 @@ export function createPairedChatTransport(input: {
     commanded(() =>
       ask(client, method, { ...params, key: ref, commandId: randomId() } as unknown as StudioMethodParams<M>),
     )
-
-  // What a send carries beside its words goes up first, on the same connection.
-  const staged = async (
-    attachments: ConversationSendTurnInput['attachments'],
-    files: ConversationSendTurnInput['files'],
-  ): Promise<string[]> => {
-    const ids: string[] = []
-    for (const picture of attachments ?? []) ids.push(await upload(client, picture))
-    for (const file of files ?? []) {
-      const read = await window.api.readAttachedFile(file.path)
-      if (!read.ok) throw new Error(read.message)
-      ids.push(
-        await upload(
-          client,
-          { mediaType: 'application/octet-stream', dataBase64: read.dataBase64, name: read.name },
-          'attachment',
-        ),
-      )
-    }
-    return ids
-  }
-  const giveBack = (uploadIds: string[]) => {
-    if (uploadIds.length) void ask(client, 'uploads.discard', { uploadIds }).catch(() => undefined)
-  }
 
   const send = async (
     turn: Pick<
@@ -141,18 +119,20 @@ export function createPairedChatTransport(input: {
       | 'commandId'
     > & { queue?: boolean; leaves?: () => boolean },
   ): Promise<Result> => {
-    let uploadIds: string[] = []
+    let staged: StagedUploads
     try {
       // A message is what starts a chat's container that rests (`chatContainers.ts`).
       await readyEnvironmentForSend(target.route)
-      uploadIds = await staged(turn.attachments, turn.files)
+      // What it carries beside its words goes up first, on the same connection.
+      staged = await stageUploads(client, turn)
     } catch (error) {
       return failed(error)
     }
     if (turn.leaves?.() === false) {
-      giveBack(uploadIds)
+      staged.giveBack()
       return { ok: false, message: copy.panels.agentChatView.stoppedBeforeItWent }
     }
+    const uploadIds = [...staged.pictures, ...staged.files]
     const params = {
       key: ref,
       commandId: turn.commandId ?? randomId(),
@@ -176,7 +156,7 @@ export function createPairedChatTransport(input: {
         ? askUntilAnswered(client, 'conversation.send', params)
         : askToSend(client, 'conversation.send', params),
     )
-    if (!sent.ok) giveBack(uploadIds)
+    if (!sent.ok) staged.giveBack()
     return sent
   }
 
@@ -226,6 +206,9 @@ export function createPairedChatTransport(input: {
     : undefined
 
   return {
+    // Every call that names the chat by its key goes as any chat's does (`chatRef`);
+    // below are the ones that a paired chat asks in another way.
+    ...parts,
     get capabilities() {
       const now = welcome()
       if (said?.welcome !== now) {
@@ -254,38 +237,7 @@ export function createPairedChatTransport(input: {
         },
       }
     },
-    subscribe: (subscription, cb) => parts.subscribe(subscription, cb),
-    loadEarlier: (page) => parts.loadEarlier(page),
-    toolDetail: (detail) => parts.toolDetail(detail),
-    readEvent: (read) => parts.readEvent(read),
-    turnDiff: (diff) => parts.turnDiff(diff),
-    conversationDiff: (diff) => parts.conversationDiff(diff),
-    // A file the chat's agent showed, read and saved on that machine (`fileViews.*`).
-    readFileView: (input) => parts.readFileView(input),
-    readEditorState: (input) => parts.readEditorState(input),
-    writeFileView: (input) => parts.writeFileView(input),
-    // A surface that the chat's agent drew, followed and pressed on that machine (`agentSurfaces.*`).
-    followAgentSurface: (input, follower) => parts.followAgentSurface(input, follower),
-    actOnAgentSurface: (input) => parts.actOnAgentSurface(input),
-    // What the chat's agent asks for in secret, seen and answered on that machine (`agentSecrets.*`).
-    followSecretAsks: (input, follower) => parts.followSecretAsks(input, follower),
-    saveSecret: (input) => parts.saveSecret(input),
-    dismissSecret: (input) => parts.dismissSecret(input),
-    attachment: (stored) => parts.attachment(stored),
-    rewind: (turn) => parts.rewind(turn),
-    handoff: (handed) => parts.handoff(handed),
-    fork: (fork) => parts.fork(fork),
-    revert: (turn) => parts.revert(turn),
-    cancelQueued: (held) => parts.cancelQueued(held),
-    sendQueuedNow: (held) => parts.sendQueuedNow(held),
-    moveQueued: (held) => parts.moveQueued(held),
-    resumeQueued: (chat) => parts.resumeQueued(chat),
-    scheduleSend: (scheduled) => parts.scheduleSend(scheduled),
-    sendScheduledNow: (scheduled) => parts.sendScheduledNow(scheduled),
-    cancelScheduled: (scheduled) => parts.cancelScheduled(scheduled),
-    usageLimitResume: (resume) => parts.usageLimitResume(resume),
-    restartSession: (restart) => parts.restartSession(restart),
-    send: (turn) => send(turn),
+    send,
     queue: ({ key: _viewKey, ...turn }) => send({ ...turn, queue: true }),
     interrupt: () => command('conversation.interrupt', {}),
     respond: (response) =>
@@ -308,11 +260,9 @@ export function createPairedChatTransport(input: {
         ...(change.permissionMode ? { permissionMode: change.permissionMode } : {}),
       }),
     setModel: (change) => command('conversation.setModel', { modelId: change.modelId }),
-    switchAgent: ({ cli, modelId }) => command('conversation.setModel', { modelId, cli }),
     // That machine keeps the chat's effort and runs each turn at it.
     setReasoningEffort: (change) =>
       command('conversation.setReasoningEffort', change.effort ? { effort: change.effort } : {}),
-    setFastMode: (change) => command('conversation.setFastMode', { on: change.on }),
     // A sign-in answers the page to sign in at, and is finished by the address it ended on.
     mcpServerAction: (asked) =>
       outcome(async () => {
@@ -348,7 +298,7 @@ export function createPairedChatTransport(input: {
       try {
         return await ask(client, 'conversation.contextBreakdown', { key: ref })
       } catch (error) {
-        return { ok: false, reason: 'failed', message: error instanceof Error ? error.message : String(error) }
+        return { ok: false, reason: 'failed', message: errorMessage(error) }
       }
     },
     // Searched there, in the chat's own folder: what comes back is relative to it.
@@ -382,7 +332,7 @@ export function createPairedChatTransport(input: {
         return { ok: true, src: `data:${picture.mediaType};base64,${picture.dataBase64}` }
       } catch (error) {
         const unsupported = error instanceof StudioError && ['unknown_method', 'outdated'].includes(error.code)
-        return { ok: false, unsupported, message: error instanceof Error ? error.message : String(error) }
+        return { ok: false, unsupported, message: errorMessage(error) }
       }
     },
     // The pull request's, on that machine's Studio; one that cannot take it says so in words.

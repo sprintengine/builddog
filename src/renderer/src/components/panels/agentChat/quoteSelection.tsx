@@ -6,7 +6,7 @@ import { OVERLAY_SURFACE_CLASS } from '../../ui/tokens'
 import { selectionClipboard } from '../../../utils/selectionToMarkdown'
 import { showToast } from '../../../store/toastStore'
 import { quoteAsMarkdown, type QuotePage } from '../../../../../shared/chat-quotes'
-import { citationForRange, type QuoteCitation } from './quoteAnchors'
+import { ancestorElement, citationForRange, type QuoteCitation } from './quoteAnchors'
 import { copy as appCopy } from '../../../../../shared/copy'
 
 // Quote a stretch of the conversation back into the composer: select text in
@@ -66,11 +66,6 @@ export function insertQuoteIntoDraft(draft: string, quote: string, caret: number
 export type SelectionAnchor = { left: number; right: number; top: number; bottom: number }
 
 type QuotableSelection = { text: string; anchor: SelectionAnchor }
-
-function ancestorElement(node: Node): Element | null {
-  // 1 is Node.ELEMENT_NODE; a text node answers for its parent element.
-  return node.nodeType === 1 ? (node as Element) : node.parentElement
-}
 
 /**
  * The selection when it is conversation inside `root` that a quote can carry,

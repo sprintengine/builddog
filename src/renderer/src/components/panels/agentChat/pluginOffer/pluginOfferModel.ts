@@ -1,6 +1,7 @@
 import type { InstalledPluginRecord } from '../../../../../../shared/ipc/skills'
 import type { AgentMcpServer, ScannedMcpServer, ScannedPlugin } from '../../../../../../shared/skills'
 import { normalizeMcpId } from '../../../../store/slices/settingsSlice'
+import { asRecord } from '../../../../../../shared/records'
 import { copy } from '../../../../../../shared/copy'
 
 // The decisions behind the plugin card an agent's `plugin.offer` draws in a
@@ -10,8 +11,7 @@ export type PluginOfferIds = { sourceId: string; pluginId: string }
 
 /** The ids the agent passed; null when the call carried none to draw from. */
 export function pluginOfferIds(input: unknown): PluginOfferIds | null {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return null
-  const { sourceId, pluginId } = input as Record<string, unknown>
+  const { sourceId, pluginId } = asRecord(input) ?? {}
   if (typeof sourceId !== 'string' || !sourceId.trim()) return null
   if (typeof pluginId !== 'string' || !pluginId.trim()) return null
   return { sourceId, pluginId }
