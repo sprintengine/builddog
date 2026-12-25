@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { EMPTY_CHAT_TEMPLATE } from '../../layouts/templates'
+import { EMPTY_CHAT_TEMPLATE } from '../../../../shared/layouts/templates'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { windowOfWorkspace } from '../../store/windowChatViews'
 import type { WorktreeEntry as StoredWorktreeEntry } from '../../../../shared/workspace'

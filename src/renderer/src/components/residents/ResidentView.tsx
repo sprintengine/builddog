@@ -2,6 +2,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useState, type JSX } 
 
 import type { Resident, ResidentComputer } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import { environmentStudioAvailable, type EnvironmentTarget } from '../../studio/environmentStudio'
 import {
   computerApi,
@@ -53,8 +54,7 @@ export function ResidentView({
     setOpening({ phase: 'opening' })
     residentsApi.open(target, id).then(
       (opened) => live && setOpening({ phase: 'open', chat: opened.chat }),
-      (error: unknown) =>
-        live && setOpening({ phase: 'failed', message: error instanceof Error ? error.message : String(error) }),
+      (error: unknown) => live && setOpening({ phase: 'failed', message: errorMessage(error) }),
     )
     return () => {
       live = false

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import {
   clampPaletteSelection,
   commandMatchesQuery,
-  comparePaletteMatches,
   composeRestingPage,
   RESTING_RECENT_CONVERSATIONS,
   workspaceSwitchRowId,
@@ -335,8 +334,7 @@ test('commandPaletteSearch', async () => {
   run('group order is the last tie-break, not the first', () => {
     const a = row('same', 'content')
     const b = row('same', 'agents')
-    assert.equal(comparePaletteMatches(a, b, 'same') > 0, true, 'content sorts after agents on a tie')
-    assert.equal(comparePaletteMatches(b, a, 'same') < 0, true)
+    assert.deepEqual(orderPaletteCommands([a, b], 'same'), [b, a], 'content sorts after agents on a tie')
   })
 
   run("ordering is stable, so a provider's own order survives a tie", () => {
@@ -426,24 +424,6 @@ test('commandPaletteSearch', async () => {
       { label: 'Toggle Git Panel', searchLabel: 'Git Panel', group: 'commands' },
     ]
     assert.equal(orderPaletteCommands(panels, 'git panel')[0].label, 'Toggle Git Panel')
-  })
-
-  run('the decorated sort agrees with comparePaletteMatches on every pair', () => {
-    const rows = [
-      row('review', 'skills', { installed: false }),
-      row('review', 'skills', { installed: true }),
-      row('review', 'commands'),
-      row('code review', 'content'),
-      row('previews', 'files'),
-      row('x', 'agents', { keywords: 'review' }),
-    ]
-    const ordered = orderPaletteCommands(rows, 'review')
-    for (let i = 0; i < ordered.length - 1; i += 1) {
-      assert.ok(
-        comparePaletteMatches(ordered[i], ordered[i + 1], 'review') <= 0,
-        `${ordered[i].label} must not sort after ${ordered[i + 1].label}`,
-      )
-    }
   })
 
   run('clampPaletteSelection pulls a stale index back onto the rows on screen', () => {

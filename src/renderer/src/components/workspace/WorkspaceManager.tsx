@@ -355,7 +355,7 @@ import {
   type WorkspaceLayoutRetentionReason,
 } from './workspaceLayoutRetention'
 import { restoreDetachedWorkspaceWindowsOnStartup } from './workspaceWindowRestore'
-import { LAYOUT_TEMPLATES } from '../../layouts/templates'
+import { LAYOUT_TEMPLATES } from '../../../../shared/layouts/templates'
 import { collectWorkspaceTypeSupervisors } from '../../modules/workspace-type-supervisors'
 import { WorkspaceTypeSupervisorHost } from '../../modules/WorkspaceTypeSupervisorHost'
 import { RendererCommandDispatcher } from '../../commands/commandDispatcher'
@@ -4091,12 +4091,12 @@ export default function WorkspaceManager() {
         void moduleCommand.run(moduleCommandContext)
         return true
       }
-      // Registry-backed panel-event commands: the registry names the event, so
+      // Registry-backed panel commands: the event goes by the command's id, so
       // the palette and a keybinding reach the same panel listener (a module's
       // ids and the chat view's model-picker toggle alike); module-contributed
       // ids were handled above.
-      if (getCommandDefinition(commandId)?.handlerPath.kind === 'panel-event') {
-        dispatchPanelCommandEvent(commandId)
+      if (getCommandDefinition(commandId)?.handledBy === 'panel') {
+        dispatchPanelCommand(commandId)
         return true
       }
       return false

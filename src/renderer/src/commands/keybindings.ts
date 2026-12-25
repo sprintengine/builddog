@@ -14,7 +14,9 @@ export type KeybindingChord = {
   canonical: string
 }
 
-export type ParsedKeybinding = { ok: true; chord: KeybindingChord } | { ok: false; error: string }
+export type ParsedKeybinding = { ok: true; chord: KeybindingChord } | { ok: false }
+
+const UNPARSED: ParsedKeybinding = { ok: false }
 
 const MODIFIER_ALIASES: Record<string, KeybindingModifier> = {
   cmd: 'meta',
@@ -125,8 +127,7 @@ function normalizeKeyToken(token: string): string {
 
 export function parseKeybinding(input: string): ParsedKeybinding {
   const raw = input.trim()
-  // not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
-  if (!raw) return { ok: false, error: 'Keybinding is empty.' }
+  if (!raw) return UNPARSED
 
   let rawStrokes = raw
     .split(/\s+then\s+|,\s+|\s{2,}/i)
@@ -139,16 +140,12 @@ export function parseKeybinding(input: string): ParsedKeybinding {
       .filter(Boolean)
     if (canonicalLikeStrokes.length > 1) rawStrokes = canonicalLikeStrokes
   }
-  // not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
-  if (rawStrokes.length === 0) return { ok: false, error: 'Keybinding is empty.' }
-  // not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
-  if (rawStrokes.length > 2) return { ok: false, error: 'Only one or two-stroke chords are supported.' }
+  if (rawStrokes.length === 0 || rawStrokes.length > 2) return UNPARSED
 
   const strokes: KeybindingStroke[] = []
   for (const rawStroke of rawStrokes) {
     const tokens = splitStroke(rawStroke)
-    // not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
-    if (tokens.length === 0) return { ok: false, error: 'Stroke is empty.' }
+    if (tokens.length === 0) return UNPARSED
 
     // A stroke that is nothing BUT a modifier name is legal: the modifier is
     // the key. That is what makes `Shift Shift` expressible. Only as the whole
@@ -171,23 +168,18 @@ export function parseKeybinding(input: string): ParsedKeybinding {
         modifiers.add(modifier)
         continue
       }
-      // not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
-      if (key !== null) return { ok: false, error: `Stroke "${rawStroke}" has more than one key.` }
+      if (key !== null) return UNPARSED
       key = normalizeKeyToken(token)
     }
 
-    // not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
-    if (key === null) return { ok: false, error: `Stroke "${rawStroke}" is missing a key.` }
-    // not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
-    if (MODIFIER_ALIASES[key]) return { ok: false, error: `Stroke "${rawStroke}" is missing a key.` }
+    if (key === null || MODIFIER_ALIASES[key]) return UNPARSED
     if (
       key.length !== 1 &&
       !/^(?:f(?:[1-9]|1[0-9]|2[0-4])|arrow(?:left|right|up|down)|backspace|delete|enter|escape|home|end|pageup|pagedown|space|tab)$/.test(
         key,
       )
     ) {
-      // not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
-      return { ok: false, error: `Unsupported key "${key}".` }
+      return UNPARSED
     }
 
     const orderedModifiers = MODIFIER_ORDER.filter((modifier) => modifiers.has(modifier))
@@ -207,20 +199,21 @@ export function parseKeybinding(input: string): ParsedKeybinding {
     loneModifierStrokes > 0 &&
     !(strokes.length === 2 && loneModifierStrokes === 2 && strokes[0].key === strokes[1].key)
   ) {
-    return {
-      ok: false,
-      // not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
-      error: 'A modifier on its own only binds as a double tap of the same modifier, e.g. "Shift Shift".',
-    }
+    return UNPARSED
   }
 
   const canonical = strokes.map((stroke) => [...stroke.modifiers, stroke.key].join('+')).join(' ')
   return { ok: true, chord: { strokes, canonical } }
 }
 
-export function normalizeKeybinding(input: string): string | null {
+function chordOf(input: string | KeybindingChord): KeybindingChord | null {
+  if (typeof input !== 'string') return input
   const parsed = parseKeybinding(input)
-  return parsed.ok ? parsed.chord.canonical : null
+  return parsed.ok ? parsed.chord : null
+}
+
+export function normalizeKeybinding(input: string): string | null {
+  return chordOf(input)?.canonical ?? null
 }
 
 export function collapseDuplicateKeybindings(keybindings: readonly string[]): string[] {
@@ -248,9 +241,7 @@ const DARWIN_MODIFIER: Record<KeybindingModifier, string> = {
 }
 
 function renderModifier(modifier: KeybindingModifier, platform: KeybindingPlatform): string {
-  if (platform === 'darwin') return DARWIN_MODIFIER[modifier]
-  if (modifier === 'primary') return copy.commands.keybindings.ctrl
-  return DISPLAY_MODIFIER[modifier]
+  return (platform === 'darwin' ? DARWIN_MODIFIER : DISPLAY_MODIFIER)[modifier]
 }
 
 // The keys a Mac draws as glyphs too. Escape and Space keep their words: their
@@ -284,21 +275,19 @@ function renderStrokeKeys(stroke: KeybindingStroke, platform: KeybindingPlatform
  * tap), so callers join them with a space rather than the two-stroke "then".
  */
 export function isModifierTapChord(input: string | KeybindingChord): boolean {
-  const parsed = typeof input === 'string' ? parseKeybinding(input) : { ok: true as const, chord: input }
-  if (!parsed.ok) return false
-  const strokes = parsed.chord.strokes
+  const strokes = chordOf(input)?.strokes ?? []
   return (
     strokes.length > 1 && strokes.every((stroke) => stroke.modifiers.length === 0 && isModifierKeyToken(stroke.key))
   )
 }
 
 export function renderKeybinding(input: string | KeybindingChord, platform: KeybindingPlatform = 'linux'): string {
-  const chord = typeof input === 'string' ? parseKeybinding(input) : { ok: true as const, chord: input }
-  if (!chord.ok) return input as string
+  const chord = chordOf(input)
+  if (!chord) return input as string
   // Glyphs sit together on a Mac ("⌘⇧F"); words need the "+" between them.
-  return chord.chord.strokes
+  return chord.strokes
     .map((stroke) => renderStrokeKeys(stroke, platform).join(platform === 'darwin' ? '' : '+'))
-    .join(isModifierTapChord(chord.chord) ? ' ' : ' then ')
+    .join(isModifierTapChord(chord) ? ' ' : ' then ')
 }
 
 // not-copy-block: these are search words that a typed query is matched against, and nothing shows them.
@@ -332,7 +321,5 @@ export function keybindingToKbdKeys(
   input: string | KeybindingChord,
   platform: KeybindingPlatform = 'linux',
 ): string[][] {
-  const chord = typeof input === 'string' ? parseKeybinding(input) : { ok: true as const, chord: input }
-  if (!chord.ok) return []
-  return chord.chord.strokes.map((stroke) => renderStrokeKeys(stroke, platform))
+  return (chordOf(input)?.strokes ?? []).map((stroke) => renderStrokeKeys(stroke, platform))
 }

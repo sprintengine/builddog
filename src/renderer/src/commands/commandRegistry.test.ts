@@ -34,23 +34,6 @@ test('commandRegistry', async () => {
     assert.ok(getCommandDefinition(id), `missing expected real command ${id}`)
   }
 
-  // Every registry command is user-bindable through the Shortcuts settings tab
-  // (KeyboardShortcutsTab.buildShortcutRows maps the whole registry), so each one
-  // must declare a concrete dispatch adapter that the keyboard path
-  // (RendererCommandDispatcher -> WorkspaceManager.runCommand or the panel-command
-  // bridge) can actually route. The 'command-palette' kind is palette-only and has
-  // no keybinding route, so a bound shortcut would silently no-op — the
-  // git.worktrees.open defect from T8 review finding A10. This guard fails if any
-  // future command is added as palette-only while remaining user-bindable.
-  const DISPATCHABLE_HANDLER_KINDS = new Set(['workspace-manager', 'context-bound', 'app-menu', 'panel-event'])
-  for (const command of COMMAND_REGISTRY) {
-    assert.equal(
-      DISPATCHABLE_HANDLER_KINDS.has(command.handlerPath.kind),
-      true,
-      `user-bindable command ${command.id} lacks a concrete dispatch adapter (handlerPath.kind=${command.handlerPath.kind})`,
-    )
-  }
-
   assert.equal(getCommandDefinition('quickOpen.open'), undefined)
   assert.equal(getCommandDefinition('git.discardAll'), undefined)
   assert.equal(
@@ -74,11 +57,6 @@ test('commandRegistry', async () => {
     'the double-tap gesture must not also ride the palette command, or disabling one disables both',
   )
   assert.equal(everywhere?.scopes.includes('global'), true, 'the gesture is global, like the palette')
-  assert.deepEqual(
-    everywhere?.handlerPath,
-    palette?.handlerPath,
-    'both commands raise the same overlay — they differ only in what a user can rebind',
-  )
 
   // Layout tabs step on ⌘⌥] and ⌘⌥[. They also have to cross the
   // editable-target guard, because agent tabs are normally focused inside
@@ -132,11 +110,7 @@ test('send and start a new chat ships on Primary+Alt+Enter, free of conflicts', 
   const sendAndNew = getCommandDefinition('chat.sendAndNew')
   assert.deepEqual(sendAndNew?.defaultKeybindings, ['primary+alt+enter'])
   assert.equal(sendAndNew?.allowInEditableTarget, true, 'the composer is where it is pressed')
-  assert.equal(
-    sendAndNew?.handlerPath.kind,
-    'context-bound',
-    'the composer resolves it; the window dispatcher runs nothing',
-  )
+  assert.equal(sendAndNew?.handledBy, 'composer', 'the composer resolves it; the window dispatcher runs nothing')
   assert.deepEqual(findKeybindingConflicts(sendAndNew!, COMMAND_REGISTRY), [])
 })
 
@@ -226,7 +200,7 @@ test('Find in chat shares ⌘F with Find in terminal without a blocking conflict
   assert.deepEqual(chat?.scopes, ['workspace'])
   assert.deepEqual(terminal?.scopes, ['terminal'])
   assert.equal(chat?.allowInEditableTarget, true, 'it is reached for from the composer')
-  assert.deepEqual(chat?.handlerPath, { kind: 'panel-event', eventId: 'chat.find' })
+  assert.equal(chat?.handledBy, 'panel')
   assert.equal(hasBlockingKeybindingConflict(findKeybindingConflicts(chat!, COMMAND_REGISTRY)), false)
 })
 
@@ -242,7 +216,7 @@ test('Go to file is bound to Primary+P and raises the palette on its Files tab',
   assert.ok(goToFile, 'search.goToFile is a registry command, so the Shortcuts tab lists and rebinds it')
   assert.deepEqual(goToFile.defaultKeybindings, ['primary+p'])
   assert.deepEqual(goToFile.scopes, ['global'])
-  assert.equal(goToFile.handlerPath.kind, 'workspace-manager')
+  assert.equal(goToFile.handledBy, undefined, 'the window answers it')
   assert.notEqual(goToFile.allowInEditableTarget, true, 'a terminal and the editor keep the chord')
 })
 
@@ -256,8 +230,8 @@ test('Primary+S stashes from a composer and is resolved there, never by the wind
   assert.ok(stash, 'chat.stash is a registry command, so the Shortcuts tab lists and rebinds it')
   assert.deepEqual(stash.defaultKeybindings, ['primary+s'])
   assert.deepEqual(stash.scopes, ['workspace', 'new-chat'])
-  // Context-bound: the window dispatcher's match runs nothing, so ⌘S pressed
+  // The composer's: the window dispatcher's match runs nothing, so ⌘S pressed
   // in the code editor still reaches the editor's own save.
-  assert.equal(stash.handlerPath.kind, 'context-bound')
+  assert.equal(stash.handledBy, 'composer')
   assert.deepEqual(findKeybindingConflicts(stash, COMMAND_REGISTRY), [])
 })

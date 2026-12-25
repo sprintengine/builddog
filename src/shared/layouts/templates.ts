@@ -6,8 +6,6 @@ import { copy } from '../copy'
 // a phone — must produce a fully-formed record, and a workspace with
 // no layout is not fully formed. They were always plain FlexLayout `IJsonModel`
 // data with a single type-only import, so this is a relocation, not a rewrite.
-// `src/renderer/src/layouts/templates.ts` re-exports them so existing renderer
-// import sites are unchanged.
 
 // flexlayout shortcuts
 const agentTab = (id: string, name = id) => ({

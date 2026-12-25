@@ -1,4 +1,4 @@
-import { normalizeKeybinding } from './keybindings'
+import { collapseDuplicateKeybindings } from './keybindings'
 import type { CommandDefinition, CommandScope } from './types'
 import { defaultKeybindingsHere } from './browserKeymap'
 
@@ -9,7 +9,6 @@ export type KeybindingConflict = {
   keybinding: string
   conflictingCommandId: string
   conflictingCommandTitle: string
-  reason: string
 }
 
 export type KeybindingConflictCandidate = {
@@ -26,7 +25,7 @@ export type KeybindingConflictCandidate = {
 // feature contexts can ride foreign modes — in which co-active cases the
 // dispatcher resolves the tie by registration order (shell first).
 // Editor/terminal keep their fixed exclusive pair.
-const MUTUALLY_EXCLUSIVE_SCOPE_GROUPS: readonly (readonly CommandScope[])[] = [['editor', 'terminal']]
+const EXCLUSIVE_PAIR: readonly CommandScope[] = ['editor', 'terminal']
 
 function isPanelScope(scope: CommandScope): boolean {
   return scope.startsWith('panel:')
@@ -36,12 +35,13 @@ function scopesOverlap(a: readonly CommandScope[], b: readonly CommandScope[]): 
   return a.includes('global') || b.includes('global') || a.some((scope) => b.includes(scope))
 }
 
-function scopesAreMutuallyExclusive(a: readonly CommandScope[], b: readonly CommandScope[]): boolean {
-  if (scopesOverlap(a, b)) return false
-  if (a.some(isPanelScope) && b.some(isPanelScope)) return true
-  return MUTUALLY_EXCLUSIVE_SCOPE_GROUPS.some(
-    (group) => a.some((scope) => group.includes(scope)) && b.some((scope) => group.includes(scope)),
-  )
+/** How the same keys clash in these scopes: outright, only in name, or not at all. */
+function conflictSeverity(a: readonly CommandScope[], b: readonly CommandScope[]): KeybindingConflictSeverity | null {
+  if (scopesOverlap(a, b)) return 'blocking'
+  const bothPanels = a.some(isPanelScope) && b.some(isPanelScope)
+  const bothExclusive =
+    a.some((scope) => EXCLUSIVE_PAIR.includes(scope)) && b.some((scope) => EXCLUSIVE_PAIR.includes(scope))
+  return bothPanels || bothExclusive ? 'warning' : null
 }
 
 function toCandidate(command: CommandDefinition | KeybindingConflictCandidate): KeybindingConflictCandidate {
@@ -59,38 +59,23 @@ export function findKeybindingConflicts(
   commandInputs: readonly (CommandDefinition | KeybindingConflictCandidate)[],
 ): KeybindingConflict[] {
   const candidate = toCandidate(candidateInput)
-  const candidateKeys = candidate.keybindings
-    .map((keybinding) => normalizeKeybinding(keybinding))
-    .filter((keybinding): keybinding is string => Boolean(keybinding))
+  const candidateKeys = collapseDuplicateKeybindings(candidate.keybindings)
   const conflicts: KeybindingConflict[] = []
 
   for (const commandInput of commandInputs) {
     const command = toCandidate(commandInput)
     if (command.commandId === candidate.commandId) continue
-    const commandKeys = command.keybindings
-      .map((keybinding) => normalizeKeybinding(keybinding))
-      .filter((keybinding): keybinding is string => Boolean(keybinding))
+    const severity = conflictSeverity(candidate.scopes, command.scopes)
+    if (!severity) continue
+    const commandKeys = collapseDuplicateKeybindings(command.keybindings)
     for (const keybinding of candidateKeys) {
       if (!commandKeys.includes(keybinding)) continue
-      if (scopesOverlap(candidate.scopes, command.scopes)) {
-        conflicts.push({
-          severity: 'blocking',
-          keybinding,
-          conflictingCommandId: command.commandId,
-          conflictingCommandTitle: command.commandTitle ?? command.commandId,
-          // not-copy: No surface shows the reason; the shortcuts tab words a conflict from its severity and the other command's title.
-          reason: 'same-scope keybinding conflict',
-        })
-      } else if (scopesAreMutuallyExclusive(candidate.scopes, command.scopes)) {
-        conflicts.push({
-          severity: 'warning',
-          keybinding,
-          conflictingCommandId: command.commandId,
-          conflictingCommandTitle: command.commandTitle ?? command.commandId,
-          // not-copy: No surface shows the reason; the shortcuts tab words a conflict from its severity and the other command's title.
-          reason: 'same keys in mutually exclusive scopes',
-        })
-      }
+      conflicts.push({
+        severity,
+        keybinding,
+        conflictingCommandId: command.commandId,
+        conflictingCommandTitle: command.commandTitle ?? command.commandId,
+      })
     }
   }
 

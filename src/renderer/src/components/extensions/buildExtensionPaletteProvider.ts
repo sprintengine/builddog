@@ -12,7 +12,6 @@ export const BUILD_EXTENSION_PALETTE_ROW_ID = 'build-own-extension'
 export function createBuildExtensionPaletteProvider(): PaletteResultProvider {
   return {
     id: 'build-extension',
-    group: 'extensions',
     load: (query, context) => {
       const command: PaletteCommand = {
         id: BUILD_EXTENSION_PALETTE_ROW_ID,
