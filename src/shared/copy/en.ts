@@ -723,6 +723,10 @@ export const en = {
     firstTimeTakesMinutes: 'The first time takes a few minutes.',
     couldNotOpen: (name: string) => `Couldn't open ${name}`,
     tryAgain: 'Try again',
+    computerWasDeleted: "The dog bots' computer was deleted",
+    chatWentWithIt: (name: string) =>
+      `${name}'s chat, notes and files went with it. Start again to set up a new computer.`,
+    startAgain: 'Start again',
     connecting: (name: string) => `Connecting to ${name}`,
     notReachedInABrowser: (name: string) => `You can't chat with ${name} from a browser tab yet. Use the BuildDog app.`,
     // The browser.

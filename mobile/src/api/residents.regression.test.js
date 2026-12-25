@@ -98,6 +98,24 @@ test("the home machine is read with them and heard as it changes, and a desktop 
   leave();
 });
 
+test("coming back to a chat wakes its computer, and makes none where the computer was deleted meanwhile", async () => {
+  let chat = { environmentId: "env-agents", workspaceId: "w-1", agentId: "a-1" };
+  const opened = [];
+  const { target, studio } = fixture({
+    "residents.list": () => ({ ...snapshot(null), residents: [{ id: "r1", name: "Biscuit", chat }] }),
+    "residents.open": ({ id }) => {
+      opened.push(id);
+      return { resident: { id, name: "Biscuit", chat } };
+    },
+  });
+  const residents = api.createResidentsApi(target, studio);
+  assert.equal((await residents.wake("r1")).ok, true);
+  assert.deepEqual(opened, ["r1"]);
+  chat = null;
+  assert.equal((await residents.wake("r1")).ok, true);
+  assert.deepEqual(opened, ["r1"]);
+});
+
 test("a slow answer to the first read does not replace what was heard since", async () => {
   let answer;
   const { desktop, target, studio } = fixture({ "residents.list": () => new Promise((resolve) => (answer = resolve)) });

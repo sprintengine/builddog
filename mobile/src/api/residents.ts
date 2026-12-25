@@ -207,6 +207,8 @@ export type ResidentsApi = {
   delete(id: string): Promise<ApiResult<unknown>>;
   /** Wake the computer and make the chat if there is none. It answers once the chat can be opened. */
   open(id: string): Promise<ApiResult<Resident>>;
+  /** Wake the computer for a chat that is open, and make nothing: a chat that went with a deleted computer stays gone. */
+  wake(id: string): Promise<ApiResult<unknown>>;
   seen(id: string): Promise<ApiResult<unknown>>;
   saveRoutine(routine: {
     id?: string;
@@ -239,6 +241,12 @@ export function createResidentsApi(target: DesktopTarget, options: DesktopStudio
       answered(async () => (await (await rpc())["residents.update"](command({ id, ...choice }))).resident),
     delete: (id) => answered(async () => (await rpc())["residents.delete"](command({ id }))),
     open: (id) => answered(async () => (await (await rpc())["residents.open"](command({ id }))).resident),
+    wake: (id) =>
+      answered(async () => {
+        const desktop = await rpc();
+        const { residents } = await desktop["residents.list"]({});
+        if (residents.find((resident) => resident.id === id)?.chat) await desktop["residents.open"](command({ id }));
+      }),
     seen: (id) => answered(async () => (await rpc())["residents.seen"](command({ id }))),
     saveRoutine: (routine) =>
       answered(async () => (await (await rpc())["residents.routine.save"](command(routine))).routine),

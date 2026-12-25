@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { AppState, StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
 
@@ -71,8 +71,24 @@ export function ResidentChatScreen({
   const [failure, setFailure] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
+  // Deleting the computer from a desktop takes the open chat away. Opening it
+  // again would make a new computer, so that waits for the person.
+  const [deleted, setDeleted] = useState(false);
+  const hasChat = resident ? resident.chat !== null : null;
+  const hadChat = useRef(hasChat);
   useEffect(() => {
-    if (!api || !id || !baseUrl || !deviceToken) return;
+    if (hasChat === null) return;
+    const went = hadChat.current === true && !hasChat;
+    hadChat.current = hasChat;
+    if (hasChat) setDeleted(false);
+    else if (went && found) {
+      setFound(null);
+      setDeleted(true);
+    }
+  }, [hasChat, found]);
+
+  useEffect(() => {
+    if (!api || !id || !baseUrl || !deviceToken || deleted) return;
     let live = true;
     let release: (() => void) | undefined;
     setFailure(null);
@@ -93,12 +109,12 @@ export function ResidentChatScreen({
       live = false;
       release?.();
     };
-  }, [api, id, baseUrl, deviceToken, deviceId, attempt]);
+  }, [api, id, baseUrl, deviceToken, deviceId, attempt, deleted]);
 
-  // The computer may have gone to rest while the phone was away. Asking for the chat wakes it.
+  // The computer may have gone to rest while the phone was away. One that was deleted meanwhile is not made again.
   useEffect(() => {
     if (!api || !id || !found) return;
-    return watchReturnFromBackground(AppState, () => void api.open(id));
+    return watchReturnFromBackground(AppState, () => void api.wake(id));
   }, [api, id, found]);
 
   // Read here is read everywhere, for the message that is there now and each one that comes while it is open.
@@ -162,6 +178,14 @@ export function ResidentChatScreen({
         <View accessibilityLiveRegion="polite" style={styles.card}>
           {gone ? (
             <Text style={styles.text}>{words.gone}</Text>
+          ) : deleted && resident ? (
+            <>
+              <Text accessibilityRole="alert" style={styles.title}>
+                {copy.residents.computerWasDeleted}
+              </Text>
+              <Text style={styles.text}>{copy.residents.chatWentWithIt(resident.name)}</Text>
+              <PrimaryButton label={copy.residents.startAgain} onPress={() => setDeleted(false)} />
+            </>
           ) : failure && resident ? (
             <>
               <Text accessibilityRole="alert" style={styles.title}>
