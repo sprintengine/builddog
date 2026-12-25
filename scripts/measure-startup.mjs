@@ -42,7 +42,7 @@ import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 
 import { rendererLaunch } from './perf/launch-size.mjs'
-import { gitCommit, writeMetricsFile } from './perf/compare.mjs'
+import { gitCommit, median, writeMetricsFile } from './perf/compare.mjs'
 import { electronBinary, launchEnv, MOCK_KEYCHAIN } from './perf/launch-env.mjs'
 
 // The app can still be writing to its profile for a moment after it has
@@ -226,12 +226,10 @@ function span(report, id) {
   return report.spans.find((entry) => entry.id === id)?.ms ?? null
 }
 
-function median(values) {
-  if (values.length === 0) return null
-  const sorted = [...values].sort((a, b) => a - b)
-  const middle = Math.floor(sorted.length / 2)
-  const value = sorted.length % 2 === 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle]
-  return Math.round(value * 10) / 10
+// To a tenth of a millisecond, as the read-out prints it.
+function medianMs(values) {
+  const value = median(values)
+  return value === null ? null : Math.round(value * 10) / 10
 }
 
 function summarize(runs, chunk) {
@@ -255,14 +253,20 @@ function summarize(runs, chunk) {
       return {
         id,
         label: label(id),
-        medianMs: median(offsets),
+        medianMs: medianMs(offsets),
         minMs: Math.min(...offsets),
         maxMs: Math.max(...offsets),
       }
     }),
     spans: spanIds.map((id) => {
       const values = pick(id, 'ms', 'spans')
-      return { id, label: label(id), medianMs: median(values), minMs: Math.min(...values), maxMs: Math.max(...values) }
+      return {
+        id,
+        label: label(id),
+        medianMs: medianMs(values),
+        minMs: Math.min(...values),
+        maxMs: Math.max(...values),
+      }
     }),
   }
 }
@@ -326,8 +330,8 @@ function reportCompileCache() {
     if (cached.cachedDataRejected) fail('V8 rejected the cached data — the measurement would be a lie.')
   }
 
-  const coldMs = median(cold)
-  const warmMs = median(warm)
+  const coldMs = medianMs(cold)
+  const warmMs = medianMs(warm)
   console.log(
     `[measure-startup] eager chunk ${chunk.file} (${Math.round(chunk.size / 1024)} KB), ${iterations} iterations`,
   )
