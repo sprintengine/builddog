@@ -556,6 +556,24 @@ test('after a sleep, a wake pings the connection and keeps it if it answers, and
   assert.equal(sleeper.tickets.length, 2)
 })
 
+test('a line that goes silent is made again at once, though its own close is never heard', async () => {
+  // A phone or a laptop whose network goes away without a word: closing the
+  // socket waits on a handshake that the dead line cannot carry.
+  const target = window()
+  const states: StudioClientState[] = []
+  const client = await connected(target, {
+    onStateChange: (state) => states.push(state),
+    heartbeat: { intervalMs: 50, timeoutMs: 50 },
+    transport: async () => {
+      const transport = await target.transport()
+      return { ...transport, close: () => undefined }
+    },
+  })
+  target.silence()
+  await until(() => target.tickets.length === 2 && client.state === 'open')
+  assert.deepEqual(states, ['open', 'reconnecting', 'open'])
+})
+
 test('a server restarted on another port is found again by the next ticket, and its streams resume', async () => {
   const target = window()
   const client = await connected(target)

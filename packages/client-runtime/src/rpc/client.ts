@@ -600,7 +600,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
   }
 
   /** After a quiet spell, a ping; after more quiet, the connection is given up and made again. */
-  function startHeartbeat(): void {
+  function startHeartbeat(attempt: ConnectionAttempt<StudioTransport, undefined>): void {
     stopHeartbeat()
     if (!heartbeat) return
     const watched = transport
@@ -623,7 +623,12 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
           heartbeatTimer = null
           if (state !== 'open' || transport !== watched) return
           if (lastHeard >= asked || paused) check()
-          else watched?.close()
+          else {
+            // The loss is reported here: a dead line's own close may not be heard for a minute.
+            watched?.close()
+            disconnected()
+            attempt.lost(new StudioError('disconnected', 'BuildDog stopped answering.'))
+          }
         }, heartbeat.timeoutMs),
       )
     }
@@ -965,7 +970,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
     lastHeard = Date.now()
     const unanswered = [...requests.values()]
     setState('open')
-    startHeartbeat()
+    startHeartbeat(attempt)
     // What this client offers goes first: a call Studio sends again after the
     // drop finds its toolset, and an agent's next call finds it at all.
     tools.reoffer()

@@ -31,6 +31,9 @@
 
 ### Fixed
 
+- A connection that stops answering its heartbeat is made again as soon as the
+  ping times out. It used to wait for the socket to say that it had closed,
+  which on a line that went dead can take another minute.
 - A protocol mismatch names the side to update. `presentStudioFailure(error)`
   reads any failed ask into one kind a client acts on (`client-outdated`,
   `server-outdated`, `incompatible`, `unauthorized`, `forbidden`,
