@@ -543,32 +543,58 @@ test('workspaceStore.persistence', async () => {
   assert.equal(useWorkspaceStore.getState().sidebarCollapsed, false, 'present settings are not replaced')
 
   // ── CASE 7 ──────────────────────────────────────────────────────────────────
-  // A settings change made while the backup is being read is newer than the
-  // backup, and is not replaced by it.
+  // The app changes settings of its own while it starts, such as the modules
+  // it turns on. A change made while the backup is being read keeps its value,
+  // everything else comes back, and nothing is saved until then: a save would
+  // put this window's defaults where the person's settings belong.
   diagnosticLog.length = 0
   delete stored['builddog-app-settings']
   let resolveBackupRead!: (value: WorkspaceBackupReadResult) => void
   backupReadDeferred = new Promise<WorkspaceBackupReadResult>((resolve) => {
     resolveBackupRead = resolve
   })
+  useWorkspaceStore.setState((state) => ({
+    sidebarWidth: 280,
+    appSettings: { ...state.appSettings, firstRunSetupDone: false, modules: {} },
+  }))
   const inFlightRecovery = __workspaceStoreRunBackupRecoveryForTests()
   await new Promise<void>((resolve) => setTimeout(resolve, 0))
   useWorkspaceStore.getState().setSidebarCollapsed(true)
+  useWorkspaceStore.setState((state) => ({
+    appSettings: { ...state.appSettings, modules: { 'agent-runtime': true } },
+  }))
   flushWorkspaceSettingsWrite()
-  const settingsWhileReading = stored['builddog-app-settings']
-  assert.ok(settingsWhileReading, 'the change reached the settings key')
+  assert.equal(stored['builddog-app-settings'], undefined, 'nothing is saved while the backup is being read')
   resolveBackupRead({
     ok: true,
     payload: {
       version: 46,
       writtenAt: new Date().toISOString(),
-      data: { settings: JSON.stringify({ state: { sidebarCollapsed: false }, version: 46 }) },
+      data: {
+        settings: JSON.stringify({
+          state: {
+            sidebarCollapsed: false,
+            sidebarWidth: 333,
+            appSettings: { firstRunSetupDone: true, modules: { 'scheduled-agents': false } },
+          },
+          version: 46,
+        }),
+      },
     },
   })
   await inFlightRecovery
   backupReadDeferred = null
-  assert.equal(useWorkspaceStore.getState().sidebarCollapsed, true, 'the newer change stands')
-  assert.equal(stored['builddog-app-settings'], settingsWhileReading)
+  const afterSlowRead = useWorkspaceStore.getState()
+  assert.equal(afterSlowRead.sidebarCollapsed, true, 'the newer change stands')
+  assert.equal(afterSlowRead.sidebarWidth, 333, 'the other settings come back')
+  assert.equal(afterSlowRead.appSettings.firstRunSetupDone, true, 'setup is not shown again')
+  assert.deepEqual(afterSlowRead.appSettings.modules, { 'scheduled-agents': false, 'agent-runtime': true })
+  assert.equal((diagnosticLog[0]?.payload as { storageSource: string }).storageSource, 'backup')
+  flushWorkspaceSettingsWrite()
+  const settingsAfterRead = stored['builddog-app-settings']
+  const savedAfterRead = JSON.parse(settingsAfterRead).state
+  assert.equal(savedAfterRead.sidebarCollapsed, true, 'the change is saved with the settings that came back')
+  assert.equal(savedAfterRead.sidebarWidth, 333)
 
   // ── CASE 8 ──────────────────────────────────────────────────────────────────
   // A backup with no settings half (the bare registry envelope of a much older
@@ -598,7 +624,7 @@ test('workspaceStore.persistence', async () => {
   assert.equal((diagnosticLog[0]?.payload as { storageSource: string }).storageSource, 'fresh')
 
   // The cases below work on a workspace, as the server's snapshot would have given this window, and on stored settings.
-  stored['builddog-app-settings'] = settingsWhileReading
+  stored['builddog-app-settings'] = settingsAfterRead
   useWorkspaceStore.setState({
     workspaces: [persistedWorkspace],
     chatViews: [windowChatView(ownChatView(persistedWorkspace.id))],
