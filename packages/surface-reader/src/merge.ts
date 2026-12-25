@@ -258,10 +258,10 @@ export function createMergedDoorSession(
   let doorWide = new Map<string, DoorWideCallback>()
   let itemScoped = new Set<string>()
   let boards = new Map<string, MergedBoard>()
-  /** How the last state was drawn: one server's tree whole, by its tag, or the merge of several. */
-  let drawnFrom: { kind: 'one'; tag: string } | { kind: 'merged' } | null = null
-  /** The tags of the servers whose rows the sidebar joined, null while it shows one server's own list. */
-  let navJoined: { doorWide: Set<string> } | null = null
+  /** Whether the last state was the merge of several servers' trees, rather than one server's tree whole. */
+  let drewMerge = false
+  /** The door-wide rows that the joined sidebar shows; null while it shows one server's own list. */
+  let wideRowsShown: ReadonlySet<string> | null = null
 
   let state: SurfacePanelState = {
     view: null,
@@ -317,21 +317,18 @@ export function createMergedDoorSession(
     for (const listener of [...listeners]) listener()
   }
 
-  /** The whole tree of one server, its callbacks scoped to it, and its keys as they are. */
-  function scopeWhole(record: Record_, node: ComponentNode): ComponentNode {
-    return scopeNode(node, record, { item: false, tagIds: false, dim: false })
+  /** The whole view of one server, its callbacks scoped to it, and its keys as they are. */
+  function scopedView(record: Record_): SurfacePanelState['view'] {
+    const view = record.state!.view
+    return view?.ok && isNode(view.tree) ? { ...view, tree: scopeNode(view.tree, record) } : view
   }
 
   /**
    * A subtree of one server's, for the merged tree: each callback scoped to
-   * that server, a BoardCard's id tagged when ids are, and the whole made
-   * inert and dimmed when the server is away.
+   * that server. In an item of a joined list, a BoardCard's id is tagged too,
+   * and the whole is made inert and dimmed when the server is away.
    */
-  function scopeNode(
-    node: ComponentNode,
-    record: Record_,
-    how: { item: boolean; tagIds: boolean; dim: boolean },
-  ): ComponentNode {
+  function scopeNode(node: ComponentNode, record: Record_, item?: { dim: boolean }): ComponentNode {
     const props: Record<string, unknown> = {}
     for (const [prop, value] of Object.entries(node.props)) {
       const id = callbackId(value)
@@ -340,15 +337,14 @@ export function createMergedDoorSession(
         continue
       }
       // A dimmed item takes no press.
-      if (how.dim) continue
+      if (item?.dim) continue
       const scoped = callbackFor(record.tag, id)
-      if (how.item) itemScoped.add(scoped.$callback)
+      if (item) itemScoped.add(scoped.$callback)
       props[prop] = scoped
     }
-    if (node.type === 'BoardCard' && typeof props.id === 'string' && how.tagIds)
-      props.id = doorTagged(record.tag, props.id)
-    if (how.dim && node.type === 'BoardCard') props.draggable = false
-    const children = node.children.map((child) => (isNode(child) ? scopeNode(child, record, how) : child))
+    if (node.type === 'BoardCard' && typeof props.id === 'string' && item) props.id = doorTagged(record.tag, props.id)
+    if (item?.dim && node.type === 'BoardCard') props.draggable = false
+    const children = node.children.map((child) => (isNode(child) ? scopeNode(child, record, item) : child))
     return { ...node, props, children }
   }
 
@@ -387,7 +383,7 @@ export function createMergedDoorSession(
       if (OVERLAYS.has(node.type)) {
         const theirs = overlayFrom === first ? node : indexed.get(overlayFrom)?.nodes.get(instance)
         if (!theirs) return null
-        const scoped = scopeNode(theirs, overlayFrom, { item: false, tagIds: false, dim: false })
+        const scoped = scopeNode(theirs, overlayFrom)
         // Closing an overlay closes it on every server, so that one left open elsewhere never comes back later.
         const close = callbackId(theirs.props.onClose)
         if (close === null) return scoped
@@ -485,7 +481,7 @@ export function createMergedDoorSession(
           const dim = away(record)
           for (const item of theirs.children) {
             if (!isNode(item)) continue
-            const scoped = scopeNode(item, record, { item: true, tagIds: true, dim })
+            const scoped = scopeNode(item, record, { dim })
             joined.push({
               record,
               node: {
@@ -544,17 +540,13 @@ export function createMergedDoorSession(
       words.onMachine,
     )
     const { items, doorWide: doorWideIds } = joined
-    navJoined = { doorWide: doorWideIds }
+    wideRowsShown = doorWideIds
     let selected: string | null = null
     if (merge) {
       if (chosen !== null && items.some((row) => row.id === chosen)) selected = chosen
     } else if (shown) {
       const own = shown.state?.nav?.selected ?? null
       selected = own === null ? null : doorWideIds.has(own) ? own : doorTagged(shown.tag, own)
-    } else {
-      const chosen = new Set(lists.map(({ source }) => source.nav.selected ?? null))
-      const [only] = [...chosen]
-      if (chosen.size === 1 && only !== null && only !== undefined && doorWideIds.has(only)) selected = only
     }
     return { items, selected, ...(joined.create ? { create: joined.create } : {}) }
   }
@@ -651,10 +643,10 @@ export function createMergedDoorSession(
     doorWide = new Map()
     itemScoped = new Set()
     boards = new Map()
-    navJoined = null
+    wideRowsShown = null
     const first = lead()
     if (!first) {
-      drawnFrom = null
+      drewMerge = false
       // Nothing is drawn yet: the sentence of the server that would lead, when it cannot be drawn.
       const own = records.find((record) => record.own) ?? records[0]
       const unavailable =
@@ -673,14 +665,8 @@ export function createMergedDoorSession(
       focus = null
       chosen = null
       rowSent.clear()
-      drawnFrom = { kind: 'one', tag: first.tag }
-      const tree = one.view!.ok ? one.view!.tree : null
-      emit({
-        ...one,
-        view: one.view!.ok && isNode(tree) ? { ...one.view!, tree: scopeWhole(first, tree) } : one.view,
-        run,
-        refused,
-      })
+      drewMerge = false
+      emit({ ...one, view: scopedView(first), run, refused })
       return
     }
     if (merge) settleRows(first, all)
@@ -690,10 +676,9 @@ export function createMergedDoorSession(
     const shown = focused ?? (merge ? null : first)
     if (shown) {
       const own = shown.state!
-      const tree = own.view!.ok ? own.view!.tree : null
-      drawnFrom = { kind: 'one', tag: shown.tag }
+      drewMerge = false
       emit({
-        view: own.view!.ok && isNode(tree) ? { ...own.view!, tree: scopeWhole(shown, tree) } : own.view,
+        view: scopedView(shown),
         run,
         unavailable: own.unavailable,
         refused,
@@ -708,7 +693,7 @@ export function createMergedDoorSession(
     const together = all.filter(onChosenRow)
     if (together.length === 0) return
     const leads = together[0]!
-    drawnFrom = { kind: 'merged' }
+    drewMerge = true
     const tree = composeMerged(leads, together)
     const leadView = leads.state!.view!
     const warnings = [
@@ -866,7 +851,7 @@ export function createMergedDoorSession(
         return
       }
       const wide = doorWide.get(callback)
-      if (!wide || drawnFrom?.kind !== 'merged') return
+      if (!wide || !drewMerge) return
       const board = boards.get(callback)
       if (wide.type === 'Board' && wide.prop === 'onMove' && board && move(board, args, extra)) return
       const first = lead()
@@ -891,7 +876,7 @@ export function createMergedDoorSession(
       // A field outside every joined item belongs to the whole door, so each machine keeps the value, as each
       // hears a press there.
       const wide = doorWide.get(callback)
-      if (!wide || drawnFrom?.kind !== 'merged') return failed
+      if (!wide || !drewMerge) return failed
       const saves = present().flatMap((record) => {
         const id = indexOf(record.state!)?.callbacks.get(`${wide.instance}#${wide.prop}`)
         return id ? [record.session!.saveSecret(id, secret)] : []
@@ -903,13 +888,12 @@ export function createMergedDoorSession(
       if (closed) return
       if (refused !== null) refused = null
       const all = present()
-      if (navJoined === null || all.length < 2) {
+      if (wideRowsShown === null || all.length < 2) {
         // One server's own list.
         const only = all[0]
         only?.session!.navigate(event, payload)
         return
       }
-      const { doorWide: wideRowsShown } = navJoined
       if (event === 'nav.create') {
         const to = (focus !== null && byTag(focus)) || lead()
         if (!to?.session) return

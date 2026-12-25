@@ -9,7 +9,7 @@ import {
   type ConversationService,
   type EventStreamOptions,
 } from './conversations.js'
-import { StudioError, byeError, isTerminalStudioCode } from './errors.js'
+import { StudioError, byeError, errorText, isTerminalStudioCode, refusalError } from './errors.js'
 import {
   STUDIO_METHODS,
   STUDIO_PROTOCOL_MIN_SUPPORTED,
@@ -311,9 +311,7 @@ type Stream = {
 
 /** Anything an attempt threw, in the protocol's words. */
 function asStudioError(error: unknown): StudioError {
-  return error instanceof StudioError
-    ? error
-    : new StudioError('disconnected', error instanceof Error ? error.message : String(error))
+  return error instanceof StudioError ? error : new StudioError('disconnected', errorText(error))
 }
 
 function randomId(): string {
@@ -586,10 +584,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
     }
     settle(pending)
     if (frame.ok) pending.resolve(frame.result)
-    else
-      pending.reject(
-        new StudioError(frame.error.code, frame.error.message, frame.error.retryAfterMs, frame.error.errorId),
-      )
+    else pending.reject(refusalError(frame.error))
   }
 
   // ── Liveness ──────────────────────────────────────────────────────────────
@@ -600,7 +595,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
   }
 
   /** After a quiet spell, a ping; after more quiet, the connection is given up and made again. */
-  function startHeartbeat(): void {
+  function startHeartbeat(attempt: ConnectionAttempt<StudioTransport, undefined>): void {
     stopHeartbeat()
     if (!heartbeat) return
     const watched = transport
@@ -623,7 +618,12 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
           heartbeatTimer = null
           if (state !== 'open' || transport !== watched) return
           if (lastHeard >= asked || paused) check()
-          else watched?.close()
+          else {
+            // The loss is reported here: a dead line's own close may not be heard for a minute.
+            watched?.close()
+            disconnected()
+            attempt.lost(new StudioError('disconnected', 'BuildDog stopped answering.'))
+          }
         }, heartbeat.timeoutMs),
       )
     }
@@ -657,19 +657,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
     if (state === 'closed') return
     stopHeartbeat()
     parkedBy = error
-    if (error.code !== 'offline') {
-      for (const pending of requests.values()) {
-        stopTimers(pending)
-        pending.reject(error)
-      }
-      requests.clear()
-      for (const stream of streams.values()) {
-        if (stream.retry) clearTimeout(stream.retry)
-        stream.queue.fail(error)
-      }
-      streams.clear()
-      for (const push of [...pushes.values()]) endPush(push, error)
-    }
+    if (error.code !== 'offline') endWork(error, false)
     setState('parked', error)
   }
 
@@ -719,14 +707,8 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
     for (const stop of wakeups.splice(0)) stop()
   }
 
-  /** End everything for good, with why. */
-  function fail(error: StudioError): void {
-    if (state === 'closed') return
-    setState('closed', error)
-    tools.close()
-    unwatch()
-    stopHeartbeat()
-    supervisor.stop(error.message)
+  /** End every request, stream and push topic. Those that the caller itself closed end without a failure. */
+  function endWork(error: StudioError, asked: boolean): void {
     for (const pending of requests.values()) {
       stopTimers(pending)
       pending.reject(error)
@@ -734,14 +716,27 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
     requests.clear()
     for (const stream of streams.values()) {
       if (stream.retry) clearTimeout(stream.retry)
-      stream.queue.fail(error)
+      if (asked) stream.queue.end()
+      else stream.queue.fail(error)
     }
     streams.clear()
-    for (const push of [...pushes.values()]) endPush(push, error)
+    for (const push of [...pushes.values()]) endPush(push, asked ? undefined : error)
+  }
+
+  /** End everything for good: as the caller asked, or with why. */
+  function shut(error: StudioError, asked: boolean): void {
+    if (state === 'closed') return
+    setState('closed', asked ? undefined : error)
+    tools.close()
+    unwatch()
+    stopHeartbeat()
+    supervisor.stop(error.message)
+    endWork(error, asked)
     transport = null
     first?.reject(error)
     first = null
-    rejectClosed(error)
+    if (asked) resolveClosed()
+    else rejectClosed(error)
   }
 
   // ── The connection ────────────────────────────────────────────────────────
@@ -853,7 +848,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
             return
           }
           streams.delete(stream.id)
-          stream.queue.fail(new StudioError(frame.code, frame.message, frame.retryAfterMs, frame.errorId))
+          stream.queue.fail(refusalError(frame))
           return
         }
       }
@@ -946,7 +941,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
         opened.close()
         throw new StudioError(
           'token_not_kept',
-          `The token this pairing code was exchanged for could not be kept (${error instanceof Error ? error.message : String(error)}). Fix that and connect again with the same code.`,
+          `The token this pairing code was exchanged for could not be kept (${errorText(error)}). Fix that and connect again with the same code.`,
         )
       }
       auth = { token: frame.pairing.token }
@@ -965,7 +960,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
     lastHeard = Date.now()
     const unanswered = [...requests.values()]
     setState('open')
-    startHeartbeat()
+    startHeartbeat(attempt)
     // What this client offers goes first: a call Studio sends again after the
     // drop finds its toolset, and an agent's next call finds it at all.
     tools.reoffer()
@@ -1055,7 +1050,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
         park(asStudioError(connection.lastError))
         return
       case 'failed':
-        fail(givenUp ?? asStudioError(connection.lastError))
+        shut(givenUp ?? asStudioError(connection.lastError), false)
         return
       default:
         return
@@ -1143,7 +1138,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
         try {
           for await (const frame of stream) onFrame(frame)
         } catch (error) {
-          onFrame({ type: 'error', message: error instanceof Error ? error.message : String(error) })
+          onFrame({ type: 'error', message: errorText(error) })
         }
       })()
       return () => stream.close()
@@ -1195,28 +1190,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
         if (pushes.delete(push.id) && state === 'open') send({ t: 'unsub', id: push.id })
       }
     },
-    close() {
-      if (state === 'closed') return
-      setState('closed')
-      tools.close()
-      unwatch()
-      stopHeartbeat()
-      const error = new StudioError('closed', 'The client is closed.')
-      supervisor.stop(error.message)
-      for (const pending of requests.values()) {
-        stopTimers(pending)
-        pending.reject(error)
-      }
-      requests.clear()
-      for (const stream of streams.values()) {
-        if (stream.retry) clearTimeout(stream.retry)
-        stream.queue.end()
-      }
-      streams.clear()
-      for (const push of [...pushes.values()]) endPush(push)
-      transport = null
-      resolveClosed()
-    },
+    close: () => shut(new StudioError('closed', 'The client is closed.'), true),
     closed,
   }
 }
