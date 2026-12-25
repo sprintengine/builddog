@@ -42,11 +42,19 @@ export type AgentFailureContext = {
 
 // ── The fallback for failures without a kind ──────────────────────────────
 
+// A CLI that ended because it did not know an option, or a value of one, that
+// it was started with. BuildDog gives the options of a current version, so the
+// one installed is older: Claude Code 2.1.80 "exited unexpectedly. (error:
+// unknown option '--await-initialize')". It counts only beside the exit, so a
+// command that the agent ran and got wrong is not read as one.
+const REFUSED_OPTION = /\bexited\b[^]*\berror: (?:unknown option '--|option '--[^']*' argument '[^']*' is invalid)/i
+
 /**
  * Whether a failure says the CLI is too old for what was asked of it, as a CLI
- * says of a model newer than it knows.
+ * says of a model newer than it knows, or of an option.
  */
 export function isUpdateShapedFailure(reason: string | undefined): boolean {
+  if (REFUSED_OPTION.test(reason ?? '')) return true
   return /\b(?:requires?|needs?)\b[^.]*\bnewer version\b|\bupgrade to the latest\b|\bupdate (?:your |the )?(?:cli|codex)\b/iu.test(
     reason ?? '',
   )
