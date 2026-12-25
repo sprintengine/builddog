@@ -6,14 +6,17 @@ import { spawn } from 'node:child_process'
 import {
   existsSync,
   lstatSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   statSync,
   writeFileSync,
   mkdirSync,
 } from 'node:fs'
 import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -489,38 +492,55 @@ export type WorkerCheck =
   | { ok: true; methods: unknown[]; tools: string[]; hooks: string[]; logs: string[] }
   | { ok: false; error: string; logs: string[] }
 
-/** Activate the worker against the SDK's fake host in a child process, and say what it registered or where it failed. */
-export function checkWorker(validated: ValidatedExtension): Promise<WorkerCheck | null> {
-  const main = validated.manifest.main
-  if (!main) return Promise.resolve(null)
+/**
+ * Run one of check's children, which prints its answer as one JSON line, or
+ * say why it gave none. Its temporary files, such as the fake host's data
+ * folder, go into a folder that is removed once it has ended.
+ */
+function runCheckChild<T>(
+  validated: ValidatedExtension,
+  script: string,
+  args: string[],
+  seconds: number,
+  late: string,
+): Promise<{ answer: T } | { error: string }> {
+  const temporary = mkdtempSync(join(tmpdir(), 'builddog-check-'))
   return new Promise((settle) => {
-    const child = spawn(
-      process.execPath,
-      [join(HERE, 'check-worker.js'), validated.root, main, join(validated.root, EXTENSION_MANIFEST_FILENAME)],
-      { cwd: validated.root, stdio: ['ignore', 'pipe', 'pipe'] },
-    )
+    const child = spawn(process.execPath, [join(HERE, script), validated.root, ...args], {
+      cwd: validated.root,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, TMPDIR: temporary, TEMP: temporary, TMP: temporary },
+    })
     let out = ''
     let err = ''
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => (out += chunk))
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => (err += chunk))
-    const timer = setTimeout(() => child.kill(), 15_000)
+    const timer = setTimeout(() => child.kill(), seconds * 1000)
     child.on('close', () => {
       clearTimeout(timer)
-      const line = out.trim().split('\n').at(-1) ?? ''
+      rmSync(temporary, { recursive: true, force: true })
       try {
-        settle(JSON.parse(line) as WorkerCheck)
+        settle({ answer: JSON.parse(out.trim().split('\n').at(-1) ?? '') as T })
       } catch {
-        settle({
-          ok: false,
-          error: (err.trim() || 'The worker did not finish activating within 15 seconds.')
-            .split('\n')
-            .slice(0, 6)
-            .join('\n'),
-          logs: [],
-        })
+        const error = err.trim() || `${late} within ${seconds} seconds.`
+        settle({ error: error.split('\n').slice(0, 6).join('\n') })
       }
     })
   })
+}
+
+/** Activate the worker against the SDK's fake host in a child process, and say what it registered or where it failed. */
+export async function checkWorker(validated: ValidatedExtension): Promise<WorkerCheck | null> {
+  const main = validated.manifest.main
+  if (!main) return null
+  const run = await runCheckChild<WorkerCheck>(
+    validated,
+    'check-worker.js',
+    [main, join(validated.root, EXTENSION_MANIFEST_FILENAME)],
+    15,
+    'The worker did not finish activating',
+  )
+  return 'answer' in run ? run.answer : { ok: false, error: run.error, logs: [] }
 }
 
 /** What `check` says of the surface panels: each scenario's drawing, and the issues that fail it. */
@@ -537,56 +557,28 @@ export type PanelsCheck = {
  * wrong. A layout that the catalogue refuses, a model over its limits and a
  * message that the reader refuses fail the check.
  */
-export function checkPanels(validated: ValidatedExtension): Promise<PanelsCheck | null> {
+export async function checkPanels(validated: ValidatedExtension): Promise<PanelsCheck | null> {
   // A surface panel or door is opened in the headless viewer, on the worker that defines it.
   const entry = validated.manifest.main ?? ''
-  const panels = [
-    ...validated.manifest.contributes.panels
-      .filter((panel) => panel.ui === 'surface')
-      .map((panel) => ({ point: 'panels' as const, id: panel.id, entry })),
-    ...validated.manifest.contributes.doors
-      .filter((door) => door.ui === 'surface')
-      .map((door) => ({ point: 'doors' as const, id: door.id, entry })),
-  ]
-  if (panels.length === 0) return Promise.resolve(null)
-  return new Promise((settle) => {
-    const child = spawn(
-      process.execPath,
-      [
-        join(HERE, 'check-panel.js'),
-        validated.root,
-        join(validated.root, EXTENSION_MANIFEST_FILENAME),
-        JSON.stringify(panels),
-      ],
-      { cwd: validated.root, stdio: ['ignore', 'pipe', 'pipe'] },
-    )
-    let out = ''
-    let err = ''
-    child.stdout.setEncoding('utf8').on('data', (chunk: string) => (out += chunk))
-    child.stderr.setEncoding('utf8').on('data', (chunk: string) => (err += chunk))
-    const timer = setTimeout(() => child.kill(), 30_000)
-    child.on('close', () => {
-      clearTimeout(timer)
-      const line = out.trim().split('\n').at(-1) ?? ''
-      try {
-        const answer = JSON.parse(line) as PanelCheckAnswer
-        const ok = answer.panels.every(
-          (panel) => panel.problem === undefined && panel.results.every((result) => result.errors.length === 0),
-        )
-        settle({ ok, ...answer })
-      } catch {
-        const message = (err.trim() || 'The panels did not finish rendering within 30 seconds.')
-          .split('\n')
-          .slice(0, 6)
-          .join('\n')
-        settle({
-          ok: false,
-          panels: panels.map((panel) => ({ ...panel, problem: message, results: [] })),
-          logs: [],
-        })
-      }
-    })
-  })
+  const panels = (['panels', 'doors'] as const).flatMap((point) =>
+    validated.manifest.contributes[point]
+      .filter((surface) => surface.ui === 'surface')
+      .map((surface) => ({ point, id: surface.id, entry })),
+  )
+  if (panels.length === 0) return null
+  const run = await runCheckChild<PanelCheckAnswer>(
+    validated,
+    'check-panel.js',
+    [join(validated.root, EXTENSION_MANIFEST_FILENAME), JSON.stringify(panels)],
+    30,
+    'The panels did not finish rendering',
+  )
+  if ('error' in run)
+    return { ok: false, panels: panels.map((panel) => ({ ...panel, problem: run.error, results: [] })), logs: [] }
+  const ok = run.answer.panels.every(
+    (panel) => panel.problem === undefined && panel.results.every((result) => result.errors.length === 0),
+  )
+  return { ok, ...run.answer }
 }
 
 const CONTRIBUTION_NOUNS: Record<string, string> = {

@@ -189,7 +189,7 @@ test('check activates the worker and builds each surface; a worker that throws f
   assert.match(throwing.answer.error?.message ?? '', /src\/greet\.ts:2:7 boom/u)
 })
 
-test('check passes a worker that logs what JSON cannot hold, and prints it readably', () => {
+test('check passes a worker that logs what JSON cannot hold, prints it readably, and leaves no folder behind', () => {
   const answer = run([
     'check',
     extension('cli-logs', {
@@ -200,6 +200,7 @@ test('check passes a worker that logs what JSON cannot hold, and prints it reada
   ])
   assert.equal(answer.status, 0, JSON.stringify(answer.answer))
   const { logs } = answer.answer.result?.worker as { logs: string[] }
+  assert.equal(existsSync(logs[0]!), false, logs[0])
   assert.match(logs[1]!, /^listening .*port: 1.*\[Circular/u)
   assert.match(logs[2]!, /went wrong/u)
 })
