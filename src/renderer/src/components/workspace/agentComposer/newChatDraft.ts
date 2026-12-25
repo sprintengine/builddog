@@ -297,20 +297,46 @@ function persist(): void {
   void syncVault(vault, kept)
 }
 
+// One run at a time, so a run never decides on keys that the one before it is
+// about to remove; of those asked meanwhile only the newest runs.
+let vaultSyncing = false
+let vaultSyncNext: (() => Promise<void>) | null = null
+
 async function syncVault(vault: PromptStashImageVault, kept: NewChatDraftEntry[]): Promise<void> {
-  const live = new Set<string>()
+  vaultSyncNext = () => writeVault(vault, kept)
+  if (vaultSyncing) return
+  vaultSyncing = true
+  while (vaultSyncNext) {
+    const run: () => Promise<void> = vaultSyncNext
+    vaultSyncNext = null
+    await run()
+  }
+  vaultSyncing = false
+}
+
+/**
+ * Writes the images the vault does not hold, and removes those no draft has.
+ * An image's id never names other bytes, so one already there is not written
+ * again: that was every picture of every draft, megabytes of them, at each
+ * pause in typing. The vault is asked each time rather than remembered,
+ * because another window may have removed one this window still shows, and a
+ * write may have failed.
+ */
+async function writeVault(vault: PromptStashImageVault, kept: NewChatDraftEntry[]): Promise<void> {
   try {
+    const held = new Set(await vault.keys())
+    const live = new Set<string>()
     for (const entry of kept) {
       for (const image of entry.draft.images) {
         const key = imageKey(entry.id, image.id)
         live.add(key)
-        await vault.put(key, { mediaType: image.mediaType, dataBase64: image.dataBase64 })
+        if (!held.has(key)) await vault.put(key, { mediaType: image.mediaType, dataBase64: image.dataBase64 })
       }
     }
-    const stale = (await vault.keys()).filter((key) => !live.has(key))
+    const stale = [...held].filter((key) => !live.has(key))
     if (stale.length) await vault.remove(stale)
   } catch {
-    // An image that did not land is lost on reload; the words are kept.
+    // An image that did not land is lost on reload unless a later write lands it; the words are kept.
   }
 }
 
