@@ -137,14 +137,31 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
     return result.ok ? result.stdout.trim() : null
   }
 
+  /** What git alone says of the checkout at `gitRoot`: its branch and commit, the default branch and origin's forge. */
+  async function readHead(gitRoot: string): Promise<{
+    branch: string | null
+    defaultBranch: string | null
+    remote: ForgeRemote | null
+    headSha: string | null
+  }> {
+    const [branch, headSha, originHead, remoteUrl] = await Promise.all([
+      out(gitRoot, [...HEAD_BRANCH_REF_ARGS]).then(branchNameFromHeadRef),
+      out(gitRoot, ['rev-parse', '--verify', '--quiet', 'HEAD']),
+      out(gitRoot, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']),
+      out(gitRoot, ['remote', 'get-url', 'origin']),
+    ])
+    return {
+      branch,
+      defaultBranch: await originDefaultBranch(out, gitRoot, originHead),
+      remote: remoteUrl ? forgeOfRemote(remoteUrl) : null,
+      headSha: headSha || null,
+    }
+  }
+
   /** The checkout's facts, git's and the branch lookup's. */
-  async function readFacts(
-    cwd: string,
-    options: { fresh?: boolean } = {},
-  ): Promise<{
+  async function readFacts(cwd: string): Promise<{
     facts: CreatePullRequestFacts
     gitRoot: string | null
-    remote: ForgeRemote | null
     headSha: string | null
     uncommittedChanges: number | null
   }> {
@@ -157,16 +174,13 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
         forge: null,
       },
       gitRoot: null,
-      remote: null,
       headSha: null,
       uncommittedChanges: null,
     }
     const gitRoot = await out(cwd, ['rev-parse', '--show-toplevel'])
     if (!gitRoot) return empty
-    const [branch, headSha, originHead, status, remoteUrl] = await Promise.all([
-      out(gitRoot, [...HEAD_BRANCH_REF_ARGS]).then(branchNameFromHeadRef),
-      out(gitRoot, ['rev-parse', '--verify', '--quiet', 'HEAD']),
-      out(gitRoot, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']),
+    const [{ branch, defaultBranch, remote, headSha }, status] = await Promise.all([
+      readHead(gitRoot),
       // What the app writes into a checkout is not the person's work, so it is
       // never counted among the changes that the confirm step says stay behind.
       git(gitRoot, [
@@ -177,10 +191,7 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
         '.',
         `:(top,exclude)${CHECKOUT_APP_DIR}`,
       ]),
-      out(gitRoot, ['remote', 'get-url', 'origin']),
     ])
-    const defaultBranch = await originDefaultBranch(out, gitRoot, originHead)
-    const remote = remoteUrl ? forgeOfRemote(remoteUrl) : null
     // Counted for the confirm step to say, never to refuse: only a commit is pushed.
     const uncommittedChanges = status.ok ? status.stdout.split('\n').filter((line) => line.trim()).length : null
     let openPullRequest: boolean | null = null
@@ -189,7 +200,7 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
     // only once that CLI is known to be there and signed in (held, so a
     // checkout without glab or tea starts no process per ask).
     if (branch && remote && (remote.forge === 'github' || isDriven(remote.forge)) && branch !== defaultBranch) {
-      const lookup = await lookUp(gitRoot, remote, branch, { fresh: options.fresh === true })
+      const lookup = await lookUp(gitRoot, remote, branch)
       openPullRequest = lookup.open
       mergedHeads = lookup.mergedHeads
     }
@@ -197,8 +208,7 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
     return {
       facts: { branch, defaultBranch, unmergedCommits, openPullRequest, forge: remote?.forge ?? null },
       gitRoot,
-      remote,
-      headSha: headSha || null,
+      headSha,
       uncommittedChanges,
     }
   }
@@ -211,18 +221,12 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
 
   /**
    * Whether the branch has an open pull request (whoever opened it), and the
-   * heads its merged ones carried. `fresh` asks the forge again even when a
-   * recent answer is held.
+   * heads its merged ones carried. A recent answer is held.
    */
-  async function lookUp(
-    gitRoot: string,
-    remote: ForgeRemote,
-    branch: string,
-    { fresh }: { fresh: boolean },
-  ): Promise<Lookup> {
+  async function lookUp(gitRoot: string, remote: ForgeRemote, branch: string): Promise<Lookup> {
     const key = `${gitRoot}\0${branch}`
     const held = lookups.get(key)
-    if (held && !fresh && now() - held.at < LOOKUP_HOLD_MS) return held
+    if (held && now() - held.at < LOOKUP_HOLD_MS) return held
     const read: { settled: false } | { settled: true; heads: Array<{ state: string; sha: string | null }> } =
       remote.forge === 'github'
         ? await listBranch({ gitRoot, branch }).then((github) =>
@@ -439,24 +443,30 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
     pin?: PullRequestCheckoutPin,
   ): Promise<CreatePullRequestOutcome> {
     const title = text.title.trim()
-    const { facts, gitRoot, remote, headSha } = await readFacts(cwd, { fresh: true })
+    // Git's own facts only. Whether the branch already has a request is not
+    // asked first: each forge refuses a second one, and that refusal is read
+    // below and in forge-pull-request.ts.
+    const gitRoot = await out(cwd, ['rev-parse', '--show-toplevel'])
+    const { branch, defaultBranch, remote, headSha } = gitRoot
+      ? await readHead(gitRoot)
+      : { branch: null, defaultBranch: null, remote: null, headSha: null }
     const noun = pullRequestNoun(remote?.forge ?? null)
     if (!title) return { ok: false, message: copy.main.pullRequestCreate.aNeedsATitle(noun) }
-    if (!gitRoot || !facts.branch || !facts.defaultBranch || !remote) {
+    if (!gitRoot || !branch || !defaultBranch || !remote) {
       return { ok: false, message: copy.main.pullRequestCreate.thisCheckoutHasNoBranch(noun) }
     }
-    const moved = movedFrom(pin, facts.branch, headSha)
+    const moved = movedFrom(pin, branch, headSha)
     if (moved) return { ok: false, message: moved }
     if (remote.forge !== 'github') {
       const place = forgePlace(remote)
       let reason: string | undefined
       if (isDriven(remote.forge)) {
-        const pushedTo = await pushedRepositoryOf(gitRoot, facts.branch, facts.defaultBranch, remote)
+        const pushedTo = await pushedRepositoryOf(gitRoot, branch, defaultBranch, remote)
         const made = await forges.create(
-          { gitRoot, remote, branch: facts.branch, base: facts.defaultBranch, pushedTo },
+          { gitRoot, remote, branch, base: defaultBranch, pushedTo },
           { title, body: text.body },
         )
-        lookups.delete(`${gitRoot}\0${facts.branch}`)
+        lookups.delete(`${gitRoot}\0${branch}`)
         if (made.kind === 'address-unknown') {
           const list = pullRequestListPageUrl(remote)
           return list
@@ -466,13 +476,7 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
         if (made.kind !== 'unavailable') return { ok: true, kind: made.kind, url: made.url }
         reason = made.reason
       }
-      const page = prefilledPullRequestPage(
-        remote,
-        facts.defaultBranch,
-        facts.branch,
-        { title, body: text.body },
-        platform,
-      )
+      const page = prefilledPullRequestPage(remote, defaultBranch, branch, { title, body: text.body }, platform)
       if (!page) {
         return { ok: false, message: reason ?? copy.main.pullRequestCreate.sOnThisForgeCannot(capitalized(noun)) }
       }
@@ -490,13 +494,13 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
       const bodyFile = path.join(scratch, 'body.md')
       await writeFile(bodyFile, text.body, 'utf8')
       const gh = deps.gh ?? sharedGhRunner()
-      const { head, repo } = await headOf(gitRoot, facts.branch, facts.defaultBranch)
+      const { head, repo } = await headOf(gitRoot, branch, defaultBranch)
       const result = await gh.run(
         [
           'pr',
           'create',
           '--base',
-          facts.defaultBranch,
+          defaultBranch,
           '--head',
           head,
           '--title',
@@ -507,7 +511,7 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
         ],
         { cwd: gitRoot, timeoutMs: GH_CREATE_TIMEOUT_MS },
       )
-      lookups.delete(`${gitRoot}\0${facts.branch}`)
+      lookups.delete(`${gitRoot}\0${branch}`)
       if (!result.found) {
         return { ok: false, message: copy.main.pullRequestCreate.theGitHubCLIGhIs }
       }
