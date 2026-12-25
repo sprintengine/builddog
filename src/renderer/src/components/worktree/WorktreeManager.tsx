@@ -42,6 +42,7 @@ import { lockedAgainstPerson } from '../../utils/worktreeLock'
 import { worktreesApi } from '../../studio/worktrees'
 import { agentDisplayTitle } from '../../../../shared/agent-state'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 type WorktreeMessage = {
   tone: 'neutral' | 'error' | 'success'
@@ -79,7 +80,6 @@ type Props = {
   projectRoot: string
   currentBranch: string | null
   branchOptions: string[]
-  mode?: 'section' | 'tab'
   onChanged: () => Promise<void>
 }
 
@@ -194,7 +194,6 @@ export default function WorktreeManager({
   projectRoot,
   currentBranch,
   branchOptions,
-  mode = 'section',
   onChanged,
 }: Props) {
   const workspace = useWorkspaceStore((state) => state.workspaces.find((item) => item.id === workspaceId) ?? null)
@@ -207,7 +206,6 @@ export default function WorktreeManager({
     (state) => windowOfWorkspace(state, workspaceId)?.id ?? state.primaryWorkspaceWindowId,
   )
   const dialog = useConfirmDialog()
-  const [open, setOpen] = useState(true)
   const [rows, setRows] = useState<WorktreeRow[]>([])
   const [cleanupReport, setCleanupReport] = useState<AgentWorktreeCleanupReport | null>(null)
   const [pool, setPool] = useState<WorktreePoolSnapshot | null>(null)
@@ -245,7 +243,6 @@ export default function WorktreeManager({
   }, [worktreeName])
 
   const refreshWorktrees = useCallback(async () => {
-    if (typeof gitApi.listGitWorktrees !== 'function') return
     setLoading(true)
     try {
       const result = await gitApi.listGitWorktrees(repoRoot)
@@ -374,7 +371,7 @@ export default function WorktreeManager({
     try {
       await action()
     } catch (error) {
-      setMessage({ tone: 'error', text: error instanceof Error ? error.message : String(error) })
+      setMessage({ tone: 'error', text: errorMessage(error) })
     } finally {
       setBusy(null)
     }
@@ -647,299 +644,258 @@ export default function WorktreeManager({
   }
 
   const formDisabled = Boolean(busy) || loading
-  const contentOpen = mode === 'tab' || open
-  const sectionClassName = mode === 'tab' ? 'min-h-0' : 'mb-5 border-b border-[color:var(--border-subtle)] pb-4'
-
   const onlyMain = rows.length === 1 && rows[0].isMain
   const canCreate = !formDisabled && Boolean(worktreeName.trim()) && Boolean(branchName.trim())
 
   return (
-    <section className={sectionClassName}>
+    <section className="min-h-0">
       <div className="mb-2 flex h-7 items-center justify-between gap-2">
-        {mode === 'tab' ? (
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="text-meta font-semibold text-[color:var(--text-strong)]">
-              {appCopy.worktree.worktreeManager.worktrees}
-            </span>
-            <span className="text-micro tabular-nums text-[color:var(--text-subtle)]">{rows.length}</span>
-          </div>
-        ) : (
-          // A heading that opens a section: `inline` spends no height, and `ink`
-          // takes no ground, so the section title still reads as a heading.
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="text-meta font-semibold text-[color:var(--text-strong)]">
+            {appCopy.worktree.worktreeManager.worktrees}
+          </span>
+          <span className="text-micro tabular-nums text-[color:var(--text-subtle)]">{rows.length}</span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
           <GhostButton
-            size="inline"
-            align="start"
-            tone="ink"
-            onClick={() => setOpen((current) => !current)}
-            className="group min-w-0"
-            aria-expanded={open}
+            size="xs"
+            onClick={() => setCreating((current) => !current)}
+            disabled={formDisabled}
+            aria-expanded={creating}
           >
-            <svg
-              viewBox="0 0 12 12"
-              aria-hidden="true"
-              className={`icon-xs shrink-0 text-[color:var(--text-subtle)] transition-transform group-hover:text-[color:var(--text-default)] ${open ? 'rotate-90' : ''}`}
-              fill="none"
-            >
-              <path
-                d="M4.25 2.5 7.75 6l-3.5 3.5"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <span className="text-meta font-semibold text-[color:var(--text-strong)]">
-              {appCopy.worktree.worktreeManager.worktrees}
-            </span>
-            <span className="text-micro tabular-nums text-[color:var(--text-subtle)]">{rows.length}</span>
+            {creating ? appCopy.worktree.worktreeManager.cancel : appCopy.worktree.worktreeManager.newWorktree}
           </GhostButton>
-        )}
-        {contentOpen ? (
-          <div className="flex shrink-0 items-center gap-1">
-            <GhostButton
-              size="xs"
-              onClick={() => setCreating((current) => !current)}
-              disabled={formDisabled}
-              aria-expanded={creating}
-            >
-              {creating ? appCopy.worktree.worktreeManager.cancel : appCopy.worktree.worktreeManager.newWorktree}
-            </GhostButton>
-            <OverflowMenu
-              ariaLabel={appCopy.worktree.worktreeManager.worktreeListActions}
-              items={[
-                {
-                  id: 'refresh',
-                  label: appCopy.worktree.worktreeManager.refresh,
-                  onSelect: () => void refreshWorktrees(),
-                  disabled: formDisabled,
-                },
-                {
-                  id: 'prune',
-                  label: appCopy.worktree.worktreeManager.pruneStaleMetadata,
-                  onSelect: () => void handlePrune(),
-                  disabled: formDisabled,
-                },
-                {
-                  id: 'cleanup',
-                  label: appCopy.worktree.worktreeManager.cleanUpMergedAgentWorktrees,
-                  onSelect: () => void handleCleanup(),
-                  disabled: formDisabled,
-                },
-              ]}
-            />
-          </div>
-        ) : null}
+          <OverflowMenu
+            ariaLabel={appCopy.worktree.worktreeManager.worktreeListActions}
+            items={[
+              {
+                id: 'refresh',
+                label: appCopy.worktree.worktreeManager.refresh,
+                onSelect: () => void refreshWorktrees(),
+                disabled: formDisabled,
+              },
+              {
+                id: 'prune',
+                label: appCopy.worktree.worktreeManager.pruneStaleMetadata,
+                onSelect: () => void handlePrune(),
+                disabled: formDisabled,
+              },
+              {
+                id: 'cleanup',
+                label: appCopy.worktree.worktreeManager.cleanUpMergedAgentWorktrees,
+                onSelect: () => void handleCleanup(),
+                disabled: formDisabled,
+              },
+            ]}
+          />
+        </div>
       </div>
 
-      {contentOpen ? (
-        <>
-          {creating ? (
-            <div className="mb-3 space-y-3 rounded-md border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)] p-3">
-              <Field label={appCopy.worktree.worktreeManager.name} htmlFor="worktree-name">
-                <Input
-                  value={worktreeName}
-                  onChange={(event) => setWorktreeName(event.target.value)}
-                  disabled={formDisabled}
-                  placeholder={appCopy.worktree.worktreeManager.featureLogin}
-                  className="min-w-0"
-                />
-              </Field>
-              <Field label={appCopy.worktree.worktreeManager.branch} htmlFor="worktree-branch">
-                <Input
-                  value={branchName}
-                  onChange={(event) => setBranchName(event.target.value)}
-                  disabled={formDisabled}
-                  placeholder="builddog/feature-login"
-                  className="min-w-0 font-mono"
-                />
-              </Field>
-              <div className="flex flex-col gap-1.5">
-                <Field.Label>{appCopy.worktree.worktreeManager.baseRef}</Field.Label>
-                <Select<string>
-                  ariaLabel={appCopy.worktree.worktreeManager.worktreeBaseRef}
-                  items={[
-                    { value: 'HEAD', label: appCopy.worktree.worktreeManager.hEAD },
-                    ...branchOptions.map((branch): SelectItem<string> => ({ value: branch, label: branch })),
-                  ]}
-                  value={baseRef}
-                  onChange={setBaseRef}
-                  disabled={formDisabled}
-                  className="w-full"
-                />
-              </div>
-              <Checkbox
-                checked={copyIncludedFiles}
-                onChange={setCopyIncludedFiles}
-                disabled={formDisabled}
-                label={appCopy.worktree.worktreeManager.copyWorktreeincludeFiles}
-                className="w-fit"
-              />
-              <div className="flex items-center justify-end gap-1.5 pt-0.5">
-                <GhostButton onClick={() => setCreating(false)} disabled={formDisabled}>
-                  {appCopy.worktree.worktreeManager.cancel}
-                </GhostButton>
-                <PrimaryButton onClick={() => void handleCreate()} disabled={!canCreate}>
-                  {appCopy.worktree.worktreeManager.createWorktree}
-                </PrimaryButton>
-              </div>
-            </div>
-          ) : null}
+      {creating ? (
+        <div className="mb-3 space-y-3 rounded-md border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)] p-3">
+          <Field label={appCopy.worktree.worktreeManager.name} htmlFor="worktree-name">
+            <Input
+              value={worktreeName}
+              onChange={(event) => setWorktreeName(event.target.value)}
+              disabled={formDisabled}
+              placeholder={appCopy.worktree.worktreeManager.featureLogin}
+              className="min-w-0"
+            />
+          </Field>
+          <Field label={appCopy.worktree.worktreeManager.branch} htmlFor="worktree-branch">
+            <Input
+              value={branchName}
+              onChange={(event) => setBranchName(event.target.value)}
+              disabled={formDisabled}
+              placeholder="builddog/feature-login"
+              className="min-w-0 font-mono"
+            />
+          </Field>
+          <div className="flex flex-col gap-1.5">
+            <Field.Label>{appCopy.worktree.worktreeManager.baseRef}</Field.Label>
+            <Select<string>
+              ariaLabel={appCopy.worktree.worktreeManager.worktreeBaseRef}
+              items={[
+                { value: 'HEAD', label: appCopy.worktree.worktreeManager.hEAD },
+                ...branchOptions.map((branch): SelectItem<string> => ({ value: branch, label: branch })),
+              ]}
+              value={baseRef}
+              onChange={setBaseRef}
+              disabled={formDisabled}
+              className="w-full"
+            />
+          </div>
+          <Checkbox
+            checked={copyIncludedFiles}
+            onChange={setCopyIncludedFiles}
+            disabled={formDisabled}
+            label={appCopy.worktree.worktreeManager.copyWorktreeincludeFiles}
+            className="w-fit"
+          />
+          <div className="flex items-center justify-end gap-1.5 pt-0.5">
+            <GhostButton onClick={() => setCreating(false)} disabled={formDisabled}>
+              {appCopy.worktree.worktreeManager.cancel}
+            </GhostButton>
+            <PrimaryButton onClick={() => void handleCreate()} disabled={!canCreate}>
+              {appCopy.worktree.worktreeManager.createWorktree}
+            </PrimaryButton>
+          </div>
+        </div>
+      ) : null}
 
-          {loading ? (
-            <div className="flex items-center gap-2 px-1 py-3 text-micro text-[color:var(--text-subtle)]">
-              <Spinner size={14} label={appCopy.worktree.worktreeManager.loadingWorktrees} />
-              {appCopy.worktree.worktreeManager.loadingWorktrees2}
-            </div>
-          ) : rows.length === 0 ? (
-            <EmptyState density="list" title={appCopy.worktree.worktreeManager.noWorktreesReportedByGit} />
-          ) : (
-            <ul role="list" className="-mx-1 space-y-0.5">
-              {rows.map((row) => {
-                const owner = row.ownerAgentId ? workspace?.agents[row.ownerAgentId] : undefined
-                const ownerName = owner ? agentDisplayTitle(owner, workspace?.name) : (row.ownerAgentId ?? '-')
-                const canUsePath = !row.missing && Boolean(row.listedEntry)
-                // The pool owns its slots: one is removed through the pool, or
-                // git and the pool's record would disagree about it.
-                const poolSlot = pool?.slots.find((slot) => samePath(slot.path, row.path)) ?? null
-                const canRemove = !row.isMain && Boolean(row.listedEntry) && !row.locked && !poolSlot
-                const glyph = poolSlot && poolSlot.state !== 'held' ? null : worktreeGlyph(row)
-                const cleanupEntry = cleanupReport?.entries.find((entry) => samePath(entry.path, row.path)) ?? null
-                const meta = worktreeMeta(
-                  row,
-                  ownerName,
-                  cleanupEntry ? { entry: cleanupEntry, defaultRef: cleanupReport?.defaultRef ?? null } : null,
-                  poolSlot,
-                )
-                const reason = poolSlot
-                  ? (poolSlot.held?.detail ?? undefined)
-                  : (row.lockedReason ?? row.prunableReason ?? undefined)
-                const poolItems =
-                  poolSlot?.state === 'held'
-                    ? [
-                        { kind: 'separator' as const, id: 'pool-sep' },
-                        ...(['commit', 'stash', 'discard', 'keep'] as const).map((action) => ({
-                          id: `pool-${action}`,
-                          label: {
-                            commit: appCopy.worktree.worktreeManager.commitChangesAndReturnTo,
-                            stash: appCopy.worktree.worktreeManager.stashChangesAndReturnTo,
-                            discard: appCopy.worktree.worktreeManager.discardChangesAndReturnTo,
-                            keep: appCopy.worktree.worktreeManager.keepAsAnOrdinaryWorktree,
-                          }[action],
-                          destructive: action === 'discard',
-                          onSelect: () => void handlePoolHeldAction(row, poolSlot, action),
-                          disabled: formDisabled,
-                        })),
-                      ]
-                    : poolSlot?.state === 'idle'
-                      ? [
-                          { kind: 'separator' as const, id: 'pool-sep' },
-                          {
-                            id: 'pool-evict',
-                            label: appCopy.worktree.worktreeManager.removeFromTheWorktreePool,
-                            destructive: true,
-                            onSelect: () => void handlePoolEvict(poolSlot),
-                            disabled: formDisabled,
-                          },
-                        ]
-                      : []
-                return (
-                  <li
-                    key={`${row.id}:${row.path}`}
-                    className="group/wt flex min-h-[36px] items-center gap-2 rounded-sm px-2 py-1.5 transition-colors hover:bg-[color:var(--bg-hover)]"
-                  >
-                    <span
-                      className="flex w-4 shrink-0 items-center justify-center self-start pt-1"
-                      title={glyph ? (reason ?? glyph.label) : undefined}
-                    >
-                      {glyph ? <LifecycleGlyph state={glyph.state} live={false} label={glyph.label} /> : null}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div
-                        className={`truncate font-mono text-meta ${
-                          row.missing
-                            ? 'text-[color:var(--text-subtle)] line-through decoration-[color:var(--text-subtle)]'
-                            : 'text-[color:var(--text-default)]'
-                        }`}
-                        title={row.path}
-                      >
-                        {branchLabel(row)}
-                      </div>
-                      {meta ? (
-                        <div className="truncate text-micro text-[color:var(--text-subtle)]" title={reason}>
-                          {meta}
-                        </div>
-                      ) : null}
-                    </div>
-                    <span className="shrink-0 opacity-60 transition-opacity group-hover/wt:opacity-100 focus-within:opacity-100">
-                      <OverflowMenu
-                        ariaLabel={appCopy.worktree.worktreeManager.actionsForWorktree(branchLabel(row))}
-                        items={[
-                          {
-                            id: 'reveal',
-                            label: appCopy.worktree.worktreeManager.revealInFileManager,
-                            onSelect: () => void handleReveal(row),
-                            disabled: formDisabled || !canUsePath,
-                          },
-                          {
-                            id: 'terminal',
-                            label: appCopy.worktree.worktreeManager.openTerminalHere,
-                            onSelect: () => void handleOpenTerminal(row),
-                            disabled: formDisabled || !canUsePath,
-                          },
-                          {
-                            id: 'workspace',
-                            label: appCopy.worktree.worktreeManager.openAsWorkspace,
-                            onSelect: () => handleOpenWorkspace(row),
-                            disabled: formDisabled || !canUsePath,
-                          },
-                          { kind: 'separator', id: 'sep' },
-                          ...(row.listedEntry?.agentLock === 'other-profile'
-                            ? [
-                                {
-                                  id: 'unlock',
-                                  label: appCopy.worktree.worktreeManager.releaseAgentLock,
-                                  onSelect: () => void handleUnlockAgentLock(row),
-                                  disabled: formDisabled,
-                                },
-                              ]
-                            : []),
-                          {
-                            id: 'remove',
-                            label: appCopy.worktree.worktreeManager.removeWorktree,
-                            destructive: true,
-                            onSelect: () => void handleRemove(row),
-                            disabled: formDisabled || !canRemove,
-                          },
-                          ...poolItems,
-                        ]}
-                      />
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-
-          {!loading && onlyMain ? (
-            <p className="mt-1 px-1 text-micro text-[color:var(--text-subtle)]">
-              {appCopy.worktree.worktreeManager.onlyTheDefaultCheckoutAdd}
-            </p>
-          ) : null}
-
-          {message ? (
-            message.tone === 'error' ? (
-              <InlineNotice tone="error" className="mt-2 [overflow-wrap:anywhere]">
-                {message.text}
-              </InlineNotice>
-            ) : (
-              // Success and neutral outcomes are copy, not notices: the notice
-              // vocabulary has no info or success tone (ui/InlineNotice).
-              <p role="status" className="mt-2 px-1 text-meta text-[color:var(--text-muted)] [overflow-wrap:anywhere]">
-                {message.text}
-              </p>
+      {loading ? (
+        <div className="flex items-center gap-2 px-1 py-3 text-micro text-[color:var(--text-subtle)]">
+          <Spinner size={14} label={appCopy.worktree.worktreeManager.loadingWorktrees} />
+          {appCopy.worktree.worktreeManager.loadingWorktrees2}
+        </div>
+      ) : rows.length === 0 ? (
+        <EmptyState density="list" title={appCopy.worktree.worktreeManager.noWorktreesReportedByGit} />
+      ) : (
+        <ul role="list" className="-mx-1 space-y-0.5">
+          {rows.map((row) => {
+            const owner = row.ownerAgentId ? workspace?.agents[row.ownerAgentId] : undefined
+            const ownerName = owner ? agentDisplayTitle(owner, workspace?.name) : (row.ownerAgentId ?? '-')
+            const canUsePath = !row.missing && Boolean(row.listedEntry)
+            // The pool owns its slots: one is removed through the pool, or
+            // git and the pool's record would disagree about it.
+            const poolSlot = pool?.slots.find((slot) => samePath(slot.path, row.path)) ?? null
+            const canRemove = !row.isMain && Boolean(row.listedEntry) && !row.locked && !poolSlot
+            const glyph = poolSlot && poolSlot.state !== 'held' ? null : worktreeGlyph(row)
+            const cleanupEntry = cleanupReport?.entries.find((entry) => samePath(entry.path, row.path)) ?? null
+            const meta = worktreeMeta(
+              row,
+              ownerName,
+              cleanupEntry ? { entry: cleanupEntry, defaultRef: cleanupReport?.defaultRef ?? null } : null,
+              poolSlot,
             )
-          ) : null}
-        </>
+            const reason = poolSlot
+              ? (poolSlot.held?.detail ?? undefined)
+              : (row.lockedReason ?? row.prunableReason ?? undefined)
+            const poolItems =
+              poolSlot?.state === 'held'
+                ? [
+                    { kind: 'separator' as const, id: 'pool-sep' },
+                    ...(['commit', 'stash', 'discard', 'keep'] as const).map((action) => ({
+                      id: `pool-${action}`,
+                      label: {
+                        commit: appCopy.worktree.worktreeManager.commitChangesAndReturnTo,
+                        stash: appCopy.worktree.worktreeManager.stashChangesAndReturnTo,
+                        discard: appCopy.worktree.worktreeManager.discardChangesAndReturnTo,
+                        keep: appCopy.worktree.worktreeManager.keepAsAnOrdinaryWorktree,
+                      }[action],
+                      destructive: action === 'discard',
+                      onSelect: () => void handlePoolHeldAction(row, poolSlot, action),
+                      disabled: formDisabled,
+                    })),
+                  ]
+                : poolSlot?.state === 'idle'
+                  ? [
+                      { kind: 'separator' as const, id: 'pool-sep' },
+                      {
+                        id: 'pool-evict',
+                        label: appCopy.worktree.worktreeManager.removeFromTheWorktreePool,
+                        destructive: true,
+                        onSelect: () => void handlePoolEvict(poolSlot),
+                        disabled: formDisabled,
+                      },
+                    ]
+                  : []
+            return (
+              <li
+                key={`${row.id}:${row.path}`}
+                className="group/wt flex min-h-[36px] items-center gap-2 rounded-sm px-2 py-1.5 transition-colors hover:bg-[color:var(--bg-hover)]"
+              >
+                <span
+                  className="flex w-4 shrink-0 items-center justify-center self-start pt-1"
+                  title={glyph ? (reason ?? glyph.label) : undefined}
+                >
+                  {glyph ? <LifecycleGlyph state={glyph.state} live={false} label={glyph.label} /> : null}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div
+                    className={`truncate font-mono text-meta ${
+                      row.missing
+                        ? 'text-[color:var(--text-subtle)] line-through decoration-[color:var(--text-subtle)]'
+                        : 'text-[color:var(--text-default)]'
+                    }`}
+                    title={row.path}
+                  >
+                    {branchLabel(row)}
+                  </div>
+                  {meta ? (
+                    <div className="truncate text-micro text-[color:var(--text-subtle)]" title={reason}>
+                      {meta}
+                    </div>
+                  ) : null}
+                </div>
+                <span className="shrink-0 opacity-60 transition-opacity group-hover/wt:opacity-100 focus-within:opacity-100">
+                  <OverflowMenu
+                    ariaLabel={appCopy.worktree.worktreeManager.actionsForWorktree(branchLabel(row))}
+                    items={[
+                      {
+                        id: 'reveal',
+                        label: appCopy.worktree.worktreeManager.revealInFileManager,
+                        onSelect: () => void handleReveal(row),
+                        disabled: formDisabled || !canUsePath,
+                      },
+                      {
+                        id: 'terminal',
+                        label: appCopy.worktree.worktreeManager.openTerminalHere,
+                        onSelect: () => void handleOpenTerminal(row),
+                        disabled: formDisabled || !canUsePath,
+                      },
+                      {
+                        id: 'workspace',
+                        label: appCopy.worktree.worktreeManager.openAsWorkspace,
+                        onSelect: () => handleOpenWorkspace(row),
+                        disabled: formDisabled || !canUsePath,
+                      },
+                      { kind: 'separator', id: 'sep' },
+                      ...(row.listedEntry?.agentLock === 'other-profile'
+                        ? [
+                            {
+                              id: 'unlock',
+                              label: appCopy.worktree.worktreeManager.releaseAgentLock,
+                              onSelect: () => void handleUnlockAgentLock(row),
+                              disabled: formDisabled,
+                            },
+                          ]
+                        : []),
+                      {
+                        id: 'remove',
+                        label: appCopy.worktree.worktreeManager.removeWorktree,
+                        destructive: true,
+                        onSelect: () => void handleRemove(row),
+                        disabled: formDisabled || !canRemove,
+                      },
+                      ...poolItems,
+                    ]}
+                  />
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {!loading && onlyMain ? (
+        <p className="mt-1 px-1 text-micro text-[color:var(--text-subtle)]">
+          {appCopy.worktree.worktreeManager.onlyTheDefaultCheckoutAdd}
+        </p>
+      ) : null}
+
+      {message ? (
+        message.tone === 'error' ? (
+          <InlineNotice tone="error" className="mt-2 [overflow-wrap:anywhere]">
+            {message.text}
+          </InlineNotice>
+        ) : (
+          // Success and neutral outcomes are copy, not notices: the notice
+          // vocabulary has no info or success tone (ui/InlineNotice).
+          <p role="status" className="mt-2 px-1 text-meta text-[color:var(--text-muted)] [overflow-wrap:anywhere]">
+            {message.text}
+          </p>
+        )
       ) : null}
     </section>
   )

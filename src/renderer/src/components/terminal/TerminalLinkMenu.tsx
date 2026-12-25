@@ -12,6 +12,7 @@ import { isImageFile } from '../../utils/files'
 import { terminalLinkActions, type TerminalLinkAction, type TerminalLinkTarget } from '../../utils/terminalLinkActions'
 import { filesApi } from '../../studio/files'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // The chooser a terminal link click opens. Clicking a link used to fire
 // one hard-wired action; now it asks. `terminalLinkActions` decides WHAT is on
@@ -37,14 +38,6 @@ export type TerminalLinkMenuProps = {
   onError: (message: string) => void
   /** Offer the system file manager's reveal under this label (see `TerminalLinkMenuOptions`). */
   revealInSystemLabel?: string
-}
-
-// The caret hint, including its mount-tick retry, now lives in
-// `utils/editorFocus.ts` — this file had the event name as a second string
-// literal, so a grep for the constant did not find this sender at all. One
-// definition, one dispatch helper, both senders on it.
-function dispatchEditorFocus(workspaceId: string, filePath: string, line?: number, column?: number): void {
-  dispatchEditorFocusEvent({ workspaceId, filePath, line, column })
 }
 
 function targetLabel(target: TerminalLinkTarget): string {
@@ -128,12 +121,12 @@ export function TerminalLinkMenu({
               const content = isImageFile(target.resolvedPath) ? '' : await filesApi.readfile(target.resolvedPath)
               useWorkspaceStore.getState().openFile(workspaceId, target.resolvedPath, name, content)
               focusOrAddFileTab(workspaceId, target.resolvedPath, name)
-              dispatchEditorFocus(workspaceId, target.resolvedPath, line, column)
+              dispatchEditorFocusEvent({ workspaceId, filePath: target.resolvedPath, line, column })
               return
             }
           }
         } catch (error) {
-          onError(error instanceof Error ? error.message : appCopy.terminal.terminalLinkMenu.couldNotOpenThisLink)
+          onError(errorMessage(error, appCopy.terminal.terminalLinkMenu.couldNotOpenThisLink))
         }
       })()
     },
