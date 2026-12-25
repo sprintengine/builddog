@@ -326,7 +326,8 @@ export function desktopStudio(target: DesktopTarget, options: DesktopStudioOptio
       if (state === "open" && connected) heard(key, connected.welcome);
       for (const listener of [...(stateListeners.get(key) ?? [])]) listener(state, error);
     },
-    heartbeat: { wakeTimeoutMs: RETURN_PING_MS },
+    // The phone draws no terminals, so a connection that stalls while someone waits can be replaced early.
+    heartbeat: { wakeTimeoutMs: RETURN_PING_MS, whileWaiting: true },
     transport: webSocketTransport({
       ticket: () => mintTicket(target, fetchImpl),
       WebSocket: options.WebSocket ?? noOriginWebSocket,

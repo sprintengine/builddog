@@ -592,7 +592,7 @@ async function clocked(options: Partial<ConnectOptions> = {}) {
     rewrite: (frame) => (slow.held && frame.t === 'res' && String(frame.id).startsWith('r') ? { t: 'held' } : frame),
   })
   let client: StudioClient | null = null
-  void connected(target, options).then((value) => (client = value))
+  void connected(target, { heartbeat: { whileWaiting: true }, ...options }).then((value) => (client = value))
   for (let tries = 0; client === null && tries < 200; tries++) {
     vi.advanceTimersByTime(1)
     await new Promise((resolve) => setImmediate(resolve))
@@ -628,6 +628,16 @@ test('a request that a silent line leaves waiting gets the line replaced after 1
   assert.equal(client.state, 'open')
   vi.advanceTimersByTime(12_000)
   assert.equal(client.state, 'reconnecting')
+})
+
+test('a client that did not ask for it is not pinged early', async () => {
+  const { target, client, pings } = await clocked({ heartbeat: {} })
+  target.silence()
+  void client.request('server.info', {}).catch(() => undefined)
+  await turns(() => target.sent.some((frame) => frame.method === 'server.info'), 'the request')
+  vi.advanceTimersByTime(20_000)
+  assert.equal(pings(), 0)
+  assert.equal(client.state, 'open')
 })
 
 test('a request that is only slow is pinged once, and its connection stays', async () => {
