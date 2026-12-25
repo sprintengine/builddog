@@ -1,5 +1,5 @@
 import type { TranscriptToolEntry } from './conversationProjection.js'
-import { presentToolItem, type PresentableTool } from './protocol.js'
+import { presentedToolTone, type PresentableTool } from './protocol.js'
 
 // How a tool step reads, without drawing it: the shape the shared wording
 // takes, and whether the step went wrong. The fold that summarises a turn
@@ -21,9 +21,12 @@ export function toolPresentationInput(tool: TranscriptToolEntry): PresentableToo
   }
 }
 
-/** Whether a finished step went wrong: a non-zero exit, or an outcome the presentation tones as an error. */
+/** Whether an outcome is one that went wrong: a non-zero exit, or one that the presentation tones as an error. */
+export function outcomeWentWrong(outcome: Pick<PresentableTool, 'status' | 'exitCode'>): boolean {
+  return outcome.status !== 'running' && (Boolean(outcome.exitCode) || presentedToolTone(outcome) === 'error')
+}
+
+/** Whether a finished step went wrong. */
 export function stepWentWrong(tool: TranscriptToolEntry): boolean {
-  if (tool.status === 'running') return false
-  if (tool.exitCode) return true
-  return presentToolItem(toolPresentationInput(tool)).tone === 'error'
+  return tool.status !== 'running' && outcomeWentWrong({ status: tool.outputStatus ?? 'ok', exitCode: tool.exitCode })
 }
