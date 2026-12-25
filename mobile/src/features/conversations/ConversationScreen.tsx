@@ -15,6 +15,7 @@ import {
 import {
   CONVERSATION_MAX_IMAGES,
   type ConversationCommand,
+  type ConversationRequestDecision,
   type ConversationWirePermissionPreset as ConversationPermissionPreset,
   type ConversationSubagent,
   type ConversationListedThread as ConversationThread,
@@ -218,7 +219,6 @@ import { sideQuestionOf } from "./sideQuestion";
 import { toolDetailChat } from "./toolOutput";
 import { chatThreadCli, type CliRuntime } from "./launchLogic";
 import { ModelPickerSheet } from "./ModelPickerSheet";
-import type { ConversationRequestDecision } from "../../../../packages/conversation-protocol/src/public";
 import {
   chatProvider,
   hasFastMode,
@@ -227,6 +227,7 @@ import {
   readOnlyProvider,
 } from "./modelPickerLogic";
 import { copy as appCopy } from "../../../../src/shared/copy";
+import { errorMessage } from "../../../../src/shared/errors";
 import { leadingSlashCommand } from "../../../../src/shared/conversation/commands";
 import { noticePlace } from "../../../../src/shared/subagent-sign-in-place";
 import * as Crypto from "expo-crypto";
@@ -431,6 +432,14 @@ export function ConversationScreen({
   // Files of any type, beside photos, where the desktop takes them.
   const filesOffered = chat.offers.attachFiles;
   const activeThread = chat.effectiveThread;
+  // The chat as the list last read it.
+  const listedRow =
+    chats.find(
+      (row) =>
+        row.deviceId === deviceId &&
+        row.thread.workspaceId === thread.workspaceId &&
+        row.thread.agentId === thread.agentId,
+    ) ?? null;
   // What had been seen of the chat when it came on screen: its visit clock as
   // the thread it was opened with and the list's latest read have it, taken
   // before the visit below moves it, and held until the chat is left. The
@@ -439,12 +448,7 @@ export function ConversationScreen({
     chatOpenedSince(
       [
         thread,
-        chats.find(
-          (row) =>
-            row.deviceId === deviceId &&
-            row.thread.workspaceId === thread.workspaceId &&
-            row.thread.agentId === thread.agentId,
-        )?.thread,
+        listedRow?.thread,
       ],
       Date.now(),
     ),
@@ -839,37 +843,21 @@ export function ConversationScreen({
   }, [chat.busy]);
   // "Not now" on the cache row holds for the reading it was said about.
   const [cacheDismissed, setCacheDismissed] = useState<string | null>(null);
+  // Runs one switch at a time, and says what the desktop answered.
+  const change = async (what: NonNullable<typeof changing>, run: () => ReturnType<typeof chat.setModel>) => {
+    if (changing) return;
+    setChanging(what);
+    setControlNote(null);
+    const result = await run();
+    if (!mounted.current) return;
+    setChanging(null);
+    if (!result.ok) setControlNote({ text: result.message, alert: true });
+    else if (result.notice) setControlNote({ text: result.notice, alert: false });
+  };
   // A model of another agent moves the chat to it (`cli`).
   const chooseModel = async (modelId: string, cli?: string) => {
     setSheet(null);
-    if (changing || (!cli && modelId === (activeThread.modelId || "default"))) return;
-    setChanging("model");
-    setControlNote(null);
-    const result = await chat.setModel(modelId, cli);
-    if (!mounted.current) return;
-    setChanging(null);
-    if (!result.ok) setControlNote({ text: result.message, alert: true });
-    else if (result.notice) setControlNote({ text: result.notice, alert: false });
-  };
-  const chooseFast = async (on: boolean) => {
-    if (changing) return;
-    setChanging("fast");
-    setControlNote(null);
-    const result = await chat.setFastMode(on);
-    if (!mounted.current) return;
-    setChanging(null);
-    if (!result.ok) setControlNote({ text: result.message, alert: true });
-    else if (result.notice) setControlNote({ text: result.notice, alert: false });
-  };
-  const chooseEffort = async (effort: string | null) => {
-    if (changing) return;
-    setChanging("effort");
-    setControlNote(null);
-    const result = await chat.setReasoningEffort(effort);
-    if (!mounted.current) return;
-    setChanging(null);
-    if (!result.ok) setControlNote({ text: result.message, alert: true });
-    else if (result.notice) setControlNote({ text: result.notice, alert: false });
+    if (cli || modelId !== (activeThread.modelId || "default")) await change("model", () => chat.setModel(modelId, cli));
   };
   // From a permission card: this request is allowed, and the chat stops
   // asking. The desktop applies a switch to the reply that is running.
@@ -878,14 +866,7 @@ export function ConversationScreen({
   };
   const choosePreset = async (next: ConversationPermissionPreset) => {
     setSheet(null);
-    if (changing || next === preset) return;
-    setChanging("permission");
-    setControlNote(null);
-    const result = await chat.setPermissionPreset(next);
-    if (!mounted.current) return;
-    setChanging(null);
-    if (!result.ok) setControlNote({ text: result.message, alert: true });
-    else if (result.notice) setControlNote({ text: result.notice, alert: false });
+    if (next !== preset) await change("permission", () => chat.setPermissionPreset(next));
   };
   // Permissions and plans are asked above the composer, and questions at the
   // end of the conversation, where they stay once they are answered.
@@ -922,7 +903,7 @@ export function ConversationScreen({
       return true;
     } catch (error) {
       chat.setNotice(
-        error instanceof Error ? error.message : appCopy.phone.conversations.conversationScreen.couldNotSendTheAction,
+        errorMessage(error, appCopy.phone.conversations.conversationScreen.couldNotSendTheAction),
       );
       return false;
     }
@@ -1022,11 +1003,7 @@ export function ConversationScreen({
       }
     } catch (error) {
       if (mounted.current)
-        chat.setNotice(
-          error instanceof Error
-            ? error.message
-            : appCopy.phone.conversations.conversationScreen.couldNotQueueTheMessage,
-        );
+        chat.setNotice(errorMessage(error, appCopy.phone.conversations.conversationScreen.couldNotQueueTheMessage));
     } finally {
       sendHeld.current = false;
       if (mounted.current) {
@@ -1039,13 +1016,15 @@ export function ConversationScreen({
   // Compacting is a message like any other: the CLI reads `/compact` itself.
   const compact = () =>
     void queue("/compact", []).catch((error: Error) => chat.setNotice(error.message));
+  // A message's words, back in the box after what is typed there.
+  const returnToBox = (words: string) => setText((typed) => (typed.trim() ? `${typed}\n${words}` : words));
   // Edit takes a queued message back into the composer, images included, and
   // withdraws it: it is sent again only when sent again.
   const editQueued = (item: { commandId: string; text: string; uploads: string[] }) => {
     void Promise.resolve(chat.cancelQueued(item.commandId))
       .then(() => {
         if (!mounted.current) return;
-        setText((previous) => (previous.trim() ? `${previous}\n${item.text}` : item.text));
+        returnToBox(item.text);
         setUploads((previous) => [
           ...previous,
           ...item.uploads
@@ -1069,7 +1048,7 @@ export function ConversationScreen({
         chat.setNotice(result.message);
         return;
       }
-      setText((previous) => (previous.trim() ? `${previous}\n${words}` : words));
+      returnToBox(words);
     });
   };
   // A scheduled message is taken back from the desktop first, then its words
@@ -1082,7 +1061,7 @@ export function ConversationScreen({
         chat.setNotice(result.message);
         return;
       }
-      setText((previous) => (previous.trim() ? `${previous}\n${words}` : words));
+      returnToBox(words);
       setUploads([]);
       setSendAt(at > Date.now() ? at : defaultSendAt(Date.now()));
     });
@@ -1103,12 +1082,6 @@ export function ConversationScreen({
       if (result.ok) return;
       setText((previous) => (previous.trim() ? `${message}\n${previous}` : message));
       chat.setNotice(result.message);
-    });
-  };
-  // Remove gives up a message the desktop holds.
-  const removeHeld = (queuedId: string) => {
-    void chat.cancelHeld(queuedId).then((result) => {
-      if (mounted.current && !result.ok) chat.setNotice(result.message);
     });
   };
   // The pictures, picked or taken, or the file, uploaded for the chat at
@@ -1182,7 +1155,7 @@ export function ConversationScreen({
     } catch (error) {
       if (mounted.current)
         chat.setNotice(
-          error instanceof Error ? error.message : source === "file" ? appCopy.phone.conversations.conversationScreen.fileUploadFailed : appCopy.phone.conversations.conversationScreen.imageUploadFailed,
+          errorMessage(error, source === "file" ? appCopy.phone.conversations.conversationScreen.fileUploadFailed : appCopy.phone.conversations.conversationScreen.imageUploadFailed),
         );
     } finally {
       if (mounted.current) setUploading(false);
@@ -1269,13 +1242,6 @@ export function ConversationScreen({
   // Where it runs and its pull request, from the list as it last read: a pull
   // request opened while the chat is open appears on the next list read. The
   // header keeps a closed one, as the record of where the work went.
-  const listedRow =
-    chats.find(
-      (row) =>
-        row.deviceId === deviceId &&
-        row.thread.workspaceId === thread.workspaceId &&
-        row.thread.agentId === thread.agentId,
-    ) ?? null;
   const listedThread = listedRow?.thread ?? thread;
   // Settle, from the header's More button, where the desktop takes it. The
   // chat goes back to the list at once, where it is already gone; a refusal
@@ -1536,10 +1502,7 @@ export function ConversationScreen({
         running: chat.turnBusy,
         contextPercent: ring?.percentage ?? null,
         onCompact: compact,
-        onHandoff: () =>
-          void chat.chatAction({ kind: "handoff" }).then((result) => {
-            if (mounted.current && !result.ok) chat.setNotice(result.message);
-          }),
+        onHandoff: () => actOnDesktop(chat.chatAction({ kind: "handoff" })),
         onFork: forkFrom,
         onRewind: rewindTo,
         // The agent's own commands, as the desktop's Actions card lists them:
@@ -1840,17 +1803,14 @@ export function ConversationScreen({
   useEffect(() => {
     if (resendWhenLive === null || chat.state !== "live") return;
     setResendWhenLive(null);
-    chat.queueSend(resendWhenLive).catch((error: unknown) => chat.setNotice(error instanceof Error ? error.message : String(error)));
+    chat.queueSend(resendWhenLive).catch((error: unknown) => chat.setNotice(errorMessage(error)));
   }, [resendWhenLive, chat]);
   const chatSignIn = useMemo((): PhoneChatSignIn | undefined => {
     if (!chat.offers.providerSignInFlow || !canOperate || !signInName || !signInCalls || !signInProvider || !signInRowId)
       return undefined;
     return {
       name: signInName,
-      start: () => signInCalls.start({ providerId: signInProvider, workspaceId: thread.workspaceId, agentId: thread.agentId }),
-      paste: (id, code) => signInCalls.paste(id, code),
-      wait: (id) => signInCalls.wait(id),
-      cancel: (id) => signInCalls.cancel(id),
+      ...signInSteps(signInCalls, { providerId: signInProvider, workspaceId: thread.workspaceId, agentId: thread.agentId }),
       onSignedIn: () => {
         const next = turnBusyNow.current ? null : afterSignIn(rowsNow.current, signInRowId, inSubagent);
         if (!next) return;
@@ -1870,10 +1830,7 @@ export function ConversationScreen({
       const { providerId, workspaceId, agentId } = subagent;
       return {
         name,
-        start: () => signInCalls.start({ providerId, workspaceId, agentId }),
-        paste: (id, code) => signInCalls.paste(id, code),
-        wait: (id) => signInCalls.wait(id),
-        cancel: (id) => signInCalls.cancel(id),
+        ...signInSteps(signInCalls, { providerId, workspaceId, agentId }),
         onSignedIn: () => undefined,
       };
     },
@@ -2333,7 +2290,7 @@ export function ConversationScreen({
                       void Promise.resolve(chat.cancelQueued(bubble.commandId)).catch((error: Error) =>
                         chat.setNotice(error.message),
                       );
-                    else if (bubble.where === "desktop") removeHeld(bubble.queuedId);
+                    else if (bubble.where === "desktop") actOnDesktop(chat.cancelHeld(bubble.queuedId));
                   }}
                   moves={(["up", "down"] as const).flatMap((way) => {
                     const to = bubble.where === "desktop" ? heldMove(chat.desktopHeld, bubble.queuedId, way) : null;
@@ -2687,13 +2644,13 @@ export function ConversationScreen({
                   levels: pickerProvider.levels,
                   value: activeThread.reasoningEffort ?? null,
                   defaultLevel: null,
-                  onChange: (effort) => void chooseEffort(effort),
+                  onChange: (effort) => void change("effort", () => chat.setReasoningEffort(effort)),
                 }
               : null
           }
           fast={
             canAct && hasFastMode(pickerProvider, activeThread.modelId || null)
-              ? { on: activeThread.fast === true, onChange: (on) => void chooseFast(on) }
+              ? { on: activeThread.fast === true, onChange: (on) => void change("fast", () => chat.setFastMode(on)) }
               : null
           }
           // A chat whose CLI cannot switch mid-conversation shows its list
@@ -2858,19 +2815,17 @@ export function ConversationScreen({
       />
       {/* More than one turn changed files: which one to open. */}
       <BottomSheet onClose={() => setSheet(null)} title={appCopy.phone.conversations.conversationScreen.changedFiles} visible={sheet === "changes"}>
-        <ScrollView>
-          {openableRows.map(({ turn, label, time }) => (
-            <SheetOption
-              key={turn.id}
-              label={label}
-              onPress={() => {
-                setSheet(null);
-                onOpenChanges?.(turn.turnSeq);
-              }}
-              sub={time}
-            />
-          ))}
-        </ScrollView>
+        {openableRows.map(({ turn, label, time }) => (
+          <SheetOption
+            key={turn.id}
+            label={label}
+            onPress={() => {
+              setSheet(null);
+              onOpenChanges?.(turn.turnSeq);
+            }}
+            sub={time}
+          />
+        ))}
       </BottomSheet>
       <ChatMcpSheet
         visible={mcpOpen}
@@ -2977,6 +2932,19 @@ export function StartingChatScreen({
       </View>
     </ScreenFrame>
   );
+}
+
+/** An agent's sign-in on the desktop, for the chat it is needed in. */
+function signInSteps(
+  calls: NonNullable<ConversationApi["signIn"]>,
+  chat: { providerId: string; workspaceId: string; agentId: string },
+): Omit<PhoneChatSignIn, "name" | "onSignedIn"> {
+  return {
+    start: () => calls.start(chat),
+    paste: (id, code) => calls.paste(id, code),
+    wait: (id) => calls.wait(id),
+    cancel: (id) => calls.cancel(id),
+  };
 }
 
 /** Whether a subagent's sign-in is drawn in this row. */
@@ -3879,7 +3847,7 @@ const createStyles = (theme: Theme) => {
       alignItems: "flex-start",
       gap: space.sm,
     },
-    // The working mark on a disc of its own, since the painting is busy behind it.
+    // The working mark on a disc of its own.
     starting: {
       alignSelf: "flex-start",
       alignItems: "center",

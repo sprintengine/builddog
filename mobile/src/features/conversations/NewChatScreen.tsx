@@ -103,6 +103,7 @@ import { dictatedDraft, joinDictation, messageWithDictation } from "../dictation
 import { useComposerDictation } from "../dictation/useComposerDictation";
 import { studioTargetOf } from "../../api/desktopStudio";
 import { copy as appCopy } from "../../../../src/shared/copy";
+import { errorMessage } from "../../../../src/shared/errors";
 
 /**
  * How long the list may take to answer after a launch before the chat opens
@@ -790,7 +791,7 @@ export function NewChatScreen({
       if (scheduled) await scheduleRun(session, draft, scheduled, { worktree: worktreeChosen });
       else await startChat(session, draft, { worktree: worktreeChosen });
     } catch (error) {
-      setState({ status: "error", message: error instanceof Error ? error.message : appCopy.phone.conversations.newChatScreen.theChatDidNotStart });
+      setState({ status: "error", message: errorMessage(error, appCopy.phone.conversations.newChatScreen.theChatDidNotStart) });
     } finally {
       launching.current = false;
     }
@@ -823,7 +824,7 @@ export function NewChatScreen({
     } catch (error) {
       setState({
         status: "error",
-        message: error instanceof Error ? error.message : source === "file" ? appCopy.phone.conversations.newChatScreen.theFileCouldNotBe : appCopy.phone.conversations.newChatScreen.thePictureCouldNotBe,
+        message: errorMessage(error, source === "file" ? appCopy.phone.conversations.newChatScreen.theFileCouldNotBe : appCopy.phone.conversations.newChatScreen.thePictureCouldNotBe),
       });
     } finally {
       setPicking(false);
