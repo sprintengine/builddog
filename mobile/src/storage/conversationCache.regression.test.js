@@ -42,7 +42,12 @@ function fixture() {
       files.delete(key);
     },
   };
-  return { files, adapter, store: createConversationCacheStore(adapter) };
+  /** The app opened on these files: its own store, which has written nothing yet. */
+  const open = () => {
+    const store = createConversationCacheStore(adapter);
+    return { ...store, save: (stem, value) => store.update(stem, () => value) };
+  };
+  return { files, adapter, open, store: open() };
 }
 test("revision order survives timestamp ties and one corrupt copy", async () => {
   const { files, store } = fixture();
@@ -280,7 +285,7 @@ test("a copy whose transcript is damaged still reads, keeping its queue, so the 
 });
 
 test("a failed read of one copy is not left running into the next write", async () => {
-  const { store, adapter } = fixture();
+  const { store, adapter, open } = fixture();
   await store.save("aa", value("first"));
   await store.save("aa", value("second"));
   const read = adapter.read;
@@ -301,9 +306,35 @@ test("a failed read of one copy is not left running into the next write", async 
     if (running.size) overlaps.push([...running]);
     return write(key, text);
   };
-  await assert.rejects(store.save("aa", value("third")), /storage unavailable/);
+  // What a store wrote itself it does not read again, so the reads are a new run's.
+  const reopened = open();
+  await assert.rejects(reopened.save("aa", value("third")), /storage unavailable/);
   adapter.read = read;
-  await store.save("aa", value("fourth"));
+  await reopened.save("aa", value("fourth"));
   assert.deepEqual(overlaps, []);
   assert.equal((await store.load("aa")).pending[0].commandId, "fourth");
+});
+
+test("a chat written again and again is read from disk once, and a failed write is read back", async () => {
+  const { store, files, adapter } = fixture();
+  let reads = 0;
+  const { read, write } = adapter;
+  adapter.read = async (key) => {
+    reads += 1;
+    return read(key);
+  };
+  const add = (seq) => store.update("aa", (current) => ({ ...current, lastSeq: seq, events: [...current.events, event(seq)] }));
+  for (let seq = 1; seq <= 10; seq++) await add(seq);
+  assert.equal(reads, 2, "the two copies, before the first write");
+
+  adapter.write = async (key) => {
+    files.set(key, "{");
+    throw new Error("disk full");
+  };
+  await assert.rejects(add(11), /disk full/);
+  adapter.write = write;
+  const saved = await add(12);
+  assert.equal(reads, 4, "what the failed write left is read again");
+  assert.deepEqual(saved.events.map((item) => item.seq), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12]);
+  assert.equal((await store.load("aa")).lastSeq, 12);
 });
