@@ -103,8 +103,8 @@ function spread(mask, width, height, reach) {
 
 /**
  * Compares one picture. `before` and `after` hold the PNGs of each pass.
- * Returns the number of changed pixels, the part of the picture that is noise,
- * and a picture of the change.
+ * Returns the number of changed pixels and the box they are in (`where`), the
+ * part of the picture that is noise, and a picture of the change.
  */
 export function comparePictures(before, after) {
   // The two sides' first pictures decide the answer when all are the same file.
@@ -127,12 +127,17 @@ export function comparePictures(before, after) {
 
   let count = 0
   let noisy = 0
+  const [xs, ys] = [new Set(), new Set()]
   const diff = new PNG({ width, height })
   for (let i = 0; i < changed.length; i += 1) {
     const at = i * 4
     noisy += noise[i]
     const real = changed[i] && !noise[i]
-    if (real) count += 1
+    if (real) {
+      count += 1
+      xs.add(i % width)
+      ys.add(Math.floor(i / width))
+    }
     const grey = 255 - (255 - (now.data[at] + now.data[at + 1] + now.data[at + 2]) / 3) * 0.25
     diff.data[at] = real ? 230 : grey
     diff.data[at + 1] = real ? 0 : grey
@@ -140,7 +145,10 @@ export function comparePictures(before, after) {
     diff.data[at + 3] = 255
   }
   const isChange = count >= MIN_CHANGED_PIXELS
-  return { changed: isChange ? count : 0, noise: noisy / changed.length, diff: isChange ? PNG.sync.write(diff) : null }
+  if (!isChange) return { changed: 0, noise: noisy / changed.length, diff: null }
+  const [columns, rows] = [xs, ys].map((set) => [...set].sort((a, b) => a - b))
+  const where = `x ${columns[0]} to ${columns.at(-1)}, y ${rows[0]} to ${rows.at(-1)}`
+  return { changed: count, noise: noisy / changed.length, diff: PNG.sync.write(diff), where }
 }
 
 // Ages, clock times, ids, ports and what a process weighs, which no two runs share.
@@ -240,7 +248,7 @@ function compareScreen(name, before, after, outDir) {
     const result = comparePictures(a, b)
     if (result.noise > MAX_NOISE) unsteady = true
     if (!result.changed) continue
-    const picture = { size, theme, changedPixels: result.changed }
+    const picture = { size, theme, changedPixels: result.changed, where: result.where }
     row.pictures.push(savePicture(picture, `${name}--${slug(size)}-${theme}`, a[0], b[0], result.diff, outDir))
   }
 
@@ -375,11 +383,19 @@ function summary(rows, title) {
       if (row.removed.length || row.added.length) {
         facts.push(`${row.removed.length} lines gone from the tree and ${row.added.length} new`)
       }
-      const pixels = Math.max(0, ...row.pictures.map((picture) => picture.changedPixels ?? 0))
-      if (pixels) facts.push(`up to ${pixels} pixels differ`)
+      const most = row.pictures
+        .filter((picture) => picture.changedPixels)
+        .sort((a, b) => b.changedPixels - a.changedPixels)[0]
+      if (most) {
+        const place = most.where ? ` (${most.size} ${most.theme}, ${most.where})` : ''
+        facts.push(`up to ${most.changedPixels} pixels differ${place}`)
+      }
       // A console error can hold anything, so it stays inside code marks on one line.
       const words = facts.join('; ').replace(/[`\r\n]+/g, ' ')
       lines.push(`- **${row.name}**${words ? `: \`${words}\`` : ''}`)
+      for (const [sign, list] of Object.entries({ '-': row.removed, '+': row.added }))
+        for (const line of list.slice(0, 3))
+          lines.push(`  - \`${sign} ${line.replace(/[`\r\n]+/g, ' ').slice(0, 200)}\``)
     }
     lines.push('')
   }

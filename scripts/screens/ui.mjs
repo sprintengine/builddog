@@ -120,11 +120,22 @@ export function makeUi(app, page, world = null) {
      * returns that window. A screen whose `run` returns it is pictured there.
      */
     async openWindow(step) {
-      const [opened] = await Promise.all([app.waitForEvent('window', { timeout: STEP_MS }), step()])
-      await opened.waitForLoadState('domcontentloaded')
-      await stopMotion(opened)
-      await opened.waitForTimeout(1500)
-      return opened
+      const before = new Set(app.windows())
+      await step()
+      // A window can be replaced as it opens, so the wait is for one that stays.
+      for (const until = Date.now() + STEP_MS; Date.now() < until; await page.waitForTimeout(200)) {
+        const opened = app.windows().find((each) => !before.has(each))
+        if (!opened) continue
+        try {
+          await opened.waitForLoadState('domcontentloaded')
+          await stopMotion(opened)
+          await opened.waitForTimeout(1500)
+          return opened
+        } catch (error) {
+          if (!opened.isClosed()) throw error
+        }
+      }
+      throw new Error('no window opened')
     },
 
     composer: () => page.locator('[data-composer-field] .cm-content').filter({ visible: true }).last(),

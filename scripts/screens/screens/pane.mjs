@@ -1,13 +1,38 @@
 // The pane beside a chat.
 // What a screen is made of is said in ../screens.mjs.
 
+import { createServer } from 'node:http'
+
 import { closeTool, installExtension, openPane, setStandIn, uninstallExtension } from '../ui.mjs'
+
+const DEMO_PORT = 42023
 
 async function moveChatTo(ui, engine) {
   await ui.button(/^Engine: /, { exact: false }).click()
   await ui.page.getByRole('radio', { name: engine, exact: true }).click()
   await ui.page.getByRole('option', { name: engine }).first().click()
   await ui.waitFor(ui.button(`Engine: ${engine}`))
+}
+
+// A page for the browser pane, served from this computer. The empty tab is not
+// pictured, because it is named after nothing or after its blank page, by chance.
+let demoSite = null
+
+async function openDemoPage(ui) {
+  demoSite = createServer((_, response) => {
+    response.setHeader('content-type', 'text/html')
+    response.end('<title>parser-kit docs</title><body style="font: 16px sans-serif"><h1>parser-kit</h1><p>Read a line.')
+  })
+  await new Promise((resolve, reject) => demoSite.once('error', reject).listen(DEMO_PORT, '127.0.0.1', resolve))
+  await ui.page.getByPlaceholder('Enter a URL').filter({ visible: true }).fill(`http://127.0.0.1:${DEMO_PORT}/`)
+  await ui.press('Enter')
+  await ui.waitFor(ui.page.getByRole('tab', { name: 'parser-kit docs' }))
+}
+
+function closeDemoSite() {
+  demoSite?.closeAllConnections()
+  demoSite?.close()
+  demoSite = null
 }
 
 export default [
@@ -26,12 +51,14 @@ export default [
     run: async (ui) => {
       await ui.openChat('reply')
       await openPane(ui, label)
+      if (label === 'Browser') await openDemoPage(ui)
       // The Git pane opens on the tab it was last left on.
-      // The empty browser tab takes its page's name once that has loaded.
-      if (label === 'Browser') await ui.waitFor(ui.page.getByRole('tab', { name: 'about:blank' }))
       if (label === 'Git') await ui.page.getByRole('tab', { name: 'Changes' }).first().click()
     },
-    after: closeTool,
+    after: async (ui) => {
+      await closeTool(ui)
+      closeDemoSite()
+    },
   })),
   ...['Worktrees', 'Log', 'Stashes'].map((tab) => ({
     name: `pane-git-${tab.toLowerCase()}`,
