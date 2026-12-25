@@ -1,6 +1,30 @@
 // The sidebar and its menus.
 // What a screen is made of is said in ../screens.mjs.
 
+/** Chats under their projects, and the menu of the demo project. */
+async function openProjectMenu(ui) {
+  await ui.openChat('reply')
+  await groupChats(ui, 'By project')
+  await ui.page
+    .getByRole('complementary', { name: 'Workspaces' })
+    .getByText('parser-kit', { exact: true })
+    .first()
+    .click({ button: 'right' })
+  await ui.wait(400)
+}
+
+async function groupChats(ui, by) {
+  await ui.click('Group chats')
+  await ui.clickText(by)
+  await ui.dismiss()
+  await ui.moveMouseAway()
+}
+
+const groupAllChats = async (ui) => {
+  await ui.dismiss()
+  await groupChats(ui, 'All chats')
+}
+
 export default [
   {
     name: 'sidebar-chat-menu',
@@ -54,5 +78,38 @@ export default [
       await ui.wait(600)
       await ui.command('workspace.sidebar.toggle')
     },
+  },
+  {
+    name: 'sidebar-project-menu',
+    group: 'Sidebar',
+    run: async (ui) => {
+      await openProjectMenu(ui)
+      await ui.waitFor(ui.page.getByRole('menuitem', { name: 'Project icon…' }))
+    },
+    after: groupAllChats,
+  },
+  {
+    name: 'sidebar-project-icon',
+    group: 'Sidebar',
+    covers: ['component:ProjectIconDialog'],
+    run: async (ui) => {
+      await openProjectMenu(ui)
+      await ui.page.getByRole('menuitem', { name: 'Project icon…' }).click()
+      await ui.waitFor(ui.page.getByRole('dialog').getByText('Monogram'))
+      await ui.moveMouseAway()
+    },
+    after: groupAllChats,
+  },
+  {
+    name: 'sidebar-forget-folder',
+    group: 'Sidebar',
+    covers: ['component:WorkspaceSidebar'],
+    run: async (ui) => {
+      await openProjectMenu(ui)
+      await ui.page.getByRole('menuitem', { name: 'Forget folder…' }).click()
+      await ui.waitFor(ui.page.getByRole('dialog', { name: /^Forget folder/ }))
+      await ui.moveMouseAway()
+    },
+    after: groupAllChats,
   },
 ]

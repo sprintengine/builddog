@@ -9,4 +9,6 @@ export const NOT_PICTURED = {
   'component:FolderBrowserDialog': 'Only the web client draws it, and the walk drives the desktop app.',
   'component:BrowseStorefront':
     'Its dialog opens for a skills plugin in the signed index, and the index that we publish lists agent CLIs only.',
+  'component:WorkspaceManager':
+    'It draws only a dialog given to registerModalSurface, and nothing in the app calls that.',
 }

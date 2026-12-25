@@ -11,6 +11,12 @@
 //   !tool             a tool call that reads README.md, then a reply
 //   !edit             an edit to src/lexer.ts and a command, then a reply
 //   !permission       asks for permission first, then says what was chosen
+//   !question         asks a question with three answers, then says what was picked
+//   !rich             a reply with a heading, a list, a table, code and a diagram
+//   !plugin           offers the plugin that the chat screens add
+//                     (scripts/screens/screens/chat.mjs), as plugin.offer does
+//   !working          the start of a reply and a step that never ends: the turn
+//                     stays open until Stop, and looks the same all the while
 //   !fail             the turn fails with an error
 'use strict'
 const { createInterface } = require('node:readline')
@@ -52,6 +58,39 @@ async function say(sessionId, text, pieceMs) {
     await sleep(pieceMs)
   }
 }
+
+// Resolves once Stop has cancelled the turn.
+async function untilCancelled(sessionId) {
+  while (!cancelled.has(sessionId)) await sleep(100)
+}
+
+const RICH_REPLY = `## Tokens
+
+The lexer keeps **three fields** for each token:
+
+| Field | Type | What it holds |
+| --- | --- | --- |
+| \`kind\` | string | What sort of token it is |
+| \`text\` | string | The characters, as written |
+| \`start\` | number | Where it begins in the source |
+
+\`\`\`ts
+export type Token = { kind: string; text: string; start: number }
+
+export function end(token: Token): number {
+  return token.start + token.text.length
+}
+\`\`\`
+
+\`\`\`mermaid
+flowchart LR
+  Source --> Lexer --> Parser --> Tree
+\`\`\`
+
+1. Read the source.
+2. Split it into tokens.
+3. Hand them to the parser.
+`
 
 async function prompt({ sessionId, prompt: blocks }) {
   cancelled.delete(sessionId)
@@ -149,6 +188,65 @@ async function prompt({ sessionId, prompt: blocks }) {
       outcome?.outcome === 'selected' ? `You chose ${outcome.optionId}.` : 'The request was cancelled.',
       40,
     )
+  } else if (command === '!question') {
+    // A form, which is how the newer ACP agents ask.
+    const answer = await ask('elicitation/create', {
+      sessionId,
+      mode: 'form',
+      message: 'Which spans should the parser keep?',
+      requestedSchema: {
+        type: 'object',
+        required: ['spans'],
+        properties: {
+          spans: {
+            type: 'string',
+            title: 'Which spans should the parser keep?',
+            oneOf: [
+              { const: 'all', title: 'Every token', description: 'The most exact, and the most memory.' },
+              { const: 'nodes', title: 'Tree nodes only', description: 'Enough for error messages.' },
+              { const: 'none', title: 'None', description: 'The smallest tree.' },
+            ],
+          },
+        },
+      },
+    })
+    await say(
+      sessionId,
+      answer?.action === 'accept' ? `You picked ${answer.content?.spans}.` : 'The question was skipped.',
+      40,
+    )
+  } else if (command === '!rich') {
+    // Sent whole: a diagram is drawn once its block has closed.
+    update(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: RICH_REPLY } })
+  } else if (command === '!plugin') {
+    // The name that OpenCode gives a tool of BuildDog's own server.
+    const toolCallId = `tool-${Date.now()}`
+    update(sessionId, {
+      sessionUpdate: 'tool_call',
+      toolCallId,
+      title: 'builddog_plugin_offer',
+      kind: 'other',
+      status: 'in_progress',
+      rawInput: { sourceId: 'local:acme-plugins', pluginId: 'span-tools' },
+    })
+    update(sessionId, {
+      sessionUpdate: 'tool_call_update',
+      toolCallId,
+      status: 'completed',
+      content: [{ type: 'content', content: { type: 'text', text: 'The card is in the chat.' } }],
+    })
+    await say(sessionId, 'This plugin can help with that.', 40)
+  } else if (command === '!working') {
+    await say(sessionId, 'The lexer splits on spaces. Next I will look at how the parser reads its tokens.', 10)
+    update(sessionId, {
+      sessionUpdate: 'tool_call',
+      toolCallId: `tool-${Date.now()}`,
+      title: 'Read src/parser.ts',
+      kind: 'read',
+      status: 'in_progress',
+      rawInput: { path: 'src/parser.ts' },
+    })
+    await untilCancelled(sessionId)
   } else {
     await say(sessionId, `Stand-in agent (no real model): you said "${text}". Turn ${++turns}.`, 40)
   }

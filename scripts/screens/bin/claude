@@ -1,0 +1,119 @@
+#!/usr/bin/env node
+// A stand-in for Claude Code, for the screens that only Claude Code has: a
+// side question about a chat (scripts/screens/screens/chat.mjs). It speaks the
+// part of the stream-json protocol that BuildDog drives the CLI over. It needs
+// no account and sends nothing anywhere: every reply is made up here.
+//
+// A message gets one short reply that quotes it, and a side question gets the
+// same answer every time. A one-shot call (`-p`, which writes chat titles)
+// fails, so a chat keeps the name of its first message.
+'use strict'
+const { randomUUID } = require('node:crypto')
+const { createInterface } = require('node:readline')
+
+const args = process.argv.slice(2)
+if (args.includes('--version') || args.includes('-v')) {
+  // Newer than any release, so no update is offered over the stand-in.
+  process.stdout.write('99.0.0 (Claude Code)\n')
+  process.exit(0)
+}
+const inputFormat = args[args.indexOf('--input-format') + 1]
+if (!args.includes('--input-format') || inputFormat !== 'stream-json') {
+  process.stderr.write('The stand-in for Claude Code only runs chats.\n')
+  process.exit(1)
+}
+
+const resumed = args.includes('--resume') ? args[args.indexOf('--resume') + 1] : undefined
+const sessionId = resumed ?? randomUUID()
+const send = (message) => process.stdout.write(`${JSON.stringify({ ...message, session_id: sessionId })}\n`)
+
+const controls = {
+  initialize: () => ({
+    commands: [],
+    agents: [],
+    output_style: 'default',
+    available_output_styles: ['default'],
+    models: [{ value: 'default', displayName: 'Default', description: 'The stand-in, which has no model' }],
+    account: {},
+    // What a current Claude Code confirms that it read from the request.
+    mcp_servers_applied: true,
+    settings_applied: true,
+    disallowed_tools_applied: true,
+    additional_directories_applied: true,
+  }),
+  side_question: () => ({
+    response:
+      'The lexer keeps the offset where each token starts, so an error can point at the right place in the source.',
+    synthetic: false,
+  }),
+}
+
+function reply(content) {
+  const said = typeof content === 'string' ? content : content.map((block) => block.text ?? '').join('\n')
+  const text = `Stand-in agent (no real model): you said "${said.trim()}".`
+  const usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
+  send({
+    type: 'system',
+    subtype: 'init',
+    uuid: randomUUID(),
+    apiKeySource: 'none',
+    claude_code_version: '99.0.0',
+    cwd: process.cwd(),
+    tools: [],
+    mcp_servers: [],
+    model: 'default',
+    permissionMode: 'default',
+    slash_commands: [],
+    output_style: 'default',
+    skills: [],
+    plugins: [],
+  })
+  send({
+    type: 'assistant',
+    uuid: randomUUID(),
+    parent_tool_use_id: null,
+    message: {
+      id: `msg_${randomUUID()}`,
+      type: 'message',
+      role: 'assistant',
+      model: 'default',
+      content: [{ type: 'text', text }],
+      stop_reason: 'end_turn',
+      stop_sequence: null,
+      usage,
+    },
+  })
+  send({
+    type: 'result',
+    subtype: 'success',
+    uuid: randomUUID(),
+    is_error: false,
+    duration_ms: 0,
+    duration_api_ms: 0,
+    num_turns: 1,
+    result: text,
+    stop_reason: 'end_turn',
+    total_cost_usd: 0,
+    usage,
+    modelUsage: {},
+    permission_denials: [],
+  })
+}
+
+createInterface({ input: process.stdin })
+  .on('line', (line) => {
+    let message
+    try {
+      message = JSON.parse(line)
+    } catch {
+      return
+    }
+    if (message.type === 'user') return reply(message.message.content)
+    if (message.type !== 'control_request') return
+    const answer = controls[message.request.subtype]
+    send({
+      type: 'control_response',
+      response: { subtype: 'success', request_id: message.request_id, response: answer ? answer() : {} },
+    })
+  })
+  .on('close', () => process.exit(0))

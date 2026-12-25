@@ -27,6 +27,13 @@ export function makeUi(app, page, world = null) {
 
     wait: (ms) => page.waitForTimeout(ms),
 
+    /** Where the run's throwaway profile and project are, for a screen that puts a file there. */
+    paths: () =>
+      app.evaluate(({ app: electron }) => ({
+        profile: electron.getPath('userData'),
+        project: process.env.BUILDDOG_TEST_OPEN_DIR,
+      })),
+
     /** Runs a command from the app's command registry, as its menu item or shortcut would. */
     async command(id) {
       await app.evaluate(({ BrowserWindow }, commandId) => {
