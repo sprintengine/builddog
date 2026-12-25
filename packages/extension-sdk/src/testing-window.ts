@@ -13,8 +13,6 @@ import type { ModuleChatRuntimeOption } from './conversation.js'
 
 // ── What a test reads ───────────────────────────────────────────────────────
 
-// ── What a test reads ───────────────────────────────────────────────────────
-
 /** Matches on any field given: `text` and `label` exactly, or by RegExp. */
 export type PanelQuery = {
   type?: string
