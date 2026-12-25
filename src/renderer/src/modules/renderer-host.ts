@@ -300,9 +300,8 @@ export type RegisteredNotificationActionProvider = NotificationActionProvider & 
 }
 
 // A command contributed by a module. Unlike shell CommandDefinitions, module
-// commands carry their handler callback directly — handlerPath indirection is
-// a shell-internal idiom. The registered command id is namespaced
-// `<moduleId>.<id>`, so user keybinding overrides persist by full id and
+// commands carry their handler callback directly. The registered command id is
+// namespaced `<moduleId>.<id>`, so user keybinding overrides persist by full id and
 // survive module disable/enable cycles (storage keeps them; consumers filter
 // by enablement instead).
 export type ModuleCommandDefinition = {

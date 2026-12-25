@@ -4549,11 +4549,11 @@ export default function WorkspaceManager() {
         void moduleCommand.run(moduleCommandContext)
         return true
       }
-      // Registry-backed panel-event commands: the registry names the event, so
+      // Registry-backed panel commands: the event goes by the command's id, so
       // the palette and a keybinding reach the same panel listener (a module's
       // ids and the chat view's model-picker toggle alike); module-contributed
       // ids were handled above.
-      if (getCommandDefinition(commandId)?.handlerPath.kind === 'panel-event') {
+      if (getCommandDefinition(commandId)?.handledBy === 'panel') {
         dispatchPanelCommand(commandId)
         return true
       }

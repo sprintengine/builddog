@@ -53,12 +53,6 @@ export type CommandAvailability =
   // not new enum members.
   | (string & {})
 
-type CommandHandlerPath =
-  | { kind: 'workspace-manager'; handler: string }
-  | { kind: 'panel-event'; eventId: string }
-  | { kind: 'app-menu'; command: string }
-  | { kind: 'context-bound'; owner: string; action: string }
-
 // The published context view a module availability predicate is evaluated
 // against. Deliberately tiny — extend only by demonstrated need; anything a
 // module knows about its own state it checks inside the predicate itself.
@@ -68,8 +62,8 @@ export type ModuleCommandContext = {
 }
 
 // The shape shared by every command the palette, keybindings pipeline, and
-// dispatcher consume. Shell commands attach a handlerPath descriptor on top of
-// this (CommandDefinition); module commands attach their handler callback
+// dispatcher consume. Shell commands may say who answers them on top of this
+// (CommandDefinition); module commands attach their handler callback
 // directly (RegisteredModuleCommand in modules/renderer-host.ts). Module
 // commands group under their module's own label, so `category` is open here
 // and narrowed to CommandCategory on CommandDefinition.
@@ -91,5 +85,11 @@ export type CommandContribution = {
 export type CommandDefinition = Omit<CommandContribution, 'scopes'> & {
   category: CommandCategory
   scopes: readonly ShellCommandScope[]
-  handlerPath: CommandHandlerPath
+  /**
+   * Who answers the command. Absent, the window does, in WorkspaceManager's
+   * `runCommand`. `panel`: the window passes it on, by its id, to the panel
+   * that listens for it. `composer`: a chat's composer resolves the key itself
+   * and the window runs nothing.
+   */
+  handledBy?: 'panel' | 'composer'
 }
