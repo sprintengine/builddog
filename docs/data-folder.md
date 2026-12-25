@@ -45,6 +45,11 @@ The driver is `node:sqlite`, built into Node from 22.13, so no build carries a
 native module for it. Queries run on worker threads: one writer and a small
 pool of readers, so a slow disk delays writes without holding up the server.
 
+Deleting chats makes the file smaller, though not at once: two minutes after a
+start or a deletion the server looks for free space inside it and, from 16 MB
+up, gives it back to the disk a few pages at a time between other writes,
+keeping about 4 MB for new records (`src/server/db/free-space.ts`).
+
 ## How it is kept safe
 
 - **WAL, always.** The database runs in write-ahead-logging mode with
