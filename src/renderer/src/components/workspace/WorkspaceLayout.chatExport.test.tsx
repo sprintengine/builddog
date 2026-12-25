@@ -197,6 +197,13 @@ async function setup() {
                     component: 'file-editor',
                     config: { filePath: '/Users/dev/acme-app/draft.md' },
                   },
+                  {
+                    type: 'tab',
+                    id: 'file-far',
+                    name: 'far.md',
+                    component: 'file-editor',
+                    config: { filePath: '/home/dev/app/far.md' },
+                  },
                 ],
               },
             ],
@@ -457,6 +464,30 @@ test('an open file pops out into the editor window, leaves the strip, and files 
   assert.equal(auxWindows[0]!.params.filePath, '/Users/dev/acme-app/notes.md')
   assert.equal(container.querySelector('[id="flexlayout-tabbutton-file-1"]'), null, 'its tab is gone')
   assert.equal(useWorkspaceStore.getState().openFilesInExternalWindow, true)
+})
+
+test('a file that an agent opened on the chat’s own machine never goes to the editor window', async () => {
+  const { dom, act, settle, container, openMenu, closeMenu, rows, auxWindows } = strip
+  const { registerServerDocument } = await import('../../utils/serverDocuments')
+  registerServerDocument('w1', '/home/dev/app/far.md', {
+    read: async () => ({ text: 'far', hash: 'h1' }),
+    write: async () => ({ ok: true, hash: 'h2' }),
+  })
+  const opened = auxWindows.length
+
+  const menu = await openMenu('file-far')
+  assert.ok(!rows(menu).includes('Pop out'), 'that window reads this computer’s disk')
+  await closeMenu()
+
+  const button = container.querySelector('[id="flexlayout-tabbutton-file-far"]')!
+  act(() => {
+    button.dispatchEvent(
+      new dom.window.MouseEvent('dragend', { bubbles: true, screenX: dom.window.outerWidth + 500, screenY: 10 }),
+    )
+  })
+  await settle()
+  assert.equal(auxWindows.length, opened, 'nor does dragging it out open it there')
+  assert.ok(Boolean(container.querySelector('[id="flexlayout-tabbutton-file-far"]')), 'and its tab stays')
 })
 
 test('a chat’s tab let go over another workspace window moves the chat there, and one let go inside stays', async () => {

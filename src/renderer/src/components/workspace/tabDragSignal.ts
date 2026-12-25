@@ -43,7 +43,8 @@ function fromHex(hex: string): string | null {
 function readTab(value: unknown): DraggedTab | null {
   if (!value || typeof value !== 'object') return null
   const tab = value as Record<string, unknown>
-  if (tab.kind === 'file' || tab.kind === 'chat') return { kind: tab.kind }
+  if (tab.kind === 'file') return tab.onServer === true ? { kind: 'file', onServer: true } : { kind: 'file' }
+  if (tab.kind === 'chat') return { kind: 'chat' }
   if (tab.kind === 'tool' && typeof tab.paneTabId === 'string' && typeof tab.poppedOut === 'boolean')
     return { kind: 'tool', paneTabId: tab.paneTabId, poppedOut: tab.poppedOut }
   return null

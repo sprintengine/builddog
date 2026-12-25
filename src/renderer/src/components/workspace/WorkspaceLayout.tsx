@@ -35,6 +35,7 @@ import { openExternalFileWindow } from '../auxWindows/openFileWindow'
 import { getRendererHost, selectModuleEnabled } from '../../modules'
 import { guardsExtensionEditorClose } from '../../modules/extension-editors'
 import { samePath } from '../../utils/paths'
+import { isServerDocument } from '../../utils/serverDocuments'
 import { EXTENSIONS_BROWSE_DEEPLINK, MODULES_SETTINGS_TAB } from '../settings/extensionsRoute'
 import { ModuleNotInstalledSurface, workspaceModuleAbsence } from './ModuleAbsenceSurfaces'
 import {
@@ -187,10 +188,13 @@ interface Props {
  * The editor window reads the file from disk, so unsaved edits are saved
  * first, as ⌘S saves them. A save that fails, or that the person turns down
  * because the file changed on disk, leaves the tab where it is.
+ *
+ * A file that is read from its chat's server stays here: that window would
+ * read and save this computer's file of the same path.
  */
 async function popOutFileTab(workspaceId: string, node: TabNode, askToOverwrite: AskToOverwrite): Promise<void> {
   const filePath = (node.getConfig() as { filePath?: string } | undefined)?.filePath
-  if (!filePath) return
+  if (!filePath || isServerDocument(workspaceId, filePath)) return
   const file = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.editorState.openFiles.find(
     (candidate) => candidate.path === filePath,
   )
@@ -1432,6 +1436,7 @@ function WorkspaceLayoutBody({
           node.getComponent() === 'file-editor' &&
           node.isEnableClose() &&
           Boolean((node.getConfig() as { filePath?: string } | undefined)?.filePath) &&
+          !isServerDocument(workspaceId, (node.getConfig() as { filePath?: string }).filePath) &&
           canPopOutPane(),
         canMoveToNewWindow:
           offerMoveToNewWindow && onMoveToWindow !== undefined && (tabAgentId !== null || remoteChatId !== null),
@@ -1463,7 +1468,9 @@ function WorkspaceLayoutBody({
       const tab: DraggedTab | null =
         component === 'file-editor'
           ? node.isEnableClose()
-            ? { kind: 'file' }
+            ? isServerDocument(workspaceId, (node.getConfig() as { filePath?: string } | undefined)?.filePath)
+              ? { kind: 'file', onServer: true }
+              : { kind: 'file' }
             : null
           : paneTab
             ? canPopOutPane()

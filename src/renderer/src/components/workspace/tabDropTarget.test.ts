@@ -25,6 +25,14 @@ test('an open file opens in the editor window wherever it is let go', () => {
   }
 })
 
+test('a file that is read from its chat’s server stays wherever it is let go, and no window takes it', () => {
+  const onServer: DraggedTab = { kind: 'file', onServer: true }
+  for (const target of [desktop, editor, otherWindow, ownPopOut, other]) {
+    assert.deepEqual(tabDropAction(onServer, target, context), { type: 'none' })
+  }
+  assert.equal(windowTakesTab(onServer, editor, context), false)
+})
+
 test('a tool joins a pop-out of its own chat, pops out over the desktop, and stays anywhere else', () => {
   assert.deepEqual(tabDropAction(tool, ownPopOut, context), {
     type: 'join-pop-out',
