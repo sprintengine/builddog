@@ -16148,6 +16148,8 @@ export const en = {
         thisEmbedWasRevokedOr: 'This shared chat was turned off or has expired.',
         thisBrowsersPairingWasRemoved: 'This browser’s pairing was removed or has expired. Pair it again.',
         previewsOpenInABrowser: 'You can only open previews in a browser on the machine BuildDog runs on.',
+        publicOriginOffByPolicy: (organization: string) =>
+          `${organization} has turned off remote control on this machine, so browsers on other computers can’t use it. Start BuildDog without --public-origin.`,
       },
       // src/server/web/web-listener.ts
       webListener: {
@@ -16159,6 +16161,8 @@ export const en = {
         thisServerWasBuiltWithout2: 'This server was built without the pairing page (npm run build:web).',
         buildDogIsClosing: 'BuildDog is closing.',
         thisEmbedWasRevoked: 'This shared chat was turned off.',
+        pairingOffByPolicy: (organization: string) =>
+          `${organization} has turned off remote control for this BuildDog, so you can only pair a browser on the computer it runs on.`,
       },
       // src/server/web/web-pair-requests.ts
       webPairRequests: {

@@ -181,6 +181,14 @@ BuildDog says why in its list of extensions.
 | `limits.spellcheck.enabled`            | true or false | true                         | Whether the windows, and the pages in the browser pane, check spelling as people type.                                                                                                                                         |
 | `limits.spellcheck.dictionaryUrl`      | https link    | Electron's dictionary server | An internal copy of the spelling dictionaries to download them from.                                                                                                                                                           |
 
+A BuildDog server that you start with `studio-server serve --web` follows
+`limits.remoteControl.enabled` too. When the key is false, the server does not
+start with `--public-origin` or `--tailscale-serve`, and it does not pair a
+browser on another computer. It forgets the browsers that were paired from one.
+A browser on the machine itself keeps working. If someone puts a proxy of their
+own in front of the server, BuildDog can only tell that a browser is elsewhere
+when the proxy sends the usual forwarding headers.
+
 On Windows and Linux, the spellchecker downloads its dictionaries from a
 Google server the first time that it needs them. On macOS it uses the system's
 own spellchecker and downloads nothing.
