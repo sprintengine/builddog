@@ -43,7 +43,6 @@ function harness(overrides = {}) {
     },
     theme: () => ({ colorScheme: "dark", tokens: { "--bg-surface": "#111" } }),
     locale: "en-GB",
-    onReady: () => undefined,
     onFailed: (message) => done.failed.push(message),
     onLeft: () => {
       done.left += 1;
@@ -122,11 +121,11 @@ test("the navigation is the phone's list: set and selected by the frame, pressed
   assert.equal(byId[11].error.code, "invalid_params");
   posted.length = 0;
   // Pressed before the frame is ready: held, and sent after its hello.
-  host.select("a");
-  host.create();
+  host.press("nav.select", { id: "a" });
+  host.press("nav.create", {});
   assert.deepEqual(posted, []);
   send({ kind: "evt", event: "ready", payload: {} });
-  host.menu("a", "delete");
+  host.press("nav.menu", { id: "a", action: "delete" });
   assert.equal(posted[0].event, "hello");
   assert.deepEqual(posted.slice(1), [
     { se: 1, kind: "evt", event: "nav.select", payload: { id: "a" } },

@@ -5,10 +5,11 @@ import type { SharedPlaces } from "../../../../packages/studio-protocol/src/publ
 import type { MobileSession } from "../../api/types";
 import type { PhoneDoor } from "./doorLogic";
 import { useDoorSource } from "./DoorSourceContext";
-import { doorEntriesOf, doorOriginKey, doorOriginsOf, type DoorEntry, type DoorOrigin } from "./machineDoors";
+import { doorEntriesOf, doorOriginKey, doorOriginsOf, type DoorEntry } from "./machineDoors";
+import { useSameOrigins, type SessionOrigin } from "./useSameOrigins";
 
 /** One door, as Settings lists it, with every origin that has it. */
-export type DesktopDoor = DoorEntry<DoorOrigin & { session: MobileSession }>;
+export type DesktopDoor = DoorEntry<SessionOrigin>;
 
 /**
  * The phone's list of doors (`doorEntriesOf`), read from every paired desktop
@@ -22,15 +23,7 @@ export type DesktopDoor = DoorEntry<DoorOrigin & { session: MobileSession }>;
 export function useDesktopDoors(sessions: MobileSession[], shared: SharedPlaces | null): DesktopDoor[] {
   const source = useDoorSource();
   const all = useMemo(() => doorOriginsOf(sessions, shared), [sessions, shared]);
-  // The same places from one session read to the next: a status or a
-  // last-seen stamp moving is no reason to ask them again.
-  const reach = all
-    .map(({ session, machine }) =>
-      [session.deviceId, session.baseUrl, session.deviceToken, machine?.environmentId ?? "", machine?.name ?? ""].join("\u0000"),
-    )
-    .join("\n");
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const origins = useMemo(() => all, [reach]);
+  const origins = useSameOrigins(all);
   const [doors, setDoors] = useState<Record<string, PhoneDoor[]>>({});
 
   useFocusEffect(

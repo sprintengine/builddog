@@ -12,11 +12,11 @@ import { copy } from "../../../../src/shared/copy";
 import { desktopStudio, studioFailure } from "../../api/desktopStudio";
 import { openSurfacePanel, servesSurfacePanels, watchPanelDesktop, type PressedChat } from "../../api/surfacePanels";
 import { createTailnetWorkspacesApi } from "../../api/tailnetWorkspaces";
-import type { MobileSession } from "../../api/types";
 import { useChats } from "../conversations/ChatsContext";
 import type { CliRuntime } from "../conversations/launchLogic";
 import { askToOpenLink } from "../panels/askToOpenLink";
-import { doorOriginKey, doorOriginName, doorTargetOf, type DoorOrigin } from "./machineDoors";
+import { doorOriginKey, doorOriginName, doorTargetOf } from "./machineDoors";
+import { NO_ORIGINS, useSameOrigins, type SessionOrigin } from "./useSameOrigins";
 
 // One surface door, merged from every server that has it
 // (docs/decisions/0002-one-door-for-each-extension.md). The phone opens one
@@ -30,9 +30,6 @@ import { doorOriginKey, doorOriginName, doorTargetOf, type DoorOrigin } from "./
 // server's own session. Only a session over a desktop's own server can open a
 // chat on the phone, since a chat on one of the desktop's machines is not
 // among the desktop's chats.
-
-/** An origin of a door, with the pairing that reaches it. */
-export type MergedDoorOrigin = DoorOrigin & { session: MobileSession };
 
 export type MergedDoor = {
   /** The merged session; null while the door is not a surface door, or before it opens. */
@@ -51,12 +48,10 @@ export type MergedDoor = {
   locale: string;
 };
 
-const NO_ORIGINS: readonly MergedDoorOrigin[] = [];
-
 /** What the phone holds for one merged session: each server's own session, and the servers being opened. */
 type Held = {
   merged: MergedDoorSession;
-  sessions: Map<string, { origin: MergedDoorOrigin; session: SurfacePanelSession }>;
+  sessions: Map<string, { origin: SessionOrigin; session: SurfacePanelSession }>;
   opening: Set<string>;
 };
 
@@ -69,7 +64,7 @@ export function useMergedDoorSession({
   onOpenChat,
 }: {
   /** Every origin that has the door, in the phone's order; null when the door is not a surface door. */
-  origins: readonly MergedDoorOrigin[] | null;
+  origins: readonly SessionOrigin[] | null;
   /** What the lead origin's listing declares about merging the door. */
   merge: ExtensionDoorMerge | null;
   extensionId: string;
@@ -90,14 +85,7 @@ export function useMergedDoorSession({
   latest.current = { onOpenChat, extensionName };
   const opensChats = onOpenChat !== undefined;
 
-  // The same servers from one read to the next: a status or a last-seen stamp moving is no reason to open them again.
-  const reach = (origins ?? NO_ORIGINS)
-    .map((origin) =>
-      [doorOriginKey(origin), origin.session.baseUrl, origin.session.deviceToken, doorOriginName(origin)].join("\u0000"),
-    )
-    .join("\n");
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const wanted = useMemo(() => origins ?? NO_ORIGINS, [reach]);
+  const wanted = useSameOrigins(origins ?? NO_ORIGINS);
   const wantedRef = useRef(wanted);
   wantedRef.current = wanted;
   const mergeText = JSON.stringify(merge ?? null);
