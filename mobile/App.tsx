@@ -17,6 +17,7 @@ import { wakeDesktopStudios } from "./src/api/desktopStudio";
 import { ToastProvider } from "./src/components/Toast";
 import { watchReturnFromBackground } from "./src/components/appForeground";
 import { AppUpdateProvider } from "./src/features/updates/useAppUpdate";
+import { savedChatList } from "./src/storage/savedChatList";
 import { startSentPhotoCopies } from "./src/storage/sentPhotoCopies";
 import { OpeningScreen } from "./src/components/OpeningScreen";
 import { RichRendererHost } from "./src/components/document/rich/RichRendererHost";
@@ -245,7 +246,7 @@ function AppShell() {
       >
         {/* Every paired tailnet desktop, not just the active one: the chat
             list is one flat list across machines. */}
-        <ChatsProvider activeDeviceId={activeDeviceId} notesStore={notesStore} sessions={sessions}>
+        <ChatsProvider activeDeviceId={activeDeviceId} notesStore={notesStore} savedChats={savedChatList} sessions={sessions}>
           <NoticesProvider store={notesStore}>
             {pairingsRead ? <RootNavigator /> : <OpeningScreen />}
           </NoticesProvider>
