@@ -73,6 +73,7 @@ import { useEnvironments } from '../../hooks/useEnvironments'
 import { chatTransferMachines, moveChatToMachine, type ChatTransferMachine } from './otherMachines/chatTransfers'
 import { useEnvironmentChatRows } from './otherMachines/useEnvironmentChatRows'
 import { drawnEnvironmentRows, localChatRows, restsOffRail } from './sidebar/localChatRows'
+import { listedAgentsByChat } from './sidebar/restingChats'
 import { WINDOW_STUDIO_TARGET } from '../../studio/environmentChats'
 import {
   openSpecOfConversation,
@@ -1147,6 +1148,13 @@ function WorkspaceSidebar({
   const listedRows = useEnvironmentChatRows(moduleOverrides)
   // The chats this computer has settled, for the one in front, which keeps its row until it is left (`isShelved`).
   const settledRows = useEnvironmentChatRows(moduleOverrides, true)
+  // What this computer's list says of its own chats' agents, which a row draws where no session is left to say it.
+  const listedAgentsRef = useRef<ReadonlyMap<string, readonly ConversationSessionSummary[]> | null>(null)
+  const listedAgents = useMemo(() => {
+    const byChat = listedAgentsByChat(listedRows, listedAgentsRef.current)
+    listedAgentsRef.current = byChat
+    return byChat
+  }, [listedRows])
   const environmentRows = useMemo(
     () => listedRows.filter((conversation) => conversation.route !== WINDOW_STUDIO_ROUTE),
     [listedRows],
@@ -2682,6 +2690,7 @@ function WorkspaceSidebar({
         liveSessions={sessionsByWorkspaceId.get(workspace.id) ?? NO_SESSIONS}
         peekSessions={peekSessionsByWorkspaceId.get(workspace.id) ?? NO_SESSIONS}
         conversationSessions={conversationsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATIONS}
+        listedAgents={listedAgents.get(workspace.id) ?? NO_CONVERSATIONS}
         gitSummaries={rowGitSummaries.get(workspace.id) ?? NO_GIT_SUMMARIES}
         rowConversationPullRequests={conversationPullRequests[workspace.id]}
         chatLinePullRequestsByAgent={conversationLinePullRequests[workspace.id]}
