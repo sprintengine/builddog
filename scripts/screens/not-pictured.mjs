@@ -7,4 +7,6 @@ export const NOT_PICTURED = {
   'component:SettingsPage': 'The page around the sections: every Settings screen shows it.',
   'component:ToastHost': 'Toasts come when they like, so the walk dismisses them before each picture.',
   'component:FolderBrowserDialog': 'Only the web client draws it, and the walk drives the desktop app.',
+  'component:BrowseStorefront':
+    'Its dialog opens for a skills plugin in the signed index, and the index that we publish lists agent CLIs only.',
 }

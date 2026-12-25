@@ -5,11 +5,13 @@
 
 const STEP_MS = 10_000
 
-export function makeUi(app, page) {
+export function makeUi(app, page, world = null) {
   page.setDefaultTimeout(STEP_MS)
   const ui = {
     app,
     page,
+    /** The throwaway world the app runs in (profile.mjs): its `home`, `project` and `profile` folders. */
+    world,
     /** The chats that `seed` made, by key, holding the text of each one's row in the sidebar. */
     chats: {},
 
@@ -61,6 +63,17 @@ export function makeUi(app, page) {
     async dismiss() {
       for (let i = 0; i < 3; i += 1) await page.keyboard.press('Escape')
       await page.waitForTimeout(150)
+    },
+
+    /** Runs a step that asks for a folder, with `folder` as the one that the person picks. */
+    async pickingFolder(folder, step) {
+      const answer = (path) => app.evaluate((_electron, value) => (process.env.BUILDDOG_TEST_OPEN_DIR = value), path)
+      await answer(folder)
+      try {
+        await step()
+      } finally {
+        await answer(world.project)
+      }
     },
 
     async home() {

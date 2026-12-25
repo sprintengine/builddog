@@ -87,6 +87,61 @@ function makeProject(dir) {
   write(join(dir, 'NOTES.md'), "- Keep every token's source span.\n- Nothing may be dropped.\n")
 }
 
+// A repository of plugins and skills on a git host that is a folder here: the
+// home's .gitconfig reads PLUGIN_HOST from it, so adding the repository to the
+// catalogue needs no network. Its one commit has a fixed date, so its id is the
+// same in every run.
+const PLUGIN_HOST = 'https://git.example.com/'
+const PLUGIN_DATE = '2026-01-05T09:00:00+0000'
+export const PLUGIN_REPOSITORY = 'https://git.example.com/acme/team-plugins'
+
+function makePluginRepository(dir) {
+  const about = 'Writes the changelog and checks a release before it goes out.'
+  const skill = (name, description, body) => `---\nname: ${name}\ndescription: ${description}\n---\n\n${body}\n`
+  const files = {
+    '.claude-plugin/marketplace.json': JSON.stringify({
+      name: 'team-plugins',
+      owner: { name: 'acme' },
+      plugins: [{ name: 'release-kit', source: './plugins/release-kit', description: about }],
+    }),
+    'plugins/release-kit/.claude-plugin/plugin.json': JSON.stringify({
+      name: 'release-kit',
+      version: '1.2.0',
+      description: about,
+      author: { name: 'acme' },
+    }),
+    'plugins/release-kit/.mcp.json': JSON.stringify({
+      mcpServers: { 'release-notes': { command: 'npx', args: ['release-notes-server'] } },
+    }),
+    'plugins/release-kit/skills/changelog/SKILL.md': skill(
+      'changelog',
+      'Write the changelog for a release from its commits.',
+      '# Changelog\n\n1. List the commits since the last tag.\n2. Group them by what changes for a person.\n3. Leave out what nobody would notice.',
+    ),
+    'plugins/release-kit/skills/release-check/SKILL.md': skill(
+      'release-check',
+      'Check that a release is ready to go out.',
+      '# Release check\n\nRun the tests, then read the changelog once more.',
+    ),
+  }
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true })
+    write(join(dir, path), text)
+  }
+  const run = (...args) =>
+    execFileSync('git', args, {
+      cwd: dir,
+      stdio: 'ignore',
+      env: { ...process.env, ...GIT_IDENTITY, GIT_AUTHOR_DATE: PLUGIN_DATE, GIT_COMMITTER_DATE: PLUGIN_DATE },
+    })
+  run('init', '-q', '-b', 'main')
+  // The app reads a repository without its files' contents first, as a git host lets it.
+  run('config', 'uploadpack.allowFilter', 'true')
+  run('config', 'uploadpack.allowAnySHA1InWant', 'true')
+  run('add', '.')
+  run('commit', '-qm', 'Add the release kit')
+}
+
 // The shell that the app asks for a person's PATH, and starts terminals in.
 // It runs the system's zsh, or bash where there is no zsh (a hosted Linux
 // runner), without any startup files, so the answer is the PATH that this run
@@ -101,9 +156,19 @@ exec ${real} ${bare} "$@"
 `
 }
 
+// An SSH machine that another of the person's machines shares, as this one
+// last heard of it. It is a port of this computer that nothing answers on, so
+// opening it fails at once, and nothing leaves the computer.
+function learnedPlaces() {
+  const at = Date.now() - 86_400_000
+  const place = { id: 'place-build-box', name: 'build-box', addedAt: at, kind: 'ssh', ssh: 'dev@127.0.0.1:1' }
+  const lists = [{ addedBy: 'place-mac-mini', at, places: [place] }]
+  return { version: 1, own: null, learned: { lists, records: [] }, written: [] }
+}
+
 /**
- * Makes everything under `work`: `profile` (the app's data), `home`, `bin`
- * and `projects/parser-kit`. Returns the paths and the environment to launch
+ * Makes everything under `work`: `profile` (the app's data), `home`, `bin`,
+ * `git-host` and `projects/parser-kit`. Returns the paths and the environment to launch
  * with.
  */
 export function prepareWorld(root, work, { firstRun = false } = {}) {
@@ -114,7 +179,14 @@ export function prepareWorld(root, work, { firstRun = false } = {}) {
   const project = join(projects, PROJECT_NAME)
   for (const dir of [profile, home, bin, project]) mkdirSync(dir, { recursive: true })
 
-  write(join(home, '.gitconfig'), '[user]\n\tname = Dev\n\temail = dev@example.com\n[init]\n\tdefaultBranch = main\n')
+  const gitHost = join(work, 'git-host')
+  write(
+    join(home, '.gitconfig'),
+    '[user]\n\tname = Dev\n\temail = dev@example.com\n[init]\n\tdefaultBranch = main\n' +
+      `[url "file://${gitHost}/"]\n\tinsteadOf = ${PLUGIN_HOST}\n[protocol "file"]\n\tallow = always\n`,
+  )
+  const plugins = join(gitHost, 'acme', 'team-plugins.git')
+  if (!existsSync(plugins)) makePluginRepository(plugins)
   if (!existsSync(join(project, '.git'))) makeProject(project)
 
   const links = {
@@ -142,6 +214,8 @@ export function prepareWorld(root, work, { firstRun = false } = {}) {
     const backup = { version, writtenAt: new Date().toISOString(), data: { settings: JSON.stringify(envelope) } }
     write(join(profile, 'workspace-backup.json'), JSON.stringify(backup))
   }
+
+  if (!firstRun) write(join(profile, 'shared-places.json'), JSON.stringify(learnedPlaces()))
 
   write(join(profile, 'window-material.json'), JSON.stringify({ material: 'solid' }))
 
