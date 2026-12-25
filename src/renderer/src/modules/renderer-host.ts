@@ -19,10 +19,9 @@ import type { ModuleOpenChatInput, ModuleOpenChatResult } from '../../../shared/
 import { getWorkspaceChatOpener } from './chat-opener'
 import { copy as appCopy } from '../../../shared/copy'
 
-// Renderer-side host kernel. Mirrors the main-process MainHost: capability
-// modules register their contributions (panels for now) into shared registries
-// instead of the hardcoded factory switch + lazy-import block in
-// WorkspaceLayout.tsx. Enablement is computed reactively from settings so a
+// Renderer-side host kernel. Mirrors the main-process MainHost: modules
+// register their contributions into shared registries, and the window's chrome
+// reads them from there. Enablement is computed reactively from settings so a
 // feature can be toggled without a reload.
 //
 // See docs/extension-authors/drop-in-extensions.md.
@@ -701,6 +700,8 @@ export type RendererHost = {
   openExternal(url: string): Promise<ModuleOpenExternalResult>
 }
 
+type ModuleEnabled = (moduleId: string) => boolean
+
 // The kernel owns the registries and is consumed by the factory/rail. Modules
 // register through a scoped `hostFor(moduleId)` (mirroring the main-process
 // MainKernel) so each panel records its owning module — that's what lets the
@@ -716,12 +717,12 @@ export type RendererKernel = {
   /** The capability module that registered the panel, for enablement gating. */
   getPanelModule(componentId: string): string | undefined
   getWorkspaceType(id: string): RegisteredWorkspaceTypeDefinition | undefined
-  getWorkspaceTypes(moduleEnabled?: (moduleId: string) => boolean): RegisteredWorkspaceTypeDefinition[]
+  getWorkspaceTypes(moduleEnabled?: ModuleEnabled): RegisteredWorkspaceTypeDefinition[]
   getWorkspaceTypeModule(id: string): string | undefined
   getFileActions(): RegisteredFileAction[]
-  getNotificationActionProviders(moduleEnabled?: (moduleId: string) => boolean): RegisteredNotificationActionProvider[]
+  getNotificationActionProviders(moduleEnabled?: ModuleEnabled): RegisteredNotificationActionProvider[]
   getModuleCommand(commandId: string): RegisteredModuleCommand | undefined
-  getModuleCommands(moduleEnabled?: (moduleId: string) => boolean): RegisteredModuleCommand[]
+  getModuleCommands(moduleEnabled?: ModuleEnabled): RegisteredModuleCommand[]
   /**
    * The one merge point for the command pipeline: the static shell registry
    * followed by enabled module commands. The palette, the keyboard dispatcher,
@@ -730,26 +731,26 @@ export type RendererKernel = {
    * Shell commands come first, so on a duplicate binding at equal scope
    * specificity the dispatcher keeps firing the built-in.
    */
-  getCommandContributions(moduleEnabled?: (moduleId: string) => boolean): CommandContribution[]
+  getCommandContributions(moduleEnabled?: ModuleEnabled): CommandContribution[]
   /**
    * Contributed Settings sections for enabled modules, in stable order
    * (order hint, then id) regardless of registration order, so the rail reads
    * the same across reloads. The overlay renders these after built-in tabs.
    */
-  getSettingsSections(moduleEnabled?: (moduleId: string) => boolean): RegisteredSettingsSection[]
+  getSettingsSections(moduleEnabled?: ModuleEnabled): RegisteredSettingsSection[]
   /**
    * Door / nav-entry waiting-count contributions for enabled modules, in
    * registration order. The badge hook reads these instead of a module's run
    * index.
    */
-  getDoorBadges(moduleEnabled?: (moduleId: string) => boolean): RegisteredDoorBadge[]
+  getDoorBadges(moduleEnabled?: ModuleEnabled): RegisteredDoorBadge[]
   /**
    * Contributed top-bar controls for enabled modules, sorted by `order` then
    * id so the bar reads the same across reloads. BandActions renders
    * these in the bar's module slot, so a module toggle adds/removes a control
    * without a reload.
    */
-  getTopBarItems(moduleEnabled?: (moduleId: string) => boolean): RegisteredTopBarItem[]
+  getTopBarItems(moduleEnabled?: ModuleEnabled): RegisteredTopBarItem[]
   /**
    * The full-page surface registered under `id`, with its owning module — so
    * WorkspaceManager can gate the mount on that module's enablement. Undefined
@@ -761,7 +762,7 @@ export type RendererKernel = {
    * (id) regardless of registration order. The mount resolves a single surface
    * by id; this listing exists for parity with the other registries.
    */
-  getGlobalSurfaces(moduleEnabled?: (moduleId: string) => boolean): RegisteredGlobalSurface[]
+  getGlobalSurfaces(moduleEnabled?: ModuleEnabled): RegisteredGlobalSurface[]
   /**
    * The modal surface registered under `id`, with its owning module — so the
    * modal mount can gate on that module's enablement. Undefined when no
@@ -772,7 +773,7 @@ export type RendererKernel = {
    * Contributed modal surfaces for enabled modules, sorted by `order` then id
    * so the settings-cluster trigger glyphs read the same across reloads.
    */
-  getModalSurfaces(moduleEnabled?: (moduleId: string) => boolean): RegisteredModalSurface[]
+  getModalSurfaces(moduleEnabled?: ModuleEnabled): RegisteredModalSurface[]
   /**
    * The pane rows contributed by modal surfaces that declare a `launcher`, in
    * the same stable order as `getModalSurfaces`. The workspace pane composes
@@ -780,7 +781,7 @@ export type RendererKernel = {
    * lands in the "+" menu and the empty-state launcher without the shell
    * knowing what it is.
    */
-  getModalSurfaceLaunchers(moduleEnabled?: (moduleId: string) => boolean): RegisteredModalSurfaceLauncher[]
+  getModalSurfaceLaunchers(moduleEnabled?: ModuleEnabled): RegisteredModalSurfaceLauncher[]
   /**
    * Enablement source for host methods that must gate on a module's live
    * enablement without a caller-supplied predicate (`focusTab`, `toast` and the openers).
@@ -895,6 +896,26 @@ function normalizeSurfaceViews(
   })
 }
 
+// One registry's entries of the enabled modules (all of them without a
+// predicate), by `order` when the entries carry one, then by id, so a listing
+// reads the same across reloads whatever order the modules registered in.
+function listed<T extends { id: string; moduleId: string; order?: number }>(
+  registry: ReadonlyMap<string, T>,
+  moduleEnabled: ModuleEnabled | undefined,
+  unordered = 0,
+): T[] {
+  return enabledOf(registry, moduleEnabled).sort(
+    (a, b) => (a.order ?? unordered) - (b.order ?? unordered) || a.id.localeCompare(b.id),
+  )
+}
+
+function enabledOf<T extends { moduleId: string }>(
+  registry: ReadonlyMap<string, T>,
+  moduleEnabled: ModuleEnabled | undefined,
+): T[] {
+  return [...registry.values()].filter((entry) => !moduleEnabled || moduleEnabled(entry.moduleId))
+}
+
 export function createRendererHost(): RendererKernel {
   const panels = new Map<string, WorkspacePanelComponent>()
   const panelModules = new Map<string, string>()
@@ -916,19 +937,6 @@ export function createRendererHost(): RendererKernel {
   let activeWorkspaceSource: (() => string | null) | null = null
   const moduleIsDisabled = (moduleId: string): boolean =>
     moduleEnabledResolver !== null && !moduleEnabledResolver(moduleId)
-  const enabledModuleCommands = (moduleEnabled?: (moduleId: string) => boolean): RegisteredModuleCommand[] =>
-    [...moduleCommands.values()]
-      .filter((command) => !moduleEnabled || moduleEnabled(command.moduleId))
-      .sort((a, b) => a.id.localeCompare(b.id))
-  const enabledModalSurfaces = (moduleEnabled?: (moduleId: string) => boolean): RegisteredModalSurface[] =>
-    [...modalSurfaces.values()]
-      .filter((surface) => !moduleEnabled || moduleEnabled(surface.moduleId))
-      .sort((a, b) => {
-        // `order` is optional now that nothing lists these (see the type); an
-        // omitted one sorts as 0, so a declared order still leads.
-        const order = (a.order ?? 0) - (b.order ?? 0)
-        return order === 0 ? a.id.localeCompare(b.id) : order
-      })
   return {
     hostFor(moduleId, manifest) {
       const moduleName = manifest?.displayName?.trim() || moduleId
@@ -1288,82 +1296,58 @@ export function createRendererHost(): RendererKernel {
       return workspaceTypes.get(id)
     },
     getWorkspaceTypes(moduleEnabled) {
-      // The module list registers eagerly at boot and these definitions are
-      // stored by reference, so lookups are stable. Components that derive
-      // arrays from this registry should still memoize those arrays before
-      // returning them from Zustand selectors.
-      return [...workspaceTypes.values()]
-        .filter((definition) => !moduleEnabled || moduleEnabled(definition.moduleId))
-        .sort((a, b) => {
-          const order = (a.pickerOrder ?? 100) - (b.pickerOrder ?? 100)
-          return order === 0 ? a.id.localeCompare(b.id) : order
-        })
+      // The definitions are stored by reference, so lookups are stable.
+      // Components that derive arrays from this registry should still memoize
+      // those arrays before returning them from Zustand selectors.
+      return enabledOf(workspaceTypes, moduleEnabled).sort(
+        (a, b) => (a.pickerOrder ?? 100) - (b.pickerOrder ?? 100) || a.id.localeCompare(b.id),
+      )
     },
     getWorkspaceTypeModule(id) {
       return workspaceTypes.get(id)?.moduleId
     },
     getFileActions() {
-      return [...fileActions.values()].sort((a, b) => {
-        const order = (a.order ?? 100) - (b.order ?? 100)
-        return order === 0 ? a.label.localeCompare(b.label) : order
-      })
+      return [...fileActions.values()].sort(
+        (a, b) => (a.order ?? 100) - (b.order ?? 100) || a.label.localeCompare(b.label),
+      )
     },
     getNotificationActionProviders(moduleEnabled) {
-      return [...notificationActionProviders.values()]
-        .filter((provider) => !moduleEnabled || moduleEnabled(provider.moduleId))
-        .sort((a, b) => a.source.localeCompare(b.source))
+      return enabledOf(notificationActionProviders, moduleEnabled).sort((a, b) => a.source.localeCompare(b.source))
     },
     getModuleCommand(commandId) {
       return moduleCommands.get(commandId)
     },
     getModuleCommands(moduleEnabled) {
-      return enabledModuleCommands(moduleEnabled)
+      return listed(moduleCommands, moduleEnabled)
     },
     getCommandContributions(moduleEnabled) {
-      return [...COMMAND_REGISTRY, ...enabledModuleCommands(moduleEnabled)]
+      return [...COMMAND_REGISTRY, ...listed(moduleCommands, moduleEnabled)]
     },
     getSettingsSections(moduleEnabled) {
-      return [...settingsSections.values()]
-        .filter((section) => !moduleEnabled || moduleEnabled(section.moduleId))
-        .sort((a, b) => {
-          const order = (a.order ?? 100) - (b.order ?? 100)
-          return order === 0 ? a.id.localeCompare(b.id) : order
-        })
+      return listed(settingsSections, moduleEnabled, 100)
     },
     getDoorBadges(moduleEnabled) {
-      return [...doorBadges.values()].filter((badge) => !moduleEnabled || moduleEnabled(badge.moduleId))
+      return enabledOf(doorBadges, moduleEnabled)
     },
     getTopBarItems(moduleEnabled) {
-      return [...topBarItems.values()]
-        .filter((item) => !moduleEnabled || moduleEnabled(item.moduleId))
-        .sort((a, b) => {
-          // `order` is optional now that nothing lists these (see the type); an
-          // omitted one sorts as 0, so a declared order still leads.
-          const order = (a.order ?? 0) - (b.order ?? 0)
-          return order === 0 ? a.id.localeCompare(b.id) : order
-        })
+      return listed(topBarItems, moduleEnabled)
     },
     getGlobalSurface(id) {
       return globalSurfaces.get(id)
     },
     getGlobalSurfaces(moduleEnabled) {
-      return [...globalSurfaces.values()]
-        .filter((surface) => !moduleEnabled || moduleEnabled(surface.moduleId))
-        .sort((a, b) => a.id.localeCompare(b.id))
+      return listed(globalSurfaces, moduleEnabled)
     },
     getModalSurface(id) {
       return modalSurfaces.get(id)
     },
     getModalSurfaces(moduleEnabled) {
-      return enabledModalSurfaces(moduleEnabled)
+      return listed(modalSurfaces, moduleEnabled)
     },
     getModalSurfaceLaunchers(moduleEnabled) {
-      const launchers: RegisteredModalSurfaceLauncher[] = []
-      for (const surface of enabledModalSurfaces(moduleEnabled)) {
-        if (!surface.launcher) continue
-        launchers.push({ ...surface.launcher, surfaceId: surface.id, moduleId: surface.moduleId })
-      }
-      return launchers
+      return listed(modalSurfaces, moduleEnabled).flatMap(({ launcher, id, moduleId }) =>
+        launcher ? [{ ...launcher, surfaceId: id, moduleId }] : [],
+      )
     },
     forgetModule(moduleId) {
       for (const [id, owner] of [...panelModules]) {
@@ -1388,7 +1372,7 @@ export function createRendererHost(): RendererKernel {
       moduleEnabledResolver = resolver
     },
     isModuleEnabled(moduleId) {
-      return moduleEnabledResolver ? moduleEnabledResolver(moduleId) : true
+      return !moduleIsDisabled(moduleId)
     },
     setModuleMethodCaller(caller) {
       moduleMethodCaller = caller

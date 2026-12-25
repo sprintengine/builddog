@@ -352,8 +352,6 @@ export function refreshThirdPartyRendererModules(): Promise<void> {
 
 async function loadRendererModuleBatch(refresh: boolean): Promise<void> {
   try {
-    // Older preload bundles may not carry the bridge yet; treat that as "no
-    // third-party renderer entries" rather than failing the boot.
     if (!windowHasStudio()) return
     const [served, drawsFrames, drawsEditors] = await Promise.all([
       extensionsApi.listExtensionContributions(),
