@@ -18842,6 +18842,7 @@ export const en = {
             moreActions: 'More actions',
             checkForUpdates: 'Check for updates',
             openOnGitHub: 'Open on GitHub',
+            openInBrowser: 'Open in browser',
             removeSource: 'Remove source',
             updateAvailable: 'An update is available. Sync to get it.',
             upToDate: 'This source is up to date.',
@@ -18940,6 +18941,7 @@ export const en = {
             hooksRunOnYourMachine:
               'This plugin has hooks, which are commands that run while the agent works. Nobody has checked them, so they won’t be installed.',
             openOnGitHub: 'Open on GitHub',
+            openInBrowser: 'Open in browser',
             remove: (name: unknown) => `Remove ${name}`,
             install: (name: unknown) => `Install ${name}`,
             remove2: (value: unknown) => `Remove ${value}`,

@@ -105,6 +105,9 @@ test('PluginsSurface', async () => {
     assert.equal(markup.includes('also names security-guidance@claude-plugins-official'), false)
     assert.ok(markup.includes('Its hooks are made for Claude Code'), 'Codex is told nothing lands')
     assert.ok(markup.includes('Open on GitHub'))
+    const elsewhere = pane({ plugin: plugin('span-tools', { homepage: 'https://git.example.com/acme/span-tools' }) })
+    assert.ok(elsewhere.includes('Open in browser'), 'a page that is not on GitHub is not said to be')
+    assert.equal(elsewhere.includes('Open on GitHub'), false)
   })
 
   run('a plugin with an MCP server offers Connect, and says so once it is connected', () => {
