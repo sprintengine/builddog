@@ -335,5 +335,5 @@ export function chatFindStatus(query: string, index: number, results: Pick<ChatF
   const count = results.matches.length
   if (count === 0) return copy.panels.agentChat.chatFind.noResults
   const total = results.capped ? `${count}+` : `${count}`
-  return index < 0 ? total : `${index + 1} of ${total}`
+  return index < 0 ? total : copy.panels.agentChat.chatFind.position(index + 1, total)
 }

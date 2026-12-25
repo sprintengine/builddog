@@ -1281,6 +1281,52 @@ test('a started chat switches models within its CLI from the full catalog, appli
   }
 })
 
+test('Fast is turned on by the Studio that holds the chat, named by the folder it works in', async () => {
+  const conversationCommand = vi.fn(async (_input: Record<string, unknown>) => ({ ok: true }))
+  const chat = await mountChat({
+    providerId: 'claude-agent',
+    modelId: 'claude-opus-5-5',
+    api: { conversationCommand },
+    plugins: [
+      {
+        id: 'claude-code',
+        displayName: 'Claude Code',
+        source: 'bundled',
+        version: 1,
+        binary: 'claude',
+        modelSelection: { allowCustomId: false },
+      },
+    ],
+    cliModelCatalog: {
+      'claude-code': {
+        models: [{ id: 'claude-opus-5-5', displayName: 'Opus 5.5', supportsFastMode: true }],
+        fetchedAt: '2026-01-01T00:00:00Z',
+        source: 'agent-sdk',
+      },
+    },
+  })
+  try {
+    const buttons = () => Array.from(chat.dom.window.document.querySelectorAll('button'))
+    await chat.act(async () =>
+      buttons()
+        .find((item) => item.getAttribute('aria-label')?.startsWith('Engine:'))!
+        .click(),
+    )
+    await chat.act(async () =>
+      buttons()
+        .find((item) => item.textContent === 'Fast')!
+        .click(),
+    )
+    await settleStudio(chat.act)
+    expect(conversationCommand.mock.calls.map(([input]) => input)).toMatchObject([
+      { key: { workspaceRoot: '/Users/dev/project' }, command: { kind: 'setFastMode', on: true } },
+    ])
+    expect(chat.agent().conversationFast).toBe(true)
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test("an ACP chat's picker lists exactly the models its agent reported, and a pick switches the live session", async () => {
   const agentModels = [
     { id: 'composer-2.5[fast=true]', label: 'Composer 2.5' },
@@ -1643,6 +1689,42 @@ test('a queued message is a row of the composer tray, not a bubble over the tran
     expect(row.closest('[role="log"]'), 'not over the transcript').toBeNull()
     expect(row.textContent).toContain('Use the staging config')
     expect(turn.sendTurn).toHaveBeenCalledOnce()
+  } finally {
+    turn.release()
+    await chat.unmount()
+  }
+})
+
+test('a queued message taken back beside a draft that names the same file attaches it once', async () => {
+  const turn = runningTurnSend()
+  const chat = await mountChat({
+    sendTurn: turn.sendTurn,
+    api: {
+      searchFiles: async () => ({
+        ok: true,
+        results: [{ name: 'a.ts', path: '/Users/dev/project/src/a.ts', parentPath: '', isDir: false }],
+      }),
+      cancelFileSearch: async () => undefined,
+    },
+  })
+  const mentionFile = async () => {
+    await chat.act(async () => chat.type('@a.ts'))
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 200)))
+    await chat.act(async () => chat.enter())
+  }
+  const chips = () => chat.host.querySelectorAll('[aria-label="Remove src/a.ts"]').length
+  try {
+    await sendBehindRunningTurn(chat, turn.calls)
+    await mentionFile()
+    expect(chips()).toBe(1)
+    await chat.act(async () => chat.type('Check this file'))
+    await chat.act(async () => chat.enter())
+    expect(chips(), 'queued with the message').toBe(0)
+    await mentionFile()
+    const row = Array.from(chat.host.querySelectorAll('[aria-label="Queued message"]')).at(-1)!
+    await chat.act(async () => row.querySelector<HTMLButtonElement>('button')!.click())
+    expect(chat.draft()).toContain('Check this file')
+    expect(chips()).toBe(1)
   } finally {
     turn.release()
     await chat.unmount()

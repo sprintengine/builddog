@@ -8,6 +8,7 @@ import { useDiagramDrawing } from './conversationDiagram'
 import { useVisualDrawing } from './conversationVisual'
 import { onTerminalData, onTerminalReplay, openTerminal, writeTerminal } from '../../../studio/terminals'
 import { copy as appCopy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 
 // How long a new terminal's shell gets to show it takes a bracketed paste:
 // long enough for rc files that load a prompt framework, short enough that a
@@ -123,10 +124,7 @@ async function pasteInTerminal(context: ConversationLinkContext, command: string
       description: appCopy.panels.agentChat.conversationCodeBlock.thisShellWouldRunA,
     })
   } catch (error) {
-    report(
-      appCopy.panels.agentChat.conversationCodeBlock.couldntStartATerminal,
-      error instanceof Error ? error.message : String(error),
-    )
+    report(appCopy.panels.agentChat.conversationCodeBlock.couldntStartATerminal, errorMessage(error))
   } finally {
     watch.dispose()
   }

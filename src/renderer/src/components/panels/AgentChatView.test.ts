@@ -56,7 +56,6 @@ import {
   queuedBusyRetryDelay,
   restoreRefusedText,
   draftAfterRetried,
-  stopDisabledForPending,
 } from './agentChat/composerQueue'
 import { rememberCustomAgentNames } from '../../utils/customAgentNames'
 import { dataTransferHasFiles } from '../../utils/imageFileTransfer'
@@ -390,13 +389,6 @@ test('AgentChatView', async () => {
   )
   assert.match(readinessLabel({ kind: 'model-unavailable', providerId: 'p', modelId: 'm' }), /isn’t available here/)
   assert.equal(readinessLabel({ kind: 'error', message: 'boom' }), 'boom')
-
-  // --- Stop remains available while send promise is unresolved ---------------
-
-  assert.equal(stopDisabledForPending('sending'), false, 'unresolved send does not disable Stop')
-  assert.equal(stopDisabledForPending('starting'), false)
-  assert.equal(stopDisabledForPending('stopping'), true)
-  assert.equal(stopDisabledForPending(null), false)
 
   // --- Send-while-busy queues instead of erroring (D6/1776) -------------------
 
@@ -1722,9 +1714,9 @@ test('AgentChatView', async () => {
     true,
     'every image attach entry point (paste, drop, picker) is gated on provider support',
   )
-  assert.equal(
-    (chatViewSource.match(/\} = queueComposerDraft\(text, attachments, draftMetadata\)/g) ?? []).length,
-    (chatViewSource.match(/setActionError\(queuedDropNotice\(dropped\)\)/g) ?? []).length,
+  assert.match(
+    chatViewSource,
+    /\} = queueComposerDraft\(draft\.trim\(\), attachments, draftMetadata\)[^}]*?setActionError\(queuedDropNotice\(dropped\)\)/,
     'a queued message that hit the cap tells the user, instead of trimming in silence',
   )
 

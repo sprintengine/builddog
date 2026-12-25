@@ -13,6 +13,7 @@ import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../../u
 import { copyToClipboardWithToast } from '../../../utils/copyToClipboardWithToast'
 import type { PullRequestHost } from './pullRequestHost'
 import { copy as appCopy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 
 // The chat's "Create PR" (owner ruling 2026-10-04), in the same slot on the
 // panel's Pull request row as "#123", and never beside it. The slot shows:
@@ -392,7 +393,7 @@ export function uncommittedNote(count: number): string {
 }
 
 function failed(error: unknown): { ok: false; message: string } {
-  return { ok: false, message: error instanceof Error ? error.message : String(error) }
+  return { ok: false, message: errorMessage(error) }
 }
 
 /**
@@ -467,7 +468,7 @@ function CreatePullRequestDialog({
       })
       .catch((error: unknown) => {
         pending = false
-        if (alive) setDraftError(appCopy.panels.agentChat.createPullRequest.theDraftCouldNotBe(failed(error).message))
+        if (alive) setDraftError(appCopy.panels.agentChat.createPullRequest.theDraftCouldNotBe(errorMessage(error)))
       })
       .finally(() => {
         if (alive) setDrafting(false)

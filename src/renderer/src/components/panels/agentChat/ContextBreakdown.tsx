@@ -33,6 +33,7 @@ import {
 } from './contextBreakdownShape'
 import { ConversationFileLink } from './conversationLinks'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 
 // What fills the context window, opened from the composer strip's ring. The
 // ring says how full; this says with what — the system prompt, the tools, the
@@ -106,7 +107,7 @@ export function useContextBreakdown(
       .catch((error: unknown): ConversationContextBreakdownResult => ({
         ok: false,
         reason: 'failed',
-        message: error instanceof Error ? error.message : copy.panels.agentChat.contextBreakdown.theBreakdownCouldNotBe,
+        message: errorMessage(error, copy.panels.agentChat.contextBreakdown.theBreakdownCouldNotBe),
       }))
       .then((result) => {
         if (generation.current !== mine) return
@@ -312,8 +313,8 @@ function groupRows(group: ContextGroup, breakdown: ConversationContextBreakdown,
       // not loaded until the agent reaches for it.
       const detail =
         loaded < server.tools.length
-          ? `${loaded} of ${server.tools.length} loaded`
-          : `${loaded} ${loaded === 1 ? 'tool' : 'tools'}`
+          ? copy.panels.agentChat.contextBreakdown.toolsLoaded(loaded, server.tools.length)
+          : copy.panels.agentChat.contextBreakdown.tools(loaded)
       return (
         <LegendRow
           key={server.name}
@@ -431,7 +432,7 @@ export function ContextBreakdownView({ breakdown }: { breakdown: ConversationCon
 /** "Claude Code's estimate · 3:12 PM", and that it is the last reading where the agent is not running now. */
 export function contextReadingNote(breakdown: ConversationContextBreakdown, stale: boolean, agentName: string): string {
   const source = breakdown.estimated
-    ? `${agentName}’s estimate`
+    ? copy.panels.agentChat.contextBreakdown.estimatedBy(agentName)
     : copy.panels.agentChat.contextBreakdown.countedBy(agentName)
   const at = formatTimeOfDay(new Date(breakdown.measuredAt))
   return stale ? copy.panels.agentChat.contextBreakdown.lastReadAt(source, at) : `${source} · ${at}`

@@ -439,10 +439,10 @@ export type AgentSurfaceFollower = {
   onEnd(message: string | null): void
 }
 
-/** A shown file as read: its text and the hash a save is conditional on; or why it cannot be. */
 /** What a chat's editor shows, or why it could not be read. */
 export type ChatEditorStateRead = { ok: true; shown: StudioEditorShown | null } | { ok: false; message: string }
 
+/** A shown file as read: its text and the hash a save is conditional on; or why it cannot be. */
 export type ChatFileViewRead =
   { ok: true; text: string; hash: string; mtimeMs: number } | { ok: false; message: string; code?: string }
 

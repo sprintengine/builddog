@@ -7,6 +7,7 @@ import { SkillReader } from '../../workspace/globalSurface/extensions/skills/Ski
 import { agentSkillsApi } from '../../../studio/agentSkills'
 import { filesApi } from '../../../studio/files'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 
 type ReaderTarget = { source: SkillSource; skill: ScannedSkill; readFile?: (path: string) => Promise<string> }
 
@@ -102,8 +103,7 @@ export function useComposerSkillReader(workspaceRoot: string | null) {
           if (generation.current === current) setState({ name: skill.name, target })
         })
         .catch((error: unknown) => {
-          if (generation.current === current)
-            setState({ name: skill.name, error: error instanceof Error ? error.message : String(error) })
+          if (generation.current === current) setState({ name: skill.name, error: errorMessage(error) })
         })
     },
     [workspaceRoot],

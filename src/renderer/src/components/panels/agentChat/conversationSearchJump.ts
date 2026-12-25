@@ -6,6 +6,7 @@ import {
   usePendingConversationJump,
 } from '../../../utils/conversationHistoryNavigation'
 import { locateChatItem, revealChatItem, type ChatScroller } from './chatItems'
+import { prefersReducedMotion } from './reducedMotion'
 import { copy } from '../../../../../shared/copy'
 
 export function conversationJumpIndex(rows: readonly ConversationTimelineRow[], seq: number): number {
@@ -87,7 +88,7 @@ export function useConversationSearchJump(input: {
           goToRow: () => latest.current.scrollToRow(place.index, place.rowId),
           mark,
           lightRow: () => {
-            if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setFlashRowId(place.rowId)
+            if (!prefersReducedMotion()) setFlashRowId(place.rowId)
           },
         })
         clearConversationJump(input.workspaceId, input.agentId)
@@ -105,7 +106,7 @@ export function useConversationSearchJump(input: {
         const row = input.rows[index]
         const frame = requestAnimationFrame(() => {
           latest.current.scrollToRow(index, row.id)
-          if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setFlashRowId(row.id)
+          if (!prefersReducedMotion()) setFlashRowId(row.id)
           clearConversationJump(input.workspaceId, input.agentId)
         })
         return () => cancelAnimationFrame(frame)
@@ -150,7 +151,7 @@ export function useConversationSearchJump(input: {
   const jumpToRow = useCallback((index: number, id: string) => {
     latest.current.pauseFollowing()
     latest.current.scrollToRow(index, id)
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setFlashRowId(id)
+    if (!prefersReducedMotion()) setFlashRowId(id)
   }, [])
   return { flashRowId, clearFlash: () => setFlashRowId(null), searching: pending !== null, jumpToRow }
 }

@@ -12,6 +12,7 @@ import { showToast } from '../../../store/toastStore'
 import { revealLabel } from '../../../utils/revealLabel'
 import { mountedChatViewFor } from './mountedChatViews'
 import { copy as appCopy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 
 // Export chat, the window's half: offered on a chat tab's menu and in the
 // palette. The chat is read from the Studio that holds it, page by page
@@ -118,7 +119,7 @@ export async function exportChatOrToast(input: {
   const copying = action === 'copy' || action === 'copy-markdown'
   const failed = (error: unknown) => ({
     ok: false as const,
-    message: error instanceof Error ? error.message : appCopy.panels.agentChat.chatExport.theChatCouldNotBe,
+    message: errorMessage(error, appCopy.panels.agentChat.chatExport.theChatCouldNotBe),
   })
   const read = remote ? remote() : windowStudioClient().then((client) => readStudioChatExport(client, chat))
   const result = await read.then((source) => window.api.saveChatExport({ action, source })).catch(failed)
