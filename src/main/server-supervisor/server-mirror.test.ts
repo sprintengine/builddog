@@ -21,18 +21,17 @@ function pair(): { shell: ControlRpc; server: ControlRpc } {
 const workspace = (id: string) => ({ id, name: id, folderPath: `/Users/dev/${id}`, agents: {} }) as never
 
 function snapshotWith(ids: string[], cli = 'claude-code'): ServerMirrorState {
-  const state = {
-    workspaces: ids.map(workspace),
-    chatViews: [],
-    activeChat: null,
-    workspaceWindows: [],
-    primaryWorkspaceWindowId: 'primary',
-    lastAppliedWorkspaceSyncSequence: ids.length,
-  }
-  const { lastAppliedWorkspaceSyncSequence: _sequence, ...snapshotState } = state
   return {
-    state,
-    snapshot: { sequence: ids.length, state: snapshotState },
+    snapshot: {
+      sequence: ids.length,
+      state: {
+        workspaces: ids.map(workspace),
+        chatViews: [],
+        activeChat: null,
+        workspaceWindows: [],
+        primaryWorkspaceWindowId: 'primary',
+      },
+    },
     launchSettings: {
       settings: { ...emptyAgentLaunchSettings(), lastSelectedCli: cli },
       record: { schemaVersion: 1, revision: 1, settings: emptyAgentLaunchSettings() } as never,
@@ -66,7 +65,7 @@ test('pushes keep it current and reach its subscribers', async () => {
   const records: number[] = []
   mirror.launchSettings.subscribe((record) => records.push(record.revision))
   const next = snapshotWith(['acme', 'build-box'], 'codex')
-  server.emit(SERVER_EVENTS.mirrorRegistry, { state: next.state, snapshot: next.snapshot, needsHydration: false })
+  server.emit(SERVER_EVENTS.mirrorRegistry, { snapshot: next.snapshot })
   server.emit(SERVER_EVENTS.mirrorWorkspaceEvent, { type: 'workspace.created' })
   server.emit(SERVER_EVENTS.mirrorLaunchSettings, {
     settings: next.launchSettings.settings,

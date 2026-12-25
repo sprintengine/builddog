@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { basename, dirname } from 'node:path'
 
-import type { StudioDatabase, StudioTransaction } from './database'
+import type { SqlStatement, StudioDatabase, StudioTransaction } from './database'
 import type { SqlParams } from './sqlite'
 
 // A chat's history in the data folder's database: one log per agent of a
@@ -109,6 +109,9 @@ export function createChatLogs(options: { database: StudioDatabase }) {
     /**
      * Append rows and receipts to a log, in one transaction: all of them or
      * none. A log's first rows begin it, its generation named by the first.
+     * Rows alone, which every flush of a streaming reply is, take one round
+     * trip to the writer; a receipt is read before it is merged, so it needs
+     * the transaction held open.
      */
     async append(
       path: string,
@@ -117,8 +120,14 @@ export function createChatLogs(options: { database: StudioDatabase }) {
       receipts: readonly ChatReceiptRow[],
     ): Promise<void> {
       const key = chatLogKey(path)
+      const statements = rowStatements(key, root, rows)
+      if (receipts.length === 0) {
+        await db.batch(statements)
+        return
+      }
       await db.transaction(async (tx) => {
-        await writeRows(tx, key, root, rows, receipts)
+        for (const statement of statements) await tx.run(statement.sql, statement.params)
+        await mergeReceipts(tx, key, receipts)
       })
     },
     /** Records newest first, older than `beforeSeq` when given, `limit` at most. */
@@ -141,20 +150,19 @@ export function createChatLogs(options: { database: StudioDatabase }) {
     /**
      * The newest event of `type` for one tool use (`payload.toolUseId`),
      * however far back it lies: by the log's type index, not a scan of its
-     * bytes.
+     * bytes. The scan runs from the newest and ends at the step itself, so a
+     * step near the end of a long chat, as most asked about are, costs little.
+     * The text is looked for first, since reading a body as JSON costs more.
      */
     async findTool(path: string, _root: string, type: string, toolUseId: string): Promise<string | undefined> {
-      const rows = await db.all<{ body: string }>(
-        `SELECT body FROM chat_events WHERE log_key = ? AND type = ? AND instr(body, ?) > 0 ORDER BY seq DESC LIMIT 8`,
-        [chatLogKey(path), type, `"toolUseId":${JSON.stringify(toolUseId)}`],
+      const row = await db.get<{ body: string }>(
+        `SELECT body FROM chat_events WHERE log_key = ? AND type = ?
+           AND CASE WHEN instr(body, ?) > 0 AND json_valid(body)
+                    THEN json_extract(body, '$.payload.toolUseId') = ? END
+         ORDER BY seq DESC LIMIT 1`,
+        [chatLogKey(path), type, `"toolUseId":${JSON.stringify(toolUseId)}`, toolUseId],
       )
-      return rows.find((row) => {
-        try {
-          return (JSON.parse(row.body) as { payload?: { toolUseId?: unknown } }).payload?.toolUseId === toolUseId
-        } catch {
-          return false
-        }
-      })?.body
+      return row?.body
     },
     /** Every receipt of a log, oldest first. */
     async receipts(path: string, _root: string): Promise<ChatReceiptRow[]> {
@@ -200,33 +208,23 @@ export function removeStatements(key: string): Array<{ sql: string; params: SqlP
   ]
 }
 
-async function writeRows(
-  tx: StudioTransaction,
-  key: string,
-  root: string,
-  rows: readonly ChatRow[],
-  receipts: readonly ChatReceiptRow[],
-): Promise<void> {
-  if (rows.length > 0) {
-    await tx.run(
-      `INSERT INTO chat_logs (log_key, workspace_root, generation, last_seq) VALUES (?, ?, ?, 0)
+/** The statements that append rows to a log, beginning it when it is new. */
+function rowStatements(key: string, root: string, rows: readonly ChatRow[]): SqlStatement[] {
+  if (rows.length === 0) return []
+  const statements: SqlStatement[] = [
+    {
+      sql: `INSERT INTO chat_logs (log_key, workspace_root, generation, last_seq) VALUES (?, ?, ?, 0)
        ON CONFLICT (log_key) DO UPDATE SET workspace_root = excluded.workspace_root`,
-      [key, root, chatGeneration(rows[0]!.body)],
-    )
-    await insertEvents(tx, key, rows)
-    await tx.run('UPDATE chat_logs SET last_seq = MAX(last_seq, ?) WHERE log_key = ?', [rows.at(-1)!.seq, key])
-  }
-  await mergeReceipts(tx, key, receipts)
-}
-
-async function insertEvents(tx: StudioTransaction, key: string, rows: readonly ChatRow[]): Promise<void> {
+      params: [key, root, chatGeneration(rows[0]!.body)],
+    },
+  ]
   for (let index = 0; index < rows.length; index += INSERT_BATCH_ROWS) {
     const batch = rows.slice(index, index + INSERT_BATCH_ROWS)
-    await tx.run(
-      `INSERT INTO chat_events (log_key, seq, first_seq, type, turn_id, bytes, body) VALUES ${batch
+    statements.push({
+      sql: `INSERT INTO chat_events (log_key, seq, first_seq, type, turn_id, bytes, body) VALUES ${batch
         .map(() => '(?, ?, ?, ?, ?, ?, ?)')
         .join(', ')}`,
-      batch.flatMap((row) => [
+      params: batch.flatMap((row) => [
         key,
         row.seq,
         row.firstSeq,
@@ -235,8 +233,13 @@ async function insertEvents(tx: StudioTransaction, key: string, rows: readonly C
         Buffer.byteLength(row.body) + 1,
         row.body,
       ]),
-    )
+    })
   }
+  statements.push({
+    sql: 'UPDATE chat_logs SET last_seq = MAX(last_seq, ?) WHERE log_key = ?',
+    params: [rows.at(-1)!.seq, key],
+  })
+  return statements
 }
 
 async function mergeReceipts(tx: StudioTransaction, key: string, receipts: readonly ChatReceiptRow[]): Promise<void> {
