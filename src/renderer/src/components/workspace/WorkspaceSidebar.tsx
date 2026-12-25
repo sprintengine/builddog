@@ -17,7 +17,6 @@ import { FOCUS_AREA_ATTRIBUTE } from './focusAreas'
 import { usePairedAutoCompactStore } from './chatAutoCompact'
 import type { ConversationSessionSummary } from '../../../../shared/conversation-runtime'
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
-import { conversationSummaryPhase } from '../../../../shared/conversation/phase'
 import { isProjectlessChatsRoot, projectlessScopeOf } from '../../../../shared/projectless-chats'
 import { comparablePath } from '../../../../shared/host-paths'
 import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
@@ -40,15 +39,7 @@ import { ProjectIconDialog } from './sidebar/ProjectIconDialog'
 import { getRendererHost, selectModuleEnabled } from '../../modules'
 import type { WorkspaceTypeRowAction } from '../../modules/renderer-host'
 import { FOCUS_RING_CLASS } from '../ui/tokens'
-import { startColumnResizeDrag } from './columnResizeDrag'
-import {
-  SIDEBAR_COLLAPSED_WIDTH,
-  SIDEBAR_DEFAULT_WIDTH,
-  SIDEBAR_MAX_WIDTH,
-  SIDEBAR_MIN_WIDTH,
-  clampSidebarWidth,
-  resolveSidebarResize,
-} from './sidebarWidth'
+import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebarWidth'
 import { IconButton, RowButton, StatusDot, Tooltip } from '../ui'
 import { Modal, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
 import { useWorkspaceStore } from '../../store/workspaceStore'
@@ -106,6 +97,7 @@ import { sortWorkspacesByUserMessage } from '../../utils/workspaceRecency'
 import { isHiddenFromRail } from '../../utils/workspaceVisibility'
 import { isSettledWorkspace } from '../../utils/workspaceSettle'
 import { followRestAnswer, restRefusalToast, stillWorkingToast } from './sidebar/restGesture'
+import { errorMessage } from '../../../../shared/errors'
 import { PANEL_COMMAND_EVENT } from '../../utils/panelCommands'
 import { chatSettleStep } from './chatSettleCommand'
 import { remoteNewChatTarget, type RemoteNewChat } from './sidebar/remoteNewChat'
@@ -153,13 +145,7 @@ import {
   type FolderGroup,
 } from './sidebar/folderGroups'
 import type { Activity } from './sidebar/rowStyle'
-import {
-  deriveUnseenCompletions,
-  isHookSettledSession,
-  keepUnvisitedCompletions,
-  rowHasOpenTerminals,
-  visitClockCompletions,
-} from './sidebar/rowTerminals'
+import { rowHasOpenTerminals } from './sidebar/rowTerminals'
 import { useVisitStamp, type VisitTarget } from './sidebar/useVisitStamp'
 import { useChatJumpHints } from './sidebar/useChatJumpHints'
 import { chatsWantingYou, drawnChatKeyOf, railChats, type ChatsWanting } from './sidebar/railChats'
@@ -194,6 +180,8 @@ import { schedulesApi } from '../../studio/schedules'
 import { workspaceSyncApi, workspaceSyncReachable } from '../../studio/workspaceSync'
 import { copy as appCopy } from '../../../../shared/copy'
 import { rowOptionsEqual, type ChatRowHandlers, type ChatRowOptions, type DropSide } from './sidebar/chatRowProps'
+import { latestFinishOf, useUnseenDone } from './sidebar/useUnseenDone'
+import { useSidebarResize } from './sidebar/useSidebarResize'
 import { WorkspaceRow, type RowGitSummaries, type TerminalRecency } from './sidebar/WorkspaceRow'
 
 type WorkspaceDetachPlacement = {
@@ -365,6 +353,16 @@ function chatLinkOfRow(workspace: Workspace, environments: readonly EnvironmentE
   const address = addressOfRow(workspace, environments)
   return address ? chatLinkFor(address) : null
 }
+
+/** A chat's record as the store has it now, which the rows here can be a step behind. */
+const recordNow = (id: WorkspaceId): Workspace | undefined =>
+  useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === id)
+
+/** The environment a chat is on, as its calls name it. */
+const targetOfConversation = (conversation: Pick<RemoteConversation, 'route' | 'machineName'>): EnvironmentTarget => ({
+  route: conversation.route,
+  name: conversation.machineName,
+})
 
 function didWorkspaceDragLeaveSidebar(event: React.DragEvent, sidebar: HTMLElement | null): boolean {
   if (!sidebar) return false
@@ -639,200 +637,15 @@ function WorkspaceSidebar({
   // it, so it is not stamped as seen. A door is leaving it. A chat started
   // with ⌘⏎ is not the front chat at all, so neither applies to it.
   const frontWorkspaceId = globalSurfaceActive ? null : activeWorkspaceId
-  // The unseen-completion mark (the green row, `doneRowClass`), from two
-  // readings. The durable one is the visit clock (`visitClockCompletions`,
-  // below): a finish newer than anyone's last look, which a reload keeps and a
-  // paired machine's row for the same chat reads alike. These are the ones
-  // this window watched happen: a turn's end seen on the same
-  // hook-authoritative clock the working counter uses, which also marks a
-  // chat whose visits were never recorded. Nothing here reads a pane. A ref
-  // carries the previous clocks so the effect compares, not re-renders.
-  const [observedDoneIds, setObservedDoneIds] = useState<Set<string>>(() => new Set())
-  const workingSinceRef = useRef<Record<string, number | null>>({})
-  useEffect(() => {
-    const workingSinceNow: Record<string, number | null> = {}
-    for (const [id, recency] of Object.entries(terminalRecencyByWorkspaceId)) {
-      workingSinceNow[id] = recency.workingSince
-    }
-    const settledWorkspaceIds = new Set<string>()
-    for (const session of terminalSessions) {
-      if (session.workspaceId && isHookSettledSession(session)) settledWorkspaceIds.add(session.workspaceId)
-    }
-    for (const session of conversationSessions) {
-      if (
-        conversationSummaryPhase(session) === 'completed' ||
-        (session.status === 'ready' && session.lastAssistantText)
-      ) {
-        settledWorkspaceIds.add(session.workspaceId)
-      }
-    }
-    const before = workingSinceRef.current
-    workingSinceRef.current = workingSinceNow
-    setObservedDoneIds((previous) => {
-      const next = deriveUnseenCompletions({
-        previous,
-        workingSinceBefore: before,
-        workingSinceNow,
-        settledWorkspaceIds,
-        activeWorkspaceId: onScreenWorkspaceId,
-      })
-      if (next.size === previous.size && [...next].every((id) => previous.has(id))) return previous
-      return next
-    })
-  }, [terminalRecencyByWorkspaceId, terminalSessions, conversationSessions, onScreenWorkspaceId])
-  // …and read somewhere else. A chat read on the phone, or in a desktop
-  // following it, has had its finish seen, and its `lastVisitedAt` moves past
-  // the moment this window put the mark up; the mark comes down here too
-  // (`keepUnvisitedCompletions`). When each mark went up is kept beside the
-  // set, and the store is watched only for the marked chats' visit clocks, so
-  // a visit to any other chat does not re-render the rail.
-  const unseenMarkedAtRef = useRef(new Map<string, number>())
-  useEffect(() => {
-    const marked = unseenMarkedAtRef.current
-    const now = Date.now()
-    for (const id of observedDoneIds) if (!marked.has(id)) marked.set(id, now)
-    for (const id of [...marked.keys()]) if (!observedDoneIds.has(id)) marked.delete(id)
-  }, [observedDoneIds])
-  const unseenVisits = useWorkspaceStore(
-    useCallback(
-      (state: { workspaces: Workspace[] }) => {
-        if (observedDoneIds.size === 0) return ''
-        let visits = ''
-        for (const workspace of state.workspaces) {
-          if (observedDoneIds.has(workspace.id) && typeof workspace.lastVisitedAt === 'number')
-            visits += `${workspace.id}=${workspace.lastVisitedAt};`
-        }
-        return visits
-      },
-      [observedDoneIds],
-    ),
-  )
-  useEffect(() => {
-    if (!unseenVisits) return
-    const visitedAt = new Map(
-      useWorkspaceStore.getState().workspaces.map((workspace) => [workspace.id, workspace.lastVisitedAt]),
-    )
-    setObservedDoneIds((previous) => {
-      const next = keepUnvisitedCompletions({
-        marks: previous,
-        markedAt: unseenMarkedAtRef.current,
-        visitedAt: (id) => visitedAt.get(id),
-      })
-      return next === previous ? previous : new Set(next)
-    })
-  }, [unseenVisits])
-  // Marked unread, here or on any other device: the chat's visit clock went
-  // back past its latest finish (`conversation.mark_unread`), and the mark
-  // goes up until someone looks at it. Read off the record, so it is still
-  // up after a restart. A finish since the rewind is the transitions' to
-  // mark, and a visit since it is the person having read it.
-  const rewoundVisits = useWorkspaceStore(
-    useCallback((state: { workspaces: Workspace[] }) => {
-      let rewound = ''
-      for (const workspace of state.workspaces) {
-        if (typeof workspace.visitRewoundAt === 'number')
-          rewound += `${workspace.id}=${workspace.visitRewoundAt}:${workspace.lastVisitedAt ?? ''};`
-      }
-      return rewound
-    }, []),
-  )
-  useEffect(() => {
-    if (!rewoundVisits) return
-    const marked: string[] = []
-    for (const workspace of useWorkspaceStore.getState().workspaces) {
-      const rewoundAt = workspace.visitRewoundAt
-      if (typeof rewoundAt !== 'number' || workspace.id === onScreenWorkspaceId) continue
-      const finishedAt = latestFinishOf(workspace, conversationsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATIONS)
-      const visitedAt = typeof workspace.lastVisitedAt === 'number' ? workspace.lastVisitedAt : null
-      if (finishedAt === null || finishedAt > rewoundAt) continue
-      if (visitedAt !== null && visitedAt >= finishedAt) continue
-      marked.push(workspace.id)
-    }
-    if (marked.length === 0) return
-    setObservedDoneIds((previous) =>
-      marked.every((id) => previous.has(id)) ? previous : new Set([...previous, ...marked]),
-    )
-  }, [rewoundVisits, conversationsByWorkspaceId, onScreenWorkspaceId])
-  // The marks the visit clock says, which need no transition to have been
-  // watched: two overnight scheduled runs nobody opened are green after a
-  // reload, as they are on a paired machine following them. Idle is the
-  // row's own reading: nothing working (its background agents and monitors
-  // count) and nothing waiting on the person.
-  //
-  // The rows here are not drawn again for a visit (the manager's projection
-  // leaves `lastVisitedAt` out, so a stamp every few seconds does not
-  // re-render the list), so their visit clocks can be a visit behind: read
-  // alone, a chat opened and left kept its green until something else about
-  // it changed. The rows' clocks pick the candidates, which can only be more
-  // than the live ones mark (a visit only moves the clock on; a rewind is
-  // `rewoundVisits`' to mark), and the store is watched for the candidates'
-  // clocks alone, as `unseenVisits` does, which are read live.
-  const finishedAtOf = useCallback(
-    (workspace: Workspace) =>
-      latestFinishOf(workspace, conversationsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATIONS),
-    [conversationsByWorkspaceId],
-  )
-  const idleOf = useCallback(
-    (id: string) => {
-      const activity = activityByWorkspaceId[id]
-      return (
-        activity !== 'working' &&
-        activity !== 'needs-input' &&
-        typeof terminalRecencyByWorkspaceId[id]?.workingSince !== 'number'
-      )
-    },
-    [activityByWorkspaceId, terminalRecencyByWorkspaceId],
-  )
-  const visitClockCandidatesRef = useRef<ReadonlySet<string> | undefined>(undefined)
-  const visitClockCandidateIds = useMemo(() => {
-    const next = visitClockCompletions({
-      workspaces,
-      finishedAt: finishedAtOf,
-      idle: idleOf,
-      onScreenWorkspaceId,
-      previous: visitClockCandidatesRef.current,
-    })
-    visitClockCandidatesRef.current = next
-    return next
-  }, [workspaces, finishedAtOf, idleOf, onScreenWorkspaceId])
-  const candidateVisits = useWorkspaceStore(
-    useCallback(
-      (state: { workspaces: Workspace[] }) => {
-        if (visitClockCandidateIds.size === 0) return ''
-        let visits = ''
-        for (const workspace of state.workspaces) {
-          if (visitClockCandidateIds.has(workspace.id) && typeof workspace.lastVisitedAt === 'number')
-            visits += `${workspace.id}=${workspace.lastVisitedAt};`
-        }
-        return visits
-      },
-      [visitClockCandidateIds],
-    ),
-  )
-  const visitClockDoneRef = useRef<ReadonlySet<string> | undefined>(undefined)
-  const visitClockDoneIds = useMemo(() => {
-    if (visitClockCandidateIds.size === 0) return visitClockCandidateIds
-    const liveVisitedAt = new Map<string, Workspace['lastVisitedAt']>()
-    for (const pair of candidateVisits.split(';')) {
-      const at = pair.lastIndexOf('=')
-      if (at > 0) liveVisitedAt.set(pair.slice(0, at), Number(pair.slice(at + 1)))
-    }
-    const next = visitClockCompletions({
-      workspaces: workspaces.filter((workspace) => visitClockCandidateIds.has(workspace.id)),
-      finishedAt: finishedAtOf,
-      idle: idleOf,
-      onScreenWorkspaceId,
-      visitedAt: (workspace) => liveVisitedAt.get(workspace.id) ?? workspace.lastVisitedAt,
-      previous: visitClockDoneRef.current,
-    })
-    visitClockDoneRef.current = next
-    return next
-  }, [visitClockCandidateIds, candidateVisits, workspaces, finishedAtOf, idleOf, onScreenWorkspaceId])
-  const unseenDoneIds = useMemo<ReadonlySet<string>>(() => {
-    if (visitClockDoneIds.size === 0) return observedDoneIds
-    if ([...visitClockDoneIds].every((id) => observedDoneIds.has(id))) return observedDoneIds
-    return new Set([...observedDoneIds, ...visitClockDoneIds])
-  }, [observedDoneIds, visitClockDoneIds])
+  const unseenDoneIds = useUnseenDone({
+    workspaces,
+    activityByWorkspaceId,
+    terminalRecencyByWorkspaceId,
+    terminalSessions,
+    conversationSessions,
+    conversationsByWorkspaceId,
+    onScreenWorkspaceId,
+  })
   useEffect(() => {
     onUnseenDoneChange?.(unseenDoneIds)
   }, [unseenDoneIds, onUnseenDoneChange])
@@ -913,7 +726,7 @@ function WorkspaceSidebar({
       // chat un-settled meanwhile keeps its agents. One gone from the record
       // (its folder forgotten) has nobody left to keep them for.
       void terminateSettledWorkspaceTerminals(workspace, () => {
-        const now = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === id)
+        const now = recordNow(id)
         return now === undefined || isSettledWorkspace(now)
       })
     },
@@ -1099,7 +912,7 @@ function WorkspaceSidebar({
   const stillLeaving = useStableCallback((id: string, putAway: (workspace: Workspace) => boolean = () => true) => {
     if (id !== activeWorkspaceId) return false
     // A row the store does not hold (one gone meanwhile) has nothing to check.
-    const workspace = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === id)
+    const workspace = recordNow(id)
     return workspace === undefined || putAway(workspace)
   })
   const settleWorkspaceById = useCallback(
@@ -1115,7 +928,7 @@ function WorkspaceSidebar({
             chat: pendingChatKey(WINDOW_STUDIO_ROUTE, id),
             restore: () => void useWorkspaceStore.getState().setWorkspaceSettled(id, false),
             stillAsLeft: () => {
-              const now = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === id)
+              const now = recordNow(id)
               return now !== undefined && isSettledWorkspace(now)
             },
           })
@@ -1144,12 +957,12 @@ function WorkspaceSidebar({
       // One gone from the record (its folder forgotten) has nobody left to keep
       // its agents for, as in Settle's check.
       const stillThisSnooze = () => {
-        const now = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === id)
+        const now = recordNow(id)
         return now === undefined || now.snoozedUntil === wakeAt
       }
       void suspendSnoozedWorkspaceTerminals(workspace, stillThisSnooze).then((outcome) => {
         if (outcome !== 'working') return
-        const now = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === id)
+        const now = recordNow(id)
         if (now?.snoozedUntil !== wakeAt) return
         void useWorkspaceStore.getState().setWorkspaceSnoozed(id, null)
         showToast(stillWorkingToast(workspace.name))
@@ -1181,7 +994,7 @@ function WorkspaceSidebar({
       if (rowIsWorking(id)) return
       const handOff = handOffFrom(id)
       // A chat snoozed already goes back to its earlier wake, while that is still ahead.
-      const before = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === id)?.snoozedUntil
+      const before = recordNow(id)?.snoozedUntil
       void followRestAnswer(setWorkspaceSnoozed(id, wakeAt), {
         agreed: () => {
           quietSnoozedWorkspace(id, wakeAt)
@@ -1192,8 +1005,7 @@ function WorkspaceSidebar({
               void useWorkspaceStore
                 .getState()
                 .setWorkspaceSnoozed(id, typeof before === 'number' && before > Date.now() ? before : null),
-            stillAsLeft: () =>
-              useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === id)?.snoozedUntil === wakeAt,
+            stillAsLeft: () => recordNow(id)?.snoozedUntil === wakeAt,
           })
         },
         refused: (answer) => showToast(restRefusalToast(rowName(id), 'snooze', answer)),
@@ -1308,105 +1120,14 @@ function WorkspaceSidebar({
     event.preventDefault()
     next.focus()
   }
-  // True while the user is dragging the resize handle — suppresses the width
-  // glide so the rail tracks the pointer instead of lagging behind a 150ms
-  // transition.
-  const [isResizingSidebar, setIsResizingSidebar] = useState(false)
-  // Live width during an active drag. The drag writes width straight to the
-  // sidebar element's style (see apply()) instead of the store, so no frame
-  // pays for a store mutation — which in this app means re-serializing the whole
-  // persisted workspace registry (~3× per frame in the persist adapter) plus a
-  // full WorkspaceManager re-render. This ref is the drag's source of truth so a
-  // stray re-render mid-drag (e.g. a workspace status tick) re-reads the live
-  // width instead of snapping back to the stale store value. Committed to the
-  // store once on pointer-up.
-  const dragWidthRef = useRef<number | null>(null)
-
-  // Drag the right-edge handle to resize the expanded sidebar; drag it close to
-  // the left and the rail collapses to the icon strip. Pointer math is shared
-  // with the store via resolveSidebarResize so the snap threshold is single-
-  // sourced. rAF-coalesced so a fast drag does at most one update per frame, and
-  // each frame is a pure DOM width write — the store is touched only on
-  // pointer-up (final width) and when crossing the collapse/expand boundary.
-  const handleResizePointerDown = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      if (event.button !== 0) return
-      const startX = event.clientX
-      const startWidth = sidebarCollapsed ? SIDEBAR_COLLAPSED_WIDTH : sidebarWidth
-      let collapsed = sidebarCollapsed
-      dragWidthRef.current = startWidth
-      setIsResizingSidebar(true)
-      // The gesture is startColumnResizeDrag's, not this component's: a
-      // maximised workspace pane covers the row this drag crosses, and a
-      // browser tab in it is a `<webview>` guest that would swallow every
-      // pointer event from the moment the pointer entered it.
-      startColumnResizeDrag(event, {
-        onDrag: (clientX) => {
-          const outcome = resolveSidebarResize(startWidth + (clientX - startX))
-          if (outcome.kind === 'collapse' && canCollapse) {
-            if (!collapsed) {
-              collapsed = true
-              dragWidthRef.current = null
-              onSetSidebarCollapsed(true)
-            }
-            return
-          }
-          if (collapsed) {
-            collapsed = false
-            onSetSidebarCollapsed(false)
-          }
-          // Per-frame update stays in the DOM: no store mutation, so no registry
-          // re-serialization and no app-wide re-render while dragging.
-          const width = outcome.kind === 'width' ? outcome.width : SIDEBAR_MIN_WIDTH
-          dragWidthRef.current = width
-          if (sidebarRef.current) sidebarRef.current.style.width = `${width}px`
-        },
-        onDragEnd: () => {
-          // Commit the final width to the store exactly once (skipped if the drag
-          // ended in the collapsed state, which already updated the store).
-          const finalWidth = dragWidthRef.current
-          dragWidthRef.current = null
-          if (finalWidth !== null && !collapsed) onSetSidebarWidth(finalWidth)
-          setIsResizingSidebar(false)
-        },
-      })
-    },
-    [sidebarCollapsed, canCollapse, sidebarWidth, onSetSidebarCollapsed, onSetSidebarWidth],
-  )
-
-  // Keyboard resizing for the separator handle: arrows nudge width (and cross
-  // the collapse/expand boundary), Home restores the default width.
-  const handleResizeKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLDivElement>) => {
-      const STEP = 16
-      if (event.key === 'ArrowLeft') {
-        event.preventDefault()
-        if (sidebarCollapsed) return
-        const next = sidebarWidth - STEP
-        if (next < SIDEBAR_MIN_WIDTH && canCollapse) onSetSidebarCollapsed(true)
-        else onSetSidebarWidth(Math.max(next, SIDEBAR_MIN_WIDTH))
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault()
-        if (sidebarCollapsed) {
-          onSetSidebarCollapsed(false)
-          onSetSidebarWidth(SIDEBAR_MIN_WIDTH)
-        } else {
-          onSetSidebarWidth(sidebarWidth + STEP)
-        }
-      } else if (event.key === 'Home') {
-        event.preventDefault()
-        if (sidebarCollapsed) onSetSidebarCollapsed(false)
-        onSetSidebarWidth(SIDEBAR_DEFAULT_WIDTH)
-      }
-    },
-    [sidebarCollapsed, canCollapse, sidebarWidth, onSetSidebarCollapsed, onSetSidebarWidth],
-  )
-
-  // Double-click resets to the default width (and expands if collapsed).
-  const handleResizeDoubleClick = useCallback(() => {
-    if (sidebarCollapsed) onSetSidebarCollapsed(false)
-    onSetSidebarWidth(SIDEBAR_DEFAULT_WIDTH)
-  }, [sidebarCollapsed, onSetSidebarCollapsed, onSetSidebarWidth])
+  const resize = useSidebarResize({
+    sidebarRef,
+    sidebarCollapsed,
+    canCollapse,
+    sidebarWidth,
+    onSetSidebarCollapsed,
+    onSetSidebarWidth,
+  })
   const dragRef = useRef<
     { type: 'workspace'; id: WorkspaceId; folderKey: string } | { type: 'folder'; folderKey: string } | null
   >(null)
@@ -1444,7 +1165,7 @@ function WorkspaceSidebar({
     const byRoute = new Map<string, EnvironmentTarget>()
     for (const conversation of environmentRows) {
       if (conversation.lastKnown) continue
-      const environment = { route: conversation.route, name: conversation.machineName }
+      const environment = targetOfConversation(conversation)
       const server = paneReachOf({ environment, chatId: conversation.workspaceId }).terminal?.server
       if (server && !byRoute.has(server.target.route)) byRoute.set(server.target.route, server.target)
     }
@@ -1624,11 +1345,6 @@ function WorkspaceSidebar({
     onEnvironmentChatsWantingChange?.({ needsInput, failed, finished })
   }, [needsInput, failed, finished, onEnvironmentChatsWantingChange])
   // When each of this window's own chats was last written to.
-  // The environment a chat is on, as its calls name it.
-  const targetOfConversation = (conversation: Pick<RemoteConversation, 'route' | 'machineName'>) => ({
-    route: conversation.route,
-    name: conversation.machineName,
-  })
   // Bring another environment's chat back from Settled, there: the undo of a Settle.
   const unsettleRemoteConversation = (conversation: RemoteConversation) => {
     const refused = (message: string) =>
@@ -1637,17 +1353,13 @@ function WorkspaceSidebar({
         title: appCopy.workspace.sidebar.chatUndo.wasNotBroughtBack(conversation.title),
         description: message,
       })
-    void askChatRest(
-      { route: conversation.route, name: conversation.machineName },
-      conversation.workspaceId,
-      false,
-      undefined,
-      { settledAt: undefined },
-    )
+    void askChatRest(targetOfConversation(conversation), conversation.workspaceId, false, undefined, {
+      settledAt: undefined,
+    })
       .then((answer) => {
         if (!answer.ok) refused(answer.message)
       })
-      .catch((error: unknown) => refused(error instanceof Error ? error.message : String(error)))
+      .catch((error: unknown) => refused(errorMessage(error)))
   }
   // Settle another environment's chat: its environment owns the chat's rest,
   // so the row goes now and the environment is asked; a refusal brings it
@@ -1667,7 +1379,7 @@ function WorkspaceSidebar({
         })
       }
       void askChatRest(
-        { route: conversation.route, name: conversation.machineName },
+        targetOfConversation(conversation),
         conversation.workspaceId,
         true,
         { seen: remoteChatSeen(conversation) },
@@ -1685,7 +1397,7 @@ function WorkspaceSidebar({
             restore: () => unsettleRemoteConversation(conversation),
           })
         })
-        .catch((error: unknown) => restore(error instanceof Error ? error.message : String(error)))
+        .catch((error: unknown) => restore(errorMessage(error)))
     },
     [handOffFrom, stillLeaving],
   )
@@ -1720,9 +1432,8 @@ function WorkspaceSidebar({
           // Read again: a change that draws nothing ahead (Mark unread) is said by the next list.
           if (!marks) refreshRemote(target.route)
         })
-        .catch((error: unknown) => refused(error instanceof Error ? error.message : String(error)))
+        .catch((error: unknown) => refused(errorMessage(error)))
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- targetOfConversation reads only its argument
     [refreshRemote, handOffFrom, stillLeaving],
   )
   // The same, from either menu's action: what each asks of the machine, and
@@ -1799,7 +1510,7 @@ function WorkspaceSidebar({
         showToast({
           tone: 'error',
           title: appCopy.workspace.workspaceSidebar.notMarkedUnread,
-          description: error instanceof Error ? error.message : String(error),
+          description: errorMessage(error),
         }),
       )
   }, [])
@@ -1857,7 +1568,7 @@ function WorkspaceSidebar({
       // The clock is read off the live store: the rows here are not drawn
       // again for a visit, so theirs can be a stamp behind.
       opened: () => {
-        const live = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === workspace.id)
+        const live = recordNow(workspace.id)
         noteChatOpened(workspace.id, typeof live?.lastVisitedAt === 'number' ? live.lastVisitedAt : null, Date.now())
       },
       // Marked unread while it was in front: it takes effect now, as the
@@ -2521,7 +2232,7 @@ function WorkspaceSidebar({
           kind: 'regenerate-title',
         }).catch((error: unknown) => ({
           ok: false as const,
-          message: error instanceof Error ? error.message : String(error),
+          message: errorMessage(error),
         }))
         if (answer.ok) refreshRemote(conversation.route)
         return { name: conversation.title, answer }
@@ -2779,7 +2490,7 @@ function WorkspaceSidebar({
     // there: the move would overwrite that chat's own agent. Refused before
     // anything changes, so the tab stays where it was.
     const movingAgentId = payload.component === 'agent' ? tabDragAgentId(payload) : null
-    const destination = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === workspace.id)
+    const destination = recordNow(workspace.id)
     if (movingAgentId && destination?.agents[movingAgentId]) {
       showToast({
         tone: 'error',
@@ -3852,16 +3563,14 @@ function WorkspaceSidebar({
       // Width is class-driven when collapsed (fixed icon rail) and style-driven
       // when expanded (user-resizable). The width glide is suppressed mid-drag
       // so the rail tracks the pointer instead of lagging the 150ms transition.
-      // During a drag the live width comes from dragWidthRef (the drag writes it
+      // During a drag the live width comes from `useSidebarResize` (the drag writes it
       // straight to this element and never to the store), so an unrelated
       // re-render mid-drag keeps the current width instead of the stale store one.
       style={
         sidebarCollapsed || fillWidth
           ? undefined
           : {
-              width: clampSidebarWidth(
-                isResizingSidebar && dragWidthRef.current !== null ? dragWidthRef.current : sidebarWidth,
-              ),
+              width: resize.width,
               // The persisted width is absolute and this rail is shrink-0, so a
               // window narrower than the width the user last dragged handed the
               // sidebar most of it — 296px of a 390px window, leaving 94px for
@@ -3883,7 +3592,7 @@ function WorkspaceSidebar({
       className={`side-lines relative flex flex-col ${
         revealed ? '' : 'bg-[color:var(--bg-side-canvas)] bg-clip-content pr-[var(--shell-card-gap)]'
       } ${fillWidth ? 'min-w-0 flex-1' : 'shrink-0'} ${
-        isResizingSidebar ? '' : 'transition-[width] duration-150 ease-out motion-reduce:transition-none'
+        resize.resizing ? '' : 'transition-[width] duration-150 ease-out motion-reduce:transition-none'
       } ${sidebarCollapsed ? 'hidden' : ''}`}
     >
       {/* Drag the right edge to resize; drag it close to the left to collapse.
@@ -3898,9 +3607,7 @@ function WorkspaceSidebar({
           aria-valuemin={SIDEBAR_MIN_WIDTH}
           aria-valuemax={SIDEBAR_MAX_WIDTH}
           tabIndex={0}
-          onPointerDown={handleResizePointerDown}
-          onKeyDown={handleResizeKeyDown}
-          onDoubleClick={handleResizeDoubleClick}
+          {...resize.handle}
           className={`group absolute right-0 top-0 z-[var(--z-pane)] h-full w-1.5 translate-x-1/2 cursor-col-resize ${FOCUS_RING_CLASS}`}
         >
           <span
@@ -3909,7 +3616,7 @@ function WorkspaceSidebar({
             // (AppRail.tsx): nothing draws a vertical line through the top bar,
             // and this indicator used to run the window's full height.
             className={`absolute bottom-0 top-[36px] left-1/2 w-px -translate-x-1/2 bg-[color:var(--accent-primary)] transition-opacity ${
-              isResizingSidebar ? 'opacity-100' : 'opacity-0 group-hover:opacity-60'
+              resize.resizing ? 'opacity-100' : 'opacity-0 group-hover:opacity-60'
             }`}
           />
         </div>
@@ -4247,18 +3954,6 @@ function WorkspaceSidebar({
 const NO_SESSIONS: TerminalSessionSnapshot[] = []
 const NO_GIT_SUMMARIES: RowGitSummaries = {}
 const NO_CONVERSATIONS: readonly ConversationSessionSummary[] = []
-
-/** When an agent in the chat last finished a turn, as far as this window knows; null when none has. */
-function latestFinishOf(
-  workspace: Pick<Workspace, 'lastTurnEndedAt'>,
-  sessions: readonly ConversationSessionSummary[],
-): number | null {
-  let latest = typeof workspace.lastTurnEndedAt === 'number' ? workspace.lastTurnEndedAt : null
-  for (const session of sessions)
-    if (typeof session.lastTurnEndedAt === 'number' && session.lastTurnEndedAt > (latest ?? -1))
-      latest = session.lastTurnEndedAt
-  return latest
-}
 
 // Memoized: the manager re-renders on every store write it projects, and the
 // sidebar only needs to follow when one of its own props moved. Its rows are
