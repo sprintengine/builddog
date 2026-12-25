@@ -367,6 +367,26 @@ policy of the machine that it runs on.
 - The policy is read when BuildDog starts. A policy that you change while
   BuildDog runs applies when it next starts, and `policy show` says whether
   the running app has it yet.
+- The policy has no key for MCP servers. Each agent CLI reads its own
+  configuration of MCP servers, and a person or a project can add servers there
+  without BuildDog. A list in BuildDog could not hold them all, so use the
+  managed configuration of the CLI itself. Claude Code has two ways, which its
+  page on [managed MCP configuration](https://code.claude.com/docs/en/managed-mcp)
+  describes:
+  - In Claude Code's managed settings, `allowedMcpServers` and
+    `deniedMcpServers` say which servers may load. Set
+    `allowManagedMcpServersOnly` to true as well, or people can add to the
+    allow list in their own settings. The allow list has to allow BuildDog's own
+    server too, or the agents in BuildDog lose the tools that BuildDog gives
+    them.
+  - A `managed-mcp.json` file gives everyone a fixed set of servers and shuts out
+    all others. Its documentation says that Claude Code then exits at startup
+    when a program passes it servers with `--mcp-config`. BuildDog passes its own
+    server to Claude Code in that way, so try the file on one machine before you
+    deploy it.
+
+  For any other CLI, look in that CLI's own documentation.
+
 - The policy governs BuildDog. It does not configure the agent CLIs beyond the
   environment variables that it sets for them, so a CLI's own configuration
   files still apply.
