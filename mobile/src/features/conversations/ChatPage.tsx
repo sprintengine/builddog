@@ -46,8 +46,8 @@ export type ChatPageRow = {
   view?: "usage";
 };
 
-export type ChatPageAction = { label: string; sub?: string; onPress: () => void };
-export type ChatPageFact = { label: string; value: string };
+type ChatPageAction = { label: string; sub?: string; onPress: () => void };
+type ChatPageFact = { label: string; value: string };
 
 const GLYPH: Record<ChatActivityKind, typeof DiffGlyph> = {
   changes: DiffGlyph,

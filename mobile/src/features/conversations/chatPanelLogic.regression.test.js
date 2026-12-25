@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { serverWords, usageMeta, usageSub, usageTone, usageWindow } = require("../../../.mobile-test-build/mobile/src/features/conversations/chatPanelLogic.js");
+const { serverWords, usageMeta, usageReset, usageSub, usageTone, usageWindow } = require("../../../.mobile-test-build/mobile/src/features/conversations/chatPanelLogic.js");
 
 const window = (over = {}) => ({ id: "five_hour", label: "5-hour limit", usedPercent: 42, resetsAt: null, status: "allowed", observedAt: 1, ...over });
 
@@ -35,6 +35,8 @@ test("a window says its share, its reset, and its tone", () => {
   assert.equal(usageMeta(window({ usedPercent: null })), "In use");
   assert.equal(usageSub(window({ resetsAt: 5 }), () => "3:00 PM"), "5-hour limit · resets 3:00 PM");
   assert.equal(usageSub(window(), () => "never"), "5-hour limit");
+  assert.equal(usageReset(window({ resetsAt: 5 }), () => "3:00 PM"), "resets 3:00 PM");
+  assert.equal(usageReset(window(), () => "never"), "", "its label, already the row's title, is not said again");
   assert.equal(usageTone(window()), "muted");
   assert.equal(usageTone(window({ usedPercent: 85 })), "warn");
   assert.equal(usageTone(window({ status: "rejected" })), "error");

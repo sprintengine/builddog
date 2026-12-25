@@ -22,7 +22,7 @@ import {
 export { CHAT_MENU_ACTIONS, type ChatActionId, type ChatActionMessage, type ChatCommand };
 
 /** What the desktop serves for a chat's actions, from its welcome and this pairing's grant (`chatOffers.ts`). */
-export type PhoneChatActionOffers = {
+type PhoneChatActionOffers = {
   /** This pairing may drive the desktop's chats. */
   operate: boolean;
   /** `conversation.handoff`: the desktop hands a chat off to a fresh session. */

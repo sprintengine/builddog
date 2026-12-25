@@ -57,9 +57,14 @@ export function usageMeta(window: ConversationUsageLimitWindow): string {
   return window.usedPercent === null ? copy.phone.conversations.chatPanelLogic.inUse : `${Math.round(window.usedPercent)}%`;
 }
 
+/** "resets 3:00 PM", or nothing for a window that does not say when. */
+export function usageReset(window: ConversationUsageLimitWindow, time: (at: number) => string): string {
+  return window.resetsAt === null ? "" : `resets ${time(window.resetsAt)}`;
+}
+
 /** "5-hour limit · resets 3:00 PM", what a window says under its share. */
 export function usageSub(window: ConversationUsageLimitWindow, time: (at: number) => string): string {
-  return [window.label, window.resetsAt !== null ? `resets ${time(window.resetsAt)}` : null].filter(Boolean).join(" · ");
+  return [window.label, usageReset(window, time)].filter(Boolean).join(" · ");
 }
 
 /** The tone a window's share is said in: the warn tone near its limit, the error's at it. */

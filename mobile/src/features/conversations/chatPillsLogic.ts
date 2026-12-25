@@ -107,8 +107,6 @@ export function phonePillFacts(input: {
   workflows?: readonly ConversationWorkflow[];
 }): PhonePillFacts {
   const workflows = input.workflows ?? [];
-  // Every agent of a workflow that runs, tagged with its workflow, and the
-  // agents those started through the runtime's own agent tool.
   // Every agent below a workflow's agent, however deep, tagged with the one
   // that started it, and listed while it runs even after the workflow's own
   // agent has ended.
@@ -129,6 +127,8 @@ export function phonePillFacts(input: {
           ...startedBelow(child.id, name),
         ];
       });
+  // Every agent of a workflow that runs, tagged with its workflow, and the
+  // agents those started through the runtime's own agent tool.
   const fromWorkflows = workflows.flatMap((workflow) =>
     workflow.agents.flatMap((agent): PhonePillAgent[] => {
       const lane = input.lanes.find((candidate) => candidate.id === agent.laneId);

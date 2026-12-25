@@ -8,7 +8,7 @@ import { Screen } from "../../components/Screen";
 import { WorkingMark } from "../../components/WorkingMark";
 import { useNow, useSecondsClock } from "../../components/useNow";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { fontWeight, radius, raisedCard, raisedControl, space, typography, type Theme } from "../../theme/tokens";
+import { fontWeight, hitTargetMin, radius, raisedCard, raisedControl, space, typography, type Theme } from "../../theme/tokens";
 import {
   agentMessageOffer,
   agentStopOffer,
@@ -404,7 +404,7 @@ const createStyles = (theme: Theme) => {
       padding: space.lg,
       ...raisedCard(theme),
     },
-    input: { ...typography.meta, fontSize: 15, color: colors.textPrimary, minHeight: 44 },
+    input: { ...typography.meta, fontSize: 15, color: colors.textPrimary, minHeight: hitTargetMin },
     children: {
       ...raisedCard(theme),
       overflow: "hidden",

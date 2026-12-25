@@ -11,6 +11,7 @@ import { PrimaryButton } from "../../components/PrimaryButton";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import {
   fontWeight,
+  hitTargetMin,
   iconSize,
   radius,
   raisedControl,
@@ -164,8 +165,8 @@ export function QuoteSheet({
   return (
     <BottomSheet onClose={onClose} title={quote ? copy.phone.conversations.quoteViews.quote2(quote.n) : copy.phone.conversations.quoteViews.quote3} visible={quote !== null}>
       {quote ? (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheet}>
-          <View style={styles.passage}>
+        <View style={styles.sheet}>
+          <ScrollView nestedScrollEnabled style={styles.passage}>
             {quote.page ? (
               // A page's words as the page showed them, not read as markdown.
               <Text selectable style={styles.pageWords}>
@@ -174,7 +175,7 @@ export function QuoteSheet({
             ) : (
               <MarkdownDocument body={quote.quote} variant="chat" tone="muted" onLinkBlocked={() => undefined} />
             )}
-          </View>
+          </ScrollView>
           {draft ? (
             <TextInput
               accessibilityLabel={copy.phone.conversations.quoteViews.commentOnQuote(quote.n)}
@@ -197,7 +198,7 @@ export function QuoteSheet({
               <PrimaryButton label={copy.phone.conversations.quoteViews.done} onPress={() => onSaveComment(comment)} />
             ) : null}
           </View>
-        </ScrollView>
+        </View>
       ) : null}
     </BottomSheet>
   );
@@ -301,11 +302,11 @@ const createStyles = (theme: Theme) => {
     numberSent: { backgroundColor: colors.quoteBadgeSent },
     inlineChip: { color: colors.quoteInk },
     sheet: { gap: space.lg, paddingBottom: space.lg },
-    passage: { borderLeftWidth: 2, borderLeftColor: colors.borderDefault, paddingLeft: space.md, maxHeight: 280 },
+    passage: { borderLeftWidth: 2, borderLeftColor: colors.borderDefault, paddingLeft: space.md, maxHeight: 280, flexGrow: 0 },
     comment: {
       ...typography.body,
       color: colors.textPrimary,
-      minHeight: 44,
+      minHeight: hitTargetMin,
       padding: space.md,
       ...raisedControl(theme),
       borderRadius: radius.control,
