@@ -26,6 +26,7 @@ import {
   type HiddenPageHandlers,
   type HiddenPageStudio,
 } from './hidden-pages.js'
+import { errorMessage } from './values.js'
 
 export type MountHiddenPageOptions = {
   /** The page's id in extension.json. */
@@ -120,7 +121,7 @@ export async function mountHiddenPage(
           Promise.resolve()
             .then(() => handler(structuredClone(params)))
             .catch((error: unknown) => {
-              throw hiddenPageError('failed', error instanceof Error ? error.message : String(error))
+              throw hiddenPageError('failed', errorMessage(error))
             }),
           late,
         ])

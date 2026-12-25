@@ -189,6 +189,22 @@ test('check activates the worker and builds each surface; a worker that throws f
   assert.match(throwing.answer.error?.message ?? '', /src\/greet\.ts:2:7 boom/u)
 })
 
+test('check passes a worker that logs what JSON cannot hold, prints it readably, and leaves no folder behind', () => {
+  const answer = run([
+    'check',
+    extension('cli-logs', {
+      ...GOOD,
+      'src/main.ts':
+        "export default function activate(studio: any): void {\n  console.log(studio.getModuleDataDir())\n  const server: any = { port: 1 }\n  server.self = server\n  console.log('listening', server)\n  console.error(new Error('went wrong'))\n}\n",
+    }),
+  ])
+  assert.equal(answer.status, 0, JSON.stringify(answer.answer))
+  const { logs } = answer.answer.result?.worker as { logs: string[] }
+  assert.equal(existsSync(logs[0]!), false, logs[0])
+  assert.match(logs[1]!, /^listening .*port: 1.*\[Circular/u)
+  assert.match(logs[2]!, /went wrong/u)
+})
+
 const SURFACE_WORKER = `import { action, bind, Button, definePanel, Heading, Stack, Text } from '@builddog/extension-sdk/surfaces'
 const counter = definePanel({
   id: 'counter',
@@ -348,6 +364,23 @@ test('test runs the project’s tests as written and exits with the runner’s c
   const failing = run(['test', dir])
   assert.equal(failing.status, 1)
   assert.equal(failing.answer.error?.code, 'extension_tests_failed')
+})
+
+test('release-entry finds a project’s extension folder from the project, as the other commands do', () => {
+  const project = join(workDir, 'cli-release')
+  extension('cli-release/extension', GOOD, { id: 'cli-release', name: 'Release' })
+  const git = (...args: string[]) =>
+    assert.equal(
+      spawnSync('git', ['-c', 'user.name=Dev', '-c', 'user.email=dev@example.com', ...args], { cwd: project }).status,
+      0,
+    )
+  git('init', '-q')
+  git('add', '-A')
+  git('commit', '-q', '-m', 'first')
+  const { status, answer } = run(['release-entry'], project)
+  assert.equal(status, 0, JSON.stringify(answer))
+  assert.equal(answer.result?.sourcePath, 'extension')
+  assert.equal((answer.result?.entry as { version: string }).version, '1.0.0')
 })
 
 test('validate takes the manifest file itself, as well as its folder', () => {

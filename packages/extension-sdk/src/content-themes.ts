@@ -16,6 +16,7 @@
 // paints the copy that it stored. Pure (no Node or DOM APIs).
 
 import type { ManifestIssue } from './manifest-schema.js'
+import { isRecord } from './values.js'
 
 /** The largest theme file BuildDog reads. */
 export const THEME_MAX_BYTES = 64 * 1024
@@ -132,10 +133,6 @@ export function isThemeColorValue(name: ThemeColorName, value: unknown): value i
 
 export function isThemeColorName(name: string): name is ThemeColorName {
   return Object.prototype.hasOwnProperty.call(THEME_COLOR_VARIABLES, name)
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** Check a theme that has already been parsed from JSON. */

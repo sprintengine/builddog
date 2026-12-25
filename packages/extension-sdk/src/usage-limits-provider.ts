@@ -29,6 +29,7 @@
 // Pure (no Node APIs, no values imported from index).
 
 import type { ModuleMethodAnswer, ModuleMethodRegistration } from './methods.js'
+import { isRecord } from './values.js'
 
 /** The agent runtimes whose limits a provider may report. */
 export const USAGE_LIMITS_RUNTIMES = ['claude-code', 'codex'] as const
@@ -104,9 +105,6 @@ export type UsageLimitsReadResult = {
 
 /** The contract of a `read` method, for `studio.registerMethods`. */
 export type UsageLimitsReadContract = { access: 'read'; params: unknown; result: UsageLimitsReadResult }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isRuntime = (value: unknown): value is UsageLimitsRuntime =>
   (USAGE_LIMITS_RUNTIMES as readonly unknown[]).includes(value)

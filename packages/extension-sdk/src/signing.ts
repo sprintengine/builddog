@@ -20,6 +20,7 @@ import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sig
 import { EXTENSION_MANIFEST_FILENAME, EXTENSION_SIGNATURE_FILENAME } from './extension-manifest.js'
 import type { ModuleFileDigests, ModuleSignature } from './index.js'
 import { canonicalJsonStringify, canonicalManifestPayload, isSafeManifestRelativePath } from './manifest-validate.js'
+import { isRecord } from './values.js'
 
 export {
   computeModuleFileDigestsSync,
@@ -59,17 +60,8 @@ export function publicKeyFingerprint(publicKeyB64: string): string | undefined {
 // signer's key fingerprint. Any malformed key/signature is treated as invalid,
 // never thrown.
 export function verifyModuleSignature(manifest: SignedManifest): { valid: boolean; fingerprint?: string } {
-  const sig = manifest.signature
-  if (!sig) return { valid: false }
-  try {
-    const der = Buffer.from(sig.publicKey, 'base64')
-    const key = createPublicKey({ key: der, format: 'der', type: 'spki' })
-    const payload = Buffer.from(canonicalManifestPayload(manifest), 'utf8')
-    const valid = verify(null, payload, key, Buffer.from(sig.signature, 'base64'))
-    return { valid, fingerprint: publicKeyFingerprint(sig.publicKey) }
-  } catch {
-    return { valid: false }
-  }
+  if (!manifest.signature) return { valid: false }
+  return verifyPayload(() => Buffer.from(canonicalManifestPayload(manifest), 'utf8'), manifest.signature)
 }
 
 export type ModuleSigningKeyPair = {
@@ -99,14 +91,36 @@ export function generateModuleSigningKeyPair(): ModuleSigningKeyPair {
 // example the raw file JSON with unknown keys) yields a signature the app
 // rejects. Throws on a malformed private key — explicit failure, no fallback.
 export function signManifest(manifest: SignedManifest, privateKeyPem: string): ModuleSignature {
+  return {
+    algorithm: 'ed25519',
+    ...signPayload(Buffer.from(canonicalManifestPayload(manifest), 'utf8'), privateKeyPem),
+  }
+}
+
+/** A payload's signature, and the public key that checks it. Throws on a key that is not ed25519. */
+function signPayload(payload: Buffer, privateKeyPem: string): { publicKey: string; signature: string } {
   const key = createPrivateKey(privateKeyPem)
   if (key.asymmetricKeyType !== 'ed25519') {
     throw new Error(`Signing key must be ed25519, got ${key.asymmetricKeyType ?? 'unknown'}.`)
   }
-  const payload = Buffer.from(canonicalManifestPayload(manifest), 'utf8')
-  const signature = sign(null, payload, key).toString('base64')
-  const publicKeyB64 = createPublicKey(key).export({ type: 'spki', format: 'der' }).toString('base64')
-  return { algorithm: 'ed25519', publicKey: publicKeyB64, signature }
+  return {
+    publicKey: createPublicKey(key).export({ type: 'spki', format: 'der' }).toString('base64'),
+    signature: sign(null, payload, key).toString('base64'),
+  }
+}
+
+/** Whether a payload's signature is good, and whose key made it. A malformed key or signature is not good. */
+function verifyPayload(
+  payload: () => Buffer,
+  signed: { publicKey: string; signature: string },
+): { valid: boolean; fingerprint?: string } {
+  try {
+    const key = createPublicKey({ key: Buffer.from(signed.publicKey, 'base64'), format: 'der', type: 'spki' })
+    const valid = verify(null, payload(), key, Buffer.from(signed.signature, 'base64'))
+    return { valid, fingerprint: publicKeyFingerprint(signed.publicKey) }
+  } catch {
+    return { valid: false }
+  }
 }
 
 // ── extension.sig ───────────────────────────────────────────────────────────
@@ -151,10 +165,8 @@ export function parseExtensionSignature(
   } catch {
     return { ok: false, message: 'extension.sig is not JSON.' }
   }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return { ok: false, message: 'extension.sig must be a JSON object.' }
-  }
-  const record = parsed as Record<string, unknown>
+  if (!isRecord(parsed)) return { ok: false, message: 'extension.sig must be a JSON object.' }
+  const record = parsed
   const unknownKey = Object.keys(record).find((key) => !['files', 'publicKey', 'signature'].includes(key))
   if (unknownKey) return { ok: false, message: `extension.sig has a field BuildDog does not read: ${unknownKey}.` }
   const base64 = /^[A-Za-z0-9+/]+={0,2}$/
@@ -165,12 +177,10 @@ export function parseExtensionSignature(
     return { ok: false, message: 'extension.sig: signature must be base64.' }
   }
   const files = record.files
-  if (typeof files !== 'object' || files === null || Array.isArray(files)) {
-    return { ok: false, message: 'extension.sig: files must map each path to its sha256.' }
-  }
+  if (!isRecord(files)) return { ok: false, message: 'extension.sig: files must map each path to its sha256.' }
   const out: ModuleFileDigests = {}
   for (const path of Object.keys(files).sort()) {
-    const digest = (files as Record<string, unknown>)[path]
+    const digest = files[path]
     if (!isSafeManifestRelativePath(path) || path === EXTENSION_SIGNATURE_FILENAME) {
       return { ok: false, message: `extension.sig lists a path no extension can hold: ${path}.` }
     }
@@ -187,31 +197,12 @@ export function parseExtensionSignature(
 
 /** Whether `extension.sig`'s signature is good over its own digests, and whose key made it. */
 export function verifyExtensionSignature(signature: ExtensionSignature): { valid: boolean; fingerprint?: string } {
-  try {
-    const key = createPublicKey({ key: Buffer.from(signature.publicKey, 'base64'), format: 'der', type: 'spki' })
-    const valid = verify(
-      null,
-      extensionSignaturePayload(signature.files),
-      key,
-      Buffer.from(signature.signature, 'base64'),
-    )
-    return { valid, fingerprint: publicKeyFingerprint(signature.publicKey) }
-  } catch {
-    return { valid: false }
-  }
+  return verifyPayload(() => extensionSignaturePayload(signature.files), signature)
 }
 
 /** Sign an extension's file digests. Throws on a key that is not ed25519. */
 export function signExtensionFiles(files: ModuleFileDigests, privateKeyPem: string): ExtensionSignature {
-  const key = createPrivateKey(privateKeyPem)
-  if (key.asymmetricKeyType !== 'ed25519') {
-    throw new Error(`Signing key must be ed25519, got ${key.asymmetricKeyType ?? 'unknown'}.`)
-  }
   const sorted: ModuleFileDigests = {}
   for (const path of Object.keys(files).sort()) sorted[path] = files[path]!
-  return {
-    files: sorted,
-    publicKey: createPublicKey(key).export({ type: 'spki', format: 'der' }).toString('base64'),
-    signature: sign(null, extensionSignaturePayload(sorted), key).toString('base64'),
-  }
+  return { files: sorted, ...signPayload(extensionSignaturePayload(sorted), privateKeyPem) }
 }

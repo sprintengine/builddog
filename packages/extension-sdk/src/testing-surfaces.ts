@@ -43,6 +43,7 @@ import {
 import { runAsViewer } from './testing-invocations.js'
 import { createPanelWindow, type PanelControls, type PanelTreeNode } from './testing-window.js'
 import type { ModuleChatRuntimeOption } from './conversation.js'
+import { errorMessage } from './values.js'
 
 // ── The reader, as the viewer uses it ───────────────────────────────────────
 
@@ -271,7 +272,7 @@ export async function openSurface(
       sent.push(up)
       // The action runs as the viewer until it has answered, as BuildDog runs it.
       const handled = runAsViewer(invoker, () => server.receive(viewerId, up, invoker)).catch((error: unknown) => {
-        errors.push(`The panel failed on an action: ${error instanceof Error ? error.message : String(error)}`)
+        errors.push(`The panel failed on an action: ${errorMessage(error)}`)
       })
       inFlight.add(handled)
       void handled.finally(() => inFlight.delete(handled))
@@ -428,7 +429,7 @@ export async function openSurface(
         resubscribed += 1
         viewerId = `${firstId}~${resubscribed + 1}`
         const again = subscribe().catch((error: unknown) => {
-          errors.push(`The viewer could not subscribe again: ${error instanceof Error ? error.message : String(error)}`)
+          errors.push(`The viewer could not subscribe again: ${errorMessage(error)}`)
         })
         inFlight.add(again)
         void again.finally(() => inFlight.delete(again))

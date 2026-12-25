@@ -27,6 +27,7 @@ import { parse } from 'es-module-lexer/js'
 import { transform } from 'sucrase'
 
 import { EXTENSION_SDK_PACKAGE } from './sdk-package.js'
+import { errorMessage, lineAndColumn } from './values.js'
 
 /** Tried in order for an import with no extension, then as `<dir>/index.<ext>`. */
 export const EXTENSION_MODULE_EXTENSIONS = ['.tsx', '.ts', '.jsx', '.js', '.mts', '.mjs'] as const
@@ -106,16 +107,13 @@ export function transpileExtensionSource(path: string, source: string, jsx: Surf
 }
 
 function syntaxProblem(path: string, source: string, error: unknown): SourceProblem {
-  const message = error instanceof Error ? error.message : String(error)
+  const message = errorMessage(error)
   // Sucrase says `Unexpected token (3:7)`, or gives the offset in `pos`.
   const at = /\((\d+):(\d+)\)\s*$/u.exec(message)
   const text = message.replace(/\s*\(\d+:\d+\)\s*$/u, '').replace(/^Error transforming [^:]*: /u, '')
   if (at) return { file: path, line: Number(at[1]), column: Number(at[2]) + 1, message: text }
   const pos = (error as { pos?: unknown })?.pos
-  if (typeof pos === 'number') {
-    const before = source.slice(0, pos).split('\n')
-    return { file: path, line: before.length, column: (before.at(-1)?.length ?? 0) + 1, message: text }
-  }
+  if (typeof pos === 'number') return { file: path, ...lineAndColumn(source, pos), message: text }
   return { file: path, message: text }
 }
 
@@ -183,11 +181,6 @@ function resolveImport(fromPath: string, specifier: string, read: ExtensionFileR
   }
 }
 
-function lineAndColumn(source: string, offset: number): { line: number; column: number } {
-  const before = source.slice(0, offset).split('\n')
-  return { line: before.length, column: (before.at(-1)?.length ?? 0) + 1 }
-}
-
 /**
  * The modules a surface's entry loads, each transpiled, its relative imports
  * resolved to the extension's own files, in an order that loads each after
@@ -211,7 +204,7 @@ export function buildSurfaceModules(
   const visiting = new Set<string>()
 
   const visit = (path: string, from?: SourceLocation): SourceProblem | null => {
-    if (order.includes(path)) return null
+    if (nodes.has(path)) return null
     if (visiting.has(path))
       return { ...(from ?? { file: path }), message: `imports ${path}, which imports it back: cycles cannot load.` }
     if (nodes.size >= MAX_SURFACE_MODULES)

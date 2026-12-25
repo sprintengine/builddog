@@ -25,6 +25,7 @@ import {
   type ComponentName,
   type PropSpec,
 } from './catalog.js'
+import { isPlainObject } from '../values.js'
 
 /** A component Studio does not draw (a newer catalogue, a typo, a missing required prop, data over its cap). */
 export type UnsupportedNode = { type: 'Unsupported'; key?: string; props: { name: string }; children: [] }
@@ -63,12 +64,6 @@ function slotChildren(policy: ComponentChildPolicy): readonly string[] | undefin
   return Object.hasOwn(COMPONENT_SLOT_CHILDREN, policy)
     ? COMPONENT_SLOT_CHILDREN[policy as keyof typeof COMPONENT_SLOT_CHILDREN]
     : undefined
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const prototype: unknown = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
 }
 
 /** Whether a raw node says `visible: false`. */
@@ -145,11 +140,6 @@ type Pending = {
   path: string
 }
 
-/**
- * A board's lane ids, and its card ids across all its lanes, must be unique:
- * a move names a card and two lanes by id. What repeats, read from the raw
- * children before they are checked, or null.
- */
 /** A raw child's type, before it is checked. */
 function rawType(node: unknown): unknown {
   return isPlainObject(node) ? node.type : undefined
@@ -177,6 +167,11 @@ function menuStructure(type: string, parentType: string | null, rawChildren: unk
   return menus > 1 ? `a ${type} has one context menu, not more` : null
 }
 
+/**
+ * A board's lane ids, and its card ids across all its lanes, must be unique:
+ * a move names a card and two lanes by id. What repeats, read from the raw
+ * children before they are checked, or null.
+ */
 function repeatedBoardId(rawChildren: unknown[]): string | null {
   const lanes = new Set<string>()
   const cards = new Set<string>()

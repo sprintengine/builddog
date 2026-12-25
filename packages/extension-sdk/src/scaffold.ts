@@ -33,6 +33,7 @@ import {
 import { EXTENSION_TIERS, tierRank } from './manifest-schema.js'
 import type { ExtensionPermission } from './permissions.js'
 import { EXTENSION_SDK_PACKAGE } from './sdk-package.js'
+import { errorMessage, isRecord } from './values.js'
 
 export type ModuleTemplateInfo = {
   id: string
@@ -146,15 +147,13 @@ function isStringArray(value: unknown): value is string[] {
 function readTemplateInfo(templateDir: string): ModuleTemplateInfo {
   const path = join(templateDir, TEMPLATE_MANIFEST)
   const raw: unknown = JSON.parse(readFileSync(path, 'utf8'))
-  const value = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
-  const { id, title, summary, permissions, capabilities } = value
+  const { id, title, summary, permissions, capabilities } = isRecord(raw) ? raw : {}
   if (
     typeof id !== 'string' ||
     id !== basename(templateDir) ||
     typeof title !== 'string' ||
     typeof summary !== 'string' ||
-    !Array.isArray(permissions) ||
-    !permissions.every((entry) => typeof entry === 'string') ||
+    !isStringArray(permissions) ||
     !isStringArray(capabilities)
   ) {
     // A template ships inside this package; a malformed one is a packaging bug,
@@ -163,7 +162,7 @@ function readTemplateInfo(templateDir: string): ModuleTemplateInfo {
       `${path} must be { id (the folder name), title, summary, permissions: string[], capabilities: string[] }.`,
     )
   }
-  return { id, title, summary, permissions: [...(permissions as string[])], capabilities: [...capabilities] }
+  return { id, title, summary, permissions: [...permissions], capabilities: [...capabilities] }
 }
 
 function templateDirs(templatesRoot: string): string[] {
@@ -308,7 +307,7 @@ export async function scaffoldModuleProject(options: ScaffoldModuleOptions): Pro
       const planned = planParts(join(templatesRoot, PARTS_DIR), options.parts, templateManifest)
       if (!planned.ok) return planned
     } catch (error) {
-      return { ok: false, code: 'io_error', message: error instanceof Error ? error.message : String(error) }
+      return { ok: false, code: 'io_error', message: errorMessage(error) }
     }
   }
 
@@ -390,7 +389,7 @@ export async function scaffoldModuleProject(options: ScaffoldModuleOptions): Pro
     return {
       ok: false,
       code: 'io_error',
-      message: `Could not scaffold into ${dir}: ${error instanceof Error ? error.message : String(error)}`,
+      message: `Could not scaffold into ${dir}: ${errorMessage(error)}`,
     }
   }
 }
@@ -482,36 +481,25 @@ export type AddModulePartsResult =
   | { ok: false; code: ModulePartsFailureCode; message: string }
 
 function isStringRecord(value: unknown): value is Record<string, string> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    !Array.isArray(value) &&
-    Object.values(value).every((entry) => typeof entry === 'string')
-  )
-}
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  return isRecord(value) && Object.values(value).every((entry) => typeof entry === 'string')
 }
 
 function readPart(dir: string): PartDefinition {
   const path = join(dir, PART_MANIFEST)
   const raw = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
-  const strings = (value: unknown): value is string[] =>
-    Array.isArray(value) && value.every((entry) => typeof entry === 'string')
   const register = raw.register as PartDefinition['register'] | undefined
   const contributes = raw.contributes
   if (
     raw.id !== basename(dir) ||
     typeof raw.title !== 'string' ||
     typeof raw.summary !== 'string' ||
-    !strings(raw.requires) ||
-    !strings(raw.permissions) ||
+    !isStringArray(raw.requires) ||
+    !isStringArray(raw.permissions) ||
     (raw.main !== undefined && typeof raw.main !== 'string') ||
-    !isPlainRecord(contributes) ||
+    !isRecord(contributes) ||
     !Object.entries(contributes).every(
       ([point, items]) =>
-        CONTRIBUTION_POINTS.includes(point) && Array.isArray(items) && items.every((item) => isPlainRecord(item)),
+        CONTRIBUTION_POINTS.includes(point) && Array.isArray(items) && items.every((item) => isRecord(item)),
     ) ||
     !isStringRecord(raw.scripts) ||
     !isStringRecord(raw.devDependencies) ||
@@ -603,11 +591,11 @@ function planParts(
     const problem = add(id, true)
     if (problem) return { ok: false, code: parts.has(id) ? 'already_present' : 'unknown_part', message: problem }
   }
-  const contributes = isPlainRecord(manifest.contributes) ? manifest.contributes : {}
+  const contributes = isRecord(manifest.contributes) ? manifest.contributes : {}
   for (const part of plan) {
     for (const [point, items] of Object.entries(part.contributes)) {
       const existing = Array.isArray(contributes[point]) ? (contributes[point] as unknown[]) : []
-      const taken = new Set(existing.filter(isPlainRecord).map(contributionKey))
+      const taken = new Set(existing.filter(isRecord).map(contributionKey))
       const clash = (items ?? []).find((item) => taken.has(contributionKey(item)))
       if (clash) {
         return {
@@ -690,7 +678,7 @@ function inFieldOrder(manifest: RawManifest): RawManifest {
   })
   const out: RawManifest = {}
   for (const key of keys) out[key] = manifest[key]
-  if (isPlainRecord(manifest.contributes)) {
+  if (isRecord(manifest.contributes)) {
     const contributes: Record<string, unknown> = {}
     const points = Object.keys(manifest.contributes).sort(
       (a, b) => CONTRIBUTION_POINTS.indexOf(a) - CONTRIBUTION_POINTS.indexOf(b),
@@ -726,7 +714,7 @@ export async function addModuleParts(options: AddModulePartsOptions): Promise<Ad
   }
   try {
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as RawManifest
-    if (!isPlainRecord(manifest)) {
+    if (!isRecord(manifest)) {
       return { ok: false, code: 'invalid_manifest', message: `${MANIFEST_PATH} must be a JSON object.` }
     }
     const pkg = JSON.parse(readFileSync(packagePath, 'utf8')) as {
@@ -747,7 +735,7 @@ export async function addModuleParts(options: AddModulePartsOptions): Promise<Ad
     // The manifest first, and validated, so a part that would leave it invalid
     // leaves the project untouched.
     const merged: RawManifest = { ...manifest }
-    const contributes: Record<string, unknown> = isPlainRecord(manifest.contributes) ? { ...manifest.contributes } : {}
+    const contributes: Record<string, unknown> = isRecord(manifest.contributes) ? { ...manifest.contributes } : {}
     for (const part of planned.plan) {
       if (part.main !== undefined && merged.main === undefined) merged.main = part.main
       if (part.permissions.length > 0) merged.permissions = unionInto(merged.permissions, part.permissions)
@@ -853,7 +841,7 @@ export async function addModuleParts(options: AddModulePartsOptions): Promise<Ad
     return {
       ok: false,
       code: 'io_error',
-      message: `Could not add ${options.parts.join(', ')} to ${dir}: ${error instanceof Error ? error.message : String(error)}`,
+      message: `Could not add ${options.parts.join(', ')} to ${dir}: ${errorMessage(error)}`,
     }
   }
 }
