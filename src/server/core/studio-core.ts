@@ -182,6 +182,7 @@ import { openDataDirDatabase, takeDataDir } from './take-data-dir'
 import { chatKey } from '../db/chat-logs'
 import { sweepDataFolder } from './data-folder-sweep'
 import { beginChatMoveStatements, endChatMove, settleInterruptedChatMoves, undoChatMoveStatements } from './chat-moves'
+import { createFreeSpaceReclaimer } from '../db/free-space'
 import { createSnapshotStorage } from '../db/snapshot-storage'
 import { conversationStorageSegment } from '../../main/conversation-index'
 import { workspaceStorePath } from '../../main/workspace-store'
@@ -1162,6 +1163,13 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       firstMessages,
       log: log('Data folder'),
     })
+  // What deleted chats took of the disk, given back a little at a time: those
+  // deleted now, and what an earlier run did not get to.
+  const freeSpace = createFreeSpaceReclaimer(database, log('Data folder'))
+  freeSpace.soon()
+  workspaceSyncService.subscribeEvents((event) => {
+    if (event.type === 'workspace.removed') freeSpace.soon()
+  })
   // Starting a chat for a caller with no window to start it in (a paired
   // machine's New chat, `conversation.create`, a module). The record goes
   // through the sequenced bus like any agent the core registers, so every
@@ -2494,6 +2502,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     }
     // Last, once every store has written: its close checkpoints the WAL.
     stopKeepingApprovals()
+    freeSpace.stop()
     await database.close().catch(() => undefined)
     dataDirLock?.release()
   }

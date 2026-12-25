@@ -1088,8 +1088,9 @@ folder errors in `src/server/db/database.ts`, chat history (logs and receipts) i
 `src/server/db/chat-logs.ts`, the chat records (the workspace registry's rows) and the windows' views of chats (`chat_views`)
 in `src/main/workspace-registry-store.ts`,
 stores kept whole as one row (schedules, scheduled messages, usage-limit resumes) in `src/server/db/snapshot-storage.ts`,
-the layout in `src/server/db/migrations.ts`. Doc: `docs/data-folder.md`. Tests: `src/server/db/database.test.ts`,
-`src/server/db/chat-logs.test.ts`.
+the layout in `src/server/db/migrations.ts`, the space deleted chats took given back to the disk in
+`src/server/db/free-space.ts`. Doc: `docs/data-folder.md`. Tests: `src/server/db/database.test.ts`,
+`src/server/db/chat-logs.test.ts`, `src/server/db/free-space.test.ts`.
 
 **The data folder's format** (`format.json`): a folder an older build wrote is set aside whole, beside it under a dated
 name, and the start goes on with an empty one; a newer build's folder is refused. The rule in
