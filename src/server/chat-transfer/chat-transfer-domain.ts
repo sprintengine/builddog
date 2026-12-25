@@ -21,7 +21,8 @@ import { cliForConversationProvider, conversationPermissionModes } from '../../s
 import type { ConversationEvent, ConversationKey } from '../../shared/conversation-runtime'
 import { copy } from '../../shared/copy'
 import { SOLO_CHAT_TEMPLATE_AGENT_ID, SOLO_CHAT_TEMPLATE_ID } from '../../shared/layouts/templates'
-import type { WorkspaceWorktree } from '../../shared/workspace'
+import type { Workspace, WorkspaceWorktree } from '../../shared/workspace'
+import type { WorkspaceFieldsPatch } from '../../shared/workspace-sync'
 import { slugifyWorktreeName, worktreeContainerPath, workspaceProjectRootOf } from '../../shared/worktree-paths'
 import type { StudioDatabase } from '../db/database'
 import { machinePolicy } from '../policy/machine-policy'
@@ -51,7 +52,7 @@ export type ChatTransferChatRecord = {
   folderPath: string | null
   worktree?: WorkspaceWorktree | null
   agents: Record<string, AgentState>
-}
+} & Pick<Workspace, 'autoCompactEnabled' | 'autoSettleEnabled' | 'highlight'>
 
 export type ChatTransferDeps = {
   database: StudioDatabase
@@ -72,6 +73,7 @@ export type ChatTransferDeps = {
       attachments: Record<string, { mediaType: string; dataBase64: string }>
       fromMachine: string
     }): Promise<{ ok: true } | { ok: false; message: string }>
+    usableSkills(input: { providerId: string; workspaceRoot: string; skills: readonly string[] }): Promise<string[]>
   }
   /** The pictures that a chat's messages carried, by their references. */
   readPictures(events: readonly ConversationEvent[]): Promise<Record<string, { mediaType: string; dataBase64: string }>>
@@ -80,6 +82,11 @@ export type ChatTransferDeps = {
   /** Whether the person has a message that goes to the chat later, at a time or when a usage limit resets. */
   messageScheduled(chat: { workspaceId: string; agentId: string }): boolean
   createWorkspace(request: WorkspaceCreateRequest): { ok: true; workspaceId: string } | { ok: false; message: string }
+  /** Give the chat that arrived the settings that the person chose for it. */
+  setChoices(
+    workspaceId: string,
+    choices: Pick<WorkspaceFieldsPatch, 'autoCompactEnabled' | 'autoSettleEnabled' | 'highlight'>,
+  ): void
   removeWorkspace(workspaceId: string): void
   /** Settle the chat that left, or bring back one that stays. */
   settle(workspaceId: string, settled: boolean): void
@@ -254,6 +261,10 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
             ...(agent.conversationReasoningEffort ? { reasoningEffort: agent.conversationReasoningEffort } : {}),
             ...(agent.conversationMode && agent.conversationMode !== 'default' ? { mode: agent.conversationMode } : {}),
             ...(agent.conversationFast ? { fast: true as const } : {}),
+            ...(typeof record.autoCompactEnabled === 'boolean' ? { autoCompact: record.autoCompactEnabled } : {}),
+            ...(typeof record.autoSettleEnabled === 'boolean' ? { autoSettle: record.autoSettleEnabled } : {}),
+            ...(record.highlight ? { highlight: record.highlight } : {}),
+            ...(agent.conversationSkills?.length ? { skills: agent.conversationSkills } : {}),
           },
           work,
           subfolder: inside.startsWith('..') ? '' : inside.split(sep).join('/'),
@@ -340,6 +351,10 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
         : { ...(unpacked.branch ? { branch: unpacked.branch } : {}), repoRoot: projectFolder }
       const preset = parseCliPermissionPreset(chat.permissionPreset)
       const mode = parseCliPermissionModeId(chat.permissionMode)
+      // One that this machine lacks is left out, since it would have every message here refused.
+      const skills = chat.skills?.length
+        ? await runtime.usableSkills({ providerId: chat.providerId, workspaceRoot: folderPath, skills: chat.skills })
+        : []
       const agent: AgentState = {
         ...defaultAgent(agentId, chat.title),
         runtimeKind: 'conversation',
@@ -349,6 +364,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
         ...(chat.mode ? { conversationMode: chat.mode, conversationModeHeld: true as const } : {}),
         ...(chat.reasoningEffort ? { conversationReasoningEffort: chat.reasoningEffort } : {}),
         ...(chat.fast ? { conversationFast: true as const } : {}),
+        ...(skills.length ? { conversationSkills: skills } : {}),
       }
       const created = deps.createWorkspace({
         name: chat.title,
@@ -361,6 +377,12 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       })
       if (!created.ok) throw new ChatTransferError(created.message)
       workspaceId = created.workspaceId
+      const choices = {
+        ...(chat.autoCompact === undefined ? {} : { autoCompactEnabled: chat.autoCompact }),
+        ...(chat.autoSettle === undefined ? {} : { autoSettleEnabled: chat.autoSettle }),
+        ...(chat.highlight ? { highlight: chat.highlight } : {}),
+      }
+      if (Object.keys(choices).length > 0) deps.setChoices(workspaceId, choices)
       const written = await runtime.receiveTranscript({
         key: { workspaceRoot: folderPath, workspaceId, agentId },
         providerId: chat.providerId,

@@ -6420,6 +6420,33 @@ export class ConversationRuntime {
   }
 
   /**
+   * Those of a chat's skills that a message in `workspaceRoot` could carry: the
+   * others would have it refused. Each is resolved as a message's own are, which
+   * installs one that BuildDog ships.
+   */
+  async usableSkills(input: {
+    providerId: string
+    workspaceRoot: string
+    skills: readonly string[]
+  }): Promise<string[]> {
+    const mode = this.getAdapterForProviderId(input.providerId)?.capabilities?.skills ?? 'none'
+    const usable: string[] = []
+    for (const id of input.skills)
+      try {
+        await this.resolveSkills({
+          workspaceRoot: input.workspaceRoot,
+          skills: [{ id }],
+          mode,
+          cli: cliForConversationProvider(input.providerId),
+        })
+        usable.push(id)
+      } catch {
+        // This machine lacks it.
+      }
+    return usable
+  }
+
+  /**
    * Write the history of a chat that came from another machine into a new
    * chat here, ending in a handoff to a new session of the same agent: the
    * session it had is on the machine that it left. Its pictures are kept

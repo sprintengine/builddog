@@ -1344,6 +1344,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
             message.workspaceId === chat.workspaceId && message.agentId === chat.agentId && isStillAhead(message),
         ),
     ...systemWorkspaces,
+    setChoices: (workspaceId, choices) => {
+      workspaceSyncService.updateWorkspaceFields(workspaceId, choices, 'system')
+    },
     settle: (workspaceId, settled) => void conversationLifecycle.settle(workspaceId, settled, 'system'),
     send: async (chat, message, commandId) => {
       const host = createConversationHost({ origin: { kind: 'studio', reason: 'chat-transfer' } })

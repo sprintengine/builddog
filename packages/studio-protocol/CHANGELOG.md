@@ -19,6 +19,12 @@
   switch on only for this. No existing member changes, so
   `STUDIO_PROTOCOL_VERSION` stays 1.
 
+### Added (a moved chat keeps its settings)
+
+- The package that `chatTransfer.read` gives carries the chat's own Auto
+  compact, Auto-settle, highlight and skills. Each is left out where the chat has
+  none, and a Studio from before this takes the package without them.
+
 ### Added (a caller's limit that holds everywhere)
 
 - `STUDIO_STRICT_CALLER_LIMIT_CAPABILITY` (`strict-caller-limit`): a chat that is
