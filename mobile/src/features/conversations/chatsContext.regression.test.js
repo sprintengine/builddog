@@ -1025,3 +1025,101 @@ test("a machine chat's project and knowledge base are read from its machine, und
   assert.equal(h.reads.workspaces, before + 1);
   assert.equal(h.value().apiFor("one#m:env-gone"), null, "a machine that the list does not name has none");
 });
+
+// The list's file between launches, as `storage/savedChatList.ts` keeps it.
+function savedList(rows = []) {
+  const saves = [];
+  return { saves, load: async () => rows, save: (read) => saves.push(read) };
+}
+const savedRow = (deviceId, agentId) => ({
+  deviceId,
+  desktopName: deviceId,
+  projectName: "project",
+  thread: { workspaceId: "w", agentId, phase: "idle", title: agentId },
+});
+const listedIds = (h) => h.value().chats.map((row) => `${row.deviceId}/${row.thread.agentId}`).sort().join(" ");
+
+test("a launch draws the chats the last one left before any desktop answers, and each desktop's answer replaces its own", async () => {
+  let answerOne;
+  let answerTwo;
+  const savedChats = savedList([savedRow("one", "kept"), savedRow("one", "deleted-since"), savedRow("two", "other"), savedRow("gone", "unpaired")]);
+  const h = harness();
+  h.desk.held = { one: new Promise((resolve) => (answerOne = resolve)), two: new Promise((resolve) => (answerTwo = resolve)) };
+  h.desk.listed.one = [{ workspaceId: "w", agentId: "kept", phase: "running", title: "kept" }];
+  h.desk.listed.two = [{ workspaceId: "w", agentId: "other", phase: "idle", title: "other" }];
+  // The provider mounts before the stored pairings are read.
+  h.render({ savedChats });
+  await settle(h);
+  assert.equal(h.value().chats.length, 0);
+  h.render({ sessions: [desktop("one"), desktop("two")], activeDeviceId: "one" });
+  await settle(h);
+  assert.equal(listedIds(h), "one/deleted-since one/kept two/other", "no desktop has answered, and an unpaired one's chat is not drawn");
+  assert.equal(savedChats.saves.length, 0, "a launch that heard nothing does not write over the file");
+
+  answerOne();
+  await settle(h);
+  assert.equal(listedIds(h), "one/kept two/other", "a chat deleted since goes as its desktop answers, and the other's stay");
+  assert.equal(h.value().chats.find((row) => row.deviceId === "one").thread.phase, "running");
+  answerTwo();
+  await settle(h);
+  assert.equal(listedIds(h), "one/kept two/other");
+  assert.deepEqual([...savedChats.saves.at(-1)()], [...h.value().chats], "the list as drawn is kept for the next launch");
+});
+
+test("the last launch's chats stay while a silent desktop is asked again, then leave as any silent desktop's do", async () => {
+  const savedChats = savedList([savedRow("one", "saved"), savedRow("one#m:env-ubuntu", "in-wsl")]);
+  const h = harness();
+  h.desk.fail.one = Object.assign(new Error("The desktop did not answer."), { code: "unavailable" });
+  h.render({ savedChats, sessions: [desktop("one")], activeDeviceId: "one" });
+  await settle(h);
+  assert.equal(listedIds(h), "one#m:env-ubuntu/in-wsl one/saved");
+  h.later(CHAT_LIST_RETRY_MS);
+  assert.equal(h.fireTimers(), 1, "it is asked again by itself");
+  await settle(h);
+  assert.equal(listedIds(h), "one#m:env-ubuntu/in-wsl one/saved");
+  h.later(CHAT_LIST_QUIET_MS);
+  await h.value().refresh();
+  await settle(h);
+  assert.equal(h.value().chats.length, 0);
+  assert.equal(savedChats.saves.length, 0, "a phone with no connection keeps what it has for the next launch");
+});
+
+test("the last launch's chats on a desktop's machine stay until the phone knows its machines", async () => {
+  const savedChats = savedList([savedRow("one#m:env-ubuntu", "in-wsl"), savedRow("one#m:env-removed", "removed")]);
+  const h = harness({ threads: [{ workspaceId: "w", agentId: "own", phase: "idle", title: "own" }] });
+  h.desk.listed["one+env-ubuntu"] = [{ workspaceId: "w", agentId: "in-wsl", phase: "idle", title: "in WSL" }];
+  const owner = {
+    ...desktop("one"),
+    environmentId: "env-one",
+    tailnetScopes: ["workspace:read", "conversation:operate", "machine:operate"],
+  };
+  h.render({ savedChats, sessions: [owner], activeDeviceId: "one" });
+  await settle(h);
+  assert.equal(listedIds(h), "one#m:env-removed/removed one#m:env-ubuntu/in-wsl one/own", "the desktop answered; its machines are not known yet");
+  h.sessionData.sharedPlaces = {
+    lists: [{ addedBy: "env-one", at: 1, places: [{ id: "env-ubuntu", kind: "wsl", name: "Ubuntu", addedAt: 1, via: "env-one" }] }],
+    records: [],
+  };
+  h.render();
+  await settle(h);
+  assert.equal(listedIds(h), "one#m:env-ubuntu/in-wsl one/own");
+});
+
+test("a silent desktop whose saved chats are all on its machines keeps them while it is asked again", async () => {
+  const h = harness();
+  h.desk.fail.one = Object.assign(new Error("The desktop did not answer."), { code: "unavailable" });
+  h.render({ savedChats: savedList([savedRow("one#m:env-ubuntu", "in-wsl")]), sessions: [desktop("one")], activeDeviceId: "one" });
+  await settle(h);
+  assert.equal(listedIds(h), "one#m:env-ubuntu/in-wsl");
+});
+
+test("unpairing the last desktop takes its chats out of the saved list", async () => {
+  const savedChats = savedList([savedRow("one", "saved")]);
+  const h = harness();
+  h.render({ savedChats, sessions: [desktop("one")], activeDeviceId: "one" });
+  await settle(h);
+  h.render({ sessions: [], activeDeviceId: null });
+  await settle(h);
+  assert.equal(h.value().chats.length, 0);
+  assert.equal(savedChats.saves.at(-1)().length, 0);
+});

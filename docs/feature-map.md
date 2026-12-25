@@ -416,6 +416,12 @@ its chats the desktop's windows have in front from `src/server/core/shown-chats-
 pages, with Custom's day and time, in `src/renderer/src/components/workspace/sidebar/snoozePages.tsx`. The phone's are
 `mobile/src/features/conversations/snoozeLogic.ts` and `SnoozeTimePicker` in `mobile/src/features/scheduled/ScheduleSheet.tsx`.
 
+**The phone's chat list at launch** (the chats that the last launch left, drawn until each desktop answers): drawn and
+saved by `mobile/src/features/conversations/ChatsContext.tsx`, with what the file holds in
+`mobile/src/features/conversations/savedChatListLogic.ts` and the file itself in `mobile/src/storage/savedChatList.ts`.
+Tests: `mobile/src/features/conversations/chatsContext.regression.test.js`,
+`mobile/src/storage/savedChatList.regression.test.js`.
+
 **Undo a Settle or a Snooze** (the toast's Undo, and ⌘Z outside a text field): the groups, the toast and the conflict
 rule are in `src/renderer/src/components/workspace/sidebar/chatUndo.ts`, which the sidebar's Settle and Snooze feed for
 every chat (`WorkspaceSidebar.tsx`), and the command is `chat.undo` (`src/renderer/src/commands/commandRegistry.ts`). An
