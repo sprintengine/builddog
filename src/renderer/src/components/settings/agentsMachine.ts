@@ -8,6 +8,7 @@ import {
   type ExecutionHostSummary,
   type HostsListResult,
 } from '../../../../shared/execution-host'
+import { errorMessage } from '../../../../shared/errors'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { extensionsApi, windowHasStudio } from '../../studio/extensions'
 
@@ -155,7 +156,7 @@ export function useMachineCliAvailability(
         })
         .catch((error: unknown) => {
           if (cancelled) return
-          const message = error instanceof Error ? error.message : String(error)
+          const message = errorMessage(error)
           setAvailability({ hostId, map: {}, status: 'error', error: message, checkedAt: null })
         })
     }

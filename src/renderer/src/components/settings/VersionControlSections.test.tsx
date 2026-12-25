@@ -6,7 +6,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test } from 'vitest'
 
-import { VersionControlSections } from './SettingsPanel'
+import { VersionControlSections } from './VersionControlSections'
 
 function render(): HTMLElement {
   const host = document.createElement('div')

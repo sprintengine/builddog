@@ -442,6 +442,5 @@ export function useThirdPartyExtensions(
     installFrom: catalogueLifecycle ? installFrom : null,
     update: catalogueLifecycle ? update : null,
     reveal: revealable ? reveal : null,
-    reload: load,
   }
 }

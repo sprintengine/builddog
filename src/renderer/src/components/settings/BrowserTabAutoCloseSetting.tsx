@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
-
 import { Select, type SelectItem } from '../ui'
+import { useMainOwnedSetting } from './MainOwnedSettingToggle'
 import { SettingsRow } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
 
@@ -16,22 +15,10 @@ const NEVER = 'never'
 const valueOf = (hours: number | null): string => (hours === null ? NEVER : String(hours))
 
 export function BrowserTabAutoCloseSetting() {
-  const read = typeof window === 'undefined' ? undefined : window.api?.getBrowserTabAutoClose
-  const write = typeof window === 'undefined' ? undefined : window.api?.setBrowserTabAutoClose
-  const [hours, setHours] = useState<number | null | undefined>(undefined)
-  useEffect(() => {
-    if (typeof read !== 'function') return
-    let cancelled = false
-    void read()
-      .then((next) => {
-        if (!cancelled) setHours(next)
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [read])
-  if (hours === undefined || typeof write !== 'function') return null
+  const { value: hours, change } = useMainOwnedSetting<number | null>(window.api?.getBrowserTabAutoClose, (next) =>
+    window.api.setBrowserTabAutoClose!(next),
+  )
+  if (hours === undefined) return null
   const words = copy.settings.agentBrowserSettings
   const items: SelectItem[] = CHOICES.map((choice) => ({
     value: valueOf(choice),
@@ -43,13 +30,7 @@ export function BrowserTabAutoCloseSetting() {
         ariaLabel={words.closeUnusedTabsAfter}
         items={items}
         value={valueOf(hours)}
-        onChange={(value) => {
-          const next = value === NEVER ? null : Number(value)
-          setHours(next)
-          void write(next)
-            .then((held) => setHours(held))
-            .catch(() => setHours(hours))
-        }}
+        onChange={(value) => change(value === NEVER ? null : Number(value))}
       />
     </SettingsRow>
   )

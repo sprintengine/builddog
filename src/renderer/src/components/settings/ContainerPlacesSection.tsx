@@ -17,6 +17,7 @@ import { placeOffer, placeState } from './containerPlaces'
 import { SettingCard, SettingsSectionTitle } from './SettingsAtoms'
 import { formatBytes } from './worktreesSettingsModel'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // Settings ▸ Machines ▸ Containers (docs/design/container-chats.md): each
 // place, this computer or a connected SSH machine, in one row. Its line says
@@ -149,7 +150,7 @@ function PlaceRow({ api, place }: { api: ContainerPlacesApi; place: FreshPlace }
         if (!cancelled)
           setStatus({
             state: 'unreachable',
-            words: error instanceof Error ? error.message : String(error),
+            words: errorMessage(error),
             imageReady: false,
             canStart: null,
           })

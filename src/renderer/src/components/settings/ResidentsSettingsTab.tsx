@@ -30,6 +30,7 @@ import { CliModelPickerButton, OutlineButton, useConfirmDialog } from '../ui'
 import { selectAgentCliCatalog } from '../workspace/newWorkspace/cliRuntimeOptions'
 import { SettingCard, SettingsPageHeader, SettingsRow, SettingToggle } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 const words = copy.settings.residentsSettingsTab
 
@@ -120,7 +121,7 @@ function DesktopCard({
       showToast({
         tone: 'error',
         title: words.notSaved,
-        description: error instanceof Error ? error.message : String(error),
+        description: errorMessage(error),
       })
     })
   }
@@ -140,7 +141,7 @@ function DesktopCard({
       showToast({
         tone: 'error',
         title: words.couldNotDeleteComputer,
-        description: error instanceof Error ? error.message : String(error),
+        description: errorMessage(error),
       })
     } finally {
       setDeleting(false)

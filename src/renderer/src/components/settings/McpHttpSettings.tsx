@@ -4,10 +4,12 @@ import { MCP_HTTP_CLIENT_NAME_MAX, mcpHttpClientConfig, type McpHttpStatus } fro
 import { STUDIO_MCP_SERVER_ID } from '../../../../shared/product-identity'
 import { clientSupports } from '../../clientCapabilities'
 import { accessApi } from '../../studio/access'
+import { isImeKey } from '../../utils/imeKey'
 import { formatRelativeMsAgo } from '../../utils/relativeTime'
 import { Field, GhostButton, InlineNotice, Input, OutlineButton, PrimaryButton, useConfirmDialog } from '../ui'
 import { SettingCard, SettingsRow } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // Settings → MCPs: the gateway over loopback HTTP, for an MCP client that
 // takes a URL. Each client gets a token of its own, named for it here, and
@@ -60,7 +62,7 @@ export function McpHttpSettings({ rows }: { rows?: ReactNode }) {
       setCopied(made.client.name)
       setName(null)
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : copy.settings.mcpHttpSettings.theTokenCouldNotBe)
+      setError(errorMessage(failure, copy.settings.mcpHttpSettings.theTokenCouldNotBe))
     }
   }
 
@@ -134,7 +136,7 @@ export function McpHttpSettings({ rows }: { rows?: ReactNode }) {
                   placeholder={copy.settings.mcpHttpSettings.editor}
                   onChange={(event) => setName(event.target.value)}
                   onKeyDown={(event) => {
-                    if (event.key === 'Enter' && name.trim()) void create()
+                    if (!isImeKey(event) && event.key === 'Enter' && name.trim()) void create()
                   }}
                 />
               </Field>

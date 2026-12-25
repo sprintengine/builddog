@@ -12339,6 +12339,7 @@ export const en = {
     },
     // src/renderer/src/components/settings/SettingsPanel.tsx
     settingsPanel: {
+      onThisPc: (tool: string) => `${tool} — This PC (Windows)`,
       general: 'General',
       appearance: 'Appearance',
       shortcuts: 'Shortcuts',
@@ -12407,7 +12408,6 @@ export const en = {
           ? (['Not installed — ', command, ', then sign in'] as const)
           : (['Not installed — ', command] as const),
       notInstalledNoBinaryOnPath: <T>(binary: T) => ['Not installed — no ', binary, ' on PATH'] as const,
-      pasteATokenBeforeSaving: 'Paste a token before saving.',
       savedBuildDogCanNowRead: 'Saved. BuildDog can now read private GitHub repositories.',
       couldNotSaveTheGitHub: 'Couldn’t save the GitHub token.',
       savedTokenClearedGitHubImports:
@@ -12421,13 +12421,13 @@ export const en = {
       secureStorageIsUnavailableSo:
         'BuildDog can’t save this safely on this computer, so it will forget it when you quit.',
     },
-    // src/renderer/src/components/settings/settingsRegistry.ts
     // src/renderer/src/components/settings/SettingsSearchField.tsx
     settingsSearch: {
       search: 'Search',
       searchSettings: 'Search settings',
       noSettingsFound: 'No settings found',
     },
+    // src/renderer/src/components/settings/SettingsPanel.tsx
     settingsRegistry: {
       keepRunningWhenTheLast: 'Keep running when the last window closes',
       pauseIdleTerminalsAfter: 'Pause idle terminals after',

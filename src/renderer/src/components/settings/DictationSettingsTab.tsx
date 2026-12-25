@@ -20,6 +20,7 @@ import {
   type SpeechSettings,
 } from '../../../../shared/speech/settings'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import { agentSettingsApi } from '../../studio/agentSettings'
 import { showToast } from '../../store/toastStore'
 import { isImeKey } from '../../utils/imeKey'
@@ -97,7 +98,7 @@ export function DictationSettingsTab(): JSX.Element {
       showToast({
         tone: 'error',
         title: words.settingsWereNotSaved,
-        description: error instanceof Error ? error.message : String(error),
+        description: errorMessage(error),
       })
     })
   }

@@ -8,7 +8,7 @@ import { copy } from '../../../../shared/copy'
 
 // Catalogues spell one kind of extension several ways (`syntax`, `syntaxes`,
 // `languages`); Browse folds them into one category, for its chips and its
-// filter. A slug it does not know stands as its own category.
+// search. A slug it does not know stands as its own category.
 const CATEGORY_BY_SLUG: Readonly<Record<string, string>> = {
   themes: 'themes',
   'app-themes': 'themes',
@@ -60,13 +60,8 @@ export function categoryWords(category: string): string {
   return words ? `${words[0]!.toUpperCase()}${words.slice(1)}` : category
 }
 
-/** A listing's categories, folded, each once. */
-const listingCategorySet = (listing: Pick<StudioCatalogueListing, 'categories'>) =>
-  new Set(listing.categories.map(categoryOf))
-
-/** A listing matches when every word of the query is in its name, id, publisher or description. */
-export function listingMatches(listing: StudioCatalogueListing, query: string, category: string | null): boolean {
-  if (category && !listingCategorySet(listing).has(categoryOf(category))) return false
+/** A listing matches when every word of the query is in its name, id, publisher, description or categories. */
+export function listingMatches(listing: StudioCatalogueListing, query: string): boolean {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   if (words.length === 0) return true
   const haystack = [
@@ -75,19 +70,11 @@ export function listingMatches(listing: StudioCatalogueListing, query: string, c
     listing.publisher,
     listing.description ?? '',
     ...listing.categories,
-    ...[...listingCategorySet(listing)].map(categoryWords),
+    ...listing.categories.map((slug) => categoryWords(categoryOf(slug))),
   ]
     .join(' ')
     .toLowerCase()
   return words.every((word) => haystack.includes(word))
-}
-
-/** Every category the listings name, folded, most used first, then by name. */
-export function listingCategories(listings: readonly StudioCatalogueListing[]): string[] {
-  const counts = new Map<string, number>()
-  for (const listing of listings)
-    for (const category of listingCategorySet(listing)) counts.set(category, (counts.get(category) ?? 0) + 1)
-  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([category]) => category)
 }
 
 const CONTRIBUTION_WORDS: Record<string, string> = {
@@ -177,7 +164,7 @@ export function shownListings(
   for (const catalogue of catalogues) {
     if (hidden.has(catalogue.id)) continue
     for (const listing of catalogue.entries) {
-      if (seen.has(listing.id) || !listingMatches(listing, query, null)) continue
+      if (seen.has(listing.id) || !listingMatches(listing, query)) continue
       seen.add(listing.id)
       shown.push({ catalogue: catalogue.id, listing })
     }

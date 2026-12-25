@@ -449,7 +449,7 @@ test('premiumFeelSeam', async () => {
     const { createVersionControl } = await import('../server/git/version-control')
     const { VERSION_CONTROL_PROVIDER_IDS } = await import('../shared/version-control')
     const { filesystemApi } = await import('../preload/api/filesystem')
-    const { VersionControlSections } = await import('../renderer/src/components/settings/SettingsPanel')
+    const { VersionControlSections } = await import('../renderer/src/components/settings/VersionControlSections')
 
     type BinaryVersionProbe = import('../main/cli-runtime-install').BinaryVersionProbe
     type VersionControlProviderId = import('../shared/version-control').VersionControlProviderId

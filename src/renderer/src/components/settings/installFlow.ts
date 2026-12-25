@@ -5,15 +5,15 @@
 // / installing / installed / blocked / error) gets node-level coverage like the
 // other settings view-models.
 //
-// Phase-3 contract (architect ruling, 2026-06-16): the trust prompt must disclose
-// the REAL requested permissions BEFORE trust is granted. Those live only in the
-// signed plugin.json (the registry index omits them — T2.2 ruling), so they are
-// sourced from the T3.4 `verifyMarketplacePlugin` IPC, which runs the existing
-// download + ed25519-verify path WITHOUT installing. Flow: idle → click Install →
-// verifying → if 'verified' install directly; if 'community' show the trust prompt
-// populated with what verify disclosed, then install with the trust token verify
-// issued. The token is the approval: main pinned it to exactly the content it
-// disclosed, and the renderer can carry it but never make one up.
+// The trust prompt must disclose the permissions an entry really asks for
+// BEFORE trust is granted (architect ruling, 2026-06-16). They live only in the
+// signed plugin.json, which the registry index leaves out, so they come from
+// `verifyMarketplacePlugin`: it downloads and checks the signature WITHOUT
+// installing. Flow: idle → click Install → verifying → if 'verified' install
+// directly; if 'community' show the trust prompt with what verify disclosed,
+// then install with the trust token verify issued. The token is the approval:
+// main pinned it to exactly the content it disclosed, and the renderer can
+// carry it but never make one up.
 //
 // Trust split: an 'unsigned' entry is not a blanket block. A Claude Code
 // plugin carries only skills, which are declarative, so an unsigned one earns
@@ -178,56 +178,49 @@ export type InstallFlowView = {
   notice: { tone: NoticeTone; message: string; issues?: string[] } | null
 }
 
+/** Nothing to press, nothing under way and nothing to say; each state adds what it has. */
+const RESTING_VIEW: InstallFlowView = {
+  action: null,
+  busy: false,
+  trustPrompt: false,
+  review: null,
+  trustToken: null,
+  notice: null,
+}
+
 export function deriveInstallView(state: InstallFlowState): InstallFlowView {
   switch (state.status) {
     case 'idle':
       return {
+        ...RESTING_VIEW,
         action: { kind: 'install', label: appCopy.settings.installFlow.install },
-        busy: false,
-        trustPrompt: false,
-        review: null,
-        trustToken: null,
-        notice: null,
       }
     case 'verifying':
       return {
-        action: null,
+        ...RESTING_VIEW,
         busy: true,
         busyLabel: appCopy.settings.installFlow.verifying,
-        trustPrompt: false,
-        review: null,
-        trustToken: null,
-        notice: null,
       }
     case 'needs-trust':
       return {
+        ...RESTING_VIEW,
         action: { kind: 'trust-install', label: appCopy.settings.installFlow.trustAndInstall },
-        busy: false,
         trustPrompt: true,
         review: state.review,
         trustToken: state.trustToken,
-        notice: null,
       }
     case 'installing':
       return {
-        action: null,
+        ...RESTING_VIEW,
         busy: true,
         busyLabel: appCopy.settings.installFlow.installing,
-        trustPrompt: false,
-        review: null,
-        trustToken: null,
-        notice: null,
       }
     case 'installed': {
       const message = state.updated
         ? appCopy.settings.installFlow.updatedToTheLatestVersion
         : appCopy.settings.installFlow.installed
       return {
-        action: null,
-        busy: false,
-        trustPrompt: false,
-        review: null,
-        trustToken: null,
+        ...RESTING_VIEW,
         // A skill that shipped without bundled content installs nothing; the
         // notice tone warns so the user sees which listed skills they did not
         // get, rather than the flat "Installed." hiding the gap.
@@ -238,11 +231,7 @@ export function deriveInstallView(state: InstallFlowState): InstallFlowView {
       // No install affordance (action: null). Invalid is an error tone; unsigned
       // is a warn tone — both still block, and the message carries the reason.
       return {
-        action: null,
-        busy: false,
-        trustPrompt: false,
-        review: null,
-        trustToken: null,
+        ...RESTING_VIEW,
         notice: {
           tone: state.classification === 'invalid' ? 'error' : 'warn',
           message: state.message,
@@ -251,11 +240,8 @@ export function deriveInstallView(state: InstallFlowState): InstallFlowView {
       }
     case 'error':
       return {
+        ...RESTING_VIEW,
         action: { kind: 'retry', label: appCopy.settings.installFlow.tryAgain },
-        busy: false,
-        trustPrompt: false,
-        review: null,
-        trustToken: null,
         notice: { tone: 'error', message: state.message, issues: state.issues },
       }
   }

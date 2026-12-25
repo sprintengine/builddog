@@ -1,5 +1,6 @@
 import React from 'react'
-import { SettingRow, Switch } from '../ui'
+import { Input, SettingRow, Switch } from '../ui'
+import { isImeKey } from '../../utils/imeKey'
 
 export { SettingCard } from '../ui'
 
@@ -96,9 +97,7 @@ export function SettingsSectionTitle({
 export const SettingsRow = SettingRow
 
 /**
- * The switch row: the one shape for every boolean setting in the modal. Was
- * three copies (this, SettingsPanel's RegistrySwitchRow and CompoundSwitchRow)
- * until 2026-09-06; they drew the same row.
+ * The switch row: the one shape for every boolean setting in the modal.
  */
 export function SettingToggle({
   label,
@@ -136,5 +135,60 @@ export function SettingToggle({
         ariaDescribedBy={helpId}
       />
     </SettingRow>
+  )
+}
+
+/**
+ * A whole number in a settings row. What is typed is held here, so that a
+ * half-typed or empty value isn't clamped out from under the person, and is
+ * kept on leaving the field or Enter: an out-of-range one as the nearest in
+ * range, and a blank one as what was kept before. `ariaLabel` names a field
+ * that no row label points at.
+ */
+export function CommittedNumberInput({
+  id,
+  ariaLabel,
+  min,
+  max,
+  value,
+  onCommit,
+}: {
+  id: string
+  ariaLabel?: string
+  min: number
+  max: number
+  value: number
+  onCommit: (value: number) => void
+}) {
+  const [draft, setDraft] = React.useState(String(value))
+  React.useEffect(() => setDraft(String(value)), [value])
+  const commit = () => {
+    // `Number('')` is 0, which would clamp to the floor.
+    const parsed = draft.trim() === '' ? NaN : Number(draft)
+    const next = Number.isFinite(parsed) ? Math.max(min, Math.min(max, Math.round(parsed))) : value
+    if (Number.isFinite(parsed)) onCommit(next)
+    // Clamped to what is stored already, the write changes nothing, so the draft is put right here.
+    setDraft(String(next))
+  }
+  return (
+    <Input
+      id={id}
+      aria-label={ariaLabel}
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      step={1}
+      value={draft}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (isImeKey(event)) return
+        if (event.key === 'Enter') event.currentTarget.blur()
+      }}
+      size="md"
+      fullWidth={false}
+      className="w-20 text-right tabular-nums"
+    />
   )
 }

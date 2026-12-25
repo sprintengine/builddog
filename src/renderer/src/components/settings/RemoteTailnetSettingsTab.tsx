@@ -38,6 +38,7 @@ import { hostPlatform } from '../../clientCapabilities'
 import { isImeKey } from '../../utils/imeKey'
 import { tailnetApi } from '../../studio/tailnet'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // Settings → Remote: one switch and one list of
 // machines.
@@ -94,7 +95,7 @@ export function RemoteTailnetSettingsTab() {
     void refresh().catch((error: unknown) => {
       setAction({
         tone: 'error',
-        message: describe(error, appCopy.settings.remoteTailnetSettingsTab.couldNotReadTailnetRemote),
+        message: errorMessage(error, appCopy.settings.remoteTailnetSettingsTab.couldNotReadTailnetRemote),
       })
     })
   }, [refresh])
@@ -201,7 +202,10 @@ export function RemoteTailnetSettingsTab() {
       await work()
       setAction((current) => (current.tone === 'busy' ? { tone: 'idle', message: '' } : current))
     } catch (error) {
-      setAction({ tone: 'error', message: describe(error, appCopy.settings.remoteTailnetSettingsTab.thatDidNotWork) })
+      setAction({
+        tone: 'error',
+        message: errorMessage(error, appCopy.settings.remoteTailnetSettingsTab.thatDidNotWork),
+      })
     }
   }
 
@@ -706,8 +710,4 @@ export function QrSquare({ matrix, label }: { matrix: { size: number; modules: b
       <path d={path} fill="#000000" />
     </svg>
   )
-}
-
-function describe(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback
 }

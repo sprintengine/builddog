@@ -8,6 +8,7 @@ import { InlineNotice, OutlineButton } from '../ui'
 import { SettingsRow } from './SettingsAtoms'
 import { agentSettingsApi } from '../../studio/agentSettings'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // Settings ▸ Agents: Update everything. One press updates every agent CLI
 // with a newer version published, on this machine and on each WSL
@@ -81,7 +82,7 @@ export function UpdateEverythingCard() {
       if (result.ok) setItems(result.items)
       else setError(result.message)
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
+      setError(errorMessage(failure))
     } finally {
       setRunning(false)
     }

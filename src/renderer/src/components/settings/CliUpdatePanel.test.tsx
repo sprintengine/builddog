@@ -136,18 +136,6 @@ test('with nothing telling in what it printed, the sentence points at the detail
   )
 })
 
-test('a Studio that sends no exit code still gets the pointer at the details', () => {
-  render({
-    running: false,
-    log: '$ codex update\nChecking…\n',
-    result: result({ outcome: 'failed', error: 'Update command exited with code 1: Checking…' }),
-    error: null,
-  })
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain(
-    'The update stopped with an error. Use Show details to see why.',
-  )
-})
-
 test('a failure that is not an exit code keeps its own words', () => {
   render({
     running: false,

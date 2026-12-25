@@ -1,7 +1,7 @@
-// Shortcuts settings tab. A searchable, grouped editor over the T1 command
-// registry and the T2 persisted keybinding settings. The tab reads effective
+// Shortcuts settings tab. A searchable, grouped editor over the command
+// registry and the person's stored keybindings. The tab reads effective
 // bindings (override ?? registry default) rather than hardcoded display
-// strings, records new chords through the T1 parser, and surfaces same-scope
+// strings, records new chords through the chord parser, and surfaces same-scope
 // conflicts inline.
 //
 // The view-model helpers below are pure and exported so the focused test can

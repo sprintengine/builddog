@@ -11,6 +11,7 @@ import {
 import { CheckIcon, ChevronDownIcon } from '../AppIcons'
 import { Input, MenuOption, Popover, ScrollArea, TriggerButton } from '../ui'
 import { fontPickerOptions, selectedFontOptionKey, type FontPickerOption } from './fontPickerModel'
+import { isImeKey } from '../../utils/imeKey'
 import { copy } from '../../../../shared/copy'
 
 type FontFamilyPickerProps = {
@@ -145,7 +146,7 @@ export function FontFamilyPicker({
   }, [open, activeIndex, options, optionId])
 
   const onQueryKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
-    if (event.nativeEvent.isComposing) return
+    if (isImeKey(event)) return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       event.stopPropagation()

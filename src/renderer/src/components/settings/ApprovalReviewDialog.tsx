@@ -25,6 +25,23 @@ import { extensionReplacementLines } from '../../modules/extension-replacements'
 // names the fingerprint the person was shown, so a change since is refused
 // rather than approved unseen.
 
+function ReviewSection({ title, children }: { title: string; children: React.ReactNode }): JSX.Element {
+  return (
+    <section aria-label={title}>
+      <h3 className="mb-1.5 text-meta font-semibold text-[color:var(--text-muted)]">{title}</h3>
+      {children}
+    </section>
+  )
+}
+
+function ReviewList({ title, children }: { title: string; children: React.ReactNode }): JSX.Element {
+  return (
+    <ReviewSection title={title}>
+      <ul className="list-disc space-y-0.5 pl-5 text-body text-[color:var(--text-strong)]">{children}</ul>
+    </ReviewSection>
+  )
+}
+
 export type ApprovalReviewDialogProps = {
   module: ThirdPartyModuleView | null
   /**
@@ -68,9 +85,8 @@ export function ApprovalReviewDialog({
   // Every skill and MCP server it hands agents, the local servers' command
   // lines included: what approving lets run.
   const agentLines = agentContributionLines(module.extension, module.ignoredSkillKeys)
-  const reach = {
-    localServers: agentLines.some((line) => line.kind === 'mcp-local'),
-  }
+  const localServers = agentLines.some((line) => line.kind === 'mcp-local')
+  const consent = extensionApprovalCopy(module.extension.tier, module.extension.permissions, { localServers }, machine)
   return (
     <Modal open onClose={onCancel} labelledBy={titleId} size="standard">
       <ModalHeader
@@ -81,15 +97,11 @@ export function ApprovalReviewDialog({
       />
       <ModalBody className="space-y-4">
         {module.extension.tier === 'worker' ||
-        reach.localServers ||
+        localServers ||
         (module.extension.tier === 'ui' && grantsFullAccess(module.extension.permissions)) ? (
-          <InlineNotice tone="warn">
-            {extensionApprovalCopy(module.extension.tier, module.extension.permissions, reach, machine)}
-          </InlineNotice>
+          <InlineNotice tone="warn">{consent}</InlineNotice>
         ) : (
-          <p className="text-body text-[color:var(--text-default)]">
-            {extensionApprovalCopy(module.extension.tier, module.extension.permissions, reach, machine)}
-          </p>
+          <p className="text-body text-[color:var(--text-default)]">{consent}</p>
         )}
         {module.development ? (
           <InlineNotice tone="warn">
@@ -97,57 +109,44 @@ export function ApprovalReviewDialog({
           </InlineNotice>
         ) : null}
         {growth && growth.length > 0 ? (
-          <section aria-label={t.newInThisVersion}>
-            <h3 className="mb-1.5 text-meta font-semibold text-[color:var(--text-muted)]">{t.newInThisVersion}</h3>
-            <ul className="list-disc space-y-0.5 pl-5 text-body text-[color:var(--text-strong)]">
-              {growth.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </section>
+          <ReviewList title={t.newInThisVersion}>
+            {growth.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ReviewList>
         ) : null}
         {module.extension.contributes.customEditors.length > 0 ? (
-          <section aria-label={t.opensFiles}>
-            <h3 className="mb-1.5 text-meta font-semibold text-[color:var(--text-muted)]">{t.opensFiles}</h3>
-            <ul className="list-disc space-y-0.5 pl-5 text-body text-[color:var(--text-strong)]">
-              {module.extension.contributes.customEditors.map((editor) => (
-                <li key={editor.id}>
-                  {t.editorOpens(editor.title, [...(editor.extensions ?? []), ...(editor.filenames ?? [])].join(', '))}
-                </li>
-              ))}
-            </ul>
-          </section>
+          <ReviewList title={t.opensFiles}>
+            {module.extension.contributes.customEditors.map((editor) => (
+              <li key={editor.id}>
+                {t.editorOpens(editor.title, [...(editor.extensions ?? []), ...(editor.filenames ?? [])].join(', '))}
+              </li>
+            ))}
+          </ReviewList>
         ) : null}
         {replacements.length > 0 ? (
-          <section aria-label={t.takesOver}>
-            <h3 className="mb-1.5 text-meta font-semibold text-[color:var(--text-muted)]">{t.takesOver}</h3>
-            <ul className="list-disc space-y-0.5 pl-5 text-body text-[color:var(--text-strong)]">
-              {replacements.map((line) => (
-                <li key={line.commandId}>{t.runsInPlaceOf(line.title, line.builtInTitle)}</li>
-              ))}
-              <li>{t.takesOverFallsBack}</li>
-            </ul>
-          </section>
+          <ReviewList title={t.takesOver}>
+            {replacements.map((line) => (
+              <li key={line.commandId}>{t.runsInPlaceOf(line.title, line.builtInTitle)}</li>
+            ))}
+            <li>{t.takesOverFallsBack}</li>
+          </ReviewList>
         ) : null}
         {hookLines.length > 0 ? (
-          <section aria-label={t.hooks}>
-            <h3 className="mb-1.5 text-meta font-semibold text-[color:var(--text-muted)]">{t.hooks}</h3>
-            <ul className="list-disc space-y-0.5 pl-5 text-body text-[color:var(--text-strong)]">
-              {hookLines.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-              {failsClosed ? <li>{t.hooksFailClosed}</li> : null}
-              {/* An extension runs on the server that it is installed on, and
+          <ReviewList title={t.hooks}>
+            {hookLines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+            {failsClosed ? <li>{t.hooksFailClosed}</li> : null}
+            {/* An extension runs on the server that it is installed on, and
                   a chat on another machine meets none of its hooks. */}
-              <li>{t.hooksThisMachineOnly(machine)}</li>
-            </ul>
-          </section>
+            <li>{t.hooksThisMachineOnly(machine)}</li>
+          </ReviewList>
         ) : null}
         {agentLines.length > 0 ? (
-          <section aria-label={t.forAgents}>
-            <h3 className="mb-1.5 text-meta font-semibold text-[color:var(--text-muted)]">{t.forAgents}</h3>
+          <ReviewSection title={t.forAgents}>
             <AgentContributionList lines={agentLines} label={t.forAgents} />
-          </section>
+          </ReviewSection>
         ) : null}
         {care.length > 0 ? (
           <section
@@ -159,12 +158,9 @@ export function ApprovalReviewDialog({
           </section>
         ) : null}
         {standard.length > 0 ? (
-          <section aria-label={care.length > 0 ? t.also : t.access}>
-            <h3 className="mb-1.5 text-meta font-semibold text-[color:var(--text-muted)]">
-              {care.length > 0 ? t.also : t.access}
-            </h3>
+          <ReviewSection title={care.length > 0 ? t.also : t.access}>
             <AccessChips items={standard} ariaLabel={care.length > 0 ? t.also : t.access} />
-          </section>
+          </ReviewSection>
         ) : null}
       </ModalBody>
       <ModalFooter>

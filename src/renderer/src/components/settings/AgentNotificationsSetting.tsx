@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
-
 import type { AgentNotificationMode } from '../../../../shared/agent-notifications'
 import { SegmentedControl } from '../ui'
+import { useMainOwnedSetting } from './MainOwnedSettingToggle'
 import { SettingsRow } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
 
@@ -18,37 +17,18 @@ const ITEMS: Array<{ value: AgentNotificationMode; label: string }> = [
 ]
 
 export function AgentNotificationsSetting() {
-  const [mode, setMode] = useState<AgentNotificationMode | null>(null)
-  useEffect(() => {
-    if (typeof window.api?.getAgentNotifications !== 'function') return
-    let cancelled = false
-    void window.api
-      .getAgentNotifications()
-      .then((next) => {
-        if (!cancelled) setMode(next)
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [])
-  if (mode === null) return null
+  const { value: mode, change } = useMainOwnedSetting<AgentNotificationMode | null>(
+    window.api?.getAgentNotifications,
+    (next) => window.api.setAgentNotifications(next!),
+  )
+  if (!mode) return null
   return (
     <SettingsRow label={copy.settings.agentNotificationsSetting.notifyWhenAChatFinishes}>
       <SegmentedControl<AgentNotificationMode>
         ariaLabel={copy.settings.agentNotificationsSetting.notifyWhenAChatFinishes}
         items={ITEMS}
         value={mode}
-        onChange={(next) => {
-          const previous = mode
-          setMode(next)
-          void window.api
-            .setAgentNotifications(next)
-            .then((held) => {
-              if (held !== null) setMode(held)
-            })
-            .catch(() => setMode(previous))
-        }}
+        onChange={change}
       />
     </SettingsRow>
   )
