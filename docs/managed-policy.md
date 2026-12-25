@@ -169,6 +169,12 @@ An extension that the policy refuses stays installed but does not load, and
 BuildDog says why in its list of extensions. Its panels are not shown, and
 agents are not given its tools, its skills or its MCP servers.
 
+The desktop does not carry a refused extension into the containers of chats.
+Under `allow` or `catalogueOnly`, agents in a container are given the skills and
+the MCP servers of each extension that the desktop carried there. The panels
+and the worker of those extensions do not run in the container, because its
+BuildDog server cannot check where they came from.
+
 ### Remote control, containers, the browser and the spellchecker
 
 | Key                                    | Type          | Default                      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                              |

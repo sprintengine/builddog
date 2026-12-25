@@ -1,3 +1,4 @@
+import { LOCAL_EXTENSION_PUBLISHER } from '../../../packages/extension-sdk/src/extension-manifest'
 import type { InstalledModule } from '../../main/modules/user-module-registry'
 import {
   policyAllows,
@@ -7,7 +8,8 @@ import {
 } from '../../shared/policy/policy-limits'
 import type { ManagedPolicy } from '../../shared/policy/policy-schema'
 import { copy } from '../../shared/copy'
-import { machinePolicy } from '../policy/machine-policy'
+import { inBuilddogContainer } from '../platform/agent-config-dirs'
+import { machinePolicy, policyWasDelivered } from '../policy/machine-policy'
 import {
   COMMUNITY_CATALOGUE,
   OFFICIAL_CATALOGUE,
@@ -26,6 +28,16 @@ import {
 // An install that the policy does not allow is refused before anything is
 // copied (`policyInstallRefusal`), whichever client asked for it: a window,
 // a paired desktop, the phone or an agent.
+//
+// A container that BuildDog made has its extensions from the desktop, which
+// judges each one by its own id and origin and carries none that the policy
+// blocks (container-extensions.ts). In the container every one is a folder
+// install under `local`, so the allow list and `catalogueOnly` cannot be
+// judged there again. What a carried one hands agents is given to the agents
+// in that container (`agents-only`). An agent there could give itself the same
+// by writing the CLI's own files. Its panels and its worker stay blocked,
+// because an agent in the container could put a panel there that the person's
+// own window would draw.
 
 /**
  * How an installed extension came to be here, as the policy tells them apart.
@@ -62,6 +74,26 @@ export function installedExtensionRefusal(
   })
 }
 
+/** Whether a refusal is about an id or an origin that only the desktop of this container knows. */
+function onlyTheDesktopKnows(refusal: PolicyExtensionRefusal): boolean {
+  return (
+    (refusal === 'not-allowed' || refusal === 'not-from-catalogue') &&
+    policyWasDelivered() &&
+    inBuilddogContainer(process.env)
+  )
+}
+
+/** What the policy holds back of an installed extension: all of it, all but what it hands agents, or nothing. */
+export function installedExtensionBlock(
+  installed: Pick<InstalledModule, 'key' | 'publisher' | 'development' | 'extension'>,
+  records: Record<string, ExtensionInstallRecord>,
+): 'all' | 'agents-only' | null {
+  const refusal = installedExtensionRefusal(installed, records)
+  if (!refusal) return null
+  const carried = installed.publisher === LOCAL_EXTENSION_PUBLISHER && !installed.development
+  return carried && onlyTheDesktopKnows(refusal) ? 'agents-only' : 'all'
+}
+
 /** The test that `planInstalledExtensions` asks, over the install records in a data folder. */
 export function policyBlocksInstalled(dataDir: string): (installed: InstalledModule) => boolean {
   return (installed) => {
@@ -75,10 +107,17 @@ export function policyBlocksInstalled(dataDir: string): (installed: InstalledMod
  * Why an install is refused before it starts, in words for the person, or
  * null when it may go ahead. `id` is the extension's install key when it is
  * known before the files are read (a catalogue install), and `worker` whether
- * it runs code of its own, when that is known.
+ * it runs code of its own, when that is known. `uploaded` says that its files
+ * were sent to this server, which is how a desktop carries one into a container.
  */
 export function policyInstallRefusal(
-  install: { origin: PolicyExtensionOrigin; id?: string; publisher?: string | null; worker?: boolean },
+  install: {
+    origin: PolicyExtensionOrigin
+    id?: string
+    publisher?: string | null
+    worker?: boolean
+    uploaded?: boolean
+  },
   policy: ManagedPolicy | null = machinePolicy(),
 ): string | null {
   if (!policy) return null
@@ -98,7 +137,8 @@ export function policyInstallRefusal(
     origin: install.origin,
     worker: install.worker === true,
   })
-  return refusal ? refusalWords(refusal, policy.organization) : null
+  if (!refusal || (install.uploaded && onlyTheDesktopKnows(refusal))) return null
+  return refusalWords(refusal, policy.organization)
 }
 
 /** A refusal in the words that a person reads. */

@@ -52,6 +52,7 @@ export function toThirdPartyModuleView(
     launch: launchViewFor(module, run, enablementOverrides),
     mcpTools: run.mcpTools(module.key),
     ...(module.standing.killed ? { killed: module.standing.killed } : {}),
+    ...(module.standing.policyBlocked ? { policyBlocked: true as const } : {}),
     ...ignoredSkillKeysView(module),
     ...(module.development
       ? {

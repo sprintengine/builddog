@@ -21,6 +21,9 @@ import { dirname, join } from 'node:path'
 
 import { afterEach, expect, test, vi } from 'vitest'
 
+import { packExtensionFolder } from '../../../main/modules/extension-archive'
+import { readExtensionStandingContextSync } from '../../../main/modules/extension-standing-context'
+import { discoverUserModulesSync } from '../../../main/modules/user-module-registry'
 import { createModuleLifecycle } from '../../../main/modules/module-lifecycle'
 import { watchUserModuleRoot } from '../../../main/modules/user-module-watch'
 import { extensionSkillName } from './skill-frontmatter'
@@ -35,6 +38,7 @@ import {
   projectedExtensions,
   readAgentContributions,
 } from './projection'
+import { policyBlocksInstalled } from '../extension-policy'
 import { setMachinePolicyForTests } from '../../policy/machine-policy'
 import type { ManagedPolicy } from '../../../shared/policy/policy-schema'
 import {
@@ -154,11 +158,58 @@ test('an extension that the managed policy blocks hands agents nothing and draws
   for (const extensions of [{ enabled: false }, { allow: ['acme/*'] }, { catalogueOnly: true }]) {
     managed(extensions)
     expect(await given(dataDir, start())).toEqual(NOTHING)
+    // A desktop carries none that says this into a container.
+    expect((await start().installed()).modules.map((module) => module.policyBlocked)).toEqual([true])
   }
 
   // Lifting the policy gives it all back.
   setMachinePolicyForTests({ state: 'unmanaged' })
   expect(await given(dataDir, start())).toEqual(everything)
+})
+
+test('in a container, agents are given what the desktop carried there, and its panels stay blocked', async () => {
+  const delivered = (extensions: NonNullable<ManagedPolicy['limits']>['extensions']) =>
+    setMachinePolicyForTests({
+      state: 'managed',
+      policy: { version: 1, organization: 'Acme', limits: { extensions } },
+      source: { kind: 'delivered', location: 'the desktop' },
+      fingerprint: '0123456789abcdef',
+    })
+  const toAgents = { ...NOTHING, agents: [KEY], servers: 1 }
+  try {
+    for (const extensions of [{ allow: ['acme/*'] }, { catalogueOnly: true }]) {
+      vi.stubEnv('BUILDDOG_CONTAINER', '1')
+      const { dataDir, moduleRoot, start, source } = setup()
+      delivered(extensions)
+      const lifecycle = start()
+      const archive = await packExtensionFolder(source(HANDS_OUT, PANEL, 'ui'))
+      const installed = await lifecycle.installArchive(archive)
+      if (!installed.ok) throw new Error(installed.message)
+      if (installed.approval.state === 'pending') await lifecycle.approve(KEY, installed.approval.fingerprint)
+      expect(await given(dataDir, lifecycle)).toEqual(toAgents)
+      const { modules } = discoverUserModulesSync(moduleRoot, readExtensionStandingContextSync(dataDir))
+      expect(modules.map(policyBlocksInstalled(dataDir))).toEqual([true])
+
+      // The desktop switches off one that the policy blocks later.
+      await lifecycle.setEnabled(KEY, false)
+      expect((await given(dataDir, lifecycle)).agents).toEqual([])
+      await lifecycle.setEnabled(KEY, null)
+
+      // Extensions that are off altogether stay off there.
+      delivered({ enabled: false })
+      expect(await given(dataDir, start())).toEqual(NOTHING)
+
+      // On a machine of its own, neither the variable nor the way it was installed changes the policy.
+      managed(extensions)
+      expect(await given(dataDir, start())).toEqual(NOTHING)
+      vi.unstubAllEnvs()
+      delivered(extensions)
+      expect(await given(dataDir, start())).toEqual(NOTHING)
+      if (extensions.catalogueOnly) expect(await start().installArchive(archive)).toMatchObject({ ok: false })
+    }
+  } finally {
+    vi.unstubAllEnvs()
+  }
 })
 
 test('a folder installed under an allow list that leaves it out hands agents nothing', async () => {

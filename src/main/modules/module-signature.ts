@@ -59,8 +59,8 @@ export type ExtensionStandingContext = {
    * when their tier alone would not (`ExtensionInstallRecord.askPerson`).
    */
   askPerson?: ReadonlySet<string>
-  /** Whether this machine's managed policy blocks an extension (`installedExtensionRefusal`). */
-  blockedByPolicy?: (installed: InstalledModule) => boolean
+  /** What this machine's managed policy holds back of an extension (`installedExtensionBlock`). */
+  blockedByPolicy?: (installed: InstalledModule) => ExtensionStanding['policyBlocked'] | null
 }
 
 export type ModuleTrustIssue = { path: string; message: string }
@@ -92,8 +92,12 @@ export type ExtensionStanding = {
   contentDigest?: string
   /** The kill list holds this version: it never runs, and everything it added is retracted. */
   killed?: { reason: string; advisoryUrl?: string }
-  /** The managed policy does not allow it: it stays installed and listed, and nothing of it runs or is handed out. */
-  policyBlocked?: true
+  /**
+   * The managed policy does not allow it: it stays installed and listed, and
+   * nothing of it runs or is drawn. `agents-only`: agents are still given what
+   * it hands them, in a container that a desktop carried it into.
+   */
+  policyBlocked?: 'all' | 'agents-only'
   /**
    * When it may run: the digests its files were checked against. The loader
    * and the window-code server hold the files to these again before using them.
@@ -110,6 +114,12 @@ export function isExtensionRunnable(standing: ExtensionStanding): boolean {
     standing.verifiedFiles !== undefined &&
     (standing.approval.state === 'approved' || standing.approval.state === 'not-needed')
   )
+}
+
+/** Whether agents may be given what an extension hands them. */
+export function mayGiveAgents(standing: ExtensionStanding): boolean {
+  if (standing.policyBlocked !== 'agents-only') return isExtensionRunnable(standing)
+  return isExtensionRunnable({ ...standing, policyBlocked: undefined })
 }
 
 export type ExtensionContentResult =

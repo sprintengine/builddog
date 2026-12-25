@@ -387,10 +387,13 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
     path: string,
     {
       before: checkFirst,
+      uploaded = false,
       ...options
     }: {
       publisher?: string
       official?: boolean
+      /** Its files were sent to this server as an archive. */
+      uploaded?: boolean
       /** Run first, in the queue with the copy (the catalogue's check and record); an answer refuses. */
       before?: () => Promise<Answer<'extension.install'> | null>
     } = {},
@@ -404,6 +407,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
         const refused = policyInstallRefusal({
           origin: 'folder',
           worker: manifest.ok && manifest.extension.tier === 'worker',
+          uploaded,
         })
         if (refused) return { ok: false as const, message: refused }
       }
@@ -823,7 +827,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
           const unpacked = await unpackExtensionArchive(archive, folder)
           if (!unpacked.ok) return { ok: false as const, message: unpacked.message }
           // The same install as a folder's: its checks, its digests, the links it strips and its approval.
-          return await installFolder(folder)
+          return await installFolder(folder, { uploaded: true })
         } catch (error) {
           return failed(error)
         } finally {

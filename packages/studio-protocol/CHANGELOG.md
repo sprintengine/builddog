@@ -11,6 +11,11 @@
   family's methods, such as `StudioTerminalsMethod` (`StudioMethod` names every
   method). The wire is unchanged.
 
+### Added (an extension that the managed policy blocks)
+
+- `ThirdPartyModuleView.policyBlocked`: the Studio's managed policy does not
+  allow the extension. A desktop carries none of these into a chat's container.
+
 ### Added (a managed policy that stops connections to paired machines)
 
 - `MeshMachineReachability.notAllowed` and `UsageReportMachine.notAllowed`: the

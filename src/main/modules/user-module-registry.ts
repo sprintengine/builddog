@@ -177,7 +177,8 @@ function installedModule(
 
 /** An extension whose standing says so when the managed policy does not allow it. */
 function heldToPolicy(module: InstalledModule, ctx: ExtensionStandingContext): InstalledModule {
-  return ctx.blockedByPolicy?.(module) ? { ...module, standing: { ...module.standing, policyBlocked: true } } : module
+  const policyBlocked = ctx.blockedByPolicy?.(module)
+  return policyBlocked ? { ...module, standing: { ...module.standing, policyBlocked } } : module
 }
 
 /** One development folder as read now: its extension and how it stands, or why it holds none. */

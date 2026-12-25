@@ -7,7 +7,7 @@ import {
   readInstallRecordsSync,
   readKillListCacheSync,
 } from '../../server/extensions/catalogue/catalogue-files'
-import { installedExtensionRefusal } from '../../server/extensions/extension-policy'
+import { installedExtensionBlock } from '../../server/extensions/extension-policy'
 
 // Everything an installed extension's standing is decided against, read fresh
 // from this machine: the person's approvals, the trusted publisher keys, and
@@ -30,6 +30,6 @@ export function readExtensionStandingContextSync(dataDir: string): ExtensionStan
         record.origin.kind === 'catalogue' && record.origin.catalogue === OFFICIAL_CATALOGUE ? 'official' : 'other',
       ]),
     ),
-    blockedByPolicy: (installed) => installedExtensionRefusal(installed, installs) !== null,
+    blockedByPolicy: (installed) => installedExtensionBlock(installed, installs),
   }
 }

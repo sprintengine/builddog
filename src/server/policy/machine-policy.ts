@@ -48,6 +48,11 @@ export function machinePolicy(): ManagedPolicy | null {
   return current.state === 'managed' ? current.policy : null
 }
 
+/** Whether the policy in force is the one that a desktop handed to this server, and not this machine's own. */
+export function policyWasDelivered(): boolean {
+  return current.state === 'managed' && current.source.kind === 'delivered'
+}
+
 /**
  * The policy in force and its fingerprint, or null on an unmanaged machine.
  * The desktop hands it to each server that it starts.
