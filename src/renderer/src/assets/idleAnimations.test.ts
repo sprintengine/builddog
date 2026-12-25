@@ -220,3 +220,13 @@ test('reduced motion holds every agent character still', () => {
       )
   }
 })
+
+test('the fade on cut labels is off in the layers nobody can see', () => {
+  // A scroll-driven animation costs its share of every frame, hidden or not,
+  // and pausing it would not help: it has to be gone.
+  const off = rules.find(({ selector, body }) => selector.endsWith(') .truncate') && /animation:\s*none/.test(body))
+  assert.ok(off, 'a rule turns the fade off')
+  for (const condition of ["[data-layer-state='warm']", '[data-pane-collapsed]']) {
+    assert.ok(off.selector.includes(condition), `the fade is off under ${condition}`)
+  }
+})
