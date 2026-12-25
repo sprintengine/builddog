@@ -23,7 +23,6 @@ at one pitch or the list reads as noise.
 |---|---|---|
 | Row | `.ds-check-row` | yes — a `<div>` with `role="option"`, never a `<button>` |
 | Cursor | `.ds-check-row-cursor` | no — the keyboard cursor mark, `aria-hidden` |
-
 | Check | `.ds-check-row-check` | yes — the 16px box slot, holding `components/checkbox`'s box |
 | Glyph | `.ds-check-row-glyph` | yes — a reserved 16px slot, present whether or not it is filled |
 | Name | `.ds-check-row-name` | yes — `flex: none`; never the part that truncates |
@@ -53,7 +52,7 @@ beside the name rather than inside a control.
 
 Two spellings, and what owns the state picks between them:
 
-- **Composite (the default).** The row is an `option` or a `treeitem` inside a
+- **Composite (the default).** The row is an `option` inside a
   widget that is **one tab stop** and walks with `aria-activedescendant`. The
   box must not be the 401st tab stop, so it is drawn with the checkbox
   component's own box and marks, marked `aria-hidden`, and the row's

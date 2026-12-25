@@ -20405,7 +20405,7 @@ export const en = {
       starredWorkspaces: 'Starred workspaces',
       forgetFolder: (folderDisplayName: unknown) => `Forget folder “${folderDisplayName}”?`,
       closesWorkspaceAndRemovesIt: (count: number) =>
-        `Closes ${count} workspace${count === 1 ? '' : 's'} and removes this folder from recents. Files on disk are kept.`,
+        `Removes ${count === 1 ? 'its chat' : `its ${count} chats`} from BuildDog and stops any agent working in ${count === 1 ? 'it' : 'them'}. You can’t undo this. Files on disk are kept.`,
       cancel: 'Cancel',
       forgetFolder2: 'Forget folder',
       unSettle: 'Un-settle',
