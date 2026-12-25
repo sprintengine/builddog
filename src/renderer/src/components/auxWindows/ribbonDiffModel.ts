@@ -308,18 +308,29 @@ export function scrollAnchors(
  * on, the two panes are not the same width, so one unchanged line can wrap
  * to a different height on each side, and anchoring only the edges of the
  * changes would let the lines between them drift apart.
+ *
+ * The lines of a fold are all at one height, so its first line stands for
+ * them. Asking Monaco for a hidden line walks back to the nearest one in view,
+ * which over a long fold is the square of its length.
  */
 export function unchangedLineAnchors(
   blocks: readonly RibbonBlock[],
   originalLineCount: number,
   original: LineMeasure,
   modified: LineMeasure,
+  folds: readonly Fold[] = [],
 ): ScrollAnchor[] {
   const out: ScrollAnchor[] = []
+  const foldEnds = new Map(folds.map((fold) => [fold.original.start, fold.original.end]))
   let o = 1
   let m = 1
   const run = (until: number): void => {
-    for (; o < until; o++, m++) out.push({ original: original.top(o), modified: modified.top(m) })
+    while (o < until) {
+      out.push({ original: original.top(o), modified: modified.top(m) })
+      const next = Math.min(foldEnds.get(o) ?? o + 1, until)
+      m += next - o
+      o = next
+    }
   }
   for (const block of blocks) {
     run(block.original.start)
