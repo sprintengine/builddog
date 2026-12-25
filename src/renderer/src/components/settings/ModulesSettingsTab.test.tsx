@@ -700,6 +700,8 @@ test('a module added from a folder is uninstalled by the Studio, and forgotten h
   await mount()
   await click(button('More for Decision Log'))
   await click([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === 'Uninstall'))
+  // The question stands alone: the row's details do not open over it.
+  expect(document.querySelector('[data-details-root]')).toBeNull()
   const confirm = buttons(modal()!).find((candidate) => candidate.textContent?.trim() === 'Uninstall')
   expect(document.body.textContent).toContain('Anything it saved in your projects stays')
   await click(confirm)
