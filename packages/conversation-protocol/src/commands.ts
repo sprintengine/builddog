@@ -98,7 +98,9 @@ export type ConversationQuestionAnswers = Record<string, string>
  *   turn, else held ahead of the messages that already wait. A request that was
  *   answered meanwhile stays as it was answered, and the message goes as any
  *   steer. No capability: a desktop without it drops the member and holds the
- *   message, and the request waits on.
+ *   message, and the request waits on. A `queue` send may name one too, when the
+ *   request is declined already: the message is held ahead of those that wait.
+ *   A desktop without that holds it behind them.
  * - `cancelQueued` takes back a message the desktop holds (`queued` frames
  *   name each by `id`), refused once it is on its way into the chat. Needs
  *   `conversation-queued-sends` too.

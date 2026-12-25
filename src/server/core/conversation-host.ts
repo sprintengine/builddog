@@ -2388,10 +2388,15 @@ export function createConversationGatewayHost(
         if (!read.ok) return read
         // A long-lived agent's routine comes over the desktop's connection as a person's words do.
         const byPerson = !registry.sendOrigin && !readResidentRoutineMessage(send.message)
+        const waiting = heldMessages.list(chat)[0]
         const holding = await heldMessages.hold(chat, send.message, heldSource, read.carried, byPerson, bound)
         // Its pictures are in the held message now, and its files are its own:
         // their staged copies and references go, as a sent message's do.
         if (holding.ok) for (const id of send.uploadIds ?? []) spendUpload(id)
+        // What the person wrote as they declined a request goes next, ahead of
+        // what already waits.
+        const reply = send.declines && waiting ? heldMessages.list(chat).at(-1) : undefined
+        if (holding.ok && waiting && reply && reply.id !== waiting.id) heldMessages.move(chat, reply.id, waiting.id)
         return holding
       }
       // A queued message is held here and sent from here when the turn ends,
@@ -2420,12 +2425,7 @@ export function createConversationGatewayHost(
           return { ok: false, code: 'busy', retryAfterMs: SEND_BUSY_RETRY_MS, message: reason }
         const stale = staleHold()
         if (stale) return stale
-        const waiting = held.list(chat)[0]
         const holding = await holdMessage(command, held)
-        // What the person wrote as they declined a request goes next, ahead of
-        // what already waits.
-        const reply = command.declines && waiting ? held.list(chat).at(-1) : undefined
-        if (holding.ok && waiting && reply && reply.id !== waiting.id) held.move(chat, reply.id, waiting.id)
         return holding.ok
           ? { ok: true, notice: copy.server.core.conversationHost.soItIsQueuedAnd(reason.replace(/\.$/u, '')) }
           : holding

@@ -2313,7 +2313,7 @@ function ConversationChatBodyAt({
   // The held messages that a click is acting on, so a second click asks once.
   const takingBackRef = useRef(new Set<string>())
   const handToHost = useCallback(
-    async (turn: QueuedTurn): Promise<boolean> => {
+    async (turn: QueuedTurn, declines?: string): Promise<boolean> => {
       const queue = transport.queue
       if (!queue) return false
       setHandingOff((current) => [...current, turn])
@@ -2335,6 +2335,7 @@ function ConversationChatBodyAt({
             ...(turn.metadata.skillIds.length ? { skills: turn.metadata.skillIds.map((id) => ({ id })) } : {}),
             ...(turn.metadata.mentions.length ? { mentions: turn.metadata.mentions } : {}),
             ...(files.length ? { files } : {}),
+            ...(declines === undefined ? {} : { declines }),
             leaves: () => (left = notLeftRef.current.delete(turn)),
           })
         } catch (err) {
@@ -3099,10 +3100,13 @@ function ConversationChatBodyAt({
         },
       })
       if (!result.ok && 'untilTurnEnds' in result && result.untilTurnEnds) {
-        // A command, which never goes into a running turn: it waits in the
-        // queue as if it had been queued, which its row shows.
+        // A command, which never goes into a running turn, or words for an agent
+        // that takes none in its turn: it waits in the queue as if it had been
+        // queued, which its row shows. Words that declined a request go ahead
+        // of what waits there.
         setUserTurns((current) => current.filter((entry) => entry.id !== localTurnId))
-        if (handsQueueToHost) void handToHost(turn)
+        if (declines !== undefined) sentNowIdRef.current = turn.id
+        if (handsQueueToHost) void handToHost(turn, declines)
         else putBackQueued(turn)
       } else if (!result.ok) {
         forgetLostSession(result)

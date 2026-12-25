@@ -51,7 +51,8 @@ export type ConversationSendRequest<Picture = ConversationSendUpload> = {
   /**
    * The permission request, plan or question, by its `requestId`, that this message
    * declines, beside `steer`. The agent hears the words with the refusal where
-   * it takes a reason, and otherwise as its next message.
+   * it takes a reason, and otherwise as its next message. Beside `queue`, the
+   * request is declined already, and the message goes ahead of what waits.
    */
   declines?: string
   /** Held by the machine that runs the chat until its turn ends, and sent then. */

@@ -86,7 +86,7 @@ function parseSend(command: Record<string, unknown>): ConversationCommand | null
   // A steer is never held for later: the two ask for opposite things. Nor is
   // a mode: a held message goes in the default one.
   if (queue && (steer || mode !== undefined)) return null
-  if (steer && declines !== undefined && !id(declines)) return null
+  if ((steer || queue) && declines !== undefined && !id(declines)) return null
   if (mode !== undefined && !CONVERSATION_SEND_MODES.includes(mode as never)) return null
   // When the message was written, and whether the person confirmed one
   // written long ago.
@@ -112,7 +112,7 @@ function parseSend(command: Record<string, unknown>): ConversationCommand | null
     ...sent,
     ...(queue ? { queue } : {}),
     ...(steer ? { steer } : {}),
-    ...(steer && declines !== undefined ? { declines: declines as string } : {}),
+    ...((steer || queue) && declines !== undefined ? { declines: declines as string } : {}),
     // `default` is the same as naming none, and is read as none.
     ...(mode === undefined || mode === 'default' ? {} : { mode: mode as ConversationSendMode }),
     ...(mentions.length ? { mentions } : {}),
