@@ -7,7 +7,7 @@ import { cpSync, existsSync, rmSync, symlinkSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { PROJECT_NAME, launchApp, prepareWorld } from './profile.mjs'
+import { PROJECT_NAME, closeApp, launchApp, prepareWorld } from './profile.mjs'
 
 const STEP_MS = 10_000
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -205,11 +205,24 @@ export async function captureWindow(app, page) {
   await hideAges(page)
   const window = await (APP_OF.get(page) ?? app).browserWindow(page)
   const base64 = await window.evaluate(async (win) => {
+    // A capture waits for the window's next frame. A window that draws none
+    // would hold it for ever, so it is asked to draw and captured again.
+    const capture = async () => {
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const image = await Promise.race([
+          win.webContents.capturePage(),
+          new Promise((resolve) => setTimeout(() => resolve(null), 4000)),
+        ])
+        if (image) return image.toPNG()
+        win.webContents.invalidate()
+      }
+      throw new Error('the window drew nothing to capture')
+    }
     const until = Date.now() + 3000
-    let last = (await win.webContents.capturePage()).toPNG()
+    let last = await capture()
     while (Date.now() < until) {
       await new Promise((resolve) => setTimeout(resolve, 150))
-      const next = (await win.webContents.capturePage()).toPNG()
+      const next = await capture()
       if (next.equals(last)) break
       last = next
     }
@@ -245,7 +258,9 @@ export async function stopMotion(page) {
         'animation-iteration-count:1!important;transition-duration:0s!important;' +
         'transition-delay:0s!important;caret-color:transparent!important}' +
         '.cm-cursor{visibility:hidden!important}' +
-        '[data-screen-age]{color:transparent!important}',
+        '[data-screen-age]{color:transparent!important}' +
+        // The live graphs in Diagnostics, whose line depends on the moment.
+        'svg[role="img"]>polyline{visibility:hidden!important}',
     )
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
   })
@@ -344,7 +359,7 @@ export async function openFreshApp(ui, { name, plant, heading }) {
 const freshApps = []
 
 export async function closeFreshApps() {
-  for (const app of freshApps.splice(0)) await app.close().catch(() => {})
+  for (const app of freshApps.splice(0)) await closeApp(app)
 }
 
 /**

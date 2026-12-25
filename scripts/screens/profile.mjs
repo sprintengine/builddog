@@ -243,6 +243,34 @@ export function prepareWorld(root, work, { firstRun = false } = {}) {
 }
 
 /** Starts the built app on a prepared world and waits for its main window. */
+/** Closes an app, and ends its process when it does not close by itself. */
+export async function closeApp(app) {
+  let running
+  try {
+    running = app.process()
+  } catch {
+    return // It has already gone.
+  }
+  await withinTime(app.close(), 20_000, 'closing the app').catch(() => running.kill('SIGKILL'))
+}
+
+/** What `work` comes to, or a TimeLimitError once `ms` have gone by. */
+export async function withinTime(work, ms, what) {
+  let timer
+  const late = new Promise((_resolve, reject) => {
+    timer = setTimeout(() => {
+      const error = new Error(`${what} took longer than ${Math.round(ms / 1000)} seconds`)
+      error.name = 'TimeLimitError'
+      reject(error)
+    }, ms)
+  })
+  try {
+    return await Promise.race([work, late])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export async function launchApp(root, world) {
   const { createRequire } = await import('node:module')
   const require = createRequire(import.meta.url)

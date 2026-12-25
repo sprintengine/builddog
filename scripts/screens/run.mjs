@@ -58,7 +58,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { uncovered } from './coverage.mjs'
-import { launchApp, prepareWorld } from './profile.mjs'
+import { closeApp, launchApp, prepareWorld, withinTime } from './profile.mjs'
 import { writeReport } from './report.mjs'
 import { SCREENS } from './screens.mjs'
 import { seed } from './seed.mjs'
@@ -184,44 +184,106 @@ function wantedScreens({ only, shard: [part, parts] }) {
   return named.slice((part - 1) * size, part * size)
 }
 
-async function captureScreens(options, screens, pass) {
-  const { outDir, shotsDir, treesDir, results } = pass
-  const world = prepareWorld(options.app, join(options.world, 'app'))
-  const docker = dockerRunning()
-  log(
-    docker
-      ? 'Docker is running: container screens are included.'
-      : 'Docker is not running: container screens are skipped.',
-  )
+// No screen takes a tenth of this. One that does has hung, and would hold the
+// whole walk: the app is ended, and the walk goes on in a new one.
+const SCREEN_LIMIT_MS = 4 * 60_000
+const SETUP_LIMIT_MS = 8 * 60_000
+// An app that hangs again and again is not walked to the end.
+const MOST_RESTARTS = 3
+
+/** The app on a new profile, with its chats made. */
+async function startSeededApp(options) {
+  const at = join(options.world, 'app')
+  rmSync(at, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  const world = prepareWorld(options.app, at)
   const { app, page } = await launchApp(options.app, world)
   const ui = makeUi(app, page, world)
   const errorsInto = watchErrors(page)
-  try {
+  const prepare = async () => {
     await stopMotion(page)
     await waitForApp(ui)
     log('making the chats with the stand-in agent')
     // A chat that could not be made fails only the screens that show it.
     await seed(ui, log).catch((error) => log(`could not make every chat: ${describe(error)}`))
     await dismissToasts(ui)
+  }
+  try {
+    await withinTime(prepare(), SCREEN_LIMIT_MS, 'starting the app')
+  } catch (error) {
+    await closeApp(app)
+    throw error
+  }
+  return { app, page, ui, errorsInto }
+}
 
-    for (const screen of screens) {
-      results.push({
-        name: screen.name,
-        group: screen.group,
-        covers: screen.covers ?? [],
-        shots: [],
-        trees: [],
-        failures: [],
-        errors: [],
-      })
+async function resize({ app, ui }, size) {
+  await ui.dismiss()
+  await setWindowSize(app, ...SIZES[size])
+  await ui.wait(800)
+}
+
+/** Opens one screen at one size, and takes its picture in each theme and its tree. */
+async function captureScreen({ app, page, ui, errorsInto }, screen, size, result, options, pass) {
+  const { outDir, shotsDir, treesDir } = pass
+  errorsInto(result.errors)
+  // The window the screen is in: its own when it opened one, else the main one.
+  let shown = page
+  try {
+    await setTheme(app, page, options.themes[0])
+    await dismissToasts(ui)
+    shown = (await screen.run(ui)) ?? page
+    await ui.wait(300)
+  } catch (error) {
+    result.failures.push(`${size}: ${describe(error)}`)
+  }
+  // A failed step still gets its picture: it shows where the window was.
+  try {
+    const tree = join(treesDir, `${screen.name}--${size}.yml`)
+    writeFileSync(tree, `${await accessibilityTree(shown)}\n`)
+    result.trees.push({ size, file: relative(outDir, tree) })
+    // The screen stays as it is while the theme changes under it.
+    for (const theme of options.themes) {
+      await setTheme(app, shown, theme)
+      const file = join(shotsDir, `${screen.name}--${size}-${theme}.png`)
+      writeFileSync(file, await captureWindow(app, shown))
+      result.shots.push({ size, theme, file: relative(outDir, file) })
     }
+  } catch (error) {
+    result.failures.push(`${size}: no picture: ${String(error?.message ?? error).split('\n')[0]}`)
+  }
+  errorsInto(null)
+  if (shown !== page) await shown.close().catch(() => {})
+  if (screen.after)
+    await screen.after(ui).catch((error) => log(`  ${screen.name} was not put back: ${describe(error)}`))
+  await ui.dismiss()
+}
+
+async function captureScreens(options, screens, pass) {
+  const docker = dockerRunning()
+  log(
+    docker
+      ? 'Docker is running: container screens are included.'
+      : 'Docker is not running: container screens are skipped.',
+  )
+  for (const screen of screens) {
+    pass.results.push({
+      name: screen.name,
+      group: screen.group,
+      covers: screen.covers ?? [],
+      shots: [],
+      trees: [],
+      failures: [],
+      errors: [],
+    })
+  }
+  let running = await startSeededApp(options)
+  let restarts = 0
+  try {
     for (const size of options.sizes) {
-      await ui.dismiss()
-      await setWindowSize(app, ...SIZES[size])
-      await ui.wait(800)
+      await resize(running, size)
       log(`${size}: ${screens.length} screens`)
       for (const [index, screen] of screens.entries()) {
-        const result = results.find((each) => each.name === screen.name)
+        const result = pass.results.find((each) => each.name === screen.name)
         if (screen.needs === 'docker' && !docker) {
           result.skipped = 'Skipped: Docker is not running.'
           continue
@@ -230,42 +292,25 @@ async function captureScreens(options, screens, pass) {
           result.skipped = 'Skipped: ssh is not installed.'
           continue
         }
-        errorsInto(result.errors)
-        // The window the screen is in: its own when it opened one, else the main one.
-        let shown = page
+        const taking = captureScreen(running, screen, size, result, options, pass)
         try {
-          await setTheme(app, page, options.themes[0])
-          await dismissToasts(ui)
-          shown = (await screen.run(ui)) ?? page
-          await ui.wait(300)
+          await withinTime(taking, SCREEN_LIMIT_MS, 'the screen')
         } catch (error) {
+          // The app is gone or stuck. Its own steps end once it is closed.
+          taking.catch(() => {})
           result.failures.push(`${size}: ${describe(error)}`)
+          log(`  ${screen.name}: ${describe(error)}. Starting the app again.`)
+          await closeApp(running.app)
+          restarts += 1
+          if (restarts > MOST_RESTARTS) throw new Error(`the app had to be started again ${restarts} times`)
+          running = await startSeededApp(options)
+          await resize(running, size)
         }
-        // A failed step still gets its picture: it shows where the window was.
-        try {
-          const tree = join(treesDir, `${screen.name}--${size}.yml`)
-          writeFileSync(tree, `${await accessibilityTree(shown)}\n`)
-          result.trees.push({ size, file: relative(outDir, tree) })
-          // The screen stays as it is while the theme changes under it.
-          for (const theme of options.themes) {
-            await setTheme(app, shown, theme)
-            const file = join(shotsDir, `${screen.name}--${size}-${theme}.png`)
-            writeFileSync(file, await captureWindow(app, shown))
-            result.shots.push({ size, theme, file: relative(outDir, file) })
-          }
-        } catch (error) {
-          result.failures.push(`${size}: no picture: ${String(error?.message ?? error).split('\n')[0]}`)
-        }
-        errorsInto(null)
-        if (shown !== page) await shown.close().catch(() => {})
-        if (screen.after)
-          await screen.after(ui).catch((error) => log(`  ${screen.name} was not put back: ${describe(error)}`))
-        await ui.dismiss()
         if ((index + 1) % 10 === 0) log(`  ${index + 1} of ${screens.length}`)
       }
     }
   } finally {
-    await app.close().catch(() => {})
+    await closeApp(running.app)
   }
 }
 
@@ -281,6 +326,8 @@ async function captureSetup(options, pass) {
   const result = { name: 'setup', group: 'First-run setup', covers: [], shots: [], trees: [], failures: [], errors: [] }
   results.push(result)
   errorsInto(result.errors)
+  // A setup that hangs ends with its app: the step it was at then fails.
+  const limit = setTimeout(() => void closeApp(app), SETUP_LIMIT_MS)
   try {
     await stopMotion(page)
     await ui.button('Get started').waitFor({ timeout: 60_000 })
@@ -333,8 +380,9 @@ async function captureSetup(options, pass) {
   } catch (error) {
     result.failures.push(String(error?.message ?? error).split('\n')[0])
   } finally {
+    clearTimeout(limit)
     errorsInto(null)
-    await app.close().catch(() => {})
+    await closeApp(app)
   }
 }
 
@@ -371,7 +419,12 @@ async function walk(options, outDir) {
 
   const run = { startedAt: new Date().toISOString(), options, screens: pass.results, uncovered: null }
   const wanted = wantedScreens(options)
-  if (wanted.length) await captureScreens(options, wanted, pass)
+  // A walk that had to stop still reports the screens that it reached.
+  if (wanted.length)
+    await captureScreens(options, wanted, pass).catch((error) => {
+      log(`the walk stopped: ${describe(error)}`)
+      process.exitCode = 1
+    })
   const onlySetup = options.only?.some((prefix) => 'setup'.startsWith(prefix))
   if (options.setup && options.shard[0] === 1 && (!options.only || onlySetup)) {
     log('first-run setup')

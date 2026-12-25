@@ -296,6 +296,11 @@ export default [
     message: '!rich diagram',
     until: 'Hand them to the parser.',
     show: async (ui) => {
+      // The chat shows behind the diagram, so it is brought to one place first.
+      const open = ui.button('Open diagram')
+      await open.evaluate((button) => button.scrollIntoView({ block: 'center' }))
+      await ui.wait(600)
+      await open.evaluate((button) => button.scrollIntoView({ block: 'center' }))
       await ui.click('Open diagram')
       await ui.waitFor(ui.page.getByRole('dialog', { name: 'Diagram' }))
       await ui.moveMouseAway()
