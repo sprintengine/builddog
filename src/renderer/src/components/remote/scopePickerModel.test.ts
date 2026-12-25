@@ -40,9 +40,6 @@ test('scopePickerModel', async () => {
       SCOPE_ROWS.map((row) => row.scope),
       [...TAILNET_SCOPES],
     )
-    // The identifier beside a title is always that row's own scope: a row whose
-    // mono name named a different scope would be worse than no mono name.
-    for (const row of SCOPE_ROWS) assert.equal(row.code, row.scope)
     for (const row of SCOPE_ROWS) {
       assert.ok(row.title.length > 0, `${row.scope} has a title`)
       assert.ok(row.description.endsWith('.'), `${row.scope}'s description is a sentence`)

@@ -4,7 +4,7 @@ import { PAIR_REQUEST_CODE_ATTEMPTS, type TailnetPairRequest, type TailnetScope 
 import { Input, OutlineButton, PrimaryButton, StatusDot } from '../ui'
 import { pairRequestAnswerable } from '../settings/tailnetPanelModel'
 import { ScopePicker } from './ScopePicker'
-import { usePairRequestAnswer } from './pairRequestAnswer'
+import { PAIR_REQUEST_FRAME, pairRequestCountdown, usePairRequestAnswer } from './pairRequestAnswer'
 import { clampToRequested, signInDefaultScopes } from './scopePickerModel'
 import { copy } from '../../../../shared/copy'
 
@@ -55,9 +55,6 @@ export function PairRequestCard({
   const { code, setCode, codeError, busy, answer } = usePairRequestAnswer(request.id)
   const inputId = React.useId()
   const helpId = `${inputId}-help`
-  const msLeft = Math.max(0, Date.parse(request.expiresAt) - now)
-  const minutes = Math.floor(msLeft / 60_000)
-  const seconds = Math.floor((msLeft % 60_000) / 1000)
   // Settings' own rule: a lapsed request stays on screen until the channel
   // clears it, with its buttons dead and the reason stated — not failing.
   const answerable = pairRequestAnswerable(request, now)
@@ -65,15 +62,8 @@ export function PairRequestCard({
   const asker = request.peerNode ?? request.peerAddress
   const codeSource = signIn ? copy.remote.pairRequestCard.theSignInPage : asker
 
-  const frame =
-    variant === 'card'
-      ? 'mx-2.5 my-1.5 rounded-md border border-[color:var(--border-default)] p-2.5'
-      : // A row inside a card: the card owns the hairline, so the row owns only
-        // its padding — and it pads its sides too, since the card is full-bleed.
-        'px-3 py-2.5'
-
   return (
-    <div className={frame} data-pair-request={request.id}>
+    <div className={PAIR_REQUEST_FRAME[variant]} data-pair-request={request.id}>
       <div className="flex items-center gap-2 text-meta">
         <StatusDot
           tone="warn"
@@ -169,7 +159,7 @@ export function PairRequestCard({
       </div>
       <div className="flex items-center gap-2">
         <span className="font-mono text-micro tabular-nums text-[color:var(--tone-warn)]">
-          {answerable.canAnswer ? `${minutes}:${String(seconds).padStart(2, '0')}` : copy.remote.pairRequestCard.lapsed}
+          {(answerable.canAnswer && pairRequestCountdown(request.expiresAt, now)) || copy.remote.pairRequestCard.lapsed}
         </span>
         <span className="flex-1" />
         <OutlineButton size="sm" disabled={disabled} onClick={() => void answer('decline', scopes)}>

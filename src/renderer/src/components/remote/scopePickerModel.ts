@@ -17,11 +17,10 @@ import { copy as appCopy } from '../../../../shared/copy'
 // Each row says exactly what its scope grants and nothing it does not.
 
 export type ScopeRow = {
+  /** Shown beside the title too: the same fact in the system's vocabulary. */
   scope: TailnetScope
   /** The name in the reader's language. */
   title: string
-  /** The same fact in the system's vocabulary, shown beside the title. */
-  code: TailnetScope
   /** ONE line: what holding it lets the other machine do. */
   description: string
 }
@@ -38,31 +37,26 @@ export const SCOPE_ROWS: readonly ScopeRow[] = [
   {
     scope: 'workspace:read',
     title: appCopy.remote.scopePickerModel.viewWorkspaces,
-    code: 'workspace:read',
     description: appCopy.remote.scopePickerModel.workspacesAgentsBranchesAndFiles,
   },
   {
     scope: 'workspace:operate',
     title: appCopy.remote.scopePickerModel.operateWorkspaces,
-    code: 'workspace:operate',
     description: appCopy.remote.scopePickerModel.launchAgentsAndOpenWorkspaces,
   },
   {
     scope: 'conversation:read',
     title: appCopy.remote.scopePickerModel.viewConversations,
-    code: 'conversation:read',
     description: appCopy.remote.scopePickerModel.readChatTranscriptsToolDetails,
   },
   {
     scope: 'conversation:operate',
     title: appCopy.remote.scopePickerModel.operateConversations,
-    code: 'conversation:operate',
     description: appCopy.remote.scopePickerModel.sendMessagesStopTurnsAnswer,
   },
   {
     scope: 'machine:operate',
     title: appCopy.remote.scopePickerModel.operateThisMachine,
-    code: 'machine:operate',
     description: appCopy.remote.scopePickerModel.runCommandsAndChangeFiles,
   },
 ]

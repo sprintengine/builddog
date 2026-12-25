@@ -4,6 +4,7 @@ import type { TailnetScope } from '../../../../shared/tailnet'
 import { showToast } from '../../store/toastStore'
 import { tailnetApi } from '../../studio/tailnet'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // Answering a pair request, in one place: the code normaliser and the IPC
 // round trip with its inline-mismatch rule. Two surfaces answer — the full card
@@ -31,6 +32,19 @@ import { copy } from '../../../../shared/copy'
 function normalizeTypedCode(value: string): string {
   return value.replace(/\D/gu, '').slice(0, 6)
 }
+
+/** What is left of a request, as the cards count it down; null once it has lapsed. */
+export function pairRequestCountdown(expiresAt: string, now: number): string | null {
+  const msLeft = Date.parse(expiresAt) - now
+  if (!(msLeft > 0)) return null
+  return `${Math.floor(msLeft / 60_000)}:${String(Math.floor((msLeft % 60_000) / 1000)).padStart(2, '0')}`
+}
+
+/** How a card sits in its surface: a bordered card of its own, or a row whose surrounding card owns the hairline. */
+export const PAIR_REQUEST_FRAME = {
+  card: 'mx-2.5 my-1.5 rounded-md border border-[color:var(--border-default)] p-2.5',
+  flush: 'px-3 py-2.5',
+} as const
 
 export type PairRequestAnswer = {
   code: string
@@ -91,7 +105,7 @@ export function usePairRequestAnswer(requestId: string): PairRequestAnswer {
             kind === 'allow'
               ? copy.remote.pairRequestAnswer.couldNotApproveThePair
               : copy.remote.pairRequestAnswer.couldNotDeclineThePair,
-          description: error instanceof Error ? error.message : String(error),
+          description: errorMessage(error),
         })
       } finally {
         setBusy(null)

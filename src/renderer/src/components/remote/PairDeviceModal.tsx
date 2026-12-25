@@ -14,7 +14,7 @@ import { copy } from '../../../../shared/copy'
 // on this tab, the peer row's Connect, the toast's Allow — granted one house
 // set and offered nothing to tick, which is why no paired machine could see
 // another's chats: the scopes that show them were never on the table. Now the
-// six rows ARE the dialog, and the only other control is the preset that fills
+// scope rows ARE the dialog, and the only other control is the preset that fills
 // them in.
 //
 // One dialog for both directions. Pairing is always both ways (owner ruling
