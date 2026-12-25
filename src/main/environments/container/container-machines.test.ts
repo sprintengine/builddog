@@ -347,3 +347,23 @@ test('a managed policy that turns containers off makes no container, and says wh
     setMachinePolicyForTests({ state: 'unmanaged' })
   }
 })
+
+test('a managed policy that turns SSH machines off makes no container on one, and still makes them here', async () => {
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { sshMachines: { enabled: false } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    const { containers, added } = machines(true)
+    const words = copy.main.environments.ssh.sshPolicy.offByPolicy('Acme')
+    const host = { kind: 'ssh' as const, machine: 'box' }
+    expect(await containers.create({ host, label: 'sandbox', clone: null })).toEqual({ ok: false, message: words })
+    expect(added).toEqual([])
+    expect(await containers.status(host)).toMatchObject({ state: 'unreachable', words })
+    expect((await containers.status({ kind: 'local' })).words).not.toBe(words)
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
+})

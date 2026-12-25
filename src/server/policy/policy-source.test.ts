@@ -256,6 +256,91 @@ test('PowerShell runs only when reg.exe fails, and its script survives the comma
   assert.match(READ_POLICY_KEY_SCRIPT, /-join '\\0'/u)
 })
 
+// What Group Policy can leave behind when a policy is withdrawn. For a key
+// with no values, reg.exe prints the keys below it and not the key itself.
+const KEY = 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\BuildDog'
+const emptySubkeys = `\r\n${KEY}\\limits\r\n\r\n${KEY}\\limits\\updates\r\n\r\n`
+const done = 'BUILDDOG-POLICY-OUTPUT-COMPLETE'
+
+/** A Windows machine by what each reader answers there, and which of them ran. */
+async function readBoth(
+  reg: { code: number; stdout: string; stderr?: string },
+  powershell: { code: number; stdout: string } | null,
+) {
+  const asked: string[] = []
+  const read = await readMachinePolicy(
+    deps({
+      platform: 'win32',
+      run: async (file) => {
+        asked.push(file === REG ? 'reg' : 'powershell')
+        if (file === REG) return reg
+        assert.ok(powershell, 'PowerShell was not expected to run')
+        return powershell
+      },
+    }),
+  )
+  return { read, asked }
+}
+
+test('a key that holds only empty keys is no policy, by reg.exe alone', async () => {
+  for (const stdout of [emptySubkeys, `\r\n${KEY}\r\n${emptySubkeys}`, emptySubkeys.toUpperCase()])
+    assert.deepEqual(await readBoth({ code: 0, stdout, stderr: '' }, null), {
+      read: { state: 'unmanaged' },
+      asked: ['reg'],
+    })
+})
+
+test('where reg.exe leaves a doubt, a key is no policy only when PowerShell lists keys and no values', async () => {
+  const doubts = [
+    // A key with nothing at all in it, for which reg.exe names no key.
+    { code: 0, stdout: '\r\n' },
+    { code: 0, stdout: '' },
+    // A default value that is not set, in English and in German.
+    { code: 0, stdout: `\r\n${KEY}\r\n    (Default)    REG_SZ    (value not set)\r\n\r\n` },
+    { code: 0, stdout: `\r\n${KEY}\\limits\r\n    (Standard)    REG_SZ    (Wert nicht festgelegt)\r\n\r\n` },
+    // A key below that reg.exe could not open.
+    { code: 0, stdout: emptySubkeys, stderr: 'ERROR: Access is denied.\r\n' },
+    // reg.exe is blocked.
+    { code: 1, stdout: blocked },
+  ]
+  for (const reg of doubts) {
+    const said = JSON.stringify(reg)
+    for (const keys of [KEY, `${KEY}\r\n${KEY}\\limits`]) {
+      const { read, asked } = await readBoth(reg, { code: 0, stdout: `${keys}\r\n${done}` })
+      assert.deepEqual(read, { state: 'unmanaged' }, said)
+      assert.equal(asked.at(-1), 'powershell', said)
+    }
+    const values = `${KEY}\r\n    (Default)    REG_SZ    (value not set)\r\n${done}`
+    for (const answer of [
+      { code: 1, stdout: '' },
+      { code: 0, stdout: KEY },
+      { code: 0, stdout: done },
+      { code: 0, stdout: values },
+    ])
+      await assert.rejects(readBoth(reg, answer), ManagedPolicyError, `${said} ${JSON.stringify(answer)}`)
+  }
+})
+
+test('a key with any value in it is a policy, even a value that is not known or cannot be read', async () => {
+  for (const line of [
+    '    unknown    REG_SZ    x',
+    '    version    REG_BINARY    01',
+    '    version    REG_NONE',
+    '    version    REG_SOMETHING9    1',
+    '    (Default)    REG_SZ',
+    '    (Default)    REG_SZ    text',
+    '    not a value line',
+    '  two spaces',
+    'ERROR: Access is denied.',
+    'HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\BuildDogOther',
+  ]) {
+    const stdout = `${emptySubkeys}${KEY}\\settings\r\n${line}\r\n\r\n`
+    await assert.rejects(readBoth({ code: 0, stdout }, null), ManagedPolicyError, `reg.exe: ${line}`)
+    const second = { code: 0, stdout: `${KEY}\r\n${line}\r\n${done}` }
+    await assert.rejects(readBoth({ code: 1, stdout: blocked }, second), ManagedPolicyError, `PowerShell: ${line}`)
+  }
+})
+
 test('a development file is honoured only where the caller passes one', async () => {
   const read = await readMachinePolicy(
     deps({ developmentFile: '/tmp/policy.json', texts: { '/tmp/policy.json': policyText } }),

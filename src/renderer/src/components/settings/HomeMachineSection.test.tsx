@@ -312,3 +312,17 @@ test('a paired desktop keeps its own settings by its own switch, which the home 
   await act(async () => studio.push('homeMachine.changed', { ...box, home: null }))
   expect(host.textContent).toBe('')
 })
+
+test('a policy that switches the home machine off is said in place of what can be changed', async () => {
+  const notAllowed = 'Acme has turned off sharing settings.'
+  own = state({ home: homeAt(MINI, 'mac-mini'), notAllowed })
+  expect(await show(<Card />)).toContain(notAllowed)
+  expect(picker()?.textContent).toContain('mac-mini')
+  expect(picker()?.hasAttribute('disabled') || picker()?.getAttribute('aria-disabled') === 'true').toBe(true)
+  expect(host.querySelector('[role="switch"]')).toBeNull()
+
+  box = state({ notAllowed })
+  expect(await show(row())).toBe(notAllowed)
+  box = state({ home: homeAt(MINI, 'mac-mini'), notAllowed })
+  expect(await show(<KeepOwnSettings key="managed" target={PAIRED} />)).toBe('')
+})

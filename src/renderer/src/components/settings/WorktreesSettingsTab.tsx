@@ -335,6 +335,7 @@ export function WorktreesSettingsTab({
             {appCopy.settings.worktreesSettingsTab.readyWorktreesRemovedNow(
               totals.ready,
               totals.bytes.ready ? formatBytes(totals.bytes.ready) : null,
+              settings.keepIgnoredFiles,
             )}
           </p>
         ),
@@ -344,6 +345,24 @@ export function WorktreesSettingsTab({
       if (!confirmed) return
     }
     await updateSettings({ enabled })
+  }
+
+  // Off, the pool may remove the worktrees it kept, and the files in them, at
+  // once: asked first, as turning the pool off is.
+  const setKeepIgnoredFiles = async (keepIgnoredFiles: boolean) => {
+    const kept = [...rowsByKey.values()].filter(
+      (row) => row.state === 'ready' && row.slot?.kept && !machineRouteOfPath(row.repoRoot),
+    ).length
+    if (!keepIgnoredFiles && kept > 0) {
+      const confirmed = await dialog.confirm({
+        title: appCopy.settings.worktreesSettingsTab.deleteKeptIgnoredFiles,
+        body: <p>{appCopy.settings.worktreesSettingsTab.keptWorktreesCanBeDeleted(kept)}</p>,
+        confirmLabel: appCopy.settings.worktreesSettingsTab.turnOff,
+        tone: 'danger',
+      })
+      if (!confirmed) return
+    }
+    await updateSettings({ keepIgnoredFiles })
   }
 
   /** The pool settings that rule a project: its own machine's pool's. */
@@ -801,6 +820,13 @@ export function WorktreesSettingsTab({
             {appCopy.settings.worktreesSettingsTab.perProject}
           </span>
         </SettingRow>
+        {/* Not dimmed with reuse off: worktrees kept before that still go by it. */}
+        <SettingToggle
+          label={appCopy.settings.worktreesSettingsTab.keepWorktreesWithIgnoredFiles}
+          description={appCopy.settings.worktreesSettingsTab.whenOffIgnoredFilesAreDeleted}
+          enabled={settings.keepIgnoredFiles}
+          onChange={(keep) => void setKeepIgnoredFiles(keep)}
+        />
         <SettingRow label={appCopy.settings.worktreesSettingsTab.location}>
           <code className="rounded-[var(--radius-chip)] bg-[color:var(--bg-well)] px-2 py-1 font-mono text-meta text-[color:var(--text-default)]">
             {appCopy.settings.worktreesSettingsTab.projectBuilddogWorktreesProject}

@@ -1,12 +1,16 @@
 import { readHomeMachineSent, type StudioHomeMachineMethodMap } from '../../../packages/studio-protocol/src/public'
 import { copy } from '../../shared/copy'
 import type { HomeMachineService } from '../home-machine/home-machine-service'
+import { homeMachineRefusal } from '../policy/home-machine-policy'
 import { familyOf, ok, refuse, type FamilyHandlers, type KeepAnswer, type TakeUpload } from './studio-rpc-answers'
 
 // The router's answers to `homeMachine.*` (home-machine-service.ts decides
 // them). The router has already held each method to an owner's connection. A
 // command is carried out once per command id, and what a desktop sends comes
 // from an upload that the same connection staged.
+//
+// Under a managed policy that switches the home machine off, only the state is
+// answered, which says so. Every other method is refused, whoever asks.
 
 const words = copy.server.homeMachine
 
@@ -15,13 +19,18 @@ export function createStudioHomeMachineHandlers(
   kept: KeepAnswer,
   takeUpload: TakeUpload,
 ): FamilyHandlers<StudioHomeMachineMethodMap> {
-  const { read, ask, change } = familyOf(
+  const always = familyOf(
     () => home,
     kept,
     () => refuse('unavailable', words.notServed),
   )
+  const { read, ask, change } = familyOf(
+    () => (homeMachineRefusal() ? null : home),
+    kept,
+    () => refuse('unavailable', homeMachineRefusal() ?? words.notServed),
+  )
   return {
-    'homeMachine.state': () => read('homeMachine.state', (service) => service.state()),
+    'homeMachine.state': () => always.read('homeMachine.state', (service) => service.state()),
     'homeMachine.choose': ({ commandId, environmentId }, asking) =>
       change('homeMachine.choose', asking, commandId, async (service) => {
         const state = await service.choose(environmentId)

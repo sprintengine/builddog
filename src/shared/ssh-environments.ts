@@ -150,6 +150,8 @@ export type SshEnvironmentSummary = SavedSshEnvironment & {
    * there opens its pull requests with it. Null until the machine was reached.
    */
   gh?: SshMachineGh | null
+  /** The managed policy turns SSH machines off, so this one is kept and never connected. `stateText` says so. */
+  notAllowed?: true
 }
 
 /** An SSH machine's `gh`, with the OS it runs (`uname -s`), which decides the install hint. */

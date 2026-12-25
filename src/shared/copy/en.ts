@@ -2453,6 +2453,11 @@ export const en = {
       },
       ssh: {
         // src/main/environments/ssh/learned-ssh.ts: why a learned SSH machine did not open.
+        // ssh-policy.ts, and the window's own words for the same policy.
+        sshPolicy: {
+          offByPolicy: (organization: string) =>
+            `${organization} doesn’t let BuildDog connect to SSH machines from this computer.`,
+        },
         learnedSsh: {
           answersAsAnother: (label: string) =>
             `${label} isn’t the same BuildDog that your other machine shares, so it wasn’t added.`,
@@ -5416,6 +5421,8 @@ export const en = {
         editsHiddenFromGitStatus: (paths: unknown) => `changes that git status doesn’t show: ${paths}`,
         itHasEditsGitStatus: 'It has changes that git status doesn’t show, so BuildDog kept it.',
         couldNotCheckItsIgnored: 'could not check its ignored files',
+        itHasIgnoredFiles: (shown: string, more: number) =>
+          `it has ignored files that may be someone’s work: ${shown}${more > 0 ? ` and ${more} more` : ''}`,
         foundWhileEvicting2: (detail: unknown) => `found while removing it: ${detail}`,
         itsSubmodulesHoldWorkThat: (detail: unknown) =>
           `Its submodules have work that isn’t saved anywhere else (${detail}), so BuildDog kept it.`,
@@ -5515,8 +5522,13 @@ export const en = {
         couldNotCheckOutAgain: (branch: unknown) => `Could not check out ${branch} again.`,
         anotherBuildDogIsUsingThisPool: 'Another copy of BuildDog is managing this project’s worktrees.',
         anotherBuildDogIsUsingThisWorktreePool: 'Another copy of BuildDog is managing this project’s worktrees.',
-        thePoolIsFull: (maxSlots: number, held: string, soonest: { slot: string; minutes: number } | null) =>
-          `All ${maxSlots} worktrees are in use. ${held}.${soonest ? ` ${soonest.slot} may come free in ${soonest.minutes} minute${soonest.minutes === 1 ? '' : 's'}, if nothing else is using it.` : ''} Commit and push finished work, close chats you don’t need, or raise the limit in Settings ▸ Worktrees.`,
+        thePoolIsFull: (
+          maxSlots: number,
+          held: string,
+          soonest: { slot: string; minutes: number } | null,
+          forIgnoredFiles: boolean,
+        ) =>
+          `All ${maxSlots} worktrees are in use. ${held}.${soonest ? ` ${soonest.slot} may come free in ${soonest.minutes} minute${soonest.minutes === 1 ? '' : 's'}, if nothing else is using it.` : ''} Commit and push finished work, close chats you don’t need, or raise the limit in Settings ▸ Worktrees.${forIgnoredFiles ? ' To free worktrees kept for their ignored files, clear those files or turn off “Keep worktrees that have ignored files” there.' : ''}`,
         thePoolAlreadyHasWorktrees: (maxSlots: number) =>
           `This project already has ${maxSlots} worktrees, which is the limit.`,
         theWorktreeThisChatUsedIsHeld:
@@ -7640,6 +7652,11 @@ export const en = {
         tryAgain: 'Try again',
         keepItHere: 'Keep it here',
         moved: (title: string, machine: string) => `“${title}” continues on ${machine}`,
+        missingFiles: (names: readonly string[]) => {
+          const shown = names.slice(0, 3).join(', ')
+          const more = names.length - 3
+          return `${names.length === 1 ? 'This attached file' : 'These attached files'} did not come along: ${shown}${more > 0 ? ` and ${more} more` : ''}. A chat takes files of up to 25 MB each and 100 MB in all. Folders, and files that were moved or deleted, stay behind.`
+        },
         couldNotMove: (title: string, machine: string) => `Couldn’t move “${title}” to ${machine}`,
         mayHaveArrived: (reason: string) => `${reason} It may have arrived. Open the chat to try again.`,
         machineNotConnected: (machine: string) => `${machine} is not connected.`,
@@ -12762,6 +12779,13 @@ export const en = {
       perProject: 'per project',
       giveBackIdleWorktreesAfter: 'Reuse idle worktrees after',
       diskLimit: 'Disk limit',
+      keepWorktreesWithIgnoredFiles: 'Keep worktrees that have ignored files',
+      whenOffIgnoredFilesAreDeleted:
+        'When this is off, ignored files, including .env, are deleted with the worktree. Dependencies and build output always are.',
+      deleteKeptIgnoredFiles: 'Stop keeping ignored files?',
+      keptWorktreesCanBeDeleted: (count: number) =>
+        `BuildDog kept ${count} worktree${count === 1 ? '' : 's'} for ${count === 1 ? 'its' : 'their'} ignored files. It may delete ${count === 1 ? 'it' : 'them'} now, with those files. This can’t be undone.`,
+      turnOff: 'Turn off',
       gB2: (diskLimitGb: unknown) => `${diskLimitGb} GB`,
       location: 'Location',
       show: 'Show',
@@ -12818,8 +12842,8 @@ export const en = {
       removeFromThePool: 'Remove worktree…',
       notMeasuredYet: 'Not measured yet.',
       couldNotReadThePoolsSettings: (message: string) => `Couldn't load the worktree settings: ${message}`,
-      readyWorktreesRemovedNow: (count: number, freed: string | null) =>
-        `Removes ${count} spare worktree${count === 1 ? '' : 's'} now${freed ? `, freeing up to ${freed}` : ''}. Any that are in use, have changes or hold a chat's history stay.`,
+      readyWorktreesRemovedNow: (count: number, freed: string | null, keepsIgnored: boolean) =>
+        `Removes ${count} spare worktree${count === 1 ? '' : 's'} now${freed ? `, freeing up to ${freed}` : ''}. Any that are in use, have changes${keepsIgnored ? ', have ignored files that may be work' : ''} or hold a chat's history stay.`,
       deletesTheFolderAndFrees: (freed: string | null) =>
         `Deletes the folder${freed ? ` and frees ${freed}` : ''}. It has no uncommitted changes.`,
       deletesTheirFoldersAndFrees: (freed: string | null) =>
@@ -13289,6 +13313,13 @@ export const en = {
           'Remote control, which reaches this machine from paired desktops, phones and browsers over a tailnet, and reaches paired desktops from this machine.',
         remoteControlEnabled:
           'Whether the tailnet gateway, sharing over Tailscale Serve, sharing a dev server, pairing, and connections from this machine to the machines that it is paired with may be used. Turning it off also forgets the devices that were paired with this machine.',
+        homeMachine:
+          'The home machine, which is the one of a person’s paired desktops that the others share settings with.',
+        homeMachineEnabled:
+          'Whether this machine may send settings to another desktop, or take settings from one, through the home machine. The settings include the setups of the agent CLIs: their instructions, skills, hooks and MCP servers.',
+        sshMachines: 'SSH machines, on which a desktop installs a BuildDog server to run chats and terminals there.',
+        sshMachinesEnabled:
+          'Whether people may add SSH machines to BuildDog and connect to them. When it is false, the machines that are saved already are kept and not connected.',
         containers: 'Chats that run inside a container on this machine.',
         containersEnabled: 'Whether container chats may be used.',
         longLivedAgents: 'Dog bots, each with a chat of its own that never ends, on a computer that they share.',
@@ -14621,6 +14652,10 @@ export const en = {
         `${organization} has turned off remote control on this machine, so you can’t reach, share or pair it over Tailscale.`,
       pairedMachinesOff: (organization: string) =>
         `${organization} has turned off remote control on this machine, so it can’t connect to your other machines over Tailscale.`,
+      homeMachineOff: (organization: string) =>
+        `${organization} has turned off sharing settings with your other computers on this machine.`,
+      homeMachineOffThere: (organization: string, machine: string) =>
+        `${organization} doesn’t let ${machine} share settings with your other computers.`,
       folderNotRoots: (folder: string) =>
         `The folder ${folder} must belong to the administrator (root), and no other account may be able to change it.`,
     },

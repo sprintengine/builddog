@@ -199,6 +199,12 @@ test('the owners’ states read as connections', () => {
   assert.equal(sshConnection({ state: 'version-blocked', stateText: 'Runs a newer Studio' }).state, 'offline')
   assert.equal(sshConnection({ state: 'idle', stateText: '' }).state, 'unknown')
   assert.equal(sshConnection({ state: 'idle', stateText: '' }).detail, null)
+  assert.deepEqual(sshConnection({ state: 'idle', stateText: 'Acme does not let it.', notAllowed: true }), {
+    state: 'offline',
+    detail: 'Acme does not let it.',
+    lastReachedAt: null,
+    notAllowed: true,
+  })
   assert.deepEqual(meshConnection(undefined), { state: 'unknown', detail: 'Paired', lastReachedAt: null })
   const reach: MeshMachineReachability = {
     connectionId: 'tnc_1',

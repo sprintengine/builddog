@@ -164,6 +164,7 @@ const SETTINGS_PATCH: Shape = {
     'optional',
   ],
   idleReturnMinutes: [(value) => count(value, 1_000_000), '"idleReturnMinutes" is minutes.', 'optional'],
+  keepIgnoredFiles: BOOL('keepIgnoredFiles'),
   dependencyInstall: [
     dependencyInstall,
     '"dependencyInstall" maps each project’s folder to { enabled, command }.',

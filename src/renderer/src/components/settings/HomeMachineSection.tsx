@@ -141,15 +141,17 @@ export function HomeMachineCard({
   }
 
   // What waits has rows of its own, and a desktop that keeps its own settings says so with its switch.
-  const help = !home
-    ? words.whatChoosingDoes
-    : home.here
-      ? words.whatItDoes
-      : !state.takesPart || state.waiting.length > 0
-        ? undefined
-        : state.upToDate
-          ? words.upToDate(first(desktop))
-          : words.notYet(first(desktop))
+  const help = state.notAllowed
+    ? state.notAllowed
+    : !home
+      ? words.whatChoosingDoes
+      : home.here
+        ? words.whatItDoes
+        : !state.takesPart || state.waiting.length > 0
+          ? undefined
+          : state.upToDate
+            ? words.upToDate(first(desktop))
+            : words.notYet(first(desktop))
 
   return (
     <SettingCard>
@@ -162,7 +164,7 @@ export function HomeMachineCard({
           }))}
           value={home?.environmentId ?? null}
           placeholder={words.choose}
-          disabled={choosing}
+          disabled={choosing || state.notAllowed !== undefined}
           onChange={(environmentId) => void choose(environmentId)}
         />
       </SettingsRow>
@@ -178,7 +180,7 @@ export function HomeMachineCard({
           </SettingsRow>
         )
       })}
-      {!home || home.here ? null : (
+      {!home || home.here || state.notAllowed ? null : (
         <KeepOwnToggle
           target={OWN_DESKTOP}
           label={desktop === words.thisComputer ? words.keepOwn : words.keepOwnOf(desktop)}
@@ -214,7 +216,7 @@ function KeepOwnToggle({
 /** Whether a paired desktop keeps its own settings. The home machine always shares its own, so it has no switch, and with none chosen the switch would change nothing. */
 export function KeepOwnSettings({ target }: { target: EnvironmentTarget }): React.JSX.Element | null {
   const state = useHomeMachine(target)?.state
-  if (!state?.home || state.home.here) return null
+  if (!state?.home || state.home.here || state.notAllowed) return null
   return (
     // The row's detail has its own inset, so the switch's row gives up the inset it has in a card.
     <div className="-mx-3">
@@ -240,6 +242,8 @@ export function PairedDesktopSettings({
   const { state } = answer
   if (!state) return <span className="block text-[color:var(--tone-warn)]">{words.updateFirst(name)}</span>
   const { home, waiting } = state
+  // Said only once there is a home machine that this desktop would share settings with.
+  if (state.notAllowed) return home || own.home ? <span className="block">{state.notAllowed}</span> : null
   if (!home) return null
   if (waiting.length > 0)
     return (

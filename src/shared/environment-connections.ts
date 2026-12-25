@@ -14,10 +14,11 @@ import { copy } from './copy'
 
 /** An SSH machine's connection, from its own state machine and in its own words. */
 export function sshConnection(
-  machine: Partial<Pick<SshEnvironmentSummary, 'state' | 'stateText'>>,
+  machine: Partial<Pick<SshEnvironmentSummary, 'state' | 'stateText' | 'notAllowed'>>,
 ): EnvironmentConnection {
   const detail = machine.stateText?.trim() ? machine.stateText : null
   const at = (state: EnvironmentConnection['state']): EnvironmentConnection => ({ state, detail, lastReachedAt: null })
+  if (machine.notAllowed) return { ...at('offline'), notAllowed: true }
   switch (machine.state) {
     case 'connected':
       return at('up')

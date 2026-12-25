@@ -120,6 +120,8 @@ export const MANAGED_POLICY_SCHEMA: Extract<PolicyField, { kind: 'object' }> = {
           },
         },
         remoteControl: switchOnly(words.remoteControl, words.remoteControlEnabled),
+        homeMachine: switchOnly(words.homeMachine, words.homeMachineEnabled),
+        sshMachines: switchOnly(words.sshMachines, words.sshMachinesEnabled),
         containers: switchOnly(words.containers, words.containersEnabled),
         longLivedAgents: {
           kind: 'object',
@@ -184,6 +186,8 @@ export type ManagedPolicy = {
       autoUpdate?: boolean
     }
     remoteControl?: { enabled?: boolean }
+    homeMachine?: { enabled?: boolean }
+    sshMachines?: { enabled?: boolean }
     containers?: { enabled?: boolean }
     longLivedAgents?: { enabled?: boolean; workWithChats?: boolean }
     browser?: { enabled?: boolean }

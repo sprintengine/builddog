@@ -14,6 +14,40 @@ import { copy } from '../../shared/copy'
 
 /** Evicting idle slots (worktree-pool-service.ts), and measuring them against the disk limit. */
 
+// ── Ignored files that keep a slot ───────────────────────────────────────
+
+/** The most ignored files that a reason names; past it, only their number. */
+const KEPT_NAMED_MAX = 3
+
+/**
+ * What ignored files at risk (`ignoredPathsAtRisk`) say when they keep a slot:
+ * `reason` follows "kept:" or the slot's name, `message` answers on its own.
+ */
+export function ignoredFilesKeepIt(paths: readonly string[]): { reason: string; message: string } {
+  const shown = paths.slice(0, KEPT_NAMED_MAX).join(', ')
+  const more = paths.length - KEPT_NAMED_MAX
+  return {
+    reason: copy.main.worktreePool.poolEviction.itHasIgnoredFiles(shown, more),
+    message: copy.main.worktreePool.worktreeInventory.itHasIgnoredFilesThat(shown, more),
+  }
+}
+
+/**
+ * Why its ignored files keep a slot from being removed or given to someone
+ * else, or null. Only while the person asked for that (`keepIgnoredFiles`);
+ * files that could not be checked keep it too.
+ */
+export async function keptForIgnoredFiles(
+  ctx: PoolContext,
+  pool: PoolRuntime,
+  slot: SlotRecord,
+): Promise<string | null> {
+  if (!(await ctx.getSettings()).keepIgnoredFiles) return null
+  const ignored = await ignoredPathsAtRisk(pool.record.repoRoot, slot.path, ctx.git)
+  if (!ignored.ok) return copy.main.worktreePool.poolEviction.couldNotCheckItsIgnored
+  return ignored.paths.length > 0 ? ignoredFilesKeepIt(ignored.paths).reason : null
+}
+
 // ── Evicting ─────────────────────────────────────────────────────────────
 
 /**
@@ -100,19 +134,26 @@ export async function evictSlot(
         )
         return copy.main.worktreePool.poolEviction.itHasEditsGitStatus
       }
-      // Removing deletes the ignored files too. In a slot they are the
-      // pool's, not anyone's work: a lease hands an idle slot's ignored files
+      // Removing deletes the ignored files too. By default, in a slot they are
+      // the pool's, not anyone's work: a lease hands an idle slot's ignored files
       // to the next agent as they are, so keeping a slot for them only kept
       // it from being removed, never from being reused. Build output and test
       // artifacts no rule knows (`.e2e/`, `public/weather/`, `.expo/`) kept
       // every used slot of a project, and its pool never shrank. They go with
-      // the slot, named in the log. (A worktree outside the pool still keeps
+      // the slot, named in the log, unless the person chose to keep such slots
+      // (`keepIgnoredFiles`). (A worktree outside the pool still keeps
       // them: agent-worktree-cleanup.ts, worktree-inventory.ts.)
       const ignored = await ignoredPathsAtRisk(pool.record.repoRoot, slot.path, ctx.git)
       if (!ignored.ok) {
         await putBack(copy.main.worktreePool.poolEviction.couldNotCheckItsIgnored)
         ctx.log(`${slot.path}: kept (could not check its ignored files: ${ignored.message})`)
         return copy.main.worktreePool.poolEviction.couldNotCheckItsIgnoredSoKept
+      }
+      if (ignored.paths.length > 0 && (await ctx.getSettings()).keepIgnoredFiles) {
+        const { reason, message } = ignoredFilesKeepIt(ignored.paths)
+        await putBack(reason)
+        ctx.log(`${slot.path}: kept (${reason})`)
+        return message
       }
       if (ignored.paths.length > 0) {
         const more = ignored.paths.length > 5 ? ` and ${ignored.paths.length - 5} more` : ''

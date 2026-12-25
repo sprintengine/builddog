@@ -62,6 +62,12 @@ The registry holds the policy as a tree:
   such as `limits\agents\env\claude-code`, with one `REG_SZ` value for each
   variable.
 
+To withdraw the policy, remove its values. Group Policy can leave the key
+`BuildDog` behind, with empty keys below it. BuildDog treats a key that holds no
+value anywhere as no policy, and starts as it does on a machine that you do not
+manage. A single value that is left anywhere below the key still counts as a
+policy, and BuildDog does not start when that policy is not complete.
+
 ### Linux
 
 Write the policy as JSON to `/etc/builddog/policy.json`. The file must belong
@@ -182,6 +188,8 @@ BuildDog server cannot check where they came from.
 | Key                                    | Type          | Default                      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | -------------------------------------- | ------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `limits.remoteControl.enabled`         | true or false | true                         | Whether this machine may be reached from paired desktops, phones and browsers: the tailnet gateway, sharing over Tailscale Serve, sharing a dev server, and pairing. It also decides whether this machine may connect to the desktops that it is paired with. Turning it off forgets the devices that were paired with this machine. It keeps this machine's own pairings to other desktops, so they work again when it is allowed again. |
+| `limits.homeMachine.enabled`           | true or false | true                         | Whether this machine may share settings with the person's other desktops through the home machine, in either direction. When it is false, this machine asks no other desktop for settings and sends it none, and it refuses a desktop that asks to read or write them here. The person's choice of home machine is kept, so it works again when it is allowed again.                                                                      |
+| `limits.sshMachines.enabled`           | true or false | true                         | Whether people may add SSH machines and connect to them from this desktop. When it is false, BuildDog opens no SSH session: it installs nothing on an SSH machine and runs no chat, terminal or container there. The machines that are saved already stay in Settings, which says why they are not connected.                                                                                                                             |
 | `limits.containers.enabled`            | true or false | true                         | Whether chats may run inside a container on this machine.                                                                                                                                                                                                                                                                                                                                                                                 |
 | `limits.longLivedAgents.enabled`       | true or false | true                         | Whether dog bots, the person's long-lived agents, may be used. They also need `limits.containers.enabled`, and have a browser only where `limits.browser.enabled` allows it.                                                                                                                                                                                                                                                              |
 | `limits.longLivedAgents.workWithChats` | true or false | true                         | Whether dog bots may read, start and write to the person's other chats, on every machine that this one reaches. When it is allowed, it is still off until the person turns it on.                                                                                                                                                                                                                                                         |
@@ -197,6 +205,19 @@ browser on another computer. It forgets the browsers that were paired from one.
 A browser on the machine itself keeps working. If someone puts a proxy of their
 own in front of the server, BuildDog can only tell that a browser is elsewhere
 when the proxy sends the usual forwarding headers.
+
+Two features carry a person's settings from one machine to another, and
+`limits.homeMachine.enabled` stops only the first:
+
+- The home machine keeps a person's own desktops the same. It works between
+  desktops that are paired over the tailnet, and a desktop may be one that you
+  do not manage. The settings include the setups of the agent CLIs: their
+  instructions, skills, hooks and MCP servers, with any keys that those files
+  hold.
+- A desktop also gives its settings to the BuildDog servers that it starts
+  itself, on WSL distributions, on SSH machines and in containers, so that chats
+  there run as they do on the desktop. This goes in one direction, never reaches
+  another desktop, and goes on when the home machine is switched off.
 
 On Windows and Linux, the spellchecker downloads its dictionaries from a
 Google server the first time that it needs them. On macOS it uses the system's
@@ -342,6 +363,13 @@ policy of the machine that it runs on.
   under its own policy only once on its own. After that, the machine waits
   until someone connects it by hand, so that the desktops do not keep
   stopping each other's chats.
+- `limits.sshMachines.enabled` governs the SSH machines of the desktop that has
+  the policy. It does not remove a BuildDog server that was installed on an SSH
+  machine before, and one that still runs there keeps running. It does not stop
+  a person or an agent from using `ssh` in a terminal, or git over SSH. When
+  this desktop opens an SSH machine through another desktop that it is paired
+  with, it is the other desktop's policy that counts, and
+  `limits.remoteControl.enabled` decides whether the two may connect at all.
 - Container chats are governed by the desktop's `limits.containers.enabled`.
   When it is false, the desktop does not make or start any chat container.
 - Dog bots are governed by the desktop's `limits.longLivedAgents.enabled`
@@ -353,6 +381,26 @@ policy of the machine that it runs on.
 - The policy is read when BuildDog starts. A policy that you change while
   BuildDog runs applies when it next starts, and `policy show` says whether
   the running app has it yet.
+- The policy has no key for MCP servers. Each agent CLI reads its own
+  configuration of MCP servers, and a person or a project can add servers there
+  without BuildDog. A list in BuildDog could not hold them all, so use the
+  managed configuration of the CLI itself. Claude Code has two ways, which its
+  page on [managed MCP configuration](https://code.claude.com/docs/en/managed-mcp)
+  describes:
+  - In Claude Code's managed settings, `allowedMcpServers` and
+    `deniedMcpServers` say which servers may load. Set
+    `allowManagedMcpServersOnly` to true as well, or people can add to the
+    allow list in their own settings. The allow list has to allow BuildDog's own
+    server too, or the agents in BuildDog lose the tools that BuildDog gives
+    them.
+  - A `managed-mcp.json` file gives everyone a fixed set of servers and shuts out
+    all others. Its documentation says that Claude Code then exits at startup
+    when a program passes it servers with `--mcp-config`. BuildDog passes its own
+    server to Claude Code in that way, so try the file on one machine before you
+    deploy it.
+
+  For any other CLI, look in that CLI's own documentation.
+
 - The policy governs BuildDog. It does not configure the agent CLIs beyond the
   environment variables that it sets for them, so a CLI's own configuration
   files still apply.

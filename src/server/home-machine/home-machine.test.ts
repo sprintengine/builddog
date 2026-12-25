@@ -967,6 +967,60 @@ test('the record on disk names every item once, and is read back by the next run
   assert.deepEqual(kept.bases, {})
 })
 
+const homeMachineOff = { version: 1, organization: 'Acme', limits: { homeMachine: { enabled: false } } } as const
+
+test('a policy that switches the home machine off stops every sync, and the choice works again without it', async () => {
+  const { a, b } = desktops('a', 'b')
+  a.write(CLAUDE, 'start\n')
+  await makeHome(a, b)
+  setMachinePolicyForTests({ state: 'managed', policy: homeMachineOff, fingerprint: 'test' } as Parameters<
+    typeof setMachinePolicyForTests
+  >[0])
+  try {
+    a.asked.length = 0
+    b.asked.length = 0
+    a.write(CLAUDE, 'changed at home\n')
+    for (const each of [a, b]) {
+      // Starting, being reached, a changed setting, a poke and a launch each ask for a sync.
+      each.service.start()
+      each.reach(each === a ? b : a)
+      each.launch.update({ branchPrefix: `${each.name}/` } as never, 'ui')
+      each.service.poked()
+      await each.look()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      each.service.stop()
+      assert.deepEqual(each.asked, [])
+    }
+    assert.equal(b.read(CLAUDE), 'start\n')
+    const state = await b.service.state()
+    assert.equal(state.home?.environmentId, a.environmentId)
+    assert.equal(state.takesPart, true)
+    assert.equal(state.upToDate, false)
+    assert.deepEqual(state.waiting, [])
+    assert.match(state.notAllowed ?? '', /^Acme has turned off sharing settings/u)
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
+  assert.equal((await b.service.state()).notAllowed, undefined)
+})
+
+test('a home machine whose own policy switches it off is asked for nothing, and is said to be why', async () => {
+  const { a, b } = desktops('a', 'b')
+  await makeHome(a, b)
+  a.policy = { organization: 'Acme', fingerprint: 'test', document: homeMachineOff }
+  b.write(CLAUDE, 'mine\n')
+  b.asked.length = 0
+  await b.look()
+  assert.deepEqual(b.asked, [])
+  const [waiting] = (await b.service.state()).waiting
+  assert.equal(waiting?.reason, 'away')
+  assert.equal(waiting?.message, 'Acme doesn’t let a share settings with your other computers.')
+  assert.equal(waiting?.count, 1)
+  a.policy = undefined
+  await synced(b)
+  assert.equal(a.read(CLAUDE), 'mine\n')
+})
+
 test('a policy that forbids asking the home machine is said in its words', async () => {
   const { a, b } = desktops('a', 'b')
   a.write(CLAUDE, 'start\n')

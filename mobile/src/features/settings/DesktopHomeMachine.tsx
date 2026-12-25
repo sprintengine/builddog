@@ -47,7 +47,7 @@ export function DesktopHomeMachine({ session }: { session: MobileSession }) {
   }
 
   const { state, canChange } = answer;
-  const canChoose = canChange && hasAnotherHomeMachine(state);
+  const canChoose = canChange && !state.notAllowed && hasAnotherHomeMachine(state);
   const home = homeMachineLine(state, session.desktopName, canChoose);
   const close = () => setChoosing(false);
   const choose = (candidate: HomeMachineCandidate) => {
@@ -95,7 +95,7 @@ export function DesktopHomeMachine({ session }: { session: MobileSession }) {
             />
           );
         })}
-        {canChange && state.home && !state.home.here ? (
+        {canChange && !state.notAllowed && state.home && !state.home.here ? (
           <SettingsRow
             control={<Toggle label={words.keepOwn} onValueChange={keepOwn} value={!state.takesPart} />}
             title={words.keepOwn}

@@ -165,3 +165,10 @@ test('nothing is suggested without a paired desktop, or in a browser tab', async
   await show()
   expect(toasts()).toEqual([])
 })
+
+test('a home machine that the policy does not allow is not suggested', async () => {
+  own = { ...own, notAllowed: 'Acme has turned off sharing settings.' }
+  await show()
+  expect(toasts()).toEqual([])
+  expect(useWorkspaceStore.getState().appSettings.homeMachineSuggested).toBe(false)
+})

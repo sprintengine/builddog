@@ -1094,9 +1094,11 @@ export function ChatsProvider({
         return;
       }
       const link = chatLinkFor({ environmentId: to.environmentId, chatId: result.arrival.workspaceId });
+      const missing = result.arrival.missingFiles;
       toastRef.current.show({
         title: words.moved(chat.title, to.name),
-        tone: "success",
+        ...(missing?.length ? { message: words.missingFiles(missing) } : {}),
+        tone: missing?.length ? "warn" : "success",
         ...(link ? { action: { label: words.open, onPress: () => void Linking.openURL(link).catch(() => undefined) } } : {}),
       });
     },

@@ -12,6 +12,7 @@ import {
 import { tailnetDeviceGrant } from '../../main/automation/tailnet/tailnet-studio-endpoint'
 import type { TailnetDevice } from '../../shared/tailnet'
 import { desktops } from '../home-machine/home-machine.test-helper'
+import { setMachinePolicyForTests } from '../policy/machine-policy'
 import { createStudioRpcRouter } from './studio-rpc-router'
 import { createFakeBackend, connectLineClient, hello, OWNER_TOKEN, startTestServer } from './studio-rpc.test-helper'
 import { createStudioUploads } from './studio-uploads'
@@ -135,4 +136,35 @@ test('a window follows the state as it changes', async () => {
   })
   const event = (await line.next((frame) => frame.t === 'push')) as unknown as { payload: HomeMachineState }
   assert.equal(event.payload.home?.here, true)
+})
+
+test('under a policy that switches the home machine off, only the state is answered, whoever asks', async () => {
+  const { a } = desktops('a')
+  a.write('claude/CLAUDE.md', 'from home\n')
+  await a.service.choose(a.environmentId)
+  const ask = routerOf(a.service)
+  const laptop = device(['machine:operate'])
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { homeMachine: { enabled: false } } },
+    fingerprint: 'test',
+  } as Parameters<typeof setMachinePolicyForTests>[0])
+  cleanups.push(() => setMachinePolicyForTests({ state: 'unmanaged' }))
+  const params: Record<string, object> = {
+    'homeMachine.choose': { commandId: 'c1', environmentId: a.environmentId },
+    'homeMachine.setTakesPart': { commandId: 'c2', takesPart: true },
+    'homeMachine.trade': { commandId: 'c3', choice: null },
+    'homeMachine.poke': { commandId: 'c4' },
+    'homeMachine.read': { ids: ['setup/claude-code/CLAUDE.md'] },
+    'homeMachine.send': { commandId: 'c5', uploadId: 'none' },
+  }
+  for (const method of Object.keys(STUDIO_HOME_MACHINE_METHODS)) {
+    const answer = (await ask(laptop, method, params[method] ?? {})) as Answer & { error?: { message: string } }
+    if (method === 'homeMachine.state') {
+      assert.match((answer.result as HomeMachineState).notAllowed ?? '', /^Acme has turned off/u)
+      continue
+    }
+    assert.equal(code(answer), 'unavailable', method)
+    assert.match(answer.error!.message, /^Acme has turned off sharing settings/u)
+  }
 })

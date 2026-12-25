@@ -380,6 +380,7 @@ export function normalizePoolSettings(input: Partial<WorktreePoolSettings> | nul
       WORKTREE_POOL_IDLE_RETURN_MAX_MINUTES,
       base.idleReturnMinutes,
     ),
+    keepIgnoredFiles: typeof input?.keepIgnoredFiles === 'boolean' ? input.keepIgnoredFiles : base.keepIgnoredFiles,
     dependencyInstall: normalizeDependencyInstall(input?.dependencyInstall),
   }
 }

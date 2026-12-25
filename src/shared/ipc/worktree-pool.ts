@@ -57,6 +57,7 @@ export const DEFAULT_WORKTREE_POOL_SETTINGS: WorktreePoolSettings = {
   maxSlots: 12,
   diskLimitGb: null,
   idleReturnMinutes: 120,
+  keepIgnoredFiles: false,
   dependencyInstall: {},
 }
 

@@ -49,6 +49,8 @@ import { ContainerPlacesSection } from './ContainerPlacesSection'
 import { AgentSetupChoice } from './AgentSetupChoice'
 import { HomeMachineCard, KeepOwnSettings, PairedDesktopSettings, useHomeMachine } from './HomeMachineSection'
 import { OWN_DESKTOP, pairedDesktopTarget } from '../../studio/homeMachine'
+import { useManagedPolicy } from '../../studio/managedPolicy'
+import { policyAllows } from '../../../../shared/policy/policy-limits'
 import { withAddedBy } from '../../../../shared/place-states'
 import { forgetPlace, LearnedPlaceRows, useOpenLearnedPlace, usePlaceViews } from './LearnedPlaces'
 import { placeKey, samePlace, useFreshPlaces } from '../workspace/agentComposer/ContainerMenu'
@@ -161,6 +163,10 @@ export function MachinesSettingsTab({
   // SSH machines and containers are main's: always in the desktop app, and never in a browser tab.
   const machinesOn = window.api?.containersEnabled === true
   const { machines: sshMachines } = useSshMachines(machinesOn ? window.api : null)
+  const managed = useManagedPolicy()
+  const sshRefusedBy =
+    machinesOn && managed && !policyAllows(managed.policy, 'sshMachines') ? managed.organization : null
+  const canAddSsh = machinesOn && sshRefusedBy === null
   const [refreshing, setRefreshing] = useState(false)
   const hostSettings = useWorkspaceStore((s) => s.appSettings.hosts)
   const setHostSettings = useWorkspaceStore((s) => s.setHostSettings)
@@ -350,7 +356,7 @@ export function MachinesSettingsTab({
             )
           })}
           <LearnedPlaceRows views={places} opening={opener.opening} onOpen={opener.open} onForget={forgetPlace} />
-          {machinesOn ? (
+          {canAddSsh ? (
             <li>
               {/* The list's own way to grow, at its foot: the dialog asks for the host. */}
               <RowButton density="bleed" onClick={() => setAdding(true)}>
@@ -368,9 +374,12 @@ export function MachinesSettingsTab({
             </li>
           ) : null}
         </SettingCard>
+        {sshRefusedBy ? (
+          <InlineNotice tone="warn">{copy.main.environments.ssh.sshPolicy.offByPolicy(sshRefusedBy)}</InlineNotice>
+        ) : null}
         {opener.screen}
         {sshMenu.dialogs}
-        {machinesOn ? <AddSshMachineDialog api={window.api} open={adding} onClose={() => setAdding(false)} /> : null}
+        {canAddSsh ? <AddSshMachineDialog api={window.api} open={adding} onClose={() => setAdding(false)} /> : null}
       </section>
 
       {offDistros.length > 0 ? (

@@ -179,7 +179,8 @@ function cleanupTool(
       'up. Call it with `dryRun: true` first to see what it would do. The answer lists, for each project, ' +
       'every worktree it removed and every one it kept, with the reason. Files that git ignores are deleted with ' +
       'their worktree, and the answer names the ones that may exist nowhere else, such as an edited `.env`. When ' +
-      'the dry run names any, tell the person and ask before you go on.',
+      'the dry run names any, tell the person and ask before you go on. A person can choose in Settings ▸ ' +
+      'Worktrees to keep the worktrees that have such files; those are then listed as kept.',
     inputSchema: {
       type: 'object',
       properties: {

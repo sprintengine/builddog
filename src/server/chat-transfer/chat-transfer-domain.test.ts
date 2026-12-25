@@ -1,20 +1,28 @@
 import assert from 'node:assert/strict'
-import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { afterEach, test } from 'vitest'
 
 import type { StudioChatTransferPlace } from '../../../packages/studio-protocol/src/public'
+import {
+  createTailnetFileUploads,
+  MOVED_FILES_OWNER,
+  TAILNET_UPLOADS_DIRNAME,
+} from '../../main/automation/tailnet/tailnet-file-uploads'
 import { ConversationAttachmentStore } from '../../main/conversation-attachment-store'
 import { readChatPictures } from '../../main/chat-export/chat-export-source'
 import { ConversationRuntime } from '../../main/conversation-runtime'
 import { runGitCommand } from '../../main/git-run'
+import { uploadStillSent } from '../../main/upload-references'
 import type { ConversationProviderAdapter } from '../../main/providers/conversation-provider-adapter'
 import { defaultAgent, type AgentState } from '../../shared/agent-state'
 import type { ConversationEvent } from '../../shared/conversation-runtime'
 import { openTestDatabase } from '../../../tests/studio-database'
 import { setMachinePolicyForTests } from '../policy/machine-policy'
+import { uploadOwnerDir } from '../web/web-uploads'
 import { createChatTransferDomain, type ChatTransferChatRecord } from './chat-transfer-domain'
+import { readTransferPackage, writeTransferPackage, type TransferManifest } from './transfer-package'
 
 // Two machines, each a clone of one repository with a runtime, a database and
 // chats of its own, and a client between them that only passes bytes on.
@@ -88,12 +96,14 @@ async function machine(dir: string, name: string, origin: string) {
   const told: string[] = []
   const flags = { installed: true, failCreate: false, scheduled: false }
   const dataDir = join(dir, `${name}-data`)
+  await mkdir(dataDir)
   const database = openTestDatabase(await mkdtemp(join(dir, `${name}-db-`)))
   const runtime: ConversationRuntime = new ConversationRuntime({
     database,
     adapters: [agent(sent, hold)],
     getProviderById: () => undefined,
     attachmentStore: new ConversationAttachmentStore(dataDir),
+    uploadRoots: [join(dataDir, TAILNET_UPLOADS_DIRNAME)],
     chatAway: (chat) => transfers.away(chat),
     secretStore: { getStatus: async () => ({ ok: false, message: 'unused' }) },
   })
@@ -137,12 +147,18 @@ async function machine(dir: string, name: string, origin: string) {
     ...chat,
     workspaceRoot: records.get(chat.workspaceId)!.folderPath!,
   })
-  async function say(chat: { workspaceId: string; agentId: string }, message: string, picture = false) {
+  async function say(
+    chat: { workspaceId: string; agentId: string },
+    message: string,
+    picture = false,
+    files: string[] = [],
+  ) {
     const started = await runtime.startSession({ ...keyOf(chat), providerId: PROVIDER, modelId: 'model' })
     if (!started.ok) return started
     return runtime.sendTurn({
       sessionId: started.session.sessionId,
       message,
+      ...(files.length ? { files: files.map((path) => ({ path })) } : {}),
       ...(picture
         ? {
             attachments: [
@@ -157,8 +173,12 @@ async function machine(dir: string, name: string, origin: string) {
         : {}),
     })
   }
+  const movedFiles = join(dataDir, TAILNET_UPLOADS_DIRNAME, uploadOwnerDir(MOVED_FILES_OWNER))
   return {
     root,
+    dataDir,
+    /** The folders of the files that came here with a chat. */
+    kept: async () => (await readdir(movedFiles).catch(() => [])).map((name) => join(movedFiles, name)),
     records,
     sent,
     hold,
@@ -223,7 +243,7 @@ async function move(from: Machine, to: Machine, chat: { workspaceId: string; age
   assert.ok(arrived.ok, JSON.stringify(arrived))
   const there = { workspaceId: arrived.value.workspaceId, agentId: arrived.value.agentId }
   assert.ok((await from.transfers.finish(transferId, { ...to.place, ...there })).ok)
-  return { transferId, bytes, chat: there }
+  return { transferId, bytes, chat: there, missing: arrived.value.missingFiles }
 }
 const settledTurns = (on: Machine, count: number) =>
   assert.doesNotReject(async () => {
@@ -449,4 +469,268 @@ test('a chat with a message scheduled for later does not move, says why at once,
 
   laptop.flags.scheduled = false
   assert.ok((await laptop.transfers.begin(chat, desk.place)).ok)
+})
+
+/** The paths that the chat's messages attach, in order. */
+const attachedIn = (events: readonly ConversationEvent[]) =>
+  events.flatMap((event) =>
+    event.type === 'user_message'
+      ? ((event.payload?.files ?? []) as Array<{ path: string }>).map(({ path }) => path)
+      : [],
+  )
+
+test('attached files go with the chat, on to the next machine and back, and the agent is told where they are', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  const downloads = await mkdtemp(join(tmpdir(), 'chat-transfer-files-'))
+  const pdf = join(downloads, 'plan of work.pdf')
+  await writeFile(pdf, 'the plan')
+  const empty = join(downloads, 'empty.txt')
+  await writeFile(empty, '')
+  // In the repository: one that git follows, a new one, and one that git ignores.
+  await writeFile(join(laptop.root, '.gitignore'), 'private.txt\n')
+  await writeFile(join(laptop.root, 'new.txt'), 'new\n')
+  await writeFile(join(laptop.root, 'private.txt'), 'ignored\n')
+  const inside = ['a.txt', 'new.txt', 'private.txt'].map((name) => join(laptop.root, name))
+  assert.ok((await laptop.say(chat, 'Read these', false, [pdf, empty, ...inside]))?.ok)
+  assert.ok((await laptop.say(chat, 'And this again', false, [pdf]))?.ok)
+
+  const out = await move(laptop, desk, chat)
+  await settledTurns(desk, 1)
+  assert.equal(out.missing, undefined)
+  const [plan, nothing, tracked, untracked, ignored, again] = attachedIn(await desk.read(out.chat))
+  const checkout = await realpath(desk.records.get(out.chat.workspaceId)!.folderPath!)
+  assert.equal(basename(plan!), 'plan of work.pdf')
+  assert.equal(await readFile(plan!, 'utf8'), 'the plan')
+  assert.equal(again, plan)
+  assert.equal(await readFile(nothing!, 'utf8'), '')
+  assert.equal(tracked, join(checkout, 'a.txt'))
+  assert.equal(untracked, join(checkout, 'new.txt'))
+  assert.equal(await readFile(ignored!, 'utf8'), 'ignored\n')
+  // Only the three that git does not carry are kept beside the work, each noted as this chat's.
+  const kept = await desk.kept()
+  assert.equal(kept.length, 3)
+  assert.ok(kept.every((folder) => uploadStillSent(folder)))
+  assert.ok(desk.sent[0]!.before!.includes(`Attached file "plan of work.pdf": ${plan}`))
+
+  // Back again, with the first machine's own copy gone.
+  await rm(downloads, { recursive: true })
+  const back = await move(desk, laptop, out.chat)
+  await settledTurns(laptop, 3)
+  assert.equal(back.missing, undefined)
+  const home = attachedIn(await laptop.read(back.chat))
+  assert.equal(await readFile(home[0]!, 'utf8'), 'the plan')
+  assert.equal(home[2], join(await realpath(laptop.root), 'a.txt'))
+  assert.equal(await readFile(home[4]!, 'utf8'), 'ignored\n')
+})
+
+test('a file that is gone, a folder, a link or too large stays behind and is named, and the chat still moves', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  const downloads = await mkdtemp(join(tmpdir(), 'chat-transfer-files-'))
+  const at = (name: string) => join(downloads, name)
+  await writeFile(at('kept.txt'), 'kept')
+  await mkdir(at('folder'))
+  await symlink(at('kept.txt'), at('link.txt'))
+  await writeFile(at('large.mov'), '')
+  await truncate(at('large.mov'), 25 * 1024 * 1024 + 1)
+  const windows = 'C:\\Users\\dev\\notes.docx'
+  const names = ['gone.pdf', 'folder', 'link.txt', 'large.mov', 'kept.txt']
+  assert.ok((await laptop.say(chat, 'Read these', false, [...names.map(at), windows]))?.ok)
+
+  const out = await move(laptop, desk, chat)
+  await settledTurns(desk, 1)
+  assert.deepEqual(out.missing, ['gone.pdf', 'folder', 'link.txt', 'large.mov', 'notes.docx'])
+  assert.match(desk.told[0]!, /did not come along, so nothing is at their paths: "gone\.pdf", "folder"/u)
+  // The messages still show them, at paths where no other file of this machine is.
+  const paths = attachedIn(await desk.read(out.chat))
+  assert.deepEqual(
+    paths.map((path) => basename(path)),
+    [...names, 'notes.docx'],
+  )
+  for (const path of paths) {
+    assert.ok(path.startsWith(desk.dataDir))
+    assert.equal(await there(path), basename(path) === 'kept.txt')
+  }
+  await rm(downloads, { recursive: true })
+})
+
+test('only the files of the person’s own messages are read', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  const secret = join(laptop.dataDir, 'secret.txt')
+  await writeFile(secret, 'secret')
+  const started = await laptop.runtime.startSession({
+    ...chat,
+    workspaceRoot: laptop.root,
+    providerId: PROVIDER,
+    modelId: 'model',
+  })
+  assert.ok(started.ok)
+  const sent = await laptop.runtime.sendTurn({
+    sessionId: started.session.sessionId,
+    message: `Look at ${secret}`,
+    files: [{ path: secret }],
+    origin: { kind: 'studio', reason: 'agent-notice' },
+  })
+  assert.ok(sent.ok)
+  const out = await move(laptop, desk, chat)
+  await settledTurns(desk, 1)
+  assert.deepEqual(out.missing, ['secret.txt'])
+  assert.deepEqual(await desk.kept(), [])
+})
+
+/** A move whose package is changed on its way, as a machine that is not to be trusted could send it. */
+async function moveChanged(
+  from: Machine,
+  to: Machine,
+  change: (manifest: TransferManifest) => TransferManifest,
+  attached: string,
+) {
+  const begun = await from.transfers.begin({ workspaceId: 'chat', agentId: 'agent' }, to.place)
+  assert.ok(begun.ok)
+  const { transferId } = begun.value
+  const dir = await mkdtemp(join(tmpdir(), 'chat-transfer-changed-'))
+  const [bundle, bytesOf, changed] = ['bundle', 'files', 'package'].map((name) => join(dir, name)) as [
+    string,
+    string,
+    string,
+  ]
+  const { manifest } = await readTransferPackage(
+    join(from.dataDir, 'chat-transfers', `${transferId}.out.package`),
+    bundle,
+  )
+  await writeFile(bytesOf, attached)
+  const bytes = await writeTransferPackage(changed, change(manifest), bytesOf, bundle)
+  assert.ok((await to.transfers.receive(transferId, 0, await readFile(changed))).ok)
+  const arrived = await to.transfers.arrive({ transferId, bytes, workspaceId: 'project', from: from.place })
+  await rm(dir, { recursive: true })
+  return arrived
+}
+const attaching = (manifest: TransferManifest, paths: string[]) =>
+  manifest.events.map((event) =>
+    event.type === 'user_message'
+      ? { ...event, payload: { ...event.payload, files: paths.map((path) => ({ path })) } }
+      : event,
+  )
+
+test('no path in a package decides where a file is written, or which file here a message names', async () => {
+  const { laptop, desk } = await setup()
+  await laptop.say(laptop.newChat(), 'Hello')
+  await writeFile(join(desk.root, '..', 'outside.txt'), 'the desk’s own')
+  const carried = [
+    'C:\\Users\\dev\\Documents\\plan.pdf',
+    '\\\\server\\share\\..\\..\\con.txt',
+    '/Users/dev/../../etc/..',
+    join(desk.root, 'a.txt'),
+  ]
+  const inWork = [
+    { path: 'C:\\repo\\a.txt', place: 'a.txt' },
+    { path: '/repo/up', place: '../../outside.txt' },
+    { path: '/repo/full', place: join(desk.root, 'a.txt') },
+    { path: '/repo/link', place: 'way-out/outside.txt' },
+  ]
+  // A link in the work itself, which git carries as it is.
+  await symlink(join(desk.root, '..'), join(laptop.root, 'way-out'))
+  const arrived = await moveChanged(
+    laptop,
+    desk,
+    (manifest) => ({
+      ...manifest,
+      events: attaching(manifest, [...carried, ...inWork.map(({ path }) => path), '/etc/hosts']),
+      files: [...carried.map((path) => ({ path, bytes: 2 })), { path: '/not/attached', bytes: 2 }],
+      inWork,
+    }),
+    '0011223344',
+  )
+  assert.ok(arrived.ok, JSON.stringify(arrived))
+  await settledTurns(desk, 1)
+  assert.deepEqual(arrived.value.missingFiles, ['up', 'full', 'link', 'hosts'])
+
+  const paths = attachedIn(await desk.read(arrived.value))
+  const kept = await desk.kept()
+  assert.equal(kept.length, carried.length)
+  assert.deepEqual(
+    paths.slice(0, 4).map((path) => basename(path)),
+    ['plan.pdf', '_con.txt', 'upload', 'a.txt'],
+  )
+  for (const [index, path] of paths.slice(0, 4).entries()) {
+    assert.ok(kept.includes(join(path, '..')), path)
+    assert.equal(await readFile(path, 'utf8'), `${index}${index}`)
+  }
+  const checkout = await realpath(desk.records.get(arrived.value.workspaceId)!.folderPath!)
+  assert.equal(paths[4], join(checkout, 'a.txt'))
+  for (const path of paths.slice(5)) assert.ok(path.startsWith(desk.dataDir) && !(await there(path)), path)
+  assert.equal(await readFile(join(desk.root, 'a.txt'), 'utf8'), 'one\n')
+})
+
+test('a package whose files are larger than it says, or than a move takes, is refused', async () => {
+  for (const files of [
+    [{ path: '/a', bytes: 25 * 1024 * 1024 + 1 }],
+    [{ path: '/a', bytes: -1 }],
+    [
+      { path: '/a', bytes: 1 },
+      { path: '/a', bytes: 1 },
+    ],
+  ]) {
+    const { laptop, desk } = await setup()
+    await laptop.say(laptop.newChat(), 'Hello')
+    const arrived = await moveChanged(laptop, desk, (manifest) => ({ ...manifest, files }), 'ab').catch(() => null)
+    assert.ok(!arrived?.ok)
+    assert.deepEqual(await desk.kept(), [])
+  }
+})
+
+test('a move that fails after its files were placed leaves none of them', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  const file = join(laptop.dataDir, 'notes.txt')
+  await writeFile(file, 'notes')
+  await laptop.say(chat, 'Read this', false, [file])
+  const begun = await laptop.transfers.begin(chat, desk.place)
+  assert.ok(begun.ok)
+  const { transferId, bytes } = begun.value
+  assert.deepEqual(await readdir(join(laptop.dataDir, 'chat-transfers')), [`${transferId}.out.package`])
+  await carry(laptop, desk, transferId, bytes)
+  const input = { transferId, bytes, workspaceId: 'project', from: laptop.place }
+  const receive = desk.runtime.receiveTranscript.bind(desk.runtime)
+  let placed = 0
+  desk.runtime.receiveTranscript = async () => {
+    placed = (await desk.kept()).length
+    return { ok: false, message: 'The disk is full.' }
+  }
+  assert.ok(!(await desk.transfers.arrive(input)).ok)
+  assert.equal(placed, 1)
+  assert.deepEqual(await desk.kept(), [])
+
+  // Asked again, it arrives with its file.
+  desk.runtime.receiveTranscript = receive
+  const arrived = await desk.transfers.arrive(input)
+  assert.ok(arrived.ok && !arrived.value.missingFiles)
+  assert.equal((await desk.kept()).length, 1)
+  await settledTurns(desk, 1)
+})
+
+test('a machine keeps the uploads of a chat that it holds, wherever the chat went, until that chat is deleted there', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  const uploads = createTailnetFileUploads({ root: join(laptop.dataDir, TAILNET_UPLOADS_DIRNAME) })
+  const { path } = uploads.place('phone', 'plan.pdf')
+  await writeFile(path, 'the plan')
+  assert.ok((await laptop.say(chat, 'Read this', false, [path]))?.ok)
+  const out = await move(laptop, desk, chat)
+  await settledTurns(desk, 1)
+  const [arrived] = await desk.kept()
+  assert.ok(uploadStillSent(dirname(path)) && uploadStillSent(arrived!))
+
+  assert.ok((await laptop.runtime.deleteTranscript({ ...chat, workspaceRoot: laptop.root })).ok)
+  assert.ok(!uploadStillSent(dirname(path)) && uploadStillSent(arrived!))
+  const workspaceRoot = desk.records.get(out.chat.workspaceId)!.folderPath!
+  for (let tries = 0; ; tries++) {
+    const deleted = await desk.runtime.deleteTranscript({ ...out.chat, workspaceRoot })
+    if (deleted.ok) break
+    assert.ok(tries < 200, deleted.message)
+    await new Promise((done) => setTimeout(done, 10))
+  }
+  assert.ok(!uploadStillSent(arrived!))
 })

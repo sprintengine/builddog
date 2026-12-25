@@ -21,8 +21,10 @@ export function hasAnotherHomeMachine(state: HomeMachineState): boolean {
   return state.candidates.some((each) => each.environmentId !== state.home?.environmentId);
 }
 
-/** The first row: which machine is home, and whether this desktop is up to date with it. */
+/** The first row: which machine is home, and whether this desktop is up to date with it, or may not be. */
 export function homeMachineLine(state: HomeMachineState, desktopName: string, canChoose: boolean): HomeMachineLine {
+  if (state.notAllowed)
+    return { title: state.home ? words.isHome(homeMachineName(state, desktopName)) : words.noneYet, detail: state.notAllowed };
   if (!state.home) return { title: canChoose ? words.choose : words.noneYet, detail: words.whatChoosingDoes };
   const title = words.isHome(homeMachineName(state, desktopName));
   // The home machine has nothing to be up to date with, and a desktop that
@@ -48,6 +50,7 @@ export function homeMachineWaitingLine(
   const which = waiting.count > 0 ? words.named(names, waiting.count) : null;
   switch (waiting.reason) {
     case "away":
+      if (waiting.message) return line(waiting.message, held);
       return line(words.away(desktopName, home), held, words.awayNext(home));
     case "needs_update":
       return line(words.homeTooOld(home), words.homeTooOldNext);

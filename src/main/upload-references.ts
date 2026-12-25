@@ -1,15 +1,21 @@
-import { appendFile, readFile } from 'node:fs/promises'
-import { existsSync, readFileSync } from 'node:fs'
-import { isAbsolute, join, relative, sep } from 'node:path'
+import { appendFile, readdir, readFile, rename, stat, utimes, writeFile } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 
 // Which chats a file uploaded from a phone or a browser was sent in. The agent
 // reads such a file by its path, in the turn it came with or any later one,
 // so it has to outlive the week an upload is otherwise kept for as long as a
 // chat that was sent it is kept. Each upload's folder
 // (`<root>/<owner>/<upload>/<name>`, tailnet-file-uploads.ts and
-// web-uploads.ts) gets a `.sent` file listing the transcript of every chat it
-// was sent in; pruning keeps a folder while one of those transcripts is still
-// on disk, and lets it go once every one is (the chat was deleted).
+// web-uploads.ts) gets a `.sent` file with a line for every chat it was sent
+// in: the path that names the chat's log (`<store>/<chat>/<agent>.jsonl`).
+//
+// No file is at that path, since chats are kept in the database, and pruning
+// cannot ask the database because it does not wait. So a line stands for a
+// chat that is kept, and deleting the chat takes its line out
+// (`forgetUploadsSent`). Pruning keeps a folder while a line is left. A line
+// that is left behind by mistake keeps a file too long, which is the safe way
+// to be wrong.
 
 const SENT_MARK = '.sent'
 
@@ -25,6 +31,17 @@ function uploadFolderOf(roots: readonly string[], path: string): string | null {
   return null
 }
 
+// One change of the marks at a time, so that none is written over by another.
+let changes: Promise<unknown> = Promise.resolve()
+function inTurn(work: () => Promise<void>): Promise<void> {
+  const done = changes.then(work)
+  changes = done.catch(() => undefined)
+  return done
+}
+
+/** A chat's log whichever project's store it is in, since a chat may have moved to another project after the send. */
+const chatOf = (transcriptPath: string) => join(basename(dirname(transcriptPath)), basename(transcriptPath))
+
 /** Note that the uploads among `paths` were sent in the chat whose transcript is `transcriptPath`. */
 export async function noteUploadsSent(
   roots: readonly string[],
@@ -33,6 +50,10 @@ export async function noteUploadsSent(
 ): Promise<void> {
   if (roots.length === 0 || !transcriptPath) return
   const folders = new Set(paths.flatMap((path) => uploadFolderOf(roots, path) ?? []))
+  if (folders.size > 0) await inTurn(() => note(folders, transcriptPath))
+}
+
+async function note(folders: ReadonlySet<string>, transcriptPath: string): Promise<void> {
   for (const folder of folders) {
     const mark = join(folder, SENT_MARK)
     try {
@@ -45,13 +66,39 @@ export async function noteUploadsSent(
   }
 }
 
+const namesIn = (dir: string) => readdir(dir).catch(() => [])
+
+/** The chat whose log is named by `transcriptPath` was deleted: no upload is kept for it any more. */
+export async function forgetUploadsSent(roots: readonly string[], transcriptPath: string): Promise<void> {
+  const gone = chatOf(transcriptPath)
+  await inTurn(async () => {
+    for (const root of roots)
+      for (const owner of await namesIn(root))
+        for (const upload of await namesIn(join(root, owner)))
+          // One that cannot be changed keeps its line, and so its file.
+          await forget(join(root, owner, upload), gone).catch(() => undefined)
+  })
+}
+
+async function forget(folder: string, gone: string): Promise<void> {
+  const mark = join(folder, SENT_MARK)
+  const known = (await readFile(mark, 'utf8')).split('\n').filter(Boolean)
+  const left = known.filter((line) => chatOf(line) !== gone)
+  if (left.length === known.length) return
+  // Replaced whole, so that a stop halfway loses no other chat's line. The
+  // folder keeps its age, which is what pruning goes by.
+  const { atime, mtime } = await stat(folder)
+  await writeFile(`${mark}.new`, left.map((line) => `${line}\n`).join(''), { mode: 0o600 })
+  await rename(`${mark}.new`, mark)
+  await utimes(folder, atime, mtime)
+}
+
 /** Whether a chat the upload in `folder` was sent in is still kept. */
 export function uploadStillSent(folder: string): boolean {
-  let known: string
   try {
-    known = readFileSync(join(folder, SENT_MARK), 'utf8')
-  } catch {
-    return false
+    return readFileSync(join(folder, SENT_MARK), 'utf8').trim().length > 0
+  } catch (error) {
+    // Never sent. A mark that is there and cannot be read may name a chat.
+    return (error as NodeJS.ErrnoException).code !== 'ENOENT'
   }
-  return known.split('\n').some((transcript) => transcript.length > 0 && existsSync(transcript))
 }

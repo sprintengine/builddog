@@ -3,6 +3,7 @@ import type { SharedPlaceEntry } from '../../../../packages/studio-protocol/src/
 import { copy } from '../../../shared/copy'
 import type { SavedSshEnvironment, SshEnvironmentResult } from '../../../shared/ssh-environments'
 import { parseDestination } from './ssh-command'
+import { sshMachinesRefusal } from './ssh-policy'
 
 // An SSH machine that this device learned from the shared list of places,
 // opened with this computer's own ssh (docs/compatibility.md). The list names
@@ -13,7 +14,7 @@ import { parseDestination } from './ssh-command'
 //
 // Nothing calls this in the background. A screen that offers the learned
 // machine calls it when the person asks to open it. While SSH machines are
-// off, nothing is tried and the screen is told why.
+// off under the managed policy, nothing is tried and the screen is told why.
 
 /** A learned SSH machine, as the shared list names it. */
 export type LearnedSshPlace = Pick<Extract<SharedPlaceEntry, { kind: 'ssh' }>, 'id' | 'name' | 'ssh'>
@@ -36,6 +37,8 @@ export async function openLearnedSshPlace(input: {
   machines: LearnedSshMachines
 }): Promise<LearnedSshOutcome> {
   const { place, machines } = input
+  const refused = sshMachinesRefusal()
+  if (refused) return { ok: false, reason: refused }
   const words = copy.main.environments.ssh
   const destination = parseDestination(place.ssh)
   if (!destination.ok) return { ok: false, reason: destination.message }

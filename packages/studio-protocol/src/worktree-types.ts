@@ -59,6 +59,12 @@ export type WorktreePoolSettings = {
    */
   idleReturnMinutes: number
   /**
+   * Keep a pool worktree that has ignored files which may be someone's work
+   * (an edited `.env`): it is not removed, and it goes to no other chat or
+   * agent. Off: they are deleted with the worktree.
+   */
+  keepIgnoredFiles: boolean
+  /**
    * Per project, keyed by its main checkout's path as the pool names it: run
    * the dependency install in a leased worktree when its lockfile changed
    * since that worktree last installed (owner ruling 2026-10-06). A project
@@ -118,10 +124,9 @@ export type WorktreePoolSlotView = {
   /** As last measured; null until something asked. */
   size: WorktreeDiskUsage | null
   /**
-   * Why the pool did not remove this idle slot when it last tried (over the
-   * idle or disk limit, or asked to), as a phrase that follows "kept:":
-   * `holds the history of a chat not settled`. Null when nothing
-   * kept it.
+   * Why the pool did not remove this idle slot, or give it to a new lease,
+   * when it last tried, as a phrase that follows "kept:": `it has ignored
+   * files that may be someone's work: .env`. Null when nothing kept it.
    */
   kept: string | null
   /**

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (keep worktrees that have ignored files)
+
+- `WorktreePoolSettings.keepIgnoredFiles`: a pool worktree with ignored files
+  that may be someone's work is not removed, and goes to no other chat or agent.
+  Off by default. `worktrees.setPoolSettings` takes it like the other settings.
+
 ### Removed (exports that nothing used)
 
 - `environmentDescriptorOf`, `sameEnvironmentRoute`, `sameChatAddress`,
@@ -11,6 +17,14 @@
   family's methods, such as `StudioTerminalsMethod` (`StudioMethod` names every
   method). The wire is unchanged.
 
+### Added (a managed policy that switches the home machine off)
+
+- `HomeMachineState.notAllowed`: the desktop's managed policy does not let it
+  share settings, in words for the person. Every `homeMachine.*` method but
+  `homeMachine.state` is then refused `unavailable`.
+- `HomeMachineWaiting.message` also comes with `away` when it is the home
+  machine whose policy does this.
+
 ### Added (who turned the usage-limit resume switch on)
 
 - `UsageLimitResumeState.turnedOnHere`: `true` while the switch is on because a
@@ -18,6 +32,13 @@
   that came with a desktop's `personSettings.apply`. A desktop turns its own
   switch on only for this. No existing member changes, so
   `STUDIO_PROTOCOL_VERSION` stays 1.
+
+### Added (a moved chat keeps its attached files)
+
+- The package that `chatTransfer.read` gives carries the files that the person
+  attached to the chat's messages, up to 25 MB each and 100 MB in all. The
+  result of `chatTransfer.arrive` names those that did not come along in
+  `missingFiles`, and leaves it out when there are none.
 
 ### Added (a moved chat keeps its settings)
 

@@ -151,7 +151,13 @@ beforeEach(() => {
         if (input.measure) measuredOnce = true
         return measuredOnce ? inventory : { ...inventory, measuredAt: null }
       },
-      getWorktreePoolSettings: async () => ({ enabled: true, keepIdle: 3, maxSlots: 12, diskLimitGb: 30 }),
+      getWorktreePoolSettings: async () => ({
+        enabled: true,
+        keepIdle: 3,
+        maxSlots: 12,
+        diskLimitGb: 30,
+        keepIgnoredFiles: false,
+      }),
       setWorktreePoolSettings: async (patch: object) => ({
         enabled: true,
         keepIdle: 3,
@@ -568,6 +574,70 @@ test('turning reuse off says the ready worktrees go, and nothing changes unless 
   dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')
   await click(button(dialog!, 'Turn off and remove'))
   expect(saved).toEqual([{ enabled: false }])
+})
+
+test('keeping worktrees with ignored files is off until turned on, and says what off deletes', async () => {
+  const saved: unknown[] = []
+  Object.assign((window as unknown as { api: object }).api, {
+    setWorktreePoolSettings: async (patch: object) => {
+      saved.push(patch)
+      return { enabled: true, keepIdle: 3, maxSlots: 12, diskLimitGb: 30, ...patch }
+    },
+  })
+  await render()
+  const toggle = switchLabelled('Keep worktrees that have ignored files')
+  expect(toggle.getAttribute('aria-checked')).toBe('false')
+  expect(host.textContent).toContain('ignored files, including .env, are deleted with the worktree')
+  await click(toggle)
+  expect(saved).toEqual([{ keepIgnoredFiles: true }])
+  // Nothing was kept yet, so turning it off asks nothing.
+  await click(toggle)
+  expect(saved).toEqual([{ keepIgnoredFiles: true }, { keepIgnoredFiles: false }])
+})
+
+test('turning it off asks first when worktrees were kept for their ignored files', async () => {
+  const saved: unknown[] = []
+  const [project] = inventory.projects
+  const kept = {
+    ...inventory,
+    projects: [
+      {
+        ...project,
+        pool: {
+          ...project.pool!,
+          slots: project.pool!.slots.map((slot) =>
+            slot.id === 'pool-03' ? { ...slot, kept: 'it has ignored files that may be someone’s work: .env' } : slot,
+          ),
+        },
+      },
+    ],
+  }
+  Object.assign((window as unknown as { api: object }).api, {
+    getWorktreeInventory: async () => kept,
+    getWorktreePoolSettings: async () => ({
+      enabled: true,
+      keepIdle: 3,
+      maxSlots: 12,
+      diskLimitGb: 30,
+      keepIgnoredFiles: true,
+    }),
+    setWorktreePoolSettings: async (patch: object) => {
+      saved.push(patch)
+      return { enabled: true, keepIdle: 3, maxSlots: 12, diskLimitGb: 30, ...patch }
+    },
+  })
+  await render()
+  expect(rowNamed('pool-03')!.textContent).toContain('kept: it has ignored files that may be someone’s work: .env')
+  const toggle = switchLabelled('Keep worktrees that have ignored files')
+  await click(toggle)
+  let dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')
+  expect(dialog?.textContent).toContain('BuildDog kept 1 worktree for its ignored files.')
+  await click(button(dialog!, 'Cancel'))
+  expect(saved).toEqual([])
+  await click(toggle)
+  dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')
+  await click(button(dialog!, 'Turn off'))
+  expect(saved).toEqual([{ keepIgnoredFiles: false }])
 })
 
 test('settings that cannot be read are said so, not shown as saved defaults', async () => {

@@ -322,3 +322,18 @@ test("a change that the desktop refuses is said, and nothing on the card moves",
   assert.equal(card.words()[0], HOME_ROW);
   assert.ok(card.words().includes("Your home machine didn’t change. That machine can’t be your home machine."));
 });
+
+test("a desktop whose policy switches the home machine off says so, and offers nothing to change", async (t) => {
+  const notAllowed = "Acme has turned off sharing settings.";
+  const card = await draw(t, state({ upToDate: false, notAllowed }));
+  assert.deepEqual(card.words(), [HOME_ROW, notAllowed]);
+  assert.deepEqual(card.labels(), []);
+  const none = await draw(t, state({ home: null, upToDate: false, notAllowed }));
+  assert.deepEqual(none.words(), ["No home machine yet", notAllowed]);
+});
+
+test("a home machine that a policy keeps from sharing is said in the policy's words", async (t) => {
+  const message = "Acme doesn’t let mac-mini share settings with your other computers.";
+  const card = await draw(t, waits({ reason: "away", count: 1, items: items("Dictation"), message }));
+  assert.deepEqual(card.words(), [HOME_ROW, message, "Changes to Dictation are waiting.", KEEP]);
+});

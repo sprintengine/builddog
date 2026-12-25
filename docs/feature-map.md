@@ -247,7 +247,8 @@ moved): `switchAgent` in `src/main/conversation-runtime.ts`, with what the new a
 
 **Continue on another machine** (a chat's menu moves the chat, its branch and its uncommitted work to another machine
 that has the same repository): each machine's half is `src/server/chat-transfer/chat-transfer-domain.ts`, with the
-code in `transfer-git.ts` and the file that travels in `transfer-package.ts`; the transcript's half is `departChat` and
+code in `transfer-git.ts`, the files attached to its messages in `transfer-files.ts` and the file that travels in
+`transfer-package.ts`; the transcript's half is `departChat` and
 `receiveTranscript` in `src/main/conversation-runtime.ts`. The client carries it: `carryChat` and `keepChat` in
 `packages/client-runtime/src/chats/chatTransfer.ts`, used by
 `src/renderer/src/components/workspace/otherMachines/chatTransfers.ts` and, on the phone,
@@ -2283,12 +2284,12 @@ client learns it from the server's welcome (`policy` in `packages/studio-protoco
 `src/renderer/src/studio/managedPolicy.ts` and `src/renderer/src/studio/policyFeatures.ts`. Where each key is held:
 updates in `src/main/update-service.ts`; the spellchecker in `src/main/spellcheck-policy.ts`; the browser in
 `src/main/window-factory.ts` and `src/main/automation/browser-tools.ts`; containers in
-`src/main/environments/container/container-policy.ts`; agent launches, their environment and their permission cap
+`src/main/environments/container/container-policy.ts`; SSH machines in `src/main/environments/ssh/ssh-policy.ts`; agent launches, their environment and their permission cap
 in `src/main/agent-policy.ts`, `src/main/terminal-launch.ts`, `src/main/conversation-runtime.ts` and
 `src/server/core/studio-cli-runtimes.ts`; the hosted feeds in `src/server/policy/feed-policy.ts`; extensions in
 `src/server/extensions/extension-policy.ts` and `src/server/extensions/extension-plan.ts` (the `policy_blocked`
 reason); remote control in `src/server/policy/remote-control-policy.ts` and
-`src/main/automation/tailnet/tailnet-service.ts`; the CLI version check in `src/main/cli-version-advisory-service.ts`
+`src/main/automation/tailnet/tailnet-service.ts`; the home machine in `src/server/policy/home-machine-policy.ts`; the CLI version check in `src/main/cli-version-advisory-service.ts`
 and the window's switch in `src/renderer/src/components/settings/useCliVersionChecks.ts`. What a picker offers under the
 policy of the machine that the agent will run on is `src/renderer/src/components/workspace/newWorkspace/policyCliOptions.ts`,
 with that machine's policy from `src/renderer/src/studio/machineManagedPolicy.ts`. The server CLI's `policy check`,

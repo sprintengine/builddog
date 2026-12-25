@@ -298,7 +298,12 @@ has a message scheduled for later, which would otherwise stay behind. `read` giv
 512 KB, `receive` takes them on the other machine and answers how many bytes it
 holds, and `arrive` makes the worktree and the chat there. The chat keeps its
 model, permissions, Auto compact, Auto-settle, highlight and skills, except a
-skill that the other machine lacks. `finish` then tells
+skill that the other machine lacks. The files that the person attached to its
+messages come along, up to 25 MB each and 100 MB in all. The other machine
+keeps them where it keeps a device's files and changes their paths in the
+messages. A file that git carries with the work is not sent twice. `arrive`
+names the attached files that did not come in `missingFiles`, and the client
+says so. `finish` then tells
 the first machine where the chat went, and `cancel` gives the chat back.
 `check` says whether a transfer has arrived. Every step may be asked again
 after a dropped connection, under the transfer's one id. A client gives a chat
