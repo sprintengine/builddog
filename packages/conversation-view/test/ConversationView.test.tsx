@@ -129,6 +129,15 @@ test('what the agent said between its steps is drawn before the step it introduc
   expect(order).toEqual([...order].sort((a, b) => a - b))
 })
 
+test('a conversation opens under StrictMode, which mounts every effect twice', async () => {
+  await draw(
+    <React.StrictMode>
+      <ConversationView source={source()} conversation={CHAT} isolation="none" />
+    </React.StrictMode>,
+  )
+  expect(host?.textContent).toContain('Is the build green?')
+})
+
 test('a token value cannot escape its declaration', () => {
   expect(safeTokenValue('#123456')).toBe('#123456')
   expect(safeTokenValue('red; } body { display: none')).toBeNull()
