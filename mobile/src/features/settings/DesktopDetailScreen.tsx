@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { describePairingGrant } from "../../api/pairingGrant";
@@ -50,12 +50,8 @@ export function DesktopDetailScreen({
   /** Renames it on this phone only; nothing is sent to the desktop. */
   onRename: (name: string) => void;
 }) {
-  const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const contentStyle = useListContentStyle();
-  // Seeded from the session and owned by the field while it is being edited, so
-  // a poll landing mid-type cannot yank the caret.
-  const [draftName, setDraftName] = useState<string | null>(null);
 
   if (!session) {
     return (
@@ -88,29 +84,7 @@ export function DesktopDetailScreen({
     >
       <ScrollView contentContainerStyle={contentStyle}>
         <Card variant="list">
-          <View style={styles.nameField}>
-            <Text style={styles.fieldLabel}>{copy.phone.settings.desktopDetailScreen.name}</Text>
-            <TextInput
-              accessibilityHint={copy.phone.settings.desktopDetailScreen.yourDevicesShowThisName}
-              accessibilityLabel={copy.phone.settings.desktopDetailScreen.desktopName}
-              autoCapitalize="words"
-              autoCorrect={false}
-              onBlur={() => {
-                const next = (draftName ?? "").trim();
-                // An empty field is not a rename to nothing: it falls back to
-                // the name the pairing minted, so a desktop can never end up
-                // nameless.
-                if (next && next !== session.desktopName) onRename(next);
-                setDraftName(null);
-              }}
-              onChangeText={setDraftName}
-              placeholder={session.desktopName}
-              placeholderTextColor={colors.textSubtle}
-              returnKeyType="done"
-              style={styles.nameInput}
-              value={draftName ?? session.desktopName}
-            />
-          </View>
+          <NameField name={session.desktopName} onRename={onRename} />
           <Field label={copy.phone.settings.desktopDetailScreen.endpoint} mono value={session.baseUrl} />
           <Field label={copy.phone.settings.desktopDetailScreen.thisPhone} mono value={session.deviceId} />
           <Field label={copy.phone.settings.desktopDetailScreen.lastSeen} value={formatTimestamp(session.lastSeenAt ?? session.pairedAt)} />
@@ -133,6 +107,45 @@ export function DesktopDetailScreen({
         <Text style={styles.foot}>{copy.phone.settings.desktopDetailScreen.removesThisDesktopFromThis}</Text>
       </ScrollView>
     </ScreenFrame>
+  );
+}
+
+/** The desktop's name, saved when the field is left, or when the screen is: Back takes a tap with the keyboard still up. */
+function NameField({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  // Owned by the field while it is being edited, so a poll landing mid-type
+  // cannot yank the caret.
+  const [draft, setDraft] = useState<string | null>(null);
+  const save = () => {
+    const next = (draft ?? "").trim();
+    // An empty field is not a rename to nothing: it falls back to the name the
+    // pairing minted, so a desktop can never end up nameless.
+    if (next && next !== name) onRename(next);
+  };
+  const latest = useRef(save);
+  latest.current = save;
+  useEffect(() => () => latest.current(), []);
+  return (
+    <View style={styles.nameField}>
+      <Text style={styles.fieldLabel}>{copy.phone.settings.desktopDetailScreen.name}</Text>
+      <TextInput
+        accessibilityHint={copy.phone.settings.desktopDetailScreen.yourDevicesShowThisName}
+        accessibilityLabel={copy.phone.settings.desktopDetailScreen.desktopName}
+        autoCapitalize="words"
+        autoCorrect={false}
+        onBlur={() => {
+          save();
+          setDraft(null);
+        }}
+        onChangeText={setDraft}
+        placeholder={name}
+        placeholderTextColor={colors.textSubtle}
+        returnKeyType="done"
+        style={styles.nameInput}
+        value={draft ?? name}
+      />
+    </View>
   );
 }
 
