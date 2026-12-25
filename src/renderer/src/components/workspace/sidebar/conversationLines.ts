@@ -113,7 +113,7 @@ export function conversationLastInputAt(summary: ConversationSessionSummary): nu
   return summary.lastUserMessageAt ?? summary.createdAt
 }
 
-export function conversationPhaseActivity(phase: ConversationPhase): Activity {
+function conversationPhaseActivity(phase: ConversationPhase): Activity {
   if (phase === 'waiting_for_approval' || phase === 'waiting_for_input') return 'needs-input'
   if (phase === 'failed') return 'failed'
   if (phase === 'running' || phase === 'starting') return 'working'

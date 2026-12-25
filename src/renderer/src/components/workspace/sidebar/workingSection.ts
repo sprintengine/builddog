@@ -28,7 +28,7 @@ import { combinedAgentActivity, workspaceIsWorking } from './conversationLines'
 // is the row's. Not open here, it is that activity and nothing else: it has no
 // sessions on this computer.
 
-export type WorkingSectionSources = {
+type WorkingSectionSources = {
   activity: Activity
   conversations: readonly ConversationSessionSummary[]
   terminals: readonly TerminalSessionSnapshot[]

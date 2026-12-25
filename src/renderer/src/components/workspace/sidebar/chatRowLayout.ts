@@ -33,7 +33,7 @@ export type ChatRowPiece = 'icon' | 'project' | 'machine' | 'title' | 'status' |
 /** The lines of a row, top to bottom: one to three of them. */
 export type ChatRowLayout = { lines: ChatRowPiece[][] }
 
-export const CHAT_ROW_PIECES: readonly ChatRowPiece[] = ['icon', 'project', 'machine', 'title', 'status', 'agents']
+const CHAT_ROW_PIECES: readonly ChatRowPiece[] = ['icon', 'project', 'machine', 'title', 'status', 'agents']
 
 export const CHAT_ROW_MAX_LINES = 3
 
@@ -199,7 +199,7 @@ export function rowLinesOf(
 }
 
 /** Where a row's own parts go among its lines, from `placeRowPieces`. */
-export type PlacedRowPieces = {
+type PlacedRowPieces = {
   /** The line that holds the title. */
   titleLine: number
   /** The pieces before the title on its line, and those after it (never the status, which is the seat's). */

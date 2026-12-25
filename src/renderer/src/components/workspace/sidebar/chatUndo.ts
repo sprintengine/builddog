@@ -24,9 +24,9 @@ import { useToastStore } from '../../../store/toastStore'
 // A new kind joins by naming itself in `UndoKind`, its words in `REPORT`, and
 // which asks conflict with it in `CONFLICTS`.
 
-export type UndoKind = 'settle' | 'snooze'
+type UndoKind = 'settle' | 'snooze'
 
-export type UndoEntry = {
+type UndoEntry = {
   /** The chat, by its route and its id there (`pendingChatKey`). */
   chat: string
   /** Put the chat back as it was before the action, through its own server. */

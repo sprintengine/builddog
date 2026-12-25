@@ -54,13 +54,13 @@ export type FolderGroup = {
   remoteSleepingRows?: RemoteConversation[]
 }
 
-export const NULL_FOLDER_KEY = '__no_folder__'
+const NULL_FOLDER_KEY = '__no_folder__'
 
 /**
  * The header facts a merged group takes from its local folder (the row that
  * founds the group may be the remote one, which has no folder of its own).
  */
-export type LocalGroupHeader = { key: string; folderPath: string; missing: boolean }
+type LocalGroupHeader = { key: string; folderPath: string; missing: boolean }
 
 export function resolveGroups(workspaces: readonly Workspace[]): {
   keys: Map<string, string>
@@ -186,7 +186,7 @@ export function remoteProjectFolder(workspaceRoot: string | null | undefined): s
  * "did this row found its own group?", which `groupKeyOf` can no longer give
  * now that a worktree row is deliberately filed elsewhere.
  */
-export function ownFolderKeyOf(workspace: Workspace): string {
+function ownFolderKeyOf(workspace: Workspace): string {
   return folderKey(workspace.folderPath)
 }
 

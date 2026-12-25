@@ -97,7 +97,7 @@ export type AccountMenuRow = {
 export type AccountBadge = { count: number; tone: Tone; label: string }
 
 /** The account menu's pages, by the id a row slides to. */
-export type AccountMenuPageId = 'remote' | 'sessions' | 'processes'
+type AccountMenuPageId = 'remote' | 'sessions' | 'processes'
 
 /**
  * Open the menu at one of its pages, from outside the menu (an OS notification
@@ -107,7 +107,7 @@ export type AccountMenuPageId = 'remote' | 'sessions' | 'processes'
 export type AccountMenuOpenAt = { page: AccountMenuPageId; request: number }
 
 /** The menu's first page is as wide as it always was. */
-export const ACCOUNT_MENU_WIDTH = 256
+const ACCOUNT_MENU_WIDTH = 256
 
 function AccountMenuRoot({
   build,
@@ -213,7 +213,7 @@ function pageTitle(id: AccountMenuPageId): string {
   return id === 'remote' ? words.remote : id === 'sessions' ? words.sessions : words.processes
 }
 
-export type AccountControlProps = {
+type AccountControlProps = {
   accountOpen: boolean
   setAccountOpen: React.Dispatch<React.SetStateAction<boolean>>
   /** Null: the row is absent, as its glyph was while the feature is off. */
@@ -229,7 +229,7 @@ export type AccountControlProps = {
   openAt?: AccountMenuOpenAt | null
 }
 
-export type SidebarAccountBarProps = AccountControlProps & {
+type SidebarAccountBarProps = AccountControlProps & {
   collapsed: boolean
   /** The band has the account: the rail is hidden. */
   accountInBand?: boolean
