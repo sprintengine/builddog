@@ -150,6 +150,50 @@ export function renderedSegments(root: ParentNode): Map<string, Element[]> {
   return segments
 }
 
+/**
+ * The ranges found in each drawn segment, kept from one repaint to the next.
+ * Every change in the transcript is a repaint, and reading all of the drawn
+ * text again for each token of the one reply that grew is most of its cost. A
+ * segment is read again when the query changes, when other elements draw it,
+ * or when something inside it changed.
+ */
+export function createSegmentRangeCache() {
+  let query = ''
+  let kept = new Map<string, { elements: readonly Element[]; ranges: Range[] }>()
+  const changed = new Set<Element>()
+  return {
+    /** What the page did since the last repaint. Whoever paints from this has to pass on every change. */
+    note(records: readonly MutationRecord[]) {
+      const selector = `[${CHAT_FIND_SEGMENT_ATTRIBUTE}]`
+      for (const { target } of records) {
+        const element = target.nodeType === 1 ? (target as Element) : target.parentElement
+        // A segment can hold another, and both read the text that changed.
+        for (let at = element?.closest(selector); at; at = at.parentElement?.closest(selector)) changed.add(at)
+      }
+    },
+    /** Each segment's ranges of `folded`. A segment that is no longer drawn is forgotten. */
+    read(segments: ReadonlyMap<string, Element[]>, folded: string): Map<string, Range[]> {
+      const next: typeof kept = new Map()
+      for (const [key, elements] of segments) {
+        const last = query === folded ? kept.get(key) : undefined
+        const same =
+          last?.elements.length === elements.length &&
+          elements.every((element, index) => element === last.elements[index] && !changed.has(element))
+        next.set(key, same ? last : { elements, ranges: segmentRanges(elements, folded) })
+      }
+      query = folded
+      kept = next
+      changed.clear()
+      return new Map(Array.from(next, ([key, { ranges }]) => [key, ranges]))
+    },
+    /** Forget everything: changes may have been missed. */
+    clear() {
+      kept = new Map()
+      changed.clear()
+    },
+  }
+}
+
 // ── The highlight registry ────────────────────────────────────────────────
 
 // `CSS.highlights` is one registry per document, and more than one chat can
