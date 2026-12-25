@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { withPolicyAgentEnv } from '../agent-policy'
+import { agentPolicyRefusal, withPolicyAgentEnv } from '../agent-policy'
 import { randomUUID } from 'node:crypto'
 import { Readable, Writable } from 'node:stream'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -1304,6 +1304,8 @@ export async function probeAcpModels(
     onOutput?: (stream: 'stdout' | 'stderr', text: string) => void
   },
 ): Promise<ReturnType<typeof acpAgentModels> | null> {
+  const refused = agentPolicyRefusal(profile.cli)
+  if (refused) throw new Error(refused)
   // An agent that cannot delete a session over ACP may over its side channel;
   // without either, the bare session stays in the person's history.
   const side = await profile.sideChannel?.open()

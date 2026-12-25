@@ -1,5 +1,5 @@
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
-import { withPolicyAgentEnv } from '../agent-policy'
+import { agentPolicyRefusal, withPolicyAgentEnv } from '../agent-policy'
 import { AgentFailureError, agentFailureOf } from './agent-failure-error'
 import { answerMcpElicitation, type McpElicitation } from './mcp-elicitation'
 import { STUDIO_MCP_SERVER_ID, STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
@@ -2640,15 +2640,19 @@ export async function askCodex<T>(
   options: CodexQuestionOptions,
   ask: (transport: CodexRpcTransport) => Promise<T>,
 ): Promise<T> {
+  const refused = agentPolicyRefusal('codex')
+  if (refused) throw new Error(refused)
   const command = await (options.resolveExecutable ?? resolveExecutable)(input)
-  const env =
+  const env = withPolicyAgentEnv(
+    'codex',
     (await options.buildEnv?.()) ??
-    (await (async () => {
-      const { getTerminalEnv } = await import('../terminal-launch')
-      const next = codexChildEnv(getTerminalEnv(), { sessionId: '' })
-      delete next.BUILDDOG_CONVERSATION_SESSION_ID
-      return withCodexConfigDir(next)
-    })())
+      (await (async () => {
+        const { getTerminalEnv } = await import('../terminal-launch')
+        const next = codexChildEnv(getTerminalEnv(), { sessionId: '' })
+        delete next.BUILDDOG_CONVERSATION_SESSION_ID
+        return withCodexConfigDir(next)
+      })()),
+  )
   const transport = (options.createTransport ?? createCodexRpcTransport)({
     command,
     cwd: input.cwd,

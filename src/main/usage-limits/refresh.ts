@@ -6,6 +6,7 @@ import type { ConversationCliRuntimeOverrides } from '../../shared/conversation-
 import { isWslHostId } from '../../shared/execution-host'
 import { isRecord } from '../../shared/records'
 import { USAGE_LIMIT_PROVIDERS, type UsageLimitProvider } from '../../shared/usage-limits'
+import { agentPolicyRefusal } from '../agent-policy'
 import { claudeStatusLineUpdates, codexRateLimitUpdates } from './sources'
 import type { UsageLimitsStore, UsageWindowUpdate } from './store'
 import { errorMessage } from '../../shared/errors'
@@ -47,9 +48,10 @@ export function createUsageLimitsRefresher(options: {
 
 /** The two CLIs' own answers, asked as a chat on this machine would run them. */
 export function usageLimitReads(cliRuntimes: () => ConversationCliRuntimeOverrides): Record<UsageLimitProvider, Read> {
-  // A CLI in a WSL distribution is not started just to be asked this.
+  // A CLI in a WSL distribution is not started just to be asked this, and one
+  // that the managed policy refuses is not started at all.
   const here = (cli: string, read: Read): Read => {
-    return async () => (isWslHostId(cliRuntimes()[cli]?.hostId) ? [] : read())
+    return async () => (agentPolicyRefusal(cli) || isWslHostId(cliRuntimes()[cli]?.hostId) ? [] : read())
   }
   return {
     claude: here('claude-code', () => readClaudeUsageLimits(cliRuntimes())),
