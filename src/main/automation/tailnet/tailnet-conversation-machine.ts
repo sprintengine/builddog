@@ -179,12 +179,12 @@ export function conversationChangesOf(summary: WorkspaceChangeSummary): Conversa
  * desktop's sidebar line and composer strip count them. `checkoutOf` names
  * the chat's working folder on this disk (null for one on another machine,
  * or with no folder) and whether it is a worktree. A count that cannot be
- * read is left out rather than listed as a zero.
+ * read, or is not known yet, is left out rather than listed as a zero.
  */
 export async function conversationCheckoutsOf(
   keys: ReadonlyArray<{ workspaceId: string; agentId: string; live: boolean }>,
   checkoutOf: (key: { workspaceId: string; agentId: string }) => { path: string; worktree: boolean } | null,
-  summarize: (checkoutPath: string) => Promise<WorkspaceChangeSummary>,
+  summarize: (checkoutPath: string) => Promise<WorkspaceChangeSummary | null>,
 ): Promise<Map<string, Pick<ConversationThread, 'changes' | 'worktree'>>> {
   const read = await mapWithLimit(keys, CHANGE_READS_AT_ONCE, async (key) => {
     const checkout = checkoutOf(key)

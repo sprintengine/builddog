@@ -651,7 +651,13 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   // (`movesWorkspaceList`).
   const listChanges = createListChangePush()
   const workspacesChanged = (): void => listChanges.tell('workspaces')
-  const conversationsChanged = (): void => listChanges.tell('conversations')
+  const conversationsChanged = (): void => {
+    core.listedChangeCounts.listMoved()
+    listChanges.tell('conversations')
+  }
+  // A change count that moved is told on its own, not as the list moving: the
+  // list that it makes a client read must not start the next round of reads.
+  core.listedChangeCounts.onMoved(() => listChanges.tell('conversations'))
   workspaceSyncService.subscribeEvents((event) => {
     if (movesWorkspaceList(event)) workspacesChanged()
   })

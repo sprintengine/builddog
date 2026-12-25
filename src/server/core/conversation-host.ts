@@ -577,10 +577,11 @@ export type ConversationListMarks = {
   /**
    * Where each chat works, keyed `workspaceId:agentId`: whether in a worktree
    * of its project, and, for a chat whose session is `live`, the files its
-   * checkout carries. Counted from the shared reading the sidebar's lines
-   * take, held for a few seconds, so a list asked for again runs no git; and
-   * only for a live chat, as the sidebar draws a line only for one. A chat
-   * left out, or a count that could not be read, lists without it.
+   * checkout carries. They are the last counts known from the shared reading
+   * the sidebar's lines take, so a list never waits for git; stale ones are
+   * read behind it, and the list is told as changed when one moved. Only for a
+   * live chat, as the sidebar draws a line only for one. A chat left out, or a
+   * count that could not be read or is not known yet, lists without it.
    */
   checkoutsOf?: (
     keys: Array<{ workspaceId: string; agentId: string; live: boolean }>,
