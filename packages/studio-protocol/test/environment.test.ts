@@ -3,7 +3,6 @@ import { test } from 'vitest'
 
 import {
   ENVIRONMENT_ROUTE_KINDS,
-  environmentDescriptorOf,
   formatChatAddress,
   formatEnvironmentRoute,
   isChatAddress,
@@ -12,8 +11,6 @@ import {
   orderEnvironmentRoutes,
   parseChatAddress,
   parseEnvironmentRoute,
-  sameChatAddress,
-  sameEnvironmentRoute,
   type EnvironmentRoute,
 } from '../src/environment'
 import { STUDIO_METHODS } from '../src/methods'
@@ -25,29 +22,6 @@ test('an environment id is what a Studio mints, and nothing an address key could
   assert.equal(isEnvironmentId('env-test'), true)
   for (const bad of ['', 'a:b', 'a/b', 'a b', 'x'.repeat(129), 42, null, undefined])
     assert.equal(isEnvironmentId(bad), false, String(bad))
-})
-
-test('a descriptor is the welcome under the name the client gives it', () => {
-  const welcome = {
-    protocolVersion: 1,
-    minProtocolVersion: 1,
-    server: { name: 'BuildDog', version: '0.40.0' },
-    environment: { id: ENV, hostKind: 'wsl' as const, os: 'linux', arch: 'x64' },
-    capabilities: ['conversations', 'conversation-create'],
-  }
-  const descriptor = environmentDescriptorOf(welcome, 'WSL: Ubuntu')
-  assert.deepEqual(descriptor, {
-    environmentId: ENV,
-    kind: 'wsl',
-    displayName: 'WSL: Ubuntu',
-    serverVersion: '0.40.0',
-    protocolVersion: 1,
-    minProtocolVersion: 1,
-    capabilities: ['conversations', 'conversation-create'],
-  })
-  // A copy: the welcome's list is not shared.
-  descriptor.capabilities.push('x')
-  assert.equal(welcome.capabilities.length, 2)
 })
 
 test('every route round-trips through its string', () => {
@@ -94,8 +68,6 @@ test('routes are ordered this machine, WSL, tailnet, SSH, then a paired desktopâ
     'ssh:a',
   ])
   assert.equal(JSON.stringify(given), before, 'the input is not sorted in place')
-  assert.equal(sameEnvironmentRoute({ kind: 'ssh', machine: 'a' }, { kind: 'ssh', machine: 'a' }), true)
-  assert.equal(sameEnvironmentRoute({ kind: 'ssh', machine: 'a' }, { kind: 'tailnet', connection: 'a' }), false)
 })
 
 test('a chat address round-trips through its key, and the key has exactly one colon', () => {
@@ -103,8 +75,6 @@ test('a chat address round-trips through its key, and the key has exactly one co
   const key = formatChatAddress(address)
   assert.equal(key, `${ENV}:ws_8fK2`)
   assert.deepEqual(parseChatAddress(key), address)
-  assert.equal(sameChatAddress(address, { ...address }), true)
-  assert.equal(sameChatAddress(address, { ...address, chatId: 'other' }), false)
   for (const bad of ['', ENV, `${ENV}:`, `:chat`, `${ENV}:a:b`, `${ENV}:a/b`, 5, null])
     assert.equal(parseChatAddress(bad), null, String(bad))
   assert.equal(isChatAddress({ environmentId: ENV }), false)

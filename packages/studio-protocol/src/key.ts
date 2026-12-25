@@ -1,3 +1,4 @@
+import { id, record } from './checks.js'
 import type { ConversationWireKey } from './conversation.js'
 
 // How a request names a conversation: its workspace and its agent, as on the
@@ -14,13 +15,6 @@ export type StudioConversationKey = ConversationWireKey & {
 
 /** The longest path a request may name. */
 export const STUDIO_MAX_PATH_CHARS = 4096
-
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
 
 /** A path a request may carry: non-empty, bounded, without a NUL. */
 export function isStudioPath(value: unknown): value is string {

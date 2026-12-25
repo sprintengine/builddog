@@ -1,11 +1,11 @@
+import { chatOwner, chatsTarget, id } from './checks.js'
 import {
   studioNoParams,
   studioParams,
   type StudioMethodDefinition,
   type StudioMethodTable,
   type StudioTopicTable,
-  studioParamsRefused,
-  type StudioParamsRefusal,
+  studioParamsRefused as refuse,
 } from './contract.js'
 import { STUDIO_LOCAL_SERVER_SHARE_CAPABILITY, STUDIO_LOCAL_SERVERS_CAPABILITY } from './handshake.js'
 
@@ -156,8 +156,6 @@ export type StudioLocalServersMethodMap = {
   }
 }
 
-export type StudioLocalServersMethod = keyof StudioLocalServersMethodMap
-
 /** What moved among the linked local servers: the client asks `localServers.list` again for what it shows. */
 export type StudioLocalServersChanged = { workspaceIds: string[]; conversations: StudioLocalServerOwner[] }
 
@@ -167,43 +165,7 @@ export type StudioLocalServersTopicMap = {
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-type Refusal = StudioParamsRefusal
-const refuse = (message: string): Refusal => studioParamsRefused(message)
-
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
-
-/** A conversation by workspace and agent, or null. */
-export function parseStudioLocalServerOwner(value: unknown): StudioLocalServerOwner | null {
-  if (!record(value) || !id(value.workspaceId) || !id(value.agentId)) return null
-  return { workspaceId: value.workspaceId, agentId: value.agentId }
-}
-
-function parseTarget(value: Record<string, unknown>): { ok: true; params: StudioLocalServersTarget } | Refusal {
-  const target: StudioLocalServersTarget = {}
-  if (value.workspaceIds !== undefined) {
-    if (!Array.isArray(value.workspaceIds) || value.workspaceIds.length > STUDIO_LOCAL_SERVERS_MAX_IDS)
-      return refuse(`"workspaceIds" is a list of at most ${STUDIO_LOCAL_SERVERS_MAX_IDS} workspace ids.`)
-    if (!value.workspaceIds.every(id)) return refuse('Every entry of "workspaceIds" is a workspace id.')
-    target.workspaceIds = [...new Set(value.workspaceIds as string[])]
-  }
-  if (value.conversations !== undefined) {
-    if (!Array.isArray(value.conversations) || value.conversations.length > STUDIO_LOCAL_SERVERS_MAX_IDS)
-      return refuse(`"conversations" is a list of at most ${STUDIO_LOCAL_SERVERS_MAX_IDS} conversations.`)
-    const conversations: StudioLocalServerOwner[] = []
-    for (const entry of value.conversations) {
-      const owner = parseStudioLocalServerOwner(entry)
-      if (!owner) return refuse('Every entry of "conversations" is { workspaceId, agentId }.')
-      conversations.push(owner)
-    }
-    target.conversations = conversations
-  }
-  return studioParams(target)
-}
+const parseTarget = chatsTarget(STUDIO_LOCAL_SERVERS_MAX_IDS)
 
 // Running or stopping a program here, and what an agent recorded of one.
 const LOCAL_SERVERS_OWNER =
@@ -223,7 +185,7 @@ const operate: StudioMethodDefinition<OneServer> = {
   ...read,
   scope: 'conversation:operate',
   params: (value) => {
-    const conversation = parseStudioLocalServerOwner(value.conversation)
+    const conversation = chatOwner(value.conversation)
     if (!conversation) return refuse('"conversation" is { workspaceId, agentId }.')
     if (!id(value.id)) return refuse('"id" is the server\'s id, from localServers.list.')
     return studioParams({ conversation, id: value.id })

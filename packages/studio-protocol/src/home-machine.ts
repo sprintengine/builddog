@@ -1,3 +1,4 @@
+import { COMMAND_ID, type Commanded, id, record } from './checks.js'
 import { AGENT_SYNC_MAX_SETUP_FILES, isAgentSyncSetupPath } from './agent-sync.js'
 import {
   studioNoParams,
@@ -152,8 +153,6 @@ export type HomeMachineReplaced = {
   backupFolder: string
 }
 
-type Commanded<T> = { commandId: string } & T
-
 export type StudioHomeMachineMethodMap = {
   'homeMachine.state': { params: Record<string, never>; result: HomeMachineState }
   /** Choose the home machine, from `HomeMachineState.candidates`. Refused `not_found` for any other machine. */
@@ -214,9 +213,6 @@ const CHECKSUM = /^[0-9a-f]{64}$/u
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/u
 const SETUP = /^setup\/[a-z][a-z-]{0,31}\//u
 const OTHER = /^(?:name|layout|preference)\/[^\p{Cc}]{1,300}$/u
-
-const record = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** Whether a value is an item's id. A setup's path stays inside the runtime's folder. */
 export function isHomeMachineItemId(value: unknown): value is string {
@@ -318,15 +314,12 @@ const following = {
   push: true,
 } as const
 
-const id = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 200
-const COMMAND = '"commandId" must be a string of 1 to 200 characters.'
-
 export const STUDIO_HOME_MACHINE_METHODS: StudioMethodTable<StudioHomeMachineMethodMap> = {
   'homeMachine.state': { ...reading, params: studioNoParams },
   'homeMachine.choose': {
     ...writing,
     params: (value) => {
-      if (!id(value.commandId)) return refuse(COMMAND)
+      if (!id(value.commandId)) return refuse(COMMAND_ID)
       if (!isEnvironmentId(value.environmentId)) return refuse('"environmentId" names one of the desktops to choose.')
       return studioParams({ commandId: value.commandId, environmentId: value.environmentId })
     },
@@ -334,7 +327,7 @@ export const STUDIO_HOME_MACHINE_METHODS: StudioMethodTable<StudioHomeMachineMet
   'homeMachine.setTakesPart': {
     ...writing,
     params: (value) => {
-      if (!id(value.commandId)) return refuse(COMMAND)
+      if (!id(value.commandId)) return refuse(COMMAND_ID)
       if (typeof value.takesPart !== 'boolean') return refuse('"takesPart" is true or false.')
       return studioParams({ commandId: value.commandId, takesPart: value.takesPart })
     },
@@ -342,7 +335,7 @@ export const STUDIO_HOME_MACHINE_METHODS: StudioMethodTable<StudioHomeMachineMet
   'homeMachine.trade': {
     ...writing,
     params: (value) => {
-      if (!id(value.commandId)) return refuse(COMMAND)
+      if (!id(value.commandId)) return refuse(COMMAND_ID)
       const choice = value.choice === null ? null : readHomeMachineChoice(value.choice)
       if (value.choice !== null && !choice) return refuse('"choice" is { environmentId, name, chosenAt }, or null.')
       return studioParams({ commandId: value.commandId, choice })
@@ -350,7 +343,7 @@ export const STUDIO_HOME_MACHINE_METHODS: StudioMethodTable<StudioHomeMachineMet
   },
   'homeMachine.poke': {
     ...writing,
-    params: (value) => (id(value.commandId) ? studioParams({ commandId: value.commandId }) : refuse(COMMAND)),
+    params: (value) => (id(value.commandId) ? studioParams({ commandId: value.commandId }) : refuse(COMMAND_ID)),
   },
   'homeMachine.list': { ...reading, params: studioNoParams },
   'homeMachine.read': {
@@ -363,7 +356,7 @@ export const STUDIO_HOME_MACHINE_METHODS: StudioMethodTable<StudioHomeMachineMet
   'homeMachine.send': {
     ...writing,
     params: (value) => {
-      if (!id(value.commandId)) return refuse(COMMAND)
+      if (!id(value.commandId)) return refuse(COMMAND_ID)
       if (!id(value.uploadId)) return refuse('"uploadId" names the upload that holds the items.')
       return studioParams({ commandId: value.commandId, uploadId: value.uploadId })
     },

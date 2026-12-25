@@ -775,8 +775,6 @@ export type MarketplacePluginRegistryInstallInput = MarketplaceInstallEnvelope &
   trustToken?: string
 }
 
-export type MarketplacePluginVerifyInput = { id: string }
-
 /** The content a trust review disclosed, pinned so the install refuses anything else. */
 export type MarketplaceTrustPin = {
   manifestSha256: string

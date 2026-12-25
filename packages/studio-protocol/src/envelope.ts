@@ -1,3 +1,4 @@
+import { id, integer, record } from './checks.js'
 import {
   CONVERSATION_MAX_CLIENT_FRAME_BYTES,
   CONVERSATION_MAX_FRAME_BYTES,
@@ -17,6 +18,7 @@ import {
   parseStudioCancelFrame,
   parseStudioProgressFrame,
   parseStudioReplyFrame,
+  studioUtf8Length,
   type StudioCallFrame,
   type StudioCancelFrame,
   type StudioClientKind,
@@ -382,15 +384,6 @@ export type StudioByeCode = (typeof STUDIO_BYE_CODES)[number]
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function id(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 200
-}
-function integer(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-}
 function version(value: unknown): value is number {
   return integer(value) && value >= 1
 }
@@ -573,13 +566,6 @@ function environment(value: unknown): StudioEnvironment | null {
   }
 }
 
-/**
- * Validate one frame from a Studio, keeping only the members the envelope
- * defines. Null for a frame of an unknown type, or of a known type in the
- * wrong shape; `isKnownStudioServerFrameType` tells the two apart. A stream
- * frame whose inner conversation frame does not parse is refused whole, so a
- * client never advances a cursor past an event it could not read.
- */
 function managedPolicy(value: unknown): StudioManagedPolicy | undefined {
   if (!record(value) || !text(value.organization, 200) || !text(value.fingerprint, 64) || !record(value.document))
     return undefined
@@ -592,6 +578,13 @@ function managedPolicy(value: unknown): StudioManagedPolicy | undefined {
   }
 }
 
+/**
+ * Validate one frame from a Studio, keeping only the members the envelope
+ * defines. Null for a frame of an unknown type, or of a known type in the
+ * wrong shape; `isKnownStudioServerFrameType` tells the two apart. A stream
+ * frame whose inner conversation frame does not parse is refused whole, so a
+ * client never advances a cursor past an event it could not read.
+ */
 export function parseStudioServerFrame(value: unknown): StudioParsedServerFrame | null {
   if (!isKnownStudioServerFrameType(value)) return null
   const frame = value as Record<string, unknown>
@@ -703,7 +696,8 @@ export function parseStudioServerFrame(value: unknown): StudioParsedServerFrame 
  * writes a logical frame's chunks one after another, with nothing between.
  */
 export function studioWireFrames(json: string, frameId: string): string[] {
-  if (utf8Length(json) <= STUDIO_MAX_FRAME_BYTES) return [json]
+  // A UTF-16 unit is at most three bytes, so most frames fit without being counted.
+  if (json.length * 3 <= STUDIO_MAX_FRAME_BYTES || studioUtf8Length(json) <= STUDIO_MAX_FRAME_BYTES) return [json]
   const total = Math.ceil(json.length / CHUNK_CHARS)
   const frames: string[] = []
   for (let index = 0; index < total; index++) {
@@ -750,26 +744,5 @@ export function createStudioChunkAssembler(): { push(chunk: StudioChunkFrame): S
   }
 }
 
-// The UTF-8 length of a string, without a Buffer: this package runs in a
-// browser as well as in Node.
-/** The size of `value` in UTF-8 bytes, counted without encoding it. */
-export function studioUtf8Bytes(value: string): number {
-  return utf8Length(value)
-}
-
-function utf8Length(value: string): number {
-  let bytes = 0
-  for (let index = 0; index < value.length; index++) {
-    const unit = value.charCodeAt(index)
-    if (unit < 0x80) bytes += 1
-    else if (unit < 0x800) bytes += 2
-    else if (unit >= 0xd800 && unit <= 0xdbff && index + 1 < value.length) {
-      const next = value.charCodeAt(index + 1)
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        bytes += 4
-        index++
-      } else bytes += 3
-    } else bytes += 3
-  }
-  return bytes
-}
+/** The size of a string in UTF-8 bytes, counted without encoding it. */
+export const studioUtf8Bytes = studioUtf8Length

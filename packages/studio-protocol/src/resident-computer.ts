@@ -1,3 +1,4 @@
+import { COMMAND_ID, id, record } from './checks.js'
 import {
   studioParams,
   studioParamsRefused as refuse,
@@ -100,9 +101,6 @@ export type StudioResidentComputerTopicMap = {
   'computer.frames': { params: { resident: string; maxWidth: number }; payload: ComputerFrame; stream: 'push' }
 }
 
-const id = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 200
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 const finite = (value: unknown, limit = 100_000): value is number =>
   typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= limit
 const whole = (value: unknown, min: number, max: number): value is number =>
@@ -110,7 +108,7 @@ const whole = (value: unknown, min: number, max: number): value is number =>
 
 /** One event read from any payload, or null when it is not one. */
 export function parseComputerInput(value: unknown): ComputerInput | null {
-  if (!isRecord(value)) return null
+  if (!record(value)) return null
   const { kind, type, x, y } = value
   if (kind === 'pointer') {
     const { button, clicks } = value
@@ -138,7 +136,7 @@ export function parseComputerInput(value: unknown): ComputerInput | null {
 }
 
 function destination(value: unknown): ComputerDestination | null {
-  if (!isRecord(value)) return null
+  if (!record(value)) return null
   if (value.go === 'back' || value.go === 'forward' || value.go === 'reload') return { go: value.go }
   // Only the web: a `file:` or `chrome:` address would show the container's own.
   return typeof value.url === 'string' && value.url.length <= 4_096 && /^https?:\/\/[^\s/]/iu.test(value.url)
@@ -147,7 +145,6 @@ function destination(value: unknown): ComputerDestination | null {
 }
 
 const RESIDENT = '"resident" names the agent, by its id.'
-const COMMAND = '"commandId" must be a string of 1 to 200 characters.'
 
 function ofResident<P extends object>(
   more: (value: Record<string, unknown>) => StudioParsed<P>,
@@ -174,7 +171,7 @@ export const STUDIO_RESIDENT_COMPUTER_METHODS: StudioMethodTable<StudioResidentC
   'resident.chat': {
     ...command,
     params: (value) => {
-      if (!id(value.commandId)) return refuse(COMMAND)
+      if (!id(value.commandId)) return refuse(COMMAND_ID)
       // It is a folder's name in the container's home, so it is held to letters, digits and dashes.
       if (typeof value.id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9-]{0,99}$/u.test(value.id))
         return refuse('"id" is letters, digits and dashes.')
@@ -185,7 +182,7 @@ export const STUDIO_RESIDENT_COMPUTER_METHODS: StudioMethodTable<StudioResidentC
       const model = value.model
       if (
         model !== undefined &&
-        (!isRecord(model) || !id(model.cli) || typeof model.model !== 'string' || model.model.length > 200)
+        (!record(model) || !id(model.cli) || typeof model.model !== 'string' || model.model.length > 200)
       )
         return refuse('"model" names a "cli" and its "model".')
       return studioParams({
@@ -202,7 +199,7 @@ export const STUDIO_RESIDENT_COMPUTER_METHODS: StudioMethodTable<StudioResidentC
     params: (value) =>
       id(value.commandId) && id(value.id)
         ? studioParams({ commandId: value.commandId, id: value.id })
-        : refuse(id(value.commandId) ? '"id" names the agent.' : COMMAND),
+        : refuse(id(value.commandId) ? '"id" names the agent.' : COMMAND_ID),
   },
   'computer.state': { ...held, params: residentOnly },
   'computer.take': { ...held, params: residentOnly },
@@ -239,7 +236,7 @@ export const STUDIO_RESIDENT_COMPUTER_METHODS: StudioMethodTable<StudioResidentC
   },
   'computer.close': {
     ...command,
-    params: (value) => (id(value.commandId) ? studioParams({ commandId: value.commandId }) : refuse(COMMAND)),
+    params: (value) => (id(value.commandId) ? studioParams({ commandId: value.commandId }) : refuse(COMMAND_ID)),
   },
 }
 

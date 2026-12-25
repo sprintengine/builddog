@@ -1,3 +1,4 @@
+import { COMMAND_ID, id } from './checks.js'
 import {
   studioNoParams,
   studioParams,
@@ -212,8 +213,7 @@ export const STUDIO_SPEECH_METHODS: StudioMethodTable<StudioSpeechMethodMap> = {
     mutation: true,
     capability: STUDIO_SPEECH_CAPABILITY,
     params: (value) => {
-      if (!(typeof value.commandId === 'string' && value.commandId.length > 0 && value.commandId.length <= 200))
-        return refuse('"commandId" must be a string of 1 to 200 characters.')
+      if (!id(value.commandId)) return refuse(COMMAND_ID)
       if (!(typeof value.uploadId === 'string' && ID.test(value.uploadId)))
         return refuse('"uploadId" names the recording that this client staged.')
       if (value.language !== undefined && !isStudioSpeechLanguage(value.language))
