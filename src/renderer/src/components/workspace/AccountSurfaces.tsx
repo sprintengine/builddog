@@ -114,9 +114,10 @@ export function useAccountSurfaces({
   const environments = useEnvironments()
   const remoteState = remoteGlyphState(presence, environments)
   // Whether the Processes page is on the menu's stack: the list is read every
-  // few seconds then, and now and then otherwise for the row's count.
+  // few seconds then, now and then while the menu is open without it, for the
+  // row's count, and not at all while the menu is closed.
   const [processesShown, setProcessesShown] = React.useState(false)
-  const processes = useProcesses(processesShown)
+  const processes = useProcesses({ menuOpen: accountOpen, listShown: processesShown })
   // Where the menu opens when something outside it asked for a page. It is
   // spent as the menu closes, so the avatar itself always opens the first page.
   const [openAt, setOpenAt] = React.useState<AccountMenuOpenAt | null>(null)

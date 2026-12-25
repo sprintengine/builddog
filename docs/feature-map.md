@@ -1297,6 +1297,8 @@ processes by the identity agents pass down, in `src/server/processes/` (`agent-p
 `agent-process-reader.ts` reads `ps` and `lsof`, or the proc filesystem on Linux, `agent-process-domain.ts` lists and stops). Wire:
 `processes.*` (`packages/studio-protocol/src/processes.ts`). Tests: `src/server/processes/agent-process-scan.test.ts`,
 `src/server/processes/agent-process-domain.test.ts`, `src/server/rpc/studio-processes.test.ts`.
+The window reads the list only while the account menu can show it
+(`src/renderer/src/components/workspace/topbar/useProcesses.ts`, `useProcesses.test.tsx`).
 Built-in browser tabs in the same list (`browserTabs.*`): listed and closed by `src/main/browser/browser-manager.ts`
 (`listAllTabs`, `requestClose`), served through `src/server/processes/browser-tabs.ts`; tabs unused for a day are closed
 by `src/main/browser/browser-tab-auto-close.ts`. Tests: `src/main/browser/browser-tab-auto-close.test.ts`,
