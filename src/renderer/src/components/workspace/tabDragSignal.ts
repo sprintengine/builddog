@@ -72,6 +72,16 @@ export function readTabDragSignal(types: readonly string[]): TabDragSignal | nul
 }
 
 /**
+ * Whether a drag carries a tab of another window. The window that the tab came
+ * from decides where it goes when its drag ends (`tabDropTarget.ts`), so a
+ * drop target in this window leaves it alone, or the tab would go twice.
+ */
+export function isTabOfAnotherWindow(types: readonly string[], windowId: string): boolean {
+  const signal = readTabDragSignal(types)
+  return signal !== null && signal.windowId !== windowId
+}
+
+/**
  * Whether this window takes the tab that a drag with these types carries, by
  * the same rule that decides where the tab goes when it is let go. A pop-out
  * window takes a tool of the chat whose tabs it holds.
