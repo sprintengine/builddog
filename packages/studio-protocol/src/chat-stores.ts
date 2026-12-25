@@ -125,6 +125,13 @@ export type UsageLimitResumeState = {
    * Cancel, and the person can turn this off.
    */
   autoResume: boolean
+  /**
+   * The switch is on because a person turned it on at this Studio, as a chat's
+   * "Always resume at reset" does. Left out when it is off, when nobody has
+   * touched it since the Studio started, and when it came with the settings
+   * that a desktop hands over: a desktop turns its own switch on only for this.
+   */
+  turnedOnHere?: true
   notices: UsageLimitResumeNotice[]
 }
 

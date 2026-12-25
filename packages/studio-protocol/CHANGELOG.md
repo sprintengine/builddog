@@ -11,6 +11,14 @@
   family's methods, such as `StudioTerminalsMethod` (`StudioMethod` names every
   method). The wire is unchanged.
 
+### Added (who turned the usage-limit resume switch on)
+
+- `UsageLimitResumeState.turnedOnHere`: `true` while the switch is on because a
+  person turned it on at this Studio. It is left out otherwise, and for a switch
+  that came with a desktop's `personSettings.apply`. A desktop turns its own
+  switch on only for this. No existing member changes, so
+  `STUDIO_PROTOCOL_VERSION` stays 1.
+
 ### Added (a caller's limit that holds everywhere)
 
 - `STUDIO_STRICT_CALLER_LIMIT_CAPABILITY` (`strict-caller-limit`): a chat that is

@@ -2437,7 +2437,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           settledChats: settledChatsSettings,
           usageLimitResumes: {
             ready: usageLimitResumesRead,
-            setAuto: (enabled) => void usageLimitResumes.update({ kind: 'auto', enabled }),
+            setAuto: (enabled) => void usageLimitResumes.update({ kind: 'auto', enabled }, { handed: true }),
           },
         })
 

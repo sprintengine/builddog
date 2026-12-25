@@ -60,8 +60,8 @@ function fakeOwner(route: string, sent: Sent[], options: { fail?: () => boolean 
       client.state = 'closed'
       resolveClosed()
     },
-    saysAutoResume(on: boolean) {
-      resumes?.({ autoResume: on, notices: [] })
+    saysAutoResume(on: boolean, turnedOnHere = false) {
+      resumes?.({ autoResume: on, ...(turnedOnHere ? { turnedOnHere } : {}), notices: [] })
     },
   }
 }
@@ -189,7 +189,11 @@ test("a chat's Always resume on a server turns the desktop's own switch on, whic
   wsl.saysAutoResume(false)
   assert.equal(autoResume(), false)
 
+  // Nor is a switch that another desktop handed to the same server.
   wsl.saysAutoResume(true)
+  assert.equal(autoResume(), false)
+
+  wsl.saysAutoResume(true, true)
   assert.equal(autoResume(), true)
   await settle()
   assert.deepEqual(

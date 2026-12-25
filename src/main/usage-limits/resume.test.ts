@@ -271,6 +271,21 @@ test('Resume at reset schedules the resume a minute and a bit after the reset, a
   assert.equal(notice(h), null)
 })
 
+test('the setting says that it was turned on here only when somebody turned it on here, not when it was handed over', async () => {
+  const h = await harness()
+  const said = () => h.resumer.state().turnedOnHere ?? false
+  assert.equal(said(), false, 'on from the start is nobody’s choice')
+  h.resumer.update({ kind: 'auto', enabled: false })
+  h.resumer.update({ kind: 'auto', enabled: true }, { handed: true })
+  assert.deepEqual([h.resumer.state().autoResume, said()], [true, false])
+  let told = 0
+  h.resumer.onChanged(() => (told += 1))
+  h.resumer.update({ kind: 'auto', enabled: true })
+  assert.deepEqual([said(), told], [true, 1], 'news, though the setting itself was on already')
+  h.resumer.update({ kind: 'auto', enabled: false })
+  assert.equal(said(), false)
+})
+
 test('with the setting on, a hit is scheduled at once, and Cancel keeps the notice without the schedule', async () => {
   const h = await started()
   h.resumer.update({ kind: 'auto', enabled: true })
