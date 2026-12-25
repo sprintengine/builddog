@@ -28,8 +28,6 @@ const PULL_REQUEST_TIMEOUT_MS = 30_000;
 /** Everything the Web and fleet screens draw from one desktop. */
 export interface DesktopSnapshot {
   webTargets: StudioShare[];
-  /** The desktop reads a pull request in full for this pairing. */
-  canReadPullRequests: boolean;
 }
 
 /** Whether this connection may call a method: the desktop serves its family, and the grant allows it. */
@@ -47,10 +45,7 @@ export function readDesktopSnapshot(target: DesktopTarget, options: DesktopStudi
     target,
     async (client) => {
       const shares = may(client, "shares", "shares.list") ? await client.rpc["shares.list"]({}) : { shares: [] };
-      return {
-        webTargets: shares.shares,
-        canReadPullRequests: may(client, "pull-request-reads", "pullRequests.detail"),
-      };
+      return { webTargets: shares.shares };
     },
     options,
   );

@@ -10676,13 +10676,6 @@ export const en = {
         pairAgain: 'Pair again',
       },
     },
-    navigation: {
-      // mobile/src/navigation/SessionDataProvider.tsx
-      sessionDataProvider: {
-        theDesktopDidNotAnswer: "The desktop didn't respond.",
-        theDesktopDidNotAnswer2: 'The desktop didn’t respond.',
-      },
-    },
     notices: {
       // mobile/src/features/notices/noticesLogic.ts
       noticesLogic: {
