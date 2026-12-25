@@ -960,7 +960,8 @@ export const COMMAND_REGISTRY = [
   // ⌘J goes between the chat and its terminal: from the terminal it puts the
   // keyboard back in the chat's composer, and from anywhere else it focuses
   // the chat's terminal, opening one when there is none. It is a toggle, so
-  // it has to reach into a terminal and a text field alike.
+  // it has to reach into a terminal and a text field alike. Off macOS the key
+  // is Ctrl+J, which a terminal keeps for itself (`shellTakesChordFrom`).
   command({
     id: 'terminal.focus',
     title: appCopy.commands.commandRegistry.focusTerminal,

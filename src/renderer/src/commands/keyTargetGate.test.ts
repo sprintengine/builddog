@@ -216,3 +216,16 @@ test('closing the tab reaches a terminal on a Mac only, and never a text field o
     expect(shellTakesChordFrom('layout.tab.close', monaco, platform, close)).toBe(false)
   }
 })
+
+test('Ctrl+J in a terminal is the shell’s line feed, and Command+J on a Mac goes back to the composer', () => {
+  const ctrlJ = { ctrlKey: true, key: 'j', code: 'KeyJ' }
+  for (const platform of ['windows', 'linux'] as const) {
+    expect(shellTakesChordFrom('terminal.focus', terminal, platform, ctrlJ)).toBe(false)
+    // From anywhere else it still goes to the terminal.
+    for (const target of [composer, monaco, plain])
+      expect(shellTakesChordFrom('terminal.focus', target, platform, ctrlJ)).toBe(true)
+    // Another key that the person bound it to means nothing to a shell.
+    expect(shellTakesChordFrom('terminal.focus', terminal, platform, { ...ctrlJ, altKey: true })).toBe(true)
+  }
+  expect(shellTakesChordFrom('terminal.focus', terminal, 'darwin', { metaKey: true, key: 'j' })).toBe(true)
+})
