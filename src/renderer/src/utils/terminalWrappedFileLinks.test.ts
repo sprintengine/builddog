@@ -28,8 +28,8 @@ afterEach(() => {
   for (const terminal of live.splice(0)) terminal.dispose()
 })
 
-async function terminalWith(cols: number, output: string): Promise<XtermTerminal> {
-  const terminal = new Terminal({ ...TERMINAL_CELL_GEOMETRY_OPTIONS, cols, rows: 12, scrollback: 100 })
+async function terminalWith(cols: number, output: string, scrollback = 100): Promise<XtermTerminal> {
+  const terminal = new Terminal({ ...TERMINAL_CELL_GEOMETRY_OPTIONS, cols, rows: 12, scrollback })
   terminal.loadAddon(new Unicode11Addon())
   terminal.unicode.activeVersion = TERMINAL_UNICODE_VERSION
   live.push(terminal)
@@ -442,4 +442,32 @@ test('a check that never answers does not hold the row past its deadline', async
   } finally {
     vi.useRealTimers()
   }
+})
+
+test('a row in a huge wrapped line reads only the rows a path could reach it from', async () => {
+  // A one-line answer that wraps over 1,000 rows, with a path across the wrap of every few.
+  const output = Array.from({ length: 2_000 }, (_, index) => `{"file":"src/part-${index}/index.ts"},`).join('')
+  const terminal = await terminalWith(60, output, 5_000)
+  const row = 600
+  const buffer = terminal.buffer.active
+  const asked = new Set<number>()
+  const view = {
+    cols: terminal.cols,
+    buffer: {
+      active: {
+        getLine: (y: number) => {
+          asked.add(y)
+          return buffer.getLine(y)
+        },
+      },
+    },
+  } as unknown as XtermTerminal
+  const pane = paneOver(view, [])
+  const links = await pane.linksAt(row)
+  const reach = Math.ceil(4096 / 60)
+  assert.ok(asked.size <= reach * 2 + 4, `read ${asked.size} rows`)
+  assert.deepEqual(pane.inspected, [], 'and the rows past them are not taken for a new line to join')
+  const here = links.filter((link) => link.range.start.y <= row && link.range.end.y >= row)
+  assert.ok(here.length >= 1)
+  for (const link of here) assert.match(link.text, /^src\/part-\d+\/index\.ts$/)
 })
